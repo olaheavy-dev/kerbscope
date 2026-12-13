@@ -1,0 +1,35 @@
+# Kerbside
+
+**Your UK car buyer and owner advocate.** From instant number-plate MOT X-ray audits to mechanic quote checks, new-car PCP deal reviews, and Consumer Rights Act 2015 protection.
+
+![Kerbside Warm 3D Car X-Ray Concept](docs/assets/hero-car-warm-3d.jpg)
+
+## What Kerbside Solves
+
+Buying or maintaining a car in the UK is fragmented and stressful:
+* **Pre-buy vetting:** Raw GOV.UK MOT logs do not tell you which advisories are walk-away structural risks vs. negotiation leverage, or whether the mileage has been clocked.
+* **Mechanic quotes:** Drivers struggle to tell if a garage quote matches their actual MOT advisories, whether 20% VAT and labour hours add up, or how UK "estimate vs. quote" rules apply.
+* **Post-purchase disputes:** Many buyers do not know their exact rights under the **Consumer Rights Act 2015** (0 to 30-day short-term right to reject, 31-day to 6-month dealer burden of proof, and PCP/HP finance company liability).
+* **New-car finance deals (v2):** PCP/HP agreements hide true total cost, balloon payments, excess mileage traps, and overpriced dealer add-ons.
+
+Kerbside brings these together into one **persistent Vehicle Case File** per car, combining live UK government data, grounded RAG, deterministic verification, and human-in-the-loop approvals.
+
+## Architecture & Stack
+
+Built alongside **Production Agentic AI with .NET 10 & React**:
+* **Frontend:** React 19, AG-UI streaming telemetry, interactive Three.js (`@react-three/fiber` + `@react-three/drei`) 3D car X-ray across 6 stylised body archetypes with live DVLA colour tinting.
+* **Backend:** ASP.NET Core (.NET 10), EF Core, PostgreSQL + `pgvector`, Docker Compose.
+* **Agentic Layer:** Multi-agent orchestration (MOT Analyst, Quote Auditor, UK Consumer Rights Specialist, Advocate Drafter), Model Context Protocol (MCP) servers for live DVLA VES + DVSA MOT History, **Judge, Execute, Verify (JEV)** deterministic checks, durable case memory, and **Human-in-the-Loop (HITL)** approval gates.
+
+## Documentation
+
+* [Product, Market & 3D Design Blueprint](docs/PRODUCT_BLUEPRINT.md)
+* [Phase 1 Course-Aligned Build Plan](docs/PHASE1_BUILD_PLAN.md)
+
+## Getting Started (Week 0)
+
+1. Copy `.env.example` to `.env` (never commit real secrets).
+2. Apply for free UK government API keys:
+   * **DVLA Vehicle Enquiry Service (VES):** https://register-for-ves.driver-vehicle-licensing.api.gov.uk
+   * **DVSA MOT History API:** https://documentation.history.mot.api.gov.uk/
+3. Follow the build milestones in [docs/PHASE1_BUILD_PLAN.md](docs/PHASE1_BUILD_PLAN.md).
