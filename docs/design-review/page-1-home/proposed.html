@@ -1,0 +1,1721 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Kerbside | UK Car AI Workspace</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Onest:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        /* Default: Round + Gemini Matte Obsidian Cockpit */
+        --bg: #111215;
+        --sidebar-bg: #16181c;
+        --surface: #1c1f25;
+        --surface-hover: #242830;
+        --glass: rgba(28, 31, 37, 0.86);
+        --glass-strong: rgba(22, 24, 28, 0.92);
+        --edge: rgba(255, 255, 255, 0.09);
+        --edge-strong: rgba(255, 255, 255, 0.18);
+
+        --text: #f8fafc;
+        --text-muted: rgba(235, 235, 245, 0.62);
+        --text-dim: rgba(235, 235, 245, 0.42);
+
+        --cta-bg: #ffffff;
+        --cta-ink: #0f1115;
+        --cta-hover: #e2e8f0;
+
+        --accent: #34d399;
+        --accent-soft: rgba(52, 211, 153, 0.14);
+
+        --plate-bg: #f5b800;
+        --plate-blue: #1d4ed8;
+        --plate-ink: #111827;
+
+        --warn: #fbbf24;
+        --warn-bg: rgba(251, 191, 36, 0.14);
+        --danger: #f87171;
+        --danger-bg: rgba(248, 113, 113, 0.15);
+
+        --stage-bg: #181c24;
+        --focus: #34d399;
+
+        --font-sans: "Onest", system-ui, -apple-system, sans-serif;
+        --font-mono: "JetBrains Mono", ui-monospace, monospace;
+        --dur: 180ms;
+        --ease: cubic-bezier(0.22, 1, 0.36, 1);
+      }
+
+      [data-theme="light"] {
+        --bg: #f6f7f9;
+        --sidebar-bg: #eef1f5;
+        --surface: #ffffff;
+        --surface-hover: #e7ebf0;
+        --glass: rgba(255, 255, 255, 0.88);
+        --glass-strong: rgba(255, 255, 255, 0.95);
+        --edge: rgba(15, 23, 42, 0.1);
+        --edge-strong: rgba(15, 23, 42, 0.2);
+
+        --text: #0f172a;
+        --text-muted: #475569;
+        --text-dim: #64748b;
+
+        --cta-bg: #0f5132;
+        --cta-ink: #ffffff;
+        --cta-hover: #0a3c24;
+
+        --accent: #0f5132;
+        --accent-soft: #e6f4ec;
+
+        --warn: #b45309;
+        --warn-bg: #fef3c7;
+        --danger: #b91c1c;
+        --danger-bg: #fee2e2;
+
+        --stage-bg: #e9edf3;
+        --focus: #0f5132;
+      }
+
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        height: 100%;
+        background: var(--bg);
+        color: var(--text);
+        font-family: var(--font-sans);
+        font-size: 16px;
+        line-height: 1.5;
+        overflow: hidden;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      :focus-visible {
+        outline: 2px solid var(--focus);
+        outline-offset: 2px;
+      }
+
+      button,
+      a,
+      summary {
+        cursor: pointer;
+      }
+
+      .icon {
+        width: 18px;
+        height: 18px;
+        flex-shrink: 0;
+        stroke: currentColor;
+        stroke-width: 1.75;
+        fill: none;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+
+      .icon-sm {
+        width: 15px;
+        height: 15px;
+      }
+
+      /* Full App Shell */
+      .app-shell {
+        display: flex;
+        height: 100dvh;
+        width: 100%;
+        overflow: hidden;
+      }
+
+      /* Gemini-Style Collapsible Dark Sidebar (shown on Idle, auto-collapses on Active Split so Round 40/60 breathes!) */
+      .sidebar {
+        width: 256px;
+        flex-shrink: 0;
+        background: var(--sidebar-bg);
+        border-right: 1px solid var(--edge);
+        display: flex;
+        flex-direction: column;
+        padding: 12px;
+        gap: 6px;
+        transition: width 220ms var(--ease);
+      }
+
+      .sidebar.collapsed {
+        display: none;
+      }
+
+      .sidebar-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding-inline: 4px;
+        margin-bottom: 6px;
+      }
+
+      .brand {
+        display: inline-flex;
+        align-items: center;
+        gap: 9px;
+        text-decoration: none;
+        color: var(--text);
+        font-size: 1.125rem;
+        font-weight: 700;
+        letter-spacing: -0.025em;
+        min-height: 44px;
+      }
+
+      .brand-mark {
+        width: 22px;
+        height: 13px;
+        border-radius: 3px;
+        background: var(--plate-bg);
+        border-left: 5px solid var(--plate-blue);
+      }
+
+      .nav-btn {
+        width: 100%;
+        min-height: 44px;
+        padding-inline: 12px;
+        border: none;
+        border-radius: 10px;
+        background: transparent;
+        color: var(--text);
+        font-family: inherit;
+        font-size: 0.9375rem;
+        font-weight: 500;
+        display: flex;
+        align-items: center;
+        gap: 11px;
+        text-align: left;
+        transition: background-color var(--dur) var(--ease);
+      }
+
+      .nav-btn:hover {
+        background: var(--surface-hover);
+      }
+
+      .nav-btn.primary {
+        background: var(--surface);
+        box-shadow: inset 0 0 0 1px var(--edge);
+        font-weight: 600;
+      }
+
+      .sidebar-group {
+        font-size: 0.8125rem;
+        font-weight: 600;
+        color: var(--text-dim);
+        padding: 12px 12px 4px;
+      }
+
+      .recent-list {
+        flex: 1;
+        overflow-y: auto;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+
+      .recent-item {
+        width: 100%;
+        min-height: 44px;
+        padding: 8px 12px;
+        border: none;
+        border-radius: 10px;
+        background: transparent;
+        color: var(--text-muted);
+        font-family: inherit;
+        font-size: 0.875rem;
+        text-align: left;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .recent-item:hover {
+        background: var(--surface-hover);
+        color: var(--text);
+      }
+
+      .sidebar-foot {
+        padding-top: 10px;
+        border-top: 1px solid var(--edge);
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+
+      .location-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding-inline: 10px;
+        font-size: 0.8125rem;
+        color: var(--text-muted);
+      }
+
+      .loc-dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: var(--accent);
+        flex-shrink: 0;
+      }
+
+      .profile-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 4px 6px;
+        gap: 8px;
+      }
+
+      .profile-left {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        min-width: 0;
+      }
+
+      .avatar {
+        width: 32px;
+        height: 32px;
+        border-radius: 50%;
+        background: var(--cta-bg);
+        color: var(--cta-ink);
+        font-size: 0.75rem;
+        font-weight: 700;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+      }
+
+      .profile-name {
+        font-size: 0.875rem;
+        font-weight: 600;
+        line-height: 1.2;
+      }
+
+      .profile-tier {
+        font-size: 0.75rem;
+        color: var(--text-dim);
+      }
+
+      .circle-btn {
+        width: 44px;
+        height: 44px;
+        border-radius: 50%;
+        border: 1px solid var(--edge);
+        background: var(--surface);
+        color: var(--text);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        transition: background-color var(--dur) var(--ease), border-color var(--dur) var(--ease);
+      }
+
+      .circle-btn:hover {
+        background: var(--surface-hover);
+        border-color: var(--edge-strong);
+      }
+
+      /* Main Canvas */
+      .main-area {
+        flex: 1;
+        min-width: 0;
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        position: relative;
+        overflow: hidden;
+      }
+
+      /* ========================================================
+         STATE 1: GEMINI-INSPIRED COLLAGE IDLE HOME
+         ======================================================== */
+      .idle-stage {
+        flex: 1;
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 24px clamp(16px, 4vw, 48px) 84px;
+        overflow-y: auto;
+        overflow-x: hidden;
+      }
+
+      /* Expressive Floating Automotive Collage Cards (Gemini Nano Banana inspiration) */
+      .collage-layer {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        overflow: hidden;
+      }
+
+      .float-card {
+        position: absolute;
+        border-radius: 18px;
+        border: 1px solid var(--edge-strong);
+        background: var(--surface);
+        overflow: hidden;
+        box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+      }
+
+      .fc-car {
+        width: 240px;
+        top: 9%;
+        left: 5%;
+        transform: rotate(-7deg);
+        padding: 10px;
+        background: var(--stage-bg);
+      }
+
+      .fc-car img {
+        width: 100%;
+        height: auto;
+        aspect-ratio: 1185 / 620;
+        object-fit: contain;
+        display: block;
+      }
+
+      .fc-quote {
+        width: 220px;
+        bottom: 16%;
+        left: 7%;
+        transform: rotate(5deg);
+        padding: 14px;
+      }
+
+      .fc-shield {
+        width: 230px;
+        top: 10%;
+        right: 5%;
+        transform: rotate(6deg);
+      }
+
+      .fc-shield img {
+        width: 100%;
+        height: auto;
+        aspect-ratio: 16 / 9;
+        object-fit: cover;
+        display: block;
+      }
+
+      .fc-mot {
+        width: 230px;
+        bottom: 16%;
+        right: 6%;
+        transform: rotate(-5deg);
+        padding: 14px;
+      }
+
+      .fc-kicker {
+        font-size: 0.75rem;
+        font-weight: 600;
+        color: var(--accent);
+        font-family: var(--font-mono);
+      }
+
+      .fc-big {
+        font-size: 1.25rem;
+        font-weight: 700;
+        margin-top: 2px;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .fc-sub {
+        font-size: 0.8125rem;
+        color: var(--text-muted);
+        margin-top: 4px;
+      }
+
+      /* Centre Hero Content */
+      .idle-center {
+        position: relative;
+        z-index: 2;
+        width: 100%;
+        max-width: 680px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 18px;
+      }
+
+      .idle-title {
+        font-size: clamp(2rem, 4.2vw, 3rem);
+        font-weight: 600;
+        letter-spacing: -0.035em;
+        line-height: 1.08;
+        text-align: center;
+        margin: 0;
+        text-wrap: balance;
+      }
+
+      .idle-sub {
+        margin: -8px 0 4px;
+        color: var(--text-muted);
+        font-size: 1.0625rem;
+        text-align: center;
+        max-width: 48ch;
+      }
+
+      /* Gemini / Round Full-Pill Composer */
+      .pill-composer {
+        width: 100%;
+        background: var(--glass-strong);
+        backdrop-filter: blur(20px) saturate(1.4);
+        border: 1px solid var(--edge-strong);
+        border-radius: 999px;
+        padding: 6px 8px 6px 10px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        box-shadow: 0 18px 48px rgba(0, 0, 0, 0.34);
+      }
+
+      .pill-composer:focus-within {
+        border-color: var(--accent);
+      }
+
+      .plate-chip {
+        display: inline-flex;
+        align-items: stretch;
+        background: var(--plate-bg);
+        border-radius: 999px;
+        overflow: hidden;
+        min-height: 44px;
+        flex-shrink: 0;
+      }
+
+      .plate-chip-band {
+        background: var(--plate-blue);
+        color: #ffffff;
+        font-size: 0.6875rem;
+        font-weight: 700;
+        padding-inline: 8px 6px;
+        display: flex;
+        align-items: center;
+      }
+
+      .plate-chip input {
+        width: 102px;
+        border: none;
+        background: transparent;
+        color: var(--plate-ink);
+        font-family: var(--font-mono);
+        font-size: 0.875rem;
+        font-weight: 700;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        padding-inline: 8px;
+        min-height: 44px;
+      }
+
+      .plate-chip input::placeholder {
+        color: rgba(17, 24, 39, 0.55);
+      }
+
+      .pill-input {
+        flex: 1;
+        min-width: 120px;
+        min-height: 44px;
+        border: none;
+        background: transparent;
+        color: var(--text);
+        font-family: inherit;
+        font-size: 1rem;
+      }
+
+      .pill-input:focus {
+        outline: none;
+      }
+
+      .pill-input::placeholder {
+        color: var(--text-muted);
+      }
+
+      .pill-send {
+        width: 44px;
+        height: 44px;
+        border-radius: 50%;
+        border: none;
+        background: var(--cta-bg);
+        color: var(--cta-ink);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        transition: background-color var(--dur) var(--ease), transform var(--dur) var(--ease);
+      }
+
+      .pill-send:hover {
+        background: var(--cta-hover);
+      }
+
+      .pill-send:active {
+        transform: scale(0.96);
+      }
+
+      .quick-pills {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        justify-content: center;
+      }
+
+      .quick-pill {
+        min-height: 44px;
+        padding-inline: 16px;
+        border-radius: 999px;
+        border: 1px solid var(--edge);
+        background: var(--glass);
+        backdrop-filter: blur(12px);
+        color: var(--text);
+        font-family: inherit;
+        font-size: 0.875rem;
+        font-weight: 500;
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+      }
+
+      .quick-pill:hover {
+        border-color: var(--edge-strong);
+        background: var(--surface-hover);
+      }
+
+      /* Round-Style Floating Bottom Pill Nav Dock (Idle only) */
+      .bottom-dock {
+        position: absolute;
+        bottom: 18px;
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 5;
+        background: var(--glass-strong);
+        backdrop-filter: blur(18px) saturate(1.5);
+        border: 1px solid var(--edge-strong);
+        border-radius: 999px;
+        padding: 4px;
+        display: inline-flex;
+        gap: 4px;
+        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+      }
+
+      .dock-btn {
+        min-height: 44px;
+        padding-inline: 16px;
+        border-radius: 999px;
+        border: none;
+        background: transparent;
+        color: var(--text-muted);
+        font-family: inherit;
+        font-size: 0.875rem;
+        font-weight: 600;
+      }
+
+      .dock-btn.active {
+        background: var(--surface-hover);
+        color: var(--text);
+      }
+
+      /* ========================================================
+         STATE 2 & 3: ROUND-INSPIRED 40% / 60% SPATIAL SPLIT
+         ======================================================== */
+      .spatial-split {
+        flex: 1;
+        min-height: 0;
+        display: flex;
+        overflow: hidden;
+      }
+
+      /* Left 40% Quiet Chat Column */
+      .chat-col {
+        width: 42%;
+        min-width: 360px;
+        max-width: 560px;
+        display: flex;
+        flex-direction: column;
+        height: 100%;
+        background: var(--bg);
+      }
+
+      .round-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 12px 16px;
+        gap: 10px;
+        flex-shrink: 0;
+      }
+
+      .thread-picker {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        min-height: 44px;
+        padding-inline: 10px;
+        border: none;
+        border-radius: 999px;
+        background: transparent;
+        color: var(--text);
+        font-family: inherit;
+        font-size: 0.9375rem;
+        font-weight: 600;
+      }
+
+      .thread-picker:hover {
+        background: var(--surface);
+      }
+
+      .chat-scroll {
+        flex: 1;
+        overflow-y: auto;
+        padding: 8px 20px 20px;
+        display: flex;
+        flex-direction: column;
+        gap: 18px;
+      }
+
+      .user-bubble {
+        align-self: flex-end;
+        background: var(--surface);
+        border: 1px solid var(--edge);
+        border-radius: 20px 20px 6px 20px;
+        padding: 10px 14px;
+        font-size: 0.9375rem;
+        max-width: 88%;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+
+      .mini-plate {
+        display: inline-flex;
+        align-items: stretch;
+        flex-shrink: 0;
+        white-space: nowrap;
+        background: var(--plate-bg);
+        color: var(--plate-ink);
+        font-family: var(--font-mono);
+        font-size: 0.75rem;
+        font-weight: 700;
+        border-radius: 4px;
+        overflow: hidden;
+      }
+
+      .mini-plate span:first-child {
+        background: var(--plate-blue);
+        color: #ffffff;
+        font-family: var(--font-sans);
+        font-size: 0.625rem;
+        padding: 2px 4px;
+        display: flex;
+        align-items: center;
+      }
+
+      .mini-plate span:last-child {
+        padding: 1px 6px;
+      }
+
+      /* Round-Style Tool Provenance Pill with Overlapping Coloured Marks */
+      .tool-pill {
+        border: 1px solid var(--edge);
+        border-radius: 12px;
+        background: var(--surface);
+      }
+
+      .tool-pill summary {
+        list-style: none;
+        min-height: 44px;
+        padding: 0 12px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        font-size: 0.875rem;
+        font-weight: 500;
+        color: var(--text-muted);
+      }
+
+      .tool-pill summary::-webkit-details-marker {
+        display: none;
+      }
+
+      .tool-marks {
+        display: inline-flex;
+        align-items: center;
+        margin-right: 8px;
+      }
+
+      .t-mark {
+        width: 20px;
+        height: 20px;
+        border-radius: 6px;
+        font-size: 0.625rem;
+        font-weight: 700;
+        font-family: var(--font-mono);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        color: #fff;
+        margin-left: -4px;
+        border: 1.5px solid var(--surface);
+      }
+
+      .t-mark:first-child {
+        margin-left: 0;
+      }
+
+      .t-dvla {
+        background: #2563eb;
+      }
+
+      .t-mot {
+        background: #db2777;
+      }
+
+      .t-jev {
+        background: #059669;
+      }
+
+      .tool-body {
+        padding: 0 12px 12px;
+        font-family: var(--font-mono);
+        font-size: 0.75rem;
+        color: var(--text-muted);
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+      }
+
+      .ai-prose {
+        margin: 0;
+        font-size: 0.9375rem;
+        line-height: 1.6;
+        color: var(--text);
+      }
+
+      /* Round-Style Clean Hairline List (Unboxed!) */
+      .round-list {
+        display: flex;
+        flex-direction: column;
+      }
+
+      .round-row {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding-block: 12px;
+        border-top: 1px solid var(--edge);
+      }
+
+      .round-row:last-child {
+        border-bottom: 1px solid var(--edge);
+      }
+
+      .round-row.removed .row-name {
+        text-decoration: line-through;
+        color: var(--text-dim);
+      }
+
+      .row-thumb {
+        width: 46px;
+        height: 46px;
+        border-radius: 12px;
+        background: var(--surface);
+        border: 1px solid var(--edge);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        color: var(--text-muted);
+      }
+
+      .row-thumb.warn {
+        color: var(--warn);
+        background: var(--warn-bg);
+        border-color: transparent;
+      }
+
+      .row-thumb.danger {
+        color: var(--danger);
+        background: var(--danger-bg);
+        border-color: transparent;
+      }
+
+      .row-info {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+
+      .row-name {
+        font-size: 0.9375rem;
+        font-weight: 600;
+      }
+
+      .row-meta {
+        font-size: 0.8125rem;
+        color: var(--text-muted);
+      }
+
+      .row-pill {
+        min-height: 44px;
+        padding-inline: 14px;
+        border-radius: 999px;
+        border: 1px solid var(--edge);
+        background: var(--surface);
+        color: var(--text);
+        font-family: inherit;
+        font-size: 0.8125rem;
+        font-weight: 600;
+        flex-shrink: 0;
+      }
+
+      .row-pill:hover {
+        background: var(--surface-hover);
+      }
+
+      /* Round-Style Action Draft Card (Full-width high-contrast pill CTA) */
+      .draft-card {
+        background: var(--surface);
+        border: 1px solid var(--edge);
+        border-radius: 18px;
+        padding: 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+
+      .draft-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-size: 0.9375rem;
+        font-weight: 600;
+      }
+
+      .draft-inset {
+        background: var(--bg);
+        border: 1px solid var(--edge);
+        border-radius: 12px;
+        padding: 12px 14px;
+        font-size: 0.875rem;
+        line-height: 1.55;
+        color: var(--text-muted);
+      }
+
+      .cta-full-pill {
+        width: 100%;
+        min-height: 46px;
+        border-radius: 999px;
+        border: none;
+        background: var(--cta-bg);
+        color: var(--cta-ink);
+        font-family: inherit;
+        font-size: 0.9375rem;
+        font-weight: 600;
+        transition: background-color var(--dur) var(--ease), transform var(--dur) var(--ease);
+      }
+
+      .cta-full-pill:hover {
+        background: var(--cta-hover);
+      }
+
+      .followup-chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+
+      .f-chip {
+        min-height: 44px;
+        padding-inline: 14px;
+        border-radius: 999px;
+        border: 1px solid var(--edge);
+        background: transparent;
+        color: var(--text);
+        font-family: inherit;
+        font-size: 0.8125rem;
+        font-weight: 500;
+      }
+
+      .f-chip:hover {
+        background: var(--surface);
+      }
+
+      .chat-bottom {
+        padding: 10px 16px 14px;
+        flex-shrink: 0;
+      }
+
+      /* Right 60% Full-Height Rounded Inset 3D Car Showroom Stage */
+      .stage-shell {
+        flex: 1;
+        min-width: 0;
+        padding: 12px 12px 12px 0;
+        display: flex;
+      }
+
+      .stage-canvas {
+        flex: 1;
+        position: relative;
+        border-radius: 22px;
+        border: 1px solid var(--edge-strong);
+        background: var(--stage-bg);
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+      }
+
+      .stage-hero-zone {
+        flex: 1;
+        min-height: 280px;
+        position: relative;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+      }
+
+      .stage-car-wrap {
+        width: 84%;
+        max-width: 620px;
+        position: relative;
+        transition: transform 240ms var(--ease);
+      }
+
+      .stage-car-wrap img {
+        width: 100%;
+        height: auto;
+        aspect-ratio: 1185 / 620;
+        object-fit: contain;
+        display: block;
+      }
+
+      /* Floating Callout Pins on the 3D Showroom Stage */
+      .stage-pin {
+        position: absolute;
+        transform: translate(-50%, -50%);
+        min-height: 44px;
+        padding: 0 12px;
+        border-radius: 999px;
+        border: 1px solid var(--edge-strong);
+        background: var(--glass-strong);
+        backdrop-filter: blur(14px);
+        color: var(--text);
+        font-family: inherit;
+        font-size: 0.8125rem;
+        font-weight: 600;
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+      }
+
+      .pin-dot {
+        width: 9px;
+        height: 9px;
+        border-radius: 50%;
+      }
+
+      .pin-dot.warn {
+        background: var(--warn);
+      }
+
+      .pin-dot.danger {
+        background: var(--danger);
+      }
+
+      .pin-dot.ok {
+        background: var(--accent);
+      }
+
+      /* Docked Detail Tray Directly Below the 3D Car (Zero Overlap!) */
+      .inspector-sheet {
+        flex-shrink: 0;
+        background: var(--glass-strong);
+        backdrop-filter: blur(20px) saturate(1.4);
+        border-top: 1px solid var(--edge-strong);
+        padding: 18px 22px 20px;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+        z-index: 10;
+      }
+
+      .sheet-top {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+
+      .sheet-title-group {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+
+      .sheet-title {
+        font-size: 1.1875rem;
+        font-weight: 600;
+        letter-spacing: -0.02em;
+        margin: 0;
+      }
+
+      .sheet-sub {
+        font-size: 0.8125rem;
+        color: var(--text-muted);
+        margin: 0;
+      }
+
+      .sheet-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 12px;
+      }
+
+      .sheet-block {
+        background: var(--bg);
+        border: 1px solid var(--edge);
+        border-radius: 12px;
+        padding: 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+        font-size: 0.8125rem;
+        line-height: 1.45;
+      }
+
+      /* Inline Verdict Widget inside Chat */
+      .verdict-widget {
+        background: var(--surface);
+        border: 1px solid var(--edge);
+        border-radius: 14px;
+        padding: 12px 14px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+
+      .verdict-stats {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 8px;
+      }
+
+      .v-stat {
+        background: var(--bg);
+        border: 1px solid var(--edge);
+        border-radius: 10px;
+        padding: 8px 10px;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+
+      .v-k {
+        font-size: 0.75rem;
+        color: var(--text-muted);
+      }
+
+      .v-v {
+        font-size: 0.9375rem;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .stage-zoom {
+        position: absolute;
+        right: 16px;
+        bottom: 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        z-index: 6;
+      }
+
+      .stage-top-badge {
+        position: absolute;
+        top: 16px;
+        right: 16px;
+        background: var(--glass-strong);
+        backdrop-filter: blur(14px);
+        border: 1px solid var(--edge-strong);
+        border-radius: 999px;
+        padding: 8px 14px;
+        font-size: 0.8125rem;
+        font-weight: 600;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        z-index: 6;
+      }
+
+      .hidden {
+        display: none !important;
+      }
+
+      @media (max-width: 1120px) {
+        .collage-layer {
+          display: none;
+        }
+      }
+
+      @media (max-width: 880px) {
+        .sidebar {
+          display: none;
+        }
+        .chat-col {
+          width: 100%;
+          min-width: 0;
+          max-width: 100%;
+        }
+        .stage-shell {
+          display: none;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+          transition: none !important;
+          animation: none !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="app-shell">
+      <!-- Gemini-Style Collapsible Left Rail (visible on Idle, hides during Round 40/60 active split) -->
+      <aside class="sidebar" id="sidebar" aria-label="Kerbside navigation">
+        <div class="sidebar-top">
+          <a class="brand" href="#idle" onclick="setState('idle'); return false;">
+            <span class="brand-mark" aria-hidden="true"></span>
+            <span>Kerbside</span>
+          </a>
+          <button class="circle-btn" type="button" onclick="toggleTheme()" aria-label="Toggle dark or light theme">
+            <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" /></svg>
+          </button>
+        </div>
+
+        <button class="nav-btn primary" type="button" onclick="setState('idle')">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+          <span>New check</span>
+        </button>
+
+        <button class="nav-btn" type="button" onclick="setState('multi')">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76Z" /></svg>
+          <span>Quote audits</span>
+        </button>
+
+        <button class="nav-btn" type="button" onclick="setState('pcp')">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10h18M7 15h1m4 0h5M5 6h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Z" /></svg>
+          <span>New-car PCP</span>
+        </button>
+
+        <button class="nav-btn" type="button" onclick="setState('multi')">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z" /></svg>
+          <span>CRA 2015 rights</span>
+        </button>
+
+        <div class="sidebar-group">Recent checks</div>
+        <div class="recent-list">
+          <button class="recent-item" type="button" onclick="setState('multi')">
+            <span class="mini-plate"><span>UK</span><span>YP17 KRB</span></span>
+            <span>2017 Fiesta MOT &amp; £840 quote</span>
+          </button>
+          <button class="recent-item" type="button" onclick="setState('pcp')">
+            <span>2026 VW Golf Style 48m PCP</span>
+          </button>
+          <button class="recent-item" type="button" onclick="setState('multi')">
+            <span class="mini-plate"><span>UK</span><span>LD21 VWG</span></span>
+            <span>2021 VW Golf ULEZ check</span>
+          </button>
+        </div>
+
+        <div class="sidebar-foot">
+          <div class="location-row">
+            <span class="loc-dot" aria-hidden="true"></span>
+            <span>Sheffield, UK (local rates &amp; CAZ)</span>
+          </div>
+          <div class="profile-row">
+            <div class="profile-left">
+              <span class="avatar" aria-hidden="true">SO</span>
+              <div>
+                <div class="profile-name">Sunkanmi Olawuwo</div>
+                <div class="profile-tier">Pro</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Main Stage -->
+      <main class="main-area">
+        <!-- STATE 1: GEMINI-INSPIRED COLLAGE IDLE HOME -->
+        <section id="view-idle" class="idle-stage" aria-label="Start a Kerbside check">
+          <!-- Floating Automotive Collage Cards -->
+          <div class="collage-layer" aria-hidden="true">
+            <div class="float-card fc-car">
+              <img src="assets/hero-car-cutout.webp" width="1185" height="620" alt="" />
+            </div>
+
+            <div class="float-card fc-quote">
+              <div class="fc-kicker">QUOTE DIFF · JEV</div>
+              <div class="fc-big">Save £342.00</div>
+              <div class="fc-sub">£285 flush not on March 2025 MOT</div>
+            </div>
+
+            <div class="float-card fc-shield">
+              <img src="../../assets/buyer-shield-3d.jpg" width="640" height="360" alt="" />
+            </div>
+
+            <div class="float-card fc-mot">
+              <div class="fc-kicker">ODOMETER VERIFIED</div>
+              <div class="fc-big">54,120 mi</div>
+              <div class="fc-sub">0 rollbacks across 5 DVSA tests</div>
+            </div>
+          </div>
+
+          <div class="idle-center">
+            <h1 class="idle-title">What car are we checking today?</h1>
+
+            <form class="pill-composer" onsubmit="event.preventDefault(); setState('multi');">
+              <div class="plate-chip">
+                <span class="plate-chip-band" aria-hidden="true">UK</span>
+                <input
+                  id="regInput"
+                  type="text"
+                  maxlength="8"
+                  aria-label="UK vehicle registration plate"
+                  placeholder="YP17 KRB"
+                />
+              </div>
+
+              <input
+                class="pill-input"
+                type="text"
+                aria-label="Ask Kerbside"
+                placeholder="Ask Kerbside or drop a garage quote…"
+              />
+
+              <button class="pill-send" type="submit" aria-label="Send">
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7" /></svg>
+              </button>
+            </form>
+
+            <div class="quick-pills">
+              <button class="quick-pill" type="button" onclick="setState('multi')">
+                <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76Z" /></svg>
+                <span>YP17 KRB MOT &amp; £840 quote</span>
+              </button>
+              <button class="quick-pill" type="button" onclick="setState('pcp')">
+                <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10h18M7 15h1m4 0h5M5 6h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Z" /></svg>
+                <span>2026 Golf PCP deal</span>
+              </button>
+              <button class="quick-pill" type="button" onclick="setState('multi')">
+                <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z" /></svg>
+                <span>30-day CRA 2015 rights</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Round-Style Floating Bottom Pill Dock -->
+          <nav class="bottom-dock" aria-label="Primary modes">
+            <button class="dock-btn active" type="button" onclick="setState('idle')">Ask</button>
+            <button class="dock-btn" type="button" onclick="setState('multi')">Garage</button>
+            <button class="dock-btn" type="button" onclick="setState('multi')">Quotes</button>
+            <button class="dock-btn" type="button" onclick="setState('pcp')">PCP</button>
+            <button class="dock-btn" type="button" onclick="setState('multi')">Rights</button>
+          </nav>
+        </section>
+
+        <!-- STATE 2 & 3: ROUND-INSPIRED 40% / 60% SPATIAL SPLIT -->
+        <section id="view-split" class="spatial-split hidden" aria-label="Active Kerbside spatial workspace">
+          <!-- Left 40% Chat Column -->
+          <div class="chat-col">
+            <header class="round-header">
+              <div style="display: flex; align-items: center; gap: 6px">
+                <button class="circle-btn" type="button" onclick="setState('idle')" aria-label="Back to home">
+                  <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>
+                </button>
+                <button class="thread-picker" type="button" onclick="setState('idle')">
+                  <span id="splitTitle">YP17 KRB · 2017 Fiesta</span>
+                  <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+                </button>
+              </div>
+              <div style="display: flex; gap: 6px">
+                <button class="circle-btn" type="button" onclick="toggleTheme()" aria-label="Toggle theme">
+                  <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2" /></svg>
+                </button>
+                <button class="circle-btn" type="button" onclick="setState('idle')" aria-label="New check">
+                  <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+                </button>
+              </div>
+            </header>
+
+            <div class="chat-scroll" id="chatBody">
+              <!-- Multi-Turn Used Car + Quote + CRA Content -->
+              <div id="content-multi" style="display: flex; flex-direction: column; gap: 16px">
+                <div class="user-bubble">
+                  <span class="mini-plate"><span>UK</span><span>YP17 KRB</span></span>
+                  <span>Check MOT history and audit this £840 garage quote.</span>
+                </div>
+
+                <details class="tool-pill">
+                  <summary>
+                    <span style="display: inline-flex; align-items: center">
+                      <span class="tool-marks" aria-hidden="true">
+                        <span class="t-mark t-dvla">D</span>
+                        <span class="t-mark t-mot">M</span>
+                        <span class="t-mark t-jev">J</span>
+                      </span>
+                      <span>Used 3 tools</span>
+                    </span>
+                    <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
+                  </summary>
+                  <div class="tool-body">
+                    <span>✓ DVLA VES: Euro 6 Petrol, Tax valid, ULEZ free (140ms)</span>
+                    <span>✓ DVSA MOT: 5 tests (18k to 54,120 mi), 0 rollbacks (280ms)</span>
+                    <span>✓ JEV Quote: £700 + 20% VAT (£140) = £840 (4ms)</span>
+                  </div>
+                </details>
+
+                <div class="verdict-widget">
+                  <div class="verdict-stats">
+                    <div class="v-stat">
+                      <span class="v-k">ULEZ &amp; Tax</span>
+                      <span class="v-v" style="color: var(--accent)">Clear</span>
+                    </div>
+                    <div class="v-stat">
+                      <span class="v-k">Odometer</span>
+                      <span class="v-v">54,120 mi</span>
+                    </div>
+                    <div class="v-stat">
+                      <span class="v-k">Revised Quote</span>
+                      <span class="v-v" id="proseTotal" style="color: var(--accent)">£498.00</span>
+                    </div>
+                  </div>
+                  <p class="ai-prose">
+                    History is clean with zero rollbacks. Remove the £285 brake fluid and coolant flush (not listed on the March 2025 MOT) to save £342.00 including 20% VAT.
+                  </p>
+                </div>
+
+                <!-- Round-Style Unboxed Hairline List (Click any row to open floating 3D Inspector Sheet!) -->
+                <div class="round-list">
+                  <div class="round-row" data-price="220">
+                    <div class="row-thumb warn">
+                      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="3" /></svg>
+                    </div>
+                    <div class="row-info" onclick="openSheet('brakes')" style="cursor: pointer">
+                      <span class="row-name">Front brake discs &amp; pads</span>
+                      <span class="row-meta">£220 ex-VAT · Matches Mar 2025 MOT advisory</span>
+                    </div>
+                    <button class="row-pill" type="button" onclick="toggleQuoteRow(this)">Keep</button>
+                  </div>
+
+                  <div class="round-row" data-price="195">
+                    <div class="row-thumb danger">
+                      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 9v4M12 17h.01M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z" /></svg>
+                    </div>
+                    <div class="row-info" onclick="openSheet('suspension')" style="cursor: pointer">
+                      <span class="row-name">Nearside front suspension bush</span>
+                      <span class="row-meta">£195 ex-VAT · Recurring 2024 &amp; 2025 MOT</span>
+                    </div>
+                    <button class="row-pill" type="button" onclick="toggleQuoteRow(this)">Keep</button>
+                  </div>
+
+                  <div class="round-row removed" data-price="285">
+                    <div class="row-thumb">
+                      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z" /></svg>
+                    </div>
+                    <div class="row-info" onclick="openSheet('flush')" style="cursor: pointer">
+                      <span class="row-name">Brake fluid &amp; coolant flush</span>
+                      <span class="row-meta">£285 ex-VAT · Not on MOT (saves £342 inc. VAT)</span>
+                    </div>
+                    <button class="row-pill" type="button" onclick="toggleQuoteRow(this)">Removed</button>
+                  </div>
+                </div>
+
+                <!-- Round-Style Action Draft Card -->
+                <article class="draft-card">
+                  <div class="draft-head">
+                    <span>To Sheffield Motors (CRA 2015 s.22)</span>
+                    <span style="font-size: 0.75rem; color: var(--accent); font-family: var(--font-mono)">Day 18 of 30</span>
+                  </div>
+                  <div class="draft-inset" contenteditable="true" aria-label="Editable dealer message">
+                    Hello, I bought YP17 KRB from your dealership 18 days ago on PCP finance. The nearside front suspension bush was flagged on both the 2024 and 2025 MOT certificates and requires £195 in remedial work. Under the Consumer Rights Act 2015, please confirm within 7 days that you will cover this repair, otherwise I will exercise my 30-day short-term right to reject.
+                  </div>
+                  <button class="cta-full-pill" id="approveBtn" type="button" onclick="this.textContent='Copied to clipboard'">
+                    Approve and copy letter
+                  </button>
+                </article>
+
+                <div class="followup-chips">
+                  <button class="f-chip" type="button" onclick="openSheet('suspension')">Inspect suspension on 3D car</button>
+                  <button class="f-chip" type="button" onclick="setState('pcp')">Compare new-car PCP deal</button>
+                </div>
+              </div>
+
+              <!-- New-Car PCP Content -->
+              <div id="content-pcp" class="hidden" style="display: flex; flex-direction: column; gap: 16px">
+                <div class="user-bubble">
+                  <span>Audit this 48-month PCP quote for a new 2026 VW Golf Style.</span>
+                </div>
+
+                <details class="tool-pill">
+                  <summary>
+                    <span style="display: inline-flex; align-items: center">
+                      <span class="tool-marks" aria-hidden="true">
+                        <span class="t-mark t-jev">J</span>
+                        <span class="t-mark t-dvla">R</span>
+                      </span>
+                      <span>Used 2 tools</span>
+                    </span>
+                    <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
+                  </summary>
+                  <div class="tool-body">
+                    <span>✓ JEV Finance: £4,000 + 48×£389 + £14,200 GMFV = £36,872</span>
+                    <span>✓ UK RAG Benchmark: Standalone 3yr GAP = £110 to £145</span>
+                  </div>
+                </details>
+
+                <p class="ai-prose">
+                  Your true total payable is <strong>£36,872</strong> at 9.9% APR. Two optional dealer add-ons total <strong>£898</strong> and should be removed before signing.
+                </p>
+
+                <div class="round-list">
+                  <div class="round-row">
+                    <div class="row-thumb warn">
+                      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z" /></svg>
+                    </div>
+                    <div class="row-info">
+                      <span class="row-name">Dealer Paint Protection</span>
+                      <span class="row-meta">£499 bundled · Optional dealer upsell</span>
+                    </div>
+                    <button class="row-pill" type="button" onclick="openSheet('pcp')">Ask</button>
+                  </div>
+                  <div class="round-row">
+                    <div class="row-thumb danger">
+                      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 9v4M12 17h.01M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z" /></svg>
+                    </div>
+                    <div class="row-info">
+                      <span class="row-name">Dealer GAP Insurance</span>
+                      <span class="row-meta">£399 bundled · 3x standalone UK price (£125)</span>
+                    </div>
+                    <button class="row-pill" type="button" onclick="openSheet('pcp')">Ask</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Round-Style Sleek Full-Pill Bottom Follow-up Composer -->
+            <div class="chat-bottom">
+              <form class="pill-composer" style="box-shadow: none" onsubmit="event.preventDefault();">
+                <input class="pill-input" style="padding-left: 10px" type="text" aria-label="Ask a follow-up" placeholder="Ask a follow-up" />
+                <button class="circle-btn" style="border: none; background: transparent" type="button" aria-label="Attach quote" onclick="setState('pcp')">
+                  <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48" /></svg>
+                </button>
+                <button class="pill-send" type="submit" aria-label="Send follow-up">
+                  <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7" /></svg>
+                </button>
+              </form>
+            </div>
+          </div>
+
+          <!-- Right 60% Full-Height Rounded Inset 3D Car Showroom Stage -->
+          <div class="stage-shell">
+            <div class="stage-canvas">
+              <!-- Top Zone: Unobstructed 3D Car Cutaway -->
+              <div class="stage-hero-zone">
+                <div class="stage-top-badge">
+                  <span class="loc-dot" aria-hidden="true"></span>
+                  <span>ULEZ Compliant · 0 Rollbacks</span>
+                </div>
+
+                <div class="stage-car-wrap" id="stageCarWrap">
+                  <img
+                    src="assets/hero-car-cutout.webp"
+                    width="1185"
+                    height="620"
+                    alt="Three-dimensional silver hatchback X-Ray showroom view"
+                  />
+                  <button class="stage-pin" style="left: 34%; top: 72%" type="button" onclick="openSheet('brakes')">
+                    <span class="pin-dot warn"></span>
+                    <span>Front brakes (£220)</span>
+                  </button>
+                  <button class="stage-pin" style="left: 44%; top: 53%" type="button" onclick="openSheet('suspension')">
+                    <span class="pin-dot danger"></span>
+                    <span>Suspension bush</span>
+                  </button>
+                  <button class="stage-pin" style="left: 74%; top: 64%" type="button" onclick="openSheet('rear')">
+                    <span class="pin-dot ok"></span>
+                    <span>Rear axle clean</span>
+                  </button>
+                </div>
+
+                <div class="stage-zoom">
+                  <button class="circle-btn" type="button" aria-label="Zoom in 3D view">+</button>
+                  <button class="circle-btn" type="button" aria-label="Zoom out 3D view">−</button>
+                </div>
+              </div>
+
+              <!-- Bottom Zone: Docked Detail Tray Directly Below 3D Car (Zero Overlap) -->
+              <aside class="inspector-sheet" id="inspectorSheet" aria-label="Selected vehicle finding">
+                <div class="sheet-top">
+                  <div class="sheet-title-group">
+                    <h2 class="sheet-title" id="sheetTitle">Nearside front suspension bush</h2>
+                    <p class="sheet-sub" id="sheetSub">Recurring across 2024 &amp; 2025 MOT tests</p>
+                  </div>
+                  <div style="display: flex; align-items: center; gap: 8px">
+                    <button class="cta-full-pill" style="width: auto; padding-inline: 18px" type="button" onclick="closeSheet()">
+                      Ask Kerbside
+                    </button>
+                    <button class="circle-btn" type="button" onclick="closeSheet()" aria-label="Collapse detail tray">
+                      <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
+                    </button>
+                  </div>
+                </div>
+
+                <div class="sheet-grid">
+                  <div class="sheet-block">
+                    <strong>Official MOT text</strong>
+                    <span id="sheetText" style="color: var(--text-muted)">
+                      "Nearside front suspension arm pin or bush worn but not resulting in excessive movement."
+                    </span>
+                  </div>
+
+                  <div class="sheet-block">
+                    <strong>UK Garage Benchmark</strong>
+                    <span id="sheetCost" style="color: var(--text-muted)">
+                      £170 to £220 inc. 1.2h labour. Your quote (£195 ex-VAT) is fair and eligible under CRA 2015 s.22.
+                    </span>
+                  </div>
+
+                  <div class="sheet-block">
+                    <strong>Odometer (JEV Verified)</strong>
+                    <svg viewBox="0 0 240 54" style="width: 100%; height: 54px">
+                      <polyline fill="none" stroke="var(--accent)" stroke-width="2.5" points="10,42 66,34 122,26 178,18 228,10" />
+                      <circle cx="10" cy="42" r="3" fill="var(--accent)" />
+                      <circle cx="122" cy="26" r="3" fill="var(--accent)" />
+                      <circle cx="228" cy="10" r="3.5" fill="var(--warn)" />
+                      <text x="6" y="52" font-size="9" fill="var(--text-muted)">2021 (18k)</text>
+                      <text x="178" y="52" font-size="9" fill="var(--text-muted)">2025 (54k)</text>
+                    </svg>
+                  </div>
+                </div>
+              </aside>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <script>
+      function setState(state) {
+        const isIdle = state === "idle";
+        document.getElementById("view-idle").classList.toggle("hidden", !isIdle);
+        document.getElementById("view-split").classList.toggle("hidden", isIdle);
+        document.getElementById("sidebar").classList.toggle("collapsed", !isIdle);
+
+        if (!isIdle) {
+          const isPcp = state === "pcp";
+          document.getElementById("content-multi").classList.toggle("hidden", isPcp);
+          document.getElementById("content-pcp").classList.toggle("hidden", !isPcp);
+          document.getElementById("splitTitle").textContent = isPcp
+            ? "2026 VW Golf Style (PCP)"
+            : "YP17 KRB · 2017 Fiesta";
+        }
+      }
+
+      function toggleTheme() {
+        const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+        document.documentElement.setAttribute("data-theme", next);
+      }
+
+      function openSheet(topic) {
+        const sheet = document.getElementById("inspectorSheet");
+        sheet.classList.remove("hidden");
+        document.getElementById("stageCarWrap").classList.add("shifted");
+
+        const title = document.getElementById("sheetTitle");
+        const sub = document.getElementById("sheetSub");
+        const text = document.getElementById("sheetText");
+        const cost = document.getElementById("sheetCost");
+
+        if (topic === "brakes") {
+          title.textContent = "Front brake discs & pads";
+          sub.textContent = "Advisory on 14 Mar 2025 MOT";
+          text.textContent = "Nearside and offside front brake disc worn, pitted or scored, but not seriously weakened.";
+          cost.textContent = "£180 to £240 typical UK independent garage range. Your quoted £220 ex-VAT is fair.";
+        } else if (topic === "flush") {
+          title.textContent = "Brake fluid & coolant flush";
+          sub.textContent = "Not listed on any DVSA MOT record";
+          text.textContent = "No fluid leak, contamination, or brake-efficiency advisory exists on this vehicle's MOT history.";
+          cost.textContent = "Removing this £285 ex-VAT upsell saves £342.00 including 20% VAT.";
+        } else if (topic === "rear") {
+          title.textContent = "Rear brakes, tyres & exhaust";
+          sub.textContent = "Clean across last 3 MOT tests";
+          text.textContent = "Zero rear-axle defects or advisories recorded between 2023 and 2025.";
+          cost.textContent = "No immediate spend expected.";
+        } else if (topic === "pcp") {
+          title.textContent = "Dealer PCP Add-On Audit";
+          sub.textContent = "£898 in optional extras flagged";
+          text.textContent = "Paint Protection (£499) and Dealer GAP Insurance (£399) are optional and significantly above UK standalone prices.";
+          cost.textContent = "Removing both saves £898 upfront (or ~£22/month over 48 months at 9.9% APR).";
+        } else {
+          title.textContent = "Nearside front suspension bush";
+          sub.textContent = "Recurring across 2024 & 2025 MOT tests";
+          text.textContent = "Nearside front suspension arm pin or bush worn but not resulting in excessive movement.";
+          cost.textContent = "£170 to £220 fair UK range. Eligible for dealer coverage under CRA 2015 s.22.";
+        }
+      }
+
+      function closeSheet() {
+        document.getElementById("inspectorSheet").classList.add("hidden");
+        document.getElementById("stageCarWrap").classList.remove("shifted");
+      }
+
+      function toggleQuoteRow(btn) {
+        const row = btn.closest(".round-row");
+        const removed = row.classList.toggle("removed");
+        btn.textContent = removed ? "Removed" : "Keep";
+        let sum = 0;
+        document.querySelectorAll(".round-row[data-price]").forEach((r) => {
+          if (!r.classList.contains("removed")) sum += Number(r.dataset.price);
+        });
+        document.getElementById("proseTotal").textContent = "£" + (sum * 1.2).toFixed(2);
+      }
+
+      document.getElementById("regInput").addEventListener("input", (e) => {
+        let v = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "");
+        if (v.length > 4) v = v.slice(0, 4) + " " + v.slice(4, 7);
+        e.target.value = v;
+      });
+
+      const params = new URLSearchParams(window.location.search);
+      if (params.get("theme") === "light") toggleTheme();
+      if (["idle", "multi", "pcp"].includes(params.get("state"))) setState(params.get("state"));
+    </script>
+  </body>
+</html>
