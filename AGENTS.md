@@ -14,6 +14,8 @@ Stack:
 Read before building:
 * `docs/PRODUCT_BLUEPRINT.md`: market research, product scope, 3D visual direction, and UK data strategy.
 * `docs/PHASE1_BUILD_PLAN.md`: course-aligned milestones, database schema, MCP contracts, multi-agent roster, and UI screens.
+* `docs/UNVIBE.md`: mandatory UI design house rules (no middots, no eyebrows, no thick borders, non-banned fonts, calculated WCAG AA contrast).
+* `docs/design-review/DESIGN_DIRECTION.md`: locked visual rules accumulated through `/product-design-review`.
 
 ## Core Rules
 
