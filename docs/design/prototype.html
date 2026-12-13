@@ -1,0 +1,1110 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Kerbside Prototype | UK Car Buyer &amp; Owner Advocate</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --bg-canvas: #faf8f5;
+        --bg-surface: #ffffff;
+        --bg-subtle: #f3efe9;
+        --bg-hover: #ece6dd;
+        --border-subtle: #e7e1d8;
+        --border-strong: #d4cbc0;
+        --ink-primary: #1c1917;
+        --ink-secondary: #57534e;
+        --ink-muted: #78716c;
+        --plate-yellow: #f5b800;
+        --plate-yellow-soft: #fef7d6;
+        --plate-blue: #1d4ed8;
+        --plate-ink: #111827;
+        --status-verified: #15803d;
+        --status-verified-bg: #dcfce7;
+        --status-advisory: #b45309;
+        --status-advisory-bg: #fef3c7;
+        --status-risk: #b91c1c;
+        --status-risk-bg: #fee2e2;
+        --font-display: "Instrument Serif", Georgia, serif;
+        --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+        --font-mono: "JetBrains Mono", ui-monospace, monospace;
+        --radius-sm: 8px;
+        --radius-md: 14px;
+        --radius-lg: 20px;
+        --shadow-card: 0 2px 12px rgba(28, 25, 23, 0.05), 0 1px 2px rgba(28, 25, 23, 0.04);
+        --shadow-composer: 0 12px 32px rgba(28, 25, 23, 0.08), 0 2px 6px rgba(28, 25, 23, 0.04);
+        --ease: cubic-bezier(0.22, 1, 0.36, 1);
+      }
+
+      [data-theme="dark"] {
+        --bg-canvas: #161514;
+        --bg-surface: #1f1d1b;
+        --bg-subtle: #282522;
+        --bg-hover: #312d29;
+        --border-subtle: #332f2b;
+        --border-strong: #46403a;
+        --ink-primary: #f5f2ed;
+        --ink-secondary: #bdb5ab;
+        --ink-muted: #8c847a;
+        --plate-yellow-soft: rgba(245, 184, 0, 0.14);
+        --status-verified: #4ade80;
+        --status-verified-bg: rgba(74, 222, 128, 0.14);
+        --status-advisory: #fbbf24;
+        --status-advisory-bg: rgba(251, 191, 36, 0.14);
+        --status-risk: #f87171;
+        --status-risk-bg: rgba(248, 113, 113, 0.14);
+        --shadow-card: 0 4px 20px rgba(0, 0, 0, 0.3);
+        --shadow-composer: 0 16px 40px rgba(0, 0, 0, 0.45);
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        font-family: var(--font-sans);
+        background: var(--bg-canvas);
+        color: var(--ink-primary);
+        min-height: 100vh;
+        display: flex;
+        transition: background 220ms ease, color 220ms ease;
+      }
+
+      /* Sidebar */
+      .sidebar {
+        width: 248px;
+        flex-shrink: 0;
+        border-right: 1px solid var(--border-subtle);
+        background: var(--bg-canvas);
+        padding: 18px 14px;
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+      }
+
+      .brand {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 4px 6px;
+      }
+
+      .brand-name {
+        font-family: var(--font-display);
+        font-size: 26px;
+        letter-spacing: -0.01em;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        cursor: pointer;
+      }
+
+      .brand-dot {
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        background: var(--plate-yellow);
+        box-shadow: 0 0 0 3px var(--plate-yellow-soft);
+      }
+
+      .btn-new {
+        width: 100%;
+        border: 1px solid var(--border-subtle);
+        background: var(--bg-surface);
+        color: var(--ink-primary);
+        border-radius: var(--radius-md);
+        padding: 10px 12px;
+        font-family: inherit;
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        box-shadow: var(--shadow-card);
+        transition: transform 150ms var(--ease), border-color 150ms ease;
+      }
+
+      .btn-new:hover {
+        border-color: var(--border-strong);
+        transform: translateY(-1px);
+      }
+
+      .sidebar-label {
+        font-size: 11px;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: var(--ink-muted);
+        padding: 0 8px;
+      }
+
+      .case-list {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        flex: 1;
+      }
+
+      .case-item {
+        border: 1px solid transparent;
+        background: transparent;
+        color: var(--ink-primary);
+        text-align: left;
+        padding: 9px 10px;
+        border-radius: 12px;
+        cursor: pointer;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        font-family: inherit;
+        transition: background 150ms ease, border-color 150ms ease;
+      }
+
+      .case-item:hover,
+      .case-item.active {
+        background: var(--bg-surface);
+        border-color: var(--border-subtle);
+        box-shadow: var(--shadow-card);
+      }
+
+      .mini-plate {
+        display: inline-flex;
+        align-items: center;
+        background: var(--plate-yellow);
+        color: var(--plate-ink);
+        font-family: var(--font-mono);
+        font-size: 11px;
+        font-weight: 700;
+        border-radius: 4px;
+        overflow: hidden;
+        width: fit-content;
+        letter-spacing: 0.05em;
+      }
+
+      .mini-plate span:first-child {
+        background: var(--plate-blue);
+        color: #fff;
+        font-size: 8px;
+        padding: 2px 3px;
+      }
+
+      .mini-plate span:last-child {
+        padding: 1px 6px;
+      }
+
+      .case-sub {
+        font-size: 12px;
+        color: var(--ink-secondary);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .theme-toggle {
+        border: 1px solid var(--border-subtle);
+        background: var(--bg-subtle);
+        color: var(--ink-secondary);
+        border-radius: 10px;
+        padding: 8px 10px;
+        font-size: 12px;
+        font-weight: 600;
+        cursor: pointer;
+        font-family: inherit;
+      }
+
+      /* Main area */
+      .main {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+        height: 100vh;
+        overflow: hidden;
+      }
+
+      /* Home State */
+      .home-view {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 28px 24px 48px;
+        max-width: 780px;
+        width: 100%;
+        margin: 0 auto;
+        gap: 22px;
+      }
+
+      .hero-visual {
+        width: 100%;
+        max-width: 540px;
+        border-radius: var(--radius-lg);
+        overflow: hidden;
+        border: 1px solid var(--border-subtle);
+        box-shadow: var(--shadow-composer);
+        position: relative;
+        aspect-ratio: 16 / 9;
+        background: var(--bg-subtle);
+      }
+
+      .hero-visual img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+      }
+
+      .hero-badge {
+        position: absolute;
+        top: 12px;
+        left: 12px;
+        background: rgba(255, 255, 255, 0.88);
+        color: #1c1917;
+        backdrop-filter: blur(8px);
+        padding: 5px 10px;
+        border-radius: 999px;
+        font-size: 11px;
+        font-weight: 600;
+        border: 1px solid rgba(28, 25, 23, 0.08);
+      }
+
+      .home-title {
+        font-family: var(--font-display);
+        font-size: clamp(32px, 4vw, 44px);
+        line-height: 1.1;
+        text-align: center;
+        margin: 0;
+        font-weight: 400;
+      }
+
+      .home-subtitle {
+        margin: -10px 0 0;
+        color: var(--ink-secondary);
+        font-size: 15px;
+        text-align: center;
+      }
+
+      /* Plate-first composer */
+      .composer {
+        width: 100%;
+        background: var(--bg-surface);
+        border: 1px solid var(--border-subtle);
+        border-radius: var(--radius-lg);
+        padding: 12px 14px;
+        box-shadow: var(--shadow-composer);
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+
+      .composer-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+
+      .uk-plate-input {
+        display: inline-flex;
+        align-items: stretch;
+        border-radius: 8px;
+        overflow: hidden;
+        border: 1.5px solid #d49e00;
+        background: var(--plate-yellow);
+        box-shadow: 0 2px 6px rgba(245, 184, 0, 0.25);
+      }
+
+      .uk-plate-band {
+        background: var(--plate-blue);
+        color: #ffffff;
+        font-size: 9px;
+        font-weight: 700;
+        padding: 0 6px;
+        display: flex;
+        align-items: center;
+        letter-spacing: 0.04em;
+      }
+
+      .uk-plate-input input {
+        width: 112px;
+        border: none;
+        background: transparent;
+        color: var(--plate-ink);
+        font-family: var(--font-mono);
+        font-weight: 700;
+        font-size: 14px;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        padding: 8px 10px;
+        outline: none;
+      }
+
+      .uk-plate-input input::placeholder {
+        color: rgba(17, 24, 39, 0.45);
+      }
+
+      .chat-input {
+        flex: 1;
+        min-width: 180px;
+        border: none;
+        background: transparent;
+        color: var(--ink-primary);
+        font-family: inherit;
+        font-size: 15px;
+        outline: none;
+        padding: 6px 4px;
+      }
+
+      .btn-send {
+        background: var(--ink-primary);
+        color: var(--bg-surface);
+        border: none;
+        border-radius: 11px;
+        padding: 9px 16px;
+        font-family: inherit;
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: opacity 150ms ease, transform 150ms var(--ease);
+      }
+
+      .btn-send:hover {
+        opacity: 0.9;
+        transform: translateY(-1px);
+      }
+
+      .quick-chips {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+        justify-content: center;
+      }
+
+      .chip {
+        border: 1px solid var(--border-subtle);
+        background: var(--bg-surface);
+        color: var(--ink-secondary);
+        border-radius: 999px;
+        padding: 8px 14px;
+        font-size: 12.5px;
+        font-weight: 500;
+        cursor: pointer;
+        font-family: inherit;
+        transition: all 150ms ease;
+      }
+
+      .chip:hover {
+        border-color: var(--plate-yellow);
+        color: var(--ink-primary);
+        background: var(--plate-yellow-soft);
+      }
+
+      /* Split Workspace State */
+      .workspace {
+        display: none;
+        flex: 1;
+        min-height: 0;
+        grid-template-columns: minmax(340px, 46%) minmax(400px, 54%);
+      }
+
+      .workspace.active {
+        display: grid;
+      }
+
+      .chat-col {
+        display: flex;
+        flex-direction: column;
+        border-right: 1px solid var(--border-subtle);
+        min-height: 0;
+      }
+
+      .chat-stream {
+        flex: 1;
+        overflow-y: auto;
+        padding: 22px 24px;
+        display: flex;
+        flex-direction: column;
+        gap: 18px;
+      }
+
+      .msg-user {
+        align-self: flex-end;
+        background: var(--bg-subtle);
+        border: 1px solid var(--border-subtle);
+        border-radius: 16px 16px 4px 16px;
+        padding: 10px 14px;
+        max-width: 85%;
+        font-size: 14px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .msg-ai {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        font-size: 14.5px;
+        line-height: 1.6;
+      }
+
+      .telemetry-rail {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+
+      .pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        font-size: 11.5px;
+        font-weight: 600;
+        padding: 4px 9px;
+        border-radius: 999px;
+        border: 1px solid transparent;
+        cursor: pointer;
+        font-family: inherit;
+      }
+
+      .pill.verified {
+        background: var(--status-verified-bg);
+        color: var(--status-verified);
+      }
+
+      .pill.advisory {
+        background: var(--status-advisory-bg);
+        color: var(--status-advisory);
+      }
+
+      .pill.risk {
+        background: var(--status-risk-bg);
+        color: var(--status-risk);
+      }
+
+      .jev-drawer {
+        display: none;
+        background: var(--bg-subtle);
+        border: 1px solid var(--border-subtle);
+        border-radius: 10px;
+        padding: 10px 12px;
+        font-family: var(--font-mono);
+        font-size: 11.5px;
+        color: var(--ink-secondary);
+      }
+
+      .jev-drawer.open {
+        display: block;
+      }
+
+      /* HITL Approval Card */
+      .hitl-card {
+        background: var(--bg-surface);
+        border: 1px solid var(--border-subtle);
+        border-left: 4px solid var(--plate-yellow);
+        border-radius: var(--radius-md);
+        padding: 14px 16px;
+        box-shadow: var(--shadow-card);
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+
+      .hitl-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        font-size: 12px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: var(--status-advisory);
+      }
+
+      .hitl-body {
+        background: var(--bg-subtle);
+        border-radius: 10px;
+        padding: 10px 12px;
+        font-size: 13px;
+        line-height: 1.55;
+        color: var(--ink-primary);
+      }
+
+      .hitl-actions {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+      }
+
+      .btn-approve {
+        background: var(--plate-yellow);
+        color: var(--plate-ink);
+        border: none;
+        border-radius: 10px;
+        padding: 8px 14px;
+        font-weight: 700;
+        font-size: 12.5px;
+        cursor: pointer;
+        font-family: inherit;
+      }
+
+      .btn-secondary {
+        background: transparent;
+        color: var(--ink-secondary);
+        border: 1px solid var(--border-subtle);
+        border-radius: 10px;
+        padding: 8px 12px;
+        font-weight: 600;
+        font-size: 12.5px;
+        cursor: pointer;
+        font-family: inherit;
+      }
+
+      .chat-footer {
+        padding: 14px 18px;
+        border-top: 1px solid var(--border-subtle);
+        background: var(--bg-canvas);
+      }
+
+      /* Stage Right Column */
+      .stage-col {
+        padding: 18px 20px;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+        overflow-y: auto;
+        background: var(--bg-subtle);
+      }
+
+      .stage-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+
+      .stage-tabs {
+        display: inline-flex;
+        background: var(--bg-surface);
+        border: 1px solid var(--border-subtle);
+        border-radius: 11px;
+        padding: 3px;
+        gap: 3px;
+      }
+
+      .tab-btn {
+        border: none;
+        background: transparent;
+        color: var(--ink-secondary);
+        padding: 6px 12px;
+        border-radius: 8px;
+        font-size: 12.5px;
+        font-weight: 600;
+        cursor: pointer;
+        font-family: inherit;
+      }
+
+      .tab-btn.active {
+        background: var(--ink-primary);
+        color: var(--bg-surface);
+      }
+
+      .stage-card {
+        background: var(--bg-surface);
+        border: 1px solid var(--border-subtle);
+        border-radius: var(--radius-lg);
+        padding: 16px;
+        box-shadow: var(--shadow-card);
+      }
+
+      /* Interactive 3D Car Hotspot Stage */
+      .xray-stage {
+        position: relative;
+        border-radius: 14px;
+        overflow: hidden;
+        aspect-ratio: 16 / 9;
+        background: var(--bg-subtle);
+      }
+
+      .xray-stage img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+      }
+
+      .hotspot {
+        position: absolute;
+        width: 24px;
+        height: 24px;
+        border-radius: 50%;
+        border: 2.5px solid #fff;
+        cursor: pointer;
+        transform: translate(-50%, -50%);
+        box-shadow: 0 0 0 6px rgba(245, 184, 0, 0.3);
+        transition: transform 160ms var(--ease);
+      }
+
+      .hotspot:hover,
+      .hotspot.active {
+        transform: translate(-50%, -50%) scale(1.22);
+      }
+
+      .hotspot.amber {
+        background: #f59e0b;
+      }
+
+      .hotspot.red {
+        background: #dc2626;
+        box-shadow: 0 0 0 6px rgba(220, 38, 38, 0.3);
+      }
+
+      .hotspot.green {
+        background: #16a34a;
+        box-shadow: 0 0 0 6px rgba(22, 163, 74, 0.28);
+      }
+
+      .hotspot-detail {
+        margin-top: 12px;
+        padding: 12px 14px;
+        border-radius: 12px;
+        background: var(--bg-subtle);
+        border: 1px solid var(--border-subtle);
+        font-size: 13px;
+        line-height: 1.5;
+      }
+
+      .quote-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 10px 12px;
+        border-radius: 10px;
+        border: 1px solid var(--border-subtle);
+        margin-bottom: 8px;
+        font-size: 13px;
+        cursor: pointer;
+      }
+
+      .quote-row.overpriced {
+        background: var(--status-advisory-bg);
+        border-color: #f59e0b;
+      }
+
+      .quote-row.fair {
+        background: var(--status-verified-bg);
+        border-color: transparent;
+      }
+
+      .metrics-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 10px;
+      }
+
+      .metric-box {
+        background: var(--bg-surface);
+        border: 1px solid var(--border-subtle);
+        border-radius: 12px;
+        padding: 12px;
+      }
+
+      .metric-label {
+        font-size: 11px;
+        color: var(--ink-muted);
+        font-weight: 600;
+        text-transform: uppercase;
+      }
+
+      .metric-val {
+        font-size: 18px;
+        font-weight: 700;
+        margin-top: 4px;
+      }
+
+      @media (max-width: 960px) {
+        .sidebar {
+          display: none;
+        }
+        .workspace.active {
+          grid-template-columns: 1fr;
+          overflow-y: auto;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-name" onclick="showHome()">
+          <span class="brand-dot"></span>
+          Kerbside
+        </div>
+      </div>
+
+      <button class="btn-new" onclick="showHome()">
+        <span>+ New Car Check</span>
+        <span>⌘K</span>
+      </button>
+
+      <div class="sidebar-label">Saved Vehicle Cases</div>
+      <div class="case-list">
+        <button class="case-item active" onclick="loadScenario('fiesta')">
+          <span class="mini-plate"><span>UK</span><span>YP17 KRB</span></span>
+          <span class="case-sub">2017 Ford Fiesta · Advisories + Quote</span>
+        </button>
+        <button class="case-item" onclick="loadScenario('golf')">
+          <span class="mini-plate"><span>UK</span><span>LD21 VWG</span></span>
+          <span class="case-sub">2021 VW Golf · Clean ULEZ Buy</span>
+        </button>
+      </div>
+
+      <button class="theme-toggle" id="themeBtn" onclick="toggleTheme()">
+        Switch to Soft Dark Mode
+      </button>
+    </aside>
+
+    <main class="main">
+      <!-- Home View -->
+      <section class="home-view" id="homeView">
+        <div class="hero-visual">
+          <span class="hero-badge">Live DVLA + DVSA MOT X-Ray</span>
+          <img id="heroImg" src="../assets/hero-car-warm-3d.jpg" alt="Kerbside 3D Car X-Ray" />
+        </div>
+
+        <h1 class="home-title">Look under the bonnet before you spend a penny.</h1>
+        <p class="home-subtitle">
+          Enter any UK reg plate, drop a mechanic quote, or check your Consumer Rights Act 2015 protection.
+        </p>
+
+        <div class="composer">
+          <div class="composer-row">
+            <div class="uk-plate-input">
+              <div class="uk-plate-band">UK</div>
+              <input id="plateInput" type="text" maxlength="8" placeholder="YP17 KRB" />
+            </div>
+            <input
+              id="homePrompt"
+              class="chat-input"
+              type="text"
+              placeholder="Ask about MOT history, garage quotes, or dealer rights..."
+            />
+            <button class="btn-send" onclick="startFromHome()">Inspect Car</button>
+          </div>
+        </div>
+
+        <div class="quick-chips">
+          <button class="chip" onclick="loadScenario('fiesta')">
+            Try Sample: 2017 Fiesta (Brake Advisories + £840 Quote)
+          </button>
+          <button class="chip" onclick="loadScenario('golf')">
+            Try Sample: 2021 VW Golf (Clean Pre-Buy Check)
+          </button>
+        </div>
+      </section>
+
+      <!-- Active Split Workspace -->
+      <section class="workspace" id="workspaceView">
+        <div class="chat-col">
+          <div class="chat-stream" id="chatStream"></div>
+          <div class="chat-footer">
+            <div class="composer" style="padding: 8px 12px; box-shadow: var(--shadow-card)">
+              <div class="composer-row">
+                <input
+                  id="followUpInput"
+                  class="chat-input"
+                  type="text"
+                  placeholder="Ask Kerbside (e.g. 'Audit my £840 quote' or 'Draft CRA 2015 letter')..."
+                  onkeydown="if(event.key==='Enter') sendFollowUp()"
+                />
+                <button class="btn-send" onclick="sendFollowUp()">Send</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="stage-col">
+          <div class="stage-header">
+            <div style="display: flex; align-items: center; gap: 10px">
+              <span class="mini-plate" style="font-size: 13px">
+                <span>UK</span>
+                <span id="stagePlate">YP17 KRB</span>
+              </span>
+              <strong id="stageCarTitle" style="font-size: 15px">2017 Ford Fiesta Zetec (Silver)</strong>
+            </div>
+
+            <div class="stage-tabs">
+              <button class="tab-btn active" onclick="switchTab('xray', this)">3D X-Ray</button>
+              <button class="tab-btn" onclick="switchTab('mot', this)">MOT &amp; Mileage</button>
+              <button class="tab-btn" onclick="switchTab('quote', this)">Quote X-Ray</button>
+            </div>
+          </div>
+
+          <div class="metrics-grid">
+            <div class="metric-box">
+              <div class="metric-label">ULEZ Status</div>
+              <div class="metric-val" id="metricUlez" style="color: var(--status-verified)">Compliant</div>
+            </div>
+            <div class="metric-box">
+              <div class="metric-label">MOT Status</div>
+              <div class="metric-val" id="metricMot">Valid · 7 mos</div>
+            </div>
+            <div class="metric-box">
+              <div class="metric-label">Negotiation / Savings</div>
+              <div class="metric-val" id="metricSavings" style="color: var(--status-advisory)">£340 est.</div>
+            </div>
+          </div>
+
+          <!-- Tab 1: 3D X-Ray -->
+          <div class="stage-card" id="tab-xray">
+            <div class="xray-stage">
+              <img id="stageImg" src="../assets/hero-car-warm-3d.jpg" alt="Interactive 3D Car X-Ray" />
+              <button
+                class="hotspot amber active"
+                style="left: 34%; top: 68%"
+                title="Front Brake Discs"
+                onclick="selectHotspot('brakes', this)"
+              ></button>
+              <button
+                class="hotspot red"
+                style="left: 41%; top: 58%"
+                title="Nearside Front Suspension"
+                onclick="selectHotspot('suspension', this)"
+              ></button>
+              <button
+                class="hotspot green"
+                style="left: 72%; top: 64%"
+                title="Rear Brakes & Tyres"
+                onclick="selectHotspot('rear', this)"
+              ></button>
+            </div>
+            <div class="hotspot-detail" id="hotspotDetail">
+              <strong>Front Brake Discs (Amber Advisory · MOT 14 Mar 2025):</strong>
+              "Nearside and offside front brake disc worn, pitted or scored, but not seriously weakened." Typical UK independent garage cost: <strong>£180 to £240</strong>. Use this to negotiate £200 off asking price.
+            </div>
+          </div>
+
+          <!-- Tab 2: MOT & Mileage -->
+          <div class="stage-card" id="tab-mot" style="display: none">
+            <strong style="font-size: 14px">Odometer Progression (Verified by JEV: No Clocking Detected)</strong>
+            <svg viewBox="0 0 420 130" style="width: 100%; height: 130px; margin-top: 12px">
+              <polyline
+                fill="none"
+                stroke="#15803d"
+                stroke-width="3"
+                points="25,105 110,88 195,68 280,46 375,24"
+              />
+              <circle cx="25" cy="105" r="5" fill="#15803d" />
+              <circle cx="110" cy="88" r="5" fill="#15803d" />
+              <circle cx="195" cy="68" r="5" fill="#15803d" />
+              <circle cx="280" cy="46" r="5" fill="#f59e0b" />
+              <circle cx="375" cy="24" r="5" fill="#f59e0b" />
+              <text x="15" y="124" font-size="10" fill="currentColor">2021 (18k)</text>
+              <text x="180" y="124" font-size="10" fill="currentColor">2023 (36k)</text>
+              <text x="345" y="124" font-size="10" fill="currentColor">2025 (54k)</text>
+            </svg>
+            <div class="hotspot-detail">
+              <strong>Average annual mileage:</strong> 9,000 miles/year (consistent UK average).<br />
+              <strong>Recurring warning:</strong> Front suspension arm bush flagged 2 years running (2024 and 2025).
+            </div>
+          </div>
+
+          <!-- Tab 3: Quote X-Ray -->
+          <div class="stage-card" id="tab-quote" style="display: none">
+            <strong style="display: block; margin-bottom: 10px; font-size: 14px">
+              Uploaded Garage Quote Audit (Total Quoted: £840 inc. 20% VAT)
+            </strong>
+            <div class="quote-row fair">
+              <span>Front brake discs &amp; pads (parts + 1.5h labour)</span>
+              <strong>£220 · Fair</strong>
+            </div>
+            <div class="quote-row fair">
+              <span>Nearside front suspension arm bush</span>
+              <strong>£195 · Matches MOT</strong>
+            </div>
+            <div class="quote-row overpriced">
+              <span>"Urgent" full brake fluid + coolant flush</span>
+              <strong>£285 · Overpriced / Not on MOT</strong>
+            </div>
+            <div class="hotspot-detail">
+              <strong>JEV Math Verification:</strong> Subtotal £700 + 20% VAT (£140) = £840. Removing the unrequested £285 flush (plus £57 VAT) saves <strong>£342</strong>. Ask the garage to confirm whether this is a fixed quote or an estimate.
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <script>
+      let currentTheme = "light";
+
+      function toggleTheme() {
+        currentTheme = currentTheme === "light" ? "dark" : "light";
+        document.documentElement.setAttribute("data-theme", currentTheme);
+        document.getElementById("themeBtn").textContent =
+          currentTheme === "light" ? "Switch to Soft Dark Mode" : "Switch to Warm Light Mode";
+        const imgPath =
+          currentTheme === "light" ? "../assets/hero-car-warm-3d.jpg" : "../assets/hero-car-dark-3d.jpg";
+        document.getElementById("heroImg").src = imgPath;
+        document.getElementById("stageImg").src = imgPath;
+      }
+
+      document.getElementById("plateInput").addEventListener("input", (e) => {
+        let val = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "");
+        if (val.length > 4) val = val.slice(0, 4) + " " + val.slice(4, 7);
+        e.target.value = val;
+      });
+
+      function showHome() {
+        document.getElementById("homeView").style.display = "flex";
+        document.getElementById("workspaceView").classList.remove("active");
+      }
+
+      function startFromHome() {
+        const plate = document.getElementById("plateInput").value.trim() || "YP17 KRB";
+        loadScenario("fiesta", plate);
+      }
+
+      function loadScenario(type, customPlate) {
+        document.getElementById("homeView").style.display = "none";
+        document.getElementById("workspaceView").classList.add("active");
+
+        const stream = document.getElementById("chatStream");
+        if (type === "golf") {
+          document.getElementById("stagePlate").textContent = "LD21 VWG";
+          document.getElementById("stageCarTitle").textContent = "2021 VW Golf Life 1.5 TSI (Silver)";
+          document.getElementById("metricSavings").textContent = "Clean Buy";
+          document.getElementById("metricSavings").style.color = "var(--status-verified)";
+          stream.innerHTML = `
+            <div class="msg-user">
+              <span class="mini-plate"><span>UK</span><span>LD21 VWG</span></span>
+              <span>Check this Golf before I view it tomorrow.</span>
+            </div>
+            <div class="msg-ai">
+              <div class="telemetry-rail">
+                <button class="pill verified" onclick="toggleJev('jevGolf')">✓ DVLA VES</button>
+                <button class="pill verified" onclick="toggleJev('jevGolf')">✓ DVSA MOT (2 passes)</button>
+                <button class="pill verified" onclick="toggleJev('jevGolf')">✓ Verified by JEV</button>
+              </div>
+              <div id="jevGolf" class="jev-drawer">
+                JEV Check: Euro 6 Petrol -> ULEZ Compliant | Odometer: 14,210 -> 26,890 (0 rollbacks) | 0 dangerous/major fails.
+              </div>
+              <div>
+                <strong>Solid buy.</strong> Zero MOT failures, clean mileage progression, and fully ULEZ compliant. Just verify the 2024 service stamp and timing-belt interval in the logbook when viewing.
+              </div>
+            </div>
+          `;
+        } else {
+          const plate = customPlate || "YP17 KRB";
+          document.getElementById("stagePlate").textContent = plate;
+          document.getElementById("stageCarTitle").textContent = "2017 Ford Fiesta Zetec 1.0 (Silver)";
+          document.getElementById("metricSavings").textContent = "£342 est.";
+          document.getElementById("metricSavings").style.color = "var(--status-advisory)";
+          stream.innerHTML = `
+            <div class="msg-user">
+              <span class="mini-plate"><span>UK</span><span>${plate}</span></span>
+              <span>Check MOT history and audit this £840 garage quote.</span>
+            </div>
+            <div class="msg-ai">
+              <div class="telemetry-rail">
+                <button class="pill verified" onclick="toggleJev('jev1')">✓ DVLA VES</button>
+                <button class="pill verified" onclick="toggleJev('jev1')">✓ DVSA MOT (5 tests)</button>
+                <button class="pill advisory" onclick="toggleJev('jev1')">! 2 Advisories Flagged</button>
+                <button class="pill verified" onclick="toggleJev('jev1')">✓ Verified by JEV</button>
+              </div>
+              <div id="jev1" class="jev-drawer">
+                JEV Deterministic Check:
+                - ULEZ: Euro 6 Petrol -> COMPLIANT
+                - Odometer: 18k -> 27k -> 36k -> 45k -> 54k (NO CLOCKING)
+                - Quote Math: £700 subtotal + 20% VAT (£140) = £840.00 (MATCHES)
+                - MOT Cross-Check: Brake fluid/coolant flush (£285) NOT in MOT defects.
+              </div>
+              <div>
+                Good news on history: <strong>no mileage clocking</strong> and <strong>ULEZ compliant</strong>. However, your uploaded £840 quote includes an unrequested <strong>£285 brake fluid &amp; coolant flush</strong> that does not appear on the March 2025 MOT. Click the amber/red hotspots on the 3D car or open the <strong>Quote X-Ray</strong> tab to inspect.
+              </div>
+              <div class="hitl-card" id="hitlCard">
+                <div class="hitl-header">
+                  <span>Human Approval Required (HITL)</span>
+                  <span class="pill verified">MOT + CRA 2015 Cited</span>
+                </div>
+                <div class="hitl-body">
+                  "Hi team, thanks for the £840 estimate. Looking at the March 2025 MOT advisories, I would like to approve the front brakes (£220) and nearside front suspension arm bush (£195) only, and hold off on the £285 fluid flush. Could you confirm the revised fixed quote including 20% VAT before starting work?"
+                </div>
+                <div class="hitl-actions">
+                  <button class="btn-approve" onclick="approveHitl()">Approve &amp; Copy Message</button>
+                  <button class="btn-secondary" onclick="switchTab('quote', document.querySelectorAll('.tab-btn')[2])">Inspect Quote X-Ray</button>
+                </div>
+              </div>
+            </div>
+          `;
+        }
+      }
+
+      function toggleJev(id) {
+        document.getElementById(id).classList.toggle("open");
+      }
+
+      function approveHitl() {
+        const card = document.getElementById("hitlCard");
+        card.style.borderLeftColor = "var(--status-verified)";
+        card.querySelector(".hitl-header span:first-child").textContent = "Approved by You · Ready to Send";
+        card.querySelector(".hitl-header span:first-child").style.color = "var(--status-verified)";
+        card.querySelector(".btn-approve").textContent = "✓ Copied to Clipboard";
+      }
+
+      function switchTab(name, btn) {
+        ["xray", "mot", "quote"].forEach((t) => {
+          document.getElementById("tab-" + t).style.display = t === name ? "block" : "none";
+        });
+        document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+        if (btn) btn.classList.add("active");
+      }
+
+      function selectHotspot(zone, el) {
+        document.querySelectorAll(".hotspot").forEach((h) => h.classList.remove("active"));
+        el.classList.add("active");
+        const detail = document.getElementById("hotspotDetail");
+        if (zone === "brakes") {
+          detail.innerHTML =
+            '<strong>Front Brake Discs (Amber Advisory · MOT 14 Mar 2025):</strong> "Nearside and offside front brake disc worn, pitted or scored." Typical UK cost: <strong>£180 to £240</strong>.';
+        } else if (zone === "suspension") {
+          detail.innerHTML =
+            '<strong>Nearside Front Suspension Bush (Recurring 2024 &amp; 2025):</strong> Flagged two years running. Likely next MOT fail if ignored. Quoted £195 is fair for an independent UK garage.';
+        } else {
+          detail.innerHTML =
+            "<strong>Rear Brakes &amp; Tyres (Clean Pass):</strong> Zero advisories recorded across the last 3 MOT tests.";
+        }
+      }
+
+      function sendFollowUp() {
+        const input = document.getElementById("followUpInput");
+        const text = input.value.trim();
+        if (!text) return;
+        input.value = "";
+        const stream = document.getElementById("chatStream");
+        stream.innerHTML += `
+          <div class="msg-user">${text}</div>
+          <div class="msg-ai">
+            <div class="telemetry-rail">
+              <span class="pill verified">✓ pgvector RAG: CRA 2015 s.22</span>
+              <span class="pill verified">✓ Verified by JEV</span>
+            </div>
+            <div>
+              If you bought this car from a UK dealer within the last <strong>30 days</strong>, you have a statutory <strong>Short-Term Right to Reject</strong> for a full refund under the Consumer Rights Act 2015 (Section 22). Between <strong>31 days and 6 months</strong>, the dealer bears the burden of proof and gets one opportunity to repair at their expense.
+            </div>
+          </div>
+        `;
+        stream.scrollTop = stream.scrollHeight;
+      }
+    </script>
+  </body>
+</html>
