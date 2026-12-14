@@ -22,5 +22,5 @@ Full collection specifications, schema columns, and attribution rules live in [R
 
 - **Legally clean public repository:** Every external document is Crown Copyright under OGL 3.0 with automatic attribution, and no third-party proprietary data is scraped or redistributed.
 - **Idempotent ingestion:** Storing `source_id` and `content_hash` allows repeatable sync jobs against `legislation.gov.uk` and GOV.UK without duplicating chunks.
-- **High recall for both legal codes and plain English:** Hybrid `tsvector` + `pgvector` retrieval handles exact terms (`Section 99`, `Cat S`, `1.1.14`) and conversational buyer questions equally well inside a single PostgreSQL 17 instance.
+- **Targeted recall for both legal codes and plain English (to be validated):** Hybrid `tsvector` + `pgvector` retrieval is intended to support both exact statutory/technical tokens (`Section 99`, `Cat S`, `1.1.14`) and conversational buyer questions inside a single PostgreSQL 17 instance. Actual recall and RRF weighting will be validated against a golden evaluation query set when the ingestion pipeline is built.
 - **Transparent benchmark disclaimers:** Because mechanic labour and parts ranges come from curated in-repo benchmarks rather than proprietary OEM flat-rate tables, UI widgets must label them as indicative UK ranges.

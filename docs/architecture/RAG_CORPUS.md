@@ -96,6 +96,7 @@ Every ingested chunk stores provenance metadata so ingestion is idempotent and e
    - Run PostgreSQL full-text search (`tsvector` / `ts_rank_cd`) to catch exact legal and technical tokens (`Section 99`, `Cat S`, `1.1.14`, `Euro 6`).
    - Run `pgvector` cosine similarity search to catch natural-language user questions (`the dealer says I cannot return a faulty car after two weeks`).
    - Fuse both ranked lists via RRF (`k = 60`) and filter by `collection` when the orchestrator routes to a specialist agent.
+   - Validate retrieval recall and RRF weighting against a reproducible golden query set (covering exact statutory references, MOT item codes, and plain-English buyer questions) when the ingestion pipeline is implemented.
 2. **Mandatory citation payload:**
    - Every grounded agent response returns structured citations: `{ sectionRef, title, canonicalUrl, licence }`.
    - The frontend renders these as verifiable source pills inside the chat widgets, alongside Open Government Licence v3.0 attribution where applicable.
