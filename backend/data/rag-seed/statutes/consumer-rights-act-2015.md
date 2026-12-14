@@ -8,7 +8,7 @@ effective_date: 2015-10-01
 
 ## [CRA 2015 s.9] Satisfactory quality of goods
 
-Every contract to supply goods from a trader to a consumer includes an implied term that the quality of the goods is satisfactory. Goods meet this standard if a reasonable person would consider them satisfactory taking account of any description, the price, age, mileage, safety, durability, and freedom from minor defects. This implied term does not cover defects specifically drawn to the buyer's attention before the contract was made or defects that an examination ought to have revealed.
+Every contract to supply goods from a trader to a consumer includes an implied term that the quality of the goods is satisfactory. Goods meet this standard if a reasonable person would consider them satisfactory taking account of any description, the price, age, mileage, safety, durability, and freedom from minor defects. Under Section 9(4), this implied term does not cover defects specifically drawn to the consumer's attention before the contract is made, or, where the consumer actually examines the vehicle before the contract is made, any defect that examination ought to have revealed.
 
 ## [CRA 2015 s.22] Short-term right to reject within 30 days
 
