@@ -1,0 +1,14 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Kerbside.Agents/Kerbside.Agents.csproj" />
+    <Project Path="src/Kerbside.Api/Kerbside.Api.csproj" />
+    <Project Path="src/Kerbside.AppHost/Kerbside.AppHost.csproj" />
+    <Project Path="src/Kerbside.Core/Kerbside.Core.csproj" />
+    <Project Path="src/Kerbside.Infrastructure/Kerbside.Infrastructure.csproj" />
+    <Project Path="src/Kerbside.MCP/Kerbside.MCP.csproj" />
+    <Project Path="src/Kerbside.ServiceDefaults/Kerbside.ServiceDefaults.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Kerbside.UnitTests/Kerbside.UnitTests.csproj" />
+  </Folder>
+</Solution>

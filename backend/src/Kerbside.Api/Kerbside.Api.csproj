@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="11.0.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Kerbside.ServiceDefaults\Kerbside.ServiceDefaults.csproj" />
+    <ProjectReference Include="..\Kerbside.Core\Kerbside.Core.csproj" />
+    <ProjectReference Include="..\Kerbside.Infrastructure\Kerbside.Infrastructure.csproj" />
+    <ProjectReference Include="..\Kerbside.Agents\Kerbside.Agents.csproj" />
+    <ProjectReference Include="..\Kerbside.MCP\Kerbside.MCP.csproj" />
+  </ItemGroup>
+
+</Project>
