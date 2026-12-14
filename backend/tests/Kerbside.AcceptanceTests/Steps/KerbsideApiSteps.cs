@@ -1,0 +1,131 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Kerbside.Core.Models;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Reqnroll;
+
+namespace Kerbside.AcceptanceTests.Steps;
+
+[Binding]
+public sealed class KerbsideApiSteps : IDisposable
+{
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
+    {
+        Converters = { new JsonStringEnumConverter() }
+    };
+
+    private readonly WebApplicationFactory<Program> _factory = new();
+    private readonly HttpClient _client;
+    private HttpResponseMessage? _response;
+    private JsonDocument? _body;
+
+    public KerbsideApiSteps()
+    {
+        _client = _factory.CreateClient();
+    }
+
+    [When("I audit vehicle registration {string}")]
+    public async Task WhenIAuditVehicleRegistration(string registration)
+    {
+        _response = await _client.PostAsJsonAsync(
+            "/v1/vehicles/audit",
+            new VehicleAuditRequest(registration),
+            JsonOptions);
+
+        await ParseBodyAsync();
+    }
+
+    [When("I check CRA eligibility for a {string} sale paid via {string} purchased on {string} with a fault reported on {string}")]
+    public async Task WhenICheckCraEligibility(
+        string sellerType,
+        string paymentMethod,
+        string purchaseDate,
+        string faultDate)
+    {
+        var req = new CraCheckRequest(
+            DateOnly.Parse(purchaseDate),
+            DateOnly.Parse(faultDate),
+            Enum.Parse<SellerType>(sellerType),
+            Enum.Parse<PaymentMethod>(paymentMethod));
+
+        _response = await _client.PostAsJsonAsync("/v1/verifiers/cra-window", req, JsonOptions);
+        await ParseBodyAsync();
+    }
+
+    [Then("the API responds with HTTP {int}")]
+    public void ThenTheApiRespondsWithHttp(int expectedStatusCode)
+    {
+        Assert.NotNull(_response);
+        Assert.Equal((HttpStatusCode)expectedStatusCode, _response.StatusCode);
+    }
+
+    [Then("the vehicle is marked ULEZ compliant")]
+    public void ThenTheVehicleIsMarkedUlezCompliant()
+    {
+        Assert.NotNull(_body);
+        Assert.True(_body.RootElement.GetProperty("verification").GetProperty("ulezCompliant").GetBoolean());
+    }
+
+    [Then("the vehicle is marked not ULEZ compliant")]
+    public void ThenTheVehicleIsMarkedNotUlezCompliant()
+    {
+        Assert.NotNull(_body);
+        Assert.False(_body.RootElement.GetProperty("verification").GetProperty("ulezCompliant").GetBoolean());
+    }
+
+    [Then("mileage clocking is not detected")]
+    public void ThenMileageClockingIsNotDetected()
+    {
+        Assert.NotNull(_body);
+        Assert.False(_body.RootElement.GetProperty("verification").GetProperty("clockingDetected").GetBoolean());
+    }
+
+    [Then("mileage clocking is detected")]
+    public void ThenMileageClockingIsDetected()
+    {
+        Assert.NotNull(_body);
+        Assert.True(_body.RootElement.GetProperty("verification").GetProperty("clockingDetected").GetBoolean());
+    }
+
+    [Then("the CRA tier is {string}")]
+    public void ThenTheCraTierIs(string expectedTier)
+    {
+        Assert.NotNull(_body);
+        var tierProp = _body.RootElement.GetProperty("tier");
+        var actual = tierProp.ValueKind == JsonValueKind.Number
+            ? ((CraTier)tierProp.GetInt32()).ToString()
+            : tierProp.GetString();
+        Assert.Equal(expectedTier, actual);
+    }
+
+    [Then("finance company joint liability is {word}")]
+    public void ThenFinanceCompanyJointLiabilityIs(string expectedBool)
+    {
+        Assert.NotNull(_body);
+        Assert.Equal(
+            bool.Parse(expectedBool),
+            _body.RootElement.GetProperty("financeCompanyJointLiability").GetBoolean());
+    }
+
+    private async Task ParseBodyAsync()
+    {
+        _body?.Dispose();
+        _body = null;
+        if (_response is null) return;
+        var text = await _response.Content.ReadAsStringAsync();
+        if (!string.IsNullOrWhiteSpace(text))
+        {
+            _body = JsonDocument.Parse(text);
+        }
+    }
+
+    public void Dispose()
+    {
+        _body?.Dispose();
+        _response?.Dispose();
+        _client.Dispose();
+        _factory.Dispose();
+    }
+}
