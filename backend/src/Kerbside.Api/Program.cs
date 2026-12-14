@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Kerbside.Core.Interfaces;
 using Kerbside.Core.Models;
 using Kerbside.Core.Verifiers;
@@ -7,6 +8,8 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.AddServiceDefaults();
 builder.Services.AddOpenApi();
+builder.Services.ConfigureHttpJsonOptions(o =>
+    o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 
 builder.Services.AddSingleton<MockVehicleDataProvider>();
 builder.Services.AddSingleton<IDvlaVesClient>(sp => sp.GetRequiredService<MockVehicleDataProvider>());
@@ -78,3 +81,5 @@ public sealed record CraCheckRequest(
     DateOnly FaultReportedDate,
     SellerType SellerType,
     PaymentMethod PaymentMethod);
+
+public partial class Program;
