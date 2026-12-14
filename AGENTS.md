@@ -1,30 +1,95 @@
 # AGENTS.md
 
-Shared instructions for every AI agent working on **Kerbside** (`olaheavy-dev/kerbside`).
+The rulebook for every AI agent and person working on Kerbside. Claude Code reads it through `CLAUDE.md`, which imports this file (`@AGENTS.md`); Codex and other agents read it directly. Edit **this** file only.
 
-## What Kerbside Is
+This file comes from `house-template-base` and is updated with `copier update -a .copier-answers.base.yml`. Rules for one part of the code live next to it in `.claude/rules/` (loaded only when an agent touches matching files), and each stack layer adds its own there.
 
-**Kerbside** is a UK car buyer and owner advocate covering used cars, new cars, mechanic quotes, and Consumer Rights Act 2015 protection, built alongside the **Production Agentic AI with .NET 10 & React** architecture.
+## What this project is
 
-Stack:
-* **Frontend:** React 19, TypeScript (strict), AG-UI streaming, Three.js (`@react-three/fiber` + `@react-three/drei`) with 6 stylised `.glb` body archetypes and live DVLA colour tinting.
-* **Backend:** ASP.NET Core (.NET 10), EF Core, PostgreSQL + `pgvector`, Docker Compose.
-* **Agentic Layer:** Multi-agent orchestration, MCP tool servers (DVLA VES, DVSA MOT History, deterministic verifiers), Judge, Execute, Verify (JEV), durable case memory, and Human-in-the-Loop (HITL) approval gates.
+UK car buyer and owner advocate: live MOT X-ray audits, mechanic quote checks, PCP deal reviews, and Consumer Rights Act 2015 protection.
 
-Read before building:
-* `docs/PRODUCT_BLUEPRINT.md`: market research, product scope, 3D visual direction, and UK data strategy.
-* `docs/PHASE1_BUILD_PLAN.md`: course-aligned milestones, database schema, MCP contracts, multi-agent roster, and UI screens.
-* `docs/UNVIBE.md`: mandatory UI design house rules (no middots, no eyebrows, no thick borders, non-banned fonts, calculated WCAG AA contrast).
-* `docs/design-review/DESIGN_DIRECTION.md`: locked visual rules accumulated through `/product-design-review`.
+Stack layers: `nextjs`. Decisions are in `docs/decisions/`; don't contradict one, propose a new record instead.
 
-## Core Rules
+## Rules for every agent
 
-1. **Public repository hygiene:** Never commit `.env` files, GOV.UK API keys, OAuth secrets, OpenAI keys, or real personal customer documents. Keep `.env.example` up to date with placeholders only.
-2. **UK legal & factual accuracy (JEV first):** Never let an LLM guess odometer clocking, ULEZ compliance, 20% VAT / quote arithmetic, PCP totals, or Consumer Rights Act 2015 eligibility windows. Every deterministic calculation must run through the `car-verifier-mcp` JEV tools. Never claim CRA 2015 dealer remedies apply to private sales.
-3. **Grounded citations:** Every legal statement and MOT warning surfaced to a user must carry an explicit source citation (MOT test date + defect text, or exact CRA 2015 / Motor Ombudsman section).
-4. **Human-in-the-Loop (HITL) safety:** Never auto-send emails, negotiation offers, garage disputes, or formal letters without pausing at an explicit HITL approval card.
-5. **Warm consumer visual bar & accessibility:** Default to Warm Alabaster light mode with an equally finished Soft Warm Charcoal dark mode. Always provide a fast static 3D fallback and clickable 2D hotspots when `prefers-reduced-motion` is enabled or while WebGL hydrates.
-6. **GOV.UK Open Government Licence & rate limits:** Cache DVLA VES and DVSA MOT History responses in PostgreSQL (24-hour TTL) and include proper Open Government Licence attribution where GOV.UK data is displayed.
-7. **No dashes between words:** Never use an em dash, en dash, or spaced hyphen as punctuation in public copy, docs, code comments, commit messages, PR titles, or issues. Hyphenated words ("full-stack", "human-in-the-loop") are fine.
-8. **No agent attribution:** Never add `Co-Authored-By` trailers or AI agent credits to commit messages, PR descriptions, or issues.
-9. **Structured questions for the owner:** Whenever asking the owner a decision or clarification question, present clear options with a concrete recommendation.
+1. **No unsourced claims.** Never invent facts, figures, dates or quotes, in code, copy, docs or PR descriptions. A number shown to users comes from code or data and carries its source; a claim in the README is measured, with its dataset and mode.
+2. **Public repository.** Never commit secrets, API keys, `.env` files, personal data, real customer data or private material. Use `.env.example` with placeholders. Infrastructure details (hosts, IPs, other services) stay out of the repo.
+3. **Ask before** adding a dependency, changing infrastructure or hosting, spending money (model calls, paid services), changing repository settings, or changing an accepted decision.
+4. **Never push to `main`.** Work on a branch named `type/short-description`; squash-merge through a pull request.
+5. **No agent attribution.** Commit messages and PR descriptions carry no `Co-Authored-By` or "generated with" lines for any coding agent (set in `.claude/settings.json`).
+6. **Plain language for the owner.** When explaining options or decisions, say what each means in practice and give a clear recommendation.
+7. **Enforced, not only written.** If a rule here matters, a check, a hook or a ruleset enforces it. When you add a rule, add its enforcement or say why it can't have one.
+
+## How work flows
+
+The process is the owner's shared agent workflow, [agent-workflows](https://github.com/olaheavy-dev/agent-workflows), the same on every project: start from the GitHub issue, then brainstorm, write the plan, build test-first in a worktree, review the branch and verify it, open the PR, request `@codex review`, and merge with `Closes #N`. Its README lists the skill for each step; its house rules (linked to `~/.claude/CLAUDE.md` and `~/.codex/AGENTS.md`) cover how agents talk with the owner and hand over. This file is the project's overlay on top and wins where it is more specific.
+
+**Project overlay:**
+
+- **Models:** Opus plans and reviews; Sonnet builds and checks. A cheaper model only for clearly mechanical subtasks.
+- **Issues and plans:** every change starts from a GitHub issue with its goal and acceptance criteria (the "Task" issue form), each criterion with the test that proves it, including edge, error and empty states; a small change gets a short plan. Specs and plans go in `docs/superpowers/specs/` and `docs/superpowers/plans/` (committed), per-plan ledgers in `.superpowers/` (git-ignored). Post a plain-language summary of each plan in the chat.
+- **Decisions:** a hard-to-reverse choice gets a record in `docs/decisions/`; an easily reversible one gets a line in the register.
+- **Checks:** `make check` before pushing is the verification step; `make check-fast` runs in the pre-push and stop hooks. A UI change also gets before-and-after screenshots.
+- **Handover:** at the end of every session, overwrite `docs/planning/status.md` (open PRs, next steps, blockers, owner to-dos).
+
+**Project rules while building:**
+
+- One issue per branch. If the plan is unclear or conflicts with a decision, stop and ask.
+- Small vertical slices: behaviour, tests and docs together. A bug fix comes with a regression test that fails without it.
+- **Noticed, not changed:** list anything outside the task in the PR description and open a `noticed` issue for each.
+- **Stop and ask** when a task needs an undecided product choice, a dependency not yet approved, or work well beyond the issue. **Stop after 3 failed attempts** at the same problem and report what was tried.
+- **Pre-flight check:** search the repository for every term, decision number and figure the change touches, and fix contradictions in the same PR.
+- Commit messages and PR titles follow Conventional Commits (`feat:`, `fix:`, `docs:`, `chore:`, `test:`, `refactor:`, `ci:`, `perf:`); CI checks the PR title, which becomes the squash commit. The PR description follows `.github/pull_request_template.md`.
+
+## Code Review Rules
+
+Hosted `@codex review`, the pre-push review and any fallback review follow this section. Check in priority order:
+
+1. **Correctness:** bugs, wrong logic, unhandled states (loading, empty, error, permission denied, flag off).
+2. **Breaches of the rules** in this file and in `.claude/rules/`.
+3. **Security and privacy:** access control, injection, secrets, data exposure, supply chain.
+4. **Spec match:** the issue's acceptance criteria.
+5. **Tests:** important behaviour and edge states covered; no test that only restates the code.
+6. **Clarity:** could the owner understand and maintain this? Flag unnecessary complexity.
+
+How to report: most serious first; for each, the file and line, what's wrong, a concrete failure case and a suggested fix. Severity **P0/P1** (wrong behaviour, security or privacy problem, unsourced claim, broken rule) or **P2/P3** (consistency, wording, polish). Say "no issues found" when there are none. A first review is one complete pass including knock-on effects elsewhere; re-reviews check the fixes only (new P2/P3 only on changed lines, P0/P1 anywhere). Reviewers don't push commits or approve merges.
+
+## When merging
+
+A pull request may be squash-merged only when **all** of these hold:
+
+1. Codex (`@codex review`) has reviewed the latest commit (or, when it is unavailable for over 24 hours, a fresh-context Opus review under "Code Review Rules" is posted as one PR comment headed "Fallback review").
+2. Every finding is fixed, answered with a reason, or deferred under "Review rounds"; every thread is resolved.
+3. Every check has passed (none failing, none running).
+4. The PR adds no security alerts.
+5. It isn't on the owner-only list.
+
+**The owner (@sunkanmi-olawuwo) merges:** changes to `LICENSE`, repository settings or rulesets, CI permissions, `.claude/settings.json`, `.claude/hooks/`, these merge rules, infrastructure or running costs, and any PR where a finding is disputed as wrong.
+
+After merging, post a one-line summary: what merged, and any follow-up issues.
+
+## Review rounds and debt
+
+- P0/P1 always block, in any round.
+- P2/P3 are fixed in rounds 1 and 2; from round 3, open a `review-followup` issue, link it in the reply and resolve the thread.
+- Fix every open finding, push once, request one re-review.
+- More than 5 open `review-followup` issues pauses feature work.
+
+## Keeping agent cost down
+
+- Keep to the model split in "How work flows".
+- Read only the files a task needs; keep PRs to one topic.
+- Run `make check` and the pre-push review before pushing, so external review rounds are rare.
+- Wait for reviews and checks in the background with long intervals; don't poll.
+- Before an expensive task (model calls, large media processing), say so and suggest a cheaper route if there is one.
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `make help` | Every target, including those the stack layers add |
+| `make install` | Install toolchains, dependencies and the git hooks |
+| `make check` | Everything CI runs: the base checks plus each layer's checks |
+| `make check-fast` | The quick subset the pre-push hook and the agent stop hook run |
+| `make repo-settings` | Apply the rulesets in `.github/rulesets/` and the security settings to the GitHub repository (owner only) |
+| `make template-status` | Show whether each template layer has a newer version |

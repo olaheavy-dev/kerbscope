@@ -1,0 +1,15 @@
+# Changes here will be overwritten by Copier; NEVER EDIT MANUALLY
+_commit: v0.7.0
+_src_path: gh:olaheavy-dev/house-template-base
+container_images: false
+description: 'UK car buyer and owner advocate: live MOT X-ray audits, mechanic quote
+    checks, PCP deal reviews, and Consumer Rights Act 2015 protection.'
+domain: ''
+github_org: olaheavy-dev
+license: all-rights-reserved
+owner_github: sunkanmi-olawuwo
+owner_name: Sunkanmi Olawuwo
+project_name: Kerbside
+project_slug: kerbside
+stacks:
+- nextjs
