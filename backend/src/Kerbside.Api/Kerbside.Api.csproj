@@ -18,4 +18,8 @@
     <ProjectReference Include="..\Kerbside.MCP\Kerbside.MCP.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Content Include="..\..\data\rag-seed\**\*.md" Link="data\rag-seed\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>
