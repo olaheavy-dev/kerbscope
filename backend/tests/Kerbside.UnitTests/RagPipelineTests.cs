@@ -75,6 +75,24 @@ public sealed class RagPipelineTests
         });
     }
 
+    [Theory]
+    [InlineData("Vehicle Excise Duty Expensive Car Supplement electric £50,000", "UK-VED-V149", "https://www.gov.uk/vehicle-tax-rate-tables")]
+    [InlineData("Category S structural insurance write-off", "UK-WRITEOFF-CAT", "https://www.gov.uk/scrapped-and-written-off-vehicles/insurance-writeoffs")]
+    [InlineData("Clean Air Zone ULEZ Euro 6 diesel", "UK-CAZ-EURO", "https://www.gov.uk/guidance/driving-in-a-clean-air-zone")]
+    public async Task UkRulesTopics_CarryDedicatedOfficialCanonicalUrls(
+        string query,
+        string expectedSectionRef,
+        string expectedCanonicalUrl)
+    {
+        var store = CreateSeedStore();
+
+        var hits = await store.SearchAsync(new RagSearchRequest(query, RagCollection.UkRules, TopK: 1));
+
+        Assert.Single(hits);
+        Assert.Equal(expectedSectionRef, hits[0].Chunk.SectionRef);
+        Assert.Equal(expectedCanonicalUrl, hits[0].Citation.CanonicalUrl);
+    }
+
     [Fact]
     public void PgVectorSchemaSql_ContainsRequiredTablesAndIndexes()
     {
