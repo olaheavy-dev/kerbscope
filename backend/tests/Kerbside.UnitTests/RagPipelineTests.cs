@@ -54,10 +54,10 @@ public sealed class RagPipelineTests
     [InlineData("Section 99 voluntary termination 50%", "CCA 1974 s.99")]
     [InlineData("return faulty car within 30 days full refund", "CRA 2015 s.22")]
     [InlineData("credit card deposit dealer misrepresentation Section 75", "CCA 1974 s.75")]
-    [InlineData("1.1.14 brake disc severely weakened", "MOT 1.1.14")]
+    [InlineData("1.1.14 brake disc fractured insecure", "MOT 1.1.14")]
     [InlineData("Category S structural write off", "UK-WRITEOFF-CAT")]
     [InlineData("bought car online 14 day cooling off", "CCR 2013 reg.29")]
-    [InlineData("wet timing belt cambelt indicative repair cost", "BENCHMARK-01")]
+    [InlineData("itemised written garage quote VAT labour hours", "PLAYBOOK-02")]
     public async Task GoldenEvaluationSet_RetrievesExpectedSectionInTopTwo(
         string query,
         string expectedSectionRef)

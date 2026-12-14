@@ -6,9 +6,9 @@ licence: kerbside-curated
 effective_date: 2026-12-14
 ---
 
-## [BENCHMARK-01] Indicative UK mechanic repair cost ranges
+## [PLAYBOOK-02] Auditing a UK garage quote before authorising work
 
-Indicative UK ranges only (not an OEM flat-rate quotation; actual costs vary by region, marque, and main-dealer vs independent labour rates): front brake pads and discs typically fall between £220 and £420; a standard cambelt and water pump replacement typically falls between £450 and £750 (wet timing belts on engines such as Ford EcoBoost often run £900 to £1,400 due to higher labour hours); a clutch and dual-mass flywheel replacement typically falls between £750 and £1,350; standard OBD diagnostic fees are typically £60 to £120 at an independent garage. Always request an itemised written quote separating parts, labour hours, and 20% UK VAT.
+Under the Consumer Rights Act 2015 (Sections 49 and 51) and The Motor Ombudsman Service and Repair Code, repair work must be carried out with reasonable care and skill at a reasonable price where no price was agreed in advance. Before authorising repairs, request an itemised written quote separating parts (noting OEM vs aftermarket), labour hours, hourly labour rate, diagnostic fees, and 20% UK VAT. For complex jobs such as wet timing belts, clutches, or dual-mass flywheels, confirm in writing whether ancillary seals, bolts, and fluids are included, and compare at least two itemised quotes from independent UK garages alongside deterministic quote-math checks.
 
 ## [PLAYBOOK-01] Escalating disputes to The Motor Ombudsman and Financial Ombudsman
 
