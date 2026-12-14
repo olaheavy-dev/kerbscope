@@ -1,5 +1,5 @@
 # Kerbside .NET 11 backend targets, auto-included by Makefile.
-# Runs when a .NET 11 SDK is available locally (CI runs .NET 11 in backend-dotnet.yml).
+# Locally runs .NET 11 build & tests; on GitHub Actions CI, backend-dotnet.yml runs with setup-dotnet.
 
 CHECKS += check-dotnet
 FAST_CHECKS += check-fast-dotnet
@@ -10,17 +10,21 @@ dev-aspire: ## Run the .NET 11 Aspire AppHost (Postgres + pgvector + Kerbside.Ap
 	dotnet run --project backend/src/Kerbside.AppHost/Kerbside.AppHost.csproj
 
 build-backend: ## Build the .NET 11 backend solution
-	@if [ -f backend/Kerbside.slnx ] && command -v dotnet >/dev/null 2>&1 && dotnet --list-sdks 2>/dev/null | grep -q '^11\.'; then \
+	@if [ "$${GITHUB_ACTIONS:-}" = "true" ]; then \
+		echo "build-backend: runs in dedicated Backend (.NET 11) workflow on CI"; \
+	elif [ -f backend/Kerbside.slnx ] && command -v dotnet >/dev/null 2>&1 && dotnet --list-sdks 2>/dev/null | grep -q '^11\.'; then \
 		dotnet build backend/Kerbside.slnx --configuration Release; \
 	else \
-		echo "build-backend: skipped (.NET 11 SDK runs in backend-dotnet.yml on CI)"; \
+		echo "build-backend: skipped (.NET 11 SDK not found)"; \
 	fi
 
 test-backend: ## Run .NET 11 backend tests
-	@if [ -f backend/Kerbside.slnx ] && command -v dotnet >/dev/null 2>&1 && dotnet --list-sdks 2>/dev/null | grep -q '^11\.'; then \
+	@if [ "$${GITHUB_ACTIONS:-}" = "true" ]; then \
+		echo "test-backend: runs in dedicated Backend (.NET 11) workflow on CI"; \
+	elif [ -f backend/Kerbside.slnx ] && command -v dotnet >/dev/null 2>&1 && dotnet --list-sdks 2>/dev/null | grep -q '^11\.'; then \
 		dotnet test backend/Kerbside.slnx --configuration Release --no-build; \
 	else \
-		echo "test-backend: skipped (.NET 11 SDK runs in backend-dotnet.yml on CI)"; \
+		echo "test-backend: skipped (.NET 11 SDK not found)"; \
 	fi
 
 check-dotnet: build-backend test-backend ## Run full .NET 11 backend checks

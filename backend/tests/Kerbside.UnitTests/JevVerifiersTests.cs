@@ -85,6 +85,52 @@ public sealed class JevVerifiersTests
     }
 
     [Fact]
+    public void CraEligibilityUsesSixCalendarMonthsNotFixed180Days()
+    {
+        // May 1 to Oct 30 is 182 days, still inside the 6 calendar month boundary (Nov 1).
+        var report = JevVerifiers.VerifyCraEligibility(
+            new DateOnly(2026, 5, 1),
+            new DateOnly(2026, 10, 30),
+            SellerType.Dealer,
+            PaymentMethod.Cash);
+
+        Assert.Equal(CraTier.SixMonthRepairOrReplace, report.Tier);
+        Assert.Equal(182, report.DaysSincePurchase);
+        Assert.Equal(2, report.DaysRemainingInCurrentWindow);
+    }
+
+    [Fact]
+    public void CraEligibilityHandlesMonthEndAndLeapYearBoundaries()
+    {
+        // Aug 31, 2023 + 6 calendar months = Feb 29, 2024 (leap year).
+        var onBoundary = JevVerifiers.VerifyCraEligibility(
+            new DateOnly(2023, 8, 31),
+            new DateOnly(2024, 2, 29),
+            SellerType.Dealer,
+            PaymentMethod.Cash);
+        Assert.Equal(CraTier.SixMonthRepairOrReplace, onBoundary.Tier);
+        Assert.Equal(0, onBoundary.DaysRemainingInCurrentWindow);
+
+        var pastBoundary = JevVerifiers.VerifyCraEligibility(
+            new DateOnly(2023, 8, 31),
+            new DateOnly(2024, 3, 1),
+            SellerType.Dealer,
+            PaymentMethod.Cash);
+        Assert.Equal(CraTier.BeyondSixMonths, pastBoundary.Tier);
+    }
+
+    [Fact]
+    public void CraEligibilityRejectsFaultDateBeforePurchaseDate()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            JevVerifiers.VerifyCraEligibility(
+                new DateOnly(2026, 12, 14),
+                new DateOnly(2026, 12, 1),
+                SellerType.Dealer,
+                PaymentMethod.Cash));
+    }
+
+    [Fact]
     public void PcpVerifierCalculatesTrueTotalPayable()
     {
         var report = JevVerifiers.VerifyPcpDeal(4000m, 389m, 48, 14200m, 898m);

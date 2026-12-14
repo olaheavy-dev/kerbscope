@@ -92,7 +92,15 @@ public static class JevVerifiers
         SellerType sellerType,
         PaymentMethod paymentMethod)
     {
-        var days = Math.Max(0, faultReportedDate.DayNumber - purchaseDate.DayNumber);
+        if (faultReportedDate < purchaseDate)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(faultReportedDate),
+                faultReportedDate,
+                "Fault reported date cannot precede the purchase date.");
+        }
+
+        var days = faultReportedDate.DayNumber - purchaseDate.DayNumber;
         var jointLiability = sellerType == SellerType.Dealer &&
             paymentMethod is PaymentMethod.PcpFinance or PaymentMethod.HpFinance or PaymentMethod.CreditCard;
 
@@ -118,15 +126,17 @@ public static class JevVerifiers
                 $"Day {days} of 30: Short-term right to reject for a full refund is active ({30 - days} days remaining).");
         }
 
-        if (days <= 180)
+        var sixMonthBoundary = purchaseDate.AddMonths(6);
+        if (faultReportedDate <= sixMonthBoundary)
         {
+            var daysRemaining = sixMonthBoundary.DayNumber - faultReportedDate.DayNumber;
             return new CraEligibilityReport(
                 CraTier.SixMonthRepairOrReplace,
                 days,
-                180 - days,
+                daysRemaining,
                 jointLiability,
                 "Consumer Rights Act 2015 s.19 & s.23",
-                $"Day {days} of 180: Fault is presumed present at sale; dealer must repair or replace at their expense.");
+                $"Within 6 calendar months (ends {sixMonthBoundary:yyyy-MM-dd}, {daysRemaining} days remaining): Fault is presumed present at sale; dealer must repair or replace at their expense.");
         }
 
         return new CraEligibilityReport(
@@ -135,7 +145,7 @@ public static class JevVerifiers
             0,
             jointLiability,
             "Consumer Rights Act 2015 s.19(14)",
-            "Over 6 months since purchase: statutory rights still apply up to 6 years, but the buyer bears the burden of proof.");
+            "Over 6 calendar months since purchase: statutory rights still apply up to 6 years, but the buyer bears the burden of proof.");
     }
 
     public static PcpCostReport VerifyPcpDeal(
