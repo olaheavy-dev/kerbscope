@@ -1,0 +1,105 @@
+# Kerbside RAG Corpus Blueprint
+
+This document defines the authoritative knowledge base powering Kerbside's Retrieval-Augmented Generation (RAG) layer in PostgreSQL 17 with `pgvector`.
+
+Every external source in this corpus is public, authoritative, and published under the **Open Government Licence v3.0 (OGL 3.0)** with programmatic API or bulk data access. Kerbside never scrapes copyrighted third-party automotive guides, valuations, or classified listings.
+
+## 1. The Five Document Collections
+
+### Collection 1: UK Statutory Consumer and Motor Finance Law
+
+- **Source:** [legislation.gov.uk](https://www.legislation.gov.uk/) XML API (`https://www.legislation.gov.uk/<type>/<year>/<number>/section/<n>/data.xml`)
+- **Licence:** Open Government Licence v3.0 (Crown Copyright)
+- **Scope:**
+  - **Consumer Rights Act 2015** (`ukpga/2015/15`, Part 1, Chapter 2):
+    - Section 9 (satisfactory quality), Section 10 (fitness for a particular purpose), Section 11 (goods to be as described).
+    - Section 19 (consumer remedies), Section 20 (right to reject), Section 22 (30-day short-term right to reject), Section 23 (right to repair or replacement), Section 24 (price reduction, final right to reject, and motor vehicle deduction rules).
+  - **Consumer Credit Act 1974** (`ukpga/1974/39`):
+    - Section 56 (antecedent negotiations treating the dealer as agent of the finance company).
+    - Section 75 (joint and several creditor liability for credit card purchases between £100 and £30,000).
+    - Sections 99 and 100 (Voluntary Termination and the 50% Total Amount Payable cap on regulated HP and PCP agreements).
+  - **Consumer Contracts (Information, Cancellation and Additional Charges) Regulations 2013** (`uksi/2013/3134`):
+    - Regulations 29 to 35 (14-day distance selling cooling-off period for cars bought online or over the phone).
+- **Kerbside use:** Grounding statutory rights explanations, dispute timelines, and drafted rejection or Voluntary Termination letters with exact section citations.
+
+### Collection 2: DVSA MOT Inspection Manual
+
+- **Source:** [GOV.UK Content API](https://www.gov.uk/api/content/guidance/mot-inspection-manual-for-private-passenger-and-light-commercial-vehicles) (JSON with structured HTML sections)
+- **Licence:** Open Government Licence v3.0
+- **Scope:** Private passenger and light commercial vehicles (Classes 3, 4, 5, and 7):
+  - Section 1 (Brakes), Section 2 (Steering), Section 3 (Visibility), Section 4 (Lamps, reflectors and electrical equipment), Section 5 (Axles, wheels, tyres and suspension), Section 6 (Body, structure and attachments, including prescribed corrosion zones), Section 8 (Nuisance, exhaust emissions, DPF and catalytic converter checks).
+- **Kerbside use:** Translating cryptic MOT advisories and failures into plain English, clarifying **Minor vs Major vs Dangerous** defect classifications, and citing the exact inspection clause.
+
+### Collection 3: DVSA Vehicle Safety Recalls
+
+- **Source:** GOV.UK *Check if a vehicle, part or accessory has been recalled* bulk CSV dataset (1992 to present) and accompanying metadata guide
+- **Licence:** Open Government Licence v3.0
+- **Storage split:**
+  - **Structured relational table (`vehicle_recalls`):** Exact SQL filtering on make, model, build-date range, and VIN range.
+  - **Vector index (`rag_chunks`):** Embeddings over recall defect descriptions and remedial actions so users can ask semantic fault questions (such as wet timing belts, EGR coolers, or airbag inflators).
+
+### Collection 4: UK Motoring Rules, Tax, Clean Air Zones and Write-Offs
+
+- **Source:** GOV.UK Content API guidance pages and DVLA reference tables
+- **Licence:** Open Government Licence v3.0 (plus standard UK insurance industry category definitions)
+- **Scope:**
+  - **Clean Air Zones (CAZ) and ULEZ:** Euro 4 petrol and Euro 6 diesel compliance rules across London ULEZ, Birmingham, Bristol, Sheffield, and Scottish Low Emission Zones.
+  - **Vehicle Excise Duty (VED):** Form V149 tax bands, post-April 2017 flat standard rate, the £40,000 list-price supplement, and EV VED rules.
+  - **Written-off vehicle categories and DVLA admin:** Category A, B, S (structural), and N (non-structural) definitions, V5C logbook checks, and SORN rules.
+
+### Collection 5: Kerbside Curated Playbooks and Fair-Price Benchmarks
+
+- **Source:** Authored and maintained inside this repository under `backend/data/rag-seed/` (Markdown and JSON)
+- **Licence:** Project owned
+- **Scope:**
+  - **Indicative UK mechanic repair benchmarks:** Transparent UK independent vs main-dealer labour and parts ranges for common jobs (cambelt and wet belt, clutch and dual-mass flywheel, front pads and discs, diagnostic fees) with explicit "indicative UK range" disclaimers.
+  - **Dispute escalation playbooks:** Practical workflows for The Motor Ombudsman (Vehicle Sales Code and Service and Repair Code) and the Financial Ombudsman Service (FOS) for regulated car finance complaints.
+  - **Common UK model and EV checklists:** High-signal inspection guides (timing chains, wet belts, DPF history, EV battery State of Health certificates).
+
+## 2. Explicit Boundaries (What Stays Out of RAG)
+
+1. **No copyrighted third-party guides or scraped listings:** Never ingest Autodata, HaynesPro, Glass's Guide, Which?, or scraped Auto Trader listings.
+2. **No live vehicle telemetry in embeddings:** Per-vehicle MOT histories and DVLA tax records come from live API adapters (or `MockVehicleDataProvider` locally), never static vector chunks.
+3. **No LLM arithmetic or date guessing:** RAG retrieves statutory text, manual clauses, and playbooks. Deterministic C# code in `JevVerifiers` computes every date window (30-day rejection, 6-month presumption), VAT calculation, quote total, and 50% Voluntary Termination threshold.
+
+## 3. Structure-Aware Chunking Rules
+
+Blind fixed-token chunking breaks legal exceptions (for example, separating Consumer Rights Act 2015 section 24(10) on motor vehicle deductions from section 24(5) on the final right to reject). Kerbside chunks by document structure:
+
+- **Statutes (`legislation.gov.uk` XML):** Chunk by section (or subsection group when a section exceeds 800 tokens), always retaining the Act title, Part, Chapter, and Section heading in the chunk header.
+- **MOT Inspection Manual (GOV.UK JSON/HTML):** Chunk by inspection item number (for example, `1.1.14 Brake discs and drums`), keeping the defect table intact inside one chunk.
+- **Curated Playbooks (Markdown):** Chunk by `##` section headings with frontmatter metadata inherited by every child chunk.
+
+## 4. PostgreSQL 17 and `pgvector` Storage Contract
+
+Every ingested chunk stores provenance metadata so ingestion is idempotent and every UI answer carries a verifiable citation:
+
+| Column | Type | Purpose |
+| :--- | :--- | :--- |
+| `id` | `uuid` | Primary key |
+| `source_id` | `text` | Stable document identifier (e.g. `cra-2015-s22`) |
+| `collection` | `text` | One of `statutes`, `mot_manual`, `recalls`, `uk_rules`, `playbooks` |
+| `section_ref` | `text` | Human-readable clause reference (e.g. `CRA 2015 s.22`, `MOT 1.1.14`) |
+| `title` | `text` | Section or topic heading |
+| `content` | `text` | Plain text or Markdown body of the chunk |
+| `canonical_url` | `text` | Official GOV.UK, legislation.gov.uk, or repository link |
+| `licence` | `text` | `OGL-3.0` or `kerbside-curated` |
+| `effective_date` | `date` | Source publication or statutory revision date |
+| `content_hash` | `text` | SHA-256 hash for idempotent re-ingestion |
+| `search_vector` | `tsvector` | Generated PostgreSQL full-text search index |
+| `embedding` | `vector(1536)` | Semantic embedding indexed with HNSW (`vector_cosine_ops`) |
+| `ingested_at` | `timestamptz` | UTC timestamp of last sync |
+
+## 5. Hybrid Retrieval and Citation Contract
+
+1. **Hybrid search with Reciprocal Rank Fusion (RRF):**
+   - Run PostgreSQL full-text search (`tsvector` / `ts_rank_cd`) to catch exact legal and technical tokens (`Section 99`, `Cat S`, `1.1.14`, `Euro 6`).
+   - Run `pgvector` cosine similarity search to catch natural-language user questions (`the dealer says I cannot return a faulty car after two weeks`).
+   - Fuse both ranked lists via RRF (`k = 60`) and filter by `collection` when the orchestrator routes to a specialist agent.
+2. **Mandatory citation payload:**
+   - Every grounded agent response returns structured citations: `{ sectionRef, title, canonicalUrl, licence }`.
+   - The frontend renders these as verifiable source pills inside the chat widgets, alongside Open Government Licence v3.0 attribution where applicable.
+
+## 6. Attribution Notice
+
+Public sector information ingested from `gov.uk` and `legislation.gov.uk` is Crown Copyright and reused under the [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/).
