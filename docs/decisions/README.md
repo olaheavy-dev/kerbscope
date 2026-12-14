@@ -9,6 +9,7 @@ Hard-to-reverse decisions get a numbered record in this folder (template: [0001]
 | [0001](0001-record-decisions.md) | Record decisions in this folder | Accepted |
 | [0002](0002-start-from-house-template.md) | Start from the house template layers | Accepted |
 | [0003](0003-use-dotnet-11-backend.md) | Use .NET 11 for the Kerbside backend | Accepted |
+| [0004](0004-rag-corpus-and-hybrid-retrieval.md) | Restrict RAG corpus to OGL 3.0 primary sources and hybrid retrieval | Accepted |
 
 ## Register
 
