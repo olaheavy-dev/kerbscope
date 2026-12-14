@@ -1,0 +1,26 @@
+Feature: UK Consumer Rights Act 2015 Eligibility
+  As a UK car buyer dealing with a post-purchase fault
+  I want Kerbside to verify my exact statutory window deterministically
+  So that I never receive inaccurate legal guidance
+
+  Scenario: Dealer purchase on PCP within 30 days grants short-term right to reject
+    When I check CRA eligibility for a "Dealer" sale paid via "PcpFinance" purchased on "2026-11-26" with a fault reported on "2026-12-14"
+    Then the API responds with HTTP 200
+    And the CRA tier is "ShortTermRightToReject"
+    And finance company joint liability is true
+
+  Scenario: Dealer purchase 182 days ago remains inside six calendar months
+    When I check CRA eligibility for a "Dealer" sale paid via "Cash" purchased on "2026-05-01" with a fault reported on "2026-10-30"
+    Then the API responds with HTTP 200
+    And the CRA tier is "SixMonthRepairOrReplace"
+    And finance company joint liability is false
+
+  Scenario: Private sale is excluded from dealer remedies
+    When I check CRA eligibility for a "Private" sale paid via "Cash" purchased on "2026-12-01" with a fault reported on "2026-12-10"
+    Then the API responds with HTTP 200
+    And the CRA tier is "PrivateSaleExcluded"
+    And finance company joint liability is false
+
+  Scenario: Fault reported before purchase date returns HTTP 400
+    When I check CRA eligibility for a "Dealer" sale paid via "Cash" purchased on "2026-12-14" with a fault reported on "2026-12-01"
+    Then the API responds with HTTP 400

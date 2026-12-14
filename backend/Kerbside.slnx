@@ -9,6 +9,7 @@
     <Project Path="src/Kerbside.ServiceDefaults/Kerbside.ServiceDefaults.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/Kerbside.AcceptanceTests/Kerbside.AcceptanceTests.csproj" />
     <Project Path="tests/Kerbside.UnitTests/Kerbside.UnitTests.csproj" />
   </Folder>
 </Solution>
