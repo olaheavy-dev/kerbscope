@@ -1,8 +1,10 @@
 using System.Text.Json.Serialization;
 using Kerbside.Core.Interfaces;
 using Kerbside.Core.Models;
+using Kerbside.Core.Rag;
 using Kerbside.Core.Verifiers;
 using Kerbside.Infrastructure.Providers;
+using Kerbside.Infrastructure.Rag;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -14,6 +16,8 @@ builder.Services.ConfigureHttpJsonOptions(o =>
 builder.Services.AddSingleton<MockVehicleDataProvider>();
 builder.Services.AddSingleton<IDvlaVesClient>(sp => sp.GetRequiredService<MockVehicleDataProvider>());
 builder.Services.AddSingleton<IDvsaMotClient>(sp => sp.GetRequiredService<MockVehicleDataProvider>());
+builder.Services.AddSingleton<IRagKnowledgeStore>(_ =>
+    new SeedCorpusKnowledgeStore(Path.Combine(AppContext.BaseDirectory, "data", "rag-seed")));
 
 var app = builder.Build();
 
@@ -71,6 +75,46 @@ app.MapPost("/v1/verifiers/cra-window", (CraCheckRequest req) =>
     return Results.Ok(JevVerifiers.VerifyCraEligibility(
         req.PurchaseDate, req.FaultReportedDate, req.SellerType, req.PaymentMethod));
 }).WithName("VerifyCraEligibility");
+
+app.MapPost("/v1/knowledge/search", async (
+    RagSearchRequest req,
+    IRagKnowledgeStore knowledgeStore,
+    CancellationToken ct) =>
+{
+    var errors = new Dictionary<string, string[]>();
+    if (string.IsNullOrWhiteSpace(req.Query))
+    {
+        errors[nameof(req.Query)] = ["A search query is required."];
+    }
+
+    if (req.TopK is < 1 or > 20)
+    {
+        errors[nameof(req.TopK)] = ["TopK must be between 1 and 20."];
+    }
+
+    if (errors.Count > 0)
+    {
+        return Results.ValidationProblem(errors);
+    }
+
+    var hits = await knowledgeStore.SearchAsync(req, ct);
+    return Results.Ok(new
+    {
+        query = req.Query,
+        totalChunksIndexed = knowledgeStore.ChunkCount,
+        hits = hits.Select(h => new
+        {
+            sectionRef = h.Chunk.SectionRef,
+            collection = h.Chunk.Collection,
+            title = h.Chunk.Title,
+            content = h.Chunk.Content,
+            score = h.Score,
+            lexicalRank = h.LexicalRank,
+            semanticRank = h.SemanticRank,
+            citation = h.Citation
+        })
+    });
+}).WithName("SearchKnowledge");
 
 app.Run();
 

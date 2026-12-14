@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Kerbside.Core.Models;
+using Kerbside.Core.Rag;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Reqnroll;
 
@@ -107,6 +108,61 @@ public sealed class KerbsideApiSteps : IDisposable
         Assert.Equal(
             bool.Parse(expectedBool),
             _body.RootElement.GetProperty("financeCompanyJointLiability").GetBoolean());
+    }
+
+    [When("I search the knowledge base for {string}")]
+    public async Task WhenISearchTheKnowledgeBaseFor(string query)
+    {
+        _response = await _client.PostAsJsonAsync(
+            "/v1/knowledge/search",
+            new RagSearchRequest(query),
+            JsonOptions);
+
+        await ParseBodyAsync();
+    }
+
+    [When("I search the {string} collection for {string}")]
+    public async Task WhenISearchTheCollectionFor(string collectionName, string query)
+    {
+        var collection = Enum.Parse<RagCollection>(collectionName);
+        _response = await _client.PostAsJsonAsync(
+            "/v1/knowledge/search",
+            new RagSearchRequest(query, collection),
+            JsonOptions);
+
+        await ParseBodyAsync();
+    }
+
+    [When("I search the knowledge base for {string} with topK {int}")]
+    public async Task WhenISearchTheKnowledgeBaseWithTopK(string query, int topK)
+    {
+        _response = await _client.PostAsJsonAsync(
+            "/v1/knowledge/search",
+            new RagSearchRequest(query, TopK: topK),
+            JsonOptions);
+
+        await ParseBodyAsync();
+    }
+
+    [Then("the search results include section {string} with licence {string}")]
+    public void ThenTheSearchResultsIncludeSectionWithLicence(string expectedSection, string expectedLicence)
+    {
+        Assert.NotNull(_body);
+        var hits = _body.RootElement.GetProperty("hits").EnumerateArray().ToList();
+        Assert.NotEmpty(hits);
+        Assert.Contains(hits, h =>
+            h.GetProperty("sectionRef").GetString() == expectedSection &&
+            h.GetProperty("citation").GetProperty("licence").GetString() == expectedLicence);
+    }
+
+    [Then("all search results belong to collection {string}")]
+    public void ThenAllSearchResultsBelongToCollection(string expectedCollection)
+    {
+        Assert.NotNull(_body);
+        var hits = _body.RootElement.GetProperty("hits").EnumerateArray().ToList();
+        Assert.NotEmpty(hits);
+        Assert.All(hits, h =>
+            Assert.Equal(expectedCollection, h.GetProperty("collection").GetString()));
     }
 
     private async Task ParseBodyAsync()
