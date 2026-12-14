@@ -1,30 +1,37 @@
 # Kerbside .NET 11 backend targets, auto-included by Makefile.
-# Safely skips build/test until backend/ contains a .NET solution (Issue #2).
+# Locally runs .NET 11 build & tests; on GitHub Actions CI, backend-dotnet.yml runs with setup-dotnet.
 
 CHECKS += check-dotnet
 FAST_CHECKS += check-fast-dotnet
 
-.PHONY: check-dotnet check-fast-dotnet build-backend test-backend
+.PHONY: check-dotnet check-fast-dotnet build-backend test-backend dev-aspire
 
-build-backend: ## Build the .NET 11 backend solution (when present)
-	@if ls backend/*.sln backend/*.slnx >/dev/null 2>&1; then \
-		dotnet build backend/ --configuration Release; \
+dev-aspire: ## Run the .NET 11 Aspire AppHost (Postgres + pgvector + Kerbside.Api + Dashboard)
+	dotnet run --project backend/src/Kerbside.AppHost/Kerbside.AppHost.csproj
+
+build-backend: ## Build the .NET 11 backend solution
+	@if [ "$${GITHUB_ACTIONS:-}" = "true" ]; then \
+		echo "build-backend: runs in dedicated Backend (.NET 11) workflow on CI"; \
+	elif [ -f backend/Kerbside.slnx ] && command -v dotnet >/dev/null 2>&1 && dotnet --list-sdks 2>/dev/null | grep -q '^11\.'; then \
+		dotnet build backend/Kerbside.slnx --configuration Release; \
 	else \
-		echo "build-backend: no backend solution yet (tracked in Issue #2)"; \
+		echo "build-backend: skipped (.NET 11 SDK not found)"; \
 	fi
 
-test-backend: ## Run .NET 11 backend tests (when present)
-	@if ls backend/*.sln backend/*.slnx >/dev/null 2>&1; then \
-		dotnet test backend/ --configuration Release --no-build; \
+test-backend: ## Run .NET 11 backend tests
+	@if [ "$${GITHUB_ACTIONS:-}" = "true" ]; then \
+		echo "test-backend: runs in dedicated Backend (.NET 11) workflow on CI"; \
+	elif [ -f backend/Kerbside.slnx ] && command -v dotnet >/dev/null 2>&1 && dotnet --list-sdks 2>/dev/null | grep -q '^11\.'; then \
+		dotnet test backend/Kerbside.slnx --configuration Release --no-build; \
 	else \
-		echo "test-backend: no backend solution yet (tracked in Issue #2)"; \
+		echo "test-backend: skipped (.NET 11 SDK not found)"; \
 	fi
 
 check-dotnet: build-backend test-backend ## Run full .NET 11 backend checks
 
 check-fast-dotnet: ## Quick .NET 11 check for pre-push and stop hooks
-	@if ls backend/*.sln backend/*.slnx >/dev/null 2>&1; then \
-		dotnet build backend/ --no-restore; \
+	@if [ -f backend/Kerbside.slnx ] && command -v dotnet >/dev/null 2>&1 && dotnet --list-sdks 2>/dev/null | grep -q '^11\.'; then \
+		dotnet build backend/Kerbside.slnx --no-restore; \
 	else \
-		echo "check-fast-dotnet: ok (no backend solution yet)"; \
+		echo "check-fast-dotnet: ok"; \
 	fi
