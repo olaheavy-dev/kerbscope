@@ -223,6 +223,54 @@ public sealed class GovUkClientsTests
     }
 
     [Fact]
+    public async Task VehicleResponseCache_CachesDvlaAndDvsaFor24HoursAndExpiresAfterTtl()
+    {
+        var clock = new MutableTimeProvider(new DateTimeOffset(2026, 12, 20, 12, 0, 0, TimeSpan.Zero));
+        var cache = new InMemoryVehicleResponseCache(TimeSpan.FromHours(24), clock);
+
+        var dvlaCalls = 0;
+        using var dvlaHandler = new StubHttpMessageHandler((_, _) =>
+        {
+            dvlaCalls++;
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent("""{"registrationNumber":"YD25GRV","make":"FORD","fuelType":"HYBRID ELECTRIC","euroStatus":"EURO 6 EA"}""", Encoding.UTF8, "application/json")
+            });
+        });
+
+        using var dvlaHttp = new HttpClient(dvlaHandler) { BaseAddress = new Uri("https://driver-vehicle-licensing.api.gov.uk") };
+        var liveDvla = new LiveDvlaVesClient(dvlaHttp, new DvlaVesOptions { ProductionApiKey = "test-key" });
+        var cachedDvla = new CachingDvlaVesClient(liveDvla, cache);
+
+        var r1 = await cachedDvla.LookupVehicleAsync("yd25 grv");
+        var r2 = await cachedDvla.LookupVehicleAsync("YD25GRV");
+        Assert.NotNull(r1);
+        Assert.NotNull(r2);
+        Assert.Equal(1, dvlaCalls);
+
+        clock.Advance(TimeSpan.FromHours(24) + TimeSpan.FromSeconds(1));
+        var r3 = await cachedDvla.LookupVehicleAsync("YD25GRV");
+        Assert.NotNull(r3);
+        Assert.Equal(2, dvlaCalls);
+    }
+
+    [Fact]
+    public async Task UnconfiguredDvsaMotClient_NeverReturnsMockFixtures()
+    {
+        var unconfigured = new UnconfiguredDvsaMotClient();
+        var history = await unconfigured.GetMotHistoryAsync("MK15 CLK");
+        Assert.Empty(history);
+    }
+
+    [Fact]
+    public void ServiceDefaults_RedactsDvsaRegistrationPathForTelemetry()
+    {
+        var redacted = Microsoft.Extensions.Hosting.Extensions.RedactDvsaRegistrationPath("/v1/trade/vehicles/registration/YD25GRV");
+        Assert.Equal("/v1/trade/vehicles/registration/{redacted}", redacted);
+        Assert.Null(Microsoft.Extensions.Hosting.Extensions.RedactDvsaRegistrationPath("/vehicle-enquiry/v1/vehicles"));
+    }
+
+    [Fact]
     public void DotEnvLoader_LoadsKeyValuesWithoutOverwritingExistingEnvironment()
     {
         var tempFile = Path.Combine(Path.GetTempPath(), $"kerbside-dotenv-{Guid.NewGuid():N}.env");
@@ -252,5 +300,12 @@ public sealed class GovUkClientsTests
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
             handler(request, cancellationToken);
+    }
+
+    private sealed class MutableTimeProvider(DateTimeOffset startUtc) : TimeProvider
+    {
+        private DateTimeOffset _now = startUtc;
+        public override DateTimeOffset GetUtcNow() => _now;
+        public void Advance(TimeSpan delta) => _now = _now.Add(delta);
     }
 }

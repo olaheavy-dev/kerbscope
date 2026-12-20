@@ -31,13 +31,25 @@ builder.Configuration.GetSection(DvsaMotOptions.SectionName).Bind(dvsaOptions);
 builder.Services.AddSingleton(dvlaOptions);
 builder.Services.AddSingleton(dvsaOptions);
 builder.Services.AddSingleton<MockVehicleDataProvider>();
+builder.Services.AddSingleton<IVehicleResponseCache, InMemoryVehicleResponseCache>();
+
+// Use mock fixtures only when neither live provider is configured; never silently mix live and mock data.
+var anyLiveConfigured = dvlaOptions.IsConfigured || dvsaOptions.IsConfigured;
 
 if (dvlaOptions.IsConfigured)
 {
-    builder.Services.AddHttpClient<IDvlaVesClient, LiveDvlaVesClient>(client =>
+    builder.Services.AddHttpClient<LiveDvlaVesClient>(client =>
     {
         client.BaseAddress = new Uri(dvlaOptions.EffectiveBaseUrl);
     });
+    builder.Services.AddTransient<IDvlaVesClient>(sp =>
+        new CachingDvlaVesClient(
+            sp.GetRequiredService<LiveDvlaVesClient>(),
+            sp.GetRequiredService<IVehicleResponseCache>()));
+}
+else if (anyLiveConfigured)
+{
+    builder.Services.AddSingleton<IDvlaVesClient, UnconfiguredDvlaVesClient>();
 }
 else
 {
@@ -51,10 +63,18 @@ if (dvsaOptions.IsConfigured)
         new DvsaOAuthTokenProvider(
             sp.GetRequiredService<IHttpClientFactory>().CreateClient(nameof(DvsaOAuthTokenProvider)),
             dvsaOptions));
-    builder.Services.AddHttpClient<IDvsaMotClient, LiveDvsaMotClient>(client =>
+    builder.Services.AddHttpClient<LiveDvsaMotClient>(client =>
     {
         client.BaseAddress = new Uri(dvsaOptions.BaseUrl);
     });
+    builder.Services.AddTransient<IDvsaMotClient>(sp =>
+        new CachingDvsaMotClient(
+            sp.GetRequiredService<LiveDvsaMotClient>(),
+            sp.GetRequiredService<IVehicleResponseCache>()));
+}
+else if (anyLiveConfigured)
+{
+    builder.Services.AddSingleton<IDvsaMotClient, UnconfiguredDvsaMotClient>();
 }
 else
 {
@@ -74,23 +94,27 @@ if (app.Environment.IsDevelopment())
 }
 
 app.MapGet("/health/live", (DvlaVesOptions dvla, DvsaMotOptions dvsa) =>
-    Results.Ok(new
+{
+    var anyLive = dvla.IsConfigured || dvsa.IsConfigured;
+    return Results.Ok(new
     {
         status = "ok",
         service = "kerbside-api",
         providers = new
         {
-            dvla = dvla.IsConfigured ? (dvla.IsUat ? "live-uat" : "live-production") : "mock",
-            dvsa = dvsa.IsConfigured ? "live" : "mock"
+            dvla = dvla.IsConfigured ? (dvla.IsUat ? "live-uat" : "live-production") : (anyLive ? "unconfigured" : "mock"),
+            dvsa = dvsa.IsConfigured ? "live" : (anyLive ? "unconfigured" : "mock")
         }
-    }))
-    .WithName("HealthLive");
+    });
+}).WithName("HealthLive");
 
 // Registration numbers are passed in the POST body (never in URLs) to match DVLA privacy rules.
 app.MapPost("/v1/vehicles/audit", async (
     VehicleAuditRequest req,
     IDvlaVesClient dvla,
     IDvsaMotClient dvsa,
+    DvlaVesOptions dvlaOpts,
+    DvsaMotOptions dvsaOpts,
     CancellationToken ct) =>
 {
     if (string.IsNullOrWhiteSpace(req.RegistrationNumber))
@@ -116,8 +140,14 @@ app.MapPost("/v1/vehicles/audit", async (
 
     var motHistory = motProfile?.Tests ?? [];
     var verification = JevVerifiers.VerifyMileageAndUlez(motHistory, vehicle.FuelType, vehicle.EuroStatus);
+    var anyLive = dvlaOpts.IsConfigured || dvsaOpts.IsConfigured;
+    var provenance = new
+    {
+        vehicleSource = dvlaOpts.IsConfigured ? (dvlaOpts.IsUat ? "live-uat" : "live-production") : (anyLive ? "unconfigured" : "mock"),
+        motSource = dvsaOpts.IsConfigured ? "live" : (anyLive ? "unconfigured" : "mock")
+    };
 
-    return Results.Ok(new { vehicle, motHistory, verification });
+    return Results.Ok(new { vehicle, motHistory, verification, provenance });
 }).WithName("AuditVehicle");
 
 app.MapPost("/v1/verifiers/quote-math", (IReadOnlyList<QuoteLineItem> items) =>
