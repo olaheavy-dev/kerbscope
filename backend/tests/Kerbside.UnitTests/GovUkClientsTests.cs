@@ -187,6 +187,22 @@ public sealed class GovUkClientsTests
     }
 
     [Fact]
+    public void JevVerifiers_EvaluatesHybridElectricByEuroStatusRatherThanZeroEmission()
+    {
+        var euro6Hybrid = JevVerifiers.VerifyMileageAndUlez([], "HYBRID ELECTRIC", "EURO 6 EA");
+        Assert.True(euro6Hybrid.UlezCompliant);
+        Assert.Contains("Euro 4+", euro6Hybrid.UlezReason);
+        Assert.DoesNotContain("Zero-emission", euro6Hybrid.UlezReason);
+
+        var euro5DieselHybrid = JevVerifiers.VerifyMileageAndUlez([], "DIESEL HYBRID ELECTRIC", "EURO 5");
+        Assert.False(euro5DieselHybrid.UlezCompliant);
+
+        var pureEv = JevVerifiers.VerifyMileageAndUlez([], "ELECTRICITY", "");
+        Assert.True(pureEv.UlezCompliant);
+        Assert.Contains("Zero-emission", pureEv.UlezReason);
+    }
+
+    [Fact]
     public void DvlaVesOptions_SwitchesBetweenUatAndProductionCleanly()
     {
         var opts = new DvlaVesOptions

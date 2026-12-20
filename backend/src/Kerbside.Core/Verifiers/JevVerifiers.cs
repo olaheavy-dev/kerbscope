@@ -48,7 +48,15 @@ public static class JevVerifiers
         var fuel = fuelType.Trim().ToUpperInvariant();
         var euro = euroStatus.Trim().ToUpperInvariant();
 
-        if (fuel.Contains("ELECTRIC", StringComparison.Ordinal))
+        var isPureElectric =
+            fuel is "ELECTRICITY" or "ELECTRIC" ||
+            (fuel.Contains("ELECTRIC", StringComparison.Ordinal) &&
+             !fuel.Contains("HYBRID", StringComparison.Ordinal) &&
+             !fuel.Contains("PETROL", StringComparison.Ordinal) &&
+             !fuel.Contains("DIESEL", StringComparison.Ordinal) &&
+             !fuel.Contains("GAS", StringComparison.Ordinal));
+
+        if (isPureElectric)
         {
             return (true, "Zero-emission electric vehicle is ULEZ exempt.");
         }
