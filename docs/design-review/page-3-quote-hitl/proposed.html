@@ -919,18 +919,54 @@ Please confirm receipt in writing, state any accrued arrears under Section 99(2)
             const target = QUOTE_ITEMS.find((i) => i.id === btn.dataset.id);
             if (target) {
               target.challenged = !target.challenged;
+              resetApproval();
               renderQuote();
             }
           });
         });
       }
 
+      function resetApproval() {
+        const box = document.getElementById("approveBox");
+        const btn = document.getElementById("approveBtn");
+        const status = document.getElementById("hitlStatus");
+        box.checked = false;
+        btn.disabled = true;
+        btn.textContent = "Approve & copy garage reply";
+        status.textContent = "AWAITING APPROVAL";
+        status.className = "badge warn";
+      }
+
+      document.getElementById("draftReply").addEventListener("input", () => {
+        if (document.getElementById("approveBox").checked) {
+          resetApproval();
+        }
+      });
+
       document.getElementById("approveBox").addEventListener("change", (e) => {
         const checked = e.target.checked;
-        document.getElementById("approveBtn").disabled = !checked;
+        const btn = document.getElementById("approveBtn");
+        btn.disabled = !checked;
+        btn.textContent = "Approve & copy garage reply";
         const status = document.getElementById("hitlStatus");
         status.textContent = checked ? "READY TO EXPORT" : "AWAITING APPROVAL";
         status.className = "badge " + (checked ? "ok" : "warn");
+      });
+
+      document.getElementById("approveBtn").addEventListener("click", async () => {
+        const btn = document.getElementById("approveBtn");
+        const status = document.getElementById("hitlStatus");
+        const text = document.getElementById("draftReply").value;
+        try {
+          await navigator.clipboard.writeText(text);
+          btn.textContent = "Copied approved reply";
+          status.textContent = "EXPORTED";
+          status.className = "badge ok";
+        } catch {
+          btn.textContent = "Copy unavailable (select draft text)";
+          status.textContent = "MANUAL COPY REQUIRED";
+          status.className = "badge warn";
+        }
       });
 
       document.querySelectorAll(".mode-tab").forEach((tab) => {
