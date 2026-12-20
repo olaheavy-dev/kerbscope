@@ -60,45 +60,31 @@ export interface QuoteDiffItem {
   id: string;
   description: string;
   exVatGbp: number;
-  matchesMotDefect: boolean;
   included: boolean;
 }
 
-export interface QuoteVatSummary {
+export interface QuoteMathReport {
   subtotalExVatGbp: number;
-  vatGbp: number;
+  vatAmountGbp: number;
   totalIncVatGbp: number;
-  removedExVatGbp: number;
-  savingsIncVatGbp: number;
+  unmatchedExVatGbp: number;
+  potentialSavingsIncVatGbp: number;
 }
 
-export const UK_VAT_RATE = 0.2;
-
-function roundPennies(value: number): number {
-  return Math.round((value + Number.EPSILON) * 100) / 100;
+export interface KnowledgeSearchHit {
+  chunkId: string;
+  documentId: string;
+  title: string;
+  citation: string;
+  sourceUrl: string;
+  licence: string;
+  excerpt: string;
+  rrfScore: number;
 }
 
-export function calculateQuoteVat(items: readonly QuoteDiffItem[]): QuoteVatSummary {
-  const includedExVat = items
-    .filter((item) => item.included)
-    .reduce((sum, item) => sum + item.exVatGbp, 0);
-  const removedExVat = items
-    .filter((item) => !item.included)
-    .reduce((sum, item) => sum + item.exVatGbp, 0);
-
-  const subtotalExVatGbp = roundPennies(includedExVat);
-  const vatGbp = roundPennies(subtotalExVatGbp * UK_VAT_RATE);
-  const totalIncVatGbp = roundPennies(subtotalExVatGbp + vatGbp);
-  const removedExVatGbp = roundPennies(removedExVat);
-  const savingsIncVatGbp = roundPennies(removedExVatGbp * (1 + UK_VAT_RATE));
-
-  return {
-    subtotalExVatGbp,
-    vatGbp,
-    totalIncVatGbp,
-    removedExVatGbp,
-    savingsIncVatGbp,
-  };
+export interface KnowledgeSearchResponse {
+  query: string;
+  hits: KnowledgeSearchHit[];
 }
 
 export class VehicleAuditError extends Error {
@@ -109,6 +95,32 @@ export class VehicleAuditError extends Error {
     this.name = "VehicleAuditError";
     this.status = status;
   }
+}
+
+async function parseErrorMessage(response: Response, fallback: string): Promise<string> {
+  try {
+    const payload = (await response.json()) as {
+      error?: string;
+      title?: string;
+      errors?: Record<string, string[]>;
+    };
+    if (payload.error) {
+      return payload.error;
+    }
+    if (payload.errors) {
+      const firstError = Object.values(payload.errors).flat()[0];
+      if (firstError) {
+        return firstError;
+      }
+    }
+    if (payload.title) {
+      return payload.title;
+    }
+  } catch {
+    // Keep status-based fallback message when response body is not JSON.
+  }
+
+  return fallback;
 }
 
 export async function fetchVehicleAudit(
@@ -126,29 +138,69 @@ export async function fetchVehicleAudit(
   });
 
   if (!response.ok) {
-    let errorMessage = `Vehicle audit failed with HTTP ${response.status}.`;
-    try {
-      const payload = (await response.json()) as {
-        error?: string;
-        title?: string;
-        errors?: Record<string, string[]>;
-      };
-      if (payload.error) {
-        errorMessage = payload.error;
-      } else if (payload.errors) {
-        const firstError = Object.values(payload.errors).flat()[0];
-        if (firstError) {
-          errorMessage = firstError;
-        }
-      } else if (payload.title) {
-        errorMessage = payload.title;
-      }
-    } catch {
-      // Keep status-based fallback message when response body is not JSON.
-    }
-
-    throw new VehicleAuditError(errorMessage, response.status);
+    const message = await parseErrorMessage(
+      response,
+      `Vehicle audit failed with HTTP ${response.status}.`,
+    );
+    throw new VehicleAuditError(message, response.status);
   }
 
   return (await response.json()) as VehicleAuditResponse;
+}
+
+export async function verifyQuoteMath(
+  items: readonly QuoteDiffItem[],
+  signal?: AbortSignal,
+): Promise<QuoteMathReport> {
+  const payload = items.map((item) => ({
+    description: item.description,
+    exVatAmountGbp: item.exVatGbp,
+    matchesMotDefect: item.included,
+  }));
+
+  const response = await fetch("/api/v1/verifiers/quote-math", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Accept: "application/json",
+    },
+    body: JSON.stringify(payload),
+    signal,
+  });
+
+  if (!response.ok) {
+    const message = await parseErrorMessage(
+      response,
+      `Quote verifier failed with HTTP ${response.status}.`,
+    );
+    throw new VehicleAuditError(message, response.status);
+  }
+
+  return (await response.json()) as QuoteMathReport;
+}
+
+export async function searchKnowledgeBase(
+  query: string,
+  topK = 3,
+  signal?: AbortSignal,
+): Promise<KnowledgeSearchResponse> {
+  const response = await fetch("/api/v1/knowledge/search", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Accept: "application/json",
+    },
+    body: JSON.stringify({ query, topK }),
+    signal,
+  });
+
+  if (!response.ok) {
+    const message = await parseErrorMessage(
+      response,
+      `Knowledge search failed with HTTP ${response.status}.`,
+    );
+    throw new VehicleAuditError(message, response.status);
+  }
+
+  return (await response.json()) as KnowledgeSearchResponse;
 }

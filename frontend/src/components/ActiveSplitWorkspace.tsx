@@ -1,11 +1,15 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { VehicleShowroomStage, flattenAuditDefects } from "@/components/VehicleShowroomStage";
 import {
-  calculateQuoteVat,
+  VehicleAuditError,
+  searchKnowledgeBase,
+  verifyQuoteMath,
+  type KnowledgeSearchHit,
   type QuoteDiffItem,
+  type QuoteMathReport,
   type VehicleAuditResponse,
 } from "@/lib/vehicles/auditClient";
 
@@ -19,22 +23,31 @@ interface ActiveSplitWorkspaceProps {
   onLookupRegistration: (registration: string, prompt: string) => void;
 }
 
+interface FollowUpAnswer {
+  id: string;
+  question: string;
+  hits: KnowledgeSearchHit[];
+  error?: string;
+}
+
 const DEFAULT_CALCULATOR_ITEMS: readonly QuoteDiffItem[] = [
   {
     id: "q-1",
     description: "MOT-matched repair item (example ex-VAT)",
     exVatGbp: 220,
-    matchesMotDefect: true,
     included: true,
   },
   {
     id: "q-2",
     description: "Optional flush or upsell (example ex-VAT)",
     exVatGbp: 145,
-    matchesMotDefect: false,
     included: false,
   },
 ];
+
+function normaliseReg(raw: string): string {
+  return raw.replace(/[^a-zA-Z0-9]/g, "").toUpperCase();
+}
 
 function formatGbp(amount: number): string {
   return `£${amount.toFixed(2)}`;
@@ -51,12 +64,33 @@ export function ActiveSplitWorkspace({
 }: ActiveSplitWorkspaceProps) {
   const defects = flattenAuditDefects(audit);
   const [selectedDefectId, setSelectedDefectId] = useState<string | null>(defects[0]?.id ?? null);
+  const [showAllDefects, setShowAllDefects] = useState(false);
   const [followUpReg, setFollowUpReg] = useState(audit.vehicle.registrationNumber);
   const [followUpPrompt, setFollowUpPrompt] = useState("");
+  const [followUpAnswers, setFollowUpAnswers] = useState<FollowUpAnswer[]>([]);
+  const [isAnswering, setIsAnswering] = useState(false);
   const [quoteItems, setQuoteItems] = useState<QuoteDiffItem[]>([...DEFAULT_CALCULATOR_ITEMS]);
+  const [quoteReport, setQuoteReport] = useState<QuoteMathReport | null>(null);
+  const [quoteError, setQuoteError] = useState<string | null>(null);
   const [copiedSummary, setCopiedSummary] = useState(false);
+  const quoteAbortRef = useRef<AbortController | null>(null);
+  const answerAbortRef = useRef<AbortController | null>(null);
 
   const { vehicle, motHistory, verification, provenance } = audit;
+  const usableOdometerCount = motHistory.filter((test) => test.odometerAvailable).length;
+  const mileageStatus: "flagged" | "verified" | "insufficient" = verification.clockingDetected
+    ? "flagged"
+    : usableOdometerCount >= 2
+      ? "verified"
+      : "insufficient";
+
+  const mileageLabel =
+    mileageStatus === "flagged"
+      ? "Clocking flagged"
+      : mileageStatus === "verified"
+        ? "Mileage verified"
+        : "Insufficient mileage history";
+
   const vehicleTitle = [
     vehicle.yearOfManufacture ? String(vehicle.yearOfManufacture) : null,
     vehicle.make,
@@ -65,7 +99,37 @@ export function ActiveSplitWorkspace({
     .filter(Boolean)
     .join(" ");
 
-  const vatSummary = calculateQuoteVat(quoteItems);
+  useEffect(() => {
+    quoteAbortRef.current?.abort();
+    const controller = new AbortController();
+    quoteAbortRef.current = controller;
+
+    verifyQuoteMath(quoteItems, controller.signal)
+      .then((report) => {
+        if (!controller.signal.aborted) {
+          setQuoteReport(report);
+          setQuoteError(null);
+        }
+      })
+      .catch((err) => {
+        if (!controller.signal.aborted) {
+          setQuoteReport(null);
+          setQuoteError(
+            err instanceof VehicleAuditError ? err.message : "Quote verifier endpoint unavailable.",
+          );
+        }
+      });
+
+    return () => {
+      controller.abort();
+    };
+  }, [quoteItems]);
+
+  useEffect(() => {
+    return () => {
+      answerAbortRef.current?.abort();
+    };
+  }, []);
 
   function toggleQuoteItem(id: string) {
     setQuoteItems((prev) =>
@@ -73,14 +137,64 @@ export function ActiveSplitWorkspace({
     );
   }
 
+  async function runKnowledgeFollowUp(question: string) {
+    answerAbortRef.current?.abort();
+    const controller = new AbortController();
+    answerAbortRef.current = controller;
+
+    setIsAnswering(true);
+    try {
+      const response = await searchKnowledgeBase(question, 3, controller.signal);
+      if (controller.signal.aborted) {
+        return;
+      }
+      setFollowUpAnswers((prev) => [
+        ...prev,
+        {
+          id: `${Date.now()}-${prev.length}`,
+          question,
+          hits: response.hits,
+        },
+      ]);
+    } catch (err) {
+      if (controller.signal.aborted) {
+        return;
+      }
+      setFollowUpAnswers((prev) => [
+        ...prev,
+        {
+          id: `${Date.now()}-${prev.length}`,
+          question,
+          hits: [],
+          error:
+            err instanceof VehicleAuditError
+              ? err.message
+              : "Unable to query the UK automotive knowledge base.",
+        },
+      ]);
+    } finally {
+      if (!controller.signal.aborted) {
+        setIsAnswering(false);
+      }
+    }
+  }
+
   function handleFollowUpSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const trimmedReg = followUpReg.trim();
-    if (!trimmedReg) {
+    const nextReg = normaliseReg(followUpReg);
+    const currentReg = normaliseReg(vehicle.registrationNumber);
+    const trimmedPrompt = followUpPrompt.trim();
+
+    if (nextReg && nextReg !== currentReg) {
+      onLookupRegistration(nextReg, trimmedPrompt);
+      setFollowUpPrompt("");
       return;
     }
-    onLookupRegistration(trimmedReg, followUpPrompt.trim());
-    setFollowUpPrompt("");
+
+    if (trimmedPrompt) {
+      setFollowUpPrompt("");
+      void runKnowledgeFollowUp(trimmedPrompt);
+    }
   }
 
   async function handleCopySummary() {
@@ -90,7 +204,7 @@ export function ActiveSplitWorkspace({
       `Tax: ${vehicle.taxStatus} | MOT: ${vehicle.motStatus}`,
       `Fuel: ${vehicle.fuelType} | Euro: ${vehicle.euroStatus}`,
       `ULEZ: ${verification.ulezCompliant ? "Compliant" : "Not verified/non-compliant"} (${verification.ulezReason})`,
-      `Odometer check: ${verification.clockingDetected ? `Clocking flagged (${verification.clockingFlags.join("; ")})` : "No odometer drop detected"}`,
+      `Odometer check: ${mileageStatus === "flagged" ? `Clocking flagged (${verification.clockingFlags.join("; ")})` : mileageStatus === "verified" ? "Mileage progression verified across MOT history" : "Insufficient mileage history (fewer than 2 recorded MOT odometer readings)"}`,
       `Recorded MOT tests: ${motHistory.length}`,
     ];
 
@@ -102,6 +216,8 @@ export function ActiveSplitWorkspace({
       setCopiedSummary(false);
     }
   }
+
+  const visibleDefects = showAllDefects ? defects : defects.slice(0, 4);
 
   return (
     <div className="bg-bg-primary text-text-primary flex min-h-dvh w-full flex-col overflow-x-hidden lg:h-dvh lg:overflow-hidden">
@@ -209,25 +325,25 @@ export function ActiveSplitWorkspace({
                 </li>
                 <li className="flex items-center justify-between gap-2">
                   <span>JEV Mileage &amp; ULEZ Verifier</span>
-                  <span className="text-text-primary font-mono">
-                    {verification.clockingDetected ? "Flagged" : "Verified"}
-                  </span>
+                  <span className="text-text-primary font-mono">{mileageLabel}</span>
                 </li>
               </ul>
             </details>
 
             {/* Widget 2: Verdict Widget */}
             <div className="border-border-primary bg-bg-secondary flex flex-col gap-3 rounded-lg border p-4">
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-text-primary text-sm font-bold">Verified vehicle verdict</h2>
                 <span
                   className={`rounded-full border px-2.5 py-0.5 font-mono text-xs font-semibold ${
-                    verification.clockingDetected
+                    mileageStatus === "flagged"
                       ? "border-status-danger/40 bg-bg-tertiary text-status-danger"
-                      : "border-accent-primary/40 bg-accent-soft text-accent-primary"
+                      : mileageStatus === "verified"
+                        ? "border-accent-primary/40 bg-accent-soft text-accent-primary"
+                        : "border-border-primary bg-bg-tertiary text-text-secondary"
                   }`}
                 >
-                  {verification.clockingDetected ? "Clocking flagged" : "Mileage verified"}
+                  {mileageLabel}
                 </span>
               </div>
 
@@ -265,11 +381,11 @@ export function ActiveSplitWorkspace({
               </div>
 
               {defects.length > 0 ? (
-                <div className="border-border-primary flex flex-col gap-1 border-t pt-3">
-                  <div className="text-text-tertiary mb-1 text-xs font-semibold">
-                    Recorded MOT items (select to inspect on stage)
+                <div className="border-border-primary flex flex-col gap-1.5 border-t pt-3">
+                  <div className="text-text-tertiary mb-0.5 text-xs font-semibold">
+                    Recorded MOT items ({defects.length} total, select to inspect on stage)
                   </div>
-                  {defects.slice(0, 4).map((defect, index) => {
+                  {visibleDefects.map((defect, index) => {
                     const isSelected = selectedDefectId === defect.id;
                     return (
                       <button
@@ -293,16 +409,26 @@ export function ActiveSplitWorkspace({
                       </button>
                     );
                   })}
+
+                  {defects.length > 4 ? (
+                    <button
+                      type="button"
+                      onClick={() => setShowAllDefects((prev) => !prev)}
+                      className="border-border-primary bg-bg-primary text-text-primary hover:bg-surface-hover mt-1 min-h-11 w-full cursor-pointer rounded-md border px-3 text-xs font-semibold transition-colors"
+                    >
+                      {showAllDefects
+                        ? "Show fewer MOT items"
+                        : `Show all ${defects.length} MOT items`}
+                    </button>
+                  ) : null}
                 </div>
               ) : null}
             </div>
 
-            {/* Widget 3: Interactive Keep / Removed 20% VAT Quote Calculator */}
+            {/* Widget 3: Canonical JEV 20% VAT Quote Verifier */}
             <div className="border-border-primary bg-bg-secondary flex flex-col gap-2.5 rounded-lg border p-4">
               <div className="flex items-center justify-between gap-2">
-                <h2 className="text-text-primary text-sm font-bold">
-                  Interactive 20% VAT quote check
-                </h2>
+                <h2 className="text-text-primary text-sm font-bold">JEV 20% VAT quote verifier</h2>
                 <span className="text-text-tertiary font-mono text-xs">Example rows</span>
               </div>
 
@@ -343,17 +469,33 @@ export function ActiveSplitWorkspace({
                 ))}
               </div>
 
-              <div className="border-border-primary flex flex-wrap items-center justify-between gap-2 border-t pt-2.5 font-mono text-xs tabular-nums">
-                <span className="text-text-secondary">
-                  Total inc 20% VAT:{" "}
-                  <strong className="text-text-primary">
-                    {formatGbp(vatSummary.totalIncVatGbp)}
-                  </strong>
-                </span>
-                <span className="text-accent-primary font-semibold">
-                  Saved: {formatGbp(vatSummary.savingsIncVatGbp)}
-                </span>
-              </div>
+              {quoteReport ? (
+                <div className="border-border-primary flex flex-wrap items-center justify-between gap-2 border-t pt-2.5 font-mono text-xs tabular-nums">
+                  <span className="text-text-secondary">
+                    Quote total inc 20% VAT:{" "}
+                    <strong className="text-text-primary">
+                      {formatGbp(quoteReport.totalIncVatGbp)}
+                    </strong>
+                  </span>
+                  <span className="text-accent-primary font-semibold">
+                    Removed savings: {formatGbp(quoteReport.potentialSavingsIncVatGbp)}
+                  </span>
+                </div>
+              ) : quoteError ? (
+                <p
+                  role="status"
+                  className="text-text-tertiary border-border-primary border-t pt-2 text-xs"
+                >
+                  {quoteError}
+                </p>
+              ) : (
+                <p
+                  role="status"
+                  className="text-text-tertiary border-border-primary border-t pt-2 text-xs"
+                >
+                  Verifying 20% VAT via JEV backend...
+                </p>
+              )}
             </div>
 
             {/* Widget 4: Action Draft Card */}
@@ -374,6 +516,43 @@ export function ActiveSplitWorkspace({
                 {copiedSummary ? "Copied verified summary" : "Copy verified audit summary"}
               </button>
             </div>
+
+            {/* Grounded Knowledge Follow-Up Turns */}
+            {followUpAnswers.map((turn) => (
+              <div key={turn.id} className="flex flex-col gap-2">
+                <div className="bg-bg-secondary border-border-primary self-end rounded-2xl border px-4 py-2 text-xs">
+                  {turn.question}
+                </div>
+                <div className="border-border-primary bg-bg-secondary flex flex-col gap-2 rounded-lg border p-3.5 text-xs">
+                  <div className="text-text-primary font-semibold">
+                    Grounded UK knowledge base answer
+                  </div>
+                  {turn.error ? (
+                    <p role="alert" className="text-status-danger">
+                      {turn.error}
+                    </p>
+                  ) : turn.hits.length === 0 ? (
+                    <p className="text-text-secondary">
+                      No matching guidance found in the UK automotive corpus for that question.
+                    </p>
+                  ) : (
+                    <ul className="space-y-2">
+                      {turn.hits.map((hit) => (
+                        <li
+                          key={hit.chunkId}
+                          className="border-border-primary bg-bg-primary rounded-md border p-2.5"
+                        >
+                          <div className="text-accent-primary font-mono text-[11px] font-semibold">
+                            {hit.citation}
+                          </div>
+                          <p className="text-text-secondary mt-1 leading-relaxed">{hit.excerpt}</p>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              </div>
+            ))}
           </div>
 
           {/* Bottom Full-Pill Follow-Up Composer */}
@@ -396,13 +575,13 @@ export function ActiveSplitWorkspace({
                 value={followUpPrompt}
                 onChange={(e) => setFollowUpPrompt(e.target.value)}
                 aria-label="Ask a follow-up question"
-                placeholder="Check another plate or ask a follow-up..."
+                placeholder="Ask about MOT defects, CRA 2015 rights, or enter a new plate..."
                 className="text-text-primary placeholder:text-text-tertiary min-h-11 min-w-0 flex-1 bg-transparent px-1.5 text-sm focus:outline-none"
               />
               <button
                 type="submit"
-                disabled={isLoading}
-                aria-label="Run vehicle audit"
+                disabled={isLoading || isAnswering}
+                aria-label="Submit follow-up or check new plate"
                 className="bg-cta-bg text-cta-ink hover:bg-cta-hover inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors disabled:opacity-60"
               >
                 <svg
@@ -429,7 +608,10 @@ export function ActiveSplitWorkspace({
             audit={audit}
             selectedDefectId={selectedDefectId}
             onSelectDefect={setSelectedDefectId}
-            onAskAboutDefect={(nextPrompt) => setFollowUpPrompt(nextPrompt)}
+            onAskAboutDefect={(nextPrompt) => {
+              setFollowUpPrompt("");
+              void runKnowledgeFollowUp(nextPrompt);
+            }}
           />
         </main>
       </div>

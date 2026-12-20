@@ -51,6 +51,11 @@ const SAMPLE_AUDIT: VehicleAuditResponse = {
           severity: "MINOR",
           zone: "rear_right_suspension",
         },
+        { text: "Item 3 defect", severity: "ADVISORY", zone: "tyres" },
+        { text: "Item 4 defect", severity: "ADVISORY", zone: "exhaust_emissions" },
+        { text: "Item 5 defect", severity: "ADVISORY", zone: "chassis_underbody" },
+        { text: "Item 6 defect", severity: "ADVISORY", zone: "general" },
+        { text: "Item 7 dangerous defect", severity: "DANGEROUS", zone: "brakes" },
       ],
       expiryDate: "2026-03-13",
       odometerUnit: "mi",
@@ -71,6 +76,64 @@ const SAMPLE_AUDIT: VehicleAuditResponse = {
   },
 };
 
+function mockApiFetch(auditPayload: VehicleAuditResponse = SAMPLE_AUDIT) {
+  return vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+    const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+
+    if (url.endsWith("/api/v1/vehicles/audit")) {
+      return new Response(JSON.stringify(auditPayload), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+
+    if (url.endsWith("/api/v1/verifiers/quote-math")) {
+      const items = JSON.parse(String(init?.body ?? "[]")) as Array<{
+        exVatAmountGbp: number;
+        matchesMotDefect: boolean;
+      }>;
+      const subtotal = items.reduce((s, i) => s + i.exVatAmountGbp, 0);
+      const unmatched = items
+        .filter((i) => !i.matchesMotDefect)
+        .reduce((s, i) => s + i.exVatAmountGbp, 0);
+      return new Response(
+        JSON.stringify({
+          subtotalExVatGbp: subtotal,
+          vatAmountGbp: Math.round(subtotal * 20) / 100,
+          totalIncVatGbp: Math.round(subtotal * 120) / 100,
+          unmatchedExVatGbp: unmatched,
+          potentialSavingsIncVatGbp: Math.round(unmatched * 120) / 100,
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+    }
+
+    if (url.endsWith("/api/v1/knowledge/search")) {
+      return new Response(
+        JSON.stringify({
+          query: "brake disc",
+          hits: [
+            {
+              chunkId: "mot-1",
+              documentId: "dvsa-mot-manual",
+              title: "DVSA MOT Inspection Manual",
+              citation: "DVSA MOT Inspection Manual s.1.1.14",
+              sourceUrl:
+                "https://www.gov.uk/guidance/mot-inspection-manual-for-private-passenger-and-light-commercial-vehicles",
+              licence: "OGL-3.0",
+              excerpt: "Brake discs significantly and obviously worn are a major defect.",
+              rrfScore: 0.9,
+            },
+          ],
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+    }
+
+    return new Response("Not found", { status: 404 });
+  });
+}
+
 describe("Home (Page 1 v5.1 Idle & Active 40/60 Split Workspace)", () => {
   beforeEach(() => {
     delete document.documentElement.dataset.theme;
@@ -87,13 +150,8 @@ describe("Home (Page 1 v5.1 Idle & Active 40/60 Split Workspace)", () => {
     expect(screen.getByLabelText("Ask Kerbside a question")).toBeInTheDocument();
   });
 
-  it("calls /api/v1/vehicles/audit, opens the 40/60 Active Split stage, and supports defect pins and 20% VAT toggles", async () => {
-    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
-      new Response(JSON.stringify(SAMPLE_AUDIT), {
-        status: 200,
-        headers: { "Content-Type": "application/json" },
-      }),
-    );
+  it("calls /api/v1/vehicles/audit, /v1/verifiers/quote-math, and /v1/knowledge/search cleanly and exposes all MOT defects", async () => {
+    const fetchMock = mockApiFetch();
 
     render(<Home />);
 
@@ -114,26 +172,52 @@ describe("Home (Page 1 v5.1 Idle & Active 40/60 Split Workspace)", () => {
       }),
     );
 
-    expect(screen.getByText("Used 3 tools")).toBeInTheDocument();
-    expect(screen.getByText("Verified vehicle verdict")).toBeInTheDocument();
+    // Canonical JEV quote-math verifier returns £174.00 removed savings for the £145 ex-VAT item.
+    await waitFor(() => {
+      expect(screen.getByText(/Removed savings: £174\.00/)).toBeInTheDocument();
+    });
 
-    // Clicking pin #2 updates the docked detail tray below the car.
-    fireEvent.click(
-      screen.getByRole("button", {
-        name: "Inspect MOT defect 2: Offside rear suspension arm bush worn",
-      }),
-    );
-    const tray = screen.getByLabelText("Vehicle detail tray");
-    expect(tray).toHaveTextContent("Offside rear suspension arm bush worn");
-
-    // Toggling the optional quote row updates 20% VAT math deterministically.
-    expect(screen.getByText("£264.00")).toBeInTheDocument();
+    // Toggling Removed -> Keep re-invokes /api/v1/verifiers/quote-math and updates savings to £0.00.
     fireEvent.click(screen.getByRole("button", { name: "Removed" }));
-    expect(screen.getByText("£438.00")).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByText(/Removed savings: £0\.00/)).toBeInTheDocument();
+    });
+
+    // Expanding all MOT items gives access to defect #7 (beyond the 6 stage pins).
+    fireEvent.click(screen.getByRole("button", { name: "Show all 7 MOT items" }));
+    fireEvent.click(screen.getByRole("button", { name: /Item 7 dangerous defect/i }));
+    expect(screen.getByLabelText("Vehicle detail tray")).toHaveTextContent(
+      "Item 7 dangerous defect",
+    );
+
+    // Clicking "Ask Kerbside" queries /api/v1/knowledge/search and renders a grounded answer.
+    fireEvent.click(screen.getByRole("button", { name: "Ask Kerbside" }));
+    await waitFor(() => {
+      expect(screen.getByText("DVSA MOT Inspection Manual s.1.1.14")).toBeInTheDocument();
+    });
 
     // Going back to home preserves the checked registration in Recent checks.
     fireEvent.click(screen.getByRole("button", { name: "Back to home" }));
     expect(screen.getByRole("button", { name: "YP17KRB" })).toBeInTheDocument();
+  });
+
+  it("displays Insufficient mileage history when fewer than 2 usable MOT readings exist", async () => {
+    const newCarAudit: VehicleAuditResponse = {
+      ...SAMPLE_AUDIT,
+      motHistory: [],
+    };
+    mockApiFetch(newCarAudit);
+
+    render(<Home />);
+    fireEvent.change(screen.getByLabelText("UK vehicle registration"), {
+      target: { value: "YD25 GRV" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Start vehicle check" }));
+
+    await waitFor(() => {
+      expect(screen.getAllByText("Insufficient mileage history").length).toBeGreaterThanOrEqual(1);
+    });
+    expect(screen.queryByText("Mileage verified")).toBeNull();
   });
 
   it("shows an accessible alert with retry when the backend returns 404", async () => {

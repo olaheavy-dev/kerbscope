@@ -105,6 +105,20 @@ test("Active 40/60 Split stage renders cleanly with WCAG 2.2 AA in Dark and Ligh
     });
   });
 
+  await page.route("**/api/v1/verifiers/quote-math", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        subtotalExVatGbp: 365,
+        vatAmountGbp: 73,
+        totalIncVatGbp: 438,
+        unmatchedExVatGbp: 145,
+        potentialSavingsIncVatGbp: 174,
+      }),
+    });
+  });
+
   await page.goto("/");
   await page.waitForLoadState("networkidle");
   await page.emulateMedia({ reducedMotion: "reduce" });
