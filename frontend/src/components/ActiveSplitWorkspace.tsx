@@ -472,7 +472,7 @@ export function ActiveSplitWorkspace({
               {quoteReport ? (
                 <div className="border-border-primary flex flex-wrap items-center justify-between gap-2 border-t pt-2.5 font-mono text-xs tabular-nums">
                   <span className="text-text-secondary">
-                    Quote total inc 20% VAT:{" "}
+                    Payable inc 20% VAT:{" "}
                     <strong className="text-text-primary">
                       {formatGbp(quoteReport.totalIncVatGbp)}
                     </strong>

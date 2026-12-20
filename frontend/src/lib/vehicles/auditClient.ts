@@ -148,16 +148,10 @@ export async function fetchVehicleAudit(
   return (await response.json()) as VehicleAuditResponse;
 }
 
-export async function verifyQuoteMath(
-  items: readonly QuoteDiffItem[],
+async function postQuoteMath(
+  payload: Array<{ description: string; exVatAmountGbp: number; matchesMotDefect: boolean }>,
   signal?: AbortSignal,
 ): Promise<QuoteMathReport> {
-  const payload = items.map((item) => ({
-    description: item.description,
-    exVatAmountGbp: item.exVatGbp,
-    matchesMotDefect: item.included,
-  }));
-
   const response = await fetch("/api/v1/verifiers/quote-math", {
     method: "POST",
     headers: {
@@ -177,6 +171,38 @@ export async function verifyQuoteMath(
   }
 
   return (await response.json()) as QuoteMathReport;
+}
+
+export async function verifyQuoteMath(
+  items: readonly QuoteDiffItem[],
+  signal?: AbortSignal,
+): Promise<QuoteMathReport> {
+  const keptPayload = items
+    .filter((item) => item.included)
+    .map((item) => ({
+      description: item.description,
+      exVatAmountGbp: item.exVatGbp,
+      matchesMotDefect: true,
+    }));
+
+  const fullPayload = items.map((item) => ({
+    description: item.description,
+    exVatAmountGbp: item.exVatGbp,
+    matchesMotDefect: item.included,
+  }));
+
+  const [keptReport, fullReport] = await Promise.all([
+    postQuoteMath(keptPayload, signal),
+    postQuoteMath(fullPayload, signal),
+  ]);
+
+  return {
+    subtotalExVatGbp: keptReport.subtotalExVatGbp,
+    vatAmountGbp: keptReport.vatAmountGbp,
+    totalIncVatGbp: keptReport.totalIncVatGbp,
+    unmatchedExVatGbp: fullReport.unmatchedExVatGbp,
+    potentialSavingsIncVatGbp: fullReport.potentialSavingsIncVatGbp,
+  };
 }
 
 export async function searchKnowledgeBase(

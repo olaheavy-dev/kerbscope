@@ -172,14 +172,16 @@ describe("Home (Page 1 v5.1 Idle & Active 40/60 Split Workspace)", () => {
       }),
     );
 
-    // Canonical JEV quote-math verifier returns £174.00 removed savings for the £145 ex-VAT item.
+    // Canonical JEV quote-math verifier returns £264.00 payable (kept only) and £174.00 removed savings.
     await waitFor(() => {
+      expect(screen.getByText("£264.00")).toBeInTheDocument();
       expect(screen.getByText(/Removed savings: £174\.00/)).toBeInTheDocument();
     });
 
-    // Toggling Removed -> Keep re-invokes /api/v1/verifiers/quote-math and updates savings to £0.00.
+    // Toggling Removed -> Keep re-invokes /api/v1/verifiers/quote-math and updates total to £438.00 and savings to £0.00.
     fireEvent.click(screen.getByRole("button", { name: "Removed" }));
     await waitFor(() => {
+      expect(screen.getByText("£438.00")).toBeInTheDocument();
       expect(screen.getByText(/Removed savings: £0\.00/)).toBeInTheDocument();
     });
 
