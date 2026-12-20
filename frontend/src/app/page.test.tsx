@@ -1,10 +1,150 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { vi } from "vitest";
 import Home from "./page";
+import type { VehicleAuditResponse } from "@/lib/vehicles/auditClient";
 
-describe("Home (Page 1 v5.1 Idle Workspace)", () => {
+const SAMPLE_AUDIT: VehicleAuditResponse = {
+  vehicle: {
+    registrationNumber: "YP17KRB",
+    make: "FORD",
+    model: "FIESTA",
+    yearOfManufacture: 2017,
+    colour: "SILVER",
+    fuelType: "PETROL",
+    engineCapacityCc: 998,
+    co2Emissions: 99,
+    euroStatus: "EURO 6",
+    taxStatus: "Taxed",
+    motStatus: "Valid",
+    bodyArchetype: "unknown",
+    taxDueDate: "2027-03-01",
+    motExpiryDate: "2027-03-14",
+    dateOfLastV5CIssued: "2022-05-10",
+    markedForExport: false,
+    monthOfFirstRegistration: "2017-03",
+  },
+  motHistory: [
+    {
+      testNumber: "1001",
+      completedDate: "2024-03-14",
+      result: "PASSED",
+      odometerMiles: 42100,
+      defects: [],
+      expiryDate: "2025-03-13",
+      odometerUnit: "mi",
+      odometerAvailable: true,
+      completedAtUtc: "2024-03-14T10:00:00Z",
+    },
+    {
+      testNumber: "1002",
+      completedDate: "2025-03-14",
+      result: "PASSED",
+      odometerMiles: 51250,
+      defects: [
+        {
+          text: "Nearside front brake disc worn, pitted or scored",
+          severity: "ADVISORY",
+          zone: "front_left_brake",
+        },
+        {
+          text: "Offside rear suspension arm bush worn",
+          severity: "MINOR",
+          zone: "rear_right_suspension",
+        },
+        { text: "Item 3 defect", severity: "ADVISORY", zone: "tyres" },
+        { text: "Item 4 defect", severity: "ADVISORY", zone: "exhaust_emissions" },
+        { text: "Item 5 defect", severity: "ADVISORY", zone: "chassis_underbody" },
+        { text: "Item 6 defect", severity: "ADVISORY", zone: "general" },
+        { text: "Item 7 dangerous defect", severity: "DANGEROUS", zone: "brakes" },
+      ],
+      expiryDate: "2026-03-13",
+      odometerUnit: "mi",
+      odometerAvailable: true,
+      completedAtUtc: "2025-03-14T11:30:00Z",
+    },
+  ],
+  verification: {
+    ulezCompliant: true,
+    ulezReason: "EURO 6 petrol/hybrid meets UK ULEZ standard (Euro 4+).",
+    clockingDetected: false,
+    clockingFlags: [],
+    averageAnnualMiles: 9150,
+  },
+  provenance: {
+    vehicleSource: "live-production",
+    motSource: "live",
+  },
+};
+
+function mockApiFetch(auditPayload: VehicleAuditResponse = SAMPLE_AUDIT) {
+  return vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+    const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+
+    if (url.endsWith("/api/v1/vehicles/audit")) {
+      return new Response(JSON.stringify(auditPayload), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+
+    if (url.endsWith("/api/v1/verifiers/quote-math")) {
+      const items = JSON.parse(String(init?.body ?? "[]")) as Array<{
+        exVatAmountGbp: number;
+        matchesMotDefect: boolean;
+      }>;
+      const subtotal = items.reduce((s, i) => s + i.exVatAmountGbp, 0);
+      const unmatched = items
+        .filter((i) => !i.matchesMotDefect)
+        .reduce((s, i) => s + i.exVatAmountGbp, 0);
+      return new Response(
+        JSON.stringify({
+          subtotalExVatGbp: subtotal,
+          vatAmountGbp: Math.round(subtotal * 20) / 100,
+          totalIncVatGbp: Math.round(subtotal * 120) / 100,
+          unmatchedExVatGbp: unmatched,
+          potentialSavingsIncVatGbp: Math.round(unmatched * 120) / 100,
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+    }
+
+    if (url.endsWith("/api/v1/knowledge/search")) {
+      return new Response(
+        JSON.stringify({
+          query: "brake disc",
+          totalChunksIndexed: 24,
+          hits: [
+            {
+              sectionRef: "dvsa-mot-manual#1.1.14",
+              collection: "mot-inspection",
+              title: "DVSA MOT Inspection Manual",
+              content: "Brake discs significantly and obviously worn are a major defect.",
+              score: 0.9,
+              lexicalRank: 1,
+              semanticRank: 1,
+              citation: {
+                sectionRef: "s.1.1.14",
+                title: "DVSA MOT Inspection Manual",
+                canonicalUrl:
+                  "https://www.gov.uk/guidance/mot-inspection-manual-for-private-passenger-and-light-commercial-vehicles",
+                licence: "OGL-3.0",
+              },
+            },
+          ],
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+    }
+
+    return new Response("Not found", { status: 404 });
+  });
+}
+
+describe("Home (Page 1 v5.1 Idle & Active 40/60 Split Workspace)", () => {
   beforeEach(() => {
     delete document.documentElement.dataset.theme;
     window.localStorage.clear();
+    vi.restoreAllMocks();
   });
 
   it("renders a single main heading and the UK registration composer", () => {
@@ -16,16 +156,118 @@ describe("Home (Page 1 v5.1 Idle Workspace)", () => {
     expect(screen.getByLabelText("Ask Kerbside a question")).toBeInTheDocument();
   });
 
-  it("normalises submitted UK registrations and records them in Recent checks", () => {
+  it("calls /api/v1/vehicles/audit, /v1/verifiers/quote-math, and /v1/knowledge/search cleanly and exposes all MOT defects", async () => {
+    const fetchMock = mockApiFetch();
+
     render(<Home />);
 
     fireEvent.change(screen.getByLabelText("UK vehicle registration"), {
-      target: { value: "yd25 grv" },
+      target: { value: "yp17 krb" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Start vehicle check" }));
 
-    expect(screen.getByRole("status")).toHaveTextContent("Queued YD25GRV for Ask check.");
-    expect(screen.getByRole("button", { name: "YD25GRV" })).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByRole("region", { name: "3D vehicle showroom stage" })).toBeInTheDocument();
+    });
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/v1/vehicles/audit",
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify({ registrationNumber: "YP17KRB" }),
+      }),
+    );
+
+    // Canonical JEV quote-math verifier returns £264.00 payable (kept only) and £174.00 removed savings.
+    await waitFor(() => {
+      expect(screen.getByText("£264.00")).toBeInTheDocument();
+      expect(screen.getByText(/Removed savings: £174\.00/)).toBeInTheDocument();
+    });
+
+    // Toggling Removed -> Keep re-invokes /api/v1/verifiers/quote-math and updates total to £438.00 and savings to £0.00.
+    fireEvent.click(screen.getByRole("button", { name: "Removed" }));
+    await waitFor(() => {
+      expect(screen.getByText("£438.00")).toBeInTheDocument();
+      expect(screen.getByText(/Removed savings: £0\.00/)).toBeInTheDocument();
+    });
+
+    // Expanding all MOT items gives access to defect #7 (beyond the 6 stage pins).
+    fireEvent.click(screen.getByRole("button", { name: "Show all 7 MOT items" }));
+    fireEvent.click(screen.getByRole("button", { name: /Item 7 dangerous defect/i }));
+    expect(screen.getByLabelText("Vehicle detail tray")).toHaveTextContent(
+      "Item 7 dangerous defect",
+    );
+
+    // Clicking "Ask Kerbside" queries /api/v1/knowledge/search and renders grounded citation + content.
+    fireEvent.click(screen.getByRole("button", { name: "Ask Kerbside" }));
+    await waitFor(() => {
+      expect(screen.getByText("DVSA MOT Inspection Manual · s.1.1.14")).toBeInTheDocument();
+      expect(
+        screen.getByText("Brake discs significantly and obviously worn are a major defect."),
+      ).toBeInTheDocument();
+    });
+
+    // OGL v3.0 attribution link is rendered alongside live DVLA/DVSA records.
+    expect(screen.getByRole("link", { name: "Open Government Licence v3.0" })).toHaveAttribute(
+      "href",
+      "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/",
+    );
+
+    // Going back to home preserves the checked registration in Recent checks.
+    fireEvent.click(screen.getByRole("button", { name: "Back to home" }));
+    expect(screen.getByRole("button", { name: "YP17KRB" })).toBeInTheDocument();
+  });
+
+  it("displays Insufficient mileage history and unconfigured MOT state when DVSA is unconfigured", async () => {
+    const newCarAudit: VehicleAuditResponse = {
+      ...SAMPLE_AUDIT,
+      motHistory: [],
+      provenance: {
+        vehicleSource: "live-production",
+        motSource: "unconfigured",
+      },
+    };
+    mockApiFetch(newCarAudit);
+
+    render(<Home />);
+    fireEvent.change(screen.getByLabelText("UK vehicle registration"), {
+      target: { value: "YD25 GRV" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Start vehicle check" }));
+
+    await waitFor(() => {
+      expect(screen.getAllByText("Insufficient mileage history").length).toBeGreaterThanOrEqual(1);
+    });
+    expect(screen.queryByText("Mileage verified")).toBeNull();
+    expect(screen.getByLabelText("Vehicle detail tray")).toHaveTextContent(
+      "DVSA MOT History is currently unconfigured; inspection records were not checked.",
+    );
+  });
+
+  it("shows an accessible alert with retry when the backend returns 404", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({ error: "Vehicle registration not found in current provider." }),
+        {
+          status: 404,
+          headers: { "Content-Type": "application/json" },
+        },
+      ),
+    );
+
+    render(<Home />);
+
+    fireEvent.change(screen.getByLabelText("UK vehicle registration"), {
+      target: { value: "ZZ99 ZZZ" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Start vehicle check" }));
+
+    await waitFor(() => {
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        "Vehicle registration not found in current provider.",
+      );
+    });
+    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
   });
 
   it("shows guidance when submitted empty", () => {

@@ -3,6 +3,69 @@ import { expect, test } from "@playwright/test";
 
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
+const MOCK_AUDIT_PAYLOAD = {
+  vehicle: {
+    registrationNumber: "YP17KRB",
+    make: "FORD",
+    model: "FIESTA",
+    yearOfManufacture: 2017,
+    colour: "SILVER",
+    fuelType: "PETROL",
+    engineCapacityCc: 998,
+    co2Emissions: 99,
+    euroStatus: "EURO 6",
+    taxStatus: "Taxed",
+    motStatus: "Valid",
+    bodyArchetype: "unknown",
+    taxDueDate: "2027-03-01",
+    motExpiryDate: "2027-03-14",
+    dateOfLastV5CIssued: "2022-05-10",
+    markedForExport: false,
+    monthOfFirstRegistration: "2017-03",
+  },
+  motHistory: [
+    {
+      testNumber: "1001",
+      completedDate: "2024-03-14",
+      result: "PASSED",
+      odometerMiles: 42100,
+      defects: [],
+      expiryDate: "2025-03-13",
+      odometerUnit: "mi",
+      odometerAvailable: true,
+      completedAtUtc: "2024-03-14T10:00:00Z",
+    },
+    {
+      testNumber: "1002",
+      completedDate: "2025-03-14",
+      result: "PASSED",
+      odometerMiles: 51250,
+      defects: [
+        {
+          text: "Nearside front brake disc worn, pitted or scored",
+          severity: "ADVISORY",
+          zone: "front_left_brake",
+        },
+      ],
+      expiryDate: "2026-03-13",
+      odometerUnit: "mi",
+      odometerAvailable: true,
+      completedAtUtc: "2025-03-14T11:30:00Z",
+    },
+  ],
+  verification: {
+    ulezCompliant: true,
+    ulezReason: "EURO 6 petrol/hybrid meets UK ULEZ standard (Euro 4+).",
+    clockingDetected: false,
+    clockingFlags: [],
+    averageAnnualMiles: 9150,
+  },
+  provenance: {
+    vehicleSource: "live-production",
+    motSource: "live",
+  },
+};
+
 test("Idle Home has no horizontal overflow and 44px minimum interactive targets", async ({
   page,
 }) => {
@@ -31,23 +94,57 @@ test("Idle Home has no horizontal overflow and 44px minimum interactive targets"
   expect(smallTargets).toEqual([]);
 });
 
-test("Idle Home switches to light theme cleanly with WCAG AA contrast and submits a UK registration", async ({
+test("Active 40/60 Split stage renders cleanly with WCAG 2.2 AA in Dark and Light modes", async ({
   page,
 }) => {
+  await page.route("**/api/v1/vehicles/audit", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify(MOCK_AUDIT_PAYLOAD),
+    });
+  });
+
+  await page.route("**/api/v1/verifiers/quote-math", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        subtotalExVatGbp: 365,
+        vatAmountGbp: 73,
+        totalIncVatGbp: 438,
+        unmatchedExVatGbp: 145,
+        potentialSavingsIncVatGbp: 174,
+      }),
+    });
+  });
+
   await page.goto("/");
   await page.waitForLoadState("networkidle");
-
-  await page.getByLabel("UK vehicle registration").fill("YD25 GRV");
-  await page.getByRole("button", { name: "Start vehicle check" }).click();
-  await expect(page.getByRole("status")).toContainText("Queued YD25GRV");
-
   await page.emulateMedia({ reducedMotion: "reduce" });
-  const themeToggle = page.getByRole("button", { name: "Switch to light theme" }).first();
-  await themeToggle.click();
-  const dataTheme = await page.evaluate(() => document.documentElement.dataset.theme);
-  expect(dataTheme).toBe("light");
+
+  await page.getByLabel("UK vehicle registration").fill("YP17 KRB");
+  await page.getByRole("button", { name: "Start vehicle check" }).click();
+
+  await expect(page.getByRole("region", { name: "3D vehicle showroom stage" })).toBeVisible();
+  await expect(page.getByText("Verified vehicle verdict")).toBeVisible();
+
+  const hasOverflow = await page.evaluate(
+    () => document.documentElement.scrollWidth > window.innerWidth,
+  );
+  expect(hasOverflow).toBe(false);
+
+  const darkAxe = await new AxeBuilder({ page }).withTags(WCAG).analyze();
+  expect(
+    darkAxe.violations.map(({ id, help, nodes }) => ({ id, help, nodes: nodes.length })),
+  ).toEqual([]);
+
+  // Toggle to Cool Chalk Light mode and verify WCAG 2.2 AA contrast.
+  await page.getByRole("button", { name: "Switch to light theme" }).first().click();
   await expect(page.locator("html")).toHaveCSS("background-color", "rgb(246, 247, 249)");
 
-  const { violations } = await new AxeBuilder({ page }).withTags(WCAG).analyze();
-  expect(violations.map(({ id, help, nodes }) => ({ id, help, nodes: nodes.length }))).toEqual([]);
+  const lightAxe = await new AxeBuilder({ page }).withTags(WCAG).analyze();
+  expect(
+    lightAxe.violations.map(({ id, help, nodes }) => ({ id, help, nodes: nodes.length })),
+  ).toEqual([]);
 });
