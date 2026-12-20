@@ -5,3 +5,6 @@ obj/
 *.cache
 *.feature.cs
 TestResults/
+.env
+.env.*
+!.env.example

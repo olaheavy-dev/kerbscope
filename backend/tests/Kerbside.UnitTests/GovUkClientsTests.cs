@@ -1,0 +1,470 @@
+using System.Net;
+using System.Text;
+using System.Text.Json;
+using Kerbside.Core.Verifiers;
+using Kerbside.Infrastructure.GovUk;
+
+namespace Kerbside.UnitTests;
+
+public sealed class GovUkClientsTests
+{
+    [Fact]
+    public void DvlaVesResponseDto_MapsFullAndOptionalFieldsCleanly()
+    {
+        const string json = """
+            {
+              "registrationNumber": "YP17KRB",
+              "taxStatus": "Taxed",
+              "taxDueDate": "2027-03-01",
+              "motStatus": "Valid",
+              "motExpiryDate": "2027-03-14",
+              "make": "FORD",
+              "yearOfManufacture": 2017,
+              "engineCapacity": 998,
+              "co2Emissions": 99,
+              "fuelType": "PETROL",
+              "markedForExport": false,
+              "colour": "SILVER",
+              "typeApproval": "M1",
+              "euroStatus": "EURO 6",
+              "dateOfLastV5CIssued": "2022-05-10",
+              "monthOfFirstRegistration": "2017-03"
+            }
+            """;
+
+        var dto = JsonSerializer.Deserialize<DvlaVesResponseDto>(json);
+        Assert.NotNull(dto);
+
+        var domain = dto.ToDomain();
+        Assert.Equal("YP17KRB", domain.RegistrationNumber);
+        Assert.Equal("FORD", domain.Make);
+        Assert.Equal("Unknown", domain.Model);
+        Assert.Equal(new DateOnly(2027, 3, 1), domain.TaxDueDate);
+        Assert.Equal(new DateOnly(2027, 3, 14), domain.MotExpiryDate);
+        Assert.Equal(new DateOnly(2022, 5, 10), domain.DateOfLastV5CIssued);
+        Assert.Equal("unknown", domain.BodyArchetype);
+
+        var vanDomain = (dto with { TypeApproval = "N1" }).ToDomain();
+        Assert.Equal("van", vanDomain.BodyArchetype);
+    }
+
+    [Fact]
+    public void DvlaVesResponseDto_PreservesNullForOmittedNumericAndExportFields()
+    {
+        const string json = """
+            {
+              "registrationNumber": "AA19AAA",
+              "make": "FORD",
+              "fuelType": "PETROL"
+            }
+            """;
+
+        var dto = JsonSerializer.Deserialize<DvlaVesResponseDto>(json);
+        Assert.NotNull(dto);
+
+        var domain = dto.ToDomain();
+        Assert.Null(domain.Co2Emissions);
+        Assert.Null(domain.EngineCapacityCc);
+        Assert.Null(domain.YearOfManufacture);
+        Assert.Null(domain.MarkedForExport);
+
+        var explicitZero = (dto with { Co2Emissions = 0 }).ToDomain();
+        Assert.Equal(0, explicitZero.Co2Emissions);
+    }
+
+    [Fact]
+    public void DvsaMotVehicleDto_ConvertsKmToMilesAndSkipsUnreadableOdometerWithoutFalseClocking()
+    {
+        const string json = """
+            {
+              "registration": "AB12CDE",
+              "make": "VOLKSWAGEN",
+              "model": "GOLF",
+              "motTests": [
+                {
+                  "completedDate": "2024-03-01T10:15:00.000Z",
+                  "testResult": "PASSED",
+                  "expiryDate": "2025-02-28",
+                  "odometerValue": "100000",
+                  "odometerUnit": "km",
+                  "odometerResultType": "READ",
+                  "motTestNumber": "111111111111",
+                  "defects": [
+                    { "text": "Nearside front brake disc worn", "type": "ADVISORY", "dangerous": false }
+                  ]
+                },
+                {
+                  "completedDate": "2025-03-01T11:00:00.000Z",
+                  "testResult": "PASSED",
+                  "expiryDate": "2026-02-28",
+                  "odometerValue": null,
+                  "odometerUnit": "mi",
+                  "odometerResultType": "UNREADABLE",
+                  "motTestNumber": "222222222222",
+                  "defects": []
+                }
+              ]
+            }
+            """;
+
+        var dto = JsonSerializer.Deserialize<DvsaMotVehicleDto>(json);
+        Assert.NotNull(dto);
+
+        var profile = dto.ToDomain();
+        Assert.Equal("GOLF", profile.Model);
+        Assert.Equal(2, profile.Tests.Count);
+        Assert.Equal(62137, profile.Tests[0].OdometerMiles);
+        Assert.True(profile.Tests[0].OdometerAvailable);
+        Assert.Equal("front_left_brake", profile.Tests[0].Defects[0].Zone);
+        Assert.Equal(0, profile.Tests[1].OdometerMiles);
+        Assert.False(profile.Tests[1].OdometerAvailable);
+
+        var report = JevVerifiers.VerifyMileageAndUlez(profile.Tests, "PETROL", "EURO 6");
+        Assert.False(report.ClockingDetected);
+        Assert.True(report.UlezCompliant);
+    }
+
+    [Fact]
+    public void DvsaMotVehicleDto_PreservesSameDayRetestChronologicalOrderWhenNewestFirst()
+    {
+        const string json = """
+            {
+              "registration": "AB12CDE",
+              "make": "FORD",
+              "model": "FOCUS",
+              "motTests": [
+                {
+                  "completedDate": "2025-05-12T15:00:00.000Z",
+                  "testResult": "PASSED",
+                  "expiryDate": "2026-05-11",
+                  "odometerValue": "50010",
+                  "odometerUnit": "mi",
+                  "odometerResultType": "READ",
+                  "motTestNumber": "222222222222",
+                  "defects": []
+                },
+                {
+                  "completedDate": "2025-05-12T09:00:00.000Z",
+                  "testResult": "FAILED",
+                  "expiryDate": null,
+                  "odometerValue": "50000",
+                  "odometerUnit": "mi",
+                  "odometerResultType": "READ",
+                  "motTestNumber": "111111111111",
+                  "defects": []
+                }
+              ]
+            }
+            """;
+
+        var dto = JsonSerializer.Deserialize<DvsaMotVehicleDto>(json);
+        Assert.NotNull(dto);
+
+        var profile = dto.ToDomain();
+        Assert.Equal(2, profile.Tests.Count);
+        Assert.Equal(50000, profile.Tests[0].OdometerMiles);
+        Assert.Equal(50010, profile.Tests[1].OdometerMiles);
+
+        var report = JevVerifiers.VerifyMileageAndUlez(profile.Tests, "PETROL", "EURO 6");
+        Assert.False(report.ClockingDetected);
+        Assert.Empty(report.ClockingFlags);
+    }
+
+    [Fact]
+    public void DvsaMotVehicleDto_DetectsClockingWhenExplicitReadOdometerDropsToZero()
+    {
+        const string json = """
+            {
+              "registration": "AB12CDE",
+              "make": "FORD",
+              "model": "FOCUS",
+              "motTests": [
+                {
+                  "completedDate": "2025-05-12T10:00:00.000Z",
+                  "testResult": "PASSED",
+                  "expiryDate": "2026-05-11",
+                  "odometerValue": "0",
+                  "odometerUnit": "mi",
+                  "odometerResultType": "READ",
+                  "motTestNumber": "222222222222",
+                  "defects": []
+                },
+                {
+                  "completedDate": "2024-05-12T10:00:00.000Z",
+                  "testResult": "PASSED",
+                  "expiryDate": "2025-05-11",
+                  "odometerValue": "80000",
+                  "odometerUnit": "mi",
+                  "odometerResultType": "READ",
+                  "motTestNumber": "111111111111",
+                  "defects": []
+                }
+              ]
+            }
+            """;
+
+        var dto = JsonSerializer.Deserialize<DvsaMotVehicleDto>(json);
+        Assert.NotNull(dto);
+
+        var profile = dto.ToDomain();
+        Assert.All(profile.Tests, t => Assert.True(t.OdometerAvailable));
+
+        var report = JevVerifiers.VerifyMileageAndUlez(profile.Tests, "PETROL", "EURO 6");
+        Assert.True(report.ClockingDetected);
+        Assert.Single(report.ClockingFlags);
+    }
+
+    [Fact]
+    public async Task LiveDvlaVesClient_SendsPostBodyAndApiKeyHeader_AndReturnsNullOn404()
+    {
+        string? capturedBody = null;
+        string? capturedApiKey = null;
+        var statusToReturn = HttpStatusCode.OK;
+
+        using var handler = new StubHttpMessageHandler(async (req, ct) =>
+        {
+            capturedApiKey = req.Headers.TryGetValues("x-api-key", out var vals) ? vals.FirstOrDefault() : null;
+            capturedBody = req.Content is not null ? await req.Content.ReadAsStringAsync(ct) : null;
+
+            if (statusToReturn == HttpStatusCode.NotFound)
+            {
+                return new HttpResponseMessage(HttpStatusCode.NotFound);
+            }
+
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent("""{"registrationNumber":"YP17KRB","make":"FORD","fuelType":"PETROL","euroStatus":"EURO 6"}""", Encoding.UTF8, "application/json")
+            };
+        });
+
+        using var http = new HttpClient(handler) { BaseAddress = new Uri("https://driver-vehicle-licensing.api.gov.uk") };
+        var client = new LiveDvlaVesClient(http, new DvlaVesOptions { ApiKey = "test-dvla-key" });
+
+        var record = await client.LookupVehicleAsync("yp17 krb");
+        Assert.NotNull(record);
+        Assert.Equal("test-dvla-key", capturedApiKey);
+        Assert.Contains("YP17KRB", capturedBody);
+
+        statusToReturn = HttpStatusCode.NotFound;
+        var missing = await client.LookupVehicleAsync("ZZ99ZZZ");
+        Assert.Null(missing);
+    }
+
+    [Fact]
+    public async Task LiveDvsaMotClient_CachesOAuthTokenAcrossCalls_AndSendsBearerAndApiKey()
+    {
+        var tokenCalls = 0;
+        var apiCalls = 0;
+        string? lastAuth = null;
+        string? lastApiKey = null;
+
+        using var handler = new StubHttpMessageHandler((req, _) =>
+        {
+            if (req.RequestUri!.AbsoluteUri.Contains("/oauth2/", StringComparison.Ordinal))
+            {
+                tokenCalls++;
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent("""{"access_token":"cached-bearer-token","expires_in":3600,"token_type":"Bearer"}""", Encoding.UTF8, "application/json")
+                });
+            }
+
+            apiCalls++;
+            lastAuth = req.Headers.Authorization?.ToString();
+            lastApiKey = req.Headers.TryGetValues("x-api-key", out var vals) ? vals.FirstOrDefault() : null;
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent("""{"registration":"YP17KRB","make":"FORD","model":"FIESTA","motTests":[]}""", Encoding.UTF8, "application/json")
+            });
+        });
+
+        var options = new DvsaMotOptions
+        {
+            BaseUrl = "https://history.mot.api.gov.uk",
+            TokenUrl = "https://login.microsoftonline.com/tenant/oauth2/v2.0/token",
+            ScopeUrl = "https://tapi.dvsa.gov.uk/.default",
+            ClientId = "test-client",
+            ClientSecret = "test-secret",
+            ApiKey = "test-dvsa-key"
+        };
+
+        using var tokenHttp = new HttpClient(handler);
+        using var tokenProvider = new DvsaOAuthTokenProvider(tokenHttp, options);
+        using var apiHttp = new HttpClient(handler) { BaseAddress = new Uri(options.BaseUrl) };
+        var client = new LiveDvsaMotClient(apiHttp, tokenProvider, options);
+
+        var first = await client.GetVehicleMotProfileAsync("YP17 KRB");
+        var second = await client.GetVehicleMotProfileAsync("YP17 KRB");
+
+        Assert.NotNull(first);
+        Assert.NotNull(second);
+        Assert.Equal("FIESTA", first.Model);
+        Assert.Equal(1, tokenCalls);
+        Assert.Equal(2, apiCalls);
+        Assert.Equal("Bearer cached-bearer-token", lastAuth);
+        Assert.Equal("test-dvsa-key", lastApiKey);
+    }
+
+    [Fact]
+    public void JevVerifiers_EvaluatesHybridElectricByEuroStatusRatherThanZeroEmission()
+    {
+        var euro6Hybrid = JevVerifiers.VerifyMileageAndUlez([], "HYBRID ELECTRIC", "EURO 6 EA");
+        Assert.True(euro6Hybrid.UlezCompliant);
+        Assert.Contains("Euro 4+", euro6Hybrid.UlezReason);
+        Assert.DoesNotContain("Zero-emission", euro6Hybrid.UlezReason);
+
+        var euro5DieselHybrid = JevVerifiers.VerifyMileageAndUlez([], "DIESEL HYBRID ELECTRIC", "EURO 5");
+        Assert.False(euro5DieselHybrid.UlezCompliant);
+
+        var pureEv = JevVerifiers.VerifyMileageAndUlez([], "ELECTRICITY", "");
+        Assert.True(pureEv.UlezCompliant);
+        Assert.Contains("Zero-emission", pureEv.UlezReason);
+    }
+
+    [Fact]
+    public void DvlaVesOptions_SwitchesBetweenUatAndProductionCleanly()
+    {
+        var opts = new DvlaVesOptions
+        {
+            Environment = "uat",
+            ProductionApiKey = "prod-key",
+            UatApiKey = "uat-key"
+        };
+
+        Assert.True(opts.IsUat);
+        Assert.Equal("https://uat.driver-vehicle-licensing.api.gov.uk", opts.EffectiveBaseUrl);
+        Assert.Equal("uat-key", opts.EffectiveApiKey);
+
+        opts.Environment = "production";
+        Assert.False(opts.IsUat);
+        Assert.Equal("https://driver-vehicle-licensing.api.gov.uk", opts.EffectiveBaseUrl);
+        Assert.Equal("prod-key", opts.EffectiveApiKey);
+    }
+
+    [Fact]
+    public async Task VehicleResponseCache_CachesDvlaAndDvsaFor24HoursAndExpiresAfterTtl()
+    {
+        var clock = new MutableTimeProvider(new DateTimeOffset(2026, 12, 20, 12, 0, 0, TimeSpan.Zero));
+        var cache = new InMemoryVehicleResponseCache(TimeSpan.FromHours(24), clock);
+
+        var dvlaCalls = 0;
+        using var dvlaHandler = new StubHttpMessageHandler((_, _) =>
+        {
+            dvlaCalls++;
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent("""{"registrationNumber":"YD25GRV","make":"FORD","fuelType":"HYBRID ELECTRIC","euroStatus":"EURO 6 EA"}""", Encoding.UTF8, "application/json")
+            });
+        });
+
+        using var dvlaHttp = new HttpClient(dvlaHandler) { BaseAddress = new Uri("https://driver-vehicle-licensing.api.gov.uk") };
+        var liveDvla = new LiveDvlaVesClient(dvlaHttp, new DvlaVesOptions { ProductionApiKey = "test-key" });
+        var cachedDvla = new CachingDvlaVesClient(liveDvla, cache);
+
+        var r1 = await cachedDvla.LookupVehicleAsync("yd25 grv");
+        var r2 = await cachedDvla.LookupVehicleAsync("YD25GRV");
+        Assert.NotNull(r1);
+        Assert.NotNull(r2);
+        Assert.Equal(1, dvlaCalls);
+
+        clock.Advance(TimeSpan.FromHours(24) + TimeSpan.FromSeconds(1));
+        var r3 = await cachedDvla.LookupVehicleAsync("YD25GRV");
+        Assert.NotNull(r3);
+        Assert.Equal(2, dvlaCalls);
+    }
+
+    [Fact]
+    public void VehicleResponseCache_EvictsExpiredEntriesAutomaticallyAndRespectsCapacityBound()
+    {
+        var clock = new MutableTimeProvider(new DateTimeOffset(2026, 12, 20, 12, 0, 0, TimeSpan.Zero));
+        var cache = new InMemoryVehicleResponseCache(TimeSpan.FromHours(24), clock, maxEntriesPerStore: 2);
+
+        var rec1 = new Kerbside.Core.Models.DvlaVehicleRecord("AA11AAA", "FORD", "FIESTA", 2020, "BLUE", "PETROL", 999, 100, "EURO 6", "Taxed", "Valid", "hatchback");
+        var rec2 = rec1 with { RegistrationNumber = "BB22BBB" };
+        var rec3 = rec1 with { RegistrationNumber = "CC33CCC" };
+
+        cache.SetDvla("AA11AAA", rec1);
+        clock.Advance(TimeSpan.FromMinutes(1));
+        cache.SetDvla("BB22BBB", rec2);
+        Assert.Equal(2, cache.DvlaEntryCount);
+
+        // Inserting a 3rd entry evicts the oldest entry without exceeding maxEntriesPerStore.
+        clock.Advance(TimeSpan.FromMinutes(1));
+        cache.SetDvla("CC33CCC", rec3);
+        Assert.Equal(2, cache.DvlaEntryCount);
+        Assert.False(cache.TryGetDvla("AA11AAA", out _));
+
+        // After 24h, touching an unrelated key sweeps out expired entries automatically.
+        clock.Advance(TimeSpan.FromHours(24) + TimeSpan.FromMinutes(1));
+        Assert.False(cache.TryGetDvla("ZZ99ZZZ", out _));
+        Assert.Equal(0, cache.DvlaEntryCount);
+    }
+
+    [Fact]
+    public void DvsaMotVehicleDto_ClassifyZonePreservesLocationAndUsesNonSpecificFallback()
+    {
+        Assert.Equal("front_left_brake", DvsaMotVehicleDto.ClassifyZone("Nearside front brake disc worn"));
+        Assert.Equal("rear_right_brake", DvsaMotVehicleDto.ClassifyZone("Offside rear brake disc worn"));
+        Assert.Equal("rear_brakes", DvsaMotVehicleDto.ClassifyZone("Rear brake pads wearing thin"));
+        Assert.Equal("brakes", DvsaMotVehicleDto.ClassifyZone("Brake pipe corroded"));
+
+        Assert.Equal("front_left_suspension", DvsaMotVehicleDto.ClassifyZone("Nearside front suspension arm bush worn"));
+        Assert.Equal("rear_right_suspension", DvsaMotVehicleDto.ClassifyZone("Offside rear suspension coil spring fractured"));
+        Assert.Equal("suspension", DvsaMotVehicleDto.ClassifyZone("Suspension component excessively worn"));
+    }
+
+    [Fact]
+    public async Task UnconfiguredDvsaMotClient_NeverReturnsMockFixtures()
+    {
+        var unconfigured = new UnconfiguredDvsaMotClient();
+        var history = await unconfigured.GetMotHistoryAsync("MK15 CLK");
+        Assert.Empty(history);
+    }
+
+    [Fact]
+    public void ServiceDefaults_RedactsDvsaRegistrationPathForTelemetry()
+    {
+        var redacted = Microsoft.Extensions.Hosting.Extensions.RedactDvsaRegistrationPath("/v1/trade/vehicles/registration/YD25GRV");
+        Assert.Equal("/v1/trade/vehicles/registration/{redacted}", redacted);
+        Assert.Null(Microsoft.Extensions.Hosting.Extensions.RedactDvsaRegistrationPath("/vehicle-enquiry/v1/vehicles"));
+    }
+
+    [Fact]
+    public void DotEnvLoader_LoadsKeyValuesWithoutOverwritingExistingEnvironment()
+    {
+        var tempFile = Path.Combine(Path.GetTempPath(), $"kerbside-dotenv-{Guid.NewGuid():N}.env");
+        var existingKey = $"KERBSIDE_TEST_EXISTING_{Guid.NewGuid():N}";
+        var newKey = $"KERBSIDE_TEST_NEW_{Guid.NewGuid():N}";
+
+        try
+        {
+            Environment.SetEnvironmentVariable(existingKey, "from-shell");
+            File.WriteAllText(tempFile, $"# comment\n{existingKey}=from-file\n{newKey}=\"quoted-value\"\n");
+
+            var count = DotEnvLoader.LoadIfPresent(tempFile);
+            Assert.Equal(1, count);
+            Assert.Equal("from-shell", Environment.GetEnvironmentVariable(existingKey));
+            Assert.Equal("quoted-value", Environment.GetEnvironmentVariable(newKey));
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(existingKey, null);
+            Environment.SetEnvironmentVariable(newKey, null);
+            if (File.Exists(tempFile)) File.Delete(tempFile);
+        }
+    }
+
+    private sealed class StubHttpMessageHandler(
+        Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> handler) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            handler(request, cancellationToken);
+    }
+
+    private sealed class MutableTimeProvider(DateTimeOffset startUtc) : TimeProvider
+    {
+        private DateTimeOffset _now = startUtc;
+        public override DateTimeOffset GetUtcNow() => _now;
+        public void Advance(TimeSpan delta) => _now = _now.Add(delta);
+    }
+}
