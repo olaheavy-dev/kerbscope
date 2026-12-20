@@ -7,8 +7,8 @@ This document accumulates every locked-in visual rule as pages pass `/product-de
 
 ## Page Review Order (Approved)
 1. **Page 1:** Home / Spatial Conversational Workspace *(APPROVED v5.1)*
-2. **Page 2:** Vehicle Case File & Live Three.js 6-Archetype 3D Stage *(Next)*
-3. **Page 3:** Mechanic Quote & PCP Document X-Ray + HITL Approval Gate *(Pending)*
+2. **Page 2:** Vehicle Case File & Live Three.js 6-Archetype 3D Stage *(APPROVED v1.0)*
+3. **Page 3:** Mechanic Quote & PCP Document X-Ray + HITL Approval Gate *(Next)*
 4. **Page 4:** UK Consumer Rights Act 2015 Dispute Shield *(Pending)*
 5. **Page 5:** Recovery, Empty & Loading States (`404`, `error`, zero-CLS skeletons) *(Pending)*
 
@@ -17,6 +17,7 @@ This document accumulates every locked-in visual rule as pages pass `/product-de
 * **Idle vs. Active Shell:** Collapsible left rail + floating automotive collage + full-pill composer + bottom pill dock on Idle; auto-collapses into an asymmetric 40/60 spatial split on active chat.
 * **3D Showroom & Detail Tray:** Full-height rounded inset stage on the right; inspection details dock cleanly **below** the 3D car (never overlapping the car).
 * **Chat Widgets:** Every AI response renders structured widgets (`Used N tools` accordion, Verdict stat strip, hairline interactive diff rows, and full-width pill CTA Action Draft Cards).
+* **Vehicle Case File (From Page 2 v1.0):** Full-width rounded 6-archetype 3D showroom with zero-overlap docked 3-column inspection tray, asymmetric 60/40 below-stage ledger (JEV odometer sparkline + expandable DVSA MOT history on left, DVLA official record + grounded actions on right), and high-contrast walk-away danger banner whenever JEV detects mileage clocking or non-ULEZ risk.
 
 ---
 
