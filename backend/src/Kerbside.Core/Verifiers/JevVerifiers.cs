@@ -14,7 +14,10 @@ public static class JevVerifiers
         string fuelType,
         string euroStatus)
     {
-        var ordered = motTests.OrderBy(t => t.CompletedDate).ToList();
+        var ordered = motTests
+            .Where(t => t.OdometerMiles > 0)
+            .OrderBy(t => t.CompletedDate)
+            .ToList();
         var flags = new List<string>();
 
         for (var i = 1; i < ordered.Count; i++)
@@ -51,6 +54,11 @@ public static class JevVerifiers
         }
 
         var euroNum = ExtractEuroNumber(euro);
+        if (euroNum == 0)
+        {
+            return (false, "Euro emissions status is not recorded by DVLA; verify compliance using the regional ULEZ or Clean Air Zone checker.");
+        }
+
         if (fuel.Contains("DIESEL", StringComparison.Ordinal))
         {
             return euroNum >= 6

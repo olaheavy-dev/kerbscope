@@ -12,7 +12,12 @@ public sealed record DvlaVehicleRecord(
     string EuroStatus,
     string TaxStatus,
     string MotStatus,
-    string BodyArchetype);
+    string BodyArchetype,
+    DateOnly? TaxDueDate = null,
+    DateOnly? MotExpiryDate = null,
+    DateOnly? DateOfLastV5CIssued = null,
+    bool MarkedForExport = false,
+    string? MonthOfFirstRegistration = null);
 
 public sealed record MotDefect(
     string Text,
@@ -24,7 +29,15 @@ public sealed record MotTestRecord(
     DateOnly CompletedDate,
     string Result,
     int OdometerMiles,
-    IReadOnlyList<MotDefect> Defects);
+    IReadOnlyList<MotDefect> Defects,
+    DateOnly? ExpiryDate = null,
+    string OdometerUnit = "mi");
+
+public sealed record DvsaMotProfile(
+    string RegistrationNumber,
+    string Make,
+    string Model,
+    IReadOnlyList<MotTestRecord> Tests);
 
 public sealed record MileageAndUlezReport(
     bool UlezCompliant,
