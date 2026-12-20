@@ -42,7 +42,10 @@ public sealed class GovUkClientsTests
         Assert.Equal(new DateOnly(2027, 3, 1), domain.TaxDueDate);
         Assert.Equal(new DateOnly(2027, 3, 14), domain.MotExpiryDate);
         Assert.Equal(new DateOnly(2022, 5, 10), domain.DateOfLastV5CIssued);
-        Assert.Equal("hatchback", domain.BodyArchetype);
+        Assert.Equal("unknown", domain.BodyArchetype);
+
+        var vanDomain = (dto with { TypeApproval = "N1" }).ToDomain();
+        Assert.Equal("van", vanDomain.BodyArchetype);
     }
 
     [Fact]

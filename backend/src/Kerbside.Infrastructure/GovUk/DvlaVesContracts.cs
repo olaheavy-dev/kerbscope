@@ -55,5 +55,5 @@ public sealed record DvlaVesResponseDto(
     private static string InferArchetype(string? typeApproval) =>
         string.Equals(typeApproval, "N1", StringComparison.OrdinalIgnoreCase)
             ? "van"
-            : "hatchback";
+            : "unknown";
 }
