@@ -84,8 +84,19 @@ export function IdleHomeWorkspace() {
       }
     }
 
+    const desktopQuery = window.matchMedia?.("(min-width: 1024px)");
+    function handleBreakpointChange(event: MediaQueryListEvent) {
+      if (event.matches) {
+        setMobileDrawerOpen(false);
+      }
+    }
+
     window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
+    desktopQuery?.addEventListener("change", handleBreakpointChange);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+      desktopQuery?.removeEventListener("change", handleBreakpointChange);
+    };
   }, [mobileDrawerOpen, closeMobileDrawer]);
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
