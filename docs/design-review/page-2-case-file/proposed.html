@@ -1,0 +1,1243 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Kerbside | Vehicle Case File (YP17 KRB)</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Onest:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --bg: #111215;
+        --surface: #1a1e24;
+        --surface-subtle: #222730;
+        --stage-bg: #161a22;
+        --edge: rgba(255, 255, 255, 0.1);
+        --edge-strong: rgba(255, 255, 255, 0.2);
+
+        --text: #f8fafc;
+        --text-muted: #94a3b8;
+        --text-dim: #64748b;
+
+        --cta-bg: #34d399;
+        --cta-ink: #092218;
+        --cta-hover: #22c58b;
+
+        --accent: #34d399;
+        --accent-soft: rgba(52, 211, 153, 0.14);
+
+        --plate-bg: #f5b800;
+        --plate-blue: #1d4ed8;
+        --plate-ink: #111827;
+
+        --warn: #fbbf24;
+        --warn-bg: rgba(251, 191, 36, 0.15);
+        --danger: #f87171;
+        --danger-bg: rgba(248, 113, 113, 0.16);
+
+        --focus: #34d399;
+        --font-sans: "Onest", system-ui, -apple-system, sans-serif;
+        --font-mono: "JetBrains Mono", ui-monospace, monospace;
+        --dur: 180ms;
+        --ease: cubic-bezier(0.22, 1, 0.36, 1);
+      }
+
+      [data-theme="light"] {
+        --bg: #f6f7f9;
+        --surface: #ffffff;
+        --surface-subtle: #eceff3;
+        --stage-bg: #e9edf3;
+        --edge: #d5dce4;
+        --edge-strong: #94a3b8;
+
+        --text: #111827;
+        --text-muted: #475569;
+        --text-dim: #64748b;
+
+        --cta-bg: #0f5132;
+        --cta-ink: #ffffff;
+        --cta-hover: #0b3d26;
+
+        --accent: #0f5132;
+        --accent-soft: #e6f4ec;
+
+        --warn: #b45309;
+        --warn-bg: #fef3c7;
+        --danger: #b91c1c;
+        --danger-bg: #fee2e2;
+
+        --focus: #0f5132;
+      }
+
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        background: var(--bg);
+        color: var(--text);
+        font-family: var(--font-sans);
+        font-size: 16px;
+        line-height: 1.5;
+        -webkit-font-smoothing: antialiased;
+        overflow-x: hidden;
+      }
+
+      :focus-visible {
+        outline: 2px solid var(--focus);
+        outline-offset: 2px;
+      }
+
+      button,
+      a,
+      summary {
+        cursor: pointer;
+        font-family: inherit;
+      }
+
+      .wrap {
+        max-width: 1360px;
+        margin-inline: auto;
+        padding-inline: 24px;
+      }
+
+      @media (max-width: 640px) {
+        .wrap {
+          padding-inline: 16px;
+        }
+      }
+
+      /* Top Case Header */
+      .topbar {
+        position: sticky;
+        top: 0;
+        z-index: 30;
+        background: color-mix(in srgb, var(--bg) 90%, transparent);
+        backdrop-filter: blur(12px);
+        border-bottom: 1px solid var(--edge);
+      }
+
+      .topbar-inner {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding-block: 12px;
+        flex-wrap: wrap;
+      }
+
+      .topbar-left {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+
+      .icon-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        min-width: 44px;
+        min-height: 44px;
+        padding-inline: 14px;
+        border-radius: 999px;
+        border: 1px solid var(--edge);
+        background: var(--surface);
+        color: var(--text);
+        font-size: 14px;
+        font-weight: 500;
+        text-decoration: none;
+        transition: background var(--dur) var(--ease), border-color var(--dur) var(--ease);
+      }
+
+      .icon-btn:hover {
+        background: var(--surface-subtle);
+        border-color: var(--edge-strong);
+      }
+
+      .uk-plate {
+        display: inline-flex;
+        align-items: stretch;
+        height: 44px;
+        border-radius: 8px;
+        overflow: hidden;
+        border: 1.5px solid #111827;
+        background: var(--plate-bg);
+        color: var(--plate-ink);
+        font-family: var(--font-mono);
+        font-weight: 700;
+        letter-spacing: 0.06em;
+        font-size: 17px;
+      }
+
+      .uk-plate-band {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding-inline: 7px;
+        background: var(--plate-blue);
+        color: #ffffff;
+        font-size: 10px;
+        letter-spacing: 0.04em;
+      }
+
+      .uk-plate-reg {
+        display: flex;
+        align-items: center;
+        padding-inline: 12px;
+      }
+
+      .case-title-group h1 {
+        margin: 0;
+        font-size: 20px;
+        font-weight: 700;
+        letter-spacing: -0.025em;
+        line-height: 1.2;
+      }
+
+      .case-title-group p {
+        margin: 2px 0 0;
+        font-size: 13px;
+        color: var(--text-muted);
+      }
+
+      .topbar-actions {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+
+      .switcher-group {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 4px;
+        border-radius: 999px;
+        background: var(--surface);
+        border: 1px solid var(--edge);
+      }
+
+      .switch-pill {
+        min-height: 44px;
+        padding-inline: 14px;
+        border-radius: 999px;
+        border: none;
+        background: transparent;
+        color: var(--text-muted);
+        font-family: var(--font-mono);
+        font-size: 13px;
+        font-weight: 600;
+        transition: background var(--dur) var(--ease), color var(--dur) var(--ease);
+      }
+
+      .switch-pill[aria-pressed="true"] {
+        background: var(--surface-subtle);
+        color: var(--text);
+        box-shadow: inset 0 0 0 1px var(--edge-strong);
+      }
+
+      .cta-pill {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        min-height: 44px;
+        padding-inline: 18px;
+        border-radius: 999px;
+        border: none;
+        background: var(--cta-bg);
+        color: var(--cta-ink);
+        font-size: 14px;
+        font-weight: 600;
+        text-decoration: none;
+        transition: background var(--dur) var(--ease), transform var(--dur) var(--ease);
+      }
+
+      .cta-pill:hover {
+        background: var(--cta-hover);
+      }
+
+      /* Main Layout */
+      main {
+        padding-block: 24px 56px;
+      }
+
+      .alert-banner {
+        display: none;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        flex-wrap: wrap;
+        padding: 14px 18px;
+        margin-bottom: 20px;
+        border-radius: 16px;
+        border: 1px solid color-mix(in srgb, var(--danger) 45%, transparent);
+        background: var(--danger-bg);
+        color: var(--text);
+      }
+
+      .alert-banner.visible {
+        display: flex;
+      }
+
+      .alert-banner strong {
+        color: var(--danger);
+      }
+
+      /* 3D Showroom Card */
+      .stage-shell {
+        border-radius: 24px;
+        border: 1px solid var(--edge);
+        background: var(--stage-bg);
+        overflow: hidden;
+        margin-bottom: 24px;
+      }
+
+      .stage-toolbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+        padding: 16px 20px;
+        border-bottom: 1px solid var(--edge);
+      }
+
+      .pill-row {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+
+      .chip-btn {
+        min-height: 44px;
+        padding-inline: 14px;
+        border-radius: 999px;
+        border: 1px solid var(--edge);
+        background: var(--surface);
+        color: var(--text-muted);
+        font-size: 13px;
+        font-weight: 500;
+        transition: background var(--dur) var(--ease), color var(--dur) var(--ease), border-color var(--dur) var(--ease);
+      }
+
+      .chip-btn[aria-pressed="true"] {
+        background: var(--accent-soft);
+        color: var(--accent);
+        border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+        font-weight: 600;
+      }
+
+      .stage-canvas {
+        position: relative;
+        min-height: 330px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 28px 20px 20px;
+        background: var(--stage-bg);
+      }
+
+      .car-wrap {
+        position: relative;
+        width: min(100%, 660px);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      .car-cutout {
+        width: 100%;
+        height: auto;
+        max-height: 280px;
+        object-fit: contain;
+        display: block;
+        filter: drop-shadow(0 24px 28px rgba(0, 0, 0, 0.32));
+        transition: transform var(--dur) var(--ease), filter var(--dur) var(--ease);
+      }
+
+      .car-cutout.tint-black {
+        filter: brightness(0.68) contrast(1.18) drop-shadow(0 24px 28px rgba(0, 0, 0, 0.45));
+      }
+
+      .pin {
+        position: absolute;
+        min-width: 44px;
+        min-height: 44px;
+        padding-inline: 12px;
+        border-radius: 999px;
+        border: 1.5px solid var(--edge-strong);
+        background: color-mix(in srgb, var(--surface) 92%, transparent);
+        color: var(--text);
+        font-size: 12px;
+        font-weight: 600;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        box-shadow: 0 8px 20px rgba(0, 0, 0, 0.28);
+        transition: transform var(--dur) var(--ease), border-color var(--dur) var(--ease);
+      }
+
+      .pin:hover {
+        transform: translateY(-2px);
+      }
+
+      .pin[aria-pressed="true"] {
+        border-color: var(--accent);
+        box-shadow: 0 0 0 3px var(--accent-soft);
+      }
+
+      .pin-dot {
+        width: 10px;
+        height: 10px;
+        border-radius: 999px;
+        background: var(--warn);
+        flex-shrink: 0;
+      }
+
+      .pin-dot.major {
+        background: var(--danger);
+      }
+
+      .pin-dot.ok {
+        background: var(--accent);
+      }
+
+      .pin-brake {
+        left: 16%;
+        bottom: 18%;
+      }
+
+      .pin-susp {
+        left: 30%;
+        top: 22%;
+      }
+
+      .pin-chassis {
+        right: 16%;
+        bottom: 18%;
+      }
+
+      @media (max-width: 640px) {
+        .stage-canvas {
+          min-height: 240px;
+          padding: 20px 12px 16px;
+        }
+        .pin-brake {
+          left: 4%;
+          bottom: 4%;
+        }
+        .pin-susp {
+          left: 28%;
+          top: 4%;
+        }
+        .pin-chassis {
+          right: 4%;
+          bottom: 4%;
+        }
+      }
+
+      /* Docked 3-Column Inspection Tray (Zero Overlap Below Car) */
+      .dock-tray {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 16px;
+        padding: 18px 20px;
+        background: var(--surface);
+        border-top: 1px solid var(--edge);
+      }
+
+      @media (max-width: 900px) {
+        .dock-tray {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      .dock-col {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        padding-right: 12px;
+        border-right: 1px solid var(--edge);
+      }
+
+      .dock-col:last-child {
+        border-right: none;
+        padding-right: 0;
+      }
+
+      @media (max-width: 900px) {
+        .dock-col {
+          border-right: none;
+          border-bottom: 1px solid var(--edge);
+          padding-right: 0;
+          padding-bottom: 14px;
+        }
+        .dock-col:last-child {
+          border-bottom: none;
+          padding-bottom: 0;
+        }
+      }
+
+      .eyebrow {
+        font-size: 11px;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: var(--text-muted);
+      }
+
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        width: fit-content;
+        padding: 4px 10px;
+        border-radius: 999px;
+        font-family: var(--font-mono);
+        font-size: 12px;
+        font-weight: 600;
+      }
+
+      .badge.ok {
+        background: var(--accent-soft);
+        color: var(--accent);
+      }
+
+      .badge.warn {
+        background: var(--warn-bg);
+        color: var(--warn);
+      }
+
+      .badge.danger {
+        background: var(--danger-bg);
+        color: var(--danger);
+      }
+
+      .dock-text {
+        margin: 0;
+        font-size: 14px;
+        color: var(--text);
+      }
+
+      .cite-link {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+        color: var(--accent);
+        font-family: var(--font-mono);
+        font-size: 12px;
+        font-weight: 600;
+        text-decoration: underline;
+        text-underline-offset: 3px;
+      }
+
+      /* Below-Stage Asymmetric 60 / 40 Grid */
+      .case-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+        gap: 24px;
+        align-items: start;
+      }
+
+      @media (max-width: 960px) {
+        .case-grid {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      .stack {
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+      }
+
+      .panel {
+        border-radius: 20px;
+        border: 1px solid var(--edge);
+        background: var(--surface);
+        padding: 20px;
+      }
+
+      .panel-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+        margin-bottom: 16px;
+      }
+
+      .panel-head h2 {
+        margin: 0;
+        font-size: 17px;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+      }
+
+      /* Odometer Sparkline & Table */
+      .spark-box {
+        padding: 14px;
+        border-radius: 14px;
+        background: var(--surface-subtle);
+        margin-bottom: 14px;
+      }
+
+      .spark-svg {
+        width: 100%;
+        height: 84px;
+        display: block;
+      }
+
+      .ledger-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+        padding-block: 12px;
+        border-top: 1px solid var(--edge);
+      }
+
+      .mono {
+        font-family: var(--font-mono);
+        font-variant-numeric: tabular-nums;
+      }
+
+      details.mot-item {
+        border-top: 1px solid var(--edge);
+      }
+
+      details.mot-item summary {
+        list-style: none;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        min-height: 48px;
+        padding-block: 10px;
+        font-size: 14px;
+        font-weight: 600;
+      }
+
+      details.mot-item summary::-webkit-details-marker {
+        display: none;
+      }
+
+      .mot-body {
+        padding: 0 0 14px;
+        font-size: 14px;
+        color: var(--text-muted);
+      }
+
+      /* DVLA Spec Grid */
+      .spec-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+      }
+
+      .spec-cell {
+        padding: 12px;
+        border-radius: 12px;
+        background: var(--surface-subtle);
+      }
+
+      .spec-cell dt {
+        font-size: 12px;
+        color: var(--text-muted);
+        margin: 0 0 4px;
+      }
+
+      .spec-cell dd {
+        margin: 0;
+        font-size: 14px;
+        font-weight: 600;
+      }
+
+      .action-list {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+
+      .secondary-pill {
+        display: inline-flex;
+        align-items: center;
+        justify-content: space-between;
+        min-height: 44px;
+        width: 100%;
+        padding: 10px 16px;
+        border-radius: 12px;
+        border: 1px solid var(--edge);
+        background: var(--surface-subtle);
+        color: var(--text);
+        font-size: 14px;
+        font-weight: 500;
+        text-decoration: none;
+      }
+
+      .secondary-pill:hover {
+        border-color: var(--edge-strong);
+      }
+
+      footer {
+        border-top: 1px solid var(--edge);
+        padding-block: 20px 32px;
+        color: var(--text-muted);
+        font-size: 13px;
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+          transition-duration: 0.01ms !important;
+          animation-duration: 0.01ms !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="wrap topbar-inner">
+        <div class="topbar-left">
+          <a class="icon-btn" href="../page-1-home/proposed.html" aria-label="Back to Kerbside workspace">
+            <span>&larr; Workspace</span>
+          </a>
+          <div class="uk-plate" aria-label="UK vehicle registration">
+            <span class="uk-plate-band">UK</span>
+            <span class="uk-plate-reg" id="plateText">YP17 KRB</span>
+          </div>
+          <div class="case-title-group">
+            <h1 id="carTitle">2017 Ford Fiesta Zetec</h1>
+            <p id="carMeta">998 cc Petrol &middot; Silver &middot; Euro 6 &middot; Case file saved</p>
+          </div>
+        </div>
+
+        <div class="topbar-actions">
+          <div class="switcher-group" role="group" aria-label="Switch sample vehicle case">
+            <button class="switch-pill" data-reg="YP17KRB" aria-pressed="true">YP17 KRB</button>
+            <button class="switch-pill" data-reg="LD21VWG" aria-pressed="false">LD21 VWG</button>
+            <button class="switch-pill" data-reg="MK15CLK" aria-pressed="false">MK15 CLK</button>
+          </div>
+          <button class="icon-btn" id="themeBtn" type="button" aria-label="Toggle light and dark theme">
+            <span id="themeLabel">Light</span>
+          </button>
+          <a class="cta-pill" href="#quote-action">Audit mechanic quote</a>
+        </div>
+      </div>
+    </header>
+
+    <main class="wrap">
+      <section class="alert-banner" id="clockingBanner" role="alert">
+        <div>
+          <strong>Walk-away JEV warning:</strong> Odometer dropped by <span class="mono">23,500 mi</span> between 2023 and 2024, and this Euro 5 diesel is not ULEZ compliant.
+        </div>
+        <a class="cta-pill" href="#mot-ledger">Inspect evidence</a>
+      </section>
+
+      <!-- Full-Width 3D Archetype & X-Ray Showroom -->
+      <section class="stage-shell" aria-label="3D vehicle inspection stage">
+        <div class="stage-toolbar">
+          <div class="pill-row" role="group" aria-label="Select 3D car archetype">
+            <button class="chip-btn" aria-pressed="true" data-arch="hatchback">Hatchback</button>
+            <button class="chip-btn" aria-pressed="false" data-arch="saloon">Saloon</button>
+            <button class="chip-btn" aria-pressed="false" data-arch="suv">SUV</button>
+            <button class="chip-btn" aria-pressed="false" data-arch="estate">Estate</button>
+            <button class="chip-btn" aria-pressed="false" data-arch="coupe">Coupe</button>
+            <button class="chip-btn" aria-pressed="false" data-arch="van">Van</button>
+          </div>
+          <div class="pill-row" role="group" aria-label="Camera angle">
+            <button class="chip-btn" aria-pressed="true" data-cam="hero">3/4 Hero</button>
+            <button class="chip-btn" aria-pressed="false" data-cam="axle">Front Axle</button>
+            <button class="chip-btn" aria-pressed="false" data-cam="underbody">Underbody X-Ray</button>
+          </div>
+        </div>
+
+        <div class="stage-canvas">
+          <div class="car-wrap">
+            <img
+              id="carImage"
+              class="car-cutout"
+              src="../page-1-home/assets/hero-car-cutout.webp"
+              alt="3D studio illustration of inspected UK hatchback vehicle"
+            />
+            <button class="pin pin-brake" id="pinBrake" aria-pressed="true" data-pin="front_left_brake">
+              <span class="pin-dot" id="dotBrake"></span>
+              <span>Front Brakes</span>
+            </button>
+            <button class="pin pin-susp" id="pinSusp" aria-pressed="false" data-pin="front_left_suspension">
+              <span class="pin-dot" id="dotSusp"></span>
+              <span>Front Suspension</span>
+            </button>
+            <button class="pin pin-chassis" id="pinChassis" aria-pressed="false" data-pin="chassis_underbody">
+              <span class="pin-dot ok" id="dotChassis"></span>
+              <span>Underbody Sill</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Docked 3-Column Inspection Tray (Zero Overlap) -->
+        <div class="dock-tray" aria-live="polite">
+          <div class="dock-col">
+            <span class="eyebrow">Official DVSA MOT Record</span>
+            <span class="badge warn" id="traySeverity">ADVISORY &middot; 2025</span>
+            <p class="dock-text" id="trayMotText">
+              Nearside and offside front brake disc worn, pitted or scored, but not seriously weakened.
+            </p>
+            <a
+              class="cite-link"
+              id="trayCite"
+              href="https://www.gov.uk/guidance/mot-inspection-manual-for-private-passenger-and-light-commercial-vehicles"
+              target="_blank"
+              rel="noreferrer"
+            >
+              MOT 1.1.14 (OGL 3.0)
+            </a>
+          </div>
+
+          <div class="dock-col">
+            <span class="eyebrow">JEV Deterministic Verdict</span>
+            <span class="badge ok" id="trayJevBadge">VERIFIED &middot; NO CLOCKING</span>
+            <p class="dock-text" id="trayJevText">
+              Mileage climbed steadily at ~9,000 mi/yr (36,210 &rarr; 45,080 &rarr; 54,120 mi). Euro 6 petrol meets London ULEZ and UK Clean Air Zones.
+            </p>
+          </div>
+
+          <div class="dock-col">
+            <span class="eyebrow">Recommended Buyer Action</span>
+            <p class="dock-text" id="trayActionText">
+              Request an itemised written quote for front discs and pads before agreeing final sale price.
+            </p>
+            <a class="cta-pill" href="../page-1-home/proposed.html">Ask Kerbside about this pin</a>
+          </div>
+        </div>
+      </section>
+
+      <!-- Asymmetric 60 / 40 Case Details -->
+      <section class="case-grid">
+        <div class="stack">
+          <article class="panel">
+            <div class="panel-head">
+              <h2>JEV Odometer Progression</h2>
+              <span class="badge ok" id="mileageBadge">54,120 mi latest</span>
+            </div>
+            <div class="spark-box">
+              <svg class="spark-svg" id="sparkSvg" viewBox="0 0 560 84" role="img" aria-label="Odometer mileage progression across MOT tests">
+                <polyline
+                  id="sparkLine"
+                  fill="none"
+                  stroke="var(--accent)"
+                  stroke-width="3"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  points="24,66 280,44 536,18"
+                />
+                <circle id="pt1" cx="24" cy="66" r="5" fill="var(--accent)" />
+                <circle id="pt2" cx="280" cy="44" r="5" fill="var(--accent)" />
+                <circle id="pt3" cx="536" cy="18" r="5" fill="var(--accent)" />
+              </svg>
+            </div>
+            <div id="mileageRows"></div>
+          </article>
+
+          <article class="panel" id="mot-ledger">
+            <div class="panel-head">
+              <h2>DVSA MOT History Ledger</h2>
+              <span class="eyebrow" id="motCountLabel">3 recorded tests</span>
+            </div>
+            <div id="motList"></div>
+          </article>
+        </div>
+
+        <aside class="stack">
+          <article class="panel">
+            <div class="panel-head">
+              <h2>DVLA Official Record</h2>
+              <span class="badge ok" id="ulezBadge">ULEZ Compliant</span>
+            </div>
+            <dl class="spec-grid" id="specGrid"></dl>
+          </article>
+
+          <article class="panel" id="quote-action">
+            <div class="panel-head">
+              <h2>Case File Actions</h2>
+              <span class="eyebrow">Grounded tools</span>
+            </div>
+            <div class="action-list">
+              <a class="secondary-pill" href="../page-3-quote-hitl/proposed.html">
+                <span>Upload mechanic quote for JEV math audit</span>
+                <span aria-hidden="true">&rarr;</span>
+              </a>
+              <a class="secondary-pill" href="../page-4-cra-rights/proposed.html">
+                <span>Check Consumer Rights Act 2015 window</span>
+                <span aria-hidden="true">&rarr;</span>
+              </a>
+              <a
+                class="secondary-pill"
+                href="https://www.gov.uk/check-vehicle-recall"
+                target="_blank"
+                rel="noreferrer"
+              >
+                <span>Check DVSA safety recalls on GOV.UK</span>
+                <span aria-hidden="true">&#8599;</span>
+              </a>
+            </div>
+          </article>
+        </aside>
+      </section>
+    </main>
+
+    <footer>
+      <div class="wrap">
+        Contains public sector information licensed under the Open Government Licence v3.0 (DVLA VES, DVSA MOT History, GOV.UK MOT Inspection Manual). Sample figures come directly from Kerbside's deterministic test fixtures.
+      </div>
+    </footer>
+
+    <script>
+      const VEHICLES = {
+        YP17KRB: {
+          reg: "YP17 KRB",
+          title: "2017 Ford Fiesta Zetec",
+          meta: "998 cc Petrol \u00b7 Silver \u00b7 Euro 6 \u00b7 Case file saved",
+          tint: "",
+          clocking: false,
+          ulez: true,
+          latestMileage: "54,120 mi latest",
+          sparkPoints: "24,66 280,44 536,18",
+          sparkColor: "var(--accent)",
+          dots: { brake: "warn", susp: "warn", chassis: "ok" },
+          specs: [
+            ["Make / Model", "FORD FIESTA ZETEC"],
+            ["Year", "2017"],
+            ["Fuel / Engine", "PETROL \u00b7 998 cc"],
+            ["CO2 Emissions", "99 g/km"],
+            ["Euro Status", "EURO 6"],
+            ["Tax / MOT", "Taxed \u00b7 Valid"]
+          ],
+          tests: [
+            {
+              date: "2025-03-14",
+              result: "PASSED",
+              miles: "54,120 mi",
+              delta: "+9,040 mi",
+              defects: [
+                "ADVISORY: Nearside and offside front brake disc worn, pitted or scored, but not seriously weakened (MOT 1.1.14)",
+                "ADVISORY (repeat): Nearside front suspension arm pin or bush worn but not resulting in excessive movement"
+              ]
+            },
+            {
+              date: "2024-03-11",
+              result: "PASSED",
+              miles: "45,080 mi",
+              delta: "+8,870 mi",
+              defects: [
+                "ADVISORY: Nearside front suspension arm pin or bush worn but not resulting in excessive movement"
+              ]
+            },
+            {
+              date: "2023-03-09",
+              result: "PASSED",
+              miles: "36,210 mi",
+              delta: "Baseline",
+              defects: ["No defects or advisories recorded."]
+            }
+          ],
+          pins: {
+            front_left_brake: {
+              sev: "ADVISORY \u00b7 2025",
+              sevClass: "warn",
+              mot: "Nearside and offside front brake disc worn, pitted or scored, but not seriously weakened.",
+              cite: "MOT 1.1.14 (OGL 3.0)",
+              jevBadge: "VERIFIED \u00b7 NO CLOCKING",
+              jevClass: "ok",
+              jevText: "Mileage climbed steadily at ~9,000 mi/yr (36,210 \u2192 45,080 \u2192 54,120 mi). Euro 6 petrol meets London ULEZ.",
+              action: "Request an itemised written quote for front discs and pads before agreeing final sale price."
+            },
+            front_left_suspension: {
+              sev: "REPEAT ADVISORY \u00b7 2024 & 2025",
+              sevClass: "warn",
+              mot: "Nearside front suspension arm pin or bush worn but not resulting in excessive movement.",
+              cite: "MOT 5.3.4 (OGL 3.0)",
+              jevBadge: "REPEAT ITEM FLAGGED",
+              jevClass: "warn",
+              jevText: "The same suspension arm pin or bush advisory appears across two consecutive MOT tests (2024 and 2025).",
+              action: "Ask an independent mechanic to inspect the front suspension arm bush and provide a written assessment."
+            },
+            chassis_underbody: {
+              sev: "CLEAR \u00b7 NO DEFECTS",
+              sevClass: "ok",
+              mot: "No structural or sill corrosion recorded across 2023 to 2025 MOT tests.",
+              cite: "MOT 6.1.1 (OGL 3.0)",
+              jevBadge: "STRUCTURE CLEAN",
+              jevClass: "ok",
+              jevText: "Underbody and prescribed corrosion areas passed without advisory notes.",
+              action: "Perform a quick visual torch check on rear sills during viewing."
+            }
+          }
+        },
+        LD21VWG: {
+          reg: "LD21 VWG",
+          title: "2021 Volkswagen Golf Life",
+          meta: "1,498 cc Petrol \u00b7 Silver \u00b7 Euro 6 \u00b7 Clean pass",
+          tint: "",
+          clocking: false,
+          ulez: true,
+          latestMileage: "26,890 mi latest",
+          sparkPoints: "24,58 536,20",
+          sparkColor: "var(--accent)",
+          dots: { brake: "ok", susp: "ok", chassis: "ok" },
+          specs: [
+            ["Make / Model", "VOLKSWAGEN GOLF LIFE"],
+            ["Year", "2021"],
+            ["Fuel / Engine", "PETROL \u00b7 1,498 cc"],
+            ["CO2 Emissions", "121 g/km"],
+            ["Euro Status", "EURO 6"],
+            ["Tax / MOT", "Taxed \u00b7 Valid"]
+          ],
+          tests: [
+            { date: "2025-04-05", result: "PASSED", miles: "26,890 mi", delta: "+12,680 mi", defects: ["No defects or advisories recorded."] },
+            { date: "2024-04-02", result: "PASSED", miles: "14,210 mi", delta: "Baseline", defects: ["No defects or advisories recorded."] }
+          ],
+          pins: {
+            front_left_brake: {
+              sev: "CLEAR \u00b7 2025",
+              sevClass: "ok",
+              mot: "No brake disc, pad, or calliper advisories recorded.",
+              cite: "MOT 1.1.14 (OGL 3.0)",
+              jevBadge: "VERIFIED \u00b7 CLEAN HISTORY",
+              jevClass: "ok",
+              jevText: "Consistent annual mileage (+12,680 mi) and Euro 6 petrol ULEZ compliance.",
+              action: "Verify full digital service history and remaining manufacturer warranty."
+            },
+            front_left_suspension: {
+              sev: "CLEAR \u00b7 2025",
+              sevClass: "ok",
+              mot: "No suspension advisories recorded.",
+              cite: "MOT 5.3.4 (OGL 3.0)",
+              jevBadge: "VERIFIED \u00b7 CLEAN HISTORY",
+              jevClass: "ok",
+              jevText: "All MOT tests passed with zero advisories.",
+              action: "Proceed to test drive and HPI finance check."
+            },
+            chassis_underbody: {
+              sev: "CLEAR \u00b7 2025",
+              sevClass: "ok",
+              mot: "No body or chassis corrosion recorded.",
+              cite: "MOT 6.1.1 (OGL 3.0)",
+              jevBadge: "STRUCTURE CLEAN",
+              jevClass: "ok",
+              jevText: "No structural defects flagged.",
+              action: "Compare PCP APR vs bank loan before signing."
+            }
+          }
+        },
+        MK15CLK: {
+          reg: "MK15 CLK",
+          title: "2015 Vauxhall Corsa",
+          meta: "1,248 cc Diesel \u00b7 Black \u00b7 Euro 5 \u00b7 Walk-away risk",
+          tint: "tint-black",
+          clocking: true,
+          ulez: false,
+          latestMileage: "58,900 mi (CLOCKED)",
+          sparkPoints: "24,20 536,68",
+          sparkColor: "var(--danger)",
+          dots: { brake: "ok", susp: "ok", chassis: "major" },
+          specs: [
+            ["Make / Model", "VAUXHALL CORSA"],
+            ["Year", "2015"],
+            ["Fuel / Engine", "DIESEL \u00b7 1,248 cc"],
+            ["CO2 Emissions", "100 g/km"],
+            ["Euro Status", "EURO 5 (Non-ULEZ)"],
+            ["Tax / MOT", "Taxed \u00b7 Valid"]
+          ],
+          tests: [
+            {
+              date: "2024-06-18",
+              result: "PASSED",
+              miles: "58,900 mi",
+              delta: "-23,500 mi DROP",
+              defects: ["MAJOR: Nearside rear sill corroded within 30cm of suspension mounting (MOT 6.1.1)"]
+            },
+            {
+              date: "2023-06-12",
+              result: "PASSED",
+              miles: "82,400 mi",
+              delta: "Baseline",
+              defects: ["No defects or advisories recorded."]
+            }
+          ],
+          pins: {
+            chassis_underbody: {
+              sev: "MAJOR DEFECT \u00b7 2024",
+              sevClass: "danger",
+              mot: "Nearside rear sill corroded within 30cm of suspension mounting.",
+              cite: "MOT 6.1.1 (OGL 3.0)",
+              jevBadge: "CLOCKING DETECTED (-23,500 mi)",
+              jevClass: "danger",
+              jevText: "Odometer dropped from 82,400 mi in 2023 to 58,900 mi in 2024, plus Euro 5 diesel fails ULEZ and Clean Air Zones.",
+              action: "Walk away from this purchase. If already bought from a trader, open the CRA 2015 Dispute Shield."
+            },
+            front_left_brake: {
+              sev: "CLEAR \u00b7 2024",
+              sevClass: "ok",
+              mot: "No front brake defects listed on 2024 test.",
+              cite: "MOT 1.1.14 (OGL 3.0)",
+              jevBadge: "CLOCKING DETECTED (-23,500 mi)",
+              jevClass: "danger",
+              jevText: "Severe mileage discrepancy overrides clean brake inspection.",
+              action: "Select the Underbody Sill pin to inspect the structural corrosion and mileage drop."
+            },
+            front_left_suspension: {
+              sev: "CLEAR \u00b7 2024",
+              sevClass: "ok",
+              mot: "No front suspension advisories listed.",
+              cite: "MOT 5.3.4 (OGL 3.0)",
+              jevBadge: "NON-ULEZ EURO 5 DIESEL",
+              jevClass: "danger",
+              jevText: "Daily charges apply in London ULEZ and Class D Clean Air Zones.",
+              action: "Walk away or compare a Euro 6 petrol alternative."
+            }
+          }
+        }
+      };
+
+      let activeReg = "YP17KRB";
+      let activePin = "front_left_brake";
+
+      function renderVehicle() {
+        const v = VEHICLES[activeReg];
+        document.getElementById("plateText").textContent = v.reg;
+        document.getElementById("carTitle").textContent = v.title;
+        document.getElementById("carMeta").textContent = v.meta;
+        document.getElementById("carImage").className = "car-cutout " + v.tint;
+        document.getElementById("clockingBanner").classList.toggle("visible", v.clocking);
+
+        const mileageBadge = document.getElementById("mileageBadge");
+        mileageBadge.textContent = v.latestMileage;
+        mileageBadge.className = "badge " + (v.clocking ? "danger" : "ok");
+
+        const ulezBadge = document.getElementById("ulezBadge");
+        ulezBadge.textContent = v.ulez ? "ULEZ Compliant" : "Not ULEZ Compliant";
+        ulezBadge.className = "badge " + (v.ulez ? "ok" : "danger");
+
+        const sparkLine = document.getElementById("sparkLine");
+        sparkLine.setAttribute("points", v.sparkPoints);
+        sparkLine.setAttribute("stroke", v.sparkColor);
+        const coords = v.sparkPoints.split(" ").map((p) => p.split(","));
+        ["pt1", "pt2", "pt3"].forEach((id, i) => {
+          const el = document.getElementById(id);
+          if (coords[i]) {
+            el.style.display = "";
+            el.setAttribute("cx", coords[i][0]);
+            el.setAttribute("cy", coords[i][1]);
+            el.setAttribute("fill", v.sparkColor);
+          } else {
+            el.style.display = "none";
+          }
+        });
+
+        document.getElementById("dotBrake").className = "pin-dot " + v.dots.brake;
+        document.getElementById("dotSusp").className = "pin-dot " + v.dots.susp;
+        document.getElementById("dotChassis").className = "pin-dot " + v.dots.chassis;
+
+        document.getElementById("mileageRows").innerHTML = v.tests
+          .map(
+            (t) => `<div class="ledger-row">
+              <span class="mono">${t.date}</span>
+              <strong class="mono">${t.miles}</strong>
+              <span class="badge ${t.delta.includes("DROP") ? "danger" : "ok"}">${t.delta}</span>
+            </div>`
+          )
+          .join("");
+
+        document.getElementById("motCountLabel").textContent = v.tests.length + " recorded tests";
+        document.getElementById("motList").innerHTML = v.tests
+          .map(
+            (t, idx) => `<details class="mot-item" ${idx === 0 ? "open" : ""}>
+              <summary>
+                <span class="mono">${t.date} &middot; ${t.miles}</span>
+                <span class="badge ${t.defects[0].startsWith("MAJOR") ? "danger" : t.defects[0].startsWith("ADVISORY") ? "warn" : "ok"}">${t.result}</span>
+              </summary>
+              <div class="mot-body">${t.defects.map((d) => `<p style="margin:0 0 6px;">${d}</p>`).join("")}</div>
+            </details>`
+          )
+          .join("");
+
+        document.getElementById("specGrid").innerHTML = v.specs
+          .map(([k, val]) => `<div class="spec-cell"><dt>${k}</dt><dd class="mono">${val}</dd></div>`)
+          .join("");
+
+        renderPin();
+      }
+
+      function renderPin() {
+        const p = VEHICLES[activeReg].pins[activePin];
+        const sev = document.getElementById("traySeverity");
+        sev.textContent = p.sev;
+        sev.className = "badge " + p.sevClass;
+        document.getElementById("trayMotText").textContent = p.mot;
+        document.getElementById("trayCite").textContent = p.cite;
+        const jev = document.getElementById("trayJevBadge");
+        jev.textContent = p.jevBadge;
+        jev.className = "badge " + p.jevClass;
+        document.getElementById("trayJevText").textContent = p.jevText;
+        document.getElementById("trayActionText").textContent = p.action;
+
+        document.querySelectorAll(".pin").forEach((btn) => {
+          btn.setAttribute("aria-pressed", btn.dataset.pin === activePin ? "true" : "false");
+        });
+      }
+
+      document.querySelectorAll(".switch-pill").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          activeReg = btn.dataset.reg;
+          activePin = activeReg === "MK15CLK" ? "chassis_underbody" : "front_left_brake";
+          document.querySelectorAll(".switch-pill").forEach((b) => b.setAttribute("aria-pressed", b === btn ? "true" : "false"));
+          renderVehicle();
+        });
+      });
+
+      document.querySelectorAll(".pin").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          activePin = btn.dataset.pin;
+          renderPin();
+        });
+      });
+
+      document.querySelectorAll("[data-arch]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll("[data-arch]").forEach((b) => b.setAttribute("aria-pressed", b === btn ? "true" : "false"));
+        });
+      });
+
+      document.querySelectorAll("[data-cam]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll("[data-cam]").forEach((b) => b.setAttribute("aria-pressed", b === btn ? "true" : "false"));
+        });
+      });
+
+      document.getElementById("themeBtn").addEventListener("click", () => {
+        const html = document.documentElement;
+        const next = html.getAttribute("data-theme") === "dark" ? "light" : "dark";
+        html.setAttribute("data-theme", next);
+        document.getElementById("themeLabel").textContent = next === "dark" ? "Light" : "Dark";
+      });
+
+      renderVehicle();
+    </script>
+  </body>
+</html>
