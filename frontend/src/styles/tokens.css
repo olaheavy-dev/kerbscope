@@ -1,64 +1,83 @@
 /*
  * Design tokens: the one place colours, type and radii are defined. Components use these semantic
- * names only (bg-bg-secondary, text-text-primary, border-border-primary...), never raw hex.
+ * names only (bg-bg-primary, bg-bg-secondary, text-text-primary, border-border-primary...), never
+ * raw hex values.
  *
- * A neutral starter set: re-skin it per product by changing values, not names. The names match
- * the house's other apps. Every text colour meets WCAG AA (4.5:1) on every background, and
- * interactive borders and focus rings meet 3:1, in light and dark; the template's tests check it.
+ * Palette: Kerbside Matte Obsidian Dark (#111215) + Cool Chalk Light (#F6F7F9).
+ * Every text colour meets WCAG 2.2 AA (4.5:1) on its surfaces, and interactive borders and focus
+ * rings meet 3:1 in both themes.
  *
- * Dark mode follows the system; set data-theme="light" or "dark" on <html> to choose one.
+ * Dark mode follows the system by default; set data-theme="light" or "dark" on <html> to override.
  */
 
 @theme {
-  /* Backgrounds */
-  --color-bg-primary: #ffffff; /* page canvas */
-  --color-bg-secondary: #f6f7f9; /* cards, panels */
-  --color-bg-tertiary: #eceff3; /* wells, inputs, table stripes */
-  --color-bg-inverse: #111827;
+  /* Backgrounds (Cool Chalk Light) */
+  --color-bg-primary: #f6f7f9;
+  --color-bg-secondary: #ffffff;
+  --color-bg-tertiary: #eef1f5;
+  --color-bg-inverse: #111215;
+  --color-sidebar-bg: #eef1f5;
+  --color-surface-hover: #e7ebf0;
+  --color-stage-bg: #e9edf3;
 
   /* Text */
-  --color-text-primary: #111827;
-  --color-text-secondary: #374151;
-  --color-text-tertiary: #555e6c; /* captions, placeholders */
+  --color-text-primary: #0f172a;
+  --color-text-secondary: #475569;
+  --color-text-tertiary: #526071;
   --color-text-inverse: #ffffff;
-  --color-text-link: #1d4ed8;
+  --color-text-link: #0f5132;
 
   /* Borders and focus */
-  --color-border-primary: #e2e6eb; /* hairlines, decorative */
-  --color-border-secondary: #7c8594; /* inputs and other interactive edges */
-  --color-focus-ring: #2563eb;
+  --color-border-primary: #d8dee6;
+  --color-border-secondary: #64748b;
+  --color-focus-ring: #0f5132;
 
-  /* Accent and status */
-  --color-accent-primary: #1d4ed8;
-  --color-accent-primary-hover: #1e40af;
+  /* Accent, CTA, UK Plate, and Status */
+  --color-accent-primary: #0f5132;
+  --color-accent-primary-hover: #0a3c24;
+  --color-accent-soft: #e6f4ec;
+  --color-cta-bg: #0f5132;
+  --color-cta-ink: #ffffff;
+  --color-cta-hover: #0a3c24;
+  --color-plate-bg: #f5b800;
+  --color-plate-blue: #1d4ed8;
+  --color-plate-ink: #111827;
   --color-status-success: #067647;
   --color-status-warning: #93530a;
   --color-status-danger: #b42318;
 
   /* Type and shape */
-  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --font-sans: var(--font-onest), ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono:
+    var(--font-jetbrains-mono), ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
   --radius-sm: 0.375rem;
-  --radius-md: 0.5rem;
-  --radius-lg: 0.75rem;
+  --radius-md: 0.625rem;
+  --radius-lg: 1.125rem;
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --color-bg-primary: #0b0f17;
-    --color-bg-secondary: #121826;
-    --color-bg-tertiary: #1a2233;
-    --color-bg-inverse: #f3f4f6;
-    --color-text-primary: #f3f4f6;
-    --color-text-secondary: #c9ced6;
+    --color-bg-primary: #111215;
+    --color-bg-secondary: #1c1f25;
+    --color-bg-tertiary: #242830;
+    --color-bg-inverse: #ffffff;
+    --color-sidebar-bg: #16181c;
+    --color-surface-hover: #242830;
+    --color-stage-bg: #181c24;
+    --color-text-primary: #f8fafc;
+    --color-text-secondary: #c7cdd8;
     --color-text-tertiary: #9aa3b2;
-    --color-text-inverse: #0b0f17;
-    --color-text-link: #8ab4ff;
-    --color-border-primary: #263042;
+    --color-text-inverse: #0f1115;
+    --color-text-link: #34d399;
+    --color-border-primary: #2a2f3a;
     --color-border-secondary: #6b7689;
-    --color-focus-ring: #8ab4ff;
-    --color-accent-primary: #8ab4ff;
-    --color-accent-primary-hover: #a8c7ff;
+    --color-focus-ring: #34d399;
+    --color-accent-primary: #34d399;
+    --color-accent-primary-hover: #6ee7b7;
+    --color-accent-soft: #132a23;
+    --color-cta-bg: #ffffff;
+    --color-cta-ink: #0f1115;
+    --color-cta-hover: #e2e8f0;
     --color-status-success: #47cd89;
     --color-status-warning: #fdb022;
     --color-status-danger: #f97066;
@@ -66,20 +85,27 @@
 }
 
 :root[data-theme="dark"] {
-  --color-bg-primary: #0b0f17;
-  --color-bg-secondary: #121826;
-  --color-bg-tertiary: #1a2233;
-  --color-bg-inverse: #f3f4f6;
-  --color-text-primary: #f3f4f6;
-  --color-text-secondary: #c9ced6;
+  --color-bg-primary: #111215;
+  --color-bg-secondary: #1c1f25;
+  --color-bg-tertiary: #242830;
+  --color-bg-inverse: #ffffff;
+  --color-sidebar-bg: #16181c;
+  --color-surface-hover: #242830;
+  --color-stage-bg: #181c24;
+  --color-text-primary: #f8fafc;
+  --color-text-secondary: #c7cdd8;
   --color-text-tertiary: #9aa3b2;
-  --color-text-inverse: #0b0f17;
-  --color-text-link: #8ab4ff;
-  --color-border-primary: #263042;
+  --color-text-inverse: #0f1115;
+  --color-text-link: #34d399;
+  --color-border-primary: #2a2f3a;
   --color-border-secondary: #6b7689;
-  --color-focus-ring: #8ab4ff;
-  --color-accent-primary: #8ab4ff;
-  --color-accent-primary-hover: #a8c7ff;
+  --color-focus-ring: #34d399;
+  --color-accent-primary: #34d399;
+  --color-accent-primary-hover: #6ee7b7;
+  --color-accent-soft: #132a23;
+  --color-cta-bg: #ffffff;
+  --color-cta-ink: #0f1115;
+  --color-cta-hover: #e2e8f0;
   --color-status-success: #47cd89;
   --color-status-warning: #fdb022;
   --color-status-danger: #f97066;
