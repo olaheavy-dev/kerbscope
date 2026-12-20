@@ -1,0 +1,375 @@
+"use client";
+
+import Image from "next/image";
+import { useState } from "react";
+import heroCarCutout from "@/assets/hero-car-cutout.webp";
+import type { MotDefect, VehicleAuditResponse } from "@/lib/vehicles/auditClient";
+
+export interface FlattenedDefect extends MotDefect {
+  id: string;
+  completedDate: string;
+  testResult: string;
+}
+
+interface VehicleShowroomStageProps {
+  audit: VehicleAuditResponse;
+  selectedDefectId: string | null;
+  onSelectDefect: (defectId: string) => void;
+  onAskAboutDefect: (prompt: string) => void;
+}
+
+const ZONE_COORDINATES: Record<string, { left: string; top: string }> = {
+  front_left_brake: { left: "34%", top: "68%" },
+  front_right_brake: { left: "30%", top: "64%" },
+  rear_left_brake: { left: "76%", top: "64%" },
+  rear_right_brake: { left: "72%", top: "60%" },
+  front_brakes: { left: "33%", top: "66%" },
+  rear_brakes: { left: "74%", top: "62%" },
+  brakes: { left: "36%", top: "66%" },
+  front_left_suspension: { left: "38%", top: "54%" },
+  front_right_suspension: { left: "34%", top: "50%" },
+  rear_left_suspension: { left: "72%", top: "50%" },
+  rear_right_suspension: { left: "68%", top: "48%" },
+  front_suspension: { left: "36%", top: "52%" },
+  rear_suspension: { left: "70%", top: "50%" },
+  suspension: { left: "42%", top: "54%" },
+  chassis_underbody: { left: "54%", top: "68%" },
+  tyres: { left: "78%", top: "68%" },
+  exhaust_emissions: { left: "84%", top: "56%" },
+  general: { left: "52%", top: "42%" },
+};
+
+export function flattenAuditDefects(audit: VehicleAuditResponse): FlattenedDefect[] {
+  const results: FlattenedDefect[] = [];
+  for (let t = audit.motHistory.length - 1; t >= 0; t -= 1) {
+    const test = audit.motHistory[t];
+    if (!test) continue;
+    test.defects.forEach((defect, idx) => {
+      results.push({
+        ...defect,
+        id: `${test.testNumber || test.completedDate}-${idx}`,
+        completedDate: test.completedDate,
+        testResult: test.result,
+      });
+    });
+  }
+  return results;
+}
+
+function severityBadgeClass(severity: string): string {
+  const upper = severity.toUpperCase();
+  if (upper === "DANGEROUS" || upper === "MAJOR" || upper === "FAIL") {
+    return "border-status-danger/40 bg-bg-tertiary text-status-danger";
+  }
+  if (upper === "MINOR" || upper === "ADVISORY") {
+    return "border-status-warning/40 bg-bg-tertiary text-status-warning";
+  }
+  return "border-border-primary bg-bg-tertiary text-text-secondary";
+}
+
+function formatZoneLabel(zone: string): string {
+  return zone.replaceAll("_", " ");
+}
+
+function OdometerSparkline({ audit }: { audit: VehicleAuditResponse }) {
+  const points = audit.motHistory
+    .filter((test) => test.odometerAvailable)
+    .map((test) => ({
+      date: test.completedDate,
+      miles: test.odometerMiles,
+    }));
+
+  if (points.length < 2) {
+    return (
+      <div className="flex flex-col gap-1.5">
+        <div className="text-text-secondary text-xs">
+          {points.length === 1 && points[0]
+            ? `1 recorded reading: ${points[0].miles.toLocaleString("en-GB")} mi (${points[0].date}).`
+            : "Mileage progression appears once 2 or more MOT readings are recorded."}
+        </div>
+      </div>
+    );
+  }
+
+  const width = 200;
+  const height = 56;
+  const padX = 8;
+  const padY = 8;
+  const values = points.map((p) => p.miles);
+  const minVal = Math.min(...values);
+  const maxVal = Math.max(...values);
+  const range = Math.max(1, maxVal - minVal);
+
+  const coords = points.map((point, index) => {
+    const x = padX + (index / (points.length - 1)) * (width - padX * 2);
+    const y = height - padY - ((point.miles - minVal) / range) * (height - padY * 2);
+    return { x, y, ...point };
+  });
+
+  const polylinePoints = coords.map((c) => `${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(" ");
+  const first = points[0];
+  const latest = points[points.length - 1];
+
+  return (
+    <div className="flex flex-col gap-1.5">
+      <svg
+        viewBox={`0 0 ${width} ${height}`}
+        role="img"
+        aria-label={`Odometer progression from ${first?.miles.toLocaleString("en-GB")} to ${latest?.miles.toLocaleString("en-GB")} miles`}
+        className="h-14 w-full overflow-visible"
+      >
+        <polyline
+          fill="none"
+          stroke={
+            audit.verification.clockingDetected
+              ? "var(--color-status-danger)"
+              : "var(--color-accent-primary)"
+          }
+          strokeWidth={2.5}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          points={polylinePoints}
+        />
+        {coords.map((c) => (
+          <circle
+            key={`${c.date}-${c.miles}`}
+            cx={c.x}
+            cy={c.y}
+            r={3.5}
+            fill={
+              audit.verification.clockingDetected
+                ? "var(--color-status-danger)"
+                : "var(--color-accent-primary)"
+            }
+          />
+        ))}
+      </svg>
+
+      <div className="text-text-secondary flex items-center justify-between font-mono text-xs tabular-nums">
+        <span>{first?.miles.toLocaleString("en-GB")} mi</span>
+        <span>{latest?.miles.toLocaleString("en-GB")} mi</span>
+      </div>
+
+      <div className="text-text-tertiary text-xs tabular-nums">
+        {audit.verification.clockingDetected
+          ? "Odometer drop flagged by JEV verifier"
+          : `Avg ${audit.verification.averageAnnualMiles.toLocaleString("en-GB")} mi/yr`}
+      </div>
+    </div>
+  );
+}
+
+export function VehicleShowroomStage({
+  audit,
+  selectedDefectId,
+  onSelectDefect,
+  onAskAboutDefect,
+}: VehicleShowroomStageProps) {
+  const [trayOpen, setTrayOpen] = useState(true);
+  const defects = flattenAuditDefects(audit);
+  const selectedDefect = defects.find((d) => d.id === selectedDefectId) ?? defects[0] ?? null;
+
+  const { vehicle, verification, provenance } = audit;
+  const vehicleTitle = [
+    vehicle.yearOfManufacture ? String(vehicle.yearOfManufacture) : null,
+    vehicle.make,
+    vehicle.model !== "Unknown" ? vehicle.model : null,
+  ]
+    .filter(Boolean)
+    .join(" ");
+
+  return (
+    <section
+      aria-label="3D vehicle showroom stage"
+      className="border-border-primary bg-stage-bg flex h-full flex-col justify-between overflow-hidden rounded-lg border"
+    >
+      {/* Top Showroom Header */}
+      <div className="border-border-primary flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <span className="bg-plate-bg inline-flex items-stretch overflow-hidden rounded-[6px]">
+            <span
+              aria-hidden="true"
+              className="bg-plate-blue flex items-center px-1.5 text-[10px] font-bold text-white"
+            >
+              UK
+            </span>
+            <span className="text-plate-ink px-2 py-0.5 font-mono text-xs font-bold tracking-wider">
+              {vehicle.registrationNumber}
+            </span>
+          </span>
+          <span className="text-text-primary text-sm font-semibold">{vehicleTitle}</span>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <span
+            className={`rounded-full border px-2.5 py-0.5 font-mono text-xs font-semibold ${
+              verification.ulezCompliant
+                ? "border-accent-primary/40 bg-accent-soft text-accent-primary"
+                : "border-status-danger/40 bg-bg-secondary text-status-danger"
+            }`}
+          >
+            {verification.ulezCompliant ? "ULEZ compliant" : "Check ULEZ"}
+          </span>
+
+          <span className="border-border-primary bg-bg-secondary text-text-secondary rounded-full border px-2.5 py-0.5 font-mono text-xs">
+            DVLA: {provenance.vehicleSource} · DVSA: {provenance.motSource}
+          </span>
+        </div>
+      </div>
+
+      {/* Unobstructed 3D Car Cutout Canvas (zero modal overlap on the car) */}
+      <div className="relative flex min-h-[240px] flex-1 items-center justify-center px-6 py-8">
+        <div className="relative w-full max-w-[560px]">
+          <Image
+            src={heroCarCutout}
+            alt={`3D showroom silhouette for ${vehicleTitle}`}
+            width={560}
+            height={293}
+            priority
+            className="h-auto w-full object-contain drop-shadow-2xl"
+          />
+
+          {/* Interactive MOT defect pins positioned by zone */}
+          {defects.slice(0, 6).map((defect, index) => {
+            const coords = ZONE_COORDINATES[defect.zone] ?? ZONE_COORDINATES.general!;
+            const isSelected = selectedDefect?.id === defect.id;
+            return (
+              <button
+                key={defect.id}
+                type="button"
+                onClick={() => {
+                  onSelectDefect(defect.id);
+                  setTrayOpen(true);
+                }}
+                aria-pressed={isSelected}
+                aria-label={`Inspect MOT defect ${index + 1}: ${defect.text}`}
+                style={{ left: coords.left, top: coords.top }}
+                className={`absolute flex h-11 w-11 -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border-2 font-mono text-xs font-bold shadow-lg transition-transform ${
+                  isSelected
+                    ? "border-cta-ink bg-cta-bg text-cta-ink scale-110"
+                    : "border-bg-primary bg-accent-primary text-text-inverse hover:scale-105"
+                }`}
+              >
+                {index + 1}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Docked 3-Column Detail Tray Directly Below the 3D Car */}
+      {trayOpen ? (
+        <div
+          aria-label="Vehicle detail tray"
+          className="border-border-primary bg-bg-secondary border-t p-4"
+        >
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <span className="text-text-primary text-xs font-semibold tracking-wide uppercase">
+                Docked inspection tray
+              </span>
+              {selectedDefect ? (
+                <span
+                  className={`rounded-full border px-2 py-0.5 font-mono text-[11px] font-semibold ${severityBadgeClass(selectedDefect.severity)}`}
+                >
+                  {selectedDefect.severity}
+                </span>
+              ) : null}
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() =>
+                  onAskAboutDefect(
+                    selectedDefect
+                      ? `Explain this MOT item on ${vehicle.registrationNumber}: "${selectedDefect.text}"`
+                      : `Summarise the DVLA and MOT status for ${vehicle.registrationNumber}`,
+                  )
+                }
+                className="border-border-primary bg-bg-tertiary text-text-primary hover:border-border-secondary hover:bg-surface-hover min-h-11 cursor-pointer rounded-full border px-3.5 text-xs font-semibold transition-colors"
+              >
+                Ask Kerbside
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setTrayOpen(false)}
+                aria-label="Collapse detail tray"
+                className="border-border-primary bg-bg-tertiary text-text-primary hover:border-border-secondary hover:bg-surface-hover inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border text-sm font-bold transition-colors"
+              >
+                ×
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+            {/* Column 1: Official MOT Text */}
+            <div className="border-border-primary bg-bg-primary/60 flex flex-col gap-1.5 rounded-md border p-3">
+              <div className="text-text-tertiary font-mono text-[11px] font-semibold uppercase">
+                Official MOT text
+              </div>
+              {selectedDefect ? (
+                <>
+                  <p className="text-text-primary text-sm leading-snug">{selectedDefect.text}</p>
+                  <div className="text-text-tertiary font-mono text-xs">
+                    {selectedDefect.completedDate} · {formatZoneLabel(selectedDefect.zone)}
+                  </div>
+                </>
+              ) : (
+                <p className="text-text-secondary text-sm leading-snug">
+                  No MOT defects recorded in DVSA MOT History. DVLA MOT status: {vehicle.motStatus}
+                  {vehicle.motExpiryDate ? ` (expires ${vehicle.motExpiryDate})` : ""}.
+                </p>
+              )}
+            </div>
+
+            {/* Column 2: Official DVLA Record */}
+            <div className="border-border-primary bg-bg-primary/60 flex flex-col gap-1.5 rounded-md border p-3">
+              <div className="text-text-tertiary font-mono text-[11px] font-semibold uppercase">
+                DVLA vehicle facts
+              </div>
+              <dl className="grid grid-cols-2 gap-x-2 gap-y-1 text-xs">
+                <dt className="text-text-tertiary">Fuel</dt>
+                <dd className="text-text-primary font-medium">{vehicle.fuelType}</dd>
+                <dt className="text-text-tertiary">Euro</dt>
+                <dd className="text-text-primary font-medium">{vehicle.euroStatus}</dd>
+                <dt className="text-text-tertiary">Tax</dt>
+                <dd className="text-text-primary font-medium">{vehicle.taxStatus}</dd>
+                <dt className="text-text-tertiary">CO2</dt>
+                <dd className="text-text-primary font-mono font-medium tabular-nums">
+                  {vehicle.co2Emissions !== null ? `${vehicle.co2Emissions} g/km` : "Not recorded"}
+                </dd>
+                <dt className="text-text-tertiary">Engine</dt>
+                <dd className="text-text-primary font-mono font-medium tabular-nums">
+                  {vehicle.engineCapacityCc !== null
+                    ? `${vehicle.engineCapacityCc} cc`
+                    : "Not recorded"}
+                </dd>
+              </dl>
+            </div>
+
+            {/* Column 3: Odometer JEV Sparkline */}
+            <div className="border-border-primary bg-bg-primary/60 flex flex-col gap-1.5 rounded-md border p-3">
+              <div className="text-text-tertiary font-mono text-[11px] font-semibold uppercase">
+                Odometer JEV sparkline
+              </div>
+              <OdometerSparkline audit={audit} />
+            </div>
+          </div>
+        </div>
+      ) : (
+        <div className="border-border-primary bg-bg-secondary flex items-center justify-between border-t px-4 py-2">
+          <span className="text-text-secondary text-xs">Inspection tray collapsed</span>
+          <button
+            type="button"
+            onClick={() => setTrayOpen(true)}
+            className="border-border-primary bg-bg-tertiary text-text-primary hover:bg-surface-hover min-h-11 cursor-pointer rounded-full border px-3.5 text-xs font-semibold"
+          >
+            Show inspection tray
+          </button>
+        </div>
+      )}
+    </section>
+  );
+}

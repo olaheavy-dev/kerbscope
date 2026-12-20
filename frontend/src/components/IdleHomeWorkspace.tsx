@@ -3,7 +3,13 @@
 import Image from "next/image";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import heroCarCutout from "@/assets/hero-car-cutout.webp";
+import { ActiveSplitWorkspace } from "@/components/ActiveSplitWorkspace";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import {
+  VehicleAuditError,
+  fetchVehicleAudit,
+  type VehicleAuditResponse,
+} from "@/lib/vehicles/auditClient";
 
 type WorkspaceMode = "ask" | "garage" | "quotes" | "pcp" | "rights";
 
@@ -55,10 +61,68 @@ export function IdleHomeWorkspace() {
   const [prompt, setPrompt] = useState("");
   const [recentChecks, setRecentChecks] = useState<string[]>([]);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [isLoading, setIsLoading] = useState(false);
+  const [activeAudit, setActiveAudit] = useState<VehicleAuditResponse | null>(null);
+  const [activePrompt, setActivePrompt] = useState("");
   const mobileMenuBtnRef = useRef<HTMLButtonElement>(null);
   const mobileDrawerRef = useRef<HTMLElement>(null);
+  const abortRef = useRef<AbortController | null>(null);
 
   const currentMode = MODES.find((m) => m.id === activeMode) ?? DEFAULT_MODE;
+
+  useEffect(() => {
+    return () => {
+      abortRef.current?.abort();
+    };
+  }, []);
+
+  const runVehicleAudit = useCallback(async (rawReg: string, userPrompt: string) => {
+    const cleanedReg = normaliseUkReg(rawReg);
+    if (!cleanedReg) {
+      setErrorMessage("Enter a valid UK registration plate (for example, YD25 GRV).");
+      return;
+    }
+
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+
+    setIsLoading(true);
+    setErrorMessage(null);
+    setStatusMessage(`Checking DVLA VES and DVSA MOT History for ${cleanedReg}...`);
+
+    try {
+      const result = await fetchVehicleAudit(cleanedReg, controller.signal);
+      if (controller.signal.aborted) {
+        return;
+      }
+
+      setRecentChecks((prev) =>
+        [cleanedReg, ...prev.filter((item) => item !== cleanedReg)].slice(0, 6),
+      );
+      setActivePrompt(userPrompt);
+      setActiveAudit(result);
+      setStatusMessage(null);
+      setSidebarOpen(false);
+      setMobileDrawerOpen(false);
+    } catch (err) {
+      if (controller.signal.aborted) {
+        return;
+      }
+
+      const message =
+        err instanceof VehicleAuditError
+          ? err.message
+          : "Unable to reach the Kerbside vehicle audit service. Check that the backend API is running and try again.";
+      setErrorMessage(message);
+      setStatusMessage(null);
+    } finally {
+      if (!controller.signal.aborted) {
+        setIsLoading(false);
+      }
+    }
+  }, []);
 
   const closeMobileDrawer = useCallback(() => {
     setMobileDrawerOpen(false);
@@ -93,6 +157,7 @@ export function IdleHomeWorkspace() {
 
     window.addEventListener("keydown", handleKeyDown);
     desktopQuery?.addEventListener("change", handleBreakpointChange);
+
     return () => {
       window.removeEventListener("keydown", handleKeyDown);
       desktopQuery?.removeEventListener("change", handleBreakpointChange);
@@ -105,30 +170,41 @@ export function IdleHomeWorkspace() {
     const cleanedPrompt = prompt.trim();
 
     if (!cleanedReg && !cleanedPrompt) {
+      setErrorMessage(null);
       setStatusMessage("Enter a UK registration plate or a question to start a check.");
       return;
     }
 
     if (cleanedReg) {
-      setRecentChecks((prev) =>
-        [cleanedReg, ...prev.filter((item) => item !== cleanedReg)].slice(0, 6),
-      );
-      setStatusMessage(
-        `Queued ${cleanedReg} for ${currentMode.label} check. Live 40/60 showroom results connect in the next step.`,
-      );
+      void runVehicleAudit(cleanedReg, cleanedPrompt);
     } else {
+      setErrorMessage(null);
       setStatusMessage(
-        `Queued "${cleanedPrompt}" in ${currentMode.label} mode. Live workspace results connect in the next step.`,
+        `Enter a UK registration plate alongside "${cleanedPrompt}" to run a live DVLA and MOT check.`,
       );
     }
   }
 
   function handleNewCheck() {
+    abortRef.current?.abort();
+    setIsLoading(false);
+    setActiveAudit(null);
+    setActivePrompt("");
     setRegistration("");
     setPrompt("");
     setActiveMode("ask");
     setStatusMessage(null);
+    setErrorMessage(null);
+    setSidebarOpen(true);
     setMobileDrawerOpen(false);
+  }
+
+  function handleBackHome() {
+    abortRef.current?.abort();
+    setIsLoading(false);
+    setActiveAudit(null);
+    setErrorMessage(null);
+    setSidebarOpen(true);
   }
 
   function selectMode(mode: WorkspaceMode) {
@@ -246,6 +322,7 @@ export function IdleHomeWorkspace() {
               onClick={() => {
                 setRegistration(reg);
                 setMobileDrawerOpen(false);
+                void runVehicleAudit(reg, "");
               }}
               className="text-text-secondary hover:bg-surface-hover hover:text-text-primary flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-md px-3 text-left font-mono text-sm font-semibold transition-colors"
             >
@@ -275,6 +352,21 @@ export function IdleHomeWorkspace() {
       </div>
     </div>
   );
+
+  if (activeAudit) {
+    return (
+      <ActiveSplitWorkspace
+        key={activeAudit.vehicle.registrationNumber}
+        audit={activeAudit}
+        initialPrompt={activePrompt}
+        isLoading={isLoading}
+        errorMessage={errorMessage}
+        onBackHome={handleBackHome}
+        onNewCheck={handleNewCheck}
+        onLookupRegistration={(nextReg, nextPrompt) => void runVehicleAudit(nextReg, nextPrompt)}
+      />
+    );
+  }
 
   return (
     <div className="bg-bg-primary text-text-primary flex min-h-dvh w-full overflow-x-hidden">
@@ -467,8 +559,9 @@ export function IdleHomeWorkspace() {
 
                 <button
                   type="submit"
+                  disabled={isLoading}
                   aria-label="Start vehicle check"
-                  className="bg-cta-bg text-cta-ink hover:bg-cta-hover inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors"
+                  className="bg-cta-bg text-cta-ink hover:bg-cta-hover inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors disabled:opacity-60"
                 >
                   <svg
                     viewBox="0 0 24 24"
@@ -495,6 +588,24 @@ export function IdleHomeWorkspace() {
               >
                 {statusMessage}
               </p>
+            ) : null}
+
+            {errorMessage ? (
+              <div
+                role="alert"
+                className="border-status-danger/50 bg-bg-secondary text-status-danger flex w-full flex-wrap items-center justify-between gap-2 rounded-lg border px-4 py-3 text-sm"
+              >
+                <span>{errorMessage}</span>
+                {normaliseUkReg(registration) ? (
+                  <button
+                    type="button"
+                    onClick={() => void runVehicleAudit(registration, prompt.trim())}
+                    className="border-status-danger/40 text-text-primary hover:bg-surface-hover min-h-11 cursor-pointer rounded-full border px-3.5 text-xs font-semibold"
+                  >
+                    Try again
+                  </button>
+                ) : null}
+              </div>
             ) : null}
           </div>
         </main>
