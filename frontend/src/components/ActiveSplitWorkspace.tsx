@@ -220,12 +220,12 @@ export function ActiveSplitWorkspace({
   const visibleDefects = showAllDefects ? defects : defects.slice(0, 4);
 
   return (
-    <div className="bg-bg-primary text-text-primary flex min-h-dvh w-full flex-col overflow-x-hidden lg:h-dvh lg:overflow-hidden">
-      <div className="grid flex-1 grid-cols-1 gap-4 p-3 lg:min-h-0 lg:grid-cols-[minmax(360px,40%)_1fr] lg:p-4">
+    <div className="bg-bg-primary text-text-primary flex min-h-dvh w-full flex-col overflow-x-hidden md:h-dvh md:overflow-hidden">
+      <div className="grid flex-1 grid-cols-1 gap-4 p-3 md:min-h-0 md:grid-cols-[minmax(300px,40%)_1fr] md:p-4">
         {/* Left 40% Conversation Column */}
         <section
           aria-label="Vehicle audit conversation"
-          className="border-border-primary bg-bg-primary flex min-h-0 flex-col overflow-hidden rounded-lg border"
+          className="border-border-primary bg-bg-primary flex min-h-0 min-w-0 flex-col overflow-hidden rounded-lg border"
         >
           {/* Minimal Top Bar */}
           <header className="border-border-primary flex items-center justify-between gap-2 border-b px-3 py-2.5">
@@ -614,8 +614,8 @@ export function ActiveSplitWorkspace({
           </form>
         </section>
 
-        {/* Right 60% Full-Height 3D Showroom Stage */}
-        <main className="min-h-0">
+        {/* Right 60% Full-Height 3D Showroom Stage (shown first on mobile < 768 px) */}
+        <main className="order-first min-h-0 min-w-0 md:order-none">
           <VehicleShowroomStage
             audit={audit}
             selectedDefectId={selectedDefectId}
