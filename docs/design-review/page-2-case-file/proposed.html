@@ -1115,8 +1115,12 @@
         }
       };
 
-      let activeReg = "YP17KRB";
-      let activePin = "front_left_brake";
+      const initialParam = new URLSearchParams(window.location.search).get("reg");
+      let activeReg = initialParam && VEHICLES[initialParam.toUpperCase()] ? initialParam.toUpperCase() : "YP17KRB";
+      let activePin = activeReg === "MK15CLK" ? "chassis_underbody" : "front_left_brake";
+      document.querySelectorAll(".switch-pill").forEach((b) =>
+        b.setAttribute("aria-pressed", b.dataset.reg === activeReg ? "true" : "false")
+      );
 
       function renderVehicle() {
         const v = VEHICLES[activeReg];

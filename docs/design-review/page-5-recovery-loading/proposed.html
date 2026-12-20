@@ -102,7 +102,7 @@
       }
 
       .wrap {
-        max-width: 1200px;
+        max-width: 1360px;
         margin-inline: auto;
         padding-inline: 24px;
       }
@@ -360,12 +360,18 @@
       }
 
       .skel-canvas {
-        height: 330px;
+        min-height: 330px;
         background: var(--stage-bg);
         display: flex;
         align-items: center;
         justify-content: center;
         padding: 24px;
+      }
+
+      @media (max-width: 640px) {
+        .skel-canvas {
+          min-height: 240px;
+        }
       }
 
       .skel-dock {
@@ -383,7 +389,12 @@
       }
 
       @media (max-width: 900px) {
-        .skel-dock,
+        .skel-dock {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      @media (max-width: 960px) {
         .skel-grid {
           grid-template-columns: 1fr;
         }
@@ -487,9 +498,9 @@
           </p>
           <div class="cta-row">
             <a class="cta-pill" href="../page-1-home/proposed.html">Start your first vehicle check</a>
-            <a class="icon-btn mono" href="../page-2-case-file/proposed.html">YP17 KRB</a>
-            <a class="icon-btn mono" href="../page-2-case-file/proposed.html">LD21 VWG</a>
-            <a class="icon-btn mono" href="../page-2-case-file/proposed.html">MK15 CLK</a>
+            <a class="icon-btn mono" href="../page-2-case-file/proposed.html?reg=YP17KRB">YP17 KRB</a>
+            <a class="icon-btn mono" href="../page-2-case-file/proposed.html?reg=LD21VWG">LD21 VWG</a>
+            <a class="icon-btn mono" href="../page-2-case-file/proposed.html?reg=MK15CLK">MK15 CLK</a>
           </div>
         </div>
       </section>
