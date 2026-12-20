@@ -9,8 +9,8 @@ This document accumulates every locked-in visual rule as pages pass `/product-de
 1. **Page 1:** Home / Spatial Conversational Workspace *(APPROVED v5.1)*
 2. **Page 2:** Vehicle Case File & Live Three.js 6-Archetype 3D Stage *(APPROVED v1.0)*
 3. **Page 3:** Mechanic Quote & PCP Document X-Ray + HITL Approval Gate *(APPROVED v1.0)*
-4. **Page 4:** UK Consumer Rights Act 2015 Dispute Shield *(Next)*
-5. **Page 5:** Recovery, Empty & Loading States (`404`, `error`, zero-CLS skeletons) *(Pending)*
+4. **Page 4:** UK Consumer Rights Act 2015 Dispute Shield *(APPROVED v1.0)*
+5. **Page 5:** Recovery, Empty & Loading States (`404`, `error`, zero-CLS skeletons) *(Next)*
 
 ## Locked Spatial & Shell Rules (From Page 1 v5.1)
 * **Default Theme:** Matte Obsidian Dark (`#111215`) with equally finished Cool Chalk Light (`#F6F7F9`) toggle.
@@ -19,6 +19,7 @@ This document accumulates every locked-in visual rule as pages pass `/product-de
 * **Chat Widgets:** Every AI response renders structured widgets (`Used N tools` accordion, Verdict stat strip, hairline interactive diff rows, and full-width pill CTA Action Draft Cards).
 * **Vehicle Case File (From Page 2 v1.0):** Full-width rounded 6-archetype 3D showroom with zero-overlap docked 3-column inspection tray, asymmetric 60/40 below-stage ledger (JEV odometer sparkline + expandable DVSA MOT history on left, DVLA official record + grounded actions on right), and high-contrast walk-away danger banner whenever JEV detects mileage clocking or non-ULEZ risk.
 * **Quote & PCP X-Ray + HITL Gate (From Page 3 v1.0):** Flat matte surfaces (zero gradients per UNVIBE Rule 8), segmented dual-mode switcher (`Mechanic Quote` vs `PCP Finance`), interactive `Keep` / `Challenged` line-item diff rows with live deterministic 20% UK VAT recalculation, and an emerald-bordered Human-in-the-Loop Approval Gate with editable draft, explicit confirmation checkbox, and disabled-until-confirmed export CTA.
+* **CRA 2015 Dispute Shield (From Page 4 v1.0):** Deterministic calendar-month eligibility calculator (`POST /v1/verifiers/cra-window`), all-visible 3-tier statutory timeline highlighting the active remedy window, layered `<details>` OGL 3.0 statutory disclosures, explicit Private Seller exclusion state, and HITL approval auto-reset whenever dates, seller type, payment method, or draft text change.
 
 ---
 
