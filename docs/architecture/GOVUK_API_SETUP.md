@@ -12,8 +12,12 @@ Fill in the real credentials in `backend/.env` (never commit this file; it is ig
 
 ```dotenv
 # DVLA Vehicle Enquiry Service (VES) v1
-DvlaVes__BaseUrl=https://driver-vehicle-licensing.api.gov.uk
-DvlaVes__ApiKey=your-dvla-ves-api-key
+# Switch DvlaVes__Environment between "uat" (test key) and "production" (real UK plates)
+DvlaVes__Environment=production
+DvlaVes__ProductionBaseUrl=https://driver-vehicle-licensing.api.gov.uk
+DvlaVes__ProductionApiKey=your-dvla-production-api-key
+DvlaVes__UatBaseUrl=https://uat.driver-vehicle-licensing.api.gov.uk
+DvlaVes__UatApiKey=your-dvla-uat-test-api-key
 
 # DVSA MOT History API v6 (OAuth 2.0 Client Credentials + x-api-key)
 DvsaMot__BaseUrl=https://history.mot.api.gov.uk

@@ -187,6 +187,26 @@ public sealed class GovUkClientsTests
     }
 
     [Fact]
+    public void DvlaVesOptions_SwitchesBetweenUatAndProductionCleanly()
+    {
+        var opts = new DvlaVesOptions
+        {
+            Environment = "uat",
+            ProductionApiKey = "prod-key",
+            UatApiKey = "uat-key"
+        };
+
+        Assert.True(opts.IsUat);
+        Assert.Equal("https://uat.driver-vehicle-licensing.api.gov.uk", opts.EffectiveBaseUrl);
+        Assert.Equal("uat-key", opts.EffectiveApiKey);
+
+        opts.Environment = "production";
+        Assert.False(opts.IsUat);
+        Assert.Equal("https://driver-vehicle-licensing.api.gov.uk", opts.EffectiveBaseUrl);
+        Assert.Equal("prod-key", opts.EffectiveApiKey);
+    }
+
+    [Fact]
     public void DotEnvLoader_LoadsKeyValuesWithoutOverwritingExistingEnvironment()
     {
         var tempFile = Path.Combine(Path.GetTempPath(), $"kerbside-dotenv-{Guid.NewGuid():N}.env");

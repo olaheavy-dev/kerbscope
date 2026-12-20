@@ -38,7 +38,7 @@ public sealed class LiveDvlaVesClient : IDvlaVesClient
         {
             Content = JsonContent.Create(new DvlaVesRequestDto(normalised))
         };
-        request.Headers.Add("x-api-key", _options.ApiKey);
+        request.Headers.Add("x-api-key", _options.EffectiveApiKey);
 
         using var response = await _httpClient.SendAsync(request, ct);
         if (response.StatusCode == HttpStatusCode.NotFound)

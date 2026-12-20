@@ -36,7 +36,7 @@ if (dvlaOptions.IsConfigured)
 {
     builder.Services.AddHttpClient<IDvlaVesClient, LiveDvlaVesClient>(client =>
     {
-        client.BaseAddress = new Uri(dvlaOptions.BaseUrl);
+        client.BaseAddress = new Uri(dvlaOptions.EffectiveBaseUrl);
     });
 }
 else
@@ -80,7 +80,7 @@ app.MapGet("/health/live", (DvlaVesOptions dvla, DvsaMotOptions dvsa) =>
         service = "kerbside-api",
         providers = new
         {
-            dvla = dvla.IsConfigured ? "live" : "mock",
+            dvla = dvla.IsConfigured ? (dvla.IsUat ? "live-uat" : "live-production") : "mock",
             dvsa = dvsa.IsConfigured ? "live" : "mock"
         }
     }))

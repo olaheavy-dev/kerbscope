@@ -4,11 +4,37 @@ public sealed class DvlaVesOptions
 {
     public const string SectionName = "DvlaVes";
 
-    public string BaseUrl { get; set; } = "https://driver-vehicle-licensing.api.gov.uk";
+    /// <summary>
+    /// Selects which DVLA VES environment to call: "production" (default) or "uat" (test).
+    /// </summary>
+    public string Environment { get; set; } = "production";
+
+    public string ProductionBaseUrl { get; set; } = "https://driver-vehicle-licensing.api.gov.uk";
+
+    public string? ProductionApiKey { get; set; }
+
+    public string UatBaseUrl { get; set; } = "https://uat.driver-vehicle-licensing.api.gov.uk";
+
+    public string? UatApiKey { get; set; }
+
+    // Legacy single-environment properties kept for direct override compatibility.
+    public string? BaseUrl { get; set; }
 
     public string? ApiKey { get; set; }
 
-    public bool IsConfigured => !string.IsNullOrWhiteSpace(ApiKey);
+    public bool IsUat => string.Equals(Environment?.Trim(), "uat", StringComparison.OrdinalIgnoreCase);
+
+    public string EffectiveBaseUrl =>
+        !string.IsNullOrWhiteSpace(BaseUrl)
+            ? BaseUrl.Trim()
+            : (IsUat ? UatBaseUrl : ProductionBaseUrl);
+
+    public string? EffectiveApiKey =>
+        !string.IsNullOrWhiteSpace(ApiKey)
+            ? ApiKey.Trim()
+            : (IsUat ? UatApiKey : ProductionApiKey)?.Trim();
+
+    public bool IsConfigured => !string.IsNullOrWhiteSpace(EffectiveApiKey);
 }
 
 public sealed class DvsaMotOptions
