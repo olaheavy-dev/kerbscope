@@ -3,8 +3,18 @@ using Kerbside.Core.Interfaces;
 using Kerbside.Core.Models;
 using Kerbside.Core.Rag;
 using Kerbside.Core.Verifiers;
+using Kerbside.Infrastructure.GovUk;
 using Kerbside.Infrastructure.Providers;
 using Kerbside.Infrastructure.Rag;
+
+// Load git-ignored backend/.env for local development before ASP.NET Core builds configuration.
+var aspnetEnv = Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT");
+if (string.IsNullOrEmpty(aspnetEnv) || string.Equals(aspnetEnv, "Development", StringComparison.OrdinalIgnoreCase))
+{
+    var cwd = Directory.GetCurrentDirectory();
+    DotEnvLoader.LoadIfPresent(Path.Combine(cwd, ".env"));
+    DotEnvLoader.LoadIfPresent(Path.GetFullPath(Path.Combine(cwd, "..", "..", ".env")));
+}
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -13,9 +23,66 @@ builder.Services.AddOpenApi();
 builder.Services.ConfigureHttpJsonOptions(o =>
     o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 
+var dvlaOptions = new DvlaVesOptions();
+builder.Configuration.GetSection(DvlaVesOptions.SectionName).Bind(dvlaOptions);
+var dvsaOptions = new DvsaMotOptions();
+builder.Configuration.GetSection(DvsaMotOptions.SectionName).Bind(dvsaOptions);
+
+builder.Services.AddSingleton(dvlaOptions);
+builder.Services.AddSingleton(dvsaOptions);
 builder.Services.AddSingleton<MockVehicleDataProvider>();
-builder.Services.AddSingleton<IDvlaVesClient>(sp => sp.GetRequiredService<MockVehicleDataProvider>());
-builder.Services.AddSingleton<IDvsaMotClient>(sp => sp.GetRequiredService<MockVehicleDataProvider>());
+builder.Services.AddSingleton<IVehicleResponseCache, InMemoryVehicleResponseCache>();
+
+// Use mock fixtures only when neither live provider is configured; never silently mix live and mock data.
+var anyLiveConfigured = dvlaOptions.IsConfigured || dvsaOptions.IsConfigured;
+
+if (dvlaOptions.IsConfigured)
+{
+    builder.Services.AddHttpClient<LiveDvlaVesClient>(client =>
+    {
+        client.BaseAddress = new Uri(dvlaOptions.EffectiveBaseUrl);
+    });
+    builder.Services.AddTransient<IDvlaVesClient>(sp =>
+        new CachingDvlaVesClient(
+            sp.GetRequiredService<LiveDvlaVesClient>(),
+            sp.GetRequiredService<IVehicleResponseCache>()));
+}
+else if (anyLiveConfigured)
+{
+    builder.Services.AddSingleton<IDvlaVesClient, UnconfiguredDvlaVesClient>();
+}
+else
+{
+    builder.Services.AddSingleton<IDvlaVesClient>(sp => sp.GetRequiredService<MockVehicleDataProvider>());
+}
+
+if (dvsaOptions.IsConfigured)
+{
+    builder.Services.AddHttpClient<DvsaOAuthTokenProvider>();
+    builder.Services.AddSingleton(sp =>
+        new DvsaOAuthTokenProvider(
+            sp.GetRequiredService<IHttpClientFactory>().CreateClient(nameof(DvsaOAuthTokenProvider)),
+            dvsaOptions));
+    builder.Services.AddHttpClient<LiveDvsaMotClient>(client =>
+    {
+        client.BaseAddress = new Uri(dvsaOptions.BaseUrl);
+    })
+    // Remove default HttpClientFactory loggers so DVSA v6 registration path segments are never written to HTTP logs or OpenTelemetry log scopes.
+    .RemoveAllLoggers();
+    builder.Services.AddTransient<IDvsaMotClient>(sp =>
+        new CachingDvsaMotClient(
+            sp.GetRequiredService<LiveDvsaMotClient>(),
+            sp.GetRequiredService<IVehicleResponseCache>()));
+}
+else if (anyLiveConfigured)
+{
+    builder.Services.AddSingleton<IDvsaMotClient, UnconfiguredDvsaMotClient>();
+}
+else
+{
+    builder.Services.AddSingleton<IDvsaMotClient>(sp => sp.GetRequiredService<MockVehicleDataProvider>());
+}
+
 builder.Services.AddSingleton<IRagKnowledgeStore>(_ =>
     new SeedCorpusKnowledgeStore(Path.Combine(AppContext.BaseDirectory, "data", "rag-seed")));
 
@@ -28,14 +95,28 @@ if (app.Environment.IsDevelopment())
     app.MapOpenApi();
 }
 
-app.MapGet("/health/live", () => Results.Ok(new { status = "ok", service = "kerbside-api" }))
-    .WithName("HealthLive");
+app.MapGet("/health/live", (DvlaVesOptions dvla, DvsaMotOptions dvsa) =>
+{
+    var anyLive = dvla.IsConfigured || dvsa.IsConfigured;
+    return Results.Ok(new
+    {
+        status = "ok",
+        service = "kerbside-api",
+        providers = new
+        {
+            dvla = dvla.IsConfigured ? (dvla.IsUat ? "live-uat" : "live-production") : (anyLive ? "unconfigured" : "mock"),
+            dvsa = dvsa.IsConfigured ? "live" : (anyLive ? "unconfigured" : "mock")
+        }
+    });
+}).WithName("HealthLive");
 
 // Registration numbers are passed in the POST body (never in URLs) to match DVLA privacy rules.
 app.MapPost("/v1/vehicles/audit", async (
     VehicleAuditRequest req,
     IDvlaVesClient dvla,
     IDvsaMotClient dvsa,
+    DvlaVesOptions dvlaOpts,
+    DvsaMotOptions dvsaOpts,
     CancellationToken ct) =>
 {
     if (string.IsNullOrWhiteSpace(req.RegistrationNumber))
@@ -52,10 +133,23 @@ app.MapPost("/v1/vehicles/audit", async (
         return Results.NotFound(new { error = "Vehicle registration not found in current provider." });
     }
 
-    var motHistory = await dvsa.GetMotHistoryAsync(req.RegistrationNumber, ct);
-    var verification = JevVerifiers.VerifyMileageAndUlez(motHistory, vehicle.FuelType, vehicle.EuroStatus);
+    var motProfile = await dvsa.GetVehicleMotProfileAsync(req.RegistrationNumber, ct);
+    if (string.Equals(vehicle.Model, "Unknown", StringComparison.OrdinalIgnoreCase) &&
+        !string.IsNullOrWhiteSpace(motProfile?.Model))
+    {
+        vehicle = vehicle with { Model = motProfile.Model };
+    }
 
-    return Results.Ok(new { vehicle, motHistory, verification });
+    var motHistory = motProfile?.Tests ?? [];
+    var verification = JevVerifiers.VerifyMileageAndUlez(motHistory, vehicle.FuelType, vehicle.EuroStatus);
+    var anyLive = dvlaOpts.IsConfigured || dvsaOpts.IsConfigured;
+    var provenance = new
+    {
+        vehicleSource = dvlaOpts.IsConfigured ? (dvlaOpts.IsUat ? "live-uat" : "live-production") : (anyLive ? "unconfigured" : "mock"),
+        motSource = dvsaOpts.IsConfigured ? "live" : (anyLive ? "unconfigured" : "mock")
+    };
+
+    return Results.Ok(new { vehicle, motHistory, verification, provenance });
 }).WithName("AuditVehicle");
 
 app.MapPost("/v1/verifiers/quote-math", (IReadOnlyList<QuoteLineItem> items) =>

@@ -70,12 +70,33 @@ public static class Extensions
                     )
                     // Uncomment the following line to enable gRPC instrumentation (requires the OpenTelemetry.Instrumentation.GrpcNetClient package)
                     //.AddGrpcClientInstrumentation()
-                    .AddHttpClientInstrumentation();
+                    .AddHttpClientInstrumentation(http =>
+                    {
+                        http.EnrichWithHttpRequestMessage = (activity, request) =>
+                        {
+                            var uri = request.RequestUri;
+                            if (uri is null) return;
+
+                            var redactedPath = RedactDvsaRegistrationPath(uri.AbsolutePath);
+                            if (redactedPath is null) return;
+
+                            activity.DisplayName = $"{request.Method} {redactedPath}";
+                            activity.SetTag("url.path", redactedPath);
+                            activity.SetTag("url.full", $"{uri.Scheme}://{uri.Authority}{redactedPath}");
+                        };
+                    });
             });
 
         builder.AddOpenTelemetryExporters();
 
         return builder;
+    }
+
+    public static string? RedactDvsaRegistrationPath(string path)
+    {
+        const string prefix = "/v1/trade/vehicles/registration/";
+        var idx = path.IndexOf(prefix, StringComparison.OrdinalIgnoreCase);
+        return idx >= 0 ? $"{path[..idx]}{prefix}{{redacted}}" : null;
     }
 
     private static TBuilder AddOpenTelemetryExporters<TBuilder>(this TBuilder builder) where TBuilder : IHostApplicationBuilder

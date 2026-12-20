@@ -14,7 +14,10 @@ public static class JevVerifiers
         string fuelType,
         string euroStatus)
     {
-        var ordered = motTests.OrderBy(t => t.CompletedDate).ToList();
+        var ordered = motTests
+            .Where(t => t.OdometerAvailable)
+            .OrderBy(t => t.CompletedAtUtc ?? new DateTimeOffset(t.CompletedDate.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc)))
+            .ToList();
         var flags = new List<string>();
 
         for (var i = 1; i < ordered.Count; i++)
@@ -45,12 +48,25 @@ public static class JevVerifiers
         var fuel = fuelType.Trim().ToUpperInvariant();
         var euro = euroStatus.Trim().ToUpperInvariant();
 
-        if (fuel.Contains("ELECTRIC", StringComparison.Ordinal))
+        var isPureElectric =
+            fuel is "ELECTRICITY" or "ELECTRIC" ||
+            (fuel.Contains("ELECTRIC", StringComparison.Ordinal) &&
+             !fuel.Contains("HYBRID", StringComparison.Ordinal) &&
+             !fuel.Contains("PETROL", StringComparison.Ordinal) &&
+             !fuel.Contains("DIESEL", StringComparison.Ordinal) &&
+             !fuel.Contains("GAS", StringComparison.Ordinal));
+
+        if (isPureElectric)
         {
             return (true, "Zero-emission electric vehicle is ULEZ exempt.");
         }
 
         var euroNum = ExtractEuroNumber(euro);
+        if (euroNum == 0)
+        {
+            return (false, "Euro emissions status is not recorded by DVLA; verify compliance using the regional ULEZ or Clean Air Zone checker.");
+        }
+
         if (fuel.Contains("DIESEL", StringComparison.Ordinal))
         {
             return euroNum >= 6
