@@ -146,13 +146,35 @@ public sealed record DvsaMotVehicleDto(
     public static string ClassifyZone(string defectText)
     {
         var lower = defectText.ToLowerInvariant();
+        var hasFront = lower.Contains("front", StringComparison.Ordinal);
+        var hasRear = lower.Contains("rear", StringComparison.Ordinal);
+        var axle = hasFront && !hasRear ? "front" : hasRear && !hasFront ? "rear" : null;
+
+        var hasLeft = lower.Contains("nearside", StringComparison.Ordinal) ||
+                      lower.Contains("n/s", StringComparison.Ordinal) ||
+                      lower.Contains("left", StringComparison.Ordinal);
+        var hasRight = lower.Contains("offside", StringComparison.Ordinal) ||
+                       lower.Contains("o/s", StringComparison.Ordinal) ||
+                       lower.Contains("right", StringComparison.Ordinal);
+        var side = hasLeft && !hasRight ? "left" : hasRight && !hasLeft ? "right" : null;
+
         if (lower.Contains("brake", StringComparison.Ordinal) || lower.Contains("disc", StringComparison.Ordinal) || lower.Contains("pad", StringComparison.Ordinal))
         {
-            return "front_left_brake";
+            return (axle, side) switch
+            {
+                (not null, not null) => $"{axle}_{side}_brake",
+                (not null, null) => $"{axle}_brakes",
+                _ => "brakes"
+            };
         }
         if (lower.Contains("suspension", StringComparison.Ordinal) || lower.Contains("wishbone", StringComparison.Ordinal) || lower.Contains("coil spring", StringComparison.Ordinal) || lower.Contains("shock absorber", StringComparison.Ordinal))
         {
-            return "front_left_suspension";
+            return (axle, side) switch
+            {
+                (not null, not null) => $"{axle}_{side}_suspension",
+                (not null, null) => $"{axle}_suspension",
+                _ => "suspension"
+            };
         }
         if (lower.Contains("sill", StringComparison.Ordinal) || lower.Contains("corrosion", StringComparison.Ordinal) || lower.Contains("subframe", StringComparison.Ordinal) || lower.Contains("chassis", StringComparison.Ordinal))
         {

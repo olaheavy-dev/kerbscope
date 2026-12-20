@@ -347,6 +347,46 @@ public sealed class GovUkClientsTests
     }
 
     [Fact]
+    public void VehicleResponseCache_EvictsExpiredEntriesAutomaticallyAndRespectsCapacityBound()
+    {
+        var clock = new MutableTimeProvider(new DateTimeOffset(2026, 12, 20, 12, 0, 0, TimeSpan.Zero));
+        var cache = new InMemoryVehicleResponseCache(TimeSpan.FromHours(24), clock, maxEntriesPerStore: 2);
+
+        var rec1 = new Kerbside.Core.Models.DvlaVehicleRecord("AA11AAA", "FORD", "FIESTA", 2020, "BLUE", "PETROL", 999, 100, "EURO 6", "Taxed", "Valid", "hatchback");
+        var rec2 = rec1 with { RegistrationNumber = "BB22BBB" };
+        var rec3 = rec1 with { RegistrationNumber = "CC33CCC" };
+
+        cache.SetDvla("AA11AAA", rec1);
+        clock.Advance(TimeSpan.FromMinutes(1));
+        cache.SetDvla("BB22BBB", rec2);
+        Assert.Equal(2, cache.DvlaEntryCount);
+
+        // Inserting a 3rd entry evicts the oldest entry without exceeding maxEntriesPerStore.
+        clock.Advance(TimeSpan.FromMinutes(1));
+        cache.SetDvla("CC33CCC", rec3);
+        Assert.Equal(2, cache.DvlaEntryCount);
+        Assert.False(cache.TryGetDvla("AA11AAA", out _));
+
+        // After 24h, touching an unrelated key sweeps out expired entries automatically.
+        clock.Advance(TimeSpan.FromHours(24) + TimeSpan.FromMinutes(1));
+        Assert.False(cache.TryGetDvla("ZZ99ZZZ", out _));
+        Assert.Equal(0, cache.DvlaEntryCount);
+    }
+
+    [Fact]
+    public void DvsaMotVehicleDto_ClassifyZonePreservesLocationAndUsesNonSpecificFallback()
+    {
+        Assert.Equal("front_left_brake", DvsaMotVehicleDto.ClassifyZone("Nearside front brake disc worn"));
+        Assert.Equal("rear_right_brake", DvsaMotVehicleDto.ClassifyZone("Offside rear brake disc worn"));
+        Assert.Equal("rear_brakes", DvsaMotVehicleDto.ClassifyZone("Rear brake pads wearing thin"));
+        Assert.Equal("brakes", DvsaMotVehicleDto.ClassifyZone("Brake pipe corroded"));
+
+        Assert.Equal("front_left_suspension", DvsaMotVehicleDto.ClassifyZone("Nearside front suspension arm bush worn"));
+        Assert.Equal("rear_right_suspension", DvsaMotVehicleDto.ClassifyZone("Offside rear suspension coil spring fractured"));
+        Assert.Equal("suspension", DvsaMotVehicleDto.ClassifyZone("Suspension component excessively worn"));
+    }
+
+    [Fact]
     public async Task UnconfiguredDvsaMotClient_NeverReturnsMockFixtures()
     {
         var unconfigured = new UnconfiguredDvsaMotClient();

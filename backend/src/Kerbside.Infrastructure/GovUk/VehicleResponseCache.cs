@@ -15,27 +15,47 @@ public interface IVehicleResponseCache
 }
 
 /// <summary>
-/// 24-hour TTL cache for live DVLA VES and DVSA MOT History responses to honour
+/// Bounded 24-hour TTL cache for live DVLA VES and DVSA MOT History responses to honour
 /// GOV.UK rate limits and avoid redundant upstream calls within a 24-hour window.
 /// </summary>
 public sealed class InMemoryVehicleResponseCache : IVehicleResponseCache
 {
     public static readonly TimeSpan DefaultTtl = TimeSpan.FromHours(24);
+    public const int DefaultMaxEntriesPerStore = 4_096;
+    private static readonly TimeSpan SweepInterval = TimeSpan.FromMinutes(15);
 
     private readonly TimeSpan _ttl;
+    private readonly int _maxEntriesPerStore;
     private readonly TimeProvider _timeProvider;
     private readonly ConcurrentDictionary<string, CacheEntry<DvlaVehicleRecord>> _dvla = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, CacheEntry<DvsaMotProfile>> _mot = new(StringComparer.Ordinal);
+    private long _nextSweepTicksUtc;
 
-    public InMemoryVehicleResponseCache(TimeSpan? ttl = null, TimeProvider? timeProvider = null)
+    public InMemoryVehicleResponseCache(
+        TimeSpan? ttl = null,
+        TimeProvider? timeProvider = null,
+        int maxEntriesPerStore = DefaultMaxEntriesPerStore)
     {
+        if (maxEntriesPerStore < 1)
+        {
+            throw new ArgumentOutOfRangeException(nameof(maxEntriesPerStore), "Cache capacity must be at least 1.");
+        }
+
         _ttl = ttl ?? DefaultTtl;
+        _maxEntriesPerStore = maxEntriesPerStore;
         _timeProvider = timeProvider ?? TimeProvider.System;
+        _nextSweepTicksUtc = _timeProvider.GetUtcNow().Add(SweepInterval).UtcTicks;
     }
+
+    public int DvlaEntryCount => _dvla.Count;
+    public int MotEntryCount => _mot.Count;
 
     public bool TryGetDvla(string normalisedReg, out DvlaVehicleRecord? record)
     {
-        if (_dvla.TryGetValue(normalisedReg, out var entry) && _timeProvider.GetUtcNow() < entry.ExpiresAtUtc)
+        var now = _timeProvider.GetUtcNow();
+        SweepExpiredIfDue(now);
+
+        if (_dvla.TryGetValue(normalisedReg, out var entry) && now < entry.ExpiresAtUtc)
         {
             record = entry.Value;
             return true;
@@ -48,12 +68,18 @@ public sealed class InMemoryVehicleResponseCache : IVehicleResponseCache
 
     public void SetDvla(string normalisedReg, DvlaVehicleRecord record)
     {
-        _dvla[normalisedReg] = new CacheEntry<DvlaVehicleRecord>(record, _timeProvider.GetUtcNow().Add(_ttl));
+        var now = _timeProvider.GetUtcNow();
+        SweepExpiredIfDue(now);
+        EnforceCapacity(_dvla, normalisedReg, now);
+        _dvla[normalisedReg] = new CacheEntry<DvlaVehicleRecord>(record, now.Add(_ttl));
     }
 
     public bool TryGetMotProfile(string normalisedReg, out DvsaMotProfile? profile)
     {
-        if (_mot.TryGetValue(normalisedReg, out var entry) && _timeProvider.GetUtcNow() < entry.ExpiresAtUtc)
+        var now = _timeProvider.GetUtcNow();
+        SweepExpiredIfDue(now);
+
+        if (_mot.TryGetValue(normalisedReg, out var entry) && now < entry.ExpiresAtUtc)
         {
             profile = entry.Value;
             return true;
@@ -66,7 +92,59 @@ public sealed class InMemoryVehicleResponseCache : IVehicleResponseCache
 
     public void SetMotProfile(string normalisedReg, DvsaMotProfile profile)
     {
-        _mot[normalisedReg] = new CacheEntry<DvsaMotProfile>(profile, _timeProvider.GetUtcNow().Add(_ttl));
+        var now = _timeProvider.GetUtcNow();
+        SweepExpiredIfDue(now);
+        EnforceCapacity(_mot, normalisedReg, now);
+        _mot[normalisedReg] = new CacheEntry<DvsaMotProfile>(profile, now.Add(_ttl));
+    }
+
+    private void SweepExpiredIfDue(DateTimeOffset now)
+    {
+        var nextSweep = Interlocked.Read(ref _nextSweepTicksUtc);
+        if (now.UtcTicks < nextSweep)
+        {
+            return;
+        }
+
+        var updatedNextSweep = now.Add(SweepInterval).UtcTicks;
+        if (Interlocked.CompareExchange(ref _nextSweepTicksUtc, updatedNextSweep, nextSweep) != nextSweep)
+        {
+            return;
+        }
+
+        RemoveExpired(_dvla, now);
+        RemoveExpired(_mot, now);
+    }
+
+    private void EnforceCapacity<T>(ConcurrentDictionary<string, CacheEntry<T>> store, string incomingKey, DateTimeOffset now)
+    {
+        if (store.Count < _maxEntriesPerStore || store.ContainsKey(incomingKey))
+        {
+            return;
+        }
+
+        RemoveExpired(store, now);
+        if (store.Count < _maxEntriesPerStore)
+        {
+            return;
+        }
+
+        var overflow = store.Count - _maxEntriesPerStore + 1;
+        foreach (var oldest in store.OrderBy(kv => kv.Value.ExpiresAtUtc).Take(overflow).ToList())
+        {
+            store.TryRemove(oldest.Key, out _);
+        }
+    }
+
+    private static void RemoveExpired<T>(ConcurrentDictionary<string, CacheEntry<T>> store, DateTimeOffset now)
+    {
+        foreach (var pair in store)
+        {
+            if (pair.Value.ExpiresAtUtc <= now)
+            {
+                store.TryRemove(pair.Key, out _);
+            }
+        }
     }
 
     private sealed record CacheEntry<T>(T Value, DateTimeOffset ExpiresAtUtc);
