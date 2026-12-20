@@ -1,0 +1,569 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Kerbside | Recovery, Empty & Loading States</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Onest:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --bg: #111215;
+        --surface: #1a1e24;
+        --surface-subtle: #222730;
+        --stage-bg: #161a22;
+        --edge: rgba(255, 255, 255, 0.1);
+        --edge-strong: rgba(255, 255, 255, 0.22);
+
+        --text: #f8fafc;
+        --text-muted: #94a3b8;
+
+        --cta-bg: #34d399;
+        --cta-ink: #092218;
+        --cta-hover: #22c58b;
+
+        --accent: #34d399;
+        --accent-soft: rgba(52, 211, 153, 0.14);
+
+        --plate-bg: #f5b800;
+        --plate-blue: #1d4ed8;
+        --plate-ink: #111827;
+
+        --warn: #fbbf24;
+        --warn-bg: rgba(251, 191, 36, 0.15);
+        --danger: #f87171;
+        --danger-bg: rgba(248, 113, 113, 0.16);
+
+        --skeleton: #252b36;
+        --focus: #34d399;
+        --font-sans: "Onest", system-ui, -apple-system, sans-serif;
+        --font-mono: "JetBrains Mono", ui-monospace, monospace;
+      }
+
+      [data-theme="light"] {
+        --bg: #f6f7f9;
+        --surface: #ffffff;
+        --surface-subtle: #eceff3;
+        --stage-bg: #e9edf3;
+        --edge: #d5dce4;
+        --edge-strong: #94a3b8;
+
+        --text: #111827;
+        --text-muted: #475569;
+
+        --cta-bg: #0f5132;
+        --cta-ink: #ffffff;
+        --cta-hover: #0b3d26;
+
+        --accent: #0f5132;
+        --accent-soft: #e6f4ec;
+
+        --warn: #b45309;
+        --warn-bg: #fef3c7;
+        --danger: #b91c1c;
+        --danger-bg: #fee2e2;
+
+        --skeleton: #dfe5ed;
+        --focus: #0f5132;
+      }
+
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        background: var(--bg);
+        color: var(--text);
+        font-family: var(--font-sans);
+        font-size: 16px;
+        line-height: 1.5;
+        -webkit-font-smoothing: antialiased;
+        overflow-x: hidden;
+      }
+
+      :focus-visible {
+        outline: 2px solid var(--focus);
+        outline-offset: 2px;
+      }
+
+      button,
+      a {
+        cursor: pointer;
+        font-family: inherit;
+      }
+
+      .wrap {
+        max-width: 1360px;
+        margin-inline: auto;
+        padding-inline: 24px;
+      }
+
+      @media (max-width: 640px) {
+        .wrap {
+          padding-inline: 16px;
+        }
+      }
+
+      .mono {
+        font-family: var(--font-mono);
+        font-variant-numeric: tabular-nums;
+      }
+
+      /* Top Switcher Bar */
+      .topbar {
+        position: sticky;
+        top: 0;
+        z-index: 30;
+        background: var(--bg);
+        border-bottom: 1px solid var(--edge);
+      }
+
+      .topbar-inner {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+        padding-block: 12px;
+      }
+
+      .tabs {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+
+      .tab-btn {
+        min-height: 44px;
+        padding-inline: 14px;
+        border-radius: 999px;
+        border: 1px solid var(--edge);
+        background: var(--surface);
+        color: var(--text-muted);
+        font-size: 13px;
+        font-weight: 600;
+      }
+
+      .tab-btn[aria-selected="true"] {
+        background: var(--accent-soft);
+        color: var(--accent);
+        border-color: var(--accent);
+      }
+
+      .icon-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 44px;
+        min-height: 44px;
+        padding-inline: 16px;
+        border-radius: 999px;
+        border: 1px solid var(--edge);
+        background: var(--surface);
+        color: var(--text);
+        font-size: 14px;
+        font-weight: 500;
+        text-decoration: none;
+      }
+
+      .icon-btn:hover {
+        background: var(--surface-subtle);
+      }
+
+      main {
+        padding-block: 40px 64px;
+      }
+
+      .hidden {
+        display: none;
+      }
+
+      /* Shared Brand Recovery Card */
+      .recovery-card {
+        max-width: 780px;
+        margin-inline: auto;
+        border-radius: 24px;
+        border: 1px solid var(--edge);
+        background: var(--surface);
+        overflow: hidden;
+      }
+
+      .recovery-stage {
+        background: var(--stage-bg);
+        padding: 32px 24px 20px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 16px;
+        border-bottom: 1px solid var(--edge);
+      }
+
+      .uk-plate {
+        display: inline-flex;
+        align-items: stretch;
+        height: 46px;
+        border-radius: 8px;
+        overflow: hidden;
+        border: 1.5px solid #111827;
+        background: var(--plate-bg);
+        color: var(--plate-ink);
+        font-family: var(--font-mono);
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        font-size: 19px;
+      }
+
+      .uk-plate-band {
+        display: flex;
+        align-items: center;
+        padding-inline: 8px;
+        background: var(--plate-blue);
+        color: #ffffff;
+        font-size: 10px;
+      }
+
+      .uk-plate-reg {
+        display: flex;
+        align-items: center;
+        padding-inline: 14px;
+      }
+
+      .car-cutout {
+        width: min(100%, 420px);
+        height: auto;
+        object-fit: contain;
+        display: block;
+      }
+
+      .recovery-body {
+        padding: 28px 24px 32px;
+        text-align: center;
+      }
+
+      .recovery-body h1 {
+        margin: 0 0 10px;
+        font-size: clamp(24px, 4vw, 32px);
+        font-weight: 700;
+        letter-spacing: -0.025em;
+        line-height: 1.2;
+        text-wrap: balance;
+      }
+
+      .recovery-body p {
+        margin: 0 auto 24px;
+        max-width: 560px;
+        color: var(--text-muted);
+        font-size: 15px;
+        text-wrap: balance;
+      }
+
+      .cta-row {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+
+      .cta-pill {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 44px;
+        padding-inline: 20px;
+        border-radius: 999px;
+        border: none;
+        background: var(--cta-bg);
+        color: var(--cta-ink);
+        font-size: 14px;
+        font-weight: 600;
+        text-decoration: none;
+      }
+
+      .cta-pill:hover {
+        background: var(--cta-hover);
+      }
+
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        padding: 5px 12px;
+        border-radius: 999px;
+        font-family: var(--font-mono);
+        font-size: 12px;
+        font-weight: 600;
+      }
+
+      .badge.danger {
+        background: var(--danger-bg);
+        color: var(--danger);
+      }
+
+      .badge.ok {
+        background: var(--accent-soft);
+        color: var(--accent);
+      }
+
+      .trace-box {
+        display: inline-block;
+        padding: 8px 14px;
+        margin-bottom: 20px;
+        border-radius: 10px;
+        background: var(--surface-subtle);
+        border: 1px solid var(--edge);
+        font-size: 13px;
+        color: var(--text-muted);
+      }
+
+      /* Zero-CLS Loading Skeleton (Exact Page 2 Geometry) */
+      @keyframes pulseOpacity {
+        0%,
+        100% {
+          opacity: 1;
+        }
+        50% {
+          opacity: 0.45;
+        }
+      }
+
+      .skel {
+        background: var(--skeleton);
+        border-radius: 10px;
+        animation: pulseOpacity 1.5s ease-in-out infinite;
+      }
+
+      .skel-stage {
+        border-radius: 24px;
+        border: 1px solid var(--edge);
+        background: var(--surface);
+        overflow: hidden;
+        margin-bottom: 24px;
+      }
+
+      .skel-toolbar {
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+        padding: 16px 20px;
+        border-bottom: 1px solid var(--edge);
+      }
+
+      .skel-canvas {
+        min-height: 330px;
+        background: var(--stage-bg);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+      }
+
+      @media (max-width: 640px) {
+        .skel-canvas {
+          min-height: 240px;
+        }
+      }
+
+      .skel-dock {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 16px;
+        padding: 20px;
+        border-top: 1px solid var(--edge);
+      }
+
+      .skel-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+        gap: 24px;
+      }
+
+      @media (max-width: 900px) {
+        .skel-dock {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      @media (max-width: 960px) {
+        .skel-grid {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      .skel-panel {
+        border-radius: 20px;
+        border: 1px solid var(--edge);
+        background: var(--surface);
+        padding: 20px;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .skel {
+          animation: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="wrap topbar-inner">
+        <div class="tabs" role="tablist" aria-label="Recovery and loading state preview">
+          <button class="tab-btn" role="tab" id="tab404" aria-selected="true" data-state="404">404 Not Found</button>
+          <button class="tab-btn" role="tab" id="tabError" aria-selected="false" data-state="error">Error Recovery</button>
+          <button class="tab-btn" role="tab" id="tabEmpty" aria-selected="false" data-state="empty">Empty Garage</button>
+          <button class="tab-btn" role="tab" id="tabLoading" aria-selected="false" data-state="loading">Zero-CLS Loading</button>
+        </div>
+        <button class="icon-btn" id="themeBtn" type="button" aria-label="Toggle light and dark theme">
+          <span id="themeLabel">Light</span>
+        </button>
+      </div>
+    </header>
+
+    <main class="wrap">
+      <!-- STATE 1: 404 NOT FOUND -->
+      <section id="state404" class="recovery-card" aria-labelledby="h404">
+        <div class="recovery-stage">
+          <div class="uk-plate" aria-label="404 error number plate">
+            <span class="uk-plate-band">UK</span>
+            <span class="uk-plate-reg">404 ERR</span>
+          </div>
+          <img
+            class="car-cutout"
+            src="../page-1-home/assets/hero-car-cutout.webp"
+            alt="Kerbside 3D hatchback illustration"
+          />
+        </div>
+        <div class="recovery-body">
+          <h1 id="h404">That reg plate or page is not on our forecourt.</h1>
+          <p>
+            The link may have moved or the registration number was typed with a missing character. Head back to the workspace to run a fresh UK vehicle audit.
+          </p>
+          <div class="cta-row">
+            <a class="cta-pill" href="../page-1-home/proposed.html">Back to Kerbside workspace</a>
+            <a class="icon-btn" href="../page-2-case-file/proposed.html">Open sample case (YP17 KRB)</a>
+            <a class="icon-btn" href="../page-4-cra-rights/proposed.html">CRA 2015 Shield</a>
+          </div>
+        </div>
+      </section>
+
+      <!-- STATE 2: ERROR RECOVERY -->
+      <section id="stateError" class="recovery-card hidden" aria-labelledby="hError">
+        <div class="recovery-stage">
+          <span class="badge danger">LIVE CHECK INTERRUPTED</span>
+          <div class="uk-plate" aria-label="Service recovery plate">
+            <span class="uk-plate-band">UK</span>
+            <span class="uk-plate-reg">PIT STOP</span>
+          </div>
+        </div>
+        <div class="recovery-body">
+          <h1 id="hError">We could not complete this vehicle check just now.</h1>
+          <p>
+            An upstream DVLA or DVSA request timed out before returning a verified record. Your saved vehicle case files and quote audits are untouched.
+          </p>
+          <div class="trace-box mono" id="retryFeedback">Error reference: KRB-TRACE-000</div>
+          <div class="cta-row">
+            <button class="cta-pill" id="retryBtn" type="button">Try check again</button>
+            <a class="icon-btn" href="../page-1-home/proposed.html">Return to workspace</a>
+          </div>
+        </div>
+      </section>
+
+      <!-- STATE 3: EMPTY GARAGE -->
+      <section id="stateEmpty" class="recovery-card hidden" aria-labelledby="hEmpty">
+        <div class="recovery-stage">
+          <span class="badge ok">SAVED GARAGE &middot; 0 VEHICLES</span>
+          <img
+            class="car-cutout"
+            src="../page-1-home/assets/hero-car-cutout.webp"
+            alt="Kerbside 3D hatchback waiting for first vehicle check"
+          />
+        </div>
+        <div class="recovery-body">
+          <h1 id="hEmpty">Your Kerbside garage is ready for its first car.</h1>
+          <p>
+            Enter any UK registration plate to build a durable case file with MOT advisories, JEV odometer verification, and ULEZ compliance, or inspect a sample fixture below.
+          </p>
+          <div class="cta-row">
+            <a class="cta-pill" href="../page-1-home/proposed.html">Start your first vehicle check</a>
+            <a class="icon-btn mono" href="../page-2-case-file/proposed.html?reg=YP17KRB">YP17 KRB</a>
+            <a class="icon-btn mono" href="../page-2-case-file/proposed.html?reg=LD21VWG">LD21 VWG</a>
+            <a class="icon-btn mono" href="../page-2-case-file/proposed.html?reg=MK15CLK">MK15 CLK</a>
+          </div>
+        </div>
+      </section>
+
+      <!-- STATE 4: ZERO-CLS LOADING SKELETON -->
+      <section id="stateLoading" class="hidden" aria-label="Loading vehicle case file" aria-busy="true">
+        <div class="skel-stage">
+          <div class="skel-toolbar">
+            <div class="skel" style="width: 280px; height: 44px; border-radius: 999px;"></div>
+            <div class="skel" style="width: 210px; height: 44px; border-radius: 999px;"></div>
+          </div>
+          <div class="skel-canvas">
+            <div class="skel" style="width: min(100%, 480px); height: 190px; border-radius: 20px;"></div>
+          </div>
+          <div class="skel-dock">
+            <div class="skel" style="height: 86px;"></div>
+            <div class="skel" style="height: 86px;"></div>
+            <div class="skel" style="height: 86px;"></div>
+          </div>
+        </div>
+
+        <div class="skel-grid">
+          <div class="skel-panel">
+            <div class="skel" style="width: 220px; height: 24px;"></div>
+            <div class="skel" style="width: 100%; height: 96px;"></div>
+            <div class="skel" style="width: 100%; height: 44px;"></div>
+            <div class="skel" style="width: 100%; height: 44px;"></div>
+          </div>
+          <div class="skel-panel">
+            <div class="skel" style="width: 180px; height: 24px;"></div>
+            <div class="skel" style="width: 100%; height: 140px;"></div>
+            <div class="skel" style="width: 100%; height: 44px;"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <script>
+      const PANELS = {
+        "404": document.getElementById("state404"),
+        error: document.getElementById("stateError"),
+        empty: document.getElementById("stateEmpty"),
+        loading: document.getElementById("stateLoading")
+      };
+
+      document.querySelectorAll(".tab-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const target = btn.dataset.state;
+          document.querySelectorAll(".tab-btn").forEach((b) => b.setAttribute("aria-selected", String(b === btn)));
+          Object.entries(PANELS).forEach(([key, el]) => el.classList.toggle("hidden", key !== target));
+        });
+      });
+
+      document.getElementById("retryBtn").addEventListener("click", () => {
+        document.getElementById("retryFeedback").textContent = "Retrying upstream check (KRB-TRACE-000)...";
+      });
+
+      document.getElementById("themeBtn").addEventListener("click", () => {
+        const html = document.documentElement;
+        const next = html.getAttribute("data-theme") === "dark" ? "light" : "dark";
+        html.setAttribute("data-theme", next);
+        document.getElementById("themeLabel").textContent = next === "dark" ? "Light" : "Dark";
+      });
+    </script>
+  </body>
+</html>
