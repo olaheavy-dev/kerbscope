@@ -26,13 +26,13 @@ public sealed record DvsaMotVehicleDto(
         {
             foreach (var test in MotTests)
             {
-                if (!TryParseCompletedDate(test.CompletedDate, out var completedDate))
+                if (!TryParseCompletedTimestamp(test.CompletedDate, out var completedDate, out var completedAtUtc))
                 {
                     continue;
                 }
 
-                // Skip unreadable or missing odometers from mileage progression to avoid false clocking alerts.
-                var odometerMiles = ParseOdometerMiles(test.OdometerValue, test.OdometerUnit, test.OdometerResultType);
+                // Preserve odometer availability separately so unreadable readings are skipped without hiding valid zero readings.
+                var parsedOdometerMiles = ParseOdometerMiles(test.OdometerValue, test.OdometerUnit, test.OdometerResultType);
                 var rawDefects = test.Defects ?? test.RfrAndComments ?? [];
                 var defects = rawDefects
                     .Where(d => !string.IsNullOrWhiteSpace(d.Text))
@@ -46,12 +46,22 @@ public sealed record DvsaMotVehicleDto(
                     TestNumber: test.MotTestNumber ?? string.Empty,
                     CompletedDate: completedDate,
                     Result: string.IsNullOrWhiteSpace(test.TestResult) ? "UNKNOWN" : test.TestResult.Trim().ToUpperInvariant(),
-                    OdometerMiles: odometerMiles,
+                    OdometerMiles: parsedOdometerMiles ?? 0,
                     Defects: defects,
                     ExpiryDate: ParseOptionalDate(test.ExpiryDate),
-                    OdometerUnit: "mi"));
+                    OdometerUnit: "mi",
+                    OdometerAvailable: parsedOdometerMiles.HasValue,
+                    CompletedAtUtc: completedAtUtc));
             }
         }
+
+        // Preserve chronological order by full completion timestamp before callers inspect CompletedDate.
+        tests.Sort((a, b) =>
+        {
+            var aKey = a.CompletedAtUtc ?? new DateTimeOffset(a.CompletedDate.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc));
+            var bKey = b.CompletedAtUtc ?? new DateTimeOffset(b.CompletedDate.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc));
+            return aKey.CompareTo(bKey);
+        });
 
         return new DvsaMotProfile(
             RegistrationNumber: Registration,
@@ -60,31 +70,40 @@ public sealed record DvsaMotVehicleDto(
             Tests: tests);
     }
 
-    private static bool TryParseCompletedDate(string? raw, out DateOnly result)
+    private static bool TryParseCompletedTimestamp(string? raw, out DateOnly date, out DateTimeOffset? completedAtUtc)
     {
         if (string.IsNullOrWhiteSpace(raw))
         {
-            result = default;
+            date = default;
+            completedAtUtc = null;
             return false;
         }
 
         var trimmed = raw.Trim();
-        if (trimmed.Length >= 10)
-        {
-            var datePart = trimmed[..10].Replace('.', '-');
-            if (DateOnly.TryParseExact(datePart, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out result))
-            {
-                return true;
-            }
-        }
+        var normalizedDatePrefix = trimmed.Length >= 10
+            ? string.Concat(trimmed[..10].Replace('.', '-'), trimmed[10..])
+            : trimmed;
 
-        if (DateTimeOffset.TryParse(trimmed, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var dto))
+        if (DateTimeOffset.TryParse(
+                normalizedDatePrefix,
+                CultureInfo.InvariantCulture,
+                DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal,
+                out var dto))
         {
-            result = DateOnly.FromDateTime(dto.UtcDateTime);
+            date = DateOnly.FromDateTime(dto.UtcDateTime);
+            completedAtUtc = dto;
             return true;
         }
 
-        result = default;
+        if (normalizedDatePrefix.Length >= 10 &&
+            DateOnly.TryParseExact(normalizedDatePrefix[..10], "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out date))
+        {
+            completedAtUtc = null;
+            return true;
+        }
+
+        date = default;
+        completedAtUtc = null;
         return false;
     }
 
@@ -97,17 +116,17 @@ public sealed record DvsaMotVehicleDto(
             : null;
     }
 
-    private static int ParseOdometerMiles(string? rawValue, string? unit, string? resultType)
+    private static int? ParseOdometerMiles(string? rawValue, string? unit, string? resultType)
     {
         if (!string.IsNullOrWhiteSpace(resultType) &&
             !string.Equals(resultType, "READ", StringComparison.OrdinalIgnoreCase))
         {
-            return 0;
+            return null;
         }
 
         if (!int.TryParse(rawValue, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed) || parsed < 0)
         {
-            return 0;
+            return null;
         }
 
         if (string.Equals(unit, "km", StringComparison.OrdinalIgnoreCase))

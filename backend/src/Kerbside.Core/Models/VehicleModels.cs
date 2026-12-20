@@ -31,7 +31,9 @@ public sealed record MotTestRecord(
     int OdometerMiles,
     IReadOnlyList<MotDefect> Defects,
     DateOnly? ExpiryDate = null,
-    string OdometerUnit = "mi");
+    string OdometerUnit = "mi",
+    bool OdometerAvailable = true,
+    DateTimeOffset? CompletedAtUtc = null);
 
 public sealed record DvsaMotProfile(
     string RegistrationNumber,

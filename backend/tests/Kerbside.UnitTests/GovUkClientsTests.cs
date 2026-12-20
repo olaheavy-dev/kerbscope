@@ -87,12 +87,104 @@ public sealed class GovUkClientsTests
         Assert.Equal("GOLF", profile.Model);
         Assert.Equal(2, profile.Tests.Count);
         Assert.Equal(62137, profile.Tests[0].OdometerMiles);
+        Assert.True(profile.Tests[0].OdometerAvailable);
         Assert.Equal("front_left_brake", profile.Tests[0].Defects[0].Zone);
         Assert.Equal(0, profile.Tests[1].OdometerMiles);
+        Assert.False(profile.Tests[1].OdometerAvailable);
 
         var report = JevVerifiers.VerifyMileageAndUlez(profile.Tests, "PETROL", "EURO 6");
         Assert.False(report.ClockingDetected);
         Assert.True(report.UlezCompliant);
+    }
+
+    [Fact]
+    public void DvsaMotVehicleDto_PreservesSameDayRetestChronologicalOrderWhenNewestFirst()
+    {
+        const string json = """
+            {
+              "registration": "AB12CDE",
+              "make": "FORD",
+              "model": "FOCUS",
+              "motTests": [
+                {
+                  "completedDate": "2025-05-12T15:00:00.000Z",
+                  "testResult": "PASSED",
+                  "expiryDate": "2026-05-11",
+                  "odometerValue": "50010",
+                  "odometerUnit": "mi",
+                  "odometerResultType": "READ",
+                  "motTestNumber": "222222222222",
+                  "defects": []
+                },
+                {
+                  "completedDate": "2025-05-12T09:00:00.000Z",
+                  "testResult": "FAILED",
+                  "expiryDate": null,
+                  "odometerValue": "50000",
+                  "odometerUnit": "mi",
+                  "odometerResultType": "READ",
+                  "motTestNumber": "111111111111",
+                  "defects": []
+                }
+              ]
+            }
+            """;
+
+        var dto = JsonSerializer.Deserialize<DvsaMotVehicleDto>(json);
+        Assert.NotNull(dto);
+
+        var profile = dto.ToDomain();
+        Assert.Equal(2, profile.Tests.Count);
+        Assert.Equal(50000, profile.Tests[0].OdometerMiles);
+        Assert.Equal(50010, profile.Tests[1].OdometerMiles);
+
+        var report = JevVerifiers.VerifyMileageAndUlez(profile.Tests, "PETROL", "EURO 6");
+        Assert.False(report.ClockingDetected);
+        Assert.Empty(report.ClockingFlags);
+    }
+
+    [Fact]
+    public void DvsaMotVehicleDto_DetectsClockingWhenExplicitReadOdometerDropsToZero()
+    {
+        const string json = """
+            {
+              "registration": "AB12CDE",
+              "make": "FORD",
+              "model": "FOCUS",
+              "motTests": [
+                {
+                  "completedDate": "2025-05-12T10:00:00.000Z",
+                  "testResult": "PASSED",
+                  "expiryDate": "2026-05-11",
+                  "odometerValue": "0",
+                  "odometerUnit": "mi",
+                  "odometerResultType": "READ",
+                  "motTestNumber": "222222222222",
+                  "defects": []
+                },
+                {
+                  "completedDate": "2024-05-12T10:00:00.000Z",
+                  "testResult": "PASSED",
+                  "expiryDate": "2025-05-11",
+                  "odometerValue": "80000",
+                  "odometerUnit": "mi",
+                  "odometerResultType": "READ",
+                  "motTestNumber": "111111111111",
+                  "defects": []
+                }
+              ]
+            }
+            """;
+
+        var dto = JsonSerializer.Deserialize<DvsaMotVehicleDto>(json);
+        Assert.NotNull(dto);
+
+        var profile = dto.ToDomain();
+        Assert.All(profile.Tests, t => Assert.True(t.OdometerAvailable));
+
+        var report = JevVerifiers.VerifyMileageAndUlez(profile.Tests, "PETROL", "EURO 6");
+        Assert.True(report.ClockingDetected);
+        Assert.Single(report.ClockingFlags);
     }
 
     [Fact]

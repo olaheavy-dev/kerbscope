@@ -15,8 +15,8 @@ public static class JevVerifiers
         string euroStatus)
     {
         var ordered = motTests
-            .Where(t => t.OdometerMiles > 0)
-            .OrderBy(t => t.CompletedDate)
+            .Where(t => t.OdometerAvailable)
+            .OrderBy(t => t.CompletedAtUtc ?? new DateTimeOffset(t.CompletedDate.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc)))
             .ToList();
         var flags = new List<string>();
 
