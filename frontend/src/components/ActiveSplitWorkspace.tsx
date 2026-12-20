@@ -542,8 +542,20 @@ export function ActiveSplitWorkspace({
                           key={`${hit.sectionRef}-${idx}`}
                           className="border-border-primary bg-bg-primary rounded-md border p-2.5"
                         >
-                          <div className="text-accent-primary font-mono text-[11px] font-semibold">
-                            {hit.citation}
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="text-accent-primary font-mono text-[11px] font-semibold">
+                              {hit.citation.title} · {hit.citation.sectionRef}
+                            </span>
+                            {hit.citation.canonicalUrl ? (
+                              <a
+                                href={hit.citation.canonicalUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="text-text-link inline-flex min-h-11 items-center font-mono text-[11px] underline underline-offset-2"
+                              >
+                                Source ({hit.citation.licence})
+                              </a>
+                            ) : null}
                           </div>
                           <p className="text-text-secondary mt-1 leading-relaxed">{hit.content}</p>
                         </li>

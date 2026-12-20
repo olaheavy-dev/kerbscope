@@ -316,6 +316,12 @@ export function VehicleShowroomStage({
                     {selectedDefect.completedDate} · {formatZoneLabel(selectedDefect.zone)}
                   </div>
                 </>
+              ) : provenance.motSource === "unconfigured" ? (
+                <p className="text-text-secondary text-sm leading-snug">
+                  DVSA MOT History is currently unconfigured; inspection records were not checked.
+                  DVLA MOT status: {vehicle.motStatus}
+                  {vehicle.motExpiryDate ? ` (expires ${vehicle.motExpiryDate})` : ""}.
+                </p>
               ) : (
                 <p className="text-text-secondary text-sm leading-snug">
                   No MOT defects recorded in DVSA MOT History. DVLA MOT status: {vehicle.motStatus}

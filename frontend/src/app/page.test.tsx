@@ -122,7 +122,13 @@ function mockApiFetch(auditPayload: VehicleAuditResponse = SAMPLE_AUDIT) {
               score: 0.9,
               lexicalRank: 1,
               semanticRank: 1,
-              citation: "DVSA MOT Inspection Manual s.1.1.14",
+              citation: {
+                sectionRef: "s.1.1.14",
+                title: "DVSA MOT Inspection Manual",
+                canonicalUrl:
+                  "https://www.gov.uk/guidance/mot-inspection-manual-for-private-passenger-and-light-commercial-vehicles",
+                licence: "OGL-3.0",
+              },
             },
           ],
         }),
@@ -195,7 +201,7 @@ describe("Home (Page 1 v5.1 Idle & Active 40/60 Split Workspace)", () => {
     // Clicking "Ask Kerbside" queries /api/v1/knowledge/search and renders grounded citation + content.
     fireEvent.click(screen.getByRole("button", { name: "Ask Kerbside" }));
     await waitFor(() => {
-      expect(screen.getByText("DVSA MOT Inspection Manual s.1.1.14")).toBeInTheDocument();
+      expect(screen.getByText("DVSA MOT Inspection Manual · s.1.1.14")).toBeInTheDocument();
       expect(
         screen.getByText("Brake discs significantly and obviously worn are a major defect."),
       ).toBeInTheDocument();
@@ -212,10 +218,14 @@ describe("Home (Page 1 v5.1 Idle & Active 40/60 Split Workspace)", () => {
     expect(screen.getByRole("button", { name: "YP17KRB" })).toBeInTheDocument();
   });
 
-  it("displays Insufficient mileage history when fewer than 2 usable MOT readings exist", async () => {
+  it("displays Insufficient mileage history and unconfigured MOT state when DVSA is unconfigured", async () => {
     const newCarAudit: VehicleAuditResponse = {
       ...SAMPLE_AUDIT,
       motHistory: [],
+      provenance: {
+        vehicleSource: "live-production",
+        motSource: "unconfigured",
+      },
     };
     mockApiFetch(newCarAudit);
 
@@ -229,6 +239,9 @@ describe("Home (Page 1 v5.1 Idle & Active 40/60 Split Workspace)", () => {
       expect(screen.getAllByText("Insufficient mileage history").length).toBeGreaterThanOrEqual(1);
     });
     expect(screen.queryByText("Mileage verified")).toBeNull();
+    expect(screen.getByLabelText("Vehicle detail tray")).toHaveTextContent(
+      "DVSA MOT History is currently unconfigured; inspection records were not checked.",
+    );
   });
 
   it("shows an accessible alert with retry when the backend returns 404", async () => {

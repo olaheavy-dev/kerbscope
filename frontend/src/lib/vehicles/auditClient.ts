@@ -71,6 +71,13 @@ export interface QuoteMathReport {
   potentialSavingsIncVatGbp: number;
 }
 
+export interface KnowledgeCitation {
+  sectionRef: string;
+  title: string;
+  canonicalUrl: string;
+  licence: string;
+}
+
 export interface KnowledgeSearchHit {
   sectionRef: string;
   collection: string;
@@ -79,7 +86,7 @@ export interface KnowledgeSearchHit {
   score: number;
   lexicalRank: number | null;
   semanticRank: number | null;
-  citation: string;
+  citation: KnowledgeCitation;
 }
 
 export interface KnowledgeSearchResponse {
