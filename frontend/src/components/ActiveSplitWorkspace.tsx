@@ -385,11 +385,31 @@ export function ActiveSplitWorkspace({
                 </ul>
               ) : null}
 
-              <div className="border-border-primary text-text-tertiary flex items-center justify-between border-t pt-2.5 font-mono text-xs">
-                <span>Recorded MOT tests</span>
-                <span className="text-text-primary font-semibold tabular-nums">
-                  {motHistory.length}
-                </span>
+              <div className="border-border-primary grid grid-cols-2 gap-3 border-t pt-2.5 text-xs">
+                <div>
+                  <div className="text-text-tertiary font-mono text-[10px] font-semibold uppercase">
+                    MOT status
+                  </div>
+                  <div
+                    className={`mt-0.5 font-semibold ${
+                      vehicle.motStatus.toLowerCase().includes("not valid") ||
+                      vehicle.motStatus.toLowerCase().includes("expired")
+                        ? "text-status-danger"
+                        : "text-text-primary"
+                    }`}
+                  >
+                    {vehicle.motStatus}
+                    {vehicle.motExpiryDate ? ` · ${vehicle.motExpiryDate}` : ""}
+                  </div>
+                </div>
+                <div className="text-right">
+                  <div className="text-text-tertiary font-mono text-[10px] font-semibold uppercase">
+                    Recorded MOT tests
+                  </div>
+                  <div className="text-text-primary mt-0.5 font-mono font-semibold tabular-nums">
+                    {motHistory.length}
+                  </div>
+                </div>
               </div>
 
               {defects.length > 0 ? (
