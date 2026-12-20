@@ -1,0 +1,992 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Kerbside | Quote & PCP Document X-Ray</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Onest:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --bg: #111215;
+        --surface: #1a1e24;
+        --surface-subtle: #222730;
+        --edge: rgba(255, 255, 255, 0.1);
+        --edge-strong: rgba(255, 255, 255, 0.22);
+
+        --text: #f8fafc;
+        --text-muted: #94a3b8;
+        --text-dim: #64748b;
+
+        --cta-bg: #34d399;
+        --cta-ink: #092218;
+        --cta-hover: #22c58b;
+
+        --accent: #34d399;
+        --accent-soft: rgba(52, 211, 153, 0.14);
+
+        --plate-bg: #f5b800;
+        --plate-blue: #1d4ed8;
+        --plate-ink: #111827;
+
+        --warn: #fbbf24;
+        --warn-bg: rgba(251, 191, 36, 0.15);
+        --danger: #f87171;
+        --danger-bg: rgba(248, 113, 113, 0.16);
+
+        --focus: #34d399;
+        --font-sans: "Onest", system-ui, -apple-system, sans-serif;
+        --font-mono: "JetBrains Mono", ui-monospace, monospace;
+        --dur: 180ms;
+        --ease: cubic-bezier(0.22, 1, 0.36, 1);
+      }
+
+      [data-theme="light"] {
+        --bg: #f6f7f9;
+        --surface: #ffffff;
+        --surface-subtle: #eceff3;
+        --edge: #d5dce4;
+        --edge-strong: #94a3b8;
+
+        --text: #111827;
+        --text-muted: #475569;
+        --text-dim: #64748b;
+
+        --cta-bg: #0f5132;
+        --cta-ink: #ffffff;
+        --cta-hover: #0b3d26;
+
+        --accent: #0f5132;
+        --accent-soft: #e6f4ec;
+
+        --warn: #b45309;
+        --warn-bg: #fef3c7;
+        --danger: #b91c1c;
+        --danger-bg: #fee2e2;
+
+        --focus: #0f5132;
+      }
+
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        background: var(--bg);
+        color: var(--text);
+        font-family: var(--font-sans);
+        font-size: 16px;
+        line-height: 1.5;
+        -webkit-font-smoothing: antialiased;
+        overflow-x: hidden;
+      }
+
+      :focus-visible {
+        outline: 2px solid var(--focus);
+        outline-offset: 2px;
+      }
+
+      button,
+      a,
+      label {
+        cursor: pointer;
+        font-family: inherit;
+      }
+
+      .wrap {
+        max-width: 1360px;
+        margin-inline: auto;
+        padding-inline: 24px;
+      }
+
+      @media (max-width: 640px) {
+        .wrap {
+          padding-inline: 16px;
+        }
+      }
+
+      .mono {
+        font-family: var(--font-mono);
+        font-variant-numeric: tabular-nums;
+      }
+
+      /* Top Bar */
+      .topbar {
+        position: sticky;
+        top: 0;
+        z-index: 30;
+        background: var(--bg);
+        border-bottom: 1px solid var(--edge);
+      }
+
+      .topbar-inner {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+        padding-block: 12px;
+      }
+
+      .topbar-left {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+
+      .icon-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        min-width: 44px;
+        min-height: 44px;
+        padding-inline: 14px;
+        border-radius: 999px;
+        border: 1px solid var(--edge);
+        background: var(--surface);
+        color: var(--text);
+        font-size: 14px;
+        font-weight: 500;
+        text-decoration: none;
+        transition: background var(--dur) var(--ease), border-color var(--dur) var(--ease);
+      }
+
+      .icon-btn:hover {
+        background: var(--surface-subtle);
+        border-color: var(--edge-strong);
+      }
+
+      .uk-plate {
+        display: inline-flex;
+        align-items: stretch;
+        height: 44px;
+        border-radius: 8px;
+        overflow: hidden;
+        border: 1.5px solid #111827;
+        background: var(--plate-bg);
+        color: var(--plate-ink);
+        font-family: var(--font-mono);
+        font-weight: 700;
+        letter-spacing: 0.06em;
+        font-size: 16px;
+      }
+
+      .uk-plate-band {
+        display: flex;
+        align-items: center;
+        padding-inline: 7px;
+        background: var(--plate-blue);
+        color: #ffffff;
+        font-size: 10px;
+      }
+
+      .uk-plate-reg {
+        display: flex;
+        align-items: center;
+        padding-inline: 11px;
+      }
+
+      .title-block h1 {
+        margin: 0;
+        font-size: 20px;
+        font-weight: 700;
+        letter-spacing: -0.025em;
+        line-height: 1.2;
+      }
+
+      .title-block p {
+        margin: 2px 0 0;
+        font-size: 13px;
+        color: var(--text-muted);
+      }
+
+      .topbar-actions {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+
+      .mode-tabs {
+        display: inline-flex;
+        gap: 4px;
+        padding: 4px;
+        border-radius: 999px;
+        border: 1px solid var(--edge);
+        background: var(--surface);
+      }
+
+      .mode-tab {
+        min-height: 44px;
+        padding-inline: 16px;
+        border-radius: 999px;
+        border: none;
+        background: transparent;
+        color: var(--text-muted);
+        font-size: 14px;
+        font-weight: 600;
+      }
+
+      .mode-tab[aria-selected="true"] {
+        background: var(--accent-soft);
+        color: var(--accent);
+      }
+
+      /* Main Content */
+      main {
+        padding-block: 24px 56px;
+      }
+
+      .split-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+        gap: 24px;
+        align-items: start;
+      }
+
+      @media (max-width: 980px) {
+        .split-grid {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      .stack {
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+      }
+
+      .panel {
+        border-radius: 20px;
+        border: 1px solid var(--edge);
+        background: var(--surface);
+        padding: 20px;
+      }
+
+      .panel-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+        margin-bottom: 16px;
+      }
+
+      .panel-head h2 {
+        margin: 0;
+        font-size: 17px;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+      }
+
+      .eyebrow {
+        font-size: 11px;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: var(--text-muted);
+      }
+
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        width: fit-content;
+        padding: 4px 10px;
+        border-radius: 999px;
+        font-family: var(--font-mono);
+        font-size: 12px;
+        font-weight: 600;
+        white-space: nowrap;
+        flex-shrink: 0;
+      }
+
+      .badge.ok {
+        background: var(--accent-soft);
+        color: var(--accent);
+      }
+
+      .badge.warn {
+        background: var(--warn-bg);
+        color: var(--warn);
+      }
+
+      .badge.danger {
+        background: var(--danger-bg);
+        color: var(--danger);
+      }
+
+      /* Upload Dropzone */
+      .dropzone {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        flex-wrap: wrap;
+        padding: 16px 18px;
+        border-radius: 16px;
+        border: 1.5px dashed var(--edge-strong);
+        background: var(--surface-subtle);
+      }
+
+      .dropzone-meta strong {
+        display: block;
+        font-size: 15px;
+      }
+
+      .dropzone-meta span {
+        font-size: 13px;
+        color: var(--text-muted);
+      }
+
+      /* Interactive Diff Rows */
+      .diff-row {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 14px;
+        flex-wrap: wrap;
+        padding-block: 14px;
+        border-top: 1px solid var(--edge);
+      }
+
+      .diff-row.challenged {
+        opacity: 0.65;
+      }
+
+      .diff-main {
+        flex: 1 1 260px;
+        min-width: 0;
+      }
+
+      .diff-title {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+        font-size: 15px;
+        font-weight: 600;
+        margin-bottom: 4px;
+      }
+
+      .diff-row.challenged .diff-title-text {
+        text-decoration: line-through;
+      }
+
+      .diff-note {
+        margin: 0;
+        font-size: 13px;
+        color: var(--text-muted);
+      }
+
+      .diff-right {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-shrink: 0;
+      }
+
+      .price-col {
+        text-align: right;
+        min-width: 82px;
+      }
+
+      .price-col strong {
+        display: block;
+        font-size: 15px;
+      }
+
+      .price-col span {
+        font-size: 12px;
+        color: var(--text-muted);
+      }
+
+      .toggle-btn {
+        min-width: 96px;
+        min-height: 44px;
+        padding-inline: 14px;
+        border-radius: 999px;
+        border: 1px solid var(--edge-strong);
+        background: var(--surface-subtle);
+        color: var(--text);
+        font-size: 13px;
+        font-weight: 600;
+      }
+
+      .toggle-btn[aria-pressed="true"] {
+        background: var(--warn-bg);
+        color: var(--warn);
+        border-color: var(--warn);
+      }
+
+      /* JEV Math Ledger */
+      .math-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+        margin-bottom: 16px;
+      }
+
+      .stat-box {
+        padding: 14px;
+        border-radius: 14px;
+        background: var(--surface-subtle);
+      }
+
+      .stat-box span {
+        display: block;
+        font-size: 12px;
+        color: var(--text-muted);
+        margin-bottom: 4px;
+      }
+
+      .stat-box strong {
+        font-size: 20px;
+        letter-spacing: -0.02em;
+      }
+
+      .ledger-line {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding-block: 10px;
+        border-top: 1px solid var(--edge);
+        font-size: 14px;
+      }
+
+      .ledger-line.total {
+        font-size: 16px;
+        font-weight: 700;
+        border-top: 1.5px solid var(--edge-strong);
+      }
+
+      /* HITL Approval Gate */
+      .hitl-panel {
+        border: 1.5px solid var(--accent);
+      }
+
+      .draft-box {
+        width: 100%;
+        min-height: 230px;
+        padding: 14px;
+        border-radius: 14px;
+        border: 1px solid var(--edge);
+        background: var(--surface-subtle);
+        color: var(--text);
+        font-family: var(--font-sans);
+        font-size: 14px;
+        line-height: 1.55;
+        resize: vertical;
+        margin-bottom: 14px;
+      }
+
+      .hitl-check {
+        display: flex;
+        align-items: flex-start;
+        gap: 12px;
+        min-height: 44px;
+        padding: 10px 12px;
+        border-radius: 12px;
+        background: var(--surface-subtle);
+        margin-bottom: 14px;
+        font-size: 13px;
+        color: var(--text);
+      }
+
+      .hitl-check input {
+        width: 22px;
+        height: 22px;
+        margin-top: 1px;
+        accent-color: var(--accent);
+        flex-shrink: 0;
+      }
+
+      .cta-pill {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        min-height: 44px;
+        width: 100%;
+        padding-inline: 18px;
+        border-radius: 999px;
+        border: none;
+        background: var(--cta-bg);
+        color: var(--cta-ink);
+        font-size: 14px;
+        font-weight: 600;
+        text-decoration: none;
+      }
+
+      .cta-pill:hover:not(:disabled) {
+        background: var(--cta-hover);
+      }
+
+      .cta-pill:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+      }
+
+      .cite-strip {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+        margin-top: 12px;
+      }
+
+      .cite-link {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+        color: var(--accent);
+        font-family: var(--font-mono);
+        font-size: 12px;
+        font-weight: 600;
+        text-decoration: underline;
+        text-underline-offset: 3px;
+      }
+
+      .hidden {
+        display: none;
+      }
+
+      footer {
+        border-top: 1px solid var(--edge);
+        padding-block: 20px 32px;
+        color: var(--text-muted);
+        font-size: 13px;
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+          transition-duration: 0.01ms !important;
+          animation-duration: 0.01ms !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="wrap topbar-inner">
+        <div class="topbar-left">
+          <a class="icon-btn" href="../page-2-case-file/proposed.html" aria-label="Back to Vehicle Case File">
+            <span>&larr; Case File</span>
+          </a>
+          <div class="uk-plate" aria-label="Linked UK vehicle registration">
+            <span class="uk-plate-band">UK</span>
+            <span class="uk-plate-reg">YP17 KRB</span>
+          </div>
+          <div class="title-block">
+            <h1>Document X-Ray &amp; Approval Gate</h1>
+            <p>Deterministic JEV 20% UK VAT audit &middot; Human-in-the-loop sign-off</p>
+          </div>
+        </div>
+
+        <div class="topbar-actions">
+          <div class="mode-tabs" role="tablist" aria-label="Document audit mode">
+            <button class="mode-tab" role="tab" id="tabQuote" aria-selected="true" data-mode="quote">
+              Mechanic Quote
+            </button>
+            <button class="mode-tab" role="tab" id="tabPcp" aria-selected="false" data-mode="pcp">
+              PCP Finance
+            </button>
+          </div>
+          <button class="icon-btn" id="themeBtn" type="button" aria-label="Toggle light and dark theme">
+            <span id="themeLabel">Light</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="wrap">
+      <!-- MODE 1: MECHANIC QUOTE X-RAY -->
+      <section id="panelQuote" class="split-grid" aria-labelledby="tabQuote">
+        <div class="stack">
+          <article class="panel">
+            <div class="panel-head">
+              <h2>Scanned Garage Estimate</h2>
+              <span class="badge ok">JEV MATH VERIFIED</span>
+            </div>
+
+            <div class="dropzone">
+              <div class="dropzone-meta">
+                <strong>sheffield-independent-estimate-2025.pdf</strong>
+                <span>4 line items parsed &middot; Cross-checked against YP17 KRB MOT advisories</span>
+              </div>
+              <button class="icon-btn" type="button" id="replaceBtn">Upload another quote</button>
+            </div>
+
+            <div id="quoteRows" style="margin-top: 12px;"></div>
+          </article>
+
+          <article class="panel">
+            <div class="panel-head">
+              <h2>Statutory Quote Checklist</h2>
+              <span class="eyebrow">PLAYBOOK-02</span>
+            </div>
+            <div class="ledger-line">
+              <span>Parts separated from labour hours and rate</span>
+              <span class="badge ok">Present</span>
+            </div>
+            <div class="ledger-line">
+              <span>20% UK VAT calculated on verified net subtotal</span>
+              <span class="badge ok">Verified</span>
+            </div>
+            <div class="ledger-line">
+              <span>OEM vs aftermarket part grade specified</span>
+              <span class="badge warn">Ask garage</span>
+            </div>
+            <div class="ledger-line">
+              <span>Unrequested upsells separated from MOT work</span>
+              <span class="badge warn">2 items flagged</span>
+            </div>
+          </article>
+        </div>
+
+        <aside class="stack">
+          <article class="panel">
+            <div class="panel-head">
+              <h2>JEV Quote Math Summary</h2>
+              <span class="eyebrow">Deterministic C#</span>
+            </div>
+
+            <div class="math-grid">
+              <div class="stat-box">
+                <span>Original Quoted Total</span>
+                <strong class="mono" id="origTotal">£552.00</strong>
+              </div>
+              <div class="stat-box">
+                <span>Selected Total (inc. VAT)</span>
+                <strong class="mono" id="liveTotal" style="color: var(--accent);">£396.00</strong>
+              </div>
+            </div>
+
+            <div class="ledger-line">
+              <span>Selected Net Subtotal</span>
+              <span class="mono" id="liveNet">£330.00</span>
+            </div>
+            <div class="ledger-line">
+              <span>UK VAT (20%)</span>
+              <span class="mono" id="liveVat">£66.00</span>
+            </div>
+            <div class="ledger-line total">
+              <span>Challenged Reduction</span>
+              <span class="mono" id="liveSaved" style="color: var(--accent);">-£156.00</span>
+            </div>
+          </article>
+
+          <article class="panel hitl-panel" aria-label="Human in the loop approval gate">
+            <div class="panel-head">
+              <h2>Human-in-the-Loop Approval Gate</h2>
+              <span class="badge warn" id="hitlStatus">AWAITING APPROVAL</span>
+            </div>
+
+            <p style="margin: 0 0 12px; font-size: 14px; color: var(--text-muted);">
+              Kerbside never sends messages automatically. Review or edit this reply to the garage, confirm the figures below, and unlock export.
+            </p>
+
+            <label for="draftReply" class="eyebrow" style="display: block; margin-bottom: 6px;">
+              Editable Garage Reply Draft
+            </label>
+            <textarea id="draftReply" class="draft-box"></textarea>
+
+            <label class="hitl-check" for="approveBox">
+              <input type="checkbox" id="approveBox" />
+              <span>
+                I have checked every line item, VAT figure, and statutory reference, and authorise exporting this reply.
+              </span>
+            </label>
+
+            <button class="cta-pill" id="approveBtn" type="button" disabled>
+              Approve &amp; copy garage reply
+            </button>
+
+            <div class="cite-strip">
+              <a
+                class="cite-link"
+                href="https://www.legislation.gov.uk/ukpga/2015/15/contents"
+                target="_blank"
+                rel="noreferrer"
+              >
+                CRA 2015 ss.49 &amp; 51 (OGL 3.0)
+              </a>
+              <a
+                class="cite-link"
+                href="https://www.themotorombudsman.org/"
+                target="_blank"
+                rel="noreferrer"
+              >
+                Motor Ombudsman Code
+              </a>
+            </div>
+          </article>
+        </aside>
+      </section>
+
+      <!-- MODE 2: PCP FINANCE X-RAY -->
+      <section id="panelPcp" class="split-grid hidden" aria-labelledby="tabPcp">
+        <div class="stack">
+          <article class="panel">
+            <div class="panel-head">
+              <h2>Regulated PCP Agreement X-Ray</h2>
+              <span class="badge ok">CCA 1974 s.99 &amp; s.100</span>
+            </div>
+
+            <div class="math-grid">
+              <div class="stat-box">
+                <span>Total Amount Payable</span>
+                <strong class="mono">£24,800.00</strong>
+              </div>
+              <div class="stat-box">
+                <span>50% Voluntary Termination Cap</span>
+                <strong class="mono" style="color: var(--accent);">£12,400.00</strong>
+              </div>
+            </div>
+
+            <div class="ledger-line">
+              <span>Deposit + Monthly Payments Paid to Date</span>
+              <span class="mono">£10,900.00</span>
+            </div>
+            <div class="ledger-line">
+              <span>Optional Final Balloon Payment (included in TAP)</span>
+              <span class="mono">£9,200.00</span>
+            </div>
+            <div class="ledger-line total">
+              <span>Remaining Sum to Reach 50% VT Cap</span>
+              <span class="mono" style="color: var(--warn);">£1,500.00</span>
+            </div>
+          </article>
+
+          <article class="panel">
+            <div class="panel-head">
+              <h2>Statutory Protections &amp; Exceptions</h2>
+              <span class="eyebrow">OGL 3.0 Grounded</span>
+            </div>
+            <div class="ledger-line">
+              <span>Section 99(1) statutory right to terminate before final payment</span>
+              <span class="badge ok">Protected</span>
+            </div>
+            <div class="ledger-line">
+              <span>Section 99(2) accrued arrears remain payable on termination</span>
+              <span class="badge warn">Exception</span>
+            </div>
+            <div class="ledger-line">
+              <span>Section 100(4) fair wear and tear reasonable care duty</span>
+              <span class="badge warn">Check car</span>
+            </div>
+          </article>
+        </div>
+
+        <aside class="stack">
+          <article class="panel hitl-panel">
+            <div class="panel-head">
+              <h2>Section 99 Notice Approval Gate</h2>
+              <span class="badge warn">AWAITING APPROVAL</span>
+            </div>
+            <p style="margin: 0 0 12px; font-size: 14px; color: var(--text-muted);">
+              Always distinguish statutory <strong>Voluntary Termination (CCA 1974 s.99)</strong> from Voluntary Surrender, which does not cap shortfall liability.
+            </p>
+            <textarea class="draft-box" aria-label="Section 99 Voluntary Termination notice draft">Dear Finance Provider,
+
+I am writing to exercise my statutory right to Voluntary Termination under Section 99 of the Consumer Credit Act 1974 for agreement reference [AGREEMENT-REF] relating to vehicle registration YP17 KRB.
+
+Please confirm receipt in writing, state any accrued arrears under Section 99(2) separately from the Section 100(1) 50% Total Amount Payable cap, and arrange vehicle collection.</textarea>
+            <a
+              class="cta-pill"
+              href="https://www.legislation.gov.uk/ukpga/1974/39/contents"
+              target="_blank"
+              rel="noreferrer"
+            >
+              Verify CCA 1974 ss.99 &amp; 100 on legislation.gov.uk
+            </a>
+          </article>
+        </aside>
+      </section>
+    </main>
+
+    <footer>
+      <div class="wrap">
+        Contains public sector information licensed under the Open Government Licence v3.0 (legislation.gov.uk). Quote figures shown are sample estimate inputs verified deterministically with 20% UK VAT.
+      </div>
+    </footer>
+
+    <script>
+      const QUOTE_ITEMS = [
+        {
+          id: "brakes",
+          name: "Front brake discs and pads (parts + 1.5 hr labour)",
+          net: 245.0,
+          tag: "Matches 2025 MOT Advisory",
+          tagClass: "ok",
+          note: "Aligned with YP17 KRB 2025 MOT advisory (MOT 1.1.14). Ask whether OEM or aftermarket pads are quoted.",
+          challenged: false
+        },
+        {
+          id: "susp",
+          name: "Nearside front suspension arm bush inspection",
+          net: 85.0,
+          tag: "Matches Repeat Advisory",
+          tagClass: "ok",
+          note: "Aligned with 2024 and 2025 repeat MOT advisory. Written inspection confirms whether replacement is required.",
+          challenged: false
+        },
+        {
+          id: "flush",
+          name: "Engine & fuel system chemical flush",
+          net: 95.0,
+          tag: "Flagged Optional Upsell",
+          tagClass: "warn",
+          note: "Not linked to any recorded MOT defect or manufacturer service interval. Safe to challenge or remove.",
+          challenged: true
+        },
+        {
+          id: "sundries",
+          name: "Workshop consumables & environmental fee",
+          net: 35.0,
+          tag: "Ask for Breakdown",
+          tagClass: "warn",
+          note: "Request an itemised breakdown under The Motor Ombudsman Service and Repair Code.",
+          challenged: true
+        }
+      ];
+
+      function fmt(n) {
+        return "£" + n.toFixed(2);
+      }
+
+      function renderQuote() {
+        const origNet = QUOTE_ITEMS.reduce((sum, i) => sum + i.net, 0);
+        const origGross = origNet * 1.2;
+
+        const keptItems = QUOTE_ITEMS.filter((i) => !i.challenged);
+        const challengedItems = QUOTE_ITEMS.filter((i) => i.challenged);
+        const liveNet = keptItems.reduce((sum, i) => sum + i.net, 0);
+        const liveVat = liveNet * 0.2;
+        const liveGross = liveNet + liveVat;
+        const saved = origGross - liveGross;
+
+        document.getElementById("origTotal").textContent = fmt(origGross);
+        document.getElementById("liveTotal").textContent = fmt(liveGross);
+        document.getElementById("liveNet").textContent = fmt(liveNet);
+        document.getElementById("liveVat").textContent = fmt(liveVat);
+        document.getElementById("liveSaved").textContent = "-" + fmt(saved);
+
+        document.getElementById("quoteRows").innerHTML = QUOTE_ITEMS.map(
+          (item) => `<div class="diff-row ${item.challenged ? "challenged" : ""}">
+            <div class="diff-main">
+              <div class="diff-title">
+                <span class="diff-title-text">${item.name}</span>
+                <span class="badge ${item.tagClass}">${item.tag}</span>
+              </div>
+              <p class="diff-note">${item.note}</p>
+            </div>
+            <div class="diff-right">
+              <div class="price-col">
+                <strong class="mono">${fmt(item.net * 1.2)}</strong>
+                <span class="mono">${fmt(item.net)} net</span>
+              </div>
+              <button class="toggle-btn" type="button" data-id="${item.id}" aria-pressed="${item.challenged}">
+                ${item.challenged ? "Challenged" : "Keep"}
+              </button>
+            </div>
+          </div>`
+        ).join("");
+
+        const removedNames = challengedItems.map((i) => "- " + i.name).join("\n");
+        document.getElementById("draftReply").value =
+          `Hello,\n\nThank you for the written estimate for YP17 KRB. Please proceed with the authorised items totalling ${fmt(liveGross)} (${fmt(liveNet)} net + ${fmt(liveVat)} VAT) and confirm OEM vs aftermarket part grades in writing.\n\n` +
+          (challengedItems.length > 0
+            ? `Please remove the following unrequested items before work begins:\n${removedNames}\n\n`
+            : "") +
+          `Kind regards`;
+
+        document.querySelectorAll(".toggle-btn").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const target = QUOTE_ITEMS.find((i) => i.id === btn.dataset.id);
+            if (target) {
+              target.challenged = !target.challenged;
+              resetApproval();
+              renderQuote();
+            }
+          });
+        });
+      }
+
+      function resetApproval() {
+        const box = document.getElementById("approveBox");
+        const btn = document.getElementById("approveBtn");
+        const status = document.getElementById("hitlStatus");
+        box.checked = false;
+        btn.disabled = true;
+        btn.textContent = "Approve & copy garage reply";
+        status.textContent = "AWAITING APPROVAL";
+        status.className = "badge warn";
+      }
+
+      document.getElementById("draftReply").addEventListener("input", () => {
+        if (document.getElementById("approveBox").checked) {
+          resetApproval();
+        }
+      });
+
+      document.getElementById("approveBox").addEventListener("change", (e) => {
+        const checked = e.target.checked;
+        const btn = document.getElementById("approveBtn");
+        btn.disabled = !checked;
+        btn.textContent = "Approve & copy garage reply";
+        const status = document.getElementById("hitlStatus");
+        status.textContent = checked ? "READY TO EXPORT" : "AWAITING APPROVAL";
+        status.className = "badge " + (checked ? "ok" : "warn");
+      });
+
+      document.getElementById("approveBtn").addEventListener("click", async () => {
+        const btn = document.getElementById("approveBtn");
+        const status = document.getElementById("hitlStatus");
+        const text = document.getElementById("draftReply").value;
+        try {
+          await navigator.clipboard.writeText(text);
+          btn.textContent = "Copied approved reply";
+          status.textContent = "EXPORTED";
+          status.className = "badge ok";
+        } catch {
+          btn.textContent = "Copy unavailable (select draft text)";
+          status.textContent = "MANUAL COPY REQUIRED";
+          status.className = "badge warn";
+        }
+      });
+
+      document.querySelectorAll(".mode-tab").forEach((tab) => {
+        tab.addEventListener("click", () => {
+          const isQuote = tab.dataset.mode === "quote";
+          document.getElementById("tabQuote").setAttribute("aria-selected", String(isQuote));
+          document.getElementById("tabPcp").setAttribute("aria-selected", String(!isQuote));
+          document.getElementById("panelQuote").classList.toggle("hidden", !isQuote);
+          document.getElementById("panelPcp").classList.toggle("hidden", isQuote);
+        });
+      });
+
+      document.getElementById("themeBtn").addEventListener("click", () => {
+        const html = document.documentElement;
+        const next = html.getAttribute("data-theme") === "dark" ? "light" : "dark";
+        html.setAttribute("data-theme", next);
+        document.getElementById("themeLabel").textContent = next === "dark" ? "Light" : "Dark";
+      });
+
+      renderQuote();
+    </script>
+  </body>
+</html>
