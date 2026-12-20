@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import heroCarCutout from "@/assets/hero-car-cutout.webp";
 import { ThemeToggle } from "@/components/ThemeToggle";
 
@@ -39,8 +39,7 @@ const MODES: readonly ModeConfig[] = [
   {
     id: "rights",
     label: "Rights",
-    placeholder:
-      "Check 30-day short-term rejection or 6-month Consumer Rights Act 2015 remedies...",
+    placeholder: "Check CRA 2015 s.22 short-term rejection or s.23 repair remedies...",
   },
 ];
 
@@ -56,8 +55,38 @@ export function IdleHomeWorkspace() {
   const [prompt, setPrompt] = useState("");
   const [recentChecks, setRecentChecks] = useState<string[]>([]);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const mobileMenuBtnRef = useRef<HTMLButtonElement>(null);
+  const mobileDrawerRef = useRef<HTMLElement>(null);
 
   const currentMode = MODES.find((m) => m.id === activeMode) ?? DEFAULT_MODE;
+
+  const closeMobileDrawer = useCallback(() => {
+    setMobileDrawerOpen(false);
+    window.requestAnimationFrame(() => {
+      mobileMenuBtnRef.current?.focus();
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!mobileDrawerOpen) {
+      return;
+    }
+
+    const firstFocusable = mobileDrawerRef.current?.querySelector<HTMLElement>(
+      "button, a, input, [tabindex]:not([tabindex='-1'])",
+    );
+    firstFocusable?.focus();
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        closeMobileDrawer();
+      }
+    }
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [mobileDrawerOpen, closeMobileDrawer]);
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -114,8 +143,11 @@ export function IdleHomeWorkspace() {
         <button
           type="button"
           onClick={() => {
-            setSidebarOpen(false);
-            setMobileDrawerOpen(false);
+            if (mobileDrawerOpen) {
+              closeMobileDrawer();
+            } else {
+              setSidebarOpen(false);
+            }
           }}
           aria-label="Collapse navigation sidebar"
           className="border-border-primary bg-bg-secondary text-text-primary hover:border-border-secondary hover:bg-surface-hover inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full border transition-colors"
@@ -250,10 +282,13 @@ export function IdleHomeWorkspace() {
         <div className="fixed inset-0 z-40 flex lg:hidden">
           <div
             aria-hidden="true"
-            onClick={() => setMobileDrawerOpen(false)}
+            onClick={closeMobileDrawer}
             className="bg-bg-inverse/40 fixed inset-0 backdrop-blur-xs"
           />
           <aside
+            ref={mobileDrawerRef}
+            role="dialog"
+            aria-modal="true"
             aria-label="Mobile workspace navigation"
             className="border-border-primary bg-sidebar-bg relative z-50 h-full w-72 max-w-[85vw] border-r shadow-2xl"
           >
@@ -263,14 +298,16 @@ export function IdleHomeWorkspace() {
       ) : null}
 
       {/* Main spatial canvas */}
-      <div className="relative flex min-w-0 flex-1 flex-col">
+      <div inert={mobileDrawerOpen} className="relative flex min-w-0 flex-1 flex-col">
         {/* Top utility bar (visible on mobile or when desktop rail is collapsed) */}
         <header className="relative z-20 flex items-center justify-between px-4 py-3">
           <div className="flex items-center gap-2">
             <button
+              ref={mobileMenuBtnRef}
               type="button"
               onClick={() => setMobileDrawerOpen(true)}
               aria-label="Open navigation menu"
+              aria-expanded={mobileDrawerOpen}
               className="border-border-primary bg-bg-secondary text-text-primary hover:border-border-secondary hover:bg-surface-hover inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border transition-colors lg:hidden"
             >
               <svg
@@ -354,12 +391,14 @@ export function IdleHomeWorkspace() {
             </div>
 
             <div className="border-border-primary bg-bg-secondary absolute top-[9%] right-[4%] w-56 rotate-6 rounded-lg border p-3.5 shadow-xl">
-              <div className="text-accent-primary font-mono text-xs font-semibold">CRA 2015</div>
+              <div className="text-accent-primary font-mono text-xs font-semibold">
+                CRA 2015 s.22 &amp; s.23
+              </div>
               <div className="text-text-primary mt-0.5 text-lg font-bold tabular-nums">
                 30d &amp; 6m
               </div>
               <div className="text-text-secondary mt-1 text-xs">
-                Statutory short-term rejection and repair remedies
+                Short-term rejection (s.22) and repair or replace (s.23)
               </div>
             </div>
 
@@ -401,7 +440,7 @@ export function IdleHomeWorkspace() {
                   autoComplete="off"
                   spellCheck={false}
                   maxLength={10}
-                  className="text-plate-ink placeholder:text-plate-ink/60 min-h-11 w-28 bg-transparent px-2.5 font-mono text-sm font-bold tracking-wider uppercase focus:outline-none"
+                  className="text-plate-ink placeholder:text-plate-placeholder min-h-11 w-28 bg-transparent px-2.5 font-mono text-sm font-bold tracking-wider uppercase focus:outline-none"
                 />
               </div>
 

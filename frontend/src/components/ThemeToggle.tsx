@@ -22,19 +22,16 @@ function readClientTheme(): ThemeMode {
     // Ignore storage failures in restricted browsing modes.
   }
 
-  return window.matchMedia?.("(prefers-color-scheme: light)").matches ? "light" : "dark";
+  return "dark";
 }
 
 function subscribeTheme(onStoreChange: () => void): () => void {
-  const media = window.matchMedia?.("(prefers-color-scheme: dark)");
   window.addEventListener(THEME_EVENT, onStoreChange);
   window.addEventListener("storage", onStoreChange);
-  media?.addEventListener("change", onStoreChange);
 
   return () => {
     window.removeEventListener(THEME_EVENT, onStoreChange);
     window.removeEventListener("storage", onStoreChange);
-    media?.removeEventListener("change", onStoreChange);
   };
 }
 

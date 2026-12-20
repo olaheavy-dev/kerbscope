@@ -50,16 +50,29 @@ describe("Home (Page 1 v5.1 Idle Workspace)", () => {
     );
   });
 
-  it("toggles between dark and light themes and persists the choice", () => {
+  it("defaults to dark theme, toggles to light, and persists the choice", () => {
     render(<Home />);
 
-    const [toggleButton] = screen.getAllByRole("button", { name: /Switch to (light|dark) theme/i });
+    const [toggleButton] = screen.getAllByRole("button", { name: "Switch to light theme" });
     expect(toggleButton).toBeDefined();
     fireEvent.click(toggleButton!);
 
-    const applied = document.documentElement.dataset.theme;
-    expect(applied === "light" || applied === "dark").toBe(true);
-    expect(window.localStorage.getItem("kerbside-theme")).toBe(applied);
+    expect(document.documentElement.dataset.theme).toBe("light");
+    expect(window.localStorage.getItem("kerbside-theme")).toBe("light");
+  });
+
+  it("moves focus into the mobile navigation drawer and closes on Escape", () => {
+    render(<Home />);
+
+    const menuButton = screen.getByRole("button", { name: "Open navigation menu" });
+    fireEvent.click(menuButton);
+
+    const dialog = screen.getByRole("dialog", { name: "Mobile workspace navigation" });
+    expect(dialog).toBeInTheDocument();
+    expect(dialog.contains(document.activeElement)).toBe(true);
+
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByRole("dialog", { name: "Mobile workspace navigation" })).toBeNull();
   });
 
   it("collapses and expands the desktop navigation sidebar", () => {
