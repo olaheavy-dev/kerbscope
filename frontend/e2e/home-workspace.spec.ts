@@ -174,7 +174,7 @@ test("Active 40/60 Split shows side by side at 768px and 3D showroom first at 39
     });
   });
 
-  await page.setViewportSize({ width: 768, height: 900 });
+  await page.setViewportSize({ width: 768, height: 600 });
   await page.goto("/");
   await page.waitForLoadState("networkidle");
   await page.getByLabel("UK vehicle registration").fill("YP17 KRB");
@@ -192,6 +192,11 @@ test("Active 40/60 Split shows side by side at 768px and 3D showroom first at 39
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true,
   );
+
+  // Bottom tray content (OGL attribution link) remains reachable via stage scroll at 768x600.
+  const oglLink = stage.getByRole("link", { name: "Open Government Licence v3.0" });
+  await oglLink.scrollIntoViewIfNeeded();
+  await expect(oglLink).toBeInViewport();
 
   // At 390px mobile width, 3D showroom stacks above the conversation column with zero overflow.
   await page.setViewportSize({ width: 390, height: 844 });
