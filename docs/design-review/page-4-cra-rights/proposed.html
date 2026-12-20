@@ -1,0 +1,944 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Kerbside | UK Consumer Rights Dispute Shield</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Onest:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --bg: #111215;
+        --surface: #1a1e24;
+        --surface-subtle: #222730;
+        --edge: rgba(255, 255, 255, 0.1);
+        --edge-strong: rgba(255, 255, 255, 0.22);
+
+        --text: #f8fafc;
+        --text-muted: #94a3b8;
+        --text-dim: #64748b;
+
+        --cta-bg: #34d399;
+        --cta-ink: #092218;
+        --cta-hover: #22c58b;
+
+        --accent: #34d399;
+        --accent-soft: rgba(52, 211, 153, 0.14);
+
+        --plate-bg: #f5b800;
+        --plate-blue: #1d4ed8;
+        --plate-ink: #111827;
+
+        --warn: #fbbf24;
+        --warn-bg: rgba(251, 191, 36, 0.15);
+        --danger: #f87171;
+        --danger-bg: rgba(248, 113, 113, 0.16);
+
+        --focus: #34d399;
+        --font-sans: "Onest", system-ui, -apple-system, sans-serif;
+        --font-mono: "JetBrains Mono", ui-monospace, monospace;
+        --dur: 180ms;
+        --ease: cubic-bezier(0.22, 1, 0.36, 1);
+      }
+
+      [data-theme="light"] {
+        --bg: #f6f7f9;
+        --surface: #ffffff;
+        --surface-subtle: #eceff3;
+        --edge: #d5dce4;
+        --edge-strong: #94a3b8;
+
+        --text: #111827;
+        --text-muted: #475569;
+        --text-dim: #64748b;
+
+        --cta-bg: #0f5132;
+        --cta-ink: #ffffff;
+        --cta-hover: #0b3d26;
+
+        --accent: #0f5132;
+        --accent-soft: #e6f4ec;
+
+        --warn: #b45309;
+        --warn-bg: #fef3c7;
+        --danger: #b91c1c;
+        --danger-bg: #fee2e2;
+
+        --focus: #0f5132;
+      }
+
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        background: var(--bg);
+        color: var(--text);
+        font-family: var(--font-sans);
+        font-size: 16px;
+        line-height: 1.5;
+        -webkit-font-smoothing: antialiased;
+        overflow-x: hidden;
+      }
+
+      :focus-visible {
+        outline: 2px solid var(--focus);
+        outline-offset: 2px;
+      }
+
+      button,
+      a,
+      summary,
+      label,
+      select,
+      input {
+        font-family: inherit;
+      }
+
+      button,
+      a,
+      summary,
+      label {
+        cursor: pointer;
+      }
+
+      .wrap {
+        max-width: 1360px;
+        margin-inline: auto;
+        padding-inline: 24px;
+      }
+
+      @media (max-width: 640px) {
+        .wrap {
+          padding-inline: 16px;
+        }
+      }
+
+      .mono {
+        font-family: var(--font-mono);
+        font-variant-numeric: tabular-nums;
+      }
+
+      /* Top Bar */
+      .topbar {
+        position: sticky;
+        top: 0;
+        z-index: 30;
+        background: var(--bg);
+        border-bottom: 1px solid var(--edge);
+      }
+
+      .topbar-inner {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+        padding-block: 12px;
+      }
+
+      .topbar-left {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+
+      .icon-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        min-width: 44px;
+        min-height: 44px;
+        padding-inline: 14px;
+        border-radius: 999px;
+        border: 1px solid var(--edge);
+        background: var(--surface);
+        color: var(--text);
+        font-size: 14px;
+        font-weight: 500;
+        text-decoration: none;
+      }
+
+      .icon-btn:hover {
+        background: var(--surface-subtle);
+        border-color: var(--edge-strong);
+      }
+
+      .uk-plate {
+        display: inline-flex;
+        align-items: stretch;
+        height: 44px;
+        border-radius: 8px;
+        overflow: hidden;
+        border: 1.5px solid #111827;
+        background: var(--plate-bg);
+        color: var(--plate-ink);
+        font-family: var(--font-mono);
+        font-weight: 700;
+        letter-spacing: 0.06em;
+        font-size: 16px;
+      }
+
+      .uk-plate-band {
+        display: flex;
+        align-items: center;
+        padding-inline: 7px;
+        background: var(--plate-blue);
+        color: #ffffff;
+        font-size: 10px;
+      }
+
+      .uk-plate-reg {
+        display: flex;
+        align-items: center;
+        padding-inline: 11px;
+      }
+
+      .title-block h1 {
+        margin: 0;
+        font-size: 20px;
+        font-weight: 700;
+        letter-spacing: -0.025em;
+        line-height: 1.2;
+      }
+
+      .title-block p {
+        margin: 2px 0 0;
+        font-size: 13px;
+        color: var(--text-muted);
+      }
+
+      .preset-bar {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+
+      .chip-btn {
+        min-height: 44px;
+        padding-inline: 14px;
+        border-radius: 999px;
+        border: 1px solid var(--edge);
+        background: var(--surface);
+        color: var(--text-muted);
+        font-size: 13px;
+        font-weight: 600;
+      }
+
+      .chip-btn[aria-pressed="true"] {
+        background: var(--accent-soft);
+        color: var(--accent);
+        border-color: var(--accent);
+      }
+
+      /* Main Layout */
+      main {
+        padding-block: 24px 56px;
+      }
+
+      .split-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+        gap: 24px;
+        align-items: start;
+      }
+
+      @media (max-width: 980px) {
+        .split-grid {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      .stack {
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+      }
+
+      .panel {
+        border-radius: 20px;
+        border: 1px solid var(--edge);
+        background: var(--surface);
+        padding: 20px;
+      }
+
+      .panel-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+        margin-bottom: 16px;
+      }
+
+      .panel-head h2 {
+        margin: 0;
+        font-size: 17px;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+      }
+
+      .eyebrow {
+        font-size: 11px;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: var(--text-muted);
+      }
+
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        width: fit-content;
+        padding: 4px 10px;
+        border-radius: 999px;
+        font-family: var(--font-mono);
+        font-size: 12px;
+        font-weight: 600;
+        white-space: nowrap;
+        flex-shrink: 0;
+      }
+
+      .badge.ok {
+        background: var(--accent-soft);
+        color: var(--accent);
+      }
+
+      .badge.warn {
+        background: var(--warn-bg);
+        color: var(--warn);
+      }
+
+      .badge.danger {
+        background: var(--danger-bg);
+        color: var(--danger);
+      }
+
+      /* Form Grid */
+      .form-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 14px;
+      }
+
+      @media (max-width: 640px) {
+        .form-grid {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      .field {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+
+      .field label {
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--text-muted);
+      }
+
+      .field input,
+      .field select {
+        min-height: 44px;
+        padding: 10px 12px;
+        border-radius: 12px;
+        border: 1px solid var(--edge-strong);
+        background: var(--surface-subtle);
+        color: var(--text);
+        font-size: 14px;
+      }
+
+      .error-msg {
+        display: none;
+        margin-top: 12px;
+        padding: 12px 14px;
+        border-radius: 12px;
+        background: var(--danger-bg);
+        color: var(--danger);
+        font-size: 13px;
+        font-weight: 600;
+      }
+
+      .error-msg.visible {
+        display: block;
+      }
+
+      /* 3-Tier Timeline Strip */
+      .tier-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 12px;
+      }
+
+      @media (max-width: 760px) {
+        .tier-grid {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      .tier-card {
+        padding: 14px;
+        border-radius: 14px;
+        border: 1px solid var(--edge);
+        background: var(--surface-subtle);
+      }
+
+      .tier-card.active {
+        border-color: var(--accent);
+        background: var(--accent-soft);
+      }
+
+      .tier-card strong {
+        display: block;
+        font-size: 14px;
+        margin: 6px 0 4px;
+      }
+
+      .tier-card p {
+        margin: 0;
+        font-size: 13px;
+        color: var(--text-muted);
+      }
+
+      /* Layered Statutory Disclosures */
+      details.law-row {
+        border-top: 1px solid var(--edge);
+      }
+
+      details.law-row summary {
+        list-style: none;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        min-height: 48px;
+        padding-block: 10px;
+        font-size: 14px;
+        font-weight: 600;
+      }
+
+      details.law-row summary::-webkit-details-marker {
+        display: none;
+      }
+
+      .law-body {
+        padding: 0 0 14px;
+        font-size: 14px;
+        color: var(--text-muted);
+      }
+
+      /* Verdict Stats & HITL Gate */
+      .stat-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+        margin-bottom: 14px;
+      }
+
+      .stat-box {
+        padding: 14px;
+        border-radius: 14px;
+        background: var(--surface-subtle);
+      }
+
+      .stat-box span {
+        display: block;
+        font-size: 12px;
+        color: var(--text-muted);
+        margin-bottom: 4px;
+      }
+
+      .stat-box strong {
+        font-size: 18px;
+      }
+
+      .ledger-line {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding-block: 10px;
+        border-top: 1px solid var(--edge);
+        font-size: 14px;
+      }
+
+      .hitl-panel {
+        border: 1.5px solid var(--accent);
+      }
+
+      .draft-box {
+        width: 100%;
+        min-height: 230px;
+        padding: 14px;
+        border-radius: 14px;
+        border: 1px solid var(--edge);
+        background: var(--surface-subtle);
+        color: var(--text);
+        font-family: var(--font-sans);
+        font-size: 14px;
+        line-height: 1.55;
+        resize: vertical;
+        margin-bottom: 14px;
+      }
+
+      .hitl-check {
+        display: flex;
+        align-items: flex-start;
+        gap: 12px;
+        min-height: 44px;
+        padding: 10px 12px;
+        border-radius: 12px;
+        background: var(--surface-subtle);
+        margin-bottom: 14px;
+        font-size: 13px;
+      }
+
+      .hitl-check input {
+        width: 22px;
+        height: 22px;
+        margin-top: 1px;
+        accent-color: var(--accent);
+        flex-shrink: 0;
+      }
+
+      .cta-pill {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        min-height: 44px;
+        width: 100%;
+        padding-inline: 18px;
+        border-radius: 999px;
+        border: none;
+        background: var(--cta-bg);
+        color: var(--cta-ink);
+        font-size: 14px;
+        font-weight: 600;
+        text-decoration: none;
+      }
+
+      .cta-pill:hover:not(:disabled) {
+        background: var(--cta-hover);
+      }
+
+      .cta-pill:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+      }
+
+      .cite-link {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+        color: var(--accent);
+        font-family: var(--font-mono);
+        font-size: 12px;
+        font-weight: 600;
+        text-decoration: underline;
+        text-underline-offset: 3px;
+      }
+
+      footer {
+        border-top: 1px solid var(--edge);
+        padding-block: 20px 32px;
+        color: var(--text-muted);
+        font-size: 13px;
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+          transition-duration: 0.01ms !important;
+          animation-duration: 0.01ms !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="wrap topbar-inner">
+        <div class="topbar-left">
+          <a class="icon-btn" href="../page-2-case-file/proposed.html" aria-label="Back to Vehicle Case File">
+            <span>&larr; Case File</span>
+          </a>
+          <div class="uk-plate" aria-label="Linked UK vehicle registration">
+            <span class="uk-plate-band">UK</span>
+            <span class="uk-plate-reg">YP17 KRB</span>
+          </div>
+          <div class="title-block">
+            <h1>UK Consumer Rights Dispute Shield</h1>
+            <p>Deterministic CRA 2015 calendar window &middot; CCA 1974 joint liability</p>
+          </div>
+        </div>
+
+        <div class="preset-bar">
+          <button class="chip-btn" data-preset="day14" aria-pressed="true">Day 14 Refund</button>
+          <button class="chip-btn" data-preset="month4" aria-pressed="false">Month 4 Repair</button>
+          <button class="chip-btn" data-preset="private" aria-pressed="false">Private Seller</button>
+          <button class="icon-btn" id="themeBtn" type="button" aria-label="Toggle light and dark theme">
+            <span id="themeLabel">Light</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="wrap">
+      <section class="split-grid">
+        <div class="stack">
+          <article class="panel">
+            <div class="panel-head">
+              <h2>JEV Statutory Window Calculator</h2>
+              <span class="badge ok">POST /v1/verifiers/cra-window</span>
+            </div>
+
+            <div class="form-grid">
+              <div class="field">
+                <label for="purchaseDate">Purchase / Delivery Date</label>
+                <input id="purchaseDate" type="date" value="2026-12-01" />
+              </div>
+              <div class="field">
+                <label for="faultDate">Fault Reported Date</label>
+                <input id="faultDate" type="date" value="2026-12-15" />
+              </div>
+              <div class="field">
+                <label for="sellerType">Seller Type</label>
+                <select id="sellerType">
+                  <option value="MotorTrader" selected>Motor Trader (Dealership)</option>
+                  <option value="PrivateSeller">Private Seller</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="paymentMethod">Payment Method</label>
+                <select id="paymentMethod">
+                  <option value="PcpOrHpFinance" selected>PCP / HP Motor Finance</option>
+                  <option value="CreditCard">UK Credit Card Deposit (£100 to £30,000)</option>
+                  <option value="CashOrBankTransfer">Cash / Debit / Bank Transfer</option>
+                </select>
+              </div>
+            </div>
+
+            <div id="dateError" class="error-msg" role="alert">
+              Fault reported date cannot precede the purchase date.
+            </div>
+          </article>
+
+          <article class="panel">
+            <div class="panel-head">
+              <h2>CRA 2015 Three-Tier Remedy Timeline</h2>
+              <span class="eyebrow">All tiers visible at once</span>
+            </div>
+
+            <div class="tier-grid">
+              <div class="tier-card active" id="tier1Card">
+                <span class="badge ok">0 to 30 Days</span>
+                <strong>Short-Term Right to Reject</strong>
+                <p>Full refund for a faulty car from a trader under Section 22. Waiting for repair pauses the clock.</p>
+              </div>
+              <div class="tier-card" id="tier2Card">
+                <span class="badge warn">Day 31 to 6 Months</span>
+                <strong>Trader Burden of Proof</strong>
+                <p>Section 19(14) presumes the fault was present at delivery. One repair or replacement under Section 23.</p>
+              </div>
+              <div class="tier-card" id="tier3Card">
+                <span class="badge danger">Over 6 Months</span>
+                <strong>Final Remedies &amp; Proof</strong>
+                <p>Buyer must prove the fault existed at sale. Section 24(10) permits a reasonable mileage deduction on motor vehicles.</p>
+              </div>
+            </div>
+          </article>
+
+          <article class="panel">
+            <div class="panel-head">
+              <h2>Grounded UK Statutory Clauses</h2>
+              <span class="eyebrow">OGL 3.0 Citations</span>
+            </div>
+
+            <details class="law-row" open>
+              <summary>
+                <span>Satisfactory quality &amp; examination rule</span>
+                <span class="badge ok">CRA 2015 s.9</span>
+              </summary>
+              <div class="law-body">
+                Under Section 9(4), satisfactory quality does not cover defects specifically drawn to your attention before purchase or, where you actually examined the vehicle before making the contract, defects that examination ought to have revealed.
+                <div><a class="cite-link" href="https://www.legislation.gov.uk/ukpga/2015/15/section/9" target="_blank" rel="noreferrer">legislation.gov.uk/ukpga/2015/15/section/9</a></div>
+              </div>
+            </details>
+
+            <details class="law-row">
+              <summary>
+                <span>Motor finance &amp; credit card joint liability</span>
+                <span class="badge ok">CCA 1974 s.56 &amp; s.75</span>
+              </summary>
+              <div class="law-body">
+                Section 56 treats dealer negotiations on regulated HP/PCP as conducted on behalf of the finance company. Section 75 makes a UK credit card provider jointly and severally liable for single items over £100 and up to £30,000.
+                <div><a class="cite-link" href="https://www.legislation.gov.uk/ukpga/1974/39/contents" target="_blank" rel="noreferrer">legislation.gov.uk/ukpga/1974/39</a></div>
+              </div>
+            </details>
+
+            <details class="law-row">
+              <summary>
+                <span>14-day distance selling cooling-off right</span>
+                <span class="badge ok">CCR 2013 reg.29</span>
+              </summary>
+              <div class="law-body">
+                If you bought the car entirely online or over the phone without face-to-face contract conclusion at the dealership, you have 14 days from the day after delivery to cancel without proving a fault.
+                <div><a class="cite-link" href="https://www.legislation.gov.uk/uksi/2013/3134/contents" target="_blank" rel="noreferrer">legislation.gov.uk/uksi/2013/3134</a></div>
+              </div>
+            </details>
+          </article>
+        </div>
+
+        <aside class="stack">
+          <article class="panel">
+            <div class="panel-head">
+              <h2>Deterministic JEV Eligibility Verdict</h2>
+              <span class="badge ok" id="verdictBadge">SHORT-TERM RIGHT TO REJECT</span>
+            </div>
+
+            <div class="stat-grid">
+              <div class="stat-box">
+                <span>Days Since Purchase</span>
+                <strong class="mono" id="daysElapsed">14 days</strong>
+              </div>
+              <div class="stat-box">
+                <span>6-Month Calendar Cutoff</span>
+                <strong class="mono" id="sixMonthDate">2027-06-01</strong>
+              </div>
+            </div>
+
+            <div class="ledger-line">
+              <span>Trader Burden of Proof (s.19(14))</span>
+              <span class="badge ok" id="burdenBadge">Applies</span>
+            </div>
+            <div class="ledger-line">
+              <span>Finance / Card Joint Liability</span>
+              <span class="badge ok" id="liabilityBadge">Active (PCP/HP)</span>
+            </div>
+            <div class="ledger-line">
+              <span>Free ADR Escalation Body</span>
+              <span class="mono" id="adrBody">Motor Ombudsman / FOS</span>
+            </div>
+          </article>
+
+          <article class="panel hitl-panel" aria-label="Human in the loop formal letter gate">
+            <div class="panel-head">
+              <h2>Formal Notice Approval Gate</h2>
+              <span class="badge warn" id="hitlStatus">AWAITING APPROVAL</span>
+            </div>
+
+            <p style="margin: 0 0 12px; font-size: 14px; color: var(--text-muted);">
+              Kerbside drafts a structured notice grounded in your verified dates. Check every fact and date before unlocking export.
+            </p>
+
+            <label for="letterDraft" class="eyebrow" style="display: block; margin-bottom: 6px;">
+              Editable Statutory Notice Draft
+            </label>
+            <textarea id="letterDraft" class="draft-box"></textarea>
+
+            <label class="hitl-check" for="approveBox">
+              <input type="checkbox" id="approveBox" />
+              <span>
+                I have verified the purchase date, fault date, seller type, and statutory references, and authorise copying this notice.
+              </span>
+            </label>
+
+            <button class="cta-pill" id="approveBtn" type="button" disabled>
+              Approve &amp; copy formal notice
+            </button>
+          </article>
+        </aside>
+      </section>
+    </main>
+
+    <footer>
+      <div class="wrap">
+        Contains public sector information licensed under the Open Government Licence v3.0 (legislation.gov.uk). Information only; not formal legal advice.
+      </div>
+    </footer>
+
+    <script>
+      function addCalendarMonths(isoDate, months) {
+        const [y, m, d] = isoDate.split("-").map(Number);
+        const dt = new Date(Date.UTC(y, m - 1 + months, d));
+        return dt.toISOString().slice(0, 10);
+      }
+
+      function daysBetween(startIso, endIso) {
+        const a = Date.parse(startIso + "T00:00:00Z");
+        const b = Date.parse(endIso + "T00:00:00Z");
+        return Math.round((b - a) / 86400000);
+      }
+
+      function resetApproval() {
+        const box = document.getElementById("approveBox");
+        const btn = document.getElementById("approveBtn");
+        const status = document.getElementById("hitlStatus");
+        box.checked = false;
+        btn.disabled = true;
+        btn.textContent = "Approve & copy formal notice";
+        status.textContent = "AWAITING APPROVAL";
+        status.className = "badge warn";
+      }
+
+      function evaluateCra() {
+        const purchase = document.getElementById("purchaseDate").value;
+        const fault = document.getElementById("faultDate").value;
+        const seller = document.getElementById("sellerType").value;
+        const payment = document.getElementById("paymentMethod").value;
+
+        const days = daysBetween(purchase, fault);
+        const errEl = document.getElementById("dateError");
+        if (days < 0) {
+          errEl.classList.add("visible");
+          return;
+        }
+        errEl.classList.remove("visible");
+
+        const cutoff = addCalendarMonths(purchase, 6);
+        document.getElementById("daysElapsed").textContent = days + " days";
+        document.getElementById("sixMonthDate").textContent = cutoff;
+
+        const t1 = document.getElementById("tier1Card");
+        const t2 = document.getElementById("tier2Card");
+        const t3 = document.getElementById("tier3Card");
+        t1.classList.remove("active");
+        t2.classList.remove("active");
+        t3.classList.remove("active");
+
+        const badge = document.getElementById("verdictBadge");
+        const burden = document.getElementById("burdenBadge");
+        const liability = document.getElementById("liabilityBadge");
+        const adr = document.getElementById("adrBody");
+
+        let draft = "";
+
+        if (seller === "PrivateSeller") {
+          badge.textContent = "PRIVATE SALE (CRA EXCLUDED)";
+          badge.className = "badge danger";
+          burden.textContent = "Not applicable";
+          burden.className = "badge danger";
+          liability.textContent = "None (Private)";
+          liability.className = "badge danger";
+          adr.textContent = "Small Claims / Misrep";
+          draft = `Note: The Consumer Rights Act 2015 Part 1 statutory satisfactory quality remedies apply only to sales by a motor trader.\n\nFor a private sale on ${purchase}, legal recourse is limited to misrepresentation (if the seller falsely described the vehicle) or unroadworthy sale under the Road Traffic Act 1988. Retain screenshots of the original advert and written messages.`;
+        } else {
+          const hasJoint = payment === "PcpOrHpFinance" || payment === "CreditCard";
+          liability.textContent = payment === "PcpOrHpFinance" ? "Active (CCA s.56)" : payment === "CreditCard" ? "Active (CCA s.75)" : "Trader only";
+          liability.className = "badge " + (hasJoint ? "ok" : "warn");
+          adr.textContent = hasJoint ? "Financial Ombudsman (FOS)" : "The Motor Ombudsman";
+
+          if (days <= 30) {
+            t1.classList.add("active");
+            badge.textContent = "SHORT-TERM RIGHT TO REJECT";
+            badge.className = "badge ok";
+            burden.textContent = "Applies (0 to 30d)";
+            burden.className = "badge ok";
+            draft = `Dear Dealership${hasJoint ? " and Finance Provider" : ""},\n\nI purchased vehicle YP17 KRB on ${purchase} and reported a fault on ${fault} (${days} days after delivery). Under Sections 9, 20, and 22 of the Consumer Rights Act 2015, I am exercising my short-term right to reject the vehicle for a full refund.\n\nPlease confirm refund arrangements and vehicle collection in writing within 14 days.`;
+          } else if (fault <= cutoff) {
+            t2.classList.add("active");
+            badge.textContent = "TIER 2: REPAIR OR REPLACEMENT";
+            badge.className = "badge warn";
+            burden.textContent = "Trader proves (s.19(14))";
+            burden.className = "badge ok";
+            draft = `Dear Dealership${hasJoint ? " and Finance Provider" : ""},\n\nI purchased vehicle YP17 KRB on ${purchase} and reported a fault on ${fault} (within the six-month calendar window ending ${cutoff}). Under Section 19(14) of the Consumer Rights Act 2015, the fault is presumed to have been present at delivery.\n\nUnder Section 23, I require one repair free of charge within a reasonable time and without significant inconvenience, reserving my Section 24 final right to reject if the repair fails.`;
+          } else {
+            t3.classList.add("active");
+            badge.textContent = "OVER 6 MONTHS: BUYER PROOF";
+            badge.className = "badge danger";
+            burden.textContent = "Consumer proves";
+            burden.className = "badge warn";
+            draft = `Dear Dealership,\n\nI purchased vehicle YP17 KRB on ${purchase} and reported a fault on ${fault} (after the six-month window ending ${cutoff}). I enclose an independent mechanic inspection confirming the defect existed at delivery and request a remedy under Sections 9 and 23/24 of the Consumer Rights Act 2015.`;
+          }
+        }
+
+        document.getElementById("letterDraft").value = draft;
+        resetApproval();
+      }
+
+      ["purchaseDate", "faultDate", "sellerType", "paymentMethod"].forEach((id) => {
+        document.getElementById(id).addEventListener("change", evaluateCra);
+      });
+
+      document.getElementById("letterDraft").addEventListener("input", () => {
+        if (document.getElementById("approveBox").checked) {
+          resetApproval();
+        }
+      });
+
+      document.getElementById("approveBox").addEventListener("change", (e) => {
+        const checked = e.target.checked;
+        const btn = document.getElementById("approveBtn");
+        btn.disabled = !checked;
+        btn.textContent = "Approve & copy formal notice";
+        const status = document.getElementById("hitlStatus");
+        status.textContent = checked ? "READY TO EXPORT" : "AWAITING APPROVAL";
+        status.className = "badge " + (checked ? "ok" : "warn");
+      });
+
+      document.getElementById("approveBtn").addEventListener("click", async () => {
+        const btn = document.getElementById("approveBtn");
+        const status = document.getElementById("hitlStatus");
+        try {
+          await navigator.clipboard.writeText(document.getElementById("letterDraft").value);
+          btn.textContent = "Copied formal notice";
+          status.textContent = "EXPORTED";
+          status.className = "badge ok";
+        } catch {
+          btn.textContent = "Copy unavailable (select draft text)";
+          status.textContent = "MANUAL COPY REQUIRED";
+          status.className = "badge warn";
+        }
+      });
+
+      document.querySelectorAll("[data-preset]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll("[data-preset]").forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
+          const p = btn.dataset.preset;
+          if (p === "day14") {
+            document.getElementById("purchaseDate").value = "2026-12-01";
+            document.getElementById("faultDate").value = "2026-12-15";
+            document.getElementById("sellerType").value = "MotorTrader";
+            document.getElementById("paymentMethod").value = "PcpOrHpFinance";
+          } else if (p === "month4") {
+            document.getElementById("purchaseDate").value = "2026-08-01";
+            document.getElementById("faultDate").value = "2026-12-15";
+            document.getElementById("sellerType").value = "MotorTrader";
+            document.getElementById("paymentMethod").value = "CreditCard";
+          } else {
+            document.getElementById("purchaseDate").value = "2026-12-01";
+            document.getElementById("faultDate").value = "2026-12-15";
+            document.getElementById("sellerType").value = "PrivateSeller";
+            document.getElementById("paymentMethod").value = "CashOrBankTransfer";
+          }
+          evaluateCra();
+        });
+      });
+
+      document.getElementById("themeBtn").addEventListener("click", () => {
+        const html = document.documentElement;
+        const next = html.getAttribute("data-theme") === "dark" ? "light" : "dark";
+        html.setAttribute("data-theme", next);
+        document.getElementById("themeLabel").textContent = next === "dark" ? "Light" : "Dark";
+      });
+
+      evaluateCra();
+    </script>
+  </body>
+</html>
