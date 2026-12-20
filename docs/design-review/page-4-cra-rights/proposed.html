@@ -776,8 +776,12 @@
     <script>
       function addCalendarMonths(isoDate, months) {
         const [y, m, d] = isoDate.split("-").map(Number);
-        const dt = new Date(Date.UTC(y, m - 1 + months, d));
-        return dt.toISOString().slice(0, 10);
+        const totalMonths = (m - 1) + months;
+        const targetYear = y + Math.floor(totalMonths / 12);
+        const targetMonth = ((totalMonths % 12) + 12) % 12;
+        const maxDay = new Date(Date.UTC(targetYear, targetMonth + 1, 0)).getUTCDate();
+        const clampedDay = Math.min(d, maxDay);
+        return new Date(Date.UTC(targetYear, targetMonth, clampedDay)).toISOString().slice(0, 10);
       }
 
       function daysBetween(startIso, endIso) {
@@ -786,27 +790,40 @@
         return Math.round((b - a) / 86400000);
       }
 
-      function resetApproval() {
+      function resetApproval(inputsInvalid = false) {
         const box = document.getElementById("approveBox");
         const btn = document.getElementById("approveBtn");
         const status = document.getElementById("hitlStatus");
         box.checked = false;
+        box.disabled = inputsInvalid;
         btn.disabled = true;
         btn.textContent = "Approve & copy formal notice";
-        status.textContent = "AWAITING APPROVAL";
-        status.className = "badge warn";
+        status.textContent = inputsInvalid ? "FIX DATES FIRST" : "AWAITING APPROVAL";
+        status.className = "badge " + (inputsInvalid ? "danger" : "warn");
       }
 
       function evaluateCra() {
+        resetApproval(false);
+
         const purchase = document.getElementById("purchaseDate").value;
         const fault = document.getElementById("faultDate").value;
         const seller = document.getElementById("sellerType").value;
         const payment = document.getElementById("paymentMethod").value;
 
-        const days = daysBetween(purchase, fault);
         const errEl = document.getElementById("dateError");
-        if (days < 0) {
+        const isoPattern = /^\d{4}-\d{2}-\d{2}$/;
+        if (!isoPattern.test(purchase) || !isoPattern.test(fault)) {
+          errEl.textContent = "Please enter valid purchase and fault reported dates.";
           errEl.classList.add("visible");
+          resetApproval(true);
+          return;
+        }
+
+        const days = daysBetween(purchase, fault);
+        if (Number.isNaN(days) || days < 0) {
+          errEl.textContent = "Fault reported date cannot precede the purchase date.";
+          errEl.classList.add("visible");
+          resetApproval(true);
           return;
         }
         errEl.classList.remove("visible");
@@ -864,7 +881,7 @@
             badge.className = "badge danger";
             burden.textContent = "Consumer proves";
             burden.className = "badge warn";
-            draft = `Dear Dealership,\n\nI purchased vehicle YP17 KRB on ${purchase} and reported a fault on ${fault} (after the six-month window ending ${cutoff}). I enclose an independent mechanic inspection confirming the defect existed at delivery and request a remedy under Sections 9 and 23/24 of the Consumer Rights Act 2015.`;
+            draft = `Dear Dealership,\n\nI purchased vehicle YP17 KRB on ${purchase} and reported a fault on ${fault} (after the six-month window ending ${cutoff}). Because this falls outside the first six months, I will provide supporting evidence ([ATTACH INDEPENDENT MECHANIC REPORT OR DIAGNOSTIC EVIDENCE CONFIRMING THE FAULT EXISTED AT DELIVERY]) and request a remedy under Sections 9, 23, and 24 of the Consumer Rights Act 2015.`;
           }
         }
 
