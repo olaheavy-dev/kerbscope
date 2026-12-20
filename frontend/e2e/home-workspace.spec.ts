@@ -148,3 +148,62 @@ test("Active 40/60 Split stage renders cleanly with WCAG 2.2 AA in Dark and Ligh
     lightAxe.violations.map(({ id, help, nodes }) => ({ id, help, nodes: nodes.length })),
   ).toEqual([]);
 });
+
+test("Active 40/60 Split shows side by side at 768px and 3D showroom first at 390px", async ({
+  page,
+}) => {
+  await page.route("**/api/v1/vehicles/audit", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify(MOCK_AUDIT_PAYLOAD),
+    });
+  });
+
+  await page.route("**/api/v1/verifiers/quote-math", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        subtotalExVatGbp: 220,
+        vatAmountGbp: 44,
+        totalIncVatGbp: 264,
+        unmatchedExVatGbp: 145,
+        potentialSavingsIncVatGbp: 174,
+      }),
+    });
+  });
+
+  await page.setViewportSize({ width: 768, height: 600 });
+  await page.goto("/");
+  await page.waitForLoadState("networkidle");
+  await page.getByLabel("UK vehicle registration").fill("YP17 KRB");
+  await page.getByRole("button", { name: "Start vehicle check" }).click();
+
+  const chat = page.getByRole("region", { name: "Vehicle audit conversation" });
+  const stage = page.getByRole("region", { name: "3D vehicle showroom stage" });
+  await expect(stage).toBeVisible();
+
+  const tabletChatBox = await chat.boundingBox();
+  const tabletStageBox = await stage.boundingBox();
+  expect(tabletChatBox).not.toBeNull();
+  expect(tabletStageBox).not.toBeNull();
+  expect(tabletStageBox!.x).toBeGreaterThan(tabletChatBox!.x);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
+    true,
+  );
+
+  // Bottom tray content (OGL attribution link) remains reachable via stage scroll at 768x600.
+  const oglLink = stage.getByRole("link", { name: "Open Government Licence v3.0" });
+  await oglLink.scrollIntoViewIfNeeded();
+  await expect(oglLink).toBeInViewport();
+
+  // At 390px mobile width, 3D showroom stacks above the conversation column with zero overflow.
+  await page.setViewportSize({ width: 390, height: 844 });
+  const mobileChatBox = await chat.boundingBox();
+  const mobileStageBox = await stage.boundingBox();
+  expect(mobileStageBox!.y).toBeLessThan(mobileChatBox!.y);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
+    true,
+  );
+});

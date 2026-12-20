@@ -181,7 +181,7 @@ export function VehicleShowroomStage({
   return (
     <section
       aria-label="3D vehicle showroom stage"
-      className="border-border-primary bg-stage-bg flex h-full flex-col justify-between overflow-hidden rounded-lg border"
+      className="border-border-primary bg-stage-bg flex h-full flex-col justify-between overflow-x-hidden overflow-y-auto rounded-lg border"
     >
       {/* Top Showroom Header */}
       <div className="border-border-primary flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3">
@@ -303,7 +303,7 @@ export function VehicleShowroomStage({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
             {/* Column 1: Official MOT Text */}
             <div className="border-border-primary bg-bg-primary/60 flex flex-col gap-1.5 rounded-md border p-3">
               <div className="text-text-tertiary font-mono text-[11px] font-semibold uppercase">
