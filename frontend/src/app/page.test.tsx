@@ -244,6 +244,28 @@ describe("Home (Page 1 v5.1 Idle & Active 40/60 Split Workspace)", () => {
     );
   });
 
+  it("keeps current expired MOT status visible even when historical defects exist", async () => {
+    const expiredMotAudit: VehicleAuditResponse = {
+      ...SAMPLE_AUDIT,
+      vehicle: {
+        ...SAMPLE_AUDIT.vehicle,
+        motStatus: "Not valid",
+        motExpiryDate: "2024-03-14",
+      },
+    };
+    mockApiFetch(expiredMotAudit);
+
+    render(<Home />);
+    fireEvent.change(screen.getByLabelText("UK vehicle registration"), {
+      target: { value: "YP17 KRB" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Start vehicle check" }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/Not valid · 2024-03-14/)).toBeInTheDocument();
+    });
+  });
+
   it("shows an accessible alert with retry when the backend returns 404", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
       new Response(

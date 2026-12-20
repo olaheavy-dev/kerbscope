@@ -1,6 +1,18 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import {
+  CheckIcon,
+  ChevronDownIcon,
+  CopyIcon,
+  GaugeIcon,
+  ReceiptIcon,
+  ScaleIcon,
+  ShieldAlertIcon,
+  ShieldCheckIcon,
+  SparklesIcon,
+  WrenchIcon,
+} from "@/components/Icons";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { VehicleShowroomStage, flattenAuditDefects } from "@/components/VehicleShowroomStage";
 import {
@@ -222,14 +234,14 @@ export function ActiveSplitWorkspace({
   return (
     <div className="bg-bg-primary text-text-primary flex min-h-dvh w-full flex-col overflow-x-hidden md:h-dvh md:overflow-hidden">
       <div className="grid flex-1 grid-cols-1 gap-4 p-3 md:min-h-0 md:grid-cols-[minmax(300px,40%)_1fr] md:p-4">
-        {/* Left 40% Conversation Column */}
+        {/* Left 40% Advocate Conversation Column */}
         <section
           aria-label="Vehicle audit conversation"
           className="border-border-primary bg-bg-primary flex min-h-0 min-w-0 flex-col overflow-hidden rounded-lg border"
         >
           {/* Minimal Top Bar */}
           <header className="border-border-primary flex items-center justify-between gap-2 border-b px-3 py-2.5">
-            <div className="flex min-w-0 items-center gap-2">
+            <div className="flex min-w-0 items-center gap-2.5">
               <button
                 type="button"
                 onClick={onBackHome}
@@ -251,7 +263,7 @@ export function ActiveSplitWorkspace({
               </button>
 
               <div className="min-w-0">
-                <h1 className="text-text-primary truncate text-base font-bold tracking-tight">
+                <h1 className="text-text-primary truncate font-mono text-base font-bold tracking-tight">
                   {vehicle.registrationNumber}
                 </h1>
                 <p className="text-text-secondary truncate text-xs">{vehicleTitle}</p>
@@ -274,8 +286,10 @@ export function ActiveSplitWorkspace({
           {/* Structured Chat Stream */}
           <div className="flex flex-1 flex-col gap-4 overflow-y-auto p-4">
             {/* User Turn */}
-            <div className="bg-bg-secondary border-border-primary self-end rounded-2xl border px-4 py-2.5 text-sm">
-              <span className="font-mono font-bold">{vehicle.registrationNumber}</span>
+            <div className="bg-bg-secondary border-border-primary self-end rounded-2xl border px-4 py-2 text-sm shadow-xs">
+              <span className="font-mono font-bold tracking-wide">
+                {vehicle.registrationNumber}
+              </span>
               {initialPrompt ? (
                 <span className="text-text-secondary"> · {initialPrompt}</span>
               ) : null}
@@ -290,9 +304,9 @@ export function ActiveSplitWorkspace({
               </div>
             ) : null}
 
-            {/* Widget 1: Overlapping-Badge Tool Accordion */}
-            <details className="border-border-primary bg-bg-secondary rounded-lg border">
-              <summary className="text-text-primary flex min-h-11 cursor-pointer items-center justify-between gap-2 px-3.5 py-2 text-sm font-semibold">
+            {/* Widget 1: Overlapping-Badge Tool Trace Accordion */}
+            <details className="border-border-primary bg-bg-secondary group rounded-lg border">
+              <summary className="text-text-primary flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-3.5 py-2 text-sm font-semibold">
                 <span className="flex items-center gap-2.5">
                   <span aria-hidden="true" className="flex -space-x-1.5">
                     <span className="border-bg-secondary bg-accent-primary text-text-inverse inline-flex h-5 w-5 items-center justify-center rounded-full border-2 font-mono text-[10px] font-bold">
@@ -307,12 +321,13 @@ export function ActiveSplitWorkspace({
                   </span>
                   <span>Used 3 tools</span>
                 </span>
-                <span className="text-text-tertiary font-mono text-xs">
-                  {provenance.vehicleSource}
+                <span className="text-text-tertiary flex items-center gap-1.5 font-mono text-xs">
+                  <span>{provenance.vehicleSource}</span>
+                  <ChevronDownIcon className="h-4 w-4 transition-transform group-open:rotate-180" />
                 </span>
               </summary>
 
-              <ul className="border-border-primary text-text-secondary space-y-1.5 border-t px-3.5 py-3 text-xs">
+              <ul className="border-border-primary text-text-secondary space-y-2 border-t px-3.5 py-3 text-xs">
                 <li className="flex items-center justify-between gap-2">
                   <span>DVLA VES v1 Lookup</span>
                   <span className="text-text-primary font-mono">{provenance.vehicleSource}</span>
@@ -330,12 +345,22 @@ export function ActiveSplitWorkspace({
               </ul>
             </details>
 
-            {/* Widget 2: Verdict Widget */}
+            {/* Widget 2: Executive Verdict Card (zero duplication with right Spec Strip) */}
             <div className="border-border-primary bg-bg-secondary flex flex-col gap-3 rounded-lg border p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-text-primary text-sm font-bold">Verified vehicle verdict</h2>
+                <div className="flex items-center gap-2">
+                  {verification.ulezCompliant && !verification.clockingDetected ? (
+                    <ShieldCheckIcon className="text-accent-primary h-5 w-5 shrink-0" />
+                  ) : (
+                    <ShieldAlertIcon className="text-status-danger h-5 w-5 shrink-0" />
+                  )}
+                  <h2 className="text-text-primary text-sm font-bold tracking-tight">
+                    Verified vehicle verdict
+                  </h2>
+                </div>
+
                 <span
-                  className={`rounded-full border px-2.5 py-0.5 font-mono text-xs font-semibold ${
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-mono text-xs font-semibold ${
                     mileageStatus === "flagged"
                       ? "border-status-danger/40 bg-bg-tertiary text-status-danger"
                       : mileageStatus === "verified"
@@ -343,47 +368,55 @@ export function ActiveSplitWorkspace({
                         : "border-border-primary bg-bg-tertiary text-text-secondary"
                   }`}
                 >
-                  {mileageLabel}
+                  <GaugeIcon className="h-3.5 w-3.5 shrink-0" />
+                  <span>{mileageLabel}</span>
                 </span>
               </div>
 
-              <p className="text-text-secondary text-sm">{verification.ulezReason}</p>
+              <p className="text-text-secondary text-sm leading-relaxed">
+                {verification.ulezReason}
+              </p>
 
               {verification.clockingFlags.length > 0 ? (
-                <ul className="border-status-danger/40 bg-bg-primary text-status-danger space-y-1 rounded-md border p-2.5 text-xs">
+                <ul className="border-status-danger/40 bg-bg-primary text-status-danger space-y-1 rounded-md border p-3 text-xs">
                   {verification.clockingFlags.map((flag) => (
                     <li key={flag}>{flag}</li>
                   ))}
                 </ul>
               ) : null}
 
-              <div className="border-border-primary grid grid-cols-2 gap-2 border-t pt-3 text-xs">
+              <div className="border-border-primary grid grid-cols-2 gap-3 border-t pt-2.5 text-xs">
                 <div>
-                  <div className="text-text-tertiary">Tax status</div>
-                  <div className="text-text-primary font-semibold">{vehicle.taxStatus}</div>
-                </div>
-                <div>
-                  <div className="text-text-tertiary">MOT status</div>
-                  <div className="text-text-primary font-semibold">{vehicle.motStatus}</div>
-                </div>
-                <div>
-                  <div className="text-text-tertiary">Fuel &amp; Euro</div>
-                  <div className="text-text-primary font-semibold">
-                    {vehicle.fuelType} · {vehicle.euroStatus}
+                  <div className="text-text-tertiary font-mono text-[10px] font-semibold uppercase">
+                    MOT status
+                  </div>
+                  <div
+                    className={`mt-0.5 font-semibold ${
+                      vehicle.motStatus.toLowerCase().includes("not valid") ||
+                      vehicle.motStatus.toLowerCase().includes("expired")
+                        ? "text-status-danger"
+                        : "text-text-primary"
+                    }`}
+                  >
+                    {vehicle.motStatus}
+                    {vehicle.motExpiryDate ? ` · ${vehicle.motExpiryDate}` : ""}
                   </div>
                 </div>
-                <div>
-                  <div className="text-text-tertiary">MOT history</div>
-                  <div className="text-text-primary font-mono font-semibold tabular-nums">
-                    {motHistory.length} recorded tests
+                <div className="text-right">
+                  <div className="text-text-tertiary font-mono text-[10px] font-semibold uppercase">
+                    Recorded MOT tests
+                  </div>
+                  <div className="text-text-primary mt-0.5 font-mono font-semibold tabular-nums">
+                    {motHistory.length}
                   </div>
                 </div>
               </div>
 
               {defects.length > 0 ? (
                 <div className="border-border-primary flex flex-col gap-1.5 border-t pt-3">
-                  <div className="text-text-tertiary mb-0.5 text-xs font-semibold">
-                    Recorded MOT items ({defects.length} total, select to inspect on stage)
+                  <div className="text-text-tertiary mb-0.5 flex items-center gap-1.5 text-xs font-semibold">
+                    <WrenchIcon className="h-3.5 w-3.5 shrink-0" />
+                    <span>Recorded MOT items ({defects.length} total, select to inspect)</span>
                   </div>
                   {visibleDefects.map((defect, index) => {
                     const isSelected = selectedDefectId === defect.id;
@@ -426,17 +459,24 @@ export function ActiveSplitWorkspace({
             </div>
 
             {/* Widget 3: Canonical JEV 20% VAT Quote Verifier */}
-            <div className="border-border-primary bg-bg-secondary flex flex-col gap-2.5 rounded-lg border p-4">
+            <div className="border-border-primary bg-bg-secondary flex flex-col gap-3 rounded-lg border p-4">
               <div className="flex items-center justify-between gap-2">
-                <h2 className="text-text-primary text-sm font-bold">JEV 20% VAT quote verifier</h2>
-                <span className="text-text-tertiary font-mono text-xs">Example rows</span>
+                <div className="flex items-center gap-2">
+                  <ReceiptIcon className="text-accent-primary h-4 w-4 shrink-0" />
+                  <h2 className="text-text-primary text-sm font-bold tracking-tight">
+                    JEV 20% VAT quote verifier
+                  </h2>
+                </div>
+                <span className="border-border-primary bg-bg-primary text-text-tertiary rounded-full border px-2 py-0.5 font-mono text-[11px]">
+                  Example rows
+                </span>
               </div>
 
               <div className="divide-border-primary divide-y">
                 {quoteItems.map((item) => (
                   <div
                     key={item.id}
-                    className="flex items-center justify-between gap-2 py-2 text-xs"
+                    className="flex items-center justify-between gap-3 py-2.5 text-xs"
                   >
                     <div className="min-w-0">
                       <div
@@ -448,7 +488,7 @@ export function ActiveSplitWorkspace({
                       >
                         {item.description}
                       </div>
-                      <div className="text-text-tertiary font-mono tabular-nums">
+                      <div className="text-text-tertiary mt-0.5 font-mono tabular-nums">
                         {formatGbp(item.exVatGbp)} ex VAT
                       </div>
                     </div>
@@ -457,27 +497,30 @@ export function ActiveSplitWorkspace({
                       type="button"
                       onClick={() => toggleQuoteItem(item.id)}
                       aria-pressed={item.included}
-                      className={`min-h-11 shrink-0 cursor-pointer rounded-full border px-3.5 text-xs font-semibold transition-colors ${
+                      className={`inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold transition-colors ${
                         item.included
                           ? "border-accent-primary/40 bg-accent-soft text-accent-primary"
                           : "border-border-primary bg-bg-tertiary text-text-secondary hover:text-text-primary"
                       }`}
                     >
-                      {item.included ? "Keep" : "Removed"}
+                      {item.included ? <CheckIcon className="h-3.5 w-3.5 shrink-0" /> : null}
+                      <span>{item.included ? "Keep" : "Removed"}</span>
                     </button>
                   </div>
                 ))}
               </div>
 
               {quoteReport ? (
-                <div className="border-border-primary flex flex-wrap items-center justify-between gap-2 border-t pt-2.5 font-mono text-xs tabular-nums">
-                  <span className="text-text-secondary">
-                    Payable inc 20% VAT:{" "}
-                    <strong className="text-text-primary">
+                <div className="border-border-primary bg-bg-primary/70 flex flex-wrap items-center justify-between gap-2 rounded-md border px-3 py-2.5 font-mono tabular-nums">
+                  <div className="flex flex-col">
+                    <span className="text-text-tertiary text-[10px] font-semibold uppercase">
+                      Payable inc 20% VAT
+                    </span>
+                    <strong className="text-text-primary text-base font-bold">
                       {formatGbp(quoteReport.totalIncVatGbp)}
                     </strong>
-                  </span>
-                  <span className="text-accent-primary font-semibold">
+                  </div>
+                  <span className="border-accent-primary/40 bg-accent-soft text-accent-primary rounded-full border px-2.5 py-1 text-xs font-semibold">
                     Removed savings: {formatGbp(quoteReport.potentialSavingsIncVatGbp)}
                   </span>
                 </div>
@@ -498,22 +541,34 @@ export function ActiveSplitWorkspace({
               )}
             </div>
 
-            {/* Widget 4: Action Draft Card */}
+            {/* Widget 4: Statutory Buyer Action Draft Card */}
             <div className="border-border-primary bg-bg-secondary flex flex-col gap-3 rounded-lg border p-4">
-              <div>
-                <h2 className="text-text-primary text-sm font-bold">Buyer action draft</h2>
-                <p className="text-text-secondary mt-1 text-xs">
-                  Dealer purchases carry UK statutory rights under the Consumer Rights Act 2015 s.22
-                  (30-day short-term right to reject) and s.23 (6-month repair or replace).
-                </p>
+              <div className="flex items-start gap-2.5">
+                <ScaleIcon className="text-accent-primary mt-0.5 h-4 w-4 shrink-0" />
+                <div>
+                  <h2 className="text-text-primary text-sm font-bold tracking-tight">
+                    Buyer action draft
+                  </h2>
+                  <p className="text-text-secondary mt-1 text-xs leading-relaxed">
+                    Dealer purchases carry UK statutory rights under the Consumer Rights Act 2015
+                    s.22 (30-day short-term right to reject) and s.23 (6-month repair or replace).
+                  </p>
+                </div>
               </div>
 
               <button
                 type="button"
                 onClick={handleCopySummary}
-                className="bg-cta-bg text-cta-ink hover:bg-cta-hover min-h-11 w-full cursor-pointer rounded-full px-4 text-sm font-semibold transition-colors"
+                className="bg-cta-bg text-cta-ink hover:bg-cta-hover inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-full px-4 text-sm font-semibold transition-colors"
               >
-                {copiedSummary ? "Copied verified summary" : "Copy verified audit summary"}
+                {copiedSummary ? (
+                  <CheckIcon className="h-4 w-4 shrink-0" />
+                ) : (
+                  <CopyIcon className="h-4 w-4 shrink-0" />
+                )}
+                <span>
+                  {copiedSummary ? "Copied verified summary" : "Copy verified audit summary"}
+                </span>
               </button>
             </div>
 
@@ -523,9 +578,10 @@ export function ActiveSplitWorkspace({
                 <div className="bg-bg-secondary border-border-primary self-end rounded-2xl border px-4 py-2 text-xs">
                   {turn.question}
                 </div>
-                <div className="border-border-primary bg-bg-secondary flex flex-col gap-2 rounded-lg border p-3.5 text-xs">
-                  <div className="text-text-primary font-semibold">
-                    Grounded UK knowledge base answer
+                <div className="border-border-primary bg-bg-secondary flex flex-col gap-2.5 rounded-lg border p-3.5 text-xs">
+                  <div className="text-text-primary flex items-center gap-1.5 font-semibold">
+                    <SparklesIcon className="text-accent-primary h-3.5 w-3.5 shrink-0" />
+                    <span>Grounded UK knowledge base answer</span>
                   </div>
                   {turn.error ? (
                     <p role="alert" className="text-status-danger">
@@ -540,7 +596,7 @@ export function ActiveSplitWorkspace({
                       {turn.hits.map((hit, idx) => (
                         <li
                           key={`${hit.sectionRef}-${idx}`}
-                          className="border-border-primary bg-bg-primary rounded-md border p-2.5"
+                          className="border-border-primary bg-bg-primary rounded-md border p-3"
                         >
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <span className="text-accent-primary font-mono text-[11px] font-semibold">
