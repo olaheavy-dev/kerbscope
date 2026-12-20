@@ -72,18 +72,19 @@ export interface QuoteMathReport {
 }
 
 export interface KnowledgeSearchHit {
-  chunkId: string;
-  documentId: string;
+  sectionRef: string;
+  collection: string;
   title: string;
+  content: string;
+  score: number;
+  lexicalRank: number | null;
+  semanticRank: number | null;
   citation: string;
-  sourceUrl: string;
-  licence: string;
-  excerpt: string;
-  rrfScore: number;
 }
 
 export interface KnowledgeSearchResponse {
   query: string;
+  totalChunksIndexed: number;
   hits: KnowledgeSearchHit[];
 }
 

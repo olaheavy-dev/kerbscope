@@ -537,15 +537,15 @@ export function ActiveSplitWorkspace({
                     </p>
                   ) : (
                     <ul className="space-y-2">
-                      {turn.hits.map((hit) => (
+                      {turn.hits.map((hit, idx) => (
                         <li
-                          key={hit.chunkId}
+                          key={`${hit.sectionRef}-${idx}`}
                           className="border-border-primary bg-bg-primary rounded-md border p-2.5"
                         >
                           <div className="text-accent-primary font-mono text-[11px] font-semibold">
                             {hit.citation}
                           </div>
-                          <p className="text-text-secondary mt-1 leading-relaxed">{hit.excerpt}</p>
+                          <p className="text-text-secondary mt-1 leading-relaxed">{hit.content}</p>
                         </li>
                       ))}
                     </ul>

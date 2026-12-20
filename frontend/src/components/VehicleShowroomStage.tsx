@@ -357,6 +357,19 @@ export function VehicleShowroomStage({
               <OdometerSparkline audit={audit} />
             </div>
           </div>
+
+          <p className="text-text-tertiary border-border-primary mt-3 border-t pt-2 text-xs">
+            Contains public sector information from DVLA and DVSA licensed under the{" "}
+            <a
+              href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-text-link inline-flex min-h-11 items-center underline underline-offset-2"
+            >
+              Open Government Licence v3.0
+            </a>
+            .
+          </p>
         </div>
       ) : (
         <div className="border-border-primary bg-bg-secondary flex items-center justify-between border-t px-4 py-2">

@@ -112,17 +112,17 @@ function mockApiFetch(auditPayload: VehicleAuditResponse = SAMPLE_AUDIT) {
       return new Response(
         JSON.stringify({
           query: "brake disc",
+          totalChunksIndexed: 24,
           hits: [
             {
-              chunkId: "mot-1",
-              documentId: "dvsa-mot-manual",
+              sectionRef: "dvsa-mot-manual#1.1.14",
+              collection: "mot-inspection",
               title: "DVSA MOT Inspection Manual",
+              content: "Brake discs significantly and obviously worn are a major defect.",
+              score: 0.9,
+              lexicalRank: 1,
+              semanticRank: 1,
               citation: "DVSA MOT Inspection Manual s.1.1.14",
-              sourceUrl:
-                "https://www.gov.uk/guidance/mot-inspection-manual-for-private-passenger-and-light-commercial-vehicles",
-              licence: "OGL-3.0",
-              excerpt: "Brake discs significantly and obviously worn are a major defect.",
-              rrfScore: 0.9,
             },
           ],
         }),
@@ -192,11 +192,20 @@ describe("Home (Page 1 v5.1 Idle & Active 40/60 Split Workspace)", () => {
       "Item 7 dangerous defect",
     );
 
-    // Clicking "Ask Kerbside" queries /api/v1/knowledge/search and renders a grounded answer.
+    // Clicking "Ask Kerbside" queries /api/v1/knowledge/search and renders grounded citation + content.
     fireEvent.click(screen.getByRole("button", { name: "Ask Kerbside" }));
     await waitFor(() => {
       expect(screen.getByText("DVSA MOT Inspection Manual s.1.1.14")).toBeInTheDocument();
+      expect(
+        screen.getByText("Brake discs significantly and obviously worn are a major defect."),
+      ).toBeInTheDocument();
     });
+
+    // OGL v3.0 attribution link is rendered alongside live DVLA/DVSA records.
+    expect(screen.getByRole("link", { name: "Open Government Licence v3.0" })).toHaveAttribute(
+      "href",
+      "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/",
+    );
 
     // Going back to home preserves the checked registration in Recent checks.
     fireEvent.click(screen.getByRole("button", { name: "Back to home" }));
