@@ -4,11 +4,11 @@ public sealed record DvlaVehicleRecord(
     string RegistrationNumber,
     string Make,
     string Model,
-    int YearOfManufacture,
+    int? YearOfManufacture,
     string Colour,
     string FuelType,
-    int EngineCapacityCc,
-    int Co2Emissions,
+    int? EngineCapacityCc,
+    int? Co2Emissions,
     string EuroStatus,
     string TaxStatus,
     string MotStatus,
@@ -16,7 +16,7 @@ public sealed record DvlaVehicleRecord(
     DateOnly? TaxDueDate = null,
     DateOnly? MotExpiryDate = null,
     DateOnly? DateOfLastV5CIssued = null,
-    bool MarkedForExport = false,
+    bool? MarkedForExport = null,
     string? MonthOfFirstRegistration = null);
 
 public sealed record MotDefect(

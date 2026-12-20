@@ -32,11 +32,11 @@ public sealed record DvlaVesResponseDto(
         RegistrationNumber: RegistrationNumber,
         Make: string.IsNullOrWhiteSpace(Make) ? "UNKNOWN" : Make.Trim(),
         Model: "Unknown",
-        YearOfManufacture: YearOfManufacture ?? 0,
+        YearOfManufacture: YearOfManufacture,
         Colour: string.IsNullOrWhiteSpace(Colour) ? "UNKNOWN" : Colour.Trim(),
         FuelType: string.IsNullOrWhiteSpace(FuelType) ? "UNKNOWN" : FuelType.Trim(),
-        EngineCapacityCc: EngineCapacity ?? 0,
-        Co2Emissions: Co2Emissions ?? 0,
+        EngineCapacityCc: EngineCapacity,
+        Co2Emissions: Co2Emissions,
         EuroStatus: string.IsNullOrWhiteSpace(EuroStatus) ? "Unknown" : EuroStatus.Trim(),
         TaxStatus: string.IsNullOrWhiteSpace(TaxStatus) ? "Unknown" : TaxStatus.Trim(),
         MotStatus: string.IsNullOrWhiteSpace(MotStatus) ? "Unknown" : MotStatus.Trim(),
@@ -44,7 +44,7 @@ public sealed record DvlaVesResponseDto(
         TaxDueDate: ParseOptionalDate(TaxDueDate),
         MotExpiryDate: ParseOptionalDate(MotExpiryDate),
         DateOfLastV5CIssued: ParseOptionalDate(DateOfLastV5CIssued),
-        MarkedForExport: MarkedForExport ?? false,
+        MarkedForExport: MarkedForExport,
         MonthOfFirstRegistration: MonthOfFirstRegistration);
 
     private static DateOnly? ParseOptionalDate(string? raw) =>

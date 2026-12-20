@@ -49,6 +49,30 @@ public sealed class GovUkClientsTests
     }
 
     [Fact]
+    public void DvlaVesResponseDto_PreservesNullForOmittedNumericAndExportFields()
+    {
+        const string json = """
+            {
+              "registrationNumber": "AA19AAA",
+              "make": "FORD",
+              "fuelType": "PETROL"
+            }
+            """;
+
+        var dto = JsonSerializer.Deserialize<DvlaVesResponseDto>(json);
+        Assert.NotNull(dto);
+
+        var domain = dto.ToDomain();
+        Assert.Null(domain.Co2Emissions);
+        Assert.Null(domain.EngineCapacityCc);
+        Assert.Null(domain.YearOfManufacture);
+        Assert.Null(domain.MarkedForExport);
+
+        var explicitZero = (dto with { Co2Emissions = 0 }).ToDomain();
+        Assert.Equal(0, explicitZero.Co2Emissions);
+    }
+
+    [Fact]
     public void DvsaMotVehicleDto_ConvertsKmToMilesAndSkipsUnreadableOdometerWithoutFalseClocking()
     {
         const string json = """
