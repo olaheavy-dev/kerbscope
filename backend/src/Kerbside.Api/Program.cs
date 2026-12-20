@@ -66,7 +66,9 @@ if (dvsaOptions.IsConfigured)
     builder.Services.AddHttpClient<LiveDvsaMotClient>(client =>
     {
         client.BaseAddress = new Uri(dvsaOptions.BaseUrl);
-    });
+    })
+    // Remove default HttpClientFactory loggers so DVSA v6 registration path segments are never written to HTTP logs or OpenTelemetry log scopes.
+    .RemoveAllLoggers();
     builder.Services.AddTransient<IDvsaMotClient>(sp =>
         new CachingDvsaMotClient(
             sp.GetRequiredService<LiveDvsaMotClient>(),
