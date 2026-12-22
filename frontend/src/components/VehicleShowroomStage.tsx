@@ -15,7 +15,11 @@ import {
   WrenchIcon,
 } from "@/components/Icons";
 import type { MotDefect, VehicleAuditResponse } from "@/lib/vehicles/auditClient";
-import { resolveVehicleArchetype, VEHICLE_ARCHETYPE_IMAGES } from "@/lib/vehicles/vehicleAssets";
+import {
+  LEGACY_CUTOUT_IMAGE_CLASS,
+  resolveVehicleVisual,
+  STUDIO_RENDER_IMAGE_CLASS,
+} from "@/lib/vehicles/vehicleAssets";
 
 export interface FlattenedDefect extends MotDefect {
   id: string;
@@ -180,8 +184,7 @@ export function VehicleShowroomStage({
   const selectedDefect = defects.find((d) => d.id === selectedDefectId) ?? defects[0] ?? null;
 
   const { vehicle, verification, provenance } = audit;
-  const archetype = resolveVehicleArchetype(vehicle.bodyArchetype);
-  const archetypeImage = VEHICLE_ARCHETYPE_IMAGES[archetype];
+  const visual = resolveVehicleVisual(vehicle.make, vehicle.model, vehicle.bodyArchetype);
   const hasClassifiedArchetype =
     vehicle.bodyArchetype.trim().length > 0 &&
     vehicle.bodyArchetype.trim().toLowerCase() !== "unknown";
@@ -222,7 +225,11 @@ export function VehicleShowroomStage({
             </div>
             <div className="text-text-tertiary font-mono text-[11px]">
               DVLA: {provenance.vehicleSource} · DVSA: {provenance.motSource}
-              {hasClassifiedArchetype ? ` · ${archetype}` : ""}
+              {visual.isExactModel
+                ? ` · ${visual.label}`
+                : hasClassifiedArchetype
+                  ? ` · ${visual.archetype}`
+                  : ""}
             </div>
           </div>
         </div>
@@ -251,17 +258,18 @@ export function VehicleShowroomStage({
         />
         <div className="relative w-full max-w-[540px]">
           <Image
-            src={archetypeImage}
-            alt={`3D ${archetype} showroom model for ${vehicleTitle}`}
+            src={visual.image}
+            alt={`3D ${visual.label} showroom model for ${vehicleTitle}`}
             width={540}
-            height={archetype === "Hatchback" ? 283 : 304}
+            height={visual.isLegacyTransparentCutout ? 283 : 304}
             priority
             data-testid="page1-vehicle-cutout"
-            data-archetype={archetype}
+            data-archetype={visual.archetype}
+            data-model-key={visual.modelKey ?? "generic"}
             className={
-              archetype === "Hatchback"
-                ? "h-auto w-full object-contain drop-shadow-2xl"
-                : "h-auto w-full rounded-xl object-contain drop-shadow-2xl"
+              visual.isLegacyTransparentCutout
+                ? LEGACY_CUTOUT_IMAGE_CLASS
+                : STUDIO_RENDER_IMAGE_CLASS
             }
           />
 
