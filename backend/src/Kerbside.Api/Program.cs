@@ -87,8 +87,7 @@ else
 builder.Services.AddSingleton<IRagKnowledgeStore>(_ =>
     new SeedCorpusKnowledgeStore(Path.Combine(AppContext.BaseDirectory, "data", "rag-seed")));
 
-var mcpOptions = new McpOptions();
-builder.Configuration.GetSection(McpOptions.SectionName).Bind(mcpOptions);
+var mcpOptions = McpOptions.BindFrom(builder.Configuration);
 mcpOptions.Validate();
 builder.Services.AddSingleton(mcpOptions);
 builder.Services.AddScoped<UkVehicleDataMcpTools>();
@@ -99,8 +98,7 @@ if (mcpOptions.Enabled)
 {
     builder.Services.AddMcpServer()
         .WithHttpTransport()
-        .WithTools<UkVehicleDataMcpTools>()
-        .WithTools<CarVerifierMcpTools>()
+        .WithTools(McpServerToolRegistry.BuildAllowedTools(mcpOptions))
         .WithResources<KerbsideMcpResources>();
 }
 

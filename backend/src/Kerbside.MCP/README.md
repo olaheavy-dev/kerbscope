@@ -8,7 +8,7 @@ Model Context Protocol (MCP) tool servers and capability resources for Kerbside,
 | :--- | :--- | :--- |
 | `UkVehicleDataMcpTools` | `dvla_ves_lookup` | Live/cached DVLA VES v1 lookup (or mock when unconfigured) with OGL v3.0 attribution |
 | `UkVehicleDataMcpTools` | `dvsa_mot_history` | Live/cached DVSA MOT History v6 lookup with OAuth 2.0 token caching |
-| `UkVehicleDataMcpTools` | `lookup_obd_code` | Seeded SAE J2012 OBD-II diagnostic trouble code lookup with UK MOT impact |
+| `UkVehicleDataMcpTools` | `lookup_obd_code` | Seeded SAE J2012 / ISO 15031-6 OBD-II code lookup with grounded DVSA MOT manual evidence where available |
 | `UkVehicleDataMcpTools` | `search_uk_knowledge` | Grounded hybrid RRF search across Kerbside's 8 OGL 3.0 UK primary-source docs |
 | `CarVerifierMcpTools` | `verify_mileage_and_ulez` | Deterministic JEV odometer clocking detection (`ClockingFlagged`, `Verified`, `InsufficientHistory`) and ULEZ check |
 | `CarVerifierMcpTools` | `verify_quote_math` | Deterministic JEV 20% UK VAT subtotal, VAT, total, and unmatched savings calculation |

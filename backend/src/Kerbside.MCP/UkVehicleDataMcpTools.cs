@@ -98,23 +98,44 @@ public sealed class UkVehicleDataMcpTools(
         Idempotent = true,
         OpenWorld = false,
         UseStructuredContent = true)]
-    [Description("Look up a standard SAE J2012 OBD-II diagnostic trouble code (for example P0420, P0300, P2002) in Kerbside's seeded UK inspection catalog.")]
-    public Task<ObdLookupToolResult> LookupObdCodeAsync(
-        [Description("Standard 5-character OBD-II code, for example P0420 or C0035.")] string code)
+    [Description("Look up a standard SAE J2012 / ISO 15031-6 OBD-II diagnostic trouble code (for example P0420, P0300, P2002) with grounded DVSA MOT manual evidence where available.")]
+    public async Task<ObdLookupToolResult> LookupObdCodeAsync(
+        [Description("Standard 5-character OBD-II code, for example P0420 or P2002.")] string code,
+        CancellationToken cancellationToken = default)
     {
         var normalised = ObdCodeCatalog.NormaliseCode(code ?? string.Empty);
         if (string.IsNullOrWhiteSpace(normalised))
         {
-            return Task.FromResult(new ObdLookupToolResult(false, null, "An OBD-II diagnostic code is required."));
+            return new ObdLookupToolResult(false, null, null, "An OBD-II diagnostic code is required.");
         }
 
         var entry = ObdCodeCatalog.Lookup(normalised);
         if (entry is null)
         {
-            return Task.FromResult(new ObdLookupToolResult(false, null, $"OBD-II code '{normalised}' was not found in the seeded catalog."));
+            return new ObdLookupToolResult(false, null, null, $"OBD-II code '{normalised}' was not found in the seeded catalog.");
         }
 
-        return Task.FromResult(new ObdLookupToolResult(true, entry, null));
+        ObdMotEvidenceDto? motEvidence = null;
+        if (!string.IsNullOrWhiteSpace(entry.MotManualSectionRef))
+        {
+            var motHits = await knowledgeStore.SearchAsync(
+                new RagSearchRequest(entry.MotManualSectionRef, RagCollection.MotManual, TopK: 5),
+                cancellationToken);
+
+            var exactHit = motHits.FirstOrDefault(h =>
+                string.Equals(h.Chunk.SectionRef, entry.MotManualSectionRef, StringComparison.OrdinalIgnoreCase));
+
+            if (exactHit is not null)
+            {
+                motEvidence = new ObdMotEvidenceDto(
+                    exactHit.Chunk.SectionRef,
+                    exactHit.Chunk.Title,
+                    exactHit.Chunk.Content,
+                    exactHit.Citation);
+            }
+        }
+
+        return new ObdLookupToolResult(true, entry, motEvidence, null);
     }
 
     [McpServerTool(

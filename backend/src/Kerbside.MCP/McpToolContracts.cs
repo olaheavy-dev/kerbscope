@@ -23,9 +23,16 @@ public sealed record DvsaMotHistoryToolResult(
     string Licence,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Error);
 
+public sealed record ObdMotEvidenceDto(
+    string SectionRef,
+    string Title,
+    string Content,
+    RagCitation Citation);
+
 public sealed record ObdLookupToolResult(
     bool Found,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] ObdCodeEntry? Entry,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] ObdMotEvidenceDto? MotEvidence,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Error);
 
 public sealed record KnowledgeHitDto(

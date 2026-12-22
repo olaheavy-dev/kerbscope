@@ -1,3 +1,5 @@
+using Microsoft.Extensions.Configuration;
+
 namespace Kerbside.MCP;
 
 /// <summary>
@@ -18,10 +20,46 @@ public sealed class McpOptions
         "verify_cra_eligibility"
     ];
 
-    public bool Enabled { get; init; } = true;
-    public string ServerUrl { get; init; } = "http://127.0.0.1:8000/mcp";
-    public int ConnectionTimeoutSeconds { get; init; } = 15;
-    public string[] AllowedTools { get; init; } = DefaultAllowedTools;
+    public bool Enabled { get; set; } = true;
+    public string ServerUrl { get; set; } = "http://127.0.0.1:8000/mcp";
+    public int ConnectionTimeoutSeconds { get; set; } = 15;
+    public string[] AllowedTools { get; set; } = DefaultAllowedTools;
+
+    /// <summary>
+    /// Reads <see cref="McpOptions"/> from configuration so an explicit <c>Mcp:AllowedTools</c>
+    /// subset replaces <see cref="DefaultAllowedTools"/> instead of appending to it.
+    /// </summary>
+    public static McpOptions BindFrom(IConfiguration configuration)
+    {
+        ArgumentNullException.ThrowIfNull(configuration);
+        var section = configuration.GetSection(SectionName);
+        var options = new McpOptions();
+
+        if (bool.TryParse(section[nameof(Enabled)], out var enabled))
+        {
+            options.Enabled = enabled;
+        }
+
+        if (!string.IsNullOrWhiteSpace(section[nameof(ServerUrl)]))
+        {
+            options.ServerUrl = section[nameof(ServerUrl)]!;
+        }
+
+        if (int.TryParse(section[nameof(ConnectionTimeoutSeconds)], out var timeout))
+        {
+            options.ConnectionTimeoutSeconds = timeout;
+        }
+
+        var allowedSection = section.GetSection(nameof(AllowedTools));
+        if (allowedSection.Exists())
+        {
+            options.AllowedTools = allowedSection.GetChildren()
+                .Select(c => c.Value ?? string.Empty)
+                .ToArray();
+        }
+
+        return options;
+    }
 
     public void Validate()
     {

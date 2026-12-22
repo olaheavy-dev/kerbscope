@@ -71,20 +71,33 @@ public sealed class McpToolsTests
     }
 
     [Fact]
-    public async Task LookupObdCode_NormalisesKnownCodeAndRefusesUnknownCode()
+    public async Task LookupObdCode_ReturnsStandardSourceAndGroundedMotEvidenceOnlyWhenBackedByCorpus()
     {
         var (dataTools, _) = CreateMockTools();
 
-        var known = await dataTools.LookupObdCodeAsync(" p0420 ");
-        Assert.True(known.Found);
-        Assert.NotNull(known.Entry);
-        Assert.Equal("P0420", known.Entry.Code);
-        Assert.Contains("Catalyst", known.Entry.Description);
-        Assert.Null(known.Error);
+        var p0420 = await dataTools.LookupObdCodeAsync(" p0420 ");
+        Assert.True(p0420.Found);
+        Assert.NotNull(p0420.Entry);
+        Assert.Equal("P0420", p0420.Entry.Code);
+        Assert.Contains("Catalyst", p0420.Entry.Description);
+        Assert.Equal(ObdCodeCatalog.StandardAttribution, p0420.Entry.StandardSource);
+        Assert.Null(p0420.MotEvidence);
+        Assert.Null(p0420.Error);
+
+        var p2002 = await dataTools.LookupObdCodeAsync("P2002");
+        Assert.True(p2002.Found);
+        Assert.NotNull(p2002.Entry);
+        Assert.Equal("MOT 8.2.2", p2002.Entry.MotManualSectionRef);
+        Assert.NotNull(p2002.MotEvidence);
+        Assert.Equal("MOT 8.2.2", p2002.MotEvidence.SectionRef);
+        Assert.Equal("OGL-3.0", p2002.MotEvidence.Citation.Licence);
+        Assert.Contains("gov.uk", p2002.MotEvidence.Citation.CanonicalUrl);
+        Assert.Null(p2002.Error);
 
         var unknown = await dataTools.LookupObdCodeAsync("P9999");
         Assert.False(unknown.Found);
         Assert.Null(unknown.Entry);
+        Assert.Null(unknown.MotEvidence);
         Assert.Contains("P9999", unknown.Error);
     }
 
