@@ -38,7 +38,7 @@ public static class VehicleArchetypeClassifier
         "ateca", "arona", "tarraco", "formentor",
         "karoq", "kodiaq", "kamiq", "enyaq",
         "2008", "3008", "5008", "mokka", "grandland", "crossland",
-        "duster", "captur", "kadjar", "austral", "arkana", "countryman",
+        "duster", "captur", "kadjar", "austral", "arkana", "countryman", "paceman",
         "cr-v", "hr-v", "zr-v", "cx-3", "cx-30", "cx-5", "cx-60",
         "outlander", "eclipse cross", "model y", "macan", "cayenne",
         "f-pace", "e-pace", "i-pace", "stelvio", "tonale", "zs", "hs", "atto 3"
@@ -55,7 +55,7 @@ public static class VehicleArchetypeClassifier
 
     private static readonly string[] EstateModels =
     [
-        "v40", "v60", "v90", "outback", "levorg"
+        "v40", "v60", "v90", "outback", "levorg", "clubman"
     ];
 
     private static readonly string[] CoupeModels =
@@ -82,9 +82,14 @@ public static class VehicleArchetypeClassifier
         "yaris", "corolla", "aygo", "auris", "prius",
         "jazz", "civic", "i10", "i20", "i30", "picanto", "rio", "ceed",
         "fabia", "scala", "citigo", "ibiza", "leon", "mii", "born",
-        "mini", "cooper", "500", "panda", "punto", "tipo",
+        "500", "panda", "punto", "tipo",
         "leaf", "micra", "note", "pulsar", "swift", "baleno", "ignis", "celerio",
         "mazda2", "mazda3", "mg3", "mg4", "dolphin", "ora"
+    ];
+
+    private static readonly string[] FallbackHatchbackTokens =
+    [
+        "mini", "cooper"
     ];
 
     private static readonly (string Archetype, string[] Models)[] ModelCatalog =
@@ -152,8 +157,16 @@ public static class VehicleArchetypeClassifier
             return modelMatch;
         }
 
-        // 3. Fall back to combined make + model for make-qualified entries (e.g. "ALPINE A110").
-        return FindBestModelArchetype(combined) ?? "unknown";
+        // 3. Fall back to combined make + model for make-qualified entries (e.g. "ALPINE A110"),
+        //    and finally generic family tokens like "MINI" / "COOPER" once specific models
+        //    such as Countryman or Clubman have been checked.
+        var combinedMatch = FindBestModelArchetype(combined);
+        if (combinedMatch is not null)
+        {
+            return combinedMatch;
+        }
+
+        return ContainsAnyWord(combined, FallbackHatchbackTokens) ? "hatchback" : "unknown";
     }
 
     private static string? FindBestModelArchetype(string text)
