@@ -15,9 +15,11 @@ import {
 import { flattenAuditDefects, type FlattenedDefect } from "@/components/VehicleShowroomStage";
 import type { VehicleAuditResponse } from "@/lib/vehicles/auditClient";
 import {
-  resolveVehicleArchetype,
+  resolveVehicleVisual,
   VEHICLE_ARCHETYPE_IMAGES,
   VEHICLE_ARCHETYPES,
+  VEHICLE_CUTOUT_IMAGE_CLASS,
+  type ResolvedVehicleVisual,
   type VehicleArchetype,
 } from "@/lib/vehicles/vehicleAssets";
 
@@ -98,11 +100,13 @@ function formatFuelTitle(fuelType: string): string {
 
 function StageVisualCanvas({
   archetype,
+  detectedVisual,
   cameraAngle,
   vehicleTitle,
   clockingDetected,
 }: {
   archetype: VehicleArchetype;
+  detectedVisual: ResolvedVehicleVisual;
   cameraAngle: CameraAngleId;
   vehicleTitle: string;
   clockingDetected: boolean;
@@ -353,22 +357,22 @@ function StageVisualCanvas({
     );
   }
 
-  const cutoutImage = VEHICLE_ARCHETYPE_IMAGES[archetype];
+  const useExactModel = detectedVisual.isExactModel && archetype === detectedVisual.archetype;
+  const cutoutImage = useExactModel ? detectedVisual.image : VEHICLE_ARCHETYPE_IMAGES[archetype];
+  const isLegacyTransparent = !useExactModel && archetype === "Hatchback";
+  const visualLabel = useExactModel ? detectedVisual.label : archetype;
   return (
     <Image
       src={cutoutImage}
-      alt={`3D ${archetype} showroom model for ${vehicleTitle} (3/4 Hero view)`}
+      alt={`3D ${visualLabel} showroom model for ${vehicleTitle} (3/4 Hero view)`}
       width={600}
-      height={archetype === "Hatchback" ? 314 : 338}
+      height={isLegacyTransparent ? 314 : 338}
       priority
       data-testid="stage-visual-hero-cutout"
       data-archetype={archetype}
+      data-model-key={useExactModel ? (detectedVisual.modelKey ?? "generic") : "generic"}
       data-view="hero"
-      className={
-        archetype === "Hatchback"
-          ? "h-auto w-full object-contain drop-shadow-2xl"
-          : "h-auto w-full rounded-xl object-contain drop-shadow-2xl"
-      }
+      className={VEHICLE_CUTOUT_IMAGE_CLASS}
     />
   );
 }
@@ -385,9 +389,8 @@ export function CaseFileShowroomStage({
   onSelectDefect,
 }: CaseFileShowroomStageProps) {
   const { vehicle, verification, provenance } = audit;
-  const [archetype, setArchetype] = useState<VehicleArchetype>(() =>
-    resolveVehicleArchetype(vehicle.bodyArchetype),
-  );
+  const detectedVisual = resolveVehicleVisual(vehicle.make, vehicle.model, vehicle.bodyArchetype);
+  const [archetype, setArchetype] = useState<VehicleArchetype>(detectedVisual.archetype);
   const [cameraAngle, setCameraAngle] = useState<CameraAngleId>("hero");
 
   const defects: FlattenedDefect[] = flattenAuditDefects(audit);
@@ -481,6 +484,7 @@ export function CaseFileShowroomStage({
         <div className="relative w-full max-w-[600px]">
           <StageVisualCanvas
             archetype={archetype}
+            detectedVisual={detectedVisual}
             cameraAngle={cameraAngle}
             vehicleTitle={vehicleTitle}
             clockingDetected={verification.clockingDetected}
