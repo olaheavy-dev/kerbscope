@@ -1,0 +1,205 @@
+using System.Text.Json;
+using Kerbside.Core.Models;
+using Kerbside.Infrastructure.GovUk;
+using Kerbside.Infrastructure.Providers;
+using Kerbside.Infrastructure.Rag;
+using Kerbside.MCP;
+
+namespace Kerbside.UnitTests;
+
+public sealed class McpToolsTests
+{
+    private static (UkVehicleDataMcpTools DataTools, CarVerifierMcpTools VerifierTools) CreateMockTools()
+    {
+        var mockProvider = new MockVehicleDataProvider();
+        var dvlaOpts = new DvlaVesOptions();
+        var dvsaOpts = new DvsaMotOptions();
+        var knowledgeStore = new SeedCorpusKnowledgeStore(Path.Combine(AppContext.BaseDirectory, "data", "rag-seed"));
+
+        var dataTools = new UkVehicleDataMcpTools(mockProvider, mockProvider, dvlaOpts, dvsaOpts, knowledgeStore);
+        var verifierTools = new CarVerifierMcpTools(mockProvider, mockProvider, dvlaOpts, dvsaOpts);
+        return (dataTools, verifierTools);
+    }
+
+    [Fact]
+    public async Task DvlaVesLookup_ReturnsVehicleWithOglLicenceAndSerializesNullError()
+    {
+        var (dataTools, _) = CreateMockTools();
+
+        var result = await dataTools.DvlaVesLookupAsync("yp17 krb");
+        Assert.True(result.Found);
+        Assert.NotNull(result.Vehicle);
+        Assert.Equal("FORD", result.Vehicle.Make);
+        Assert.Equal("mock", result.Source);
+        Assert.Contains("Open Government Licence v3.0", result.Licence);
+        Assert.Null(result.Error);
+
+        // Course MCP tip: structured results must explicitly include "Error": null when serialized.
+        var json = JsonSerializer.Serialize(result);
+        Assert.Contains("\"Error\":null", json);
+
+        var missing = await dataTools.DvlaVesLookupAsync("ZZ99 ZZZ");
+        Assert.False(missing.Found);
+        Assert.Null(missing.Vehicle);
+        Assert.NotNull(missing.Error);
+    }
+
+    [Fact]
+    public async Task DvsaMotHistory_ReturnsTestsInMockModeAndFailsExplicitlyWhenUnconfigured()
+    {
+        var (dataTools, _) = CreateMockTools();
+        var ok = await dataTools.DvsaMotHistoryAsync("YP17 KRB");
+        Assert.True(ok.Found);
+        Assert.True(ok.TestCount >= 2);
+        Assert.Equal("mock", ok.Source);
+        Assert.Null(ok.Error);
+
+        var partialDvlaOpts = new DvlaVesOptions { ProductionApiKey = "live-key" };
+        var emptyDvsaOpts = new DvsaMotOptions();
+        var knowledgeStore = new SeedCorpusKnowledgeStore(Path.Combine(AppContext.BaseDirectory, "data", "rag-seed"));
+        var unconfiguredTools = new UkVehicleDataMcpTools(
+            new UnconfiguredDvlaVesClient(),
+            new UnconfiguredDvsaMotClient(),
+            partialDvlaOpts,
+            emptyDvsaOpts,
+            knowledgeStore);
+
+        var unconfigured = await unconfiguredTools.DvsaMotHistoryAsync("YP17 KRB");
+        Assert.False(unconfigured.Found);
+        Assert.Equal("unconfigured", unconfigured.Source);
+        Assert.Contains("not configured", unconfigured.Error);
+    }
+
+    [Fact]
+    public async Task LookupObdCode_ReturnsStandardSourceAndGroundedMotEvidenceOnlyWhenBackedByCorpus()
+    {
+        var (dataTools, _) = CreateMockTools();
+
+        var p0420 = await dataTools.LookupObdCodeAsync(" p0420 ");
+        Assert.True(p0420.Found);
+        Assert.NotNull(p0420.Entry);
+        Assert.Equal("P0420", p0420.Entry.Code);
+        Assert.Contains("Catalyst", p0420.Entry.Description);
+        Assert.Equal(ObdCodeCatalog.StandardAttribution, p0420.Entry.StandardSource);
+        Assert.Null(p0420.MotEvidence);
+        Assert.Null(p0420.Error);
+
+        var p2002 = await dataTools.LookupObdCodeAsync("P2002");
+        Assert.True(p2002.Found);
+        Assert.NotNull(p2002.Entry);
+        Assert.Equal("MOT 8.2.2", p2002.Entry.MotManualSectionRef);
+        Assert.NotNull(p2002.MotEvidence);
+        Assert.Equal("MOT 8.2.2", p2002.MotEvidence.SectionRef);
+        Assert.Equal("OGL-3.0", p2002.MotEvidence.Citation.Licence);
+        Assert.Contains("gov.uk", p2002.MotEvidence.Citation.CanonicalUrl);
+        Assert.Null(p2002.Error);
+
+        var unknown = await dataTools.LookupObdCodeAsync("P9999");
+        Assert.False(unknown.Found);
+        Assert.Null(unknown.Entry);
+        Assert.Null(unknown.MotEvidence);
+        Assert.Contains("P9999", unknown.Error);
+    }
+
+    [Fact]
+    public async Task SearchUkKnowledge_ReturnsGroundedOglCitations()
+    {
+        var (dataTools, _) = CreateMockTools();
+
+        var result = await dataTools.SearchUkKnowledgeAsync("short term right to reject 30 days", topK: 3);
+        Assert.Null(result.Error);
+        Assert.NotEmpty(result.Hits);
+        Assert.All(result.Hits, hit => Assert.False(string.IsNullOrWhiteSpace(hit.Citation.Title)));
+    }
+
+    [Fact]
+    public async Task VerifyMileageAndUlez_CatchesClockingAndVerifiesCleanHistory()
+    {
+        var (_, verifierTools) = CreateMockTools();
+
+        var clocked = await verifierTools.VerifyMileageAndUlezAsync("MK15 CLK");
+        Assert.True(clocked.Found);
+        Assert.Equal("ClockingFlagged", clocked.MileageVerificationStatus);
+        Assert.NotNull(clocked.Report);
+        Assert.True(clocked.Report.ClockingDetected);
+        Assert.False(clocked.Report.UlezCompliant);
+
+        var clean = await verifierTools.VerifyMileageAndUlezAsync("YP17 KRB");
+        Assert.True(clean.Found);
+        Assert.Equal("Verified", clean.MileageVerificationStatus);
+        Assert.NotNull(clean.Report);
+        Assert.False(clean.Report.ClockingDetected);
+        Assert.True(clean.Report.UlezCompliant);
+    }
+
+    [Fact]
+    public async Task VerifyQuoteMath_CalculatesTwentyPercentVatAndRejectsNegativeAmounts()
+    {
+        var (_, verifierTools) = CreateMockTools();
+
+        var items = new List<QuoteLineItem>
+        {
+            new("Front brake discs and pads", 220m, true),
+            new("Unmatched coolant flush", 145m, false)
+        };
+
+        var result = await verifierTools.VerifyQuoteMathAsync(items);
+        Assert.Null(result.Error);
+        Assert.NotNull(result.Report);
+        Assert.Equal(365m, result.Report.SubtotalExVatGbp);
+        Assert.Equal(73m, result.Report.VatAmountGbp);
+        Assert.Equal(438m, result.Report.TotalIncVatGbp);
+        Assert.Equal(174m, result.Report.PotentialSavingsIncVatGbp);
+
+        var invalid = await verifierTools.VerifyQuoteMathAsync([new("Bad item", -10m, true)]);
+        Assert.Null(invalid.Report);
+        Assert.NotNull(invalid.Error);
+    }
+
+    [Fact]
+    public async Task VerifyCraEligibility_AppliesThirtyDayRuleAndPrivateSaleExclusion()
+    {
+        var (_, verifierTools) = CreateMockTools();
+
+        var dealerPcp = await verifierTools.VerifyCraEligibilityAsync(
+            "2026-12-01", "2026-12-15", SellerType.Dealer, PaymentMethod.PcpFinance);
+        Assert.Null(dealerPcp.Error);
+        Assert.NotNull(dealerPcp.Report);
+        Assert.Equal(CraTier.ShortTermRightToReject, dealerPcp.Report.Tier);
+        Assert.True(dealerPcp.Report.FinanceCompanyJointLiability);
+
+        var privateSale = await verifierTools.VerifyCraEligibilityAsync(
+            "2026-12-01", "2026-12-15", SellerType.Private, PaymentMethod.Cash);
+        Assert.Null(privateSale.Error);
+        Assert.NotNull(privateSale.Report);
+        Assert.Equal(CraTier.PrivateSaleExcluded, privateSale.Report.Tier);
+        Assert.False(privateSale.Report.FinanceCompanyJointLiability);
+
+        var badDates = await verifierTools.VerifyCraEligibilityAsync(
+            "2026-12-15", "2026-12-01", SellerType.Dealer, PaymentMethod.Cash);
+        Assert.Null(badDates.Report);
+        Assert.Contains("cannot precede", badDates.Error);
+    }
+
+    [Fact]
+    public void McpResourcesAndOptions_PublishCapabilitiesAndValidateFailClosed()
+    {
+        var options = new McpOptions();
+        options.Validate();
+
+        var resources = new KerbsideMcpResources(options);
+        using var doc = JsonDocument.Parse(resources.GetCapabilities());
+        Assert.Equal("Kerbside", doc.RootElement.GetProperty("service").GetString());
+        Assert.Equal("Streamable HTTP", doc.RootElement.GetProperty("transport").GetString());
+        Assert.Equal(7, doc.RootElement.GetProperty("tools").GetArrayLength());
+
+        var duplicateTools = new McpOptions { AllowedTools = ["dvla_ves_lookup", "dvla_ves_lookup"] };
+        Assert.Throws<InvalidOperationException>(() => duplicateTools.Validate());
+
+        var badUrl = new McpOptions { ServerUrl = "not-a-url" };
+        Assert.Throws<InvalidOperationException>(() => badUrl.Validate());
+
+        var unknownTool = new McpOptions { AllowedTools = ["drop_database"] };
+        Assert.Throws<InvalidOperationException>(() => unknownTool.Validate());
+    }
+}
