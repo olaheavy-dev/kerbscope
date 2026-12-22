@@ -76,7 +76,8 @@ public sealed record AgentRunResult(
     IReadOnlyList<RagCitation> Citations,
     bool RequiresHumanApproval,
     string? ApprovalNote,
-    IReadOnlyList<AgentRunEvent> Events);
+    IReadOnlyList<AgentRunEvent> Events,
+    string? DraftLetter = null);
 
 public interface IAgentRunObserver
 {

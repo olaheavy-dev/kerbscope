@@ -157,6 +157,9 @@ public sealed class AgentOrchestratorTests
         Assert.Equal(KerbsideAgentCatalog.AdvocateLetterDrafterId, draft.Handoff.ToAgentId);
         Assert.True(draft.RequiresHumanApproval);
         Assert.NotNull(draft.ApprovalNote);
+        Assert.NotNull(draft.DraftLetter);
+        Assert.Contains("DRAFT LETTER FOR HUMAN REVIEW", draft.DraftLetter);
+        Assert.Contains("ShortTermRightToReject", draft.DraftLetter);
         Assert.Contains("ShortTermRightToReject", draft.Summary);
         Assert.NotEmpty(draft.Citations);
 
@@ -165,5 +168,43 @@ public sealed class AgentOrchestratorTests
         var disabled = await disabledOrchestrator.RunAsync(new AgentRunRequest("Check YP17 KRB", RegistrationNumber: "YP17 KRB"));
         Assert.Equal(AgentRunStatuses.PolicyBlocked, disabled.Status);
         Assert.Empty(disabled.ToolReceipts);
+    }
+
+    [Fact]
+    public async Task Orchestrator_FailsClosedWhenVerifierExcludedOrToolFailsOrBudgetExhausted()
+    {
+        // 1. DVLA allowed but verify_mileage_and_ulez excluded -> EvidenceUnavailable
+        var (noVerifierOrchestrator, _) = CreateOrchestrator(
+            mcpOptions: new McpOptions { AllowedTools = ["dvla_ves_lookup"] });
+        var missingVerifier = await noVerifierOrchestrator.RunAsync(
+            new AgentRunRequest("Check MOT and mileage", RegistrationNumber: "MK15 CLK"));
+        Assert.Equal(AgentRunStatuses.EvidenceUnavailable, missingVerifier.Status);
+        Assert.Contains("verify_mileage_and_ulez", missingVerifier.Summary);
+
+        // 2. Negative quote item fails verify_quote_math -> EvidenceUnavailable (never Completed)
+        var (quoteOnlyOrchestrator, _) = CreateOrchestrator(
+            mcpOptions: new McpOptions { AllowedTools = ["verify_quote_math"] });
+        var badQuote = await quoteOnlyOrchestrator.RunAsync(new AgentRunRequest(
+            "Check this mechanic quote",
+            QuoteItems: [new QuoteLineItem("Invalid item", -25m, true)]));
+        Assert.Equal(AgentRunStatuses.EvidenceUnavailable, badQuote.Status);
+        Assert.Single(badQuote.ToolReceipts);
+        Assert.False(badQuote.ToolReceipts[0].Succeeded);
+
+        // 3. MaximumToolIterations = 1 caps total tool invocations even when CRA + Registration are both supplied
+        var (budgetOneOrchestrator, _) = CreateOrchestrator(
+            harnessOptions: new AgentHarnessOptions { MaximumToolIterations = 1 });
+        var cappedDraft = await budgetOneOrchestrator.RunAsync(new AgentRunRequest(
+            "Draft a rejection letter",
+            RegistrationNumber: "YP17 KRB",
+            CraInput: new CraCheckInput(
+                new DateOnly(2026, 12, 1),
+                new DateOnly(2026, 12, 15),
+                SellerType.Dealer,
+                PaymentMethod.Cash)));
+        Assert.Equal(AgentRunStatuses.Completed, cappedDraft.Status);
+        Assert.Single(cappedDraft.ToolReceipts);
+        Assert.Equal("verify_cra_eligibility", cappedDraft.ToolReceipts[0].ToolName);
+        Assert.NotNull(cappedDraft.DraftLetter);
     }
 }
