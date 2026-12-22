@@ -53,6 +53,7 @@ public static class AgentRunEventTypes
     public const string HandoffPublished = "handoff-published";
     public const string ContextCreated = "context-created";
     public const string ToolExecuted = "tool-executed";
+    public const string TextDelta = "text-delta";
     public const string PolicyBlocked = "policy-blocked";
     public const string EvidenceUnavailable = "evidence-unavailable";
     public const string VerificationCompleted = "verification-completed";
@@ -77,7 +78,9 @@ public sealed record AgentRunResult(
     bool RequiresHumanApproval,
     string? ApprovalNote,
     IReadOnlyList<AgentRunEvent> Events,
-    string? DraftLetter = null);
+    string? DraftLetter = null,
+    string SynthesisMode = "deterministic-fallback",
+    string? ModelId = null);
 
 public interface IAgentRunObserver
 {
@@ -92,5 +95,6 @@ public interface IKerbsideAgentHarness
         AgentDefinition agent,
         AgentHandoff handoff,
         AgentRunRequest request,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default,
+        Func<AgentRunEvent, CancellationToken, ValueTask>? onEvent = null);
 }

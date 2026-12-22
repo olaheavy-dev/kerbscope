@@ -1,6 +1,10 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.AI.Abstractions" Version="11.1.0" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\Kerbside.Core\Kerbside.Core.csproj" />
     <ProjectReference Include="..\Kerbside.MCP\Kerbside.MCP.csproj" />
   </ItemGroup>

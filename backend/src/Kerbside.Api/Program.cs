@@ -2,8 +2,10 @@ using System.Security.Claims;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Kerbside.Agents.Harness;
+using Kerbside.Agents.Llm;
 using Kerbside.Agents.Orchestrators;
 using Kerbside.Agents.SpecialistAgents;
+using Microsoft.Extensions.AI;
 using Kerbside.Core.Interfaces;
 using Kerbside.Core.Models;
 using Kerbside.Core.Rag;
@@ -118,9 +120,22 @@ var harnessOptions = AgentHarnessOptions.BindFrom(builder.Configuration);
 harnessOptions.Validate();
 var multiAgentOptions = MultiAgentOptions.BindFrom(builder.Configuration);
 multiAgentOptions.Validate();
+var llmOptions = new LlmOptions();
+builder.Configuration.GetSection(LlmOptions.SectionName).Bind(llmOptions);
 
 builder.Services.AddSingleton(harnessOptions);
 builder.Services.AddSingleton(multiAgentOptions);
+builder.Services.AddSingleton(llmOptions);
+if (llmOptions.IsAnthropicConfigured)
+{
+    builder.Services.AddHttpClient<AnthropicChatClient>(client =>
+    {
+        client.BaseAddress = new Uri(llmOptions.BaseUrl);
+        client.Timeout = TimeSpan.FromSeconds(Math.Max(10, harnessOptions.MaximumRunDurationSeconds));
+    })
+    .RemoveAllLoggers();
+    builder.Services.AddScoped<IChatClient>(sp => sp.GetRequiredService<AnthropicChatClient>());
+}
 builder.Services.AddSingleton<KerbsideAgentRouter>();
 builder.Services.AddSingleton<IAgentRunObserver, LoggingAgentRunObserver>();
 builder.Services.AddScoped<KerbsideAgentHarness>();
@@ -292,7 +307,7 @@ app.MapGet("/v1/mcp/status", (McpOptions options) => Results.Ok(new
     allowedTools = options.AllowedTools
 })).WithName("McpStatus");
 
-app.MapGet("/v1/assistant/harness", (AgentHarnessOptions harness, McpOptions mcp) => Results.Ok(new
+app.MapGet("/v1/assistant/harness", (AgentHarnessOptions harness, McpOptions mcp, LlmOptions llm) => Results.Ok(new
 {
     harness.Enabled,
     harness.MaximumRunDurationSeconds,
@@ -300,7 +315,10 @@ app.MapGet("/v1/assistant/harness", (AgentHarnessOptions harness, McpOptions mcp
     harness.MaximumAvailableTools,
     harness.MaximumToolIterations,
     mcpEnabled = mcp.Enabled,
-    mcpAllowedTools = mcp.AllowedTools
+    mcpAllowedTools = mcp.AllowedTools,
+    llmConfigured = llm.IsAnthropicConfigured,
+    llmProvider = llm.IsAnthropicConfigured ? llm.Provider : "deterministic-fallback",
+    llmModel = llm.IsAnthropicConfigured ? llm.Model : null
 })).WithName("AssistantHarness");
 
 app.MapGet("/v1/assistant/agents", (MultiAgentOptions multiAgent, KerbsideAgentHarness harness) => Results.Ok(new
@@ -366,6 +384,75 @@ app.MapPost("/v1/assistant/run", async (
 
     return Results.Ok(result);
 }).WithName("RunAssistant");
+
+var sseJsonOptions = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+sseJsonOptions.Converters.Add(new JsonStringEnumConverter());
+
+app.MapPost("/v1/assistant/stream", async (
+    HttpContext httpContext,
+    AgentRunRequest req,
+    KerbsideMultiAgentOrchestrator orchestrator,
+    IVehicleCaseMemoryStore caseStore,
+    IHostEnvironment env,
+    CancellationToken ct) =>
+{
+    if (string.IsNullOrWhiteSpace(req.Message))
+    {
+        return Results.ValidationProblem(new Dictionary<string, string[]>
+        {
+            [nameof(req.Message)] = ["A message is required to run the Kerbside assistant."]
+        });
+    }
+
+    if (req.CraInput is not null && req.CraInput.FaultReportedDate < req.CraInput.PurchaseDate)
+    {
+        return Results.ValidationProblem(new Dictionary<string, string[]>
+        {
+            [nameof(req.CraInput.FaultReportedDate)] = ["Fault reported date cannot precede the purchase date."]
+        });
+    }
+
+    httpContext.Response.StatusCode = StatusCodes.Status200OK;
+    httpContext.Response.ContentType = "text/event-stream; charset=utf-8";
+    httpContext.Response.Headers.CacheControl = "no-cache, no-store";
+    httpContext.Response.Headers["X-Accel-Buffering"] = "no";
+
+    async ValueTask WriteSseAsync(string eventName, object payload, CancellationToken token)
+    {
+        var json = JsonSerializer.Serialize(payload, sseJsonOptions);
+        await httpContext.Response.WriteAsync($"event: {eventName}\ndata: {json}\n\n", token);
+        await httpContext.Response.Body.FlushAsync(token);
+    }
+
+    var result = await orchestrator.RunAsync(
+        req,
+        ct,
+        onEvent: (evt, token) => WriteSseAsync(evt.Type, evt, token));
+
+    var ownerId = ResolveAuthenticatedOwnerId(httpContext, env);
+    if (ownerId is not null)
+    {
+        await caseStore.AppendAgentRunAsync(
+            new VehicleCaseRunRecord(
+                result.RunId,
+                ownerId,
+                req.RegistrationNumber ?? string.Empty,
+                result.Handoff.ToAgentId,
+                result.Handoff.ToAgent,
+                result.Handoff.Intent,
+                result.Handoff.ReasonCode,
+                result.Status,
+                req.Message.Trim(),
+                result.Summary,
+                result.RequiresHumanApproval,
+                result.DraftLetter,
+                DateTimeOffset.UtcNow),
+            ct);
+    }
+
+    await WriteSseAsync("final-result", result, ct);
+    return Results.Empty;
+}).WithName("StreamAssistant");
 
 app.MapGet("/v1/cases/status", async (
     HttpContext httpContext,

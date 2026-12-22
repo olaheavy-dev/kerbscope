@@ -1,0 +1,24 @@
+namespace Kerbside.Agents.Llm;
+
+/// <summary>
+/// Configuration for the live LLM synthesis provider (bound from the <c>Llm</c> config section).
+/// Defaults to Anthropic Claude Haiku and falls back cleanly to deterministic JEV synthesis
+/// when <see cref="ApiKey"/> is not configured.
+/// </summary>
+public sealed class LlmOptions
+{
+    public const string SectionName = "Llm";
+
+    public string Provider { get; set; } = "Anthropic";
+    public string BaseUrl { get; set; } = "https://api.anthropic.com";
+    public string ApiKey { get; set; } = string.Empty;
+    public string Model { get; set; } = "claude-haiku-4-5-20251001";
+    public string AnthropicVersion { get; set; } = "2023-06-01";
+    public int MaxOutputTokens { get; set; } = 1024;
+    public float Temperature { get; set; } = 0.2f;
+
+    public bool IsAnthropicConfigured =>
+        string.Equals(Provider, "Anthropic", StringComparison.OrdinalIgnoreCase) &&
+        !string.IsNullOrWhiteSpace(ApiKey) &&
+        !ApiKey.StartsWith("replace-with-", StringComparison.OrdinalIgnoreCase);
+}
