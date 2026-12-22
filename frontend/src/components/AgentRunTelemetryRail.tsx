@@ -36,21 +36,38 @@ const QUICK_PROMPTS = [
 ] as const;
 
 const CRA_INTENT_KEYWORDS = [
+  // Mirrors KerbsideAgentRouter.AdvocacyKeywords
+  "draft",
+  "letter",
+  "draft an email",
+  "write an email",
+  "send an email",
+  "send this email",
+  "send the email",
+  "email the dealer",
+  "template",
+  "ombudsman",
+  "escalate",
+  "formal rejection",
+  "send to dealer",
+  "contact the dealer",
+  "complaint",
+  // Mirrors KerbsideAgentRouter.ConsumerRightsKeywords
   "consumer rights",
   "cra 2015",
-  "reject",
-  "refund",
-  "letter",
-  "complaint",
-  "draft",
-  "ombudsman",
-  "warranty",
+  "short-term right to reject",
+  "short term right to reject",
   "30 days",
-  "6 months",
   "six months",
+  "6 months",
+  "refund",
+  "reject",
+  "section 75",
+  "s.75",
   "pcp",
   "hp finance",
   "private sale",
+  "warranty",
 ];
 
 function isConsumerRightsOrAdvocacyPrompt(message: string): boolean {

@@ -380,5 +380,45 @@ describe("VehicleCaseFileClient (Page 2)", () => {
       craInput?: unknown;
     };
     expect(motCallBody.craInput).toBeUndefined();
+
+    // Regression test: custom consumer-rights prompts like "section 75" retain craInput.
+    fetchSpy.mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          runId: "99999999-aaaa-bbbb-cccc-1234567890ab",
+          handoff: {
+            fromAgent: "Kerbside Orchestrator",
+            toAgent: "Kerbside UK Consumer Rights Specialist",
+            toAgentId: "consumer-rights-specialist",
+            intent: "uk-consumer-rights",
+            reasonCode: "structured-cra-input-provided",
+          },
+          status: "Completed",
+          summary: "ShortTermRightToReject verified.",
+          effectiveTools: ["verify_cra_eligibility", "search_uk_knowledge"],
+          toolReceipts: [],
+          citations: [],
+          requiresHumanApproval: false,
+          approvalNote: null,
+          events: [],
+          draftLetter: null,
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+    );
+
+    fireEvent.change(screen.getByLabelText(/Ask Kerbside specialists about/i), {
+      target: { value: "Can I make a section 75 claim?" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Run agent" }));
+
+    await waitFor(() => {
+      expect(fetchSpy).toHaveBeenCalledTimes(4);
+    });
+    const s75CallBody = JSON.parse(String(fetchSpy.mock.calls[3]?.[1]?.body)) as {
+      craInput?: { purchaseDate: string; faultReportedDate: string };
+    };
+    expect(s75CallBody.craInput?.purchaseDate).toBe("2026-12-01");
+    expect(s75CallBody.craInput?.faultReportedDate).toBe("2026-12-15");
   });
 });
