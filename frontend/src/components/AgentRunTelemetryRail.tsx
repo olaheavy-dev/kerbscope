@@ -21,16 +21,42 @@ const QUICK_PROMPTS = [
   {
     label: "Run MOT & mileage audit",
     prompt: "Check MOT, mileage progression, and ULEZ compliance for this vehicle",
+    includeCraInput: false,
   },
   {
     label: "Check OBD P2002",
     prompt: "Explain OBD code P2002 and any DVSA MOT implications",
+    includeCraInput: false,
   },
   {
     label: "Draft complaint letter",
     prompt: "Draft a Consumer Rights Act 2015 complaint or rejection letter for this vehicle",
+    includeCraInput: true,
   },
 ] as const;
+
+const CRA_INTENT_KEYWORDS = [
+  "consumer rights",
+  "cra 2015",
+  "reject",
+  "refund",
+  "letter",
+  "complaint",
+  "draft",
+  "ombudsman",
+  "warranty",
+  "30 days",
+  "6 months",
+  "six months",
+  "pcp",
+  "hp finance",
+  "private sale",
+];
+
+function isConsumerRightsOrAdvocacyPrompt(message: string): boolean {
+  const lower = message.toLowerCase();
+  return CRA_INTENT_KEYWORDS.some((keyword) => lower.includes(keyword));
+}
 
 function statusBadgeClass(status: string): string {
   if (status === "Completed") {
@@ -82,7 +108,7 @@ export function AgentRunTelemetryRail({ registrationNumber }: AgentRunTelemetryR
   const [copiedDraft, setCopiedDraft] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
 
-  async function executePrompt(message: string) {
+  async function executePrompt(message: string, allowCraInput: boolean) {
     const trimmed = message.trim();
     if (!trimmed) return;
 
@@ -94,7 +120,7 @@ export function AgentRunTelemetryRail({ registrationNumber }: AgentRunTelemetryR
     setErrorMessage(null);
 
     const craInput: AgentCraCheckInput | undefined =
-      purchaseDate && faultReportedDate
+      allowCraInput && purchaseDate && faultReportedDate
         ? { purchaseDate, faultReportedDate, sellerType, paymentMethod }
         : undefined;
 
@@ -126,7 +152,7 @@ export function AgentRunTelemetryRail({ registrationNumber }: AgentRunTelemetryR
     if (!prompt.trim() || isRunning) return;
     const submitted = prompt;
     setPrompt("");
-    void executePrompt(submitted);
+    void executePrompt(submitted, isConsumerRightsOrAdvocacyPrompt(submitted));
   }
 
   async function handleCopyDraft() {
@@ -159,7 +185,7 @@ export function AgentRunTelemetryRail({ registrationNumber }: AgentRunTelemetryR
             key={item.label}
             type="button"
             disabled={isRunning}
-            onClick={() => void executePrompt(item.prompt)}
+            onClick={() => void executePrompt(item.prompt, item.includeCraInput)}
             className="border-border-primary bg-bg-tertiary text-text-primary hover:border-border-secondary hover:bg-surface-hover min-h-11 cursor-pointer rounded-full border px-3.5 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-60"
           >
             {item.label}

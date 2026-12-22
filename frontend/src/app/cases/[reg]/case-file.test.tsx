@@ -344,5 +344,41 @@ describe("VehicleCaseFileClient (Page 2)", () => {
     expect(screen.getByText("Succeeded")).toBeInTheDocument();
     expect(screen.getByText("AG-UI lifecycle events (2)")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /CRA 2015 s\.22/i })).toBeInTheDocument();
+
+    // Regression test: running MOT & mileage audit after CRA dates are populated must NOT attach craInput.
+    fetchSpy.mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          runId: "87654321-aaaa-bbbb-cccc-1234567890ab",
+          handoff: {
+            fromAgent: "Kerbside Orchestrator",
+            toAgent: "Kerbside MOT & History Analyst",
+            toAgentId: "mot-history-analyst",
+            intent: "vehicle-mot-and-history",
+            reasonCode: "registration-audit-requested",
+          },
+          status: "Completed",
+          summary: "DVLA (mock): 2017 FORD FIESTA.",
+          effectiveTools: ["dvla_ves_lookup", "verify_mileage_and_ulez"],
+          toolReceipts: [],
+          citations: [],
+          requiresHumanApproval: false,
+          approvalNote: null,
+          events: [],
+          draftLetter: null,
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Run MOT & mileage audit" }));
+
+    await waitFor(() => {
+      expect(fetchSpy).toHaveBeenCalledTimes(3);
+    });
+    const motCallBody = JSON.parse(String(fetchSpy.mock.calls[2]?.[1]?.body)) as {
+      craInput?: unknown;
+    };
+    expect(motCallBody.craInput).toBeUndefined();
   });
 });
