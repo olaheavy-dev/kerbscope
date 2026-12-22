@@ -17,7 +17,12 @@ public sealed class KerbsideAgentRouter(MultiAgentOptions options)
     [
         "draft",
         "letter",
-        "email",
+        "draft an email",
+        "write an email",
+        "send an email",
+        "send this email",
+        "send the email",
+        "email the dealer",
         "template",
         "ombudsman",
         "escalate",

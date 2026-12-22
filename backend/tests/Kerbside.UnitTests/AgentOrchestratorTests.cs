@@ -104,6 +104,8 @@ public sealed class AgentOrchestratorTests
         Assert.Contains(result.ToolReceipts, r => r.ToolName == "dvla_ves_lookup" && r.Succeeded);
         Assert.Contains(result.ToolReceipts, r => r.ToolName == "verify_mileage_and_ulez" && r.Succeeded);
         Assert.Contains("ClockingFlagged", result.Summary);
+        Assert.Contains("DVSA=mock", result.Summary);
+        Assert.Contains("Flags:", result.Summary);
         Assert.False(result.RequiresHumanApproval);
         Assert.NotEmpty(observer.Events);
         Assert.Contains(observer.Events, e => e.Type == AgentRunEventTypes.HandoffPublished);
@@ -120,7 +122,7 @@ public sealed class AgentOrchestratorTests
             new("Unmatched flush", 145m, false)
         };
 
-        var ok = await orchestrator.RunAsync(new AgentRunRequest("Check this mechanic quote", QuoteItems: items));
+        var ok = await orchestrator.RunAsync(new AgentRunRequest("Audit the mechanic quote in this email", QuoteItems: items));
         Assert.Equal(AgentRunStatuses.Completed, ok.Status);
         Assert.Equal(KerbsideAgentCatalog.MechanicQuoteAuditorId, ok.Handoff.ToAgentId);
         Assert.Contains("£438.00", ok.Summary);

@@ -302,9 +302,19 @@ public sealed partial class KerbsideAgentHarness(
                 }
 
                 var verifyResult = await verifierTools.VerifyMileageAndUlezAsync(request.RegistrationNumber, ct);
-                var verifySummary = verifyResult.Found && verifyResult.Report is not null
-                    ? $"JEV verification: {verifyResult.MileageVerificationStatus} ({verifyResult.UsableOdometerReadings} readings); ULEZ: {verifyResult.Report.UlezReason}"
-                    : verifyResult.Error ?? "Mileage and ULEZ verification unavailable.";
+                string verifySummary;
+                if (verifyResult.Found && verifyResult.Report is not null)
+                {
+                    var flagsText = verifyResult.Report.ClockingFlags.Count > 0
+                        ? $" Flags: {string.Join(" ", verifyResult.Report.ClockingFlags)}"
+                        : string.Empty;
+                    verifySummary =
+                        $"JEV verification (DVLA={verifyResult.VehicleSource}, DVSA={verifyResult.MotSource}): {verifyResult.MileageVerificationStatus} ({verifyResult.UsableOdometerReadings} readings);{flagsText} ULEZ: {verifyResult.Report.UlezReason}";
+                }
+                else
+                {
+                    verifySummary = verifyResult.Error ?? "Mileage and ULEZ verification unavailable.";
+                }
 
                 receipts.Add(new AgentToolReceipt("verify_mileage_and_ulez", verifyResult.Found, verifySummary, DateTimeOffset.UtcNow));
                 await EmitAsync(AgentRunEventTypes.ToolExecuted, new Dictionary<string, object?>
