@@ -1,0 +1,190 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test } from "@playwright/test";
+
+const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
+
+const MOCK_CLEAN_CASE = {
+  vehicle: {
+    registrationNumber: "YP17KRB",
+    make: "FORD",
+    model: "FIESTA",
+    yearOfManufacture: 2017,
+    colour: "BLUE",
+    fuelType: "PETROL",
+    engineCapacityCc: 998,
+    co2Emissions: 99,
+    euroStatus: "EURO 6",
+    taxStatus: "Taxed",
+    motStatus: "Valid",
+    bodyArchetype: "hatchback",
+    taxDueDate: "2027-03-01",
+    motExpiryDate: "2027-03-14",
+    dateOfLastV5CIssued: "2022-05-10",
+    markedForExport: false,
+    monthOfFirstRegistration: "2017-03",
+  },
+  motHistory: [
+    {
+      testNumber: "1001",
+      completedDate: "2024-03-14",
+      result: "PASS",
+      odometerMiles: 42100,
+      defects: [],
+      expiryDate: "2025-03-13",
+      odometerUnit: "mi",
+      odometerAvailable: true,
+      completedAtUtc: "2024-03-14T10:00:00Z",
+    },
+    {
+      testNumber: "1002",
+      completedDate: "2025-03-14",
+      result: "PASS",
+      odometerMiles: 51250,
+      defects: [
+        {
+          text: "Nearside front brake disc worn, pitted or scored",
+          severity: "ADVISORY",
+          zone: "front_left_brake",
+        },
+      ],
+      expiryDate: "2026-03-13",
+      odometerUnit: "mi",
+      odometerAvailable: true,
+      completedAtUtc: "2025-03-14T11:30:00Z",
+    },
+  ],
+  verification: {
+    ulezCompliant: true,
+    ulezReason: "EURO 6 petrol/hybrid meets UK ULEZ standard (Euro 4+).",
+    clockingDetected: false,
+    clockingFlags: [],
+    averageAnnualMiles: 9150,
+  },
+  provenance: {
+    vehicleSource: "live-production",
+    motSource: "live",
+  },
+};
+
+const MOCK_CLOCKED_CASE = {
+  ...MOCK_CLEAN_CASE,
+  vehicle: {
+    ...MOCK_CLEAN_CASE.vehicle,
+    registrationNumber: "MK15CLK",
+    make: "VAUXHALL",
+    model: "INSIGNIA",
+    yearOfManufacture: 2015,
+    fuelType: "DIESEL",
+    euroStatus: "EURO 5",
+    bodyArchetype: "saloon",
+  },
+  motHistory: [
+    {
+      testNumber: "2001",
+      completedDate: "2024-05-01",
+      result: "PASS",
+      odometerMiles: 98500,
+      defects: [],
+      expiryDate: "2025-04-30",
+      odometerUnit: "mi",
+      odometerAvailable: true,
+      completedAtUtc: "2024-05-01T09:00:00Z",
+    },
+    {
+      testNumber: "2002",
+      completedDate: "2025-05-01",
+      result: "FAIL",
+      odometerMiles: 75000,
+      defects: [
+        {
+          text: "Offside outer sill excessively corroded within prescribed area",
+          severity: "MAJOR",
+          zone: "chassis_underbody",
+        },
+      ],
+      expiryDate: null,
+      odometerUnit: "mi",
+      odometerAvailable: true,
+      completedAtUtc: "2025-05-01T14:00:00Z",
+    },
+  ],
+  verification: {
+    ulezCompliant: false,
+    ulezReason: "EURO 5 diesel does not meet UK ULEZ standard (Euro 6 required).",
+    clockingDetected: true,
+    clockingFlags: ["Odometer dropped by 23,500 miles between 2024-05-01 and 2025-05-01."],
+    averageAnnualMiles: 0,
+  },
+};
+
+test("Page 2 Case File renders cleanly in Dark and Light with zero overflow, 44px targets, and 0 axe violations", async ({
+  page,
+}) => {
+  await page.route("**/api/v1/vehicles/audit", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify(MOCK_CLEAN_CASE),
+    });
+  });
+
+  await page.goto("/cases/YP17KRB");
+  await expect(page.getByRole("heading", { name: "2017 FORD FIESTA" })).toBeVisible();
+
+  // Check zero horizontal overflow at current viewport
+  const hasOverflow = await page.evaluate(
+    () => document.documentElement.scrollWidth > window.innerWidth,
+  );
+  expect(hasOverflow).toBe(false);
+
+  // Check minimum 44px touch targets on buttons, links, and summaries
+  const smallTargets = await page.evaluate(() => {
+    const els = Array.from(document.querySelectorAll("button, a, summary"));
+    return els
+      .map((el) => {
+        const rect = el.getBoundingClientRect();
+        return {
+          text: (el.textContent || "").trim().slice(0, 40),
+          width: Math.round(rect.width),
+          height: Math.round(rect.height),
+        };
+      })
+      .filter((r) => r.width > 0 && r.height > 0 && r.height < 44);
+  });
+  expect(smallTargets).toEqual([]);
+
+  // Test archetype and camera angle toggles
+  await page.getByRole("button", { name: "SUV" }).click();
+  await expect(page.getByRole("button", { name: "SUV" })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Underbody X-Ray" }).click();
+  await expect(page.getByText("SUV · Underbody X-Ray")).toBeVisible();
+
+  // Current theme WCAG 2.2 AA check
+  const initialAxe = await new AxeBuilder({ page }).withTags(WCAG).analyze();
+  expect(initialAxe.violations).toEqual([]);
+
+  // Toggle theme and verify opposite theme WCAG 2.2 AA parity
+  await page.getByRole("button", { name: /switch to (light|dark) theme/i }).click();
+  const toggledAxe = await new AxeBuilder({ page }).withTags(WCAG).analyze();
+  expect(toggledAxe.violations).toEqual([]);
+});
+
+test("Page 2 Case File surfaces walk-away clocking banner for MK15 CLK with 0 axe violations", async ({
+  page,
+}) => {
+  await page.route("**/api/v1/vehicles/audit", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify(MOCK_CLOCKED_CASE),
+    });
+  });
+
+  await page.goto("/cases/MK15CLK");
+  await expect(page.getByRole("heading", { name: "2015 VAUXHALL INSIGNIA" })).toBeVisible();
+  await expect(page.getByRole("alert", { name: "Walk-away risk warning" })).toBeVisible();
+  await expect(page.getByText("Clocking flagged")).toBeVisible();
+
+  const axe = await new AxeBuilder({ page }).withTags(WCAG).analyze();
+  expect(axe.violations).toEqual([]);
+});

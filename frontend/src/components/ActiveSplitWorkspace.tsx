@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   CheckIcon,
@@ -271,6 +272,12 @@ export function ActiveSplitWorkspace({
             </div>
 
             <div className="flex shrink-0 items-center gap-1.5">
+              <Link
+                href={`/cases/${encodeURIComponent(normaliseReg(vehicle.registrationNumber))}`}
+                className="border-border-primary bg-bg-secondary text-text-primary hover:border-border-secondary hover:bg-surface-hover inline-flex min-h-11 items-center rounded-full border px-3 text-xs font-semibold transition-colors"
+              >
+                Case file
+              </Link>
               <ThemeToggle />
               <button
                 type="button"
