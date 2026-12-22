@@ -1,8 +1,9 @@
 # Kerbside Handover Document
 
 **Repository:** https://github.com/olaheavy-dev/kerbside (Public, `olaheavy-dev` organisation)
-**Local Workspace Path:** `/Users/olaheavy/source/code/portfolio/kerbside`
-**Course Reference:** Production Agentic AI with .NET 10 & React (Rahul Sahay)
+**Last Updated:** 2026-12-22
+**Branch Baseline:** `main` at `4d4bee0`
+**Course Reference:** Production Agentic AI with .NET 10 & React (Rahul Sahay), adapted for `.NET 11` + Aspire 17.0.1 + Next.js 16 + React 19
 
 ---
 
@@ -11,71 +12,73 @@
 **Kerbside** is a UK-first, AI-native car buying and ownership advocate covering **used cars, new cars, mechanic quotes, and Consumer Rights Act 2015 protection**, organised around a persistent **Vehicle Case File** per car.
 
 * **v1 Scope (Course Build):**
-  1. UK Reg Plate Pre-Buy Audit (live DVLA VES + DVSA MOT History, ULEZ compliance, deterministic odometer clocking check, negotiation brief).
-  2. Mechanic Quote Auditor (interactive line-item Quote Diff with live 20% VAT math and MOT cross-check).
-  3. Dealer & Garage Dispute Shield (Consumer Rights Act 2015 0 to 30-day rejection & 31-day to 6-month repair rules, PCP/HP joint lender liability, HITL approval gate).
+  1. UK Reg Plate Pre-Buy Audit (live DVLA VES v1 + DVSA MOT History v6, ULEZ compliance, deterministic odometer clocking check, grounded UK knowledge answers).
+  2. Mechanic Quote Auditor (interactive line-item Quote Diff verified by canonical `JevVerifiers.VerifyQuoteMath` with live 20% UK VAT and removed-item savings).
+  3. Dealer & Garage Dispute Shield (Consumer Rights Act 2015 `s.22` 0 to 30-day short-term right to reject & `s.23` up to 6-month repair or replace rules, PCP/HP joint lender liability, HITL approval gate).
 * **v2 Scope (Post-v1 Expansion):**
   4. New-Car PCP, HP & Lease Deal Auditor (APR, balloon GMFV, dealer Paint Protection & GAP add-on flags).
   5. BVRLA Lease Return Shield, Pre-MOT Prep, EV Companion, Insurance Renewal Auditor, and Selling Prep Pack.
 
 ---
 
-## 2. Locked Technical & Visual Decisions
+## 2. Current Architecture & Live Capabilities (On `main`)
 
-* **Backend:** ASP.NET Core (.NET 10), EF Core, PostgreSQL + `pgvector`, Docker Compose, Ollama (local) + OpenAI/Azure OpenAI (cloud).
-* **Agentic Layer:** Multi-agent orchestration (MOT & History Analyst, Mechanic Quote Auditor, UK Consumer Rights Specialist, Advocate Drafter), 2 MCP servers (`uk-vehicle-data-mcp` + `car-verifier-mcp`), **Judge, Execute, Verify (JEV)** deterministic verifiers, durable Postgres case memory, and **Human-in-the-Loop (HITL)** approval gates.
-* **Frontend & 3D:** React 19, TypeScript (strict), AG-UI streaming, **live Three.js (`@react-three/fiber` + `@react-three/drei`) from Day 1** with **6 stylised unbranded `.glb` body archetypes** (`hatchback`, `suv`, `saloon`, `estate`, `coupe`, `van`), dynamic DVLA paint tinting, and calibrated `hotspots.json` coordinates.
-* **Design System (`docs/UNVIBE.md` + `docs/design-review/DESIGN_DIRECTION.md`):**
-  * **Fonts:** `Onest` (all UI, headings, chat) + `JetBrains Mono` (UK plates, JEV formulas, tabular numbers). Zero banned fonts.
-  * **Themes:** Matte Obsidian Dark default (`#111215`) + Cool Chalk Light parity (`#F6F7F9`); high-contrast solid white pill CTAs in dark mode and British Racing Green (`#0F5132`) in light mode; UK Plate Yellow (`#F5B800`) reserved strictly for the number plate.
-  * **Spatial Shell (Approved Page 1 v5.1):** Gemini-inspired dark collage Idle Home (collapsible left rail with `Sheffield, UK` local context, floating automotive cards, single heading with no subtitle, full-pill plate composer, floating bottom pill dock) transitioning smoothly into a Round-inspired **40% / 60% spatial split** (sidebar auto-collapses; right 60% renders the full-height 3D Car Showroom with a **docked 3-column detail tray below the car** so nothing overlaps the 3D car; every AI response uses structured chat widgets).
-
----
-
-## 3. Repository & Documentation Inventory (All Committed on `main`)
-
-| File | Purpose |
-| :--- | :--- |
-| `README.md` | Public project overview and Week 0 quickstart |
-| `AGENTS.md` | Shared AI agent rules (public hygiene, JEV legal accuracy, Unvibe rules, no dashes, no agent attribution, structured options) |
-| `LICENSE` | All rights reserved (`Copyright (c) 2026 Sunkanmi Olawuwo`) |
-| `.env.example` | Placeholders for DVLA VES, DVSA MOT v6 OAuth 2.0, Ollama/OpenAI, and Postgres |
-| `docs/PRODUCT_BLUEPRINT.md` | Market research, UK competitive analysis, 3D direction, and monetisation path |
-| `docs/PHASE1_BUILD_PLAN.md` | Course-to-product module map, Postgres/`pgvector` ER schema, MCP contracts, multi-agent roster |
-| `docs/DESIGN_SYSTEM.md` | Token and component architecture notes |
-| `docs/UNVIBE.md` | The 11 design house rules and finish checklist |
-| `docs/design-review/DESIGN_DIRECTION.md` | Shared visual rules accumulated across `/product-design-review` |
-| `docs/design-review/page-1-home/REVIEW.md` | **APPROVED** Page 1 v5.1 design review spec |
-| `docs/design-review/page-1-home/proposed.html` | Approved interactive HTML reference (Idle, Multi-Turn, PCP, Loading, Dark/Light) |
-| `docs/design-review/page-1-home/assets/hero-car-cutout.webp` | True-alpha transparent WebP 3D hatchback cutout fallback |
-| `docs/design-review/page-1-home/renders/` | 24 Playwright-verified Light & Dark renders (390, 768, 1440 px; 0 overflow, 0 sub-44 px targets) |
+* **Backend (`.NET 11.0.100` + Aspire 17.0.1 + PostgreSQL 17 / `pgvector`):**
+  * `POST /v1/vehicles/audit`: Live GOV.UK **DVLA VES v1** (UAT & Production environments) + **DVSA MOT History v6** (OAuth 2.0 Client Credentials + `x-api-key`) HTTP clients wrapped in a bounded 24-hour `InMemoryVehicleResponseCache`, merging vehicle `model` from DVSA when DVLA omits it, redacting registration paths in OpenTelemetry spans and HTTP client logs, and exposing explicit `provenance`. Falls back to `MockVehicleDataProvider` only when neither live provider is configured; never mixes live and mock data.
+  * `POST /v1/verifiers/quote-math`: Canonical deterministic `JevVerifiers.VerifyQuoteMath` (20% UK VAT, subtotal, VAT, total, and unmatched savings).
+  * `POST /v1/verifiers/cra-window`: Canonical deterministic `JevVerifiers.VerifyCraEligibility` (Consumer Rights Act 2015 `s.2`, `s.9`, `s.19`, `s.20`, `s.22`, `s.23`).
+  * `POST /v1/knowledge/search`: Deterministic hybrid RRF retrieval (`MarkdownRagChunker`, `HybridRrfRanker`, `SeedCorpusKnowledgeStore`) over 8 OGL 3.0 UK primary-source documents in `backend/data/rag-seed/` (ADR 0004).
+  * **Automated Verification:** 38/38 xUnit unit tests + 12/12 Reqnroll BDD acceptance scenarios passing on `net11.0`.
+* **Frontend (`Next.js 16.5.1` + `React 19` + `Tailwind CSS v4`):**
+  * **Page 1 v5.1 Complete (Issue #9 closed via PRs #35, #36, #37, #38):** Matte Obsidian Dark (`#111215`) default + Cool Chalk Light (`#F6F7F9`) toggle, self-hosted `Onest` + `JetBrains Mono` fonts (`font-src 'self'` CSP clean), Idle Home workspace with collapsible rail and accessible mobile drawer, responsive 40% / 60% Active Split (side by side from `768 px` upward, 3D Showroom first on mobile `< 768 px`), crisp 1.75 px stroke icon library (`Icons.tsx`), studio-lit 3D car cutout with interactive zone-mapped MOT defect pins, 4 official spec tiles (`Powertrain`, `CO2 · Euro`, `Engine`, `Road Tax`), docked MOT & Odometer JEV sparkline inspection panels, Open Government Licence v3.0 attribution, canonical 20% VAT quote verifier, and grounded UK knowledge follow-ups.
+  * Server-side `/api/[...path]` proxy keeps GOV.UK credentials strictly off the browser.
+  * **Automated Verification:** 65/65 Vitest unit tests + 17/17 Playwright e2e & axe WCAG 2.2 AA tests (Dark, Light, `768×600` tablet, `390 px` mobile) + Linux Playwright visual baselines.
+* **Agentic / LLM Layer (Intentionally Deferred for Course):**
+  * Zero LLM calls currently run (cost \$0, zero hallucination risk). `Kerbside.MCP` and `Kerbside.Agents` projects are scaffolded and ready to wire alongside Rahul Sahay's course.
 
 ---
 
-## 4. GOV.UK API Application Status
+## 3. Recently Merged PRs on `main`
 
-* **DVLA Vehicle Enquiry Service (VES):** Application filled (`sunkanmiolawuwo.gas@gmail.com`, `olaheavy-dev`, `New service or product`, test environment `Yes`, `1000/month`). Key (`x-api-key`) arrives by email in a few working days.
-* **DVSA MOT History API (v6):** Application filled to final review page (`sunkanmiolawuwo.gas@gmail.com`, `olaheavy-dev`, `Founder & Software Engineer`, `Software company`, `Members of the public`, `100 to 1,000/month`, all 3 consumer MOT options). Credentials (`x-api-key` + OAuth 2.0 `client_id`, `client_secret`, `scope`, `token_url`) arrive within up to 5 working days.
-* **Offline Strategy:** Build Issue #5 with a mock fixture flag so development starts immediately without waiting on GOV.UK emails.
-
----
-
-## 5. GitHub Issues Roadmap (`olaheavy-dev/kerbside`)
-
-* **#1** `chore: Week 0 GOV.UK API keys, RAG seed pack, and 6 car .glb archetypes`
-* **#2** `feat: Phase 1.1 .NET 10, React 19, Postgres/pgvector Docker stack and UK plate hero`
-* **#3** `feat: Phase 1.2 Live Three.js 3D Car X-Ray canvas with 6 archetypes and DVLA colour tint`
-* **#4** `feat: Phase 1.3 Grounded pgvector RAG pipeline (CRA 2015, MOT manual, UK repair benchmarks)`
-* **#5** `feat: Phase 1.4 MCP tool servers (DVLA VES, DVSA MOT History, OBDb and JEV verifiers)`
-* **#6** `feat: Phase 1.5 Multi-agent orchestration, durable Vehicle Case File and AG-UI telemetry`
-* **#7** `feat: Phase 1.6 Mechanic Quote Document X-Ray and CRA 2015 HITL Approval Gate`
-* **#8** `feat: Phase 1.7 Prompt-injection guardrails, evaluation suite and production Docker deploy`
-* **#9** `feat: implement approved Page 1 v5.1 spatial AI workspace shell in React 19`
+| PR | Commit | Summary |
+| :--- | :--- | :--- |
+| **#19** | `674d3b6` | Reqnroll BDD acceptance test suite (`Kerbside.AcceptanceTests`) |
+| **#20** | `b146601` | RAG corpus blueprint (`docs/architecture/RAG_CORPUS.md`) and ADR 0004 |
+| **#21** | `ba6df33` | 8 UK OGL 3.0 RAG seed corpus docs, hybrid RRF ranker, `POST /v1/knowledge/search`, golden tests |
+| **#24, #26, #28, #30** | `3aee75f` | Approved `/product-design-review` specs & verified Light/Dark renders for Pages 2, 3, 4, and 5 (Issues #25, #27, #29, #31) |
+| **#32** | `3b4a13b` | Live GOV.UK DVLA VES v1 & DVSA MOT History v6 clients, wire DTOs, 24h cache, redaction, and `backend/.env` support |
+| **#34** | `bdc7a9f` | Scoped `pnpm` overrides resolving Dependabot alerts #20 (`vite`) and #21 (`semver`) |
+| **#35** | `2a38405` | Page 1 v5.1 design tokens, self-hosted fonts, `ThemeToggle`, and Idle Home shell (Part 1 of #9) |
+| **#36** | `a25ccd6` | Page 1 v5.1 Active 40/60 Split, 3D Showroom, docked tray, JEV quote verifier, and grounded RAG follow-ups (Part 2, closes #9) |
+| **#37** | `75b9582` | Responsive 768 px side-by-side split, mobile car-first ordering, and `768×600` stage scrolling |
+| **#38** | `4d4bee0` | Visual elevation pass (`Icons.tsx`, studio spotlight, 4 spec tiles, zero column duplication, unconditional MOT status) |
 
 ---
 
-## 6. Recommended First Action in the New Workspace
+## 4. GOV.UK API Credentials & Running Locally
 
-Open `/Users/olaheavy/source/code/portfolio/kerbside` as your active workspace and either:
-1. **Start Coding (Issue #2 + #9):** Scaffold the `.NET 10 + React 19 + Postgres/pgvector` Docker Compose stack and implement the approved Page 1 v5.1 React shell alongside Module 1 of the course.
-2. **Continue Design Reviews:** Run `/product-design-review` for **Page 2 (Vehicle Case File & Live Three.js 6-Archetype 3D Stage)** on branch `design/page-2-case-file`.
+* Both **DVLA VES v1** (UAT & Production) and **DVSA MOT History v6** (OAuth 2.0 + `x-api-key`) credentials are approved and verified live.
+* Local credentials live in git-ignored `backend/.env` (template at `backend/.env.example`, full setup guide at `docs/architecture/GOVUK_API_SETUP.md`). Never commit or print `backend/.env`.
+* **Start Backend (port 8000, Development mode loads `backend/.env`):**
+  ```bash
+  ASPNETCORE_ENVIRONMENT=Development ASPNETCORE_URLS=http://127.0.0.1:8000 dotnet run --project backend/src/Kerbside.Api/Kerbside.Api.csproj --no-launch-profile
+  ```
+* **Start Frontend (port 3000):**
+  ```bash
+  API_BASE_URL=http://127.0.0.1:8000 pnpm --dir frontend dev --port 3000
+  ```
+* **Run Full Verification Suite:**
+  ```bash
+  make check
+  ```
+
+---
+
+## 5. Open Issues & Recommended Next Steps
+
+1. **Build `Kerbside.MCP` deterministic MCP tools (Recommended next, Issue #5):** Wrap live DVLA VES, DVSA MOT History, `JevVerifiers`, and `SeedCorpusKnowledgeStore` as MCP tools with unit tests so they are plug-and-play when starting the course's agentic orchestration modules.
+2. **Page 2 (Issue #25):** Implement Vehicle Case File & 6-Archetype 3D Stage (`docs/design-review/page-2-vehicle-case/`).
+3. **Page 3 (Issue #27):** Implement Mechanic Quote & PCP Document X-Ray + HITL Gate (`docs/design-review/page-3-quote-pcp/`).
+4. **Page 4 (Issue #29):** Implement UK Consumer Rights Act 2015 Dispute Shield (`docs/design-review/page-4-cra-dispute/`).
+5. **Page 5 (Issue #31):** Implement Recovery, Empty & Zero-CLS Loading States (`docs/design-review/page-5-states/`).
+6. **Course Agentic Layer (`Kerbside.Agents`, Issues #6, #7, #8):** Wire Microsoft Agent Framework / LLM orchestration, durable Postgres case memory, and prompt-injection guardrails alongside Rahul Sahay's course.
