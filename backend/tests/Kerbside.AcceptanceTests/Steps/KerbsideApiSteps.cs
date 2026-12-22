@@ -236,6 +236,13 @@ public sealed class KerbsideApiSteps : IDisposable
         Assert.Equal(expectedStatus, _body.RootElement.GetProperty("status").GetString());
     }
 
+    [Given("I am signed in as dev user {string}")]
+    public void GivenIAmSignedInAsDevUser(string userId)
+    {
+        _client.DefaultRequestHeaders.Remove("X-Dev-User");
+        _client.DefaultRequestHeaders.Add("X-Dev-User", userId);
+    }
+
     [When("I look up the persisted case file for registration {string}")]
     public async Task WhenILookUpThePersistedCaseFileForRegistration(string registration)
     {

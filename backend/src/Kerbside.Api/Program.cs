@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Kerbside.Agents.Harness;
@@ -160,12 +161,14 @@ app.MapGet("/health/live", (DvlaVesOptions dvla, DvsaMotOptions dvsa) =>
 
 // Registration numbers are passed in the POST body (never in URLs) to match DVLA privacy rules.
 app.MapPost("/v1/vehicles/audit", async (
+    HttpContext httpContext,
     VehicleAuditRequest req,
     IDvlaVesClient dvla,
     IDvsaMotClient dvsa,
     DvlaVesOptions dvlaOpts,
     DvsaMotOptions dvsaOpts,
     IVehicleCaseMemoryStore caseStore,
+    IHostEnvironment env,
     CancellationToken ct) =>
 {
     if (string.IsNullOrWhiteSpace(req.RegistrationNumber))
@@ -196,13 +199,18 @@ app.MapPost("/v1/vehicles/audit", async (
     var motSource = dvsaOpts.IsConfigured ? "live" : (anyLive ? "unconfigured" : "mock");
     var provenance = new { vehicleSource, motSource };
 
-    await caseStore.UpsertAuditSnapshotAsync(
-        vehicle.RegistrationNumber,
-        vehicleSource,
-        motSource,
-        JsonSerializer.Serialize(vehicle),
-        JsonSerializer.Serialize(verification),
-        ct);
+    var ownerId = ResolveAuthenticatedOwnerId(httpContext, env);
+    if (ownerId is not null)
+    {
+        await caseStore.UpsertAuditSnapshotAsync(
+            ownerId,
+            vehicle.RegistrationNumber,
+            vehicleSource,
+            motSource,
+            JsonSerializer.Serialize(vehicle),
+            JsonSerializer.Serialize(verification),
+            ct);
+    }
 
     return Results.Ok(new { vehicle, motHistory, verification, provenance });
 }).WithName("AuditVehicle");
@@ -301,9 +309,11 @@ app.MapGet("/v1/assistant/agents", (MultiAgentOptions multiAgent, KerbsideAgentH
 })).WithName("AssistantAgents");
 
 app.MapPost("/v1/assistant/run", async (
+    HttpContext httpContext,
     AgentRunRequest req,
     KerbsideMultiAgentOrchestrator orchestrator,
     IVehicleCaseMemoryStore caseStore,
+    IHostEnvironment env,
     CancellationToken ct) =>
 {
     if (string.IsNullOrWhiteSpace(req.Message))
@@ -324,28 +334,43 @@ app.MapPost("/v1/assistant/run", async (
 
     var result = await orchestrator.RunAsync(req, ct);
 
-    await caseStore.AppendAgentRunAsync(
-        new VehicleCaseRunRecord(
-            result.RunId,
-            req.RegistrationNumber ?? string.Empty,
-            result.Handoff.ToAgentId,
-            result.Handoff.ToAgent,
-            result.Handoff.Intent,
-            result.Handoff.ReasonCode,
-            result.Status,
-            req.Message.Trim(),
-            result.Summary,
-            result.RequiresHumanApproval,
-            result.DraftLetter,
-            DateTimeOffset.UtcNow),
-        ct);
+    var ownerId = ResolveAuthenticatedOwnerId(httpContext, env);
+    if (ownerId is not null)
+    {
+        await caseStore.AppendAgentRunAsync(
+            new VehicleCaseRunRecord(
+                result.RunId,
+                ownerId,
+                req.RegistrationNumber ?? string.Empty,
+                result.Handoff.ToAgentId,
+                result.Handoff.ToAgent,
+                result.Handoff.Intent,
+                result.Handoff.ReasonCode,
+                result.Status,
+                req.Message.Trim(),
+                result.Summary,
+                result.RequiresHumanApproval,
+                result.DraftLetter,
+                DateTimeOffset.UtcNow),
+            ct);
+    }
 
     return Results.Ok(result);
 }).WithName("RunAssistant");
 
-app.MapGet("/v1/cases/status", async (IVehicleCaseMemoryStore caseStore, CancellationToken ct) =>
+app.MapGet("/v1/cases/status", async (
+    HttpContext httpContext,
+    IVehicleCaseMemoryStore caseStore,
+    IHostEnvironment env,
+    CancellationToken ct) =>
 {
-    var recent = await caseStore.ListRecentCasesAsync(limit: 25, ct);
+    var ownerId = ResolveAuthenticatedOwnerId(httpContext, env);
+    if (ownerId is null)
+    {
+        return Results.Unauthorized();
+    }
+
+    var recent = await caseStore.ListRecentCasesAsync(ownerId, limit: 25, ct);
     return Results.Ok(new
     {
         storageMode = caseStore.StorageMode,
@@ -354,10 +379,18 @@ app.MapGet("/v1/cases/status", async (IVehicleCaseMemoryStore caseStore, Cancell
 }).WithName("CaseMemoryStatus");
 
 app.MapPost("/v1/cases/lookup", async (
+    HttpContext httpContext,
     VehicleAuditRequest req,
     IVehicleCaseMemoryStore caseStore,
+    IHostEnvironment env,
     CancellationToken ct) =>
 {
+    var ownerId = ResolveAuthenticatedOwnerId(httpContext, env);
+    if (ownerId is null)
+    {
+        return Results.Unauthorized();
+    }
+
     if (string.IsNullOrWhiteSpace(req.RegistrationNumber))
     {
         return Results.ValidationProblem(new Dictionary<string, string[]>
@@ -366,7 +399,7 @@ app.MapPost("/v1/cases/lookup", async (
         });
     }
 
-    var record = await caseStore.GetCaseAsync(req.RegistrationNumber, ct);
+    var record = await caseStore.GetCaseAsync(ownerId, req.RegistrationNumber, ct);
     if (record is null)
     {
         return Results.NotFound(new { error = "No persisted case file found for that registration." });
@@ -385,6 +418,33 @@ if (mcpOptions.Enabled)
 }
 
 app.Run();
+
+// Fails closed in Production unless an authenticated ClaimsPrincipal is present.
+// In Development/Testing, accepts X-Dev-User set server-side by frontend/src/lib/auth.ts.
+static string? ResolveAuthenticatedOwnerId(HttpContext httpContext, IHostEnvironment env)
+{
+    if (httpContext.User.Identity?.IsAuthenticated == true)
+    {
+        var claim = httpContext.User.FindFirstValue(ClaimTypes.NameIdentifier)
+            ?? httpContext.User.FindFirstValue("sub");
+        if (!string.IsNullOrWhiteSpace(claim))
+        {
+            return claim.Trim();
+        }
+    }
+
+    if (!env.IsProduction() &&
+        httpContext.Request.Headers.TryGetValue("X-Dev-User", out var devUsers))
+    {
+        var devUser = devUsers.FirstOrDefault()?.Trim();
+        if (!string.IsNullOrWhiteSpace(devUser))
+        {
+            return devUser;
+        }
+    }
+
+    return null;
+}
 
 public sealed record VehicleAuditRequest(string RegistrationNumber);
 

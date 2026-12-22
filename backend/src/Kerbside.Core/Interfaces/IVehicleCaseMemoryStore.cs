@@ -2,6 +2,7 @@ namespace Kerbside.Core.Interfaces;
 
 public sealed record VehicleCaseRunRecord(
     Guid RunId,
+    string OwnerId,
     string RegistrationNumber,
     string AgentId,
     string AgentName,
@@ -16,6 +17,7 @@ public sealed record VehicleCaseRunRecord(
 
 public sealed record VehicleCaseFileRecord(
     Guid CaseId,
+    string OwnerId,
     string RegistrationNumber,
     string? VehicleSource,
     string? MotSource,
@@ -27,6 +29,7 @@ public sealed record VehicleCaseFileRecord(
 
 public sealed record VehicleCaseSummaryRecord(
     Guid CaseId,
+    string OwnerId,
     string RegistrationNumber,
     string? VehicleSource,
     string? MotSource,
@@ -34,7 +37,7 @@ public sealed record VehicleCaseSummaryRecord(
     DateTimeOffset UpdatedAt);
 
 /// <summary>
-/// Durable persistence boundary for Kerbside Vehicle Case Files and specialist agent runs.
+/// Durable persistence boundary for owner-scoped Kerbside Vehicle Case Files and specialist runs.
 /// Backed by PostgreSQL when <c>ConnectionStrings:kerbside</c> is configured (including via Aspire),
 /// or by an in-memory store for isolated unit/acceptance runs without a database.
 /// </summary>
@@ -43,6 +46,7 @@ public interface IVehicleCaseMemoryStore
     string StorageMode { get; }
 
     Task<VehicleCaseFileRecord> UpsertAuditSnapshotAsync(
+        string ownerId,
         string registrationNumber,
         string vehicleSource,
         string motSource,
@@ -55,10 +59,12 @@ public interface IVehicleCaseMemoryStore
         CancellationToken cancellationToken = default);
 
     Task<VehicleCaseFileRecord?> GetCaseAsync(
+        string ownerId,
         string registrationNumber,
         CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<VehicleCaseSummaryRecord>> ListRecentCasesAsync(
+        string ownerId,
         int limit = 25,
         CancellationToken cancellationToken = default);
 }
