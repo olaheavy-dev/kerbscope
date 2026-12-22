@@ -149,8 +149,8 @@ describe("VehicleCaseFileClient (Page 2)", () => {
     const suvButton = screen.getByRole("button", { name: "SUV" });
     fireEvent.click(suvButton);
     expect(suvButton).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByTestId("stage-visual-schematic")).toHaveAttribute("data-archetype", "SUV");
-    expect(screen.getByTestId("stage-visual-schematic")).toHaveAttribute("data-view", "hero");
+    expect(screen.getByTestId("stage-visual-hero-cutout")).toHaveAttribute("data-archetype", "SUV");
+    expect(screen.getByTestId("stage-visual-hero-cutout")).toHaveAttribute("data-view", "hero");
 
     const xrayButton = screen.getByRole("button", { name: "Underbody X-Ray" });
     fireEvent.click(xrayButton);

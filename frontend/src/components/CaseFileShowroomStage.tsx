@@ -2,7 +2,6 @@
 
 import Image from "next/image";
 import { useState } from "react";
-import heroCarCutout from "@/assets/hero-car-cutout.webp";
 import {
   BoltIcon,
   CalendarCheckIcon,
@@ -15,10 +14,14 @@ import {
 } from "@/components/Icons";
 import { flattenAuditDefects, type FlattenedDefect } from "@/components/VehicleShowroomStage";
 import type { VehicleAuditResponse } from "@/lib/vehicles/auditClient";
+import {
+  resolveVehicleArchetype,
+  VEHICLE_ARCHETYPE_IMAGES,
+  VEHICLE_ARCHETYPES,
+  type VehicleArchetype,
+} from "@/lib/vehicles/vehicleAssets";
 
-export const VEHICLE_ARCHETYPES = ["Hatchback", "Saloon", "SUV", "Estate", "Coupe", "Van"] as const;
-
-export type VehicleArchetype = (typeof VEHICLE_ARCHETYPES)[number];
+export { VEHICLE_ARCHETYPES, type VehicleArchetype };
 
 export const CAMERA_ANGLES = [
   { id: "hero", label: "3/4 Hero" },
@@ -53,48 +56,6 @@ export function resolveUlezDisplayStatus(
   return "non_compliant";
 }
 
-const ARCHETYPE_SILHOUETTES: Record<
-  VehicleArchetype,
-  { bodyPath: string; glassPath: string; wheelY: number; wheelbase: [number, number] }
-> = {
-  Hatchback: {
-    bodyPath: "M 70 210 L 95 162 L 175 148 L 245 102 L 420 102 L 485 152 L 515 170 L 520 210 Z",
-    glassPath: "M 192 146 L 250 112 L 412 112 L 465 148 Z",
-    wheelY: 212,
-    wheelbase: [165, 430],
-  },
-  Saloon: {
-    bodyPath: "M 55 210 L 82 162 L 170 150 L 235 105 L 385 105 L 448 148 L 535 158 L 542 210 Z",
-    glassPath: "M 186 148 L 242 114 L 378 114 L 434 148 Z",
-    wheelY: 212,
-    wheelbase: [158, 438],
-  },
-  SUV: {
-    bodyPath: "M 62 204 L 84 146 L 176 138 L 222 86 L 456 86 L 512 142 L 534 162 L 534 204 Z",
-    glassPath: "M 192 136 L 232 96 L 448 96 L 494 136 Z",
-    wheelY: 210,
-    wheelbase: [162, 436],
-  },
-  Estate: {
-    bodyPath: "M 58 210 L 84 162 L 174 148 L 234 102 L 478 102 L 522 152 L 534 210 Z",
-    glassPath: "M 190 146 L 242 112 L 468 112 L 504 146 Z",
-    wheelY: 212,
-    wheelbase: [160, 438],
-  },
-  Coupe: {
-    bodyPath: "M 56 212 L 90 166 L 188 154 L 266 114 L 386 114 L 470 154 L 538 166 L 540 212 Z",
-    glassPath: "M 206 152 L 272 122 L 378 122 L 446 152 Z",
-    wheelY: 214,
-    wheelbase: [162, 436],
-  },
-  Van: {
-    bodyPath: "M 66 208 L 82 144 L 154 134 L 194 76 L 524 76 L 534 208 Z",
-    glassPath: "M 164 132 L 200 88 L 296 88 L 296 132 Z",
-    wheelY: 210,
-    wheelbase: [162, 444],
-  },
-};
-
 const ZONE_COORDINATES: Record<string, { left: string; top: string }> = {
   front_left_brake: { left: "34%", top: "68%" },
   front_right_brake: { left: "30%", top: "64%" },
@@ -115,16 +76,6 @@ const ZONE_COORDINATES: Record<string, { left: string; top: string }> = {
   exhaust_emissions: { left: "84%", top: "56%" },
   general: { left: "52%", top: "42%" },
 };
-
-function resolveInitialArchetype(raw: string): VehicleArchetype {
-  const lower = raw.trim().toLowerCase();
-  if (lower.includes("saloon") || lower.includes("sedan")) return "Saloon";
-  if (lower.includes("suv") || lower.includes("4x4") || lower.includes("crossover")) return "SUV";
-  if (lower.includes("estate") || lower.includes("tourer")) return "Estate";
-  if (lower.includes("coupe")) return "Coupe";
-  if (lower.includes("van") || lower.includes("panel")) return "Van";
-  return "Hatchback";
-}
 
 function severityBadgeClass(severity: string): string {
   const upper = severity.toUpperCase();
@@ -402,89 +353,23 @@ function StageVisualCanvas({
     );
   }
 
-  if (archetype === "Hatchback") {
-    return (
-      <Image
-        src={heroCarCutout}
-        alt={`3D Hatchback showroom model for ${vehicleTitle} (3/4 Hero view)`}
-        width={600}
-        height={314}
-        priority
-        data-testid="stage-visual-hero-cutout"
-        className="h-auto w-full object-contain drop-shadow-2xl"
-      />
-    );
-  }
-
-  const silhouette = ARCHETYPE_SILHOUETTES[archetype];
+  const cutoutImage = VEHICLE_ARCHETYPE_IMAGES[archetype];
   return (
-    <svg
-      viewBox="0 0 600 280"
-      role="img"
-      data-testid="stage-visual-schematic"
+    <Image
+      src={cutoutImage}
+      alt={`3D ${archetype} showroom model for ${vehicleTitle} (3/4 Hero view)`}
+      width={600}
+      height={archetype === "Hatchback" ? 314 : 338}
+      priority
+      data-testid="stage-visual-hero-cutout"
       data-archetype={archetype}
       data-view="hero"
-      aria-label={`${archetype} body silhouette schematic for ${vehicleTitle} (3/4 Hero view)`}
-      className="h-auto w-full"
-    >
-      {/* Floor line */}
-      <line
-        x1="44"
-        y1="246"
-        x2="556"
-        y2="246"
-        stroke="var(--color-border-secondary)"
-        strokeWidth="1.5"
-        strokeDasharray="6 6"
-      />
-      {/* Body shell */}
-      <path
-        d={silhouette.bodyPath}
-        fill="var(--color-bg-secondary)"
-        stroke={accentStroke}
-        strokeWidth="3"
-        strokeLinejoin="round"
-      />
-      {/* Greenhouse / windows */}
-      <path
-        d={silhouette.glassPath}
-        fill="var(--color-bg-tertiary)"
-        stroke="var(--color-border-secondary)"
-        strokeWidth="2"
-        strokeLinejoin="round"
-      />
-      {/* Wheels */}
-      {silhouette.wheelbase.map((cx) => (
-        <g key={cx}>
-          <circle
-            cx={cx}
-            cy={silhouette.wheelY}
-            r="34"
-            fill="var(--color-bg-primary)"
-            stroke="var(--color-text-secondary)"
-            strokeWidth="4"
-          />
-          <circle
-            cx={cx}
-            cy={silhouette.wheelY}
-            r="15"
-            fill="var(--color-bg-tertiary)"
-            stroke={accentStroke}
-            strokeWidth="2"
-          />
-        </g>
-      ))}
-      <text
-        x="300"
-        y="268"
-        textAnchor="middle"
-        fill="var(--color-text-tertiary)"
-        fontSize="12"
-        fontFamily="monospace"
-      >
-        {archetype.toUpperCase()} ARCHETYPE PROFILE · {vehicleTitle.toUpperCase()}
-      </text>
-    </svg>
+      className={
+        archetype === "Hatchback"
+          ? "h-auto w-full object-contain drop-shadow-2xl"
+          : "h-auto w-full rounded-xl object-contain drop-shadow-2xl"
+      }
+    />
   );
 }
 
@@ -501,7 +386,7 @@ export function CaseFileShowroomStage({
 }: CaseFileShowroomStageProps) {
   const { vehicle, verification, provenance } = audit;
   const [archetype, setArchetype] = useState<VehicleArchetype>(() =>
-    resolveInitialArchetype(vehicle.bodyArchetype),
+    resolveVehicleArchetype(vehicle.bodyArchetype),
   );
   const [cameraAngle, setCameraAngle] = useState<CameraAngleId>("hero");
 

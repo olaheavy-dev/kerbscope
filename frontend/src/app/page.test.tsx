@@ -218,6 +218,34 @@ describe("Home (Page 1 v5.1 Idle & Active 40/60 Split Workspace)", () => {
     expect(screen.getByRole("button", { name: "YP17KRB" })).toBeInTheDocument();
   });
 
+  it("renders the matching 3D archetype cutout on Page 1 when the audit returns a classified bodyArchetype", async () => {
+    const suvAudit: VehicleAuditResponse = {
+      ...SAMPLE_AUDIT,
+      vehicle: {
+        ...SAMPLE_AUDIT.vehicle,
+        registrationNumber: "YD25GRV",
+        make: "NISSAN",
+        model: "QASHQAI",
+        bodyArchetype: "suv",
+      },
+    };
+    mockApiFetch(suvAudit);
+
+    render(<Home />);
+    fireEvent.change(screen.getByLabelText("UK vehicle registration"), {
+      target: { value: "YD25 GRV" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Start vehicle check" }));
+
+    await waitFor(() => {
+      expect(screen.getByTestId("page1-vehicle-cutout")).toHaveAttribute("data-archetype", "SUV");
+    });
+    expect(screen.getByTestId("page1-vehicle-cutout")).toHaveAttribute(
+      "alt",
+      "3D SUV showroom model for 2017 NISSAN QASHQAI",
+    );
+  });
+
   it("displays Insufficient mileage history and unconfigured MOT state when DVSA is unconfigured", async () => {
     const newCarAudit: VehicleAuditResponse = {
       ...SAMPLE_AUDIT,
