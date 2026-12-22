@@ -2,6 +2,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Kerbside.Core\Kerbside.Core.csproj" />
+    <ProjectReference Include="..\Kerbside.MCP\Kerbside.MCP.csproj" />
   </ItemGroup>
 
   <PropertyGroup>

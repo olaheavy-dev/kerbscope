@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Kerbside.Agents.Harness;
 using Kerbside.Core.Models;
 using Kerbside.Core.Rag;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -183,6 +184,56 @@ public sealed class KerbsideApiSteps : IDisposable
         Assert.Equal(expectedTransport, _body.RootElement.GetProperty("transport").GetString());
         Assert.Equal(expectedEndpoint, _body.RootElement.GetProperty("endpoint").GetString());
         Assert.Equal(expectedToolCount, _body.RootElement.GetProperty("allowedTools").GetArrayLength());
+    }
+
+    [When("I request the assistant harness policy")]
+    public async Task WhenIRequestTheAssistantHarnessPolicy()
+    {
+        _response = await _client.GetAsync("/v1/assistant/harness");
+        await ParseBodyAsync();
+    }
+
+    [Then("the assistant harness reports enabled status with max handoffs via agents endpoint")]
+    public async Task ThenTheAssistantHarnessReportsEnabledStatusWithMaxHandoffsViaAgentsEndpoint()
+    {
+        Assert.NotNull(_body);
+        Assert.True(_body.RootElement.GetProperty("enabled").GetBoolean());
+        Assert.True(_body.RootElement.GetProperty("maximumRunDurationSeconds").GetInt32() >= 5);
+
+        var agentsResponse = await _client.GetAsync("/v1/assistant/agents");
+        agentsResponse.EnsureSuccessStatusCode();
+        using var agentsDoc = JsonDocument.Parse(await agentsResponse.Content.ReadAsStringAsync());
+        Assert.Equal("Kerbside Orchestrator", agentsDoc.RootElement.GetProperty("orchestratorName").GetString());
+        Assert.Equal(1, agentsDoc.RootElement.GetProperty("maximumHandoffs").GetInt32());
+        Assert.Equal(4, agentsDoc.RootElement.GetProperty("specialists").GetArrayLength());
+    }
+
+    [When("I run the assistant with message {string} for registration {string}")]
+    public async Task WhenIRunTheAssistantWithMessageForRegistration(string message, string registration)
+    {
+        _response = await _client.PostAsJsonAsync(
+            "/v1/assistant/run",
+            new AgentRunRequest(message, RegistrationNumber: registration),
+            JsonOptions);
+        await ParseBodyAsync();
+    }
+
+    [When("I run the assistant with message {string}")]
+    public async Task WhenIRunTheAssistantWithMessage(string message)
+    {
+        _response = await _client.PostAsJsonAsync(
+            "/v1/assistant/run",
+            new AgentRunRequest(message),
+            JsonOptions);
+        await ParseBodyAsync();
+    }
+
+    [Then("the assistant hands off to {string} with status {string}")]
+    public void ThenTheAssistantHandsOffToWithStatus(string expectedAgentId, string expectedStatus)
+    {
+        Assert.NotNull(_body);
+        Assert.Equal(expectedAgentId, _body.RootElement.GetProperty("handoff").GetProperty("toAgentId").GetString());
+        Assert.Equal(expectedStatus, _body.RootElement.GetProperty("status").GetString());
     }
 
     private async Task ParseBodyAsync()

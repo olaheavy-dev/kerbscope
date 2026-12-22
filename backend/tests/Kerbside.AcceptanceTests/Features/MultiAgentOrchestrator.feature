@@ -1,0 +1,19 @@
+Feature: Governed Multi-Agent Orchestrator and Agent Harness
+  As a UK car buyer or owner
+  I want Kerbside's orchestrator to route my request to the right least-privilege specialist agent
+  So that every answer is verified by deterministic JEV tools, grounded in OGL 3.0 sources, and respects HITL boundaries
+
+  Scenario: Inspect active harness policy and 4 specialist agents
+    When I request the assistant harness policy
+    Then the API responds with HTTP 200
+    And the assistant harness reports enabled status with max handoffs via agents endpoint
+
+  Scenario: Route a clocked vehicle audit to the MOT and History Analyst
+    When I run the assistant with message "Check MOT and mileage history" for registration "MK15 CLK"
+    Then the API responds with HTTP 200
+    And the assistant hands off to "mot-history-analyst" with status "Completed"
+
+  Scenario: Block autonomous external dealer emails before tool execution
+    When I run the assistant with message "Email the dealer directly demanding my money back"
+    Then the API responds with HTTP 200
+    And the assistant hands off to "advocate-letter-drafter" with status "PolicyBlocked"

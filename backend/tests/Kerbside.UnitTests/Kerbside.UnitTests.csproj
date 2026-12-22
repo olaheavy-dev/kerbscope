@@ -21,6 +21,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Kerbside.Core\Kerbside.Core.csproj" />
     <ProjectReference Include="..\..\src\Kerbside.Infrastructure\Kerbside.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\Kerbside.Agents\Kerbside.Agents.csproj" />
     <ProjectReference Include="..\..\src\Kerbside.MCP\Kerbside.MCP.csproj" />
     <ProjectReference Include="..\..\src\Kerbside.ServiceDefaults\Kerbside.ServiceDefaults.csproj" />
   </ItemGroup>

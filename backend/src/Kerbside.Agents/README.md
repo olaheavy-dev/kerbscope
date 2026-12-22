@@ -1,3 +1,18 @@
 # Kerbside.Agents
 
-Course home for the Agentic Runtime layer (`Harness/`, `DecisionLayers/`, `Orchestrators/`, `Tools/`, `SpecialistAgents/`) built with `Microsoft.Extensions.AI` (`IChatClient`).
+Governed hub-and-spoke multi-agent orchestration and shared agent harness for Kerbside, following Modules 11 (Agent Harness Engineering) and 12 (Governed Multi-Agent System) of Rahul Sahay's *Production Agentic AI with .NET & React* course on `.NET 11`.
+
+## Specialist Agents (Least-Privilege Tool Allowlists)
+
+| Agent ID | Name | Allowed MCP Tools |
+| :--- | :--- | :--- |
+| `mot-history-analyst` | Kerbside MOT & History Analyst | `dvla_ves_lookup`, `dvsa_mot_history`, `verify_mileage_and_ulez`, `lookup_obd_code`, `search_uk_knowledge` |
+| `mechanic-quote-auditor` | Kerbside Mechanic Quote Auditor | `verify_quote_math`, `dvsa_mot_history`, `lookup_obd_code`, `search_uk_knowledge` |
+| `consumer-rights-specialist` | Kerbside UK Consumer Rights Specialist | `verify_cra_eligibility`, `search_uk_knowledge` |
+| `advocate-letter-drafter` | Kerbside Advocate & Letter Drafter | `verify_cra_eligibility`, `search_uk_knowledge`, `dvla_ves_lookup` |
+
+## Governance & Endpoints
+
+- `GET /v1/assistant/harness`: Exposes server-owned runtime budgets (`MaximumRunDurationSeconds`, `MaximumConversationMessages`, `MaximumAvailableTools`, `MaximumToolIterations`) and MCP allowlist.
+- `GET /v1/assistant/agents`: Exposes `Kerbside Orchestrator`, `MaximumHandoffs = 1`, and the 4 specialists with their effective intersected tool allowlists.
+- `POST /v1/assistant/run`: Deterministically routes to one specialist, executes inside `KerbsideAgentHarness` with fail-closed preflight checks and HITL policy guards, and returns typed tool receipts, OGL 3.0 citations, and lifecycle events.
