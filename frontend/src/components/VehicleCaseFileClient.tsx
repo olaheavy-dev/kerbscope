@@ -3,7 +3,10 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
-import { CaseFileShowroomStage } from "@/components/CaseFileShowroomStage";
+import {
+  CaseFileShowroomStage,
+  resolveUlezDisplayStatus,
+} from "@/components/CaseFileShowroomStage";
 import {
   CheckIcon,
   ChevronDownIcon,
@@ -294,11 +297,22 @@ export function VehicleCaseFileClient({ registration }: VehicleCaseFileClientPro
   async function handleCopySummary() {
     if (!audit || typeof navigator === "undefined" || !navigator.clipboard) return;
     const { vehicle, verification, motHistory } = audit;
+    const ulezStatus = resolveUlezDisplayStatus(
+      vehicle.euroStatus,
+      verification.ulezCompliant,
+      verification.ulezReason,
+    );
+    const ulezText =
+      ulezStatus === "compliant"
+        ? "Compliant"
+        : ulezStatus === "unverified"
+          ? "Unverified (check via TfL)"
+          : "Non-compliant";
     const summaryLines = [
       `Kerbside Vehicle Case File: ${vehicle.registrationNumber}`,
       `Vehicle: ${[vehicle.yearOfManufacture, vehicle.make, vehicle.model !== "Unknown" ? vehicle.model : null].filter(Boolean).join(" ")}`,
       `Fuel / Euro: ${vehicle.fuelType} / ${vehicle.euroStatus}`,
-      `ULEZ: ${verification.ulezCompliant ? "Compliant" : "Non-compliant"} (${verification.ulezReason})`,
+      `ULEZ: ${ulezText} (${verification.ulezReason})`,
       `Clocking detected: ${verification.clockingDetected ? "YES" : "No"}`,
       `MOT tests on file: ${motHistory.length}`,
       "Source: DVLA VES v1 & DVSA MOT History v6 (Open Government Licence v3.0)",
@@ -344,7 +358,7 @@ export function VehicleCaseFileClient({ registration }: VehicleCaseFileClientPro
           <div className="flex items-center gap-2">
             <Link
               href="/"
-              className="border-border-primary bg-bg-tertiary text-text-primary hover:border-border-secondary hover:bg-surface-hover inline-flex min-h-11 items-center rounded-full border px-4 text-xs font-semibold transition-colors"
+              className="border-border-primary bg-bg-tertiary text-text-primary hover:border-border-secondary hover:bg-surface-hover inline-flex min-h-11 items-center rounded-full border px-4 text-xs font-semibold"
             >
               Back to chat
             </Link>
@@ -441,33 +455,52 @@ export function VehicleCaseFileClient({ registration }: VehicleCaseFileClientPro
               </div>
             </div>
 
-            {/* Walk-Away Danger Banner (when clocking or non-ULEZ flagged by JevVerifiers) */}
-            {audit.verification.clockingDetected || !audit.verification.ulezCompliant ? (
-              <section
-                role="alert"
-                aria-label="Walk-away risk warning"
-                className="border-status-danger/60 bg-bg-secondary flex flex-col gap-2 rounded-lg border-2 p-4"
-              >
-                <div className="text-status-danger flex items-center gap-2 text-sm font-extrabold">
-                  <ShieldAlertIcon className="h-5 w-5 shrink-0" />
-                  <span>
-                    {audit.verification.clockingDetected
-                      ? "Walk-away warning: JEV verifier flagged an odometer drop"
-                      : "Emissions warning: vehicle is not ULEZ compliant"}
-                  </span>
-                </div>
-                {audit.verification.clockingFlags.length > 0 ? (
-                  <ul className="text-text-primary list-disc space-y-1 pl-5 text-sm">
-                    {audit.verification.clockingFlags.map((flag) => (
-                      <li key={flag}>{flag}</li>
-                    ))}
-                  </ul>
-                ) : null}
-                {!audit.verification.ulezCompliant ? (
-                  <p className="text-text-secondary text-sm">{audit.verification.ulezReason}</p>
-                ) : null}
-              </section>
-            ) : null}
+            {/* Walk-Away or ULEZ Banner (distinguishing unverified Euro status from confirmed non-compliance) */}
+            {(() => {
+              const ulezStatus = resolveUlezDisplayStatus(
+                audit.vehicle.euroStatus,
+                audit.verification.ulezCompliant,
+                audit.verification.ulezReason,
+              );
+              const showBanner = audit.verification.clockingDetected || ulezStatus !== "compliant";
+              if (!showBanner) return null;
+              const isDanger =
+                audit.verification.clockingDetected || ulezStatus === "non_compliant";
+              const headline = audit.verification.clockingDetected
+                ? "Walk-away warning: JEV verifier flagged an odometer drop"
+                : ulezStatus === "unverified"
+                  ? "ULEZ status unverified: confirm compliance via official TfL checker"
+                  : "Emissions warning: vehicle is not ULEZ compliant";
+
+              return (
+                <section
+                  role="alert"
+                  aria-label="Walk-away risk warning"
+                  className={`bg-bg-secondary flex flex-col gap-2 rounded-lg border-2 p-4 ${
+                    isDanger ? "border-status-danger/60" : "border-status-warning/60"
+                  }`}
+                >
+                  <div
+                    className={`flex items-center gap-2 text-sm font-extrabold ${
+                      isDanger ? "text-status-danger" : "text-status-warning"
+                    }`}
+                  >
+                    <ShieldAlertIcon className="h-5 w-5 shrink-0" />
+                    <span>{headline}</span>
+                  </div>
+                  {audit.verification.clockingFlags.length > 0 ? (
+                    <ul className="text-text-primary list-disc space-y-1 pl-5 text-sm">
+                      {audit.verification.clockingFlags.map((flag) => (
+                        <li key={flag}>{flag}</li>
+                      ))}
+                    </ul>
+                  ) : null}
+                  {ulezStatus !== "compliant" ? (
+                    <p className="text-text-secondary text-sm">{audit.verification.ulezReason}</p>
+                  ) : null}
+                </section>
+              );
+            })()}
 
             {/* Full-Width 6-Archetype 3D Stage + Docked 3-Column Inspection Tray */}
             <CaseFileShowroomStage
@@ -630,7 +663,7 @@ export function VehicleCaseFileClient({ registration }: VehicleCaseFileClientPro
                     />
                     <button
                       type="submit"
-                      className="bg-cta-bg text-cta-ink hover:bg-cta-hover min-h-11 cursor-pointer rounded-md px-4 text-xs font-bold transition-colors"
+                      className="bg-cta-bg text-cta-ink hover:bg-cta-hover min-h-11 cursor-pointer rounded-md px-4 text-xs font-bold"
                     >
                       Load case
                     </button>
@@ -651,7 +684,7 @@ export function VehicleCaseFileClient({ registration }: VehicleCaseFileClientPro
                   <button
                     type="button"
                     onClick={handleCopySummary}
-                    className="border-border-primary bg-bg-tertiary text-text-primary hover:border-border-secondary hover:bg-surface-hover inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-md border px-4 text-xs font-semibold transition-colors"
+                    className="border-border-primary bg-bg-tertiary text-text-primary hover:border-border-secondary hover:bg-surface-hover inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-md border px-4 text-xs font-semibold"
                   >
                     {copiedSummary ? (
                       <>

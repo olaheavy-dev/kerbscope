@@ -149,13 +149,52 @@ describe("VehicleCaseFileClient (Page 2)", () => {
     const suvButton = screen.getByRole("button", { name: "SUV" });
     fireEvent.click(suvButton);
     expect(suvButton).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByTestId("stage-visual-schematic")).toHaveAttribute("data-archetype", "SUV");
+    expect(screen.getByTestId("stage-visual-schematic")).toHaveAttribute("data-view", "hero");
 
     const xrayButton = screen.getByRole("button", { name: "Underbody X-Ray" });
     fireEvent.click(xrayButton);
     expect(xrayButton).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByTestId("stage-visual-schematic")).toHaveAttribute("data-view", "underbody");
 
     expect(screen.getByText("SUV · Underbody X-Ray")).toBeInTheDocument();
     expect(screen.getByText("Open Government Licence v3.0")).toBeInTheDocument();
+  });
+
+  it("distinguishes unknown Euro status as unverified ULEZ rather than confirmed non-compliance", async () => {
+    const unknownEuroAudit: VehicleAuditResponse = {
+      ...CLEAN_AUDIT,
+      vehicle: {
+        ...CLEAN_AUDIT.vehicle,
+        euroStatus: "Unknown",
+      },
+      verification: {
+        ulezCompliant: false,
+        ulezReason:
+          "Euro emissions status is Unknown in DVLA VES; verify via TfL ULEZ checker before buying.",
+        clockingDetected: false,
+        clockingFlags: [],
+        averageAnnualMiles: 9150,
+      },
+    };
+
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(JSON.stringify(unknownEuroAudit), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+
+    render(<VehicleCaseFileClient registration="YP17 KRB" />);
+
+    await waitFor(() => {
+      expect(screen.getByRole("heading", { name: "2017 FORD FIESTA" })).toBeInTheDocument();
+    });
+
+    const banner = screen.getByRole("alert", { name: "Walk-away risk warning" });
+    expect(banner).toHaveTextContent("ULEZ status unverified");
+    expect(banner).not.toHaveTextContent("vehicle is not ULEZ compliant");
+    expect(screen.getByText("Check ULEZ")).toBeInTheDocument();
   });
 
   it("renders high-contrast walk-away danger banner when JevVerifiers flags clocking and non-ULEZ", async () => {

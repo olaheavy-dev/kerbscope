@@ -21,16 +21,79 @@ export const VEHICLE_ARCHETYPES = ["Hatchback", "Saloon", "SUV", "Estate", "Coup
 export type VehicleArchetype = (typeof VEHICLE_ARCHETYPES)[number];
 
 export const CAMERA_ANGLES = [
-  { id: "hero", label: "3/4 Hero", transformClass: "scale-100 translate-y-0" },
-  { id: "front-axle", label: "Front Axle", transformClass: "scale-105 -translate-x-3" },
-  {
-    id: "underbody",
-    label: "Underbody X-Ray",
-    transformClass: "scale-95 translate-y-1 opacity-90",
-  },
+  { id: "hero", label: "3/4 Hero" },
+  { id: "front-axle", label: "Front Axle" },
+  { id: "underbody", label: "Underbody X-Ray" },
 ] as const;
 
 export type CameraAngleId = (typeof CAMERA_ANGLES)[number]["id"];
+
+export type UlezDisplayStatus = "compliant" | "non_compliant" | "unverified";
+
+export function resolveUlezDisplayStatus(
+  euroStatus: string,
+  ulezCompliant: boolean,
+  ulezReason: string,
+): UlezDisplayStatus {
+  if (ulezCompliant) {
+    return "compliant";
+  }
+  const normalizedEuro = euroStatus.trim().toLowerCase();
+  const normalizedReason = ulezReason.trim().toLowerCase();
+  if (
+    !normalizedEuro ||
+    normalizedEuro === "unknown" ||
+    normalizedReason.includes("unknown") ||
+    normalizedReason.includes("unverified") ||
+    normalizedReason.includes("check via tfl") ||
+    normalizedReason.includes("not recorded")
+  ) {
+    return "unverified";
+  }
+  return "non_compliant";
+}
+
+const ARCHETYPE_SILHOUETTES: Record<
+  VehicleArchetype,
+  { bodyPath: string; glassPath: string; wheelY: number; wheelbase: [number, number] }
+> = {
+  Hatchback: {
+    bodyPath: "M 70 210 L 95 162 L 175 148 L 245 102 L 420 102 L 485 152 L 515 170 L 520 210 Z",
+    glassPath: "M 192 146 L 250 112 L 412 112 L 465 148 Z",
+    wheelY: 212,
+    wheelbase: [165, 430],
+  },
+  Saloon: {
+    bodyPath: "M 55 210 L 82 162 L 170 150 L 235 105 L 385 105 L 448 148 L 535 158 L 542 210 Z",
+    glassPath: "M 186 148 L 242 114 L 378 114 L 434 148 Z",
+    wheelY: 212,
+    wheelbase: [158, 438],
+  },
+  SUV: {
+    bodyPath: "M 62 204 L 84 146 L 176 138 L 222 86 L 456 86 L 512 142 L 534 162 L 534 204 Z",
+    glassPath: "M 192 136 L 232 96 L 448 96 L 494 136 Z",
+    wheelY: 210,
+    wheelbase: [162, 436],
+  },
+  Estate: {
+    bodyPath: "M 58 210 L 84 162 L 174 148 L 234 102 L 478 102 L 522 152 L 534 210 Z",
+    glassPath: "M 190 146 L 242 112 L 468 112 L 504 146 Z",
+    wheelY: 212,
+    wheelbase: [160, 438],
+  },
+  Coupe: {
+    bodyPath: "M 56 212 L 90 166 L 188 154 L 266 114 L 386 114 L 470 154 L 538 166 L 540 212 Z",
+    glassPath: "M 206 152 L 272 122 L 378 122 L 446 152 Z",
+    wheelY: 214,
+    wheelbase: [162, 436],
+  },
+  Van: {
+    bodyPath: "M 66 208 L 82 144 L 154 134 L 194 76 L 524 76 L 534 208 Z",
+    glassPath: "M 164 132 L 200 88 L 296 88 L 296 132 Z",
+    wheelY: 210,
+    wheelbase: [162, 444],
+  },
+};
 
 const ZONE_COORDINATES: Record<string, { left: string; top: string }> = {
   front_left_brake: { left: "34%", top: "68%" },
@@ -82,6 +145,349 @@ function formatFuelTitle(fuelType: string): string {
     .join(" ");
 }
 
+function StageVisualCanvas({
+  archetype,
+  cameraAngle,
+  vehicleTitle,
+  clockingDetected,
+}: {
+  archetype: VehicleArchetype;
+  cameraAngle: CameraAngleId;
+  vehicleTitle: string;
+  clockingDetected: boolean;
+}) {
+  const accentStroke = clockingDetected
+    ? "var(--color-status-danger)"
+    : "var(--color-accent-primary)";
+
+  if (cameraAngle === "front-axle") {
+    return (
+      <svg
+        viewBox="0 0 600 290"
+        role="img"
+        data-testid="stage-visual-schematic"
+        data-archetype={archetype}
+        data-view="front-axle"
+        aria-label={`Front axle suspension, brake discs, and steering rack inspection schematic for ${archetype} ${vehicleTitle}`}
+        className="h-auto w-full"
+      >
+        {/* Front subframe crossmember and steering rack */}
+        <rect
+          x="150"
+          y="132"
+          width="300"
+          height="26"
+          rx="8"
+          fill="var(--color-bg-tertiary)"
+          stroke="var(--color-border-secondary)"
+          strokeWidth="2"
+        />
+        <line
+          x1="125"
+          y1="145"
+          x2="475"
+          y2="145"
+          stroke={accentStroke}
+          strokeWidth="4"
+          strokeLinecap="round"
+        />
+        {/* Left & Right MacPherson Struts */}
+        <path
+          d="M 155 58 L 138 145 M 445 58 L 462 145"
+          stroke="var(--color-text-secondary)"
+          strokeWidth="6"
+          strokeLinecap="round"
+        />
+        <path
+          d="M 142 78 L 164 84 L 139 94 L 161 102 L 136 112 L 158 118"
+          fill="none"
+          stroke={accentStroke}
+          strokeWidth="2.5"
+          strokeLinecap="round"
+        />
+        <path
+          d="M 458 78 L 436 84 L 461 94 L 439 102 L 464 112 L 442 118"
+          fill="none"
+          stroke={accentStroke}
+          strokeWidth="2.5"
+          strokeLinecap="round"
+        />
+        {/* Lower Control Arms (Wishbones) */}
+        <path
+          d="M 185 158 L 118 190 L 185 190 Z M 415 158 L 482 190 L 415 190 Z"
+          fill="var(--color-bg-secondary)"
+          stroke="var(--color-border-secondary)"
+          strokeWidth="2"
+        />
+        {/* Left & Right Ventilated Brake Discs and Calipers */}
+        <circle
+          cx="110"
+          cy="176"
+          r="52"
+          fill="var(--color-bg-secondary)"
+          stroke="var(--color-text-secondary)"
+          strokeWidth="4"
+        />
+        <circle
+          cx="110"
+          cy="176"
+          r="24"
+          fill="var(--color-bg-tertiary)"
+          stroke={accentStroke}
+          strokeWidth="2.5"
+        />
+        <rect x="134" y="148" width="20" height="44" rx="6" fill={accentStroke} />
+        <circle
+          cx="490"
+          cy="176"
+          r="52"
+          fill="var(--color-bg-secondary)"
+          stroke="var(--color-text-secondary)"
+          strokeWidth="4"
+        />
+        <circle
+          cx="490"
+          cy="176"
+          r="24"
+          fill="var(--color-bg-tertiary)"
+          stroke={accentStroke}
+          strokeWidth="2.5"
+        />
+        <rect x="446" y="148" width="20" height="44" rx="6" fill={accentStroke} />
+        {/* Labels */}
+        <text
+          x="110"
+          y="254"
+          textAnchor="middle"
+          fill="var(--color-text-secondary)"
+          fontSize="12"
+          fontFamily="monospace"
+        >
+          NEARSIDE DISC &amp; STRUT
+        </text>
+        <text
+          x="300"
+          y="114"
+          textAnchor="middle"
+          fill="var(--color-text-tertiary)"
+          fontSize="12"
+          fontFamily="monospace"
+        >
+          {archetype.toUpperCase()} FRONT SUBFRAME &amp; RACK
+        </text>
+        <text
+          x="490"
+          y="254"
+          textAnchor="middle"
+          fill="var(--color-text-secondary)"
+          fontSize="12"
+          fontFamily="monospace"
+        >
+          OFFSIDE DISC &amp; STRUT
+        </text>
+      </svg>
+    );
+  }
+
+  if (cameraAngle === "underbody") {
+    return (
+      <svg
+        viewBox="0 0 600 290"
+        role="img"
+        data-testid="stage-visual-schematic"
+        data-archetype={archetype}
+        data-view="underbody"
+        aria-label={`Underbody X-Ray chassis, sill rails, and exhaust schematic for ${archetype} ${vehicleTitle}`}
+        className="h-auto w-full"
+      >
+        {/* Outer Chassis & Sill Perimeter */}
+        <rect
+          x="76"
+          y="58"
+          width="448"
+          height="174"
+          rx="42"
+          fill="var(--color-bg-secondary)"
+          stroke="var(--color-border-secondary)"
+          strokeWidth="2.5"
+          strokeDasharray="8 5"
+        />
+        {/* Prescribed Sill Rails */}
+        <line
+          x1="140"
+          y1="74"
+          x2="460"
+          y2="74"
+          stroke={accentStroke}
+          strokeWidth="5"
+          strokeLinecap="round"
+        />
+        <line
+          x1="140"
+          y1="216"
+          x2="460"
+          y2="216"
+          stroke={accentStroke}
+          strokeWidth="5"
+          strokeLinecap="round"
+        />
+        {/* Central Exhaust / Catalyst / DPF Line */}
+        <path
+          d="M 130 145 L 245 145 L 265 132 L 335 132 L 355 145 L 502 145"
+          fill="none"
+          stroke="var(--color-text-secondary)"
+          strokeWidth="5"
+          strokeLinecap="round"
+        />
+        <rect
+          x="265"
+          y="120"
+          width="70"
+          height="24"
+          rx="8"
+          fill="var(--color-bg-tertiary)"
+          stroke={accentStroke}
+          strokeWidth="2"
+        />
+        {/* 4 Wheel Hubs */}
+        {[
+          [148, 52],
+          [148, 222],
+          [452, 52],
+          [452, 222],
+        ].map(([cx, cy]) => (
+          <rect
+            key={`${cx}-${cy}`}
+            x={(cx ?? 0) - 24}
+            y={(cy ?? 0) - 10}
+            width="48"
+            height="20"
+            rx="6"
+            fill="var(--color-bg-tertiary)"
+            stroke="var(--color-text-secondary)"
+            strokeWidth="2"
+          />
+        ))}
+        <text
+          x="300"
+          y="102"
+          textAnchor="middle"
+          fill="var(--color-text-tertiary)"
+          fontSize="11"
+          fontFamily="monospace"
+        >
+          NEARSIDE PRESCRIBED SILL RAIL (MOT 6.1.1)
+        </text>
+        <text
+          x="300"
+          y="176"
+          textAnchor="middle"
+          fill="var(--color-text-secondary)"
+          fontSize="11"
+          fontFamily="monospace"
+        >
+          {archetype.toUpperCase()} CATALYST / DPF &amp; EXHAUST LINE
+        </text>
+        <text
+          x="300"
+          y="204"
+          textAnchor="middle"
+          fill="var(--color-text-tertiary)"
+          fontSize="11"
+          fontFamily="monospace"
+        >
+          OFFSIDE PRESCRIBED SILL RAIL (MOT 6.1.1)
+        </text>
+      </svg>
+    );
+  }
+
+  if (archetype === "Hatchback") {
+    return (
+      <Image
+        src={heroCarCutout}
+        alt={`3D Hatchback showroom model for ${vehicleTitle} (3/4 Hero view)`}
+        width={600}
+        height={314}
+        priority
+        data-testid="stage-visual-hero-cutout"
+        className="h-auto w-full object-contain drop-shadow-2xl"
+      />
+    );
+  }
+
+  const silhouette = ARCHETYPE_SILHOUETTES[archetype];
+  return (
+    <svg
+      viewBox="0 0 600 280"
+      role="img"
+      data-testid="stage-visual-schematic"
+      data-archetype={archetype}
+      data-view="hero"
+      aria-label={`${archetype} body silhouette schematic for ${vehicleTitle} (3/4 Hero view)`}
+      className="h-auto w-full"
+    >
+      {/* Floor line */}
+      <line
+        x1="44"
+        y1="246"
+        x2="556"
+        y2="246"
+        stroke="var(--color-border-secondary)"
+        strokeWidth="1.5"
+        strokeDasharray="6 6"
+      />
+      {/* Body shell */}
+      <path
+        d={silhouette.bodyPath}
+        fill="var(--color-bg-secondary)"
+        stroke={accentStroke}
+        strokeWidth="3"
+        strokeLinejoin="round"
+      />
+      {/* Greenhouse / windows */}
+      <path
+        d={silhouette.glassPath}
+        fill="var(--color-bg-tertiary)"
+        stroke="var(--color-border-secondary)"
+        strokeWidth="2"
+        strokeLinejoin="round"
+      />
+      {/* Wheels */}
+      {silhouette.wheelbase.map((cx) => (
+        <g key={cx}>
+          <circle
+            cx={cx}
+            cy={silhouette.wheelY}
+            r="34"
+            fill="var(--color-bg-primary)"
+            stroke="var(--color-text-secondary)"
+            strokeWidth="4"
+          />
+          <circle
+            cx={cx}
+            cy={silhouette.wheelY}
+            r="15"
+            fill="var(--color-bg-tertiary)"
+            stroke={accentStroke}
+            strokeWidth="2"
+          />
+        </g>
+      ))}
+      <text
+        x="300"
+        y="268"
+        textAnchor="middle"
+        fill="var(--color-text-tertiary)"
+        fontSize="12"
+        fontFamily="monospace"
+      >
+        {archetype.toUpperCase()} ARCHETYPE PROFILE · {vehicleTitle.toUpperCase()}
+      </text>
+    </svg>
+  );
+}
+
 interface CaseFileShowroomStageProps {
   audit: VehicleAuditResponse;
   selectedDefectId: string | null;
@@ -102,6 +508,11 @@ export function CaseFileShowroomStage({
   const defects: FlattenedDefect[] = flattenAuditDefects(audit);
   const selectedDefect = defects.find((d) => d.id === selectedDefectId) ?? defects[0] ?? null;
   const activeCamera = CAMERA_ANGLES.find((angle) => angle.id === cameraAngle) ?? CAMERA_ANGLES[0];
+  const ulezStatus = resolveUlezDisplayStatus(
+    vehicle.euroStatus,
+    verification.ulezCompliant,
+    verification.ulezReason,
+  );
 
   const vehicleTitle = [
     vehicle.yearOfManufacture ? String(vehicle.yearOfManufacture) : null,
@@ -173,7 +584,7 @@ export function CaseFileShowroomStage({
         </div>
       </div>
 
-      {/* Studio-Lit Full-Width 3D Car Canvas (zero modal overlap on the car) */}
+      {/* Studio-Lit Full-Width Stage Canvas (zero modal overlap on the car) */}
       <div className="relative flex min-h-[260px] items-center justify-center px-6 py-8 sm:min-h-[320px]">
         <div
           aria-hidden="true"
@@ -183,13 +594,11 @@ export function CaseFileShowroomStage({
         />
 
         <div className="relative w-full max-w-[600px]">
-          <Image
-            src={heroCarCutout}
-            alt={`3D ${archetype} showroom model for ${vehicleTitle} (${activeCamera.label} view)`}
-            width={600}
-            height={314}
-            priority
-            className={`h-auto w-full object-contain drop-shadow-2xl transition-transform duration-300 motion-reduce:transform-none motion-reduce:transition-none ${activeCamera.transformClass}`}
+          <StageVisualCanvas
+            archetype={archetype}
+            cameraAngle={cameraAngle}
+            vehicleTitle={vehicleTitle}
+            clockingDetected={verification.clockingDetected}
           />
 
           {defects.slice(0, 6).map((defect, index) => {
@@ -322,17 +731,25 @@ export function CaseFileShowroomStage({
             </span>
             <span
               className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-semibold ${
-                verification.ulezCompliant
+                ulezStatus === "compliant"
                   ? "border-accent-primary/40 bg-accent-soft text-accent-primary"
-                  : "border-status-danger/40 bg-bg-secondary text-status-danger"
+                  : ulezStatus === "unverified"
+                    ? "border-status-warning/40 bg-bg-secondary text-status-warning"
+                    : "border-status-danger/40 bg-bg-secondary text-status-danger"
               }`}
             >
-              {verification.ulezCompliant ? (
+              {ulezStatus === "compliant" ? (
                 <ShieldCheckIcon className="h-3.5 w-3.5 shrink-0" />
               ) : (
                 <ShieldAlertIcon className="h-3.5 w-3.5 shrink-0" />
               )}
-              <span>{verification.ulezCompliant ? "ULEZ OK" : "Non-ULEZ"}</span>
+              <span>
+                {ulezStatus === "compliant"
+                  ? "ULEZ OK"
+                  : ulezStatus === "unverified"
+                    ? "Check ULEZ"
+                    : "Non-ULEZ"}
+              </span>
             </span>
           </div>
 
