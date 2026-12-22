@@ -1,0 +1,128 @@
+using Microsoft.Extensions.Configuration;
+
+namespace Kerbside.Agents.Harness;
+
+/// <summary>
+/// Server-owned runtime budgets and safety limits for the Kerbside shared agent harness
+/// (following Module 11 Agent Harness Engineering).
+/// </summary>
+public sealed class AgentHarnessOptions
+{
+    public const string SectionName = "AgentHarness";
+
+    public bool Enabled { get; set; } = true;
+    public int MaximumRunDurationSeconds { get; set; } = 120;
+    public int MaximumConversationMessages { get; set; } = 20;
+    public int MaximumAvailableTools { get; set; } = 20;
+    public int MaximumToolIterations { get; set; } = 5;
+
+    public static AgentHarnessOptions BindFrom(IConfiguration configuration)
+    {
+        ArgumentNullException.ThrowIfNull(configuration);
+        var section = configuration.GetSection(SectionName);
+        var options = new AgentHarnessOptions();
+
+        if (bool.TryParse(section[nameof(Enabled)], out var enabled))
+        {
+            options.Enabled = enabled;
+        }
+
+        if (int.TryParse(section[nameof(MaximumRunDurationSeconds)], out var duration))
+        {
+            options.MaximumRunDurationSeconds = duration;
+        }
+
+        if (int.TryParse(section[nameof(MaximumConversationMessages)], out var messages))
+        {
+            options.MaximumConversationMessages = messages;
+        }
+
+        if (int.TryParse(section[nameof(MaximumAvailableTools)], out var tools))
+        {
+            options.MaximumAvailableTools = tools;
+        }
+
+        if (int.TryParse(section[nameof(MaximumToolIterations)], out var iterations))
+        {
+            options.MaximumToolIterations = iterations;
+        }
+
+        return options;
+    }
+
+    public void Validate()
+    {
+        if (MaximumRunDurationSeconds is < 5 or > 600)
+        {
+            throw new InvalidOperationException(
+                "AgentHarness:MaximumRunDurationSeconds must be between 5 and 600.");
+        }
+
+        if (MaximumConversationMessages is < 1 or > 100)
+        {
+            throw new InvalidOperationException(
+                "AgentHarness:MaximumConversationMessages must be between 1 and 100.");
+        }
+
+        if (MaximumAvailableTools is < 1 or > 100)
+        {
+            throw new InvalidOperationException(
+                "AgentHarness:MaximumAvailableTools must be between 1 and 100.");
+        }
+
+        if (MaximumToolIterations is < 1 or > 10)
+        {
+            throw new InvalidOperationException(
+                "AgentHarness:MaximumToolIterations must be between 1 and 10.");
+        }
+    }
+}
+
+/// <summary>
+/// Hub-and-spoke multi-agent orchestrator policy (following Module 12 Governed Multi-Agent System).
+/// </summary>
+public sealed class MultiAgentOptions
+{
+    public const string SectionName = "MultiAgent";
+
+    public bool Enabled { get; set; } = true;
+    public string OrchestratorName { get; set; } = "Kerbside Orchestrator";
+    public int MaximumHandoffs { get; set; } = 1;
+
+    public static MultiAgentOptions BindFrom(IConfiguration configuration)
+    {
+        ArgumentNullException.ThrowIfNull(configuration);
+        var section = configuration.GetSection(SectionName);
+        var options = new MultiAgentOptions();
+
+        if (bool.TryParse(section[nameof(Enabled)], out var enabled))
+        {
+            options.Enabled = enabled;
+        }
+
+        if (!string.IsNullOrWhiteSpace(section[nameof(OrchestratorName)]))
+        {
+            options.OrchestratorName = section[nameof(OrchestratorName)]!;
+        }
+
+        if (int.TryParse(section[nameof(MaximumHandoffs)], out var handoffs))
+        {
+            options.MaximumHandoffs = handoffs;
+        }
+
+        return options;
+    }
+
+    public void Validate()
+    {
+        if (string.IsNullOrWhiteSpace(OrchestratorName))
+        {
+            throw new InvalidOperationException("MultiAgent:OrchestratorName is required.");
+        }
+
+        if (MaximumHandoffs is < 1 or > 2)
+        {
+            throw new InvalidOperationException("MultiAgent:MaximumHandoffs must be 1 or 2.");
+        }
+    }
+}

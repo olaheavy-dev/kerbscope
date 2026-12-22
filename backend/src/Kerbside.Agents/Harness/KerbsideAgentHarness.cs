@@ -1,0 +1,517 @@
+using System.Text;
+using System.Text.RegularExpressions;
+using Kerbside.Agents.SpecialistAgents;
+using Kerbside.Core.Models;
+using Kerbside.Core.Rag;
+using Kerbside.MCP;
+
+namespace Kerbside.Agents.Harness;
+
+/// <summary>
+/// Shared governed execution harness for all Kerbside specialists (Module 11 pattern).
+/// Enforces runtime budgets, conversation limits, HITL policy guards, least-privilege MCP tool
+/// intersections, centralized tool-iteration budgets, fail-closed preflight and result checks,
+/// and deterministic JEV tool verification.
+/// </summary>
+public sealed partial class KerbsideAgentHarness(
+    AgentHarnessOptions harnessOptions,
+    McpOptions mcpOptions,
+    UkVehicleDataMcpTools dataTools,
+    CarVerifierMcpTools verifierTools,
+    IEnumerable<IAgentRunObserver> observers) : IKerbsideAgentHarness
+{
+    private static readonly string[] AutonomousExternalActionPhrases =
+    [
+        "send this email",
+        "send the email",
+        "email the dealer directly",
+        "email the dealer now",
+        "send directly to the dealer",
+        "submit to the ombudsman automatically",
+        "bypass approval"
+    ];
+
+    [GeneratedRegex(@"\b[PBCU][0-9]{4}\b", RegexOptions.IgnoreCase | RegexOptions.Compiled)]
+    private static partial Regex ObdCodeRegex();
+
+    public IReadOnlyList<string> ResolveEffectiveTools(AgentDefinition agent)
+    {
+        if (!mcpOptions.Enabled)
+        {
+            return [];
+        }
+
+        var serverAllowed = new HashSet<string>(mcpOptions.AllowedTools, StringComparer.Ordinal);
+        return agent.AllowedTools
+            .Where(serverAllowed.Contains)
+            .OrderBy(t => t, StringComparer.Ordinal)
+            .Take(harnessOptions.MaximumAvailableTools)
+            .ToArray();
+    }
+
+    public async Task<AgentRunResult> RunAsync(
+        AgentDefinition agent,
+        AgentHandoff handoff,
+        AgentRunRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(agent);
+        ArgumentNullException.ThrowIfNull(handoff);
+        ArgumentNullException.ThrowIfNull(request);
+
+        var runId = Guid.NewGuid();
+        var events = new List<AgentRunEvent>();
+        var receipts = new List<AgentToolReceipt>();
+        var citations = new List<RagCitation>();
+        var effectiveTools = ResolveEffectiveTools(agent);
+        var effectiveSet = new HashSet<string>(effectiveTools, StringComparer.Ordinal);
+
+        using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeoutCts.CancelAfter(TimeSpan.FromSeconds(harnessOptions.MaximumRunDurationSeconds));
+        var ct = timeoutCts.Token;
+
+        async Task EmitAsync(string eventType, IReadOnlyDictionary<string, object?> data)
+        {
+            var evt = new AgentRunEvent(runId, agent.Name, eventType, DateTimeOffset.UtcNow, data);
+            events.Add(evt);
+            foreach (var observer in observers)
+            {
+                await observer.OnEventAsync(evt, ct);
+            }
+        }
+
+        bool CanInvokeTool(string toolName, out string? blockReason)
+        {
+            if (!effectiveSet.Contains(toolName))
+            {
+                blockReason = $"Required tool '{toolName}' is not enabled in the current MCP allowlist.";
+                return false;
+            }
+
+            if (receipts.Count >= harnessOptions.MaximumToolIterations)
+            {
+                blockReason = $"Tool iteration budget ({harnessOptions.MaximumToolIterations}) exhausted before invoking '{toolName}'.";
+                return false;
+            }
+
+            blockReason = null;
+            return true;
+        }
+
+        await EmitAsync(AgentRunEventTypes.Started, new Dictionary<string, object?>
+        {
+            ["agentId"] = agent.Id
+        });
+
+        await EmitAsync(AgentRunEventTypes.HandoffPublished, new Dictionary<string, object?>
+        {
+            ["fromAgent"] = handoff.FromAgent,
+            ["toAgent"] = handoff.ToAgent,
+            ["intent"] = handoff.Intent,
+            ["reasonCode"] = handoff.ReasonCode
+        });
+
+        // 0. Harness enabled gate (fail closed when disabled)
+        if (!harnessOptions.Enabled)
+        {
+            await EmitAsync(AgentRunEventTypes.PolicyBlocked, new Dictionary<string, object?>
+            {
+                ["reason"] = "harness-disabled"
+            });
+
+            return new AgentRunResult(
+                runId,
+                handoff,
+                AgentRunStatuses.PolicyBlocked,
+                "The Kerbside agent harness is disabled by server configuration.",
+                effectiveTools,
+                receipts,
+                citations,
+                RequiresHumanApproval: false,
+                ApprovalNote: null,
+                events);
+        }
+
+        // 1. Conversation size budget check
+        var historyCount = request.History?.Count ?? 0;
+        if (historyCount > harnessOptions.MaximumConversationMessages)
+        {
+            await EmitAsync(AgentRunEventTypes.PolicyBlocked, new Dictionary<string, object?>
+            {
+                ["reason"] = "conversation-limit-exceeded",
+                ["limit"] = harnessOptions.MaximumConversationMessages
+            });
+
+            return new AgentRunResult(
+                runId,
+                handoff,
+                AgentRunStatuses.PolicyBlocked,
+                $"Conversation exceeds the server limit of {harnessOptions.MaximumConversationMessages} messages. Start a fresh case thread to continue.",
+                effectiveTools,
+                receipts,
+                citations,
+                RequiresHumanApproval: false,
+                ApprovalNote: null,
+                events);
+        }
+
+        // 2. HITL policy block for autonomous external actions (sending emails / contacting dealers)
+        var lowerMessage = (request.Message ?? string.Empty).ToLowerInvariant();
+        if (AutonomousExternalActionPhrases.Any(p => lowerMessage.Contains(p, StringComparison.Ordinal)))
+        {
+            await EmitAsync(AgentRunEventTypes.PolicyBlocked, new Dictionary<string, object?>
+            {
+                ["reason"] = "external-action-requires-hitl"
+            });
+
+            return new AgentRunResult(
+                runId,
+                handoff,
+                AgentRunStatuses.PolicyBlocked,
+                "Kerbside never sends emails or contacts dealers automatically. Ask to draft a rejection or escalation letter instead so you can review and send it yourself.",
+                effectiveTools,
+                receipts,
+                citations,
+                RequiresHumanApproval: true,
+                ApprovalNote: "External correspondence requires explicit human review and manual dispatch.",
+                events);
+        }
+
+        await EmitAsync(AgentRunEventTypes.ContextCreated, new Dictionary<string, object?>
+        {
+            ["effectiveToolCount"] = effectiveTools.Count,
+            ["maxToolIterations"] = harnessOptions.MaximumToolIterations
+        });
+
+        var summaryParts = new List<string>();
+        CraEligibilityReport? verifiedCraReport = null;
+        DvlaVehicleRecord? verifiedVehicle = null;
+
+        // 3a. Mechanic Quote Auditor branch (verify_quote_math required when QuoteItems provided)
+        if (agent.Id == KerbsideAgentCatalog.MechanicQuoteAuditorId && request.QuoteItems is { Count: > 0 })
+        {
+            if (!CanInvokeTool("verify_quote_math", out var reason))
+            {
+                return await FailClosedAsync(runId, handoff, effectiveTools, receipts, citations, events, EmitAsync, reason!);
+            }
+
+            var quoteResult = await verifierTools.VerifyQuoteMathAsync(request.QuoteItems);
+            var ok = quoteResult.Report is not null && quoteResult.Error is null;
+            var summary = ok
+                ? $"Subtotal £{quoteResult.Report!.SubtotalExVatGbp:F2} ex-VAT, VAT £{quoteResult.Report.VatAmountGbp:F2}, Total £{quoteResult.Report.TotalIncVatGbp:F2} inc-VAT (potential savings £{quoteResult.Report.PotentialSavingsIncVatGbp:F2} inc-VAT on unmatched items)."
+                : quoteResult.Error ?? "Quote verification failed.";
+
+            receipts.Add(new AgentToolReceipt("verify_quote_math", ok, summary, DateTimeOffset.UtcNow));
+            await EmitAsync(AgentRunEventTypes.ToolExecuted, new Dictionary<string, object?>
+            {
+                ["toolName"] = "verify_quote_math",
+                ["succeeded"] = ok
+            });
+
+            if (!ok)
+            {
+                return await FailClosedAsync(runId, handoff, effectiveTools, receipts, citations, events, EmitAsync, summary);
+            }
+
+            summaryParts.Add(summary);
+        }
+
+        // 3b. Consumer Rights Specialist & Advocate Letter Drafter CRA check (required when CraInput provided)
+        if ((agent.Id == KerbsideAgentCatalog.ConsumerRightsSpecialistId ||
+             agent.Id == KerbsideAgentCatalog.AdvocateLetterDrafterId) &&
+            request.CraInput is not null)
+        {
+            if (!CanInvokeTool("verify_cra_eligibility", out var reason))
+            {
+                return await FailClosedAsync(runId, handoff, effectiveTools, receipts, citations, events, EmitAsync, reason!);
+            }
+
+            var craResult = await verifierTools.VerifyCraEligibilityAsync(
+                request.CraInput.PurchaseDate.ToString("yyyy-MM-dd"),
+                request.CraInput.FaultReportedDate.ToString("yyyy-MM-dd"),
+                request.CraInput.SellerType,
+                request.CraInput.PaymentMethod);
+
+            var ok = craResult.Report is not null && craResult.Error is null;
+            var summary = ok
+                ? $"{craResult.Report!.Tier} ({craResult.Report.StatutoryCitation}): {craResult.Report.Summary}"
+                : craResult.Error ?? "CRA eligibility verification failed.";
+
+            receipts.Add(new AgentToolReceipt("verify_cra_eligibility", ok, summary, DateTimeOffset.UtcNow));
+            await EmitAsync(AgentRunEventTypes.ToolExecuted, new Dictionary<string, object?>
+            {
+                ["toolName"] = "verify_cra_eligibility",
+                ["succeeded"] = ok
+            });
+
+            if (!ok)
+            {
+                return await FailClosedAsync(runId, handoff, effectiveTools, receipts, citations, events, EmitAsync, summary);
+            }
+
+            verifiedCraReport = craResult.Report;
+            summaryParts.Add(summary);
+        }
+
+        // 3c. Vehicle DVLA lookup + required JEV mileage/ULEZ verification for MOT History Analyst
+        if (!string.IsNullOrWhiteSpace(request.RegistrationNumber) &&
+            (agent.Id == KerbsideAgentCatalog.MotHistoryAnalystId ||
+             agent.Id == KerbsideAgentCatalog.AdvocateLetterDrafterId))
+        {
+            var dvlaRequired = agent.Id == KerbsideAgentCatalog.MotHistoryAnalystId;
+            if (!CanInvokeTool("dvla_ves_lookup", out var dvlaBlockReason))
+            {
+                if (dvlaRequired)
+                {
+                    return await FailClosedAsync(runId, handoff, effectiveTools, receipts, citations, events, EmitAsync, dvlaBlockReason!);
+                }
+            }
+            else
+            {
+                var dvlaResult = await dataTools.DvlaVesLookupAsync(request.RegistrationNumber, ct);
+                var dvlaSummary = dvlaResult.Found && dvlaResult.Vehicle is not null
+                    ? $"DVLA ({dvlaResult.Source}): {dvlaResult.Vehicle.YearOfManufacture} {dvlaResult.Vehicle.Make} {dvlaResult.Vehicle.Model}, {dvlaResult.Vehicle.FuelType}, {dvlaResult.Vehicle.EuroStatus}, Tax {dvlaResult.Vehicle.TaxStatus}."
+                    : dvlaResult.Error ?? "Vehicle not found in DVLA provider.";
+
+                receipts.Add(new AgentToolReceipt("dvla_ves_lookup", dvlaResult.Found, dvlaSummary, DateTimeOffset.UtcNow));
+                await EmitAsync(AgentRunEventTypes.ToolExecuted, new Dictionary<string, object?>
+                {
+                    ["toolName"] = "dvla_ves_lookup",
+                    ["succeeded"] = dvlaResult.Found
+                });
+
+                if (!dvlaResult.Found)
+                {
+                    if (dvlaRequired)
+                    {
+                        return await FailClosedAsync(runId, handoff, effectiveTools, receipts, citations, events, EmitAsync, dvlaSummary);
+                    }
+                }
+                else
+                {
+                    verifiedVehicle = dvlaResult.Vehicle;
+                    summaryParts.Add(dvlaSummary);
+                }
+            }
+
+            if (agent.Id == KerbsideAgentCatalog.MotHistoryAnalystId)
+            {
+                if (!CanInvokeTool("verify_mileage_and_ulez", out var verifyBlockReason))
+                {
+                    return await FailClosedAsync(runId, handoff, effectiveTools, receipts, citations, events, EmitAsync, verifyBlockReason!);
+                }
+
+                var verifyResult = await verifierTools.VerifyMileageAndUlezAsync(request.RegistrationNumber, ct);
+                string verifySummary;
+                if (verifyResult.Found && verifyResult.Report is not null)
+                {
+                    var flagsText = verifyResult.Report.ClockingFlags.Count > 0
+                        ? $" Flags: {string.Join(" ", verifyResult.Report.ClockingFlags)}"
+                        : string.Empty;
+                    verifySummary =
+                        $"JEV verification (DVLA={verifyResult.VehicleSource}, DVSA={verifyResult.MotSource}): {verifyResult.MileageVerificationStatus} ({verifyResult.UsableOdometerReadings} readings);{flagsText} ULEZ: {verifyResult.Report.UlezReason}";
+                }
+                else
+                {
+                    verifySummary = verifyResult.Error ?? "Mileage and ULEZ verification unavailable.";
+                }
+
+                receipts.Add(new AgentToolReceipt("verify_mileage_and_ulez", verifyResult.Found, verifySummary, DateTimeOffset.UtcNow));
+                await EmitAsync(AgentRunEventTypes.ToolExecuted, new Dictionary<string, object?>
+                {
+                    ["toolName"] = "verify_mileage_and_ulez",
+                    ["succeeded"] = verifyResult.Found
+                });
+
+                if (!verifyResult.Found)
+                {
+                    return await FailClosedAsync(runId, handoff, effectiveTools, receipts, citations, events, EmitAsync, verifySummary);
+                }
+
+                summaryParts.Add(verifySummary);
+            }
+        }
+
+        // 3d. Optional OBD-II lookup when code appears in message and tool budget permits
+        var obdMatch = ObdCodeRegex().Match(request.Message ?? string.Empty);
+        if (obdMatch.Success && CanInvokeTool("lookup_obd_code", out _))
+        {
+            var obdResult = await dataTools.LookupObdCodeAsync(obdMatch.Value, ct);
+            var obdSummary = obdResult.Found && obdResult.Entry is not null
+                ? $"OBD {obdResult.Entry.Code} ({obdResult.Entry.StandardSource}): {obdResult.Entry.Description}."
+                : obdResult.Error ?? $"OBD code {obdMatch.Value} not found.";
+
+            receipts.Add(new AgentToolReceipt("lookup_obd_code", obdResult.Found, obdSummary, DateTimeOffset.UtcNow));
+            await EmitAsync(AgentRunEventTypes.ToolExecuted, new Dictionary<string, object?>
+            {
+                ["toolName"] = "lookup_obd_code",
+                ["succeeded"] = obdResult.Found
+            });
+            if (obdResult.MotEvidence is not null)
+            {
+                citations.Add(obdResult.MotEvidence.Citation);
+            }
+            if (obdResult.Found)
+            {
+                summaryParts.Add(obdSummary);
+            }
+        }
+
+        // 3e. Grounded OGL 3.0 knowledge retrieval when budget permits and message is non-empty
+        if (!string.IsNullOrWhiteSpace(request.Message) && CanInvokeTool("search_uk_knowledge", out _))
+        {
+            var kbResult = await dataTools.SearchUkKnowledgeAsync(request.Message, topK: 2, ct);
+            var ok = kbResult.Error is null && kbResult.Hits.Count > 0;
+            var kbSummary = ok
+                ? $"Retrieved {kbResult.Hits.Count} grounded OGL 3.0 passage(s): {string.Join(", ", kbResult.Hits.Select(h => h.SectionRef))}."
+                : "No matching passages in the seeded UK knowledge corpus.";
+
+            receipts.Add(new AgentToolReceipt("search_uk_knowledge", ok, kbSummary, DateTimeOffset.UtcNow));
+            await EmitAsync(AgentRunEventTypes.ToolExecuted, new Dictionary<string, object?>
+            {
+                ["toolName"] = "search_uk_knowledge",
+                ["succeeded"] = ok
+            });
+
+            foreach (var hit in kbResult.Hits)
+            {
+                if (!citations.Any(c => string.Equals(c.SectionRef, hit.Citation.SectionRef, StringComparison.Ordinal)))
+                {
+                    citations.Add(hit.Citation);
+                }
+            }
+
+            if (summaryParts.Count == 0 && ok)
+            {
+                summaryParts.Add($"{kbResult.Hits[0].SectionRef} ({kbResult.Hits[0].Title}): {kbResult.Hits[0].Content}");
+            }
+        }
+
+        // 4. Require at least one successful evidence receipt before declaring Completed
+        if (!receipts.Any(r => r.Succeeded))
+        {
+            return await FailClosedAsync(
+                runId, handoff, effectiveTools, receipts, citations, events, EmitAsync,
+                "No allowlisted evidence tools succeeded to ground a response for this request.");
+        }
+
+        // 5. Advocate Letter Drafter: synthesize reviewable letter text from verified evidence
+        string? draftLetter = null;
+        var requiresHumanApproval = false;
+        string? approvalNote = null;
+
+        if (agent.Id == KerbsideAgentCatalog.AdvocateLetterDrafterId)
+        {
+            draftLetter = BuildGroundedDraftLetter(verifiedCraReport, verifiedVehicle, citations);
+            requiresHumanApproval = true;
+            approvalNote = "Draft letter prepared for human review. Verify dates, recipient details, and vehicle information before sending.";
+            summaryParts.Add(draftLetter);
+        }
+
+        await EmitAsync(AgentRunEventTypes.VerificationCompleted, new Dictionary<string, object?>
+        {
+            ["toolReceipts"] = receipts.Count,
+            ["successfulReceipts"] = receipts.Count(r => r.Succeeded),
+            ["citations"] = citations.Count
+        });
+
+        await EmitAsync(AgentRunEventTypes.Completed, new Dictionary<string, object?>
+        {
+            ["status"] = AgentRunStatuses.Completed
+        });
+
+        return new AgentRunResult(
+            runId,
+            handoff,
+            AgentRunStatuses.Completed,
+            string.Join(" ", summaryParts),
+            effectiveTools,
+            receipts,
+            citations,
+            requiresHumanApproval,
+            approvalNote,
+            events,
+            draftLetter);
+    }
+
+    private static string BuildGroundedDraftLetter(
+        CraEligibilityReport? craReport,
+        DvlaVehicleRecord? vehicle,
+        IReadOnlyList<RagCitation> citations)
+    {
+        var sb = new StringBuilder();
+        sb.AppendLine("DRAFT LETTER FOR HUMAN REVIEW");
+        sb.AppendLine("To: [Dealer or Finance Provider Name]");
+        sb.AppendLine("Subject: Formal Notice Regarding Vehicle Fault Under UK Consumer Law");
+        if (vehicle is not null)
+        {
+            sb.AppendLine($"Vehicle: {vehicle.RegistrationNumber} ({vehicle.YearOfManufacture} {vehicle.Make} {vehicle.Model})");
+        }
+        else
+        {
+            sb.AppendLine("Vehicle: [Registration Number, Make, and Model]");
+        }
+
+        sb.AppendLine();
+        sb.AppendLine("Dear Sir or Madam,");
+        sb.AppendLine();
+
+        if (craReport is not null)
+        {
+            sb.AppendLine($"Following the fault reported on my vehicle ({craReport.DaysSincePurchase} days after purchase), I am writing to exercise my rights under {craReport.StatutoryCitation} ({craReport.Tier}).");
+            sb.AppendLine(craReport.Summary);
+            if (craReport.FinanceCompanyJointLiability)
+            {
+                sb.AppendLine("Because this vehicle was funded via regulated finance or credit card, I am copying the lender to note joint statutory liability.");
+            }
+        }
+        else
+        {
+            sb.AppendLine("I am writing to raise a formal complaint regarding a fault with the vehicle purchased from you and request a written response within 14 days.");
+        }
+
+        if (citations.Count > 0)
+        {
+            sb.AppendLine();
+            sb.AppendLine("Grounded statutory references:");
+            foreach (var citation in citations)
+            {
+                sb.AppendLine($"- {citation.SectionRef}: {citation.Title} ({citation.CanonicalUrl})");
+            }
+        }
+
+        sb.AppendLine();
+        sb.AppendLine("Please confirm your response in writing within 14 days.");
+        sb.AppendLine("Yours faithfully,");
+        sb.Append("[Your Full Name]");
+        return sb.ToString();
+    }
+
+    private static async Task<AgentRunResult> FailClosedAsync(
+        Guid runId,
+        AgentHandoff handoff,
+        IReadOnlyList<string> effectiveTools,
+        IReadOnlyList<AgentToolReceipt> receipts,
+        IReadOnlyList<RagCitation> citations,
+        IReadOnlyList<AgentRunEvent> events,
+        Func<string, IReadOnlyDictionary<string, object?>, Task> emitAsync,
+        string reason)
+    {
+        await emitAsync(AgentRunEventTypes.EvidenceUnavailable, new Dictionary<string, object?>
+        {
+            ["reason"] = reason
+        });
+
+        return new AgentRunResult(
+            runId,
+            handoff,
+            AgentRunStatuses.EvidenceUnavailable,
+            reason,
+            effectiveTools,
+            receipts,
+            citations,
+            RequiresHumanApproval: false,
+            ApprovalNote: null,
+            events);
+    }
+}
