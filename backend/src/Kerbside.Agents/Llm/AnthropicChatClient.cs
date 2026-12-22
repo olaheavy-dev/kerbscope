@@ -1,0 +1,213 @@
+using System.Net.Http.Headers;
+using System.Runtime.CompilerServices;
+using System.Text;
+using System.Text.Json;
+using Microsoft.Extensions.AI;
+
+namespace Kerbside.Agents.Llm;
+
+/// <summary>
+/// Lightweight <see cref="IChatClient"/> implementation targeting the Anthropic Messages API
+/// (<c>POST /v1/messages</c>) with native SSE token streaming for Claude models such as Haiku.
+/// </summary>
+public sealed class AnthropicChatClient(HttpClient httpClient, LlmOptions options) : IChatClient
+{
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+
+    private readonly ChatClientMetadata _metadata = new(
+        providerName: "Anthropic",
+        providerUri: Uri.TryCreate(options.BaseUrl, UriKind.Absolute, out var uri) ? uri : null,
+        defaultModelId: options.Model);
+
+    public async Task<ChatResponse> GetResponseAsync(
+        IEnumerable<ChatMessage> messages,
+        ChatOptions? chatOptions = null,
+        CancellationToken cancellationToken = default)
+    {
+        var sb = new StringBuilder();
+        string? modelId = chatOptions?.ModelId ?? options.Model;
+
+        await foreach (var update in GetStreamingResponseAsync(messages, chatOptions, cancellationToken))
+        {
+            if (!string.IsNullOrEmpty(update.Text))
+            {
+                sb.Append(update.Text);
+            }
+
+            if (!string.IsNullOrWhiteSpace(update.ModelId))
+            {
+                modelId = update.ModelId;
+            }
+        }
+
+        return new ChatResponse(new ChatMessage(ChatRole.Assistant, sb.ToString()))
+        {
+            ModelId = modelId
+        };
+    }
+
+    public async IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(
+        IEnumerable<ChatMessage> messages,
+        ChatOptions? chatOptions = null,
+        [EnumeratorCancellation] CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(messages);
+
+        var modelId = string.IsNullOrWhiteSpace(chatOptions?.ModelId) ? options.Model : chatOptions.ModelId!;
+        var maxTokens = chatOptions?.MaxOutputTokens ?? options.MaxOutputTokens;
+        var temperature = chatOptions?.Temperature ?? options.Temperature;
+
+        var systemParts = new List<string>();
+        var wireMessages = new List<object>();
+
+        foreach (var message in messages)
+        {
+            var text = message.Text?.Trim();
+            if (string.IsNullOrEmpty(text))
+            {
+                continue;
+            }
+
+            if (message.Role == ChatRole.System)
+            {
+                systemParts.Add(text);
+            }
+            else if (message.Role == ChatRole.Assistant)
+            {
+                wireMessages.Add(new { role = "assistant", content = text });
+            }
+            else
+            {
+                wireMessages.Add(new { role = "user", content = text });
+            }
+        }
+
+        if (wireMessages.Count == 0)
+        {
+            wireMessages.Add(new { role = "user", content = "Summarise the verified evidence." });
+        }
+
+        var payload = new Dictionary<string, object?>
+        {
+            ["model"] = modelId,
+            ["max_tokens"] = maxTokens,
+            ["temperature"] = temperature,
+            ["stream"] = true,
+            ["messages"] = wireMessages
+        };
+
+        if (systemParts.Count > 0)
+        {
+            payload["system"] = string.Join("\n\n", systemParts);
+        }
+
+        using var request = new HttpRequestMessage(HttpMethod.Post, BuildMessagesUri(options.BaseUrl));
+        request.Headers.Add("x-api-key", options.ApiKey);
+        request.Headers.Add("anthropic-version", options.AnthropicVersion);
+        request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("text/event-stream"));
+        request.Content = new StringContent(
+            JsonSerializer.Serialize(payload, JsonOptions),
+            Encoding.UTF8,
+            "application/json");
+
+        using var response = await httpClient.SendAsync(
+            request,
+            HttpCompletionOption.ResponseHeadersRead,
+            cancellationToken);
+
+        response.EnsureSuccessStatusCode();
+
+        await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
+        using var reader = new StreamReader(stream, Encoding.UTF8);
+
+        while (await reader.ReadLineAsync(cancellationToken) is { } line)
+        {
+            if (string.IsNullOrWhiteSpace(line) || !line.StartsWith("data:", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            var json = line["data:".Length..].Trim();
+            if (string.IsNullOrEmpty(json) || string.Equals(json, "[DONE]", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            if (TryExtractTextDelta(json, out var deltaText))
+            {
+                yield return new ChatResponseUpdate(ChatRole.Assistant, deltaText)
+                {
+                    ModelId = modelId
+                };
+            }
+        }
+    }
+
+    public object? GetService(Type serviceType, object? serviceKey = null)
+    {
+        ArgumentNullException.ThrowIfNull(serviceType);
+
+        if (serviceKey is null && serviceType == typeof(ChatClientMetadata))
+        {
+            return _metadata;
+        }
+
+        if (serviceKey is null && serviceType.IsInstanceOfType(this))
+        {
+            return this;
+        }
+
+        return null;
+    }
+
+    public void Dispose()
+    {
+        // HttpClient lifetime is managed by ASP.NET Core DI / IHttpClientFactory.
+    }
+
+    private static Uri BuildMessagesUri(string baseUrl)
+    {
+        var trimmed = string.IsNullOrWhiteSpace(baseUrl)
+            ? "https://api.anthropic.com"
+            : baseUrl.TrimEnd('/');
+        return new Uri($"{trimmed}/v1/messages", UriKind.Absolute);
+    }
+
+    internal static bool TryExtractTextDelta(string json, out string text)
+    {
+        text = string.Empty;
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            var root = doc.RootElement;
+            if (!root.TryGetProperty("type", out var typeProp) ||
+                !string.Equals(typeProp.GetString(), "content_block_delta", StringComparison.Ordinal))
+            {
+                return false;
+            }
+
+            if (!root.TryGetProperty("delta", out var deltaProp) ||
+                !deltaProp.TryGetProperty("type", out var deltaTypeProp) ||
+                !string.Equals(deltaTypeProp.GetString(), "text_delta", StringComparison.Ordinal))
+            {
+                return false;
+            }
+
+            if (deltaProp.TryGetProperty("text", out var textProp))
+            {
+                var value = textProp.GetString();
+                if (!string.IsNullOrEmpty(value))
+                {
+                    text = value;
+                    return true;
+                }
+            }
+        }
+        catch (JsonException)
+        {
+            // Ignore malformed SSE fragments gracefully.
+        }
+
+        return false;
+    }
+}

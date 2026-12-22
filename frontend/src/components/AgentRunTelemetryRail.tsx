@@ -12,7 +12,7 @@ import {
 } from "@/components/Icons";
 import {
   VehicleAuditError,
-  runAssistant,
+  runAssistantStream,
   type AgentCraCheckInput,
   type AgentRunResult,
 } from "@/lib/vehicles/auditClient";
@@ -95,6 +95,8 @@ function formatEventLabel(type: string): string {
       return "Harness policy loaded";
     case "tool-executed":
       return "MCP tool executed";
+    case "text-delta":
+      return "Claude Haiku token";
     case "policy-blocked":
       return "HITL policy block";
     case "evidence-unavailable":
@@ -119,6 +121,7 @@ export function AgentRunTelemetryRail({ registrationNumber }: AgentRunTelemetryR
   const [sellerType, setSellerType] = useState<AgentCraCheckInput["sellerType"]>("Dealer");
   const [paymentMethod, setPaymentMethod] = useState<AgentCraCheckInput["paymentMethod"]>("Cash");
   const [isRunning, setIsRunning] = useState(false);
+  const [streamedText, setStreamedText] = useState("");
   const [run, setRun] = useState<AgentRunResult | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [timelineExpanded, setTimelineExpanded] = useState(true);
@@ -134,6 +137,7 @@ export function AgentRunTelemetryRail({ registrationNumber }: AgentRunTelemetryR
     abortRef.current = controller;
 
     setIsRunning(true);
+    setStreamedText("");
     setErrorMessage(null);
 
     const craInput: AgentCraCheckInput | undefined =
@@ -142,11 +146,15 @@ export function AgentRunTelemetryRail({ registrationNumber }: AgentRunTelemetryR
         : undefined;
 
     try {
-      const result = await runAssistant(
+      const result = await runAssistantStream(
         { message: trimmed, registrationNumber, ...(craInput ? { craInput } : {}) },
+        {
+          onTextDelta: (delta) => setStreamedText((prev) => prev + delta),
+        },
         controller.signal,
       );
       setRun(result);
+      setStreamedText("");
       setTimelineExpanded(true);
     } catch (error: unknown) {
       if (controller.signal.aborted) {
@@ -295,6 +303,19 @@ export function AgentRunTelemetryRail({ registrationNumber }: AgentRunTelemetryR
         </div>
       ) : null}
 
+      {isRunning && streamedText ? (
+        <div
+          aria-live="polite"
+          data-testid="agent-stream-preview"
+          className="border-accent-primary/40 bg-bg-primary/80 text-text-primary rounded-lg border p-3.5 text-xs leading-relaxed"
+        >
+          <div className="text-accent-primary mb-1 font-mono text-[10px] font-semibold uppercase">
+            Streaming synthesis...
+          </div>
+          <p>{streamedText}</p>
+        </div>
+      ) : null}
+
       {run ? (
         <div
           data-testid="agent-run-timeline"
@@ -308,6 +329,9 @@ export function AgentRunTelemetryRail({ registrationNumber }: AgentRunTelemetryR
                 <strong className="text-text-primary">{run.handoff.toAgent}</strong>
               </div>
               <div className="text-text-tertiary font-mono text-[11px]">
+                {run.synthesisMode === "llm-anthropic" && run.modelId
+                  ? `Model: ${run.modelId} · `
+                  : ""}
                 run {run.runId.slice(0, 8)} · {run.handoff.reasonCode}
               </div>
             </div>

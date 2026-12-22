@@ -1,0 +1,211 @@
+using System.Net;
+using System.Text;
+using Kerbside.Agents.Harness;
+using Kerbside.Agents.Llm;
+using Kerbside.Agents.Orchestrators;
+using Kerbside.Core.Models;
+using Kerbside.Infrastructure.GovUk;
+using Kerbside.Infrastructure.Providers;
+using Kerbside.Infrastructure.Rag;
+using Kerbside.MCP;
+using Microsoft.Extensions.AI;
+
+namespace Kerbside.UnitTests;
+
+public sealed class AnthropicChatClientTests
+{
+    [Fact]
+    public async Task GetStreamingResponseAsync_ParsesAnthropicSseDeltasAndSendsRequiredHeaders()
+    {
+        HttpRequestMessage? captured = null;
+        string? capturedBody = null;
+
+        var ssePayload = string.Join("\n",
+        [
+            "event: message_start",
+            "data: {\"type\":\"message_start\",\"message\":{\"id\":\"msg_1\",\"model\":\"claude-haiku-4-5-20251001\"}}",
+            "",
+            "event: content_block_delta",
+            "data: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"Verified \"}}",
+            "",
+            "event: content_block_delta",
+            "data: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"mileage.\"}}",
+            "",
+            "event: message_stop",
+            "data: {\"type\":\"message_stop\"}",
+            ""
+        ]);
+
+        var handler = new StubHttpHandler(async (req, ct) =>
+        {
+            captured = req;
+            capturedBody = await req.Content!.ReadAsStringAsync(ct);
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(ssePayload, Encoding.UTF8, "text/event-stream")
+            };
+        });
+
+        using var httpClient = new HttpClient(handler);
+        var options = new LlmOptions
+        {
+            Provider = "Anthropic",
+            BaseUrl = "https://api.anthropic.com",
+            ApiKey = "sk-ant-test-key",
+            Model = "claude-haiku-4-5-20251001"
+        };
+
+        using var client = new AnthropicChatClient(httpClient, options);
+        var deltas = new List<string>();
+        await foreach (var update in client.GetStreamingResponseAsync(
+            [
+                new ChatMessage(ChatRole.System, "Ground answers in DVSA evidence."),
+                new ChatMessage(ChatRole.User, "Check YP17KRB")
+            ]))
+        {
+            if (!string.IsNullOrEmpty(update.Text))
+            {
+                deltas.Add(update.Text);
+            }
+        }
+
+        Assert.NotNull(captured);
+        Assert.Equal("https://api.anthropic.com/v1/messages", captured!.RequestUri!.AbsoluteUri);
+        Assert.Equal("sk-ant-test-key", captured.Headers.GetValues("x-api-key").Single());
+        Assert.Equal("2023-06-01", captured.Headers.GetValues("anthropic-version").Single());
+        Assert.Contains("\"stream\":true", capturedBody);
+        Assert.Contains("claude-haiku-4-5-20251001", capturedBody);
+        Assert.Equal(["Verified ", "mileage."], deltas);
+    }
+
+    [Fact]
+    public async Task AgentHarness_StreamsTextDeltaEventsWhenLlmClientIsConfigured()
+    {
+        var mockProvider = new MockVehicleDataProvider();
+        var knowledge = new SeedCorpusKnowledgeStore(FindRagSeedDir());
+        var dvlaOptions = new DvlaVesOptions();
+        var dvsaOptions = new DvsaMotOptions();
+        var dataTools = new UkVehicleDataMcpTools(mockProvider, mockProvider, dvlaOptions, dvsaOptions, knowledge);
+        var verifierTools = new CarVerifierMcpTools(mockProvider, mockProvider, dvlaOptions, dvsaOptions);
+        var llmOptions = new LlmOptions
+        {
+            Provider = "Anthropic",
+            ApiKey = "sk-ant-test",
+            Model = "claude-haiku-4-5-20251001"
+        };
+
+        var ssePayload = string.Join("\n",
+        [
+            "event: content_block_delta",
+            "data: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"2017 Ford Fiesta \"}}",
+            "",
+            "event: content_block_delta",
+            "data: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"is ULEZ compliant.\"}}",
+            ""
+        ]);
+
+        using var httpClient = new HttpClient(new StubHttpHandler((_, _) =>
+            Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(ssePayload, Encoding.UTF8, "text/event-stream")
+            })));
+        using var chatClient = new AnthropicChatClient(httpClient, llmOptions);
+
+        var harness = new KerbsideAgentHarness(
+            new AgentHarnessOptions(),
+            new McpOptions(),
+            dataTools,
+            verifierTools,
+            [],
+            chatClient,
+            llmOptions);
+
+        var multiAgentOptions = new MultiAgentOptions();
+        var orchestrator = new KerbsideMultiAgentOrchestrator(
+            multiAgentOptions,
+            new KerbsideAgentRouter(multiAgentOptions),
+            harness);
+
+        var streamedEvents = new List<AgentRunEvent>();
+        var result = await orchestrator.RunAsync(
+            new AgentRunRequest("Check MOT and ULEZ for YP17KRB", RegistrationNumber: "YP17KRB"),
+            onEvent: (evt, _) =>
+            {
+                streamedEvents.Add(evt);
+                return ValueTask.CompletedTask;
+            });
+
+        Assert.Equal(AgentRunStatuses.Completed, result.Status);
+        Assert.Equal("llm-anthropic", result.SynthesisMode);
+        Assert.Equal("claude-haiku-4-5-20251001", result.ModelId);
+        Assert.Equal("2017 Ford Fiesta is ULEZ compliant.", result.Summary);
+        Assert.Equal(2, streamedEvents.Count(e => e.Type == AgentRunEventTypes.TextDelta));
+    }
+
+    [Fact]
+    public async Task AgentHarness_FallsBackToDeterministicSummaryWhenUpstreamLlmFails()
+    {
+        var mockProvider = new MockVehicleDataProvider();
+        var knowledge = new SeedCorpusKnowledgeStore(FindRagSeedDir());
+        var dvlaOptions = new DvlaVesOptions();
+        var dvsaOptions = new DvsaMotOptions();
+        var dataTools = new UkVehicleDataMcpTools(mockProvider, mockProvider, dvlaOptions, dvsaOptions, knowledge);
+        var verifierTools = new CarVerifierMcpTools(mockProvider, mockProvider, dvlaOptions, dvsaOptions);
+        var llmOptions = new LlmOptions
+        {
+            Provider = "Anthropic",
+            ApiKey = "sk-ant-test",
+            Model = "claude-haiku-4-5-20251001"
+        };
+
+        using var httpClient = new HttpClient(new StubHttpHandler((_, _) =>
+            Task.FromResult(new HttpResponseMessage(HttpStatusCode.TooManyRequests))));
+        using var chatClient = new AnthropicChatClient(httpClient, llmOptions);
+
+        var harness = new KerbsideAgentHarness(
+            new AgentHarnessOptions(),
+            new McpOptions(),
+            dataTools,
+            verifierTools,
+            [],
+            chatClient,
+            llmOptions);
+
+        var multiAgentOptions = new MultiAgentOptions();
+        var orchestrator = new KerbsideMultiAgentOrchestrator(
+            multiAgentOptions,
+            new KerbsideAgentRouter(multiAgentOptions),
+            harness);
+
+        var result = await orchestrator.RunAsync(
+            new AgentRunRequest("Check MOT and ULEZ for YP17KRB", RegistrationNumber: "YP17KRB"));
+
+        Assert.Equal(AgentRunStatuses.Completed, result.Status);
+        Assert.Equal("deterministic-fallback", result.SynthesisMode);
+        Assert.Null(result.ModelId);
+        Assert.Contains("2017 FORD FIESTA", result.Summary, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static string FindRagSeedDir()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null)
+        {
+            var candidate = Path.Combine(dir.FullName, "data", "rag-seed");
+            if (Directory.Exists(candidate))
+            {
+                return candidate;
+            }
+            dir = dir.Parent;
+        }
+
+        throw new DirectoryNotFoundException("Could not locate data/rag-seed.");
+    }
+
+    private sealed class StubHttpHandler(
+        Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> responder) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            responder(request, cancellationToken);
+    }
+}

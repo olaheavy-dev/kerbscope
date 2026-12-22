@@ -1,9 +1,11 @@
 using System.Text;
 using System.Text.RegularExpressions;
+using Kerbside.Agents.Llm;
 using Kerbside.Agents.SpecialistAgents;
 using Kerbside.Core.Models;
 using Kerbside.Core.Rag;
 using Kerbside.MCP;
+using Microsoft.Extensions.AI;
 
 namespace Kerbside.Agents.Harness;
 
@@ -18,7 +20,9 @@ public sealed partial class KerbsideAgentHarness(
     McpOptions mcpOptions,
     UkVehicleDataMcpTools dataTools,
     CarVerifierMcpTools verifierTools,
-    IEnumerable<IAgentRunObserver> observers) : IKerbsideAgentHarness
+    IEnumerable<IAgentRunObserver> observers,
+    IChatClient? chatClient = null,
+    LlmOptions? llmOptions = null) : IKerbsideAgentHarness
 {
     private static readonly string[] AutonomousExternalActionPhrases =
     [
@@ -53,7 +57,8 @@ public sealed partial class KerbsideAgentHarness(
         AgentDefinition agent,
         AgentHandoff handoff,
         AgentRunRequest request,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        Func<AgentRunEvent, CancellationToken, ValueTask>? onEvent = null)
     {
         ArgumentNullException.ThrowIfNull(agent);
         ArgumentNullException.ThrowIfNull(handoff);
@@ -77,6 +82,10 @@ public sealed partial class KerbsideAgentHarness(
             foreach (var observer in observers)
             {
                 await observer.OnEventAsync(evt, ct);
+            }
+            if (onEvent is not null)
+            {
+                await onEvent(evt, ct);
             }
         }
 
@@ -408,30 +417,163 @@ public sealed partial class KerbsideAgentHarness(
             summaryParts.Add(draftLetter);
         }
 
+        var deterministicSummary = string.Join(" ", summaryParts);
+        var finalSummary = deterministicSummary;
+        var synthesisMode = "deterministic-fallback";
+        string? modelId = null;
+
+        // 5.5 Optional live LLM synthesis grounded strictly in verified tool receipts and citations.
+        if (chatClient is not null)
+        {
+            var synthesized = await TrySynthesizeWithLlmAsync(
+                agent,
+                request,
+                receipts,
+                citations,
+                draftLetter,
+                EmitAsync,
+                ct);
+
+            if (!string.IsNullOrWhiteSpace(synthesized.Text))
+            {
+                finalSummary = synthesized.Text;
+                synthesisMode = synthesized.Mode;
+                modelId = synthesized.ModelId;
+            }
+        }
+
         await EmitAsync(AgentRunEventTypes.VerificationCompleted, new Dictionary<string, object?>
         {
             ["toolReceipts"] = receipts.Count,
             ["successfulReceipts"] = receipts.Count(r => r.Succeeded),
-            ["citations"] = citations.Count
+            ["citations"] = citations.Count,
+            ["synthesisMode"] = synthesisMode,
+            ["modelId"] = modelId
         });
 
         await EmitAsync(AgentRunEventTypes.Completed, new Dictionary<string, object?>
         {
-            ["status"] = AgentRunStatuses.Completed
+            ["status"] = AgentRunStatuses.Completed,
+            ["synthesisMode"] = synthesisMode,
+            ["modelId"] = modelId
         });
 
         return new AgentRunResult(
             runId,
             handoff,
             AgentRunStatuses.Completed,
-            string.Join(" ", summaryParts),
+            finalSummary,
             effectiveTools,
             receipts,
             citations,
             requiresHumanApproval,
             approvalNote,
             events,
-            draftLetter);
+            draftLetter,
+            synthesisMode,
+            modelId);
+    }
+
+    private async Task<(string? Text, string Mode, string? ModelId)> TrySynthesizeWithLlmAsync(
+        AgentDefinition agent,
+        AgentRunRequest request,
+        IReadOnlyList<AgentToolReceipt> receipts,
+        IReadOnlyList<RagCitation> citations,
+        string? draftLetter,
+        Func<string, IReadOnlyDictionary<string, object?>, Task> emitAsync,
+        CancellationToken ct)
+    {
+        if (chatClient is null)
+        {
+            return (null, "deterministic-fallback", null);
+        }
+
+        var systemPrompt = new StringBuilder();
+        systemPrompt.AppendLine(agent.Instructions);
+        systemPrompt.AppendLine("Grounding rules:");
+        systemPrompt.AppendLine("1. Use ONLY the verified tool receipts, deterministic JEV results, and OGL 3.0 citations supplied below.");
+        systemPrompt.AppendLine("2. Never invent MOT dates, mileage numbers, prices, VAT figures, or UK statutory sections.");
+        systemPrompt.AppendLine("3. Write clear, concise, plain-English UK car buyer advice without em dashes or en dashes between words.");
+
+        var evidence = new StringBuilder();
+        evidence.AppendLine($"User request: {request.Message}");
+        if (!string.IsNullOrWhiteSpace(request.RegistrationNumber))
+        {
+            evidence.AppendLine($"Vehicle registration: {request.RegistrationNumber}");
+        }
+
+        evidence.AppendLine("Verified tool receipts:");
+        foreach (var receipt in receipts)
+        {
+            evidence.AppendLine($"- [{receipt.ToolName}] (succeeded={receipt.Succeeded}): {receipt.Summary}");
+        }
+
+        if (citations.Count > 0)
+        {
+            evidence.AppendLine("OGL 3.0 citations:");
+            foreach (var citation in citations)
+            {
+                evidence.AppendLine($"- {citation.SectionRef}: {citation.Title} ({citation.CanonicalUrl})");
+            }
+        }
+
+        if (!string.IsNullOrWhiteSpace(draftLetter))
+        {
+            evidence.AppendLine("Note: A human-reviewable draft letter has already been prepared separately; summarise the next steps concisely.");
+        }
+
+        var messages = new List<ChatMessage>
+        {
+            new(ChatRole.System, systemPrompt.ToString()),
+            new(ChatRole.User, evidence.ToString())
+        };
+
+        var options = new ChatOptions
+        {
+            ModelId = llmOptions?.Model,
+            MaxOutputTokens = llmOptions?.MaxOutputTokens ?? 1024,
+            Temperature = llmOptions?.Temperature ?? 0.2f
+        };
+
+        try
+        {
+            var sb = new StringBuilder();
+            string? resolvedModel = options.ModelId;
+            await foreach (var update in chatClient.GetStreamingResponseAsync(messages, options, ct))
+            {
+                if (!string.IsNullOrWhiteSpace(update.ModelId))
+                {
+                    resolvedModel = update.ModelId;
+                }
+
+                if (!string.IsNullOrEmpty(update.Text))
+                {
+                    sb.Append(update.Text);
+                    await emitAsync(AgentRunEventTypes.TextDelta, new Dictionary<string, object?>
+                    {
+                        ["delta"] = update.Text
+                    });
+                }
+            }
+
+            var text = sb.ToString().Trim();
+            if (string.IsNullOrEmpty(text))
+            {
+                return (null, "deterministic-fallback", null);
+            }
+
+            var provider = chatClient.GetService<ChatClientMetadata>()?.ProviderName?.ToLowerInvariant() ?? "llm";
+            return (text, $"llm-{provider}", resolvedModel);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch
+        {
+            // Fail gracefully back to the verified deterministic summary if the upstream LLM is unreachable.
+            return (null, "deterministic-fallback", null);
+        }
     }
 
     private static string BuildGroundedDraftLetter(
