@@ -15,6 +15,7 @@ import {
   WrenchIcon,
 } from "@/components/Icons";
 import type { MotDefect, VehicleAuditResponse } from "@/lib/vehicles/auditClient";
+import { computeDefectPinCoordinates, formatDefectZoneLabel } from "@/lib/vehicles/defectZones";
 import { resolveVehicleVisual, VEHICLE_CUTOUT_IMAGE_CLASS } from "@/lib/vehicles/vehicleAssets";
 
 export interface FlattenedDefect extends MotDefect {
@@ -29,27 +30,6 @@ interface VehicleShowroomStageProps {
   onSelectDefect: (defectId: string) => void;
   onAskAboutDefect: (prompt: string) => void;
 }
-
-const ZONE_COORDINATES: Record<string, { left: string; top: string }> = {
-  front_left_brake: { left: "34%", top: "68%" },
-  front_right_brake: { left: "30%", top: "64%" },
-  rear_left_brake: { left: "76%", top: "64%" },
-  rear_right_brake: { left: "72%", top: "60%" },
-  front_brakes: { left: "33%", top: "66%" },
-  rear_brakes: { left: "74%", top: "62%" },
-  brakes: { left: "36%", top: "66%" },
-  front_left_suspension: { left: "38%", top: "54%" },
-  front_right_suspension: { left: "34%", top: "50%" },
-  rear_left_suspension: { left: "72%", top: "50%" },
-  rear_right_suspension: { left: "68%", top: "48%" },
-  front_suspension: { left: "36%", top: "52%" },
-  rear_suspension: { left: "70%", top: "50%" },
-  suspension: { left: "42%", top: "54%" },
-  chassis_underbody: { left: "54%", top: "68%" },
-  tyres: { left: "78%", top: "68%" },
-  exhaust_emissions: { left: "84%", top: "56%" },
-  general: { left: "52%", top: "42%" },
-};
 
 export function flattenAuditDefects(audit: VehicleAuditResponse): FlattenedDefect[] {
   const results: FlattenedDefect[] = [];
@@ -177,6 +157,8 @@ export function VehicleShowroomStage({
 }: VehicleShowroomStageProps) {
   const [trayOpen, setTrayOpen] = useState(true);
   const defects = flattenAuditDefects(audit);
+  const visibleDefects = defects.slice(0, 6);
+  const pinCoordinates = computeDefectPinCoordinates(visibleDefects.map((d) => d.zone));
   const selectedDefect = defects.find((d) => d.id === selectedDefectId) ?? defects[0] ?? null;
 
   const { vehicle, verification, provenance } = audit;
@@ -265,9 +247,9 @@ export function VehicleShowroomStage({
             className={VEHICLE_CUTOUT_IMAGE_CLASS}
           />
 
-          {/* Interactive MOT defect pins positioned by zone */}
-          {defects.slice(0, 6).map((defect, index) => {
-            const coords = ZONE_COORDINATES[defect.zone] ?? ZONE_COORDINATES.general!;
+          {/* Interactive MOT defect pins positioned by zone with anti-overlap fan-out */}
+          {visibleDefects.map((defect, index) => {
+            const coords = pinCoordinates[index]!;
             const isSelected = selectedDefect?.id === defect.id;
             return (
               <button
@@ -279,10 +261,11 @@ export function VehicleShowroomStage({
                 }}
                 aria-pressed={isSelected}
                 aria-label={`Inspect MOT defect ${index + 1}: ${defect.text}`}
+                title={`${formatDefectZoneLabel(defect.zone)}: ${defect.text}`}
                 style={{ left: coords.left, top: coords.top }}
                 className={`absolute flex h-11 w-11 -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border-2 font-mono text-xs font-bold shadow-lg transition-transform ${
                   isSelected
-                    ? "border-cta-ink bg-cta-bg text-cta-ink scale-110"
+                    ? "border-cta-ink bg-cta-bg text-cta-ink z-10 scale-110"
                     : "border-bg-primary bg-accent-primary text-text-inverse hover:scale-105"
                 }`}
               >
