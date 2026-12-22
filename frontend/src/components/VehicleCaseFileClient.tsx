@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
+import { AgentRunTelemetryRail } from "@/components/AgentRunTelemetryRail";
 import {
   CaseFileShowroomStage,
   resolveUlezDisplayStatus,
@@ -704,6 +705,8 @@ export function VehicleCaseFileClient({ registration }: VehicleCaseFileClientPro
                     )}
                   </button>
                 </section>
+
+                <AgentRunTelemetryRail registrationNumber={audit.vehicle.registrationNumber} />
               </div>
             </div>
           </>
