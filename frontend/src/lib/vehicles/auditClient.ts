@@ -132,9 +132,17 @@ export interface AgentRunResult {
   draftLetter: string | null;
 }
 
+export interface AgentCraCheckInput {
+  purchaseDate: string;
+  faultReportedDate: string;
+  sellerType: "Dealer" | "Private";
+  paymentMethod: "Cash" | "CreditCard" | "PcpFinance" | "HpFinance";
+}
+
 export interface AgentRunRequestPayload {
   message: string;
   registrationNumber?: string;
+  craInput?: AgentCraCheckInput;
 }
 
 export class VehicleAuditError extends Error {

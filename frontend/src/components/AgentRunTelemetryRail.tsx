@@ -10,7 +10,12 @@ import {
   SparklesIcon,
   WrenchIcon,
 } from "@/components/Icons";
-import { VehicleAuditError, runAssistant, type AgentRunResult } from "@/lib/vehicles/auditClient";
+import {
+  VehicleAuditError,
+  runAssistant,
+  type AgentCraCheckInput,
+  type AgentRunResult,
+} from "@/lib/vehicles/auditClient";
 
 const QUICK_PROMPTS = [
   {
@@ -22,8 +27,8 @@ const QUICK_PROMPTS = [
     prompt: "Explain OBD code P2002 and any DVSA MOT implications",
   },
   {
-    label: "Draft CRA 2015 letter",
-    prompt: "Draft a Consumer Rights Act 2015 rejection letter for this vehicle",
+    label: "Draft complaint letter",
+    prompt: "Draft a Consumer Rights Act 2015 complaint or rejection letter for this vehicle",
   },
 ] as const;
 
@@ -66,6 +71,10 @@ interface AgentRunTelemetryRailProps {
 
 export function AgentRunTelemetryRail({ registrationNumber }: AgentRunTelemetryRailProps) {
   const [prompt, setPrompt] = useState("");
+  const [purchaseDate, setPurchaseDate] = useState("");
+  const [faultReportedDate, setFaultReportedDate] = useState("");
+  const [sellerType, setSellerType] = useState<AgentCraCheckInput["sellerType"]>("Dealer");
+  const [paymentMethod, setPaymentMethod] = useState<AgentCraCheckInput["paymentMethod"]>("Cash");
   const [isRunning, setIsRunning] = useState(false);
   const [run, setRun] = useState<AgentRunResult | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -84,9 +93,14 @@ export function AgentRunTelemetryRail({ registrationNumber }: AgentRunTelemetryR
     setIsRunning(true);
     setErrorMessage(null);
 
+    const craInput: AgentCraCheckInput | undefined =
+      purchaseDate && faultReportedDate
+        ? { purchaseDate, faultReportedDate, sellerType, paymentMethod }
+        : undefined;
+
     try {
       const result = await runAssistant(
-        { message: trimmed, registrationNumber },
+        { message: trimmed, registrationNumber, ...(craInput ? { craInput } : {}) },
         controller.signal,
       );
       setRun(result);
@@ -163,7 +177,7 @@ export function AgentRunTelemetryRail({ registrationNumber }: AgentRunTelemetryR
           type="text"
           value={prompt}
           onChange={(e) => setPrompt(e.target.value)}
-          placeholder="Ask MOT, quote, CRA 2015, or letter drafter..."
+          placeholder="Ask MOT history, OBD code, or UK consumer law..."
           className="border-border-primary bg-bg-primary text-text-primary min-h-11 min-w-0 flex-1 rounded-md border px-3 text-xs"
         />
         <button
@@ -174,6 +188,60 @@ export function AgentRunTelemetryRail({ registrationNumber }: AgentRunTelemetryR
           {isRunning ? "Running..." : "Run agent"}
         </button>
       </form>
+
+      {/* Optional Structured CRA 2015 Inputs for deterministic eligibility & rejection letters */}
+      <details className="border-border-primary bg-bg-primary/60 group rounded-md border">
+        <summary className="text-text-secondary flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-3 py-2 text-xs font-semibold">
+          <span>Optional CRA 2015 dates &amp; seller (for statutory rejection tier)</span>
+          <ChevronDownIcon className="text-text-tertiary h-4 w-4 transition-transform group-open:rotate-180 motion-reduce:transition-none" />
+        </summary>
+        <div className="border-border-primary grid grid-cols-1 gap-2.5 border-t p-3 sm:grid-cols-2">
+          <label className="flex flex-col gap-1 text-[11px]">
+            <span className="text-text-tertiary font-mono">Purchase date</span>
+            <input
+              type="date"
+              value={purchaseDate}
+              onChange={(e) => setPurchaseDate(e.target.value)}
+              className="border-border-primary bg-bg-secondary text-text-primary min-h-11 rounded-md border px-2.5 font-mono text-xs"
+            />
+          </label>
+          <label className="flex flex-col gap-1 text-[11px]">
+            <span className="text-text-tertiary font-mono">Fault reported date</span>
+            <input
+              type="date"
+              value={faultReportedDate}
+              onChange={(e) => setFaultReportedDate(e.target.value)}
+              className="border-border-primary bg-bg-secondary text-text-primary min-h-11 rounded-md border px-2.5 font-mono text-xs"
+            />
+          </label>
+          <label className="flex flex-col gap-1 text-[11px]">
+            <span className="text-text-tertiary font-mono">Seller type</span>
+            <select
+              value={sellerType}
+              onChange={(e) => setSellerType(e.target.value as AgentCraCheckInput["sellerType"])}
+              className="border-border-primary bg-bg-secondary text-text-primary min-h-11 rounded-md border px-2.5 text-xs"
+            >
+              <option value="Dealer">Dealer</option>
+              <option value="Private">Private</option>
+            </select>
+          </label>
+          <label className="flex flex-col gap-1 text-[11px]">
+            <span className="text-text-tertiary font-mono">Payment method</span>
+            <select
+              value={paymentMethod}
+              onChange={(e) =>
+                setPaymentMethod(e.target.value as AgentCraCheckInput["paymentMethod"])
+              }
+              className="border-border-primary bg-bg-secondary text-text-primary min-h-11 rounded-md border px-2.5 text-xs"
+            >
+              <option value="Cash">Cash</option>
+              <option value="CreditCard">CreditCard</option>
+              <option value="PcpFinance">PcpFinance</option>
+              <option value="HpFinance">HpFinance</option>
+            </select>
+          </label>
+        </div>
+      </details>
 
       {errorMessage ? (
         <div
@@ -273,7 +341,7 @@ export function AgentRunTelemetryRail({ registrationNumber }: AgentRunTelemetryR
                       <span
                         className={receipt.succeeded ? "text-accent-primary" : "text-status-danger"}
                       >
-                        {receipt.succeeded ? "Verified" : "Failed"}
+                        {receipt.succeeded ? "Succeeded" : "Failed"}
                       </span>
                     </div>
                     <p className="text-text-secondary text-xs leading-snug">{receipt.summary}</p>

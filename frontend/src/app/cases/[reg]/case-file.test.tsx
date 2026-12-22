@@ -321,15 +321,27 @@ describe("VehicleCaseFileClient (Page 2)", () => {
       expect(screen.getByRole("heading", { name: "2017 FORD FIESTA" })).toBeInTheDocument();
     });
 
-    fireEvent.click(screen.getByRole("button", { name: "Draft CRA 2015 letter" }));
+    fireEvent.change(screen.getByLabelText("Purchase date"), {
+      target: { value: "2026-12-01" },
+    });
+    fireEvent.change(screen.getByLabelText("Fault reported date"), {
+      target: { value: "2026-12-15" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Draft complaint letter" }));
 
     await waitFor(() => {
       expect(screen.getByTestId("agent-run-timeline")).toBeInTheDocument();
     });
 
+    const assistantCallBody = JSON.parse(String(fetchSpy.mock.calls[1]?.[1]?.body)) as {
+      craInput?: { purchaseDate: string; faultReportedDate: string };
+    };
+    expect(assistantCallBody.craInput?.purchaseDate).toBe("2026-12-01");
+    expect(assistantCallBody.craInput?.faultReportedDate).toBe("2026-12-15");
     expect(screen.getByText("Kerbside Advocate & Letter Drafter")).toBeInTheDocument();
     expect(screen.getByText("Human review required before external action")).toBeInTheDocument();
     expect(screen.getByText("Tool-call receipts (1)")).toBeInTheDocument();
+    expect(screen.getByText("Succeeded")).toBeInTheDocument();
     expect(screen.getByText("AG-UI lifecycle events (2)")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /CRA 2015 s\.22/i })).toBeInTheDocument();
   });
