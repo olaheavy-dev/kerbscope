@@ -1,0 +1,347 @@
+"use client";
+
+import { useRef, useState, type FormEvent } from "react";
+import {
+  CheckIcon,
+  ChevronDownIcon,
+  CopyIcon,
+  ShieldAlertIcon,
+  ShieldCheckIcon,
+  SparklesIcon,
+  WrenchIcon,
+} from "@/components/Icons";
+import { VehicleAuditError, runAssistant, type AgentRunResult } from "@/lib/vehicles/auditClient";
+
+const QUICK_PROMPTS = [
+  {
+    label: "Run MOT & mileage audit",
+    prompt: "Check MOT, mileage progression, and ULEZ compliance for this vehicle",
+  },
+  {
+    label: "Check OBD P2002",
+    prompt: "Explain OBD code P2002 and any DVSA MOT implications",
+  },
+  {
+    label: "Draft CRA 2015 letter",
+    prompt: "Draft a Consumer Rights Act 2015 rejection letter for this vehicle",
+  },
+] as const;
+
+function statusBadgeClass(status: string): string {
+  if (status === "Completed") {
+    return "border-accent-primary/40 bg-accent-soft text-accent-primary";
+  }
+  if (status === "PolicyBlocked") {
+    return "border-status-warning/40 bg-bg-tertiary text-status-warning";
+  }
+  return "border-status-danger/40 bg-bg-tertiary text-status-danger";
+}
+
+function formatEventLabel(type: string): string {
+  switch (type) {
+    case "run-started":
+      return "Run started";
+    case "handoff-published":
+      return "Specialist handoff";
+    case "context-created":
+      return "Harness policy loaded";
+    case "tool-executed":
+      return "MCP tool executed";
+    case "policy-blocked":
+      return "HITL policy block";
+    case "evidence-unavailable":
+      return "Fail-closed: evidence unavailable";
+    case "verification-completed":
+      return "JEV verification completed";
+    case "run-completed":
+      return "Run completed";
+    default:
+      return type;
+  }
+}
+
+interface AgentRunTelemetryRailProps {
+  registrationNumber: string;
+}
+
+export function AgentRunTelemetryRail({ registrationNumber }: AgentRunTelemetryRailProps) {
+  const [prompt, setPrompt] = useState("");
+  const [isRunning, setIsRunning] = useState(false);
+  const [run, setRun] = useState<AgentRunResult | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [timelineExpanded, setTimelineExpanded] = useState(true);
+  const [copiedDraft, setCopiedDraft] = useState(false);
+  const abortRef = useRef<AbortController | null>(null);
+
+  async function executePrompt(message: string) {
+    const trimmed = message.trim();
+    if (!trimmed) return;
+
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+
+    setIsRunning(true);
+    setErrorMessage(null);
+
+    try {
+      const result = await runAssistant(
+        { message: trimmed, registrationNumber },
+        controller.signal,
+      );
+      setRun(result);
+      setTimelineExpanded(true);
+    } catch (error: unknown) {
+      if (controller.signal.aborted) {
+        return;
+      }
+      if (error instanceof VehicleAuditError) {
+        setErrorMessage(error.message);
+      } else {
+        setErrorMessage("Could not reach the Kerbside multi-agent orchestrator right now.");
+      }
+    } finally {
+      if (!controller.signal.aborted) {
+        setIsRunning(false);
+      }
+    }
+  }
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!prompt.trim() || isRunning) return;
+    const submitted = prompt;
+    setPrompt("");
+    void executePrompt(submitted);
+  }
+
+  async function handleCopyDraft() {
+    if (!run?.draftLetter || typeof navigator === "undefined" || !navigator.clipboard) return;
+    await navigator.clipboard.writeText(run.draftLetter);
+    setCopiedDraft(true);
+    window.setTimeout(() => setCopiedDraft(false), 2000);
+  }
+
+  return (
+    <section
+      aria-label="AG-UI specialist telemetry rail"
+      data-testid="ag-ui-telemetry-rail"
+      className="border-border-primary bg-bg-secondary flex flex-col gap-4 rounded-lg border p-5"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-text-primary flex items-center gap-2 text-sm font-bold tracking-wide uppercase">
+          <SparklesIcon className="text-accent-primary h-4 w-4 shrink-0" />
+          <span>AG-UI specialist rail</span>
+        </h2>
+        <span className="text-text-tertiary font-mono text-[11px]">
+          4 specialists · max 1 handoff
+        </span>
+      </div>
+
+      {/* Quick Specialist Triggers */}
+      <div className="flex flex-wrap gap-2">
+        {QUICK_PROMPTS.map((item) => (
+          <button
+            key={item.label}
+            type="button"
+            disabled={isRunning}
+            onClick={() => void executePrompt(item.prompt)}
+            className="border-border-primary bg-bg-tertiary text-text-primary hover:border-border-secondary hover:bg-surface-hover min-h-11 cursor-pointer rounded-full border px-3.5 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
+
+      {/* Custom Prompt Form */}
+      <form onSubmit={handleSubmit} className="flex flex-wrap gap-2">
+        <label htmlFor="ag-ui-prompt" className="sr-only">
+          Ask Kerbside specialists about {registrationNumber}
+        </label>
+        <input
+          id="ag-ui-prompt"
+          type="text"
+          value={prompt}
+          onChange={(e) => setPrompt(e.target.value)}
+          placeholder="Ask MOT, quote, CRA 2015, or letter drafter..."
+          className="border-border-primary bg-bg-primary text-text-primary min-h-11 min-w-0 flex-1 rounded-md border px-3 text-xs"
+        />
+        <button
+          type="submit"
+          disabled={isRunning || !prompt.trim()}
+          className="bg-cta-bg text-cta-ink hover:bg-cta-hover min-h-11 cursor-pointer rounded-md px-4 text-xs font-bold disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          {isRunning ? "Running..." : "Run agent"}
+        </button>
+      </form>
+
+      {errorMessage ? (
+        <div
+          role="alert"
+          className="border-status-danger/40 bg-bg-primary text-status-danger rounded-md border p-3 text-xs"
+        >
+          {errorMessage}
+        </div>
+      ) : null}
+
+      {run ? (
+        <div
+          data-testid="agent-run-timeline"
+          className="border-border-primary bg-bg-primary/70 flex flex-col gap-3 rounded-lg border p-3.5"
+        >
+          {/* Handoff & Status Header */}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="min-w-0">
+              <div className="text-text-tertiary font-mono text-[11px]">
+                {run.handoff.fromAgent} →{" "}
+                <strong className="text-text-primary">{run.handoff.toAgent}</strong>
+              </div>
+              <div className="text-text-tertiary font-mono text-[11px]">
+                run {run.runId.slice(0, 8)} · {run.handoff.reasonCode}
+              </div>
+            </div>
+
+            <span
+              className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-semibold ${statusBadgeClass(run.status)}`}
+            >
+              {run.status === "Completed" ? (
+                <ShieldCheckIcon className="h-3.5 w-3.5 shrink-0" />
+              ) : (
+                <ShieldAlertIcon className="h-3.5 w-3.5 shrink-0" />
+              )}
+              <span>{run.status}</span>
+            </span>
+          </div>
+
+          {/* Grounded Summary */}
+          {!run.draftLetter ? (
+            <p className="text-text-primary text-xs leading-relaxed">{run.summary}</p>
+          ) : null}
+
+          {/* HITL Approval Banner & Draft Letter */}
+          {run.requiresHumanApproval ? (
+            <div className="border-status-warning/50 bg-bg-secondary flex flex-col gap-2 rounded-md border p-3">
+              <div className="text-status-warning flex items-center gap-1.5 text-xs font-bold">
+                <ShieldAlertIcon className="h-4 w-4 shrink-0" />
+                <span>Human review required before external action</span>
+              </div>
+              {run.approvalNote ? (
+                <p className="text-text-secondary text-xs">{run.approvalNote}</p>
+              ) : null}
+              {run.draftLetter ? (
+                <>
+                  <pre className="border-border-primary bg-bg-primary text-text-primary max-h-56 overflow-auto rounded-md border p-3 font-mono text-[11px] leading-relaxed whitespace-pre-wrap">
+                    {run.draftLetter}
+                  </pre>
+                  <button
+                    type="button"
+                    onClick={handleCopyDraft}
+                    className="border-border-primary bg-bg-tertiary text-text-primary hover:border-border-secondary inline-flex min-h-11 items-center justify-center gap-1.5 rounded-md border px-3 text-xs font-semibold"
+                  >
+                    {copiedDraft ? (
+                      <>
+                        <CheckIcon className="text-accent-primary h-4 w-4 shrink-0" />
+                        <span>Draft letter copied</span>
+                      </>
+                    ) : (
+                      <>
+                        <CopyIcon className="h-4 w-4 shrink-0" />
+                        <span>Copy draft letter</span>
+                      </>
+                    )}
+                  </button>
+                </>
+              ) : null}
+            </div>
+          ) : null}
+
+          {/* Collapsible Tool-Call Receipts */}
+          {run.toolReceipts.length > 0 ? (
+            <details className="border-border-primary bg-bg-secondary group rounded-md border">
+              <summary className="text-text-primary flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-3 py-2 text-xs font-semibold">
+                <span className="flex items-center gap-1.5">
+                  <WrenchIcon className="text-accent-primary h-3.5 w-3.5 shrink-0" />
+                  <span>Tool-call receipts ({run.toolReceipts.length})</span>
+                </span>
+                <ChevronDownIcon className="text-text-tertiary h-4 w-4 transition-transform group-open:rotate-180 motion-reduce:transition-none" />
+              </summary>
+              <ul className="border-border-primary divide-border-primary/60 divide-y border-t px-3 py-2">
+                {run.toolReceipts.map((receipt, idx) => (
+                  <li key={`${receipt.toolName}-${idx}`} className="flex flex-col gap-1 py-2">
+                    <div className="flex items-center justify-between gap-2 font-mono text-[11px]">
+                      <span className="text-text-primary font-semibold">{receipt.toolName}</span>
+                      <span
+                        className={receipt.succeeded ? "text-accent-primary" : "text-status-danger"}
+                      >
+                        {receipt.succeeded ? "Verified" : "Failed"}
+                      </span>
+                    </div>
+                    <p className="text-text-secondary text-xs leading-snug">{receipt.summary}</p>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          ) : null}
+
+          {/* Collapsible Lifecycle Event Timeline */}
+          <div className="border-border-primary bg-bg-secondary rounded-md border">
+            <button
+              type="button"
+              onClick={() => setTimelineExpanded((open) => !open)}
+              aria-expanded={timelineExpanded}
+              className="text-text-primary flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 px-3 py-2 text-left text-xs font-semibold"
+            >
+              <span>AG-UI lifecycle events ({run.events.length})</span>
+              <ChevronDownIcon
+                className={`text-text-tertiary h-4 w-4 transition-transform motion-reduce:transition-none ${
+                  timelineExpanded ? "rotate-180" : ""
+                }`}
+              />
+            </button>
+            {timelineExpanded ? (
+              <ol className="border-border-primary space-y-1.5 border-t px-3 py-2.5">
+                {run.events.map((evt, idx) => (
+                  <li
+                    key={`${evt.type}-${idx}`}
+                    className="flex items-center justify-between gap-2 font-mono text-[11px]"
+                  >
+                    <span className="text-text-primary">{formatEventLabel(evt.type)}</span>
+                    <span className="text-text-tertiary">{evt.type}</span>
+                  </li>
+                ))}
+              </ol>
+            ) : null}
+          </div>
+
+          {/* Grounded OGL 3.0 Citations */}
+          {run.citations.length > 0 ? (
+            <div className="flex flex-col gap-1">
+              <div className="text-text-tertiary font-mono text-[10px] font-semibold uppercase">
+                Grounded OGL 3.0 citations
+              </div>
+              <ul className="space-y-1">
+                {run.citations.map((citation) => (
+                  <li key={citation.sectionRef}>
+                    <a
+                      href={citation.canonicalUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-text-link inline-flex min-h-11 items-center font-mono text-xs underline underline-offset-2"
+                    >
+                      {citation.sectionRef}: {citation.title}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+        </div>
+      ) : (
+        <p className="text-text-secondary text-xs leading-relaxed">
+          Run a specialist audit to inspect deterministic handoffs, MCP tool receipts, JEV
+          verification events, and OGL 3.0 citations in real time.
+        </p>
+      )}
+    </section>
+  );
+}

@@ -252,4 +252,85 @@ describe("VehicleCaseFileClient (Page 2)", () => {
       "/cases/YP17KRB",
     );
   });
+
+  it("executes a specialist run from the AG-UI telemetry rail and displays receipts, events, and HITL draft", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    fetchSpy.mockResolvedValueOnce(
+      new Response(JSON.stringify(CLEAN_AUDIT), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+    fetchSpy.mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          runId: "12345678-aaaa-bbbb-cccc-1234567890ab",
+          handoff: {
+            fromAgent: "Kerbside Orchestrator",
+            toAgent: "Kerbside Advocate & Letter Drafter",
+            toAgentId: "advocate-letter-drafter",
+            intent: "letter-drafting-and-advocacy",
+            reasonCode: "advocacy-intent-detected",
+          },
+          status: "Completed",
+          summary: "Draft letter ready.",
+          effectiveTools: ["dvla_ves_lookup", "search_uk_knowledge", "verify_cra_eligibility"],
+          toolReceipts: [
+            {
+              toolName: "dvla_ves_lookup",
+              succeeded: true,
+              summary: "DVLA (mock): 2017 FORD FIESTA.",
+              executedAt: "2026-12-22T15:00:00Z",
+            },
+          ],
+          citations: [
+            {
+              sectionRef: "CRA 2015 s.22",
+              title: "Short-term right to reject",
+              canonicalUrl: "https://www.legislation.gov.uk/ukpga/2015/15/section/22",
+              licence: "OGL-3.0",
+            },
+          ],
+          requiresHumanApproval: true,
+          approvalNote: "Verify dates and dealer details before sending.",
+          events: [
+            {
+              runId: "12345678-aaaa-bbbb-cccc-1234567890ab",
+              agentName: "Kerbside Advocate & Letter Drafter",
+              type: "handoff-published",
+              occurredAt: "2026-12-22T15:00:00Z",
+              data: {},
+            },
+            {
+              runId: "12345678-aaaa-bbbb-cccc-1234567890ab",
+              agentName: "Kerbside Advocate & Letter Drafter",
+              type: "run-completed",
+              occurredAt: "2026-12-22T15:00:01Z",
+              data: {},
+            },
+          ],
+          draftLetter: "DRAFT LETTER FOR HUMAN REVIEW\nTo: [Dealer Name]",
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+    );
+
+    render(<VehicleCaseFileClient registration="YP17 KRB" />);
+
+    await waitFor(() => {
+      expect(screen.getByRole("heading", { name: "2017 FORD FIESTA" })).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Draft CRA 2015 letter" }));
+
+    await waitFor(() => {
+      expect(screen.getByTestId("agent-run-timeline")).toBeInTheDocument();
+    });
+
+    expect(screen.getByText("Kerbside Advocate & Letter Drafter")).toBeInTheDocument();
+    expect(screen.getByText("Human review required before external action")).toBeInTheDocument();
+    expect(screen.getByText("Tool-call receipts (1)")).toBeInTheDocument();
+    expect(screen.getByText("AG-UI lifecycle events (2)")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /CRA 2015 s\.22/i })).toBeInTheDocument();
+  });
 });

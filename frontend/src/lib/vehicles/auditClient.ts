@@ -95,6 +95,48 @@ export interface KnowledgeSearchResponse {
   hits: KnowledgeSearchHit[];
 }
 
+export interface AgentHandoff {
+  fromAgent: string;
+  toAgent: string;
+  toAgentId: string;
+  intent: string;
+  reasonCode: string;
+}
+
+export interface AgentToolReceipt {
+  toolName: string;
+  succeeded: boolean;
+  summary: string;
+  executedAt: string;
+}
+
+export interface AgentRunEvent {
+  runId: string;
+  agentName: string;
+  type: string;
+  occurredAt: string;
+  data: Record<string, unknown>;
+}
+
+export interface AgentRunResult {
+  runId: string;
+  handoff: AgentHandoff;
+  status: "Completed" | "PolicyBlocked" | "EvidenceUnavailable" | string;
+  summary: string;
+  effectiveTools: string[];
+  toolReceipts: AgentToolReceipt[];
+  citations: KnowledgeCitation[];
+  requiresHumanApproval: boolean;
+  approvalNote: string | null;
+  events: AgentRunEvent[];
+  draftLetter: string | null;
+}
+
+export interface AgentRunRequestPayload {
+  message: string;
+  registrationNumber?: string;
+}
+
 export class VehicleAuditError extends Error {
   readonly status: number;
 
@@ -237,4 +279,29 @@ export async function searchKnowledgeBase(
   }
 
   return (await response.json()) as KnowledgeSearchResponse;
+}
+
+export async function runAssistant(
+  payload: AgentRunRequestPayload,
+  signal?: AbortSignal,
+): Promise<AgentRunResult> {
+  const response = await fetch("/api/v1/assistant/run", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Accept: "application/json",
+    },
+    body: JSON.stringify(payload),
+    signal,
+  });
+
+  if (!response.ok) {
+    const message = await parseErrorMessage(
+      response,
+      `Assistant run failed with HTTP ${response.status}.`,
+    );
+    throw new VehicleAuditError(message, response.status);
+  }
+
+  return (await response.json()) as AgentRunResult;
 }
