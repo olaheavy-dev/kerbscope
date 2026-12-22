@@ -1,4 +1,7 @@
 using System.Text.Json.Serialization;
+using Kerbside.Agents.Harness;
+using Kerbside.Agents.Orchestrators;
+using Kerbside.Agents.SpecialistAgents;
 using Kerbside.Core.Interfaces;
 using Kerbside.Core.Models;
 using Kerbside.Core.Rag;
@@ -93,6 +96,19 @@ builder.Services.AddSingleton(mcpOptions);
 builder.Services.AddScoped<UkVehicleDataMcpTools>();
 builder.Services.AddScoped<CarVerifierMcpTools>();
 builder.Services.AddSingleton<KerbsideMcpResources>();
+
+var harnessOptions = AgentHarnessOptions.BindFrom(builder.Configuration);
+harnessOptions.Validate();
+var multiAgentOptions = MultiAgentOptions.BindFrom(builder.Configuration);
+multiAgentOptions.Validate();
+
+builder.Services.AddSingleton(harnessOptions);
+builder.Services.AddSingleton(multiAgentOptions);
+builder.Services.AddSingleton<KerbsideAgentRouter>();
+builder.Services.AddSingleton<IAgentRunObserver, LoggingAgentRunObserver>();
+builder.Services.AddScoped<KerbsideAgentHarness>();
+builder.Services.AddScoped<IKerbsideAgentHarness>(sp => sp.GetRequiredService<KerbsideAgentHarness>());
+builder.Services.AddScoped<KerbsideMultiAgentOrchestrator>();
 
 if (mcpOptions.Enabled)
 {
@@ -235,6 +251,56 @@ app.MapGet("/v1/mcp/status", (McpOptions options) => Results.Ok(new
     capabilitiesResource = "kerbside://capabilities",
     allowedTools = options.AllowedTools
 })).WithName("McpStatus");
+
+app.MapGet("/v1/assistant/harness", (AgentHarnessOptions harness, McpOptions mcp) => Results.Ok(new
+{
+    harness.Enabled,
+    harness.MaximumRunDurationSeconds,
+    harness.MaximumConversationMessages,
+    harness.MaximumAvailableTools,
+    harness.MaximumToolIterations,
+    mcpEnabled = mcp.Enabled,
+    mcpAllowedTools = mcp.AllowedTools
+})).WithName("AssistantHarness");
+
+app.MapGet("/v1/assistant/agents", (MultiAgentOptions multiAgent, KerbsideAgentHarness harness) => Results.Ok(new
+{
+    multiAgent.Enabled,
+    multiAgent.OrchestratorName,
+    multiAgent.MaximumHandoffs,
+    specialists = KerbsideAgentCatalog.All.Select(agent => new
+    {
+        agent.Id,
+        agent.Name,
+        agent.Role,
+        effectiveTools = harness.ResolveEffectiveTools(agent)
+    })
+})).WithName("AssistantAgents");
+
+app.MapPost("/v1/assistant/run", async (
+    AgentRunRequest req,
+    KerbsideMultiAgentOrchestrator orchestrator,
+    CancellationToken ct) =>
+{
+    if (string.IsNullOrWhiteSpace(req.Message))
+    {
+        return Results.ValidationProblem(new Dictionary<string, string[]>
+        {
+            [nameof(req.Message)] = ["A message is required to run the Kerbside assistant."]
+        });
+    }
+
+    if (req.CraInput is not null && req.CraInput.FaultReportedDate < req.CraInput.PurchaseDate)
+    {
+        return Results.ValidationProblem(new Dictionary<string, string[]>
+        {
+            [nameof(req.CraInput.FaultReportedDate)] = ["Fault reported date cannot precede the purchase date."]
+        });
+    }
+
+    var result = await orchestrator.RunAsync(req, ct);
+    return Results.Ok(result);
+}).WithName("RunAssistant");
 
 if (mcpOptions.Enabled)
 {

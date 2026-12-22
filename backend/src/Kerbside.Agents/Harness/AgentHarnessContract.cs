@@ -1,0 +1,95 @@
+using Kerbside.Core.Models;
+using Kerbside.Core.Rag;
+
+namespace Kerbside.Agents.Harness;
+
+public sealed record AgentDefinition(
+    string Id,
+    string Name,
+    string Role,
+    string Instructions,
+    IReadOnlySet<string> AllowedTools);
+
+public sealed record AgentConversationTurn(
+    string Role,
+    string Content);
+
+public sealed record CraCheckInput(
+    DateOnly PurchaseDate,
+    DateOnly FaultReportedDate,
+    SellerType SellerType,
+    PaymentMethod PaymentMethod);
+
+public sealed record AgentRunRequest(
+    string Message,
+    string? RegistrationNumber = null,
+    IReadOnlyList<QuoteLineItem>? QuoteItems = null,
+    CraCheckInput? CraInput = null,
+    IReadOnlyList<AgentConversationTurn>? History = null);
+
+public sealed record AgentHandoff(
+    string FromAgent,
+    string ToAgent,
+    string ToAgentId,
+    string Intent,
+    string ReasonCode);
+
+public sealed record AgentToolReceipt(
+    string ToolName,
+    bool Succeeded,
+    string Summary,
+    DateTimeOffset ExecutedAt);
+
+public sealed record AgentRunEvent(
+    Guid RunId,
+    string AgentName,
+    string Type,
+    DateTimeOffset OccurredAt,
+    IReadOnlyDictionary<string, object?> Data);
+
+public static class AgentRunEventTypes
+{
+    public const string Started = "run-started";
+    public const string HandoffPublished = "handoff-published";
+    public const string ContextCreated = "context-created";
+    public const string ToolExecuted = "tool-executed";
+    public const string PolicyBlocked = "policy-blocked";
+    public const string EvidenceUnavailable = "evidence-unavailable";
+    public const string VerificationCompleted = "verification-completed";
+    public const string Completed = "run-completed";
+}
+
+public static class AgentRunStatuses
+{
+    public const string Completed = "Completed";
+    public const string PolicyBlocked = "PolicyBlocked";
+    public const string EvidenceUnavailable = "EvidenceUnavailable";
+}
+
+public sealed record AgentRunResult(
+    Guid RunId,
+    AgentHandoff Handoff,
+    string Status,
+    string Summary,
+    IReadOnlyList<string> EffectiveTools,
+    IReadOnlyList<AgentToolReceipt> ToolReceipts,
+    IReadOnlyList<RagCitation> Citations,
+    bool RequiresHumanApproval,
+    string? ApprovalNote,
+    IReadOnlyList<AgentRunEvent> Events);
+
+public interface IAgentRunObserver
+{
+    ValueTask OnEventAsync(
+        AgentRunEvent runEvent,
+        CancellationToken cancellationToken = default);
+}
+
+public interface IKerbsideAgentHarness
+{
+    Task<AgentRunResult> RunAsync(
+        AgentDefinition agent,
+        AgentHandoff handoff,
+        AgentRunRequest request,
+        CancellationToken cancellationToken = default);
+}
