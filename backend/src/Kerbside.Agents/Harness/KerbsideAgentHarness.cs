@@ -193,6 +193,7 @@ public sealed partial class KerbsideAgentHarness(
         });
 
         var summaryParts = new List<string>();
+        var retrievedPassages = new List<(string SectionRef, string Title, string Content, string CanonicalUrl)>();
         CraEligibilityReport? verifiedCraReport = null;
         DvlaVehicleRecord? verifiedVehicle = null;
 
@@ -384,6 +385,7 @@ public sealed partial class KerbsideAgentHarness(
 
             foreach (var hit in kbResult.Hits)
             {
+                retrievedPassages.Add((hit.SectionRef, hit.Title, hit.Content, hit.Citation.CanonicalUrl));
                 if (!citations.Any(c => string.Equals(c.SectionRef, hit.Citation.SectionRef, StringComparison.Ordinal)))
                 {
                     citations.Add(hit.Citation);
@@ -430,6 +432,7 @@ public sealed partial class KerbsideAgentHarness(
                 request,
                 receipts,
                 citations,
+                retrievedPassages,
                 draftLetter,
                 EmitAsync,
                 ct);
@@ -479,6 +482,7 @@ public sealed partial class KerbsideAgentHarness(
         AgentRunRequest request,
         IReadOnlyList<AgentToolReceipt> receipts,
         IReadOnlyList<RagCitation> citations,
+        IReadOnlyList<(string SectionRef, string Title, string Content, string CanonicalUrl)> retrievedPassages,
         string? draftLetter,
         Func<string, IReadOnlyDictionary<string, object?>, Task> emitAsync,
         CancellationToken ct)
@@ -508,7 +512,15 @@ public sealed partial class KerbsideAgentHarness(
             evidence.AppendLine($"- [{receipt.ToolName}] (succeeded={receipt.Succeeded}): {receipt.Summary}");
         }
 
-        if (citations.Count > 0)
+        if (retrievedPassages.Count > 0)
+        {
+            evidence.AppendLine("Retrieved OGL 3.0 knowledge passages:");
+            foreach (var passage in retrievedPassages)
+            {
+                evidence.AppendLine($"- [{passage.SectionRef}] {passage.Title} ({passage.CanonicalUrl}): {passage.Content}");
+            }
+        }
+        else if (citations.Count > 0)
         {
             evidence.AppendLine("OGL 3.0 citations:");
             foreach (var citation in citations)

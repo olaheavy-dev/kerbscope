@@ -119,6 +119,7 @@ public sealed class AnthropicChatClient(HttpClient httpClient, LlmOptions option
 
         await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
         using var reader = new StreamReader(stream, Encoding.UTF8);
+        var completed = false;
 
         while (await reader.ReadLineAsync(cancellationToken) is { } line)
         {
@@ -128,18 +129,41 @@ public sealed class AnthropicChatClient(HttpClient httpClient, LlmOptions option
             }
 
             var json = line["data:".Length..].Trim();
-            if (string.IsNullOrEmpty(json) || string.Equals(json, "[DONE]", StringComparison.Ordinal))
+            if (string.IsNullOrEmpty(json))
             {
                 continue;
             }
 
-            if (TryExtractTextDelta(json, out var deltaText))
+            if (string.Equals(json, "[DONE]", StringComparison.Ordinal))
             {
-                yield return new ChatResponseUpdate(ChatRole.Assistant, deltaText)
+                completed = true;
+                break;
+            }
+
+            var frame = ParseSseFrame(json);
+            if (frame.IsError)
+            {
+                throw new InvalidOperationException($"Anthropic stream returned an error event: {frame.ErrorMessage}");
+            }
+
+            if (frame.IsMessageStop)
+            {
+                completed = true;
+                break;
+            }
+
+            if (!string.IsNullOrEmpty(frame.TextDelta))
+            {
+                yield return new ChatResponseUpdate(ChatRole.Assistant, frame.TextDelta)
                 {
                     ModelId = modelId
                 };
             }
+        }
+
+        if (!completed)
+        {
+            throw new InvalidOperationException("Anthropic stream ended before message_stop.");
         }
     }
 
@@ -173,33 +197,48 @@ public sealed class AnthropicChatClient(HttpClient httpClient, LlmOptions option
         return new Uri($"{trimmed}/v1/messages", UriKind.Absolute);
     }
 
-    internal static bool TryExtractTextDelta(string json, out string text)
+    internal readonly record struct SseFrame(string? TextDelta, bool IsMessageStop, bool IsError, string? ErrorMessage);
+
+    internal static SseFrame ParseSseFrame(string json)
     {
-        text = string.Empty;
         try
         {
             using var doc = JsonDocument.Parse(json);
             var root = doc.RootElement;
-            if (!root.TryGetProperty("type", out var typeProp) ||
-                !string.Equals(typeProp.GetString(), "content_block_delta", StringComparison.Ordinal))
+            if (!root.TryGetProperty("type", out var typeProp))
             {
-                return false;
+                return default;
             }
 
-            if (!root.TryGetProperty("delta", out var deltaProp) ||
-                !deltaProp.TryGetProperty("type", out var deltaTypeProp) ||
-                !string.Equals(deltaTypeProp.GetString(), "text_delta", StringComparison.Ordinal))
+            var frameType = typeProp.GetString();
+            if (string.Equals(frameType, "message_stop", StringComparison.Ordinal))
             {
-                return false;
+                return new SseFrame(null, IsMessageStop: true, IsError: false, null);
             }
 
-            if (deltaProp.TryGetProperty("text", out var textProp))
+            if (string.Equals(frameType, "error", StringComparison.Ordinal))
+            {
+                var errorMessage = "unknown upstream error";
+                if (root.TryGetProperty("error", out var errProp) &&
+                    errProp.TryGetProperty("message", out var msgProp) &&
+                    !string.IsNullOrWhiteSpace(msgProp.GetString()))
+                {
+                    errorMessage = msgProp.GetString()!;
+                }
+
+                return new SseFrame(null, IsMessageStop: false, IsError: true, errorMessage);
+            }
+
+            if (string.Equals(frameType, "content_block_delta", StringComparison.Ordinal) &&
+                root.TryGetProperty("delta", out var deltaProp) &&
+                deltaProp.TryGetProperty("type", out var deltaTypeProp) &&
+                string.Equals(deltaTypeProp.GetString(), "text_delta", StringComparison.Ordinal) &&
+                deltaProp.TryGetProperty("text", out var textProp))
             {
                 var value = textProp.GetString();
                 if (!string.IsNullOrEmpty(value))
                 {
-                    text = value;
-                    return true;
+                    return new SseFrame(value, IsMessageStop: false, IsError: false, null);
                 }
             }
         }
@@ -208,6 +247,6 @@ public sealed class AnthropicChatClient(HttpClient httpClient, LlmOptions option
             // Ignore malformed SSE fragments gracefully.
         }
 
-        return false;
+        return default;
     }
 }

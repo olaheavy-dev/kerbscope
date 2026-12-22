@@ -101,6 +101,9 @@ public sealed class AnthropicChatClientTests
             "",
             "event: content_block_delta",
             "data: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"is ULEZ compliant.\"}}",
+            "",
+            "event: message_stop",
+            "data: {\"type\":\"message_stop\"}",
             ""
         ]);
 
@@ -184,6 +187,69 @@ public sealed class AnthropicChatClientTests
         Assert.Equal("deterministic-fallback", result.SynthesisMode);
         Assert.Null(result.ModelId);
         Assert.Contains("2017 FORD FIESTA", result.Summary, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task AgentHarness_FallsBackWhenStreamTruncatesBeforeMessageStopAndIncludesRagPassageContent()
+    {
+        string? capturedRequestBody = null;
+        var mockProvider = new MockVehicleDataProvider();
+        var knowledge = new SeedCorpusKnowledgeStore(FindRagSeedDir());
+        var dvlaOptions = new DvlaVesOptions();
+        var dvsaOptions = new DvsaMotOptions();
+        var dataTools = new UkVehicleDataMcpTools(mockProvider, mockProvider, dvlaOptions, dvsaOptions, knowledge);
+        var verifierTools = new CarVerifierMcpTools(mockProvider, mockProvider, dvlaOptions, dvsaOptions);
+        var llmOptions = new LlmOptions
+        {
+            Provider = "Anthropic",
+            ApiKey = "sk-ant-test",
+            Model = "claude-haiku-4-5-20251001"
+        };
+
+        // Truncated stream: emits partial text but ends before message_stop.
+        var truncatedSse = string.Join("\n",
+        [
+            "event: content_block_delta",
+            "data: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"Partial unfinished advice...\"}}",
+            ""
+        ]);
+
+        using var httpClient = new HttpClient(new StubHttpHandler(async (req, ct) =>
+        {
+            capturedRequestBody = await req.Content!.ReadAsStringAsync(ct);
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(truncatedSse, Encoding.UTF8, "text/event-stream")
+            };
+        }));
+        using var chatClient = new AnthropicChatClient(httpClient, llmOptions);
+
+        var harness = new KerbsideAgentHarness(
+            new AgentHarnessOptions(),
+            new McpOptions(),
+            dataTools,
+            verifierTools,
+            [],
+            chatClient,
+            llmOptions);
+
+        var multiAgentOptions = new MultiAgentOptions();
+        var orchestrator = new KerbsideMultiAgentOrchestrator(
+            multiAgentOptions,
+            new KerbsideAgentRouter(multiAgentOptions),
+            harness);
+
+        var result = await orchestrator.RunAsync(
+            new AgentRunRequest("What is my short-term right to reject under Consumer Rights Act 2015?"));
+
+        Assert.NotNull(capturedRequestBody);
+        Assert.Contains("Retrieved OGL 3.0 knowledge passages:", capturedRequestBody, StringComparison.Ordinal);
+        Assert.Contains("30 days", capturedRequestBody, StringComparison.OrdinalIgnoreCase);
+
+        Assert.Equal(AgentRunStatuses.Completed, result.Status);
+        Assert.Equal("deterministic-fallback", result.SynthesisMode);
+        Assert.Null(result.ModelId);
+        Assert.DoesNotContain("Partial unfinished advice", result.Summary, StringComparison.Ordinal);
     }
 
     private static string FindRagSeedDir()
