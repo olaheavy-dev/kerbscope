@@ -38,7 +38,7 @@ public static class VehicleArchetypeClassifier
         "ateca", "arona", "tarraco", "formentor",
         "karoq", "kodiaq", "kamiq", "enyaq",
         "2008", "3008", "5008", "mokka", "grandland", "crossland",
-        "duster", "captur", "kadjar", "austral", "arkana",
+        "duster", "captur", "kadjar", "austral", "arkana", "countryman",
         "cr-v", "hr-v", "zr-v", "cx-3", "cx-30", "cx-5", "cx-60",
         "outlander", "eclipse cross", "model y", "macan", "cayenne",
         "f-pace", "e-pace", "i-pace", "stelvio", "tonale", "zs", "hs", "atto 3"
@@ -87,6 +87,16 @@ public static class VehicleArchetypeClassifier
         "mazda2", "mazda3", "mg3", "mg4", "dolphin", "ora"
     ];
 
+    private static readonly (string Archetype, string[] Models)[] ModelCatalog =
+    [
+        ("van", VanModels),
+        ("suv", SuvModels),
+        ("estate", EstateModels),
+        ("coupe", CoupeModels),
+        ("saloon", SaloonModels),
+        ("hatchback", HatchbackModels),
+    ];
+
     public static string Classify(string? make, string? model)
     {
         if (string.IsNullOrWhiteSpace(model) ||
@@ -100,80 +110,87 @@ public static class VehicleArchetypeClassifier
             ? normalizedModel
             : $"{make.Trim().ToLowerInvariant()} {normalizedModel}";
 
-        // 1. Explicit body-style descriptors always win (e.g. "OCTAVIA ESTATE", "3 SERIES TOURING", "A5 COUPE")
-        if (ContainsAny(normalizedModel, EstateKeywords) || ContainsWord(normalizedModel, "sw"))
+        // 1. Explicit body-style descriptors on word boundaries always win
+        //    (e.g. "OCTAVIA ESTATE", "3 SERIES TOURING", "A4 AVANT", "A5 COUPE"),
+        //    while avoiding trim substrings like "AVANTGARDE".
+        if (ContainsAnyWord(normalizedModel, EstateKeywords) || ContainsWord(normalizedModel, "sw"))
         {
             return "estate";
         }
 
-        if (ContainsAny(normalizedModel, CoupeKeywords))
+        if (ContainsAnyWord(normalizedModel, CoupeKeywords))
         {
             return "coupe";
         }
 
-        if (ContainsAny(normalizedModel, VanKeywords))
+        if (ContainsAnyWord(normalizedModel, VanKeywords))
         {
             return "van";
         }
 
-        if (normalizedModel.Contains("saloon", StringComparison.Ordinal) ||
-            normalizedModel.Contains("sedan", StringComparison.Ordinal))
+        if (ContainsWord(normalizedModel, "saloon") || ContainsWord(normalizedModel, "sedan"))
         {
             return "saloon";
         }
 
-        if (normalizedModel.Contains("hatchback", StringComparison.Ordinal))
+        if (ContainsWord(normalizedModel, "hatchback"))
         {
             return "hatchback";
         }
 
-        if (normalizedModel.Contains("suv", StringComparison.Ordinal) ||
-            normalizedModel.Contains("4x4", StringComparison.Ordinal))
+        if (ContainsWord(normalizedModel, "suv") || ContainsWord(normalizedModel, "4x4"))
         {
             return "suv";
         }
 
-        // 2. Curated UK model lookup across all 6 archetypes
-        if (MatchesAnyModel(combined, VanModels))
+        // 2. Match base model in normalizedModel first by earliest word position (then longest token),
+        //    so base models like "FIESTA" beat trailing trim tokens like "EDGE" in "FIESTA EDGE",
+        //    and specific multi-word models like "YARIS CROSS" beat "YARIS".
+        var modelMatch = FindBestModelArchetype(normalizedModel);
+        if (modelMatch is not null)
         {
-            return "van";
+            return modelMatch;
         }
 
-        if (MatchesAnyModel(combined, SuvModels))
-        {
-            return "suv";
-        }
-
-        if (MatchesAnyModel(combined, EstateModels))
-        {
-            return "estate";
-        }
-
-        if (MatchesAnyModel(combined, CoupeModels))
-        {
-            return "coupe";
-        }
-
-        if (MatchesAnyModel(combined, SaloonModels))
-        {
-            return "saloon";
-        }
-
-        if (MatchesAnyModel(combined, HatchbackModels))
-        {
-            return "hatchback";
-        }
-
-        return "unknown";
+        // 3. Fall back to combined make + model for make-qualified entries (e.g. "ALPINE A110").
+        return FindBestModelArchetype(combined) ?? "unknown";
     }
 
-    private static bool ContainsAny(string text, string[] keywords) =>
-        keywords.Any(k => text.Contains(k, StringComparison.Ordinal));
+    private static string? FindBestModelArchetype(string text)
+    {
+        string? bestArchetype = null;
+        var bestIndex = int.MaxValue;
+        var bestLength = -1;
 
-    private static bool MatchesAnyModel(string combined, string[] models) =>
-        models.Any(m => ContainsWord(combined, m));
+        foreach (var (archetype, models) in ModelCatalog)
+        {
+            foreach (var candidate in models)
+            {
+                var index = IndexOfWord(text, candidate);
+                if (index < 0)
+                {
+                    continue;
+                }
 
-    private static bool ContainsWord(string text, string token)
+                if (index < bestIndex || (index == bestIndex && candidate.Length > bestLength))
+                {
+                    bestArchetype = archetype;
+                    bestIndex = index;
+                    bestLength = candidate.Length;
+                }
+            }
+        }
+
+        return bestArchetype;
+    }
+
+    private static bool ContainsAnyWord(string text, string[] keywords) =>
+        keywords.Any(k => ContainsWord(text, k));
+
+    private static bool ContainsWord(string text, string token) =>
+        IndexOfWord(text, token) >= 0;
+
+    private static int IndexOfWord(string text, string token)
     {
         var index = text.IndexOf(token, StringComparison.Ordinal);
         while (index >= 0)
@@ -183,12 +200,12 @@ public static class VehicleArchetypeClassifier
             var afterOk = afterIndex == text.Length || !char.IsLetterOrDigit(text[afterIndex]);
             if (beforeOk && afterOk)
             {
-                return true;
+                return index;
             }
 
             index = text.IndexOf(token, index + 1, StringComparison.Ordinal);
         }
 
-        return false;
+        return -1;
     }
 }
