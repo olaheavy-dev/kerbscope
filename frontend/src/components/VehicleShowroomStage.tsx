@@ -15,11 +15,7 @@ import {
   WrenchIcon,
 } from "@/components/Icons";
 import type { MotDefect, VehicleAuditResponse } from "@/lib/vehicles/auditClient";
-import {
-  LEGACY_CUTOUT_IMAGE_CLASS,
-  resolveVehicleVisual,
-  STUDIO_RENDER_IMAGE_CLASS,
-} from "@/lib/vehicles/vehicleAssets";
+import { resolveVehicleVisual, VEHICLE_CUTOUT_IMAGE_CLASS } from "@/lib/vehicles/vehicleAssets";
 
 export interface FlattenedDefect extends MotDefect {
   id: string;
@@ -266,11 +262,7 @@ export function VehicleShowroomStage({
             data-testid="page1-vehicle-cutout"
             data-archetype={visual.archetype}
             data-model-key={visual.modelKey ?? "generic"}
-            className={
-              visual.isLegacyTransparentCutout
-                ? LEGACY_CUTOUT_IMAGE_CLASS
-                : STUDIO_RENDER_IMAGE_CLASS
-            }
+            className={VEHICLE_CUTOUT_IMAGE_CLASS}
           />
 
           {/* Interactive MOT defect pins positioned by zone */}

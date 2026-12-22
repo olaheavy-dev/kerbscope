@@ -112,10 +112,7 @@ export interface ResolvedVehicleVisual {
   isLegacyTransparentCutout: boolean;
 }
 
-export const STUDIO_RENDER_IMAGE_CLASS =
-  "h-auto w-full rounded-xl object-contain drop-shadow-2xl [mask-image:radial-gradient(ellipse_92%_88%_at_50%_52%,black_74%,transparent_100%)]";
-
-export const LEGACY_CUTOUT_IMAGE_CLASS = "h-auto w-full object-contain drop-shadow-2xl";
+export const VEHICLE_CUTOUT_IMAGE_CLASS = "h-auto w-full object-contain drop-shadow-2xl";
 
 export function resolveVehicleArchetype(raw: string): VehicleArchetype {
   const lower = raw.trim().toLowerCase();

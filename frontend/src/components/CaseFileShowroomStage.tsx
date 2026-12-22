@@ -15,11 +15,10 @@ import {
 import { flattenAuditDefects, type FlattenedDefect } from "@/components/VehicleShowroomStage";
 import type { VehicleAuditResponse } from "@/lib/vehicles/auditClient";
 import {
-  LEGACY_CUTOUT_IMAGE_CLASS,
   resolveVehicleVisual,
-  STUDIO_RENDER_IMAGE_CLASS,
   VEHICLE_ARCHETYPE_IMAGES,
   VEHICLE_ARCHETYPES,
+  VEHICLE_CUTOUT_IMAGE_CLASS,
   type ResolvedVehicleVisual,
   type VehicleArchetype,
 } from "@/lib/vehicles/vehicleAssets";
@@ -373,7 +372,7 @@ function StageVisualCanvas({
       data-archetype={archetype}
       data-model-key={useExactModel ? (detectedVisual.modelKey ?? "generic") : "generic"}
       data-view="hero"
-      className={isLegacyTransparent ? LEGACY_CUTOUT_IMAGE_CLASS : STUDIO_RENDER_IMAGE_CLASS}
+      className={VEHICLE_CUTOUT_IMAGE_CLASS}
     />
   );
 }
