@@ -128,8 +128,61 @@ test("Page 2 Case File renders cleanly in Dark and Light with zero overflow, 44p
     });
   });
 
+  await page.route("**/api/v1/assistant/run", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        runId: "12345678-aaaa-bbbb-cccc-1234567890ab",
+        handoff: {
+          fromAgent: "Kerbside Orchestrator",
+          toAgent: "Kerbside MOT & History Analyst",
+          toAgentId: "mot-history-analyst",
+          intent: "vehicle-mot-and-history",
+          reasonCode: "registration-audit-requested",
+        },
+        status: "Completed",
+        summary: "DVLA (live-production): 2017 FORD FIESTA. Mileage verified.",
+        effectiveTools: ["dvla_ves_lookup", "verify_mileage_and_ulez"],
+        toolReceipts: [
+          {
+            toolName: "verify_mileage_and_ulez",
+            succeeded: true,
+            summary: "JEV verification (DVLA=live-production, DVSA=live): Verified.",
+            executedAt: "2026-12-22T15:00:00Z",
+          },
+        ],
+        citations: [],
+        requiresHumanApproval: false,
+        approvalNote: null,
+        events: [
+          {
+            runId: "12345678-aaaa-bbbb-cccc-1234567890ab",
+            agentName: "Kerbside MOT & History Analyst",
+            type: "handoff-published",
+            occurredAt: "2026-12-22T15:00:00Z",
+            data: {},
+          },
+          {
+            runId: "12345678-aaaa-bbbb-cccc-1234567890ab",
+            agentName: "Kerbside MOT & History Analyst",
+            type: "run-completed",
+            occurredAt: "2026-12-22T15:00:01Z",
+            data: {},
+          },
+        ],
+        draftLetter: null,
+      }),
+    });
+  });
+
   await page.goto("/cases/YP17KRB");
   await expect(page.getByRole("heading", { name: "2017 FORD FIESTA" })).toBeVisible();
+
+  // Trigger AG-UI specialist rail and verify collapsible receipt + timeline render cleanly
+  await page.getByRole("button", { name: "Run MOT & mileage audit" }).click();
+  await expect(page.getByTestId("agent-run-timeline")).toBeVisible();
+  await expect(page.getByText("Tool-call receipts (1)")).toBeVisible();
 
   // Check zero horizontal overflow at current viewport
   const hasOverflow = await page.evaluate(
