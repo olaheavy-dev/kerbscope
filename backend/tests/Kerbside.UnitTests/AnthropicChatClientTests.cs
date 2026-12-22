@@ -252,6 +252,66 @@ public sealed class AnthropicChatClientTests
         Assert.DoesNotContain("Partial unfinished advice", result.Summary, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task AgentHarness_FallsBackWhenAnthropicStopsDueToMaxTokens()
+    {
+        var mockProvider = new MockVehicleDataProvider();
+        var knowledge = new SeedCorpusKnowledgeStore(FindRagSeedDir());
+        var dvlaOptions = new DvlaVesOptions();
+        var dvsaOptions = new DvsaMotOptions();
+        var dataTools = new UkVehicleDataMcpTools(mockProvider, mockProvider, dvlaOptions, dvsaOptions, knowledge);
+        var verifierTools = new CarVerifierMcpTools(mockProvider, mockProvider, dvlaOptions, dvsaOptions);
+        var llmOptions = new LlmOptions
+        {
+            Provider = "Anthropic",
+            ApiKey = "sk-ant-test",
+            Model = "claude-haiku-4-5-20251001"
+        };
+
+        var maxTokensSse = string.Join("\n",
+        [
+            "event: content_block_delta",
+            "data: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"Truncated output at token cap\"}}",
+            "",
+            "event: message_delta",
+            "data: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"max_tokens\"}}",
+            "",
+            "event: message_stop",
+            "data: {\"type\":\"message_stop\"}",
+            ""
+        ]);
+
+        using var httpClient = new HttpClient(new StubHttpHandler((_, _) =>
+            Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(maxTokensSse, Encoding.UTF8, "text/event-stream")
+            })));
+        using var chatClient = new AnthropicChatClient(httpClient, llmOptions);
+
+        var harness = new KerbsideAgentHarness(
+            new AgentHarnessOptions(),
+            new McpOptions(),
+            dataTools,
+            verifierTools,
+            [],
+            chatClient,
+            llmOptions);
+
+        var multiAgentOptions = new MultiAgentOptions();
+        var orchestrator = new KerbsideMultiAgentOrchestrator(
+            multiAgentOptions,
+            new KerbsideAgentRouter(multiAgentOptions),
+            harness);
+
+        var result = await orchestrator.RunAsync(
+            new AgentRunRequest("Check MOT and ULEZ for YP17KRB", RegistrationNumber: "YP17KRB"));
+
+        Assert.Equal(AgentRunStatuses.Completed, result.Status);
+        Assert.Equal("deterministic-fallback", result.SynthesisMode);
+        Assert.Null(result.ModelId);
+        Assert.DoesNotContain("Truncated output at token cap", result.Summary, StringComparison.Ordinal);
+    }
+
     private static string FindRagSeedDir()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);

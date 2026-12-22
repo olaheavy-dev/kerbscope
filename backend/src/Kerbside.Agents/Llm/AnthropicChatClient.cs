@@ -120,6 +120,7 @@ public sealed class AnthropicChatClient(HttpClient httpClient, LlmOptions option
         await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
         using var reader = new StreamReader(stream, Encoding.UTF8);
         var completed = false;
+        string? stopReason = null;
 
         while (await reader.ReadLineAsync(cancellationToken) is { } line)
         {
@@ -146,6 +147,11 @@ public sealed class AnthropicChatClient(HttpClient httpClient, LlmOptions option
                 throw new InvalidOperationException($"Anthropic stream returned an error event: {frame.ErrorMessage}");
             }
 
+            if (!string.IsNullOrWhiteSpace(frame.StopReason))
+            {
+                stopReason = frame.StopReason;
+            }
+
             if (frame.IsMessageStop)
             {
                 completed = true;
@@ -164,6 +170,13 @@ public sealed class AnthropicChatClient(HttpClient httpClient, LlmOptions option
         if (!completed)
         {
             throw new InvalidOperationException("Anthropic stream ended before message_stop.");
+        }
+
+        if (stopReason is not null &&
+            !string.Equals(stopReason, "end_turn", StringComparison.Ordinal) &&
+            !string.Equals(stopReason, "stop_sequence", StringComparison.Ordinal))
+        {
+            throw new InvalidOperationException($"Anthropic generation did not finish cleanly (stop_reason={stopReason}).");
         }
     }
 
@@ -197,7 +210,12 @@ public sealed class AnthropicChatClient(HttpClient httpClient, LlmOptions option
         return new Uri($"{trimmed}/v1/messages", UriKind.Absolute);
     }
 
-    internal readonly record struct SseFrame(string? TextDelta, bool IsMessageStop, bool IsError, string? ErrorMessage);
+    internal readonly record struct SseFrame(
+        string? TextDelta,
+        bool IsMessageStop,
+        bool IsError,
+        string? ErrorMessage,
+        string? StopReason = null);
 
     internal static SseFrame ParseSseFrame(string json)
     {
@@ -214,6 +232,14 @@ public sealed class AnthropicChatClient(HttpClient httpClient, LlmOptions option
             if (string.Equals(frameType, "message_stop", StringComparison.Ordinal))
             {
                 return new SseFrame(null, IsMessageStop: true, IsError: false, null);
+            }
+
+            if (string.Equals(frameType, "message_delta", StringComparison.Ordinal) &&
+                root.TryGetProperty("delta", out var msgDeltaProp) &&
+                msgDeltaProp.TryGetProperty("stop_reason", out var stopReasonProp) &&
+                stopReasonProp.ValueKind == JsonValueKind.String)
+            {
+                return new SseFrame(null, IsMessageStop: false, IsError: false, null, stopReasonProp.GetString());
             }
 
             if (string.Equals(frameType, "error", StringComparison.Ordinal))
