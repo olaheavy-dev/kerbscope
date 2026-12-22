@@ -159,6 +159,19 @@ describe("VehicleCaseFileClient (Page 2)", () => {
 
     expect(screen.getByText("SUV · Underbody X-Ray")).toBeInTheDocument();
     expect(screen.getByText("Open Government Licence v3.0")).toBeInTheDocument();
+
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText },
+      configurable: true,
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Copy verified case summary" }));
+    await waitFor(() => {
+      expect(writeText).toHaveBeenCalledTimes(1);
+    });
+    const copied = writeText.mock.calls[0]?.[0] as string;
+    expect(copied).toContain("Sources: DVLA=mock, DVSA=mock");
+    expect(copied).toContain("non-production");
   });
 
   it("distinguishes unknown Euro status as unverified ULEZ rather than confirmed non-compliance", async () => {

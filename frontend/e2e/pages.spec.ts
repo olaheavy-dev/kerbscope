@@ -116,6 +116,10 @@ for (const path of PAGES) {
     expect(errors).toEqual([]);
     await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
     // Compared only in Playwright's Linux image (see playwright.config.ts).
-    await expect(page).toHaveScreenshot(`${screenshotName(path)}.png`, { fullPage: true });
+    // Allow minor cross-architecture (arm64 vs x86_64) Skia subpixel rounding on WebP/blur filters.
+    await expect(page).toHaveScreenshot(`${screenshotName(path)}.png`, {
+      fullPage: true,
+      maxDiffPixelRatio: 0.01,
+    });
   });
 }

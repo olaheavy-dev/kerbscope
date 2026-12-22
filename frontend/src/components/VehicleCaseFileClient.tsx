@@ -296,7 +296,7 @@ export function VehicleCaseFileClient({ registration }: VehicleCaseFileClientPro
 
   async function handleCopySummary() {
     if (!audit || typeof navigator === "undefined" || !navigator.clipboard) return;
-    const { vehicle, verification, motHistory } = audit;
+    const { vehicle, verification, motHistory, provenance } = audit;
     const ulezStatus = resolveUlezDisplayStatus(
       vehicle.euroStatus,
       verification.ulezCompliant,
@@ -308,6 +308,11 @@ export function VehicleCaseFileClient({ registration }: VehicleCaseFileClientPro
         : ulezStatus === "unverified"
           ? "Unverified (check via TfL)"
           : "Non-compliant";
+    const isLiveProduction =
+      provenance.vehicleSource === "live-production" && provenance.motSource === "live";
+    const sourceLine = isLiveProduction
+      ? `Sources: DVLA=${provenance.vehicleSource}, DVSA=${provenance.motSource} (Open Government Licence v3.0)`
+      : `Sources: DVLA=${provenance.vehicleSource}, DVSA=${provenance.motSource} (non-production or incomplete provider data)`;
     const summaryLines = [
       `Kerbside Vehicle Case File: ${vehicle.registrationNumber}`,
       `Vehicle: ${[vehicle.yearOfManufacture, vehicle.make, vehicle.model !== "Unknown" ? vehicle.model : null].filter(Boolean).join(" ")}`,
@@ -315,7 +320,7 @@ export function VehicleCaseFileClient({ registration }: VehicleCaseFileClientPro
       `ULEZ: ${ulezText} (${verification.ulezReason})`,
       `Clocking detected: ${verification.clockingDetected ? "YES" : "No"}`,
       `MOT tests on file: ${motHistory.length}`,
-      "Source: DVLA VES v1 & DVSA MOT History v6 (Open Government Licence v3.0)",
+      sourceLine,
     ];
     await navigator.clipboard.writeText(summaryLines.join("\n"));
     setCopiedSummary(true);
