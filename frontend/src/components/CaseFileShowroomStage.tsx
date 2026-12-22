@@ -14,6 +14,7 @@ import {
 } from "@/components/Icons";
 import { flattenAuditDefects, type FlattenedDefect } from "@/components/VehicleShowroomStage";
 import type { VehicleAuditResponse } from "@/lib/vehicles/auditClient";
+import { computeDefectPinCoordinates, formatDefectZoneLabel } from "@/lib/vehicles/defectZones";
 import {
   resolveVehicleVisual,
   VEHICLE_ARCHETYPE_IMAGES,
@@ -57,27 +58,6 @@ export function resolveUlezDisplayStatus(
   }
   return "non_compliant";
 }
-
-const ZONE_COORDINATES: Record<string, { left: string; top: string }> = {
-  front_left_brake: { left: "34%", top: "68%" },
-  front_right_brake: { left: "30%", top: "64%" },
-  rear_left_brake: { left: "76%", top: "64%" },
-  rear_right_brake: { left: "72%", top: "60%" },
-  front_brakes: { left: "33%", top: "66%" },
-  rear_brakes: { left: "74%", top: "62%" },
-  brakes: { left: "36%", top: "66%" },
-  front_left_suspension: { left: "38%", top: "54%" },
-  front_right_suspension: { left: "34%", top: "50%" },
-  rear_left_suspension: { left: "72%", top: "50%" },
-  rear_right_suspension: { left: "68%", top: "48%" },
-  front_suspension: { left: "36%", top: "52%" },
-  rear_suspension: { left: "70%", top: "50%" },
-  suspension: { left: "42%", top: "54%" },
-  chassis_underbody: { left: "54%", top: "68%" },
-  tyres: { left: "78%", top: "68%" },
-  exhaust_emissions: { left: "84%", top: "56%" },
-  general: { left: "52%", top: "42%" },
-};
 
 function severityBadgeClass(severity: string): string {
   const upper = severity.toUpperCase();
@@ -394,6 +374,8 @@ export function CaseFileShowroomStage({
   const [cameraAngle, setCameraAngle] = useState<CameraAngleId>("hero");
 
   const defects: FlattenedDefect[] = flattenAuditDefects(audit);
+  const visibleDefects = defects.slice(0, 6);
+  const pinCoordinates = computeDefectPinCoordinates(visibleDefects.map((d) => d.zone));
   const selectedDefect = defects.find((d) => d.id === selectedDefectId) ?? defects[0] ?? null;
   const activeCamera = CAMERA_ANGLES.find((angle) => angle.id === cameraAngle) ?? CAMERA_ANGLES[0];
   const ulezStatus = resolveUlezDisplayStatus(
@@ -490,8 +472,8 @@ export function CaseFileShowroomStage({
             clockingDetected={verification.clockingDetected}
           />
 
-          {defects.slice(0, 6).map((defect, index) => {
-            const coords = ZONE_COORDINATES[defect.zone] ?? ZONE_COORDINATES.general!;
+          {visibleDefects.map((defect, index) => {
+            const coords = pinCoordinates[index]!;
             const isSelected = selectedDefect?.id === defect.id;
             return (
               <button
@@ -500,10 +482,11 @@ export function CaseFileShowroomStage({
                 onClick={() => onSelectDefect(defect.id)}
                 aria-pressed={isSelected}
                 aria-label={`Inspect MOT defect ${index + 1}: ${defect.text}`}
+                title={`${formatDefectZoneLabel(defect.zone)}: ${defect.text}`}
                 style={{ left: coords.left, top: coords.top }}
                 className={`absolute flex h-11 w-11 -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border-2 font-mono text-xs font-bold shadow-lg transition-transform motion-reduce:transform-none motion-reduce:transition-none ${
                   isSelected
-                    ? "border-cta-ink bg-cta-bg text-cta-ink scale-110"
+                    ? "border-cta-ink bg-cta-bg text-cta-ink z-10 scale-110"
                     : defect.severity.toUpperCase() === "MAJOR" ||
                         defect.severity.toUpperCase() === "DANGEROUS"
                       ? "border-bg-primary bg-status-danger text-text-inverse hover:scale-105"
