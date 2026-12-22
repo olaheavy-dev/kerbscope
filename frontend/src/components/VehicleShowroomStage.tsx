@@ -2,7 +2,6 @@
 
 import Image from "next/image";
 import { useState } from "react";
-import heroCarCutout from "@/assets/hero-car-cutout.webp";
 import {
   BoltIcon,
   CalendarCheckIcon,
@@ -16,6 +15,7 @@ import {
   WrenchIcon,
 } from "@/components/Icons";
 import type { MotDefect, VehicleAuditResponse } from "@/lib/vehicles/auditClient";
+import { resolveVehicleArchetype, VEHICLE_ARCHETYPE_IMAGES } from "@/lib/vehicles/vehicleAssets";
 
 export interface FlattenedDefect extends MotDefect {
   id: string;
@@ -180,6 +180,11 @@ export function VehicleShowroomStage({
   const selectedDefect = defects.find((d) => d.id === selectedDefectId) ?? defects[0] ?? null;
 
   const { vehicle, verification, provenance } = audit;
+  const archetype = resolveVehicleArchetype(vehicle.bodyArchetype);
+  const archetypeImage = VEHICLE_ARCHETYPE_IMAGES[archetype];
+  const hasClassifiedArchetype =
+    vehicle.bodyArchetype.trim().length > 0 &&
+    vehicle.bodyArchetype.trim().toLowerCase() !== "unknown";
   const vehicleTitle = [
     vehicle.yearOfManufacture ? String(vehicle.yearOfManufacture) : null,
     vehicle.make,
@@ -217,6 +222,7 @@ export function VehicleShowroomStage({
             </div>
             <div className="text-text-tertiary font-mono text-[11px]">
               DVLA: {provenance.vehicleSource} · DVSA: {provenance.motSource}
+              {hasClassifiedArchetype ? ` · ${archetype}` : ""}
             </div>
           </div>
         </div>
@@ -245,12 +251,18 @@ export function VehicleShowroomStage({
         />
         <div className="relative w-full max-w-[540px]">
           <Image
-            src={heroCarCutout}
-            alt={`3D showroom silhouette for ${vehicleTitle}`}
+            src={archetypeImage}
+            alt={`3D ${archetype} showroom model for ${vehicleTitle}`}
             width={540}
-            height={283}
+            height={archetype === "Hatchback" ? 283 : 304}
             priority
-            className="h-auto w-full object-contain drop-shadow-2xl"
+            data-testid="page1-vehicle-cutout"
+            data-archetype={archetype}
+            className={
+              archetype === "Hatchback"
+                ? "h-auto w-full object-contain drop-shadow-2xl"
+                : "h-auto w-full rounded-xl object-contain drop-shadow-2xl"
+            }
           />
 
           {/* Interactive MOT defect pins positioned by zone */}

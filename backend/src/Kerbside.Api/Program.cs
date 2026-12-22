@@ -192,6 +192,15 @@ app.MapPost("/v1/vehicles/audit", async (
         vehicle = vehicle with { Model = motProfile.Model };
     }
 
+    if (string.Equals(vehicle.BodyArchetype, "unknown", StringComparison.OrdinalIgnoreCase))
+    {
+        var classifiedArchetype = VehicleArchetypeClassifier.Classify(vehicle.Make, vehicle.Model);
+        if (!string.Equals(classifiedArchetype, "unknown", StringComparison.OrdinalIgnoreCase))
+        {
+            vehicle = vehicle with { BodyArchetype = classifiedArchetype };
+        }
+    }
+
     var motHistory = motProfile?.Tests ?? [];
     var verification = JevVerifiers.VerifyMileageAndUlez(motHistory, vehicle.FuelType, vehicle.EuroStatus);
     var anyLive = dvlaOpts.IsConfigured || dvsaOpts.IsConfigured;
