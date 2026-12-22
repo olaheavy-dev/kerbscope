@@ -4,10 +4,73 @@ import { expect, test } from "@playwright/test";
 // Every page of the product, so each is checked for accessibility, CSP violations and errors in
 // light, dark and mobile, and compared with its screenshot. Add each new page here (with real ids
 // for dynamic routes), then make its screenshots with `make screenshots-frontend`.
-const PAGES = ["/", "/a-page-that-does-not-exist"];
+const PAGES = ["/", "/cases/YP17KRB", "/a-page-that-does-not-exist"];
 
 // WCAG 2.2 A and AA, as axe tags them.
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
+
+const DETERMINISTIC_CASE_AUDIT = {
+  vehicle: {
+    registrationNumber: "YP17KRB",
+    make: "FORD",
+    model: "FIESTA",
+    yearOfManufacture: 2017,
+    colour: "BLUE",
+    fuelType: "PETROL",
+    engineCapacityCc: 998,
+    co2Emissions: 99,
+    euroStatus: "EURO 6",
+    taxStatus: "Taxed",
+    motStatus: "Valid",
+    bodyArchetype: "hatchback",
+    taxDueDate: "2027-03-01",
+    motExpiryDate: "2027-03-14",
+    dateOfLastV5CIssued: "2022-05-10",
+    markedForExport: false,
+    monthOfFirstRegistration: "2017-03",
+  },
+  motHistory: [
+    {
+      testNumber: "1001",
+      completedDate: "2024-03-14",
+      result: "PASS",
+      odometerMiles: 42100,
+      defects: [],
+      expiryDate: "2025-03-13",
+      odometerUnit: "mi",
+      odometerAvailable: true,
+      completedAtUtc: "2024-03-14T10:00:00Z",
+    },
+    {
+      testNumber: "1002",
+      completedDate: "2025-03-14",
+      result: "PASS",
+      odometerMiles: 51250,
+      defects: [
+        {
+          text: "Nearside front brake disc worn, pitted or scored",
+          severity: "ADVISORY",
+          zone: "front_left_brake",
+        },
+      ],
+      expiryDate: "2026-03-13",
+      odometerUnit: "mi",
+      odometerAvailable: true,
+      completedAtUtc: "2025-03-14T11:30:00Z",
+    },
+  ],
+  verification: {
+    ulezCompliant: true,
+    ulezReason: "EURO 6 petrol/hybrid meets UK ULEZ standard (Euro 4+).",
+    clockingDetected: false,
+    clockingFlags: [],
+    averageAnnualMiles: 9150,
+  },
+  provenance: {
+    vehicleSource: "mock",
+    motSource: "mock",
+  },
+};
 
 declare global {
   interface Window {
@@ -21,6 +84,14 @@ test.beforeEach(async ({ page }) => {
     window.cspViolations = [];
     document.addEventListener("securitypolicyviolation", (event) => {
       window.cspViolations.push(`${event.violatedDirective} ${event.blockedURI}`);
+    });
+  });
+
+  await page.route("**/api/v1/vehicles/audit", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify(DETERMINISTIC_CASE_AUDIT),
     });
   });
 });
@@ -45,6 +116,10 @@ for (const path of PAGES) {
     expect(errors).toEqual([]);
     await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
     // Compared only in Playwright's Linux image (see playwright.config.ts).
-    await expect(page).toHaveScreenshot(`${screenshotName(path)}.png`, { fullPage: true });
+    // Allow minor cross-architecture (arm64 vs x86_64) Skia subpixel rounding on WebP/blur filters.
+    await expect(page).toHaveScreenshot(`${screenshotName(path)}.png`, {
+      fullPage: true,
+      maxDiffPixelRatio: 0.01,
+    });
   });
 }

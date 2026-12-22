@@ -1,0 +1,255 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { VehicleCaseFileClient } from "@/components/VehicleCaseFileClient";
+import type { VehicleAuditResponse } from "@/lib/vehicles/auditClient";
+
+const pushMock = vi.fn();
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: pushMock }),
+}));
+
+const CLEAN_AUDIT: VehicleAuditResponse = {
+  vehicle: {
+    registrationNumber: "YP17KRB",
+    make: "FORD",
+    model: "FIESTA",
+    yearOfManufacture: 2017,
+    colour: "BLUE",
+    fuelType: "PETROL",
+    engineCapacityCc: 998,
+    co2Emissions: 99,
+    euroStatus: "EURO 6",
+    taxStatus: "Taxed",
+    motStatus: "Valid",
+    bodyArchetype: "hatchback",
+    taxDueDate: "2027-03-01",
+    motExpiryDate: "2027-03-14",
+    dateOfLastV5CIssued: "2022-05-10",
+    markedForExport: false,
+    monthOfFirstRegistration: "2017-03",
+  },
+  motHistory: [
+    {
+      testNumber: "1001",
+      completedDate: "2024-03-14",
+      result: "PASS",
+      odometerMiles: 42100,
+      defects: [],
+      expiryDate: "2025-03-13",
+      odometerUnit: "mi",
+      odometerAvailable: true,
+      completedAtUtc: "2024-03-14T10:00:00Z",
+    },
+    {
+      testNumber: "1002",
+      completedDate: "2025-03-14",
+      result: "PASS",
+      odometerMiles: 51250,
+      defects: [
+        {
+          text: "Nearside front brake disc worn, pitted or scored",
+          severity: "ADVISORY",
+          zone: "front_left_brake",
+        },
+      ],
+      expiryDate: "2026-03-13",
+      odometerUnit: "mi",
+      odometerAvailable: true,
+      completedAtUtc: "2025-03-14T11:30:00Z",
+    },
+  ],
+  verification: {
+    ulezCompliant: true,
+    ulezReason: "EURO 6 petrol/hybrid meets UK ULEZ standard (Euro 4+).",
+    clockingDetected: false,
+    clockingFlags: [],
+    averageAnnualMiles: 9150,
+  },
+  provenance: {
+    vehicleSource: "mock",
+    motSource: "mock",
+  },
+};
+
+const CLOCKED_AUDIT: VehicleAuditResponse = {
+  ...CLEAN_AUDIT,
+  vehicle: {
+    ...CLEAN_AUDIT.vehicle,
+    registrationNumber: "MK15CLK",
+    make: "VAUXHALL",
+    model: "INSIGNIA",
+    yearOfManufacture: 2015,
+    fuelType: "DIESEL",
+    euroStatus: "EURO 5",
+    bodyArchetype: "saloon",
+  },
+  motHistory: [
+    {
+      testNumber: "2001",
+      completedDate: "2024-05-01",
+      result: "PASS",
+      odometerMiles: 98500,
+      defects: [],
+      expiryDate: "2025-04-30",
+      odometerUnit: "mi",
+      odometerAvailable: true,
+      completedAtUtc: "2024-05-01T09:00:00Z",
+    },
+    {
+      testNumber: "2002",
+      completedDate: "2025-05-01",
+      result: "FAIL",
+      odometerMiles: 75000,
+      defects: [
+        {
+          text: "Offside outer sill excessively corroded within prescribed area",
+          severity: "MAJOR",
+          zone: "chassis_underbody",
+        },
+      ],
+      expiryDate: null,
+      odometerUnit: "mi",
+      odometerAvailable: true,
+      completedAtUtc: "2025-05-01T14:00:00Z",
+    },
+  ],
+  verification: {
+    ulezCompliant: false,
+    ulezReason: "EURO 5 diesel does not meet UK ULEZ standard (Euro 6 required).",
+    clockingDetected: true,
+    clockingFlags: ["Odometer dropped by 23,500 miles between 2024-05-01 and 2025-05-01."],
+    averageAnnualMiles: 0,
+  },
+};
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  pushMock.mockReset();
+});
+
+describe("VehicleCaseFileClient (Page 2)", () => {
+  it("renders clean vehicle case file, switches archetypes and camera angles, and inspects defects", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(JSON.stringify(CLEAN_AUDIT), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+
+    render(<VehicleCaseFileClient registration="YP17 KRB" />);
+
+    await waitFor(() => {
+      expect(screen.getByRole("heading", { name: "2017 FORD FIESTA" })).toBeInTheDocument();
+    });
+
+    expect(screen.getByText("Mileage verified")).toBeInTheDocument();
+    expect(screen.queryByRole("alert", { name: "Walk-away risk warning" })).not.toBeInTheDocument();
+
+    const suvButton = screen.getByRole("button", { name: "SUV" });
+    fireEvent.click(suvButton);
+    expect(suvButton).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByTestId("stage-visual-schematic")).toHaveAttribute("data-archetype", "SUV");
+    expect(screen.getByTestId("stage-visual-schematic")).toHaveAttribute("data-view", "hero");
+
+    const xrayButton = screen.getByRole("button", { name: "Underbody X-Ray" });
+    fireEvent.click(xrayButton);
+    expect(xrayButton).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByTestId("stage-visual-schematic")).toHaveAttribute("data-view", "underbody");
+
+    expect(screen.getByText("SUV · Underbody X-Ray")).toBeInTheDocument();
+    expect(screen.getByText("Open Government Licence v3.0")).toBeInTheDocument();
+
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText },
+      configurable: true,
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Copy verified case summary" }));
+    await waitFor(() => {
+      expect(writeText).toHaveBeenCalledTimes(1);
+    });
+    const copied = writeText.mock.calls[0]?.[0] as string;
+    expect(copied).toContain("Sources: DVLA=mock, DVSA=mock");
+    expect(copied).toContain("non-production");
+  });
+
+  it("distinguishes unknown Euro status as unverified ULEZ rather than confirmed non-compliance", async () => {
+    const unknownEuroAudit: VehicleAuditResponse = {
+      ...CLEAN_AUDIT,
+      vehicle: {
+        ...CLEAN_AUDIT.vehicle,
+        euroStatus: "Unknown",
+      },
+      verification: {
+        ulezCompliant: false,
+        ulezReason:
+          "Euro emissions status is Unknown in DVLA VES; verify via TfL ULEZ checker before buying.",
+        clockingDetected: false,
+        clockingFlags: [],
+        averageAnnualMiles: 9150,
+      },
+    };
+
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(JSON.stringify(unknownEuroAudit), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+
+    render(<VehicleCaseFileClient registration="YP17 KRB" />);
+
+    await waitFor(() => {
+      expect(screen.getByRole("heading", { name: "2017 FORD FIESTA" })).toBeInTheDocument();
+    });
+
+    const banner = screen.getByRole("alert", { name: "Walk-away risk warning" });
+    expect(banner).toHaveTextContent("ULEZ status unverified");
+    expect(banner).not.toHaveTextContent("vehicle is not ULEZ compliant");
+    expect(screen.getByText("Check ULEZ")).toBeInTheDocument();
+  });
+
+  it("renders high-contrast walk-away danger banner when JevVerifiers flags clocking and non-ULEZ", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(JSON.stringify(CLOCKED_AUDIT), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+
+    render(<VehicleCaseFileClient registration="MK15CLK" />);
+
+    await waitFor(() => {
+      expect(screen.getByRole("heading", { name: "2015 VAUXHALL INSIGNIA" })).toBeInTheDocument();
+    });
+
+    const warning = screen.getByRole("alert", { name: "Walk-away risk warning" });
+    expect(warning).toHaveTextContent("Walk-away warning: JEV verifier flagged an odometer drop");
+    expect(warning).toHaveTextContent("Odometer dropped by 23,500 miles");
+    expect(warning).toHaveTextContent("EURO 5 diesel does not meet UK ULEZ standard");
+    expect(screen.getByText("Clocking flagged")).toBeInTheDocument();
+  });
+
+  it("renders honest 404 recovery UI when registration is not found", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({ error: "Vehicle registration not found in current provider." }),
+        {
+          status: 404,
+          headers: { "Content-Type": "application/json" },
+        },
+      ),
+    );
+
+    render(<VehicleCaseFileClient registration="ZZ99ZZZ" />);
+
+    await waitFor(() => {
+      expect(screen.getByRole("alert")).toHaveTextContent("Case file unavailable for ZZ99ZZZ");
+    });
+    expect(screen.getByRole("link", { name: "Inspect YP17 KRB" })).toHaveAttribute(
+      "href",
+      "/cases/YP17KRB",
+    );
+  });
+});
