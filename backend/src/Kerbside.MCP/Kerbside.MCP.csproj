@@ -1,7 +1,12 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
+    <PackageReference Include="ModelContextProtocol" Version="2.3.0" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\Kerbside.Core\Kerbside.Core.csproj" />
+    <ProjectReference Include="..\Kerbside.Infrastructure\Kerbside.Infrastructure.csproj" />
   </ItemGroup>
 
   <PropertyGroup>

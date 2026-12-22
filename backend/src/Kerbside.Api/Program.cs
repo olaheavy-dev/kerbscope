@@ -6,6 +6,7 @@ using Kerbside.Core.Verifiers;
 using Kerbside.Infrastructure.GovUk;
 using Kerbside.Infrastructure.Providers;
 using Kerbside.Infrastructure.Rag;
+using Kerbside.MCP;
 
 // Load git-ignored backend/.env for local development before ASP.NET Core builds configuration.
 var aspnetEnv = Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT");
@@ -85,6 +86,23 @@ else
 
 builder.Services.AddSingleton<IRagKnowledgeStore>(_ =>
     new SeedCorpusKnowledgeStore(Path.Combine(AppContext.BaseDirectory, "data", "rag-seed")));
+
+var mcpOptions = new McpOptions();
+builder.Configuration.GetSection(McpOptions.SectionName).Bind(mcpOptions);
+mcpOptions.Validate();
+builder.Services.AddSingleton(mcpOptions);
+builder.Services.AddScoped<UkVehicleDataMcpTools>();
+builder.Services.AddScoped<CarVerifierMcpTools>();
+builder.Services.AddSingleton<KerbsideMcpResources>();
+
+if (mcpOptions.Enabled)
+{
+    builder.Services.AddMcpServer()
+        .WithHttpTransport()
+        .WithTools<UkVehicleDataMcpTools>()
+        .WithTools<CarVerifierMcpTools>()
+        .WithResources<KerbsideMcpResources>();
+}
 
 var app = builder.Build();
 
@@ -209,6 +227,21 @@ app.MapPost("/v1/knowledge/search", async (
         })
     });
 }).WithName("SearchKnowledge");
+
+app.MapGet("/v1/mcp/status", (McpOptions options) => Results.Ok(new
+{
+    options.Enabled,
+    endpoint = "/mcp",
+    transport = "Streamable HTTP",
+    protocol = "MCP",
+    capabilitiesResource = "kerbside://capabilities",
+    allowedTools = options.AllowedTools
+})).WithName("McpStatus");
+
+if (mcpOptions.Enabled)
+{
+    app.MapMcp("/mcp");
+}
 
 app.Run();
 

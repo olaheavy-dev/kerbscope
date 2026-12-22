@@ -165,6 +165,26 @@ public sealed class KerbsideApiSteps : IDisposable
             Assert.Equal(expectedCollection, h.GetProperty("collection").GetString()));
     }
 
+    [When("I request the MCP server status")]
+    public async Task WhenIRequestTheMcpServerStatus()
+    {
+        _response = await _client.GetAsync("/v1/mcp/status");
+        await ParseBodyAsync();
+    }
+
+    [Then("the MCP server advertises transport {string} at {string} with {int} allowlisted tools")]
+    public void ThenTheMcpServerAdvertisesTransportAtWithAllowlistedTools(
+        string expectedTransport,
+        string expectedEndpoint,
+        int expectedToolCount)
+    {
+        Assert.NotNull(_body);
+        Assert.True(_body.RootElement.GetProperty("enabled").GetBoolean());
+        Assert.Equal(expectedTransport, _body.RootElement.GetProperty("transport").GetString());
+        Assert.Equal(expectedEndpoint, _body.RootElement.GetProperty("endpoint").GetString());
+        Assert.Equal(expectedToolCount, _body.RootElement.GetProperty("allowedTools").GetArrayLength());
+    }
+
     private async Task ParseBodyAsync()
     {
         _body?.Dispose();

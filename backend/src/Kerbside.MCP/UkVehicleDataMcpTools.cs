@@ -1,0 +1,151 @@
+using System.ComponentModel;
+using Kerbside.Core.Interfaces;
+using Kerbside.Core.Rag;
+using Kerbside.Core.Verifiers;
+using Kerbside.Infrastructure.GovUk;
+using ModelContextProtocol.Server;
+
+namespace Kerbside.MCP;
+
+/// <summary>
+/// MCP tool group for uk-vehicle-data-mcp: live/mock DVLA VES v1, DVSA MOT History v6,
+/// seeded OBD-II diagnostic codes, and grounded UK automotive knowledge search.
+/// </summary>
+[McpServerToolType]
+public sealed class UkVehicleDataMcpTools(
+    IDvlaVesClient dvlaClient,
+    IDvsaMotClient dvsaClient,
+    DvlaVesOptions dvlaOptions,
+    DvsaMotOptions dvsaOptions,
+    IRagKnowledgeStore knowledgeStore)
+{
+    private const string OglAttribution = "Open Government Licence v3.0 (https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/)";
+
+    [McpServerTool(
+        Name = "dvla_ves_lookup",
+        Title = "Look up UK vehicle details via DVLA VES",
+        ReadOnly = true,
+        Destructive = false,
+        Idempotent = true,
+        OpenWorld = false,
+        UseStructuredContent = true)]
+    [Description("Look up official UK DVLA Vehicle Enquiry Service (VES) v1 vehicle details (make, fuel type, Euro emissions status, CO2, engine capacity, tax and MOT status) by UK registration plate.")]
+    public async Task<DvlaLookupToolResult> DvlaVesLookupAsync(
+        [Description("UK vehicle registration number, for example YD25 GRV or YP17 KRB.")] string registrationNumber,
+        CancellationToken cancellationToken = default)
+    {
+        var normalised = JevVerifiers.NormaliseRegistration(registrationNumber ?? string.Empty);
+        var anyLive = dvlaOptions.IsConfigured || dvsaOptions.IsConfigured;
+        var source = dvlaOptions.IsConfigured
+            ? (dvlaOptions.IsUat ? "live-uat" : "live-production")
+            : (anyLive ? "unconfigured" : "mock");
+
+        if (string.IsNullOrWhiteSpace(normalised))
+        {
+            return new DvlaLookupToolResult(false, null, source, OglAttribution, "A valid UK vehicle registration number is required.");
+        }
+
+        var vehicle = await dvlaClient.LookupVehicleAsync(normalised, cancellationToken);
+        if (vehicle is null)
+        {
+            return new DvlaLookupToolResult(false, null, source, OglAttribution, "Vehicle registration not found in the current DVLA provider.");
+        }
+
+        return new DvlaLookupToolResult(true, vehicle, source, OglAttribution, null);
+    }
+
+    [McpServerTool(
+        Name = "dvsa_mot_history",
+        Title = "Fetch UK MOT test history via DVSA",
+        ReadOnly = true,
+        Destructive = false,
+        Idempotent = true,
+        OpenWorld = false,
+        UseStructuredContent = true)]
+    [Description("Fetch official UK DVSA MOT History v6 test records, odometer readings, and defects by UK registration plate (24-hour cached with OAuth 2.0 token caching).")]
+    public async Task<DvsaMotHistoryToolResult> DvsaMotHistoryAsync(
+        [Description("UK vehicle registration number, for example YD25 GRV or YP17 KRB.")] string registrationNumber,
+        CancellationToken cancellationToken = default)
+    {
+        var normalised = JevVerifiers.NormaliseRegistration(registrationNumber ?? string.Empty);
+        var anyLive = dvlaOptions.IsConfigured || dvsaOptions.IsConfigured;
+        var source = dvsaOptions.IsConfigured ? "live" : (anyLive ? "unconfigured" : "mock");
+
+        if (string.IsNullOrWhiteSpace(normalised))
+        {
+            return new DvsaMotHistoryToolResult(false, null, 0, source, OglAttribution, "A valid UK vehicle registration number is required.");
+        }
+
+        if (source == "unconfigured")
+        {
+            return new DvsaMotHistoryToolResult(false, null, 0, source, OglAttribution, "DVSA MOT History provider is not configured.");
+        }
+
+        var profile = await dvsaClient.GetVehicleMotProfileAsync(normalised, cancellationToken);
+        if (profile is null)
+        {
+            return new DvsaMotHistoryToolResult(false, null, 0, source, OglAttribution, "MOT history not found for the requested registration.");
+        }
+
+        return new DvsaMotHistoryToolResult(true, profile, profile.Tests.Count, source, OglAttribution, null);
+    }
+
+    [McpServerTool(
+        Name = "lookup_obd_code",
+        Title = "Look up OBD-II diagnostic trouble code",
+        ReadOnly = true,
+        Destructive = false,
+        Idempotent = true,
+        OpenWorld = false,
+        UseStructuredContent = true)]
+    [Description("Look up a standard SAE J2012 OBD-II diagnostic trouble code (for example P0420, P0300, P2002) in Kerbside's seeded UK inspection catalog.")]
+    public Task<ObdLookupToolResult> LookupObdCodeAsync(
+        [Description("Standard 5-character OBD-II code, for example P0420 or C0035.")] string code)
+    {
+        var normalised = ObdCodeCatalog.NormaliseCode(code ?? string.Empty);
+        if (string.IsNullOrWhiteSpace(normalised))
+        {
+            return Task.FromResult(new ObdLookupToolResult(false, null, "An OBD-II diagnostic code is required."));
+        }
+
+        var entry = ObdCodeCatalog.Lookup(normalised);
+        if (entry is null)
+        {
+            return Task.FromResult(new ObdLookupToolResult(false, null, $"OBD-II code '{normalised}' was not found in the seeded catalog."));
+        }
+
+        return Task.FromResult(new ObdLookupToolResult(true, entry, null));
+    }
+
+    [McpServerTool(
+        Name = "search_uk_knowledge",
+        Title = "Search UK automotive legal and MOT knowledge base",
+        ReadOnly = true,
+        Destructive = false,
+        Idempotent = true,
+        OpenWorld = false,
+        UseStructuredContent = true)]
+    [Description("Run grounded hybrid RRF retrieval over Kerbside's OGL 3.0 UK automotive corpus (Consumer Rights Act 2015, DVSA MOT Inspection Manual, ULEZ/CAZ rules, and Motor Ombudsman codes) with exact citations.")]
+    public async Task<KnowledgeSearchToolResult> SearchUkKnowledgeAsync(
+        [Description("Focused UK automotive question or search query.")] string query,
+        [Description("Number of grounded passages to return, from 1 through 10.")] int topK = 3,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(query))
+        {
+            return new KnowledgeSearchToolResult(string.Empty, [], "A search query is required.");
+        }
+
+        var boundedTopK = Math.Clamp(topK, 1, 10);
+        var results = await knowledgeStore.SearchAsync(new RagSearchRequest(query.Trim(), TopK: boundedTopK), cancellationToken);
+        var hits = results.Select(r => new KnowledgeHitDto(
+            r.Chunk.SectionRef,
+            r.Chunk.Collection.ToString(),
+            r.Chunk.Title,
+            r.Chunk.Content,
+            r.Score,
+            r.Citation)).ToList();
+
+        return new KnowledgeSearchToolResult(query.Trim(), hits, null);
+    }
+}
