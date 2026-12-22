@@ -1,3 +1,5 @@
+using System.Security.Claims;
+using System.Text.Json;
 using System.Text.Json.Serialization;
 using Kerbside.Agents.Harness;
 using Kerbside.Agents.Orchestrators;
@@ -7,6 +9,7 @@ using Kerbside.Core.Models;
 using Kerbside.Core.Rag;
 using Kerbside.Core.Verifiers;
 using Kerbside.Infrastructure.GovUk;
+using Kerbside.Infrastructure.Persistence;
 using Kerbside.Infrastructure.Providers;
 using Kerbside.Infrastructure.Rag;
 using Kerbside.MCP;
@@ -90,6 +93,20 @@ else
 builder.Services.AddSingleton<IRagKnowledgeStore>(_ =>
     new SeedCorpusKnowledgeStore(Path.Combine(AppContext.BaseDirectory, "data", "rag-seed")));
 
+var postgresConnectionString =
+    builder.Configuration.GetConnectionString("kerbside") ??
+    builder.Configuration.GetConnectionString("DefaultConnection");
+
+if (!string.IsNullOrWhiteSpace(postgresConnectionString))
+{
+    builder.Services.AddSingleton<IVehicleCaseMemoryStore>(_ =>
+        new PostgresVehicleCaseMemoryStore(postgresConnectionString));
+}
+else
+{
+    builder.Services.AddSingleton<IVehicleCaseMemoryStore, InMemoryVehicleCaseMemoryStore>();
+}
+
 var mcpOptions = McpOptions.BindFrom(builder.Configuration);
 mcpOptions.Validate();
 builder.Services.AddSingleton(mcpOptions);
@@ -144,11 +161,14 @@ app.MapGet("/health/live", (DvlaVesOptions dvla, DvsaMotOptions dvsa) =>
 
 // Registration numbers are passed in the POST body (never in URLs) to match DVLA privacy rules.
 app.MapPost("/v1/vehicles/audit", async (
+    HttpContext httpContext,
     VehicleAuditRequest req,
     IDvlaVesClient dvla,
     IDvsaMotClient dvsa,
     DvlaVesOptions dvlaOpts,
     DvsaMotOptions dvsaOpts,
+    IVehicleCaseMemoryStore caseStore,
+    IHostEnvironment env,
     CancellationToken ct) =>
 {
     if (string.IsNullOrWhiteSpace(req.RegistrationNumber))
@@ -175,11 +195,22 @@ app.MapPost("/v1/vehicles/audit", async (
     var motHistory = motProfile?.Tests ?? [];
     var verification = JevVerifiers.VerifyMileageAndUlez(motHistory, vehicle.FuelType, vehicle.EuroStatus);
     var anyLive = dvlaOpts.IsConfigured || dvsaOpts.IsConfigured;
-    var provenance = new
+    var vehicleSource = dvlaOpts.IsConfigured ? (dvlaOpts.IsUat ? "live-uat" : "live-production") : (anyLive ? "unconfigured" : "mock");
+    var motSource = dvsaOpts.IsConfigured ? "live" : (anyLive ? "unconfigured" : "mock");
+    var provenance = new { vehicleSource, motSource };
+
+    var ownerId = ResolveAuthenticatedOwnerId(httpContext, env);
+    if (ownerId is not null)
     {
-        vehicleSource = dvlaOpts.IsConfigured ? (dvlaOpts.IsUat ? "live-uat" : "live-production") : (anyLive ? "unconfigured" : "mock"),
-        motSource = dvsaOpts.IsConfigured ? "live" : (anyLive ? "unconfigured" : "mock")
-    };
+        await caseStore.UpsertAuditSnapshotAsync(
+            ownerId,
+            vehicle.RegistrationNumber,
+            vehicleSource,
+            motSource,
+            JsonSerializer.Serialize(vehicle),
+            JsonSerializer.Serialize(verification),
+            ct);
+    }
 
     return Results.Ok(new { vehicle, motHistory, verification, provenance });
 }).WithName("AuditVehicle");
@@ -278,8 +309,11 @@ app.MapGet("/v1/assistant/agents", (MultiAgentOptions multiAgent, KerbsideAgentH
 })).WithName("AssistantAgents");
 
 app.MapPost("/v1/assistant/run", async (
+    HttpContext httpContext,
     AgentRunRequest req,
     KerbsideMultiAgentOrchestrator orchestrator,
+    IVehicleCaseMemoryStore caseStore,
+    IHostEnvironment env,
     CancellationToken ct) =>
 {
     if (string.IsNullOrWhiteSpace(req.Message))
@@ -299,8 +333,84 @@ app.MapPost("/v1/assistant/run", async (
     }
 
     var result = await orchestrator.RunAsync(req, ct);
+
+    var ownerId = ResolveAuthenticatedOwnerId(httpContext, env);
+    if (ownerId is not null)
+    {
+        await caseStore.AppendAgentRunAsync(
+            new VehicleCaseRunRecord(
+                result.RunId,
+                ownerId,
+                req.RegistrationNumber ?? string.Empty,
+                result.Handoff.ToAgentId,
+                result.Handoff.ToAgent,
+                result.Handoff.Intent,
+                result.Handoff.ReasonCode,
+                result.Status,
+                req.Message.Trim(),
+                result.Summary,
+                result.RequiresHumanApproval,
+                result.DraftLetter,
+                DateTimeOffset.UtcNow),
+            ct);
+    }
+
     return Results.Ok(result);
 }).WithName("RunAssistant");
+
+app.MapGet("/v1/cases/status", async (
+    HttpContext httpContext,
+    IVehicleCaseMemoryStore caseStore,
+    IHostEnvironment env,
+    CancellationToken ct) =>
+{
+    var ownerId = ResolveAuthenticatedOwnerId(httpContext, env);
+    if (ownerId is null)
+    {
+        return Results.Unauthorized();
+    }
+
+    var recent = await caseStore.ListRecentCasesAsync(ownerId, limit: 25, ct);
+    return Results.Ok(new
+    {
+        storageMode = caseStore.StorageMode,
+        recentCaseCount = recent.Count
+    });
+}).WithName("CaseMemoryStatus");
+
+app.MapPost("/v1/cases/lookup", async (
+    HttpContext httpContext,
+    VehicleAuditRequest req,
+    IVehicleCaseMemoryStore caseStore,
+    IHostEnvironment env,
+    CancellationToken ct) =>
+{
+    var ownerId = ResolveAuthenticatedOwnerId(httpContext, env);
+    if (ownerId is null)
+    {
+        return Results.Unauthorized();
+    }
+
+    if (string.IsNullOrWhiteSpace(req.RegistrationNumber))
+    {
+        return Results.ValidationProblem(new Dictionary<string, string[]>
+        {
+            [nameof(req.RegistrationNumber)] = ["A UK vehicle registration number is required."]
+        });
+    }
+
+    var record = await caseStore.GetCaseAsync(ownerId, req.RegistrationNumber, ct);
+    if (record is null)
+    {
+        return Results.NotFound(new { error = "No persisted case file found for that registration." });
+    }
+
+    return Results.Ok(new
+    {
+        storageMode = caseStore.StorageMode,
+        caseFile = record
+    });
+}).WithName("LookupCaseFile");
 
 if (mcpOptions.Enabled)
 {
@@ -308,6 +418,33 @@ if (mcpOptions.Enabled)
 }
 
 app.Run();
+
+// Fails closed in Production unless an authenticated ClaimsPrincipal is present.
+// In Development/Testing, accepts X-Dev-User set server-side by frontend/src/lib/auth.ts.
+static string? ResolveAuthenticatedOwnerId(HttpContext httpContext, IHostEnvironment env)
+{
+    if (httpContext.User.Identity?.IsAuthenticated == true)
+    {
+        var claim = httpContext.User.FindFirstValue(ClaimTypes.NameIdentifier)
+            ?? httpContext.User.FindFirstValue("sub");
+        if (!string.IsNullOrWhiteSpace(claim))
+        {
+            return claim.Trim();
+        }
+    }
+
+    if (!env.IsProduction() &&
+        httpContext.Request.Headers.TryGetValue("X-Dev-User", out var devUsers))
+    {
+        var devUser = devUsers.FirstOrDefault()?.Trim();
+        if (!string.IsNullOrWhiteSpace(devUser))
+        {
+            return devUser;
+        }
+    }
+
+    return null;
+}
 
 public sealed record VehicleAuditRequest(string RegistrationNumber);
 

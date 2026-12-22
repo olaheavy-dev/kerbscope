@@ -236,6 +236,32 @@ public sealed class KerbsideApiSteps : IDisposable
         Assert.Equal(expectedStatus, _body.RootElement.GetProperty("status").GetString());
     }
 
+    [Given("I am signed in as dev user {string}")]
+    public void GivenIAmSignedInAsDevUser(string userId)
+    {
+        _client.DefaultRequestHeaders.Remove("X-Dev-User");
+        _client.DefaultRequestHeaders.Add("X-Dev-User", userId);
+    }
+
+    [When("I look up the persisted case file for registration {string}")]
+    public async Task WhenILookUpThePersistedCaseFileForRegistration(string registration)
+    {
+        _response = await _client.PostAsJsonAsync(
+            "/v1/cases/lookup",
+            new VehicleAuditRequest(registration),
+            JsonOptions);
+        await ParseBodyAsync();
+    }
+
+    [Then("the persisted case file for {string} contains at least {int} specialist run")]
+    public void ThenThePersistedCaseFileForContainsAtLeastSpecialistRun(string expectedReg, int minRuns)
+    {
+        Assert.NotNull(_body);
+        var caseFile = _body.RootElement.GetProperty("caseFile");
+        Assert.Equal(expectedReg, caseFile.GetProperty("registrationNumber").GetString());
+        Assert.True(caseFile.GetProperty("runs").GetArrayLength() >= minRuns);
+    }
+
     private async Task ParseBodyAsync()
     {
         _body?.Dispose();
