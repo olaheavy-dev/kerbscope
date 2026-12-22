@@ -128,7 +128,7 @@ test("Page 2 Case File renders cleanly in Dark and Light with zero overflow, 44p
     });
   });
 
-  await page.route("**/api/v1/assistant/run", async (route) => {
+  await page.route("**/api/v1/assistant/*", async (route) => {
     await route.fulfill({
       status: 200,
       contentType: "application/json",

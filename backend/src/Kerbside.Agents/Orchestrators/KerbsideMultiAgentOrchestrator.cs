@@ -14,7 +14,8 @@ public sealed class KerbsideMultiAgentOrchestrator(
 {
     public Task<AgentRunResult> RunAsync(
         AgentRunRequest request,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        Func<AgentRunEvent, CancellationToken, ValueTask>? onEvent = null)
     {
         ArgumentNullException.ThrowIfNull(request);
 
@@ -28,10 +29,10 @@ public sealed class KerbsideMultiAgentOrchestrator(
                 Intent: "single-agent-fallback",
                 ReasonCode: "multi-agent-disabled");
 
-            return harness.RunAsync(fallback, handoff, request, cancellationToken);
+            return harness.RunAsync(fallback, handoff, request, cancellationToken, onEvent);
         }
 
         var decision = router.Route(request);
-        return harness.RunAsync(decision.SelectedAgent, decision.Handoff, request, cancellationToken);
+        return harness.RunAsync(decision.SelectedAgent, decision.Handoff, request, cancellationToken, onEvent);
     }
 }

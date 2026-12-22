@@ -130,6 +130,8 @@ export interface AgentRunResult {
   approvalNote: string | null;
   events: AgentRunEvent[];
   draftLetter: string | null;
+  synthesisMode?: string;
+  modelId?: string | null;
 }
 
 export interface AgentCraCheckInput {
@@ -312,4 +314,101 @@ export async function runAssistant(
   }
 
   return (await response.json()) as AgentRunResult;
+}
+
+export interface AssistantStreamHandlers {
+  onEvent?: (event: AgentRunEvent) => void;
+  onTextDelta?: (delta: string) => void;
+}
+
+export async function runAssistantStream(
+  payload: AgentRunRequestPayload,
+  handlers: AssistantStreamHandlers = {},
+  signal?: AbortSignal,
+): Promise<AgentRunResult> {
+  const response = await fetch("/api/v1/assistant/stream", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Accept: "text/event-stream, application/json",
+    },
+    body: JSON.stringify(payload),
+    signal,
+  });
+
+  if (response.status === 404 || response.status === 405) {
+    return runAssistant(payload, signal);
+  }
+
+  if (!response.ok) {
+    const message = await parseErrorMessage(
+      response,
+      `Assistant stream failed with HTTP ${response.status}.`,
+    );
+    throw new VehicleAuditError(message, response.status);
+  }
+
+  const contentType = response.headers.get("content-type") ?? "";
+  if (!contentType.includes("text/event-stream") || !response.body) {
+    return (await response.json()) as AgentRunResult;
+  }
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let finalResult: AgentRunResult | null = null;
+
+  const processBlock = (block: string) => {
+    const lines = block.split(/\r?\n/);
+    let eventName = "";
+    const dataLines: string[] = [];
+
+    for (const line of lines) {
+      if (line.startsWith("event:")) {
+        eventName = line.slice("event:".length).trim();
+      } else if (line.startsWith("data:")) {
+        dataLines.push(line.slice("data:".length).trim());
+      }
+    }
+
+    if (dataLines.length === 0) return;
+    const rawData = dataLines.join("\n");
+
+    try {
+      const parsed = JSON.parse(rawData) as unknown;
+      if (eventName === "final-result") {
+        finalResult = parsed as AgentRunResult;
+        return;
+      }
+
+      const evt = parsed as AgentRunEvent;
+      handlers.onEvent?.(evt);
+      if (eventName === "text-delta" && typeof evt.data?.delta === "string") {
+        handlers.onTextDelta?.(evt.data.delta);
+      }
+    } catch {
+      // Ignore malformed SSE frames gracefully.
+    }
+  };
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    const parts = buffer.split(/\r?\n\r?\n/);
+    buffer = parts.pop() ?? "";
+    for (const block of parts) {
+      if (block.trim()) processBlock(block);
+    }
+  }
+
+  if (buffer.trim()) {
+    processBlock(buffer);
+  }
+
+  if (!finalResult) {
+    throw new VehicleAuditError("Assistant stream ended without a final result.", 502);
+  }
+
+  return finalResult;
 }
