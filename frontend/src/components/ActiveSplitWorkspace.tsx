@@ -772,7 +772,7 @@ export function ActiveSplitWorkspace({
                 value={followUpReg}
                 onChange={(e) => setFollowUpReg(e.target.value)}
                 aria-label="Check another UK registration"
-                placeholder="YD25 GRV"
+                placeholder="YP17 KRB"
                 maxLength={10}
                 className="bg-plate-bg text-plate-ink placeholder:text-plate-placeholder min-h-11 w-24 shrink-0 rounded-full px-2.5 font-mono text-xs font-bold tracking-wider uppercase focus:outline-none"
               />

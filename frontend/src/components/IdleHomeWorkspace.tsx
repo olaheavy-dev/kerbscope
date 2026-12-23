@@ -80,7 +80,7 @@ export function IdleHomeWorkspace() {
   const runVehicleAudit = useCallback(async (rawReg: string, userPrompt: string) => {
     const cleanedReg = normaliseUkReg(rawReg);
     if (!cleanedReg) {
-      setErrorMessage("Enter a valid UK registration plate (for example, YD25 GRV).");
+      setErrorMessage("Enter a valid UK registration plate (for example, YP17 KRB).");
       return;
     }
 
@@ -537,7 +537,7 @@ export function IdleHomeWorkspace() {
                   type="text"
                   value={registration}
                   onChange={(e) => setRegistration(e.target.value)}
-                  placeholder="YD25 GRV"
+                  placeholder="YP17 KRB"
                   aria-label="UK vehicle registration"
                   autoCapitalize="characters"
                   autoComplete="off"
