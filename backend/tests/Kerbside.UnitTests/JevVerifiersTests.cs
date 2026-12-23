@@ -63,12 +63,60 @@ public sealed class JevVerifiersTests
             new DateOnly(2026, 11, 26),
             new DateOnly(2026, 12, 14),
             SellerType.Dealer,
-            PaymentMethod.PcpFinance);
+            PaymentMethod.PcpFinance,
+            today: new DateOnly(2026, 12, 14));
 
         Assert.Equal(CraTier.ShortTermRightToReject, report.Tier);
         Assert.Equal(18, report.DaysSincePurchase);
         Assert.Equal(12, report.DaysRemainingInCurrentWindow);
         Assert.True(report.FinanceCompanyJointLiability);
+        Assert.Contains("pauses", report.Summary, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void CraEligibilityCountsThirtyDayWindowToTodayOnDaysZeroThirtyAndThirtyOne()
+    {
+        var purchase = new DateOnly(2026, 12, 1);
+        var fault = new DateOnly(2026, 12, 1);
+
+        var dayZero = JevVerifiers.VerifyCraEligibility(
+            purchase, fault, SellerType.Dealer, PaymentMethod.Cash, today: new DateOnly(2026, 12, 1));
+        Assert.Equal(CraTier.ShortTermRightToReject, dayZero.Tier);
+        Assert.Equal(0, dayZero.DaysSincePurchase);
+        Assert.Equal(30, dayZero.DaysRemainingInCurrentWindow);
+
+        var dayThirty = JevVerifiers.VerifyCraEligibility(
+            purchase, new DateOnly(2026, 12, 10), SellerType.Dealer, PaymentMethod.Cash, today: new DateOnly(2026, 12, 31));
+        Assert.Equal(CraTier.ShortTermRightToReject, dayThirty.Tier);
+        Assert.Equal(30, dayThirty.DaysSincePurchase);
+        Assert.Equal(0, dayThirty.DaysRemainingInCurrentWindow);
+        Assert.Contains("ends today", dayThirty.Summary, StringComparison.OrdinalIgnoreCase);
+
+        var dayThirtyOne = JevVerifiers.VerifyCraEligibility(
+            purchase, new DateOnly(2026, 12, 10), SellerType.Dealer, PaymentMethod.Cash, today: new DateOnly(2027, 1, 1));
+        Assert.Equal(CraTier.SixMonthRepairOrReplace, dayThirtyOne.Tier);
+        Assert.Equal(31, dayThirtyOne.DaysSincePurchase);
+        Assert.Contains("window ended on 2026-12-31", dayThirtyOne.Summary, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("unless you already rejected", dayThirtyOne.Summary, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("pauses during a repair", dayThirtyOne.Summary, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void CraEligibilityOldCaseExpiresThirtyDayWindowButKeepsSixMonthPresumptionFromFaultDate()
+    {
+        var report = JevVerifiers.VerifyCraEligibility(
+            new DateOnly(2026, 1, 1),
+            new DateOnly(2026, 1, 10),
+            SellerType.Dealer,
+            PaymentMethod.Cash,
+            today: new DateOnly(2026, 12, 23));
+
+        Assert.Equal(CraTier.SixMonthRepairOrReplace, report.Tier);
+        Assert.Equal(356, report.DaysSincePurchase);
+        Assert.Equal(0, report.DaysRemainingInCurrentWindow);
+        Assert.DoesNotContain("21 days remaining", report.Summary, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("window ended on 2026-01-31", report.Summary, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("presumed present at sale", report.Summary, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
@@ -78,7 +126,8 @@ public sealed class JevVerifiersTests
             new DateOnly(2026, 12, 1),
             new DateOnly(2026, 12, 10),
             SellerType.Private,
-            PaymentMethod.Cash);
+            PaymentMethod.Cash,
+            today: new DateOnly(2026, 12, 10));
 
         Assert.Equal(CraTier.PrivateSaleExcluded, report.Tier);
         Assert.False(report.FinanceCompanyJointLiability);
@@ -92,7 +141,8 @@ public sealed class JevVerifiersTests
             new DateOnly(2026, 5, 1),
             new DateOnly(2026, 10, 30),
             SellerType.Dealer,
-            PaymentMethod.Cash);
+            PaymentMethod.Cash,
+            today: new DateOnly(2026, 10, 30));
 
         Assert.Equal(CraTier.SixMonthRepairOrReplace, report.Tier);
         Assert.Equal(182, report.DaysSincePurchase);
@@ -107,7 +157,8 @@ public sealed class JevVerifiersTests
             new DateOnly(2023, 8, 31),
             new DateOnly(2024, 2, 29),
             SellerType.Dealer,
-            PaymentMethod.Cash);
+            PaymentMethod.Cash,
+            today: new DateOnly(2024, 2, 29));
         Assert.Equal(CraTier.SixMonthRepairOrReplace, onBoundary.Tier);
         Assert.Equal(0, onBoundary.DaysRemainingInCurrentWindow);
 
@@ -115,7 +166,8 @@ public sealed class JevVerifiersTests
             new DateOnly(2023, 8, 31),
             new DateOnly(2024, 3, 1),
             SellerType.Dealer,
-            PaymentMethod.Cash);
+            PaymentMethod.Cash,
+            today: new DateOnly(2024, 3, 1));
         Assert.Equal(CraTier.BeyondSixMonths, pastBoundary.Tier);
     }
 

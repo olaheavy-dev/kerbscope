@@ -111,6 +111,7 @@ else
 
 var mcpOptions = McpOptions.BindFrom(builder.Configuration);
 mcpOptions.Validate();
+builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton(mcpOptions);
 builder.Services.AddScoped<UkVehicleDataMcpTools>();
 builder.Services.AddScoped<CarVerifierMcpTools>();
@@ -243,7 +244,7 @@ app.MapPost("/v1/verifiers/quote-math", (IReadOnlyList<QuoteLineItem> items) =>
     Results.Ok(JevVerifiers.VerifyQuoteMath(items)))
     .WithName("VerifyQuoteMath");
 
-app.MapPost("/v1/verifiers/cra-window", (CraCheckRequest req) =>
+app.MapPost("/v1/verifiers/cra-window", (CraCheckRequest req, TimeProvider timeProvider) =>
 {
     if (req.FaultReportedDate < req.PurchaseDate)
     {
@@ -253,8 +254,9 @@ app.MapPost("/v1/verifiers/cra-window", (CraCheckRequest req) =>
         });
     }
 
+    var today = DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime);
     return Results.Ok(JevVerifiers.VerifyCraEligibility(
-        req.PurchaseDate, req.FaultReportedDate, req.SellerType, req.PaymentMethod));
+        req.PurchaseDate, req.FaultReportedDate, req.SellerType, req.PaymentMethod, today));
 }).WithName("VerifyCraEligibility");
 
 app.MapPost("/v1/knowledge/search", async (

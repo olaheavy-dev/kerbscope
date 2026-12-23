@@ -22,10 +22,16 @@ public sealed class AgentOrchestratorTests
         }
     }
 
+    private sealed class FixedTimeProvider(DateTimeOffset utcNow) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => utcNow;
+    }
+
     private static (KerbsideMultiAgentOrchestrator Orchestrator, RecordingObserver Observer) CreateOrchestrator(
         McpOptions? mcpOptions = null,
         AgentHarnessOptions? harnessOptions = null,
-        MultiAgentOptions? multiAgentOptions = null)
+        MultiAgentOptions? multiAgentOptions = null,
+        TimeProvider? timeProvider = null)
     {
         var mockProvider = new MockVehicleDataProvider();
         var dvlaOpts = new DvlaVesOptions();
@@ -33,7 +39,12 @@ public sealed class AgentOrchestratorTests
         var knowledgeStore = new SeedCorpusKnowledgeStore(Path.Combine(AppContext.BaseDirectory, "data", "rag-seed"));
 
         var dataTools = new UkVehicleDataMcpTools(mockProvider, mockProvider, dvlaOpts, dvsaOpts, knowledgeStore);
-        var verifierTools = new CarVerifierMcpTools(mockProvider, mockProvider, dvlaOpts, dvsaOpts);
+        var verifierTools = new CarVerifierMcpTools(
+            mockProvider,
+            mockProvider,
+            dvlaOpts,
+            dvsaOpts,
+            timeProvider ?? new FixedTimeProvider(new DateTimeOffset(2026, 12, 20, 12, 0, 0, TimeSpan.Zero)));
 
         var observer = new RecordingObserver();
         var effectiveMcp = mcpOptions ?? new McpOptions();
@@ -234,5 +245,28 @@ public sealed class AgentOrchestratorTests
         Assert.Single(cappedDraft.ToolReceipts);
         Assert.Equal("verify_cra_eligibility", cappedDraft.ToolReceipts[0].ToolName);
         Assert.NotNull(cappedDraft.DraftLetter);
+    }
+
+    [Fact]
+    public async Task Orchestrator_DraftLetterAndSummaryShareSameClockedCraWindowResult()
+    {
+        var fixedClock = new FixedTimeProvider(new DateTimeOffset(2026, 12, 23, 12, 0, 0, TimeSpan.Zero));
+        var (orchestrator, _) = CreateOrchestrator(timeProvider: fixedClock);
+
+        var run = await orchestrator.RunAsync(new AgentRunRequest(
+            "Draft a Consumer Rights Act 2015 letter for my car",
+            CraInput: new CraCheckInput(
+                new DateOnly(2026, 1, 1),
+                new DateOnly(2026, 1, 10),
+                SellerType.Dealer,
+                PaymentMethod.Cash)));
+
+        Assert.Equal(AgentRunStatuses.Completed, run.Status);
+        Assert.Contains("SixMonthRepairOrReplace", run.Summary);
+        Assert.Contains("window ended on 2026-01-31", run.Summary);
+        Assert.NotNull(run.DraftLetter);
+        Assert.Contains("SixMonthRepairOrReplace", run.DraftLetter);
+        Assert.Contains("window ended on 2026-01-31", run.DraftLetter);
+        Assert.DoesNotContain("21 days remaining", run.DraftLetter);
     }
 }

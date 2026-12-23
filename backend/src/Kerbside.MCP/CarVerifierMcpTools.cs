@@ -16,8 +16,10 @@ public sealed class CarVerifierMcpTools(
     IDvlaVesClient dvlaClient,
     IDvsaMotClient dvsaClient,
     DvlaVesOptions dvlaOptions,
-    DvsaMotOptions dvsaOptions)
+    DvsaMotOptions dvsaOptions,
+    TimeProvider? timeProvider = null)
 {
+    private readonly TimeProvider _timeProvider = timeProvider ?? TimeProvider.System;
     [McpServerTool(
         Name = "verify_mileage_and_ulez",
         Title = "Verify UK odometer progression and ULEZ compliance",
@@ -119,7 +121,8 @@ public sealed class CarVerifierMcpTools(
             return Task.FromResult(new CraEligibilityToolResult(null, "Fault reported date cannot precede the purchase date."));
         }
 
-        var report = JevVerifiers.VerifyCraEligibility(parsedPurchase, parsedFault, sellerType, paymentMethod);
+        var today = DateOnly.FromDateTime(_timeProvider.GetUtcNow().UtcDateTime);
+        var report = JevVerifiers.VerifyCraEligibility(parsedPurchase, parsedFault, sellerType, paymentMethod, today);
         return Task.FromResult(new CraEligibilityToolResult(report, null));
     }
 }
