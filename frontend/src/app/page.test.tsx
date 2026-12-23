@@ -108,29 +108,43 @@ function mockApiFetch(auditPayload: VehicleAuditResponse = SAMPLE_AUDIT) {
       );
     }
 
-    if (url.endsWith("/api/v1/knowledge/search")) {
+    if (url.endsWith("/api/v1/assistant/stream")) {
       return new Response(
         JSON.stringify({
-          query: "brake disc",
-          totalChunksIndexed: 24,
-          hits: [
+          runId: "12345678-aaaa-bbbb-cccc-1234567890ab",
+          handoff: {
+            fromAgent: "Kerbside Orchestrator",
+            toAgent: "Kerbside MOT & History Analyst",
+            toAgentId: "mot-history-analyst",
+            intent: "vehicle-mot-and-history",
+            reasonCode: "registration-audit-requested",
+          },
+          status: "Completed",
+          summary: "Brake discs significantly and obviously worn are a major defect.",
+          effectiveTools: ["dvla_ves_lookup", "dvsa_mot_history", "search_uk_knowledge"],
+          toolReceipts: [
             {
-              sectionRef: "dvsa-mot-manual#1.1.14",
-              collection: "mot-inspection",
-              title: "DVSA MOT Inspection Manual",
-              content: "Brake discs significantly and obviously worn are a major defect.",
-              score: 0.9,
-              lexicalRank: 1,
-              semanticRank: 1,
-              citation: {
-                sectionRef: "s.1.1.14",
-                title: "DVSA MOT Inspection Manual",
-                canonicalUrl:
-                  "https://www.gov.uk/guidance/mot-inspection-manual-for-private-passenger-and-light-commercial-vehicles",
-                licence: "OGL-3.0",
-              },
+              toolName: "dvsa_mot_history",
+              succeeded: true,
+              summary: "DVSA (live): FORD FIESTA, 2 MOT tests.",
+              executedAt: "2026-12-23T21:40:00Z",
             },
           ],
+          citations: [
+            {
+              sectionRef: "s.1.1.14",
+              title: "DVSA MOT Inspection Manual",
+              canonicalUrl:
+                "https://www.gov.uk/guidance/mot-inspection-manual-for-private-passenger-and-light-commercial-vehicles",
+              licence: "OGL-3.0",
+            },
+          ],
+          requiresHumanApproval: false,
+          approvalNote: null,
+          events: [],
+          draftLetter: null,
+          synthesisMode: "llm-anthropic",
+          modelId: "claude-haiku-4-5-20251001",
         }),
         { status: 200, headers: { "Content-Type": "application/json" } },
       );
@@ -198,9 +212,11 @@ describe("Home (Page 1 v5.1 Idle & Active 40/60 Split Workspace)", () => {
       "Item 7 dangerous defect",
     );
 
-    // Clicking "Ask Kerbside" queries /api/v1/knowledge/search and renders grounded citation + content.
+    // Clicking "Ask Kerbside" queries /api/v1/assistant/stream and renders grounded specialist answer, model badge, and OGL citation.
     fireEvent.click(screen.getByRole("button", { name: "Ask Kerbside" }));
     await waitFor(() => {
+      expect(screen.getByText("Kerbside MOT & History Analyst")).toBeInTheDocument();
+      expect(screen.getByText("claude-haiku-4-5-20251001")).toBeInTheDocument();
       expect(screen.getByText("DVSA MOT Inspection Manual · s.1.1.14")).toBeInTheDocument();
       expect(
         screen.getByText("Brake discs significantly and obviously worn are a major defect."),
@@ -244,6 +260,117 @@ describe("Home (Page 1 v5.1 Idle & Active 40/60 Split Workspace)", () => {
       "alt",
       "3D SUV showroom model for 2017 NISSAN QASHQAI",
     );
+  });
+
+  it("renders draftLetter, human-review notice, and PolicyBlocked badge honestly on Page 1 follow-ups", async () => {
+    let streamCall = 0;
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+      if (url.endsWith("/api/v1/vehicles/audit")) {
+        return new Response(JSON.stringify(SAMPLE_AUDIT), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      if (url.endsWith("/api/v1/verifiers/quote-math")) {
+        return new Response(
+          JSON.stringify({
+            subtotalExVatGbp: 220,
+            vatAmountGbp: 44,
+            totalIncVatGbp: 264,
+            unmatchedExVatGbp: 145,
+            potentialSavingsIncVatGbp: 174,
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (url.endsWith("/api/v1/assistant/stream")) {
+        streamCall += 1;
+        if (streamCall === 1) {
+          return new Response(
+            JSON.stringify({
+              runId: "draft-1",
+              handoff: {
+                fromAgent: "Kerbside Orchestrator",
+                toAgent: "Kerbside Advocate & Letter Drafter",
+                toAgentId: "advocate-letter-drafter",
+                intent: "letter-drafting-and-advocacy",
+                reasonCode: "advocacy-intent-detected",
+              },
+              status: "Completed",
+              summary: "Review the draft rejection letter below before sending.",
+              effectiveTools: ["dvla_ves_lookup", "search_uk_knowledge"],
+              toolReceipts: [],
+              citations: [],
+              requiresHumanApproval: true,
+              approvalNote: "Verify dates and dealer details before sending.",
+              events: [],
+              draftLetter: "DRAFT LETTER FOR HUMAN REVIEW\nTo: Example Motors",
+              synthesisMode: "llm-anthropic",
+              modelId: "claude-haiku-4-5-20251001",
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          );
+        }
+        return new Response(
+          JSON.stringify({
+            runId: "blocked-2",
+            handoff: {
+              fromAgent: "Kerbside Orchestrator",
+              toAgent: "Kerbside Advocate & Letter Drafter",
+              toAgentId: "advocate-letter-drafter",
+              intent: "letter-drafting-and-advocacy",
+              reasonCode: "advocacy-intent-detected",
+            },
+            status: "PolicyBlocked",
+            summary: "Kerbside never sends emails automatically.",
+            effectiveTools: [],
+            toolReceipts: [],
+            citations: [],
+            requiresHumanApproval: true,
+            approvalNote: "External correspondence requires human dispatch.",
+            events: [],
+            draftLetter: null,
+            synthesisMode: "deterministic-fallback",
+            modelId: null,
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      return new Response("Not found", { status: 404 });
+    });
+
+    render(<Home />);
+    fireEvent.change(screen.getByLabelText("UK vehicle registration"), {
+      target: { value: "YP17 KRB" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Start vehicle check" }));
+    await waitFor(() => {
+      expect(screen.getByLabelText("Ask a follow-up question")).toBeInTheDocument();
+    });
+
+    fireEvent.change(screen.getByLabelText("Ask a follow-up question"), {
+      target: { value: "Draft a rejection letter for this car" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Submit follow-up or check new plate" }));
+
+    await waitFor(() => {
+      expect(screen.getByText("Human review required before external action")).toBeInTheDocument();
+      expect(screen.getByText(/DRAFT LETTER FOR HUMAN REVIEW/)).toBeInTheDocument();
+      expect(
+        screen.getByText("Verify dates and dealer details before sending."),
+      ).toBeInTheDocument();
+    });
+
+    fireEvent.change(screen.getByLabelText("Ask a follow-up question"), {
+      target: { value: "Send this email directly to the dealer" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Submit follow-up or check new plate" }));
+
+    await waitFor(() => {
+      expect(screen.getByText("Policy blocked")).toBeInTheDocument();
+    });
+    expect(screen.queryByText("Verified JEV")).toBeNull();
   });
 
   it("displays Insufficient mileage history and unconfigured MOT state when DVSA is unconfigured", async () => {
