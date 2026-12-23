@@ -24,3 +24,9 @@ Feature: UK Consumer Rights Act 2015 Eligibility
   Scenario: Fault reported before purchase date returns HTTP 400
     When I check CRA eligibility for a "Dealer" sale paid via "Cash" purchased on "2026-12-14" with a fault reported on "2026-12-01"
     Then the API responds with HTTP 400
+
+  Scenario: Old dealer purchase reports expired 30-day window while retaining six-month presumption
+    When I check CRA eligibility for a "Dealer" sale paid via "Cash" purchased on "2026-01-01" with a fault reported on "2026-01-10"
+    Then the API responds with HTTP 200
+    And the CRA tier is "SixMonthRepairOrReplace"
+    And the CRA summary mentions "window ended on 2026-01-31"

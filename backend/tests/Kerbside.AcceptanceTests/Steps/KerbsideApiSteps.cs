@@ -5,7 +5,10 @@ using System.Text.Json.Serialization;
 using Kerbside.Agents.Harness;
 using Kerbside.Core.Models;
 using Kerbside.Core.Rag;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Reqnroll;
 
 namespace Kerbside.AcceptanceTests.Steps;
@@ -18,7 +21,21 @@ public sealed class KerbsideApiSteps : IDisposable
         Converters = { new JsonStringEnumConverter() }
     };
 
-    private readonly WebApplicationFactory<Program> _factory = new();
+    private sealed class FixedTimeProvider(DateTimeOffset utcNow) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => utcNow;
+    }
+
+    private readonly WebApplicationFactory<Program> _factory = new WebApplicationFactory<Program>()
+        .WithWebHostBuilder(builder =>
+        {
+            builder.ConfigureServices(services =>
+            {
+                services.RemoveAll<TimeProvider>();
+                services.AddSingleton<TimeProvider>(
+                    new FixedTimeProvider(new DateTimeOffset(2026, 12, 20, 12, 0, 0, TimeSpan.Zero)));
+            });
+        });
     private readonly HttpClient _client;
     private HttpResponseMessage? _response;
     private JsonDocument? _body;
@@ -100,6 +117,14 @@ public sealed class KerbsideApiSteps : IDisposable
             ? ((CraTier)tierProp.GetInt32()).ToString()
             : tierProp.GetString();
         Assert.Equal(expectedTier, actual);
+    }
+
+    [Then("the CRA summary mentions {string}")]
+    public void ThenTheCraSummaryMentions(string expectedSubstring)
+    {
+        Assert.NotNull(_body);
+        var summary = _body.RootElement.GetProperty("summary").GetString() ?? string.Empty;
+        Assert.Contains(expectedSubstring, summary, StringComparison.OrdinalIgnoreCase);
     }
 
     [Then("finance company joint liability is {word}")]
