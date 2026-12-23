@@ -66,6 +66,46 @@ function formatGbp(amount: number): string {
   return `£${amount.toFixed(2)}`;
 }
 
+const JEV_VERIFIER_TOOLS = new Set([
+  "verify_mileage_and_ulez",
+  "verify_quote_math",
+  "verify_cra_eligibility",
+]);
+
+function resolveTurnBadge(result: AgentRunResult): { label: string; className: string } {
+  if (result.status === "PolicyBlocked") {
+    return {
+      label: "Policy blocked",
+      className: "border-status-warning/40 bg-bg-tertiary text-status-warning",
+    };
+  }
+  if (result.status === "EvidenceUnavailable" || result.status !== "Completed") {
+    return {
+      label: "Evidence unavailable",
+      className: "border-status-danger/40 bg-bg-tertiary text-status-danger",
+    };
+  }
+  if (result.synthesisMode === "llm-anthropic" && result.modelId) {
+    return {
+      label: result.modelId,
+      className: "border-accent-primary/40 bg-accent-soft text-accent-primary",
+    };
+  }
+  const hasSucceededJevVerifier = result.toolReceipts.some(
+    (receipt) => receipt.succeeded && JEV_VERIFIER_TOOLS.has(receipt.toolName),
+  );
+  if (hasSucceededJevVerifier) {
+    return {
+      label: "Verified JEV",
+      className: "border-accent-primary/40 bg-accent-soft text-accent-primary",
+    };
+  }
+  return {
+    label: "Grounded reply",
+    className: "border-border-primary bg-bg-tertiary text-text-secondary",
+  };
+}
+
 export function ActiveSplitWorkspace({
   audit,
   initialPrompt,
@@ -598,76 +638,100 @@ export function ActiveSplitWorkspace({
             </div>
 
             {/* Grounded Live Specialist Follow-Up Turns */}
-            {followUpAnswers.map((turn) => (
-              <div key={turn.id} className="flex flex-col gap-2">
-                <div className="bg-bg-secondary border-border-primary self-end rounded-2xl border px-4 py-2 text-xs">
-                  {turn.question}
-                </div>
-                <div
-                  data-testid="page1-assistant-turn"
-                  className="border-border-primary bg-bg-secondary flex flex-col gap-2.5 rounded-lg border p-3.5 text-xs"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="text-text-primary flex items-center gap-1.5 font-semibold">
-                      <SparklesIcon className="text-accent-primary h-3.5 w-3.5 shrink-0" />
-                      <span>{turn.result?.handoff.toAgent ?? "Kerbside specialist"}</span>
+            {followUpAnswers.map((turn) => {
+              const badge = turn.result ? resolveTurnBadge(turn.result) : null;
+              return (
+                <div key={turn.id} className="flex flex-col gap-2">
+                  <div className="bg-bg-secondary border-border-primary self-end rounded-2xl border px-4 py-2 text-xs">
+                    {turn.question}
+                  </div>
+                  <div
+                    data-testid="page1-assistant-turn"
+                    className="border-border-primary bg-bg-secondary flex flex-col gap-2.5 rounded-lg border p-3.5 text-xs"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="text-text-primary flex items-center gap-1.5 font-semibold">
+                        <SparklesIcon className="text-accent-primary h-3.5 w-3.5 shrink-0" />
+                        <span>{turn.result?.handoff.toAgent ?? "Kerbside specialist"}</span>
+                      </div>
+                      {badge ? (
+                        <span
+                          className={`rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold ${badge.className}`}
+                        >
+                          {badge.label}
+                        </span>
+                      ) : null}
                     </div>
-                    {turn.result?.synthesisMode === "llm-anthropic" && turn.result.modelId ? (
-                      <span className="border-accent-primary/40 bg-accent-soft text-accent-primary rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold">
-                        {turn.result.modelId}
-                      </span>
+                    {turn.error ? (
+                      <p role="alert" className="text-status-danger">
+                        {turn.error}
+                      </p>
                     ) : turn.result ? (
-                      <span className="border-border-primary bg-bg-tertiary text-text-secondary rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold">
-                        Verified JEV
-                      </span>
+                      <>
+                        {turn.result.requiresHumanApproval ? (
+                          <div
+                            role="status"
+                            className="border-status-warning/40 bg-bg-primary text-status-warning rounded-md border p-2.5"
+                          >
+                            <div className="font-semibold">
+                              Human review required before external action
+                            </div>
+                            {turn.result.approvalNote ? (
+                              <p className="text-text-secondary mt-1">{turn.result.approvalNote}</p>
+                            ) : null}
+                          </div>
+                        ) : null}
+                        <p className="text-text-secondary leading-relaxed whitespace-pre-line">
+                          {turn.result.summary}
+                        </p>
+                        {turn.result.draftLetter ? (
+                          <div className="border-border-primary bg-bg-primary rounded-md border p-3">
+                            <div className="text-text-primary mb-1.5 font-mono text-[11px] font-semibold">
+                              Draft letter for human review
+                            </div>
+                            <pre className="text-text-secondary font-sans text-xs leading-relaxed whitespace-pre-wrap">
+                              {turn.result.draftLetter}
+                            </pre>
+                          </div>
+                        ) : null}
+                        {turn.result.toolReceipts.length > 0 ? (
+                          <div className="text-text-tertiary font-mono text-[11px]">
+                            Tools:{" "}
+                            {turn.result.toolReceipts
+                              .map((r) => `${r.toolName}${r.succeeded ? "" : " (unavailable)"}`)
+                              .join(" · ")}
+                          </div>
+                        ) : null}
+                        {turn.result.citations.length > 0 ? (
+                          <ul className="space-y-1.5 pt-1">
+                            {turn.result.citations.map((citation, idx) => (
+                              <li
+                                key={`${citation.sectionRef}-${idx}`}
+                                className="border-border-primary bg-bg-primary flex flex-wrap items-center justify-between gap-2 rounded-md border px-3 py-1.5"
+                              >
+                                <span className="text-accent-primary font-mono text-[11px] font-semibold">
+                                  {citation.title} · {citation.sectionRef}
+                                </span>
+                                {citation.canonicalUrl ? (
+                                  <a
+                                    href={citation.canonicalUrl}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="text-text-link inline-flex min-h-11 items-center font-mono text-[11px] underline underline-offset-2"
+                                  >
+                                    Source ({citation.licence})
+                                  </a>
+                                ) : null}
+                              </li>
+                            ))}
+                          </ul>
+                        ) : null}
+                      </>
                     ) : null}
                   </div>
-                  {turn.error ? (
-                    <p role="alert" className="text-status-danger">
-                      {turn.error}
-                    </p>
-                  ) : turn.result ? (
-                    <>
-                      <p className="text-text-secondary leading-relaxed whitespace-pre-line">
-                        {turn.result.summary}
-                      </p>
-                      {turn.result.toolReceipts.length > 0 ? (
-                        <div className="text-text-tertiary font-mono text-[11px]">
-                          Tools:{" "}
-                          {turn.result.toolReceipts
-                            .map((r) => `${r.toolName}${r.succeeded ? "" : " (unavailable)"}`)
-                            .join(" · ")}
-                        </div>
-                      ) : null}
-                      {turn.result.citations.length > 0 ? (
-                        <ul className="space-y-1.5 pt-1">
-                          {turn.result.citations.map((citation, idx) => (
-                            <li
-                              key={`${citation.sectionRef}-${idx}`}
-                              className="border-border-primary bg-bg-primary flex flex-wrap items-center justify-between gap-2 rounded-md border px-3 py-1.5"
-                            >
-                              <span className="text-accent-primary font-mono text-[11px] font-semibold">
-                                {citation.title} · {citation.sectionRef}
-                              </span>
-                              {citation.canonicalUrl ? (
-                                <a
-                                  href={citation.canonicalUrl}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="text-text-link inline-flex min-h-11 items-center font-mono text-[11px] underline underline-offset-2"
-                                >
-                                  Source ({citation.licence})
-                                </a>
-                              ) : null}
-                            </li>
-                          ))}
-                        </ul>
-                      ) : null}
-                    </>
-                  ) : null}
                 </div>
-              </div>
-            ))}
+              );
+            })}
 
             {isAnswering && streamingQuestion ? (
               <div className="flex flex-col gap-2">
