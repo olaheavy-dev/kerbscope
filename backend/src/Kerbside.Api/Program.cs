@@ -254,7 +254,7 @@ app.MapPost("/v1/verifiers/cra-window", (CraCheckRequest req, TimeProvider timeP
         });
     }
 
-    var today = DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime);
+    var today = JevVerifiers.GetUkToday(timeProvider);
     return Results.Ok(JevVerifiers.VerifyCraEligibility(
         req.PurchaseDate, req.FaultReportedDate, req.SellerType, req.PaymentMethod, today));
 }).WithName("VerifyCraEligibility");

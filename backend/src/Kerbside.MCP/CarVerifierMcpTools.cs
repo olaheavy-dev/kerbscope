@@ -121,7 +121,7 @@ public sealed class CarVerifierMcpTools(
             return Task.FromResult(new CraEligibilityToolResult(null, "Fault reported date cannot precede the purchase date."));
         }
 
-        var today = DateOnly.FromDateTime(_timeProvider.GetUtcNow().UtcDateTime);
+        var today = JevVerifiers.GetUkToday(_timeProvider);
         var report = JevVerifiers.VerifyCraEligibility(parsedPurchase, parsedFault, sellerType, paymentMethod, today);
         return Task.FromResult(new CraEligibilityToolResult(report, null));
     }

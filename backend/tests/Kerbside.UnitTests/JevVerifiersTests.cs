@@ -119,6 +119,32 @@ public sealed class JevVerifiersTests
         Assert.Contains("presumed present at sale", report.Summary, StringComparison.OrdinalIgnoreCase);
     }
 
+    private sealed class FixedClock(DateTimeOffset utcNow) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => utcNow;
+    }
+
+    [Fact]
+    public void CraEligibilityUsesUkLondonDateAtBstMidnightBoundary()
+    {
+        // 2026-05-31T23:30:00Z is 2026-06-01 00:30 BST in Europe/London (day 31 after 2026-05-01).
+        var bstClock = new FixedClock(new DateTimeOffset(2026, 5, 31, 23, 30, 0, TimeSpan.Zero));
+        var ukToday = JevVerifiers.GetUkToday(bstClock);
+
+        Assert.Equal(new DateOnly(2026, 6, 1), ukToday);
+
+        var report = JevVerifiers.VerifyCraEligibility(
+            new DateOnly(2026, 5, 1),
+            new DateOnly(2026, 5, 10),
+            SellerType.Dealer,
+            PaymentMethod.Cash,
+            ukToday);
+
+        Assert.Equal(CraTier.SixMonthRepairOrReplace, report.Tier);
+        Assert.Equal(31, report.DaysSincePurchase);
+        Assert.Contains("window ended on 2026-05-31", report.Summary, StringComparison.OrdinalIgnoreCase);
+    }
+
     [Fact]
     public void CraEligibilityStrictlyExcludesPrivateSales()
     {

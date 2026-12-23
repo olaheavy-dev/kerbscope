@@ -6,6 +6,27 @@ public static class JevVerifiers
 {
     public const decimal UkVatRate = 0.20m;
 
+    private static readonly TimeZoneInfo UkTimeZone = ResolveUkTimeZone();
+
+    private static TimeZoneInfo ResolveUkTimeZone()
+    {
+        try
+        {
+            return TimeZoneInfo.FindSystemTimeZoneById("Europe/London");
+        }
+        catch (TimeZoneNotFoundException)
+        {
+            return TimeZoneInfo.FindSystemTimeZoneById("GMT Standard Time");
+        }
+    }
+
+    public static DateOnly GetUkToday(TimeProvider? timeProvider = null)
+    {
+        var utcNow = (timeProvider ?? TimeProvider.System).GetUtcNow();
+        var ukNow = TimeZoneInfo.ConvertTime(utcNow, UkTimeZone);
+        return DateOnly.FromDateTime(ukNow.DateTime);
+    }
+
     public static string NormaliseRegistration(string reg) =>
         new(reg.Where(char.IsLetterOrDigit).Select(char.ToUpperInvariant).ToArray());
 
@@ -117,7 +138,7 @@ public static class JevVerifiers
                 "Fault reported date cannot precede the purchase date.");
         }
 
-        var effectiveToday = today ?? DateOnly.FromDateTime(TimeProvider.System.GetUtcNow().UtcDateTime);
+        var effectiveToday = today ?? GetUkToday();
         var asOfDate = effectiveToday > faultReportedDate ? effectiveToday : faultReportedDate;
         var daysSincePurchase = asOfDate.DayNumber - purchaseDate.DayNumber;
         var daysToFault = faultReportedDate.DayNumber - purchaseDate.DayNumber;
