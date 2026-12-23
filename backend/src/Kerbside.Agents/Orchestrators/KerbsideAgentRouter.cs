@@ -47,6 +47,7 @@ public sealed class KerbsideAgentRouter(MultiAgentOptions options)
         "pcp",
         "hp finance",
         "private sale",
+        "private seller",
         "warranty"
     ];
 
@@ -115,5 +116,36 @@ public sealed class KerbsideAgentRouter(MultiAgentOptions options)
                 ReasonCode: reasonCode));
 
     private static bool ContainsAny(string text, string[] keywords) =>
-        keywords.Any(k => text.Contains(k, StringComparison.Ordinal));
+        keywords.Any(k => ContainsWholeTerm(text, k));
+
+    private static bool ContainsWholeTerm(string text, string term)
+    {
+        if (string.IsNullOrEmpty(term) || term.Length > text.Length)
+        {
+            return false;
+        }
+
+        var searchFrom = 0;
+        while (searchFrom <= text.Length - term.Length)
+        {
+            var index = text.IndexOf(term, searchFrom, StringComparison.Ordinal);
+            if (index < 0)
+            {
+                return false;
+            }
+
+            var end = index + term.Length;
+            var startsOnBoundary = index == 0 || !char.IsLetterOrDigit(text[index - 1]);
+            var endsOnBoundary = end == text.Length || !char.IsLetterOrDigit(text[end]);
+
+            if (startsOnBoundary && endsOnBoundary)
+            {
+                return true;
+            }
+
+            searchFrom = index + 1;
+        }
+
+        return false;
+    }
 }
