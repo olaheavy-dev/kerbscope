@@ -75,6 +75,32 @@ public sealed class AgentOrchestratorTests
     }
 
     [Fact]
+    public void Router_MatchesWholeWordsSoPrivateDoesNotMatchVat()
+    {
+        var router = new KerbsideAgentRouter(new MultiAgentOptions());
+
+        Assert.Equal(
+            KerbsideAgentCatalog.ConsumerRightsSpecialistId,
+            router.Route(new AgentRunRequest("The private seller lied about the car")).SelectedAgent.Id);
+
+        Assert.NotEqual(
+            KerbsideAgentCatalog.MechanicQuoteAuditorId,
+            router.Route(new AgentRunRequest("private")).SelectedAgent.Id);
+
+        Assert.Equal(
+            KerbsideAgentCatalog.MechanicQuoteAuditorId,
+            router.Route(new AgentRunRequest("VAT")).SelectedAgent.Id);
+
+        Assert.Equal(
+            KerbsideAgentCatalog.MechanicQuoteAuditorId,
+            router.Route(new AgentRunRequest("Should this include vat?")).SelectedAgent.Id);
+
+        Assert.Equal(
+            KerbsideAgentCatalog.MechanicQuoteAuditorId,
+            router.Route(new AgentRunRequest("private invoice check for vat")).SelectedAgent.Id);
+    }
+
+    [Fact]
     public void Options_ValidateFailClosed()
     {
         new AgentHarnessOptions().Validate();
