@@ -142,6 +142,7 @@ public sealed class AnthropicChatClientTests
         Assert.Equal("llm-anthropic", result.SynthesisMode);
         Assert.Equal("claude-haiku-4-5-20251001", result.ModelId);
         Assert.Equal("2017 Ford Fiesta is ULEZ compliant.", result.Summary);
+        Assert.Contains(result.ToolReceipts, r => r.ToolName == "dvsa_mot_history" && r.Succeeded);
         Assert.Equal(2, streamedEvents.Count(e => e.Type == AgentRunEventTypes.TextDelta));
     }
 
@@ -310,6 +311,38 @@ public sealed class AnthropicChatClientTests
         Assert.Equal("deterministic-fallback", result.SynthesisMode);
         Assert.Null(result.ModelId);
         Assert.DoesNotContain("Truncated output at token cap", result.Summary, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AgentHarness_CompletesRequiredVerificationWhenToolBudgetIsTwo()
+    {
+        var mockProvider = new MockVehicleDataProvider();
+        var knowledge = new SeedCorpusKnowledgeStore(FindRagSeedDir());
+        var dvlaOptions = new DvlaVesOptions();
+        var dvsaOptions = new DvsaMotOptions();
+        var dataTools = new UkVehicleDataMcpTools(mockProvider, mockProvider, dvlaOptions, dvsaOptions, knowledge);
+        var verifierTools = new CarVerifierMcpTools(mockProvider, mockProvider, dvlaOptions, dvsaOptions);
+
+        var harness = new KerbsideAgentHarness(
+            new AgentHarnessOptions { MaximumToolIterations = 2 },
+            new McpOptions(),
+            dataTools,
+            verifierTools,
+            []);
+
+        var multiAgentOptions = new MultiAgentOptions();
+        var orchestrator = new KerbsideMultiAgentOrchestrator(
+            multiAgentOptions,
+            new KerbsideAgentRouter(multiAgentOptions),
+            harness);
+
+        var result = await orchestrator.RunAsync(
+            new AgentRunRequest("Check MOT and ULEZ for YP17KRB", RegistrationNumber: "YP17KRB"));
+
+        Assert.Equal(AgentRunStatuses.Completed, result.Status);
+        Assert.Equal(2, result.ToolReceipts.Count);
+        Assert.Contains(result.ToolReceipts, r => r.ToolName == "dvla_ves_lookup" && r.Succeeded);
+        Assert.Contains(result.ToolReceipts, r => r.ToolName == "verify_mileage_and_ulez" && r.Succeeded);
     }
 
     private static string FindRagSeedDir()
