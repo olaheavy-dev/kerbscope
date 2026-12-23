@@ -9,7 +9,12 @@ namespace Kerbside.UnitTests;
 
 public sealed class McpToolsTests
 {
-    private static (UkVehicleDataMcpTools DataTools, CarVerifierMcpTools VerifierTools) CreateMockTools()
+    private sealed class FixedTimeProvider(DateTimeOffset utcNow) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => utcNow;
+    }
+
+    private static (UkVehicleDataMcpTools DataTools, CarVerifierMcpTools VerifierTools) CreateMockTools(TimeProvider? timeProvider = null)
     {
         var mockProvider = new MockVehicleDataProvider();
         var dvlaOpts = new DvlaVesOptions();
@@ -17,7 +22,7 @@ public sealed class McpToolsTests
         var knowledgeStore = new SeedCorpusKnowledgeStore(Path.Combine(AppContext.BaseDirectory, "data", "rag-seed"));
 
         var dataTools = new UkVehicleDataMcpTools(mockProvider, mockProvider, dvlaOpts, dvsaOpts, knowledgeStore);
-        var verifierTools = new CarVerifierMcpTools(mockProvider, mockProvider, dvlaOpts, dvsaOpts);
+        var verifierTools = new CarVerifierMcpTools(mockProvider, mockProvider, dvlaOpts, dvsaOpts, timeProvider);
         return (dataTools, verifierTools);
     }
 
@@ -159,14 +164,24 @@ public sealed class McpToolsTests
     [Fact]
     public async Task VerifyCraEligibility_AppliesThirtyDayRuleAndPrivateSaleExclusion()
     {
-        var (_, verifierTools) = CreateMockTools();
+        var fixedClock = new FixedTimeProvider(new DateTimeOffset(2026, 12, 20, 12, 0, 0, TimeSpan.Zero));
+        var (_, verifierTools) = CreateMockTools(fixedClock);
 
         var dealerPcp = await verifierTools.VerifyCraEligibilityAsync(
             "2026-12-01", "2026-12-15", SellerType.Dealer, PaymentMethod.PcpFinance);
         Assert.Null(dealerPcp.Error);
         Assert.NotNull(dealerPcp.Report);
         Assert.Equal(CraTier.ShortTermRightToReject, dealerPcp.Report.Tier);
+        Assert.Equal(11, dealerPcp.Report.DaysRemainingInCurrentWindow);
         Assert.True(dealerPcp.Report.FinanceCompanyJointLiability);
+
+        var expiredWindow = await verifierTools.VerifyCraEligibilityAsync(
+            "2026-01-01", "2026-01-10", SellerType.Dealer, PaymentMethod.Cash);
+        Assert.Null(expiredWindow.Error);
+        Assert.NotNull(expiredWindow.Report);
+        Assert.Equal(CraTier.SixMonthRepairOrReplace, expiredWindow.Report.Tier);
+        Assert.Equal(0, expiredWindow.Report.DaysRemainingInCurrentWindow);
+        Assert.Contains("window ended on 2026-01-31", expiredWindow.Report.Summary, StringComparison.OrdinalIgnoreCase);
 
         var privateSale = await verifierTools.VerifyCraEligibilityAsync(
             "2026-12-01", "2026-12-15", SellerType.Private, PaymentMethod.Cash);

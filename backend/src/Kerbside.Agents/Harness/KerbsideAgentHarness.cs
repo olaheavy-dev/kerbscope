@@ -685,7 +685,7 @@ public sealed partial class KerbsideAgentHarness(
 
         if (craReport is not null)
         {
-            sb.AppendLine($"Following the fault reported on my vehicle ({craReport.DaysSincePurchase} days after purchase), I am writing to exercise my rights under {craReport.StatutoryCitation} ({craReport.Tier}).");
+            sb.AppendLine($"Following the fault reported on my vehicle, I am writing to exercise my rights under {craReport.StatutoryCitation} ({craReport.Tier}).");
             sb.AppendLine(craReport.Summary);
             if (craReport.FinanceCompanyJointLiability)
             {

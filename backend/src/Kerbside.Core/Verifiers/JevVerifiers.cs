@@ -6,6 +6,27 @@ public static class JevVerifiers
 {
     public const decimal UkVatRate = 0.20m;
 
+    private static readonly TimeZoneInfo UkTimeZone = ResolveUkTimeZone();
+
+    private static TimeZoneInfo ResolveUkTimeZone()
+    {
+        try
+        {
+            return TimeZoneInfo.FindSystemTimeZoneById("Europe/London");
+        }
+        catch (TimeZoneNotFoundException)
+        {
+            return TimeZoneInfo.FindSystemTimeZoneById("GMT Standard Time");
+        }
+    }
+
+    public static DateOnly GetUkToday(TimeProvider? timeProvider = null)
+    {
+        var utcNow = (timeProvider ?? TimeProvider.System).GetUtcNow();
+        var ukNow = TimeZoneInfo.ConvertTime(utcNow, UkTimeZone);
+        return DateOnly.FromDateTime(ukNow.DateTime);
+    }
+
     public static string NormaliseRegistration(string reg) =>
         new(reg.Where(char.IsLetterOrDigit).Select(char.ToUpperInvariant).ToArray());
 
@@ -106,7 +127,8 @@ public static class JevVerifiers
         DateOnly purchaseDate,
         DateOnly faultReportedDate,
         SellerType sellerType,
-        PaymentMethod paymentMethod)
+        PaymentMethod paymentMethod,
+        DateOnly? today = null)
     {
         if (faultReportedDate < purchaseDate)
         {
@@ -116,7 +138,11 @@ public static class JevVerifiers
                 "Fault reported date cannot precede the purchase date.");
         }
 
-        var days = faultReportedDate.DayNumber - purchaseDate.DayNumber;
+        var effectiveToday = today ?? GetUkToday();
+        var asOfDate = effectiveToday > faultReportedDate ? effectiveToday : faultReportedDate;
+        var daysSincePurchase = asOfDate.DayNumber - purchaseDate.DayNumber;
+        var daysToFault = faultReportedDate.DayNumber - purchaseDate.DayNumber;
+
         var jointLiability = sellerType == SellerType.Dealer &&
             paymentMethod is PaymentMethod.PcpFinance or PaymentMethod.HpFinance or PaymentMethod.CreditCard;
 
@@ -124,44 +150,52 @@ public static class JevVerifiers
         {
             return new CraEligibilityReport(
                 CraTier.PrivateSaleExcluded,
-                days,
+                daysSincePurchase,
                 0,
                 false,
                 "Consumer Rights Act 2015 s.2 (Trader scope)",
                 "Private sales are excluded from Consumer Rights Act 2015 dealer remedies unless the vehicle was actively misrepresented.");
         }
 
-        if (days <= 30)
+        var thirtyDayBoundary = purchaseDate.AddDays(30);
+        if (daysSincePurchase <= 30)
         {
+            var remainingDays = 30 - daysSincePurchase;
+            var remainingNote = remainingDays == 0
+                ? $"0 days remaining; window ends today, {thirtyDayBoundary:yyyy-MM-dd}"
+                : $"{remainingDays} days remaining until {thirtyDayBoundary:yyyy-MM-dd}";
             return new CraEligibilityReport(
                 CraTier.ShortTermRightToReject,
-                days,
-                30 - days,
+                daysSincePurchase,
+                remainingDays,
                 jointLiability,
                 "Consumer Rights Act 2015 s.9, s.20 & s.22",
-                $"Day {days} of 30: Short-term right to reject for a full refund is active ({30 - days} days remaining).");
+                $"Day {daysSincePurchase} of 30: Short-term right to reject for a full refund is active ({remainingNote}). Under CRA 2015 s.22, the 30-day period pauses while the dealer carries out a repair or replacement.");
         }
 
         var sixMonthBoundary = purchaseDate.AddMonths(6);
         if (faultReportedDate <= sixMonthBoundary)
         {
-            var daysRemaining = sixMonthBoundary.DayNumber - faultReportedDate.DayNumber;
+            var daysRemaining = Math.Max(0, sixMonthBoundary.DayNumber - asOfDate.DayNumber);
+            var windowNote = daysRemaining > 0
+                ? $"ends {sixMonthBoundary:yyyy-MM-dd}, {daysRemaining} days remaining"
+                : $"6-month presumption period ended {sixMonthBoundary:yyyy-MM-dd}, but applies because the fault was reported on day {daysToFault}";
             return new CraEligibilityReport(
                 CraTier.SixMonthRepairOrReplace,
-                days,
+                daysSincePurchase,
                 daysRemaining,
                 jointLiability,
                 "Consumer Rights Act 2015 s.19 & s.23",
-                $"Within 6 calendar months (ends {sixMonthBoundary:yyyy-MM-dd}, {daysRemaining} days remaining): Fault is presumed present at sale; dealer must repair or replace at their expense.");
+                $"The 30-day short-term right to reject window ended on {thirtyDayBoundary:yyyy-MM-dd} unless you already rejected the vehicle in time (the 30-day period also pauses during a repair under CRA 2015 s.22). Fault reported within 6 calendar months ({windowNote}): fault is presumed present at sale and the dealer must repair or replace at their expense.");
         }
 
         return new CraEligibilityReport(
             CraTier.BeyondSixMonths,
-            days,
+            daysSincePurchase,
             0,
             jointLiability,
             "Consumer Rights Act 2015 s.19(14)",
-            "Over 6 calendar months since purchase: statutory rights still apply up to 6 years, but the buyer bears the burden of proof.");
+            $"The 30-day short-term right to reject window ended on {thirtyDayBoundary:yyyy-MM-dd} unless you already rejected the vehicle in time (the 30-day period also pauses during a repair under CRA 2015 s.22). Fault reported over 6 calendar months since purchase (day {daysToFault}): statutory rights still apply up to 6 years, but the buyer bears the burden of proof.");
     }
 
     public static PcpCostReport VerifyPcpDeal(
