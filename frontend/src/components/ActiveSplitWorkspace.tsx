@@ -18,9 +18,9 @@ import { ThemeToggle } from "@/components/ThemeToggle";
 import { VehicleShowroomStage, flattenAuditDefects } from "@/components/VehicleShowroomStage";
 import {
   VehicleAuditError,
-  searchKnowledgeBase,
+  runAssistantStream,
   verifyQuoteMath,
-  type KnowledgeSearchHit,
+  type AgentRunResult,
   type QuoteDiffItem,
   type QuoteMathReport,
   type VehicleAuditResponse,
@@ -39,7 +39,7 @@ interface ActiveSplitWorkspaceProps {
 interface FollowUpAnswer {
   id: string;
   question: string;
-  hits: KnowledgeSearchHit[];
+  result?: AgentRunResult;
   error?: string;
 }
 
@@ -81,6 +81,8 @@ export function ActiveSplitWorkspace({
   const [followUpReg, setFollowUpReg] = useState(audit.vehicle.registrationNumber);
   const [followUpPrompt, setFollowUpPrompt] = useState("");
   const [followUpAnswers, setFollowUpAnswers] = useState<FollowUpAnswer[]>([]);
+  const [streamingQuestion, setStreamingQuestion] = useState<string | null>(null);
+  const [streamedText, setStreamedText] = useState("");
   const [isAnswering, setIsAnswering] = useState(false);
   const [quoteItems, setQuoteItems] = useState<QuoteDiffItem[]>([...DEFAULT_CALCULATOR_ITEMS]);
   const [quoteReport, setQuoteReport] = useState<QuoteMathReport | null>(null);
@@ -150,14 +152,29 @@ export function ActiveSplitWorkspace({
     );
   }
 
-  async function runKnowledgeFollowUp(question: string) {
+  async function runAssistantFollowUp(question: string) {
     answerAbortRef.current?.abort();
     const controller = new AbortController();
     answerAbortRef.current = controller;
 
     setIsAnswering(true);
+    setStreamingQuestion(question);
+    setStreamedText("");
     try {
-      const response = await searchKnowledgeBase(question, 3, controller.signal);
+      const result = await runAssistantStream(
+        {
+          message: question,
+          registrationNumber: vehicle.registrationNumber,
+        },
+        {
+          onTextDelta: (delta) => {
+            if (!controller.signal.aborted) {
+              setStreamedText((prev) => prev + delta);
+            }
+          },
+        },
+        controller.signal,
+      );
       if (controller.signal.aborted) {
         return;
       }
@@ -166,7 +183,7 @@ export function ActiveSplitWorkspace({
         {
           id: `${Date.now()}-${prev.length}`,
           question,
-          hits: response.hits,
+          result,
         },
       ]);
     } catch (err) {
@@ -178,16 +195,17 @@ export function ActiveSplitWorkspace({
         {
           id: `${Date.now()}-${prev.length}`,
           question,
-          hits: [],
           error:
             err instanceof VehicleAuditError
               ? err.message
-              : "Unable to query the UK automotive knowledge base.",
+              : "Unable to reach the Kerbside specialist assistant right now.",
         },
       ]);
     } finally {
       if (!controller.signal.aborted) {
         setIsAnswering(false);
+        setStreamingQuestion(null);
+        setStreamedText("");
       }
     }
   }
@@ -206,7 +224,7 @@ export function ActiveSplitWorkspace({
 
     if (trimmedPrompt) {
       setFollowUpPrompt("");
-      void runKnowledgeFollowUp(trimmedPrompt);
+      void runAssistantFollowUp(trimmedPrompt);
     }
   }
 
@@ -579,55 +597,104 @@ export function ActiveSplitWorkspace({
               </button>
             </div>
 
-            {/* Grounded Knowledge Follow-Up Turns */}
+            {/* Grounded Live Specialist Follow-Up Turns */}
             {followUpAnswers.map((turn) => (
               <div key={turn.id} className="flex flex-col gap-2">
                 <div className="bg-bg-secondary border-border-primary self-end rounded-2xl border px-4 py-2 text-xs">
                   {turn.question}
                 </div>
-                <div className="border-border-primary bg-bg-secondary flex flex-col gap-2.5 rounded-lg border p-3.5 text-xs">
-                  <div className="text-text-primary flex items-center gap-1.5 font-semibold">
-                    <SparklesIcon className="text-accent-primary h-3.5 w-3.5 shrink-0" />
-                    <span>Grounded UK knowledge base answer</span>
+                <div
+                  data-testid="page1-assistant-turn"
+                  className="border-border-primary bg-bg-secondary flex flex-col gap-2.5 rounded-lg border p-3.5 text-xs"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="text-text-primary flex items-center gap-1.5 font-semibold">
+                      <SparklesIcon className="text-accent-primary h-3.5 w-3.5 shrink-0" />
+                      <span>{turn.result?.handoff.toAgent ?? "Kerbside specialist"}</span>
+                    </div>
+                    {turn.result?.synthesisMode === "llm-anthropic" && turn.result.modelId ? (
+                      <span className="border-accent-primary/40 bg-accent-soft text-accent-primary rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold">
+                        {turn.result.modelId}
+                      </span>
+                    ) : turn.result ? (
+                      <span className="border-border-primary bg-bg-tertiary text-text-secondary rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold">
+                        Verified JEV
+                      </span>
+                    ) : null}
                   </div>
                   {turn.error ? (
                     <p role="alert" className="text-status-danger">
                       {turn.error}
                     </p>
-                  ) : turn.hits.length === 0 ? (
-                    <p className="text-text-secondary">
-                      No matching guidance found in the UK automotive corpus for that question.
-                    </p>
-                  ) : (
-                    <ul className="space-y-2">
-                      {turn.hits.map((hit, idx) => (
-                        <li
-                          key={`${hit.sectionRef}-${idx}`}
-                          className="border-border-primary bg-bg-primary rounded-md border p-3"
-                        >
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <span className="text-accent-primary font-mono text-[11px] font-semibold">
-                              {hit.citation.title} · {hit.citation.sectionRef}
-                            </span>
-                            {hit.citation.canonicalUrl ? (
-                              <a
-                                href={hit.citation.canonicalUrl}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="text-text-link inline-flex min-h-11 items-center font-mono text-[11px] underline underline-offset-2"
-                              >
-                                Source ({hit.citation.licence})
-                              </a>
-                            ) : null}
-                          </div>
-                          <p className="text-text-secondary mt-1 leading-relaxed">{hit.content}</p>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
+                  ) : turn.result ? (
+                    <>
+                      <p className="text-text-secondary leading-relaxed whitespace-pre-line">
+                        {turn.result.summary}
+                      </p>
+                      {turn.result.toolReceipts.length > 0 ? (
+                        <div className="text-text-tertiary font-mono text-[11px]">
+                          Tools:{" "}
+                          {turn.result.toolReceipts
+                            .map((r) => `${r.toolName}${r.succeeded ? "" : " (unavailable)"}`)
+                            .join(" · ")}
+                        </div>
+                      ) : null}
+                      {turn.result.citations.length > 0 ? (
+                        <ul className="space-y-1.5 pt-1">
+                          {turn.result.citations.map((citation, idx) => (
+                            <li
+                              key={`${citation.sectionRef}-${idx}`}
+                              className="border-border-primary bg-bg-primary flex flex-wrap items-center justify-between gap-2 rounded-md border px-3 py-1.5"
+                            >
+                              <span className="text-accent-primary font-mono text-[11px] font-semibold">
+                                {citation.title} · {citation.sectionRef}
+                              </span>
+                              {citation.canonicalUrl ? (
+                                <a
+                                  href={citation.canonicalUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="text-text-link inline-flex min-h-11 items-center font-mono text-[11px] underline underline-offset-2"
+                                >
+                                  Source ({citation.licence})
+                                </a>
+                              ) : null}
+                            </li>
+                          ))}
+                        </ul>
+                      ) : null}
+                    </>
+                  ) : null}
                 </div>
               </div>
             ))}
+
+            {isAnswering && streamingQuestion ? (
+              <div className="flex flex-col gap-2">
+                <div className="bg-bg-secondary border-border-primary self-end rounded-2xl border px-4 py-2 text-xs">
+                  {streamingQuestion}
+                </div>
+                <div
+                  aria-live="polite"
+                  data-testid="page1-assistant-streaming"
+                  className="border-accent-primary/40 bg-bg-secondary flex flex-col gap-1.5 rounded-lg border p-3.5 text-xs"
+                >
+                  <div className="text-accent-primary flex items-center gap-1.5 font-mono text-[11px] font-semibold">
+                    <SparklesIcon className="h-3.5 w-3.5 shrink-0" />
+                    <span>
+                      {streamedText
+                        ? "Streaming Claude Haiku response..."
+                        : "Running verified DVLA, DVSA, and JEV tools..."}
+                    </span>
+                  </div>
+                  {streamedText ? (
+                    <p className="text-text-secondary leading-relaxed whitespace-pre-line">
+                      {streamedText}
+                    </p>
+                  ) : null}
+                </div>
+              </div>
+            ) : null}
           </div>
 
           {/* Bottom Full-Pill Follow-Up Composer */}
@@ -685,7 +752,7 @@ export function ActiveSplitWorkspace({
             onSelectDefect={setSelectedDefectId}
             onAskAboutDefect={(nextPrompt) => {
               setFollowUpPrompt("");
-              void runKnowledgeFollowUp(nextPrompt);
+              void runAssistantFollowUp(nextPrompt);
             }}
           />
         </main>

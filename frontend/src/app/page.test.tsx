@@ -108,29 +108,43 @@ function mockApiFetch(auditPayload: VehicleAuditResponse = SAMPLE_AUDIT) {
       );
     }
 
-    if (url.endsWith("/api/v1/knowledge/search")) {
+    if (url.endsWith("/api/v1/assistant/stream")) {
       return new Response(
         JSON.stringify({
-          query: "brake disc",
-          totalChunksIndexed: 24,
-          hits: [
+          runId: "12345678-aaaa-bbbb-cccc-1234567890ab",
+          handoff: {
+            fromAgent: "Kerbside Orchestrator",
+            toAgent: "Kerbside MOT & History Analyst",
+            toAgentId: "mot-history-analyst",
+            intent: "vehicle-mot-and-history",
+            reasonCode: "registration-audit-requested",
+          },
+          status: "Completed",
+          summary: "Brake discs significantly and obviously worn are a major defect.",
+          effectiveTools: ["dvla_ves_lookup", "dvsa_mot_history", "search_uk_knowledge"],
+          toolReceipts: [
             {
-              sectionRef: "dvsa-mot-manual#1.1.14",
-              collection: "mot-inspection",
-              title: "DVSA MOT Inspection Manual",
-              content: "Brake discs significantly and obviously worn are a major defect.",
-              score: 0.9,
-              lexicalRank: 1,
-              semanticRank: 1,
-              citation: {
-                sectionRef: "s.1.1.14",
-                title: "DVSA MOT Inspection Manual",
-                canonicalUrl:
-                  "https://www.gov.uk/guidance/mot-inspection-manual-for-private-passenger-and-light-commercial-vehicles",
-                licence: "OGL-3.0",
-              },
+              toolName: "dvsa_mot_history",
+              succeeded: true,
+              summary: "DVSA (live): FORD FIESTA, 2 MOT tests.",
+              executedAt: "2026-12-23T21:40:00Z",
             },
           ],
+          citations: [
+            {
+              sectionRef: "s.1.1.14",
+              title: "DVSA MOT Inspection Manual",
+              canonicalUrl:
+                "https://www.gov.uk/guidance/mot-inspection-manual-for-private-passenger-and-light-commercial-vehicles",
+              licence: "OGL-3.0",
+            },
+          ],
+          requiresHumanApproval: false,
+          approvalNote: null,
+          events: [],
+          draftLetter: null,
+          synthesisMode: "llm-anthropic",
+          modelId: "claude-haiku-4-5-20251001",
         }),
         { status: 200, headers: { "Content-Type": "application/json" } },
       );
@@ -198,9 +212,11 @@ describe("Home (Page 1 v5.1 Idle & Active 40/60 Split Workspace)", () => {
       "Item 7 dangerous defect",
     );
 
-    // Clicking "Ask Kerbside" queries /api/v1/knowledge/search and renders grounded citation + content.
+    // Clicking "Ask Kerbside" queries /api/v1/assistant/stream and renders grounded specialist answer, model badge, and OGL citation.
     fireEvent.click(screen.getByRole("button", { name: "Ask Kerbside" }));
     await waitFor(() => {
+      expect(screen.getByText("Kerbside MOT & History Analyst")).toBeInTheDocument();
+      expect(screen.getByText("claude-haiku-4-5-20251001")).toBeInTheDocument();
       expect(screen.getByText("DVSA MOT Inspection Manual · s.1.1.14")).toBeInTheDocument();
       expect(
         screen.getByText("Brake discs significantly and obviously worn are a major defect."),
