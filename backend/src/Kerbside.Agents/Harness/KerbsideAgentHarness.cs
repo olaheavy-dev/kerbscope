@@ -309,33 +309,6 @@ public sealed partial class KerbsideAgentHarness(
 
             if (agent.Id == KerbsideAgentCatalog.MotHistoryAnalystId)
             {
-                if (CanInvokeTool("dvsa_mot_history", out _))
-                {
-                    var motResult = await dataTools.DvsaMotHistoryAsync(request.RegistrationNumber, ct);
-                    var motSummary = motResult.Found && motResult.Profile is not null
-                        ? BuildMotHistorySummary(motResult.Profile, motResult.Source)
-                        : motResult.Error ?? "MOT history unavailable for this registration.";
-
-                    receipts.Add(new AgentToolReceipt("dvsa_mot_history", motResult.Found, motSummary, DateTimeOffset.UtcNow));
-                    await EmitAsync(AgentRunEventTypes.ToolExecuted, new Dictionary<string, object?>
-                    {
-                        ["toolName"] = "dvsa_mot_history",
-                        ["succeeded"] = motResult.Found
-                    });
-
-                    if (motResult.Found && motResult.Profile is not null)
-                    {
-                        if (verifiedVehicle is not null &&
-                            string.Equals(verifiedVehicle.Model, "Unknown", StringComparison.OrdinalIgnoreCase) &&
-                            !string.IsNullOrWhiteSpace(motResult.Profile.Model))
-                        {
-                            verifiedVehicle = verifiedVehicle with { Model = motResult.Profile.Model };
-                        }
-
-                        summaryParts.Add(motSummary);
-                    }
-                }
-
                 if (!CanInvokeTool("verify_mileage_and_ulez", out var verifyBlockReason))
                 {
                     return await FailClosedAsync(runId, handoff, effectiveTools, receipts, citations, events, EmitAsync, verifyBlockReason!);
@@ -369,6 +342,35 @@ public sealed partial class KerbsideAgentHarness(
                 }
 
                 summaryParts.Add(verifySummary);
+
+                // Run optional DVSA MOT history enrichment only after required verification
+                // so tight tool budgets (for example MaximumToolIterations = 2) still complete.
+                if (CanInvokeTool("dvsa_mot_history", out _))
+                {
+                    var motResult = await dataTools.DvsaMotHistoryAsync(request.RegistrationNumber, ct);
+                    var motSummary = motResult.Found && motResult.Profile is not null
+                        ? BuildMotHistorySummary(motResult.Profile, motResult.Source)
+                        : motResult.Error ?? "MOT history unavailable for this registration.";
+
+                    receipts.Add(new AgentToolReceipt("dvsa_mot_history", motResult.Found, motSummary, DateTimeOffset.UtcNow));
+                    await EmitAsync(AgentRunEventTypes.ToolExecuted, new Dictionary<string, object?>
+                    {
+                        ["toolName"] = "dvsa_mot_history",
+                        ["succeeded"] = motResult.Found
+                    });
+
+                    if (motResult.Found && motResult.Profile is not null)
+                    {
+                        if (verifiedVehicle is not null &&
+                            string.Equals(verifiedVehicle.Model, "Unknown", StringComparison.OrdinalIgnoreCase) &&
+                            !string.IsNullOrWhiteSpace(motResult.Profile.Model))
+                        {
+                            verifiedVehicle = verifiedVehicle with { Model = motResult.Profile.Model };
+                        }
+
+                        summaryParts.Add(motSummary);
+                    }
+                }
             }
         }
 
