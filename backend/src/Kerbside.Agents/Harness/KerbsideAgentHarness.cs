@@ -279,8 +279,11 @@ public sealed partial class KerbsideAgentHarness(
             else
             {
                 var dvlaResult = await dataTools.DvlaVesLookupAsync(request.RegistrationNumber, ct);
+                var motExpirySuffix = dvlaResult.Vehicle?.MotExpiryDate is { } motExp
+                    ? $" (expires {motExp:yyyy-MM-dd})"
+                    : string.Empty;
                 var dvlaSummary = dvlaResult.Found && dvlaResult.Vehicle is not null
-                    ? $"DVLA ({dvlaResult.Source}): {dvlaResult.Vehicle.YearOfManufacture} {dvlaResult.Vehicle.Make} {dvlaResult.Vehicle.Model}, {dvlaResult.Vehicle.FuelType}, {dvlaResult.Vehicle.EuroStatus}, Tax {dvlaResult.Vehicle.TaxStatus}."
+                    ? $"DVLA ({dvlaResult.Source}): {dvlaResult.Vehicle.YearOfManufacture} {dvlaResult.Vehicle.Make} {dvlaResult.Vehicle.Model}, {dvlaResult.Vehicle.FuelType}, {dvlaResult.Vehicle.EuroStatus}, Tax {dvlaResult.Vehicle.TaxStatus}, MOT {dvlaResult.Vehicle.MotStatus}{motExpirySuffix}."
                     : dvlaResult.Error ?? "Vehicle not found in DVLA provider.";
 
                 receipts.Add(new AgentToolReceipt("dvla_ves_lookup", dvlaResult.Found, dvlaSummary, DateTimeOffset.UtcNow));
@@ -306,6 +309,33 @@ public sealed partial class KerbsideAgentHarness(
 
             if (agent.Id == KerbsideAgentCatalog.MotHistoryAnalystId)
             {
+                if (CanInvokeTool("dvsa_mot_history", out _))
+                {
+                    var motResult = await dataTools.DvsaMotHistoryAsync(request.RegistrationNumber, ct);
+                    var motSummary = motResult.Found && motResult.Profile is not null
+                        ? BuildMotHistorySummary(motResult.Profile, motResult.Source)
+                        : motResult.Error ?? "MOT history unavailable for this registration.";
+
+                    receipts.Add(new AgentToolReceipt("dvsa_mot_history", motResult.Found, motSummary, DateTimeOffset.UtcNow));
+                    await EmitAsync(AgentRunEventTypes.ToolExecuted, new Dictionary<string, object?>
+                    {
+                        ["toolName"] = "dvsa_mot_history",
+                        ["succeeded"] = motResult.Found
+                    });
+
+                    if (motResult.Found && motResult.Profile is not null)
+                    {
+                        if (verifiedVehicle is not null &&
+                            string.Equals(verifiedVehicle.Model, "Unknown", StringComparison.OrdinalIgnoreCase) &&
+                            !string.IsNullOrWhiteSpace(motResult.Profile.Model))
+                        {
+                            verifiedVehicle = verifiedVehicle with { Model = motResult.Profile.Model };
+                        }
+
+                        summaryParts.Add(motSummary);
+                    }
+                }
+
                 if (!CanInvokeTool("verify_mileage_and_ulez", out var verifyBlockReason))
                 {
                     return await FailClosedAsync(runId, handoff, effectiveTools, receipts, citations, events, EmitAsync, verifyBlockReason!);
@@ -586,6 +616,47 @@ public sealed partial class KerbsideAgentHarness(
             // Fail gracefully back to the verified deterministic summary if the upstream LLM is unreachable.
             return (null, "deterministic-fallback", null);
         }
+    }
+
+    private static string BuildMotHistorySummary(DvsaMotProfile profile, string source)
+    {
+        var sb = new StringBuilder();
+        var modelLabel = !string.IsNullOrWhiteSpace(profile.Model) ? profile.Model : "Unknown model";
+        sb.Append($"DVSA ({source}): {profile.Make} {modelLabel}, {profile.Tests.Count} MOT test(s).");
+
+        if (profile.Tests.Count > 0)
+        {
+            var ordered = profile.Tests.OrderBy(t => t.CompletedAtUtc).ToArray();
+            var latest = ordered[^1];
+            var latestExpiry = latest.ExpiryDate is { } exp ? $", expires {exp:yyyy-MM-dd}" : string.Empty;
+            var latestOdo = latest.OdometerAvailable ? $", {latest.OdometerMiles:N0} mi" : string.Empty;
+            sb.Append($" Latest test: {latest.CompletedDate} {latest.Result}{latestOdo}{latestExpiry}.");
+
+            var odometerReadings = ordered.Where(t => t.OdometerAvailable).ToArray();
+            if (odometerReadings.Length >= 2)
+            {
+                var first = odometerReadings[0];
+                var last = odometerReadings[^1];
+                sb.Append($" Mileage progression: {first.OdometerMiles:N0} mi ({first.CompletedDate}) to {last.OdometerMiles:N0} mi ({last.CompletedDate}).");
+            }
+
+            var recentDefects = ordered
+                .Reverse()
+                .SelectMany(t => t.Defects.Select(d => $"[{t.CompletedDate} {d.Severity}] {d.Text}"))
+                .Take(6)
+                .ToArray();
+
+            if (recentDefects.Length > 0)
+            {
+                sb.Append($" Recorded MOT items: {string.Join("; ", recentDefects)}.");
+            }
+            else
+            {
+                sb.Append(" No MOT defects or advisories recorded.");
+            }
+        }
+
+        return sb.ToString();
     }
 
     private static string BuildGroundedDraftLetter(

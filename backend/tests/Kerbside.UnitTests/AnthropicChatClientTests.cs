@@ -142,6 +142,7 @@ public sealed class AnthropicChatClientTests
         Assert.Equal("llm-anthropic", result.SynthesisMode);
         Assert.Equal("claude-haiku-4-5-20251001", result.ModelId);
         Assert.Equal("2017 Ford Fiesta is ULEZ compliant.", result.Summary);
+        Assert.Contains(result.ToolReceipts, r => r.ToolName == "dvsa_mot_history" && r.Succeeded);
         Assert.Equal(2, streamedEvents.Count(e => e.Type == AgentRunEventTypes.TextDelta));
     }
 
