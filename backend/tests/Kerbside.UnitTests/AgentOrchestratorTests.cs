@@ -269,4 +269,31 @@ public sealed class AgentOrchestratorTests
         Assert.Contains("window ended on 2026-01-31", run.DraftLetter);
         Assert.DoesNotContain("21 days remaining", run.DraftLetter);
     }
+
+    [Fact]
+    public async Task Orchestrator_OffTopicQuestionReturnsNoCitationsAndEvidenceUnavailable()
+    {
+        var (orchestrator, _) = CreateOrchestrator();
+
+        var result = await orchestrator.RunAsync(new AgentRunRequest("best pizza restaurant in Leeds"));
+
+        Assert.Equal(AgentRunStatuses.EvidenceUnavailable, result.Status);
+        Assert.Empty(result.Citations);
+        Assert.Contains("No matching source", result.Summary, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task Orchestrator_ReportsEachPassagesOwnLicenceRatherThanHardcodingOgl()
+    {
+        var (orchestrator, _) = CreateOrchestrator();
+
+        var result = await orchestrator.RunAsync(new AgentRunRequest("itemised written garage quote VAT labour hours"));
+
+        Assert.Equal(AgentRunStatuses.Completed, result.Status);
+        var playbookCitation = Assert.Single(result.Citations, c => c.SectionRef == "PLAYBOOK-02");
+        Assert.Equal("kerbside-curated", playbookCitation.Licence);
+        var kbReceipt = Assert.Single(result.ToolReceipts, r => r.ToolName == "search_uk_knowledge");
+        Assert.Contains("PLAYBOOK-02 (kerbside-curated)", kbReceipt.Summary);
+        Assert.DoesNotContain("grounded OGL 3.0 passage", kbReceipt.Summary, StringComparison.OrdinalIgnoreCase);
+    }
 }
