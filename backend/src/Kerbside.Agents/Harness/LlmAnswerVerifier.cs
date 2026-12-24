@@ -82,8 +82,14 @@ public static partial class LlmAnswerVerifier
     [GeneratedRegex(@"\b(?:presumed present at sale|fault is presumed|reverse burden of proof|dealer must (?:repair|replace|prove)|dealer bears the burden)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex SixMonthPresumptionClaimRegex();
 
+    [GeneratedRegex(@"(?:[.!?\n;]|,(?![0-9]))+", RegexOptions.CultureInvariant)]
+    private static partial Regex ClauseSplitRegex();
+
     [GeneratedRegex(@"\b(?:latest|most\s+recent)\s+(?:mot|test)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex LatestTestScopeRegex();
+
+    [GeneratedRegex(@"\b(?:latest|most\s+recent|current)\b.*\b(?:mileage|odometer|reading)\b|\b(?:mileage|odometer|reading)\b.*\b(?:latest|most\s+recent|current)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex LatestMileageScopeRegex();
 
     [GeneratedRegex(@"\b(?:short[- ]term right to reject|30[- ]day (?:right to reject|rejection|refund))\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex ShortTermRejectClaimRegex();
@@ -474,9 +480,22 @@ public static partial class LlmAnswerVerifier
         var latestHasMajor = latestDefects.Any(d => string.Equals(d.Severity, "MAJOR", StringComparison.OrdinalIgnoreCase));
         var latestHasAnyDefects = latestDefects.Count > 0;
         var latestDefectText = string.Join(" ", latestDefects.Select(d => $"{d.Text} {d.Zone}"));
+        var latestUsableOdometer = profile.Tests
+            .Where(t => t.OdometerAvailable)
+            .OrderBy(t => t.CompletedAtUtc ?? new DateTimeOffset(t.CompletedDate.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc)))
+            .LastOrDefault()?.OdometerMiles;
 
         foreach (var clause in SplitClauses(text))
         {
+            if (LatestMileageScopeRegex().IsMatch(clause))
+            {
+                var clauseMileages = ExtractMileages(clause);
+                if (clauseMileages.Count > 0 &&
+                    (latestUsableOdometer is null || clauseMileages.Any(m => m != latestUsableOdometer.Value)))
+                {
+                    return false;
+                }
+            }
             var scopedToLatest = LatestTestScopeRegex().IsMatch(clause);
             var scopeHasDangerous = scopedToLatest ? latestHasDangerous : hasDangerous;
             var scopeHasMajor = scopedToLatest ? latestHasMajor : hasMajor;
@@ -561,7 +580,10 @@ public static partial class LlmAnswerVerifier
     }
 
     private static IEnumerable<string> SplitClauses(string text) =>
-        text.Split(['.', '!', '?', '\n', ';', ','], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        ClauseSplitRegex()
+            .Split(text)
+            .Select(c => c.Trim())
+            .Where(c => c.Length > 0);
 
     private static bool HasUnverifiedPersonalisedEligibilityAssertion(string text)
     {
@@ -586,6 +608,7 @@ public static partial class LlmAnswerVerifier
             mileageVerificationStatus,
             "InsufficientHistory",
             StringComparison.OrdinalIgnoreCase);
+        var ulezUnknown = mileage.UlezReason.Contains("not recorded by DVLA", StringComparison.OrdinalIgnoreCase);
 
         foreach (var clause in SplitClauses(text))
         {
@@ -598,7 +621,7 @@ public static partial class LlmAnswerVerifier
                 }
             }
 
-            if (mileage.UlezCompliant && UlezNonCompliantClaimRegex().IsMatch(clause))
+            if ((mileage.UlezCompliant || ulezUnknown) && UlezNonCompliantClaimRegex().IsMatch(clause))
             {
                 return false;
             }
