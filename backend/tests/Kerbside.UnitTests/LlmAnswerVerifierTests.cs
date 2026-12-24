@@ -223,6 +223,31 @@ public sealed class LlmAnswerVerifierTests
     }
 
     [Fact]
+    public void Verify_RejectsNegativeUlezWordingsForCompliantVehicle()
+    {
+        var compliantReport = new MileageAndUlezReport(
+            true,
+            "Zero-emission electric vehicle is ULEZ exempt.",
+            false,
+            [],
+            7500);
+
+        var nonCompliantWording = LlmAnswerVerifier.Verify(
+            "Your vehicle is ULEZ non-compliant.",
+            "ULEZ: Zero-emission electric vehicle is ULEZ exempt.",
+            mileageReport: compliantReport);
+        Assert.False(nonCompliantWording.Passed);
+        Assert.Equal("contradictory-vehicle-conclusion", nonCompliantWording.ReasonCode);
+
+        var notCompliantWith = LlmAnswerVerifier.Verify(
+            "Your car is not compliant with ULEZ.",
+            "ULEZ: Zero-emission electric vehicle is ULEZ exempt.",
+            mileageReport: compliantReport);
+        Assert.False(notCompliantWith.Passed);
+        Assert.Equal("contradictory-vehicle-conclusion", notCompliantWith.ReasonCode);
+    }
+
+    [Fact]
     public async Task Harness_RejectsPersonalisedEligibilityAssertionOnDraftRouteWithoutCraInput()
     {
         var stubClient = new StubChatClient(_ =>
