@@ -558,11 +558,12 @@ describe("VehicleCaseFileClient (Page 2)", () => {
     fireEvent.change(payment, { target: { value: "CreditCard" } });
     const draft = screen.getByRole("button", { name: "Draft complaint letter" });
 
-    for (const wrong of ["0", "-5", "cheap", "8,50", "1e4", "£"]) {
-      fireEvent.change(screen.getByLabelText(/Full price/), { target: { value: wrong } });
     expect(
       screen.getByRole("link", { name: "Consumer Credit Act 1974, section 75(3)(b)" }),
     ).toHaveAttribute("href", "https://www.legislation.gov.uk/ukpga/1974/39/section/75");
+
+    for (const wrong of ["0", "-5", "cheap", "8,50", "1e4", "£"]) {
+      fireEvent.change(screen.getByLabelText(/Full price/), { target: { value: wrong } });
       fireEvent.click(draft);
       expect(screen.getByRole("alert"), wrong).toHaveTextContent(
         "Enter the car's full price in pounds",
