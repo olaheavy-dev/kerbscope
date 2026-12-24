@@ -154,11 +154,15 @@ function grid(surface: Surface, columns: number, rows: number, flip: boolean): B
 
 /** A lid across the car that closes a ring, with a gentle crown. */
 function lid(edge: (q: number, side: number) => Vector3, crown: number): BufferGeometry {
+  const nose = edge(0, -1).x;
+  const tail = edge(1, -1).x;
   return grid(
     (a, b) => {
       const near = edge(a, -1);
       const across = b * 2 - 1;
-      const end = Math.min(1, Math.abs(near.z) / 0.5);
+      // The crown fades to nothing at the nose and tail, so the lid meets the edge with no step.
+      const fromEnd = Math.min(1, Math.max(0, Math.min(nose - near.x, near.x - tail) / 0.6));
+      const end = fromEnd * fromEnd * (3 - 2 * fromEnd);
       return new Vector3(
         near.x,
         near.y + crown * (1 - across ** 2) * end,
@@ -174,7 +178,15 @@ function lid(edge: (q: number, side: number) => Vector3, crown: number): BufferG
 const SIDES = [-1, 1] as const;
 
 export type PartMaterial =
-  "paint" | "glass" | "trim" | "lamp" | "tail" | "plate-white" | "plate-yellow" | "seam";
+  | "paint"
+  | "glass"
+  | "trim"
+  | "lamp"
+  | "lamp-glow"
+  | "tail"
+  | "plate-white"
+  | "plate-yellow"
+  | "seam";
 
 export interface CarPart {
   key: string;
@@ -263,6 +275,8 @@ export function buildHatchback(): CarPart[] {
     onBody("intake", "trim", [0, 0.1], [0.08, 0.12], [0.34, 0.31]);
     onBody("bonnet-line", "seam", [0, 0.3], [0.885, 0.93], [0.893, 0.938], 0.002);
     onBody("headlamp", "lamp", [0.09, 0.18], [0.63, 0.75], [0.79, 0.83], 0.007);
+    onBody("lamp-strip", "lamp-glow", [0.098, 0.172], [0.745, 0.79], [0.775, 0.815], 0.011);
+    onBody("fog-lamp", "lamp", [0.108, 0.136], [0.17, 0.19], [0.29, 0.3], 0.007);
     onBody("tail-lamp", "tail", [0.84, 0.935], [0.7, 0.6], [0.86, 0.84], 0.007);
     onBody("rear-bumper", "trim", [0.88, 1], [0.05, 0.05], [0.24, 0.24]);
     onBody("front-plate", "plate-white", [0, 0.047], [0.4, 0.4], [0.56, 0.56], 0.014);

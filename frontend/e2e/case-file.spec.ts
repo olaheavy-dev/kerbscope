@@ -244,3 +244,56 @@ test("Page 2 Case File surfaces walk-away clocking banner for MK15 CLK with 0 ax
   const axe = await new AxeBuilder({ page }).withTags(WCAG).analyze();
   expect(axe.violations).toEqual([]);
 });
+
+test("the 3D car opens on request, follows the MOT items and falls back to the picture", async ({
+  page,
+}) => {
+  await page.route("**/api/v1/vehicles/audit", (route) => route.fulfill({ json: MOCK_CLEAN_CASE }));
+  const failures: string[] = [];
+  page.on("pageerror", (error) => failures.push(error.message));
+  await page.goto("/cases/YP17KRB");
+
+  const picture = page.getByTestId("stage-visual-hero-cutout");
+  await expect(picture).toBeVisible();
+  await expect(page.locator("canvas")).toHaveCount(0);
+
+  await page.getByRole("button", { name: "View in 3D" }).click();
+  await expect(page.locator("canvas")).toBeVisible();
+  await expect(picture).toHaveCount(0);
+  await expect(page.getByText("in the colour DVLA records")).toBeVisible();
+
+  const pin = page.getByRole("button", { name: /MOT item 1: Nearside front brake disc/ });
+  await expect(pin).toBeVisible();
+  const before = await pin.boundingBox();
+  await page.getByRole("button", { name: "Turn right" }).click();
+  await expect.poll(async () => (await pin.boundingBox())?.x).not.toBe(before?.x);
+
+  // Swiping up or down on the car must still scroll the page.
+  expect(await page.locator("canvas").evaluate((c) => getComputedStyle(c).touchAction)).toBe(
+    "pan-y",
+  );
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
+  ).toBeLessThanOrEqual(0);
+  const { violations } = await new AxeBuilder({ page }).withTags(WCAG).analyze();
+  expect(violations).toEqual([]);
+
+  await page.getByRole("button", { name: "Show the picture" }).click();
+  await expect(picture).toBeVisible();
+
+  // Only the hatchback has a 3D shape so far.
+  await page.getByRole("button", { name: "SUV", exact: true }).click();
+  await expect(page.getByRole("button", { name: "View in 3D" })).toHaveCount(0);
+  expect(failures).toEqual([]);
+});
+
+test("a device that cannot draw 3D keeps the picture and says why", async ({ page }) => {
+  await page.addInitScript(() => {
+    HTMLCanvasElement.prototype.getContext = () => null;
+  });
+  await page.route("**/api/v1/vehicles/audit", (route) => route.fulfill({ json: MOCK_CLEAN_CASE }));
+  await page.goto("/cases/YP17KRB");
+  await page.getByRole("button", { name: "View in 3D" }).click();
+  await expect(page.getByText("The 3D view does not work on this device")).toBeVisible();
+  await expect(page.getByTestId("stage-visual-hero-cutout")).toBeVisible();
+});

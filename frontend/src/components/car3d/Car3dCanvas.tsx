@@ -20,6 +20,8 @@ interface Car3dCanvasProps {
   selectedId: string | null;
   onSelect: (id: string) => void;
   reducedMotion: boolean;
+  /** Eighth turns asked for with the buttons, for people who cannot drag. */
+  turns: number;
 }
 
 function PartSurface({ kind, paint }: { kind: PartMaterial; paint: string }) {
@@ -48,10 +50,19 @@ function PartSurface({ kind, paint }: { kind: PartMaterial; paint: string }) {
     case "lamp":
       return (
         <meshPhysicalMaterial
-          color="#93a3b0"
-          metalness={0.5}
+          color="#4b555e"
+          metalness={0.6}
           roughness={0.12}
           clearcoat={1}
+          side={DoubleSide}
+        />
+      );
+    case "lamp-glow":
+      return (
+        <meshStandardMaterial
+          color="#f4f8fb"
+          emissive="#dfe9f0"
+          emissiveIntensity={0.7}
           side={DoubleSide}
         />
       );
@@ -199,19 +210,30 @@ function CameraDirector({
   zone,
   selectionKey,
   reducedMotion,
+  turns,
 }: {
   zone: string | null;
   selectionKey: string | null;
   reducedMotion: boolean;
+  turns: number;
 }) {
   const controls = useRef<ComponentRef<typeof OrbitControls>>(null);
   const goal = useRef<number | null>(null);
   const first = useRef(true);
+  const lastTurns = useRef(turns);
   const { camera, invalidate, size } = useThree();
 
   useEffect(() => {
+    const change = turns - lastTurns.current;
+    lastTurns.current = turns;
+    if (change === 0 || !controls.current) return;
+    goal.current = (goal.current ?? controls.current.getAzimuthalAngle()) + (change * Math.PI) / 4;
+    invalidate();
+  }, [turns, invalidate]);
+
+  useEffect(() => {
     // A narrow screen needs more distance to fit the whole car.
-    const distance = size.width / size.height < 1.5 ? 7.6 : 5.5;
+    const distance = size.width / size.height < 1.5 ? 7.4 : 5;
     const offset = camera.position.clone().sub(TARGET).setLength(distance);
     camera.position.copy(TARGET).add(offset);
     controls.current?.update();
@@ -266,11 +288,13 @@ export default function Car3dCanvas({
   selectedId,
   onSelect,
   reducedMotion,
+  turns,
 }: Car3dCanvasProps) {
   const selected = pins.find((pin) => pin.id === selectedId) ?? null;
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
   return (
-    <div className="relative h-full w-full overflow-hidden">
+    // A sideways swipe turns the car. An up or down swipe still scrolls the page.
+    <div className="relative h-full w-full overflow-hidden **:touch-pan-y!">
       <Canvas
         aria-hidden="true"
         frameloop="demand"
@@ -311,7 +335,7 @@ export default function Car3dCanvas({
         </Environment>
         <Hatchback paint={paint} />
         <mesh rotation-x={-Math.PI / 2}>
-          <circleGeometry args={[2.9, 72]} />
+          <circleGeometry args={[2.2, 72]} />
           <meshStandardMaterial color="#8a929a" transparent opacity={0.1} roughness={0.9} />
         </mesh>
         <ContactShadows
@@ -327,6 +351,7 @@ export default function Car3dCanvas({
           zone={selected?.zone ?? null}
           selectionKey={selectedId}
           reducedMotion={reducedMotion}
+          turns={turns}
         />
       </Canvas>
       {pins.map((pin, index) => (
