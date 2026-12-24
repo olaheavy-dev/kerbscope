@@ -540,6 +540,7 @@ describe("VehicleCaseFileClient (Page 2)", () => {
     });
 
     const payment = screen.getByLabelText("Payment method");
+    expect(payment).toHaveAccessibleDescription(/PCP or HP, choose that/);
     expect([...payment.querySelectorAll("option")].map((option) => option.textContent)).toEqual([
       "Choose how you paid",
       "Cash, debit card or bank transfer",

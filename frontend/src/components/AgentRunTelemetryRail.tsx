@@ -104,7 +104,7 @@ export function AgentRunTelemetryRail({ registrationNumber }: AgentRunTelemetryR
   const rightsDetailsStarted = Boolean(
     purchaseDate || faultReportedDate || sellerType || paymentMethod,
   );
-  // Section 75 never covers a private sale, so the price is asked for and checked only for a dealer.
+  // The rights check gives no Section 75 result for a private sale, so the price is only for a dealer.
   const asksForPrice = paymentMethod === "CreditCard" && sellerType !== "Private";
   const typedCashPrice = asksForPrice ? cashPrice.trim() : "";
   const cashPriceGbp = typedCashPrice ? parsePounds(typedCashPrice) : undefined;
@@ -302,9 +302,13 @@ export function AgentRunTelemetryRail({ registrationNumber }: AgentRunTelemetryR
               <option value="Private">Private</option>
             </select>
           </label>
-          <label className="flex flex-col gap-1 text-[11px]">
-            <span className="text-text-tertiary font-mono">Payment method</span>
+          <div className="flex flex-col gap-1 text-[11px]">
+            <label htmlFor="payment-method" className="text-text-tertiary font-mono">
+              Payment method
+            </label>
             <select
+              id="payment-method"
+              aria-describedby="payment-method-hint"
               value={paymentMethod}
               onChange={(e) => {
                 setPaymentMethod(e.target.value as AgentCraCheckInput["paymentMethod"] | "");
@@ -318,7 +322,10 @@ export function AgentRunTelemetryRail({ registrationNumber }: AgentRunTelemetryR
               <option value="PcpFinance">PCP finance</option>
               <option value="HpFinance">Hire purchase (HP)</option>
             </select>
-          </label>
+            <span id="payment-method-hint" className="text-text-tertiary">
+              If any of it was on PCP or HP, choose that, even if a card paid the deposit.
+            </span>
+          </div>
           {asksForPrice ? (
             <div className="flex flex-col gap-1 text-[11px]">
               <label htmlFor="cash-price" className="text-text-tertiary font-mono">
