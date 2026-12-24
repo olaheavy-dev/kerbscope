@@ -41,6 +41,8 @@ interface VehicleShowroomStageProps {
   selectedDefectId: string | null;
   onSelectDefect: (defectId: string) => void;
   onAskAboutDefect: (prompt: string) => void;
+  /** An answer or another car is loading. A question asked now would cancel it or be lost. */
+  isBusy: boolean;
 }
 
 export function flattenAuditDefects(audit: VehicleAuditResponse): FlattenedDefect[] {
@@ -161,6 +163,7 @@ export function VehicleShowroomStage({
   selectedDefectId,
   onSelectDefect,
   onAskAboutDefect,
+  isBusy,
 }: VehicleShowroomStageProps) {
   const [trayOpen, setTrayOpen] = useState(true);
   const defects = flattenAuditDefects(audit);
@@ -444,7 +447,8 @@ export function VehicleShowroomStage({
                       : `Summarise the DVLA and MOT status for ${vehicle.registrationNumber}`,
                   )
                 }
-                className="border-border-primary bg-bg-tertiary text-text-primary hover:border-border-secondary hover:bg-surface-hover inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full border px-4 text-xs font-semibold transition-colors"
+                disabled={isBusy}
+                className="border-border-primary bg-bg-tertiary text-text-primary hover:border-border-secondary hover:bg-surface-hover inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full border px-4 text-xs font-semibold transition-colors disabled:opacity-60"
               >
                 <SparklesIcon className="text-accent-primary h-3.5 w-3.5 shrink-0" />
                 <span>Ask Kerbside</span>

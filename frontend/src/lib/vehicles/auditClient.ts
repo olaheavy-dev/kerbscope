@@ -191,6 +191,13 @@ async function parseErrorMessage(response: Response, fallback: string): Promise<
   return fallback;
 }
 
+const ASSISTANT_FAILED = "Kerbside could not answer just now. Your car checks are not affected.";
+
+/** A server fault carries a title such as "Bad Gateway", which helps nobody. */
+async function assistantErrorMessage(response: Response): Promise<string> {
+  return response.status >= 500 ? ASSISTANT_FAILED : parseErrorMessage(response, ASSISTANT_FAILED);
+}
+
 export async function fetchVehicleAudit(
   registrationNumber: string,
   signal?: AbortSignal,
@@ -314,10 +321,7 @@ export async function runAssistant(
   });
 
   if (!response.ok) {
-    const message = await parseErrorMessage(
-      response,
-      `Assistant run failed with HTTP ${response.status}.`,
-    );
+    const message = await assistantErrorMessage(response);
     throw new VehicleAuditError(message, response.status);
   }
 
@@ -349,10 +353,7 @@ export async function runAssistantStream(
   }
 
   if (!response.ok) {
-    const message = await parseErrorMessage(
-      response,
-      `Assistant stream failed with HTTP ${response.status}.`,
-    );
+    const message = await assistantErrorMessage(response);
     throw new VehicleAuditError(message, response.status);
   }
 
@@ -415,7 +416,7 @@ export async function runAssistantStream(
   }
 
   if (!finalResult) {
-    throw new VehicleAuditError("Assistant stream ended without a final result.", 502);
+    throw new VehicleAuditError(ASSISTANT_FAILED, 502);
   }
 
   return finalResult;

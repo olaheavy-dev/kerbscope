@@ -68,6 +68,26 @@ const MOCK_AUDIT_PAYLOAD = {
   },
 };
 
+const ANSWER = {
+  runId: "12345678-aaaa-bbbb-cccc-1234567890ab",
+  handoff: {
+    fromAgent: "Kerbside Orchestrator",
+    toAgent: "Kerbside MOT & History Analyst",
+    toAgentId: "mot-history-analyst",
+    intent: "vehicle-mot-and-history",
+    reasonCode: "registration-audit-requested",
+  },
+  status: "Completed",
+  summary: "The latest MOT was a pass with one advisory.",
+  effectiveTools: [],
+  toolReceipts: [],
+  citations: [],
+  requiresHumanApproval: false,
+  approvalNote: null,
+  events: [],
+  draftLetter: null,
+};
+
 test("Idle Home has no horizontal overflow and 44px minimum interactive targets", async ({
   page,
 }) => {
@@ -208,4 +228,80 @@ test("Active 40/60 Split shows side by side at 768px and 3D showroom first at 39
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true,
   );
+});
+
+test("the first question from the home page gets one answer", async ({ page }) => {
+  let runs = 0;
+  await page.route("**/api/v1/vehicles/audit", (route) =>
+    route.fulfill({ json: MOCK_AUDIT_PAYLOAD }),
+  );
+  await page.route("**/api/v1/verifiers/quote-math", (route) => route.fulfill({ status: 503 }));
+  await page.route("**/api/v1/assistant/stream", async (route) => {
+    runs += 1;
+    if (runs === 1) return route.fulfill({ status: 503, json: {} });
+    return route.fulfill({
+      json: ANSWER,
+    });
+  });
+
+  await page.goto("/");
+  await page.waitForLoadState("networkidle");
+  await page.getByLabel("UK vehicle registration").fill("YP17 KRB");
+  await page.getByLabel("Ask Kerbside a question").fill("Is this a good buy?");
+  await page.getByRole("button", { name: "Start vehicle check" }).click();
+
+  const turn = page.getByTestId("page1-assistant-turn");
+  await expect(turn.getByRole("alert")).toBeVisible();
+  expect(runs).toBe(1);
+  const axe = await new AxeBuilder({ page }).withTags(WCAG).analyze();
+  expect(axe.violations.map(({ id }) => id)).toEqual([]);
+
+  await turn.getByRole("button", { name: "Try again" }).click();
+  await expect(turn).toContainText("The latest MOT was a pass with one advisory.");
+  expect(runs).toBe(2);
+});
+
+test("leaving for the case file and coming back never asks twice or locks the page", async ({
+  page,
+}) => {
+  let runs = 0;
+  let answer = () => {};
+  await page.route("**/api/v1/vehicles/audit", (route) =>
+    route.fulfill({ json: MOCK_AUDIT_PAYLOAD }),
+  );
+  await page.route("**/api/v1/verifiers/quote-math", (route) => route.fulfill({ status: 503 }));
+  await page.route("**/api/v1/assistant/stream", async (route) => {
+    runs += 1;
+    if (runs === 1) await new Promise<void>((resolve) => (answer = resolve));
+    await route.fulfill({ json: ANSWER }).catch(() => {});
+  });
+
+  await page.goto("/");
+  await page.waitForLoadState("networkidle");
+  await page.getByLabel("UK vehicle registration").fill("YP17 KRB");
+  await page.getByLabel("Ask Kerbside a question").fill("Is this a good buy?");
+  await page.getByRole("button", { name: "Start vehicle check" }).click();
+  await expect.poll(() => runs).toBe(1);
+
+  const visit = async () => {
+    await page.getByRole("link", { name: "Case file" }).click();
+    await expect(page).toHaveURL(/\/cases\/YP17KRB/);
+    await page.goBack();
+    await expect(page.getByText("Vehicle check summary")).toBeVisible();
+  };
+
+  // Leaving while the answer loads keeps the question and offers it again.
+  await visit();
+  answer();
+  const turn = page.getByTestId("page1-assistant-turn");
+  await expect(turn).toContainText("stopped when you left this page");
+  await turn.getByRole("button", { name: "Try again" }).click();
+  await expect(turn).toContainText(ANSWER.summary);
+  expect(runs).toBe(2);
+
+  // Leaving once it is answered asks nothing more.
+  await visit();
+  await page.waitForTimeout(300);
+  await expect(turn).toHaveCount(1);
+  expect(runs).toBe(2);
 });
