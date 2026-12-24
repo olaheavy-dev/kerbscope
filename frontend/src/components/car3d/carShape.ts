@@ -1,10 +1,9 @@
 import { BufferGeometry, Float32BufferAttribute, Vector3 } from "three";
-import type { VehicleArchetype } from "@/lib/vehicles/vehicleAssets";
-import { CAR_SHAPES, type CarShape, type Knot } from "./shapes";
+import { CAR_SHAPES, type CarShape, type DrawnArchetype, type Knot } from "./shapes";
 
 /**
  * Unbranded cars drawn from formulas, in metres. x points to the nose, y up and z to the
- * driver's side (UK right), so the nearside is negative z. No model file is downloaded.
+ * driver's side (UK right), so the nearside is negative z. These shapes need no model file.
  */
 
 function curve(knots: readonly Knot[], at: number): number {
@@ -228,7 +227,7 @@ function panel(
   );
 }
 
-export function buildCar(archetype: VehicleArchetype): CarPart[] {
+export function buildCar(archetype: DrawnArchetype): CarPart[] {
   const shape = CAR_SHAPES[archetype];
   const { archRadius, doors, frontAxle, halfLength, rearAxle } = shape;
   const bodyPoint = bodySkin(shape);

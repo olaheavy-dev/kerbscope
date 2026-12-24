@@ -271,6 +271,13 @@ test("the 3D car opens on request, follows the MOT items and falls back to the p
   await expect3d(page.locator("canvas")).toBeVisible();
   await expect3d(picture).toHaveCount(0);
   await expect3d(page.getByText("in the colour DVLA records")).toBeVisible();
+  // The licence of the hatchback file asks for this credit.
+  const author = page.getByRole("link", { name: "vinish.dev" });
+  await expect(author).toHaveAttribute("href", /^https:\/\/vinish\.dev\//);
+  await expect(page.getByRole("link", { name: "CC BY 4.0" })).toHaveAttribute(
+    "href",
+    "https://creativecommons.org/licenses/by/4.0/",
+  );
 
   const pin = page.getByRole("button", { name: /MOT item 1: Nearside front brake disc/ });
   await expect3d(pin).toBeVisible();
@@ -295,6 +302,7 @@ test("the 3D car opens on request, follows the MOT items and falls back to the p
   await page.getByRole("button", { name: "View in 3D" }).click();
   await page.getByRole("button", { name: "Van", exact: true }).click();
   await expect3d(page.getByText("A general van in")).toBeVisible();
+  await expect(author).toHaveCount(0);
   await expect3d(page.getByText("You chose this body shape")).toBeVisible();
   await expect3d(pin).toBeVisible();
   expect(failures).toEqual([]);
@@ -310,6 +318,27 @@ test("a device that cannot draw 3D keeps the picture and says why", async ({ pag
   await expect(page.getByText("The 3D view could not open")).toBeVisible();
   await expect(page.getByTestId("stage-visual-hero-cutout")).toBeVisible();
   await expect(page.getByRole("button", { name: /Inspect MOT defect 1/ })).toBeVisible();
+});
+
+test("a 3D car that does not download shows the picture, and can be tried again", async ({
+  page,
+}) => {
+  test.slow();
+  await page.route("**/api/v1/vehicles/audit", (route) => route.fulfill({ json: MOCK_CLEAN_CASE }));
+  await page.route("**/*.glb", (route) => route.abort());
+  await page.goto("/cases/YP17KRB");
+  await page.getByRole("button", { name: "View in 3D" }).click();
+  await expect3d(page.getByTestId("stage-visual-hero-cutout")).toBeVisible();
+  await expect3d(page.getByText("The 3D car could not load")).toBeVisible();
+
+  // The other shapes need no file, so they still open.
+  await page.getByRole("button", { name: "Van", exact: true }).click();
+  await expect3d(page.locator("canvas")).toBeVisible();
+  await page.getByRole("button", { name: "Hatchback", exact: true }).click();
+  await page.unroute("**/*.glb");
+  await page.getByRole("button", { name: "Try 3D again" }).click();
+  await expect3d(page.getByRole("button", { name: /^MOT item 1:/ })).toBeVisible();
+  await expect3d(page.getByText("Loading the 3D car")).toHaveCount(0);
 });
 
 test("tapping a 3D pin shows that item, and an offside item is on the offside", async ({
