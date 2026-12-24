@@ -37,7 +37,7 @@ const SAMPLE_AUDIT: VehicleAuditResponse = {
     },
     {
       testNumber: "1002",
-      completedDate: "2025-03-14",
+      completedDate: "2098-03-14",
       result: "PASSED",
       odometerMiles: 51250,
       defects: [
@@ -57,7 +57,7 @@ const SAMPLE_AUDIT: VehicleAuditResponse = {
         { text: "Item 6 defect", severity: "ADVISORY", zone: "general" },
         { text: "Item 7 dangerous defect", severity: "DANGEROUS", zone: "brakes" },
       ],
-      expiryDate: "2026-03-13",
+      expiryDate: "2099-03-13",
       odometerUnit: "mi",
       odometerAvailable: true,
       completedAtUtc: "2025-03-14T11:30:00Z",
@@ -492,8 +492,8 @@ describe("Home (Page 1 v5.1 Idle & Active 40/60 Split Workspace)", () => {
     await startCheck(SAMPLE_AUDIT);
 
     expect(screen.getByTestId("verdict-icon")).toHaveAttribute("data-tone", "warning");
-    expect(screen.getByRole("list", { name: "Things to look at" })).toHaveTextContent(
-      "The latest MOT (2025-03-14) recorded 7 items: Nearside front brake disc worn, pitted or scored; Offside rear suspension arm bush worn; Item 3 defect; and 4 more",
+    expect(screen.getByRole("list", { name: "Why" })).toHaveTextContent(
+      "The latest MOT (14 March 2098) recorded 7 items: Nearside front brake disc worn, pitted or scored; Offside rear suspension arm bush worn; Item 3 defect; and 4 more",
     );
     const pin = screen.getByRole("button", { name: /Inspect MOT defect 1, advisory/ });
     expect(pin).toHaveAttribute("aria-pressed", "true");
@@ -516,14 +516,19 @@ describe("Home (Page 1 v5.1 Idle & Active 40/60 Split Workspace)", () => {
     expect(copied).not.toContain("on-compliant");
   });
 
-  it("shows a confirmed non-compliant car as a warning", async () => {
+  it("says a non-compliant car is worth a look, for its running costs", async () => {
+    const [older, latest] = SAMPLE_AUDIT.motHistory;
     await startCheck({
       ...SAMPLE_AUDIT,
+      motHistory: [older!, { ...latest!, defects: [] }],
       verification: { ...UNKNOWN_ULEZ, ulezStatus: "NotCompliant" },
     });
 
-    expect(screen.getByTestId("verdict-icon")).toHaveAttribute("data-tone", "warning");
+    expect(screen.getByTestId("verdict-icon")).toHaveAttribute("data-tone", "attention");
+    expect(screen.getByText("Worth a look, but check the running costs")).toBeInTheDocument();
+    expect(screen.getByText(/We did not check for money owed on the car/)).toBeInTheDocument();
     expect(screen.getByText("Not ULEZ compliant").parentElement!.className).toMatch(/danger/);
+    expect(await copiedSummary()).toContain("Worth a look, but check the running costs");
   });
 
   it("keeps current expired MOT status visible even when historical defects exist", async () => {
@@ -544,7 +549,7 @@ describe("Home (Page 1 v5.1 Idle & Active 40/60 Split Workspace)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Start vehicle check" }));
 
     await waitFor(() => {
-      expect(screen.getByText(/Not valid · 2024-03-14/)).toBeInTheDocument();
+      expect(screen.getByText(/Not valid · 14 March 2024/)).toBeInTheDocument();
     });
   });
 
