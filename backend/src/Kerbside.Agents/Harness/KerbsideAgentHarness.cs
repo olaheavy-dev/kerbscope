@@ -406,7 +406,7 @@ public sealed partial class KerbsideAgentHarness(
                 {
                     var motResult = await dataTools.DvsaMotHistoryAsync(request.RegistrationNumber, ct);
                     var motSummary = motResult.Found && motResult.Profile is not null
-                        ? BuildMotHistorySummary(motResult.Profile, motResult.Source)
+                        ? string.Join(" ", AnswerFacts.FromMot(motResult.Profile, motResult.Source).Select(f => f.Text))
                         : motResult.Error ?? "MOT history unavailable for this registration.";
 
                     receipts.Add(new AgentToolReceipt("dvsa_mot_history", motResult.Found, motSummary, DateTimeOffset.UtcNow));
@@ -729,47 +729,6 @@ public sealed partial class KerbsideAgentHarness(
                 string.Join(@"[^\p{L}\p{N}]*", plate.Select(c => Regex.Escape(c.ToString()))),
                 "[registration]",
                 RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
-    }
-
-    private static string BuildMotHistorySummary(DvsaMotProfile profile, string source)
-    {
-        var sb = new StringBuilder();
-        var modelLabel = !string.IsNullOrWhiteSpace(profile.Model) ? profile.Model : "Unknown model";
-        sb.Append($"DVSA ({source}): {profile.Make} {modelLabel}, {profile.Tests.Count} MOT test(s).");
-
-        if (profile.Tests.Count > 0)
-        {
-            var ordered = profile.Tests.OrderBy(t => t.CompletedAtUtc).ToArray();
-            var latest = ordered[^1];
-            var latestExpiry = latest.ExpiryDate is { } exp ? $", expires {exp:yyyy-MM-dd}" : string.Empty;
-            var latestOdo = latest.OdometerAvailable ? $", {latest.OdometerMiles:N0} mi" : string.Empty;
-            sb.Append($" Latest test: {latest.CompletedDate} {latest.Result}{latestOdo}{latestExpiry}.");
-
-            var odometerReadings = ordered.Where(t => t.OdometerAvailable).ToArray();
-            if (odometerReadings.Length >= 2)
-            {
-                var first = odometerReadings[0];
-                var last = odometerReadings[^1];
-                sb.Append($" Mileage progression: {first.OdometerMiles:N0} mi ({first.CompletedDate}) to {last.OdometerMiles:N0} mi ({last.CompletedDate}).");
-            }
-
-            var recentDefects = ordered
-                .Reverse()
-                .SelectMany(t => t.Defects.Select(d => $"[{t.CompletedDate} {d.Severity}] {d.Text}"))
-                .Take(6)
-                .ToArray();
-
-            if (recentDefects.Length > 0)
-            {
-                sb.Append($" Recorded MOT items: {string.Join("; ", recentDefects)}.");
-            }
-            else
-            {
-                sb.Append(" No MOT defects or advisories recorded.");
-            }
-        }
-
-        return sb.ToString();
     }
 
     /// <summary>
