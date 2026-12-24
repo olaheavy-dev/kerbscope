@@ -1,6 +1,4 @@
-using System.Net;
 using System.Net.Http.Headers;
-using System.Net.Http.Json;
 using Kerbside.Core.Interfaces;
 using Kerbside.Core.Models;
 using Kerbside.Core.Verifiers;
@@ -60,15 +58,16 @@ public sealed class DvsaOAuthTokenProvider : IDisposable
                 ["scope"] = _options.ScopeUrl!
             });
 
-            using var response = await _httpClient.PostAsync(_options.TokenUrl, form, ct);
-            response.EnsureSuccessStatusCode();
+            // Signing in fails because of our credentials or an outage, never because of the plate.
+            var tokenDto = await GovUkRequest.ReadAsync<DvsaOAuthTokenResponseDto>(
+                "DVSA",
+                limit => _httpClient.PostAsync(_options.TokenUrl, form, limit),
+                ct,
+                badRequestMeansBadPlate: false);
 
-            var tokenDto = await response.Content.ReadFromJsonAsync<DvsaOAuthTokenResponseDto>(cancellationToken: ct)
-                ?? throw new InvalidOperationException("DVSA OAuth token endpoint returned an empty payload.");
-
-            if (string.IsNullOrWhiteSpace(tokenDto.AccessToken))
+            if (string.IsNullOrWhiteSpace(tokenDto?.AccessToken))
             {
-                throw new InvalidOperationException("DVSA OAuth token endpoint returned a blank access_token.");
+                throw new ProviderException("DVSA", ProviderFailure.Unavailable);
             }
 
             var lifetimeSeconds = Math.Max(60, tokenDto.ExpiresInSeconds);
@@ -125,14 +124,7 @@ public sealed class LiveDvsaMotClient : IDvsaMotClient
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         request.Headers.Add("x-api-key", _options.ApiKey);
 
-        using var response = await _httpClient.SendAsync(request, ct);
-        if (response.StatusCode == HttpStatusCode.NotFound)
-        {
-            return null;
-        }
-
-        response.EnsureSuccessStatusCode();
-        var dto = await response.Content.ReadFromJsonAsync<DvsaMotVehicleDto>(cancellationToken: ct);
+        var dto = await GovUkRequest.ReadAsync<DvsaMotVehicleDto>("DVSA", limit => _httpClient.SendAsync(request, limit), ct);
         return dto?.ToDomain();
     }
 }

@@ -2,7 +2,8 @@
 import { createServer, type IncomingMessage, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 
-import { forward } from "./proxy";
+import { readFileSync } from "node:fs";
+import { forward, TIMEOUT_MS } from "./proxy";
 
 type Seen = { method: string; url: string; headers: IncomingMessage["headers"]; body: string };
 
@@ -168,5 +169,15 @@ describe("the API proxy", () => {
       timeoutMs: 50,
     });
     expect(response.status).toBe(504);
+  });
+
+  it("waits longer than the longest assistant run the backend allows", () => {
+    const options = readFileSync(
+      "../backend/src/Kerbside.Agents/Harness/AgentHarnessOptions.cs",
+      "utf8",
+    );
+    const seconds = Number(/MaximumRunDurationSeconds \{ get; set; \} = (\d+)/.exec(options)?.[1]);
+    expect(seconds).toBeGreaterThan(0);
+    expect(TIMEOUT_MS).toBeGreaterThan(seconds * 1000);
   });
 });

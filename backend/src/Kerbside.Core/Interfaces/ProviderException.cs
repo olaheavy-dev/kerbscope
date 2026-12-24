@@ -1,0 +1,34 @@
+namespace Kerbside.Core.Interfaces;
+
+public enum ProviderFailure
+{
+    /// <summary>The provider refused the registration number, for example because it is mistyped.</summary>
+    InvalidRegistration,
+
+    /// <summary>Too many requests were sent.</summary>
+    RateLimited,
+
+    /// <summary>The provider did not answer, answered with an error, or sent something unreadable.</summary>
+    Unavailable
+}
+
+/// <summary>
+/// DVLA or DVSA could not answer. The message is safe to show to people and never holds the
+/// registration number, because DVSA puts it in the address of the request.
+/// </summary>
+public sealed class ProviderException(string provider, ProviderFailure failure, TimeSpan? retryAfter = null)
+    : Exception(Describe(provider, failure))
+{
+    public string Provider { get; } = provider;
+
+    public ProviderFailure Failure { get; } = failure;
+
+    public TimeSpan? RetryAfter { get; } = retryAfter;
+
+    private static string Describe(string provider, ProviderFailure failure) => failure switch
+    {
+        ProviderFailure.InvalidRegistration => $"{provider} did not accept that registration number. Check it and try again.",
+        ProviderFailure.RateLimited => $"{provider} is getting too many requests. Wait a minute, then try again.",
+        _ => $"{provider} is not answering at the moment. Try again in a few minutes."
+    };
+}

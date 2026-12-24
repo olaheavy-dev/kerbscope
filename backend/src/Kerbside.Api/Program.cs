@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Claims;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -195,13 +196,39 @@ app.MapPost("/v1/vehicles/audit", async (
         });
     }
 
-    var vehicle = await dvla.LookupVehicleAsync(req.RegistrationNumber, ct);
+    DvlaVehicleRecord? vehicle;
+    try
+    {
+        vehicle = await dvla.LookupVehicleAsync(req.RegistrationNumber, ct);
+    }
+    catch (ProviderException error) when (error.Failure == ProviderFailure.InvalidRegistration)
+    {
+        return Results.BadRequest(new { error = error.Message });
+    }
+    catch (ProviderException error)
+    {
+        var wait = error.RetryAfter ?? TimeSpan.FromMinutes(1);
+        httpContext.Response.Headers.RetryAfter = Math.Ceiling(wait.TotalSeconds).ToString(CultureInfo.InvariantCulture);
+        return Results.Json(new { error = error.Message }, statusCode: StatusCodes.Status503ServiceUnavailable);
+    }
+
     if (vehicle is null)
     {
         return Results.NotFound(new { error = "Vehicle registration not found in current provider." });
     }
 
-    var motProfile = await dvsa.GetVehicleMotProfileAsync(req.RegistrationNumber, ct);
+    // The car still shows without DVSA, and the page says that its MOT history was not checked.
+    DvsaMotProfile? motProfile = null;
+    var motUnavailable = false;
+    try
+    {
+        motProfile = await dvsa.GetVehicleMotProfileAsync(req.RegistrationNumber, ct);
+    }
+    catch (ProviderException)
+    {
+        motUnavailable = true;
+    }
+
     if (string.Equals(vehicle.Model, "Unknown", StringComparison.OrdinalIgnoreCase) &&
         !string.IsNullOrWhiteSpace(motProfile?.Model))
     {
@@ -221,11 +248,13 @@ app.MapPost("/v1/vehicles/audit", async (
     var verification = JevVerifiers.VerifyMileageAndUlez(motHistory, vehicle.FuelType, vehicle.EuroStatus);
     var anyLive = dvlaOpts.IsConfigured || dvsaOpts.IsConfigured;
     var vehicleSource = dvlaOpts.IsConfigured ? (dvlaOpts.IsUat ? "live-uat" : "live-production") : (anyLive ? "unconfigured" : "mock");
-    var motSource = dvsaOpts.IsConfigured ? "live" : (anyLive ? "unconfigured" : "mock");
+    var motSource = motUnavailable ? "unavailable" : dvsaOpts.IsConfigured ? "live" : (anyLive ? "unconfigured" : "mock");
     var provenance = new { vehicleSource, motSource };
 
     var ownerId = ResolveAuthenticatedOwnerId(httpContext, env);
-    if (ownerId is not null)
+    // An outage must not replace a full check that was saved earlier.
+    if (ownerId is not null &&
+        (!motUnavailable || await caseStore.GetCaseAsync(ownerId, vehicle.RegistrationNumber, ct) is null))
     {
         await caseStore.UpsertAuditSnapshotAsync(
             ownerId,

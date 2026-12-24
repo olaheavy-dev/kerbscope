@@ -1,4 +1,3 @@
-using System.Net;
 using System.Net.Http.Json;
 using Kerbside.Core.Interfaces;
 using Kerbside.Core.Models;
@@ -40,14 +39,7 @@ public sealed class LiveDvlaVesClient : IDvlaVesClient
         };
         request.Headers.Add("x-api-key", _options.EffectiveApiKey);
 
-        using var response = await _httpClient.SendAsync(request, ct);
-        if (response.StatusCode == HttpStatusCode.NotFound)
-        {
-            return null;
-        }
-
-        response.EnsureSuccessStatusCode();
-        var dto = await response.Content.ReadFromJsonAsync<DvlaVesResponseDto>(cancellationToken: ct);
+        var dto = await GovUkRequest.ReadAsync<DvlaVesResponseDto>("DVLA", token => _httpClient.SendAsync(request, token), ct);
         return dto?.ToDomain();
     }
 }
