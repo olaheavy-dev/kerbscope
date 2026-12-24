@@ -455,7 +455,7 @@ export function CaseFileShowroomStage({
       </div>
 
       {/* Studio-Lit Full-Width Stage Canvas (zero modal overlap on the car) */}
-      <div className="relative flex min-h-[260px] items-center justify-center px-6 py-8 sm:min-h-[320px]">
+      <div className="relative flex min-h-[260px] flex-col items-center justify-center gap-3 px-6 py-8 sm:min-h-[320px]">
         <div
           aria-hidden="true"
           className={`pointer-events-none absolute bottom-6 h-14 w-3/4 max-w-[540px] rounded-full blur-2xl ${
@@ -498,6 +498,13 @@ export function CaseFileShowroomStage({
             );
           })}
         </div>
+
+        <p
+          data-testid="vehicle-illustration-caption"
+          className="text-text-secondary relative z-10 text-center text-xs"
+        >
+          Illustration — representative image, not this specific car.
+        </p>
       </div>
 
       {/* Docked 3-Column Inspection Tray Directly Below the Car (Zero Overlap) */}

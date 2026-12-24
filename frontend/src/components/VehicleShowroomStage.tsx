@@ -229,7 +229,7 @@ export function VehicleShowroomStage({
       </div>
 
       {/* Studio-Lit Unobstructed 3D Car Cutout Canvas (zero modal overlap on the car) */}
-      <div className="relative flex min-h-[220px] flex-1 items-center justify-center px-6 py-6">
+      <div className="relative flex min-h-[220px] flex-1 flex-col items-center justify-center gap-2 px-6 py-6">
         <div
           aria-hidden="true"
           className="bg-accent-primary/10 pointer-events-none absolute bottom-6 h-12 w-3/4 max-w-[460px] rounded-full blur-2xl"
@@ -274,6 +274,13 @@ export function VehicleShowroomStage({
             );
           })}
         </div>
+
+        <p
+          data-testid="vehicle-illustration-caption"
+          className="text-text-secondary relative z-10 text-center text-xs"
+        >
+          Illustration — representative image, not this specific car.
+        </p>
       </div>
 
       {/* Docked Spec & Inspection Deck Directly Below the 3D Car */}
