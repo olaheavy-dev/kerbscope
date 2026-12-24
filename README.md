@@ -17,7 +17,7 @@ Kerbside brings these together into one **persistent Vehicle Case File** per car
 ## Architecture & Stack
 
 Built alongside **Production Agentic AI with .NET 10 & React**:
-* **Frontend:** React 19, AG-UI streaming telemetry, interactive Three.js (`@react-three/fiber` + `@react-three/drei`) 3D car X-ray across 6 stylised body archetypes with live DVLA colour tinting.
+* **Frontend:** React 19, AG-UI streaming telemetry, car pictures for 6 body shapes and 8 specific models. An interactive 3D car in its DVLA colour is [planned](docs/planning/product-direction.md), not built.
 * **Backend:** ASP.NET Core (.NET 10), EF Core, PostgreSQL + `pgvector`, Docker Compose.
 * **Agentic Layer:** Multi-agent orchestration (MOT Analyst, Quote Auditor, UK Consumer Rights Specialist, Advocate Drafter), Model Context Protocol (MCP) servers for live DVLA VES + DVSA MOT History, **Judge, Execute, Verify (JEV)** deterministic checks, durable case memory, and **Human-in-the-Loop (HITL)** approval gates.
 
