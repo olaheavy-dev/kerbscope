@@ -25,7 +25,7 @@ flowchart LR
 | PCP or finance deal check | The calculation is written, but no page uses it (#27) |
 | Saved cars | Stored by the API, with no sign in or list to come back to (#62, #63) |
 | Notes for negotiating with the seller | Not built |
-| 3D car | Not built: the cars are flat pictures (see "The car in 3D") |
+| 3D car | A general hatchback opens from "View in 3D" on the car page. Every other shape is a flat picture (see "The car in 3D") |
 
 Kerbside is not deployed, so nobody outside the project can use it yet.
 
@@ -65,7 +65,9 @@ A public demo with sample cars matters as much as any single feature. It can run
 
 ### What we have
 
-The cars are flat WebP pictures, not 3D models. The colour in the picture does not change to match the DVLA record.
+The car page shows a flat WebP picture first. The colour in the picture does not change to match the DVLA record.
+
+For a hatchback, "View in 3D" opens a 3D car in the DVLA colour. It turns, and each MOT item is a button on the right part. The shape is drawn by our own code (`frontend/src/components/car3d/`), so there is no brand, model file or licence. It looks simpler than the pictures, which is why the picture stays first.
 
 - **Six defaults, one for each body shape:** hatchback, saloon, SUV, estate, coupe and van.
 - **Eight specific models:** Audi A3, Ford Focus, Honda CR-V, MINI Countryman, Peugeot 3008, Toyota C-HR, Toyota Yaris and Vauxhall Corsa (PR #46).
@@ -93,8 +95,8 @@ Two gaps follow. The Fiesta is the best seller and our main sample car (YP17 KRB
 
 ### The plan
 
-1. **One real 3D hatchback.** It turns, takes the DVLA colour and has MOT points people can tap. The current picture stays as the fallback for slow devices and for people who prefer reduced motion. The owner looks at it before any more are made.
-2. **The other five shapes,** if the first one looks good.
+1. **One 3D hatchback: built.** The owner tried the prototype and chose the picture first, with a "View in 3D" button. A device that cannot draw 3D keeps the picture.
+2. **The other five shapes,** in the same style.
 3. **More specific cars.** Add the seven missing best sellers, starting with the Fiesta, and label every car picture as an illustration.
 
 This replaces the "all six shapes from day one" plan in #3, which needs its criteria updated.
