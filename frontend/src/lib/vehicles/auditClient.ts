@@ -37,6 +37,8 @@ export interface MotTestRecord {
 }
 
 export interface MileageAndUlezReport {
+  /** Absent on saved reports made before the third state existed. */
+  ulezStatus?: "Compliant" | "NotCompliant" | "Unknown";
   ulezCompliant: boolean;
   ulezReason: string;
   clockingDetected: boolean;
@@ -52,6 +54,8 @@ export interface AuditProvenance {
 export interface VehicleAuditResponse {
   vehicle: DvlaVehicleRecord;
   motHistory: MotTestRecord[];
+  /** False when no history was read, so an empty list does not mean there are no tests. */
+  motHistoryRead?: boolean;
   verification: MileageAndUlezReport;
   provenance: AuditProvenance;
 }

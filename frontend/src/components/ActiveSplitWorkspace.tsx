@@ -25,6 +25,13 @@ import {
   type QuoteMathReport,
   type VehicleAuditResponse,
 } from "@/lib/vehicles/auditClient";
+import {
+  MILEAGE_LABELS,
+  ULEZ_SUMMARY_TEXT,
+  resolveMileageStatus,
+  resolveUlezStatus,
+  wasMotHistoryRead,
+} from "@/lib/vehicles/checks";
 
 interface ActiveSplitWorkspaceProps {
   audit: VehicleAuditResponse;
@@ -132,19 +139,17 @@ export function ActiveSplitWorkspace({
   const answerAbortRef = useRef<AbortController | null>(null);
 
   const { vehicle, motHistory, verification, provenance } = audit;
-  const usableOdometerCount = motHistory.filter((test) => test.odometerAvailable).length;
-  const mileageStatus: "flagged" | "verified" | "insufficient" = verification.clockingDetected
-    ? "flagged"
-    : usableOdometerCount >= 2
-      ? "verified"
-      : "insufficient";
-
-  const mileageLabel =
-    mileageStatus === "flagged"
-      ? "Clocking flagged"
-      : mileageStatus === "verified"
-        ? "Mileage verified"
-        : "Insufficient mileage history";
+  const mileageStatus = resolveMileageStatus(audit);
+  const mileageLabel = MILEAGE_LABELS[mileageStatus];
+  const motHistoryRead = wasMotHistoryRead(audit);
+  const ulezStatus = resolveUlezStatus(verification);
+  // The green shield means both checks ran and passed. Anything not checked stays neutral.
+  const verdictTone =
+    mileageStatus === "flagged" || ulezStatus === "non_compliant"
+      ? "warning"
+      : mileageStatus === "no_drop" && ulezStatus === "compliant"
+        ? "clear"
+        : "neutral";
 
   const vehicleTitle = [
     vehicle.yearOfManufacture ? String(vehicle.yearOfManufacture) : null,
@@ -274,9 +279,9 @@ export function ActiveSplitWorkspace({
       `Sources: DVLA=${provenance.vehicleSource}, DVSA=${provenance.motSource}`,
       `Tax: ${vehicle.taxStatus} | MOT: ${vehicle.motStatus}`,
       `Fuel: ${vehicle.fuelType} | Euro: ${vehicle.euroStatus}`,
-      `ULEZ: ${verification.ulezCompliant ? "Compliant" : "Not verified/non-compliant"} (${verification.ulezReason})`,
-      `Odometer check: ${mileageStatus === "flagged" ? `Clocking flagged (${verification.clockingFlags.join("; ")})` : mileageStatus === "verified" ? "Mileage progression verified across MOT history" : "Insufficient mileage history (fewer than 2 recorded MOT odometer readings)"}`,
-      `Recorded MOT tests: ${motHistory.length}`,
+      `ULEZ: ${ULEZ_SUMMARY_TEXT[ulezStatus]} (${verification.ulezReason})`,
+      `Odometer check: ${mileageLabel}${mileageStatus === "flagged" ? ` (${verification.clockingFlags.join("; ")})` : ""}`,
+      `Recorded MOT tests: ${motHistoryRead ? motHistory.length : "Not checked"}`,
     ];
 
     try {
@@ -400,7 +405,8 @@ export function ActiveSplitWorkspace({
                 <li className="flex items-center justify-between gap-2">
                   <span>DVSA MOT History v6</span>
                   <span className="text-text-primary font-mono">
-                    {provenance.motSource} ({motHistory.length} tests)
+                    {provenance.motSource} (
+                    {motHistoryRead ? `${motHistory.length} tests` : "not checked"})
                   </span>
                 </li>
                 <li className="flex items-center justify-between gap-2">
@@ -414,13 +420,17 @@ export function ActiveSplitWorkspace({
             <div className="border-border-primary bg-bg-secondary flex flex-col gap-3 rounded-lg border p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  {verification.ulezCompliant && !verification.clockingDetected ? (
-                    <ShieldCheckIcon className="text-accent-primary h-5 w-5 shrink-0" />
-                  ) : (
-                    <ShieldAlertIcon className="text-status-danger h-5 w-5 shrink-0" />
-                  )}
+                  <span data-testid="verdict-icon" data-tone={verdictTone} className="inline-flex">
+                    {verdictTone === "clear" ? (
+                      <ShieldCheckIcon className="text-accent-primary h-5 w-5 shrink-0" />
+                    ) : (
+                      <ShieldAlertIcon
+                        className={`h-5 w-5 shrink-0 ${verdictTone === "warning" ? "text-status-danger" : "text-text-secondary"}`}
+                      />
+                    )}
+                  </span>
                   <h2 className="text-text-primary text-sm font-bold tracking-tight">
-                    Verified vehicle verdict
+                    Vehicle check summary
                   </h2>
                 </div>
 
@@ -428,7 +438,7 @@ export function ActiveSplitWorkspace({
                   className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-mono text-xs font-semibold ${
                     mileageStatus === "flagged"
                       ? "border-status-danger/40 bg-bg-tertiary text-status-danger"
-                      : mileageStatus === "verified"
+                      : mileageStatus === "no_drop"
                         ? "border-accent-primary/40 bg-accent-soft text-accent-primary"
                         : "border-border-primary bg-bg-tertiary text-text-secondary"
                   }`}
@@ -472,7 +482,7 @@ export function ActiveSplitWorkspace({
                     Recorded MOT tests
                   </div>
                   <div className="text-text-primary mt-0.5 font-mono font-semibold tabular-nums">
-                    {motHistory.length}
+                    {motHistoryRead ? motHistory.length : "Not checked"}
                   </div>
                 </div>
               </div>
@@ -631,9 +641,7 @@ export function ActiveSplitWorkspace({
                 ) : (
                   <CopyIcon className="h-4 w-4 shrink-0" />
                 )}
-                <span>
-                  {copiedSummary ? "Copied verified summary" : "Copy verified audit summary"}
-                </span>
+                <span>{copiedSummary ? "Copied summary" : "Copy audit summary"}</span>
               </button>
             </div>
 

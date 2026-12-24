@@ -14,6 +14,11 @@ import {
 } from "@/components/Icons";
 import { flattenAuditDefects, type FlattenedDefect } from "@/components/VehicleShowroomStage";
 import type { VehicleAuditResponse } from "@/lib/vehicles/auditClient";
+import {
+  MOT_NOT_CHECKED_SENTENCE,
+  resolveUlezStatus,
+  wasMotHistoryRead,
+} from "@/lib/vehicles/checks";
 import { computeDefectPinCoordinates, formatDefectZoneLabel } from "@/lib/vehicles/defectZones";
 import {
   resolveVehicleVisual,
@@ -33,31 +38,6 @@ export const CAMERA_ANGLES = [
 ] as const;
 
 export type CameraAngleId = (typeof CAMERA_ANGLES)[number]["id"];
-
-export type UlezDisplayStatus = "compliant" | "non_compliant" | "unverified";
-
-export function resolveUlezDisplayStatus(
-  euroStatus: string,
-  ulezCompliant: boolean,
-  ulezReason: string,
-): UlezDisplayStatus {
-  if (ulezCompliant) {
-    return "compliant";
-  }
-  const normalizedEuro = euroStatus.trim().toLowerCase();
-  const normalizedReason = ulezReason.trim().toLowerCase();
-  if (
-    !normalizedEuro ||
-    normalizedEuro === "unknown" ||
-    normalizedReason.includes("unknown") ||
-    normalizedReason.includes("unverified") ||
-    normalizedReason.includes("check via tfl") ||
-    normalizedReason.includes("not recorded")
-  ) {
-    return "unverified";
-  }
-  return "non_compliant";
-}
 
 function severityBadgeClass(severity: string): string {
   const upper = severity.toUpperCase();
@@ -378,11 +358,8 @@ export function CaseFileShowroomStage({
   const pinCoordinates = computeDefectPinCoordinates(visibleDefects.map((d) => d.zone));
   const selectedDefect = defects.find((d) => d.id === selectedDefectId) ?? defects[0] ?? null;
   const activeCamera = CAMERA_ANGLES.find((angle) => angle.id === cameraAngle) ?? CAMERA_ANGLES[0];
-  const ulezStatus = resolveUlezDisplayStatus(
-    vehicle.euroStatus,
-    verification.ulezCompliant,
-    verification.ulezReason,
-  );
+  const ulezStatus = resolveUlezStatus(verification);
+  const motHistoryRead = wasMotHistoryRead(audit);
 
   const vehicleTitle = [
     vehicle.yearOfManufacture ? String(vehicle.yearOfManufacture) : null,
@@ -533,6 +510,11 @@ export function CaseFileShowroomStage({
               DVSA MOT History is unconfigured. DVLA MOT status:{" "}
               <strong className="text-text-primary">{vehicle.motStatus}</strong>.
             </p>
+          ) : !motHistoryRead ? (
+            <p className="text-text-secondary text-xs leading-relaxed">
+              {MOT_NOT_CHECKED_SENTENCE} DVLA MOT status:{" "}
+              <strong className="text-text-primary">{vehicle.motStatus}</strong>.
+            </p>
           ) : (
             <p className="text-text-secondary text-xs leading-relaxed">
               No MOT defects recorded in DVSA MOT History. DVLA MOT status:{" "}
@@ -605,8 +587,8 @@ export function CaseFileShowroomStage({
               className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-semibold ${
                 ulezStatus === "compliant"
                   ? "border-accent-primary/40 bg-accent-soft text-accent-primary"
-                  : ulezStatus === "unverified"
-                    ? "border-status-warning/40 bg-bg-secondary text-status-warning"
+                  : ulezStatus === "unknown"
+                    ? "border-border-primary bg-bg-tertiary text-text-secondary"
                     : "border-status-danger/40 bg-bg-secondary text-status-danger"
               }`}
             >
@@ -618,7 +600,7 @@ export function CaseFileShowroomStage({
               <span>
                 {ulezStatus === "compliant"
                   ? "ULEZ OK"
-                  : ulezStatus === "unverified"
+                  : ulezStatus === "unknown"
                     ? "Check ULEZ"
                     : "Non-ULEZ"}
               </span>
@@ -628,8 +610,10 @@ export function CaseFileShowroomStage({
           <p className="text-text-secondary text-xs leading-relaxed">{verification.ulezReason}</p>
 
           <div className="text-text-tertiary font-mono text-[11px]">
-            {defects.length} recorded MOT {defects.length === 1 ? "item" : "items"} · DVLA:{" "}
-            {provenance.vehicleSource} · DVSA: {provenance.motSource}
+            {motHistoryRead
+              ? `${defects.length} recorded MOT ${defects.length === 1 ? "item" : "items"}`
+              : "MOT items not checked"}{" "}
+            · DVLA: {provenance.vehicleSource} · DVSA: {provenance.motSource}
           </div>
         </div>
       </div>
