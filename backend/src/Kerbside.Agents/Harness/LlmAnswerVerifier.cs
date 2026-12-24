@@ -621,10 +621,28 @@ public static partial class LlmAnswerVerifier
                 }
             }
 
+            if (cra.Tier == CraTier.ShortTermRightToReject)
+            {
+                var m = ShortTermRejectClaimRegex().Match(clause);
+                if (m.Success && IsNegatedOrExpired(clause, m))
+                {
+                    return false;
+                }
+            }
+
             if (cra.Tier is CraTier.SixMonthRepairOrReplace or CraTier.BeyondSixMonths)
             {
                 var m = ShortTermRejectClaimRegex().Match(clause);
                 if (m.Success && !IsNegatedOrExpired(clause, m))
+                {
+                    return false;
+                }
+            }
+
+            if (cra.Tier == CraTier.SixMonthRepairOrReplace)
+            {
+                var m = SixMonthPresumptionClaimRegex().Match(clause);
+                if (m.Success && IsNegatedOrExpired(clause, m))
                 {
                     return false;
                 }
@@ -639,10 +657,10 @@ public static partial class LlmAnswerVerifier
                 }
             }
 
-            if (!cra.FinanceCompanyJointLiability)
             {
                 var m = JointLiabilityClaimRegex().Match(clause);
-                if (m.Success && !IsNegatedOrExpired(clause, m))
+                if (m.Success && ((!cra.FinanceCompanyJointLiability && !IsNegatedOrExpired(clause, m)) ||
+                                  (cra.FinanceCompanyJointLiability && IsNegatedOrExpired(clause, m))))
                 {
                     return false;
                 }
