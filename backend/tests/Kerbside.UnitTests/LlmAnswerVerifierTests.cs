@@ -861,5 +861,26 @@ public sealed class LlmAnswerVerifierTests
 
         Assert.True(accurateLean.Passed);
         Assert.Equal("verified-against-evidence", accurateLean.ReasonCode);
+
+        var wrongBank = LlmAnswerVerifier.Verify(
+            "P0171 means the mixture is too lean on bank 2.",
+            p0171Evidence,
+            obdEntry: p0171);
+
+        Assert.False(wrongBank.Passed);
+        Assert.Equal("contradictory-obd-conclusion", wrongBank.ReasonCode);
+
+        var p0455 = ObdCodeCatalog.Lookup("P0455");
+        Assert.NotNull(p0455);
+
+        const string p0455Evidence = "P0455 (Evaporative Emissions): Evaporative Emission System Leak Detected (Gross Leak / No Flow). Source: SAE J2012 / ISO 15031-6 generic OBD-II DTC.";
+
+        var accurateNoFlow = LlmAnswerVerifier.Verify(
+            "P0455 indicates an evaporative emission system leak (gross leak / no flow).",
+            p0455Evidence,
+            obdEntry: p0455);
+
+        Assert.True(accurateNoFlow.Passed);
+        Assert.Equal("verified-against-evidence", accurateNoFlow.ReasonCode);
     }
 }
