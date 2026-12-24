@@ -197,6 +197,7 @@ public sealed partial class KerbsideAgentHarness(
         var summaryParts = new List<string>();
         var retrievedPassages = new List<(string SectionRef, string Title, string Content, string CanonicalUrl, string Licence)>();
         CraEligibilityReport? verifiedCraReport = null;
+        QuoteMathReport? verifiedQuoteReport = null;
         DvlaVehicleRecord? verifiedVehicle = null;
 
         // 3a. Mechanic Quote Auditor branch (verify_quote_math required; ask for line items if missing without calling AI)
@@ -239,6 +240,7 @@ public sealed partial class KerbsideAgentHarness(
                 return await FailClosedAsync(runId, handoff, effectiveTools, receipts, citations, events, EmitAsync, summary);
             }
 
+            verifiedQuoteReport = quoteResult.Report;
             summaryParts.Add(summary);
         }
 
@@ -516,7 +518,7 @@ public sealed partial class KerbsideAgentHarness(
                     draftLetter,
                     request.CraInput);
 
-                var check = LlmAnswerVerifier.Verify(synthesized.Text, evidenceCorpus);
+                var check = LlmAnswerVerifier.Verify(synthesized.Text, evidenceCorpus, verifiedQuoteReport);
                 verification = check;
                 if (check.Passed)
                 {

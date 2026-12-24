@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
+using Kerbside.Core.Models;
 
 namespace Kerbside.Agents.Harness;
 
@@ -11,13 +12,19 @@ public sealed record AnswerVerificationResult(
 /// <summary>
 /// Deterministic post-generation verifier that checks LLM-synthesised answers against
 /// verified tool receipts and retrieved knowledge passages before any AI text is shown
-/// to the user. Any ungrounded amount, date, mileage, percentage, or statute section
-/// fails verification so the harness falls back to the deterministic tool summary.
+/// to the user. Any ungrounded amount, date, mileage, percentage, statute section, or
+/// misattributed financial figure fails verification so the harness falls back to the
+/// deterministic tool summary.
 /// </summary>
 public static partial class LlmAnswerVerifier
 {
-    [GeneratedRegex(@"£\s*([0-9]+(?:,[0-9]{3})*(?:\.[0-9]{1,2})?)", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(
+        @"(?:(?:£|GBP)\s*([0-9]+(?:,[0-9]{3})*(?:\.[0-9]{1,2})?)|(?<![A-Za-z0-9])([0-9]+(?:,[0-9]{3})*(?:\.[0-9]{1,2})?)\s*(?:GBP|pounds?|quid)\b)",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex GbpAmountRegex();
+
+    [GeneratedRegex(@"(?:[$€]\s*[0-9]+|\b(?:USD|EUR)\s*[0-9]+|\b[0-9]+\s*(?:USD|EUR|dollars?|euros?)\b)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex ForeignCurrencyRegex();
 
     [GeneratedRegex(@"\b([0-9]{4}-[0-9]{2}-[0-9]{2})\b", RegexOptions.CultureInvariant)]
     private static partial Regex IsoDateRegex();
@@ -38,7 +45,7 @@ public static partial class LlmAnswerVerifier
     [GeneratedRegex(@"\b([0-9]{1,3}(?:,[0-9]{3})+|[0-9]{1,7})\s*(?:miles?|mi\b)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex MileageRegex();
 
-    [GeneratedRegex(@"\b([0-9]+(?:\.[0-9]+)?)\s*%", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"\b([0-9]+(?:\.[0-9]+)?)\s*(?:%|percent\b|per\s+cent\b)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex PercentageRegex();
 
     [GeneratedRegex(@"\b(?:sections?|sec\.?|s\.)\s*([0-9]+(?:\([0-9a-z]+\))?)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
@@ -49,6 +56,18 @@ public static partial class LlmAnswerVerifier
 
     [GeneratedRegex(@"\bMOT\s+([0-9]+\.[0-9]+\.[0-9]+)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex MotCodeRegex();
+
+    [GeneratedRegex(@"\b(?:save|saving|savings|overcharg(?:e|ed|ing)|unmatched|reduc(?:e|tion))\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex SavingsRoleRegex();
+
+    [GeneratedRegex(@"\b(?:subtotal|ex[- ]?vat|excluding\s+vat|before\s+vat)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex ExVatRoleRegex();
+
+    [GeneratedRegex(@"\b(?:total|inc[- ]?vat|including\s+vat)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex TotalRoleRegex();
+
+    [GeneratedRegex(@"\bvat\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex VatWordRegex();
 
     private static readonly string[] DayMonthYearFormats =
     [
@@ -78,7 +97,10 @@ public static partial class LlmAnswerVerifier
         "d-M-yyyy"
     ];
 
-    public static AnswerVerificationResult Verify(string candidateText, string evidenceCorpus)
+    public static AnswerVerificationResult Verify(
+        string candidateText,
+        string evidenceCorpus,
+        QuoteMathReport? quoteReport = null)
     {
         if (string.IsNullOrWhiteSpace(candidateText))
         {
@@ -87,12 +109,32 @@ public static partial class LlmAnswerVerifier
 
         var evidence = evidenceCorpus ?? string.Empty;
 
-        var evidenceAmounts = ExtractAmounts(evidence);
-        foreach (var amount in ExtractAmounts(candidateText))
+        if (ForeignCurrencyRegex().IsMatch(candidateText) && !ForeignCurrencyRegex().IsMatch(evidence))
         {
+            return new AnswerVerificationResult(false, "unverified-amount", "Unsupported non-GBP currency amount not found in verified evidence.");
+        }
+
+        var candidateAmounts = ExtractAmounts(candidateText);
+        var evidenceAmounts = ExtractAmounts(evidence).Select(a => a.Amount).ToHashSet();
+        for (var i = 0; i < candidateAmounts.Count; i++)
+        {
+            var (amount, index, length) = candidateAmounts[i];
             if (!evidenceAmounts.Contains(amount))
             {
                 return new AnswerVerificationResult(false, "unverified-amount", $"Amount £{amount:0.##} not found in verified evidence.");
+            }
+
+            if (quoteReport is not null)
+            {
+                var prevEnd = i > 0 ? candidateAmounts[i - 1].Index + candidateAmounts[i - 1].Length : 0;
+                var nextStart = i + 1 < candidateAmounts.Count ? candidateAmounts[i + 1].Index : candidateText.Length;
+                if (!MatchesQuoteAmountRole(candidateText, index, length, prevEnd, nextStart, amount, quoteReport))
+                {
+                    return new AnswerVerificationResult(
+                        false,
+                        "mismatched-amount-role",
+                        $"Amount £{amount:0.##} does not match the financial role described in the sentence.");
+                }
             }
         }
 
@@ -135,15 +177,82 @@ public static partial class LlmAnswerVerifier
         return new AnswerVerificationResult(true, "verified-against-evidence");
     }
 
-    private static HashSet<decimal> ExtractAmounts(string text)
+    private static bool MatchesQuoteAmountRole(
+        string text,
+        int matchIndex,
+        int matchLength,
+        int prevAmountEnd,
+        int nextAmountStart,
+        decimal amount,
+        QuoteMathReport quote)
     {
-        var result = new HashSet<decimal>();
+        // Inspect the immediate local window around the amount, bounded by adjacent amounts and clause breaks.
+        var beforeStart = Math.Max(prevAmountEnd, Math.Max(0, matchIndex - 28));
+        var beforeText = text[beforeStart..matchIndex];
+        var lastBreak = beforeText.LastIndexOfAny(['.', ';', '\n', ',']);
+        if (lastBreak >= 0)
+        {
+            beforeText = beforeText[(lastBreak + 1)..];
+        }
+
+        var afterStart = matchIndex + matchLength;
+        var afterEnd = Math.Min(nextAmountStart, Math.Min(text.Length, afterStart + 20));
+        var afterText = text[afterStart..afterEnd];
+        var firstBreak = afterText.IndexOfAny(['.', ';', '\n', ',']);
+        if (firstBreak >= 0)
+        {
+            afterText = afterText[..firstBreak];
+        }
+
+        // If the previous amount had a trailing qualifier like "ex-VAT and VAT", strip everything up to the last conjunction "and ".
+        var lastAnd = beforeText.LastIndexOf(" and ", StringComparison.OrdinalIgnoreCase);
+        if (lastAnd >= 0)
+        {
+            beforeText = beforeText[(lastAnd + 5)..];
+        }
+
+        var localContext = $"{beforeText} {afterText}";
+
+        var isSavings = SavingsRoleRegex().IsMatch(localContext);
+        var isExVat = ExVatRoleRegex().IsMatch(localContext);
+        var isTotal = TotalRoleRegex().IsMatch(localContext);
+        var isStandaloneVat = VatWordRegex().IsMatch(localContext) && !isExVat && !isTotal;
+
+        if (isSavings)
+        {
+            return isExVat
+                ? amount == quote.UnmatchedExVatGbp
+                : amount == quote.PotentialSavingsIncVatGbp || amount == quote.UnmatchedExVatGbp;
+        }
+
+        if (isStandaloneVat)
+        {
+            return amount == quote.VatAmountGbp;
+        }
+
+        if (isExVat && !isTotal)
+        {
+            return amount == quote.SubtotalExVatGbp || amount == quote.UnmatchedExVatGbp;
+        }
+
+        if (isTotal && !isExVat)
+        {
+            return amount == quote.TotalIncVatGbp;
+        }
+
+        return true;
+    }
+
+    private static List<(decimal Amount, int Index, int Length)> ExtractAmounts(string text)
+    {
+        var result = new List<(decimal, int, int)>();
         foreach (Match match in GbpAmountRegex().Matches(text))
         {
-            var raw = match.Groups[1].Value.Replace(",", string.Empty, StringComparison.Ordinal);
+            var group = match.Groups[1].Success ? match.Groups[1].Value : match.Groups[2].Value;
+            var raw = group.Replace(",", string.Empty, StringComparison.Ordinal);
             if (decimal.TryParse(raw, NumberStyles.Number, CultureInfo.InvariantCulture, out var value))
             {
-                result.Add(decimal.Round(value, 2, MidpointRounding.AwayFromZero));
+                result.Add((decimal.Round(value, 2, MidpointRounding.AwayFromZero), match.Index, match.Length));
             }
         }
 
