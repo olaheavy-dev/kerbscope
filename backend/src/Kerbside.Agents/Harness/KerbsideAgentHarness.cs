@@ -193,7 +193,7 @@ public sealed partial class KerbsideAgentHarness(
         });
 
         var summaryParts = new List<string>();
-        var retrievedPassages = new List<(string SectionRef, string Title, string Content, string CanonicalUrl)>();
+        var retrievedPassages = new List<(string SectionRef, string Title, string Content, string CanonicalUrl, string Licence)>();
         CraEligibilityReport? verifiedCraReport = null;
         DvlaVehicleRecord? verifiedVehicle = null;
 
@@ -399,14 +399,16 @@ public sealed partial class KerbsideAgentHarness(
             }
         }
 
-        // 3e. Grounded OGL 3.0 knowledge retrieval when budget permits and message is non-empty
+        // 3e. Grounded knowledge retrieval when budget permits and message is non-empty
+        var knowledgeSearchedWithoutHits = false;
         if (!string.IsNullOrWhiteSpace(request.Message) && CanInvokeTool("search_uk_knowledge", out _))
         {
             var kbResult = await dataTools.SearchUkKnowledgeAsync(request.Message, topK: 2, ct);
             var ok = kbResult.Error is null && kbResult.Hits.Count > 0;
+            knowledgeSearchedWithoutHits = kbResult.Error is null && kbResult.Hits.Count == 0;
             var kbSummary = ok
-                ? $"Retrieved {kbResult.Hits.Count} grounded OGL 3.0 passage(s): {string.Join(", ", kbResult.Hits.Select(h => h.SectionRef))}."
-                : "No matching passages in the seeded UK knowledge corpus.";
+                ? $"Retrieved {kbResult.Hits.Count} grounded knowledge passage(s): {string.Join(", ", kbResult.Hits.Select(h => $"{h.SectionRef} ({h.Citation.Licence})"))}."
+                : "No matching source found in the UK automotive knowledge base for this question.";
 
             receipts.Add(new AgentToolReceipt("search_uk_knowledge", ok, kbSummary, DateTimeOffset.UtcNow));
             await EmitAsync(AgentRunEventTypes.ToolExecuted, new Dictionary<string, object?>
@@ -417,7 +419,7 @@ public sealed partial class KerbsideAgentHarness(
 
             foreach (var hit in kbResult.Hits)
             {
-                retrievedPassages.Add((hit.SectionRef, hit.Title, hit.Content, hit.Citation.CanonicalUrl));
+                retrievedPassages.Add((hit.SectionRef, hit.Title, hit.Content, hit.Citation.CanonicalUrl, hit.Citation.Licence));
                 if (!citations.Any(c => string.Equals(c.SectionRef, hit.Citation.SectionRef, StringComparison.Ordinal)))
                 {
                     citations.Add(hit.Citation);
@@ -426,16 +428,19 @@ public sealed partial class KerbsideAgentHarness(
 
             if (summaryParts.Count == 0 && ok)
             {
-                summaryParts.Add($"{kbResult.Hits[0].SectionRef} ({kbResult.Hits[0].Title}): {kbResult.Hits[0].Content}");
+                summaryParts.Add($"{kbResult.Hits[0].SectionRef} [{kbResult.Hits[0].Citation.Licence}] ({kbResult.Hits[0].Title}): {kbResult.Hits[0].Content}");
             }
         }
 
         // 4. Require at least one successful evidence receipt before declaring Completed
         if (!receipts.Any(r => r.Succeeded))
         {
+            var unavailableMessage = knowledgeSearchedWithoutHits
+                ? "No matching source found in the UK automotive knowledge base for this question. Ask about UK vehicle MOT or DVLA history, mechanic quotes, or UK car buyer rights."
+                : "No allowlisted evidence tools succeeded to ground a response for this request.";
             return await FailClosedAsync(
                 runId, handoff, effectiveTools, receipts, citations, events, EmitAsync,
-                "No allowlisted evidence tools succeeded to ground a response for this request.");
+                unavailableMessage);
         }
 
         // 5. Advocate Letter Drafter: synthesize reviewable letter text from verified evidence
@@ -514,7 +519,7 @@ public sealed partial class KerbsideAgentHarness(
         AgentRunRequest request,
         IReadOnlyList<AgentToolReceipt> receipts,
         IReadOnlyList<RagCitation> citations,
-        IReadOnlyList<(string SectionRef, string Title, string Content, string CanonicalUrl)> retrievedPassages,
+        IReadOnlyList<(string SectionRef, string Title, string Content, string CanonicalUrl, string Licence)> retrievedPassages,
         string? draftLetter,
         Func<string, IReadOnlyDictionary<string, object?>, Task> emitAsync,
         CancellationToken ct)
@@ -527,7 +532,7 @@ public sealed partial class KerbsideAgentHarness(
         var systemPrompt = new StringBuilder();
         systemPrompt.AppendLine(agent.Instructions);
         systemPrompt.AppendLine("Grounding rules:");
-        systemPrompt.AppendLine("1. Use ONLY the verified tool receipts, deterministic JEV results, and OGL 3.0 citations supplied below.");
+        systemPrompt.AppendLine("1. Use ONLY the verified tool receipts, deterministic JEV results, and cited knowledge passages supplied below.");
         systemPrompt.AppendLine("2. Never invent MOT dates, mileage numbers, prices, VAT figures, or UK statutory sections.");
         systemPrompt.AppendLine("3. Write clear, concise, plain-English UK car buyer advice without em dashes or en dashes between words.");
 
@@ -546,18 +551,18 @@ public sealed partial class KerbsideAgentHarness(
 
         if (retrievedPassages.Count > 0)
         {
-            evidence.AppendLine("Retrieved OGL 3.0 knowledge passages:");
+            evidence.AppendLine("Retrieved knowledge passages:");
             foreach (var passage in retrievedPassages)
             {
-                evidence.AppendLine($"- [{passage.SectionRef}] {passage.Title} ({passage.CanonicalUrl}): {passage.Content}");
+                evidence.AppendLine($"- [{passage.SectionRef}] ({passage.Licence}) {passage.Title} ({passage.CanonicalUrl}): {passage.Content}");
             }
         }
         else if (citations.Count > 0)
         {
-            evidence.AppendLine("OGL 3.0 citations:");
+            evidence.AppendLine("Citations:");
             foreach (var citation in citations)
             {
-                evidence.AppendLine($"- {citation.SectionRef}: {citation.Title} ({citation.CanonicalUrl})");
+                evidence.AppendLine($"- {citation.SectionRef} ({citation.Licence}): {citation.Title} ({citation.CanonicalUrl})");
             }
         }
 
@@ -703,7 +708,7 @@ public sealed partial class KerbsideAgentHarness(
             sb.AppendLine("Grounded statutory references:");
             foreach (var citation in citations)
             {
-                sb.AppendLine($"- {citation.SectionRef}: {citation.Title} ({citation.CanonicalUrl})");
+                sb.AppendLine($"- {citation.SectionRef} ({citation.Licence}): {citation.Title} ({citation.CanonicalUrl})");
             }
         }
 

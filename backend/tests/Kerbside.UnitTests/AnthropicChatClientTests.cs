@@ -244,7 +244,8 @@ public sealed class AnthropicChatClientTests
             new AgentRunRequest("What is my short-term right to reject under Consumer Rights Act 2015?"));
 
         Assert.NotNull(capturedRequestBody);
-        Assert.Contains("Retrieved OGL 3.0 knowledge passages:", capturedRequestBody, StringComparison.Ordinal);
+        Assert.Contains("Retrieved knowledge passages:", capturedRequestBody, StringComparison.Ordinal);
+        Assert.Contains("(OGL-3.0)", capturedRequestBody, StringComparison.Ordinal);
         Assert.Contains("30 days", capturedRequestBody, StringComparison.OrdinalIgnoreCase);
 
         Assert.Equal(AgentRunStatuses.Completed, result.Status);
