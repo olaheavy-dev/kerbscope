@@ -395,14 +395,7 @@ public static partial class LlmAnswerVerifier
             return true;
         }
 
-        var descriptionWords = Regex.Matches(obdEntry.Description, @"[A-Za-z]{4,}")
-            .Select(m => m.Value.ToLowerInvariant())
-            .Where(w => w is not ("with" or "from" or "that" or "this" or "code" or "fault" or "system" or "circuit" or "detected" or "below" or "above" or "high" or "low"))
-            .Distinct(StringComparer.Ordinal)
-            .ToList();
-
-        if (descriptionWords.Count > 0 &&
-            !descriptionWords.Any(w => text.Contains(w, StringComparison.OrdinalIgnoreCase)))
+        if (!MatchesObdDiagnosticCondition(text, obdEntry))
         {
             return false;
         }
@@ -428,6 +421,93 @@ public static partial class LlmAnswerVerifier
 
                 var stem = compMatch.Groups[1].Value.ToLowerInvariant().TrimEnd('s');
                 if (stem.Length > 0 && !allowedComponentSource.Contains(stem, StringComparison.OrdinalIgnoreCase))
+                {
+                    return false;
+                }
+            }
+        }
+
+        return true;
+    }
+
+    private static bool MatchesObdDiagnosticCondition(string text, ObdCodeEntry entry)
+    {
+        var desc = entry.Description;
+
+        var coreWords = Regex.Matches(desc, @"[A-Za-z]{4,}")
+            .Select(m => m.Value.ToLowerInvariant())
+            .Where(w => w is not (
+                "with" or "from" or "that" or "this" or "code" or "fault" or "system" or "circuit" or
+                "detected" or "below" or "above" or "high" or "low" or "bank" or "sensor" or
+                "condition" or "threshold" or "control" or "small" or "gross" or "left" or "front"))
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+
+        if (coreWords.Count > 0 &&
+            !coreWords.Any(w => text.Contains(w, StringComparison.OrdinalIgnoreCase)))
+        {
+            return false;
+        }
+
+        if (desc.Contains("Too Lean", StringComparison.OrdinalIgnoreCase) &&
+            (!text.Contains("lean", StringComparison.OrdinalIgnoreCase) ||
+             Regex.IsMatch(text, @"\brich\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)))
+        {
+            return false;
+        }
+
+        if (desc.Contains("Underboost", StringComparison.OrdinalIgnoreCase) &&
+            (!text.Contains("underboost", StringComparison.OrdinalIgnoreCase) ||
+             text.Contains("overboost", StringComparison.OrdinalIgnoreCase)))
+        {
+            return false;
+        }
+
+        if (desc.Contains("Misfire", StringComparison.OrdinalIgnoreCase) &&
+            !text.Contains("misfire", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        if (desc.Contains("Insufficient", StringComparison.OrdinalIgnoreCase) &&
+            ((!text.Contains("insufficient", StringComparison.OrdinalIgnoreCase) &&
+              !text.Contains("low flow", StringComparison.OrdinalIgnoreCase)) ||
+             text.Contains("excessive", StringComparison.OrdinalIgnoreCase)))
+        {
+            return false;
+        }
+
+        if (desc.Contains("Below", StringComparison.OrdinalIgnoreCase) &&
+            Regex.IsMatch(text, @"\b(?:above|overheating|excessive)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
+        {
+            return false;
+        }
+
+        if (desc.Contains("Small Leak", StringComparison.OrdinalIgnoreCase) &&
+            Regex.IsMatch(text, @"\b(?:gross|large)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
+        {
+            return false;
+        }
+
+        if (desc.Contains("Gross Leak", StringComparison.OrdinalIgnoreCase) &&
+            Regex.IsMatch(text, @"\bsmall\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
+        {
+            return false;
+        }
+
+        if (desc.Contains("Left Front", StringComparison.OrdinalIgnoreCase) &&
+            Regex.IsMatch(text, @"\b(?:right|rear)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
+        {
+            return false;
+        }
+
+        var cylinderMatch = Regex.Match(desc, @"\bCylinder\s+([1-9])\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        if (cylinderMatch.Success)
+        {
+            var expectedCylinder = cylinderMatch.Groups[1].Value;
+            foreach (Match claimed in Regex.Matches(text, @"\bCylinder\s+([1-9])\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
+            {
+                if (!string.Equals(claimed.Groups[1].Value, expectedCylinder, StringComparison.Ordinal))
                 {
                     return false;
                 }
