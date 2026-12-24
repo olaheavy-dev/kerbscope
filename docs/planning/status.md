@@ -12,11 +12,12 @@
 
 ## Open pull requests
 - **Rule wording** (#57, #77): the pull request that carries this update. It covers the tyre passage, the Section 75 price limits, a lender sentence on the rights route, an unknown ULEZ state, and mileage labels that say only what was checked.
+- **Payment method and cash price** (#75): the pull request that carries this update. The case file form no longer assumes cash, and a credit card buyer can enter the price.
 - **Dependabot:** #10, #11, #15 and #17 are waiting for review.
 
 ## Next, in order
 1. #81: a number in an off-topic question matches a law section. Found when PR #68 was reviewed after its merge. Fixed together with #72 (number plate letters) on a local branch.
-2. Follow-ups: #75 (payment method assumed to be cash, and a cash price field: until then the page's credit card answer says it depends on the price), #78 (old handover file), #79 (MOT receipt format), #82 (colour missing from answers), #84 (indirect package vulnerabilities do not fail the check).
+2. Follow-ups: #78 (old handover file), #79 (MOT receipt format), #82 (colour missing from answers), #84 (indirect package vulnerabilities do not fail the check).
 3. Page bugs #58 and #59, then provider errors (#60).
 4. Pages 3 to 5 (#27, #29, #31).
 

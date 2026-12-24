@@ -368,6 +368,13 @@ describe("VehicleCaseFileClient (Page 2)", () => {
 
     fireEvent.change(screen.getByLabelText("Seller type"), { target: { value: "Dealer" } });
     expect(screen.queryByRole("alert")).toBeNull();
+
+    // Nor is a payment method guessed: a finance or card buyer needs to know about the lender.
+    fireEvent.click(screen.getByRole("button", { name: "Draft complaint letter" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("Choose how you paid");
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    fireEvent.change(screen.getByLabelText("Payment method"), { target: { value: "Cash" } });
+    expect(screen.queryByRole("alert")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Draft complaint letter" }));
 
     await waitFor(() => {
@@ -513,6 +520,66 @@ describe("VehicleCaseFileClient (Page 2)", () => {
       craInput?: { sellerType: string };
     };
     expect(privateCallBody.craInput?.sellerType).toBe("Private");
+  });
+
+  it("asks a credit card buyer for the price and sends only a real one", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    fetchSpy.mockResolvedValueOnce(
+      new Response(JSON.stringify(CLEAN_AUDIT), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+    render(<VehicleCaseFileClient registration="YP17 KRB" />);
+    await waitFor(() => {
+      expect(screen.getByRole("heading", { name: "2017 FORD FIESTA" })).toBeInTheDocument();
+    });
+
+    const payment = screen.getByLabelText("Payment method");
+    expect([...payment.querySelectorAll("option")].map((option) => option.textContent)).toEqual([
+      "Choose how you paid",
+      "Cash, debit card or bank transfer",
+      "Credit card",
+      "PCP finance",
+      "Hire purchase (HP)",
+    ]);
+    expect(screen.queryByLabelText(/Cash price/)).toBeNull();
+
+    fireEvent.change(screen.getByLabelText("Purchase date"), { target: { value: "2026-12-01" } });
+    fireEvent.change(screen.getByLabelText("Fault reported date"), {
+      target: { value: "2026-12-15" },
+    });
+    fireEvent.change(screen.getByLabelText("Seller type"), { target: { value: "Dealer" } });
+    fireEvent.change(payment, { target: { value: "CreditCard" } });
+    const draft = screen.getByRole("button", { name: "Draft complaint letter" });
+
+    for (const wrong of ["0", "-5", "cheap", "8,50", "1e4", "£"]) {
+      fireEvent.change(screen.getByLabelText(/Cash price/), { target: { value: wrong } });
+      fireEvent.click(draft);
+      expect(screen.getByRole("alert"), wrong).toHaveTextContent("Enter the cash price in pounds");
+    }
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+
+    const sends = async (typed: string, method: string, expected: number | undefined) => {
+      const call = fetchSpy.mock.calls.length;
+      fetchSpy.mockResolvedValueOnce(new Response("{}", { status: 500 }));
+      fireEvent.change(payment, { target: { value: "CreditCard" } });
+      fireEvent.change(screen.getByLabelText(/Cash price/), { target: { value: typed } });
+      fireEvent.change(payment, { target: { value: method } });
+      await waitFor(() => expect(draft).toBeEnabled());
+      fireEvent.click(draft);
+      await waitFor(() => expect(fetchSpy).toHaveBeenCalledTimes(call + 1));
+      const sent = JSON.parse(String(fetchSpy.mock.calls[call]?.[1]?.body)) as {
+        craInput: { paymentMethod: string; cashPriceGbp?: number };
+      };
+      expect(sent.craInput.paymentMethod).toBe(method);
+      expect(sent.craInput.cashPriceGbp).toBe(expected);
+    };
+    await sends("£8,500", "CreditCard", 8500);
+    await sends("30000.01", "CreditCard", 30000.01);
+    await sends("", "CreditCard", undefined);
+    // A price typed before switching away from a card is not sent.
+    await sends("8500", "PcpFinance", undefined);
   });
 
   it("labels a telemetry run as ordered by the model, with no streaming claims", async () => {

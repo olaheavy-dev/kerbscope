@@ -71,6 +71,14 @@ function formatEventLabel(type: string): string {
   }
 }
 
+/** Pounds typed as "8500", "£8,500" or "8500.50". Null when it is not a price above zero. */
+function parsePounds(text: string): number | null {
+  const plain = text.replace(/^£\s*/, "").replace(/,(?=\d{3}(\D|$))/g, "");
+  if (!/^\d{1,9}(\.\d{1,2})?$/.test(plain)) return null;
+  const pounds = Number(plain);
+  return pounds > 0 ? pounds : null;
+}
+
 interface AgentRunTelemetryRailProps {
   registrationNumber: string;
 }
@@ -80,7 +88,8 @@ export function AgentRunTelemetryRail({ registrationNumber }: AgentRunTelemetryR
   const [purchaseDate, setPurchaseDate] = useState("");
   const [faultReportedDate, setFaultReportedDate] = useState("");
   const [sellerType, setSellerType] = useState<AgentCraCheckInput["sellerType"] | "">("");
-  const [paymentMethod, setPaymentMethod] = useState<AgentCraCheckInput["paymentMethod"]>("Cash");
+  const [paymentMethod, setPaymentMethod] = useState<AgentCraCheckInput["paymentMethod"] | "">("");
+  const [cashPrice, setCashPrice] = useState("");
   const [isRunning, setIsRunning] = useState(false);
   const [streamedText, setStreamedText] = useState("");
   const [run, setRun] = useState<AgentRunResult | null>(null);
@@ -89,14 +98,27 @@ export function AgentRunTelemetryRail({ registrationNumber }: AgentRunTelemetryR
   const [copiedDraft, setCopiedDraft] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
 
-  const rightsDetailsStarted = Boolean(purchaseDate || faultReportedDate || sellerType);
+  const rightsDetailsStarted = Boolean(
+    purchaseDate || faultReportedDate || sellerType || paymentMethod,
+  );
+  const typedCashPrice = paymentMethod === "CreditCard" ? cashPrice.trim() : "";
+  const cashPriceGbp = typedCashPrice ? parsePounds(typedCashPrice) : undefined;
 
-  /** Rights details are sent only when complete, so a missing seller type is never guessed. */
+  /** Rights details are sent only when complete, so a missing choice is never guessed. */
   function rightsDetailsProblem(): string | null {
-    if (!rightsDetailsStarted || (purchaseDate && faultReportedDate && sellerType)) return null;
-    return sellerType
-      ? "Enter both the purchase date and the fault reported date so Kerbside can answer."
-      : "Choose a seller type and enter both dates. Your rights depend on whether you bought from a dealer or a private seller.";
+    if (!rightsDetailsStarted) return null;
+    if (!sellerType) {
+      return "Choose a seller type and enter both dates. Your rights depend on whether you bought from a dealer or a private seller.";
+    }
+    if (!purchaseDate || !faultReportedDate) {
+      return "Enter both the purchase date and the fault reported date so Kerbside can answer.";
+    }
+    if (!paymentMethod) {
+      return "Choose how you paid. A card or finance provider can also have duties to you.";
+    }
+    return cashPriceGbp === null
+      ? "Enter the cash price in pounds, such as 8500, or leave it blank."
+      : null;
   }
 
   async function executePrompt(message: string, allowCraInput: boolean) {
@@ -112,8 +134,14 @@ export function AgentRunTelemetryRail({ registrationNumber }: AgentRunTelemetryR
     setErrorMessage(null);
 
     const craInput: AgentCraCheckInput | undefined =
-      allowCraInput && purchaseDate && faultReportedDate && sellerType
-        ? { purchaseDate, faultReportedDate, sellerType, paymentMethod }
+      allowCraInput && purchaseDate && faultReportedDate && sellerType && paymentMethod
+        ? {
+            purchaseDate,
+            faultReportedDate,
+            sellerType,
+            paymentMethod,
+            ...(cashPriceGbp ? { cashPriceGbp } : {}),
+          }
         : undefined;
 
     try {
@@ -223,7 +251,7 @@ export function AgentRunTelemetryRail({ registrationNumber }: AgentRunTelemetryR
       {/* Optional Structured CRA 2015 Inputs for deterministic eligibility & rejection letters */}
       <details className="border-border-primary bg-bg-primary/60 group rounded-md border">
         <summary className="text-text-secondary flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-3 py-2 text-xs font-semibold">
-          <span>Optional CRA 2015 dates &amp; seller (for statutory rejection tier)</span>
+          <span>Optional CRA 2015 dates, seller &amp; payment (for statutory rejection tier)</span>
           <ChevronDownIcon className="text-text-tertiary h-4 w-4 transition-transform group-open:rotate-180 motion-reduce:transition-none" />
         </summary>
         <div className="border-border-primary grid grid-cols-1 gap-2.5 border-t p-3 sm:grid-cols-2">
@@ -270,17 +298,38 @@ export function AgentRunTelemetryRail({ registrationNumber }: AgentRunTelemetryR
             <span className="text-text-tertiary font-mono">Payment method</span>
             <select
               value={paymentMethod}
-              onChange={(e) =>
-                setPaymentMethod(e.target.value as AgentCraCheckInput["paymentMethod"])
-              }
+              onChange={(e) => {
+                setPaymentMethod(e.target.value as AgentCraCheckInput["paymentMethod"] | "");
+                setErrorMessage(null);
+              }}
               className="border-border-primary bg-bg-secondary text-text-primary min-h-11 rounded-md border px-2.5 text-xs"
             >
-              <option value="Cash">Cash</option>
-              <option value="CreditCard">CreditCard</option>
-              <option value="PcpFinance">PcpFinance</option>
-              <option value="HpFinance">HpFinance</option>
+              <option value="">Choose how you paid</option>
+              <option value="Cash">Cash, debit card or bank transfer</option>
+              <option value="CreditCard">Credit card</option>
+              <option value="PcpFinance">PCP finance</option>
+              <option value="HpFinance">Hire purchase (HP)</option>
             </select>
           </label>
+          {paymentMethod === "CreditCard" ? (
+            <label className="flex flex-col gap-1 text-[11px]">
+              <span className="text-text-tertiary font-mono">Cash price in £ (optional)</span>
+              <input
+                type="text"
+                inputMode="decimal"
+                value={cashPrice}
+                onChange={(e) => {
+                  setCashPrice(e.target.value);
+                  setErrorMessage(null);
+                }}
+                aria-describedby="cash-price-hint"
+                className="border-border-primary bg-bg-secondary text-text-primary min-h-11 rounded-md border px-2.5 font-mono text-xs"
+              />
+              <span id="cash-price-hint" className="text-text-tertiary">
+                Section 75 cover depends on the price.
+              </span>
+            </label>
+          ) : null}
         </div>
       </details>
 
