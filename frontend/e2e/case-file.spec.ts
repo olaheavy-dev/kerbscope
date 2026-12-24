@@ -18,7 +18,7 @@ const MOCK_CLEAN_CASE = {
     motStatus: "Valid",
     bodyArchetype: "hatchback",
     taxDueDate: "2027-03-01",
-    motExpiryDate: "2027-03-14",
+    motExpiryDate: "2027-03-13",
     dateOfLastV5CIssued: "2022-05-10",
     markedForExport: false,
     monthOfFirstRegistration: "2017-03",
@@ -26,18 +26,18 @@ const MOCK_CLEAN_CASE = {
   motHistory: [
     {
       testNumber: "1001",
-      completedDate: "2024-03-14",
+      completedDate: "2025-03-14",
       result: "PASSED",
       odometerMiles: 42100,
       defects: [],
-      expiryDate: "2025-03-13",
+      expiryDate: "2026-03-13",
       odometerUnit: "mi",
       odometerAvailable: true,
-      completedAtUtc: "2024-03-14T10:00:00Z",
+      completedAtUtc: "2025-03-14T10:00:00Z",
     },
     {
       testNumber: "1002",
-      completedDate: "2025-03-14",
+      completedDate: "2026-03-14",
       result: "PASSED",
       odometerMiles: 51250,
       defects: [
@@ -47,10 +47,10 @@ const MOCK_CLEAN_CASE = {
           zone: "front_left_brake",
         },
       ],
-      expiryDate: "2026-03-13",
+      expiryDate: "2027-03-13",
       odometerUnit: "mi",
       odometerAvailable: true,
-      completedAtUtc: "2025-03-14T11:30:00Z",
+      completedAtUtc: "2026-03-14T11:30:00Z",
     },
   ],
   motHistoryRead: true,
@@ -79,6 +79,8 @@ const MOCK_CLOCKED_CASE = {
     fuelType: "DIESEL",
     euroStatus: "EURO 5",
     bodyArchetype: "saloon",
+    motStatus: "Not valid",
+    motExpiryDate: "2025-04-30",
   },
   motHistory: [
     {
@@ -119,6 +121,8 @@ const MOCK_CLOCKED_CASE = {
     averageAnnualMiles: 0,
   },
 };
+
+test.beforeEach(({ page }) => page.clock.setFixedTime("2026-12-24T12:00:00Z"));
 
 test("Page 2 Case File renders cleanly in Dark and Light with zero overflow, 44px targets, and 0 axe violations", async ({
   page,

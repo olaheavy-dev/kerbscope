@@ -31,7 +31,7 @@ export function resolveUlezStatus(
 export type MileageStatus = "flagged" | "no_drop" | "not_enough" | "not_checked";
 
 export const MILEAGE_LABELS: Record<MileageStatus, string> = {
-  flagged: "Clocking flagged",
+  flagged: "The mileage went down",
   no_drop: "No mileage drop found",
   not_enough: "Not enough mileage readings",
   not_checked: "Mileage could not be checked",

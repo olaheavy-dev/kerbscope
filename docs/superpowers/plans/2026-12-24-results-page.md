@@ -22,11 +22,13 @@
 | 2 | The latest MOT is a fail, or lists a dangerous or major fault | Do not buy it until the MOT faults are fixed | danger |
 | 3 | The MOT is not valid or has run out | Ask for a new MOT before you buy | danger |
 | 4 | The MOT history could not be read | We cannot answer yet, because the MOT history could not be checked | neutral |
-| 5 | The latest MOT has minor or advisory items | Worth a look, but ask about N things from the last MOT | attention |
-| 6 | DVLA says the MOT is not valid, but DVSA has a newer pass | Worth a look, but check the MOT record first | attention |
-| 7 | Not taxed, off the road (SORN), or does not meet ULEZ | Worth a look, but check the running costs | attention |
-| 8 | Any other check is unknown | Nothing worrying found, but we could not check everything | neutral |
-| 9 | Every check ran and found nothing | Nothing worrying on its records | clear |
+| 5 | The latest MOT result or status is unknown, or DVLA shows a newer MOT that we could not read | We cannot answer yet, because the MOT record is not complete | neutral |
+| 6 | The latest MOT has minor or advisory items | Worth a look, but ask about N things from the last MOT | attention |
+| 7 | DVLA has it marked for export | Worth a look, but ask why it is marked for export | attention |
+| 8 | DVLA says the MOT is not valid, but DVSA has a newer pass | Worth a look, but check the MOT record first | attention |
+| 9 | Not taxed, off the road (SORN), or does not meet ULEZ | Worth a look, but check the running costs | attention |
+| 10 | Any other check is unknown | Nothing worrying found, but we could not check everything | neutral |
+| 11 | Every check ran and found nothing | Nothing worrying on its records | clear |
 
 - A mileage drop can be clocking, a changed dial or a typing mistake. The reason line says so.
 - Items marked PRS were put right during the test, so they do not count.

@@ -33,7 +33,12 @@ import {
   resolveUlezStatus,
   wasMotHistoryRead,
 } from "@/lib/vehicles/checks";
-import { ANSWER_ICON_CLASS, buyerAnswer } from "@/lib/vehicles/buyerAnswer";
+import {
+  ANSWER_ICON_CLASS,
+  answerLines,
+  buyerAnswer,
+  NOT_CHECKED_SENTENCE,
+} from "@/lib/vehicles/buyerAnswer";
 import { formatDate } from "@/lib/vehicles/dates";
 
 interface ActiveSplitWorkspaceProps {
@@ -295,6 +300,7 @@ export function ActiveSplitWorkspace({
   async function handleCopySummary() {
     const lines = [
       `Kerbside Vehicle Audit: ${vehicle.registrationNumber} (${vehicleTitle})`,
+      ...answerLines(audit),
       `Sources: DVLA=${provenance.vehicleSource}, DVSA=${provenance.motSource}`,
       `Tax: ${vehicle.taxStatus} | MOT: ${vehicle.motStatus}`,
       `Fuel: ${vehicle.fuelType} | Euro: ${vehicle.euroStatus}`,
@@ -621,7 +627,7 @@ export function ActiveSplitWorkspace({
 
               {answer.reasons.length > 0 ? (
                 <ul
-                  aria-label="Things to look at"
+                  aria-label="Why"
                   className="text-text-primary list-disc space-y-1 pl-5 text-sm leading-relaxed"
                 >
                   {answer.reasons.map((reason) => (
@@ -635,6 +641,8 @@ export function ActiveSplitWorkspace({
                   {verification.ulezReason}
                 </p>
               ) : null}
+
+              <p className="text-text-secondary text-sm leading-relaxed">{NOT_CHECKED_SENTENCE}</p>
 
               <div className="border-border-primary grid grid-cols-2 gap-3 border-t pt-2.5 text-xs">
                 <div>

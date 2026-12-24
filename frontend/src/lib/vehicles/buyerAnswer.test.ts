@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buyerAnswer } from "./buyerAnswer";
+import { answerLines, buyerAnswer, HEADLINES, RULES, type Rule } from "./buyerAnswer";
 import { motProblem } from "./checks";
 
 const TODAY = "2026-12-24";
@@ -19,6 +19,7 @@ describe("buyerAnswer", () => {
     taxDueDate?: string | null;
     motHistory?: ReturnType<typeof test>[];
     motHistoryRead?: boolean;
+    markedForExport?: boolean;
     ulezStatus?: "Compliant" | "NotCompliant" | "Unknown";
     clockingDetected?: boolean;
     clockingFlags?: string[];
@@ -28,6 +29,7 @@ describe("buyerAnswer", () => {
       taxStatus: change.taxStatus ?? "Taxed",
       motExpiryDate: change.motExpiryDate ?? null,
       taxDueDate: change.taxDueDate ?? null,
+      markedForExport: change.markedForExport ?? false,
     },
     motHistory: change.motHistory ?? [test("PASSED", [], "2025-03-14"), test()],
     motHistoryRead: change.motHistoryRead ?? true,
@@ -93,7 +95,7 @@ describe("buyerAnswer", () => {
       { motHistory: [], motHistoryRead: false },
       "neutral",
       "We cannot answer yet, because the MOT history could not be checked",
-      "Mileage could not be checked because no MOT history was available.",
+      "The MOT history could not be checked, so we do not know about faults or mileage.",
     ],
     [
       "the latest MOT has one advisory",
@@ -142,24 +144,14 @@ describe("buyerAnswer", () => {
       { ulezStatus: "NotCompliant" as const },
       "attention",
       "Worth a look, but check the running costs",
-      "It does not meet the ULEZ standard. Reason from the API.",
+      "Reason from the API.",
     ],
   ])("answers when %s", (_, change, tone, headline, reason) => {
     expect(answer(change)).toEqual({ tone, headline, reasons: [reason] });
   });
 
   it.each([
-    [
-      "the MOT status",
-      { motStatus: "Unknown", motHistory: [older, { ...test(), expiryDate: null }] },
-      "The MOT status is not known.",
-    ],
     ["the tax status", { taxStatus: "Unknown" }, "The tax status is not known."],
-    [
-      "the latest result",
-      { motHistory: [older, test("UNKNOWN")] },
-      "The result of the latest MOT (14 March 2026) is not recorded.",
-    ],
     [
       "ULEZ",
       { ulezStatus: "Unknown" as const },
@@ -172,8 +164,8 @@ describe("buyerAnswer", () => {
     ],
     [
       "any test, on a new car",
-      { motHistory: [] },
-      "There are not enough mileage readings to compare.",
+      { motHistory: [], motStatus: "No details held by DVLA" },
+      "There are no MOT tests on record for this car.",
     ],
   ])("never counts a missing answer as good: %s", (_, change, reason) => {
     expect(answer(change)).toEqual({
@@ -215,10 +207,9 @@ describe("buyerAnswer", () => {
 
   it("does not trust the word Valid once the expiry date has passed", () => {
     const stale = [test("PASSED", [], "2024-03-14"), older];
-    expect(answer({ motExpiryDate: "2026-12-23", motHistory: stale }).reasons).toEqual([
+    expect(answer({ motExpiryDate: "2026-12-23", motHistory: stale }).reasons).toContain(
       "The MOT ran out on 23 December 2026.",
-    ]);
-    expect(answer({ motExpiryDate: TODAY, motHistory: stale }).tone).toBe("clear");
+    );
     // Only DVSA has the new test, so the older DVLA date does not count.
     expect(answer({ motExpiryDate: "2026-03-13" }).tone).toBe("clear");
   });
@@ -248,5 +239,93 @@ describe("buyerAnswer", () => {
 
   it("uses a current DVSA pass when DVLA has no MOT status", () => {
     expect(answer({ motStatus: "No details held by DVLA" }).tone).toBe("clear");
+  });
+
+  it.each([
+    [
+      "its latest result is not recorded",
+      { motHistory: [older, test("UNKNOWN")] },
+      "The result of the latest MOT (14 March 2026) is not recorded.",
+    ],
+    [
+      "its status is not known",
+      { motStatus: "Unknown", motHistory: [older, { ...test(), expiryDate: null }] },
+      "The MOT status is not known.",
+    ],
+    [
+      "DVLA knows about a newer test",
+      { motExpiryDate: "2028-03-13" },
+      "DVLA shows a newer MOT that we could not read. It may list new faults.",
+    ],
+  ])("does not answer from an MOT record when %s", (_, change, reason) => {
+    const headline = "We cannot answer yet, because the MOT record is not complete";
+    expect(answer(change)).toEqual({ tone: "neutral", headline, reasons: [reason] });
+    // A running cost must not turn a missing answer into "worth a look".
+    expect(answer({ ...change, taxStatus: "SORN" }).headline).toBe(headline);
+  });
+
+  it("allows DVLA and DVSA dates to differ by a few days", () => {
+    expect(answer({ motExpiryDate: "2027-03-14" }).tone).toBe("clear");
+  });
+
+  it("mentions a failed test that the car has passed since", () => {
+    const history = [test("FAILED", ["DANGEROUS"], "2026-03-14"), test()];
+    expect(answer({ motHistory: history })).toEqual({
+      tone: "clear",
+      headline: "Nothing worrying on its records",
+      reasons: [
+        "It passed its latest MOT on 14 March 2026.",
+        "It failed an earlier test on 14 March 2026, and has passed since.",
+      ],
+    });
+  });
+
+  it("does not repeat an older API's ULEZ reason when it sends no status", () => {
+    const old = audit({});
+    const verification = { ...old.verification, ulezStatus: undefined, ulezCompliant: false };
+    expect(buyerAnswer({ ...old, verification }, TODAY).reasons).toEqual([
+      "The ULEZ status is not known.",
+    ]);
+  });
+
+  it("ranks each kind of finding above the next", () => {
+    const only: Record<Rule, Parameters<typeof audit>[0]> = {
+      mileage: { clockingDetected: true },
+      faults: { motHistory: [older, test("FAILED")] },
+      mot: { motStatus: "Not valid", motHistory: [older, older] },
+      unread: { motHistory: [], motHistoryRead: false },
+      incomplete: { motExpiryDate: "2028-03-13" },
+      items: { motHistory: [older, test("PASSED", ["ADVISORY"])] },
+      export: { markedForExport: true },
+      record: { motStatus: "Not valid" },
+      costs: { taxStatus: "SORN" },
+      unknown: { ulezStatus: "Unknown" },
+    };
+    const headlineOf = (rule: Rule) =>
+      rule === "items"
+        ? "Worth a look, but ask about 1 thing from the last MOT"
+        : HEADLINES[rule].headline;
+
+    RULES.forEach((rule, index) => {
+      expect(answer(only[rule]).headline).toBe(headlineOf(rule));
+      const next = RULES[index + 1];
+      if (!next) return;
+      // "mot" and "unread" both set the history, so the pair is written out.
+      const pair =
+        rule === "mot"
+          ? { ...only.unread, motStatus: "Not valid" }
+          : rule === "unread"
+            ? { ...only.unread, taxStatus: "SORN" }
+            : { ...only[next], ...only[rule] };
+      expect(answer(pair).headline, `${rule} before ${next}`).toBe(headlineOf(rule));
+    });
+  });
+
+  it("copies the answer with its reasons and its limits", () => {
+    const failed = audit({ clockingDetected: true, clockingFlags: [DROP], taxStatus: "SORN" });
+    const lines = answerLines(failed);
+    expect(lines[0]).toBe("Walk away unless the seller can explain the mileage");
+    expect(lines).toContain("- The car is declared off the road (SORN).");
+    expect(lines.at(-1)).toBe("We did not check for money owed on the car, theft or write-offs.");
   });
 });

@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { VehicleCaseFileClient } from "@/components/VehicleCaseFileClient";
 import type { VehicleAuditResponse } from "@/lib/vehicles/auditClient";
 
@@ -24,7 +24,7 @@ const CLEAN_AUDIT: VehicleAuditResponse = {
     motStatus: "Valid",
     bodyArchetype: "hatchback",
     taxDueDate: "2027-03-01",
-    motExpiryDate: "2027-03-14",
+    motExpiryDate: "2027-03-13",
     dateOfLastV5CIssued: "2022-05-10",
     markedForExport: false,
     monthOfFirstRegistration: "2017-03",
@@ -32,18 +32,18 @@ const CLEAN_AUDIT: VehicleAuditResponse = {
   motHistory: [
     {
       testNumber: "1001",
-      completedDate: "2024-03-14",
+      completedDate: "2025-03-14",
       result: "PASSED",
       odometerMiles: 42100,
       defects: [],
-      expiryDate: "2025-03-13",
+      expiryDate: "2026-03-13",
       odometerUnit: "mi",
       odometerAvailable: true,
-      completedAtUtc: "2024-03-14T10:00:00Z",
+      completedAtUtc: "2025-03-14T10:00:00Z",
     },
     {
       testNumber: "1002",
-      completedDate: "2025-03-14",
+      completedDate: "2026-03-14",
       result: "PASSED",
       odometerMiles: 51250,
       defects: [
@@ -53,10 +53,10 @@ const CLEAN_AUDIT: VehicleAuditResponse = {
           zone: "front_left_brake",
         },
       ],
-      expiryDate: "2026-03-13",
+      expiryDate: "2027-03-13",
       odometerUnit: "mi",
       odometerAvailable: true,
-      completedAtUtc: "2025-03-14T11:30:00Z",
+      completedAtUtc: "2026-03-14T11:30:00Z",
     },
   ],
   verification: {
@@ -83,6 +83,8 @@ const CLOCKED_AUDIT: VehicleAuditResponse = {
     fuelType: "DIESEL",
     euroStatus: "EURO 5",
     bodyArchetype: "saloon",
+    motStatus: "Not valid",
+    motExpiryDate: "2025-04-30",
   },
   motHistory: [
     {
@@ -115,6 +117,7 @@ const CLOCKED_AUDIT: VehicleAuditResponse = {
     },
   ],
   verification: {
+    ulezStatus: "NotCompliant",
     ulezCompliant: false,
     ulezReason: "EURO 5 diesel does not meet UK ULEZ standard (Euro 6 required).",
     clockingDetected: true,
@@ -123,7 +126,13 @@ const CLOCKED_AUDIT: VehicleAuditResponse = {
   },
 };
 
+beforeEach(() => {
+  // The answers compare dates with today, so only the date is fixed.
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-24T12:00:00Z") });
+});
+
 afterEach(() => {
+  vi.useRealTimers();
   vi.restoreAllMocks();
   pushMock.mockReset();
 });
@@ -147,7 +156,7 @@ describe("VehicleCaseFileClient (Page 2)", () => {
     expect(answer).toHaveAttribute("data-tone", "attention");
     expect(answer).toHaveTextContent("Worth a look, but ask about 1 thing from the last MOT");
     expect(answer).toHaveTextContent(
-      "The latest MOT (14 March 2025) recorded 1 item: Nearside front brake disc worn, pitted or scored.",
+      "The latest MOT (14 March 2026) recorded 1 item: Nearside front brake disc worn, pitted or scored.",
     );
     const notChecked = screen.getByRole("region", { name: "What we did not check" });
     expect(notChecked).toHaveTextContent(/Money owed on it.*Stolen or written off/);
@@ -181,7 +190,12 @@ describe("VehicleCaseFileClient (Page 2)", () => {
     const copied = writeText.mock.calls[0]?.[0] as string;
     expect(copied).toContain("Sources: DVLA=mock, DVSA=mock");
     expect(copied).toContain("non-production");
+    expect(copied).toContain(
+      "Worth a look, but ask about 1 thing from the last MOT\n- The latest MOT",
+    );
+    expect(copied).toContain("We did not check for money owed on the car, theft or write-offs.");
     expect(copied).toContain("Odometer check: No mileage drop found");
+    expect(screen.getByRole("status")).toHaveTextContent(/^Worth a look/);
   });
 
   async function renderCase(audit: VehicleAuditResponse) {
@@ -219,7 +233,9 @@ describe("VehicleCaseFileClient (Page 2)", () => {
 
       const answer = screen.getByRole("region", { name: /last MOT$/ });
       expect(answer).toHaveTextContent(
-        "The ULEZ status is not known. Euro emissions status is not recorded by DVLA.",
+        ulezStatus
+          ? "The ULEZ status is not known. Euro emissions status is not recorded by DVLA."
+          : "The ULEZ status is not known.",
       );
       expect(answer).not.toHaveTextContent("does not meet");
       expect(screen.getByText("Check ULEZ").parentElement!.className).not.toMatch(/danger|accent/);
@@ -271,7 +287,9 @@ describe("VehicleCaseFileClient (Page 2)", () => {
     expect(warning).toHaveTextContent("a changed dial or a typing mistake");
     expect(warning).toHaveTextContent("Offside outer sill excessively corroded");
     expect(warning).toHaveTextContent("EURO 5 diesel does not meet UK ULEZ standard");
-    expect(screen.getByText("The mileage went down")).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Mileage" })).toHaveTextContent(
+      "The mileage went down",
+    );
   });
 
   it("shows a pass as a pass and a fail as a fail, and keeps a chosen pin red", async () => {

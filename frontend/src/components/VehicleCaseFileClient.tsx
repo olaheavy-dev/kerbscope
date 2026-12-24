@@ -22,7 +22,7 @@ import {
   type MotTestRecord,
   type VehicleAuditResponse,
 } from "@/lib/vehicles/auditClient";
-import { buyerAnswer } from "@/lib/vehicles/buyerAnswer";
+import { answerLines, buyerAnswer } from "@/lib/vehicles/buyerAnswer";
 import {
   MILEAGE_LABELS,
   MILEAGE_NOT_CHECKED_SENTENCE,
@@ -322,7 +322,7 @@ export function VehicleCaseFileClient({ registration }: VehicleCaseFileClientPro
       : `Sources: DVLA=${provenance.vehicleSource}, DVSA=${provenance.motSource} (non-production or incomplete provider data)`;
     const summaryLines = [
       `Kerbside car check: ${vehicle.registrationNumber}`,
-      buyerAnswer(audit).headline,
+      ...answerLines(audit),
       `Vehicle: ${[vehicle.yearOfManufacture, vehicle.make, vehicle.model !== "Unknown" ? vehicle.model : null].filter(Boolean).join(" ")}`,
       `Fuel / Euro: ${vehicle.fuelType} / ${vehicle.euroStatus}`,
       `ULEZ: ${ulezText} (${verification.ulezReason})`,
@@ -381,6 +381,10 @@ export function VehicleCaseFileClient({ registration }: VehicleCaseFileClientPro
       </header>
 
       <main className="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-6 sm:px-6">
+        {/* Stays on the page while it loads, so a screen reader reads the answer when it arrives. */}
+        <p role="status" className="sr-only">
+          {!isLoading && audit ? buyerAnswer(audit).headline : ""}
+        </p>
         {isLoading ? (
           <section
             aria-label="Loading car check"

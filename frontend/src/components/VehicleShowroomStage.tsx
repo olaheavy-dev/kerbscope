@@ -89,7 +89,7 @@ function OdometerSparkline({ audit }: { audit: VehicleAuditResponse }) {
       <div className="flex flex-col gap-1.5">
         <p className="text-text-secondary text-xs leading-relaxed">
           {points.length === 1 && points[0]
-            ? `1 recorded reading: ${points[0].miles.toLocaleString("en-GB")} mi (${points[0].date}).`
+            ? `1 recorded reading: ${points[0].miles.toLocaleString("en-GB")} mi (${formatDate(points[0].date)}).`
             : "Mileage progression appears once 2 or more MOT odometer readings are recorded."}
         </p>
       </div>

@@ -1,7 +1,6 @@
 import type { MileageAndUlezReport } from "@/lib/vehicles/auditClient";
 import {
   currentPass,
-  MILEAGE_NOT_CHECKED_SENTENCE,
   motProblem,
   resolveMileageStatus,
   resolveUlezStatus,
@@ -26,19 +25,21 @@ export const ANSWER_ICON_CLASS: Record<AnswerTone, string> = {
 };
 
 /** Most important first: the first rule with a finding gives the headline. */
-const RULES = [
+export const RULES = [
   "mileage",
   "faults",
   "mot",
   "unread",
+  "incomplete",
   "items",
+  "export",
   "record",
   "costs",
   "unknown",
 ] as const;
-type Rule = (typeof RULES)[number];
+export type Rule = (typeof RULES)[number];
 
-const HEADLINES: Record<Exclude<Rule, "items">, { tone: AnswerTone; headline: string }> = {
+export const HEADLINES: Record<Exclude<Rule, "items">, { tone: AnswerTone; headline: string }> = {
   mileage: {
     tone: "warning",
     headline: "Walk away unless the seller can explain the mileage",
@@ -49,6 +50,11 @@ const HEADLINES: Record<Exclude<Rule, "items">, { tone: AnswerTone; headline: st
     tone: "neutral",
     headline: "We cannot answer yet, because the MOT history could not be checked",
   },
+  incomplete: {
+    tone: "neutral",
+    headline: "We cannot answer yet, because the MOT record is not complete",
+  },
+  export: { tone: "attention", headline: "Worth a look, but ask why it is marked for export" },
   record: { tone: "attention", headline: "Worth a look, but check the MOT record first" },
   costs: { tone: "attention", headline: "Worth a look, but check the running costs" },
   unknown: {
@@ -67,10 +73,46 @@ export interface BuyerAnswer {
 }
 
 export interface AnswerAudit extends DatedAudit {
+  vehicle: DatedAudit["vehicle"] & { markedForExport?: boolean | null };
   verification: Pick<
     MileageAndUlezReport,
     "ulezStatus" | "ulezCompliant" | "ulezReason" | "clockingDetected" | "clockingFlags"
   >;
+}
+
+const DAY_MS = 86_400_000;
+
+/**
+ * DVLA and DVSA answers are cached apart, so DVLA can know about a test that we have not read. A
+ * month's difference allows for small mismatches; a new test moves the date by far more.
+ */
+function hasUnreadNewerMot(audit: AnswerAudit): boolean {
+  const newestRead = audit.motHistory
+    .map(({ expiryDate }) => expiryDate)
+    .filter((date) => date != null)
+    .sort()
+    .at(-1);
+  const dvla = audit.vehicle.motExpiryDate;
+  return Boolean(newestRead && dvla && Date.parse(dvla) - Date.parse(newestRead) > 31 * DAY_MS);
+}
+
+function passedReasons(audit: AnswerAudit, latestDate: string): string[] {
+  const fail = audit.motHistory.filter(({ result }) => motResultTone(result) === "fail").at(-1);
+  return [
+    `It passed its latest MOT on ${formatDate(latestDate)}.`,
+    ...(fail
+      ? [`It failed an earlier test on ${formatDate(fail.completedDate)}, and has passed since.`]
+      : []),
+  ];
+}
+
+export const NOT_CHECKED_SENTENCE =
+  "We did not check for money owed on the car, theft or write-offs.";
+
+/** The answer as text to copy, with its reasons and its limits. */
+export function answerLines(audit: AnswerAudit): string[] {
+  const { headline, reasons } = buyerAnswer(audit);
+  return [headline, ...reasons.map((reason) => `- ${reason}`), NOT_CHECKED_SENTENCE];
 }
 
 /** "Nothing worrying" needs every check to have run and found nothing. */
@@ -87,7 +129,12 @@ export function buyerAnswer(audit: AnswerAudit, today = todayInUk()): BuyerAnswe
       `${flags || "The mileage went down between two tests."} That can mean clocking, a changed dial or a typing mistake.`,
     );
   } else if (mileage === "not_checked") {
-    add("unread", MILEAGE_NOT_CHECKED_SENTENCE);
+    add(
+      "unread",
+      "The MOT history could not be checked, so we do not know about faults or mileage.",
+    );
+  } else if (audit.motHistory.length === 0) {
+    add("unknown", "There are no MOT tests on record for this car.");
   } else if (mileage === "not_enough") {
     add("unknown", "There are not enough mileage readings to compare.");
   }
@@ -99,7 +146,7 @@ export function buyerAnswer(audit: AnswerAudit, today = todayInUk()): BuyerAnswe
     const result = motResultTone(latest.result);
     if (result === "fail") add("faults", `The latest MOT (${date}) was a fail.`);
     if (result === "unknown") {
-      add("unknown", `The result of the latest MOT (${date}) is not recorded.`);
+      add("incomplete", `The result of the latest MOT (${date}) is not recorded.`);
     }
     // PRS items were put right at the test station before the result was recorded.
     const open = latest.defects.filter(({ severity }) => severity.toUpperCase() !== "PRS");
@@ -124,9 +171,13 @@ export function buyerAnswer(audit: AnswerAudit, today = todayInUk()): BuyerAnswe
       "record",
       `DVLA says the MOT is not valid, but DVSA has a pass on ${formatDate(pass.completedDate)} that lasts until ${formatDate(pass.expiryDate)}. DVLA's record may be behind.`,
     );
-  } else if (!pass && vehicle.motStatus.toLowerCase() !== "valid") {
-    add("unknown", "The MOT status is not known.");
+  } else if (latest && !pass && vehicle.motStatus.toLowerCase() !== "valid") {
+    add("incomplete", "The MOT status is not known.");
   }
+  if (hasUnreadNewerMot(audit)) {
+    add("incomplete", "DVLA shows a newer MOT that we could not read. It may list new faults.");
+  }
+  if (vehicle.markedForExport) add("export", "DVLA has it marked for export.");
 
   const tax = vehicle.taxStatus.toLowerCase();
   if (tax === "sorn") {
@@ -141,9 +192,11 @@ export function buyerAnswer(audit: AnswerAudit, today = todayInUk()): BuyerAnswe
 
   const ulez = resolveUlezStatus(verification);
   if (ulez === "non_compliant") {
-    add("costs", `It does not meet the ULEZ standard. ${verification.ulezReason}`);
+    add("costs", verification.ulezReason || "It does not meet the ULEZ standard.");
   } else if (ulez === "unknown") {
-    add("unknown", `The ULEZ status is not known. ${verification.ulezReason}`);
+    // An older API sends no status, and its reason can then say more than we know.
+    const why = verification.ulezStatus ? ` ${verification.ulezReason}` : "";
+    add("unknown", `The ULEZ status is not known.${why}`);
   }
 
   findings.sort((a, b) => RULES.indexOf(a.rule) - RULES.indexOf(b.rule));
@@ -153,7 +206,7 @@ export function buyerAnswer(audit: AnswerAudit, today = todayInUk()): BuyerAnswe
     return {
       tone: "clear",
       headline: "Nothing worrying on its records",
-      reasons: latest ? [`It passed its latest MOT on ${formatDate(latest.completedDate)}.`] : [],
+      reasons: latest ? passedReasons(audit, latest.completedDate) : [],
     };
   }
   if (rule === "items") {

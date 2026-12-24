@@ -552,8 +552,10 @@ export function CaseFileShowroomStage({
             </p>
           ) : (
             <p className="text-text-secondary text-xs leading-relaxed">
-              No faults are recorded on any MOT. DVLA MOT status:{" "}
-              <strong className="text-text-primary">{vehicle.motStatus}</strong>
+              {audit.motHistory.length === 0
+                ? "There are no MOT tests on record for this car."
+                : "No faults are recorded on any MOT."}{" "}
+              DVLA MOT status: <strong className="text-text-primary">{vehicle.motStatus}</strong>
               {vehicle.motExpiryDate ? ` (expires ${formatDate(vehicle.motExpiryDate)})` : ""}.
             </p>
           )}
