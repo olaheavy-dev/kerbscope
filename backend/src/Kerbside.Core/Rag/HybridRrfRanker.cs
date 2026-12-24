@@ -18,13 +18,16 @@ public static partial class HybridRrfRanker
     private static partial Regex TokenRegex();
 
     // The numbers after "section", "s." or "reg", such as both in "sections 22 and 24". "Model S 75" is a car.
-    private const string NumberList = @"(?:no\.?|numbers?)?\s*(?:(\d+(?:\.\d+)*)(?:\s*(?:,|&|/|-|–|and|or|to)\s*)*)+";
+    private const string NumberList = @"(?:(?:no\.?|numbers?)\s*)?(?:(\d+(?:\.\d+)*)(?![a-z0-9])(?:\s*(?:,|&|/|-|–|and|or|to)\s*)*)+";
 
     [GeneratedRegex(@"(?:§|(?<![\w'’]|\b(?:model|galaxy|class)\s+)(?:sections?|sect?|ss?)(?![a-z0-9]))[\s.:(-]*" + NumberList, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex SectionNumbersRegex();
 
     [GeneratedRegex(@"\b(?:regulations?|regs?)(?![a-z0-9])[\s.:(-]*" + NumberList, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex RegulationNumbersRegex();
+
+    [GeneratedRegex(@"\bcat(?:egory)?\.? s\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex CategorySRegex();
 
     // People often write "s75 claim". Other numbers need a gap, because "S24" is a phone.
     [GeneratedRegex(@"\bs75\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
@@ -42,7 +45,7 @@ public static partial class HybridRrfRanker
         "can", "could", "did", "do", "does", "for", "from", "get", "good",
         "got", "has", "have", "how", "i", "if", "in", "into", "is", "it",
         "just", "know", "many", "may", "me", "might", "much", "must", "my",
-        "need", "of", "on", "or", "our", "please", "really", "s", "should", "tell",
+        "need", "of", "on", "or", "our", "please", "really", "should", "tell",
         "that", "the", "their", "them", "there", "these", "they", "this",
         "those", "to", "us", "very", "was", "we", "what", "when", "where",
         "which", "who", "why", "will", "with", "would", "you", "your"
@@ -77,7 +80,9 @@ public static partial class HybridRrfRanker
         // A number counts only when the question uses it as a reference: after "section", "s." or "reg",
         // in a question that names an Act, or as a dotted MOT item (5.2.3) next to a car word. Any other
         // number matches nothing, though it still counts as a word of the question.
-        var queryTokens = Tokenize(query).Distinct(StringComparer.Ordinal).ToList();
+        // A lone "s" is the write-off category in "Cat S". Anywhere else it is left over from "dealer's" or "s 75".
+        var namesCategoryS = CategorySRegex().IsMatch(query);
+        var queryTokens = Tokenize(query).Where(t => t != "s" || namesCategoryS).Distinct(StringComparer.Ordinal).ToList();
         var matchableTokens = MatchableTokens(query, queryTokens);
         var queryTrigrams = BuildTrigramVector(query);
 

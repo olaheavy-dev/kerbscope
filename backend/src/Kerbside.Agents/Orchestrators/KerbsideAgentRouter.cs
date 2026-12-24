@@ -130,14 +130,18 @@ public sealed partial class KerbsideAgentRouter(MultiAgentOptions options)
     private static readonly string[] RemedyKeywords =
         ["money back", "liable", "my rights", "return it", "return the car", "claim", "sue", "court", "compensation"];
 
-    // With one of these topics, "letter" usually means the letters on a plate or one the person received,
-    // so it counts as a request only when the message also asks for something to be written.
+    // "Letter" asks for a draft unless the message is a question about the letters on a plate or a letter
+    // from the DVSA or DVLA: it names that topic, reads as a question, and does not ask for writing.
+    // When unsure it drafts, because a draft waits for approval and a missed request is lost.
     // Mirrored in frontend/src/lib/assistant/consumerRightsIntent.ts, and a frontend test compares them.
     [GeneratedRegex(@"\b(?:plates?|registrations?|regs?|dvsa|dvla)\b")]
     private static partial Regex LetterTopicRegex();
 
-    [GeneratedRegex(@"\b(?:write|writing|draft\w*|compose|reply|respond|complain\w*|templates?|(?:need|want) (?:a|an|another) letter|letters? (?:to|for) (?:(?:the|my|a|an) )?(?:dealer\w*|garage|seller|mechanic|lender|finance|insurer|dvsa|dvla))\b")]
+    [GeneratedRegex(@"\b(?:write|writing|draft\w*|compose|reply|respond|complain\w*|templates?|(?:rejection|refund|formal) letter|letter before action|(?:need|want) (?:a|an|another) letter|letters? (?:to|for) (?:(?:the|my|a|an) )?(?:dealer\w*|garage|seller|mechanic|lender|finance|insurer|dvsa|dvla))\b")]
     private static partial Regex LetterRequestRegex();
+
+    [GeneratedRegex(@"\b(?:what|which|why|how many|means?|explain|starts? with|(?:do|does) (?:the )?(?:dvsa|dvla)|(?:got|had|received|sent me) (?:a|an|the|this|another) letter)\b")]
+    private static partial Regex LetterQuestionRegex();
 
     [GeneratedRegex(@"\bletters?\b")]
     private static partial Regex LetterWordRegex();
@@ -150,7 +154,9 @@ public sealed partial class KerbsideAgentRouter(MultiAgentOptions options)
         ArgumentNullException.ThrowIfNull(request);
         var text = (request.Message ?? string.Empty).Trim().ToLowerInvariant();
 
-        var asksAboutLetters = LetterTopicRegex().IsMatch(text) && !LetterRequestRegex().IsMatch(text);
+        var asksAboutLetters = LetterTopicRegex().IsMatch(text) &&
+            LetterQuestionRegex().IsMatch(text) &&
+            !LetterRequestRegex().IsMatch(text);
         if (ContainsAny(asksAboutLetters ? LetterWordRegex().Replace(text, " ") : text, AdvocacyKeywords))
         {
             return BuildDecision(

@@ -39,11 +39,13 @@ const CRA_INTENT_KEYWORDS = [
   "warranties",
 ];
 
-// Mirror KerbsideAgentRouter.LetterTopicRegex and LetterRequestRegex: letters on a plate or from the
-// DVSA are not a letter to write, unless the message also asks for one.
+// Mirror the three letter patterns in KerbsideAgentRouter: a question about the letters on a plate, or a
+// letter from the DVSA or DVLA, is not a request for a letter.
 export const LETTER_TOPIC = /\b(?:plates?|registrations?|regs?|dvsa|dvla)\b/;
+export const LETTER_QUESTION =
+  /\b(?:what|which|why|how many|means?|explain|starts? with|(?:do|does) (?:the )?(?:dvsa|dvla)|(?:got|had|received|sent me) (?:a|an|the|this|another) letter)\b/;
 export const LETTER_REQUEST =
-  /\b(?:write|writing|draft\w*|compose|reply|respond|complain\w*|templates?|(?:need|want) (?:a|an|another) letter|letters? (?:to|for) (?:(?:the|my|a|an) )?(?:dealer\w*|garage|seller|mechanic|lender|finance|insurer|dvsa|dvla))\b/;
+  /\b(?:write|writing|draft\w*|compose|reply|respond|complain\w*|templates?|(?:rejection|refund|formal) letter|letter before action|(?:need|want) (?:a|an|another) letter|letters? (?:to|for) (?:(?:the|my|a|an) )?(?:dealer\w*|garage|seller|mechanic|lender|finance|insurer|dvsa|dvla))\b/;
 
 // Mirrors KerbsideAgentRouter.RejectionKeywords: rights words only when nothing else is asked about.
 const REJECTION_KEYWORDS = ["reject", "rejecting", "faulty car", "faulty vehicle"];
@@ -66,7 +68,8 @@ export function isConsumerRightsOrAdvocacyPrompt(message: string): boolean {
   const lower = message.toLowerCase();
   const asksForRemedy = REMEDY.test(lower);
   const otherTopic = HISTORY_OR_QUOTE_CHECK.test(lower);
-  const asksAboutLetters = LETTER_TOPIC.test(lower) && !LETTER_REQUEST.test(lower);
+  const asksAboutLetters =
+    LETTER_TOPIC.test(lower) && LETTER_QUESTION.test(lower) && !LETTER_REQUEST.test(lower);
   const asked = asksAboutLetters ? lower.replace(/\bletter\w*/g, " ") : lower;
   return (
     CRA_INTENT_KEYWORDS.some((keyword) => asked.includes(keyword)) ||

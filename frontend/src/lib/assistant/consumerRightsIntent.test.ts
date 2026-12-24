@@ -3,6 +3,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   isConsumerRightsOrAdvocacyPrompt,
+  LETTER_QUESTION,
   LETTER_REQUEST,
   LETTER_TOPIC,
   shouldSendRightsDetails,
@@ -35,6 +36,7 @@ describe("isConsumerRightsOrAdvocacyPrompt", () => {
 
   it.each([
     ["LetterTopicRegex", LETTER_TOPIC],
+    ["LetterQuestionRegex", LETTER_QUESTION],
     ["LetterRequestRegex", LETTER_REQUEST],
   ])("uses the same pattern as the router's %s", (name, pattern) => {
     const inRouter = new RegExp(
@@ -63,8 +65,6 @@ describe("isConsumerRightsOrAdvocacyPrompt", () => {
     "what does the letter Q on a plate mean",
     "how many letters does a number plate have",
     "my plate starts with the letters LD",
-    "DVSA recall letter",
-    "DVLA V5C letter",
     "Does the DVLA send reminder letters",
     "I had a letter through from the DVSA",
   ])("does not treat %s as a letter request", (message) => {
@@ -83,6 +83,18 @@ describe("isConsumerRightsOrAdvocacyPrompt", () => {
     "Can you write a letter on the registration mix up to the dealer?",
     "write a DVLA letter",
     "Reply to the DVLA letter",
+    "Generate a rejection letter for registration LD21 VWG",
+    "rejection letter for reg LD21 VWG",
+    "Give me a letter to send to the dealer, reg LD21 VWG",
+    "Letter to the car dealer about reg LD21 VWG",
+    "I need a formal letter, my reg is LD21 VWG",
+    "Prepare a letter about my car, reg LD21 VWG",
+    "letter before action, reg LD21 VWG",
+    "Send the dealer a letter about my number plate",
+    "Send the DVLA a letter",
+    "refund letter reg LD21 VWG",
+    "Can you do a letter about my car, reg LD21 VWG?",
+    "I got a bad car, letter please, reg LD21 VWG",
     "I need a letter about my number plate",
   ])("sends the dates for the letter request %s", (message) => {
     expect(isConsumerRightsOrAdvocacyPrompt(message)).toBe(true);

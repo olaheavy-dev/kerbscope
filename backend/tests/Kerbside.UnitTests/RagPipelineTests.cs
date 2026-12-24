@@ -65,6 +65,10 @@ public sealed class RagPipelineTests
     [InlineData("How much tread is legal?", "MOT 5.2.3", "OGL-3.0")]
     [InlineData("Do I have to pay ULEZ?", "UK-CAZ-EURO", "OGL-3.0")]
     [InlineData("What is a Cat S write-off?", "UK-WRITEOFF-CAT", "OGL-3.0")]
+    [InlineData("Should I buy a Cat S car", "UK-WRITEOFF-CAT", "OGL-3.0")]
+    [InlineData("Is it safe to buy a Cat S car?", "UK-WRITEOFF-CAT", "OGL-3.0")]
+    [InlineData("is cat s ok to buy", "UK-WRITEOFF-CAT", "OGL-3.0")]
+    [InlineData("the dealer didn't say it was cat s", "UK-WRITEOFF-CAT", "OGL-3.0")]
     public async Task GoldenEvaluationSet_RetrievesExpectedSectionInTopTwo(
         string query,
         string expectedSectionRef,
@@ -117,6 +121,10 @@ public sealed class RagPipelineTests
     [InlineData("how fast is a Model S 100")]
     [InlineData("Galaxy S 24 phone price")]
     [InlineData("Galaxy S24 price")]
+    [InlineData("section 24hr")]
+    [InlineData("s 24hr gym")]
+    [InlineData("section 75th street")]
+    [InlineData("section 75A")]
     [InlineData("is a reg 24 car worth buying")]
     [InlineData("What does reg 24 mean?")]
     [InlineData("bought a reg 22 car")]
@@ -127,6 +135,24 @@ public sealed class RagPipelineTests
         var hits = await store.SearchAsync(new RagSearchRequest(offTopicQuery, TopK: 3));
 
         Assert.Empty(hits);
+    }
+
+    [Theory]
+    [InlineData(" ")]
+    [InlineData("1")]
+    [InlineData("1,")]
+    [InlineData("section ")]
+    public async Task AVeryLongQuestionIsSearchedQuickly(string repeated)
+    {
+        var query = "section" + string.Concat(Enumerable.Repeat(repeated, 64_000 / repeated.Length)) + "x";
+        var store = CreateSeedStore();
+        await store.SearchAsync(new RagSearchRequest("warm up", TopK: 3));
+
+        var timer = System.Diagnostics.Stopwatch.StartNew();
+        await store.SearchAsync(new RagSearchRequest(query, TopK: 3));
+
+        // Normally well under 100 ms. The slow pattern took over 5 seconds.
+        Assert.True(timer.Elapsed < TimeSpan.FromSeconds(2), $"Took {timer.Elapsed}.");
     }
 
     [Fact]
