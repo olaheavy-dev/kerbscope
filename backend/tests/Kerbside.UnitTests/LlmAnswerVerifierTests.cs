@@ -841,6 +841,14 @@ public sealed class LlmAnswerVerifierTests
         Assert.False(negatedMisfire.Passed);
         Assert.Equal("contradictory-obd-conclusion", negatedMisfire.ReasonCode);
 
+        var inventedCylinder = LlmAnswerVerifier.Verify(
+            "P0300 indicates a misfire confined to cylinder 4.",
+            evidence,
+            obdEntry: p0300);
+
+        Assert.False(inventedCylinder.Passed);
+        Assert.Equal("contradictory-obd-conclusion", inventedCylinder.ReasonCode);
+
         var p0171 = ObdCodeCatalog.Lookup("P0171");
         Assert.NotNull(p0171);
 
