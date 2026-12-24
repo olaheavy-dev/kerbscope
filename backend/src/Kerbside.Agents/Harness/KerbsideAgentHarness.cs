@@ -518,7 +518,7 @@ public sealed partial class KerbsideAgentHarness(
                     draftLetter,
                     request.CraInput);
 
-                var check = LlmAnswerVerifier.Verify(synthesized.Text, evidenceCorpus, verifiedQuoteReport);
+                var check = LlmAnswerVerifier.Verify(synthesized.Text, evidenceCorpus, verifiedQuoteReport, verifiedCraReport);
                 verification = check;
                 if (check.Passed)
                 {

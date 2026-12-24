@@ -69,6 +69,18 @@ public static partial class LlmAnswerVerifier
     [GeneratedRegex(@"\bvat\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex VatWordRegex();
 
+    [GeneratedRegex(@"\b(?:short[- ]term right to reject|right to reject|full refund|dealer must repair|presumed present at sale)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex DealerRemedyClaimRegex();
+
+    [GeneratedRegex(@"\b(?:short[- ]term right to reject|30[- ]day (?:right to reject|rejection|refund))\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex ShortTermRejectClaimRegex();
+
+    [GeneratedRegex(@"\b(?:joint(?:ly)?\s+(?:statutory\s+)?liab(?:le|ility))\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex JointLiabilityClaimRegex();
+
+    [GeneratedRegex(@"\b(?:excluded|not|no|cannot|can't|doesn't|don't|does not|do not|outside|ended|expired|passed|lapsed|no longer|unless|without)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex NegationOrExpiryRegex();
+
     private static readonly string[] DayMonthYearFormats =
     [
         "d MMM yyyy",
@@ -100,7 +112,8 @@ public static partial class LlmAnswerVerifier
     public static AnswerVerificationResult Verify(
         string candidateText,
         string evidenceCorpus,
-        QuoteMathReport? quoteReport = null)
+        QuoteMathReport? quoteReport = null,
+        CraEligibilityReport? craReport = null)
     {
         if (string.IsNullOrWhiteSpace(candidateText))
         {
@@ -174,7 +187,46 @@ public static partial class LlmAnswerVerifier
             }
         }
 
+        if (craReport is not null && !MatchesCraConclusion(candidateText, craReport))
+        {
+            return new AnswerVerificationResult(
+                false,
+                "contradictory-cra-conclusion",
+                $"Candidate answer contradicts verified CRA tier {craReport.Tier}.");
+        }
+
         return new AnswerVerificationResult(true, "verified-against-evidence");
+    }
+
+    private static bool MatchesCraConclusion(string text, CraEligibilityReport cra)
+    {
+        var sentences = text.Split(['.', '!', '?', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+        foreach (var sentence in sentences)
+        {
+            if (cra.Tier == CraTier.PrivateSaleExcluded &&
+                DealerRemedyClaimRegex().IsMatch(sentence) &&
+                !NegationOrExpiryRegex().IsMatch(sentence))
+            {
+                return false;
+            }
+
+            if (cra.Tier is CraTier.SixMonthRepairOrReplace or CraTier.BeyondSixMonths &&
+                ShortTermRejectClaimRegex().IsMatch(sentence) &&
+                !NegationOrExpiryRegex().IsMatch(sentence))
+            {
+                return false;
+            }
+
+            if (!cra.FinanceCompanyJointLiability &&
+                JointLiabilityClaimRegex().IsMatch(sentence) &&
+                !NegationOrExpiryRegex().IsMatch(sentence))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private static bool MatchesQuoteAmountRole(

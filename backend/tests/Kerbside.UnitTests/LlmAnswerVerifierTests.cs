@@ -100,6 +100,46 @@ public sealed class LlmAnswerVerifierTests
     }
 
     [Fact]
+    public void Verify_FailsWhenAnswerContradictsPrivateSaleOrExpiredCraConclusion()
+    {
+        var privateSaleReport = new CraEligibilityReport(
+            CraTier.PrivateSaleExcluded,
+            DaysSincePurchase: 5,
+            DaysRemainingInCurrentWindow: 0,
+            FinanceCompanyJointLiability: false,
+            StatutoryCitation: "Consumer Rights Act 2015 s.2 (Trader scope)",
+            Summary: "Private sales are excluded from Consumer Rights Act 2015 dealer remedies unless the vehicle was actively misrepresented.");
+
+        var contradictoryPrivate = LlmAnswerVerifier.Verify(
+            "You have an active short-term right to reject this private-sale vehicle for a full refund.",
+            privateSaleReport.Summary,
+            craReport: privateSaleReport);
+        Assert.False(contradictoryPrivate.Passed);
+        Assert.Equal("contradictory-cra-conclusion", contradictoryPrivate.ReasonCode);
+
+        var accuratePrivate = LlmAnswerVerifier.Verify(
+            "Private sales are excluded from the short-term right to reject unless the vehicle was misrepresented.",
+            privateSaleReport.Summary,
+            craReport: privateSaleReport);
+        Assert.True(accuratePrivate.Passed);
+
+        var expiredThirtyDayReport = new CraEligibilityReport(
+            CraTier.SixMonthRepairOrReplace,
+            DaysSincePurchase: 45,
+            DaysRemainingInCurrentWindow: 135,
+            FinanceCompanyJointLiability: false,
+            StatutoryCitation: "Consumer Rights Act 2015 s.19 & s.23",
+            Summary: "The 30-day short-term right to reject window ended unless you already rejected the vehicle in time.");
+
+        var contradictoryExpired = LlmAnswerVerifier.Verify(
+            "Your short-term right to reject is active and you can claim a refund now.",
+            expiredThirtyDayReport.Summary,
+            craReport: expiredThirtyDayReport);
+        Assert.False(contradictoryExpired.Passed);
+        Assert.Equal("contradictory-cra-conclusion", contradictoryExpired.ReasonCode);
+    }
+
+    [Fact]
     public void Verify_FailsOnUnverifiedDate()
     {
         var isoResult = LlmAnswerVerifier.Verify(
