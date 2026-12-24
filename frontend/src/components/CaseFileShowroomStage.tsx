@@ -1,7 +1,8 @@
 "use client";
 
 import Image from "next/image";
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { Car3dView } from "@/components/car3d/Car3dView";
 import {
   BoltIcon,
   CalendarCheckIcon,
@@ -352,9 +353,24 @@ export function CaseFileShowroomStage({
   const detectedVisual = resolveVehicleVisual(vehicle.make, vehicle.model, vehicle.bodyArchetype);
   const [archetype, setArchetype] = useState<VehicleArchetype>(detectedVisual.archetype);
   const [cameraAngle, setCameraAngle] = useState<CameraAngleId>("hero");
+  const [wants3d, setWants3d] = useState(false);
+  const has3d = cameraAngle === "hero";
+  const shows3d = has3d && wants3d;
 
   const defects: FlattenedDefect[] = flattenAuditDefects(audit);
   const visibleDefects = defects.slice(0, 6);
+  const items3d = useMemo(
+    () =>
+      flattenAuditDefects(audit)
+        .slice(0, 6)
+        .map(({ id, severity, text, zone }) => ({
+          id,
+          zone,
+          label: text,
+          serious: ["MAJOR", "DANGEROUS"].includes(severity.toUpperCase()),
+        })),
+    [audit],
+  );
   const pinCoordinates = computeDefectPinCoordinates(visibleDefects.map((d) => d.zone));
   const selectedDefect = defects.find((d) => d.id === selectedDefectId) ?? defects[0] ?? null;
   const activeCamera = CAMERA_ANGLES.find((angle) => angle.id === cameraAngle) ?? CAMERA_ANGLES[0];
@@ -372,6 +388,44 @@ export function CaseFileShowroomStage({
   const isElectrified =
     vehicle.fuelType.toUpperCase().includes("ELECTRIC") ||
     vehicle.fuelType.toUpperCase().includes("HYBRID");
+
+  const pictureWithPins = (
+    <>
+      <StageVisualCanvas
+        archetype={archetype}
+        detectedVisual={detectedVisual}
+        cameraAngle={cameraAngle}
+        vehicleTitle={vehicleTitle}
+        clockingDetected={verification.clockingDetected}
+      />
+
+      {visibleDefects.map((defect, index) => {
+        const coords = pinCoordinates[index]!;
+        const isSelected = selectedDefect?.id === defect.id;
+        return (
+          <button
+            key={defect.id}
+            type="button"
+            onClick={() => onSelectDefect(defect.id)}
+            aria-pressed={isSelected}
+            aria-label={`Inspect MOT defect ${index + 1}: ${defect.text}`}
+            title={`${formatDefectZoneLabel(defect.zone)}: ${defect.text}`}
+            style={{ left: coords.left, top: coords.top }}
+            className={`absolute flex h-11 w-11 -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border-2 font-mono text-xs font-bold shadow-lg transition-transform motion-reduce:transform-none motion-reduce:transition-none ${
+              isSelected
+                ? "border-cta-ink bg-cta-bg text-cta-ink z-10 scale-110"
+                : defect.severity.toUpperCase() === "MAJOR" ||
+                    defect.severity.toUpperCase() === "DANGEROUS"
+                  ? "border-bg-primary bg-status-danger text-text-inverse hover:scale-105"
+                  : "border-bg-primary bg-accent-primary text-text-inverse hover:scale-105"
+            }`}
+          >
+            {index + 1}
+          </button>
+        );
+      })}
+    </>
+  );
 
   return (
     <section
@@ -432,7 +486,7 @@ export function CaseFileShowroomStage({
       </div>
 
       {/* Studio-Lit Full-Width Stage Canvas (zero modal overlap on the car) */}
-      <div className="relative flex min-h-[260px] flex-col items-center justify-center gap-3 px-6 py-8 sm:min-h-[320px]">
+      <div className="relative flex min-h-[260px] flex-col items-center justify-center gap-4 px-6 py-8 sm:min-h-[320px]">
         <div
           aria-hidden="true"
           className={`pointer-events-none absolute bottom-6 h-14 w-3/4 max-w-[540px] rounded-full blur-2xl ${
@@ -440,48 +494,44 @@ export function CaseFileShowroomStage({
           }`}
         />
 
-        <div className="relative w-full max-w-[600px]">
-          <StageVisualCanvas
-            archetype={archetype}
-            detectedVisual={detectedVisual}
-            cameraAngle={cameraAngle}
-            vehicleTitle={vehicleTitle}
-            clockingDetected={verification.clockingDetected}
-          />
-
-          {visibleDefects.map((defect, index) => {
-            const coords = pinCoordinates[index]!;
-            const isSelected = selectedDefect?.id === defect.id;
-            return (
-              <button
-                key={defect.id}
-                type="button"
-                onClick={() => onSelectDefect(defect.id)}
-                aria-pressed={isSelected}
-                aria-label={`Inspect MOT defect ${index + 1}: ${defect.text}`}
-                title={`${formatDefectZoneLabel(defect.zone)}: ${defect.text}`}
-                style={{ left: coords.left, top: coords.top }}
-                className={`absolute flex h-11 w-11 -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border-2 font-mono text-xs font-bold shadow-lg transition-transform motion-reduce:transform-none motion-reduce:transition-none ${
-                  isSelected
-                    ? "border-cta-ink bg-cta-bg text-cta-ink z-10 scale-110"
-                    : defect.severity.toUpperCase() === "MAJOR" ||
-                        defect.severity.toUpperCase() === "DANGEROUS"
-                      ? "border-bg-primary bg-status-danger text-text-inverse hover:scale-105"
-                      : "border-bg-primary bg-accent-primary text-text-inverse hover:scale-105"
-                }`}
-              >
-                {index + 1}
-              </button>
-            );
-          })}
+        <div className={`relative w-full ${shows3d ? "max-w-[860px]" : "max-w-[600px]"}`}>
+          {shows3d ? (
+            <Car3dView
+              archetype={archetype}
+              shapeSource={
+                archetype !== detectedVisual.archetype
+                  ? "chosen"
+                  : ["", "unknown"].includes(vehicle.bodyArchetype.trim().toLowerCase())
+                    ? "unknown"
+                    : "record"
+              }
+              dvlaColour={vehicle.colour}
+              items={items3d}
+              selectedId={selectedDefect?.id ?? null}
+              onSelect={onSelectDefect}
+              picture={<div className="relative mx-auto max-w-[600px]">{pictureWithPins}</div>}
+            />
+          ) : (
+            pictureWithPins
+          )}
         </div>
-
-        <p
-          data-testid="vehicle-illustration-caption"
-          className="text-text-secondary relative z-10 text-center text-xs"
-        >
-          Illustration: representative image, not this specific car.
-        </p>
+        {!shows3d ? (
+          <p
+            data-testid="vehicle-illustration-caption"
+            className="text-text-secondary relative z-10 text-center text-xs"
+          >
+            Illustration: representative image, not this specific car.
+          </p>
+        ) : null}
+        {has3d ? (
+          <button
+            type="button"
+            onClick={() => setWants3d((current) => !current)}
+            className="border-border-primary bg-bg-secondary text-text-primary hover:border-border-secondary min-h-11 cursor-pointer rounded-full border px-4 text-xs font-semibold"
+          >
+            {wants3d ? "Show the picture" : "View in 3D"}
+          </button>
+        ) : null}
       </div>
 
       {/* Docked 3-Column Inspection Tray Directly Below the Car (Zero Overlap) */}
