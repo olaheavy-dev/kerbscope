@@ -19,11 +19,12 @@
 1. Merge the branches above.
 2. #72 (number plate letters): three versions failed review because each lost real letter requests. The findings and options are on the issue, and the owner decides. Also #84 (indirect package vulnerabilities do not fail the check), #85, #86 and #87.
 3. Page bugs #58 and #59, then provider errors (#60).
-4. Pages 3 to 5 (#27, #29, #31).
+4. The features in [product-direction.md](product-direction.md): "Should I buy it?", a tappable 3D car, garage quote photos (#27) and comparing two cars. Then the rights page (#29) and the recovery pages (#31).
 
 ## Blockers
 None.
 
 ## Owner to-dos
+- Approve or refuse the three 3D packages for a hatchback prototype (see [product-direction.md](product-direction.md)).
 - Choose what to do about #72.
 - Decide whether registration numbers may appear in case file URLs (#61).
