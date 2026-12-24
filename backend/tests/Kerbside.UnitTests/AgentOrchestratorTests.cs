@@ -287,7 +287,9 @@ public sealed class AgentOrchestratorTests
     {
         var (orchestrator, _) = CreateOrchestrator();
 
-        var result = await orchestrator.RunAsync(new AgentRunRequest("itemised written garage quote VAT labour hours"));
+        var result = await orchestrator.RunAsync(new AgentRunRequest(
+            "itemised written garage quote VAT labour hours",
+            QuoteItems: [new QuoteLineItem("Front brake discs", 220m, true)]));
 
         Assert.Equal(AgentRunStatuses.Completed, result.Status);
         var playbookCitation = Assert.Single(result.Citations, c => c.SectionRef == "PLAYBOOK-02");

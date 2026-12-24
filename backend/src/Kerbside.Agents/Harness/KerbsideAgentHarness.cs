@@ -6,6 +6,7 @@ using Kerbside.Core.Models;
 using Kerbside.Core.Rag;
 using Kerbside.MCP;
 using Microsoft.Extensions.AI;
+using Microsoft.Extensions.Logging;
 
 namespace Kerbside.Agents.Harness;
 
@@ -22,7 +23,8 @@ public sealed partial class KerbsideAgentHarness(
     CarVerifierMcpTools verifierTools,
     IEnumerable<IAgentRunObserver> observers,
     IChatClient? chatClient = null,
-    LlmOptions? llmOptions = null) : IKerbsideAgentHarness
+    LlmOptions? llmOptions = null,
+    ILogger<KerbsideAgentHarness>? logger = null) : IKerbsideAgentHarness
 {
     private static readonly string[] AutonomousExternalActionPhrases =
     [
@@ -197,9 +199,23 @@ public sealed partial class KerbsideAgentHarness(
         CraEligibilityReport? verifiedCraReport = null;
         DvlaVehicleRecord? verifiedVehicle = null;
 
-        // 3a. Mechanic Quote Auditor branch (verify_quote_math required when QuoteItems provided)
-        if (agent.Id == KerbsideAgentCatalog.MechanicQuoteAuditorId && request.QuoteItems is { Count: > 0 })
+        // 3a. Mechanic Quote Auditor branch (verify_quote_math required; ask for line items if missing without calling AI)
+        if (agent.Id == KerbsideAgentCatalog.MechanicQuoteAuditorId)
         {
+            if (request.QuoteItems is null || request.QuoteItems.Count == 0)
+            {
+                return await FailClosedAsync(
+                    runId,
+                    handoff,
+                    effectiveTools,
+                    receipts,
+                    citations,
+                    events,
+                    EmitAsync,
+                    "To audit a mechanic quote and verify 20% UK VAT deterministically, please provide the quote line items (description and ex-VAT amount for each item).",
+                    "missing-quote-items");
+            }
+
             if (!CanInvokeTool("verify_quote_math", out var reason))
             {
                 return await FailClosedAsync(runId, handoff, effectiveTools, receipts, citations, events, EmitAsync, reason!);
@@ -226,7 +242,21 @@ public sealed partial class KerbsideAgentHarness(
             summaryParts.Add(summary);
         }
 
-        // 3b. Consumer Rights Specialist & Advocate Letter Drafter CRA check (required when CraInput provided)
+        // 3b. Consumer Rights Specialist & Advocate Letter Drafter CRA check (ask for dates & seller type if missing on Consumer Rights Specialist without calling AI)
+        if (agent.Id == KerbsideAgentCatalog.ConsumerRightsSpecialistId && request.CraInput is null)
+        {
+            return await FailClosedAsync(
+                runId,
+                handoff,
+                effectiveTools,
+                receipts,
+                citations,
+                events,
+                EmitAsync,
+                "To verify your UK Consumer Rights Act 2015 window deterministically, please provide the purchase date, the date the fault was reported, the seller type (Dealer or Private), and the payment method.",
+                "missing-cra-input");
+        }
+
         if ((agent.Id == KerbsideAgentCatalog.ConsumerRightsSpecialistId ||
              agent.Id == KerbsideAgentCatalog.AdvocateLetterDrafterId) &&
             request.CraInput is not null)
@@ -460,30 +490,53 @@ public sealed partial class KerbsideAgentHarness(
         var finalSummary = deterministicSummary;
         var synthesisMode = "deterministic-fallback";
         string? modelId = null;
+        var verification = new AnswerVerificationResult(true, "deterministic-tool-summary");
 
         // 5.5 Optional live LLM synthesis grounded strictly in verified tool receipts and citations.
+        // Buffer and verify every claim against tool results and retrieved passages BEFORE emitting any AI text.
         if (chatClient is not null)
         {
             var synthesized = await TrySynthesizeWithLlmAsync(
+                runId,
                 agent,
                 request,
                 receipts,
                 citations,
                 retrievedPassages,
                 draftLetter,
-                EmitAsync,
                 ct);
 
             if (!string.IsNullOrWhiteSpace(synthesized.Text))
             {
-                finalSummary = synthesized.Text;
-                synthesisMode = synthesized.Mode;
-                modelId = synthesized.ModelId;
+                var evidenceCorpus = BuildVerificationEvidenceCorpus(
+                    receipts,
+                    retrievedPassages,
+                    citations,
+                    deterministicSummary,
+                    draftLetter,
+                    request.CraInput);
+
+                var check = LlmAnswerVerifier.Verify(synthesized.Text, evidenceCorpus);
+                verification = check;
+                if (check.Passed)
+                {
+                    finalSummary = synthesized.Text;
+                    synthesisMode = synthesized.Mode;
+                    modelId = synthesized.ModelId;
+                }
+            }
+            else
+            {
+                verification = new AnswerVerificationResult(
+                    false,
+                    synthesized.FailureReasonCode ?? "llm-empty-response");
             }
         }
 
         await EmitAsync(AgentRunEventTypes.VerificationCompleted, new Dictionary<string, object?>
         {
+            ["passed"] = verification.Passed,
+            ["reasonCode"] = verification.ReasonCode,
             ["toolReceipts"] = receipts.Count,
             ["successfulReceipts"] = receipts.Count(r => r.Succeeded),
             ["citations"] = citations.Count,
@@ -491,11 +544,22 @@ public sealed partial class KerbsideAgentHarness(
             ["modelId"] = modelId
         });
 
+        // Only emit AI text to the client after it has passed post-generation verification.
+        if (verification.Passed && synthesisMode.StartsWith("llm-", StringComparison.Ordinal))
+        {
+            await EmitAsync(AgentRunEventTypes.TextDelta, new Dictionary<string, object?>
+            {
+                ["delta"] = finalSummary
+            });
+        }
+
         await EmitAsync(AgentRunEventTypes.Completed, new Dictionary<string, object?>
         {
             ["status"] = AgentRunStatuses.Completed,
             ["synthesisMode"] = synthesisMode,
-            ["modelId"] = modelId
+            ["modelId"] = modelId,
+            ["verificationPassed"] = verification.Passed,
+            ["verificationReasonCode"] = verification.ReasonCode
         });
 
         return new AgentRunResult(
@@ -511,22 +575,66 @@ public sealed partial class KerbsideAgentHarness(
             events,
             draftLetter,
             synthesisMode,
-            modelId);
+            modelId,
+            verification.Passed,
+            verification.ReasonCode);
     }
 
-    private async Task<(string? Text, string Mode, string? ModelId)> TrySynthesizeWithLlmAsync(
+    private static string BuildVerificationEvidenceCorpus(
+        IReadOnlyList<AgentToolReceipt> receipts,
+        IReadOnlyList<(string SectionRef, string Title, string Content, string CanonicalUrl, string Licence)> retrievedPassages,
+        IReadOnlyList<RagCitation> citations,
+        string deterministicSummary,
+        string? draftLetter,
+        CraCheckInput? craInput)
+    {
+        var sb = new StringBuilder();
+        foreach (var receipt in receipts.Where(r => r.Succeeded))
+        {
+            sb.AppendLine(receipt.Summary);
+        }
+
+        foreach (var passage in retrievedPassages)
+        {
+            sb.AppendLine(passage.SectionRef);
+            sb.AppendLine(passage.Title);
+            sb.AppendLine(passage.Content);
+        }
+
+        foreach (var citation in citations)
+        {
+            sb.AppendLine(citation.SectionRef);
+            sb.AppendLine(citation.Title);
+        }
+
+        sb.AppendLine(deterministicSummary);
+        if (!string.IsNullOrWhiteSpace(draftLetter))
+        {
+            sb.AppendLine(draftLetter);
+        }
+
+        if (craInput is not null)
+        {
+            sb.AppendLine(craInput.PurchaseDate.ToString("yyyy-MM-dd"));
+            sb.AppendLine(craInput.FaultReportedDate.ToString("yyyy-MM-dd"));
+        }
+
+        return sb.ToString();
+    }
+
+    private async Task<(string? Text, string Mode, string? ModelId, string? FailureReasonCode)> TrySynthesizeWithLlmAsync(
+        Guid runId,
         AgentDefinition agent,
         AgentRunRequest request,
         IReadOnlyList<AgentToolReceipt> receipts,
         IReadOnlyList<RagCitation> citations,
         IReadOnlyList<(string SectionRef, string Title, string Content, string CanonicalUrl, string Licence)> retrievedPassages,
         string? draftLetter,
-        Func<string, IReadOnlyDictionary<string, object?>, Task> emitAsync,
         CancellationToken ct)
     {
         if (chatClient is null)
         {
-            return (null, "deterministic-fallback", null);
+            return (null, "deterministic-fallback", null, null);
         }
 
         var systemPrompt = new StringBuilder();
@@ -598,30 +706,31 @@ public sealed partial class KerbsideAgentHarness(
                 if (!string.IsNullOrEmpty(update.Text))
                 {
                     sb.Append(update.Text);
-                    await emitAsync(AgentRunEventTypes.TextDelta, new Dictionary<string, object?>
-                    {
-                        ["delta"] = update.Text
-                    });
                 }
             }
 
             var text = sb.ToString().Trim();
             if (string.IsNullOrEmpty(text))
             {
-                return (null, "deterministic-fallback", null);
+                return (null, "deterministic-fallback", null, "llm-empty-response");
             }
 
             var provider = chatClient.GetService<ChatClientMetadata>()?.ProviderName?.ToLowerInvariant() ?? "llm";
-            return (text, $"llm-{provider}", resolvedModel);
+            return (text, $"llm-{provider}", resolvedModel, null);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
             throw;
         }
-        catch
+        catch (Exception ex)
         {
-            // Fail gracefully back to the verified deterministic summary if the upstream LLM is unreachable.
-            return (null, "deterministic-fallback", null);
+            // Log safe failure telemetry only: never log registration number or user message text.
+            logger?.LogWarning(
+                "LLM synthesis failed for run {RunId} on specialist {AgentId} ({ExceptionType}); falling back to deterministic summary.",
+                runId,
+                agent.Id,
+                ex.GetType().Name);
+            return (null, "deterministic-fallback", null, "llm-provider-error");
         }
     }
 
@@ -727,11 +836,13 @@ public sealed partial class KerbsideAgentHarness(
         IReadOnlyList<RagCitation> citations,
         IReadOnlyList<AgentRunEvent> events,
         Func<string, IReadOnlyDictionary<string, object?>, Task> emitAsync,
-        string reason)
+        string reason,
+        string reasonCode = "evidence-unavailable")
     {
         await emitAsync(AgentRunEventTypes.EvidenceUnavailable, new Dictionary<string, object?>
         {
-            ["reason"] = reason
+            ["reason"] = reason,
+            ["reasonCode"] = reasonCode
         });
 
         return new AgentRunResult(
@@ -744,6 +855,8 @@ public sealed partial class KerbsideAgentHarness(
             citations,
             RequiresHumanApproval: false,
             ApprovalNote: null,
-            events);
+            events,
+            VerificationPassed: false,
+            VerificationReasonCode: reasonCode);
     }
 }
