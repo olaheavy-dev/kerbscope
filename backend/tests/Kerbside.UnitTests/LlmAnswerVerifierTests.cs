@@ -242,6 +242,36 @@ public sealed class LlmAnswerVerifierTests
     }
 
     [Fact]
+    public async Task Harness_RejectsUlezClaimOnDraftRouteWhenMileageVerifierDidNotRun()
+    {
+        var stubClient = new StubChatClient(_ =>
+            SingleChunkStream("Your vehicle is ULEZ compliant."));
+        var orchestrator = CreateOrchestrator(stubClient);
+
+        var result = await orchestrator.RunAsync(
+            new AgentRunRequest("Draft a rejection letter for my car", RegistrationNumber: "MK15 CLK"));
+
+        Assert.Equal(AgentRunStatuses.Completed, result.Status);
+        Assert.False(result.VerificationPassed);
+        Assert.Equal("unverified-vehicle-claim", result.VerificationReasonCode);
+        Assert.Equal("deterministic-fallback", result.SynthesisMode);
+    }
+
+    [Fact]
+    public void Verify_RejectsLatestMotPassClaimWhenDvsaProfileHasNoRecordedTests()
+    {
+        var emptyProfile = new DvsaMotProfile("AB25 NEW", "TOYOTA", "YARIS", []);
+
+        var result = LlmAnswerVerifier.Verify(
+            "Your latest MOT passed.",
+            "DVSA (live): TOYOTA YARIS, 0 MOT test(s).",
+            motProfile: emptyProfile);
+
+        Assert.False(result.Passed);
+        Assert.Equal("unverified-mot-claim", result.ReasonCode);
+    }
+
+    [Fact]
     public void Verify_HandlesDvsaPassedAndFailedVocabularyAndRejectsFalseLatestPass()
     {
         var failedProfile = new DvsaMotProfile(

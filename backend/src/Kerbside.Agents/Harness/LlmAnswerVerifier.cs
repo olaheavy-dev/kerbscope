@@ -291,15 +291,25 @@ public static partial class LlmAnswerVerifier
                 "Candidate answer makes a personalised CRA eligibility assertion without a verified CRA report.");
         }
 
-        if (mileageReport is not null && !MatchesVehicleConclusion(candidateText, mileageReport))
+        if (mileageReport is not null)
+        {
+            if (!MatchesVehicleConclusion(candidateText, mileageReport))
+            {
+                return new AnswerVerificationResult(
+                    false,
+                    "contradictory-vehicle-conclusion",
+                    "Candidate answer contradicts verified ULEZ compliance or odometer clocking findings.");
+            }
+        }
+        else if (HasUnverifiedVehicleClaim(candidateText))
         {
             return new AnswerVerificationResult(
                 false,
-                "contradictory-vehicle-conclusion",
-                "Candidate answer contradicts verified ULEZ compliance or odometer clocking findings.");
+                "unverified-vehicle-claim",
+                "Candidate answer asserts ULEZ compliance or odometer clocking without a verified mileage/ULEZ report.");
         }
 
-        if (motProfile is not null)
+        if (motProfile is not null && motProfile.Tests.Count > 0)
         {
             if (!MatchesMotProfileConclusion(candidateText, motProfile))
             {
@@ -314,7 +324,7 @@ public static partial class LlmAnswerVerifier
             return new AnswerVerificationResult(
                 false,
                 "unverified-mot-claim",
-                "Candidate answer asserts MOT test results or defects without a verified DVSA MOT profile.");
+                "Candidate answer asserts MOT test results or defects without a verified DVSA MOT test record.");
         }
 
         return new AnswerVerificationResult(true, "verified-against-evidence");
@@ -382,6 +392,22 @@ public static partial class LlmAnswerVerifier
         IsNegatedBefore(clause, match) ||
         ExpiryOrExclusionAfterRegex().IsMatch(clause[(match.Index + match.Length)..]);
 
+    private static bool HasUnverifiedVehicleClaim(string text)
+    {
+        foreach (var clause in SplitClauses(text))
+        {
+            if (HasNonNegatedMatch(clause, UlezCompliantClaimRegex()) ||
+                UlezNonCompliantClaimRegex().IsMatch(clause) ||
+                HasNonNegatedMatch(clause, ClockingAffirmationRegex()) ||
+                ClockingDenialRegex().IsMatch(clause))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private static bool HasUnverifiedMotClaim(string text)
     {
         foreach (var clause in SplitClauses(text))
@@ -439,7 +465,7 @@ public static partial class LlmAnswerVerifier
                 }
             }
 
-            if (hasFailures && !latestPassed)
+            if (!latestPassed)
             {
                 var m = LatestMotPassClaimRegex().Match(clause);
                 if (m.Success && !IsNegatedBefore(clause, m))
