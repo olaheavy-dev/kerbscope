@@ -3,6 +3,7 @@ import {
   resolveCheckSummary,
   resolveMileageStatus,
   resolveUlezStatus,
+  todayInUk,
   wasMotHistoryRead,
 } from "./checks";
 
@@ -46,22 +47,39 @@ describe("resolveMileageStatus", () => {
   });
 });
 
+const TODAY = "2026-12-24";
+
+describe("todayInUk", () => {
+  it("uses the UK date, not the UTC one, in summer", () => {
+    expect(todayInUk(new Date("2026-07-01T23:30:00Z"))).toBe("2026-07-02");
+    expect(todayInUk(new Date("2026-12-24T12:00:00Z"))).toBe(TODAY);
+  });
+});
+
 describe("resolveCheckSummary", () => {
   const test = (result = "PASSED", severities: string[] = [], completedDate = "2026-03-14") => ({
     completedDate,
     result,
     odometerAvailable: true,
-    defects: severities.map((severity) => ({ severity })),
+    expiryDate: result === "PASSED" ? `${Number(completedDate.slice(0, 4)) + 1}-03-13` : null,
+    defects: severities.map((severity, index) => ({ severity, text: `Fault ${index + 1}.` })),
   });
   const audit = (change: {
     motStatus?: string;
     taxStatus?: string;
+    motExpiryDate?: string | null;
+    taxDueDate?: string | null;
     motHistory?: ReturnType<typeof test>[];
     motHistoryRead?: boolean;
     ulezStatus?: "Compliant" | "NotCompliant" | "Unknown";
     clockingDetected?: boolean;
   }) => ({
-    vehicle: { motStatus: change.motStatus ?? "Valid", taxStatus: change.taxStatus ?? "Taxed" },
+    vehicle: {
+      motStatus: change.motStatus ?? "Valid",
+      taxStatus: change.taxStatus ?? "Taxed",
+      motExpiryDate: change.motExpiryDate ?? null,
+      taxDueDate: change.taxDueDate ?? null,
+    },
     motHistory: change.motHistory ?? [test("PASSED", [], "2025-03-14"), test()],
     motHistoryRead: change.motHistoryRead ?? true,
     verification: {
@@ -71,9 +89,39 @@ describe("resolveCheckSummary", () => {
     },
   });
   const older = test("PASSED", [], "2025-03-14");
+  const summarise = (change: Parameters<typeof audit>[0]) =>
+    resolveCheckSummary(audit(change), TODAY);
+
+  it("does not trust the word Valid once the expiry date has passed", () => {
+    const stale = [test("PASSED", [], "2024-03-14"), older];
+    expect(summarise({ motExpiryDate: "2026-12-23", motHistory: stale })).toEqual({
+      tone: "warning",
+      reasons: ["The MOT ran out on 2026-12-23."],
+    });
+    expect(summarise({ motExpiryDate: TODAY, motHistory: stale }).tone).toBe("clear");
+    // Only DVSA has the new test, so the older DVLA date does not count.
+    expect(summarise({ motExpiryDate: "2026-03-13" }).tone).toBe("clear");
+  });
+
+  it("asks for a second look when the tax date has passed", () => {
+    expect(summarise({ taxDueDate: "2026-12-01" })).toEqual({
+      tone: "attention",
+      reasons: ["The tax was due on 2026-12-01. Check that it was paid."],
+    });
+  });
+
+  it("names the first faults and counts the rest", () => {
+    const faults = test(
+      "PASSED",
+      Array.from({ length: 5 }, () => "ADVISORY"),
+    );
+    expect(summarise({ motHistory: [older, faults] }).reasons).toEqual([
+      "The latest MOT (2026-03-14) recorded 5 items: Fault 1; Fault 2; Fault 3; and 2 more.",
+    ]);
+  });
 
   it("is clear only when every check ran and found nothing", () => {
-    expect(resolveCheckSummary(audit({}))).toEqual({ tone: "clear", reasons: [] });
+    expect(summarise({})).toEqual({ tone: "clear", reasons: [] });
   });
 
   it.each([
@@ -84,7 +132,7 @@ describe("resolveCheckSummary", () => {
     ["a major item", { motHistory: [older, test("FAILED", ["MAJOR"])] }, /1 item/],
     ["a dangerous item", { motHistory: [older, test("PASSED", ["DANGEROUS"])] }, /1 item/],
   ])("warns about %s", (_, change, reason) => {
-    const summary = resolveCheckSummary(audit(change));
+    const summary = summarise(change);
     expect(summary.tone).toBe("warning");
     expect(summary.reasons.join(" ")).toMatch(reason);
   });
@@ -93,14 +141,14 @@ describe("resolveCheckSummary", () => {
     ["mileage that went down", { clockingDetected: true }],
     ["a car that fails ULEZ", { ulezStatus: "NotCompliant" as const }],
   ])("still warns about %s", (_, change) => {
-    expect(resolveCheckSummary(audit(change)).tone).toBe("warning");
+    expect(summarise(change).tone).toBe("warning");
   });
 
   it.each([
     ["advisories", { motHistory: [older, test("PASSED", ["ADVISORY", "MINOR"])] }, /2 items/],
     ["a car declared off the road", { taxStatus: "SORN" }, /off the road/],
   ])("asks for attention to %s", (_, change, reason) => {
-    const summary = resolveCheckSummary(audit(change));
+    const summary = summarise(change);
     expect(summary.tone).toBe("attention");
     expect(summary.reasons.join(" ")).toMatch(reason);
   });
@@ -112,11 +160,11 @@ describe("resolveCheckSummary", () => {
     ["the latest result is not recorded", { motHistory: [older, test("UNKNOWN")] }],
     ["ULEZ is unknown", { ulezStatus: "Unknown" as const }],
   ])("stays neutral when %s", (_, change) => {
-    expect(resolveCheckSummary(audit(change)).tone).toBe("neutral");
+    expect(summarise(change).tone).toBe("neutral");
   });
 
   it("does not count items from an older test, or items fixed at the test station", () => {
     const history = [test("FAILED", ["MAJOR"], "2025-03-14"), test("PASSED", ["PRS"])];
-    expect(resolveCheckSummary(audit({ motHistory: history })).tone).toBe("clear");
+    expect(summarise({ motHistory: history }).tone).toBe("clear");
   });
 });

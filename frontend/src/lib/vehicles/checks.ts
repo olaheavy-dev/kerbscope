@@ -64,22 +64,63 @@ export function resolveMileageStatus(audit: CheckedAudit): MileageStatus {
 export type SummaryTone = "clear" | "attention" | "warning" | "neutral";
 
 interface SummaryAudit extends CheckedAudit {
-  vehicle: { motStatus: string; taxStatus: string };
+  vehicle: {
+    motStatus: string;
+    taxStatus: string;
+    motExpiryDate?: string | null;
+    taxDueDate?: string | null;
+  };
   /** Oldest first, as the API sends it. */
   motHistory: ReadonlyArray<{
     completedDate: string;
     result: string;
     odometerAvailable: boolean;
-    defects: ReadonlyArray<{ severity: string }>;
+    expiryDate?: string | null;
+    defects: ReadonlyArray<{ severity: string; text: string }>;
   }>;
   verification: Pick<MileageAndUlezReport, "ulezStatus" | "ulezCompliant" | "clockingDetected">;
 }
 
+export const SUMMARY_LABELS: Record<SummaryTone, string> = {
+  clear: "These checks found no problems",
+  attention: "Some things to look at",
+  warning: "Problems found",
+  neutral: "Not everything could be checked",
+};
+
+export const SUMMARY_ICON_CLASS: Record<SummaryTone, string> = {
+  clear: "text-accent-primary",
+  attention: "text-status-warning",
+  warning: "text-status-danger",
+  neutral: "text-text-secondary",
+};
+
+/** Today in the UK as YYYY-MM-DD, so it compares with the dates DVLA and DVSA send. */
+export function todayInUk(now = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London" }).format(now);
+}
+
+/**
+ * Why the MOT is not valid, or null. DVLA's answer is cached for a day, so its word "Valid" can
+ * outlive the expiry date. The later of the two records wins, in case only one has the new test.
+ */
+export function motProblem(audit: SummaryAudit, today = todayInUk()): string | null {
+  const status = audit.vehicle.motStatus.toLowerCase();
+  if (status.includes("not valid") || status.includes("expired")) return "The MOT is not valid.";
+  const expiry = [audit.vehicle.motExpiryDate, audit.motHistory.at(-1)?.expiryDate]
+    .filter((date) => date != null)
+    .sort()
+    .at(-1);
+  return expiry && expiry < today ? `The MOT ran out on ${expiry}.` : null;
+}
+
+const NAMED_ITEMS = 3;
+
 /** The colour of the summary shield. Green needs every check to have run and found nothing. */
-export function resolveCheckSummary(audit: SummaryAudit): {
-  tone: SummaryTone;
-  reasons: string[];
-} {
+export function resolveCheckSummary(
+  audit: SummaryAudit,
+  today = todayInUk(),
+): { tone: SummaryTone; reasons: string[] } {
   const reasons: string[] = [];
   const tones = new Set<SummaryTone>();
   const report = (tone: SummaryTone, reason?: string) => {
@@ -92,11 +133,11 @@ export function resolveCheckSummary(audit: SummaryAudit): {
   const ulez = resolveUlezStatus(audit.verification);
   if (ulez !== "compliant") report(ulez === "non_compliant" ? "warning" : "neutral");
 
-  const mot = audit.vehicle.motStatus.toLowerCase();
-  if (mot.includes("not valid") || mot.includes("expired")) {
-    report("warning", "The MOT is not valid.");
-  } else if (mot !== "valid") {
-    report("neutral");
+  const mot = motProblem(audit, today);
+  if (mot) {
+    report("warning", mot);
+  } else if (audit.vehicle.motStatus.toLowerCase() !== "valid") {
+    report("neutral", "The MOT status is not known.");
   }
 
   const tax = audit.vehicle.taxStatus.toLowerCase();
@@ -105,7 +146,9 @@ export function resolveCheckSummary(audit: SummaryAudit): {
   } else if (tax === "untaxed" || tax.startsWith("not taxed")) {
     report("warning", "The car is not taxed.");
   } else if (tax !== "taxed") {
-    report("neutral");
+    report("neutral", "The tax status is not known.");
+  } else if (audit.vehicle.taxDueDate && audit.vehicle.taxDueDate < today) {
+    report("attention", `The tax was due on ${audit.vehicle.taxDueDate}. Check that it was paid.`);
   }
 
   const latest = audit.motHistory.at(-1);
@@ -114,15 +157,17 @@ export function resolveCheckSummary(audit: SummaryAudit): {
     if (result === "fail") {
       report("warning", `The latest MOT (${latest.completedDate}) was a fail.`);
     } else if (result === "unknown") {
-      report("neutral");
+      report("neutral", `The result of the latest MOT (${latest.completedDate}) is not recorded.`);
     }
     // PRS items were put right at the test station before the result was recorded.
     const open = latest.defects.filter(({ severity }) => severity.toUpperCase() !== "PRS");
     if (open.length > 0) {
       const serious = open.some(({ severity }) => severityTone(severity) === "danger");
+      const named = open.slice(0, NAMED_ITEMS).map(({ text }) => text.replace(/\.$/, ""));
+      const more = open.length - named.length;
       report(
         serious ? "warning" : "attention",
-        `The latest MOT (${latest.completedDate}) recorded ${open.length} ${open.length === 1 ? "item" : "items"} to look at, listed below.`,
+        `The latest MOT (${latest.completedDate}) recorded ${open.length} ${open.length === 1 ? "item" : "items"}: ${named.join("; ")}${more > 0 ? `; and ${more} more` : ""}.`,
       );
     }
   }
