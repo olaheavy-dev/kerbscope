@@ -29,6 +29,8 @@ import { CAR_SHAPES, measuresOf, roofHeight, type DrawnArchetype } from "./shape
 
 export interface CarPin {
   id: string;
+  /** The number on the pin: its place in the full list, which may hold items without a pin. */
+  number: number;
   zone: string;
   place: Place;
   label: string;
@@ -461,7 +463,7 @@ export default function Car3dCanvas({
           }}
           type="button"
           aria-pressed={pin.id === selectedId}
-          aria-label={`MOT item ${index + 1}, ${pin.severity.toLowerCase()}: ${pin.label}`}
+          aria-label={`MOT item ${pin.number}, ${pin.severity.toLowerCase()}: ${pin.label}`}
           onClick={() => {
             onSelect(pin.id);
             setTaps((current) => current + 1);
@@ -475,7 +477,7 @@ export default function Car3dCanvas({
               : `data-[hidden=true]:bg-bg-primary data-[hidden=true]:text-text-primary ${HIDDEN_PIN_CLASS[severityTone(pin.severity)]}`
           }`}
         >
-          {index + 1}
+          {pin.number}
         </button>
       ))}
     </div>

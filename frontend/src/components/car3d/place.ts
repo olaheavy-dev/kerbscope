@@ -32,8 +32,9 @@ const LAMP_AT_EITHER_END = /\b(?:indicators?|fog lamps?|position lamps?)\b/i;
 const HEADLAMP = /\b(?:headlamps?|headlights?|dipped beam|main beam)\b/i;
 
 /**
- * Reads only the tester's words. The zone is worked out from the same words by a simpler rule, so
- * it cannot add a side. Anything unclear gives null, and the page says the side is not given.
+ * Reads only the tester's words. Anything unclear gives null, and the page says the side is not
+ * given. ClassifyZone in the API (DvsaMotContracts.cs) reads sides the same way for the zone name:
+ * change both together.
  */
 function sideIn(text: string): Place["side"] {
   const words = MOVES.test(text) ? text.replace(DIRECTION, "") : text;
@@ -59,15 +60,38 @@ export function placeOf(zone: string, text: string): Place {
 const list = (numbers: readonly string[]) =>
   `${numbers.length > 1 ? "items" : "item"} ${new Intl.ListFormat("en-GB").format(numbers)}`;
 
+/** "Rear view mirror" alone is the one inside. With a side, or a door, it is outside. */
+export function isInteriorMirror(zone: string, text: string): boolean {
+  if (zone !== "mirrors") return false;
+  if (/\b(?:interior|inside)\b/i.test(text)) return true;
+  return (
+    /\brear[\s-]?view\b/i.test(text) &&
+    !/\b(?:door|exterior|wing)\b/i.test(text) &&
+    sideIn(text) === null
+  );
+}
+
+export const isPlateLamp = (zone: string, text: string): boolean =>
+  zone === "rear_lights" && /\bplate\b/i.test(text);
+
+export const isHighStopLamp = (zone: string, text: string): boolean =>
+  zone === "rear_lights" && /\b(?:high[\s-]?level|cent(?:re|er))\b/i.test(text);
+
+/** A car has one of these, so the page must not say that a side is missing. */
+const hasOnlyOne = (zone: string, text: string) =>
+  isInteriorMirror(zone, text) || isPlateLamp(zone, text) || isHighStopLamp(zone, text);
+
 /** Says which details the MOT text leaves out, for parts a car has more than one of. */
 export function placeNotes(
-  items: readonly { zone: string; label: string; place: Place }[],
+  items: readonly { number: number; zone: string; label: string; place: Place }[],
+  whereTheyGo = "Those pins are in the middle.",
 ): string[] {
   const noSide: string[] = [];
   const bothSides: string[] = [];
   const noEnd: string[] = [];
-  items.forEach(({ zone, label, place }, index) => {
-    const number = String(index + 1);
+  items.forEach(({ number: value, zone, label, place }) => {
+    if (hasOnlyOne(zone, label)) return;
+    const number = String(value);
     const atEachWheel = /brake|tyre|suspension|lights/.test(zone);
     const onEachSide = atEachWheel || zone === "mirrors" || /\bsills?\b/i.test(label);
     if (onEachSide && place.side === null) noSide.push(number);
@@ -80,6 +104,6 @@ export function placeNotes(
   if (noEnd.length > 0) {
     notes.push(`The MOT text does not say front or rear for ${list(noEnd)}, or names both.`);
   }
-  if (notes.length > 0) notes.push("Those pins are in the middle.");
+  if (notes.length > 0) notes.push(whereTheyGo);
   return notes;
 }

@@ -1,168 +1,169 @@
-export interface PinCoordinate {
-  left: string;
-  top: string;
+import { isHighStopLamp, isInteriorMirror, isPlateLamp, placeOf } from "@/components/car3d/place";
+import type { PicturePoints, Point } from "./picturePoints";
+
+/** The photo, or one of the two drawings on the case page. */
+export type PictureView = "hero" | "front-axle" | "underbody";
+
+/** Where an MOT item's part is on the picture. Hidden means the car itself is in the way. */
+export interface PartSpot {
+  x: number;
+  y: number;
+  hidden: boolean;
 }
 
-export interface StageDimensions {
-  width: number;
-  height: number;
-}
-
-/**
- * Calibrated 3/4 front-left studio cutout coordinates (percentage of image box).
- * Nose faces left: front-left wheel hub ~49%/73%, rear-left wheel hub ~85%/64%,
- * headlamps ~26%/52%, windscreen ~45%/26%, rear exhaust ~91%/66%.
- */
-const ZONE_ANCHORS: Record<string, { x: number; y: number }> = {
-  front_left_brake: { x: 49, y: 73 },
-  front_right_brake: { x: 24, y: 74 },
-  front_brakes: { x: 47, y: 73 },
-  rear_left_brake: { x: 85, y: 63 },
-  rear_right_brake: { x: 81, y: 60 },
-  rear_brakes: { x: 84, y: 63 },
-  brakes: { x: 49, y: 73 },
-
-  front_left_tyre: { x: 49, y: 80 },
-  front_right_tyre: { x: 24, y: 80 },
-  front_tyres: { x: 47, y: 80 },
-  rear_left_tyre: { x: 85, y: 70 },
-  rear_right_tyre: { x: 81, y: 67 },
-  rear_tyres: { x: 85, y: 70 },
-  tyres: { x: 49, y: 80 },
-
-  front_left_suspension: { x: 48, y: 58 },
-  front_right_suspension: { x: 30, y: 58 },
-  front_suspension: { x: 48, y: 58 },
-  rear_left_suspension: { x: 83, y: 52 },
-  rear_right_suspension: { x: 79, y: 49 },
-  rear_suspension: { x: 83, y: 52 },
-  suspension: { x: 48, y: 58 },
-
-  front_lights: { x: 26, y: 52 },
-  rear_lights: { x: 91, y: 48 },
-  windscreen: { x: 45, y: 26 },
-  rear_glass: { x: 84, y: 27 },
-  mirrors: { x: 56, y: 36 },
-  engine_bay: { x: 32, y: 42 },
-  chassis_underbody: { x: 67, y: 74 },
-  exhaust_emissions: { x: 91, y: 66 },
-  general: { x: 64, y: 46 },
-};
-
-/**
- * Mobile-safe default stage dimensions (300x169px) so separation guarantees
- * hold on 375px viewports as well as desktop stages (540px+).
- */
-const DEFAULT_STAGE_DIMENSIONS: StageDimensions = { width: 300, height: 169 };
 const MIN_PIN_SEPARATION_PX = 46;
-const PIN_EDGE_PADDING_PX = 24;
-
-function clamp(value: number, min: number, max: number): number {
-  return Math.max(min, Math.min(max, value));
-}
+const PIN_EDGE_PADDING_PX = 4;
+/** A narrow phone. Pins that clear each other here clear each other on every wider screen. */
+const NARROW_STAGE_WIDTH_PX = 270;
 
 export function formatDefectZoneLabel(zone: string): string {
   return zone.replaceAll("_", " ");
 }
 
-function minDistancePx(
-  candidate: { px: number; py: number },
-  placed: ReadonlyArray<{ px: number; py: number }>,
-): number {
-  if (placed.length === 0) return Number.POSITIVE_INFINITY;
-  let best = Number.POSITIVE_INFINITY;
-  for (const existing of placed) {
-    const dist = Math.hypot(existing.px - candidate.px, existing.py - candidate.py);
-    if (dist < best) best = dist;
+const spot = ([x, y]: Point, hidden = false, [dx, dy]: Point = [0, 0]): PartSpot => ({
+  x: Math.min(100, Math.max(0, x + dx)),
+  y: Math.min(100, Math.max(0, y + dy)),
+  hidden,
+});
+
+const isSubframe = (text: string) => /\bsub-?frames?\b/i.test(text);
+
+function heroSpot(car: PicturePoints, zone: string, text: string): PartSpot | null {
+  const { side, end } = placeOf(zone, text);
+  // With no side, or both, the pin goes on the side you can see. The page says so in words.
+  const far = side === "offside";
+  const rear = end === "rear";
+  // The far rear corner is behind the car, about this far from the near one.
+  const across: Point = [-30, 8];
+
+  if (/brakes?$/.test(zone)) {
+    if (rear) return spot(car.rearWheel, far, far ? across : undefined);
+    return spot(far ? car.farFrontWheel : car.frontWheel, far);
   }
-  return best;
+  if (/tyres?$/.test(zone)) {
+    if (rear) return spot(car.rearWheel, far, far ? [-30, 18] : [0, 12]);
+    // The bottom of the far front tyre shows under the bumper.
+    if (far) return spot(car.farFrontWheel);
+    return spot(car.frontWheel, false, [0, (100 - car.frontWheel[1]) * 0.6]);
+  }
+  if (/suspension$/.test(zone)) {
+    if (rear) return spot(car.rearWheel, far, far ? [-30, -8] : [-1, -17]);
+    return far ? spot(car.farFrontWheel, true, [0, -22]) : spot(car.frontStrut);
+  }
+  if (/lights$/.test(zone)) {
+    if (isPlateLamp(zone, text)) return spot(car.tailLamp, true, [0, 12]);
+    if (isHighStopLamp(zone, text)) {
+      return spot(car.rearGlass, true);
+    }
+    if (rear) return spot(car.tailLamp, far, far ? [-26, 4] : undefined);
+    return spot(
+      far ? car.farHeadlamp : car.headlamp,
+      false,
+      /\bfog\b/i.test(text) ? [0, 24] : [0, 0],
+    );
+  }
+
+  switch (zone) {
+    case "windscreen":
+      return spot(car.windscreen);
+    case "rear_glass":
+      return spot(car.rearGlass, true);
+    case "mirrors":
+      if (isInteriorMirror(zone, text)) {
+        return spot(car.windscreen);
+      }
+      return far ? spot(car.farMirror, true) : spot(car.mirror);
+    case "engine_bay":
+      return spot(car.bonnet);
+    case "chassis_underbody": {
+      // Only a sill has a place on the photo. A sub-frame or a floor is under the car.
+      if (!/\bsills?\b/i.test(text)) return null;
+      const along: Point = end === "front" ? [-12, 4] : rear ? [9, -3] : [0, 0];
+      return spot(car.sill, far, far ? [along[0] - 32, along[1] + 8] : along);
+    }
+    case "exhaust_emissions":
+      return spot(car.rearWheel, true, far ? [-20, 14] : [4, 9]);
+    default:
+      return null;
+  }
+}
+
+/** The drawing shows only the front brakes and suspension, with the nearside on the left. */
+function frontAxleSpot(zone: string, text: string): PartSpot | null {
+  const { side, end } = placeOf(zone, text);
+  if (end === "rear") return null;
+  const far = side === "offside";
+  if (/(?:brakes?|tyres?)$/.test(zone)) return spot([far ? 81.7 : 18.3, 60.7]);
+  if (zone === "chassis_underbody" && end === "front" && isSubframe(text)) return spot([50, 50]);
+  if (/suspension$/.test(zone)) return spot([far ? 75 : 25, 34]);
+  return null;
+}
+
+/** The drawing looks up from below: the nose is on the left and the nearside is at the top. */
+function underbodySpot(zone: string, text: string): PartSpot | null {
+  const { side, end } = placeOf(zone, text);
+  const far = side === "offside";
+  if (/(?:brakes?|tyres?|suspension)$/.test(zone)) {
+    return spot([end === "rear" ? 75.3 : 24.7, far ? 76.5 : 18]);
+  }
+  if (zone === "chassis_underbody" && isSubframe(text) && end !== null) {
+    return spot([end === "rear" ? 75.3 : 24.7, 47]);
+  }
+  if (zone === "chassis_underbody") {
+    if (!/\bsills?\b/i.test(text)) return null;
+    return spot([end === "front" ? 33 : end === "rear" ? 67 : 50, far ? 74.5 : 25.5]);
+  }
+  return zone === "exhaust_emissions" ? spot([72, 50]) : null;
+}
+
+/** The part an MOT item names, or null when it has no one place on this picture. */
+export function partSpotFor(
+  view: PictureView,
+  car: PicturePoints,
+  zone: string,
+  text: string,
+): PartSpot | null {
+  if (view === "front-axle") return frontAxleSpot(zone, text);
+  if (view === "underbody") return underbodySpot(zone, text);
+  return heroSpot(car, zone, text);
 }
 
 /**
- * Computes non-overlapping pin coordinates for up to 6 visible MOT defects.
- * Uses rendered CSS pixel separation (>= 46px for 44px touch targets) with
- * concentric spiral search and a max-separation grid fallback so edge zones
- * and narrow mobile viewports never overlap.
+ * Puts each pin on its part, or as near as it can go without covering another pin. The page draws
+ * a line from a pin that had to move back to its part. All values are per cent of the picture.
  */
-export function computeDefectPinCoordinates(
-  zones: readonly string[],
-  stage: StageDimensions = DEFAULT_STAGE_DIMENSIONS,
-): PinCoordinate[] {
-  const width = Math.max(160, stage.width);
-  const height = Math.max(120, stage.height);
-  const minX = Math.min(PIN_EDGE_PADDING_PX, width * 0.15);
-  const maxX = Math.max(minX, width - minX);
-  const minY = Math.min(PIN_EDGE_PADDING_PX, height * 0.18);
-  const maxY = Math.max(minY, height - minY);
+export function layOutPins(
+  spots: readonly Pick<PartSpot, "x" | "y">[],
+  heightOverWidth: number,
+): { x: number; y: number }[] {
+  const width = NARROW_STAGE_WIDTH_PX;
+  const height = width * heightOverWidth;
+  const keepIn = (value: number, size: number) =>
+    Math.min(size - PIN_EDGE_PADDING_PX, Math.max(PIN_EDGE_PADDING_PX, value));
+  const placed: { px: number; py: number }[] = [];
+  const clearance = (px: number, py: number) =>
+    Math.min(Infinity, ...placed.map((pin) => Math.hypot(pin.px - px, pin.py - py)));
 
-  const placed: Array<{ px: number; py: number }> = [];
-
-  return zones.map((zone) => {
-    const anchor = ZONE_ANCHORS[zone] ?? ZONE_ANCHORS.general!;
-    const anchorPx = clamp((anchor.x / 100) * width, minX, maxX);
-    const anchorPy = clamp((anchor.y / 100) * height, minY, maxY);
-
-    let chosen: { px: number; py: number } | null = null;
-
-    if (minDistancePx({ px: anchorPx, py: anchorPy }, placed) >= MIN_PIN_SEPARATION_PX) {
-      chosen = { px: anchorPx, py: anchorPy };
-    }
-
-    // Concentric spiral search around the anatomical anchor in CSS pixels.
-    if (!chosen) {
-      const radii = [
-        MIN_PIN_SEPARATION_PX,
-        MIN_PIN_SEPARATION_PX * 1.5,
-        MIN_PIN_SEPARATION_PX * 2.1,
-        MIN_PIN_SEPARATION_PX * 2.8,
-        MIN_PIN_SEPARATION_PX * 3.6,
-      ];
-      const angleSteps = 24;
-
-      outer: for (const radius of radii) {
-        for (let step = 0; step < angleSteps; step += 1) {
-          const angle = (step / angleSteps) * Math.PI * 2;
-          const candidate = {
-            px: clamp(anchorPx + Math.cos(angle) * radius, minX, maxX),
-            py: clamp(anchorPy + Math.sin(angle) * radius, minY, maxY),
-          };
-          if (minDistancePx(candidate, placed) >= MIN_PIN_SEPARATION_PX) {
-            chosen = candidate;
-            break outer;
-          }
+  return spots.map(({ x, y }) => {
+    const px = keepIn((x / 100) * width, width);
+    const py = keepIn((y / 100) * height, height);
+    let best = { px, py };
+    let bestClearance = clearance(px, py);
+    for (let radius = 6; bestClearance < MIN_PIN_SEPARATION_PX && radius <= width; radius += 6) {
+      for (let step = 0; step < 32 && bestClearance < MIN_PIN_SEPARATION_PX; step += 1) {
+        const angle = (step / 32) * Math.PI * 2 - Math.PI / 2;
+        const candidate = {
+          px: keepIn(px + Math.cos(angle) * radius, width),
+          py: keepIn(py + Math.sin(angle) * radius, height),
+        };
+        const gap = clearance(candidate.px, candidate.py);
+        if (gap > bestClearance) {
+          best = candidate;
+          bestClearance = gap;
         }
       }
     }
-
-    // Guaranteed collision-free fallback across the stage grid, preferring points
-    // closest to the anchor that clear MIN_PIN_SEPARATION_PX (or maximize spacing).
-    if (!chosen) {
-      let bestPoint = { px: anchorPx, py: anchorPy };
-      let bestScore = -1;
-      const cols = 12;
-      const rows = 6;
-      for (let r = 0; r < rows; r += 1) {
-        for (let c = 0; c < cols; c += 1) {
-          const candidate = {
-            px: minX + (c / (cols - 1)) * (maxX - minX),
-            py: minY + (r / (rows - 1)) * (maxY - minY),
-          };
-          const sep = minDistancePx(candidate, placed);
-          const distToAnchor = Math.hypot(candidate.px - anchorPx, candidate.py - anchorPy);
-          const score = sep >= MIN_PIN_SEPARATION_PX ? 10_000 - distToAnchor : sep;
-          if (score > bestScore) {
-            bestScore = score;
-            bestPoint = candidate;
-          }
-        }
-      }
-      chosen = bestPoint;
-    }
-
-    placed.push(chosen);
-    return {
-      left: `${((chosen.px / width) * 100).toFixed(1)}%`,
-      top: `${((chosen.py / height) * 100).toFixed(1)}%`,
-    };
+    placed.push(best);
+    return { x: (best.px / width) * 100, y: (best.py / height) * 100 };
   });
 }

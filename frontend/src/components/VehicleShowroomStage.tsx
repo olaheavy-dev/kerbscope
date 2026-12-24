@@ -21,13 +21,8 @@ import {
   resolveUlezStatus,
   wasMotHistoryRead,
 } from "@/lib/vehicles/checks";
-import { computeDefectPinCoordinates, formatDefectZoneLabel } from "@/lib/vehicles/defectZones";
-import {
-  SELECTED_PIN_CLASS,
-  SEVERITY_BADGE_CLASS,
-  SEVERITY_PIN_CLASS,
-  severityTone,
-} from "@/lib/vehicles/severity";
+import { DefectPicture } from "@/components/DefectPicture";
+import { SEVERITY_BADGE_CLASS, severityTone } from "@/lib/vehicles/severity";
 import { resolveVehicleVisual, VEHICLE_CUTOUT_IMAGE_CLASS } from "@/lib/vehicles/vehicleAssets";
 
 export interface FlattenedDefect extends MotDefect {
@@ -168,7 +163,6 @@ export function VehicleShowroomStage({
   const [trayOpen, setTrayOpen] = useState(true);
   const defects = flattenAuditDefects(audit);
   const visibleDefects = defects.slice(0, 6);
-  const pinCoordinates = computeDefectPinCoordinates(visibleDefects.map((d) => d.zone));
   const selectedDefect = defects.find((d) => d.id === selectedDefectId) ?? defects[0] ?? null;
 
   const { vehicle, verification, provenance } = audit;
@@ -254,42 +248,28 @@ export function VehicleShowroomStage({
           className="bg-accent-primary/10 pointer-events-none absolute bottom-6 h-12 w-3/4 max-w-[460px] rounded-full blur-2xl"
         />
         <div className="relative w-full max-w-[540px]">
-          <Image
-            src={visual.image}
-            alt={`3D ${visual.label} showroom model for ${vehicleTitle}`}
-            width={540}
-            height={visual.isLegacyTransparentCutout ? 283 : 304}
-            priority
-            data-testid="page1-vehicle-cutout"
-            data-archetype={visual.archetype}
-            data-model-key={visual.modelKey ?? "generic"}
-            className={VEHICLE_CUTOUT_IMAGE_CLASS}
-          />
-
-          {/* Interactive MOT defect pins positioned by zone with anti-overlap fan-out */}
-          {visibleDefects.map((defect, index) => {
-            const coords = pinCoordinates[index]!;
-            const isSelected = selectedDefect?.id === defect.id;
-            return (
-              <button
-                key={defect.id}
-                type="button"
-                onClick={() => {
-                  onSelectDefect(defect.id);
-                  setTrayOpen(true);
-                }}
-                aria-pressed={isSelected}
-                aria-label={`Inspect MOT defect ${index + 1}, ${defect.severity.toLowerCase()}: ${defect.text}`}
-                title={`${defect.severity}, ${formatDefectZoneLabel(defect.zone)}: ${defect.text}`}
-                style={{ left: coords.left, top: coords.top }}
-                className={`absolute flex h-11 w-11 -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border-2 font-mono text-xs font-bold shadow-lg transition-transform ${
-                  SEVERITY_PIN_CLASS[severityTone(defect.severity)]
-                } ${isSelected ? `${SELECTED_PIN_CLASS} scale-110` : "hover:scale-105"}`}
-              >
-                {index + 1}
-              </button>
-            );
-          })}
+          <DefectPicture
+            pictureKey={visual.modelKey ?? visual.archetype}
+            heightOverWidth={visual.image.height / visual.image.width}
+            defects={visibleDefects}
+            selectedId={selectedDefect?.id ?? null}
+            onSelect={(defectId) => {
+              onSelectDefect(defectId);
+              setTrayOpen(true);
+            }}
+          >
+            <Image
+              src={visual.image}
+              alt={`3D ${visual.label} showroom model for ${vehicleTitle}`}
+              width={540}
+              height={visual.isLegacyTransparentCutout ? 283 : 304}
+              priority
+              data-testid="page1-vehicle-cutout"
+              data-archetype={visual.archetype}
+              data-model-key={visual.modelKey ?? "generic"}
+              className={VEHICLE_CUTOUT_IMAGE_CLASS}
+            />
+          </DefectPicture>
         </div>
 
         <p

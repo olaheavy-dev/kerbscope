@@ -9,6 +9,7 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from "react";
+import { UnplacedPins } from "@/components/UnplacedPins";
 import type { VehicleArchetype } from "@/lib/vehicles/vehicleAssets";
 import type { CarPin } from "./Car3dCanvas";
 import { paintFor } from "./paint";
@@ -95,7 +96,7 @@ export function Car3dView({
   archetype: VehicleArchetype;
   shapeSource: ShapeSource;
   dvlaColour: string;
-  items: readonly Omit<CarPin, "place">[];
+  items: readonly Omit<CarPin, "place" | "number">[];
   selectedId: string | null;
   onSelect: (id: string) => void;
   picture: ReactNode;
@@ -117,10 +118,16 @@ export function Car3dView({
   );
   const reducedMotion = useReducedMotion();
   const paint = paintFor(dvlaColour);
-  const pins = useMemo(
-    () => items.map((item) => ({ ...item, place: placeOf(item.zone, item.label) })),
+  const numbered = useMemo(
+    () =>
+      items.map((item, index) => ({
+        ...item,
+        number: index + 1,
+        place: placeOf(item.zone, item.label),
+      })),
     [items],
   );
+  const pins = useMemo(() => numbered.filter(({ zone }) => zone !== "general"), [numbered]);
   const notes = placeNotes(pins);
 
   const fallback = (
@@ -175,6 +182,19 @@ export function Car3dView({
           </button>
         ))}
       </div>
+      <UnplacedPins
+        title="Not placed on the car"
+        items={numbered
+          .filter(({ zone }) => zone === "general")
+          .map(({ id, number, severity, label }) => ({
+            id,
+            number,
+            severity,
+            name: `MOT item ${number}, ${severity.toLowerCase()}: ${label}`,
+          }))}
+        selectedId={selectedId}
+        onSelect={onSelect}
+      />
       <p className="text-text-secondary mt-2 text-center text-xs">
         {paint
           ? `${SHAPE_NAMES[archetype]} in the colour DVLA records, not this exact model.`
