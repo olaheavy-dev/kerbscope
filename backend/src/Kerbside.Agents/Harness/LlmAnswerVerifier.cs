@@ -106,7 +106,7 @@ public static partial class LlmAnswerVerifier
     [GeneratedRegex(@"\b(?:ulez\s+(?:compliant|exempt)|meets\s+(?:uk\s+)?ulez|passes\s+ulez|exempt\s+from\s+ulez)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex UlezCompliantClaimRegex();
 
-    [GeneratedRegex(@"\b(?:not\s+ulez\s+compliant|non[- ]ulez|fails\s+ulez|does\s+not\s+meet\s+(?:uk\s+)?ulez)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"\b(?:not\s+ulez\s+(?:compliant|exempt)|ulez\s+non[- ]?compliant|non[- ]?ulez|non[- ]?compliant\s+with\s+(?:uk\s+)?ulez|not\s+(?:compliant\s+with|exempt\s+from)\s+(?:uk\s+)?ulez|fails\s+ulez|does\s+not\s+meet\s+(?:uk\s+)?ulez|subject\s+to\s+(?:the\s+)?ulez\s+charge)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex UlezNonCompliantClaimRegex();
 
     [GeneratedRegex(@"\b(?:no\s+(?:evidence\s+of\s+)?(?:odometer\s+|mileage\s+)?(?:clocking|rollback|discrepanc(?:y|ies))|not\s+clocked|mileage\s+(?:is|looks|appears)\s+(?:clean|consistent|verified|genuine))\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
