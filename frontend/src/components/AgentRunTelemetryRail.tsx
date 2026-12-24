@@ -352,6 +352,14 @@ export function AgentRunTelemetryRail({ registrationNumber }: AgentRunTelemetryR
                 The whole price, not just the amount on the card. Section 75 needs a price over £100
                 and not more than £30,000.
               </span>
+              <a
+                href="https://www.legislation.gov.uk/ukpga/1974/39/section/75"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-text-link inline-flex min-h-11 items-center underline underline-offset-2"
+              >
+                Consumer Credit Act 1974, section 75(3)(b)
+              </a>
             </div>
           ) : null}
         </div>
