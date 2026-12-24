@@ -194,6 +194,12 @@ public sealed class McpToolsTests
             "2026-12-15", "2026-12-01", SellerType.Dealer, PaymentMethod.Cash);
         Assert.Null(badDates.Report);
         Assert.Contains("cannot precede", badDates.Error);
+
+        // 2026-12-21 is tomorrow for the fixed clock.
+        var futureFault = await verifierTools.VerifyCraEligibilityAsync(
+            "2026-12-01", "2026-12-21", SellerType.Dealer, PaymentMethod.Cash);
+        Assert.Null(futureFault.Report);
+        Assert.Contains("cannot be in the future", futureFault.Error);
     }
 
     [Fact]

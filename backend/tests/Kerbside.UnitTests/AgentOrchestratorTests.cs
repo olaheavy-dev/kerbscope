@@ -111,6 +111,30 @@ public sealed class AgentOrchestratorTests
             router.Route(new AgentRunRequest("private invoice check for vat")).SelectedAgent.Id);
     }
 
+    [Theory]
+    [InlineData("Are these quotes fair?", KerbsideAgentCatalog.MechanicQuoteAuditorId)]
+    [InlineData("I was quoted 400 pounds for brakes", KerbsideAgentCatalog.MechanicQuoteAuditorId)]
+    [InlineData("I got two estimates for brakes", KerbsideAgentCatalog.MechanicQuoteAuditorId)]
+    [InlineData("They estimated 400 pounds", KerbsideAgentCatalog.MechanicQuoteAuditorId)]
+    [InlineData("Are garages allowed to charge this?", KerbsideAgentCatalog.MechanicQuoteAuditorId)]
+    [InlineData("Have I paid twice on these invoices?", KerbsideAgentCatalog.MechanicQuoteAuditorId)]
+    [InlineData("My mechanics want 400 pounds", KerbsideAgentCatalog.MechanicQuoteAuditorId)]
+    [InlineData("Is this upselling?", KerbsideAgentCatalog.MechanicQuoteAuditorId)]
+    [InlineData("Do dealers give refunds?", KerbsideAgentCatalog.ConsumerRightsSpecialistId)]
+    [InlineData("Can I get the car refunded?", KerbsideAgentCatalog.ConsumerRightsSpecialistId)]
+    [InlineData("Do used car warranties cover this?", KerbsideAgentCatalog.ConsumerRightsSpecialistId)]
+    [InlineData("Are private sellers allowed to do this?", KerbsideAgentCatalog.ConsumerRightsSpecialistId)]
+    [InlineData("Write two letters to the dealer", KerbsideAgentCatalog.AdvocateLetterDrafterId)]
+    [InlineData("I need help drafting a complaint", KerbsideAgentCatalog.AdvocateLetterDrafterId)]
+    [InlineData("How do I contact the dealership?", KerbsideAgentCatalog.AdvocateLetterDrafterId)]
+    [InlineData("Was the car elevated on a ramp in private?", KerbsideAgentCatalog.MotHistoryAnalystId)]
+    public void Router_MatchesPluralAndPastFormsAsWholeWords(string message, string expectedAgentId)
+    {
+        var router = new KerbsideAgentRouter(new MultiAgentOptions());
+
+        Assert.Equal(expectedAgentId, router.Route(new AgentRunRequest(message)).SelectedAgent.Id);
+    }
+
     [Fact]
     public void Options_ValidateFailClosed()
     {

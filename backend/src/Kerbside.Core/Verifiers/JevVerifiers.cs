@@ -123,6 +123,17 @@ public static class JevVerifiers
         return new QuoteMathReport(subtotal, vat, total, unmatchedExVat, savingsIncVat);
     }
 
+    /// <summary>
+    /// CRA 2015 s.19(14) counts six months "beginning with the day" of delivery, so the period ends the
+    /// day before the matching date (1 May runs to 31 October). Where the sixth month has no matching
+    /// date (31 August), it ends on that month's last day, which AddMonths already returns.
+    /// </summary>
+    private static DateOnly LastDayOfSixMonths(DateOnly firstDay)
+    {
+        var matchingDate = firstDay.AddMonths(6);
+        return matchingDate.Day == firstDay.Day ? matchingDate.AddDays(-1) : matchingDate;
+    }
+
     public static CraEligibilityReport VerifyCraEligibility(
         DateOnly purchaseDate,
         DateOnly faultReportedDate,
@@ -138,8 +149,15 @@ public static class JevVerifiers
                 "Fault reported date cannot precede the purchase date.");
         }
 
-        var effectiveToday = today ?? GetUkToday();
-        var asOfDate = effectiveToday > faultReportedDate ? effectiveToday : faultReportedDate;
+        var asOfDate = today ?? GetUkToday();
+        if (faultReportedDate > asOfDate)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(faultReportedDate),
+                faultReportedDate,
+                "Fault reported date cannot be in the future.");
+        }
+
         var daysSincePurchase = asOfDate.DayNumber - purchaseDate.DayNumber;
         var daysToFault = faultReportedDate.DayNumber - purchaseDate.DayNumber;
 
@@ -173,12 +191,14 @@ public static class JevVerifiers
                 $"Day {daysSincePurchase} of 30: Short-term right to reject for a full refund is active ({remainingNote}). Under CRA 2015 s.22, the 30-day period pauses while the dealer carries out a repair or replacement.");
         }
 
-        var sixMonthBoundary = purchaseDate.AddMonths(6);
+        var sixMonthBoundary = LastDayOfSixMonths(purchaseDate);
         if (faultReportedDate <= sixMonthBoundary)
         {
             var daysRemaining = Math.Max(0, sixMonthBoundary.DayNumber - asOfDate.DayNumber);
             var windowNote = daysRemaining > 0
                 ? $"ends {sixMonthBoundary:yyyy-MM-dd}, {daysRemaining} days remaining"
+                : asOfDate == sixMonthBoundary
+                ? $"ends today, {sixMonthBoundary:yyyy-MM-dd}"
                 : $"6-month presumption period ended {sixMonthBoundary:yyyy-MM-dd}, but applies because the fault was reported on day {daysToFault}";
             return new CraEligibilityReport(
                 CraTier.SixMonthRepairOrReplace,

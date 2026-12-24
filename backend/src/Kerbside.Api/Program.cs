@@ -255,6 +255,14 @@ app.MapPost("/v1/verifiers/cra-window", (CraCheckRequest req, TimeProvider timeP
     }
 
     var today = JevVerifiers.GetUkToday(timeProvider);
+    if (req.FaultReportedDate > today)
+    {
+        return Results.ValidationProblem(new Dictionary<string, string[]>
+        {
+            [nameof(req.FaultReportedDate)] = ["Fault reported date cannot be in the future."]
+        });
+    }
+
     return Results.Ok(JevVerifiers.VerifyCraEligibility(
         req.PurchaseDate, req.FaultReportedDate, req.SellerType, req.PaymentMethod, today));
 }).WithName("VerifyCraEligibility");

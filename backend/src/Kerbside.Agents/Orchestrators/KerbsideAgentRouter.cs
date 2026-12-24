@@ -13,22 +13,37 @@ public sealed record AgentRoutingDecision(
 /// </summary>
 public sealed class KerbsideAgentRouter(MultiAgentOptions options)
 {
+    // Keywords match whole words only (see ContainsWholeTerm), so list each plural and past form.
+    // The page mirrors the first two lists in frontend/src/lib/assistant/consumerRightsIntent.ts,
+    // and a frontend test fails when it misses one.
     private static readonly string[] AdvocacyKeywords =
     [
         "draft",
-        "letter",
+        "drafts",
+        "drafting",
         "draft an email",
+        "letter",
+        "letters",
         "write an email",
         "send an email",
         "send this email",
         "send the email",
         "email the dealer",
+        "email the dealers",
+        "email the dealership",
         "template",
+        "templates",
         "ombudsman",
         "escalate",
+        "escalated",
+        "escalating",
         "formal rejection",
         "send to dealer",
-        "contact the dealer"
+        "send to dealers",
+        "send to dealership",
+        "contact the dealer",
+        "contact the dealers",
+        "contact the dealership"
     ];
 
     private static readonly string[] ConsumerRightsKeywords =
@@ -41,27 +56,45 @@ public sealed class KerbsideAgentRouter(MultiAgentOptions options)
         "six months",
         "6 months",
         "refund",
+        "refunds",
+        "refunded",
+        "refunding",
+        "refundable",
         "reject the car",
         "section 75",
         "s.75",
         "pcp",
         "hp finance",
         "private sale",
+        "private sales",
         "private seller",
-        "warranty"
+        "private sellers",
+        "warranty",
+        "warranties"
     ];
 
     private static readonly string[] QuoteAuditKeywords =
     [
         "quote",
+        "quotes",
+        "quoted",
         "invoice",
+        "invoices",
+        "invoiced",
         "mechanic",
+        "mechanics",
         "garage",
+        "garages",
         "vat",
         "estimate",
+        "estimates",
+        "estimated",
         "upsell",
+        "upsells",
+        "upselling",
         "overcharged",
-        "repair bill"
+        "repair bill",
+        "repair bills"
     ];
 
     public AgentRoutingDecision Route(AgentRunRequest request)
