@@ -262,6 +262,19 @@ public sealed class LlmAnswerVerifierTests
             mileageVerificationStatus: "InsufficientHistory");
         Assert.False(insufficientOneReading.Passed);
         Assert.Equal("contradictory-vehicle-conclusion", insufficientOneReading.ReasonCode);
+
+        var unknownUlezReport = new MileageAndUlezReport(
+            false,
+            "Euro emissions status is not recorded by DVLA; verify compliance using the regional ULEZ or Clean Air Zone checker.",
+            false,
+            [],
+            8000);
+        var falseNonCompliantOnUnknown = LlmAnswerVerifier.Verify(
+            "Your vehicle is ULEZ non-compliant and subject to the ULEZ charge.",
+            unknownUlezReport.UlezReason,
+            mileageReport: unknownUlezReport);
+        Assert.False(falseNonCompliantOnUnknown.Passed);
+        Assert.Equal("contradictory-vehicle-conclusion", falseNonCompliantOnUnknown.ReasonCode);
     }
 
     [Fact]
@@ -445,6 +458,23 @@ public sealed class LlmAnswerVerifierTests
 
         Assert.False(falseLatestDefect.Passed);
         Assert.Equal("contradictory-mot-conclusion", falseLatestDefect.ReasonCode);
+
+        var yp17Profile = new DvsaMotProfile(
+            "YP17 KRB",
+            "FORD",
+            "FIESTA",
+            [
+                new MotTestRecord("T1", new DateOnly(2024, 4, 10), "PASSED", 36210, []),
+                new MotTestRecord("T2", new DateOnly(2026, 4, 12), "PASSED", 54120, [])
+            ]);
+
+        var staleLatestMileage = LlmAnswerVerifier.Verify(
+            "Your latest recorded mileage is 36,210 miles.",
+            "DVSA (mock): FORD FIESTA, 2 MOT test(s). Mileage progression: 36,210 mi (2024-04-10) to 54,120 mi (2026-04-12).",
+            motProfile: yp17Profile);
+
+        Assert.False(staleLatestMileage.Passed);
+        Assert.Equal("contradictory-mot-conclusion", staleLatestMileage.ReasonCode);
     }
 
     [Fact]
