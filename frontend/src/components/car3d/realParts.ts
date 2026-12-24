@@ -16,8 +16,6 @@ interface RealPart {
   /** A part each wheel or corner has its own copy of, so the MOT text must say which. */
   atEachCorner?: boolean;
   onEachSide?: boolean;
-  /** Glass on all sides is one part in the model. This picks the end by the way it faces. */
-  faces?: 1 | -1;
 }
 
 /**
@@ -48,7 +46,7 @@ export function realPartFor(zone: string, label: string): RealPart | null {
   }
   if (zone === "exhaust_emissions" && names(/\bexhaust\b/)) return { materials: ["Exhaust"] };
   if (zone === "windscreen" && names(/\bwindscreen\b/) && !names(/\bwipers?\b|\bwashers?\b/)) {
-    return { materials: ["Glass"], faces: 1 };
+    return { materials: ["Windscreen"] };
   }
   if (zone === "mirrors") return { materials: ["Mirror"], onEachSide: true };
   return null;
@@ -73,7 +71,6 @@ export function partGeometry(
   const points: number[] = [];
   const corners = [new Vector3(), new Vector3(), new Vector3()] as const;
   const middle = new Vector3();
-  const facing = new Vector3();
   model.updateMatrixWorld(true);
   const toModel = model.matrixWorld.clone().invert();
   model.traverse((object) => {
@@ -90,10 +87,6 @@ export function partGeometry(
       middle.copy(corners[0]).add(corners[1]).add(corners[2]).divideScalar(3);
       if (part.atEachCorner && middle.x > 0 !== (place.end === "front")) continue;
       if (sided && place.side !== "both" && middle.z > 0 !== (place.side === "offside")) continue;
-      if (part.faces) {
-        facing.subVectors(corners[1], corners[0]).cross(middle.clone().sub(corners[0])).normalize();
-        if (Math.abs(facing.x) < 0.3 || middle.x * part.faces < 0) continue;
-      }
       corners.forEach(({ x, y, z }) => points.push(x, y, z));
     }
   });

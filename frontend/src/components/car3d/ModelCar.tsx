@@ -28,11 +28,20 @@ export function ModelCar({
       side: DoubleSide,
     });
     const caliper = new MeshPhysicalMaterial({ color: "#6b7178", metalness: 0.6, roughness: 0.5 });
+    // Door gaps are thinner than a pixel. Drawn slightly forward, they show as whole lines.
+    const gap = new MeshPhysicalMaterial({
+      color: "#0b0d10",
+      roughness: 1,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -40,
+    });
     const copy = scene.clone(true);
     copy.traverse((object) => {
       if (!(object instanceof Mesh)) return;
       if (object.material.name === "Paint_Red") object.material = bodywork;
       if (object.material.name === "Caliper_Red") object.material = caliper;
+      if (object.material.name === "Gap") object.material = gap;
     });
     return copy;
   }, [paint, scene]);

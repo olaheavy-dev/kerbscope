@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { Box3, type BufferGeometry, type Object3D } from "three";
+import { Box3, Mesh, type BufferGeometry, type Object3D } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { beforeAll, describe, expect, it } from "vitest";
 import { placeOf } from "./place";
@@ -61,8 +61,25 @@ describe("the realistic hatchback", () => {
     expect(partFor(zone, label)).toBeNull();
   });
 
+  it("lights up the whole windscreen and none of the side windows", () => {
+    const lit = partFor("windscreen", "Windscreen has damage to an area less than a 40mm circle");
+    const box = boxOf(lit);
+    expect(box.min.x).toBeCloseTo(-0.08, 1);
+    expect(box.max.x).toBeCloseTo(0.86, 1);
+    // The side windows reach 0.78 from the middle of the car, the windscreen only 0.69.
+    expect(box.max.z).toBeLessThan(0.72);
+    expect(box.min.z).toBeGreaterThan(-0.72);
+    let triangles = 0;
+    model.traverse((object) => {
+      if (object instanceof Mesh && object.material.name === "Windscreen") {
+        triangles += object.geometry.getIndex()!.count / 3;
+      }
+    });
+    expect(triangles).toBeGreaterThan(0);
+    expect(lit!.getAttribute("position").count / 3).toBe(triangles);
+  });
+
   it.each([
-    ["windscreen", "Windscreen has damage to an area less than a 40mm circle", "front"],
     ["exhaust_emissions", "Exhaust has a minor leak of exhaust gases", null],
     ["front_lights", "Offside headlamp aim too low", "front"],
     ["rear_left_suspension", "Nearside rear coil spring corroded", "rear"],
