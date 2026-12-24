@@ -312,6 +312,19 @@ public sealed class LlmAnswerVerifierTests
             "DVSA (mock): VAUXHALL ASTRA, 1 MOT test(s). [2025-11-02 MAJOR] Nearside sill corrosion.",
             motProfile: majorProfile);
         Assert.True(matchingComponent.Passed);
+
+        var cleanProfile = new DvsaMotProfile(
+            "LD21 VWG",
+            "VOLKSWAGEN",
+            "ID.3",
+            [new MotTestRecord("T1", new DateOnly(2026, 3, 1), "PASSED", 22000, [])]);
+
+        var passedWithInventedDefect = LlmAnswerVerifier.Verify(
+            "Your latest MOT passed with dangerous brake defects.",
+            "DVSA (mock): VOLKSWAGEN ID.3, 1 MOT test(s). Latest test: 2026-03-01 PASSED, 22,000 mi.",
+            motProfile: cleanProfile);
+        Assert.False(passedWithInventedDefect.Passed);
+        Assert.Equal("contradictory-mot-conclusion", passedWithInventedDefect.ReasonCode);
     }
 
     [Fact]
@@ -454,6 +467,19 @@ public sealed class LlmAnswerVerifierTests
             craInput: craInput);
 
         Assert.True(accurate.Passed);
+
+        var sixMonthInput = new CraCheckInput(
+            PurchaseDate: new DateOnly(2026, 5, 1),
+            FaultReportedDate: new DateOnly(2026, 7, 15),
+            SellerType: SellerType.Dealer,
+            PaymentMethod: PaymentMethod.Cash);
+
+        var accurateSixMonth = LlmAnswerVerifier.Verify(
+            "The six-month presumption period ended on 2026-10-31.",
+            "6-month presumption period ended 2026-10-31, but applies because the fault was reported on day 75.",
+            craInput: sixMonthInput);
+
+        Assert.True(accurateSixMonth.Passed);
     }
 
     [Fact]
