@@ -7,9 +7,9 @@ interface CaseFilePageProps {
 }
 
 export const metadata: Metadata = {
-  title: "Vehicle Case File | Kerbside",
+  title: "Car check | Kerbside",
   description:
-    "Official UK DVLA VES, DVSA MOT history, JEV odometer verification, and 6-archetype 3D inspection case file.",
+    "One clear answer about a used car, from its DVLA and MOT records, with the faults shown on the car.",
 };
 
 async function CaseFileContent({ params }: CaseFilePageProps) {
@@ -23,7 +23,7 @@ export default function VehicleCaseFilePage({ params }: CaseFilePageProps) {
     <Suspense
       fallback={
         <div className="bg-bg-primary text-text-secondary flex min-h-screen items-center justify-center p-6 text-sm">
-          Loading vehicle case file...
+          Loading car check...
         </div>
       }
     >

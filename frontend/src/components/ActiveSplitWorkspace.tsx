@@ -27,15 +27,19 @@ import {
 } from "@/lib/vehicles/auditClient";
 import {
   MILEAGE_LABELS,
-  SUMMARY_ICON_CLASS,
-  SUMMARY_LABELS,
   ULEZ_SUMMARY_TEXT,
   motProblem,
-  resolveCheckSummary,
   resolveMileageStatus,
   resolveUlezStatus,
   wasMotHistoryRead,
 } from "@/lib/vehicles/checks";
+import {
+  ANSWER_ICON_CLASS,
+  answerLines,
+  buyerAnswer,
+  NOT_CHECKED_SENTENCE,
+} from "@/lib/vehicles/buyerAnswer";
+import { formatDate } from "@/lib/vehicles/dates";
 
 interface ActiveSplitWorkspaceProps {
   audit: VehicleAuditResponse;
@@ -155,7 +159,7 @@ export function ActiveSplitWorkspace({
   const mileageLabel = MILEAGE_LABELS[mileageStatus];
   const motHistoryRead = wasMotHistoryRead(audit);
   const ulezStatus = resolveUlezStatus(verification);
-  const { tone: verdictTone, reasons: verdictReasons } = resolveCheckSummary(audit);
+  const answer = buyerAnswer(audit);
 
   const vehicleTitle = [
     vehicle.yearOfManufacture ? String(vehicle.yearOfManufacture) : null,
@@ -296,6 +300,7 @@ export function ActiveSplitWorkspace({
   async function handleCopySummary() {
     const lines = [
       `Kerbside Vehicle Audit: ${vehicle.registrationNumber} (${vehicleTitle})`,
+      ...answerLines(audit),
       `Sources: DVLA=${provenance.vehicleSource}, DVSA=${provenance.motSource}`,
       `Tax: ${vehicle.taxStatus} | MOT: ${vehicle.motStatus}`,
       `Fuel: ${vehicle.fuelType} | Euro: ${vehicle.euroStatus}`,
@@ -590,12 +595,12 @@ export function ActiveSplitWorkspace({
             <div className="border-border-primary bg-bg-secondary flex flex-col gap-3 rounded-lg border p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <span data-testid="verdict-icon" data-tone={verdictTone} className="inline-flex">
-                    {verdictTone === "clear" ? (
+                  <span data-testid="verdict-icon" data-tone={answer.tone} className="inline-flex">
+                    {answer.tone === "clear" ? (
                       <ShieldCheckIcon className="text-accent-primary h-5 w-5 shrink-0" />
                     ) : (
                       <ShieldAlertIcon
-                        className={`h-5 w-5 shrink-0 ${SUMMARY_ICON_CLASS[verdictTone]}`}
+                        className={`h-5 w-5 shrink-0 ${ANSWER_ICON_CLASS[answer.tone]}`}
                       />
                     )}
                   </span>
@@ -618,32 +623,26 @@ export function ActiveSplitWorkspace({
                 </span>
               </div>
 
-              <p className="text-text-primary text-sm font-semibold">
-                {SUMMARY_LABELS[verdictTone]}
-              </p>
+              <p className="text-text-primary text-sm font-semibold">{answer.headline}</p>
 
-              {verdictReasons.length > 0 ? (
+              {answer.reasons.length > 0 ? (
                 <ul
-                  aria-label="Things to look at"
+                  aria-label="Why"
                   className="text-text-primary list-disc space-y-1 pl-5 text-sm leading-relaxed"
                 >
-                  {verdictReasons.map((reason) => (
+                  {answer.reasons.map((reason) => (
                     <li key={reason}>{reason}</li>
                   ))}
                 </ul>
               ) : null}
 
-              <p className="text-text-secondary text-sm leading-relaxed">
-                {verification.ulezReason}
-              </p>
-
-              {verification.clockingFlags.length > 0 ? (
-                <ul className="border-status-danger/40 bg-bg-primary text-status-danger space-y-1 rounded-md border p-3 text-xs">
-                  {verification.clockingFlags.map((flag) => (
-                    <li key={flag}>{flag}</li>
-                  ))}
-                </ul>
+              {ulezStatus === "compliant" ? (
+                <p className="text-text-secondary text-sm leading-relaxed">
+                  {verification.ulezReason}
+                </p>
               ) : null}
+
+              <p className="text-text-secondary text-sm leading-relaxed">{NOT_CHECKED_SENTENCE}</p>
 
               <div className="border-border-primary grid grid-cols-2 gap-3 border-t pt-2.5 text-xs">
                 <div>
@@ -656,7 +655,7 @@ export function ActiveSplitWorkspace({
                     }`}
                   >
                     {vehicle.motStatus}
-                    {vehicle.motExpiryDate ? ` · ${vehicle.motExpiryDate}` : ""}
+                    {vehicle.motExpiryDate ? ` · ${formatDate(vehicle.motExpiryDate)}` : ""}
                   </div>
                 </div>
                 <div className="text-right">

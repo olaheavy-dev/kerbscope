@@ -23,6 +23,7 @@ import {
 } from "@/lib/vehicles/checks";
 import { DefectPicture } from "@/components/DefectPicture";
 import { SEVERITY_BADGE_CLASS, severityTone } from "@/lib/vehicles/severity";
+import { formatDate } from "@/lib/vehicles/dates";
 import { resolveVehicleVisual, VEHICLE_CUTOUT_IMAGE_CLASS } from "@/lib/vehicles/vehicleAssets";
 
 export interface FlattenedDefect extends MotDefect {
@@ -88,7 +89,7 @@ function OdometerSparkline({ audit }: { audit: VehicleAuditResponse }) {
       <div className="flex flex-col gap-1.5">
         <p className="text-text-secondary text-xs leading-relaxed">
           {points.length === 1 && points[0]
-            ? `1 recorded reading: ${points[0].miles.toLocaleString("en-GB")} mi (${points[0].date}).`
+            ? `1 recorded reading: ${points[0].miles.toLocaleString("en-GB")} mi (${formatDate(points[0].date)}).`
             : "Mileage progression appears once 2 or more MOT odometer readings are recorded."}
         </p>
       </div>
@@ -338,7 +339,7 @@ export function VehicleShowroomStage({
               </span>
               <div className="min-w-0">
                 <div className="text-text-tertiary font-mono text-[10px] font-semibold tracking-wider uppercase">
-                  {vehicle.taxDueDate ? `Tax · ${vehicle.taxDueDate}` : "Road Tax"}
+                  {vehicle.taxDueDate ? `Tax · ${formatDate(vehicle.taxDueDate)}` : "Road Tax"}
                 </div>
                 <div className="text-text-primary truncate text-sm font-bold">
                   {vehicle.taxStatus}
@@ -368,7 +369,8 @@ export function VehicleShowroomStage({
                 <>
                   <p className="text-text-primary text-sm leading-snug">{selectedDefect.text}</p>
                   <div className="text-text-tertiary font-mono text-xs">
-                    {selectedDefect.completedDate} · {formatZoneLabel(selectedDefect.zone)}
+                    {formatDate(selectedDefect.completedDate)} ·{" "}
+                    {formatZoneLabel(selectedDefect.zone)}
                   </div>
                 </>
               ) : provenance.motSource === "unconfigured" ? (
@@ -376,19 +378,19 @@ export function VehicleShowroomStage({
                   DVSA MOT History is currently unconfigured; inspection records were not checked.
                   DVLA MOT status:{" "}
                   <strong className="text-text-primary">{vehicle.motStatus}</strong>
-                  {vehicle.motExpiryDate ? ` (expires ${vehicle.motExpiryDate})` : ""}.
+                  {vehicle.motExpiryDate ? ` (expires ${formatDate(vehicle.motExpiryDate)})` : ""}.
                 </p>
               ) : !wasMotHistoryRead(audit) ? (
                 <p className="text-text-secondary text-xs leading-relaxed">
                   {MOT_NOT_CHECKED_SENTENCE} DVLA MOT status:{" "}
                   <strong className="text-text-primary">{vehicle.motStatus}</strong>
-                  {vehicle.motExpiryDate ? ` (expires ${vehicle.motExpiryDate})` : ""}.
+                  {vehicle.motExpiryDate ? ` (expires ${formatDate(vehicle.motExpiryDate)})` : ""}.
                 </p>
               ) : (
                 <p className="text-text-secondary text-xs leading-relaxed">
                   No MOT defects recorded in DVSA MOT History. DVLA MOT status:{" "}
                   <strong className="text-text-primary">{vehicle.motStatus}</strong>
-                  {vehicle.motExpiryDate ? ` (expires ${vehicle.motExpiryDate})` : ""}.
+                  {vehicle.motExpiryDate ? ` (expires ${formatDate(vehicle.motExpiryDate)})` : ""}.
                 </p>
               )}
             </div>
