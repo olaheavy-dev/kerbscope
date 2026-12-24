@@ -40,8 +40,10 @@ public sealed class MockVehicleDataProvider : IDvlaVesClient, IDvsaMotClient
         ["MK15CLK"] =
         [
             new MotTestRecord("MOT-2023-201", new DateOnly(2023, 6, 12), "PASSED", 82400, []),
-            new MotTestRecord("MOT-2024-202", new DateOnly(2024, 6, 18), "PASSED", 58900,
-                [new MotDefect("Nearside rear sill corroded within 30cm of suspension mounting", "MAJOR", "chassis_underbody")])
+            // A major item is always a fail, so the pass is a retest after the repair.
+            new MotTestRecord("MOT-2024-202", new DateOnly(2024, 6, 18), "FAILED", 58900,
+                [new MotDefect("Nearside rear sill corroded within 30cm of suspension mounting", "MAJOR", "chassis_underbody")]),
+            new MotTestRecord("MOT-2024-203", new DateOnly(2024, 6, 20), "PASSED", 58904, [])
         ]
     };
 

@@ -28,6 +28,7 @@ import {
 import {
   MILEAGE_LABELS,
   ULEZ_SUMMARY_TEXT,
+  resolveCheckSummary,
   resolveMileageStatus,
   resolveUlezStatus,
   wasMotHistoryRead,
@@ -68,6 +69,12 @@ const DEFAULT_CALCULATOR_ITEMS: readonly QuoteDiffItem[] = [
 function normaliseReg(raw: string): string {
   return raw.replace(/[^a-zA-Z0-9]/g, "").toUpperCase();
 }
+
+const VERDICT_ICON_CLASS = {
+  warning: "text-status-danger",
+  attention: "text-status-warning",
+  neutral: "text-text-secondary",
+} as const;
 
 function formatGbp(amount: number): string {
   return `£${amount.toFixed(2)}`;
@@ -143,13 +150,7 @@ export function ActiveSplitWorkspace({
   const mileageLabel = MILEAGE_LABELS[mileageStatus];
   const motHistoryRead = wasMotHistoryRead(audit);
   const ulezStatus = resolveUlezStatus(verification);
-  // The green shield means both checks ran and passed. Anything not checked stays neutral.
-  const verdictTone =
-    mileageStatus === "flagged" || ulezStatus === "non_compliant"
-      ? "warning"
-      : mileageStatus === "no_drop" && ulezStatus === "compliant"
-        ? "clear"
-        : "neutral";
+  const { tone: verdictTone, reasons: verdictReasons } = resolveCheckSummary(audit);
 
   const vehicleTitle = [
     vehicle.yearOfManufacture ? String(vehicle.yearOfManufacture) : null,
@@ -425,7 +426,7 @@ export function ActiveSplitWorkspace({
                       <ShieldCheckIcon className="text-accent-primary h-5 w-5 shrink-0" />
                     ) : (
                       <ShieldAlertIcon
-                        className={`h-5 w-5 shrink-0 ${verdictTone === "warning" ? "text-status-danger" : "text-text-secondary"}`}
+                        className={`h-5 w-5 shrink-0 ${VERDICT_ICON_CLASS[verdictTone]}`}
                       />
                     )}
                   </span>
@@ -447,6 +448,17 @@ export function ActiveSplitWorkspace({
                   <span>{mileageLabel}</span>
                 </span>
               </div>
+
+              {verdictReasons.length > 0 ? (
+                <ul
+                  aria-label="Things to look at"
+                  className="text-text-primary list-disc space-y-1 pl-5 text-sm leading-relaxed"
+                >
+                  {verdictReasons.map((reason) => (
+                    <li key={reason}>{reason}</li>
+                  ))}
+                </ul>
+              ) : null}
 
               <p className="text-text-secondary text-sm leading-relaxed">
                 {verification.ulezReason}

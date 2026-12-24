@@ -33,7 +33,7 @@ const DETERMINISTIC_CASE_AUDIT = {
     {
       testNumber: "1001",
       completedDate: "2024-03-14",
-      result: "PASS",
+      result: "PASSED",
       odometerMiles: 42100,
       defects: [],
       expiryDate: "2025-03-13",
@@ -44,7 +44,7 @@ const DETERMINISTIC_CASE_AUDIT = {
     {
       testNumber: "1002",
       completedDate: "2025-03-14",
-      result: "PASS",
+      result: "PASSED",
       odometerMiles: 51250,
       defects: [
         {

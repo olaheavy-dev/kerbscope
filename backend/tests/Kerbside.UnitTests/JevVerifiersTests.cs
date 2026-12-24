@@ -359,4 +359,16 @@ public sealed class JevVerifiersTests
         Assert.Equal(36872m, report.TrueTotalPayableGbp);
         Assert.Equal(898m, report.OptionalAddOnsGbp);
     }
+
+    [Theory]
+    [InlineData("YP17 KRB")]
+    [InlineData("LD21 VWG")]
+    [InlineData("MK15 CLK")]
+    public async Task Sample_mot_records_never_pass_a_test_with_a_major_or_dangerous_item(string registration)
+    {
+        var history = await new MockVehicleDataProvider().GetMotHistoryAsync(registration);
+
+        Assert.NotEmpty(history);
+        Assert.DoesNotContain(history, t => t.Result == "PASSED" && t.Defects.Any(d => d.Severity is "MAJOR" or "DANGEROUS"));
+    }
 }

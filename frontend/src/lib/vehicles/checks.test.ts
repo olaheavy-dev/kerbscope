@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { resolveMileageStatus, resolveUlezStatus, wasMotHistoryRead } from "./checks";
+import {
+  resolveCheckSummary,
+  resolveMileageStatus,
+  resolveUlezStatus,
+  wasMotHistoryRead,
+} from "./checks";
 
 const reading = { odometerAvailable: true };
 
@@ -38,5 +43,80 @@ describe("resolveMileageStatus", () => {
   it("does not claim an empty history was read when the API did not say", () => {
     expect(resolveMileageStatus(audit(0))).toBe("not_checked");
     expect(wasMotHistoryRead(audit(2))).toBe(true);
+  });
+});
+
+describe("resolveCheckSummary", () => {
+  const test = (result = "PASSED", severities: string[] = [], completedDate = "2026-03-14") => ({
+    completedDate,
+    result,
+    odometerAvailable: true,
+    defects: severities.map((severity) => ({ severity })),
+  });
+  const audit = (change: {
+    motStatus?: string;
+    taxStatus?: string;
+    motHistory?: ReturnType<typeof test>[];
+    motHistoryRead?: boolean;
+    ulezStatus?: "Compliant" | "NotCompliant" | "Unknown";
+    clockingDetected?: boolean;
+  }) => ({
+    vehicle: { motStatus: change.motStatus ?? "Valid", taxStatus: change.taxStatus ?? "Taxed" },
+    motHistory: change.motHistory ?? [test("PASSED", [], "2025-03-14"), test()],
+    motHistoryRead: change.motHistoryRead ?? true,
+    verification: {
+      ulezStatus: change.ulezStatus ?? ("Compliant" as const),
+      ulezCompliant: true,
+      clockingDetected: change.clockingDetected ?? false,
+    },
+  });
+  const older = test("PASSED", [], "2025-03-14");
+
+  it("is clear only when every check ran and found nothing", () => {
+    expect(resolveCheckSummary(audit({}))).toEqual({ tone: "clear", reasons: [] });
+  });
+
+  it.each([
+    ["an MOT that is not valid", { motStatus: "Not valid" }, /MOT is not valid/],
+    ["an untaxed car", { taxStatus: "Untaxed" }, /not taxed/],
+    ["a car not taxed for the road", { taxStatus: "Not Taxed for on Road Use" }, /not taxed/],
+    ["a failed latest MOT", { motHistory: [older, test("FAILED")] }, /2026-03-14.*fail/],
+    ["a major item", { motHistory: [older, test("FAILED", ["MAJOR"])] }, /1 item/],
+    ["a dangerous item", { motHistory: [older, test("PASSED", ["DANGEROUS"])] }, /1 item/],
+  ])("warns about %s", (_, change, reason) => {
+    const summary = resolveCheckSummary(audit(change));
+    expect(summary.tone).toBe("warning");
+    expect(summary.reasons.join(" ")).toMatch(reason);
+  });
+
+  it.each([
+    ["mileage that went down", { clockingDetected: true }],
+    ["a car that fails ULEZ", { ulezStatus: "NotCompliant" as const }],
+  ])("still warns about %s", (_, change) => {
+    expect(resolveCheckSummary(audit(change)).tone).toBe("warning");
+  });
+
+  it.each([
+    ["advisories", { motHistory: [older, test("PASSED", ["ADVISORY", "MINOR"])] }, /2 items/],
+    ["a car declared off the road", { taxStatus: "SORN" }, /off the road/],
+  ])("asks for attention to %s", (_, change, reason) => {
+    const summary = resolveCheckSummary(audit(change));
+    expect(summary.tone).toBe("attention");
+    expect(summary.reasons.join(" ")).toMatch(reason);
+  });
+
+  it.each([
+    ["the MOT status is unknown", { motStatus: "No details held by DVLA" }],
+    ["the tax status is unknown", { taxStatus: "Unknown" }],
+    ["the MOT history was not read", { motHistory: [], motHistoryRead: false }],
+    ["the latest result is not recorded", { motHistory: [older, test("UNKNOWN")] }],
+    ["ULEZ is unknown", { ulezStatus: "Unknown" as const }],
+  ])("stays neutral when %s", (_, change) => {
+    expect(resolveCheckSummary(audit(change)).tone).toBe("neutral");
+  });
+
+  it("does not count items from an older test, or items fixed at the test station", () => {
+    const history = [test("FAILED", ["MAJOR"], "2025-03-14"), test("PASSED", ["PRS"])];
+    expect(resolveCheckSummary(audit({ motHistory: history })).tone).toBe("clear");
   });
 });

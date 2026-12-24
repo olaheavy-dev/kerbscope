@@ -1,4 +1,5 @@
 import type { MileageAndUlezReport } from "@/lib/vehicles/auditClient";
+import { motResultTone, severityTone } from "@/lib/vehicles/severity";
 
 // What the ULEZ and mileage checks can honestly say, shared by every place the page shows them.
 
@@ -57,4 +58,75 @@ export function resolveMileageStatus(audit: CheckedAudit): MileageStatus {
   return audit.motHistory.filter((test) => test.odometerAvailable).length >= 2
     ? "no_drop"
     : "not_enough";
+}
+
+/** "warning" is a problem, "attention" is worth a look, "neutral" means something was not checked. */
+export type SummaryTone = "clear" | "attention" | "warning" | "neutral";
+
+interface SummaryAudit extends CheckedAudit {
+  vehicle: { motStatus: string; taxStatus: string };
+  /** Oldest first, as the API sends it. */
+  motHistory: ReadonlyArray<{
+    completedDate: string;
+    result: string;
+    odometerAvailable: boolean;
+    defects: ReadonlyArray<{ severity: string }>;
+  }>;
+  verification: Pick<MileageAndUlezReport, "ulezStatus" | "ulezCompliant" | "clockingDetected">;
+}
+
+/** The colour of the summary shield. Green needs every check to have run and found nothing. */
+export function resolveCheckSummary(audit: SummaryAudit): {
+  tone: SummaryTone;
+  reasons: string[];
+} {
+  const reasons: string[] = [];
+  const tones = new Set<SummaryTone>();
+  const report = (tone: SummaryTone, reason?: string) => {
+    tones.add(tone);
+    if (reason) reasons.push(reason);
+  };
+
+  const mileage = resolveMileageStatus(audit);
+  if (mileage !== "no_drop") report(mileage === "flagged" ? "warning" : "neutral");
+  const ulez = resolveUlezStatus(audit.verification);
+  if (ulez !== "compliant") report(ulez === "non_compliant" ? "warning" : "neutral");
+
+  const mot = audit.vehicle.motStatus.toLowerCase();
+  if (mot.includes("not valid") || mot.includes("expired")) {
+    report("warning", "The MOT is not valid.");
+  } else if (mot !== "valid") {
+    report("neutral");
+  }
+
+  const tax = audit.vehicle.taxStatus.toLowerCase();
+  if (tax === "sorn") {
+    report("attention", "The car is declared off the road (SORN).");
+  } else if (tax === "untaxed" || tax.startsWith("not taxed")) {
+    report("warning", "The car is not taxed.");
+  } else if (tax !== "taxed") {
+    report("neutral");
+  }
+
+  const latest = audit.motHistory.at(-1);
+  if (latest) {
+    const result = motResultTone(latest.result);
+    if (result === "fail") {
+      report("warning", `The latest MOT (${latest.completedDate}) was a fail.`);
+    } else if (result === "unknown") {
+      report("neutral");
+    }
+    // PRS items were put right at the test station before the result was recorded.
+    const open = latest.defects.filter(({ severity }) => severity.toUpperCase() !== "PRS");
+    if (open.length > 0) {
+      const serious = open.some(({ severity }) => severityTone(severity) === "danger");
+      report(
+        serious ? "warning" : "attention",
+        `The latest MOT (${latest.completedDate}) recorded ${open.length} ${open.length === 1 ? "item" : "items"} to look at, listed below.`,
+      );
+    }
+  }
+
+  const tone = (["warning", "attention", "neutral"] as const).find((each) => tones.has(each));
+  return { tone: tone ?? "clear", reasons };
 }

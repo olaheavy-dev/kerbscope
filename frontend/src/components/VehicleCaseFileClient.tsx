@@ -31,22 +31,23 @@ import {
   resolveUlezStatus,
   wasMotHistoryRead,
 } from "@/lib/vehicles/checks";
+import {
+  SEVERITY_BADGE_CLASS,
+  motResultTone,
+  severityTone,
+  type MotResultTone,
+} from "@/lib/vehicles/severity";
+
+const RESULT_BADGE_CLASS: Record<MotResultTone, string> = {
+  pass: "border-accent-primary/40 bg-accent-soft text-accent-primary",
+  fail: "border-status-danger/40 bg-bg-secondary text-status-danger",
+  unknown: "border-border-primary bg-bg-tertiary text-text-secondary",
+};
 
 const SAMPLE_PLATES = ["YP17 KRB", "LD21 VWG", "MK15 CLK"] as const;
 
 function normaliseReg(raw: string): string {
   return raw.replace(/[^a-zA-Z0-9]/g, "").toUpperCase();
-}
-
-function severityPillClass(severity: string): string {
-  const upper = severity.toUpperCase();
-  if (upper === "DANGEROUS" || upper === "MAJOR" || upper === "FAIL") {
-    return "border-status-danger/40 bg-bg-tertiary text-status-danger";
-  }
-  if (upper === "MINOR" || upper === "ADVISORY") {
-    return "border-status-warning/40 bg-bg-tertiary text-status-warning";
-  }
-  return "border-border-primary bg-bg-tertiary text-text-secondary";
 }
 
 function CaseFileOdometerSparkline({ audit }: { audit: VehicleAuditResponse }) {
@@ -182,7 +183,6 @@ function MotHistoryAccordion({
   return (
     <div className="flex flex-col gap-2.5">
       {newestFirst.map((test, idx) => {
-        const passed = test.result.toUpperCase() === "PASS";
         return (
           <details
             key={test.testNumber || `${test.completedDate}-${idx}`}
@@ -193,9 +193,7 @@ function MotHistoryAccordion({
               <div className="flex min-w-0 flex-wrap items-center gap-2.5">
                 <span
                   className={`rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-bold ${
-                    passed
-                      ? "border-accent-primary/40 bg-accent-soft text-accent-primary"
-                      : "border-status-danger/40 bg-bg-secondary text-status-danger"
+                    RESULT_BADGE_CLASS[motResultTone(test.result)]
                   }`}
                 >
                   {test.result}
@@ -241,7 +239,7 @@ function MotHistoryAccordion({
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span
-                          className={`rounded-full border px-2 py-0.5 font-mono text-[11px] font-semibold ${severityPillClass(defect.severity)}`}
+                          className={`rounded-full border px-2 py-0.5 font-mono text-[11px] font-semibold ${SEVERITY_BADGE_CLASS[severityTone(defect.severity)]}`}
                         >
                           {defect.severity}
                         </span>
