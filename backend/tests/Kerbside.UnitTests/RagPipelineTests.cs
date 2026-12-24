@@ -66,20 +66,32 @@ public sealed class RagPipelineTests
     }
 
     [Fact]
-    public async Task EveryResultCarriesItsOwnSourceAndLicence()
+    public void EveryPassageNamesItsSourceAndAnApprovedLicence()
     {
-        // Which passage a question should find is scored in Kerbside.Evals.
-        var store = CreateSeedStore();
-        var statute = await store.SearchAsync(new RagSearchRequest("Section 99 voluntary termination 50%", TopK: 2));
-        var playbook = await store.SearchAsync(new RagSearchRequest("itemised written garage quote VAT labour hours", TopK: 2));
+        // Decision 0004 allows only OGL sources and our own playbooks. Which passage a question
+        // should find is scored in Kerbside.Evals.
+        var passages = Directory
+            .GetFiles(Path.Combine(AppContext.BaseDirectory, "data", "rag-seed"), "*.md", SearchOption.AllDirectories)
+            .SelectMany(file => MarkdownRagChunker.ParseDocument(File.ReadAllText(file)))
+            .ToList();
 
-        Assert.Equal("OGL-3.0", Assert.Single(statute, h => h.Chunk.SectionRef == "CCA 1974 s.99").Citation.Licence);
-        Assert.Equal("kerbside-curated", Assert.Single(playbook, h => h.Chunk.SectionRef == "PLAYBOOK-02").Citation.Licence);
-        Assert.All(statute.Concat(playbook), h =>
+        Assert.NotEmpty(passages);
+        Assert.All(passages, passage =>
         {
-            Assert.False(string.IsNullOrWhiteSpace(h.Citation.CanonicalUrl));
-            Assert.False(string.IsNullOrWhiteSpace(h.Citation.Licence));
+            var ours = passage.SectionRef.StartsWith("PLAYBOOK-", StringComparison.Ordinal);
+            Assert.Equal(ours ? "kerbside-curated" : "OGL-3.0", passage.Licence);
+            Assert.False(string.IsNullOrWhiteSpace(passage.CanonicalUrl));
         });
+    }
+
+    [Fact]
+    public async Task AResultCarriesItsPassagesSourceAndLicence()
+    {
+        var hits = await CreateSeedStore().SearchAsync(new RagSearchRequest("Section 99 voluntary termination 50%", TopK: 2));
+
+        var hit = Assert.Single(hits, h => h.Chunk.SectionRef == "CCA 1974 s.99");
+        Assert.Equal(hit.Chunk.Licence, hit.Citation.Licence);
+        Assert.Equal(hit.Chunk.CanonicalUrl, hit.Citation.CanonicalUrl);
     }
 
     [Theory]

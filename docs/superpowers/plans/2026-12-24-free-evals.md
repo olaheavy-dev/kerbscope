@@ -14,7 +14,9 @@
 | `EvalSet.cs` | Asks the questions and saves the results for the report |
 | `FreeEvals.cs` | Runs both sets and holds the lists of known mistakes |
 
-`make evals` prints both scores and writes `.artifacts/evals/report.html`. `make check` and the backend workflow run the same tests.
+`make evals` prints both scores and writes `.artifacts/evals/report.html`. It keeps earlier runs in that folder, so the report can compare them. `make check` and the backend workflow run the same tests.
+
+The scoring uses no network. The first `make evals` downloads the packages and the report tool from NuGet. The report tool sends usage data to Microsoft by default, so `make evals` turns that off with `DOTNET_AIEVAL_TELEMETRY_OPTOUT`.
 
 ## Rules
 
@@ -28,7 +30,7 @@
 | Set | Right |
 |---|---|
 | Routing | 36 of 65 |
-| Search | 28 of 41: all 19 older questions, and 9 of the 22 new ones |
+| Search | 30 of 41: all 19 older questions, and 11 of the 22 new ones |
 
 The questions were written by us, so the scores compare one version with the next. They do not say how often real drivers get a wrong answer. Routing is scored on the message alone, without the details the page can add, such as purchase dates or quote lines.
 
@@ -38,7 +40,7 @@ The questions were written by us, so the scores compare one version with the nex
 |---|---|
 | Each question reaches the right specialist | `Routing_SendsEachQuestionToTheRightSpecialist` |
 | Each question finds its passage | `Search_FindsTheRightPassageInTheTopTwo` |
-| No repeated ids or questions, and every specialist and passage is covered | `Questions_HaveTheirOwnIdsAndRealAnswers` |
+| No repeated ids or questions, every expected answer exists, and every specialist and passage is covered | `Questions_HaveTheirOwnIdsAndRealAnswers` |
 
 ## Later
 

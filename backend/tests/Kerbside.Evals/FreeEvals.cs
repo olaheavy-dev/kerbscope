@@ -25,8 +25,8 @@ public sealed class FreeEvals(ITestOutputHelper output)
 
     private static readonly string[] KnownSearchMistakes =
     [
-        "search-20", "search-21", "search-22", "search-24", "search-25", "search-26", "search-27", "search-28",
-        "search-29", "search-31", "search-32", "search-37", "search-41",
+        "search-20", "search-21", "search-24", "search-25", "search-27", "search-28", "search-29",
+        "search-31", "search-32", "search-37", "search-41",
     ];
 
     [Fact]
@@ -61,7 +61,10 @@ public sealed class FreeEvals(ITestOutputHelper output)
     {
         var routing = EvalSet.Load("routing.json");
         var search = EvalSet.Load("search.json");
-        var store = new SeedCorpusKnowledgeStore(Path.Combine(AppContext.BaseDirectory, "data", "rag-seed"));
+        var passages = Directory
+            .GetFiles(Path.Combine(AppContext.BaseDirectory, "data", "rag-seed"), "*.md", SearchOption.AllDirectories)
+            .SelectMany(file => MarkdownRagChunker.ParseDocument(File.ReadAllText(file)))
+            .Select(passage => passage.SectionRef);
 
         Assert.True(routing.Count >= 60, $"Only {routing.Count} routing questions.");
         Assert.Distinct(routing.Concat(search).Select(q => q.Id));
@@ -74,7 +77,10 @@ public sealed class FreeEvals(ITestOutputHelper output)
                 KerbsideAgentCatalog.MotHistoryAnalystId,
             ],
             routing.Select(q => q.Expected).Distinct().Order(StringComparer.Ordinal));
-        Assert.Equal(store.ChunkCount, search.Select(q => q.Expected).Distinct().Count());
+        // A mistyped passage would look like a search mistake for ever.
+        Assert.Equal(
+            passages.Order(StringComparer.Ordinal),
+            search.Select(q => q.Expected).Distinct().Order(StringComparer.Ordinal));
     }
 
     private void Check(string name, EvalScore score, string[] known)
