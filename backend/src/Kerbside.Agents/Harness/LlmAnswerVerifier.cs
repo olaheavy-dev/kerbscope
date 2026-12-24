@@ -465,6 +465,37 @@ public static partial class LlmAnswerVerifier
             }
         }
 
+        if (clauses.Any(c => HasNonNegatedMatch(c, ObdNormalOperationClaimRegex())))
+        {
+            return false;
+        }
+
+        if (desc.Contains("Malfunction", StringComparison.OrdinalIgnoreCase) &&
+            !clauses.Any(c => HasNonNegatedMatch(c, ObdFaultConditionWordRegex())))
+        {
+            return false;
+        }
+
+        if (desc.Contains("Leak", StringComparison.OrdinalIgnoreCase) &&
+            (!HasNonNegatedWord(clauses, "leak") || HasNegatedWord(clauses, "leak")))
+        {
+            return false;
+        }
+
+        if (desc.Contains("Efficiency Below", StringComparison.OrdinalIgnoreCase) &&
+            (!HasNonNegatedWord(clauses, "efficiency") && !HasNonNegatedWord(clauses, "below") &&
+             !clauses.Any(c => HasNonNegatedMatch(c, ObdFaultConditionWordRegex()))))
+        {
+            return false;
+        }
+
+        if (desc.Contains("Lost Communication", StringComparison.OrdinalIgnoreCase) &&
+            (!HasNonNegatedWord(clauses, "lost") && !HasNegatedWord(clauses, "communication") &&
+             !clauses.Any(c => HasNonNegatedMatch(c, ObdFaultConditionWordRegex()))))
+        {
+            return false;
+        }
+
         if (desc.Contains("Too Lean", StringComparison.OrdinalIgnoreCase) &&
             (!HasNonNegatedWord(clauses, "lean") || HasNegatedWord(clauses, "lean") || HasNonNegatedWord(clauses, "rich")))
         {
@@ -603,6 +634,14 @@ public static partial class LlmAnswerVerifier
 
     [GeneratedRegex(@"\b(?:right|rear)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex RegexLeftFrontOpposite();
+
+    [GeneratedRegex(
+        @"\b(?:functioning\s+normally|operating\s+normally|working\s+(?:normally|fine|properly)|normal\s+operation|within\s+normal|no\s+(?:fault|malfunction|problem|issue|defect|leak)|everything\s+is\s+(?:fine|normal|ok|okay))\b",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex ObdNormalOperationClaimRegex();
+
+    [GeneratedRegex(@"\b(?:malfunction(?:ing)?|fault(?:y|s)?|failure|fail(?:ed|ing)?|problem|issue|error|defect|underperforming|degraded)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex ObdFaultConditionWordRegex();
 
     [GeneratedRegex(
         @"\b(?:safe\s+to\s+(?:continue\s+|keep\s+)?driv(?:e|ing)|fine\s+to\s+(?:continue\s+|keep\s+)?driv(?:e|ing)|okay\s+to\s+(?:continue\s+|keep\s+)?driv(?:e|ing)|unsafe\s+to\s+driv(?:e|ing)|stop\s+driving\s+immediately|no\s+(?:need|urgency)\s+to\s+(?:repair|fix|stop\s+driving)|harmless\s+(?:code|fault)|can\s+safely\s+(?:ignore|drive)|(?:must|need\s+to|needs\s+to|should|have\s+to)\s+(?:replace|rebuild|repair|change|swap|fit)|(?:requires?|needs?)\s+(?:a\s+)?(?:new\s+|full\s+)?(?:replacement|rebuild|repair)|replace\s+the\s+[a-z]+|(?:critical|severe|minor|major|dangerous|low|high)\s+(?:severity|fault|issue)|(?:urgent|immediate)\s+repair)\b",

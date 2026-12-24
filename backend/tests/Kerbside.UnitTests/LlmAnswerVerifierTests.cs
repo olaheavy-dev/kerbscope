@@ -899,6 +899,27 @@ public sealed class LlmAnswerVerifierTests
         Assert.False(contradictoryNormalFlow.Passed);
         Assert.Equal("contradictory-obd-conclusion", contradictoryNormalFlow.ReasonCode);
 
+        var p0505 = ObdCodeCatalog.Lookup("P0505");
+        Assert.NotNull(p0505);
+
+        const string p0505Evidence = "P0505 (Idle Control): Idle Air Control System Malfunction. Source: SAE J2012 / ISO 15031-6 generic OBD-II DTC.";
+
+        var normalIdleClaim = LlmAnswerVerifier.Verify(
+            "P0505 means the idle control system is functioning normally.",
+            p0505Evidence,
+            obdEntry: p0505);
+
+        Assert.False(normalIdleClaim.Passed);
+        Assert.Equal("contradictory-obd-conclusion", normalIdleClaim.ReasonCode);
+
+        var accurateIdleMalfunction = LlmAnswerVerifier.Verify(
+            "P0505 indicates an idle air control system malfunction in the engine.",
+            p0505Evidence,
+            obdEntry: p0505);
+
+        Assert.True(accurateIdleMalfunction.Passed);
+        Assert.Equal("verified-against-evidence", accurateIdleMalfunction.ReasonCode);
+
         var unsupportedSafetyAdvice = LlmAnswerVerifier.Verify(
             "P0300 indicates random / multiple cylinder misfire in the engine. It is safe to continue driving indefinitely.",
             evidence,
