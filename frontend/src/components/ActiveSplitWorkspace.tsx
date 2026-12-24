@@ -27,7 +27,11 @@ import {
 } from "@/lib/vehicles/auditClient";
 import {
   MILEAGE_LABELS,
+  SUMMARY_ICON_CLASS,
+  SUMMARY_LABELS,
   ULEZ_SUMMARY_TEXT,
+  motProblem,
+  resolveCheckSummary,
   resolveMileageStatus,
   resolveUlezStatus,
   wasMotHistoryRead,
@@ -143,13 +147,7 @@ export function ActiveSplitWorkspace({
   const mileageLabel = MILEAGE_LABELS[mileageStatus];
   const motHistoryRead = wasMotHistoryRead(audit);
   const ulezStatus = resolveUlezStatus(verification);
-  // The green shield means both checks ran and passed. Anything not checked stays neutral.
-  const verdictTone =
-    mileageStatus === "flagged" || ulezStatus === "non_compliant"
-      ? "warning"
-      : mileageStatus === "no_drop" && ulezStatus === "compliant"
-        ? "clear"
-        : "neutral";
+  const { tone: verdictTone, reasons: verdictReasons } = resolveCheckSummary(audit);
 
   const vehicleTitle = [
     vehicle.yearOfManufacture ? String(vehicle.yearOfManufacture) : null,
@@ -425,7 +423,7 @@ export function ActiveSplitWorkspace({
                       <ShieldCheckIcon className="text-accent-primary h-5 w-5 shrink-0" />
                     ) : (
                       <ShieldAlertIcon
-                        className={`h-5 w-5 shrink-0 ${verdictTone === "warning" ? "text-status-danger" : "text-text-secondary"}`}
+                        className={`h-5 w-5 shrink-0 ${SUMMARY_ICON_CLASS[verdictTone]}`}
                       />
                     )}
                   </span>
@@ -448,6 +446,21 @@ export function ActiveSplitWorkspace({
                 </span>
               </div>
 
+              <p className="text-text-primary text-sm font-semibold">
+                {SUMMARY_LABELS[verdictTone]}
+              </p>
+
+              {verdictReasons.length > 0 ? (
+                <ul
+                  aria-label="Things to look at"
+                  className="text-text-primary list-disc space-y-1 pl-5 text-sm leading-relaxed"
+                >
+                  {verdictReasons.map((reason) => (
+                    <li key={reason}>{reason}</li>
+                  ))}
+                </ul>
+              ) : null}
+
               <p className="text-text-secondary text-sm leading-relaxed">
                 {verification.ulezReason}
               </p>
@@ -467,10 +480,7 @@ export function ActiveSplitWorkspace({
                   </div>
                   <div
                     className={`mt-0.5 font-semibold ${
-                      vehicle.motStatus.toLowerCase().includes("not valid") ||
-                      vehicle.motStatus.toLowerCase().includes("expired")
-                        ? "text-status-danger"
-                        : "text-text-primary"
+                      motProblem(audit) ? "text-status-danger" : "text-text-primary"
                     }`}
                   >
                     {vehicle.motStatus}
@@ -503,7 +513,7 @@ export function ActiveSplitWorkspace({
                         aria-pressed={isSelected}
                         className={`flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-md border px-3 py-2 text-left text-xs transition-colors ${
                           isSelected
-                            ? "border-accent-primary bg-accent-soft text-text-primary"
+                            ? "border-text-primary bg-surface-hover text-text-primary"
                             : "border-border-primary bg-bg-primary text-text-secondary hover:bg-surface-hover hover:text-text-primary"
                         }`}
                       >
@@ -780,7 +790,7 @@ export function ActiveSplitWorkspace({
                 value={followUpReg}
                 onChange={(e) => setFollowUpReg(e.target.value)}
                 aria-label="Check another UK registration"
-                placeholder="YP17 KRB"
+                placeholder="Plate"
                 maxLength={10}
                 className="bg-plate-bg text-plate-ink placeholder:text-plate-placeholder min-h-11 w-24 shrink-0 rounded-full px-2.5 font-mono text-xs font-bold tracking-wider uppercase focus:outline-none"
               />

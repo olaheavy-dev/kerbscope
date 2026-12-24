@@ -33,7 +33,7 @@ const DETERMINISTIC_CASE_AUDIT = {
     {
       testNumber: "1001",
       completedDate: "2024-03-14",
-      result: "PASS",
+      result: "PASSED",
       odometerMiles: 42100,
       defects: [],
       expiryDate: "2025-03-13",
@@ -44,7 +44,7 @@ const DETERMINISTIC_CASE_AUDIT = {
     {
       testNumber: "1002",
       completedDate: "2025-03-14",
-      result: "PASS",
+      result: "PASSED",
       odometerMiles: 51250,
       defects: [
         {
@@ -81,6 +81,8 @@ declare global {
 }
 
 test.beforeEach(async ({ page }) => {
+  // The page compares MOT and tax dates with today, so today is fixed.
+  await page.clock.setFixedTime("2026-12-24T12:00:00Z");
   // Injected by the browser's debugger, so the page's own policy doesn't block it.
   await page.addInitScript(() => {
     window.cspViolations = [];
@@ -103,12 +105,19 @@ function screenshotName(path: string) {
 }
 
 for (const path of PAGES) {
-  test(`${path} is accessible and runs within its CSP`, async ({ page }) => {
+  test(`${path} is accessible and runs within its CSP`, async ({ page }, testInfo) => {
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
 
     await page.goto(path);
     await page.waitForLoadState("networkidle");
+    // The site starts dark whatever the system prefers, so the light project has to ask for light.
+    if (testInfo.project.name === "light") {
+      await page.evaluate(() => {
+        document.documentElement.dataset.theme = "light";
+      });
+      await expect(page.locator("html")).toHaveCSS("background-color", "rgb(246, 247, 249)");
+    }
 
     const { violations } = await new AxeBuilder({ page }).withTags(WCAG).analyze();
     expect(violations.map(({ id, help, nodes }) => ({ id, help, nodes: nodes.length }))).toEqual(

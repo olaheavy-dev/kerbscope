@@ -22,6 +22,12 @@ import {
   wasMotHistoryRead,
 } from "@/lib/vehicles/checks";
 import { computeDefectPinCoordinates, formatDefectZoneLabel } from "@/lib/vehicles/defectZones";
+import {
+  SELECTED_PIN_CLASS,
+  SEVERITY_BADGE_CLASS,
+  SEVERITY_PIN_CLASS,
+  severityTone,
+} from "@/lib/vehicles/severity";
 import { resolveVehicleVisual, VEHICLE_CUTOUT_IMAGE_CLASS } from "@/lib/vehicles/vehicleAssets";
 
 export interface FlattenedDefect extends MotDefect {
@@ -52,17 +58,6 @@ export function flattenAuditDefects(audit: VehicleAuditResponse): FlattenedDefec
     });
   }
   return results;
-}
-
-function severityBadgeClass(severity: string): string {
-  const upper = severity.toUpperCase();
-  if (upper === "DANGEROUS" || upper === "MAJOR" || upper === "FAIL") {
-    return "border-status-danger/40 bg-bg-tertiary text-status-danger";
-  }
-  if (upper === "MINOR" || upper === "ADVISORY") {
-    return "border-status-warning/40 bg-bg-tertiary text-status-warning";
-  }
-  return "border-border-primary bg-bg-tertiary text-text-secondary";
 }
 
 function formatZoneLabel(zone: string): string {
@@ -281,14 +276,12 @@ export function VehicleShowroomStage({
                   setTrayOpen(true);
                 }}
                 aria-pressed={isSelected}
-                aria-label={`Inspect MOT defect ${index + 1}: ${defect.text}`}
-                title={`${formatDefectZoneLabel(defect.zone)}: ${defect.text}`}
+                aria-label={`Inspect MOT defect ${index + 1}, ${defect.severity.toLowerCase()}: ${defect.text}`}
+                title={`${defect.severity}, ${formatDefectZoneLabel(defect.zone)}: ${defect.text}`}
                 style={{ left: coords.left, top: coords.top }}
                 className={`absolute flex h-11 w-11 -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border-2 font-mono text-xs font-bold shadow-lg transition-transform ${
-                  isSelected
-                    ? "border-cta-ink bg-cta-bg text-cta-ink z-10 scale-110"
-                    : "border-bg-primary bg-accent-primary text-text-inverse hover:scale-105"
-                }`}
+                  SEVERITY_PIN_CLASS[severityTone(defect.severity)]
+                } ${isSelected ? `${SELECTED_PIN_CLASS} scale-110` : "hover:scale-105"}`}
               >
                 {index + 1}
               </button>
@@ -381,7 +374,7 @@ export function VehicleShowroomStage({
                 </div>
                 {selectedDefect ? (
                   <span
-                    className={`rounded-full border px-2 py-0.5 font-mono text-[11px] font-semibold ${severityBadgeClass(selectedDefect.severity)}`}
+                    className={`rounded-full border px-2 py-0.5 font-mono text-[11px] font-semibold ${SEVERITY_BADGE_CLASS[severityTone(selectedDefect.severity)]}`}
                   >
                     {selectedDefect.severity}
                   </span>

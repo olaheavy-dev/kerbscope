@@ -537,13 +537,13 @@ export function IdleHomeWorkspace() {
                   type="text"
                   value={registration}
                   onChange={(e) => setRegistration(e.target.value)}
-                  placeholder="YP17 KRB"
+                  placeholder="e.g. YP17 KRB"
                   aria-label="UK vehicle registration"
                   autoCapitalize="characters"
                   autoComplete="off"
                   spellCheck={false}
                   maxLength={10}
-                  className="text-plate-ink placeholder:text-plate-placeholder min-h-11 w-28 bg-transparent px-2.5 font-mono text-sm font-bold tracking-wider uppercase focus:outline-none"
+                  className="text-plate-ink placeholder:text-plate-placeholder min-h-11 w-36 bg-transparent px-2.5 font-mono text-sm font-bold tracking-wider uppercase placeholder:font-normal placeholder:tracking-normal placeholder:normal-case focus:outline-none"
                 />
               </div>
 

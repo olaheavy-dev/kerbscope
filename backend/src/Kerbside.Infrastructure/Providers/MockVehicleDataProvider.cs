@@ -4,8 +4,14 @@ using Kerbside.Core.Verifiers;
 
 namespace Kerbside.Infrastructure.Providers;
 
-public sealed class MockVehicleDataProvider : IDvlaVesClient, IDvsaMotClient
+/// <summary>
+/// Made-up sample cars. Their dates move forward by whole years, so the latest MOT is always less than
+/// a year old and "Valid" stays true however long ago this file was written.
+/// </summary>
+public sealed class MockVehicleDataProvider(TimeProvider? clock = null) : IDvlaVesClient, IDvsaMotClient
 {
+    private readonly TimeProvider _clock = clock ?? TimeProvider.System;
+
     private static readonly Dictionary<string, DvlaVehicleRecord> Vehicles = new(StringComparer.OrdinalIgnoreCase)
     {
         ["YP17KRB"] = new DvlaVehicleRecord(
@@ -40,21 +46,48 @@ public sealed class MockVehicleDataProvider : IDvlaVesClient, IDvsaMotClient
         ["MK15CLK"] =
         [
             new MotTestRecord("MOT-2023-201", new DateOnly(2023, 6, 12), "PASSED", 82400, []),
-            new MotTestRecord("MOT-2024-202", new DateOnly(2024, 6, 18), "PASSED", 58900,
-                [new MotDefect("Nearside rear sill corroded within 30cm of suspension mounting", "MAJOR", "chassis_underbody")])
+            // A major item is always a fail, so the pass is a retest after the repair.
+            new MotTestRecord("MOT-2024-202", new DateOnly(2024, 6, 18), "FAILED", 58900,
+                [new MotDefect("Nearside rear sill corroded within 30cm of suspension mounting", "MAJOR", "chassis_underbody")]),
+            new MotTestRecord("MOT-2024-203", new DateOnly(2024, 6, 20), "PASSED", 58904, [])
         ]
     };
 
     public Task<DvlaVehicleRecord?> LookupVehicleAsync(string registrationNumber, CancellationToken ct = default)
     {
         var key = JevVerifiers.NormaliseRegistration(registrationNumber);
-        return Task.FromResult(Vehicles.GetValueOrDefault(key));
+        var vehicle = Vehicles.GetValueOrDefault(key);
+        return Task.FromResult(vehicle is null
+            ? null
+            : vehicle with { MotExpiryDate = CurrentHistory(key).LastOrDefault()?.ExpiryDate });
     }
 
     public Task<IReadOnlyList<MotTestRecord>> GetMotHistoryAsync(string registrationNumber, CancellationToken ct = default)
     {
         var key = JevVerifiers.NormaliseRegistration(registrationNumber);
-        IReadOnlyList<MotTestRecord> result = MotHistories.TryGetValue(key, out var list) ? list : [];
-        return Task.FromResult(result);
+        return Task.FromResult(CurrentHistory(key));
+    }
+
+    private IReadOnlyList<MotTestRecord> CurrentHistory(string key)
+    {
+        if (!MotHistories.TryGetValue(key, out var history) || history.Count == 0) return [];
+
+        var today = DateOnly.FromDateTime(_clock.GetUtcNow().UtcDateTime);
+        var latest = history[^1].CompletedDate;
+        var years = Math.Max(0, today.Year - latest.Year);
+        if (years > 0 && latest.AddYears(years) > today) years--;
+
+        return
+        [
+            .. history.Select(test =>
+            {
+                var completed = test.CompletedDate.AddYears(years);
+                return test with
+                {
+                    CompletedDate = completed,
+                    ExpiryDate = test.Result == "PASSED" ? completed.AddYears(1).AddDays(-1) : null
+                };
+            })
+        ];
     }
 }

@@ -2,6 +2,7 @@ import { useLoader } from "@react-three/fiber";
 import { Component, useEffect, useMemo, useSyncExternalStore, type ReactNode } from "react";
 import { DoubleSide, Mesh, MeshPhysicalMaterial } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { severityTone } from "@/lib/vehicles/severity";
 import type { CarPin } from "./Car3dCanvas";
 import { MODEL_TO_CAR, partGeometry } from "./realParts";
 
@@ -58,7 +59,9 @@ export function ModelCar({ onFailure, ...props }: ModelCarProps & { onFailure: (
 
 function LoadedCar({ paint, selected, onReady }: ModelCarProps) {
   const glowColour = useToken(
-    selected?.serious ? "--color-status-danger" : "--color-status-warning",
+    selected && severityTone(selected.severity) === "danger"
+      ? "--color-status-danger"
+      : "--color-status-warning",
   );
   const { scene } = useLoader(GLTFLoader, HATCHBACK);
   const car = useMemo(() => {

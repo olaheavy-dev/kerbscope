@@ -17,8 +17,8 @@ const SAMPLE_AUDIT: VehicleAuditResponse = {
     taxStatus: "Taxed",
     motStatus: "Valid",
     bodyArchetype: "unknown",
-    taxDueDate: "2027-03-01",
-    motExpiryDate: "2027-03-14",
+    taxDueDate: "2099-03-01",
+    motExpiryDate: "2099-03-14",
     dateOfLastV5CIssued: "2022-05-10",
     markedForExport: false,
     monthOfFirstRegistration: "2017-03",
@@ -477,7 +477,8 @@ describe("Home (Page 1 v5.1 Idle & Active 40/60 Split Workspace)", () => {
   });
 
   it("shows the all clear only for a compliant car with no mileage drop", async () => {
-    await startCheck(SAMPLE_AUDIT);
+    const [older, latest] = SAMPLE_AUDIT.motHistory;
+    await startCheck({ ...SAMPLE_AUDIT, motHistory: [older!, { ...latest!, defects: [] }] });
 
     expect(screen.getByTestId("verdict-icon")).toHaveAttribute("data-tone", "clear");
     expect(screen.getByText("Vehicle check summary")).toBeInTheDocument();
@@ -487,8 +488,25 @@ describe("Home (Page 1 v5.1 Idle & Active 40/60 Split Workspace)", () => {
     expect(copied).toContain("Odometer check: No mileage drop found");
   });
 
+  it("warns about faults on the latest MOT and shows their severity on the pins", async () => {
+    await startCheck(SAMPLE_AUDIT);
+
+    expect(screen.getByTestId("verdict-icon")).toHaveAttribute("data-tone", "warning");
+    expect(screen.getByRole("list", { name: "Things to look at" })).toHaveTextContent(
+      "The latest MOT (2025-03-14) recorded 7 items: Nearside front brake disc worn, pitted or scored; Offside rear suspension arm bush worn; Item 3 defect; and 4 more",
+    );
+    const pin = screen.getByRole("button", { name: /Inspect MOT defect 1, advisory/ });
+    expect(pin).toHaveAttribute("aria-pressed", "true");
+    expect(pin).toHaveClass("bg-status-warning");
+  });
+
   it("shows an unknown ULEZ status neutrally, never as a failure", async () => {
-    await startCheck({ ...SAMPLE_AUDIT, verification: UNKNOWN_ULEZ });
+    const [older, latest] = SAMPLE_AUDIT.motHistory;
+    await startCheck({
+      ...SAMPLE_AUDIT,
+      motHistory: [older!, { ...latest!, defects: [] }],
+      verification: UNKNOWN_ULEZ,
+    });
 
     expect(screen.getByTestId("verdict-icon")).toHaveAttribute("data-tone", "neutral");
     const pill = screen.getByText("Check ULEZ").parentElement!;
