@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Kerbside.Core.Models;
 using Kerbside.Core.Rag;
 
@@ -17,7 +18,7 @@ public sealed record AgentConversationTurn(
 public sealed record CraCheckInput(
     DateOnly PurchaseDate,
     DateOnly FaultReportedDate,
-    SellerType SellerType,
+    [property: JsonRequired] SellerType SellerType,
     PaymentMethod PaymentMethod);
 
 public sealed record AgentRunRequest(

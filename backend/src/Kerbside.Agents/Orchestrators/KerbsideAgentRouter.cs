@@ -13,22 +13,40 @@ public sealed record AgentRoutingDecision(
 /// </summary>
 public sealed class KerbsideAgentRouter(MultiAgentOptions options)
 {
+    // Keywords match whole words only (see ContainsWholeTerm), so list each plural and past form.
+    // The page mirrors the first two lists in frontend/src/lib/assistant/consumerRightsIntent.ts,
+    // and a frontend test fails when it misses one.
     private static readonly string[] AdvocacyKeywords =
     [
         "draft",
-        "letter",
+        "drafts",
+        "drafted",
+        "drafting",
         "draft an email",
+        "letter",
+        "letters",
         "write an email",
         "send an email",
         "send this email",
         "send the email",
         "email the dealer",
+        "email the dealers",
+        "email the dealership",
         "template",
+        "templates",
         "ombudsman",
         "escalate",
+        "escalates",
+        "escalated",
+        "escalating",
+        "escalation",
         "formal rejection",
         "send to dealer",
-        "contact the dealer"
+        "send to dealers",
+        "send to dealership",
+        "contact the dealer",
+        "contact the dealers",
+        "contact the dealership"
     ];
 
     private static readonly string[] ConsumerRightsKeywords =
@@ -41,28 +59,70 @@ public sealed class KerbsideAgentRouter(MultiAgentOptions options)
         "six months",
         "6 months",
         "refund",
+        "refunds",
+        "refunded",
+        "refunding",
+        "refundable",
         "reject the car",
+        "rejected the car",
+        "rejecting the car",
         "section 75",
         "s.75",
         "pcp",
         "hp finance",
         "private sale",
+        "private sales",
         "private seller",
-        "warranty"
+        "private sellers",
+        "warranty",
+        "warranties"
     ];
 
     private static readonly string[] QuoteAuditKeywords =
     [
         "quote",
+        "quotes",
         "invoice",
+        "invoices",
+        "invoiced",
         "mechanic",
+        "mechanics",
         "garage",
+        "garages",
         "vat",
         "estimate",
+        "estimates",
         "upsell",
+        "upsells",
+        "upselling",
+        "upsold",
+        "overcharge",
+        "overcharges",
         "overcharged",
-        "repair bill"
+        "overcharging",
+        "repair bill",
+        "repair bills"
     ];
+
+    // Sellers also quote and estimate mileage, so these count as a garage quote only when the
+    // message says nothing about mileage.
+    private static readonly string[] AmbiguousQuoteKeywords = ["quoted", "estimated"];
+
+    private static readonly string[] MileageKeywords = ["mileage", "miles", "odometer"];
+
+    // Mirrored in frontend/src/lib/assistant/consumerRightsIntent.ts.
+    private static readonly string[] OtherTopicKeywords =
+    [
+        // A history check
+        "mot", "mileage", "odometer", "history", "ulez",
+        // A quote check. "Garage" and "mechanic" are left out: they often just say who found the fault.
+        "quote", "quotes", "quoted", "invoice", "invoices", "estimate", "estimates", "vat", "repair bill",
+        "overcharge", "overcharged", "overcharging", "upsell", "upselling", "upsold"
+    ];
+
+    // Asking for one of these is a rights question even when the message also mentions the MOT or a quote.
+    private static readonly string[] RemedyKeywords =
+        ["money back", "liable", "my rights", "return it", "return the car", "claim", "sue", "court", "compensation"];
 
     public AgentRoutingDecision Route(AgentRunRequest request)
     {
@@ -77,7 +137,12 @@ public sealed class KerbsideAgentRouter(MultiAgentOptions options)
                 reasonCode: "advocacy-intent-detected");
         }
 
-        if (request.CraInput is not null || ContainsAny(text, ConsumerRightsKeywords))
+        // A private purchase is a rights question unless the person asks for a history or quote check.
+        var privateSaleQuestion = request.QuoteItems is not { Count: > 0 } &&
+            (!ContainsAny(text, OtherTopicKeywords) || ContainsAny(text, RemedyKeywords)) &&
+            SellerCheck.MentionsPrivateSale(text);
+
+        if (request.CraInput is not null || privateSaleQuestion || ContainsAny(text, ConsumerRightsKeywords))
         {
             return BuildDecision(
                 KerbsideAgentCatalog.ConsumerRightsSpecialist,
@@ -87,7 +152,7 @@ public sealed class KerbsideAgentRouter(MultiAgentOptions options)
                     : "consumer-rights-intent-detected");
         }
 
-        if ((request.QuoteItems is { Count: > 0 }) || ContainsAny(text, QuoteAuditKeywords))
+        if ((request.QuoteItems is { Count: > 0 }) || MentionsGarageQuote(text))
         {
             return BuildDecision(
                 KerbsideAgentCatalog.MechanicQuoteAuditor,
@@ -114,6 +179,10 @@ public sealed class KerbsideAgentRouter(MultiAgentOptions options)
                 ToAgentId: agent.Id,
                 Intent: intent,
                 ReasonCode: reasonCode));
+
+    private static bool MentionsGarageQuote(string text) =>
+        ContainsAny(text, QuoteAuditKeywords) ||
+        (ContainsAny(text, AmbiguousQuoteKeywords) && !ContainsAny(text, MileageKeywords));
 
     private static bool ContainsAny(string text, string[] keywords) =>
         keywords.Any(k => ContainsWholeTerm(text, k));

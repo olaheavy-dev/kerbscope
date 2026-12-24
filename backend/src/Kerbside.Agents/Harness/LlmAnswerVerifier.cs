@@ -75,8 +75,14 @@ public static partial class LlmAnswerVerifier
     [GeneratedRegex(@"\bvat\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex VatWordRegex();
 
-    [GeneratedRegex(@"\b(?:short[- ]term right to reject|right to reject|full refund|dealer must repair|presumed present at sale)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"\b(?:short[- ]term right to reject|right to reject|full refund|dealer must repair|dealer must replace|presumed present at sale|dealer bears the burden)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex DealerRemedyClaimRegex();
+
+    [GeneratedRegex(@"\b(?:presumed present at sale|fault is presumed|reverse burden of proof|dealer must (?:repair|replace|prove)|dealer bears the burden)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex SixMonthPresumptionClaimRegex();
+
+    [GeneratedRegex(@"\b(?:latest|most\s+recent)\s+(?:mot|test)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex LatestTestScopeRegex();
 
     [GeneratedRegex(@"\b(?:short[- ]term right to reject|30[- ]day (?:right to reject|rejection|refund))\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex ShortTermRejectClaimRegex();
@@ -454,8 +460,20 @@ public static partial class LlmAnswerVerifier
         var hasAnyDefects = allDefects.Count > 0;
         var recordedDefectText = string.Join(" ", allDefects.Select(d => $"{d.Text} {d.Zone}"));
 
+        var latestDefects = latestTest?.Defects ?? [];
+        var latestHasDangerous = latestDefects.Any(d => string.Equals(d.Severity, "DANGEROUS", StringComparison.OrdinalIgnoreCase));
+        var latestHasMajor = latestDefects.Any(d => string.Equals(d.Severity, "MAJOR", StringComparison.OrdinalIgnoreCase));
+        var latestHasAnyDefects = latestDefects.Count > 0;
+        var latestDefectText = string.Join(" ", latestDefects.Select(d => $"{d.Text} {d.Zone}"));
+
         foreach (var clause in SplitClauses(text))
         {
+            var scopedToLatest = LatestTestScopeRegex().IsMatch(clause);
+            var scopeHasDangerous = scopedToLatest ? latestHasDangerous : hasDangerous;
+            var scopeHasMajor = scopedToLatest ? latestHasMajor : hasMajor;
+            var scopeHasAnyDefects = scopedToLatest ? latestHasAnyDefects : hasAnyDefects;
+            var scopeDefectText = scopedToLatest ? latestDefectText : recordedDefectText;
+
             {
                 var m = MotFailClaimRegex().Match(clause);
                 if (m.Success && ((!hasFailures && !IsNegatedBefore(clause, m)) || (hasFailures && IsNegatedBefore(clause, m))))
@@ -484,7 +502,7 @@ public static partial class LlmAnswerVerifier
 
             {
                 var m = DangerousDefectClaimRegex().Match(clause);
-                if (m.Success && ((!hasDangerous && !IsNegatedBefore(clause, m)) || (hasDangerous && IsNegatedBefore(clause, m))))
+                if (m.Success && ((!scopeHasDangerous && !IsNegatedBefore(clause, m)) || (scopeHasDangerous && IsNegatedBefore(clause, m))))
                 {
                     return false;
                 }
@@ -492,13 +510,13 @@ public static partial class LlmAnswerVerifier
 
             {
                 var m = MajorDefectClaimRegex().Match(clause);
-                if (m.Success && ((!hasMajor && !IsNegatedBefore(clause, m)) || (hasMajor && IsNegatedBefore(clause, m))))
+                if (m.Success && ((!scopeHasMajor && !IsNegatedBefore(clause, m)) || (scopeHasMajor && IsNegatedBefore(clause, m))))
                 {
                     return false;
                 }
             }
 
-            if (!hasAnyDefects)
+            if (!scopeHasAnyDefects)
             {
                 var m = HasDefectsClaimRegex().Match(clause);
                 if (m.Success && !IsNegatedBefore(clause, m))
@@ -507,7 +525,7 @@ public static partial class LlmAnswerVerifier
                 }
             }
 
-            if (hasAnyDefects && NoDefectsClaimRegex().IsMatch(clause))
+            if (scopeHasAnyDefects && NoDefectsClaimRegex().IsMatch(clause))
             {
                 return false;
             }
@@ -522,7 +540,7 @@ public static partial class LlmAnswerVerifier
                     }
 
                     var stem = compMatch.Groups[1].Value.ToLowerInvariant().TrimEnd('s');
-                    if (stem.Length > 0 && !recordedDefectText.Contains(stem, StringComparison.OrdinalIgnoreCase))
+                    if (stem.Length > 0 && !scopeDefectText.Contains(stem, StringComparison.OrdinalIgnoreCase))
                     {
                         return false;
                     }
@@ -602,6 +620,15 @@ public static partial class LlmAnswerVerifier
             if (cra.Tier is CraTier.SixMonthRepairOrReplace or CraTier.BeyondSixMonths)
             {
                 var m = ShortTermRejectClaimRegex().Match(clause);
+                if (m.Success && !IsNegatedOrExpired(clause, m))
+                {
+                    return false;
+                }
+            }
+
+            if (cra.Tier == CraTier.BeyondSixMonths)
+            {
+                var m = SixMonthPresumptionClaimRegex().Match(clause);
                 if (m.Success && !IsNegatedOrExpired(clause, m))
                 {
                     return false;

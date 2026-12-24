@@ -122,6 +122,11 @@ public sealed class CarVerifierMcpTools(
         }
 
         var today = JevVerifiers.GetUkToday(_timeProvider);
+        if (parsedFault > today)
+        {
+            return Task.FromResult(new CraEligibilityToolResult(null, "Fault reported date cannot be in the future."));
+        }
+
         var report = JevVerifiers.VerifyCraEligibility(parsedPurchase, parsedFault, sellerType, paymentMethod, today);
         return Task.FromResult(new CraEligibilityToolResult(report, null));
     }

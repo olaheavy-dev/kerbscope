@@ -6,6 +6,9 @@ public static class JevVerifiers
 {
     public const decimal UkVatRate = 0.20m;
 
+    public const string PrivateSaleExplanation =
+        "The Consumer Rights Act 2015 covers purchases from a trader, so its remedies do not apply to a private sale (s.2 and s.3). Someone who sells vehicles as a business is a trader, even if they call the sale private. Citizens Advice can explain what other options you have.";
+
     private static readonly TimeZoneInfo UkTimeZone = ResolveUkTimeZone();
 
     private static TimeZoneInfo ResolveUkTimeZone()
@@ -123,6 +126,19 @@ public static class JevVerifiers
         return new QuoteMathReport(subtotal, vat, total, unmatchedExVat, savingsIncVat);
     }
 
+    private static string FormatDays(int days) => days == 1 ? "1 day" : $"{days} days";
+
+    /// <summary>
+    /// CRA 2015 s.19(14) counts six months "beginning with the day" of delivery, so the period ends the
+    /// day before the matching date (1 May runs to 31 October). Where the sixth month has no matching
+    /// date (31 August), it ends on that month's last day, which AddMonths already returns.
+    /// </summary>
+    private static DateOnly LastDayOfSixMonths(DateOnly firstDay)
+    {
+        var matchingDate = firstDay.AddMonths(6);
+        return matchingDate.Day == firstDay.Day ? matchingDate.AddDays(-1) : matchingDate;
+    }
+
     public static CraEligibilityReport VerifyCraEligibility(
         DateOnly purchaseDate,
         DateOnly faultReportedDate,
@@ -138,8 +154,15 @@ public static class JevVerifiers
                 "Fault reported date cannot precede the purchase date.");
         }
 
-        var effectiveToday = today ?? GetUkToday();
-        var asOfDate = effectiveToday > faultReportedDate ? effectiveToday : faultReportedDate;
+        var asOfDate = today ?? GetUkToday();
+        if (faultReportedDate > asOfDate)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(faultReportedDate),
+                faultReportedDate,
+                "Fault reported date cannot be in the future.");
+        }
+
         var daysSincePurchase = asOfDate.DayNumber - purchaseDate.DayNumber;
         var daysToFault = faultReportedDate.DayNumber - purchaseDate.DayNumber;
 
@@ -153,8 +176,8 @@ public static class JevVerifiers
                 daysSincePurchase,
                 0,
                 false,
-                "Consumer Rights Act 2015 s.2 (Trader scope)",
-                "Private sales are excluded from Consumer Rights Act 2015 dealer remedies unless the vehicle was actively misrepresented.");
+                "Consumer Rights Act 2015 s.2 & s.3 (Trader scope)",
+                PrivateSaleExplanation);
         }
 
         var thirtyDayBoundary = purchaseDate.AddDays(30);
@@ -163,7 +186,7 @@ public static class JevVerifiers
             var remainingDays = 30 - daysSincePurchase;
             var remainingNote = remainingDays == 0
                 ? $"0 days remaining; window ends today, {thirtyDayBoundary:yyyy-MM-dd}"
-                : $"{remainingDays} days remaining until {thirtyDayBoundary:yyyy-MM-dd}";
+                : $"{FormatDays(remainingDays)} remaining until {thirtyDayBoundary:yyyy-MM-dd}";
             return new CraEligibilityReport(
                 CraTier.ShortTermRightToReject,
                 daysSincePurchase,
@@ -173,12 +196,14 @@ public static class JevVerifiers
                 $"Day {daysSincePurchase} of 30: Short-term right to reject for a full refund is active ({remainingNote}). Under CRA 2015 s.22, the 30-day period pauses while the dealer carries out a repair or replacement.");
         }
 
-        var sixMonthBoundary = purchaseDate.AddMonths(6);
+        var sixMonthBoundary = LastDayOfSixMonths(purchaseDate);
         if (faultReportedDate <= sixMonthBoundary)
         {
             var daysRemaining = Math.Max(0, sixMonthBoundary.DayNumber - asOfDate.DayNumber);
             var windowNote = daysRemaining > 0
-                ? $"ends {sixMonthBoundary:yyyy-MM-dd}, {daysRemaining} days remaining"
+                ? $"ends {sixMonthBoundary:yyyy-MM-dd}, {FormatDays(daysRemaining)} remaining"
+                : asOfDate == sixMonthBoundary
+                ? $"ends today, {sixMonthBoundary:yyyy-MM-dd}"
                 : $"6-month presumption period ended {sixMonthBoundary:yyyy-MM-dd}, but applies because the fault was reported on day {daysToFault}";
             return new CraEligibilityReport(
                 CraTier.SixMonthRepairOrReplace,
