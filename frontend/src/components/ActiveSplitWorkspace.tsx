@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useEffectEvent, useRef, useState, type FormEvent } from "react";
 import {
   CheckIcon,
   ChevronDownIcon,
@@ -49,6 +49,8 @@ interface FollowUpAnswer {
   question: string;
   result?: AgentRunResult;
   error?: string;
+  /** The question from the home page. Its answer goes at the top, under the question itself. */
+  isOpening: boolean;
 }
 
 const DEFAULT_CALCULATOR_ITEMS: readonly QuoteDiffItem[] = [
@@ -135,7 +137,9 @@ export function ActiveSplitWorkspace({
   const [followUpReg, setFollowUpReg] = useState(audit.vehicle.registrationNumber);
   const [followUpPrompt, setFollowUpPrompt] = useState("");
   const [followUpAnswers, setFollowUpAnswers] = useState<FollowUpAnswer[]>([]);
-  const [streamingQuestion, setStreamingQuestion] = useState<string | null>(null);
+  const [streaming, setStreaming] = useState<Pick<FollowUpAnswer, "question" | "isOpening"> | null>(
+    null,
+  );
   const [streamedText, setStreamedText] = useState("");
   const [isAnswering, setIsAnswering] = useState(false);
   const [quoteItems, setQuoteItems] = useState<QuoteDiffItem[]>([...DEFAULT_CALCULATOR_ITEMS]);
@@ -198,13 +202,13 @@ export function ActiveSplitWorkspace({
     );
   }
 
-  async function runAssistantFollowUp(question: string) {
+  async function runAssistantFollowUp(question: string, isOpening = false) {
     answerAbortRef.current?.abort();
     const controller = new AbortController();
     answerAbortRef.current = controller;
 
     setIsAnswering(true);
-    setStreamingQuestion(question);
+    setStreaming({ question, isOpening });
     setStreamedText("");
     try {
       const result = await runAssistantStream(
@@ -229,6 +233,7 @@ export function ActiveSplitWorkspace({
         {
           id: `${Date.now()}-${prev.length}`,
           question,
+          isOpening,
           result,
         },
       ]);
@@ -241,6 +246,7 @@ export function ActiveSplitWorkspace({
         {
           id: `${Date.now()}-${prev.length}`,
           question,
+          isOpening,
           error:
             err instanceof VehicleAuditError
               ? err.message
@@ -250,10 +256,26 @@ export function ActiveSplitWorkspace({
     } finally {
       if (!controller.signal.aborted) {
         setIsAnswering(false);
-        setStreamingQuestion(null);
+        setStreaming(null);
         setStreamedText("");
       }
     }
+  }
+
+  const askOpeningQuestion = useEffectEvent(() => {
+    const question = initialPrompt.trim();
+    if (question) void runAssistantFollowUp(question, true);
+  });
+
+  useEffect(() => {
+    // The timer means React's double mount in development still sends one request, not two.
+    const timer = window.setTimeout(() => askOpeningQuestion(), 0);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  function retry(turn: FollowUpAnswer) {
+    setFollowUpAnswers((prev) => prev.filter(({ id }) => id !== turn.id));
+    void runAssistantFollowUp(turn.question, turn.isOpening);
   }
 
   function handleFollowUpSubmit(event: FormEvent<HTMLFormElement>) {
@@ -295,6 +317,136 @@ export function ActiveSplitWorkspace({
   }
 
   const visibleDefects = showAllDefects ? defects : defects.slice(0, 4);
+
+  const renderTurn = (turn: FollowUpAnswer) => {
+    const badge = turn.result ? resolveTurnBadge(turn.result) : null;
+    return (
+      <div key={turn.id} className="flex flex-col gap-2">
+        {turn.isOpening ? null : (
+          <div className="bg-bg-secondary border-border-primary self-end rounded-2xl border px-4 py-2 text-xs">
+            {turn.question}
+          </div>
+        )}
+        <div
+          data-testid="page1-assistant-turn"
+          className="border-border-primary bg-bg-secondary flex flex-col gap-2.5 rounded-lg border p-3.5 text-xs"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="text-text-primary flex items-center gap-1.5 font-semibold">
+              <SparklesIcon className="text-accent-primary h-3.5 w-3.5 shrink-0" />
+              <span>{turn.result?.handoff.toAgent ?? "Kerbside specialist"}</span>
+            </div>
+            {badge ? (
+              <span
+                className={`rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold ${badge.className}`}
+              >
+                {badge.label}
+              </span>
+            ) : null}
+          </div>
+          {turn.error ? (
+            <>
+              <p role="alert" className="text-status-danger">
+                {turn.error}
+              </p>
+              <button
+                type="button"
+                onClick={() => retry(turn)}
+                disabled={isAnswering}
+                className="border-border-primary bg-bg-tertiary text-text-primary hover:border-border-secondary min-h-11 cursor-pointer self-start rounded-full border px-4 text-xs font-semibold disabled:opacity-60"
+              >
+                Try again
+              </button>
+            </>
+          ) : turn.result ? (
+            <>
+              {turn.result.requiresHumanApproval ? (
+                <div
+                  role="status"
+                  className="border-status-warning/40 bg-bg-primary text-status-warning rounded-md border p-2.5"
+                >
+                  <div className="font-semibold">Human review required before external action</div>
+                  {turn.result.approvalNote ? (
+                    <p className="text-text-secondary mt-1">{turn.result.approvalNote}</p>
+                  ) : null}
+                </div>
+              ) : null}
+              <p className="text-text-secondary leading-relaxed whitespace-pre-line">
+                {turn.result.summary}
+              </p>
+              {turn.result.draftLetter ? (
+                <div className="border-border-primary bg-bg-primary rounded-md border p-3">
+                  <div className="text-text-primary mb-1.5 font-mono text-[11px] font-semibold">
+                    Draft letter for human review
+                  </div>
+                  <pre className="text-text-secondary font-sans text-xs leading-relaxed whitespace-pre-wrap">
+                    {turn.result.draftLetter}
+                  </pre>
+                </div>
+              ) : null}
+              {turn.result.toolReceipts.length > 0 ? (
+                <div className="text-text-tertiary font-mono text-[11px]">
+                  Tools:{" "}
+                  {turn.result.toolReceipts
+                    .map((r) => `${r.toolName}${r.succeeded ? "" : " (unavailable)"}`)
+                    .join(" · ")}
+                </div>
+              ) : null}
+              {turn.result.citations.length > 0 ? (
+                <ul className="space-y-1.5 pt-1">
+                  {turn.result.citations.map((citation, idx) => (
+                    <li
+                      key={`${citation.sectionRef}-${idx}`}
+                      className="border-border-primary bg-bg-primary flex flex-wrap items-center justify-between gap-2 rounded-md border px-3 py-1.5"
+                    >
+                      <span className="text-accent-primary font-mono text-[11px] font-semibold">
+                        {citation.title} · {citation.sectionRef}
+                      </span>
+                      {citation.canonicalUrl ? (
+                        <a
+                          href={citation.canonicalUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-text-link inline-flex min-h-11 items-center font-mono text-[11px] underline underline-offset-2"
+                        >
+                          Source ({citation.licence})
+                        </a>
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+            </>
+          ) : null}
+        </div>
+      </div>
+    );
+  };
+
+  const streamingTurn = streaming ? (
+    <div className="flex flex-col gap-2">
+      {streaming.isOpening ? null : (
+        <div className="bg-bg-secondary border-border-primary self-end rounded-2xl border px-4 py-2 text-xs">
+          {streaming.question}
+        </div>
+      )}
+      <div
+        aria-live="polite"
+        data-testid="page1-assistant-streaming"
+        className="border-accent-primary/40 bg-bg-secondary flex flex-col gap-1.5 rounded-lg border p-3.5 text-xs"
+      >
+        <div className="text-accent-primary flex items-center gap-1.5 font-mono text-[11px] font-semibold">
+          <SparklesIcon className="h-3.5 w-3.5 shrink-0" />
+          <span>
+            {streamedText ? "Answer ready" : "Running verified DVLA, DVSA, and JEV tools..."}
+          </span>
+        </div>
+        {streamedText ? (
+          <p className="text-text-secondary leading-relaxed whitespace-pre-line">{streamedText}</p>
+        ) : null}
+      </div>
+    </div>
+  ) : null;
 
   return (
     <div className="bg-bg-primary text-text-primary flex min-h-dvh w-full flex-col overflow-x-hidden md:h-dvh md:overflow-hidden">
@@ -366,6 +518,9 @@ export function ActiveSplitWorkspace({
               ) : null}
             </div>
 
+            {followUpAnswers.filter((turn) => turn.isOpening).map(renderTurn)}
+            {streaming?.isOpening ? streamingTurn : null}
+
             {errorMessage ? (
               <div
                 role="alert"
@@ -390,7 +545,7 @@ export function ActiveSplitWorkspace({
                       J
                     </span>
                   </span>
-                  <span>Used 3 tools</span>
+                  <span>Used {motHistoryRead ? 3 : 2} tools</span>
                 </span>
                 <span className="text-text-tertiary flex items-center gap-1.5 font-mono text-xs">
                   <span>{provenance.vehicleSource}</span>
@@ -658,127 +813,8 @@ export function ActiveSplitWorkspace({
             </div>
 
             {/* Grounded Live Specialist Follow-Up Turns */}
-            {followUpAnswers.map((turn) => {
-              const badge = turn.result ? resolveTurnBadge(turn.result) : null;
-              return (
-                <div key={turn.id} className="flex flex-col gap-2">
-                  <div className="bg-bg-secondary border-border-primary self-end rounded-2xl border px-4 py-2 text-xs">
-                    {turn.question}
-                  </div>
-                  <div
-                    data-testid="page1-assistant-turn"
-                    className="border-border-primary bg-bg-secondary flex flex-col gap-2.5 rounded-lg border p-3.5 text-xs"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="text-text-primary flex items-center gap-1.5 font-semibold">
-                        <SparklesIcon className="text-accent-primary h-3.5 w-3.5 shrink-0" />
-                        <span>{turn.result?.handoff.toAgent ?? "Kerbside specialist"}</span>
-                      </div>
-                      {badge ? (
-                        <span
-                          className={`rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold ${badge.className}`}
-                        >
-                          {badge.label}
-                        </span>
-                      ) : null}
-                    </div>
-                    {turn.error ? (
-                      <p role="alert" className="text-status-danger">
-                        {turn.error}
-                      </p>
-                    ) : turn.result ? (
-                      <>
-                        {turn.result.requiresHumanApproval ? (
-                          <div
-                            role="status"
-                            className="border-status-warning/40 bg-bg-primary text-status-warning rounded-md border p-2.5"
-                          >
-                            <div className="font-semibold">
-                              Human review required before external action
-                            </div>
-                            {turn.result.approvalNote ? (
-                              <p className="text-text-secondary mt-1">{turn.result.approvalNote}</p>
-                            ) : null}
-                          </div>
-                        ) : null}
-                        <p className="text-text-secondary leading-relaxed whitespace-pre-line">
-                          {turn.result.summary}
-                        </p>
-                        {turn.result.draftLetter ? (
-                          <div className="border-border-primary bg-bg-primary rounded-md border p-3">
-                            <div className="text-text-primary mb-1.5 font-mono text-[11px] font-semibold">
-                              Draft letter for human review
-                            </div>
-                            <pre className="text-text-secondary font-sans text-xs leading-relaxed whitespace-pre-wrap">
-                              {turn.result.draftLetter}
-                            </pre>
-                          </div>
-                        ) : null}
-                        {turn.result.toolReceipts.length > 0 ? (
-                          <div className="text-text-tertiary font-mono text-[11px]">
-                            Tools:{" "}
-                            {turn.result.toolReceipts
-                              .map((r) => `${r.toolName}${r.succeeded ? "" : " (unavailable)"}`)
-                              .join(" · ")}
-                          </div>
-                        ) : null}
-                        {turn.result.citations.length > 0 ? (
-                          <ul className="space-y-1.5 pt-1">
-                            {turn.result.citations.map((citation, idx) => (
-                              <li
-                                key={`${citation.sectionRef}-${idx}`}
-                                className="border-border-primary bg-bg-primary flex flex-wrap items-center justify-between gap-2 rounded-md border px-3 py-1.5"
-                              >
-                                <span className="text-accent-primary font-mono text-[11px] font-semibold">
-                                  {citation.title} · {citation.sectionRef}
-                                </span>
-                                {citation.canonicalUrl ? (
-                                  <a
-                                    href={citation.canonicalUrl}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="text-text-link inline-flex min-h-11 items-center font-mono text-[11px] underline underline-offset-2"
-                                  >
-                                    Source ({citation.licence})
-                                  </a>
-                                ) : null}
-                              </li>
-                            ))}
-                          </ul>
-                        ) : null}
-                      </>
-                    ) : null}
-                  </div>
-                </div>
-              );
-            })}
-
-            {isAnswering && streamingQuestion ? (
-              <div className="flex flex-col gap-2">
-                <div className="bg-bg-secondary border-border-primary self-end rounded-2xl border px-4 py-2 text-xs">
-                  {streamingQuestion}
-                </div>
-                <div
-                  aria-live="polite"
-                  data-testid="page1-assistant-streaming"
-                  className="border-accent-primary/40 bg-bg-secondary flex flex-col gap-1.5 rounded-lg border p-3.5 text-xs"
-                >
-                  <div className="text-accent-primary flex items-center gap-1.5 font-mono text-[11px] font-semibold">
-                    <SparklesIcon className="h-3.5 w-3.5 shrink-0" />
-                    <span>
-                      {streamedText
-                        ? "Answer ready"
-                        : "Running verified DVLA, DVSA, and JEV tools..."}
-                    </span>
-                  </div>
-                  {streamedText ? (
-                    <p className="text-text-secondary leading-relaxed whitespace-pre-line">
-                      {streamedText}
-                    </p>
-                  ) : null}
-                </div>
-              </div>
-            ) : null}
+            {followUpAnswers.filter((turn) => !turn.isOpening).map(renderTurn)}
+            {streaming && !streaming.isOpening ? streamingTurn : null}
           </div>
 
           {/* Bottom Full-Pill Follow-Up Composer */}
@@ -834,6 +870,7 @@ export function ActiveSplitWorkspace({
             audit={audit}
             selectedDefectId={selectedDefectId}
             onSelectDefect={setSelectedDefectId}
+            isAnswering={isAnswering}
             onAskAboutDefect={(nextPrompt) => {
               setFollowUpPrompt("");
               void runAssistantFollowUp(nextPrompt);
