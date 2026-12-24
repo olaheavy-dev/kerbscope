@@ -237,7 +237,8 @@ app.MapPost("/v1/vehicles/audit", async (
             ct);
     }
 
-    return Results.Ok(new { vehicle, motHistory, verification, provenance });
+    // An empty history can mean no tests or that nothing was read, so the page is told which.
+    return Results.Ok(new { vehicle, motHistory, motHistoryRead = motProfile is not null, verification, provenance });
 }).WithName("AuditVehicle");
 
 app.MapPost("/v1/verifiers/quote-math", (IReadOnlyList<QuoteLineItem> items) =>
@@ -247,13 +248,13 @@ app.MapPost("/v1/verifiers/quote-math", (IReadOnlyList<QuoteLineItem> items) =>
 app.MapPost("/v1/verifiers/cra-window", (CraCheckRequest req, TimeProvider timeProvider) =>
 {
     var today = JevVerifiers.GetUkToday(timeProvider);
-    if (ValidateCraDates(req.PurchaseDate, req.FaultReportedDate, today) is { } problem)
+    if (ValidateCraInput(req.PurchaseDate, req.FaultReportedDate, today, req.CashPriceGbp) is { } problem)
     {
         return problem;
     }
 
     return Results.Ok(JevVerifiers.VerifyCraEligibility(
-        req.PurchaseDate, req.FaultReportedDate, req.SellerType, req.PaymentMethod, today));
+        req.PurchaseDate, req.FaultReportedDate, req.SellerType, req.PaymentMethod, today, req.CashPriceGbp));
 }).WithName("VerifyCraEligibility");
 
 app.MapPost("/v1/knowledge/search", async (
@@ -352,7 +353,7 @@ app.MapPost("/v1/assistant/run", async (
     }
 
     if (req.CraInput is { } cra &&
-        ValidateCraDates(cra.PurchaseDate, cra.FaultReportedDate, JevVerifiers.GetUkToday(timeProvider)) is { } problem)
+        ValidateCraInput(cra.PurchaseDate, cra.FaultReportedDate, JevVerifiers.GetUkToday(timeProvider), cra.CashPriceGbp) is { } problem)
     {
         return problem;
     }
@@ -404,7 +405,7 @@ app.MapPost("/v1/assistant/stream", async (
     }
 
     if (req.CraInput is { } cra &&
-        ValidateCraDates(cra.PurchaseDate, cra.FaultReportedDate, JevVerifiers.GetUkToday(timeProvider)) is { } problem)
+        ValidateCraInput(cra.PurchaseDate, cra.FaultReportedDate, JevVerifiers.GetUkToday(timeProvider), cra.CashPriceGbp) is { } problem)
     {
         return problem;
     }
@@ -512,9 +513,17 @@ if (mcpOptions.Enabled)
 
 app.Run();
 
-// Shared by every endpoint that takes rights dates, so they all reject the same impossible dates.
-static IResult? ValidateCraDates(DateOnly purchaseDate, DateOnly faultReportedDate, DateOnly today)
+// Shared by every endpoint that takes rights details, so they all reject the same impossible values.
+static IResult? ValidateCraInput(DateOnly purchaseDate, DateOnly faultReportedDate, DateOnly today, decimal? cashPriceGbp)
 {
+    if (cashPriceGbp <= 0m)
+    {
+        return Results.ValidationProblem(new Dictionary<string, string[]>
+        {
+            [nameof(CraCheckRequest.CashPriceGbp)] = [JevVerifiers.CashPriceMessage]
+        });
+    }
+
     var error = faultReportedDate < purchaseDate
         ? "Fault reported date cannot precede the purchase date."
         : faultReportedDate > today
@@ -562,6 +571,7 @@ public sealed record CraCheckRequest(
     DateOnly PurchaseDate,
     DateOnly FaultReportedDate,
     [property: JsonRequired] SellerType SellerType,
-    PaymentMethod PaymentMethod);
+    PaymentMethod PaymentMethod,
+    decimal? CashPriceGbp = null);
 
 public partial class Program;

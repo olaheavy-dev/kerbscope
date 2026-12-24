@@ -289,7 +289,8 @@ public sealed partial class KerbsideAgentHarness(
                 request.CraInput.PurchaseDate.ToString("yyyy-MM-dd"),
                 request.CraInput.FaultReportedDate.ToString("yyyy-MM-dd"),
                 request.CraInput.SellerType,
-                request.CraInput.PaymentMethod);
+                request.CraInput.PaymentMethod,
+                request.CraInput.CashPriceGbp);
 
             var ok = craResult.Report is not null && craResult.Error is null;
             var summary = ok
@@ -310,6 +311,10 @@ public sealed partial class KerbsideAgentHarness(
 
             verifiedCraReport = craResult.Report;
             facts.Add(AnswerFacts.FromRights(craResult.Report!));
+            if (AnswerFacts.FromLender(craResult.Report!, request.CraInput.PaymentMethod) is { } lender)
+            {
+                facts.Add(lender);
+            }
         }
 
         // 3c. Vehicle DVLA lookup + required JEV mileage/ULEZ verification for MOT History Analyst
@@ -540,7 +545,7 @@ public sealed partial class KerbsideAgentHarness(
         {
             draftLetter = BuildGroundedDraftLetter(request.CraInput, verifiedCraReport, verifiedVehicle, citations);
             requiresHumanApproval = true;
-            approvalNote = BuildApprovalNote(request.CraInput, verifiedCraReport);
+            approvalNote = BuildApprovalNote(verifiedCraReport);
         }
 
         // 5.5 Join the sentences. The AI, when there is one, only chooses which facts to show and in what order.
@@ -791,17 +796,12 @@ public sealed partial class KerbsideAgentHarness(
         input.PaymentMethod is PaymentMethod.HpFinance or PaymentMethod.PcpFinance;
 
     /// <summary>What the buyer needs to know before sending. The letter itself never carries this advice.</summary>
-    private static string BuildApprovalNote(CraCheckInput? craInput, CraEligibilityReport? report)
+    private static string BuildApprovalNote(CraEligibilityReport? report)
     {
         var note = "Draft letter prepared for human review. Verify dates, recipient details, and vehicle information before sending.";
         if (report is not null)
         {
             note += $" {report.Summary}";
-        }
-
-        if (craInput is not null && IsHirePurchaseOrPcp(craInput))
-        {
-            note += " Check your agreement to see whether the dealer or the finance provider supplied the vehicle.";
         }
 
         return note;
@@ -842,7 +842,7 @@ public sealed partial class KerbsideAgentHarness(
             {
                 sb.AppendLine("I am sending this letter to both the dealer and the finance provider.");
             }
-            else if (craReport.FinanceCompanyJointLiability)
+            else if (craReport.CreditCardLiability == CreditCardLiability.Applies)
             {
                 sb.AppendLine("Because I paid by credit card, I am copying the lender to note joint statutory liability.");
             }

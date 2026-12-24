@@ -6,6 +6,8 @@ public static class JevVerifiers
 {
     public const decimal UkVatRate = 0.20m;
 
+    public const string CashPriceMessage = "Cash price must be greater than zero.";
+
     public const string PrivateSaleExplanation =
         "The Consumer Rights Act 2015 covers purchases from a trader, so its remedies do not apply to a private sale (s.2 and s.3). Someone who sells vehicles as a business is a trader, even if they call the sale private. Citizens Advice can explain what other options you have.";
 
@@ -63,11 +65,11 @@ public static class JevVerifiers
             avgAnnual = (int)Math.Round(delta * 365.25 / days);
         }
 
-        var (ulezOk, ulezReason) = EvaluateUlez(fuelType, euroStatus);
-        return new MileageAndUlezReport(ulezOk, ulezReason, flags.Count > 0, flags, avgAnnual);
+        var (ulezStatus, ulezReason) = EvaluateUlez(fuelType, euroStatus);
+        return new MileageAndUlezReport(ulezStatus, ulezReason, flags.Count > 0, flags, avgAnnual);
     }
 
-    private static (bool Compliant, string Reason) EvaluateUlez(string fuelType, string euroStatus)
+    private static (UlezStatus Status, string Reason) EvaluateUlez(string fuelType, string euroStatus)
     {
         var fuel = fuelType.Trim().ToUpperInvariant();
         var euro = euroStatus.Trim().ToUpperInvariant();
@@ -82,25 +84,25 @@ public static class JevVerifiers
 
         if (isPureElectric)
         {
-            return (true, "Zero-emission electric vehicle is ULEZ exempt.");
+            return (UlezStatus.Compliant, "Zero-emission electric vehicle is ULEZ exempt.");
         }
 
         var euroNum = ExtractEuroNumber(euro);
         if (euroNum == 0)
         {
-            return (false, "Euro emissions status is not recorded by DVLA; verify compliance using the regional ULEZ or Clean Air Zone checker.");
+            return (UlezStatus.Unknown, "Euro emissions status is not recorded by DVLA; verify compliance using the regional ULEZ or Clean Air Zone checker.");
         }
 
         if (fuel.Contains("DIESEL", StringComparison.Ordinal))
         {
             return euroNum >= 6
-                ? (true, $"{euroStatus} diesel meets UK ULEZ standard (Euro 6+).")
-                : (false, $"{euroStatus} diesel does not meet UK ULEZ standard (requires Euro 6).");
+                ? (UlezStatus.Compliant, $"{euroStatus} diesel meets UK ULEZ standard (Euro 6+).")
+                : (UlezStatus.NotCompliant, $"{euroStatus} diesel does not meet UK ULEZ standard (requires Euro 6).");
         }
 
         return euroNum >= 4
-            ? (true, $"{euroStatus} petrol/hybrid meets UK ULEZ standard (Euro 4+).")
-            : (false, $"{euroStatus} petrol does not meet UK ULEZ standard (requires Euro 4).");
+            ? (UlezStatus.Compliant, $"{euroStatus} petrol/hybrid meets UK ULEZ standard (Euro 4+).")
+            : (UlezStatus.NotCompliant, $"{euroStatus} petrol does not meet UK ULEZ standard (requires Euro 4).");
     }
 
     private static int ExtractEuroNumber(string euro)
@@ -126,6 +128,13 @@ public static class JevVerifiers
         return new QuoteMathReport(subtotal, vat, total, unmatchedExVat, savingsIncVat);
     }
 
+    /// <summary>Consumer Credit Act 1974 s.75(3)(b): over £100 and not more than £30,000.</summary>
+    private static CreditCardLiability AssessCreditCardLiability(PaymentMethod paymentMethod, decimal? cashPriceGbp) =>
+        paymentMethod != PaymentMethod.CreditCard ? CreditCardLiability.NotCreditCard
+        : cashPriceGbp is not { } price ? CreditCardLiability.DependsOnPrice
+        : price is > 100m and <= 30_000m ? CreditCardLiability.Applies
+        : CreditCardLiability.OutsideLimits;
+
     private static string FormatDays(int days) => days == 1 ? "1 day" : $"{days} days";
 
     /// <summary>
@@ -144,8 +153,14 @@ public static class JevVerifiers
         DateOnly faultReportedDate,
         SellerType sellerType,
         PaymentMethod paymentMethod,
-        DateOnly? today = null)
+        DateOnly? today = null,
+        decimal? cashPriceGbp = null)
     {
+        if (cashPriceGbp <= 0m)
+        {
+            throw new ArgumentOutOfRangeException(nameof(cashPriceGbp), cashPriceGbp, CashPriceMessage);
+        }
+
         if (faultReportedDate < purchaseDate)
         {
             throw new ArgumentOutOfRangeException(
@@ -166,8 +181,7 @@ public static class JevVerifiers
         var daysSincePurchase = asOfDate.DayNumber - purchaseDate.DayNumber;
         var daysToFault = faultReportedDate.DayNumber - purchaseDate.DayNumber;
 
-        var jointLiability = sellerType == SellerType.Dealer &&
-            paymentMethod is PaymentMethod.PcpFinance or PaymentMethod.HpFinance or PaymentMethod.CreditCard;
+        var cardLiability = AssessCreditCardLiability(paymentMethod, cashPriceGbp);
 
         if (sellerType == SellerType.Private)
         {
@@ -175,7 +189,7 @@ public static class JevVerifiers
                 CraTier.PrivateSaleExcluded,
                 daysSincePurchase,
                 0,
-                false,
+                null,
                 "Consumer Rights Act 2015 s.2 & s.3 (Trader scope)",
                 PrivateSaleExplanation);
         }
@@ -191,7 +205,7 @@ public static class JevVerifiers
                 CraTier.ShortTermRightToReject,
                 daysSincePurchase,
                 remainingDays,
-                jointLiability,
+                cardLiability,
                 "Consumer Rights Act 2015 s.9, s.20 & s.22",
                 $"Day {daysSincePurchase} of 30: Short-term right to reject for a full refund is active ({remainingNote}). Under CRA 2015 s.22, the 30-day period pauses while the dealer carries out a repair or replacement.");
         }
@@ -209,7 +223,7 @@ public static class JevVerifiers
                 CraTier.SixMonthRepairOrReplace,
                 daysSincePurchase,
                 daysRemaining,
-                jointLiability,
+                cardLiability,
                 "Consumer Rights Act 2015 s.19 & s.23",
                 $"The 30-day short-term right to reject window ended on {thirtyDayBoundary:yyyy-MM-dd} unless you already rejected the vehicle in time (the 30-day period also pauses during a repair under CRA 2015 s.22). Fault reported within 6 calendar months ({windowNote}): fault is presumed present at sale and the dealer must repair or replace at their expense.");
         }
@@ -218,7 +232,7 @@ public static class JevVerifiers
             CraTier.BeyondSixMonths,
             daysSincePurchase,
             0,
-            jointLiability,
+            cardLiability,
             "Consumer Rights Act 2015 s.19(14)",
             $"The 30-day short-term right to reject window ended on {thirtyDayBoundary:yyyy-MM-dd} unless you already rejected the vehicle in time (the 30-day period also pauses during a repair under CRA 2015 s.22). Fault reported over 6 calendar months since purchase (day {daysToFault}): statutory rights still apply up to 6 years, but the buyer bears the burden of proof.");
     }

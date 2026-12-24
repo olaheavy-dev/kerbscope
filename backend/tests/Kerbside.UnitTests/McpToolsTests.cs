@@ -131,7 +131,7 @@ public sealed class McpToolsTests
 
         var clean = await verifierTools.VerifyMileageAndUlezAsync("YP17 KRB");
         Assert.True(clean.Found);
-        Assert.Equal("Verified", clean.MileageVerificationStatus);
+        Assert.Equal("NoDropFound", clean.MileageVerificationStatus);
         Assert.NotNull(clean.Report);
         Assert.False(clean.Report.ClockingDetected);
         Assert.True(clean.Report.UlezCompliant);
@@ -173,7 +173,16 @@ public sealed class McpToolsTests
         Assert.NotNull(dealerPcp.Report);
         Assert.Equal(CraTier.ShortTermRightToReject, dealerPcp.Report.Tier);
         Assert.Equal(11, dealerPcp.Report.DaysRemainingInCurrentWindow);
-        Assert.True(dealerPcp.Report.FinanceCompanyJointLiability);
+        Assert.Equal(CreditCardLiability.NotCreditCard, dealerPcp.Report.CreditCardLiability);
+
+        var card = await verifierTools.VerifyCraEligibilityAsync(
+            "2026-12-01", "2026-12-15", SellerType.Dealer, PaymentMethod.CreditCard, 9500m);
+        Assert.Equal(CreditCardLiability.Applies, card.Report!.CreditCardLiability);
+
+        var badPrice = await verifierTools.VerifyCraEligibilityAsync(
+            "2026-12-01", "2026-12-15", SellerType.Dealer, PaymentMethod.CreditCard, 0m);
+        Assert.Null(badPrice.Report);
+        Assert.Equal("Cash price must be greater than zero.", badPrice.Error);
 
         var expiredWindow = await verifierTools.VerifyCraEligibilityAsync(
             "2026-01-01", "2026-01-10", SellerType.Dealer, PaymentMethod.Cash);
@@ -188,7 +197,7 @@ public sealed class McpToolsTests
         Assert.Null(privateSale.Error);
         Assert.NotNull(privateSale.Report);
         Assert.Equal(CraTier.PrivateSaleExcluded, privateSale.Report.Tier);
-        Assert.False(privateSale.Report.FinanceCompanyJointLiability);
+        Assert.Null(privateSale.Report.CreditCardLiability);
 
         var badDates = await verifierTools.VerifyCraEligibilityAsync(
             "2026-12-15", "2026-12-01", SellerType.Dealer, PaymentMethod.Cash);
