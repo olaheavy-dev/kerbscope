@@ -249,6 +249,31 @@ public sealed class AnswerFactsTests
     }
 
     [Fact]
+    public void Defects_PutPrsIntoPlainWords()
+    {
+        var fact = Defects(Test(2025, "PASSED", 1, new MotDefect("Stop lamp not working", "PRS", "rear_lights")));
+
+        Assert.Equal(
+            "DVSA (mock): Recorded MOT items: 2025-03-14 (fixed at the test station): Stop lamp not working.",
+            fact.Text);
+        Assert.True(fact.AlwaysShow);
+    }
+
+    [Theory]
+    [InlineData(1, "DVSA (mock): 1 MOT test. Latest test: 2025-03-14, passed, 54,120 mi, expires 2026-03-13.")]
+    [InlineData(0, "DVSA (mock): no MOT tests recorded.")]
+    public void LatestMot_LeavesOutAMakeAndModelThatAreNotRecorded(int tests, string text)
+    {
+        var profile = Profile([.. Enumerable.Range(0, tests).Select(_ => Test(2025, "PASSED", 54_120))]) with
+        {
+            Make = "",
+            Model = ""
+        };
+
+        Assert.Equal(text, AnswerFacts.FromMot(profile, "mock")[0].Text);
+    }
+
+    [Fact]
     public void Obd_KeepsTheSentenceAndIsAlwaysShown() =>
         Assert.Equal(
             new AnswerFact("obd.code", "OBD-II code 'P9999' was not found in the seeded catalog.", true),

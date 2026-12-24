@@ -103,11 +103,15 @@ public static class AnswerFacts
             return [new AnswerFact(MotLatest, "MOT history could not be checked.", AlwaysShow: true)];
         }
 
-        var model = string.IsNullOrWhiteSpace(profile.Model) ? "Unknown model" : profile.Model;
-        var car = $"DVSA ({source}): {profile.Make} {model}";
+        // Some providers return no make or model for the history, so the sentence leaves the car out.
+        var model = string.IsNullOrWhiteSpace(profile.Model) && !string.IsNullOrWhiteSpace(profile.Make)
+            ? "Unknown model"
+            : profile.Model;
+        var name = JoinRecorded(" ", profile.Make, model);
+        var car = name.Length == 0 ? $"DVSA ({source}): " : $"DVSA ({source}): {name}, ";
         if (profile.Tests.Count == 0)
         {
-            return [new AnswerFact(MotLatest, $"{car}, no MOT tests recorded.", AlwaysShow: true)];
+            return [new AnswerFact(MotLatest, $"{car}no MOT tests recorded.", AlwaysShow: true)];
         }
 
         var oldestFirst = profile.Tests
@@ -123,7 +127,7 @@ public static class AnswerFacts
         {
             new(
                 MotLatest,
-                Invariant($"{car}, {tests}. Latest test: {latest.CompletedDate:yyyy-MM-dd}, {ResultInWords(latest.Result)}{odometer}{expiry}."),
+                Invariant($"{car}{tests}. Latest test: {latest.CompletedDate:yyyy-MM-dd}, {ResultInWords(latest.Result)}{odometer}{expiry}."),
                 AlwaysShow: !passed)
         };
 
@@ -170,7 +174,7 @@ public static class AnswerFacts
         var shownMinor = minor.Take(Math.Max(0, DefectLimit - serious.Length)).ToArray();
 
         var items = serious.Concat(shownMinor).Select(x => Invariant(
-            $"{x.CompletedDate:yyyy-MM-dd} ({x.Defect.Severity.ToLowerInvariant()}): {x.Defect.Text.TrimEnd('.', ' ')}"));
+            $"{x.CompletedDate:yyyy-MM-dd} ({SeverityInWords(x.Defect.Severity)}): {x.Defect.Text.TrimEnd('.', ' ')}"));
         var text = $"DVSA ({source}): Recorded MOT items: {string.Join("; ", items)}.";
 
         var leftOut = minor.Length - shownMinor.Length;
@@ -185,6 +189,16 @@ public static class AnswerFacts
     }
 
     private static bool IsMinor(MotDefect defect) => defect.Severity.ToUpperInvariant() is "ADVISORY" or "MINOR";
+
+    /// <summary>
+    /// DVSA's severity labels in lower case. PRS is "Pass after Rectification at Station", a defect put
+    /// right at the test station before the result was recorded:
+    /// https://www.gov.uk/guidance/mot-testing-guide/abbreviations-and-definitions
+    /// </summary>
+    private static string SeverityInWords(string severity) =>
+        string.Equals(severity, "PRS", StringComparison.OrdinalIgnoreCase)
+            ? "fixed at the test station"
+            : severity.ToLowerInvariant();
 
     private static string ResultInWords(string result) => result.ToUpperInvariant() switch
     {

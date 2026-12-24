@@ -98,10 +98,10 @@ public sealed class AnthropicChatClientTests
         var ssePayload = string.Join("\n",
         [
             "event: content_block_delta",
-            "data: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"2017 Ford Fiesta \"}}",
+            "data: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"{\\\"facts\\\":[\\\"vehicle.ulez\\\",\"}}",
             "",
             "event: content_block_delta",
-            "data: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"is ULEZ compliant.\"}}",
+            "data: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"\\\"vehicle.identity\\\"]}\"}}",
             "",
             "event: message_stop",
             "data: {\"type\":\"message_stop\"}",
@@ -142,14 +142,19 @@ public sealed class AnthropicChatClientTests
         Assert.Equal(AgentRunStatuses.Completed, result.Status);
         Assert.Equal("llm-anthropic", result.SynthesisMode);
         Assert.Equal("claude-haiku-4-5-20251001", result.ModelId);
-        Assert.Equal("2017 Ford Fiesta is ULEZ compliant.", result.Summary);
+        // YP17KRB has recorded advisories, so that warning comes before the two facts chosen.
+        Assert.StartsWith("DVSA (mock): Recorded MOT items:", result.Summary, StringComparison.Ordinal);
+        Assert.Contains(
+            "DVLA (mock) ULEZ check: EURO 6 petrol/hybrid meets UK ULEZ standard (Euro 4+). DVLA (mock): 2017 FORD FIESTA ZETEC,",
+            result.Summary,
+            StringComparison.Ordinal);
         Assert.True(result.VerificationPassed);
-        Assert.Equal("verified-against-evidence", result.VerificationReasonCode);
+        Assert.Equal("facts-selected", result.VerificationReasonCode);
         Assert.Contains(result.ToolReceipts, r => r.ToolName == "dvsa_mot_history" && r.Succeeded);
         var verificationIndex = streamedEvents.FindIndex(e => e.Type == AgentRunEventTypes.VerificationCompleted);
         var deltaIndex = streamedEvents.FindIndex(e => e.Type == AgentRunEventTypes.TextDelta);
         Assert.True(verificationIndex >= 0 && deltaIndex > verificationIndex);
-        Assert.Equal("2017 Ford Fiesta is ULEZ compliant.", streamedEvents[deltaIndex].Data["delta"]);
+        Assert.Equal(result.Summary, streamedEvents[deltaIndex].Data["delta"]);
     }
 
     [Fact]
@@ -256,8 +261,8 @@ public sealed class AnthropicChatClientTests
                     PaymentMethod.Cash)));
 
         Assert.NotNull(capturedRequestBody);
-        Assert.Contains("Retrieved knowledge passages:", capturedRequestBody, StringComparison.Ordinal);
-        Assert.Contains("(OGL-3.0)", capturedRequestBody, StringComparison.Ordinal);
+        Assert.Contains("source.1: ", capturedRequestBody, StringComparison.Ordinal);
+        Assert.Contains("[OGL-3.0]", capturedRequestBody, StringComparison.Ordinal);
         Assert.Contains("30 days", capturedRequestBody, StringComparison.OrdinalIgnoreCase);
 
         Assert.Equal(AgentRunStatuses.Completed, result.Status);

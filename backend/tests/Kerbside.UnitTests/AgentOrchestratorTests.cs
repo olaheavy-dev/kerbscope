@@ -177,9 +177,9 @@ public sealed class AgentOrchestratorTests
         Assert.Equal(KerbsideAgentCatalog.MotHistoryAnalystId, result.Handoff.ToAgentId);
         Assert.Contains(result.ToolReceipts, r => r.ToolName == "dvla_ves_lookup" && r.Succeeded);
         Assert.Contains(result.ToolReceipts, r => r.ToolName == "verify_mileage_and_ulez" && r.Succeeded);
-        Assert.Contains("ClockingFlagged", result.Summary);
-        Assert.Contains("DVSA=mock", result.Summary);
-        Assert.Contains("Flags:", result.Summary);
+        Assert.Contains("DVSA (mock) mileage check: the mileage went down between tests", result.Summary);
+        Assert.Contains("Odometer dropped from 82,400 mi", result.Summary);
+        Assert.DoesNotContain("ClockingFlagged", result.Summary);
         Assert.False(result.RequiresHumanApproval);
         Assert.NotEmpty(observer.Events);
         Assert.Contains(observer.Events, e => e.Type == AgentRunEventTypes.HandoffPublished);

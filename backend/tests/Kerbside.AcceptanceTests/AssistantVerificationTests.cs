@@ -94,14 +94,11 @@ public sealed class AssistantVerificationTests
     [Fact]
     public async Task StreamEndpoint_EmitsVerificationCompletedBeforeAnyAiTextDelta()
     {
-        var stubAi = new CountingStubChatClient(
-            "Verified quote summary: total is £264.00 including VAT on £220.00 ex-VAT.");
+        var stubAi = new CountingStubChatClient("""{"facts":["vehicle.ulez","vehicle.identity"]}""");
         await using var factory = CreateFactoryWithStubAi(stubAi);
         using var client = factory.CreateClient();
 
-        var request = new AgentRunRequest(
-            "Audit this mechanic quote",
-            QuoteItems: [new QuoteLineItem("Front brake discs", 220m, true)]);
+        var request = new AgentRunRequest("Check MOT history", RegistrationNumber: "LD21 VWG");
 
         using var response = await client.PostAsJsonAsync("/v1/assistant/stream", request, JsonOptions);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
@@ -121,7 +118,7 @@ public sealed class AssistantVerificationTests
 
             var verificationData = frames[verificationIndex].Data.RootElement.GetProperty("data");
             Assert.True(verificationData.GetProperty("passed").GetBoolean());
-            Assert.Equal("verified-against-evidence", verificationData.GetProperty("reasonCode").GetString());
+            Assert.Equal("facts-selected", verificationData.GetProperty("reasonCode").GetString());
         }
         finally
         {
@@ -140,9 +137,7 @@ public sealed class AssistantVerificationTests
         await using var factory = CreateFactoryWithStubAi(stubAi);
         using var client = factory.CreateClient();
 
-        var request = new AgentRunRequest(
-            "Audit this mechanic quote",
-            QuoteItems: [new QuoteLineItem("Front brake discs", 220m, true)]);
+        var request = new AgentRunRequest("Check MOT history", RegistrationNumber: "LD21 VWG");
 
         using var response = await client.PostAsJsonAsync("/v1/assistant/stream", request, JsonOptions);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
@@ -156,15 +151,15 @@ public sealed class AssistantVerificationTests
             var verificationFrame = Assert.Single(frames, f => f.EventName == AgentRunEventTypes.VerificationCompleted);
             var verificationData = verificationFrame.Data.RootElement.GetProperty("data");
             Assert.False(verificationData.GetProperty("passed").GetBoolean());
-            Assert.Equal("unverified-amount", verificationData.GetProperty("reasonCode").GetString());
+            Assert.Equal("llm-invalid-selection", verificationData.GetProperty("reasonCode").GetString());
 
             var finalFrame = Assert.Single(frames, f => f.EventName == "final-result");
             var finalRoot = finalFrame.Data.RootElement;
             Assert.False(finalRoot.GetProperty("verificationPassed").GetBoolean());
-            Assert.Equal("unverified-amount", finalRoot.GetProperty("verificationReasonCode").GetString());
+            Assert.Equal("llm-invalid-selection", finalRoot.GetProperty("verificationReasonCode").GetString());
             Assert.Equal("deterministic-fallback", finalRoot.GetProperty("synthesisMode").GetString());
             Assert.DoesNotContain("£999.99", finalRoot.GetProperty("summary").GetString() ?? string.Empty);
-            Assert.Contains("£264.00", finalRoot.GetProperty("summary").GetString() ?? string.Empty);
+            Assert.Contains("MOT status Valid.", finalRoot.GetProperty("summary").GetString() ?? string.Empty);
         }
         finally
         {

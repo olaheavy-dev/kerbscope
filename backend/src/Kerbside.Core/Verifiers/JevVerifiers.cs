@@ -133,7 +133,7 @@ public static class JevVerifiers
     /// day before the matching date (1 May runs to 31 October). Where the sixth month has no matching
     /// date (31 August), it ends on that month's last day, which AddMonths already returns.
     /// </summary>
-    public static DateOnly LastDayOfSixMonths(DateOnly firstDay)
+    private static DateOnly LastDayOfSixMonths(DateOnly firstDay)
     {
         var matchingDate = firstDay.AddMonths(6);
         return matchingDate.Day == firstDay.Day ? matchingDate.AddDays(-1) : matchingDate;

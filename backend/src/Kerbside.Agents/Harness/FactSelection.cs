@@ -2,6 +2,9 @@ using System.Text.Json;
 
 namespace Kerbside.Agents.Harness;
 
+/// <summary>Whether the answer passed its check, and why. Reason codes are safe to show and log.</summary>
+public sealed record AnswerVerificationResult(bool Passed, string ReasonCode);
+
 /// <summary>
 /// Checks the fact ids the AI returns and joins our sentences. No text from the AI is ever kept.
 /// </summary>
