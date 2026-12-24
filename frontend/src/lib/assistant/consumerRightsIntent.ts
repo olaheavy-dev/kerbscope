@@ -41,7 +41,8 @@ const CRA_INTENT_KEYWORDS = [
 // type is not lost.
 const PRIVATE_SALE =
   /\bprivately\b|(?<!\bin\s+)\bprivate\b(?!\s+(plates?|number|reg|registration|hire|parking|car\s+park|road|drive|driveway|land|message|garage|mechanic|invoice|owners?)\b)|\bin\s+private\s+(sales?|sellers?)\b|\b(from|by|to)\s+((a|an|the|my|its|their)\s+)?private\s+owners?\b|\bprivate\s+owners?\s+(who\s+)?(sold|sells|selling)\b/;
-const HISTORY_CHECK = /\b(mot|mileage|odometer|history|ulez)\b/;
+const HISTORY_OR_QUOTE_CHECK =
+  /\b(mot|mileage|odometer|history|ulez|quotes?|quoted|invoices?|estimates?|vat|repair bill|overcharge|overcharged|overcharging|upsell|upselling|upsold)\b/;
 const REMEDY =
   /\b(money back|liable|my rights|return it|return the car|claim|sue|court|compensation)\b/;
 
@@ -54,7 +55,7 @@ export function isConsumerRightsOrAdvocacyPrompt(message: string): boolean {
   return (
     CRA_INTENT_KEYWORDS.some((keyword) => lower.includes(keyword)) ||
     (PRIVATE_SALE.test(lower.replaceAll("-", " ")) &&
-      (!HISTORY_CHECK.test(lower) || REMEDY.test(lower)))
+      (!HISTORY_OR_QUOTE_CHECK.test(lower) || REMEDY.test(lower)))
   );
 }
 

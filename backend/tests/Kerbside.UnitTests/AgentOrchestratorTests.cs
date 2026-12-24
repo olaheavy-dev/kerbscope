@@ -429,6 +429,25 @@ public sealed class AgentOrchestratorTests
         Assert.Contains("s.20 & s.22", run.DraftLetter);
     }
 
+    [Theory]
+    [InlineData("I bought it privately. Is this garage quote fair?", KerbsideAgentCatalog.MechanicQuoteAuditorId)]
+    [InlineData("I bought it privately, is the VAT on this invoice right?", KerbsideAgentCatalog.MechanicQuoteAuditorId)]
+    [InlineData("I bought it privately, did the garage overcharge me?", KerbsideAgentCatalog.MechanicQuoteAuditorId)]
+    [InlineData("I bought it privately and got a repair quote, is the seller liable?", KerbsideAgentCatalog.ConsumerRightsSpecialistId)]
+    [InlineData("I bought it privately and the garage found a fault", KerbsideAgentCatalog.ConsumerRightsSpecialistId)]
+    public async Task Orchestrator_QuoteCheckOnAPrivatePurchaseStaysAQuoteCheck(string message, string expectedAgentId)
+    {
+        var (orchestrator, _) = CreateOrchestrator();
+
+        var run = await orchestrator.RunAsync(new AgentRunRequest(message));
+
+        Assert.Equal(expectedAgentId, run.Handoff.ToAgentId);
+        Assert.Equal(
+            expectedAgentId == KerbsideAgentCatalog.ConsumerRightsSpecialistId,
+            run.Summary.Contains("needs to know who sold the vehicle", StringComparison.Ordinal));
+        Assert.DoesNotContain(run.Citations, c => c.SectionRef is "CRA 2015 s.22" or "CRA 2015 s.23");
+    }
+
     [Fact]
     public async Task Orchestrator_HistoryCheckOnAPrivatePurchaseStillRunsWithoutBuyerRightsLaw()
     {

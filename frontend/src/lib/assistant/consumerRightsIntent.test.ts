@@ -37,6 +37,15 @@ describe("isConsumerRightsOrAdvocacyPrompt", () => {
   it("does not send the dates for an MOT question", () => {
     expect(isConsumerRightsOrAdvocacyPrompt("Check the MOT, I am buying it privately")).toBe(false);
     expect(isConsumerRightsOrAdvocacyPrompt("Can I keep my private plate?")).toBe(false);
+  });
+
+  it("keeps a quote check on a private purchase out, unless it asks for a remedy", () => {
+    const quote = "I bought it privately. Is this garage quote fair?";
+    expect(isConsumerRightsOrAdvocacyPrompt(quote)).toBe(false);
+    expect(shouldSendRightsDetails(quote, true)).toBe(false);
+    expect(
+      isConsumerRightsOrAdvocacyPrompt("Bought privately, got a quote, is the seller liable?"),
+    ).toBe(true);
     expect(isConsumerRightsOrAdvocacyPrompt("Check the MOT and mileage history")).toBe(false);
   });
 });

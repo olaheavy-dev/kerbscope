@@ -111,9 +111,16 @@ public sealed class KerbsideAgentRouter(MultiAgentOptions options)
     private static readonly string[] MileageKeywords = ["mileage", "miles", "odometer"];
 
     // Mirrored in frontend/src/lib/assistant/consumerRightsIntent.ts.
-    private static readonly string[] HistoryKeywords = ["mot", "mileage", "odometer", "history", "ulez"];
+    private static readonly string[] OtherTopicKeywords =
+    [
+        // A history check
+        "mot", "mileage", "odometer", "history", "ulez",
+        // A quote check. "Garage" and "mechanic" are left out: they often just say who found the fault.
+        "quote", "quotes", "quoted", "invoice", "invoices", "estimate", "estimates", "vat", "repair bill",
+        "overcharge", "overcharged", "overcharging", "upsell", "upselling", "upsold"
+    ];
 
-    // Asking for one of these is a rights question even when the message also mentions the MOT.
+    // Asking for one of these is a rights question even when the message also mentions the MOT or a quote.
     private static readonly string[] RemedyKeywords =
         ["money back", "liable", "my rights", "return it", "return the car", "claim", "sue", "court", "compensation"];
 
@@ -132,7 +139,7 @@ public sealed class KerbsideAgentRouter(MultiAgentOptions options)
 
         // A private purchase is a rights question unless the person asks for a history or quote check.
         var privateSaleQuestion = request.QuoteItems is not { Count: > 0 } &&
-            (!ContainsAny(text, HistoryKeywords) || ContainsAny(text, RemedyKeywords)) &&
+            (!ContainsAny(text, OtherTopicKeywords) || ContainsAny(text, RemedyKeywords)) &&
             SellerCheck.MentionsPrivateSale(text);
 
         if (request.CraInput is not null || privateSaleQuestion || ContainsAny(text, ConsumerRightsKeywords))
