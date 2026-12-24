@@ -27,6 +27,9 @@ import {
   MILEAGE_NOT_CHECKED_SENTENCE,
   MOT_NOT_CHECKED_SENTENCE,
   ULEZ_SUMMARY_TEXT,
+  SUMMARY_ICON_CLASS,
+  SUMMARY_LABELS,
+  resolveCheckSummary,
   resolveMileageStatus,
   resolveUlezStatus,
   wasMotHistoryRead,
@@ -233,7 +236,7 @@ function MotHistoryAccordion({
                       aria-pressed={active}
                       className={`flex min-h-11 w-full cursor-pointer flex-col gap-1.5 rounded-md border p-3 text-left ${
                         active
-                          ? "border-accent-primary bg-accent-soft"
+                          ? "border-text-primary bg-surface-hover"
                           : "border-border-primary bg-bg-secondary hover:border-border-secondary"
                       }`}
                     >
@@ -327,6 +330,29 @@ function CaseFileWarnings({ audit }: { audit: VehicleAuditResponse }) {
         <span>ULEZ status unknown: check it with the official TfL checker</span>
       </div>
       <p className="text-text-secondary text-sm">{ulezReason}</p>
+    </section>
+  );
+}
+
+/** What the MOT and tax records say needs a look. Mileage and ULEZ have their own notice above. */
+function CaseFileFindings({ audit }: { audit: VehicleAuditResponse }) {
+  const { tone, reasons } = resolveCheckSummary(audit);
+  if (reasons.length === 0) return null;
+
+  return (
+    <section
+      aria-label="MOT and tax findings"
+      className="border-border-primary bg-bg-secondary flex flex-col gap-2 rounded-lg border p-4"
+    >
+      <h2 className="text-text-primary flex items-center gap-2 text-sm font-bold">
+        <ShieldAlertIcon className={`h-5 w-5 shrink-0 ${SUMMARY_ICON_CLASS[tone]}`} />
+        <span>{SUMMARY_LABELS[tone]}</span>
+      </h2>
+      <ul className="text-text-primary list-disc space-y-1 pl-5 text-sm">
+        {reasons.map((reason) => (
+          <li key={reason}>{reason}</li>
+        ))}
+      </ul>
     </section>
   );
 }
@@ -520,6 +546,7 @@ export function VehicleCaseFileClient({ registration }: VehicleCaseFileClientPro
             </div>
 
             <CaseFileWarnings audit={audit} />
+            <CaseFileFindings audit={audit} />
 
             {/* Full-Width 6-Archetype 3D Stage + Docked 3-Column Inspection Tray */}
             <CaseFileShowroomStage

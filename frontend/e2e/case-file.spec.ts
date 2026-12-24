@@ -281,6 +281,7 @@ test("the 3D car opens on request, follows the MOT items and falls back to the p
 
   const pin = page.getByRole("button", { name: /MOT item 1, advisory: Nearside front brake disc/ });
   await expect3d(pin).toBeVisible();
+  await expect(pin).toHaveClass(/bg-status-warning/);
   const before = await pin.boundingBox();
   await page.getByRole("button", { name: "Turn right" }).click();
   await expect3d.poll(async () => (await pin.boundingBox())?.x).not.toBe(before?.x);

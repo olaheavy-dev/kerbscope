@@ -19,7 +19,7 @@ namespace Kerbside.UnitTests;
 public sealed class FactAnswerHarnessTests
 {
     private const string Ld21Identity =
-        "DVLA (mock): 2021 VOLKSWAGEN GOLF LIFE, colour SILVER, PETROL, EURO 6, tax status Taxed, MOT status Valid.";
+        "DVLA (mock): 2021 VOLKSWAGEN GOLF LIFE, colour SILVER, PETROL, EURO 6, tax status Taxed, MOT status Valid (expires 2026-04-04).";
 
     private const string Ld21Ulez =
         "DVLA (mock) ULEZ check: EURO 6 petrol/hybrid meets UK ULEZ standard (Euro 4+).";
@@ -91,7 +91,7 @@ public sealed class FactAnswerHarnessTests
         Assert.Contains("does not meet UK ULEZ standard", result.Summary, StringComparison.Ordinal);
         Assert.Contains("(major): Nearside rear sill corroded", result.Summary, StringComparison.Ordinal);
         Assert.DoesNotContain("say it is ULEZ compliant", result.Summary, StringComparison.Ordinal);
-        Assert.EndsWith("MOT status Valid.", result.Summary, StringComparison.Ordinal);
+        Assert.EndsWith("MOT status Valid (expires 2026-06-19).", result.Summary, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -264,7 +264,7 @@ public sealed class FactAnswerHarnessTests
 
             var receipt = Assert.Single(result.ToolReceipts, r => r.ToolName == "dvsa_mot_history");
             Assert.Equal(
-                "DVSA (mock): 2 MOT tests. Latest test: 2025-04-05, passed, 26,890 mi. "
+                "DVSA (mock): 2 MOT tests. Latest test: 2025-04-05, passed, 26,890 mi, expires 2026-04-04. "
                 + "DVSA (mock) mileage progression: 14,210 mi (2024-04-02) to 26,890 mi (2025-04-05). "
                 + "DVSA (mock): No MOT defects or advisories recorded.",
                 receipt.Summary);
@@ -536,7 +536,7 @@ public sealed class FactAnswerHarnessTests
         DvlaVesOptions? dvlaOptions = null,
         DvsaMotOptions? dvsaOptions = null)
     {
-        var mock = new MockVehicleDataProvider();
+        var mock = new MockVehicleDataProvider(new FixedClock());
         dvla ??= mock;
         dvsa ??= mock;
         knowledge ??= new SeedCorpusKnowledgeStore(Path.Combine(AppContext.BaseDirectory, "data", "rag-seed"));
@@ -627,9 +627,15 @@ public sealed class FactAnswerHarnessTests
             ]);
     }
 
+    /// <summary>The sample cars move with the date, so these tests fix it.</summary>
+    private sealed class FixedClock : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => new(2025, 12, 24, 12, 0, 0, TimeSpan.Zero);
+    }
+
     private sealed class AlteredProvider : IDvlaVesClient, IDvsaMotClient
     {
-        private readonly MockVehicleDataProvider _mock = new();
+        private readonly MockVehicleDataProvider _mock = new(new FixedClock());
 
         public string? DvlaModel { get; init; }
 
