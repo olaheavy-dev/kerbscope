@@ -235,7 +235,7 @@ public sealed partial record DvsaMotVehicleDto(
     [GeneratedRegex(@"\boff[\s-]?side\b|\bo/side\b|\bo[./]?s(?:[./]?[fr])?\b|\bright[\s-]?(?:hand|side|front|rear|sill|mirror|door|wheel|tyre|brake|headlamp|headlight|lamp|indicator)|\b(?:front|rear)[\s-]right\b", RegexOptions.CultureInvariant)]
     private static partial Regex OffsideWords();
 
-    [GeneratedRegex(@"\b(?:pedals?|efficiency|monitoring|tpms|mil|malfunction indicator|system malfunction|anti-?lock|warning (?:lamp|light)|tell-?tale|steering (?:wheel|column)|spare|seat ?belts?|servo|master cylinder|(?:parking |hand ?)brake lever|vehicle structure|electrical wiring|(?:brake|clutch|steering) fluid (?:below|level|low|reservoir|contaminated|warning))\b|(?<!spring )\bseats?\b", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"\b(?:pedals?|efficiency|monitoring|tpms|mil|malfunction indicator|system malfunction|anti-?lock|warning (?:lamp|light)|tell-?tale|steering (?:wheel|column)|spare|seat ?belts?|servo|master cylinder|(?:parking |hand ?)brake lever|vehicle structure|electrical wiring|(?:brake|clutch|steering) fluid (?:below|level|low|reservoir|contaminated|warning))\b|(?<!\bspring\b.{0,20})\bseats?\b", RegexOptions.CultureInvariant)]
     private static partial Regex NoOnePlace();
 
     [GeneratedRegex(@"\bengine\b.*\b(?:malfunction|mil|management)\b|\b(?:malfunction|mil)\b.*\bengine\b", RegexOptions.CultureInvariant)]

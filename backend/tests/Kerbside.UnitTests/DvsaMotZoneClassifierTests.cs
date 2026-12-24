@@ -84,6 +84,10 @@ public sealed class DvsaMotZoneClassifierTests
     [InlineData("Boot strut weak", "general")]
     [InlineData("Nearside taillight out", "rear_lights")]
     [InlineData("Offside front CV boot split", "front_right_suspension")]
+    [InlineData("Nearside Front Coil spring lower seat corroded", "front_left_suspension")]
+    [InlineData("Offside Rear Suspension spring upper seat insecure", "rear_right_suspension")]
+    [InlineData("Nearside Front lower spring seat corroded", "front_left_suspension")]
+    [InlineData("Passenger seat insecure", "general")]
     public void ClassifyZone_MapsMotDefectTextToSpecificAnatomicalZone(string defectText, string expectedZone)
     {
         Assert.Equal(expectedZone, DvsaMotVehicleDto.ClassifyZone(defectText));
