@@ -20,7 +20,7 @@ flowchart LR
 | Feature | State on 24 December 2026 |
 | --- | --- |
 | Tax, MOT, mileage and ULEZ check from a number plate | Works, with the bugs listed below |
-| Consumer rights check and complaint letter | Works inside the assistant, with open bugs #72, #75 and #86. The rights page is not built (#29) |
+| Consumer rights check and complaint letter | Works inside the assistant, with open bugs #72 and #86. The rights page is not built (#29) |
 | Garage quote check | Demo only: it checks the sums on example lines, and people cannot enter their own quote (#27) |
 | PCP or finance deal check | The calculation is written, but no page uses it (#27) |
 | Saved cars | Stored by the API, with no sign in or list to come back to (#62, #63) |
@@ -36,20 +36,36 @@ Kerbside is not deployed, so nobody outside the project can use it yet.
 - The first question typed on the home page is never answered (#59).
 - MOT passes show in red (#58).
 - The green shield can show for a car with an expired MOT (#85).
-- A provider error, such as a mistyped plate, looks like a crash (#60).
-- The rights form assumes cash (#75, fixed on a branch that is waiting for review).
+- MOT advisory pins are green and can look like a pass (#101).
 - "Write a complaint to the dealer" gets an MOT check (#86), and some labels still say "verified" (#87).
 
-### Then: four features
+### Then: five features
+
+The owner agreed this order on 24 December 2026, after the check of other products below.
 
 | Order | Feature | The driver's question | What a recruiter sees |
 | --- | --- | --- | --- |
-| 1 | **Should I buy it?** The problems found, questions to ask the seller, points to negotiate on, and what was not checked | "Is this a good buy?" | AI answers built only from checked facts |
-| 2 | **Tap the car.** Each MOT problem sits on the right part, in plain English | "What does this MOT note mean?" | Interactive 3D driven by real data |
-| 3 | **Check my garage quote.** Take a photo, the AI reads it, the person confirms the lines, and code checks the sums and the MOT history | "Am I being overcharged?" | AI image reading with human approval |
-| 4 | **Compare two cars** side by side | "Which one should I get?" | Product thinking at low cost |
+| 1 | **Should I buy it?** The problems found, each shown on the car with its date, questions to ask the seller, points to negotiate on, and what was not checked | "Is this a good buy?" | AI answers built only from checked facts, with interactive 3D |
+| 2 | **Check my garage quote.** Take a photo, the AI reads it, the person confirms the lines, and code checks the sums and the MOT history (#27) | "Am I being overcharged?" | AI image reading with human approval |
+| 3 | **Rights page and letters.** The rights that apply and a letter filled in from the car's own record (#29) | "Can I give this car back?" | Legal wording that comes only from checked sources |
+| 4 | **MOT preparation.** What to fix before the next test, from all past tests | "Will it pass?" | More use from data we already have |
+| 5 | **Compare two cars** side by side, kept small | "Which one should I get?" | Product thinking at low cost |
 
-The rights page (#29) stays on the list after these. Quote photos are also covered by #7. "Should I buy it?" and "Compare two cars" need issues before work starts.
+Tapping a problem on the car is built, so it is now part of the first feature. Quote photos are also covered by #7. "Should I buy it?", "MOT preparation" and "Compare two cars" need issues before work starts.
+
+### How each feature compares with what exists
+
+Checked on 24 December 2026, at phone size, using only free parts and no accounts. "Tried" means we ran it. "Read" means we only read its page.
+
+| Feature | What we looked at | What we saw | What we can do better |
+| --- | --- | --- | --- |
+| Should I buy it? | Tried: [Motty](https://www.askmotty.co.uk/), [AutoAid](https://auto-aid.app/used-car-check), [VehicleScore](https://vehiclescore.co.uk/), [Vehicle Smart](https://vehiclesmart.com/), all with the same car | Motty's verdict called a failed MOT a red flag without saying it was in 2019 and passed the same day. VehicleScore gave 662 out of 999, with the worn brakes and tyres listed only further down. Vehicle Smart shows the full dated MOT record without explaining it. AutoAid is the closest to our plan: a dated timeline, a note that a fail then a pass can mean a repair, seller questions from the record and a viewing checklist. It gives no overall answer | One short answer in words, each fault shown on the car with its date and what happened next, and never counting "unknown" as good |
+| Garage quote | Tried: [AutoAid](https://auto-aid.app/quote), [PriceMyRepair](https://pricemyrepair.co.uk/car-repair-quote-checker/) | Both compare the price with a typical range. AutoAid also reads a photo or PDF and asks the person to check the figures, which is part of our plan. We gave AutoAid a made-up quote whose lines and VAT come to £385.20 but whose total says £480. Its result did not mention the difference. PriceMyRepair takes only the total. Neither result used the car's MOT history | Check the sums and VAT, and match each line to the MOT history |
+| Rights and letters | Read: [FaultyCar](https://faultycar.co.uk/) (free verdict, £89 for the full platform), [MotoristDefender](https://theaidefenders.co.uk/motorist-defender/) (£9 a letter), [Which?](https://www.which.co.uk/consumer-rights/letter/letter-rejecting-a-new-or-used-car-bought-from-a-dealer-aeziX3M7tYNw) (free template, every blank filled in by hand) | Many letters exist. The free one we read is a blank template | A free letter filled in from the car's record, with sourced legal wording |
+| MOT preparation | Tried: [Car Tax Check](https://cartaxcheck.co.uk/mot-pre-check/), [The MOT Files](https://motfiles.co.uk/mot-checklist) | Car Tax Check is free and already good: a score, a checklist and the last test's advisories. The MOT Files explains each advisory with a typical price | Little. Even faults that come back across tests are already grouped by AutoAid, so keep it small |
+| Compare two cars | Tried: [CarCostCheck](https://www.carcostcheck.co.uk/compare). Read: [MotorFacts](https://motorfacts.co.uk/compare), whose form we could not complete | CarCostCheck compares costs, mileage and MOT pass rate for free, but charges £9.48 for its verdict and two full checks. MotorFacts says it shows for free which car is ahead on each row and why | Little: each car's faults side by side in 3D. Keep it small |
+
+We searched for a UK consumer product that shows a car's own MOT faults on a picture or 3D car and did not find one. That is not proof that none exists.
 
 ### Limits we state openly
 
