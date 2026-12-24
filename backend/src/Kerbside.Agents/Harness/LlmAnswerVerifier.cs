@@ -299,12 +299,22 @@ public static partial class LlmAnswerVerifier
                 "Candidate answer contradicts verified ULEZ compliance or odometer clocking findings.");
         }
 
-        if (motProfile is not null && !MatchesMotProfileConclusion(candidateText, motProfile))
+        if (motProfile is not null)
+        {
+            if (!MatchesMotProfileConclusion(candidateText, motProfile))
+            {
+                return new AnswerVerificationResult(
+                    false,
+                    "contradictory-mot-conclusion",
+                    "Candidate answer contradicts verified DVSA MOT test results or recorded defects.");
+            }
+        }
+        else if (HasUnverifiedMotClaim(candidateText))
         {
             return new AnswerVerificationResult(
                 false,
-                "contradictory-mot-conclusion",
-                "Candidate answer contradicts verified DVSA MOT test results or recorded defects.");
+                "unverified-mot-claim",
+                "Candidate answer asserts MOT test results or defects without a verified DVSA MOT profile.");
         }
 
         return new AnswerVerificationResult(true, "verified-against-evidence");
@@ -371,6 +381,31 @@ public static partial class LlmAnswerVerifier
     private static bool IsNegatedOrExpired(string clause, Match match) =>
         IsNegatedBefore(clause, match) ||
         ExpiryOrExclusionAfterRegex().IsMatch(clause[(match.Index + match.Length)..]);
+
+    private static bool HasUnverifiedMotClaim(string text)
+    {
+        foreach (var clause in SplitClauses(text))
+        {
+            if (HasNonNegatedMatch(clause, MotFailClaimRegex()) ||
+                HasNonNegatedMatch(clause, LatestMotFailClaimRegex()) ||
+                HasNonNegatedMatch(clause, LatestMotPassClaimRegex()) ||
+                HasNonNegatedMatch(clause, DangerousDefectClaimRegex()) ||
+                HasNonNegatedMatch(clause, MajorDefectClaimRegex()) ||
+                HasNonNegatedMatch(clause, HasDefectsClaimRegex()) ||
+                NoDefectsClaimRegex().IsMatch(clause))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool HasNonNegatedMatch(string clause, Regex regex)
+    {
+        var match = regex.Match(clause);
+        return match.Success && !IsNegatedBefore(clause, match);
+    }
 
     private static bool MatchesMotProfileConclusion(string text, DvsaMotProfile profile)
     {

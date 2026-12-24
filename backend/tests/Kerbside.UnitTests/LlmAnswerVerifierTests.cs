@@ -297,6 +297,37 @@ public sealed class LlmAnswerVerifierTests
     }
 
     [Fact]
+    public async Task Harness_RejectsMotDefectClaimsWhenTwoCallBudgetSkipsMotProfileEnrichment()
+    {
+        var mockProvider = new MockVehicleDataProvider();
+        var dvlaOpts = new DvlaVesOptions();
+        var dvsaOpts = new DvsaMotOptions();
+        var knowledgeStore = new SeedCorpusKnowledgeStore(Path.Combine(AppContext.BaseDirectory, "data", "rag-seed"));
+        var dataTools = new UkVehicleDataMcpTools(mockProvider, mockProvider, dvlaOpts, dvsaOpts, knowledgeStore);
+        var verifierTools = new CarVerifierMcpTools(mockProvider, mockProvider, dvlaOpts, dvsaOpts);
+        var stubClient = new StubChatClient(_ =>
+            SingleChunkStream("Your latest MOT failed with dangerous brake defects."));
+        var harness = new KerbsideAgentHarness(
+            new AgentHarnessOptions { MaximumToolIterations = 2 },
+            new McpOptions(),
+            dataTools,
+            verifierTools,
+            [],
+            stubClient);
+        var multi = new MultiAgentOptions();
+        var orchestrator = new KerbsideMultiAgentOrchestrator(multi, new KerbsideAgentRouter(multi), harness);
+
+        var result = await orchestrator.RunAsync(
+            new AgentRunRequest("Check MOT and mileage history", RegistrationNumber: "LD21 VWG"));
+
+        Assert.Equal(AgentRunStatuses.Completed, result.Status);
+        Assert.False(result.VerificationPassed);
+        Assert.Equal("unverified-mot-claim", result.VerificationReasonCode);
+        Assert.Equal("deterministic-fallback", result.SynthesisMode);
+        Assert.DoesNotContain("dangerous brake defects", result.Summary, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
     public void Verify_RejectsFaultDateSubstitutedAsShortTermRejectionDeadline()
     {
         var craInput = new CraCheckInput(
