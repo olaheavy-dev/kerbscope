@@ -1,4 +1,4 @@
-# Checked facts answers: implementation plan (issue #52, PR #73)
+# Checked facts answers: implementation plan (issue #52, replaces PR #73)
 
 > **For agents:** use superpowers:executing-plans or superpowers:subagent-driven-development. Steps use checkboxes.
 
@@ -151,13 +151,13 @@ The schema is one object with a required `facts` array, `minItems` 1, whose item
 
 - [ ] Page: the badge and run details say `Ordered by <model id>` instead of only the model id or `Model: <model id>`. Replace "Claude Haiku token", "Streaming Claude Haiku response..." and "Streaming synthesis..." with "Answer ready" and "Checking records...", because no AI text streams. Every place that shows the answer keeps its line breaks. Update `page.test.tsx` first and see it fail. Take before and after screenshots at 390 and 1440 px.
 - [ ] Add `docs/decisions/0005-checked-facts-answers.md` with the reason, what we lose and the alternative above. Add it to the decisions index.
-- [ ] Update step 6, "Limits" and decision 2 in `2026-12-24-trust-fixes.md`, the criteria in #52, the PR #73 description and `docs/planning/status.md`.
+- [ ] Update step 6, "Limits" and decision 2 in `2026-12-24-trust-fixes.md`, the criteria in #52, the pull request description and `docs/planning/status.md`.
 - [ ] Search the repository for "streaming", "synthesis", "Haiku" and "LlmAnswerVerifier", and correct anything now untrue.
 - [ ] Run `make check`; expect a pass. Commit `docs: record the checked facts decision`.
 
 ## Decisions (owner, 24 December 2026)
 
-1. **Where to build it:** "On #73 (Recommended)". It keeps the parts of #73 that work, and starts once nobody else is editing that branch. The other option was a new pull request that replaces #73.
+1. **Where to build it:** "On #73 (Recommended)". It keeps the parts of #73 that work, and starts once nobody else is editing that branch. The other option was a new pull request that replaces #73. **Changed later the same day** to "New pull request instead", because other work was still adding commits to #73.
 2. **Paid test:** "Yes, up to 5 calls (Recommended)". At most 5 real Claude Haiku 4.5 calls at the end, with mock car data, to confirm the API accepts the schema. Estimated cost: under 2 US cents in total.
 
 ## Sources

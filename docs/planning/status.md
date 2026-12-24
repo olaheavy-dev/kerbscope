@@ -11,11 +11,12 @@
 - **Trust fixes:** the plan is `docs/superpowers/plans/2026-12-24-trust-fixes.md`. #53 with #70 (PR #76), #54 (PR #67), #55 (PR #68) and #56 (PR #66) are merged. Follow-up fixes from their review are merged too (PR #74).
 
 ## Open pull requests
-- **AI answers** (#52, PR #73): the AI now only chooses which checked facts to show, and code writes every sentence (`docs/decisions/0005-checked-facts-answers.md`). Waiting for review. The paid test calls have not been run.
+- **AI answers from checked facts** (#52, the pull request that carries this update): it replaces PR #73. The AI now only chooses which checked facts to show, and code writes every sentence (`docs/decisions/0005-checked-facts-answers.md`). Waiting for review. The paid test calls have not been run.
+- **Old AI answer check** (#52, PR #73): replaced by the pull request above. Close it once that one merges. It was still getting commits from another session on 24 December.
 - **Dependabot:** #10, #11, #15 and #17 are waiting for review.
 
 ## Next, in order
-1. #52: review and merge PR #73, and run up to 5 paid Haiku calls to confirm the API accepts the schema.
+1. #52: run up to 5 paid Haiku calls to confirm the API accepts the schema, merge the checked facts pull request, then close PR #73.
 2. #57: tyre, Section 75, ULEZ and mileage wording, and the lender liability wording on the rights route. Do it before or straight after #52, because answers show our own sentences as written.
 3. Follow-ups: #71 (package advisory), #72 (number plate letters), #75 (payment method assumed to be cash).
 4. Page bugs #58 and #59, then provider errors (#60).
@@ -25,5 +26,6 @@
 None.
 
 ## Owner to-dos
-- Review the answer sentences in PR #73.
+- Review the answer sentences in the checked facts pull request.
+- Stop the other work on PR #73, and say when to close it.
 - Decide whether registration numbers may appear in case file URLs (#61).
