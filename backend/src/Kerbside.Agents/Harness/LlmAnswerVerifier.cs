@@ -433,6 +433,7 @@ public static partial class LlmAnswerVerifier
     private static bool MatchesObdDiagnosticCondition(string text, ObdCodeEntry entry)
     {
         var desc = entry.Description;
+        var clauses = SplitClauses(text).ToList();
 
         var coreWords = Regex.Matches(desc, @"[A-Za-z]{4,}")
             .Select(m => m.Value.ToLowerInvariant())
@@ -443,60 +444,63 @@ public static partial class LlmAnswerVerifier
             .Distinct(StringComparer.Ordinal)
             .ToList();
 
-        if (coreWords.Count > 0 &&
-            !coreWords.Any(w => text.Contains(w, StringComparison.OrdinalIgnoreCase)))
+        if (coreWords.Count > 0)
         {
-            return false;
+            var hasPositiveCoreMatch = coreWords.Any(w => HasNonNegatedWord(clauses, w));
+            var hasNegatedCoreMatch = coreWords.Any(w => HasNegatedWord(clauses, w));
+            if (!hasPositiveCoreMatch || hasNegatedCoreMatch)
+            {
+                return false;
+            }
         }
 
         if (desc.Contains("Too Lean", StringComparison.OrdinalIgnoreCase) &&
-            (!text.Contains("lean", StringComparison.OrdinalIgnoreCase) ||
-             Regex.IsMatch(text, @"\brich\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)))
+            (!HasNonNegatedWord(clauses, "lean") || HasNegatedWord(clauses, "lean") || HasNonNegatedWord(clauses, "rich")))
         {
             return false;
         }
 
         if (desc.Contains("Underboost", StringComparison.OrdinalIgnoreCase) &&
-            (!text.Contains("underboost", StringComparison.OrdinalIgnoreCase) ||
-             text.Contains("overboost", StringComparison.OrdinalIgnoreCase)))
+            (!HasNonNegatedWord(clauses, "underboost") || HasNegatedWord(clauses, "underboost") || HasNonNegatedWord(clauses, "overboost")))
         {
             return false;
         }
 
         if (desc.Contains("Misfire", StringComparison.OrdinalIgnoreCase) &&
-            !text.Contains("misfire", StringComparison.OrdinalIgnoreCase))
+            (!HasNonNegatedWord(clauses, "misfire") || HasNegatedWord(clauses, "misfire")))
         {
             return false;
         }
 
         if (desc.Contains("Insufficient", StringComparison.OrdinalIgnoreCase) &&
-            ((!text.Contains("insufficient", StringComparison.OrdinalIgnoreCase) &&
-              !text.Contains("low flow", StringComparison.OrdinalIgnoreCase)) ||
-             text.Contains("excessive", StringComparison.OrdinalIgnoreCase)))
+            ((!HasNonNegatedWord(clauses, "insufficient") &&
+              !clauses.Any(c => HasNonNegatedPhrase(c, "low flow"))) ||
+             HasNegatedWord(clauses, "insufficient") ||
+             HasNonNegatedWord(clauses, "excessive")))
         {
             return false;
         }
 
         if (desc.Contains("Below", StringComparison.OrdinalIgnoreCase) &&
-            Regex.IsMatch(text, @"\b(?:above|overheating|excessive)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
+            clauses.Any(c => HasNonNegatedMatch(c, RegexBelowOpposite())))
         {
             return false;
         }
 
         if (desc.Contains("Small Leak", StringComparison.OrdinalIgnoreCase) &&
-            Regex.IsMatch(text, @"\b(?:gross|large)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
+            clauses.Any(c => HasNonNegatedMatch(c, RegexSmallLeakOpposite())))
         {
             return false;
         }
 
         if (desc.Contains("Gross Leak", StringComparison.OrdinalIgnoreCase) &&
-            Regex.IsMatch(text, @"\bsmall\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
+            HasNonNegatedWord(clauses, "small"))
         {
             return false;
         }
 
         if (desc.Contains("Left Front", StringComparison.OrdinalIgnoreCase) &&
-            Regex.IsMatch(text, @"\b(?:right|rear)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
+            clauses.Any(c => HasNonNegatedMatch(c, RegexLeftFrontOpposite())))
         {
             return false;
         }
@@ -516,6 +520,55 @@ public static partial class LlmAnswerVerifier
 
         return true;
     }
+
+    private static bool HasNonNegatedWord(IEnumerable<string> clauses, string word)
+    {
+        var pattern = new Regex($@"\b{Regex.Escape(word)}\w*\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        foreach (var clause in clauses)
+        {
+            foreach (Match match in pattern.Matches(clause))
+            {
+                if (!IsNegatedBefore(clause, match))
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    private static bool HasNegatedWord(IEnumerable<string> clauses, string word)
+    {
+        var pattern = new Regex($@"\b{Regex.Escape(word)}\w*\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        foreach (var clause in clauses)
+        {
+            foreach (Match match in pattern.Matches(clause))
+            {
+                if (IsNegatedBefore(clause, match))
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    private static bool HasNonNegatedPhrase(string clause, string phrase)
+    {
+        var match = Regex.Match(clause, $@"\b{Regex.Escape(phrase)}\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        return match.Success && !IsNegatedBefore(clause, match);
+    }
+
+    [GeneratedRegex(@"\b(?:above|overheating|excessive)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex RegexBelowOpposite();
+
+    [GeneratedRegex(@"\b(?:gross|large)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex RegexSmallLeakOpposite();
+
+    [GeneratedRegex(@"\b(?:right|rear)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex RegexLeftFrontOpposite();
 
     private static string GetObdSubsystemComponentAliases(ObdCodeEntry entry) =>
         entry.Subsystem.Trim().ToLowerInvariant() switch
