@@ -16,6 +16,7 @@ Hard-to-reverse decisions get a numbered record in this folder (template: [0001]
 
 | Date | Choice | Why |
 | --- | --- | --- |
-| 2026-12-24 | Wait up to 15 seconds for each DVLA or DVSA request, and 130 seconds for the API (#60) | Defaults chosen while building. A slow provider should not hold the page for the 100 seconds .NET waits by default. The API wait is just over the 120 seconds an assistant run may take. |
+| 2026-12-24 | Wait up to 15 seconds for each DVLA or DVSA request, and 130 seconds for the API (#60) | Defaults chosen while building. A slow provider should not hold the page for the 100 seconds .NET waits by default. The API wait is just over the 120 seconds an assistant run may take, which is now the most the settings allow. |
+| 2026-12-24 | Retry DVLA and DVSA once, and never when they say to slow down (#60) | Default chosen while building. The shared retry rules send up to four requests and can stop sending at all for a few seconds, which made a real outage look like a crash. |
 | 2026-12-24 | A private sale gets an explanation and no letter (#53) | The owner chose "Explain, no letter": it makes no legal claim without a source. A misrepresentation letter would need new legal sources first. |
 | 2026-12-24 | People choose the seller type; it is never assumed or worked out from their message (#53, #70) | The owner chose "Make people choose" after guessing from the message failed three reviews. A chosen type always decides. With none chosen, a message that mentions a private sale gets a question first. The payment method follows the same rule and is never assumed to be cash (#75). |

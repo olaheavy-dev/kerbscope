@@ -3,6 +3,8 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Kerbside.Core.Interfaces;
 using Kerbside.Core.Models;
+using Kerbside.Infrastructure.GovUk;
+using Kerbside.Infrastructure.Providers;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
@@ -119,5 +121,129 @@ public sealed class ProviderErrorTests
         var body = await response.Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal("EvidenceUnavailable", body.GetProperty("status").GetString());
         Assert.Contains("DVLA", body.GetProperty("summary").GetString(), StringComparison.Ordinal);
+    }
+
+    private sealed class Stub(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> answer) : HttpMessageHandler
+    {
+        public int Requests;
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Interlocked.Increment(ref Requests);
+            return answer(request, cancellationToken);
+        }
+    }
+
+    /// <summary>The app's own DVLA client, with its real retry rules, talking to a stand-in for DVLA.</summary>
+    private static WebApplicationFactory<Program> WithLiveDvla(Stub stub) =>
+        new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+        {
+            builder.UseSetting("DvlaVes:ProductionApiKey", "test-key");
+            builder.ConfigureServices(services =>
+                services.AddHttpClient<LiveDvlaVesClient>().ConfigurePrimaryHttpMessageHandler(() => stub));
+        });
+
+    [Fact]
+    public async Task LongOutage_NeverBecomesACrash_EvenWithManyPeople()
+    {
+        var stub = new Stub((_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.ServiceUnavailable)));
+        await using var factory = WithLiveDvla(stub);
+        using var client = factory.CreateClient();
+
+        var answers = await Task.WhenAll(Enumerable.Range(0, 120).Select(_ =>
+            client.PostAsJsonAsync("/v1/vehicles/audit", new { registrationNumber = "YP17KRB" })));
+
+        Assert.All(answers, answer => Assert.Equal(HttpStatusCode.ServiceUnavailable, answer.StatusCode));
+        Assert.Equal(240, stub.Requests);
+    }
+
+    [Fact]
+    public async Task RateLimit_IsPassedOnAtOnce_WithoutSendingMore()
+    {
+        var stub = new Stub((_, _) =>
+        {
+            var response = new HttpResponseMessage(HttpStatusCode.TooManyRequests);
+            response.Headers.RetryAfter = new(TimeSpan.FromSeconds(90));
+            return Task.FromResult(response);
+        });
+        await using var factory = WithLiveDvla(stub);
+        using var client = factory.CreateClient();
+
+        var response = await client.PostAsJsonAsync("/v1/vehicles/audit", new { registrationNumber = "YP17KRB" });
+
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+        Assert.Equal(TimeSpan.FromSeconds(90), response.Headers.RetryAfter?.Delta);
+        Assert.Contains("too many requests", await response.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+        Assert.Equal(1, stub.Requests);
+    }
+
+    private sealed class HangingDvla : IDvlaVesClient
+    {
+        public async Task<DvlaVehicleRecord?> LookupVehicleAsync(string registrationNumber, CancellationToken ct = default)
+        {
+            await Task.Delay(Timeout.Infinite, ct);
+            return null;
+        }
+    }
+
+    [Theory]
+    [InlineData("/v1/assistant/run")]
+    [InlineData("/v1/assistant/stream")]
+    public async Task AssistantOutOfTime_SaysSo(string path)
+    {
+        await using var factory = With(new HangingDvla()).WithWebHostBuilder(builder =>
+            builder.UseSetting("AgentHarness:MaximumRunDurationSeconds", "5"));
+        using var client = factory.CreateClient();
+
+        var response = await client.PostAsJsonAsync(
+            path,
+            new { message = "Check the MOT history and mileage", registrationNumber = "YP17KRB" });
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = await response.Content.ReadAsStringAsync();
+        Assert.Contains("took too long", body, StringComparison.Ordinal);
+        Assert.Contains("EvidenceUnavailable", body, StringComparison.Ordinal);
+        Assert.Equal(path.EndsWith("stream", StringComparison.Ordinal), body.Contains("event: final-result", StringComparison.Ordinal));
+    }
+
+    /// <summary>DVSA answers from the sample data until it is switched off.</summary>
+    private sealed class SwitchableDvsa(IDvsaMotClient inner) : IDvsaMotClient
+    {
+        public bool Down { get; set; }
+
+        public Task<IReadOnlyList<MotTestRecord>> GetMotHistoryAsync(string registrationNumber, CancellationToken ct = default) =>
+            Down ? throw new ProviderException("DVSA", ProviderFailure.Unavailable) : inner.GetMotHistoryAsync(registrationNumber, ct);
+
+        public Task<DvsaMotProfile?> GetVehicleMotProfileAsync(string registrationNumber, CancellationToken ct = default) =>
+            Down ? throw new ProviderException("DVSA", ProviderFailure.Unavailable) : inner.GetVehicleMotProfileAsync(registrationNumber, ct);
+    }
+
+    [Theory]
+    [InlineData("full check first", "mock")]
+    [InlineData("assistant run first", "unavailable")]
+    [InlineData("nothing first", "unavailable")]
+    public async Task Outage_IsSavedOnlyWhenItReplacesNoFullCheck(string before, string expectedSource)
+    {
+        var dvsa = new SwitchableDvsa(new MockVehicleDataProvider());
+        await using var factory = With(dvsa: dvsa);
+        using var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Add("X-Dev-User", Guid.NewGuid().ToString());
+        var plate = new { registrationNumber = "YP17KRB" };
+
+        if (before == "full check first")
+        {
+            await client.PostAsJsonAsync("/v1/vehicles/audit", plate);
+        }
+        else if (before == "assistant run first")
+        {
+            await client.PostAsJsonAsync("/v1/assistant/run", new { message = "Check the MOT history", plate.registrationNumber });
+        }
+
+        dvsa.Down = true;
+        var audit = await client.PostAsJsonAsync("/v1/vehicles/audit", plate);
+        Assert.Equal(HttpStatusCode.OK, audit.StatusCode);
+
+        var saved = await (await client.PostAsJsonAsync("/v1/cases/lookup", plate)).Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(expectedSource, saved.GetProperty("caseFile").GetProperty("motSource").GetString());
     }
 }

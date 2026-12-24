@@ -15,8 +15,8 @@
 - **Dependabot:** #10, #11, #15 and #17 are waiting for review.
 
 ## Next, in order
-1. #72 (number plate letters): three versions failed review because each lost real letter requests. The findings and options are on the issue, and the owner decides. Also #84 (indirect package vulnerabilities do not fail the check), #85, #86 and #87.
-2. Page bugs #58 and #59, then provider errors (#60).
+1. #72 (number plate letters): three versions failed review because each lost real letter requests. The findings and options are on the issue, and the owner decides. Also #84 (indirect package vulnerabilities do not fail the check), #86 and #87.
+2. Page bugs #58, #59 and #85. They change the same pages as the new car pictures (#95), so they come after those.
 3. Pages 3 to 5 (#27, #29, #31).
 
 ## Blockers

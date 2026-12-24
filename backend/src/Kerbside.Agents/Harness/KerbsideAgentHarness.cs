@@ -73,27 +73,64 @@ public sealed partial class KerbsideAgentHarness(
         var runId = Guid.NewGuid();
         var events = new List<AgentRunEvent>();
         var receipts = new List<AgentToolReceipt>();
+        using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeoutCts.CancelAfter(TimeSpan.FromSeconds(harnessOptions.MaximumRunDurationSeconds));
+        try
+        {
+            return await RunWithinLimitAsync(runId, events, receipts, agent, handoff, request, onEvent, timeoutCts.Token);
+        }
+        catch (OperationCanceledException) when (timeoutCts.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
+        {
+            // Our own time limit ended the run, so the person still gets an answer that says so.
+            return await FailClosedAsync(
+                runId,
+                handoff,
+                ResolveEffectiveTools(agent),
+                receipts,
+                [],
+                events,
+                (type, data) => PublishAsync(new AgentRunEvent(runId, agent.Name, type, DateTimeOffset.UtcNow, data), events, onEvent, cancellationToken),
+                "This check took too long, so it was stopped. Try again in a few minutes.",
+                "run-time-limit");
+        }
+    }
+
+    private async Task PublishAsync(
+        AgentRunEvent evt,
+        List<AgentRunEvent> events,
+        Func<AgentRunEvent, CancellationToken, ValueTask>? onEvent,
+        CancellationToken ct)
+    {
+        events.Add(evt);
+        foreach (var observer in observers)
+        {
+            await observer.OnEventAsync(evt, ct);
+        }
+        if (onEvent is not null)
+        {
+            await onEvent(evt, ct);
+        }
+    }
+
+    private async Task<AgentRunResult> RunWithinLimitAsync(
+        Guid runId,
+        List<AgentRunEvent> events,
+        List<AgentToolReceipt> receipts,
+        AgentDefinition agent,
+        AgentHandoff handoff,
+        AgentRunRequest request,
+        Func<AgentRunEvent, CancellationToken, ValueTask>? onEvent,
+        CancellationToken ct)
+    {
+        // The AI step stops a little early, so the checked facts can still be shown without it.
+        using var aiCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        aiCts.CancelAfter(TimeSpan.FromSeconds(harnessOptions.MaximumRunDurationSeconds * 0.9));
         var citations = new List<RagCitation>();
         var effectiveTools = ResolveEffectiveTools(agent);
         var effectiveSet = new HashSet<string>(effectiveTools, StringComparer.Ordinal);
 
-        using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeoutCts.CancelAfter(TimeSpan.FromSeconds(harnessOptions.MaximumRunDurationSeconds));
-        var ct = timeoutCts.Token;
-
-        async Task EmitAsync(string eventType, IReadOnlyDictionary<string, object?> data)
-        {
-            var evt = new AgentRunEvent(runId, agent.Name, eventType, DateTimeOffset.UtcNow, data);
-            events.Add(evt);
-            foreach (var observer in observers)
-            {
-                await observer.OnEventAsync(evt, ct);
-            }
-            if (onEvent is not null)
-            {
-                await onEvent(evt, ct);
-            }
-        }
+        Task EmitAsync(string eventType, IReadOnlyDictionary<string, object?> data) =>
+            PublishAsync(new AgentRunEvent(runId, agent.Name, eventType, DateTimeOffset.UtcNow, data), events, onEvent, ct);
 
         bool CanInvokeTool(string toolName, out string? blockReason)
         {
@@ -563,7 +600,7 @@ public sealed partial class KerbsideAgentHarness(
             agent.Id != KerbsideAgentCatalog.AdvocateLetterDrafterId &&
             offered.Length >= 2)
         {
-            var selection = await TrySelectFactsAsync(runId, agent, request, offered, ct);
+            var selection = await TrySelectFactsAsync(runId, agent, request, offered, aiCts.Token, ct);
             verification = new AnswerVerificationResult(selection.Chosen is not null, selection.ReasonCode);
             if (selection.Chosen is not null)
             {
@@ -650,6 +687,7 @@ public sealed partial class KerbsideAgentHarness(
         AgentDefinition agent,
         AgentRunRequest request,
         IReadOnlyList<AnswerFact> facts,
+        CancellationToken aiLimit,
         CancellationToken ct)
     {
         const string systemPrompt =
@@ -683,7 +721,7 @@ public sealed partial class KerbsideAgentHarness(
         {
             var reply = new StringBuilder();
             var resolvedModel = options.ModelId;
-            await foreach (var update in chatClient!.GetStreamingResponseAsync(messages, options, ct))
+            await foreach (var update in chatClient!.GetStreamingResponseAsync(messages, options, aiLimit))
             {
                 if (!string.IsNullOrWhiteSpace(update.ModelId))
                 {

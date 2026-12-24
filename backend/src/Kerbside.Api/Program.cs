@@ -1,3 +1,4 @@
+using Kerbside.Api;
 using System.Globalization;
 using System.Security.Claims;
 using System.Text.Json;
@@ -51,7 +52,7 @@ if (dvlaOptions.IsConfigured)
     builder.Services.AddHttpClient<LiveDvlaVesClient>(client =>
     {
         client.BaseAddress = new Uri(dvlaOptions.EffectiveBaseUrl);
-    });
+    }).UseProviderRetry();
     builder.Services.AddTransient<IDvlaVesClient>(sp =>
         new CachingDvlaVesClient(
             sp.GetRequiredService<LiveDvlaVesClient>(),
@@ -68,15 +69,18 @@ else
 
 if (dvsaOptions.IsConfigured)
 {
-    builder.Services.AddHttpClient<DvsaOAuthTokenProvider>();
+    builder.Services.AddHttpClient<DvsaOAuthTokenProvider>().UseProviderRetry();
     builder.Services.AddSingleton(sp =>
         new DvsaOAuthTokenProvider(
             sp.GetRequiredService<IHttpClientFactory>().CreateClient(nameof(DvsaOAuthTokenProvider)),
-            dvsaOptions));
+            dvsaOptions,
+            sp.GetRequiredService<TimeProvider>(),
+            sp.GetRequiredService<ILogger<DvsaOAuthTokenProvider>>()));
     builder.Services.AddHttpClient<LiveDvsaMotClient>(client =>
     {
         client.BaseAddress = new Uri(dvsaOptions.BaseUrl);
     })
+    .UseProviderRetry()
     // Remove default HttpClientFactory loggers so DVSA v6 registration path segments are never written to HTTP logs or OpenTelemetry log scopes.
     .RemoveAllLoggers();
     builder.Services.AddTransient<IDvsaMotClient>(sp =>
@@ -254,7 +258,8 @@ app.MapPost("/v1/vehicles/audit", async (
     var ownerId = ResolveAuthenticatedOwnerId(httpContext, env);
     // An outage must not replace a full check that was saved earlier.
     if (ownerId is not null &&
-        (!motUnavailable || await caseStore.GetCaseAsync(ownerId, vehicle.RegistrationNumber, ct) is null))
+        (!motUnavailable ||
+         (await caseStore.GetCaseAsync(ownerId, vehicle.RegistrationNumber, ct))?.LatestVerificationJson is null))
     {
         await caseStore.UpsertAuditSnapshotAsync(
             ownerId,

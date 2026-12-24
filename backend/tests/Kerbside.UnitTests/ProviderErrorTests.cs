@@ -12,7 +12,7 @@ public sealed class ProviderErrorTests
     [Theory]
     [InlineData(HttpStatusCode.BadRequest, ProviderFailure.InvalidRegistration)]
     [InlineData(HttpStatusCode.TooManyRequests, ProviderFailure.RateLimited)]
-    [InlineData(HttpStatusCode.Forbidden, ProviderFailure.Unavailable)]
+    [InlineData(HttpStatusCode.Forbidden, ProviderFailure.AccessRefused)]
     [InlineData(HttpStatusCode.InternalServerError, ProviderFailure.Unavailable)]
     [InlineData(HttpStatusCode.ServiceUnavailable, ProviderFailure.Unavailable)]
     public async Task Dvla_ErrorAnswersSayWhatWentWrong(HttpStatusCode status, ProviderFailure expected)
@@ -32,7 +32,13 @@ public sealed class ProviderErrorTests
         [
             (_, _) => throw new HttpRequestException("no route"),
             (_, _) => throw new TaskCanceledException("timed out", new TimeoutException()),
-            (_, _) => Answer(HttpStatusCode.OK, "<html>maintenance</html>")
+            (_, _) => Answer(HttpStatusCode.OK, "<html>maintenance</html>"),
+            async (_, _) =>
+            {
+                var response = await Answer(HttpStatusCode.OK, "{}");
+                response.Content.Headers.ContentType!.CharSet = "not-a-charset";
+                return response;
+            }
         ];
 
         foreach (var failure in failures)
@@ -78,13 +84,34 @@ public sealed class ProviderErrorTests
     }
 
     [Fact]
-    public async Task Dvsa_ARefusedSignInIsAnOutage_NotABadPlate()
+    public async Task Dvsa_ARefusedSignInIsOurFault_NotABadPlate()
     {
         var error = await Assert.ThrowsAsync<ProviderException>(() => Dvsa(
             (_, _) => Answer(HttpStatusCode.BadRequest, """{"error":"invalid_client"}"""),
             (_, _) => Answer(HttpStatusCode.OK, "{}")).GetVehicleMotProfileAsync("YP17KRB"));
 
-        Assert.Equal(ProviderFailure.Unavailable, error.Failure);
+        Assert.Equal(ProviderFailure.AccessRefused, error.Failure);
+        Assert.Contains("ours to fix", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Dvsa_AfterAFailedSignIn_EveryoneWaitingGetsTheSameAnswerFromOneRequest()
+    {
+        var signIns = 0;
+        var client = Dvsa(
+            async (_, _) =>
+            {
+                Interlocked.Increment(ref signIns);
+                await Task.Delay(50);
+                return await Answer(HttpStatusCode.ServiceUnavailable, "{}");
+            },
+            (_, _) => Answer(HttpStatusCode.OK, "{}"));
+
+        var people = Enumerable.Range(0, 5)
+            .Select(_ => Assert.ThrowsAsync<ProviderException>(() => client.GetVehicleMotProfileAsync("YP17KRB")));
+        await Task.WhenAll(people);
+
+        Assert.Equal(1, signIns);
     }
 
     private static Task<HttpResponseMessage> Answer(HttpStatusCode status, string body) =>

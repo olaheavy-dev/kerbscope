@@ -8,6 +8,9 @@ public enum ProviderFailure
     /// <summary>Too many requests were sent.</summary>
     RateLimited,
 
+    /// <summary>The provider refused our own key or sign-in, so waiting does not help.</summary>
+    AccessRefused,
+
     /// <summary>The provider did not answer, answered with an error, or sent something unreadable.</summary>
     Unavailable
 }
@@ -29,6 +32,7 @@ public sealed class ProviderException(string provider, ProviderFailure failure, 
     {
         ProviderFailure.InvalidRegistration => $"{provider} did not accept that registration number. Check it and try again.",
         ProviderFailure.RateLimited => $"{provider} is getting too many requests. Wait a minute, then try again.",
+        ProviderFailure.AccessRefused => $"Kerbside cannot get records from {provider} at the moment. The fault is ours to fix. Try again later.",
         _ => $"{provider} is not answering at the moment. Try again in a few minutes."
     };
 }

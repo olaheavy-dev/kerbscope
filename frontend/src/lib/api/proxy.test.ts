@@ -176,7 +176,7 @@ describe("the API proxy", () => {
       "../backend/src/Kerbside.Agents/Harness/AgentHarnessOptions.cs",
       "utf8",
     );
-    const seconds = Number(/MaximumRunDurationSeconds \{ get; set; \} = (\d+)/.exec(options)?.[1]);
+    const seconds = Number(/MaximumRunDurationSeconds is < \d+ or > (\d+)/.exec(options)?.[1]);
     expect(seconds).toBeGreaterThan(0);
     expect(TIMEOUT_MS).toBeGreaterThan(seconds * 1000);
   });
