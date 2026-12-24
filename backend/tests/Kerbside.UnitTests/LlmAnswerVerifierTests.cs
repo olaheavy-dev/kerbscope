@@ -537,6 +537,13 @@ public sealed class LlmAnswerVerifierTests
             craInput: sixMonthInput);
 
         Assert.True(accurateSixMonth.Passed);
+
+        var motExpiryAlongsideCra = LlmAnswerVerifier.Verify(
+            "Your MOT expires on 2027-04-11, and your short-term right to reject expires on 2026-12-31.",
+            evidence + " MOT Valid (expires 2027-04-11).",
+            craInput: craInput);
+
+        Assert.True(motExpiryAlongsideCra.Passed);
     }
 
     [Fact]

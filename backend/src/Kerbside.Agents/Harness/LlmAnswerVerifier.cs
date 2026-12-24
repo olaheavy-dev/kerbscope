@@ -377,6 +377,10 @@ public static partial class LlmAnswerVerifier
 
             var mentionsShortTerm = ShortTermRejectClaimRegex().IsMatch(clause) || DealerRemedyClaimRegex().IsMatch(clause);
             var mentionsSixMonth = SixMonthRoleRegex().IsMatch(clause);
+            if (!mentionsShortTerm && !mentionsSixMonth)
+            {
+                continue;
+            }
 
             foreach (var claimedDate in dates)
             {
