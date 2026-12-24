@@ -59,7 +59,9 @@ const DETERMINISTIC_CASE_AUDIT = {
       completedAtUtc: "2025-03-14T11:30:00Z",
     },
   ],
+  motHistoryRead: true,
   verification: {
+    ulezStatus: "Compliant",
     ulezCompliant: true,
     ulezReason: "EURO 6 petrol/hybrid meets UK ULEZ standard (Euro 4+).",
     clockingDetected: false,

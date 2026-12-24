@@ -16,7 +16,7 @@ Every external source in this corpus is public, authoritative, and published und
     - Section 19 (consumer remedies), Section 20 (right to reject), Section 22 (30-day short-term right to reject), Section 23 (right to repair or replacement), Section 24 (price reduction, final right to reject, and motor vehicle deduction rules).
   - **Consumer Credit Act 1974** (`ukpga/1974/39`):
     - Section 56 (antecedent negotiations treating the dealer as agent of the finance company).
-    - Section 75 (joint and several creditor liability for credit card purchases between £100 and £30,000).
+    - Section 75 (joint and several creditor liability for credit card purchases with a cash price over £100 and not more than £30,000).
     - Sections 99 and 100 (Voluntary Termination and the 50% Total Amount Payable cap on regulated HP and PCP agreements).
   - **Consumer Contracts (Information, Cancellation and Additional Charges) Regulations 2013** (`uksi/2013/3134`):
     - Regulations 29 to 35 (14-day distance selling cooling-off period for cars bought online or over the phone).

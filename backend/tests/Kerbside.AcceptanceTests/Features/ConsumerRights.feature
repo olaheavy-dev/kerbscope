@@ -7,19 +7,19 @@ Feature: UK Consumer Rights Act 2015 Eligibility
     When I check CRA eligibility for a "Dealer" sale paid via "PcpFinance" purchased on "2026-11-26" with a fault reported on "2026-12-14"
     Then the API responds with HTTP 200
     And the CRA tier is "ShortTermRightToReject"
-    And finance company joint liability is true
+    And credit card liability is "NotCreditCard"
 
   Scenario: Dealer purchase 182 days ago remains inside six calendar months
     When I check CRA eligibility for a "Dealer" sale paid via "Cash" purchased on "2026-05-01" with a fault reported on "2026-10-30"
     Then the API responds with HTTP 200
     And the CRA tier is "SixMonthRepairOrReplace"
-    And finance company joint liability is false
+    And credit card liability is "NotCreditCard"
 
   Scenario: Private sale is excluded from dealer remedies
     When I check CRA eligibility for a "Private" sale paid via "Cash" purchased on "2026-12-01" with a fault reported on "2026-12-10"
     Then the API responds with HTTP 200
     And the CRA tier is "PrivateSaleExcluded"
-    And finance company joint liability is false
+    And no credit card liability is assessed
 
   Scenario: Fault reported before purchase date returns HTTP 400
     When I check CRA eligibility for a "Dealer" sale paid via "Cash" purchased on "2026-12-14" with a fault reported on "2026-12-01"
@@ -37,4 +37,20 @@ Feature: UK Consumer Rights Act 2015 Eligibility
 
   Scenario: An unknown seller type is never treated as a dealer
     When I check CRA eligibility with the seller type sent as the number 99
+    Then the API responds with HTTP 400
+
+  Scenario Outline: Credit card liability follows the Section 75 cash price limits
+    When I check CRA eligibility for a credit card purchase with a cash price of "<price>"
+    Then the API responds with HTTP 200
+    And credit card liability is "<liability>"
+
+    Examples:
+      | price    | liability     |
+      | 100.00   | OutsideLimits |
+      | 100.01   | Applies       |
+      | 30000.00 | Applies       |
+      | 30000.01 | OutsideLimits |
+
+  Scenario: A cash price that is not positive is rejected
+    When I check CRA eligibility for a credit card purchase with a cash price of "0"
     Then the API responds with HTTP 400

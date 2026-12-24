@@ -55,7 +55,7 @@ erDiagram
 ### Server B: `car-verifier-mcp` (Deterministic JEV Tools)
 4. **`verify_mileage_and_ulez(motTests, fuelType, euroStatus)`**: Deterministically detects any odometer drop between tests (clocking flag), computes average annual miles, and evaluates UK ULEZ compliance (Euro 4 petrol / Euro 6 diesel).
 5. **`verify_quote_math(lineItems, vatRate)`**: Deterministically checks subtotal, 20% UK VAT, duplicate line items, and total against the uploaded quote.
-6. **`verify_cra_eligibility(purchaseDate, sellerType, paymentMethod, faultDate)`**: Deterministically computes days since purchase, outputs exact legal tier (`0_to_30_days_reject`, `31_days_to_6_months_repair`, `over_6_months`, or `private_sale_excluded`), and flags Section 75 / PCP/HP finance company joint liability.
+6. **`verify_cra_eligibility(purchaseDate, sellerType, paymentMethod, faultDate, cashPrice?)`**: Deterministically computes days since purchase, outputs exact legal tier (`0_to_30_days_reject`, `31_days_to_6_months_repair`, `over_6_months`, or `private_sale_excluded`), and says whether Consumer Credit Act s.75 can reach a credit card provider (it needs the cash price).
 
 ---
 

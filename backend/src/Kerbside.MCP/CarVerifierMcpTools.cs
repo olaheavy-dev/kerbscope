@@ -56,11 +56,13 @@ public sealed class CarVerifierMcpTools(
         var usableReadings = tests.Count(t => t.OdometerAvailable);
         var report = JevVerifiers.VerifyMileageAndUlez(tests, vehicle.FuelType, vehicle.EuroStatus);
 
-        var mileageStatus = report.ClockingDetected
-            ? "ClockingFlagged"
-            : usableReadings >= 2
-                ? "Verified"
-                : "InsufficientHistory";
+        var mileageStatus = motProfile is null
+            ? "NotChecked"
+            : report.ClockingDetected
+                ? "ClockingFlagged"
+                : usableReadings >= 2
+                    ? "NoDropFound"
+                    : "InsufficientHistory";
 
         return new MileageUlezToolResult(true, normalised, mileageStatus, usableReadings, report, vehicleSource, motSource, null, MotHistoryRead: motProfile is not null);
     }
@@ -99,13 +101,19 @@ public sealed class CarVerifierMcpTools(
         Idempotent = true,
         OpenWorld = false,
         UseStructuredContent = true)]
-    [Description("Deterministically calculate UK Consumer Rights Act 2015 buyer remedy tier (0 to 30-day short-term right to reject s.22, 31 days to 6 calendar months repair or replace s.23, private-sale exclusion s.2, and PCP/HP/CreditCard joint lender liability).")]
+    [Description("Deterministically calculate UK Consumer Rights Act 2015 buyer remedy tier (0 to 30-day short-term right to reject s.22, 31 days to 6 calendar months repair or replace s.23, private-sale exclusion s.2) and whether Consumer Credit Act 1974 s.75 can make a credit card provider jointly liable, which depends on the cash price.")]
     public Task<CraEligibilityToolResult> VerifyCraEligibilityAsync(
         [Description("Vehicle purchase date in ISO yyyy-MM-dd format.")] string purchaseDate,
         [Description("Date the fault was reported in ISO yyyy-MM-dd format.")] string faultReportedDate,
         [Description("Seller type: Dealer or Private.")] SellerType sellerType,
-        [Description("Payment method: Cash, CreditCard, PcpFinance, or HpFinance.")] PaymentMethod paymentMethod)
+        [Description("Payment method: Cash, CreditCard, PcpFinance, or HpFinance.")] PaymentMethod paymentMethod,
+        [Description("Optional cash price of the vehicle in pounds. Used only for Consumer Credit Act 1974 s.75 on a credit card purchase.")] decimal? cashPriceGbp = null)
     {
+        if (cashPriceGbp <= 0m)
+        {
+            return Task.FromResult(new CraEligibilityToolResult(null, JevVerifiers.CashPriceMessage));
+        }
+
         if (!DateOnly.TryParseExact(purchaseDate, "yyyy-MM-dd", out var parsedPurchase))
         {
             return Task.FromResult(new CraEligibilityToolResult(null, "purchaseDate must be a valid yyyy-MM-dd date."));
@@ -127,7 +135,7 @@ public sealed class CarVerifierMcpTools(
             return Task.FromResult(new CraEligibilityToolResult(null, "Fault reported date cannot be in the future."));
         }
 
-        var report = JevVerifiers.VerifyCraEligibility(parsedPurchase, parsedFault, sellerType, paymentMethod, today);
+        var report = JevVerifiers.VerifyCraEligibility(parsedPurchase, parsedFault, sellerType, paymentMethod, today, cashPriceGbp);
         return Task.FromResult(new CraEligibilityToolResult(report, null));
     }
 }

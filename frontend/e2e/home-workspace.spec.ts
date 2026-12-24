@@ -53,7 +53,9 @@ const MOCK_AUDIT_PAYLOAD = {
       completedAtUtc: "2025-03-14T11:30:00Z",
     },
   ],
+  motHistoryRead: true,
   verification: {
+    ulezStatus: "Compliant",
     ulezCompliant: true,
     ulezReason: "EURO 6 petrol/hybrid meets UK ULEZ standard (Euro 4+).",
     clockingDetected: false,
@@ -127,7 +129,7 @@ test("Active 40/60 Split stage renders cleanly with WCAG 2.2 AA in Dark and Ligh
   await page.getByRole("button", { name: "Start vehicle check" }).click();
 
   await expect(page.getByRole("region", { name: "3D vehicle showroom stage" })).toBeVisible();
-  await expect(page.getByText("Verified vehicle verdict")).toBeVisible();
+  await expect(page.getByText("Vehicle check summary")).toBeVisible();
 
   const hasOverflow = await page.evaluate(
     () => document.documentElement.scrollWidth > window.innerWidth,

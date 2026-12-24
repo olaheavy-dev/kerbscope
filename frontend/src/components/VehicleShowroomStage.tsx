@@ -15,6 +15,12 @@ import {
   WrenchIcon,
 } from "@/components/Icons";
 import type { MotDefect, VehicleAuditResponse } from "@/lib/vehicles/auditClient";
+import {
+  MILEAGE_NOT_CHECKED_SENTENCE,
+  MOT_NOT_CHECKED_SENTENCE,
+  resolveUlezStatus,
+  wasMotHistoryRead,
+} from "@/lib/vehicles/checks";
 import { computeDefectPinCoordinates, formatDefectZoneLabel } from "@/lib/vehicles/defectZones";
 import { resolveVehicleVisual, VEHICLE_CUTOUT_IMAGE_CLASS } from "@/lib/vehicles/vehicleAssets";
 
@@ -78,6 +84,12 @@ function OdometerSparkline({ audit }: { audit: VehicleAuditResponse }) {
       date: test.completedDate,
       miles: test.odometerMiles,
     }));
+
+  if (!wasMotHistoryRead(audit)) {
+    return (
+      <p className="text-text-secondary text-xs leading-relaxed">{MILEAGE_NOT_CHECKED_SENTENCE}</p>
+    );
+  }
 
   if (points.length < 2) {
     return (
@@ -162,6 +174,7 @@ export function VehicleShowroomStage({
   const selectedDefect = defects.find((d) => d.id === selectedDefectId) ?? defects[0] ?? null;
 
   const { vehicle, verification, provenance } = audit;
+  const ulezStatus = resolveUlezStatus(verification);
   const visual = resolveVehicleVisual(vehicle.make, vehicle.model, vehicle.bodyArchetype);
   const hasClassifiedArchetype =
     vehicle.bodyArchetype.trim().length > 0 &&
@@ -214,17 +227,25 @@ export function VehicleShowroomStage({
 
         <span
           className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 font-mono text-xs font-semibold ${
-            verification.ulezCompliant
+            ulezStatus === "compliant"
               ? "border-accent-primary/40 bg-accent-soft text-accent-primary"
-              : "border-status-danger/40 bg-bg-secondary text-status-danger"
+              : ulezStatus === "non_compliant"
+                ? "border-status-danger/40 bg-bg-secondary text-status-danger"
+                : "border-border-primary bg-bg-tertiary text-text-secondary"
           }`}
         >
-          {verification.ulezCompliant ? (
+          {ulezStatus === "compliant" ? (
             <ShieldCheckIcon className="h-3.5 w-3.5 shrink-0" />
           ) : (
             <ShieldAlertIcon className="h-3.5 w-3.5 shrink-0" />
           )}
-          <span>{verification.ulezCompliant ? "ULEZ compliant" : "Check ULEZ"}</span>
+          <span>
+            {ulezStatus === "compliant"
+              ? "ULEZ compliant"
+              : ulezStatus === "non_compliant"
+                ? "Not ULEZ compliant"
+                : "Check ULEZ"}
+          </span>
         </span>
       </div>
 
@@ -371,6 +392,12 @@ export function VehicleShowroomStage({
                 <p className="text-text-secondary text-xs leading-relaxed">
                   DVSA MOT History is currently unconfigured; inspection records were not checked.
                   DVLA MOT status:{" "}
+                  <strong className="text-text-primary">{vehicle.motStatus}</strong>
+                  {vehicle.motExpiryDate ? ` (expires ${vehicle.motExpiryDate})` : ""}.
+                </p>
+              ) : !wasMotHistoryRead(audit) ? (
+                <p className="text-text-secondary text-xs leading-relaxed">
+                  {MOT_NOT_CHECKED_SENTENCE} DVLA MOT status:{" "}
                   <strong className="text-text-primary">{vehicle.motStatus}</strong>
                   {vehicle.motExpiryDate ? ` (expires ${vehicle.motExpiryDate})` : ""}.
                 </p>

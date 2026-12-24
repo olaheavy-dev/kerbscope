@@ -4,10 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import { AgentRunTelemetryRail } from "@/components/AgentRunTelemetryRail";
-import {
-  CaseFileShowroomStage,
-  resolveUlezDisplayStatus,
-} from "@/components/CaseFileShowroomStage";
+import { CaseFileShowroomStage } from "@/components/CaseFileShowroomStage";
 import {
   CheckIcon,
   ChevronDownIcon,
@@ -25,6 +22,15 @@ import {
   type MotTestRecord,
   type VehicleAuditResponse,
 } from "@/lib/vehicles/auditClient";
+import {
+  MILEAGE_LABELS,
+  MILEAGE_NOT_CHECKED_SENTENCE,
+  MOT_NOT_CHECKED_SENTENCE,
+  ULEZ_SUMMARY_TEXT,
+  resolveMileageStatus,
+  resolveUlezStatus,
+  wasMotHistoryRead,
+} from "@/lib/vehicles/checks";
 
 const SAMPLE_PLATES = ["YP17 KRB", "LD21 VWG", "MK15 CLK"] as const;
 
@@ -52,11 +58,17 @@ function CaseFileOdometerSparkline({ audit }: { audit: VehicleAuditResponse }) {
       result: test.result,
     }));
 
+  if (!wasMotHistoryRead(audit)) {
+    return (
+      <p className="text-text-secondary text-sm leading-relaxed">{MILEAGE_NOT_CHECKED_SENTENCE}</p>
+    );
+  }
+
   if (points.length < 2) {
     return (
       <p className="text-text-secondary text-sm leading-relaxed">
         {points.length === 1 && points[0]
-          ? `1 MOT odometer reading recorded: ${points[0].miles.toLocaleString("en-GB")} mi on ${points[0].date}. At least 2 readings are required to verify annual mileage progression.`
+          ? `1 MOT odometer reading recorded: ${points[0].miles.toLocaleString("en-GB")} mi on ${points[0].date}. At least 2 readings are needed to compare mileage.`
           : "No MOT odometer readings recorded yet. Mileage progression appears once 2 or more DVSA MOT tests are on file."}
       </p>
     );
@@ -146,17 +158,21 @@ function CaseFileOdometerSparkline({ audit }: { audit: VehicleAuditResponse }) {
 
 function MotHistoryAccordion({
   tests,
+  historyRead,
   selectedDefectId,
   onSelectDefect,
 }: {
   tests: MotTestRecord[];
+  historyRead: boolean;
   selectedDefectId: string | null;
   onSelectDefect: (defectId: string) => void;
 }) {
   if (tests.length === 0) {
     return (
       <p className="text-text-secondary text-sm leading-relaxed">
-        No DVSA MOT test records are currently held for this registration.
+        {historyRead
+          ? "No DVSA MOT test records are currently held for this registration."
+          : MOT_NOT_CHECKED_SENTENCE}
       </p>
     );
   }
@@ -246,6 +262,77 @@ function MotHistoryAccordion({
   );
 }
 
+function MileagePill({ audit }: { audit: VehicleAuditResponse }) {
+  const status = resolveMileageStatus(audit);
+  const tone =
+    status === "flagged"
+      ? "border-status-danger/40 bg-bg-secondary text-status-danger"
+      : status === "no_drop"
+        ? "border-accent-primary/40 bg-accent-soft text-accent-primary"
+        : "border-border-primary bg-bg-tertiary text-text-secondary";
+  const Icon =
+    status === "flagged" ? ShieldAlertIcon : status === "no_drop" ? ShieldCheckIcon : GaugeIcon;
+
+  return (
+    <span
+      className={`inline-flex min-h-11 items-center gap-1.5 rounded-full border px-3.5 font-mono text-xs font-semibold ${tone}`}
+    >
+      <Icon className="h-4 w-4 shrink-0" />
+      <span>{MILEAGE_LABELS[status]}</span>
+    </span>
+  );
+}
+
+/** A warning for what a check found, and a neutral notice for a ULEZ status it could not find. */
+function CaseFileWarnings({ audit }: { audit: VehicleAuditResponse }) {
+  const { clockingDetected, clockingFlags, ulezReason } = audit.verification;
+  const ulezStatus = resolveUlezStatus(audit.verification);
+
+  if (clockingDetected || ulezStatus === "non_compliant") {
+    return (
+      <section
+        role="alert"
+        aria-label="Walk-away risk warning"
+        className="border-status-danger/60 bg-bg-secondary flex flex-col gap-2 rounded-lg border-2 p-4"
+      >
+        <div className="text-status-danger flex items-center gap-2 text-sm font-extrabold">
+          <ShieldAlertIcon className="h-5 w-5 shrink-0" />
+          <span>
+            {clockingDetected
+              ? "Walk-away warning: JEV verifier flagged an odometer drop"
+              : "Emissions warning: vehicle is not ULEZ compliant"}
+          </span>
+        </div>
+        {clockingFlags.length > 0 ? (
+          <ul className="text-text-primary list-disc space-y-1 pl-5 text-sm">
+            {clockingFlags.map((flag) => (
+              <li key={flag}>{flag}</li>
+            ))}
+          </ul>
+        ) : null}
+        {ulezStatus !== "compliant" ? (
+          <p className="text-text-secondary text-sm">{ulezReason}</p>
+        ) : null}
+      </section>
+    );
+  }
+
+  if (ulezStatus === "compliant") return null;
+
+  return (
+    <section
+      aria-label="ULEZ status"
+      className="border-border-primary bg-bg-secondary flex flex-col gap-2 rounded-lg border p-4"
+    >
+      <div className="text-text-primary flex items-center gap-2 text-sm font-bold">
+        <ShieldAlertIcon className="text-text-secondary h-5 w-5 shrink-0" />
+        <span>ULEZ status unknown: check it with the official TfL checker</span>
+      </div>
+      <p className="text-text-secondary text-sm">{ulezReason}</p>
+    </section>
+  );
+}
+
 interface VehicleCaseFileClientProps {
   registration: string;
 }
@@ -298,17 +385,9 @@ export function VehicleCaseFileClient({ registration }: VehicleCaseFileClientPro
   async function handleCopySummary() {
     if (!audit || typeof navigator === "undefined" || !navigator.clipboard) return;
     const { vehicle, verification, motHistory, provenance } = audit;
-    const ulezStatus = resolveUlezDisplayStatus(
-      vehicle.euroStatus,
-      verification.ulezCompliant,
-      verification.ulezReason,
-    );
+    const ulezStatus = resolveUlezStatus(verification);
     const ulezText =
-      ulezStatus === "compliant"
-        ? "Compliant"
-        : ulezStatus === "unverified"
-          ? "Unverified (check via TfL)"
-          : "Non-compliant";
+      ulezStatus === "unknown" ? "Unknown (check via TfL)" : ULEZ_SUMMARY_TEXT[ulezStatus];
     const isLiveProduction =
       provenance.vehicleSource === "live-production" && provenance.motSource === "live";
     const sourceLine = isLiveProduction
@@ -319,8 +398,8 @@ export function VehicleCaseFileClient({ registration }: VehicleCaseFileClientPro
       `Vehicle: ${[vehicle.yearOfManufacture, vehicle.make, vehicle.model !== "Unknown" ? vehicle.model : null].filter(Boolean).join(" ")}`,
       `Fuel / Euro: ${vehicle.fuelType} / ${vehicle.euroStatus}`,
       `ULEZ: ${ulezText} (${verification.ulezReason})`,
-      `Clocking detected: ${verification.clockingDetected ? "YES" : "No"}`,
-      `MOT tests on file: ${motHistory.length}`,
+      `Odometer check: ${MILEAGE_LABELS[resolveMileageStatus(audit)]}${verification.clockingDetected ? ` (${verification.clockingFlags.join("; ")})` : ""}`,
+      `MOT tests on file: ${wasMotHistoryRead(audit) ? motHistory.length : "Not checked"}`,
       sourceLine,
     ];
     await navigator.clipboard.writeText(summaryLines.join("\n"));
@@ -438,75 +517,11 @@ export function VehicleCaseFileClient({ registration }: VehicleCaseFileClientPro
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                <span
-                  className={`inline-flex min-h-11 items-center gap-1.5 rounded-full border px-3.5 font-mono text-xs font-semibold ${
-                    audit.verification.clockingDetected
-                      ? "border-status-danger/40 bg-bg-secondary text-status-danger"
-                      : "border-accent-primary/40 bg-accent-soft text-accent-primary"
-                  }`}
-                >
-                  {audit.verification.clockingDetected ? (
-                    <ShieldAlertIcon className="h-4 w-4 shrink-0" />
-                  ) : (
-                    <ShieldCheckIcon className="h-4 w-4 shrink-0" />
-                  )}
-                  <span>
-                    {audit.verification.clockingDetected
-                      ? "Clocking flagged"
-                      : audit.motHistory.filter((t) => t.odometerAvailable).length >= 2
-                        ? "Mileage verified"
-                        : "Insufficient history"}
-                  </span>
-                </span>
+                <MileagePill audit={audit} />
               </div>
             </div>
 
-            {/* Walk-Away or ULEZ Banner (distinguishing unverified Euro status from confirmed non-compliance) */}
-            {(() => {
-              const ulezStatus = resolveUlezDisplayStatus(
-                audit.vehicle.euroStatus,
-                audit.verification.ulezCompliant,
-                audit.verification.ulezReason,
-              );
-              const showBanner = audit.verification.clockingDetected || ulezStatus !== "compliant";
-              if (!showBanner) return null;
-              const isDanger =
-                audit.verification.clockingDetected || ulezStatus === "non_compliant";
-              const headline = audit.verification.clockingDetected
-                ? "Walk-away warning: JEV verifier flagged an odometer drop"
-                : ulezStatus === "unverified"
-                  ? "ULEZ status unverified: confirm compliance via official TfL checker"
-                  : "Emissions warning: vehicle is not ULEZ compliant";
-
-              return (
-                <section
-                  role="alert"
-                  aria-label="Walk-away risk warning"
-                  className={`bg-bg-secondary flex flex-col gap-2 rounded-lg border-2 p-4 ${
-                    isDanger ? "border-status-danger/60" : "border-status-warning/60"
-                  }`}
-                >
-                  <div
-                    className={`flex items-center gap-2 text-sm font-extrabold ${
-                      isDanger ? "text-status-danger" : "text-status-warning"
-                    }`}
-                  >
-                    <ShieldAlertIcon className="h-5 w-5 shrink-0" />
-                    <span>{headline}</span>
-                  </div>
-                  {audit.verification.clockingFlags.length > 0 ? (
-                    <ul className="text-text-primary list-disc space-y-1 pl-5 text-sm">
-                      {audit.verification.clockingFlags.map((flag) => (
-                        <li key={flag}>{flag}</li>
-                      ))}
-                    </ul>
-                  ) : null}
-                  {ulezStatus !== "compliant" ? (
-                    <p className="text-text-secondary text-sm">{audit.verification.ulezReason}</p>
-                  ) : null}
-                </section>
-              );
-            })()}
+            <CaseFileWarnings audit={audit} />
 
             {/* Full-Width 6-Archetype 3D Stage + Docked 3-Column Inspection Tray */}
             <CaseFileShowroomStage
@@ -531,9 +546,9 @@ export function VehicleCaseFileClient({ registration }: VehicleCaseFileClientPro
                     <span className="text-text-tertiary font-mono text-xs tabular-nums">
                       {audit.verification.clockingDetected
                         ? "Discrepancy detected"
-                        : audit.motHistory.filter((t) => t.odometerAvailable).length >= 2
+                        : resolveMileageStatus(audit) === "no_drop"
                           ? `Avg ${audit.verification.averageAnnualMiles.toLocaleString("en-GB")} mi/yr`
-                          : "Awaiting MOT history"}
+                          : MILEAGE_LABELS[resolveMileageStatus(audit)]}
                     </span>
                   </div>
 
@@ -550,12 +565,15 @@ export function VehicleCaseFileClient({ registration }: VehicleCaseFileClientPro
                       <span>DVSA MOT history ledger</span>
                     </h2>
                     <span className="text-text-tertiary font-mono text-xs tabular-nums">
-                      {audit.motHistory.length} {audit.motHistory.length === 1 ? "test" : "tests"}
+                      {wasMotHistoryRead(audit)
+                        ? `${audit.motHistory.length} ${audit.motHistory.length === 1 ? "test" : "tests"}`
+                        : "Not checked"}
                     </span>
                   </div>
 
                   <MotHistoryAccordion
                     tests={audit.motHistory}
+                    historyRead={wasMotHistoryRead(audit)}
                     selectedDefectId={selectedDefectId}
                     onSelectDefect={setSelectedDefectId}
                   />
@@ -700,7 +718,7 @@ export function VehicleCaseFileClient({ registration }: VehicleCaseFileClientPro
                     ) : (
                       <>
                         <CopyIcon className="h-4 w-4 shrink-0" />
-                        <span>Copy verified case summary</span>
+                        <span>Copy case summary</span>
                       </>
                     )}
                   </button>

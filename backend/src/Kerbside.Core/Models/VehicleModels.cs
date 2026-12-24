@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace Kerbside.Core.Models;
 
 public sealed record DvlaVehicleRecord(
@@ -41,12 +43,26 @@ public sealed record DvsaMotProfile(
     string Model,
     IReadOnlyList<MotTestRecord> Tests);
 
+/// <summary>Unknown means there was not enough recorded data to check, which is not a failure.</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<UlezStatus>))]
+public enum UlezStatus
+{
+    // First, so a report saved without a status is never read as a pass.
+    Unknown,
+    Compliant,
+    NotCompliant
+}
+
 public sealed record MileageAndUlezReport(
-    bool UlezCompliant,
+    UlezStatus UlezStatus,
     string UlezReason,
     bool ClockingDetected,
     IReadOnlyList<string> ClockingFlags,
-    int AverageAnnualMiles);
+    int AverageAnnualMiles)
+{
+    /// <summary>True only when the check ran and the vehicle meets the standard.</summary>
+    public bool UlezCompliant => UlezStatus == UlezStatus.Compliant;
+}
 
 public sealed record QuoteLineItem(
     string Description,
@@ -82,11 +98,25 @@ public enum CraTier
     BeyondSixMonths
 }
 
+/// <summary>
+/// Whether Consumer Credit Act 1974 s.75 can reach a credit card provider. Under s.75(3)(b) it does not
+/// apply to an item with a cash price "not exceeding £100 or more than £30,000".
+/// </summary>
+[JsonConverter(typeof(JsonStringEnumConverter<CreditCardLiability>))]
+public enum CreditCardLiability
+{
+    NotCreditCard,
+    DependsOnPrice,
+    Applies,
+    OutsideLimits
+}
+
+/// <param name="CreditCardLiability">Null for a private sale, where Kerbside does not assess it.</param>
 public sealed record CraEligibilityReport(
     CraTier Tier,
     int DaysSincePurchase,
     int DaysRemainingInCurrentWindow,
-    bool FinanceCompanyJointLiability,
+    CreditCardLiability? CreditCardLiability,
     string StatutoryCitation,
     string Summary);
 

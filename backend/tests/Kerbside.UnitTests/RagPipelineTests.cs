@@ -50,6 +50,21 @@ public sealed class RagPipelineTests
         Assert.True(store.ChunkCount >= 16);
     }
 
+    [Fact]
+    public async Task TheTyrePassageFollowsManualSection523AndLinksToIt()
+    {
+        var hits = await CreateSeedStore().SearchAsync(new RagSearchRequest("tyre tread depth cord exposure", TopK: 2));
+
+        var tyre = Assert.Single(hits, h => h.Chunk.SectionRef == "MOT 5.2.3");
+        Assert.Equal(
+            "https://www.gov.uk/guidance/mot-inspection-manual-for-private-passenger-and-light-commercial-vehicles/5-axles-wheels-tyres-and-suspension",
+            tyre.Citation.CanonicalUrl);
+        Assert.Contains("is a Dangerous defect (5.2.3(e))", tyre.Chunk.Content, StringComparison.Ordinal);
+        Assert.Contains("cords exposed or damaged, is a Dangerous defect (5.2.3(d)(ii))", tyre.Chunk.Content, StringComparison.Ordinal);
+        Assert.Contains("is a Major defect (5.2.3(d)(i))", tyre.Chunk.Content, StringComparison.Ordinal);
+        Assert.Contains("more than 25 mm or 10% of the section width, whichever is greater", tyre.Chunk.Content, StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData("Section 99 voluntary termination 50%", "CCA 1974 s.99", "OGL-3.0")]
     [InlineData("return faulty car within 30 days full refund", "CRA 2015 s.22", "OGL-3.0")]

@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Text.Json;
 using Kerbside.Core.Models;
 using Kerbside.Core.Verifiers;
 using Kerbside.Infrastructure.Providers;
@@ -69,7 +71,7 @@ public sealed class JevVerifiersTests
         Assert.Equal(CraTier.ShortTermRightToReject, report.Tier);
         Assert.Equal(18, report.DaysSincePurchase);
         Assert.Equal(12, report.DaysRemainingInCurrentWindow);
-        Assert.True(report.FinanceCompanyJointLiability);
+        Assert.Equal(CreditCardLiability.NotCreditCard, report.CreditCardLiability);
         Assert.Contains("pauses", report.Summary, StringComparison.OrdinalIgnoreCase);
     }
 
@@ -157,7 +159,106 @@ public sealed class JevVerifiersTests
 
         Assert.Equal(CraTier.PrivateSaleExcluded, report.Tier);
         Assert.Contains("do not apply to a private sale (s.2 and s.3)", report.Summary, StringComparison.Ordinal);
-        Assert.False(report.FinanceCompanyJointLiability);
+        Assert.Null(report.CreditCardLiability);
+    }
+
+    [Theory]
+    [InlineData("100.00", CreditCardLiability.OutsideLimits)]
+    [InlineData("100.01", CreditCardLiability.Applies)]
+    [InlineData("30000.00", CreditCardLiability.Applies)]
+    [InlineData("30000.01", CreditCardLiability.OutsideLimits)]
+    [InlineData(null, CreditCardLiability.DependsOnPrice)]
+    public void CraEligibilityAppliesTheSection75CashPriceLimits(string? cashPrice, CreditCardLiability expected)
+    {
+        decimal? price = cashPrice is null ? null : decimal.Parse(cashPrice, CultureInfo.InvariantCulture);
+
+        // Every dealer tier carries the same state: inside 30 days, inside six months and beyond.
+        foreach (var today in new[] { new DateOnly(2026, 1, 20), new DateOnly(2026, 3, 1), new DateOnly(2026, 12, 1) })
+        {
+            var report = JevVerifiers.VerifyCraEligibility(
+                new DateOnly(2026, 1, 1), today, SellerType.Dealer, PaymentMethod.CreditCard, today, price);
+
+            Assert.Equal(expected, report.CreditCardLiability);
+        }
+    }
+
+    [Theory]
+    [InlineData(PaymentMethod.Cash)]
+    [InlineData(PaymentMethod.HpFinance)]
+    [InlineData(PaymentMethod.PcpFinance)]
+    public void CraEligibilityClaimsNoCreditCardLiabilityForOtherPayments(PaymentMethod payment)
+    {
+        var report = JevVerifiers.VerifyCraEligibility(
+            new DateOnly(2026, 12, 1), new DateOnly(2026, 12, 10), SellerType.Dealer, payment,
+            new DateOnly(2026, 12, 10), 5000m);
+
+        Assert.Equal(CreditCardLiability.NotCreditCard, report.CreditCardLiability);
+    }
+
+    [Fact]
+    public void CraEligibilityNeverRaisesCreditCardLiabilityForAPrivateSale()
+    {
+        var report = JevVerifiers.VerifyCraEligibility(
+            new DateOnly(2026, 12, 1), new DateOnly(2026, 12, 10), SellerType.Private, PaymentMethod.CreditCard,
+            new DateOnly(2026, 12, 10), 5000m);
+
+        Assert.Null(report.CreditCardLiability);
+    }
+
+    [Theory]
+    [InlineData("0")]
+    [InlineData("-1")]
+    public void CraEligibilityRejectsACashPriceThatIsNotPositive(string cashPrice) =>
+        Assert.Throws<ArgumentOutOfRangeException>(() => JevVerifiers.VerifyCraEligibility(
+            new DateOnly(2026, 12, 1), new DateOnly(2026, 12, 10), SellerType.Dealer, PaymentMethod.CreditCard,
+            new DateOnly(2026, 12, 10), decimal.Parse(cashPrice, CultureInfo.InvariantCulture)));
+
+    [Theory]
+    [InlineData("PETROL", "EURO 6", UlezStatus.Compliant)]
+    [InlineData("PETROL", "EURO 3", UlezStatus.NotCompliant)]
+    [InlineData("DIESEL", "EURO 5", UlezStatus.NotCompliant)]
+    [InlineData("ELECTRICITY", "Unknown", UlezStatus.Compliant)]
+    [InlineData("PETROL", "Unknown", UlezStatus.Unknown)]
+    [InlineData("DIESEL", "", UlezStatus.Unknown)]
+    [InlineData("UNKNOWN", "EURO 5", UlezStatus.Unknown)]
+    [InlineData("", "EURO 4", UlezStatus.Unknown)]
+    [InlineData("HYBRID ELECTRIC", "EURO 5", UlezStatus.Unknown)]
+    [InlineData("OTHER", "EURO 6", UlezStatus.Compliant)]
+    [InlineData("HYBRID ELECTRIC", "EURO 6", UlezStatus.Compliant)]
+    [InlineData("UNKNOWN", "EURO 3", UlezStatus.NotCompliant)]
+    [InlineData("PETROL/ELECTRIC", "EURO 5", UlezStatus.Compliant)]
+    [InlineData("ELECTRIC DIESEL", "EURO 5", UlezStatus.NotCompliant)]
+    public void UlezHasThreeStates(string fuel, string euro, UlezStatus expected)
+    {
+        var report = JevVerifiers.VerifyMileageAndUlez([], fuel, euro);
+
+        Assert.Equal(expected, report.UlezStatus);
+        Assert.Equal(expected == UlezStatus.Compliant, report.UlezCompliant);
+    }
+
+    [Theory]
+    [InlineData("GAS", "DVLA records the fuel as GAS, so")]
+    [InlineData("HYBRID ELECTRIC", "DVLA records the fuel as HYBRID ELECTRIC, so")]
+    [InlineData("UNKNOWN", "The fuel type is not recorded by DVLA, so")]
+    [InlineData("", "The fuel type is not recorded by DVLA, so")]
+    public void AnUnknownUlezStatusSaysWhatDvlaRecordsForTheFuel(string fuel, string start) =>
+        Assert.StartsWith(start, JevVerifiers.VerifyMileageAndUlez([], fuel, "EURO 5").UlezReason, StringComparison.Ordinal);
+
+    [Fact]
+    public void AReportSavedWithoutAUlezStatusIsNeverReadAsAPass()
+    {
+        const string saved = """{"UlezCompliant":false,"UlezReason":"r","ClockingDetected":false,"ClockingFlags":[],"AverageAnnualMiles":0}""";
+
+        Assert.False(JsonSerializer.Deserialize<MileageAndUlezReport>(saved)!.UlezCompliant);
+    }
+
+    [Fact]
+    public void UlezStatusIsSerialisedAsItsName()
+    {
+        var json = JsonSerializer.Serialize(JevVerifiers.VerifyMileageAndUlez([], "PETROL", "Unknown"));
+
+        Assert.Contains("\"UlezStatus\":\"Unknown\"", json, StringComparison.Ordinal);
+        Assert.Contains("\"UlezCompliant\":false", json, StringComparison.Ordinal);
     }
 
     [Fact]
