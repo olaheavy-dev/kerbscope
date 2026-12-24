@@ -6,6 +6,9 @@ public static class JevVerifiers
 {
     public const decimal UkVatRate = 0.20m;
 
+    public const string PrivateSaleExplanation =
+        "The Consumer Rights Act 2015 covers purchases from a trader, so its remedies do not apply to a private sale (s.2 and s.3). Someone who sells vehicles as a business is a trader, even if they call the sale private. Citizens Advice can explain what other options you have.";
+
     private static readonly TimeZoneInfo UkTimeZone = ResolveUkTimeZone();
 
     private static TimeZoneInfo ResolveUkTimeZone()
@@ -173,8 +176,8 @@ public static class JevVerifiers
                 daysSincePurchase,
                 0,
                 false,
-                "Consumer Rights Act 2015 s.2 (Trader scope)",
-                "Private sales are excluded from Consumer Rights Act 2015 dealer remedies unless the vehicle was actively misrepresented.");
+                "Consumer Rights Act 2015 s.2 & s.3 (Trader scope)",
+                PrivateSaleExplanation);
         }
 
         var thirtyDayBoundary = purchaseDate.AddDays(30);

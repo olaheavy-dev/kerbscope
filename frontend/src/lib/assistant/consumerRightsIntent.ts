@@ -37,11 +37,37 @@ const CRA_INTENT_KEYWORDS = [
   "warranties",
 ];
 
+// Mirrors the private sale question in KerbsideAgentRouter.Route and SellerCheck, so a chosen seller
+// type is not lost.
+const PRIVATE_SALE =
+  /\bprivately\b|(?<!\bin\s+)\bprivate\b(?!\s+(plates?|number|reg|registration|hire|parking|car\s+park|road|drive|driveway|land|message|garage|mechanic|invoice|owners?)\b)|\bin\s+private\s+(sales?|sellers?)\b|\b(from|by|to)\s+((a|an|the|my|its|their)\s+)?private\s+owners?\b|\bprivate\s+owners?\s+(who\s+)?(sold|sells|selling)\b/;
+const HISTORY_OR_QUOTE_CHECK =
+  /\b(mot|mileage|odometer|history|ulez|quotes?|quoted|invoices?|estimates?|vat|repair bill|overcharge|overcharged|overcharging|upsell|upselling|upsold)\b/;
+const REMEDY =
+  /\b(money back|liable|my rights|return it|return the car|claim|sue|court|compensation)\b/;
+
 /**
  * True when a typed question should carry the purchase dates and seller type to the agents.
  * Matches parts of words, so "refund" also covers "refunds".
  */
 export function isConsumerRightsOrAdvocacyPrompt(message: string): boolean {
   const lower = message.toLowerCase();
-  return CRA_INTENT_KEYWORDS.some((keyword) => lower.includes(keyword));
+  return (
+    CRA_INTENT_KEYWORDS.some((keyword) => lower.includes(keyword)) ||
+    (PRIVATE_SALE.test(lower.replaceAll("-", " ")) &&
+      (!HISTORY_OR_QUOTE_CHECK.test(lower) || REMEDY.test(lower)))
+  );
+}
+
+const OTHER_TOPIC =
+  /\b(mot|mileage|miles|odometer|history|ulez|tax|obd|[pbcu]\d{4}|quotes?|invoices?|vat|estimates?|overcharg\w*)\b/;
+
+/**
+ * Decides whether to send the rights details for a typed question. Once someone has started filling
+ * them in, their choice goes with every question except a plain history, fault code or quote check.
+ */
+export function shouldSendRightsDetails(message: string, detailsStarted: boolean): boolean {
+  if (isConsumerRightsOrAdvocacyPrompt(message)) return true;
+  const lower = message.toLowerCase();
+  return detailsStarted && (REMEDY.test(lower) || !OTHER_TOPIC.test(lower));
 }
