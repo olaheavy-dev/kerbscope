@@ -149,6 +149,33 @@ public sealed class AgentOrchestratorTests
     }
 
     [Theory]
+    [InlineData("Write two letters to the dealer", KerbsideAgentCatalog.AdvocateLetterDrafterId)]
+    [InlineData("Draft a letter", KerbsideAgentCatalog.AdvocateLetterDrafterId)]
+    [InlineData("I need a complaint letter", KerbsideAgentCatalog.AdvocateLetterDrafterId)]
+    [InlineData("Can you do me a letter for the dealer about my number plate?", KerbsideAgentCatalog.AdvocateLetterDrafterId)]
+    [InlineData("Draft a reply to the DVSA letter", KerbsideAgentCatalog.AdvocateLetterDrafterId)]
+    [InlineData("I need a complaint letter, the DVSA letter backs me up", KerbsideAgentCatalog.AdvocateLetterDrafterId)]
+    [InlineData("Send a letter to the garage", KerbsideAgentCatalog.AdvocateLetterDrafterId)]
+    [InlineData("What do the letters on my number plate mean?", KerbsideAgentCatalog.MotHistoryAnalystId)]
+    [InlineData("What do the letters mean on my number plate?", KerbsideAgentCatalog.MotHistoryAnalystId)]
+    [InlineData("What do the number plate letters stand for?", KerbsideAgentCatalog.MotHistoryAnalystId)]
+    [InlineData("What do the first two letters of a registration mean?", KerbsideAgentCatalog.MotHistoryAnalystId)]
+    [InlineData("Explain the letters and numbers on my reg", KerbsideAgentCatalog.MotHistoryAnalystId)]
+    [InlineData("What do the letters in my private plate mean?", KerbsideAgentCatalog.MotHistoryAnalystId)]
+    [InlineData("What do the letters on a number-plate tell me?", KerbsideAgentCatalog.MotHistoryAnalystId)]
+    [InlineData("What are DVSA letters?", KerbsideAgentCatalog.MotHistoryAnalystId)]
+    [InlineData("What does this DVSA letter mean?", KerbsideAgentCatalog.MotHistoryAnalystId)]
+    [InlineData("I got a letter from the DVSA, what is it?", KerbsideAgentCatalog.MotHistoryAnalystId)]
+    [InlineData("Why would the DVLA send letters?", KerbsideAgentCatalog.MotHistoryAnalystId)]
+    [InlineData("The DVSA sent me a letter about a recall", KerbsideAgentCatalog.MotHistoryAnalystId)]
+    public void Router_DraftsForALetterRequestButNotAQuestionAboutPlateOrDvsaLetters(string message, string expectedAgentId)
+    {
+        var router = new KerbsideAgentRouter(new MultiAgentOptions());
+
+        Assert.Equal(expectedAgentId, router.Route(new AgentRunRequest(message)).SelectedAgent.Id);
+    }
+
+    [Theory]
     [InlineData("Would an MOT tester reject this tyre?", "LD21 VWG", false, KerbsideAgentCatalog.MotHistoryAnalystId)]
     [InlineData("Faulty car, code P0420, what does it mean?", "LD21 VWG", false, KerbsideAgentCatalog.MotHistoryAnalystId)]
     [InlineData("My faulty vehicle shows p0300", null, false, KerbsideAgentCatalog.MotHistoryAnalystId)]

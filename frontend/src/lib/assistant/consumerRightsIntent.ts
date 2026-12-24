@@ -39,6 +39,11 @@ const CRA_INTENT_KEYWORDS = [
   "warranties",
 ];
 
+// Mirrors KerbsideAgentRouter.LetterTopicRegex: letters on a plate or from the DVSA are not a letter
+// to write.
+export const LETTER_TOPIC =
+  /\b(?:(?:number[ -]?plate|plate|registration|reg|dvsa|dvla)(?:['’]s)? letters?\b|letters?(?: and numbers)?(?: mean| stand for)? (?:on|in|of|from|at the (?:start|end|beginning) of) (?:(?:my|the|a|an|this|your|their) )?(?:(?:uk|private|personalised) )?(?:number[ -]?plate|plate|registration|reg|dvsa|dvla)\b|(?:dvsa|dvla) (?:(?:has|have) )?(?:sent|sends?) (?:me )?(?:(?:a|an|the|this) )?letters?\b)/g;
+
 // Mirrors KerbsideAgentRouter.RejectionKeywords: rights words only when nothing else is asked about.
 const REJECTION_KEYWORDS = ["reject", "rejecting", "faulty car", "faulty vehicle"];
 const FAULT_CODE = /\b[pbcu]\d{4}\b/;
@@ -60,8 +65,9 @@ export function isConsumerRightsOrAdvocacyPrompt(message: string): boolean {
   const lower = message.toLowerCase();
   const asksForRemedy = REMEDY.test(lower);
   const otherTopic = HISTORY_OR_QUOTE_CHECK.test(lower);
+  const asked = lower.replace(LETTER_TOPIC, " ");
   return (
-    CRA_INTENT_KEYWORDS.some((keyword) => lower.includes(keyword)) ||
+    CRA_INTENT_KEYWORDS.some((keyword) => asked.includes(keyword)) ||
     (PRIVATE_SALE.test(lower.replaceAll("-", " ")) && (!otherTopic || asksForRemedy)) ||
     (REJECTION_KEYWORDS.some((keyword) => lower.includes(keyword)) &&
       ((!otherTopic && !FAULT_CODE.test(lower)) || asksForRemedy))

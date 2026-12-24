@@ -1,7 +1,11 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { isConsumerRightsOrAdvocacyPrompt, shouldSendRightsDetails } from "./consumerRightsIntent";
+import {
+  isConsumerRightsOrAdvocacyPrompt,
+  LETTER_TOPIC,
+  shouldSendRightsDetails,
+} from "./consumerRightsIntent";
 
 const routerSource = readFileSync(
   path.resolve(
@@ -27,6 +31,43 @@ describe("isConsumerRightsOrAdvocacyPrompt", () => {
       expect(keywords.filter((keyword) => !isConsumerRightsOrAdvocacyPrompt(keyword))).toEqual([]);
     },
   );
+
+  it("ignores the same plate and DVSA letter phrases as the router", () => {
+    const pattern =
+      /GeneratedRegex\(\s*@"([^"]+)"[^\]]*\]\s*private static partial Regex LetterTopicRegex/.exec(
+        routerSource,
+      )?.[1];
+    expect(LETTER_TOPIC.source).toBe(pattern);
+  });
+
+  it.each([
+    "What do the letters on my number plate mean?",
+    "What do the letters mean on my number plate?",
+    "What do the number plate letters stand for?",
+    "What do the first two letters of a registration mean?",
+    "Explain the letters and numbers on my reg",
+    "What do the letters in my private plate mean?",
+    "What do the letters on a number-plate tell me?",
+    "What are DVSA letters?",
+    "What does this DVSA letter mean?",
+    "I got a letter from the DVSA, what is it?",
+    "Why would the DVLA send letters?",
+    "The DVSA sent me a letter about a recall",
+  ])("does not treat %s as a letter request", (message) => {
+    expect(isConsumerRightsOrAdvocacyPrompt(message)).toBe(false);
+  });
+
+  it.each([
+    "Write two letters to the dealer",
+    "Draft a letter",
+    "I need a complaint letter",
+    "Can you do me a letter for the dealer about my number plate?",
+    "Draft a reply to the DVSA letter",
+    "I need a complaint letter, the DVSA letter backs me up",
+    "Send a letter to the garage",
+  ])("sends the dates for the letter request %s", (message) => {
+    expect(isConsumerRightsOrAdvocacyPrompt(message)).toBe(true);
+  });
 
   it("gates the router's rejection words the way the router does", () => {
     const rejection = routerKeywords("RejectionKeywords");

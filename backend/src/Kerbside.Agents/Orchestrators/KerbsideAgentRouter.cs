@@ -130,6 +130,13 @@ public sealed partial class KerbsideAgentRouter(MultiAgentOptions options)
     private static readonly string[] RemedyKeywords =
         ["money back", "liable", "my rights", "return it", "return the car", "claim", "sue", "court", "compensation"];
 
+    // Letters on a number plate, or a letter from the DVSA or DVLA, are something to explain, not a
+    // letter to write. Only these phrases are set aside, so "draft" and "complaint letter" still count.
+    // Mirrored in frontend/src/lib/assistant/consumerRightsIntent.ts, and a frontend test compares them.
+    [GeneratedRegex(
+        @"\b(?:(?:number[ -]?plate|plate|registration|reg|dvsa|dvla)(?:['’]s)? letters?\b|letters?(?: and numbers)?(?: mean| stand for)? (?:on|in|of|from|at the (?:start|end|beginning) of) (?:(?:my|the|a|an|this|your|their) )?(?:(?:uk|private|personalised) )?(?:number[ -]?plate|plate|registration|reg|dvsa|dvla)\b|(?:dvsa|dvla) (?:(?:has|have) )?(?:sent|sends?) (?:me )?(?:(?:a|an|the|this) )?letters?\b)")]
+    private static partial Regex LetterTopicRegex();
+
     [GeneratedRegex(@"\b[PBCU][0-9]{4}\b", RegexOptions.IgnoreCase)]
     private static partial Regex ObdCodeRegex();
 
@@ -138,7 +145,7 @@ public sealed partial class KerbsideAgentRouter(MultiAgentOptions options)
         ArgumentNullException.ThrowIfNull(request);
         var text = (request.Message ?? string.Empty).Trim().ToLowerInvariant();
 
-        if (ContainsAny(text, AdvocacyKeywords))
+        if (ContainsAny(LetterTopicRegex().Replace(text, " "), AdvocacyKeywords))
         {
             return BuildDecision(
                 KerbsideAgentCatalog.AdvocateLetterDrafter,
