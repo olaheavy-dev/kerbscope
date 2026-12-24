@@ -312,6 +312,23 @@ test("a device that cannot draw 3D keeps the picture and says why", async ({ pag
   await expect(page.getByRole("button", { name: /Inspect MOT defect 1/ })).toBeVisible();
 });
 
+test("a 3D car that does not download shows the picture, and can be tried again", async ({
+  page,
+}) => {
+  test.slow();
+  await page.route("**/api/v1/vehicles/audit", (route) => route.fulfill({ json: MOCK_CLEAN_CASE }));
+  await page.route("**/*.glb", (route) => route.abort());
+  await page.goto("/cases/YP17KRB");
+  await page.getByRole("button", { name: "View in 3D" }).click();
+  await expect3d(page.getByTestId("stage-visual-hero-cutout")).toBeVisible();
+  await expect3d(page.getByText("so this is the picture")).toBeVisible();
+
+  await page.unroute("**/*.glb");
+  await page.getByRole("button", { name: "Try 3D again" }).click();
+  await expect3d(page.getByRole("button", { name: /^MOT item 1:/ })).toBeVisible();
+  await expect3d(page.getByText("Loading the 3D car")).toHaveCount(0);
+});
+
 test("tapping a 3D pin shows that item, and an offside item is on the offside", async ({
   page,
 }) => {

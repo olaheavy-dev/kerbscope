@@ -393,7 +393,7 @@ export default function Car3dCanvas({
         </Environment>
         <Suspense fallback={null}>
           {archetype === "Hatchback" ? (
-            <ModelCar paint={paint} selected={selected} onReady={onReady} />
+            <ModelCar paint={paint} selected={selected} onReady={onReady} onFailure={onLost} />
           ) : (
             <Car archetype={archetype} paint={paint} />
           )}
