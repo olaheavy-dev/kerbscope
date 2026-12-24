@@ -4,7 +4,7 @@
 CHECKS += check-dotnet
 FAST_CHECKS += check-fast-dotnet
 
-.PHONY: check-dotnet check-fast-dotnet build-backend test-backend dev-aspire
+.PHONY: check-dotnet check-fast-dotnet build-backend test-backend evals dev-aspire
 
 dev-aspire: ## Run the .NET 11 Aspire AppHost (Postgres + pgvector + Kerbside.Api + Dashboard)
 	dotnet run --project backend/src/Kerbside.AppHost/Kerbside.AppHost.csproj
@@ -26,6 +26,14 @@ test-backend: ## Run .NET 11 backend tests
 	else \
 		echo "test-backend: skipped (.NET 11 SDK not found)"; \
 	fi
+
+EVAL_RESULTS := $(CURDIR)/.artifacts/evals
+
+evals: ## Score routing and search (free, no AI calls) and write .artifacts/evals/report.html
+	dotnet tool restore
+	dotnet build backend/tests/Kerbside.Evals --configuration Release
+	@status=0; KERBSIDE_EVAL_RESULTS="$(EVAL_RESULTS)" dotnet test backend/tests/Kerbside.Evals --configuration Release --no-build --logger "console;verbosity=detailed" || status=$$?; \
+		DOTNET_AIEVAL_TELEMETRY_OPTOUT=1 dotnet tool run aieval report --path "$(EVAL_RESULTS)" --output "$(EVAL_RESULTS)/report.html" && exit $$status
 
 check-dotnet: build-backend test-backend ## Run full .NET 11 backend checks
 
