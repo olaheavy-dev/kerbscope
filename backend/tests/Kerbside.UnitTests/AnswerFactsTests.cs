@@ -71,7 +71,7 @@ public sealed class AnswerFactsTests
 
         Assert.Equal("vehicle.identity", fact.Id);
         Assert.Equal(
-            $"DVLA (mock): 2017 FORD FIESTA, PETROL, EURO 6, tax status {tax}, MOT status {mot} (expires 2027-03-13).",
+            $"DVLA (mock): 2017 FORD FIESTA, colour BLUE, PETROL, EURO 6, tax status {tax}, MOT status {mot} (expires 2027-03-13).",
             fact.Text);
         Assert.Equal(alwaysShow, fact.AlwaysShow);
     }
@@ -82,8 +82,20 @@ public sealed class AnswerFactsTests
         var vehicle = Vehicle("Taxed", "Valid") with { YearOfManufacture = null, EuroStatus = "", MotExpiryDate = null };
 
         Assert.Equal(
-            "DVLA (live-production): FORD FIESTA, PETROL, tax status Taxed, MOT status Valid.",
+            "DVLA (live-production): FORD FIESTA, colour BLUE, PETROL, tax status Taxed, MOT status Valid.",
             AnswerFacts.FromVehicle(vehicle, "live-production").Text);
+    }
+
+    [Theory]
+    [InlineData("UNKNOWN")]
+    [InlineData("Unknown")]
+    [InlineData("")]
+    [InlineData(null)]
+    public void VehicleIdentity_LeavesOutAColourDvlaDoesNotHave(string? colour)
+    {
+        var fact = AnswerFacts.FromVehicle(Vehicle("Taxed", "Valid") with { Colour = colour! }, "mock");
+
+        Assert.StartsWith("DVLA (mock): 2017 FORD FIESTA, PETROL, EURO 6,", fact.Text, StringComparison.Ordinal);
     }
 
     [Theory]

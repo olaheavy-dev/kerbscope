@@ -1,5 +1,7 @@
 # Kerbside Handover Document
 
+> **Snapshot from 22 December 2026.** The current handover is [`docs/planning/status.md`](planning/status.md). Read this file only for background.
+
 **Repository:** https://github.com/olaheavy-dev/kerbside (Public, `olaheavy-dev` organisation)
 **Last Updated:** 2026-12-22
 **Branch Baseline:** `main` at `4d4bee0`
@@ -33,8 +35,8 @@
   * **Page 1 v5.1 Complete (Issue #9 closed via PRs #35, #36, #37, #38):** Matte Obsidian Dark (`#111215`) default + Cool Chalk Light (`#F6F7F9`) toggle, self-hosted `Onest` + `JetBrains Mono` fonts (`font-src 'self'` CSP clean), Idle Home workspace with collapsible rail and accessible mobile drawer, responsive 40% / 60% Active Split (side by side from `768 px` upward, 3D Showroom first on mobile `< 768 px`), crisp 1.75 px stroke icon library (`Icons.tsx`), studio-lit 3D car cutout with interactive zone-mapped MOT defect pins, 4 official spec tiles (`Powertrain`, `CO2 · Euro`, `Engine`, `Road Tax`), docked MOT & Odometer JEV sparkline inspection panels, Open Government Licence v3.0 attribution, canonical 20% VAT quote verifier, and grounded UK knowledge follow-ups.
   * Server-side `/api/[...path]` proxy keeps GOV.UK credentials strictly off the browser.
   * **Automated Verification:** 65/65 Vitest unit tests + 17/17 Playwright e2e & axe WCAG 2.2 AA tests (Dark, Light, `768×600` tablet, `390 px` mobile) + Linux Playwright visual baselines.
-* **Agentic / LLM Layer (Intentionally Deferred for Course):**
-  * Zero LLM calls currently run (cost \$0, zero hallucination risk). `Kerbside.MCP` and `Kerbside.Agents` projects are scaffolded and ready to wire alongside Rahul Sahay's course.
+* **Agentic / LLM Layer (updated 24 December 2026):**
+  * When an API key is set, Claude Haiku chooses which checked facts an answer shows. Code writes every sentence (`docs/decisions/0005-checked-facts-answers.md`). Without a key, no model is called and the same checked sentences are shown.
 
 ---
 
@@ -81,4 +83,4 @@
 3. **Page 3 (Issue #27):** Implement Mechanic Quote & PCP Document X-Ray + HITL Gate (`docs/design-review/page-3-quote-pcp/`).
 4. **Page 4 (Issue #29):** Implement UK Consumer Rights Act 2015 Dispute Shield (`docs/design-review/page-4-cra-dispute/`).
 5. **Page 5 (Issue #31):** Implement Recovery, Empty & Zero-CLS Loading States (`docs/design-review/page-5-states/`).
-6. **Course Agentic Layer (`Kerbside.Agents`, Issues #6, #7, #8):** Wire Microsoft Agent Framework / LLM orchestration, durable Postgres case memory, and prompt-injection guardrails alongside Rahul Sahay's course.
+6. **Course Agentic Layer (`Kerbside.Agents`):** The router, specialist agents and fact answers are built. See `docs/planning/status.md` for what is next.

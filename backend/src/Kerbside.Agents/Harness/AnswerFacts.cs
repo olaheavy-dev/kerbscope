@@ -81,7 +81,11 @@ public static class AnswerFacts
     public static AnswerFact FromVehicle(DvlaVehicleRecord vehicle, string source)
     {
         var name = JoinRecorded(" ", vehicle.YearOfManufacture?.ToString(CultureInfo.InvariantCulture), vehicle.Make, vehicle.Model);
-        var details = JoinRecorded(", ", name, vehicle.FuelType, vehicle.EuroStatus);
+        // The DVLA client writes "UNKNOWN" when DVLA sends no colour.
+        var colour = string.IsNullOrWhiteSpace(vehicle.Colour) || string.Equals(vehicle.Colour, "Unknown", StringComparison.OrdinalIgnoreCase)
+            ? null
+            : $"colour {vehicle.Colour}";
+        var details = JoinRecorded(", ", name, colour, vehicle.FuelType, vehicle.EuroStatus);
         var expiry = vehicle.MotExpiryDate is { } date ? Invariant($" (expires {date:yyyy-MM-dd})") : string.Empty;
         var taxedAndValid =
             string.Equals(vehicle.TaxStatus, "Taxed", StringComparison.OrdinalIgnoreCase) &&
