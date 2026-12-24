@@ -920,6 +920,27 @@ public sealed class LlmAnswerVerifierTests
         Assert.True(accurateIdleMalfunction.Passed);
         Assert.Equal("verified-against-evidence", accurateIdleMalfunction.ReasonCode);
 
+        var p0420 = ObdCodeCatalog.Lookup("P0420");
+        Assert.NotNull(p0420);
+
+        const string p0420Evidence = "P0420 (Emissions (Catalyst)): Catalyst System Efficiency Below Threshold (Bank 1). Source: SAE J2012 / ISO 15031-6 generic OBD-II DTC.";
+
+        var meetsThresholdClaim = LlmAnswerVerifier.Verify(
+            "P0420 indicates catalyst efficiency meets the required threshold on bank 1.",
+            p0420Evidence,
+            obdEntry: p0420);
+
+        Assert.False(meetsThresholdClaim.Passed);
+        Assert.Equal("contradictory-obd-conclusion", meetsThresholdClaim.ReasonCode);
+
+        var accurateBelowThreshold = LlmAnswerVerifier.Verify(
+            "P0420 indicates catalyst system efficiency is below threshold on bank 1.",
+            p0420Evidence,
+            obdEntry: p0420);
+
+        Assert.True(accurateBelowThreshold.Passed);
+        Assert.Equal("verified-against-evidence", accurateBelowThreshold.ReasonCode);
+
         var unsupportedSafetyAdvice = LlmAnswerVerifier.Verify(
             "P0300 indicates random / multiple cylinder misfire in the engine. It is safe to continue driving indefinitely.",
             evidence,
