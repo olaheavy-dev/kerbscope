@@ -832,5 +832,26 @@ public sealed class LlmAnswerVerifierTests
 
         Assert.False(wrongDiagnosis.Passed);
         Assert.Equal("contradictory-obd-conclusion", wrongDiagnosis.ReasonCode);
+
+        var p0171 = ObdCodeCatalog.Lookup("P0171");
+        Assert.NotNull(p0171);
+
+        const string p0171Evidence = "P0171 (Fuel & Air Metering): System Too Lean (Bank 1). Source: SAE J2012 / ISO 15031-6 generic OBD-II DTC.";
+
+        var oppositeDirection = LlmAnswerVerifier.Verify(
+            "P0171 means the mixture is too rich on bank 1.",
+            p0171Evidence,
+            obdEntry: p0171);
+
+        Assert.False(oppositeDirection.Passed);
+        Assert.Equal("contradictory-obd-conclusion", oppositeDirection.ReasonCode);
+
+        var accurateLean = LlmAnswerVerifier.Verify(
+            "P0171 indicates the fuel system is running too lean on bank 1.",
+            p0171Evidence,
+            obdEntry: p0171);
+
+        Assert.True(accurateLean.Passed);
+        Assert.Equal("verified-against-evidence", accurateLean.ReasonCode);
     }
 }
