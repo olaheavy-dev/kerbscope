@@ -185,7 +185,8 @@ public static partial class LlmAnswerVerifier
         CraEligibilityReport? craReport = null,
         MileageAndUlezReport? mileageReport = null,
         DvsaMotProfile? motProfile = null,
-        CraCheckInput? craInput = null)
+        CraCheckInput? craInput = null,
+        string? mileageVerificationStatus = null)
     {
         if (string.IsNullOrWhiteSpace(candidateText))
         {
@@ -311,7 +312,7 @@ public static partial class LlmAnswerVerifier
 
         if (mileageReport is not null)
         {
-            if (!MatchesVehicleConclusion(candidateText, mileageReport))
+            if (!MatchesVehicleConclusion(candidateText, mileageReport, mileageVerificationStatus))
             {
                 return new AnswerVerificationResult(
                     false,
@@ -572,8 +573,16 @@ public static partial class LlmAnswerVerifier
         return false;
     }
 
-    private static bool MatchesVehicleConclusion(string text, MileageAndUlezReport mileage)
+    private static bool MatchesVehicleConclusion(
+        string text,
+        MileageAndUlezReport mileage,
+        string? mileageVerificationStatus)
     {
+        var insufficientHistory = string.Equals(
+            mileageVerificationStatus,
+            "InsufficientHistory",
+            StringComparison.OrdinalIgnoreCase);
+
         foreach (var clause in SplitClauses(text))
         {
             if (!mileage.UlezCompliant)
@@ -593,6 +602,15 @@ public static partial class LlmAnswerVerifier
             if (mileage.ClockingDetected && ClockingDenialRegex().IsMatch(clause))
             {
                 return false;
+            }
+
+            if (insufficientHistory)
+            {
+                var m = ClockingDenialRegex().Match(clause);
+                if (m.Success && !IsNegatedBefore(clause, m))
+                {
+                    return false;
+                }
             }
 
             if (!mileage.ClockingDetected)
