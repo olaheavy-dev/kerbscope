@@ -201,6 +201,7 @@ public sealed partial class KerbsideAgentHarness(
         MileageAndUlezReport? verifiedMileageReport = null;
         string? verifiedMileageStatus = null;
         DvsaMotProfile? verifiedMotProfile = null;
+        ObdCodeEntry? verifiedObdEntry = null;
         DvlaVehicleRecord? verifiedVehicle = null;
 
         // 3a. Mechanic Quote Auditor branch (verify_quote_math required; ask for line items if missing without calling AI)
@@ -452,6 +453,7 @@ public sealed partial class KerbsideAgentHarness(
             }
             if (obdResult.Found)
             {
+                verifiedObdEntry = obdResult.Entry;
                 summaryParts.Add(obdSummary);
             }
         }
@@ -558,7 +560,8 @@ public sealed partial class KerbsideAgentHarness(
                     verifiedMileageReport,
                     verifiedMotProfile,
                     request.CraInput,
-                    verifiedMileageStatus);
+                    verifiedMileageStatus,
+                    verifiedObdEntry);
                 verification = check;
                 if (check.Passed)
                 {
