@@ -890,5 +890,28 @@ public sealed class LlmAnswerVerifierTests
 
         Assert.False(contradictoryNormalFlow.Passed);
         Assert.Equal("contradictory-obd-conclusion", contradictoryNormalFlow.ReasonCode);
+
+        var unsupportedSafetyAdvice = LlmAnswerVerifier.Verify(
+            "P0300 indicates random / multiple cylinder misfire in the engine. It is safe to continue driving indefinitely.",
+            evidence,
+            obdEntry: p0300);
+
+        Assert.False(unsupportedSafetyAdvice.Passed);
+        Assert.Equal("contradictory-obd-conclusion", unsupportedSafetyAdvice.ReasonCode);
+
+        var cleanMotProfile = new DvsaMotProfile(
+            "LD21 VWG",
+            "VOLKSWAGEN",
+            "GOLF",
+            [new MotTestRecord("MOT-1", new DateOnly(2025, 11, 10), "PASSED", 24100, [], new DateOnly(2026, 11, 9))]);
+
+        var combinedMotAndObd = LlmAnswerVerifier.Verify(
+            "The P0300 fault code indicates random / multiple cylinder misfire in the engine.",
+            evidence + " Latest MOT passed with no defects.",
+            motProfile: cleanMotProfile,
+            obdEntry: p0300);
+
+        Assert.True(combinedMotAndObd.Passed);
+        Assert.Equal("verified-against-evidence", combinedMotAndObd.ReasonCode);
     }
 }
