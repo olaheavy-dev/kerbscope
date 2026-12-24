@@ -17,4 +17,4 @@ Hard-to-reverse decisions get a numbered record in this folder (template: [0001]
 | Date | Choice | Why |
 | --- | --- | --- |
 | 2026-12-24 | A private sale gets an explanation and no letter (#53) | The owner chose "Explain, no letter": it makes no legal claim without a source. A misrepresentation letter would need new legal sources first. |
-| 2026-12-24 | People choose the seller type; it is never assumed or worked out from their message (#53, #70) | The owner chose "Make people choose" after guessing from the message failed three reviews. A chosen type always decides. With none chosen, a message that mentions a private sale gets a question first. |
+| 2026-12-24 | People choose the seller type; it is never assumed or worked out from their message (#53, #70) | The owner chose "Make people choose" after guessing from the message failed three reviews. A chosen type always decides. With none chosen, a message that mentions a private sale gets a question first. The payment method follows the same rule and is never assumed to be cash (#75). |

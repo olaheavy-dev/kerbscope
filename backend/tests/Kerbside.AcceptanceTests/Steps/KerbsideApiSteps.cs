@@ -303,9 +303,16 @@ public sealed class KerbsideApiSteps : IDisposable
     }
 
     [When("I send rights dates without a seller type to {string}")]
-    public async Task WhenISendRightsDatesWithoutASellerType(string path)
+    public Task WhenISendRightsDatesWithoutASellerType(string path) =>
+        SendRightsDatesWithOnlyAsync(path, "\"paymentMethod\":\"Cash\"");
+
+    [When("I send rights dates without a payment method to {string}")]
+    public Task WhenISendRightsDatesWithoutAPaymentMethod(string path) =>
+        SendRightsDatesWithOnlyAsync(path, "\"sellerType\":\"Dealer\"");
+
+    private async Task SendRightsDatesWithOnlyAsync(string path, string field)
     {
-        const string dates = "\"purchaseDate\":\"2026-12-01\",\"faultReportedDate\":\"2026-12-15\",\"paymentMethod\":\"Cash\"";
+        var dates = $"\"purchaseDate\":\"2026-12-01\",\"faultReportedDate\":\"2026-12-15\",{field}";
         var json = path.Contains("assistant", StringComparison.Ordinal)
             ? $"{{\"message\":\"Draft a letter\",\"craInput\":{{{dates}}}}}"
             : $"{{{dates}}}";

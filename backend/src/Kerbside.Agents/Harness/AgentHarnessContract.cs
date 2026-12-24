@@ -19,7 +19,7 @@ public sealed record CraCheckInput(
     DateOnly PurchaseDate,
     DateOnly FaultReportedDate,
     [property: JsonRequired] SellerType SellerType,
-    PaymentMethod PaymentMethod,
+    [property: JsonRequired] PaymentMethod PaymentMethod,
     decimal? CashPriceGbp = null);
 
 public sealed record AgentRunRequest(

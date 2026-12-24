@@ -44,3 +44,13 @@ Feature: Governed Multi-Agent Orchestrator and Agent Harness
       | /v1/assistant/run         |
       | /v1/assistant/stream      |
       | /v1/verifiers/cra-window  |
+
+  Scenario Outline: A missing payment method is never assumed to be cash
+    When I send rights dates without a payment method to "<path>"
+    Then the API responds with HTTP 400
+
+    Examples:
+      | path                      |
+      | /v1/assistant/run         |
+      | /v1/assistant/stream      |
+      | /v1/verifiers/cra-window  |

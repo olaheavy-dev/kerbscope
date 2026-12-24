@@ -145,6 +145,8 @@ export interface AgentCraCheckInput {
   faultReportedDate: string;
   sellerType: "Dealer" | "Private";
   paymentMethod: "Cash" | "CreditCard" | "PcpFinance" | "HpFinance";
+  /** Only used for Section 75 on a credit card purchase. */
+  cashPriceGbp?: number;
 }
 
 export interface AgentRunRequestPayload {
