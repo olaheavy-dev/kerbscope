@@ -42,7 +42,7 @@ PR #73 searches free text for wrong claims. Codex has raised 20 P1 findings on i
 
 ## Global constraints
 
-- Tests use a stub AI. No paid model call without the owner's yes.
+- Tests use a stub AI. The owner approved at most 5 real calls, at the end only.
 - No registration number, message text or AI output in logs.
 - No em dashes, en dashes or spaced hyphens in text or docs.
 - The rules from #53 stay: no AI call, law search or letter for a private or unclear seller.
@@ -155,10 +155,10 @@ The schema is one object with a required `facts` array, `minItems` 1, whose item
 - [ ] Search the repository for "streaming", "synthesis", "Haiku" and "LlmAnswerVerifier", and correct anything now untrue.
 - [ ] Run `make check`; expect a pass. Commit `docs: record the checked facts decision`.
 
-## Decisions for the owner
+## Decisions (owner, 24 December 2026)
 
-1. **Where to build it:** on the PR #73 branch, once nobody else is editing it (recommended: it keeps the parts of #73 that work). Or a new pull request that replaces #73.
-2. **Paid test:** about five real Haiku calls at the end to confirm the API accepts the schema (recommended; stub tests can't show that). Or stub tests only.
+1. **Where to build it:** "On #73 (Recommended)". It keeps the parts of #73 that work, and starts once nobody else is editing that branch. The other option was a new pull request that replaces #73.
+2. **Paid test:** "Yes, up to 5 calls (Recommended)". At most 5 real Claude Haiku 4.5 calls at the end, with mock car data, to confirm the API accepts the schema. Estimated cost: under 2 US cents in total.
 
 ## Sources
 

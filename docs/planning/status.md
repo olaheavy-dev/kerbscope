@@ -11,11 +11,11 @@
 - **Trust fixes:** the plan is `docs/superpowers/plans/2026-12-24-trust-fixes.md`. #53 with #70 (PR #76), #54 (PR #67), #55 (PR #68) and #56 (PR #66) are merged. Follow-up fixes from their review are merged too (PR #74).
 
 ## Open pull requests
-- **AI answer check** (#52, PR #73): works, but review keeps finding new phrasings that get past it. A redesign is proposed in `docs/superpowers/plans/2026-12-24-checked-facts-answers.md`: the AI only chooses which checked facts to show. Waiting for the owner's decision.
+- **AI answer check** (#52, PR #73): works, but review keeps finding new phrasings that get past it. The owner chose a redesign on 24 December 2026, to be built on this pull request: `docs/superpowers/plans/2026-12-24-checked-facts-answers.md`: the AI only chooses which checked facts to show.
 - **Dependabot:** #10, #11, #15 and #17 are waiting for review.
 
 ## Next, in order
-1. #52: decide on the redesign, then finish PR #73.
+1. #52: build the redesign on PR #73, then up to 5 paid Haiku calls to test it.
 2. #57: tyre, Section 75, ULEZ and mileage wording. Do it before or straight after #52, because the redesign shows our own sentences as written.
 3. Follow-ups: #71 (package advisory), #72 (number plate letters), #75 (payment method assumed to be cash).
 4. Page bugs #58 and #59, then provider errors (#60).
@@ -25,6 +25,4 @@
 None.
 
 ## Owner to-dos
-- Decide how checked answers appear: all at once, or sentence by sentence (needed for #52).
-- Decide whether #52 ends with a few paid Haiku calls.
 - Decide whether registration numbers may appear in case file URLs (#61).
