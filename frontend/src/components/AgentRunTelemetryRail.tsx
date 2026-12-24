@@ -409,11 +409,11 @@ export function AgentRunTelemetryRail({ registrationNumber }: AgentRunTelemetryR
             ) : null}
           </div>
 
-          {/* Grounded OGL 3.0 Citations */}
+          {/* Grounded Citations */}
           {run.citations.length > 0 ? (
             <div className="flex flex-col gap-1">
               <div className="text-text-tertiary font-mono text-[10px] font-semibold uppercase">
-                Grounded OGL 3.0 citations
+                Grounded citations
               </div>
               <ul className="space-y-1">
                 {run.citations.map((citation) => (
@@ -424,7 +424,7 @@ export function AgentRunTelemetryRail({ registrationNumber }: AgentRunTelemetryR
                       rel="noopener noreferrer"
                       className="text-text-link inline-flex min-h-11 items-center font-mono text-xs underline underline-offset-2"
                     >
-                      {citation.sectionRef}: {citation.title}
+                      {citation.sectionRef}: {citation.title} ({citation.licence})
                     </a>
                   </li>
                 ))}
