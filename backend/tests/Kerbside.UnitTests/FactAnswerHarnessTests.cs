@@ -19,7 +19,7 @@ namespace Kerbside.UnitTests;
 public sealed class FactAnswerHarnessTests
 {
     private const string Ld21Identity =
-        "DVLA (mock): 2021 VOLKSWAGEN GOLF LIFE, PETROL, EURO 6, tax status Taxed, MOT status Valid.";
+        "DVLA (mock): 2021 VOLKSWAGEN GOLF LIFE, colour SILVER, PETROL, EURO 6, tax status Taxed, MOT status Valid.";
 
     private const string Ld21Ulez =
         "DVLA (mock) ULEZ check: EURO 6 petrol/hybrid meets UK ULEZ standard (Euro 4+).";
@@ -248,6 +248,31 @@ public sealed class FactAnswerHarnessTests
 
         Assert.Contains(result.ToolReceipts, r => r.ToolName == "dvsa_mot_history" && !r.Succeeded);
         Assert.Contains("MOT history could not be checked.", result.Summary, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task MotReceiptLeavesOutAMissingNameAndUsesFixedDatesInAnyServerFormat()
+    {
+        var original = CultureInfo.CurrentCulture;
+        try
+        {
+            CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("de-DE");
+            var provider = new AlteredProvider { MotMake = "", MotModel = "" };
+
+            var (result, _) = await RunAsync(
+                null, new AgentRunRequest("Check MOT history", RegistrationNumber: "LD21 VWG"), dvsa: provider);
+
+            var receipt = Assert.Single(result.ToolReceipts, r => r.ToolName == "dvsa_mot_history");
+            Assert.Equal(
+                "DVSA (mock): 2 MOT tests. Latest test: 2025-04-05, passed, 26,890 mi. "
+                + "DVSA (mock) mileage progression: 14,210 mi (2024-04-02) to 26,890 mi (2025-04-05). "
+                + "DVSA (mock): No MOT defects or advisories recorded.",
+                receipt.Summary);
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = original;
+        }
     }
 
     [Fact]
@@ -610,6 +635,10 @@ public sealed class FactAnswerHarnessTests
 
         public bool HasMotProfile { get; init; } = true;
 
+        public string MotMake { get; init; } = "VOLKSWAGEN";
+
+        public string MotModel { get; init; } = "GOLF FROM DVSA";
+
         public async Task<DvlaVehicleRecord?> LookupVehicleAsync(string registrationNumber, CancellationToken ct = default)
         {
             var vehicle = await _mock.LookupVehicleAsync(registrationNumber, ct);
@@ -622,7 +651,7 @@ public sealed class FactAnswerHarnessTests
         public async Task<DvsaMotProfile?> GetVehicleMotProfileAsync(string registrationNumber, CancellationToken ct = default) =>
             HasMotProfile
                 ? new DvsaMotProfile(
-                    registrationNumber, "VOLKSWAGEN", "GOLF FROM DVSA", await GetMotHistoryAsync(registrationNumber, ct))
+                    registrationNumber, MotMake, MotModel, await GetMotHistoryAsync(registrationNumber, ct))
                 : null;
     }
 
