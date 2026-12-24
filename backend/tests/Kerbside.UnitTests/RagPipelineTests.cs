@@ -65,39 +65,17 @@ public sealed class RagPipelineTests
         Assert.Contains("more than 25 mm or 10% of the section width, whichever is greater", tyre.Chunk.Content, StringComparison.Ordinal);
     }
 
-    [Theory]
-    [InlineData("Section 99 voluntary termination 50%", "CCA 1974 s.99", "OGL-3.0")]
-    [InlineData("return faulty car within 30 days full refund", "CRA 2015 s.22", "OGL-3.0")]
-    [InlineData("credit card deposit dealer misrepresentation Section 75", "CCA 1974 s.75", "OGL-3.0")]
-    [InlineData("1.1.14 brake disc fractured insecure", "MOT 1.1.14", "OGL-3.0")]
-    [InlineData("Category S structural write off", "UK-WRITEOFF-CAT", "OGL-3.0")]
-    [InlineData("bought car online 14 day cooling off", "CCR 2013 reg.29", "OGL-3.0")]
-    [InlineData("itemised written garage quote VAT labour hours", "PLAYBOOK-02", "kerbside-curated")]
-    [InlineData("escalate dispute Motor Ombudsman Financial Ombudsman", "PLAYBOOK-01", "kerbside-curated")]
-    [InlineData("ULEZ", "UK-CAZ-EURO", "OGL-3.0")]
-    [InlineData("tyre tread depth cord exposure", "MOT 5.2.3", "OGL-3.0")]
-    [InlineData("Can I get a refund?", "CRA 2015 s.22", "OGL-3.0")]
-    [InlineData("How much tread is legal?", "MOT 5.2.3", "OGL-3.0")]
-    [InlineData("Do I have to pay ULEZ?", "UK-CAZ-EURO", "OGL-3.0")]
-    [InlineData("What is a Cat S write-off?", "UK-WRITEOFF-CAT", "OGL-3.0")]
-    [InlineData("Should I buy a Cat S car", "UK-WRITEOFF-CAT", "OGL-3.0")]
-    [InlineData("Is it safe to buy a Cat S car?", "UK-WRITEOFF-CAT", "OGL-3.0")]
-    [InlineData("is cat s ok to buy", "UK-WRITEOFF-CAT", "OGL-3.0")]
-    [InlineData("is a category-s car insurable", "UK-WRITEOFF-CAT", "OGL-3.0")]
-    [InlineData("the dealer didn't say it was cat s", "UK-WRITEOFF-CAT", "OGL-3.0")]
-    public async Task GoldenEvaluationSet_RetrievesExpectedSectionInTopTwo(
-        string query,
-        string expectedSectionRef,
-        string expectedLicence)
+    [Fact]
+    public async Task EveryResultCarriesItsOwnSourceAndLicence()
     {
+        // Which passage a question should find is scored in Kerbside.Evals.
         var store = CreateSeedStore();
+        var statute = await store.SearchAsync(new RagSearchRequest("Section 99 voluntary termination 50%", TopK: 2));
+        var playbook = await store.SearchAsync(new RagSearchRequest("itemised written garage quote VAT labour hours", TopK: 2));
 
-        var hits = await store.SearchAsync(new RagSearchRequest(query, TopK: 2));
-
-        Assert.NotEmpty(hits);
-        var match = Assert.Single(hits, h => h.Chunk.SectionRef == expectedSectionRef);
-        Assert.Equal(expectedLicence, match.Citation.Licence);
-        Assert.All(hits, h =>
+        Assert.Equal("OGL-3.0", Assert.Single(statute, h => h.Chunk.SectionRef == "CCA 1974 s.99").Citation.Licence);
+        Assert.Equal("kerbside-curated", Assert.Single(playbook, h => h.Chunk.SectionRef == "PLAYBOOK-02").Citation.Licence);
+        Assert.All(statute.Concat(playbook), h =>
         {
             Assert.False(string.IsNullOrWhiteSpace(h.Citation.CanonicalUrl));
             Assert.False(string.IsNullOrWhiteSpace(h.Citation.Licence));
