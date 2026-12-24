@@ -1,0 +1,356 @@
+"use client";
+
+import { ContactShadows, Environment, Lightformer, OrbitControls } from "@react-three/drei";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import { useEffect, useMemo, useRef, type ComponentRef, type RefObject } from "react";
+import { DoubleSide, Vector3 } from "three";
+import { anchorFor } from "./anchors";
+import { AXLES, buildHatchback, type PartMaterial } from "./hatchbackShape";
+
+export interface CarPin {
+  id: string;
+  zone: string;
+  label: string;
+  serious: boolean;
+}
+
+interface Car3dCanvasProps {
+  paint: string;
+  pins: readonly CarPin[];
+  selectedId: string | null;
+  onSelect: (id: string) => void;
+  reducedMotion: boolean;
+}
+
+function PartSurface({ kind, paint }: { kind: PartMaterial; paint: string }) {
+  switch (kind) {
+    case "paint":
+      return (
+        <meshPhysicalMaterial
+          color={paint}
+          metalness={0.35}
+          roughness={0.38}
+          clearcoat={1}
+          clearcoatRoughness={0.06}
+          side={DoubleSide}
+        />
+      );
+    case "glass":
+      return (
+        <meshPhysicalMaterial
+          color="#11161b"
+          metalness={0.1}
+          roughness={0.06}
+          clearcoat={1}
+          side={DoubleSide}
+        />
+      );
+    case "lamp":
+      return (
+        <meshPhysicalMaterial
+          color="#93a3b0"
+          metalness={0.5}
+          roughness={0.12}
+          clearcoat={1}
+          side={DoubleSide}
+        />
+      );
+    case "tail":
+      return (
+        <meshPhysicalMaterial
+          color="#8d1119"
+          emissive="#5c070d"
+          emissiveIntensity={0.5}
+          roughness={0.15}
+          clearcoat={1}
+          side={DoubleSide}
+        />
+      );
+    // UK plates are white at the front and yellow at the back.
+    case "plate-white":
+      return <meshStandardMaterial color="#f4f5f2" roughness={0.6} side={DoubleSide} />;
+    case "plate-yellow":
+      return <meshStandardMaterial color="#f2c230" roughness={0.6} side={DoubleSide} />;
+    case "seam":
+      return <meshStandardMaterial color="#07090b" roughness={1} side={DoubleSide} />;
+    case "trim":
+      return <meshStandardMaterial color="#16191d" roughness={0.7} side={DoubleSide} />;
+  }
+}
+
+function Wheel({ x, side }: { x: number; side: number }) {
+  return (
+    <group
+      position={[x, AXLES.height, side * AXLES.track]}
+      rotation={[side > 0 ? Math.PI / 2 : -Math.PI / 2, 0, 0]}
+    >
+      <mesh>
+        <cylinderGeometry args={[0.315, 0.315, 0.2, 56]} />
+        <meshStandardMaterial color="#15171a" roughness={0.92} />
+      </mesh>
+      <mesh position={[0, 0.085, 0]}>
+        <cylinderGeometry args={[0.228, 0.22, 0.05, 48]} />
+        <meshStandardMaterial color="#1d2126" roughness={0.6} />
+      </mesh>
+      <mesh position={[0, 0.104, 0]}>
+        <cylinderGeometry args={[0.15, 0.15, 0.012, 40]} />
+        <meshStandardMaterial color="#8b9298" metalness={0.8} roughness={0.35} />
+      </mesh>
+      <mesh position={[0, 0.112, 0]} rotation={[Math.PI / 2, 0, 0]}>
+        <torusGeometry args={[0.226, 0.014, 12, 56]} />
+        <meshStandardMaterial color="#c8cdd1" metalness={0.85} roughness={0.25} />
+      </mesh>
+      {Array.from({ length: 5 }, (_, i) => (
+        <group key={i} rotation={[0, (i / 5) * Math.PI * 2, 0]}>
+          <mesh position={[0.122, 0.12, 0]}>
+            <boxGeometry args={[0.2, 0.022, 0.046]} />
+            <meshStandardMaterial color="#c8cdd1" metalness={0.85} roughness={0.25} />
+          </mesh>
+        </group>
+      ))}
+      <mesh position={[0, 0.126, 0]}>
+        <cylinderGeometry args={[0.044, 0.05, 0.03, 28]} />
+        <meshStandardMaterial color="#c8cdd1" metalness={0.85} roughness={0.25} />
+      </mesh>
+    </group>
+  );
+}
+
+function Hatchback({ paint }: { paint: string }) {
+  const parts = useMemo(() => buildHatchback(), []);
+  useEffect(() => () => parts.forEach((part) => part.geometry.dispose()), [parts]);
+  return (
+    <group>
+      {parts.map((part) => (
+        <mesh key={part.key} geometry={part.geometry}>
+          <PartSurface kind={part.material} paint={paint} />
+        </mesh>
+      ))}
+      {/* A dark floor and wheel wells, so nobody sees straight through the arches. */}
+      <mesh position={[0, 0.36, 0]}>
+        <boxGeometry args={[3.5, 0.26, 1.16]} />
+        <meshStandardMaterial color="#0c0e10" roughness={1} />
+      </mesh>
+      {[-1, 1].map((side) => (
+        <group key={side}>
+          <Wheel x={AXLES.front} side={side} />
+          <Wheel x={AXLES.rear} side={side} />
+          <mesh position={[0.68, 0.955, side * 0.8]}>
+            <boxGeometry args={[0.05, 0.035, 0.12]} />
+            <meshStandardMaterial color="#16191d" roughness={0.7} />
+          </mesh>
+          <mesh position={[0.66, 1.0, side * 0.88]} scale={[0.07, 0.065, 0.12]}>
+            <sphereGeometry args={[1, 28, 20]} />
+            <PartSurface kind="paint" paint={paint} />
+          </mesh>
+        </group>
+      ))}
+    </group>
+  );
+}
+
+const PIN_GAP = 48;
+
+/**
+ * Moves the pin buttons to follow the car. The buttons are ordinary page buttons above the canvas,
+ * so the keyboard and screen readers reach them in order. Pins on the far side are drawn hollow.
+ */
+function PinTracker({
+  pins,
+  buttons,
+}: {
+  pins: readonly CarPin[];
+  buttons: RefObject<(HTMLButtonElement | null)[]>;
+}) {
+  const point = useMemo(() => new Vector3(), []);
+  useFrame(({ camera, size }) => {
+    const placed: [number, number][] = [];
+    pins.forEach((pin, index) => {
+      const button = buttons.current[index];
+      if (!button) return;
+      const [x, y, z] = anchorFor(pin.zone);
+      point.set(x, y, z).project(camera);
+      let left = Math.min(size.width - 26, Math.max(26, ((point.x + 1) / 2) * size.width));
+      let top = Math.min(size.height - 26, Math.max(26, ((1 - point.y) / 2) * size.height));
+      for (let turn = 0; turn < 12; turn += 1) {
+        const clash = placed.find(([px, py]) => Math.hypot(px - left, py - top) < PIN_GAP);
+        if (!clash) break;
+        left = left >= clash[0] ? clash[0] + PIN_GAP : clash[0] - PIN_GAP;
+        if (left < 26 || left > size.width - 26) {
+          left = clash[0];
+          top = clash[1] - PIN_GAP;
+        }
+      }
+      placed.push([left, top]);
+      button.style.transform = `translate(${left}px, ${top}px) translate(-50%, -50%)`;
+      button.style.visibility = "visible";
+      const farSide = Math.abs(z) > 0.3 && camera.position.z * Math.sign(z) < -0.4;
+      const farEnd = Math.abs(x) > 1.8 && camera.position.x * Math.sign(x) < -0.4;
+      button.dataset.hidden = String(farSide || farEnd);
+    });
+  });
+  return null;
+}
+
+const TARGET = new Vector3(0, 0.66, 0);
+
+/** Turns the camera to the side the selected pin is on, then hands control back. */
+function CameraDirector({
+  zone,
+  selectionKey,
+  reducedMotion,
+}: {
+  zone: string | null;
+  selectionKey: string | null;
+  reducedMotion: boolean;
+}) {
+  const controls = useRef<ComponentRef<typeof OrbitControls>>(null);
+  const goal = useRef<number | null>(null);
+  const first = useRef(true);
+  const { camera, invalidate, size } = useThree();
+
+  useEffect(() => {
+    // A narrow screen needs more distance to fit the whole car.
+    const distance = size.width / size.height < 1.5 ? 7.6 : 5.5;
+    const offset = camera.position.clone().sub(TARGET).setLength(distance);
+    camera.position.copy(TARGET).add(offset);
+    controls.current?.update();
+    invalidate();
+  }, [camera, invalidate, size.height, size.width]);
+
+  useEffect(() => {
+    if (first.current || !zone) {
+      first.current = false;
+      return;
+    }
+    const [x, , z] = anchorFor(zone);
+    goal.current = Math.atan2(x + Math.sign(x || 1) * 0.9, (z || -0.6) * 2.6);
+    invalidate();
+  }, [zone, selectionKey, invalidate]);
+
+  useFrame((_, delta) => {
+    const orbit = controls.current;
+    if (goal.current === null || !orbit) return;
+    const now = orbit.getAzimuthalAngle();
+    const gap = Math.atan2(Math.sin(goal.current - now), Math.cos(goal.current - now));
+    const step = reducedMotion ? gap : gap * Math.min(1, delta * 5);
+    const offset = camera.position
+      .clone()
+      .sub(TARGET)
+      .applyAxisAngle(new Vector3(0, 1, 0), step);
+    camera.position.copy(TARGET).add(offset);
+    orbit.update();
+    if (Math.abs(gap - step) < 0.005) goal.current = null;
+    else invalidate();
+  });
+
+  return (
+    <OrbitControls
+      ref={controls}
+      target={TARGET}
+      enablePan={false}
+      enableZoom={false}
+      enableDamping={!reducedMotion}
+      minPolarAngle={0.75}
+      maxPolarAngle={1.5}
+      onStart={() => {
+        goal.current = null;
+      }}
+    />
+  );
+}
+
+export default function Car3dCanvas({
+  paint,
+  pins,
+  selectedId,
+  onSelect,
+  reducedMotion,
+}: Car3dCanvasProps) {
+  const selected = pins.find((pin) => pin.id === selectedId) ?? null;
+  const buttons = useRef<(HTMLButtonElement | null)[]>([]);
+  return (
+    <div className="relative h-full w-full overflow-hidden">
+      <Canvas
+        aria-hidden="true"
+        frameloop="demand"
+        dpr={[1, 2]}
+        camera={{ position: [4.1, 2.0, -4.6], fov: 32 }}
+        gl={{ antialias: true, alpha: true }}
+      >
+        <hemisphereLight args={["#ffffff", "#59616a", 1.1]} />
+        <directionalLight position={[4, 5, -6]} intensity={2.2} />
+        <directionalLight position={[-4, 5, 6]} intensity={1.6} />
+        {/* Studio lights made in code: no image is fetched from another site. */}
+        <Environment resolution={256} frames={1}>
+          <Lightformer
+            position={[0, 5, 0]}
+            rotation-x={Math.PI / 2}
+            scale={[7, 2.4, 1]}
+            intensity={3}
+          />
+          <Lightformer position={[0, 2, -6]} scale={[9, 1.2, 1]} intensity={2.2} />
+          <Lightformer
+            position={[0, 2, 6]}
+            rotation-y={Math.PI}
+            scale={[9, 1.2, 1]}
+            intensity={2.2}
+          />
+          <Lightformer
+            position={[7, 1.5, 0]}
+            rotation-y={-Math.PI / 2}
+            scale={[5, 1.4, 1]}
+            intensity={1.6}
+          />
+          <Lightformer
+            position={[-7, 1.5, 0]}
+            rotation-y={Math.PI / 2}
+            scale={[5, 1.4, 1]}
+            intensity={1.6}
+          />
+        </Environment>
+        <Hatchback paint={paint} />
+        <mesh rotation-x={-Math.PI / 2}>
+          <circleGeometry args={[2.9, 72]} />
+          <meshStandardMaterial color="#8a929a" transparent opacity={0.1} roughness={0.9} />
+        </mesh>
+        <ContactShadows
+          position={[0, 0.002, 0]}
+          opacity={0.6}
+          scale={7}
+          blur={2.2}
+          far={1.4}
+          frames={1}
+        />
+        <PinTracker pins={pins} buttons={buttons} />
+        <CameraDirector
+          zone={selected?.zone ?? null}
+          selectionKey={selectedId}
+          reducedMotion={reducedMotion}
+        />
+      </Canvas>
+      {pins.map((pin, index) => (
+        <button
+          key={pin.id}
+          ref={(element) => {
+            buttons.current[index] = element;
+          }}
+          type="button"
+          aria-pressed={pin.id === selectedId}
+          aria-label={`MOT item ${index + 1}: ${pin.label}`}
+          onClick={() => onSelect(pin.id)}
+          style={{ visibility: "hidden" }}
+          className={`data-[hidden=true]:bg-bg-primary data-[hidden=true]:text-text-primary data-[hidden=true]:border-border-secondary absolute top-0 left-0 flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border-2 font-mono text-xs font-bold shadow-lg data-[hidden=true]:border-dashed ${
+            pin.id === selectedId
+              ? "border-cta-ink bg-cta-bg text-cta-ink"
+              : pin.serious
+                ? "border-bg-primary bg-status-danger text-text-inverse"
+                : "border-bg-primary bg-accent-primary text-text-inverse"
+          }`}
+        >
+          {index + 1}
+        </button>
+      ))}
+    </div>
+  );
+}
