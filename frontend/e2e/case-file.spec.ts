@@ -245,28 +245,33 @@ test("Page 2 Case File surfaces walk-away clocking banner for MK15 CLK with 0 ax
   expect(axe.violations).toEqual([]);
 });
 
+// A machine with no graphics card draws 3D on its processor. On GitHub that takes these tests up to
+// 26 seconds, so the ones that draw the car get longer limits. What they check is the same.
+const expect3d = expect.configure({ timeout: 20_000 });
+
 test("the 3D car opens on request, follows the MOT items and falls back to the picture", async ({
   page,
 }) => {
+  test.slow();
   await page.route("**/api/v1/vehicles/audit", (route) => route.fulfill({ json: MOCK_CLEAN_CASE }));
   const failures: string[] = [];
   page.on("pageerror", (error) => failures.push(error.message));
   await page.goto("/cases/YP17KRB");
 
   const picture = page.getByTestId("stage-visual-hero-cutout");
-  await expect(picture).toBeVisible();
-  await expect(page.locator("canvas")).toHaveCount(0);
+  await expect3d(picture).toBeVisible();
+  await expect3d(page.locator("canvas")).toHaveCount(0);
 
   await page.getByRole("button", { name: "View in 3D" }).click();
-  await expect(page.locator("canvas")).toBeVisible();
-  await expect(picture).toHaveCount(0);
-  await expect(page.getByText("in the colour DVLA records")).toBeVisible();
+  await expect3d(page.locator("canvas")).toBeVisible();
+  await expect3d(picture).toHaveCount(0);
+  await expect3d(page.getByText("in the colour DVLA records")).toBeVisible();
 
   const pin = page.getByRole("button", { name: /MOT item 1: Nearside front brake disc/ });
-  await expect(pin).toBeVisible();
+  await expect3d(pin).toBeVisible();
   const before = await pin.boundingBox();
   await page.getByRole("button", { name: "Turn right" }).click();
-  await expect.poll(async () => (await pin.boundingBox())?.x).not.toBe(before?.x);
+  await expect3d.poll(async () => (await pin.boundingBox())?.x).not.toBe(before?.x);
 
   // Swiping up or down on the car must still scroll the page.
   expect(await page.locator("canvas").evaluate((c) => getComputedStyle(c).touchAction)).toBe(
@@ -279,14 +284,14 @@ test("the 3D car opens on request, follows the MOT items and falls back to the p
   expect(violations).toEqual([]);
 
   await page.getByRole("button", { name: "Show the picture" }).click();
-  await expect(picture).toBeVisible();
+  await expect3d(picture).toBeVisible();
 
   // The 3D car follows the body shape. Unit tests build all six.
   await page.getByRole("button", { name: "View in 3D" }).click();
   await page.getByRole("button", { name: "Van", exact: true }).click();
-  await expect(page.getByText("A general van in")).toBeVisible();
-  await expect(page.getByText("You chose this body shape")).toBeVisible();
-  await expect(pin).toBeVisible();
+  await expect3d(page.getByText("A general van in")).toBeVisible();
+  await expect3d(page.getByText("You chose this body shape")).toBeVisible();
+  await expect3d(pin).toBeVisible();
   expect(failures).toEqual([]);
 });
 
@@ -305,6 +310,7 @@ test("a device that cannot draw 3D keeps the picture and says why", async ({ pag
 test("tapping a 3D pin shows that item, and an offside item is on the offside", async ({
   page,
 }) => {
+  test.slow();
   const defects = [
     { text: "Nearside front brake disc worn", severity: "ADVISORY", zone: "front_left_brake" },
     { text: "Offside headlamp aim too low", severity: "MAJOR", zone: "front_lights" },
@@ -320,21 +326,21 @@ test("tapping a 3D pin shows that item, and an offside item is on the offside", 
     if (response.url().endsWith(".js")) scripts.push(response.url());
   });
   await page.goto("/cases/YP17KRB");
-  await expect(page.getByRole("button", { name: "View in 3D" })).toBeVisible();
+  await expect3d(page.getByRole("button", { name: "View in 3D" })).toBeVisible();
   await page.waitForLoadState("networkidle");
   const before = scripts.length;
   await page.getByRole("button", { name: "View in 3D" }).click();
 
   const pins = page.getByRole("button", { name: /^MOT item/ });
-  await expect(pins).toHaveCount(4);
+  await expect3d(pins).toHaveCount(4);
   expect(scripts.length).toBeGreaterThan(before);
   const tyre = page.getByRole("button", { name: /MOT item 4: Offside rear tyre/ });
-  await expect(tyre).toHaveAttribute("data-hidden", "true");
-  await expect(page.getByText("does not give the side for item 3")).toBeVisible();
+  await expect3d(tyre).toHaveAttribute("data-hidden", "true");
+  await expect3d(page.getByText("does not give the side for item 3")).toBeVisible();
 
   await tyre.click();
-  await expect(tyre).toHaveAttribute("data-hidden", "false");
-  await expect(
+  await expect3d(tyre).toHaveAttribute("data-hidden", "false");
+  await expect3d(
     page.getByLabel("Docked 3-column inspection tray").getByText("Offside rear tyre worn"),
   ).toBeVisible();
 
@@ -342,10 +348,10 @@ test("tapping a 3D pin shows that item, and an offside item is on the offside", 
   for (let turn = 0; turn < 4; turn += 1) {
     await page.getByRole("button", { name: "Turn right" }).click();
   }
-  await expect(tyre).toHaveAttribute("data-hidden", "true");
+  await expect3d(tyre).toHaveAttribute("data-hidden", "true");
   await tyre.focus();
   await page.keyboard.press("Enter");
-  await expect(tyre).toHaveAttribute("data-hidden", "false");
+  await expect3d(tyre).toHaveAttribute("data-hidden", "false");
 
   // If the phone takes the drawing context away, the picture comes back.
   await page.locator("canvas").evaluate((canvas) => {
@@ -354,8 +360,8 @@ test("tapping a 3D pin shows that item, and an offside item is on the offside", 
       ?.getExtension("WEBGL_lose_context")
       ?.loseContext();
   });
-  await expect(page.getByTestId("stage-visual-hero-cutout")).toBeVisible();
-  await expect(page.getByText("The 3D view stopped working")).toBeVisible();
+  await expect3d(page.getByTestId("stage-visual-hero-cutout")).toBeVisible();
+  await expect3d(page.getByText("The 3D view stopped working")).toBeVisible();
   await page.getByRole("button", { name: "Try 3D again" }).click();
-  await expect(page.locator("canvas")).toBeVisible();
+  await expect3d(page.locator("canvas")).toBeVisible();
 });
