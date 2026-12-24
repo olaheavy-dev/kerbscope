@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
 using Kerbside.Core.Models;
 
 namespace Kerbside.Infrastructure.GovUk;
@@ -8,7 +9,7 @@ namespace Kerbside.Infrastructure.GovUk;
 /// Wire contracts matching the official GOV.UK DVSA MOT History API v6 JSON payload.
 /// Supports both v6 "defects" and legacy "rfrAndComments" arrays.
 /// </summary>
-public sealed record DvsaMotVehicleDto(
+public sealed partial record DvsaMotVehicleDto(
     [property: JsonPropertyName("registration")] string Registration,
     [property: JsonPropertyName("make")] string? Make,
     [property: JsonPropertyName("model")] string? Model,
@@ -161,6 +162,8 @@ public sealed record DvsaMotVehicleDto(
         // Check lamps/lights before brakes so "brake light" / "stop lamp" maps to rear_lights.
         if (lower.Contains("stop lamp", StringComparison.Ordinal) ||
             lower.Contains("brake light", StringComparison.Ordinal) ||
+            lower.Contains("brake lamp", StringComparison.Ordinal) ||
+            lower.Contains("reflector", StringComparison.Ordinal) ||
             lower.Contains("tail lamp", StringComparison.Ordinal) ||
             lower.Contains("rear lamp", StringComparison.Ordinal) ||
             lower.Contains("number plate lamp", StringComparison.Ordinal) ||
@@ -174,6 +177,7 @@ public sealed record DvsaMotVehicleDto(
             lower.Contains("dipped beam", StringComparison.Ordinal) ||
             lower.Contains("main beam", StringComparison.Ordinal) ||
             lower.Contains("position lamp", StringComparison.Ordinal) ||
+            lower.Contains("sidelight", StringComparison.Ordinal) ||
             lower.Contains("fog lamp", StringComparison.Ordinal) ||
             lower.Contains("indicator", StringComparison.Ordinal) ||
             lower.Contains("direction indicator", StringComparison.Ordinal))
@@ -194,8 +198,7 @@ public sealed record DvsaMotVehicleDto(
         }
 
         if (lower.Contains("brake", StringComparison.Ordinal) ||
-            lower.Contains("disc", StringComparison.Ordinal) ||
-            lower.Contains("pad", StringComparison.Ordinal) ||
+            DiscOrPad().IsMatch(lower) ||
             lower.Contains("caliper", StringComparison.Ordinal))
         {
             return (axle, side) switch
@@ -206,8 +209,15 @@ public sealed record DvsaMotVehicleDto(
             };
         }
 
+        // The steering wheel is inside the car, so no part of the outside should be marked for it.
+        if (lower.Contains("steering wheel", StringComparison.Ordinal))
+        {
+            return "general";
+        }
+
         if (lower.Contains("tyre", StringComparison.Ordinal) ||
-            lower.Contains("wheel", StringComparison.Ordinal))
+            (lower.Contains("wheel", StringComparison.Ordinal) &&
+             !lower.Contains("bearing", StringComparison.Ordinal)))
         {
             return (axle, side) switch
             {
@@ -219,7 +229,10 @@ public sealed record DvsaMotVehicleDto(
 
         if (lower.Contains("suspension", StringComparison.Ordinal) ||
             lower.Contains("wishbone", StringComparison.Ordinal) ||
-            lower.Contains("coil spring", StringComparison.Ordinal) ||
+            lower.Contains("spring", StringComparison.Ordinal) ||
+            lower.Contains("wheel bearing", StringComparison.Ordinal) ||
+            lower.Contains("driveshaft", StringComparison.Ordinal) ||
+            lower.Contains("constant velocity", StringComparison.Ordinal) ||
             lower.Contains("shock absorber", StringComparison.Ordinal) ||
             lower.Contains("strut", StringComparison.Ordinal) ||
             lower.Contains("anti-roll", StringComparison.Ordinal) ||
@@ -239,8 +252,8 @@ public sealed record DvsaMotVehicleDto(
         }
 
         if (lower.Contains("sill", StringComparison.Ordinal) ||
-            lower.Contains("corrosion", StringComparison.Ordinal) ||
             lower.Contains("subframe", StringComparison.Ordinal) ||
+            lower.Contains("sub-frame", StringComparison.Ordinal) ||
             lower.Contains("chassis", StringComparison.Ordinal) ||
             lower.Contains("underbody", StringComparison.Ordinal))
         {
@@ -264,8 +277,18 @@ public sealed record DvsaMotVehicleDto(
             return "engine_bay";
         }
 
+        // Last, so a corroded exhaust or brake pipe keeps its own place.
+        if (lower.Contains("corroded", StringComparison.Ordinal) ||
+            lower.Contains("corrosion", StringComparison.Ordinal))
+        {
+            return "chassis_underbody";
+        }
+
         return "general";
     }
+
+    [GeneratedRegex(@"\b(?:dis[ck]|pad)s?\b", RegexOptions.CultureInvariant)]
+    private static partial Regex DiscOrPad();
 }
 
 public sealed record DvsaMotTestDto(

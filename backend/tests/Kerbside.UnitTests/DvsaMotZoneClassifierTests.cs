@@ -21,6 +21,16 @@ public sealed class DvsaMotZoneClassifierTests
     [InlineData("Nearside outer sill corroded within prescribed area", "chassis_underbody")]
     [InlineData("Oil leak, but not excessive", "engine_bay")]
     [InlineData("Nearside wing mirror glass cracked", "mirrors")]
+    [InlineData("Nearside Rear Road spring corroded", "rear_left_suspension")]
+    [InlineData("Offside Front Wheel bearing has slight play", "front_right_suspension")]
+    [InlineData("Nearside Front driveshaft joint gaiter split", "front_left_suspension")]
+    [InlineData("Rear Sub-frame corroded but not seriously weakened", "chassis_underbody")]
+    [InlineData("Exhaust corrosion", "exhaust_emissions")]
+    [InlineData("Nearside Rear Brake pipe corroded", "rear_left_brake")]
+    [InlineData("Offside Rear reflector missing", "rear_lights")]
+    [InlineData("Steering wheel has slight play", "general")]
+    [InlineData("Nearside Front seat belt frayed", "general")]
+    [InlineData("Offside Rear Door discoloured", "general")]
     public void ClassifyZone_MapsMotDefectTextToSpecificAnatomicalZone(string defectText, string expectedZone)
     {
         Assert.Equal(expectedZone, DvsaMotVehicleDto.ClassifyZone(defectText));

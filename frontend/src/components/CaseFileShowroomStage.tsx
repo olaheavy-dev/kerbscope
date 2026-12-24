@@ -20,11 +20,9 @@ import {
   resolveUlezStatus,
   wasMotHistoryRead,
 } from "@/lib/vehicles/checks";
-import { computeDefectPinCoordinates, formatDefectZoneLabel } from "@/lib/vehicles/defectZones";
+import { DefectPicture } from "@/components/DefectPicture";
 import {
-  SELECTED_PIN_CLASS,
   SEVERITY_BADGE_CLASS,
-  SEVERITY_PIN_CLASS,
   severityTone,
 } from "@/lib/vehicles/severity";
 import {
@@ -366,7 +364,11 @@ export function CaseFileShowroomStage({
         })),
     [audit],
   );
-  const pinCoordinates = computeDefectPinCoordinates(visibleDefects.map((d) => d.zone));
+  const exactModelKey =
+    detectedVisual.isExactModel && archetype === detectedVisual.archetype
+      ? detectedVisual.modelKey
+      : null;
+  const shownImage = exactModelKey ? detectedVisual.image : VEHICLE_ARCHETYPE_IMAGES[archetype];
   const selectedDefect = defects.find((d) => d.id === selectedDefectId) ?? defects[0] ?? null;
   const activeCamera = CAMERA_ANGLES.find((angle) => angle.id === cameraAngle) ?? CAMERA_ANGLES[0];
   const ulezStatus = resolveUlezStatus(verification);
@@ -385,7 +387,14 @@ export function CaseFileShowroomStage({
     vehicle.fuelType.toUpperCase().includes("HYBRID");
 
   const pictureWithPins = (
-    <>
+    <DefectPicture
+      pictureKey={exactModelKey ?? archetype}
+      view={cameraAngle}
+      heightOverWidth={cameraAngle === "hero" ? shownImage.height / shownImage.width : 290 / 600}
+      defects={visibleDefects}
+      selectedId={selectedDefect?.id ?? null}
+      onSelect={onSelectDefect}
+    >
       <StageVisualCanvas
         archetype={archetype}
         detectedVisual={detectedVisual}
@@ -393,28 +402,7 @@ export function CaseFileShowroomStage({
         vehicleTitle={vehicleTitle}
         clockingDetected={verification.clockingDetected}
       />
-
-      {visibleDefects.map((defect, index) => {
-        const coords = pinCoordinates[index]!;
-        const isSelected = selectedDefect?.id === defect.id;
-        return (
-          <button
-            key={defect.id}
-            type="button"
-            onClick={() => onSelectDefect(defect.id)}
-            aria-pressed={isSelected}
-            aria-label={`Inspect MOT defect ${index + 1}, ${defect.severity.toLowerCase()}: ${defect.text}`}
-            title={`${defect.severity}, ${formatDefectZoneLabel(defect.zone)}: ${defect.text}`}
-            style={{ left: coords.left, top: coords.top }}
-            className={`absolute flex h-11 w-11 -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border-2 font-mono text-xs font-bold shadow-lg transition-transform motion-reduce:transform-none motion-reduce:transition-none ${
-              SEVERITY_PIN_CLASS[severityTone(defect.severity)]
-            } ${isSelected ? `${SELECTED_PIN_CLASS} scale-110` : "hover:scale-105"}`}
-          >
-            {index + 1}
-          </button>
-        );
-      })}
-    </>
+    </DefectPicture>
   );
 
   return (

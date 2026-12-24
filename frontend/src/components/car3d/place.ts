@@ -62,6 +62,7 @@ const list = (numbers: readonly string[]) =>
 /** Says which details the MOT text leaves out, for parts a car has more than one of. */
 export function placeNotes(
   items: readonly { zone: string; label: string; place: Place }[],
+  whereTheyGo = "Those pins are in the middle.",
 ): string[] {
   const noSide: string[] = [];
   const bothSides: string[] = [];
@@ -80,6 +81,6 @@ export function placeNotes(
   if (noEnd.length > 0) {
     notes.push(`The MOT text does not say front or rear for ${list(noEnd)}, or names both.`);
   }
-  if (notes.length > 0) notes.push("Those pins are in the middle.");
+  if (notes.length > 0) notes.push(whereTheyGo);
   return notes;
 }
