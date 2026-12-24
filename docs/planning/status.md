@@ -27,6 +27,6 @@
 None.
 
 ## Owner to-dos
-- Choose where to host the public demo, and confirm the feature order (see [product-direction.md](product-direction.md)).
+- Choose where to host the public demo, once the misleading bugs are fixed (see [product-direction.md](product-direction.md)).
 - Choose what to do about #72.
 - Decide whether registration numbers may appear in case file URLs (#61).

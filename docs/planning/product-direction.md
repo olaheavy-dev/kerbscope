@@ -1,7 +1,7 @@
 # Product direction
 
 **Date:** 2026-12-24
-**Status:** the owner set the goal and approved the 3D prototype. The feature order is a proposal (see "Still to decide").
+**Status:** the owner set the goal, confirmed the feature order and approved the 3D prototype.
 
 The owner asked for "features that will be useful to everyday car users, easily relatable and would impress recruiters", and for a way to take the 3D car further. This page records that discussion. The [product blueprint](../PRODUCT_BLUEPRINT.md) stays the long list of ideas; this page says what comes first.
 
@@ -40,7 +40,7 @@ Kerbside is not deployed, so nobody outside the project can use it yet.
 - The rights form assumes cash (#75, fixed on a branch that is waiting for review).
 - "Write a complaint to the dealer" gets an MOT check (#86), and some labels still say "verified" (#87).
 
-### Then: four features (proposed order)
+### Then: four features
 
 | Order | Feature | The driver's question | What a recruiter sees |
 | --- | --- | --- | --- |
@@ -114,8 +114,7 @@ Exact 3D for every make and model is not planned: it would need licensed model f
 
 | Question | Recommendation |
 | --- | --- |
-| Is the order of the four features right? | Yes: "Should I buy it?" uses data we already have, so it costs nothing to run |
-| Where to host the public demo, and what it may cost each month? | Options are with the owner. Put it live when the misleading bugs above are fixed |
+| Where to host the public demo, and what it may cost each month? | The owner chose "Decide later" on 24 December 2026. Ask again when the misleading bugs above are fixed. The options were a server the owner already runs (recommended: no extra cost and always on), the Render free plan and Azure Container Apps |
 | Cover car finance commission complaints? | Later. The [FCA dropped its compensation scheme](https://www.fca.org.uk/news/statements/fca-not-defend-motor-finance-scheme-legal-challenges-sets-out-no-scheme-plans) on 15 December 2026 and the position is still changing |
 
 Ideas left for later: EV checks, insurance renewal, lease return charges and a selling pack.
