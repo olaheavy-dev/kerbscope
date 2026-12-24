@@ -833,6 +833,14 @@ public sealed class LlmAnswerVerifierTests
         Assert.False(wrongDiagnosis.Passed);
         Assert.Equal("contradictory-obd-conclusion", wrongDiagnosis.ReasonCode);
 
+        var negatedMisfire = LlmAnswerVerifier.Verify(
+            "P0300 means no misfire was detected.",
+            evidence,
+            obdEntry: p0300);
+
+        Assert.False(negatedMisfire.Passed);
+        Assert.Equal("contradictory-obd-conclusion", negatedMisfire.ReasonCode);
+
         var p0171 = ObdCodeCatalog.Lookup("P0171");
         Assert.NotNull(p0171);
 
