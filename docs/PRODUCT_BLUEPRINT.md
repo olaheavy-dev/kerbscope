@@ -24,7 +24,7 @@ The visual identity blends **warm, approachable everyday consumer design (bright
 
 ### How We Bring 3D Cars to Life in the Web App
 1. **Interactive 3D Vehicle X-Ray Canvas (React Three Fiber / Three.js + 6 Body Archetypes):**
-   * Six stylised, unbranded Draco-compressed `.glb` car silhouettes (`hatchback`, `suv`, `saloon`, `estate`, `coupe`, `van`) dynamically tinted to the car's real DVLA paint colour.
+   * Six stylised, unbranded car shapes drawn by our own code (`hatchback`, `suv`, `saloon`, `estate`, `coupe`, `van`) dynamically tinted to the car's real DVLA paint colour.
    * When the DVSA MOT API returns advisories (for example, *"Nearside front brake disc worn"* or *"Rear suspension bush perished"*), **interactive 3D hotspot pins** glow directly on that zone of the car (amber for advisories, red for major/dangerous fails, emerald for clean pass).
    * Clicking a hotspot smoothly orbits the camera to that wheel/axle and highlights the matching MOT record and estimated UK repair range.
 2. **Tactile UK Number Plate Hero Input:**
@@ -37,7 +37,7 @@ The visual identity blends **warm, approachable everyday consumer design (bright
    * Every deterministic calculation (20% VAT math, mileage clocking check, ULEZ compliance, PCP total payable, CRA 2015 30-day vs. 6-month window) carries an expandable **Verified by JEV** badge showing the exact formula and source citation.
    * High-stakes outputs (dealer negotiation emails, mechanic pushback scripts, CRA 2015 rejection letters) transition into a dedicated **Human-in-the-Loop (HITL) Approval Card** with inline statutory citations before anything is exported or sent.
 5. **Graceful Performance & Accessibility:**
-   * Show static 3D studio renders during WebGL hydration and fall back to static 3D + clickable 2D hotspots when `prefers-reduced-motion` is enabled.
+   * Show the static picture with clickable hotspots first, and open 3D only on request. With `prefers-reduced-motion`, the 3D car turns without gliding.
    * Support both **Warm Alabaster Light** (default) and **Soft Warm Charcoal Dark** equally.
 
 ---

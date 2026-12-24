@@ -105,7 +105,7 @@ Every colour, surface, radius, shadow, and motion curve lives in tokens so Light
 3. **State B: Active Split Canvas (Desktop >= 1024 px):**
    * **Left Column (46% width):** Calm conversational thread with AG-UI streaming tool pills, expandable **Verified by JEV** badges, inline Risk/Leverage summary cards, and tactile **HITL Approval Cards**.
    * **Right Column (54% width):** Elevated **Dynamic Automotive Stage** with 3 tabs controlled by the active conversation turn:
-     1. **3D X-Ray:** Live React Three Fiber canvas (6 `.glb` archetypes, DVLA paint tint, clickable glowing MOT hotspots).
+     1. **3D X-Ray:** Live React Three Fiber canvas (6 body shapes drawn in code, DVLA paint tint, clickable glowing MOT hotspots).
      2. **MOT & Mileage:** Odometer timeline chart (flags clocking drops in red) + chronological pass/fail/advisory list.
      3. **Document X-Ray:** Split-highlighted garage quote or PCP finance sheet synced to chat findings.
 
@@ -117,4 +117,4 @@ Every colour, surface, radius, shadow, and motion curve lives in tokens so Light
 * **AG-UI Telemetry Pill Rail:** Compact horizontal chips above each assistant message (`DVLA VES` -> `DVSA MOT (7 tests)` -> `JEV Verified`). Clicking expands the raw grounded payload/citation without cluttering the conversation.
 * **JEV Verification Stamp:** Subtle emerald pill (`Verified by JEV`) beside every high-stakes figure (ULEZ status, mileage delta, 20% VAT math, CRA 2015 day-count window). Clicking reveals the exact deterministic rule.
 * **HITL Approval Card:** Paper-textured elevated card inside the chat stream with an amber left accent bar, inline statutory/MOT citation pills, editable letter text, and two clear actions: **Approve & Copy / Export** (primary) or **Request Revision** (secondary).
-* **Reduced Motion & Accessibility:** WCAG 2.2 AA contrast in both themes, full keyboard focus rings, zero horizontal scroll at 375 px, and automatic static 3D render + 2D hotspot fallback when `prefers-reduced-motion: reduce` is active.
+* **Reduced Motion & Accessibility:** WCAG 2.2 AA contrast in both themes, full keyboard focus rings, zero horizontal scroll at 375 px, and the static picture with 2D hotspots first. 3D opens on request, and turns without gliding when `prefers-reduced-motion: reduce` is active.
