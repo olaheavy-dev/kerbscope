@@ -57,7 +57,7 @@ function formatEventLabel(type: string): string {
     case "tool-executed":
       return "MCP tool executed";
     case "text-delta":
-      return "Claude Haiku token";
+      return "Answer ready";
     case "policy-blocked":
       return "HITL policy block";
     case "evidence-unavailable":
@@ -293,16 +293,16 @@ export function AgentRunTelemetryRail({ registrationNumber }: AgentRunTelemetryR
         </div>
       ) : null}
 
-      {isRunning && streamedText ? (
+      {isRunning ? (
         <div
           aria-live="polite"
           data-testid="agent-stream-preview"
           className="border-accent-primary/40 bg-bg-primary/80 text-text-primary rounded-lg border p-3.5 text-xs leading-relaxed"
         >
           <div className="text-accent-primary mb-1 font-mono text-[10px] font-semibold uppercase">
-            Streaming synthesis...
+            {streamedText ? "Answer ready" : "Choosing what to show..."}
           </div>
-          <p>{streamedText}</p>
+          {streamedText ? <p>{streamedText}</p> : null}
         </div>
       ) : null}
 
@@ -320,7 +320,7 @@ export function AgentRunTelemetryRail({ registrationNumber }: AgentRunTelemetryR
               </div>
               <div className="text-text-tertiary font-mono text-[11px]">
                 {run.synthesisMode === "llm-anthropic" && run.modelId
-                  ? `Model: ${run.modelId} · `
+                  ? `Ordered by ${run.modelId} · `
                   : ""}
                 run {run.runId.slice(0, 8)} · {run.handoff.reasonCode}
               </div>

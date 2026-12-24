@@ -484,4 +484,73 @@ describe("VehicleCaseFileClient (Page 2)", () => {
     };
     expect(privateCallBody.craInput?.sellerType).toBe("Private");
   });
+
+  it("labels a telemetry run as ordered by the model, with no streaming claims", async () => {
+    let finish: (() => void) | undefined;
+    const encoder = new TextEncoder();
+    const event = (type: string, data: object) => ({
+      runId: "12345678-aaaa-bbbb-cccc-1234567890ab",
+      agentName: "Kerbside MOT & History Analyst",
+      type,
+      occurredAt: "2026-12-24T10:00:00Z",
+      data,
+    });
+    const delta = event("text-delta", { delta: "Checked sentence." });
+    const body = new ReadableStream({
+      start(controller) {
+        finish = () => {
+          const result = {
+            runId: "12345678-aaaa-bbbb-cccc-1234567890ab",
+            handoff: {
+              fromAgent: "Kerbside Orchestrator",
+              toAgent: "Kerbside MOT & History Analyst",
+              toAgentId: "mot-history-analyst",
+              intent: "vehicle-mot-and-history",
+              reasonCode: "registration-audit-requested",
+            },
+            status: "Completed",
+            summary: "Checked sentence.",
+            effectiveTools: [],
+            toolReceipts: [],
+            citations: [],
+            requiresHumanApproval: false,
+            approvalNote: null,
+            events: [delta],
+            draftLetter: null,
+            synthesisMode: "llm-anthropic",
+            modelId: "claude-haiku-4-5-20251001",
+          };
+          controller.enqueue(
+            encoder.encode(
+              `event: text-delta\ndata: ${JSON.stringify(delta)}\n\nevent: final-result\ndata: ${JSON.stringify(result)}\n\n`,
+            ),
+          );
+          controller.close();
+        };
+      },
+    });
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    fetchSpy.mockResolvedValueOnce(
+      new Response(JSON.stringify(CLEAN_AUDIT), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+    fetchSpy.mockResolvedValueOnce(
+      new Response(body, { status: 200, headers: { "Content-Type": "text/event-stream" } }),
+    );
+
+    render(<VehicleCaseFileClient registration="YP17 KRB" />);
+    fireEvent.click(await screen.findByRole("button", { name: "Run MOT & mileage audit" }));
+
+    expect(await screen.findByTestId("agent-stream-preview")).toHaveTextContent(
+      "Choosing what to show...",
+    );
+    finish?.();
+
+    const timeline = await screen.findByTestId("agent-run-timeline");
+    expect(timeline).toHaveTextContent("Ordered by claude-haiku-4-5-20251001");
+    expect(timeline).toHaveTextContent("Answer ready");
+    expect(timeline).not.toHaveTextContent(/token|streaming|Model:/);
+  });
 });

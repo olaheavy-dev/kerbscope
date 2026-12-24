@@ -16,18 +16,18 @@
 5. **Rule wording (#57).** Fix the tyre text, add the Section 75 price limits, add an "unknown" ULEZ state, and reword "Mileage verified". This touches the page too, so it needs before and after screenshots.
 6. **AI answer check (#52).** The largest one, last because it relies on the others being right.
    - **Before the AI:** if a quote has no line items, or a rights question or letter request has no dates or seller type, ask for them and don't call the AI.
-   - **After the AI:** hold the full text. Check every amount, date, mileage, percentage and statute section against tool results and retrieved passages.
-   - **If it fails:** show the summary built from tool results, with a reason code. Log AI failures without the plate or message.
-   - Add decision record 0005 for this rule.
+   - **The AI's part:** it only chooses which checked facts to show, and in what order. Code writes every sentence. This replaced a check on free AI text; see [the checked facts plan](2026-12-24-checked-facts-answers.md).
+   - **If the choice fails:** show all the checked facts, with a reason code. Log AI failures without the plate or message.
+   - Decision record [0005](../../decisions/0005-checked-facts-answers.md) records this.
 
 ## Checks for each pull request
 - `make check`, a fresh review, then `@codex review`. Update `docs/planning/status.md` each time.
 
 ## Limits
-- The check catches unsupported figures and sections, not every misleading sentence. The evaluation suite in #8 covers that.
+- The AI cannot state a wrong fact, but a mistake in one of our own sentences is shown as written. Whether the AI picks the most useful facts is not checked; the evaluation suite in #8 covers that.
 - Not included: page bugs (#58, #59), provider errors (#60), sign in (#62) and chat memory (#63).
 
 ## Decisions
 1. **Private sale letter (decided 24 December 2026):** explain why dealer rights don't apply, with no letter. The owner chose this over a misrepresentation letter, which would need new legal sources first.
-2. **Live typing effect (open):** show the answer all at once after the check (recommended: nothing unchecked appears, but there is a short wait with progress steps). Or check and show one sentence at a time, which is faster to read but harder to get right.
-3. **Real AI test at the end of #52 (open):** a few paid Haiku calls to confirm it works outside the stub (recommended, but only with the owner's yes). Or stub tests only.
+2. **Live typing effect (closed 24 December 2026):** the answer shows all at once. No AI text is shown at all (record 0005), so there is nothing to type out.
+3. **Real AI test at the end of #52 (decided 24 December 2026, not yet run):** the owner chose "Yes, up to 5 calls (Recommended)", with mock car data, to confirm the API accepts the schema.
