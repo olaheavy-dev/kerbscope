@@ -349,6 +349,7 @@ test("tapping a 3D pin shows that item, and an offside item is on the offside", 
   const defects = [
     { text: "Nearside front brake disc worn", severity: "ADVISORY", zone: "front_left_brake" },
     { text: "Offside headlamp aim too low", severity: "MAJOR", zone: "front_lights" },
+    { text: "Nearside front seat belt frayed", severity: "MAJOR", zone: "general" },
     { text: "Front brake pads wearing thin", severity: "ADVISORY", zone: "front_brakes" },
     { text: "Offside rear tyre worn", severity: "ADVISORY", zone: "rear_right_tyre" },
   ];
@@ -367,11 +368,15 @@ test("tapping a 3D pin shows that item, and an offside item is on the offside", 
   await page.getByRole("button", { name: "View in 3D" }).click();
 
   const pins = page.getByRole("button", { name: /^MOT item/ });
-  await expect3d(pins).toHaveCount(4);
+  await expect3d(pins).toHaveCount(5);
   expect(scripts.length).toBeGreaterThan(before);
-  const tyre = page.getByRole("button", { name: /MOT item 4, \w+: Offside rear tyre/ });
+  const tyre = page.getByRole("button", { name: /MOT item 5, \w+: Offside rear tyre/ });
   await expect3d(tyre).toHaveAttribute("data-hidden", "true");
-  await expect3d(page.getByText("does not give the side for item 3")).toBeVisible();
+  await expect3d(page.getByText("does not give the side for item 4")).toBeVisible();
+  // An item with no one place keeps its number, and is listed instead of pinned to a door.
+  await expect3d(
+    page.getByRole("group", { name: "Not placed on the car" }).getByRole("button"),
+  ).toHaveText("3");
 
   await tyre.click();
   await expect3d(tyre).toHaveAttribute("data-hidden", "false");

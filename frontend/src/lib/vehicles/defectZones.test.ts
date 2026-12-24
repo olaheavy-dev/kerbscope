@@ -63,6 +63,26 @@ describe("the part each MOT item names", () => {
     expect(on("SUV", "new_zone", "Something else")).toBeNull();
   });
 
+  it("tells the inside mirror from the door mirrors", () => {
+    const [x, y] = PICTURE_POINTS.SUV!.windscreen;
+    expect(on("SUV", "mirrors", "Rear view mirror insecure")).toMatchObject({ x, y });
+    expect(on("SUV", "mirrors", "Offside door rear-view mirror missing")!.x).toBeLessThan(x);
+    expect(on("SUV", "mirrors", "Exterior rear view mirror cracked")!.x).toBeGreaterThan(x);
+  });
+
+  it("puts only a sill on the sill, and a sub-frame only where a drawing shows it", () => {
+    expect(on("SUV", "chassis_underbody", "Nearside sill corroded")).toMatchObject({ x: 75 });
+    expect(on("SUV", "chassis_underbody", "Front Sub-frame corroded")).toBeNull();
+    expect(
+      partSpotFor("front-axle", van, "chassis_underbody", "Front Sub-frame corroded"),
+    ).toMatchObject({ x: 50, y: 50 });
+  });
+
+  it("puts a high level stop lamp at the top of the back, not in a side lamp", () => {
+    const [x, y] = PICTURE_POINTS.SUV!.rearGlass;
+    expect(on("SUV", "rear_lights", "High level stop lamp out")).toMatchObject({ x, y });
+  });
+
   it("uses the drawings' own positions, and leaves out what they do not show", () => {
     const at = (view: "front-axle" | "underbody", zone: string, text: string) =>
       partSpotFor(view, van, zone, text);
@@ -80,14 +100,14 @@ describe("pin layout", () => {
     expect(layOutPins([{ x: 50, y: 50 }], 0.5)).toEqual([{ x: 50, y: 50 }]);
   });
 
-  it.each([0.43, 0.57])("keeps six pins on one part tappable at 300px (height %s)", (ratio) => {
+  it.each([0.43, 0.57])("keeps six pins on one part tappable at 270px (height %s)", (ratio) => {
     for (const part of [
       { x: 98, y: 33 },
       { x: 50, y: 76 },
     ]) {
       const pins = layOutPins(Array(6).fill(part), ratio);
       const gaps = pins.flatMap((a, i) =>
-        pins.slice(i + 1).map((b) => Math.hypot((a.x - b.x) * 3, (a.y - b.y) * 3 * ratio)),
+        pins.slice(i + 1).map((b) => Math.hypot((a.x - b.x) * 2.7, (a.y - b.y) * 2.7 * ratio)),
       );
       expect(Math.min(...gaps)).toBeGreaterThanOrEqual(44);
     }

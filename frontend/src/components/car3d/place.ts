@@ -61,14 +61,14 @@ const list = (numbers: readonly string[]) =>
 
 /** Says which details the MOT text leaves out, for parts a car has more than one of. */
 export function placeNotes(
-  items: readonly { zone: string; label: string; place: Place }[],
+  items: readonly { number: number; zone: string; label: string; place: Place }[],
   whereTheyGo = "Those pins are in the middle.",
 ): string[] {
   const noSide: string[] = [];
   const bothSides: string[] = [];
   const noEnd: string[] = [];
-  items.forEach(({ zone, label, place }, index) => {
-    const number = String(index + 1);
+  items.forEach(({ number: value, zone, label, place }) => {
+    const number = String(value);
     const atEachWheel = /brake|tyre|suspension|lights/.test(zone);
     const onEachSide = atEachWheel || zone === "mirrors" || /\bsills?\b/i.test(label);
     if (onEachSide && place.side === null) noSide.push(number);

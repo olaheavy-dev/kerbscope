@@ -143,7 +143,14 @@ describe("3D cars", () => {
 
   it("says which details the MOT text leaves out", () => {
     const notes = (...items: [zone: string, label: string][]) =>
-      placeNotes(items.map(([zone, label]) => ({ zone, label, place: placeOf(zone, label) })));
+      placeNotes(
+        items.map(([zone, label], i) => ({
+          number: i + 1,
+          zone,
+          label,
+          place: placeOf(zone, label),
+        })),
+      );
     expect(notes(["front_left_brake", "Nearside front brake disc worn"])).toEqual([]);
     expect(notes(["windscreen", "Windscreen chipped"])).toEqual([]);
     expect(

@@ -20,6 +20,7 @@ const draw = (serious: boolean) => {
   const [zone, label] = ["front_left_brake", "Nearside front brake disc worn"];
   const pin = {
     id: "1",
+    number: 1,
     zone,
     label,
     severity: serious ? "MAJOR" : "ADVISORY",

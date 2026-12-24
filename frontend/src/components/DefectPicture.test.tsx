@@ -45,8 +45,8 @@ describe("DefectPicture", () => {
       "hero",
       onSelect,
     );
-    const list = screen.getByRole("group", { name: "Items not on the picture" });
-    expect(list).toHaveTextContent("No single place on the car:2");
+    const list = screen.getByRole("group", { name: "Not placed on the picture" });
+    expect(list).toHaveTextContent("Not placed on the picture:2");
     fireEvent.click(within(list).getByRole("button"));
     expect(onSelect).toHaveBeenCalledWith("b");
     expect(pin(1).style.left).toBe("52%");
@@ -68,6 +68,7 @@ describe("DefectPicture", () => {
       item("b", "rear_left_brake", "Nearside rear brake disc worn"),
     ]);
     expect(pin(1)).toHaveAttribute("data-hidden", "true");
+    expect(pin(1)).toHaveAccessibleName(/hidden in this picture$/);
     expect(pin(2)).toHaveAttribute("data-hidden", "false");
     expect(screen.getByText(/A dashed pin marks a part/)).toBeInTheDocument();
   });
@@ -80,8 +81,17 @@ describe("DefectPicture", () => {
       ],
       "front-axle",
     );
-    expect(screen.getByRole("group", { name: "Items not on the picture" })).toHaveTextContent(
+    expect(screen.getByRole("group", { name: "Not part of this drawing" })).toHaveTextContent(
       "Not part of this drawing:2",
     );
+  });
+
+  it("does not ask for a side when the car has only one of the part", () => {
+    show([
+      item("a", "mirrors", "Interior mirror insecure"),
+      item("b", "rear_lights", "Centre Stop lamp not working"),
+      item("c", "rear_lights", "Number plate lamp not working"),
+    ]);
+    expect(screen.queryByText(/does not give the side/)).toBeNull();
   });
 });

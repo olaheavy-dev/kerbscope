@@ -9,7 +9,8 @@
 1. **`picturePoints.ts`:** 13 measured points for each picture. The cars face left, so the visible side is the nearside.
 2. **`defectZones.ts`:** picks the point from the zone and the tester's words, with the same `placeOf` as the 3D car. This tells nearside and offside lamps and mirrors apart.
 3. **`DefectPicture.tsx`:** one component for both pages. A pin that moves to avoid another pin gets a line back to its part. A part that the car hides gets a dashed pin. An item with no single place is listed under the picture.
-4. **`ClassifyZone` in the API:** knows more words (road spring, wheel bearing, driveshaft, sub-frame, reflector), and no longer reads "discoloured" as a brake disc.
+4. **`ClassifyZone` in the API:** matches whole words in a fixed order. It knows more parts, reads short codes such as N/S/F, and gives "general" when the text names no one part.
+5. **The 3D car:** items with no single place are listed under it too, not pinned to a door.
 
 ## Cases and tests
 
@@ -21,7 +22,7 @@
 | A hidden part (edge) | same file, "marks parts the car hides" |
 | An item with no place (empty) | same file, "gives no place to an item that has none"; `DefectPicture.test.tsx` |
 | Side not given, or both sides named | `DefectPicture.test.tsx` |
-| Six items on one part (edge) | `defectZones.test.ts`, "keeps six pins on one part tappable at 300px" |
+| Six items on one part (edge) | `defectZones.test.ts`, "keeps six pins on one part tappable at 270px" |
 | Zones from the tester's words | `DvsaMotZoneClassifierTests.cs` |
 
 A person checks the measured points by eye, with each point drawn on its picture. No new packages.
