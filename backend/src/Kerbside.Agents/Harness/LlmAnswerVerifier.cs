@@ -1044,7 +1044,7 @@ public static partial class LlmAnswerVerifier
 
         if (isExVat && !isTotal)
         {
-            return amount == quote.SubtotalExVatGbp || amount == quote.UnmatchedExVatGbp;
+            return amount == quote.SubtotalExVatGbp;
         }
 
         if (isTotal && !isExVat)
