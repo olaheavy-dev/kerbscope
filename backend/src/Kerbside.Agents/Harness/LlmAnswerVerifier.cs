@@ -64,6 +64,9 @@ public static partial class LlmAnswerVerifier
     [GeneratedRegex(@"\bMOT\s+([0-9]+\.[0-9]+\.[0-9]+)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex MotCodeRegex();
 
+    [GeneratedRegex(@"\b(?:([A-Za-z]+(?:\s+[A-Za-z]+){0,6}\s+(?:Act|Regulations))\s+([12][0-9]{3})|(CRA|CCA|CCR)\s+([12][0-9]{3}))\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex NamedStatuteRegex();
+
     [GeneratedRegex(@"\b(?:save|saving|savings|overcharg(?:e|ed|ing)|unmatched|reduc(?:e|tion))\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex SavingsRoleRegex();
 
@@ -901,7 +904,42 @@ public static partial class LlmAnswerVerifier
             result.Add($"mot.{match.Groups[1].Value.ToLowerInvariant()}");
         }
 
+        foreach (Match match in NamedStatuteRegex().Matches(text))
+        {
+            var rawName = match.Groups[1].Success
+                ? $"{match.Groups[1].Value} {match.Groups[2].Value}"
+                : $"{match.Groups[3].Value} {match.Groups[4].Value}";
+            result.Add($"act.{NormaliseStatuteIdentity(rawName)}");
+        }
+
         return result;
+    }
+
+    private static string NormaliseStatuteIdentity(string raw)
+    {
+        var collapsed = Regex.Replace(raw.Trim().ToLowerInvariant(), @"\s+", " ");
+        if (collapsed.StartsWith("the ", StringComparison.Ordinal))
+        {
+            collapsed = collapsed[4..];
+        }
+
+        if (collapsed.Contains("consumer rights act 2015", StringComparison.Ordinal) || collapsed == "cra 2015")
+        {
+            return "cra 2015";
+        }
+
+        if (collapsed.Contains("consumer credit act 1974", StringComparison.Ordinal) || collapsed == "cca 1974")
+        {
+            return "cca 1974";
+        }
+
+        if ((collapsed.Contains("consumer contracts", StringComparison.Ordinal) && collapsed.Contains("regulations 2013", StringComparison.Ordinal)) ||
+            collapsed == "ccr 2013")
+        {
+            return "ccr 2013";
+        }
+
+        return collapsed;
     }
 
     private static bool IsStatuteSupported(string candidate, HashSet<string> evidenceStatutes)
