@@ -2,19 +2,19 @@
 
 import { ContactShadows, Environment, Lightformer, OrbitControls } from "@react-three/drei";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { useEffect, useMemo, useRef, type ComponentRef, type RefObject } from "react";
+import { useEffect, useMemo, useRef, useState, type ComponentRef, type RefObject } from "react";
 import { DoubleSide, Vector3 } from "three";
-import { anchorFor, isBehind, type Side } from "./anchors";
+import { anchorFor, isOutOfSight } from "./anchors";
 import type { VehicleArchetype } from "@/lib/vehicles/vehicleAssets";
 import { buildCar, type PartMaterial } from "./carShape";
 import { layoutPins } from "./pinLayout";
+import type { Place } from "./place";
 import { CAR_SHAPES, roofHeight } from "./shapes";
 
 export interface CarPin {
   id: string;
   zone: string;
-  /** The side the MOT text names, or null when it names none. */
-  side: Side | null;
+  place: Place;
   label: string;
   serious: boolean;
 }
@@ -184,14 +184,17 @@ function PinTracker({
   archetype,
   pins,
   buttons,
+  threads,
 }: {
   archetype: VehicleArchetype;
   pins: readonly CarPin[];
   buttons: RefObject<(HTMLButtonElement | null)[]>;
+  /** A line from each pin back to its part, for pins that had to move. */
+  threads: RefObject<(HTMLSpanElement | null)[]>;
 }) {
   const point = useMemo(() => new Vector3(), []);
   const anchors = useMemo(
-    () => pins.map((pin) => anchorFor(pin.zone, pin.side, archetype)),
+    () => pins.map((pin) => anchorFor(pin.zone, pin.place, archetype)),
     [archetype, pins],
   );
   const invalidate = useThree((state) => state.invalidate);
@@ -210,7 +213,15 @@ function PinTracker({
       if (!button) return;
       button.style.transform = `translate(${left}px, ${top}px) translate(-50%, -50%)`;
       button.style.visibility = "visible";
-      button.dataset.behind = String(isBehind(anchors[index]!, camera.position));
+      button.dataset.hidden = String(isOutOfSight(anchors[index]!, camera.position));
+      const thread = threads.current[index];
+      if (!thread) return;
+      const across = wanted[index]!.left - left;
+      const down = wanted[index]!.top - top;
+      const moved = Math.hypot(across, down);
+      thread.style.width = `${moved}px`;
+      thread.style.transform = `translate(${left}px, ${top}px) rotate(${Math.atan2(down, across)}rad)`;
+      thread.style.visibility = moved > 6 ? "visible" : "hidden";
     });
   });
   return null;
@@ -230,11 +241,14 @@ function ContextGuard({ onLost }: { onLost: () => void }) {
 function CameraDirector({
   archetype,
   selected,
+  taps,
   reducedMotion,
   turns,
 }: {
   archetype: VehicleArchetype;
   selected: CarPin | null;
+  /** Goes up with each tap, so tapping the chosen pin again turns the car back to it. */
+  taps: number;
   reducedMotion: boolean;
   turns: number;
 }) {
@@ -270,11 +284,11 @@ function CameraDirector({
 
   useEffect(() => {
     if (!selected) return;
-    const { position } = anchorFor(selected.zone, selected.side, archetype);
+    const { position } = anchorFor(selected.zone, selected.place, archetype);
     const [x, , z] = position;
     goal.current = Math.atan2(x + Math.sign(x || 1) * 0.9, (z || -0.6) * 2.6);
     invalidate();
-  }, [archetype, selected, invalidate]);
+  }, [archetype, selected, taps, invalidate]);
 
   useFrame((_, delta) => {
     const orbit = controls.current;
@@ -322,6 +336,8 @@ export default function Car3dCanvas({
 }: Car3dCanvasProps) {
   const selected = pins.find((pin) => pin.id === selectedId) ?? null;
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
+  const threads = useRef<(HTMLSpanElement | null)[]>([]);
+  const [taps, setTaps] = useState(0);
   return (
     // A sideways swipe turns the car. An up or down swipe still scrolls the page.
     <div className="relative h-full w-full overflow-hidden **:touch-pan-y!">
@@ -377,14 +393,26 @@ export default function Car3dCanvas({
           frames={1}
         />
         <ContextGuard onLost={onLost} />
-        <PinTracker archetype={archetype} pins={pins} buttons={buttons} />
+        <PinTracker archetype={archetype} pins={pins} buttons={buttons} threads={threads} />
         <CameraDirector
           archetype={archetype}
           selected={selected}
+          taps={taps}
           reducedMotion={reducedMotion}
           turns={turns}
         />
       </Canvas>
+      {pins.map((pin, index) => (
+        <span
+          key={pin.id}
+          ref={(element) => {
+            threads.current[index] = element;
+          }}
+          aria-hidden="true"
+          style={{ visibility: "hidden" }}
+          className="bg-text-primary after:bg-text-primary pointer-events-none absolute top-0 left-0 h-0.5 origin-left after:absolute after:-top-0.5 after:-right-1 after:h-1.5 after:w-1.5 after:rounded-full"
+        />
+      ))}
       {pins.map((pin, index) => (
         <button
           key={pin.id}
@@ -394,12 +422,15 @@ export default function Car3dCanvas({
           type="button"
           aria-pressed={pin.id === selectedId}
           aria-label={`MOT item ${index + 1}: ${pin.label}`}
-          onClick={() => onSelect(pin.id)}
+          onClick={() => {
+            onSelect(pin.id);
+            setTaps((current) => current + 1);
+          }}
           style={{ visibility: "hidden" }}
-          className={`absolute top-0 left-0 flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border-2 font-mono text-xs font-bold shadow-lg data-[behind=true]:border-dashed ${
+          className={`absolute top-0 left-0 flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border-2 font-mono text-xs font-bold shadow-lg data-[hidden=true]:border-dashed ${
             pin.id === selectedId
               ? "border-cta-ink bg-cta-bg text-cta-ink"
-              : `data-[behind=true]:bg-bg-primary data-[behind=true]:text-text-primary data-[behind=true]:border-border-secondary ${
+              : `data-[hidden=true]:bg-bg-primary data-[hidden=true]:text-text-primary data-[hidden=true]:border-border-secondary ${
                   pin.serious
                     ? "border-bg-primary bg-status-danger text-text-inverse"
                     : "border-bg-primary bg-accent-primary text-text-inverse"

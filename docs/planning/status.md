@@ -21,7 +21,7 @@
 1. Merge the branches above.
 2. #72 (number plate letters): three versions failed review because each lost real letter requests. The findings and options are on the issue, and the owner decides. Also #84 (indirect package vulnerabilities do not fail the check), #85, #86 and #87.
 3. Page bugs #58 and #59, then provider errors (#60).
-4. The features in [product-direction.md](product-direction.md): "Should I buy it?", a tappable 3D car, garage quote photos (#27) and comparing two cars. Then the rights page (#29) and the recovery pages (#31).
+4. The features in [product-direction.md](product-direction.md): "Should I buy it?", garage quote photos (#27) and comparing two cars. Then the rights page (#29) and the recovery pages (#31).
 
 ## Blockers
 None.

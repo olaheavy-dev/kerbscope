@@ -498,9 +498,12 @@ export function CaseFileShowroomStage({
           {shows3d ? (
             <Car3dView
               archetype={archetype}
-              shapeKnown={
-                vehicle.bodyArchetype.toLowerCase() !== "unknown" ||
+              shapeSource={
                 archetype !== detectedVisual.archetype
+                  ? "chosen"
+                  : ["", "unknown"].includes(vehicle.bodyArchetype.trim().toLowerCase())
+                    ? "unknown"
+                    : "record"
               }
               dvlaColour={vehicle.colour}
               items={items3d}

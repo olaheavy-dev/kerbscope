@@ -10,9 +10,9 @@ import {
   type ReactNode,
 } from "react";
 import type { VehicleArchetype } from "@/lib/vehicles/vehicleAssets";
-import { hasTwoSides, sideOf } from "./anchors";
 import type { CarPin } from "./Car3dCanvas";
 import { paintFor } from "./paint";
+import { placeNotes, placeOf } from "./place";
 
 // The 3D code is downloaded only when someone opens this view.
 const Car3dCanvas = dynamic(() => import("./Car3dCanvas"), {
@@ -74,9 +74,18 @@ const SHAPE_NAMES: Record<VehicleArchetype, string> = {
   Van: "A general van",
 };
 
+/** Whether the body shape came from the record, or the reader picked it above the car. */
+export type ShapeSource = "record" | "unknown" | "chosen";
+
+const SHAPE_NOTES: Record<ShapeSource, string> = {
+  record: "",
+  unknown: " The record does not say what body shape this car is.",
+  chosen: " You chose this body shape.",
+};
+
 export function Car3dView({
   archetype,
-  shapeKnown,
+  shapeSource,
   dvlaColour,
   items,
   selectedId,
@@ -84,10 +93,9 @@ export function Car3dView({
   picture,
 }: {
   archetype: VehicleArchetype;
-  /** False when the record did not say what kind of car this is. */
-  shapeKnown: boolean;
+  shapeSource: ShapeSource;
   dvlaColour: string;
-  items: readonly Omit<CarPin, "side">[];
+  items: readonly Omit<CarPin, "place">[];
   selectedId: string | null;
   onSelect: (id: string) => void;
   picture: ReactNode;
@@ -99,19 +107,28 @@ export function Car3dView({
   const reducedMotion = useReducedMotion();
   const paint = paintFor(dvlaColour);
   const pins = useMemo(
-    () => items.map((item) => ({ ...item, side: sideOf(item.zone, item.label) })),
+    () => items.map((item) => ({ ...item, place: placeOf(item.zone, item.label) })),
     [items],
   );
-  const noSide = pins.flatMap((pin, index) =>
-    pin.side === null && hasTwoSides(pin.zone) ? [String(index + 1)] : [],
-  );
+  const notes = placeNotes(pins);
 
   const fallback = (
     <>
       {picture}
       <p role="status" className="text-text-secondary mt-3 text-center text-sm">
-        The 3D view could not open, so this is the picture.
+        {lost
+          ? "The 3D view stopped working, so this is the picture."
+          : "The 3D view could not open, so this is the picture."}
       </p>
+      {lost ? (
+        <button
+          type="button"
+          onClick={() => setLost(false)}
+          className="border-border-primary bg-bg-tertiary text-text-secondary hover:text-text-primary mx-auto mt-2 block min-h-11 cursor-pointer rounded-full border px-3.5 text-xs font-semibold"
+        >
+          Try 3D again
+        </button>
+      ) : null}
     </>
   );
   if (!canDraw || lost) return fallback;
@@ -152,11 +169,11 @@ export function Car3dView({
         {paint
           ? `${SHAPE_NAMES[archetype]} in the colour DVLA records, not this exact model.`
           : `${SHAPE_NAMES[archetype]}, not this exact model. DVLA gives no colour we recognise, so it is shown in silver.`}
-        {shapeKnown ? "" : " The record does not say what body shape this car is."}
-        {pins.length > 0 ? " A dashed circle marks an item behind the car." : ""}
-        {noSide.length > 0
-          ? ` The MOT text gives no clear side for item ${new Intl.ListFormat("en-GB").format(noSide)}, so the pin is in the middle.`
+        {SHAPE_NOTES[shapeSource]}
+        {pins.length > 0
+          ? " A dashed circle marks an item you cannot see from this angle, or one the MOT text does not place."
           : ""}
+        {notes.map((note) => ` ${note}`)}
       </p>
     </PictureOnFailure>
   );

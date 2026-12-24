@@ -285,6 +285,7 @@ test("the 3D car opens on request, follows the MOT items and falls back to the p
   await page.getByRole("button", { name: "View in 3D" }).click();
   await page.getByRole("button", { name: "Van", exact: true }).click();
   await expect(page.getByText("A general van in")).toBeVisible();
+  await expect(page.getByText("You chose this body shape")).toBeVisible();
   await expect(pin).toBeVisible();
   expect(failures).toEqual([]);
 });
@@ -328,14 +329,23 @@ test("tapping a 3D pin shows that item, and an offside item is on the offside", 
   await expect(pins).toHaveCount(4);
   expect(scripts.length).toBeGreaterThan(before);
   const tyre = page.getByRole("button", { name: /MOT item 4: Offside rear tyre/ });
-  await expect(tyre).toHaveAttribute("data-behind", "true");
-  await expect(page.getByText("no clear side for item 3")).toBeVisible();
+  await expect(tyre).toHaveAttribute("data-hidden", "true");
+  await expect(page.getByText("does not give the side for item 3")).toBeVisible();
 
   await tyre.click();
-  await expect(tyre).toHaveAttribute("data-behind", "false");
+  await expect(tyre).toHaveAttribute("data-hidden", "false");
   await expect(
     page.getByLabel("Docked 3-column inspection tray").getByText("Offside rear tyre worn"),
   ).toBeVisible();
+
+  // Turned away, then tapped again: the car turns back to the same item.
+  for (let turn = 0; turn < 4; turn += 1) {
+    await page.getByRole("button", { name: "Turn right" }).click();
+  }
+  await expect(tyre).toHaveAttribute("data-hidden", "true");
+  await tyre.focus();
+  await page.keyboard.press("Enter");
+  await expect(tyre).toHaveAttribute("data-hidden", "false");
 
   // If the phone takes the drawing context away, the picture comes back.
   await page.locator("canvas").evaluate((canvas) => {
@@ -345,4 +355,7 @@ test("tapping a 3D pin shows that item, and an offside item is on the offside", 
       ?.loseContext();
   });
   await expect(page.getByTestId("stage-visual-hero-cutout")).toBeVisible();
+  await expect(page.getByText("The 3D view stopped working")).toBeVisible();
+  await page.getByRole("button", { name: "Try 3D again" }).click();
+  await expect(page.locator("canvas")).toBeVisible();
 });

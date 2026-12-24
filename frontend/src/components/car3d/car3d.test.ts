@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { VEHICLE_ARCHETYPES } from "@/lib/vehicles/vehicleAssets";
-import { anchorFor, isBehind, sideOf } from "./anchors";
+import { anchorFor, isOutOfSight } from "./anchors";
 import { buildCar } from "./carShape";
 import { paintFor } from "./paint";
 import { layoutPins, PIN_GAP } from "./pinLayout";
+import { placeNotes, placeOf } from "./place";
 import { CAR_SHAPES, roofHeight } from "./shapes";
 
 const ZONES = [
@@ -45,11 +46,15 @@ describe("3D cars", () => {
 
   it.each(VEHICLE_ARCHETYPES)("keeps every MOT item on a %s", (name) => {
     const shape = CAR_SHAPES[name];
-    expect(anchorFor("front_left_brake", "nearside", name).position[0]).toBe(shape.frontAxle);
-    expect(anchorFor("rear_left_brake", "nearside", name).position[0]).toBe(shape.rearAxle);
+    expect(anchorFor("front_left_brake", placeOf("front_left_brake", ""), name).position[0]).toBe(
+      shape.frontAxle,
+    );
+    expect(anchorFor("rear_left_brake", placeOf("rear_left_brake", ""), name).position[0]).toBe(
+      shape.rearAxle,
+    );
     for (const zone of ZONES) {
       for (const side of ["nearside", "offside", null] as const) {
-        const [x, y, z] = anchorFor(zone, side, name).position;
+        const [x, y, z] = anchorFor(zone, { ...placeOf(zone, ""), side }, name).position;
         expect(Math.abs(x)).toBeLessThanOrEqual(shape.halfLength);
         expect(Math.abs(z)).toBeLessThan(shape.halfWidth + 0.15);
         expect(y).toBeGreaterThan(0);
@@ -60,34 +65,75 @@ describe("3D cars", () => {
   });
 
   it.each([
-    ["front_lights", "Offside headlamp aim too low", "offside"],
-    ["front_lights", "Nearside Front Headlamp not working", "nearside"],
-    ["mirrors", "O/S mirror glass missing", "offside"],
-    ["chassis_underbody", "Right sill corroded", "offside"],
-    ["tyres", "nsf tyre worn", "nearside"],
-    ["front_brakes", "Front brake pads wearing thin", null],
-    ["front_brakes", "Nearside and offside front brake discs worn", null],
-    ["rear_right_tyre", "Tyre worn close to legal limit", "offside"],
-  ])("reads the side of %s from %s", (zone, text, side) => {
-    expect(sideOf(zone, text)).toBe(side);
+    ["front_lights", "Offside headlamp aim too low", "offside", "front"],
+    ["front_lights", "Nearside Front Headlamp not working", "nearside", "front"],
+    ["front_lights", "Headlamp beam kicks up to the right", null, "front"],
+    ["front_lights", "Nearside headlamp beam too far to the right", "nearside", "front"],
+    ["front_lights", "Nearside indicator not working", "nearside", null],
+    ["front_lights", "O/S/R indicator not working", "offside", "rear"],
+    ["rear_lights", "Stop lamp not working", null, "rear"],
+    ["mirrors", "O/S mirror glass missing", "offside", null],
+    ["chassis_underbody", "Right sill corroded", "offside", null],
+    ["tyres", "nsf tyre worn", "nearside", "front"],
+    ["tyres", "N.S.F tyre worn", "nearside", "front"],
+    ["tyres", "N/S/R tyre worn", "nearside", "rear"],
+    ["front_brakes", "Near-side front brake pad thin", "nearside", "front"],
+    ["front_brakes", "Off side front brake pad thin", "offside", "front"],
+    ["front_brakes", "Front n/side brake pad thin", "nearside", "front"],
+    ["front_brakes", "Front brake pads wearing thin", null, "front"],
+    ["front_brakes", "Nearside and offside front brake discs worn", "both", "front"],
+    ["front_right_brake", "Front brakes pull to the right", null, "front"],
+    ["brakes", "Front and rear brake discs worn", null, null],
+    ["rear_right_tyre", "Tyre worn close to legal limit", "offside", "rear"],
+  ])("reads where %s is from %s", (zone, text, side, end) => {
+    expect(placeOf(zone, text)).toEqual({ side, end });
   });
 
   it("puts an offside lamp on the offside and never invents a side or an axle", () => {
-    expect(anchorFor("front_lights", "offside", "Hatchback").position[2]).toBeGreaterThan(0);
-    expect(anchorFor("front_lights", "nearside", "Hatchback").position[2]).toBeLessThan(0);
-    expect(anchorFor("brakes", null, "Hatchback").position[0]).toBe(0);
-    expect(anchorFor("something new", null, "SUV")).toEqual(anchorFor("general", null, "SUV"));
+    const at = (zone: string, text: string) =>
+      anchorFor(zone, placeOf(zone, text), "Hatchback").position;
+    expect(at("front_lights", "Offside headlamp aim too low")[2]).toBeGreaterThan(0);
+    expect(at("front_lights", "Nearside headlamp aim too low")[2]).toBeLessThan(0);
+    expect(at("front_lights", "Nearside indicator not working")[0]).toBe(0);
+    expect(at("front_lights", "Offside rear indicator not working")[0]).toBeLessThan(-1);
+    expect(at("tyres", "N/S/F tyre worn")[0]).toBeGreaterThan(1);
+    expect(at("brakes", "Brake disc worn")[0]).toBe(0);
+    expect(at("front_brakes", "Nearside and offside front brake discs worn")[2]).toBe(0);
+    expect(at("something new", "")).toEqual(at("general", ""));
   });
 
-  it("knows which items are behind the car", () => {
-    const frontNearside = { x: 4, z: -4 };
-    const behind = (zone: string, side: "nearside" | "offside" | null) =>
-      isBehind(anchorFor(zone, side, "Hatchback"), frontNearside);
-    expect(behind("front_left_brake", "nearside")).toBe(false);
-    expect(behind("front_right_brake", "offside")).toBe(true);
-    expect(behind("rear_glass", null)).toBe(true);
-    expect(behind("windscreen", null)).toBe(false);
-    expect(behind("front_brakes", null)).toBe(false);
+  it("knows which items cannot be seen from the front nearside or from the rear", () => {
+    const hidden = (zone: string, camera: { x: number; z: number }) =>
+      isOutOfSight(anchorFor(zone, placeOf(zone, ""), "Hatchback"), camera);
+    const front = { x: 4, z: -4 };
+    const rear = { x: -5, z: -0.5 };
+    expect(hidden("front_left_brake", front)).toBe(false);
+    expect(hidden("front_right_brake", front)).toBe(true);
+    expect(hidden("rear_glass", front)).toBe(true);
+    expect(hidden("windscreen", front)).toBe(false);
+    expect(hidden("front_brakes", front)).toBe(false);
+    expect(hidden("front_brakes", rear)).toBe(true);
+    expect(hidden("rear_brakes", rear)).toBe(false);
+    expect(hidden("chassis_underbody", front)).toBe(true);
+  });
+
+  it("says which details the MOT text leaves out", () => {
+    const notes = (...items: [zone: string, label: string][]) =>
+      placeNotes(items.map(([zone, label]) => ({ zone, label, place: placeOf(zone, label) })));
+    expect(notes(["front_left_brake", "Nearside front brake disc worn"])).toEqual([]);
+    expect(notes(["windscreen", "Windscreen chipped"])).toEqual([]);
+    expect(
+      notes(
+        ["chassis_underbody", "Sill corroded"],
+        ["front_brakes", "Nearside and offside front brake discs worn"],
+        ["brakes", "Brake disc worn"],
+      ),
+    ).toEqual([
+      "The MOT text does not give the side for items 1 and 3.",
+      "The MOT text names both sides for item 2.",
+      "The MOT text does not say front or rear for item 3, or names both.",
+      "Those pins are in the middle.",
+    ]);
   });
 
   it("keeps six pins apart and on the stage on a phone, from every direction", () => {
@@ -97,7 +143,11 @@ describe("3D cars", () => {
         const angle = (turn * Math.PI) / 4;
         const wanted = Array.from({ length: 6 }, (_, i) => {
           const zone = ZONES[(start + (i % 3)) % ZONES.length]!;
-          const [x, y, z] = anchorFor(zone, i % 2 ? "offside" : "nearside", "Van").position;
+          const [x, y, z] = anchorFor(
+            zone,
+            { ...placeOf(zone, ""), side: i % 2 ? "offside" : "nearside" },
+            "Van",
+          ).position;
           const across = x * Math.cos(angle) - z * Math.sin(angle);
           return { left: 154 + across * 62, top: 210 - y * 60 };
         });

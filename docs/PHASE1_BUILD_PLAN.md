@@ -1,7 +1,7 @@
 # Kerbside: Phase 1 Course-Aligned Build Plan
 
 **Locked Scope:** Both used and new cars across the product lifecycle (**v1:** Used Car Pre-Buy Reg/MOT Audit + Mechanic Quote Auditor + Consumer Rights Act 2015 Dispute Shield; **v2:** New-Car PCP/HP/Lease Deal Auditor).
-**Visual Direction:** Warm, friendly everyday consumer 3D studio aesthetic (bright alabaster light mode by default, soft warm charcoal dark mode, live Three.js from Day 1 with 6 body-type `.glb` archetypes).
+**Visual Direction:** Warm, friendly everyday consumer 3D studio aesthetic (bright alabaster light mode by default, soft warm charcoal dark mode, a 3D view of all 6 body shapes drawn in code).
 
 ---
 
@@ -79,19 +79,13 @@ erDiagram
 * **Dark Mode:** Soft Warm Charcoal (`#161514`) with warm stone borders and glowing amber/emerald 3D highlights.
 
 ### 3D Engine & Asset Plan (Locked: Live Three.js from Day 1 with All 6 Body Archetypes)
-> The order below is replaced by [Product direction](planning/product-direction.md): one hatchback prototype first, then the other five shapes if it looks good.
+> [Product direction](planning/product-direction.md) replaces the order here. All six shapes are built, and the picture shows first.
 
-* **Stack:** `three`, `@react-three/fiber`, `@react-three/drei`, Draco-compressed `.glb` meshes (< 300 KB each) stored in `public/models/`.
-* **6 Stylised Unbranded `.glb` Archetypes:**
-  1. `hatchback.glb` (Golf, Fiesta, Polo, Corsa)
-  2. `suv.glb` (Qashqai, Tucson, Range Rover, Model Y)
-  3. `saloon.glb` (3 Series, C-Class, Model 3, Civic)
-  4. `estate.glb` (Octavia Estate, A4 Avant)
-  5. `coupe.glb` (TT, 4 Series, MX-5)
-  6. `van.glb` (Transit, Transporter)
-* **Dynamic DVLA Paint Tinting:** Every `.glb` shares a named `BodyPaint` `MeshPhysicalMaterial` (warm satin ceramic clearcoat) that tints dynamically to the vehicle's real DVLA colour (`BLUE`, `SILVER`, `RED`, `BLACK`, `WHITE`, `GREY`), paired with frosted-glass `GlassXRay` windows and highlighted brake/suspension/chassis sub-meshes.
-* **Calibrated Hotspot Coordinate Map (`hotspots.json`):** Each archetype has fixed `[x, y, z]` anchor points for `front_left_brake`, `front_right_brake`, `rear_suspension`, `chassis_underbody`, `exhaust`, `engine_bay`, and `tyres` so DVSA MOT advisories always snap cleanly onto the exact zone of the car.
-* **Fast Fallback & Accessibility:** Show the static warm 3D studio render while WebGL hydrates and automatically fall back to static 3D + clickable 2D hotspots when `prefers-reduced-motion` is enabled.
+* **Stack:** `three`, `@react-three/fiber` and `@react-three/drei`. Our own code draws the shapes (`frontend/src/components/car3d/`), so there are no model files.
+* **6 Stylised Unbranded Shapes:** hatchback, SUV, saloon, estate, coupe and van.
+* **DVLA Paint:** The body takes the car's DVLA colour. A colour we do not recognise is shown in silver, and the page says so.
+* **MOT Item Positions (`anchors.ts`):** Each MOT zone has a position worked out from the shape's measurements. When the MOT text gives no side or axle, the pin sits in the middle and the page says so.
+* **Fallback & Accessibility:** The picture shows first and stays if 3D cannot open. 3D opens only on request, and the car turns without gliding when `prefers-reduced-motion` is on.
 
 ### Core Screens (v1)
 1. **Home / Reg Plate Hero:** Interactive UK yellow number plate input (`AB12 CDE`) + warm 3D car hero + one-click *"Try Sample Car"* presets (1 clean car, 1 clocked/rusty car, 1 overpriced mechanic quote).
@@ -104,6 +98,6 @@ erDiagram
 ## 6. Immediate Pre-Build Checklist (Week 0)
 1. Apply for free **DVLA VES API** key on the GOV.UK Developer Portal.
 2. Apply for free **DVSA MOT History API** credentials on GOV.UK (takes up to 5 working days).
-3. Source and Draco-compress the 6 unbranded `.glb` body archetypes and calibrate `hotspots.json`.
+3. Draw the 6 unbranded body shapes in code and place the MOT zones on each.
 4. Collect the v1 RAG seed pack (GOV.UK Consumer Rights Act 2015 summary, DVSA MOT Inspection Manual PDF, Motor Ombudsman guidelines, and sample anonymised mechanic quotes).
 5. Spin up the `.NET 10 + React 19 + Postgres/pgvector` solution structure following Module 1 of the course.

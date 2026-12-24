@@ -1,62 +1,51 @@
 import type { VehicleArchetype } from "@/lib/vehicles/vehicleAssets";
+import type { End, Place, Side } from "./place";
 import { CAR_SHAPES } from "./shapes";
-
-export type Side = "nearside" | "offside";
 
 export interface Anchor {
   position: readonly [x: number, y: number, z: number];
   /** The way the part faces, so the page can tell when it is behind the car. */
-  faces: "front" | "rear" | Side | null;
-}
-
-const NEARSIDE = /\b(?:near\s?side|n\/?s\/?[fr]?|left)\b/i;
-const OFFSIDE = /\b(?:off\s?side|o\/?s\/?[fr]?|right)\b/i;
-
-/** The side an MOT item names, or null when it names neither or both. */
-export function sideOf(zone: string, text: string): Side | null {
-  if (zone.includes("left")) return "nearside";
-  if (zone.includes("right")) return "offside";
-  const near = NEARSIDE.test(text);
-  const off = OFFSIDE.test(text);
-  if (near === off) return null;
-  return near ? "nearside" : "offside";
-}
-
-/** Parts a car has on both sides, where a missing side is worth telling the reader about. */
-export function hasTwoSides(zone: string): boolean {
-  return /brake|tyre|suspension|lights|mirrors/.test(zone);
+  faces: End | Side | null;
 }
 
 /**
- * Where an MOT item sits on a body shape. When the MOT text names no side, the pin goes on the
- * centre line, and when it names no axle it goes midway, so the picture never adds a detail.
+ * Where an MOT item sits on a body shape. When the MOT text names no side, or both, the pin goes
+ * on the centre line. When it names no axle it goes midway, so the car never adds a detail.
  */
-export function anchorFor(zone: string, side: Side | null, archetype: VehicleArchetype): Anchor {
+export function anchorFor(zone: string, place: Place, archetype: VehicleArchetype): Anchor {
   const shape = CAR_SHAPES[archetype];
+  const { end } = place;
+  const side = place.side === "both" ? null : place.side;
   const { belt, cabin, frontAxle, halfLength, halfWidth, rearAxle, sill, wheelRadius } = shape;
   const outward = side === null ? 0 : side === "offside" ? 1 : -1;
   const flank = outward * (halfWidth + 0.03);
   const lamp = outward * (halfWidth - 0.25);
-  const axle = zone.startsWith("rear") ? rearAxle : zone.startsWith("front") ? frontAxle : 0;
+  const axle = end === "rear" ? rearAxle : end === "front" ? frontAxle : 0;
+  // Without a side, the part is still at one end of the car.
+  const faces = side ?? end;
   const glass = cabin.base + cabin.height * 0.55;
   const panel = sill + (belt - sill) * 0.56;
 
-  if (/brakes?$/.test(zone)) return { position: [axle, wheelRadius, flank], faces: side };
+  if (/brakes?$/.test(zone)) return { position: [axle, wheelRadius, flank], faces };
   if (/tyres?$/.test(zone)) {
-    return { position: [axle + Math.sign(axle) * 0.2, 0.12, flank], faces: side };
+    return { position: [axle + Math.sign(axle) * 0.2, 0.12, flank], faces };
   }
   if (/suspension$/.test(zone)) {
-    return { position: [axle, wheelRadius + shape.archRadius + 0.07, flank], faces: side };
+    return { position: [axle, wheelRadius + shape.archRadius + 0.07, flank], faces };
+  }
+
+  if (/lights$/.test(zone)) {
+    if (end === "front") {
+      return { position: [halfLength - 0.16, panel + 0.03, lamp], faces: "front" };
+    }
+    if (end === "rear") {
+      const height = sill + (belt - sill) * 0.77;
+      return { position: [-halfLength + 0.1, height, lamp], faces: "rear" };
+    }
+    return { position: [0, panel, flank], faces: side };
   }
 
   switch (zone) {
-    case "front_lights":
-      return { position: [halfLength - 0.16, panel + 0.03, lamp], faces: "front" };
-    case "rear_lights":
-      return {
-        position: [-halfLength + 0.1, sill + (belt - sill) * 0.77, lamp],
-        faces: "rear",
-      };
     case "windscreen":
       return {
         position: [(cabin.front[0] + cabin.front[1]) / 2 + 0.07, glass, 0],
@@ -86,11 +75,14 @@ export function anchorFor(zone: string, side: Side | null, archetype: VehicleArc
   }
 }
 
-/** True when the part is on the side or end of the car away from the camera. */
-export function isBehind({ faces }: Anchor, camera: { x: number; z: number }): boolean {
+/**
+ * True when the reader cannot see the part from here: it is on the far side or end of the car, or
+ * the MOT text does not place it on any one side or end.
+ */
+export function isOutOfSight({ faces }: Anchor, camera: { x: number; z: number }): boolean {
   if (faces === "front") return camera.x < -0.6;
   if (faces === "rear") return camera.x > 0.6;
   if (faces === "offside") return camera.z < -0.4;
   if (faces === "nearside") return camera.z > 0.4;
-  return false;
+  return true;
 }
