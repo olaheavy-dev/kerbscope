@@ -61,6 +61,10 @@ public sealed class RagPipelineTests
     [InlineData("escalate dispute Motor Ombudsman Financial Ombudsman", "PLAYBOOK-01", "kerbside-curated")]
     [InlineData("ULEZ", "UK-CAZ-EURO", "OGL-3.0")]
     [InlineData("tyre tread depth cord exposure", "MOT 5.2.3", "OGL-3.0")]
+    [InlineData("Can I get a refund?", "CRA 2015 s.22", "OGL-3.0")]
+    [InlineData("How much tread is legal?", "MOT 5.2.3", "OGL-3.0")]
+    [InlineData("Do I have to pay ULEZ?", "UK-CAZ-EURO", "OGL-3.0")]
+    [InlineData("What is a Cat S write-off?", "UK-WRITEOFF-CAT", "OGL-3.0")]
     public async Task GoldenEvaluationSet_RetrievesExpectedSectionInTopTwo(
         string query,
         string expectedSectionRef,
