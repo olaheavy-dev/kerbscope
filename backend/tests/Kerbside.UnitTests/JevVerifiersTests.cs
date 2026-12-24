@@ -162,7 +162,7 @@ public sealed class JevVerifiersTests
     [Fact]
     public void CraEligibilityUsesSixCalendarMonthsNotFixed180Days()
     {
-        // May 1 to Oct 30 is 182 days, still inside the 6 calendar month boundary (Nov 1).
+        // May 1 to Oct 30 is 182 days, still inside the 6 calendar months, which end on Oct 31.
         var report = JevVerifiers.VerifyCraEligibility(
             new DateOnly(2026, 5, 1),
             new DateOnly(2026, 10, 30),
@@ -172,7 +172,8 @@ public sealed class JevVerifiersTests
 
         Assert.Equal(CraTier.SixMonthRepairOrReplace, report.Tier);
         Assert.Equal(182, report.DaysSincePurchase);
-        Assert.Equal(2, report.DaysRemainingInCurrentWindow);
+        Assert.Equal(1, report.DaysRemainingInCurrentWindow);
+        Assert.Contains("1 day remaining", report.Summary, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -195,6 +196,45 @@ public sealed class JevVerifiersTests
             PaymentMethod.Cash,
             today: new DateOnly(2024, 3, 1));
         Assert.Equal(CraTier.BeyondSixMonths, pastBoundary.Tier);
+    }
+
+    [Theory]
+    // CRA 2015 s.19(14): six months "beginning with the day" of delivery, so delivery day is day one.
+    [InlineData("2026-05-01", "2026-10-31")]
+    [InlineData("2026-01-10", "2026-07-09")]
+    [InlineData("2023-08-29", "2024-02-28")]
+    [InlineData("2023-08-30", "2024-02-29")]
+    [InlineData("2023-08-31", "2024-02-29")]
+    [InlineData("2025-08-31", "2026-02-28")]
+    public void CraEligibilitySixMonthsCountsPurchaseDayAsDayOne(string purchase, string lastDay)
+    {
+        var purchaseDate = DateOnly.Parse(purchase, System.Globalization.CultureInfo.InvariantCulture);
+        var last = DateOnly.Parse(lastDay, System.Globalization.CultureInfo.InvariantCulture);
+
+        var onLastDay = JevVerifiers.VerifyCraEligibility(
+            purchaseDate, last, SellerType.Dealer, PaymentMethod.Cash, today: last);
+        Assert.Equal(CraTier.SixMonthRepairOrReplace, onLastDay.Tier);
+        Assert.Equal(0, onLastDay.DaysRemainingInCurrentWindow);
+        Assert.Contains($"ends today, {lastDay}", onLastDay.Summary, StringComparison.Ordinal);
+
+        var dayAfter = JevVerifiers.VerifyCraEligibility(
+            purchaseDate, last.AddDays(1), SellerType.Dealer, PaymentMethod.Cash, today: last.AddDays(1));
+        Assert.Equal(CraTier.BeyondSixMonths, dayAfter.Tier);
+    }
+
+    [Theory]
+    [InlineData(SellerType.Dealer)]
+    [InlineData(SellerType.Private)]
+    public void CraEligibilityRejectsFaultDateAfterToday(SellerType sellerType)
+    {
+        var error = Assert.Throws<ArgumentOutOfRangeException>(() =>
+            JevVerifiers.VerifyCraEligibility(
+                new DateOnly(2026, 12, 1),
+                new DateOnly(2026, 12, 6),
+                sellerType,
+                PaymentMethod.Cash,
+                today: new DateOnly(2026, 12, 5)));
+        Assert.Contains("cannot be in the future", error.Message, StringComparison.Ordinal);
     }
 
     [Fact]
