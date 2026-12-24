@@ -277,6 +277,23 @@ public sealed class LlmAnswerVerifierTests
             motProfile: failedProfile);
 
         Assert.True(accurateFail.Passed);
+
+        var retestPassedProfile = new DvsaMotProfile(
+            "AB12 CDE",
+            "FORD",
+            "FOCUS",
+            [
+                new MotTestRecord("T1", new DateOnly(2026, 5, 1), "FAILED", 38500, [new MotDefect("Brake pad worn", "MAJOR", "front-right")]),
+                new MotTestRecord("T2", new DateOnly(2026, 5, 4), "PASSED", 38510, [])
+            ]);
+
+        var falseLatestFail = LlmAnswerVerifier.Verify(
+            "Your latest MOT failed.",
+            "DVSA (live): FORD FOCUS, 2 MOT test(s). Latest test: 2026-05-04 PASSED, 38,510 mi.",
+            motProfile: retestPassedProfile);
+
+        Assert.False(falseLatestFail.Passed);
+        Assert.Equal("contradictory-mot-conclusion", falseLatestFail.ReasonCode);
     }
 
     [Fact]
