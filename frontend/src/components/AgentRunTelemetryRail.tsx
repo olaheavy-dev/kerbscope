@@ -251,7 +251,7 @@ export function AgentRunTelemetryRail({ registrationNumber }: AgentRunTelemetryR
       {/* Optional Structured CRA 2015 Inputs for deterministic eligibility & rejection letters */}
       <details className="border-border-primary bg-bg-primary/60 group rounded-md border">
         <summary className="text-text-secondary flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-3 py-2 text-xs font-semibold">
-          <span>Optional CRA 2015 dates, seller &amp; payment (for statutory rejection tier)</span>
+          <span>Optional dates, seller &amp; payment (for statutory rejection tier)</span>
           <ChevronDownIcon className="text-text-tertiary h-4 w-4 transition-transform group-open:rotate-180 motion-reduce:transition-none" />
         </summary>
         <div className="border-border-primary grid grid-cols-1 gap-2.5 border-t p-3 sm:grid-cols-2">
