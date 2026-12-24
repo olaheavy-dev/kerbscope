@@ -48,6 +48,12 @@ public static partial class LlmAnswerVerifier
     [GeneratedRegex(@"\b([0-9]+(?:\.[0-9]+)?)\s*(?:%|percent\b|per\s+cent\b)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex PercentageRegex();
 
+    [GeneratedRegex(@"\b([0-9]+)\s*[- ]?(days?|weeks?|months?|years?)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex DurationRegex();
+
+    [GeneratedRegex(@"\b([0-9]+)\s+days?\s+(?:remaining|left)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex DaysRemainingRegex();
+
     [GeneratedRegex(@"\b(?:sections?|sec\.?|s\.)\s*([0-9]+(?:\([0-9a-z]+\))?)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex StatuteSectionRegex();
 
@@ -188,6 +194,30 @@ public static partial class LlmAnswerVerifier
             if (!evidencePercentages.Contains(pct))
             {
                 return new AnswerVerificationResult(false, "unverified-percentage", $"Percentage {pct:0.##}% not found in verified evidence.");
+            }
+        }
+
+        var evidenceDurations = ExtractDurations(evidence);
+        foreach (var duration in ExtractDurations(candidateText))
+        {
+            if (!evidenceDurations.Contains(duration))
+            {
+                return new AnswerVerificationResult(false, "unverified-duration", $"Duration '{duration}' not found in verified evidence.");
+            }
+        }
+
+        if (craReport is not null)
+        {
+            foreach (Match match in DaysRemainingRegex().Matches(candidateText))
+            {
+                if (int.TryParse(match.Groups[1].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var claimedRemaining) &&
+                    claimedRemaining != craReport.DaysRemainingInCurrentWindow)
+                {
+                    return new AnswerVerificationResult(
+                        false,
+                        "unverified-duration",
+                        $"Claimed {claimedRemaining} days remaining does not match verified {craReport.DaysRemainingInCurrentWindow} days remaining.");
+                }
             }
         }
 
@@ -433,6 +463,19 @@ public static partial class LlmAnswerVerifier
             {
                 result.Add(pct);
             }
+        }
+
+        return result;
+    }
+
+    private static HashSet<string> ExtractDurations(string text)
+    {
+        var result = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (Match match in DurationRegex().Matches(text))
+        {
+            var value = match.Groups[1].Value;
+            var unit = match.Groups[2].Value.ToLowerInvariant().TrimEnd('s');
+            result.Add($"{value} {unit}");
         }
 
         return result;

@@ -137,6 +137,34 @@ public sealed class LlmAnswerVerifierTests
             craReport: expiredThirtyDayReport);
         Assert.False(contradictoryExpired.Passed);
         Assert.Equal("contradictory-cra-conclusion", contradictoryExpired.ReasonCode);
+
+        var activeFiveDayReport = new CraEligibilityReport(
+            CraTier.ShortTermRightToReject,
+            DaysSincePurchase: 5,
+            DaysRemainingInCurrentWindow: 25,
+            FinanceCompanyJointLiability: false,
+            StatutoryCitation: "Consumer Rights Act 2015 s.9, s.20 & s.22",
+            Summary: "Day 5 of 30: Short-term right to reject for a full refund is active (25 days remaining until 2026-12-31).");
+
+        var inventedDuration = LlmAnswerVerifier.Verify(
+            "You have 999 days remaining in your short-term right to reject.",
+            activeFiveDayReport.Summary,
+            craReport: activeFiveDayReport);
+        Assert.False(inventedDuration.Passed);
+        Assert.Equal("unverified-duration", inventedDuration.ReasonCode);
+
+        var mismatchedRemaining = LlmAnswerVerifier.Verify(
+            "You have 30 days remaining in your short-term right to reject.",
+            activeFiveDayReport.Summary + " 30-day window.",
+            craReport: activeFiveDayReport);
+        Assert.False(mismatchedRemaining.Passed);
+        Assert.Equal("unverified-duration", mismatchedRemaining.ReasonCode);
+
+        var accurateRemaining = LlmAnswerVerifier.Verify(
+            "You have 25 days remaining in your short-term right to reject.",
+            activeFiveDayReport.Summary,
+            craReport: activeFiveDayReport);
+        Assert.True(accurateRemaining.Passed);
     }
 
     [Fact]
