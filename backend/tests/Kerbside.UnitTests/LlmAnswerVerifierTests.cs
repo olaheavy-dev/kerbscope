@@ -641,6 +641,12 @@ public sealed class LlmAnswerVerifierTests
             SampleEvidence);
         Assert.False(motResult.Passed);
         Assert.Equal("unverified-statute-section", motResult.ReasonCode);
+
+        var wrongActSameSection = LlmAnswerVerifier.Verify(
+            "Under the Sale of Goods Act 1979 s.22, your short-term right to reject is active.",
+            SampleEvidence);
+        Assert.False(wrongActSameSection.Passed);
+        Assert.Equal("unverified-statute-section", wrongActSameSection.ReasonCode);
     }
 
     private sealed class StubChatClient(Func<CancellationToken, IAsyncEnumerable<ChatResponseUpdate>> streamFactory) : IChatClient
