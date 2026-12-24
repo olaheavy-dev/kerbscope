@@ -156,6 +156,7 @@ public sealed class JevVerifiersTests
             today: new DateOnly(2026, 12, 10));
 
         Assert.Equal(CraTier.PrivateSaleExcluded, report.Tier);
+        Assert.Contains("do not apply to a private sale (s.2 and s.3)", report.Summary, StringComparison.Ordinal);
         Assert.False(report.FinanceCompanyJointLiability);
     }
 
@@ -173,6 +174,7 @@ public sealed class JevVerifiersTests
         Assert.Equal(CraTier.SixMonthRepairOrReplace, report.Tier);
         Assert.Equal(182, report.DaysSincePurchase);
         Assert.Equal(1, report.DaysRemainingInCurrentWindow);
+        Assert.Contains("1 day remaining", report.Summary, StringComparison.Ordinal);
     }
 
     [Fact]

@@ -246,21 +246,10 @@ app.MapPost("/v1/verifiers/quote-math", (IReadOnlyList<QuoteLineItem> items) =>
 
 app.MapPost("/v1/verifiers/cra-window", (CraCheckRequest req, TimeProvider timeProvider) =>
 {
-    if (req.FaultReportedDate < req.PurchaseDate)
-    {
-        return Results.ValidationProblem(new Dictionary<string, string[]>
-        {
-            [nameof(req.FaultReportedDate)] = ["Fault reported date cannot precede the purchase date."]
-        });
-    }
-
     var today = JevVerifiers.GetUkToday(timeProvider);
-    if (req.FaultReportedDate > today)
+    if (ValidateCraDates(req.PurchaseDate, req.FaultReportedDate, today) is { } problem)
     {
-        return Results.ValidationProblem(new Dictionary<string, string[]>
-        {
-            [nameof(req.FaultReportedDate)] = ["Fault reported date cannot be in the future."]
-        });
+        return problem;
     }
 
     return Results.Ok(JevVerifiers.VerifyCraEligibility(
@@ -351,6 +340,7 @@ app.MapPost("/v1/assistant/run", async (
     KerbsideMultiAgentOrchestrator orchestrator,
     IVehicleCaseMemoryStore caseStore,
     IHostEnvironment env,
+    TimeProvider timeProvider,
     CancellationToken ct) =>
 {
     if (string.IsNullOrWhiteSpace(req.Message))
@@ -361,12 +351,10 @@ app.MapPost("/v1/assistant/run", async (
         });
     }
 
-    if (req.CraInput is not null && req.CraInput.FaultReportedDate < req.CraInput.PurchaseDate)
+    if (req.CraInput is { } cra &&
+        ValidateCraDates(cra.PurchaseDate, cra.FaultReportedDate, JevVerifiers.GetUkToday(timeProvider)) is { } problem)
     {
-        return Results.ValidationProblem(new Dictionary<string, string[]>
-        {
-            [nameof(req.CraInput.FaultReportedDate)] = ["Fault reported date cannot precede the purchase date."]
-        });
+        return problem;
     }
 
     var result = await orchestrator.RunAsync(req, ct);
@@ -404,6 +392,7 @@ app.MapPost("/v1/assistant/stream", async (
     KerbsideMultiAgentOrchestrator orchestrator,
     IVehicleCaseMemoryStore caseStore,
     IHostEnvironment env,
+    TimeProvider timeProvider,
     CancellationToken ct) =>
 {
     if (string.IsNullOrWhiteSpace(req.Message))
@@ -414,12 +403,10 @@ app.MapPost("/v1/assistant/stream", async (
         });
     }
 
-    if (req.CraInput is not null && req.CraInput.FaultReportedDate < req.CraInput.PurchaseDate)
+    if (req.CraInput is { } cra &&
+        ValidateCraDates(cra.PurchaseDate, cra.FaultReportedDate, JevVerifiers.GetUkToday(timeProvider)) is { } problem)
     {
-        return Results.ValidationProblem(new Dictionary<string, string[]>
-        {
-            [nameof(req.CraInput.FaultReportedDate)] = ["Fault reported date cannot precede the purchase date."]
-        });
+        return problem;
     }
 
     httpContext.Response.StatusCode = StatusCodes.Status200OK;
@@ -524,6 +511,23 @@ if (mcpOptions.Enabled)
 }
 
 app.Run();
+
+// Shared by every endpoint that takes rights dates, so they all reject the same impossible dates.
+static IResult? ValidateCraDates(DateOnly purchaseDate, DateOnly faultReportedDate, DateOnly today)
+{
+    var error = faultReportedDate < purchaseDate
+        ? "Fault reported date cannot precede the purchase date."
+        : faultReportedDate > today
+        ? "Fault reported date cannot be in the future."
+        : null;
+
+    return error is null
+        ? null
+        : Results.ValidationProblem(new Dictionary<string, string[]>
+        {
+            [nameof(CraCheckRequest.FaultReportedDate)] = [error]
+        });
+}
 
 // Fails closed in Production unless an authenticated ClaimsPrincipal is present.
 // In Development/Testing, accepts X-Dev-User set server-side by frontend/src/lib/auth.ts.

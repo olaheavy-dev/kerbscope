@@ -19,9 +19,18 @@ Feature: Governed Multi-Agent Orchestrator and Agent Harness
     And the assistant hands off to "advocate-letter-drafter" with status "PolicyBlocked"
 
   Scenario: A private sale gets an explanation and no dealer letter
-    When I ask the assistant "Draft a complaint letter" about a "Private" sale purchased on "2026-12-01" with a fault reported on "2026-12-15"
+    When I ask the assistant "Draft a complaint letter" about a "Private" sale purchased on "2026-12-01" with a fault reported on "2026-12-15" through "/v1/assistant/run"
     Then the API responds with HTTP 200
     And the assistant hands off to "advocate-letter-drafter" with status "Completed"
     And the assistant returns no draft letter
     And the assistant summary mentions "do not apply to a private sale"
     And the assistant summary does not mention "exercise my rights"
+
+  Scenario Outline: The assistant rejects a fault date after today
+    When I ask the assistant "What are my consumer rights?" about a "Dealer" sale purchased on "2026-12-01" with a fault reported on "2026-12-21" through "<path>"
+    Then the API responds with HTTP 400
+
+    Examples:
+      | path                 |
+      | /v1/assistant/run    |
+      | /v1/assistant/stream |

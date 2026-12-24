@@ -1,11 +1,9 @@
 using System.Text;
 using System.Text.RegularExpressions;
 using Kerbside.Agents.Llm;
-using Kerbside.Agents.Orchestrators;
 using Kerbside.Agents.SpecialistAgents;
 using Kerbside.Core.Models;
 using Kerbside.Core.Rag;
-using Kerbside.Core.Verifiers;
 using Kerbside.MCP;
 using Microsoft.Extensions.AI;
 
@@ -195,7 +193,7 @@ public sealed partial class KerbsideAgentHarness(
         });
 
         var summaryParts = new List<string>();
-        var retrievedPassages = new List<(string SectionRef, string Title, string Content, string CanonicalUrl)>();
+        var retrievedPassages = new List<(string SectionRef, string Title, string Content, string CanonicalUrl, string Licence)>();
         CraEligibilityReport? verifiedCraReport = null;
         DvlaVehicleRecord? verifiedVehicle = null;
 
@@ -228,9 +226,26 @@ public sealed partial class KerbsideAgentHarness(
             summaryParts.Add(summary);
         }
 
+        // A private or unclear seller gets a fixed explanation: no letter, no dealer law passages, and no
+        // LLM text that could claim dealer remedies (#53).
+        var sellerStatus = agent.Id is KerbsideAgentCatalog.ConsumerRightsSpecialistId or KerbsideAgentCatalog.AdvocateLetterDrafterId
+            ? SellerCheck.Check(request.Message, request.CraInput)
+            : SellerStatus.NotPrivate;
+        var dealerRemediesAllowed = sellerStatus == SellerStatus.NotPrivate;
+        if (!dealerRemediesAllowed)
+        {
+            citations.Add(SellerCheck.TraderScopeCitation);
+        }
+
+        if (sellerStatus == SellerStatus.Unclear)
+        {
+            summaryParts.Add(SellerCheck.UnclearExplanation);
+        }
+
         // 3b. Consumer Rights Specialist & Advocate Letter Drafter CRA check (required when CraInput provided)
         if ((agent.Id == KerbsideAgentCatalog.ConsumerRightsSpecialistId ||
              agent.Id == KerbsideAgentCatalog.AdvocateLetterDrafterId) &&
+            sellerStatus != SellerStatus.Unclear &&
             request.CraInput is not null)
         {
             if (!CanInvokeTool("verify_cra_eligibility", out var reason))
@@ -263,17 +278,6 @@ public sealed partial class KerbsideAgentHarness(
 
             verifiedCraReport = craResult.Report;
             summaryParts.Add(summary);
-        }
-
-        // Dealer remedies never apply to a private sale, so it gets the fixed explanation: no letter,
-        // no dealer law passages, and no LLM text that could claim those remedies (#53).
-        var letterMentionsPrivateSale = agent.Id == KerbsideAgentCatalog.AdvocateLetterDrafterId &&
-            request.CraInput is null &&
-            KerbsideAgentRouter.MentionsPrivateSale(request.Message);
-        var isPrivateSale = verifiedCraReport?.Tier == CraTier.PrivateSaleExcluded || letterMentionsPrivateSale;
-        if (letterMentionsPrivateSale)
-        {
-            summaryParts.Add(JevVerifiers.PrivateSaleExplanation);
         }
 
         // 3c. Vehicle DVLA lookup + required JEV mileage/ULEZ verification for MOT History Analyst
@@ -412,14 +416,16 @@ public sealed partial class KerbsideAgentHarness(
             }
         }
 
-        // 3e. Grounded OGL 3.0 knowledge retrieval when budget permits and message is non-empty
-        if (!isPrivateSale && !string.IsNullOrWhiteSpace(request.Message) && CanInvokeTool("search_uk_knowledge", out _))
+        // 3e. Grounded knowledge retrieval when budget permits and message is non-empty
+        var knowledgeSearchedWithoutHits = false;
+        if (dealerRemediesAllowed && !string.IsNullOrWhiteSpace(request.Message) && CanInvokeTool("search_uk_knowledge", out _))
         {
             var kbResult = await dataTools.SearchUkKnowledgeAsync(request.Message, topK: 2, ct);
             var ok = kbResult.Error is null && kbResult.Hits.Count > 0;
+            knowledgeSearchedWithoutHits = kbResult.Error is null && kbResult.Hits.Count == 0;
             var kbSummary = ok
-                ? $"Retrieved {kbResult.Hits.Count} grounded OGL 3.0 passage(s): {string.Join(", ", kbResult.Hits.Select(h => h.SectionRef))}."
-                : "No matching passages in the seeded UK knowledge corpus.";
+                ? $"Retrieved {kbResult.Hits.Count} grounded knowledge passage(s): {string.Join(", ", kbResult.Hits.Select(h => $"{h.SectionRef} ({h.Citation.Licence})"))}."
+                : "No matching source found in the UK automotive knowledge base for this question.";
 
             receipts.Add(new AgentToolReceipt("search_uk_knowledge", ok, kbSummary, DateTimeOffset.UtcNow));
             await EmitAsync(AgentRunEventTypes.ToolExecuted, new Dictionary<string, object?>
@@ -430,7 +436,7 @@ public sealed partial class KerbsideAgentHarness(
 
             foreach (var hit in kbResult.Hits)
             {
-                retrievedPassages.Add((hit.SectionRef, hit.Title, hit.Content, hit.Citation.CanonicalUrl));
+                retrievedPassages.Add((hit.SectionRef, hit.Title, hit.Content, hit.Citation.CanonicalUrl, hit.Citation.Licence));
                 if (!citations.Any(c => string.Equals(c.SectionRef, hit.Citation.SectionRef, StringComparison.Ordinal)))
                 {
                     citations.Add(hit.Citation);
@@ -439,18 +445,20 @@ public sealed partial class KerbsideAgentHarness(
 
             if (summaryParts.Count == 0 && ok)
             {
-                summaryParts.Add($"{kbResult.Hits[0].SectionRef} ({kbResult.Hits[0].Title}): {kbResult.Hits[0].Content}");
+                summaryParts.Add($"{kbResult.Hits[0].SectionRef} [{kbResult.Hits[0].Citation.Licence}] ({kbResult.Hits[0].Title}): {kbResult.Hits[0].Content}");
             }
         }
 
         // 4. Require at least one successful evidence receipt before declaring Completed
-        if (!receipts.Any(r => r.Succeeded))
+        // (asking who the seller was is a fixed reply that needs no evidence)
+        if (sellerStatus != SellerStatus.Unclear && !receipts.Any(r => r.Succeeded))
         {
+            var unavailableMessage = knowledgeSearchedWithoutHits
+                ? "No matching source found in the UK automotive knowledge base for this question. Ask about UK vehicle MOT or DVLA history, mechanic quotes, or UK car buyer rights."
+                : "No allowlisted evidence tools succeeded to ground a response for this request.";
             return await FailClosedAsync(
                 runId, handoff, effectiveTools, receipts, citations, events, EmitAsync,
-                letterMentionsPrivateSale
-                    ? JevVerifiers.PrivateSaleExplanation
-                    : "No allowlisted evidence tools succeeded to ground a response for this request.");
+                unavailableMessage);
         }
 
         // 5. Advocate Letter Drafter: synthesize reviewable letter text from verified evidence
@@ -458,11 +466,11 @@ public sealed partial class KerbsideAgentHarness(
         var requiresHumanApproval = false;
         string? approvalNote = null;
 
-        if (agent.Id == KerbsideAgentCatalog.AdvocateLetterDrafterId && !isPrivateSale)
+        if (agent.Id == KerbsideAgentCatalog.AdvocateLetterDrafterId && dealerRemediesAllowed)
         {
             draftLetter = BuildGroundedDraftLetter(request.CraInput, verifiedCraReport, verifiedVehicle, citations);
             requiresHumanApproval = true;
-            approvalNote = "Draft letter prepared for human review. Verify dates, recipient details, and vehicle information before sending.";
+            approvalNote = BuildApprovalNote(request.CraInput, verifiedCraReport);
             summaryParts.Add(draftLetter);
         }
 
@@ -472,7 +480,7 @@ public sealed partial class KerbsideAgentHarness(
         string? modelId = null;
 
         // 5.5 Optional live LLM synthesis grounded strictly in verified tool receipts and citations.
-        if (chatClient is not null && !isPrivateSale)
+        if (chatClient is not null && dealerRemediesAllowed)
         {
             var synthesized = await TrySynthesizeWithLlmAsync(
                 agent,
@@ -529,7 +537,7 @@ public sealed partial class KerbsideAgentHarness(
         AgentRunRequest request,
         IReadOnlyList<AgentToolReceipt> receipts,
         IReadOnlyList<RagCitation> citations,
-        IReadOnlyList<(string SectionRef, string Title, string Content, string CanonicalUrl)> retrievedPassages,
+        IReadOnlyList<(string SectionRef, string Title, string Content, string CanonicalUrl, string Licence)> retrievedPassages,
         string? draftLetter,
         Func<string, IReadOnlyDictionary<string, object?>, Task> emitAsync,
         CancellationToken ct)
@@ -542,7 +550,7 @@ public sealed partial class KerbsideAgentHarness(
         var systemPrompt = new StringBuilder();
         systemPrompt.AppendLine(agent.Instructions);
         systemPrompt.AppendLine("Grounding rules:");
-        systemPrompt.AppendLine("1. Use ONLY the verified tool receipts, deterministic JEV results, and OGL 3.0 citations supplied below.");
+        systemPrompt.AppendLine("1. Use ONLY the verified tool receipts, deterministic JEV results, and cited knowledge passages supplied below.");
         systemPrompt.AppendLine("2. Never invent MOT dates, mileage numbers, prices, VAT figures, or UK statutory sections.");
         systemPrompt.AppendLine("3. Write clear, concise, plain-English UK car buyer advice without em dashes or en dashes between words.");
 
@@ -561,18 +569,18 @@ public sealed partial class KerbsideAgentHarness(
 
         if (retrievedPassages.Count > 0)
         {
-            evidence.AppendLine("Retrieved OGL 3.0 knowledge passages:");
+            evidence.AppendLine("Retrieved knowledge passages:");
             foreach (var passage in retrievedPassages)
             {
-                evidence.AppendLine($"- [{passage.SectionRef}] {passage.Title} ({passage.CanonicalUrl}): {passage.Content}");
+                evidence.AppendLine($"- [{passage.SectionRef}] ({passage.Licence}) {passage.Title} ({passage.CanonicalUrl}): {passage.Content}");
             }
         }
         else if (citations.Count > 0)
         {
-            evidence.AppendLine("OGL 3.0 citations:");
+            evidence.AppendLine("Citations:");
             foreach (var citation in citations)
             {
-                evidence.AppendLine($"- {citation.SectionRef}: {citation.Title} ({citation.CanonicalUrl})");
+                evidence.AppendLine($"- {citation.SectionRef} ({citation.Licence}): {citation.Title} ({citation.CanonicalUrl})");
             }
         }
 
@@ -691,6 +699,26 @@ public sealed partial class KerbsideAgentHarness(
         _ => throw new InvalidOperationException($"No dealer letter exists for tier '{report.Tier}'.")
     };
 
+    private static bool IsHirePurchaseOrPcp(CraCheckInput input) =>
+        input.PaymentMethod is PaymentMethod.HpFinance or PaymentMethod.PcpFinance;
+
+    /// <summary>What the buyer needs to know before sending. The letter itself never carries this advice.</summary>
+    private static string BuildApprovalNote(CraCheckInput? craInput, CraEligibilityReport? report)
+    {
+        var note = "Draft letter prepared for human review. Verify dates, recipient details, and vehicle information before sending.";
+        if (report is not null)
+        {
+            note += $" {report.Summary}";
+        }
+
+        if (craInput is not null && IsHirePurchaseOrPcp(craInput))
+        {
+            note += " Check your agreement to see whether the dealer or the finance provider supplied the vehicle.";
+        }
+
+        return note;
+    }
+
     private static string BuildGroundedDraftLetter(
         CraCheckInput? craInput,
         CraEligibilityReport? craReport,
@@ -716,11 +744,19 @@ public sealed partial class KerbsideAgentHarness(
 
         if (craInput is not null && craReport is not null)
         {
-            sb.AppendLine($"I bought this vehicle from you on {craInput.PurchaseDate:yyyy-MM-dd} and reported a fault on {craInput.FaultReportedDate:yyyy-MM-dd}.");
+            var onFinance = IsHirePurchaseOrPcp(craInput);
+            var opening = onFinance
+                ? $"I took delivery of this vehicle on {craInput.PurchaseDate:yyyy-MM-dd} under a finance agreement"
+                : $"I bought this vehicle from you on {craInput.PurchaseDate:yyyy-MM-dd}";
+            sb.AppendLine($"{opening} and reported a fault on {craInput.FaultReportedDate:yyyy-MM-dd}.");
             sb.AppendLine(BuildLetterRequest(craReport));
-            if (craReport.FinanceCompanyJointLiability)
+            if (onFinance)
             {
-                sb.AppendLine("Because this vehicle was funded via regulated finance or credit card, I am copying the lender to note joint statutory liability.");
+                sb.AppendLine("I am sending this letter to both the dealer and the finance provider.");
+            }
+            else if (craReport.FinanceCompanyJointLiability)
+            {
+                sb.AppendLine("Because I paid by credit card, I am copying the lender to note joint statutory liability.");
             }
         }
         else
@@ -734,7 +770,7 @@ public sealed partial class KerbsideAgentHarness(
             sb.AppendLine("Grounded statutory references:");
             foreach (var citation in citations)
             {
-                sb.AppendLine($"- {citation.SectionRef}: {citation.Title} ({citation.CanonicalUrl})");
+                sb.AppendLine($"- {citation.SectionRef} ({citation.Licence}): {citation.Title} ({citation.CanonicalUrl})");
             }
         }
 

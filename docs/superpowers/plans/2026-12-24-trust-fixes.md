@@ -2,7 +2,7 @@
 
 **Goal:** Kerbside never shows a figure, date or legal claim that its own tools or sources don't support.
 
-**Progress:** #54 (PR #67) and #56 (PR #66) are merged, with follow-up fixes in #69. #55 is in review (PR #68). #53 is built and in review. #57 and #52 are still to do.
+**Progress:** #54 (PR #67), #55 (PR #68) and #56 (PR #66) are merged, with follow-up fixes in #69. #53 is built and in review. #57 and #52 are still to do.
 
 **How:** six small pull requests, one per issue. The order below is the original one; #56 and #54 were built first. Each starts with a failing test. All tests use a stub AI, so there is no model cost. No new packages.
 
@@ -22,7 +22,6 @@
 
 ## Checks for each pull request
 - `make check`, a fresh review, then `@codex review`. Update `docs/planning/status.md` each time.
-- The first pull request also commits this plan to `docs/superpowers/plans/`.
 
 ## Limits
 - The check catches unsupported figures and sections, not every misleading sentence. The evaluation suite in #8 covers that.

@@ -130,6 +130,16 @@ public sealed class AgentOrchestratorTests
     [InlineData("Write two letters to the dealer", KerbsideAgentCatalog.AdvocateLetterDrafterId)]
     [InlineData("I need help drafting a complaint", KerbsideAgentCatalog.AdvocateLetterDrafterId)]
     [InlineData("How do I contact the dealership?", KerbsideAgentCatalog.AdvocateLetterDrafterId)]
+    [InlineData("I drafted a complaint", KerbsideAgentCatalog.AdvocateLetterDrafterId)]
+    [InlineData("What if the dispute escalates?", KerbsideAgentCatalog.AdvocateLetterDrafterId)]
+    [InlineData("How does escalation work?", KerbsideAgentCatalog.AdvocateLetterDrafterId)]
+    [InlineData("I rejected the car last week", KerbsideAgentCatalog.ConsumerRightsSpecialistId)]
+    [InlineData("Is rejecting the car allowed?", KerbsideAgentCatalog.ConsumerRightsSpecialistId)]
+    [InlineData("Did they overcharge me?", KerbsideAgentCatalog.MechanicQuoteAuditorId)]
+    [InlineData("Are they overcharging me?", KerbsideAgentCatalog.MechanicQuoteAuditorId)]
+    [InlineData("They upsold me new pads", KerbsideAgentCatalog.MechanicQuoteAuditorId)]
+    [InlineData("What is the estimated mileage for this car?", KerbsideAgentCatalog.MotHistoryAnalystId)]
+    [InlineData("The dealer quoted 60,000 miles, is that right?", KerbsideAgentCatalog.MotHistoryAnalystId)]
     [InlineData("Was the car elevated on a ramp in private?", KerbsideAgentCatalog.MotHistoryAnalystId)]
     public void Router_MatchesPluralAndPastFormsAsWholeWords(string message, string expectedAgentId)
     {
@@ -305,7 +315,6 @@ public sealed class AgentOrchestratorTests
     private static void AssertPrivateSaleExplanation(string summary)
     {
         Assert.Contains("do not apply to a private sale", summary);
-        Assert.Contains("Citizens Advice", summary);
         Assert.DoesNotContain("exercise my rights", summary);
         Assert.DoesNotContain("DRAFT LETTER", summary);
         Assert.DoesNotContain("s.22", summary);
@@ -336,26 +345,90 @@ public sealed class AgentOrchestratorTests
         Assert.Equal(AgentRunStatuses.Completed, run.Status);
         Assert.Null(run.DraftLetter);
         Assert.False(run.RequiresHumanApproval);
-        Assert.Empty(run.Citations);
+        Assert.Equal("CRA 2015 s.3", Assert.Single(run.Citations).SectionRef);
         Assert.Equal(0, chatClient.Calls);
         AssertPrivateSaleExplanation(run.Summary);
     }
 
     [Theory]
-    [InlineData("Draft a letter to the private seller", "YP17 KRB")]
-    [InlineData("Draft a letter, I bought it in a private sale", null)]
-    public async Task Orchestrator_LetterRequestThatMentionsPrivateSaleWithoutDatesGetsNoLetter(string message, string? registration)
+    [InlineData("Draft a letter to the private seller", "YP17 KRB", null)]
+    [InlineData("Draft a letter, I bought it in a private sale", null, null)]
+    [InlineData("Draft a complaint letter, I bought the car privately", null, null)]
+    [InlineData("Draft a letter, I bought it from a private individual", null, null)]
+    [InlineData("What are my rights in a private sale?", null, null)]
+    [InlineData("Can I get a refund from a private seller?", "YP17 KRB", null)]
+    [InlineData("Draft a letter: the dealer claims it was a private sale", null, null)]
+    [InlineData("Draft a letter to the private seller", null, SellerType.Dealer)]
+    [InlineData("Draft a letter to the private seller, who is not a dealer", null, SellerType.Dealer)]
+    public async Task Orchestrator_UnclearSellerIsAskedWithNoLetterDealerCitationsOrLlm(
+        string message, string? registration, SellerType? sellerType)
     {
         var chatClient = new RecordingChatClient();
         var (orchestrator, _) = CreateOrchestrator(chatClient: chatClient);
+        var craInput = sellerType is { } seller
+            ? new CraCheckInput(new DateOnly(2026, 12, 1), new DateOnly(2026, 12, 15), seller, PaymentMethod.Cash)
+            : null;
 
-        var run = await orchestrator.RunAsync(new AgentRunRequest(message, RegistrationNumber: registration));
+        var run = await orchestrator.RunAsync(new AgentRunRequest(message, RegistrationNumber: registration, CraInput: craInput));
 
+        Assert.Equal(AgentRunStatuses.Completed, run.Status);
         Assert.Null(run.DraftLetter);
         Assert.False(run.RequiresHumanApproval);
-        Assert.Empty(run.Citations);
+        Assert.Equal("CRA 2015 s.3", Assert.Single(run.Citations).SectionRef);
         Assert.Equal(0, chatClient.Calls);
+        Assert.Contains("needs to know who sold the vehicle", run.Summary);
+        Assert.Contains("they are a trader even if they call the sale private", run.Summary);
         AssertPrivateSaleExplanation(run.Summary);
+    }
+
+    [Fact]
+    public async Task Orchestrator_DealerWhoCallsItAPrivateSaleStillGetsADealerLetter()
+    {
+        var (orchestrator, _) = CreateOrchestrator();
+
+        var run = await orchestrator.RunAsync(new AgentRunRequest(
+            "Draft a letter: the dealer claims it was a private sale",
+            CraInput: new CraCheckInput(
+                new DateOnly(2026, 12, 1), new DateOnly(2026, 12, 15), SellerType.Dealer, PaymentMethod.Cash)));
+
+        Assert.NotNull(run.DraftLetter);
+        Assert.Contains("s.20 & s.22", run.DraftLetter);
+    }
+
+    [Theory]
+    [InlineData(PaymentMethod.PcpFinance)]
+    [InlineData(PaymentMethod.HpFinance)]
+    public async Task Orchestrator_FinanceLetterDoesNotSayWhoSoldTheVehicle(PaymentMethod paymentMethod)
+    {
+        var (orchestrator, _) = CreateOrchestrator();
+
+        var run = await orchestrator.RunAsync(new AgentRunRequest(
+            "Draft a letter to the dealer",
+            CraInput: new CraCheckInput(
+                new DateOnly(2026, 12, 1), new DateOnly(2026, 12, 15), SellerType.Dealer, paymentMethod)));
+
+        Assert.NotNull(run.DraftLetter);
+        Assert.Contains("I took delivery of this vehicle on 2026-12-01 under a finance agreement", run.DraftLetter);
+        Assert.Contains("both the dealer and the finance provider", run.DraftLetter);
+        Assert.DoesNotContain("I bought this vehicle from you", run.DraftLetter);
+        Assert.DoesNotContain("copying the lender", run.DraftLetter);
+        Assert.Contains("Check your agreement", run.ApprovalNote);
+    }
+
+    [Fact]
+    public async Task Orchestrator_ApprovalNoteKeepsTheAdviceTheLetterLeavesOut()
+    {
+        var (orchestrator, _) = CreateOrchestrator();
+
+        // Day 40: a buyer who already rejected in time must see the warning before sending.
+        var run = await orchestrator.RunAsync(new AgentRunRequest(
+            "Draft a letter to the dealer",
+            CraInput: new CraCheckInput(
+                new DateOnly(2026, 11, 10), new DateOnly(2026, 11, 20), SellerType.Dealer, PaymentMethod.Cash)));
+
+        Assert.NotNull(run.ApprovalNote);
+        Assert.Contains("unless you already rejected the vehicle in time", run.ApprovalNote);
+        Assert.DoesNotContain("unless you already rejected", run.DraftLetter);
     }
 
     // The fixed clock is 2026-12-20.
@@ -409,5 +482,32 @@ public sealed class AgentOrchestratorTests
         Assert.NotNull(run.DraftLetter);
         Assert.Contains("s.19 & s.23", run.DraftLetter);
         Assert.DoesNotContain("21 days remaining", run.DraftLetter);
+    }
+
+    [Fact]
+    public async Task Orchestrator_OffTopicQuestionReturnsNoCitationsAndEvidenceUnavailable()
+    {
+        var (orchestrator, _) = CreateOrchestrator();
+
+        var result = await orchestrator.RunAsync(new AgentRunRequest("best pizza restaurant in Leeds"));
+
+        Assert.Equal(AgentRunStatuses.EvidenceUnavailable, result.Status);
+        Assert.Empty(result.Citations);
+        Assert.Contains("No matching source", result.Summary, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task Orchestrator_ReportsEachPassagesOwnLicenceRatherThanHardcodingOgl()
+    {
+        var (orchestrator, _) = CreateOrchestrator();
+
+        var result = await orchestrator.RunAsync(new AgentRunRequest("itemised written garage quote VAT labour hours"));
+
+        Assert.Equal(AgentRunStatuses.Completed, result.Status);
+        var playbookCitation = Assert.Single(result.Citations, c => c.SectionRef == "PLAYBOOK-02");
+        Assert.Equal("kerbside-curated", playbookCitation.Licence);
+        var kbReceipt = Assert.Single(result.ToolReceipts, r => r.ToolName == "search_uk_knowledge");
+        Assert.Contains("PLAYBOOK-02 (kerbside-curated)", kbReceipt.Summary);
+        Assert.DoesNotContain("grounded OGL 3.0 passage", kbReceipt.Summary, StringComparison.OrdinalIgnoreCase);
     }
 }

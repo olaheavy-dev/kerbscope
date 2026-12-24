@@ -51,28 +51,55 @@ public sealed class RagPipelineTests
     }
 
     [Theory]
-    [InlineData("Section 99 voluntary termination 50%", "CCA 1974 s.99")]
-    [InlineData("return faulty car within 30 days full refund", "CRA 2015 s.22")]
-    [InlineData("credit card deposit dealer misrepresentation Section 75", "CCA 1974 s.75")]
-    [InlineData("1.1.14 brake disc fractured insecure", "MOT 1.1.14")]
-    [InlineData("Category S structural write off", "UK-WRITEOFF-CAT")]
-    [InlineData("bought car online 14 day cooling off", "CCR 2013 reg.29")]
-    [InlineData("itemised written garage quote VAT labour hours", "PLAYBOOK-02")]
+    [InlineData("Section 99 voluntary termination 50%", "CCA 1974 s.99", "OGL-3.0")]
+    [InlineData("return faulty car within 30 days full refund", "CRA 2015 s.22", "OGL-3.0")]
+    [InlineData("credit card deposit dealer misrepresentation Section 75", "CCA 1974 s.75", "OGL-3.0")]
+    [InlineData("1.1.14 brake disc fractured insecure", "MOT 1.1.14", "OGL-3.0")]
+    [InlineData("Category S structural write off", "UK-WRITEOFF-CAT", "OGL-3.0")]
+    [InlineData("bought car online 14 day cooling off", "CCR 2013 reg.29", "OGL-3.0")]
+    [InlineData("itemised written garage quote VAT labour hours", "PLAYBOOK-02", "kerbside-curated")]
+    [InlineData("escalate dispute Motor Ombudsman Financial Ombudsman", "PLAYBOOK-01", "kerbside-curated")]
+    [InlineData("ULEZ", "UK-CAZ-EURO", "OGL-3.0")]
+    [InlineData("tyre tread depth cord exposure", "MOT 5.2.3", "OGL-3.0")]
+    [InlineData("Can I get a refund?", "CRA 2015 s.22", "OGL-3.0")]
+    [InlineData("How much tread is legal?", "MOT 5.2.3", "OGL-3.0")]
+    [InlineData("Do I have to pay ULEZ?", "UK-CAZ-EURO", "OGL-3.0")]
+    [InlineData("What is a Cat S write-off?", "UK-WRITEOFF-CAT", "OGL-3.0")]
     public async Task GoldenEvaluationSet_RetrievesExpectedSectionInTopTwo(
         string query,
-        string expectedSectionRef)
+        string expectedSectionRef,
+        string expectedLicence)
     {
         var store = CreateSeedStore();
 
         var hits = await store.SearchAsync(new RagSearchRequest(query, TopK: 2));
 
         Assert.NotEmpty(hits);
-        Assert.Contains(hits, h => h.Chunk.SectionRef == expectedSectionRef);
+        var match = Assert.Single(hits, h => h.Chunk.SectionRef == expectedSectionRef);
+        Assert.Equal(expectedLicence, match.Citation.Licence);
         Assert.All(hits, h =>
         {
             Assert.False(string.IsNullOrWhiteSpace(h.Citation.CanonicalUrl));
             Assert.False(string.IsNullOrWhiteSpace(h.Citation.Licence));
         });
+    }
+
+    [Theory]
+    [InlineData("best pizza restaurant in Leeds")]
+    [InlineData("how to bake sourdough bread at home")]
+    [InlineData("Premier League football scores tonight")]
+    [InlineData("weather forecast in London today")]
+    [InlineData("best coffee shops in the UK")]
+    [InlineData("what is the capital of France")]
+    [InlineData("recipe for spicy chicken curry")]
+    [InlineData("train times from Leeds to Manchester")]
+    public async Task OffTopicEvaluationSet_ReturnsNoCitations(string offTopicQuery)
+    {
+        var store = CreateSeedStore();
+
+        var hits = await store.SearchAsync(new RagSearchRequest(offTopicQuery, TopK: 3));
+
+        Assert.Empty(hits);
     }
 
     [Theory]

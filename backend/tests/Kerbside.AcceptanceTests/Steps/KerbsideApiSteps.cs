@@ -253,11 +253,12 @@ public sealed class KerbsideApiSteps : IDisposable
         await ParseBodyAsync();
     }
 
-    [When("I ask the assistant {string} about a {string} sale purchased on {string} with a fault reported on {string}")]
-    public async Task WhenIAskTheAssistantAboutASale(string message, string seller, string purchaseDate, string faultDate)
+    [When("I ask the assistant {string} about a {string} sale purchased on {string} with a fault reported on {string} through {string}")]
+    public async Task WhenIAskTheAssistantAboutASale(
+        string message, string seller, string purchaseDate, string faultDate, string path)
     {
         _response = await _client.PostAsJsonAsync(
-            "/v1/assistant/run",
+            path,
             new AgentRunRequest(message, CraInput: new CraCheckInput(
                 DateOnly.Parse(purchaseDate, System.Globalization.CultureInfo.InvariantCulture),
                 DateOnly.Parse(faultDate, System.Globalization.CultureInfo.InvariantCulture),

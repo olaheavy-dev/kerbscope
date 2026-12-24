@@ -12,6 +12,7 @@ const CRA_INTENT_KEYWORDS = [
   "ombudsman",
   "escalate",
   "escalating",
+  "escalation",
   "formal rejection",
   "send to dealer",
   "contact the dealer",
