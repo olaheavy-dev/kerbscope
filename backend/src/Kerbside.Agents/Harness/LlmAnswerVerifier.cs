@@ -123,6 +123,12 @@ public static partial class LlmAnswerVerifier
     [GeneratedRegex(@"\b(?:no\s+(?:mot\s+)?(?:defects|advisories)|zero\s+(?:mot\s+)?(?:defects|advisories))\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex NoDefectsClaimRegex();
 
+    [GeneratedRegex(@"\b(?:expir(?:es?|ed|y)|ends?|ended|deadline|until|runs?\s+out)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex DeadlineRoleRegex();
+
+    [GeneratedRegex(@"\b(?:6[- ]?month|six[- ]?month|6\s+calendar\s+months|presumption)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex SixMonthRoleRegex();
+
     private static readonly string[] DayMonthYearFormats =
     [
         "d MMM yyyy",
@@ -157,7 +163,8 @@ public static partial class LlmAnswerVerifier
         QuoteMathReport? quoteReport = null,
         CraEligibilityReport? craReport = null,
         MileageAndUlezReport? mileageReport = null,
-        DvsaMotProfile? motProfile = null)
+        DvsaMotProfile? motProfile = null,
+        CraCheckInput? craInput = null)
     {
         if (string.IsNullOrWhiteSpace(candidateText))
         {
@@ -202,6 +209,14 @@ public static partial class LlmAnswerVerifier
             {
                 return new AnswerVerificationResult(false, "unverified-date", $"Date {date:yyyy-MM-dd} not found in verified evidence.");
             }
+        }
+
+        if (craInput is not null && !MatchesCraDeadlineDates(candidateText, craInput))
+        {
+            return new AnswerVerificationResult(
+                false,
+                "mismatched-deadline-date",
+                "Claimed legal deadline date does not match the deterministic CRA statutory window boundary.");
         }
 
         var evidenceMileages = ExtractMileages(evidence);
@@ -299,6 +314,53 @@ public static partial class LlmAnswerVerifier
     private static bool IsMotPassResult(string? result) =>
         !string.IsNullOrWhiteSpace(result) &&
         result.Trim().StartsWith("PASS", StringComparison.OrdinalIgnoreCase);
+
+    private static bool MatchesCraDeadlineDates(string text, CraCheckInput craInput)
+    {
+        var thirtyDayBoundary = craInput.PurchaseDate.AddDays(30);
+        var sixMonthBoundary = craInput.PurchaseDate.AddMonths(6);
+
+        foreach (var clause in SplitClauses(text))
+        {
+            if (!DeadlineRoleRegex().IsMatch(clause))
+            {
+                continue;
+            }
+
+            var dates = ExtractDates(clause);
+            if (dates.Count == 0)
+            {
+                continue;
+            }
+
+            var mentionsShortTerm = ShortTermRejectClaimRegex().IsMatch(clause) || DealerRemedyClaimRegex().IsMatch(clause);
+            var mentionsSixMonth = SixMonthRoleRegex().IsMatch(clause);
+
+            foreach (var claimedDate in dates)
+            {
+                if (mentionsShortTerm && !mentionsSixMonth)
+                {
+                    if (claimedDate != thirtyDayBoundary)
+                    {
+                        return false;
+                    }
+                }
+                else if (mentionsSixMonth && !mentionsShortTerm)
+                {
+                    if (claimedDate != sixMonthBoundary)
+                    {
+                        return false;
+                    }
+                }
+                else if (claimedDate != thirtyDayBoundary && claimedDate != sixMonthBoundary)
+                {
+                    return false;
+                }
+            }
+        }
+
+        return true;
+    }
 
     private static bool IsNegatedBefore(string clause, Match match) =>
         NegationOrExpiryRegex().IsMatch(clause[..match.Index]);

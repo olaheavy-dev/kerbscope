@@ -280,6 +280,34 @@ public sealed class LlmAnswerVerifierTests
     }
 
     [Fact]
+    public void Verify_RejectsFaultDateSubstitutedAsShortTermRejectionDeadline()
+    {
+        var craInput = new CraCheckInput(
+            PurchaseDate: new DateOnly(2026, 12, 1),
+            FaultReportedDate: new DateOnly(2026, 12, 20),
+            SellerType: SellerType.Dealer,
+            PaymentMethod: PaymentMethod.Cash);
+
+        var evidence =
+            "Day 19 of 30: Short-term right to reject for a full refund is active (11 days remaining until 2026-12-31). 2026-12-01 2026-12-20";
+
+        var substituted = LlmAnswerVerifier.Verify(
+            "Your short-term right to reject expires on 2026-12-20.",
+            evidence,
+            craInput: craInput);
+
+        Assert.False(substituted.Passed);
+        Assert.Equal("mismatched-deadline-date", substituted.ReasonCode);
+
+        var accurate = LlmAnswerVerifier.Verify(
+            "Your short-term right to reject expires on 2026-12-31.",
+            evidence,
+            craInput: craInput);
+
+        Assert.True(accurate.Passed);
+    }
+
+    [Fact]
     public void Verify_FailsOnUnverifiedDate()
     {
         var isoResult = LlmAnswerVerifier.Verify(
