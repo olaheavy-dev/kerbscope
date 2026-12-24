@@ -770,6 +770,16 @@ public static partial class LlmAnswerVerifier
                 }
             }
             var scopedToLatest = LatestTestScopeRegex().IsMatch(clause);
+            if (scopedToLatest && latestTest is not null)
+            {
+                var clauseDates = ExtractDates(clause);
+                if (clauseDates.Count > 0 &&
+                    clauseDates.Any(d => d != latestTest.CompletedDate && d != latestTest.ExpiryDate))
+                {
+                    return false;
+                }
+            }
+
             var scopeHasDangerous = scopedToLatest ? latestHasDangerous : hasDangerous;
             var scopeHasMajor = scopedToLatest ? latestHasMajor : hasMajor;
             var scopeHasAnyDefects = scopedToLatest ? latestHasAnyDefects : hasAnyDefects;
