@@ -1,7 +1,7 @@
 # Product direction
 
 **Date:** 2026-12-24
-**Status:** direction set by the owner. The 3D prototype waits for approval of its packages (see "Still to decide").
+**Status:** the owner set the goal and approved the 3D prototype. The feature order is a proposal (see "Still to decide").
 
 The owner asked for "features that will be useful to everyday car users, easily relatable and would impress recruiters", and for a way to take the 3D car further. This page records that discussion. The [product blueprint](../PRODUCT_BLUEPRINT.md) stays the long list of ideas; this page says what comes first.
 
@@ -20,9 +20,9 @@ flowchart LR
 | Feature | State on 24 December 2026 |
 | --- | --- |
 | Tax, MOT, mileage and ULEZ check from a number plate | Works, with the bugs listed below |
-| Consumer rights check and complaint letter | Works inside the assistant. The rights page is not built (#29) |
+| Consumer rights check and complaint letter | Works inside the assistant, with open bugs #72, #75 and #86. The rights page is not built (#29) |
 | Garage quote check | Demo only: it checks the sums on example lines, and people cannot enter their own quote (#27) |
-| PCP or finance deal check | Designed, not built (#27) |
+| PCP or finance deal check | The calculation is written, but no page uses it (#27) |
 | Saved cars | Stored by the API, with no sign in or list to come back to (#62, #63) |
 | Notes for negotiating with the seller | Not built |
 | 3D car | Not built: the cars are flat pictures (see "The car in 3D") |
@@ -37,8 +37,10 @@ Kerbside is not deployed, so nobody outside the project can use it yet.
 - MOT passes show in red (#58).
 - The green shield can show for a car with an expired MOT (#85).
 - A provider error, such as a mistyped plate, looks like a crash (#60).
+- The rights form assumes cash (#75, fixed on a branch that is waiting for review).
+- "Write a complaint to the dealer" gets an MOT check (#86), and some labels still say "verified" (#87).
 
-### Then: four features
+### Then: four features (proposed order)
 
 | Order | Feature | The driver's question | What a recruiter sees |
 | --- | --- | --- | --- |
@@ -47,12 +49,12 @@ Kerbside is not deployed, so nobody outside the project can use it yet.
 | 3 | **Check my garage quote.** Take a photo, the AI reads it, the person confirms the lines, and code checks the sums and the MOT history | "Am I being overcharged?" | AI image reading with human approval |
 | 4 | **Compare two cars** side by side | "Which one should I get?" | Product thinking at low cost |
 
-The rights page (#29) stays on the list after these.
+The rights page (#29) stays on the list after these. Quote photos are also covered by #7. "Should I buy it?" and "Compare two cars" need issues before work starts.
 
 ### Limits we state openly
 
 - **Finance, theft and write-offs are not checked.** "Should I buy it?" must say so. The checks need paid data.
-- **We cannot say a repair price is too high.** We can check the sums and whether the MOT history supports the work. A price judgement needs a trusted source of repair prices, which we do not have.
+- **We cannot say a repair price is too high.** We can check the sums today. Matching each line to the MOT history still has to be built. A price judgement needs a trusted source of repair prices, which we do not have.
 - **Quote photos cost money to read,** because each one is an AI call. The owner approves that spend first.
 
 ### A demo recruiters can open
@@ -68,7 +70,7 @@ The cars are flat WebP pictures, not 3D models. The colour in the picture does n
 - **Six defaults, one for each body shape:** hatchback, saloon, SUV, estate, coupe and van.
 - **Eight specific models:** Audi A3, Ford Focus, Honda CR-V, MINI Countryman, Peugeot 3008, Toyota C-HR, Toyota Yaris and Vauxhall Corsa (PR #46).
 
-If a car matches one of the eight, its own picture is shown. Any other car gets the default for its body shape.
+If the model and the body shape both match one of the eight, that picture is shown. Any other car gets the default for its body shape, so a Focus estate shows the default estate.
 
 ### How that compares with the cars people buy
 
@@ -95,23 +97,25 @@ Two gaps follow. The Fiesta is the best seller and our main sample car (YP17 KRB
 2. **The other five shapes,** if the first one looks good.
 3. **More specific cars.** Add the seven missing best sellers, starting with the Fiesta, and label every car picture as an illustration.
 
+This replaces the "all six shapes from day one" plan in #3, which needs its criteria updated.
+
 Exact 3D for every make and model is not planned: it would need licensed model files.
 
 ### Sources considered
 
 | Option | Cost and licence | View |
 | --- | --- | --- |
-| `three`, `@react-three/fiber`, `@react-three/drei` | Free, MIT. Current versions accept our React 19.3.1 | Recommended for drawing the car |
+| `three`, `@react-three/fiber`, `@react-three/drei` | Free, MIT. They accept our React 19.3.1 | Approved on 24 December 2026 for the prototype |
 | [Kenney Car Kit](https://kenney.nl/assets/car-kit) | Free, CC0 | Good for a first test, but game style cars may look like toys |
 | [RG Poly car pack](https://rg-poly.itch.io/cars-low-poly-massive-car-pack) | 26 cars free, CC0 | Same concern |
-| [IMAGIN.studio](https://docs.imagin.studio/) | Pictures by make, model and colour. No public price found, and the pictures stay its property | Later, if exact models matter enough to pay |
+| [IMAGIN.studio](https://docs.imagin.studio/api-integration/manuals/getting-started) | Pictures by make, model and colour. No public price found, and the pictures stay its property | Later, if exact models matter enough to pay |
 
 ## Still to decide
 
 | Question | Recommendation |
 | --- | --- |
-| Add the three 3D packages for a prototype on its own branch? | Yes. They are free, and the prototype shows whether the look works before more is built |
-| Where to host the public demo, and what it may cost each month? | Decide when the four misleading bugs are fixed |
+| Is the order of the four features right? | Yes: "Should I buy it?" uses data we already have, so it costs nothing to run |
+| Where to host the public demo, and what it may cost each month? | Options are with the owner. Put it live when the misleading bugs above are fixed |
 | Cover car finance commission complaints? | Later. The [FCA dropped its compensation scheme](https://www.fca.org.uk/news/statements/fca-not-defend-motor-finance-scheme-legal-challenges-sets-out-no-scheme-plans) on 15 December 2026 and the position is still changing |
 
 Ideas left for later: EV checks, insurance renewal, lease return charges and a selling pack.

@@ -79,6 +79,8 @@ erDiagram
 * **Dark Mode:** Soft Warm Charcoal (`#161514`) with warm stone borders and glowing amber/emerald 3D highlights.
 
 ### 3D Engine & Asset Plan (Locked: Live Three.js from Day 1 with All 6 Body Archetypes)
+> The order below is replaced by [Product direction](planning/product-direction.md): one hatchback prototype first, then the other five shapes if it looks good.
+
 * **Stack:** `three`, `@react-three/fiber`, `@react-three/drei`, Draco-compressed `.glb` meshes (< 300 KB each) stored in `public/models/`.
 * **6 Stylised Unbranded `.glb` Archetypes:**
   1. `hatchback.glb` (Golf, Fiesta, Polo, Corsa)
