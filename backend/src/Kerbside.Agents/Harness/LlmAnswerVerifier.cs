@@ -449,9 +449,9 @@ public static partial class LlmAnswerVerifier
         {
             var hasMatchedCore = coreWords.Any(w =>
                 HasNegatedWord(descClauses, w) ? HasNegatedWord(clauses, w) : HasNonNegatedWord(clauses, w));
-            var hasContradictoryNegation = coreWords.Any(w =>
-                !HasNegatedWord(descClauses, w) && HasNegatedWord(clauses, w));
-            if (!hasMatchedCore || hasContradictoryNegation)
+            var hasContradictoryPolarity = coreWords.Any(w =>
+                HasNegatedWord(descClauses, w) ? HasNonNegatedWord(clauses, w) : HasNegatedWord(clauses, w));
+            if (!hasMatchedCore || hasContradictoryPolarity)
             {
                 return false;
             }
