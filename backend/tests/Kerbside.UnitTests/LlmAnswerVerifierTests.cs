@@ -367,6 +367,34 @@ public sealed class LlmAnswerVerifierTests
 
         Assert.False(falseLatestFail.Passed);
         Assert.Equal("contradictory-mot-conclusion", falseLatestFail.ReasonCode);
+
+        var falseLatestDefect = LlmAnswerVerifier.Verify(
+            "Your latest MOT records major brake defects.",
+            "DVSA (live): FORD FOCUS, 2 MOT test(s). Latest test: 2026-05-04 PASSED, 38,510 mi. [2026-05-01 MAJOR] Brake pad worn.",
+            motProfile: retestPassedProfile);
+
+        Assert.False(falseLatestDefect.Passed);
+        Assert.Equal("contradictory-mot-conclusion", falseLatestDefect.ReasonCode);
+    }
+
+    [Fact]
+    public void Verify_RejectsSixMonthPresumptionClaimWhenCraTierIsBeyondSixMonths()
+    {
+        var beyondSixMonthsReport = new CraEligibilityReport(
+            CraTier.BeyondSixMonths,
+            DaysSincePurchase: 210,
+            DaysRemainingInCurrentWindow: 0,
+            FinanceCompanyJointLiability: false,
+            StatutoryCitation: "Consumer Rights Act 2015 s.19(14)",
+            Summary: "Fault reported over 6 calendar months since purchase: statutory rights still apply up to 6 years, but the buyer bears the burden of proof.");
+
+        var contradictory = LlmAnswerVerifier.Verify(
+            "The fault is presumed present at sale and the dealer must repair or replace at their expense.",
+            beyondSixMonthsReport.Summary,
+            craReport: beyondSixMonthsReport);
+
+        Assert.False(contradictory.Passed);
+        Assert.Equal("contradictory-cra-conclusion", contradictory.ReasonCode);
     }
 
     [Fact]

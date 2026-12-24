@@ -253,6 +253,61 @@ public sealed class KerbsideApiSteps : IDisposable
         await ParseBodyAsync();
     }
 
+    [When("I ask the assistant {string} about a {string} sale purchased on {string} with a fault reported on {string} through {string}")]
+    public async Task WhenIAskTheAssistantAboutASale(
+        string message, string seller, string purchaseDate, string faultDate, string path)
+    {
+        _response = await _client.PostAsJsonAsync(
+            path,
+            new AgentRunRequest(message, CraInput: new CraCheckInput(
+                DateOnly.Parse(purchaseDate, System.Globalization.CultureInfo.InvariantCulture),
+                DateOnly.Parse(faultDate, System.Globalization.CultureInfo.InvariantCulture),
+                Enum.Parse<SellerType>(seller),
+                PaymentMethod.Cash)),
+            JsonOptions);
+        await ParseBodyAsync();
+    }
+
+    [When("I send rights dates without a seller type to {string}")]
+    public async Task WhenISendRightsDatesWithoutASellerType(string path)
+    {
+        const string dates = "\"purchaseDate\":\"2026-12-01\",\"faultReportedDate\":\"2026-12-15\",\"paymentMethod\":\"Cash\"";
+        var json = path.Contains("assistant", StringComparison.Ordinal)
+            ? $"{{\"message\":\"Draft a letter\",\"craInput\":{{{dates}}}}}"
+            : $"{{{dates}}}";
+        using var content = new StringContent(json, System.Text.Encoding.UTF8, "application/json");
+        _response = await _client.PostAsync(path, content);
+    }
+
+    [When("I check CRA eligibility with the seller type sent as the number {int}")]
+    public async Task WhenICheckCraEligibilityWithANumericSellerType(int sellerType)
+    {
+        var json = $"{{\"purchaseDate\":\"2026-12-01\",\"faultReportedDate\":\"2026-12-15\",\"sellerType\":{sellerType},\"paymentMethod\":\"Cash\"}}";
+        using var content = new StringContent(json, System.Text.Encoding.UTF8, "application/json");
+        _response = await _client.PostAsync("/v1/verifiers/cra-window", content);
+    }
+
+    [Then("the assistant returns no draft letter")]
+    public void ThenTheAssistantReturnsNoDraftLetter()
+    {
+        Assert.NotNull(_body);
+        Assert.Equal(JsonValueKind.Null, _body.RootElement.GetProperty("draftLetter").ValueKind);
+    }
+
+    [Then("the assistant summary mentions {string}")]
+    public void ThenTheAssistantSummaryMentions(string expected)
+    {
+        Assert.NotNull(_body);
+        Assert.Contains(expected, _body.RootElement.GetProperty("summary").GetString());
+    }
+
+    [Then("the assistant summary does not mention {string}")]
+    public void ThenTheAssistantSummaryDoesNotMention(string unexpected)
+    {
+        Assert.NotNull(_body);
+        Assert.DoesNotContain(unexpected, _body.RootElement.GetProperty("summary").GetString());
+    }
+
     [Then("the assistant hands off to {string} with status {string}")]
     public void ThenTheAssistantHandsOffToWithStatus(string expectedAgentId, string expectedStatus)
     {

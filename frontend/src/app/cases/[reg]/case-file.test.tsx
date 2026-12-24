@@ -327,6 +327,21 @@ describe("VehicleCaseFileClient (Page 2)", () => {
     fireEvent.change(screen.getByLabelText("Fault reported date"), {
       target: { value: "2026-12-15" },
     });
+    // Dates without a seller type are never sent as a dealer sale: the page says what is missing.
+    fireEvent.click(screen.getByRole("button", { name: "Draft complaint letter" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("Choose a seller type");
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+
+    // The same holds for a typed question that names no remedy or seller, and the text is kept.
+    const question = screen.getByLabelText(/Ask Kerbside specialists about/i);
+    fireEvent.change(question, { target: { value: "What are my rights?" } });
+    fireEvent.click(screen.getByRole("button", { name: "Run agent" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("Choose a seller type");
+    expect(question).toHaveValue("What are my rights?");
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+
+    fireEvent.change(screen.getByLabelText("Seller type"), { target: { value: "Dealer" } });
+    expect(screen.queryByRole("alert")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Draft complaint letter" }));
 
     await waitFor(() => {
@@ -334,10 +349,11 @@ describe("VehicleCaseFileClient (Page 2)", () => {
     });
 
     const assistantCallBody = JSON.parse(String(fetchSpy.mock.calls[1]?.[1]?.body)) as {
-      craInput?: { purchaseDate: string; faultReportedDate: string };
+      craInput?: { purchaseDate: string; faultReportedDate: string; sellerType: string };
     };
     expect(assistantCallBody.craInput?.purchaseDate).toBe("2026-12-01");
     expect(assistantCallBody.craInput?.faultReportedDate).toBe("2026-12-15");
+    expect(assistantCallBody.craInput?.sellerType).toBe("Dealer");
     expect(screen.getByText("Kerbside Advocate & Letter Drafter")).toBeInTheDocument();
     expect(screen.getByText("Human review required before external action")).toBeInTheDocument();
     expect(screen.getByText("Tool-call receipts (1)")).toBeInTheDocument();
@@ -381,6 +397,38 @@ describe("VehicleCaseFileClient (Page 2)", () => {
     };
     expect(motCallBody.craInput).toBeUndefined();
 
+    // A letter request that gets a question instead of a letter shows the reply and nothing to copy.
+    fetchSpy.mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          runId: "77777777-aaaa-bbbb-cccc-1234567890ab",
+          handoff: {
+            fromAgent: "Kerbside Orchestrator",
+            toAgent: "Kerbside Advocate & Letter Drafter",
+            toAgentId: "advocate-letter-drafter",
+            intent: "letter-drafting-and-advocacy",
+            reasonCode: "advocacy-intent-detected",
+          },
+          status: "Completed",
+          summary: "Kerbside needs to know who sold the vehicle.",
+          effectiveTools: [],
+          toolReceipts: [],
+          citations: [],
+          requiresHumanApproval: false,
+          approvalNote: null,
+          events: [],
+          draftLetter: null,
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Draft complaint letter" }));
+    await waitFor(() => {
+      expect(screen.getByText("Kerbside needs to know who sold the vehicle.")).toBeInTheDocument();
+    });
+    expect(screen.queryByText("Human review required before external action")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Copy draft letter" })).toBeNull();
+
     // Regression test: custom consumer-rights prompts like "section 75" retain craInput.
     fetchSpy.mockResolvedValueOnce(
       new Response(
@@ -413,12 +461,27 @@ describe("VehicleCaseFileClient (Page 2)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Run agent" }));
 
     await waitFor(() => {
-      expect(fetchSpy).toHaveBeenCalledTimes(4);
+      expect(fetchSpy).toHaveBeenCalledTimes(5);
     });
-    const s75CallBody = JSON.parse(String(fetchSpy.mock.calls[3]?.[1]?.body)) as {
+    const s75CallBody = JSON.parse(String(fetchSpy.mock.calls[4]?.[1]?.body)) as {
       craInput?: { purchaseDate: string; faultReportedDate: string };
     };
     expect(s75CallBody.craInput?.purchaseDate).toBe("2026-12-01");
     expect(s75CallBody.craInput?.faultReportedDate).toBe("2026-12-15");
+
+    // Someone who chose Private does not repeat it in the question: the choice must still be sent.
+    fetchSpy.mockResolvedValueOnce(new Response("{}", { status: 500 }));
+    fireEvent.change(screen.getByLabelText("Seller type"), { target: { value: "Private" } });
+    fireEvent.change(screen.getByLabelText(/Ask Kerbside specialists about/i), {
+      target: { value: "What are my rights?" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Run agent" }));
+    await waitFor(() => {
+      expect(fetchSpy).toHaveBeenCalledTimes(6);
+    });
+    const privateCallBody = JSON.parse(String(fetchSpy.mock.calls[5]?.[1]?.body)) as {
+      craInput?: { sellerType: string };
+    };
+    expect(privateCallBody.craInput?.sellerType).toBe("Private");
   });
 });

@@ -10,6 +10,7 @@ import {
   SparklesIcon,
   WrenchIcon,
 } from "@/components/Icons";
+import { shouldSendRightsDetails } from "@/lib/assistant/consumerRightsIntent";
 import {
   VehicleAuditError,
   runAssistantStream,
@@ -34,46 +35,6 @@ const QUICK_PROMPTS = [
     includeCraInput: true,
   },
 ] as const;
-
-const CRA_INTENT_KEYWORDS = [
-  // Mirrors KerbsideAgentRouter.AdvocacyKeywords
-  "draft",
-  "letter",
-  "draft an email",
-  "write an email",
-  "send an email",
-  "send this email",
-  "send the email",
-  "email the dealer",
-  "template",
-  "ombudsman",
-  "escalate",
-  "formal rejection",
-  "send to dealer",
-  "contact the dealer",
-  "complaint",
-  // Mirrors KerbsideAgentRouter.ConsumerRightsKeywords
-  "consumer rights",
-  "cra 2015",
-  "short-term right to reject",
-  "short term right to reject",
-  "30 days",
-  "six months",
-  "6 months",
-  "refund",
-  "reject",
-  "section 75",
-  "s.75",
-  "pcp",
-  "hp finance",
-  "private sale",
-  "warranty",
-];
-
-function isConsumerRightsOrAdvocacyPrompt(message: string): boolean {
-  const lower = message.toLowerCase();
-  return CRA_INTENT_KEYWORDS.some((keyword) => lower.includes(keyword));
-}
 
 function statusBadgeClass(status: string): string {
   if (status === "Completed") {
@@ -118,7 +79,7 @@ export function AgentRunTelemetryRail({ registrationNumber }: AgentRunTelemetryR
   const [prompt, setPrompt] = useState("");
   const [purchaseDate, setPurchaseDate] = useState("");
   const [faultReportedDate, setFaultReportedDate] = useState("");
-  const [sellerType, setSellerType] = useState<AgentCraCheckInput["sellerType"]>("Dealer");
+  const [sellerType, setSellerType] = useState<AgentCraCheckInput["sellerType"] | "">("");
   const [paymentMethod, setPaymentMethod] = useState<AgentCraCheckInput["paymentMethod"]>("Cash");
   const [isRunning, setIsRunning] = useState(false);
   const [streamedText, setStreamedText] = useState("");
@@ -127,6 +88,16 @@ export function AgentRunTelemetryRail({ registrationNumber }: AgentRunTelemetryR
   const [timelineExpanded, setTimelineExpanded] = useState(true);
   const [copiedDraft, setCopiedDraft] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
+
+  const rightsDetailsStarted = Boolean(purchaseDate || faultReportedDate || sellerType);
+
+  /** Rights details are sent only when complete, so a missing seller type is never guessed. */
+  function rightsDetailsProblem(): string | null {
+    if (!rightsDetailsStarted || (purchaseDate && faultReportedDate && sellerType)) return null;
+    return sellerType
+      ? "Enter both the purchase date and the fault reported date so Kerbside can answer."
+      : "Choose a seller type and enter both dates. Your rights depend on whether you bought from a dealer or a private seller.";
+  }
 
   async function executePrompt(message: string, allowCraInput: boolean) {
     const trimmed = message.trim();
@@ -141,7 +112,7 @@ export function AgentRunTelemetryRail({ registrationNumber }: AgentRunTelemetryR
     setErrorMessage(null);
 
     const craInput: AgentCraCheckInput | undefined =
-      allowCraInput && purchaseDate && faultReportedDate
+      allowCraInput && purchaseDate && faultReportedDate && sellerType
         ? { purchaseDate, faultReportedDate, sellerType, paymentMethod }
         : undefined;
 
@@ -172,12 +143,21 @@ export function AgentRunTelemetryRail({ registrationNumber }: AgentRunTelemetryR
     }
   }
 
+  /** Returns false, and says why, when the rights details are half filled in. */
+  function startPrompt(message: string, allowCraInput: boolean): boolean {
+    const problem = allowCraInput ? rightsDetailsProblem() : null;
+    if (problem) {
+      setErrorMessage(problem);
+      return false;
+    }
+    void executePrompt(message, allowCraInput);
+    return true;
+  }
+
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!prompt.trim() || isRunning) return;
-    const submitted = prompt;
-    setPrompt("");
-    void executePrompt(submitted, isConsumerRightsOrAdvocacyPrompt(submitted));
+    if (startPrompt(prompt, shouldSendRightsDetails(prompt, rightsDetailsStarted))) setPrompt("");
   }
 
   async function handleCopyDraft() {
@@ -210,7 +190,7 @@ export function AgentRunTelemetryRail({ registrationNumber }: AgentRunTelemetryR
             key={item.label}
             type="button"
             disabled={isRunning}
-            onClick={() => void executePrompt(item.prompt, item.includeCraInput)}
+            onClick={() => startPrompt(item.prompt, item.includeCraInput)}
             className="border-border-primary bg-bg-tertiary text-text-primary hover:border-border-secondary hover:bg-surface-hover min-h-11 cursor-pointer rounded-full border px-3.5 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-60"
           >
             {item.label}
@@ -252,7 +232,10 @@ export function AgentRunTelemetryRail({ registrationNumber }: AgentRunTelemetryR
             <input
               type="date"
               value={purchaseDate}
-              onChange={(e) => setPurchaseDate(e.target.value)}
+              onChange={(e) => {
+                setPurchaseDate(e.target.value);
+                setErrorMessage(null);
+              }}
               className="border-border-primary bg-bg-secondary text-text-primary min-h-11 rounded-md border px-2.5 font-mono text-xs"
             />
           </label>
@@ -261,7 +244,10 @@ export function AgentRunTelemetryRail({ registrationNumber }: AgentRunTelemetryR
             <input
               type="date"
               value={faultReportedDate}
-              onChange={(e) => setFaultReportedDate(e.target.value)}
+              onChange={(e) => {
+                setFaultReportedDate(e.target.value);
+                setErrorMessage(null);
+              }}
               className="border-border-primary bg-bg-secondary text-text-primary min-h-11 rounded-md border px-2.5 font-mono text-xs"
             />
           </label>
@@ -269,9 +255,13 @@ export function AgentRunTelemetryRail({ registrationNumber }: AgentRunTelemetryR
             <span className="text-text-tertiary font-mono">Seller type</span>
             <select
               value={sellerType}
-              onChange={(e) => setSellerType(e.target.value as AgentCraCheckInput["sellerType"])}
+              onChange={(e) => {
+                setSellerType(e.target.value as AgentCraCheckInput["sellerType"] | "");
+                setErrorMessage(null);
+              }}
               className="border-border-primary bg-bg-secondary text-text-primary min-h-11 rounded-md border px-2.5 text-xs"
             >
+              <option value="">Choose seller type</option>
               <option value="Dealer">Dealer</option>
               <option value="Private">Private</option>
             </select>

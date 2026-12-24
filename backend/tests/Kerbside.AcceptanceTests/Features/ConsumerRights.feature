@@ -30,3 +30,11 @@ Feature: UK Consumer Rights Act 2015 Eligibility
     Then the API responds with HTTP 200
     And the CRA tier is "SixMonthRepairOrReplace"
     And the CRA summary mentions "window ended on 2026-01-31"
+
+  Scenario: Fault date after today returns HTTP 400
+    When I check CRA eligibility for a "Dealer" sale paid via "Cash" purchased on "2026-12-01" with a fault reported on "2026-12-21"
+    Then the API responds with HTTP 400
+
+  Scenario: An unknown seller type is never treated as a dealer
+    When I check CRA eligibility with the seller type sent as the number 99
+    Then the API responds with HTTP 400
