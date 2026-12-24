@@ -10,6 +10,7 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Kerbside.AcceptanceTests/Kerbside.AcceptanceTests.csproj" />
+    <Project Path="tests/Kerbside.Evals/Kerbside.Evals.csproj" />
     <Project Path="tests/Kerbside.UnitTests/Kerbside.UnitTests.csproj" />
   </Folder>
 </Solution>
