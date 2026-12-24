@@ -400,6 +400,12 @@ public static partial class LlmAnswerVerifier
             return false;
         }
 
+        if (!UnsupportedDrivingSafetyAdviceRegex().IsMatch(evidence) &&
+            SplitClauses(text).Any(c => HasNonNegatedMatch(c, UnsupportedDrivingSafetyAdviceRegex())))
+        {
+            return false;
+        }
+
         var obdComponentScope = $"{obdEntry.Description} {obdEntry.Subsystem} {GetObdSubsystemComponentAliases(obdEntry)}";
         var allowedComponentSource = motProfile is null
             ? obdComponentScope
@@ -585,6 +591,14 @@ public static partial class LlmAnswerVerifier
 
     [GeneratedRegex(@"\b(?:right|rear)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex RegexLeftFrontOpposite();
+
+    [GeneratedRegex(
+        @"\b(?:safe\s+to\s+(?:continue\s+|keep\s+)?driv(?:e|ing)|fine\s+to\s+(?:continue\s+|keep\s+)?driv(?:e|ing)|okay\s+to\s+(?:continue\s+|keep\s+)?driv(?:e|ing)|no\s+(?:need|urgency)\s+to\s+(?:repair|fix|stop\s+driving)|harmless\s+(?:code|fault)|can\s+safely\s+(?:ignore|drive))\b",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex UnsupportedDrivingSafetyAdviceRegex();
+
+    [GeneratedRegex(@"\b(?:mot|advisories|advisory|defects?|test)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex MotMentionRegex();
 
     private static string GetObdSubsystemComponentAliases(ObdCodeEntry entry) =>
         entry.Subsystem.Trim().ToLowerInvariant() switch
@@ -805,7 +819,8 @@ public static partial class LlmAnswerVerifier
                 return false;
             }
 
-            if (DefectContextRegex().IsMatch(clause))
+            var isObdOnlyClause = ObdCodeRegex().IsMatch(clause) && !MotMentionRegex().IsMatch(clause);
+            if (!isObdOnlyClause && DefectContextRegex().IsMatch(clause))
             {
                 foreach (Match compMatch in DefectComponentRegex().Matches(clause))
                 {
