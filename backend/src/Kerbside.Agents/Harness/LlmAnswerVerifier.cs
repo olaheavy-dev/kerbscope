@@ -434,6 +434,7 @@ public static partial class LlmAnswerVerifier
     {
         var desc = entry.Description;
         var clauses = SplitClauses(text).ToList();
+        var descClauses = desc.Split(['/', '(', ')', ';', ','], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
         var coreWords = Regex.Matches(desc, @"[A-Za-z]{4,}")
             .Select(m => m.Value.ToLowerInvariant())
@@ -446,9 +447,11 @@ public static partial class LlmAnswerVerifier
 
         if (coreWords.Count > 0)
         {
-            var hasPositiveCoreMatch = coreWords.Any(w => HasNonNegatedWord(clauses, w));
-            var hasNegatedCoreMatch = coreWords.Any(w => HasNegatedWord(clauses, w));
-            if (!hasPositiveCoreMatch || hasNegatedCoreMatch)
+            var hasMatchedCore = coreWords.Any(w =>
+                HasNegatedWord(descClauses, w) ? HasNegatedWord(clauses, w) : HasNonNegatedWord(clauses, w));
+            var hasContradictoryNegation = coreWords.Any(w =>
+                !HasNegatedWord(descClauses, w) && HasNegatedWord(clauses, w));
+            if (!hasMatchedCore || hasContradictoryNegation)
             {
                 return false;
             }
@@ -512,6 +515,19 @@ public static partial class LlmAnswerVerifier
             foreach (Match claimed in Regex.Matches(text, @"\bCylinder\s+([1-9])\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
             {
                 if (!string.Equals(claimed.Groups[1].Value, expectedCylinder, StringComparison.Ordinal))
+                {
+                    return false;
+                }
+            }
+        }
+
+        var bankMatch = Regex.Match(desc, @"\bBank\s+([1-9])\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        if (bankMatch.Success)
+        {
+            var expectedBank = bankMatch.Groups[1].Value;
+            foreach (Match claimed in Regex.Matches(text, @"\bBank\s+([1-9])\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
+            {
+                if (!string.Equals(claimed.Groups[1].Value, expectedBank, StringComparison.Ordinal))
                 {
                     return false;
                 }
