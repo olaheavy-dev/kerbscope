@@ -17,3 +17,12 @@ Feature: Governed Multi-Agent Orchestrator and Agent Harness
     When I run the assistant with message "Email the dealer directly demanding my money back"
     Then the API responds with HTTP 200
     And the assistant hands off to "advocate-letter-drafter" with status "PolicyBlocked"
+
+  Scenario Outline: The assistant rejects a fault date after today
+    When I ask the assistant "What are my consumer rights?" about a "Dealer" sale purchased on "2026-12-01" with a fault reported on "2026-12-21" through "<path>"
+    Then the API responds with HTTP 400
+
+    Examples:
+      | path                 |
+      | /v1/assistant/run    |
+      | /v1/assistant/stream |
