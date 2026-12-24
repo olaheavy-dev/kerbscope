@@ -332,7 +332,16 @@ describe("VehicleCaseFileClient (Page 2)", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("Choose a seller type");
     expect(fetchSpy).toHaveBeenCalledTimes(1);
 
+    // The same holds for a typed question that names no remedy or seller, and the text is kept.
+    const question = screen.getByLabelText(/Ask Kerbside specialists about/i);
+    fireEvent.change(question, { target: { value: "What are my rights?" } });
+    fireEvent.click(screen.getByRole("button", { name: "Run agent" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("Choose a seller type");
+    expect(question).toHaveValue("What are my rights?");
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+
     fireEvent.change(screen.getByLabelText("Seller type"), { target: { value: "Dealer" } });
+    expect(screen.queryByRole("alert")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Draft complaint letter" }));
 
     await waitFor(() => {
@@ -459,5 +468,20 @@ describe("VehicleCaseFileClient (Page 2)", () => {
     };
     expect(s75CallBody.craInput?.purchaseDate).toBe("2026-12-01");
     expect(s75CallBody.craInput?.faultReportedDate).toBe("2026-12-15");
+
+    // Someone who chose Private does not repeat it in the question: the choice must still be sent.
+    fetchSpy.mockResolvedValueOnce(new Response("{}", { status: 500 }));
+    fireEvent.change(screen.getByLabelText("Seller type"), { target: { value: "Private" } });
+    fireEvent.change(screen.getByLabelText(/Ask Kerbside specialists about/i), {
+      target: { value: "What are my rights?" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Run agent" }));
+    await waitFor(() => {
+      expect(fetchSpy).toHaveBeenCalledTimes(6);
+    });
+    const privateCallBody = JSON.parse(String(fetchSpy.mock.calls[5]?.[1]?.body)) as {
+      craInput?: { sellerType: string };
+    };
+    expect(privateCallBody.craInput?.sellerType).toBe("Private");
   });
 });

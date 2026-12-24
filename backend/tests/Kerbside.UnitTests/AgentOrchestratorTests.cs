@@ -388,6 +388,8 @@ public sealed class AgentOrchestratorTests
     [InlineData("Can I get a refund within 30 days? The private owner sold me a faulty car", null)]
     [InlineData("Draft a letter, I bought it in private sale", null)]
     [InlineData("I bought it privately with a fresh MOT and the engine died, can I get my money back?", null)]
+    [InlineData("I bought it privately, MOT was wrong, can I claim against the seller?", null)]
+    [InlineData("Bought privately. The MOT was fake, can I sue?", null)]
     public async Task Orchestrator_UnclearSellerIsAskedWithNoLetterDealerCitationsOrLlm(
         string message, string? registration)
     {

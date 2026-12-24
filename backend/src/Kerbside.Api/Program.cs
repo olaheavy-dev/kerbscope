@@ -30,7 +30,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.AddServiceDefaults();
 builder.Services.AddOpenApi();
 builder.Services.ConfigureHttpJsonOptions(o =>
-    o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+    o.SerializerOptions.Converters.Add(new JsonStringEnumConverter(allowIntegerValues: false)));
 
 var dvlaOptions = new DvlaVesOptions();
 builder.Configuration.GetSection(DvlaVesOptions.SectionName).Bind(dvlaOptions);
@@ -384,7 +384,7 @@ app.MapPost("/v1/assistant/run", async (
 }).WithName("RunAssistant");
 
 var sseJsonOptions = new JsonSerializerOptions(JsonSerializerDefaults.Web);
-sseJsonOptions.Converters.Add(new JsonStringEnumConverter());
+sseJsonOptions.Converters.Add(new JsonStringEnumConverter(allowIntegerValues: false));
 
 app.MapPost("/v1/assistant/stream", async (
     HttpContext httpContext,

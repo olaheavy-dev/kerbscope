@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { isConsumerRightsOrAdvocacyPrompt } from "./consumerRightsIntent";
+import { isConsumerRightsOrAdvocacyPrompt, shouldSendRightsDetails } from "./consumerRightsIntent";
 
 const routerSource = readFileSync(
   path.resolve(
@@ -38,5 +38,31 @@ describe("isConsumerRightsOrAdvocacyPrompt", () => {
     expect(isConsumerRightsOrAdvocacyPrompt("Check the MOT, I am buying it privately")).toBe(false);
     expect(isConsumerRightsOrAdvocacyPrompt("Can I keep my private plate?")).toBe(false);
     expect(isConsumerRightsOrAdvocacyPrompt("Check the MOT and mileage history")).toBe(false);
+  });
+});
+
+describe("shouldSendRightsDetails", () => {
+  it.each([
+    "What are my rights?",
+    "Can I return the car?",
+    "Can I get my money back?",
+    "Is the seller liable for this fault?",
+    "Can I take the seller to court?",
+    "Can I hand the car back?",
+    "Can I get compensation for the faulty gearbox?",
+    "The MOT was wrong, can I sue?",
+  ])("sends a choice the person made with %s", (message) => {
+    expect(shouldSendRightsDetails(message, true)).toBe(true);
+  });
+
+  it.each(["Check the MOT and mileage history", "Explain OBD code P2002", "Is this quote fair?"])(
+    "keeps the details out of %s",
+    (message) => {
+      expect(shouldSendRightsDetails(message, true)).toBe(false);
+    },
+  );
+
+  it("does not ask for details nobody started when the question is general", () => {
+    expect(shouldSendRightsDetails("Can I hand the car back?", false)).toBe(false);
   });
 });

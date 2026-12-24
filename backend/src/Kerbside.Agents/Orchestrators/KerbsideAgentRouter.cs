@@ -114,7 +114,8 @@ public sealed class KerbsideAgentRouter(MultiAgentOptions options)
     private static readonly string[] HistoryKeywords = ["mot", "mileage", "odometer", "history", "ulez"];
 
     // Asking for one of these is a rights question even when the message also mentions the MOT.
-    private static readonly string[] RemedyKeywords = ["money back", "liable", "my rights", "return it", "return the car"];
+    private static readonly string[] RemedyKeywords =
+        ["money back", "liable", "my rights", "return it", "return the car", "claim", "sue", "court", "compensation"];
 
     public AgentRoutingDecision Route(AgentRunRequest request)
     {

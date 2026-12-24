@@ -10,7 +10,7 @@ import {
   SparklesIcon,
   WrenchIcon,
 } from "@/components/Icons";
-import { isConsumerRightsOrAdvocacyPrompt } from "@/lib/assistant/consumerRightsIntent";
+import { shouldSendRightsDetails } from "@/lib/assistant/consumerRightsIntent";
 import {
   VehicleAuditError,
   runAssistantStream,
@@ -89,12 +89,13 @@ export function AgentRunTelemetryRail({ registrationNumber }: AgentRunTelemetryR
   const [copiedDraft, setCopiedDraft] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
 
+  const rightsDetailsStarted = Boolean(purchaseDate || faultReportedDate || sellerType);
+
   /** Rights details are sent only when complete, so a missing seller type is never guessed. */
   function rightsDetailsProblem(): string | null {
-    const started = purchaseDate || faultReportedDate || sellerType;
-    if (!started || (purchaseDate && faultReportedDate && sellerType)) return null;
+    if (!rightsDetailsStarted || (purchaseDate && faultReportedDate && sellerType)) return null;
     return sellerType
-      ? "Enter both the purchase date and the fault date, or clear the seller type. Your rights depend on all three."
+      ? "Enter both the purchase date and the fault reported date so Kerbside can answer."
       : "Choose a seller type and enter both dates. Your rights depend on whether you bought from a dealer or a private seller.";
   }
 
@@ -156,7 +157,7 @@ export function AgentRunTelemetryRail({ registrationNumber }: AgentRunTelemetryR
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!prompt.trim() || isRunning) return;
-    if (startPrompt(prompt, isConsumerRightsOrAdvocacyPrompt(prompt))) setPrompt("");
+    if (startPrompt(prompt, shouldSendRightsDetails(prompt, rightsDetailsStarted))) setPrompt("");
   }
 
   async function handleCopyDraft() {
@@ -231,7 +232,10 @@ export function AgentRunTelemetryRail({ registrationNumber }: AgentRunTelemetryR
             <input
               type="date"
               value={purchaseDate}
-              onChange={(e) => setPurchaseDate(e.target.value)}
+              onChange={(e) => {
+                setPurchaseDate(e.target.value);
+                setErrorMessage(null);
+              }}
               className="border-border-primary bg-bg-secondary text-text-primary min-h-11 rounded-md border px-2.5 font-mono text-xs"
             />
           </label>
@@ -240,7 +244,10 @@ export function AgentRunTelemetryRail({ registrationNumber }: AgentRunTelemetryR
             <input
               type="date"
               value={faultReportedDate}
-              onChange={(e) => setFaultReportedDate(e.target.value)}
+              onChange={(e) => {
+                setFaultReportedDate(e.target.value);
+                setErrorMessage(null);
+              }}
               className="border-border-primary bg-bg-secondary text-text-primary min-h-11 rounded-md border px-2.5 font-mono text-xs"
             />
           </label>
@@ -248,9 +255,10 @@ export function AgentRunTelemetryRail({ registrationNumber }: AgentRunTelemetryR
             <span className="text-text-tertiary font-mono">Seller type</span>
             <select
               value={sellerType}
-              onChange={(e) =>
-                setSellerType(e.target.value as AgentCraCheckInput["sellerType"] | "")
-              }
+              onChange={(e) => {
+                setSellerType(e.target.value as AgentCraCheckInput["sellerType"] | "");
+                setErrorMessage(null);
+              }}
               className="border-border-primary bg-bg-secondary text-text-primary min-h-11 rounded-md border px-2.5 text-xs"
             >
               <option value="">Choose seller type</option>

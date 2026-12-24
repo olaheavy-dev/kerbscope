@@ -279,6 +279,14 @@ public sealed class KerbsideApiSteps : IDisposable
         _response = await _client.PostAsync(path, content);
     }
 
+    [When("I check CRA eligibility with the seller type sent as the number {int}")]
+    public async Task WhenICheckCraEligibilityWithANumericSellerType(int sellerType)
+    {
+        var json = $"{{\"purchaseDate\":\"2026-12-01\",\"faultReportedDate\":\"2026-12-15\",\"sellerType\":{sellerType},\"paymentMethod\":\"Cash\"}}";
+        using var content = new StringContent(json, System.Text.Encoding.UTF8, "application/json");
+        _response = await _client.PostAsync("/v1/verifiers/cra-window", content);
+    }
+
     [Then("the assistant returns no draft letter")]
     public void ThenTheAssistantReturnsNoDraftLetter()
     {
