@@ -365,3 +365,19 @@ export const CAR_SHAPES: Record<VehicleArchetype, CarShape> = {
 export function roofHeight(shape: CarShape): number {
   return shape.cabin.base + shape.cabin.height + 0.035;
 }
+
+/** Measured from hatchback.glb, which is a little bigger than the hatchback drawn by code. */
+const HATCHBACK_MODEL: CarShape = {
+  ...CAR_SHAPES.Hatchback,
+  halfLength: 2.11,
+  halfWidth: 0.93,
+  frontAxle: 1.32,
+  rearAxle: -1.28,
+  wheelRadius: 0.325,
+  cabin: { ...CAR_SHAPES.Hatchback.cabin, front: [0.86, 0.02], rear: [-1.98, -1.6] },
+};
+
+/** The measurements of the car on screen, for placing pins and the camera. */
+export function measuresOf(archetype: VehicleArchetype): CarShape {
+  return archetype === "Hatchback" ? HATCHBACK_MODEL : CAR_SHAPES[archetype];
+}

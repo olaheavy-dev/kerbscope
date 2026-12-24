@@ -5,7 +5,7 @@ import { buildCar } from "./carShape";
 import { paintFor } from "./paint";
 import { layoutPins, PIN_GAP } from "./pinLayout";
 import { placeNotes, placeOf } from "./place";
-import { CAR_SHAPES, roofHeight } from "./shapes";
+import { CAR_SHAPES, measuresOf, roofHeight } from "./shapes";
 
 const ZONES = [
   "front_left_brake",
@@ -45,7 +45,7 @@ describe("3D cars", () => {
   });
 
   it.each(VEHICLE_ARCHETYPES)("keeps every MOT item on a %s", (name) => {
-    const shape = CAR_SHAPES[name];
+    const shape = measuresOf(name);
     expect(anchorFor("front_left_brake", placeOf("front_left_brake", ""), name).position[0]).toBe(
       shape.frontAxle,
     );

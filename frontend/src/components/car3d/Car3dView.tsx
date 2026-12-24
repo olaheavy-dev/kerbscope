@@ -175,6 +175,19 @@ export function Car3dView({
           : ""}
         {notes.map((note) => ` ${note}`)}
       </p>
+      {archetype === "Hatchback" ? (
+        <p className="text-text-secondary mt-1 text-center text-xs">
+          3D car: &quot;Hot Hatchback&quot; by{" "}
+          <a className="underline" href="https://vinish.dev/free-3d-models/realistic-cars">
+            vinish.dev
+          </a>
+          ,{" "}
+          <a className="underline" href="https://creativecommons.org/licenses/by/4.0/">
+            CC BY 4.0
+          </a>
+          , changed by us.
+        </p>
+      ) : null}
     </PictureOnFailure>
   );
 }

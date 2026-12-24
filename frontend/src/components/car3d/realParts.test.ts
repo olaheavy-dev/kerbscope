@@ -1,0 +1,75 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { Box3, type BufferGeometry, type Object3D } from "three";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { beforeAll, describe, expect, it } from "vitest";
+import { placeOf } from "./place";
+import { MODEL_TO_CAR, partGeometry } from "./realParts";
+import { measuresOf } from "./shapes";
+
+const shape = measuresOf("Hatchback");
+let model: Object3D;
+
+beforeAll(async () => {
+  const file = readFileSync(join(process.cwd(), "src/assets/vehicles/3d/hatchback.glb"));
+  const bytes = new Uint8Array(file).buffer;
+  model = (await new GLTFLoader().parseAsync(bytes, "")).scene;
+});
+
+const partFor = (zone: string, label: string) =>
+  partGeometry(model, zone, label, placeOf(zone, label));
+const boxOf = (geometry: BufferGeometry | null) => {
+  expect(geometry).not.toBeNull();
+  geometry!.computeBoundingBox();
+  return geometry!.boundingBox!;
+};
+
+describe("the realistic hatchback", () => {
+  it("is right-hand drive, and its measurements match the file", () => {
+    model.updateMatrixWorld(true);
+    const wheel = new Box3()
+      .setFromObject(model.getObjectByName("Steering_Wheel")!)
+      .applyMatrix4(MODEL_TO_CAR);
+    expect(wheel.min.z).toBeGreaterThan(0);
+    const car = new Box3().setFromObject(model).applyMatrix4(MODEL_TO_CAR);
+    expect(car.max.x).toBeCloseTo(shape.halfLength, 1);
+    expect(car.min.x).toBeCloseTo(-shape.halfLength, 1);
+  });
+
+  it("lights up one brake disc, on the wheel the MOT text names", () => {
+    const box = boxOf(partFor("front_left_brake", "Nearside front brake disc worn"));
+    expect(box.min.x).toBeGreaterThan(shape.frontAxle - 0.25);
+    expect(box.max.x).toBeLessThan(shape.frontAxle + 0.25);
+    expect(box.max.z).toBeLessThan(0);
+    expect(boxOf(partFor("rear_right_tyre", "Offside rear tyre worn")).min.z).toBeGreaterThan(0);
+    expect(boxOf(partFor("rear_right_tyre", "Offside rear tyre worn")).max.x).toBeLessThan(0);
+  });
+
+  it("lights up both sides when the text says both", () => {
+    const box = boxOf(partFor("front_brakes", "Front brake pads wearing thin both (1.1.13)"));
+    expect(box.min.z).toBeLessThan(0);
+    expect(box.max.z).toBeGreaterThan(0);
+  });
+
+  it.each([
+    ["front_brakes", "Front brake pads wearing thin"],
+    ["tyres", "Nearside tyre worn close to the legal limit"],
+    ["front_left_brake", "Nearside front brake hose deteriorated"],
+    ["windscreen", "Windscreen wiper does not clear the windscreen"],
+    ["general", "Offside front seat belt frayed"],
+  ])("lights up nothing for %s: %s", (zone, label) => {
+    expect(partFor(zone, label)).toBeNull();
+  });
+
+  it.each([
+    ["windscreen", "Windscreen has damage to an area less than a 40mm circle", "front"],
+    ["exhaust_emissions", "Exhaust has a minor leak of exhaust gases", null],
+    ["front_lights", "Offside headlamp aim too low", "front"],
+    ["rear_left_suspension", "Nearside rear coil spring corroded", "rear"],
+    ["mirrors", "Offside mirror glass cracked", "front"],
+  ])("finds the part for %s: %s", (zone, label, end) => {
+    const box = boxOf(partFor(zone, label));
+    if (end === "front") expect(box.min.x).toBeGreaterThan(-0.05);
+    if (end === "rear") expect(box.max.x).toBeLessThan(0);
+  });
+});

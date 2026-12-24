@@ -2,14 +2,24 @@
 
 import { ContactShadows, Environment, Lightformer, OrbitControls } from "@react-three/drei";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { useEffect, useMemo, useRef, useState, type ComponentRef, type RefObject } from "react";
+import {
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentRef,
+  type RefObject,
+} from "react";
 import { DoubleSide, Vector3 } from "three";
 import { anchorFor, isOutOfSight } from "./anchors";
 import type { VehicleArchetype } from "@/lib/vehicles/vehicleAssets";
 import { buildCar, type PartMaterial } from "./carShape";
+import { ModelCar } from "./ModelCar";
 import { layoutPins } from "./pinLayout";
 import type { Place } from "./place";
-import { CAR_SHAPES, roofHeight } from "./shapes";
+import { CAR_SHAPES, measuresOf, roofHeight } from "./shapes";
 
 export interface CarPin {
   id: string;
@@ -257,10 +267,10 @@ function CameraDirector({
   const first = useRef(true);
   const lastTurns = useRef(turns);
   const { camera, invalidate, size } = useThree();
-  const roof = roofHeight(CAR_SHAPES[archetype]);
+  const roof = roofHeight(measuresOf(archetype));
   const target = useMemo(() => new Vector3(0, roof * 0.45, 0), [roof]);
   // How much bigger than the hatchback this car is, so every shape fills the same space.
-  const bulk = Math.max(CAR_SHAPES[archetype].halfLength / 2.02, roof / 1.47);
+  const bulk = Math.max(measuresOf(archetype).halfLength / 2.02, roof / 1.47);
 
   useEffect(() => {
     const change = turns - lastTurns.current;
@@ -338,6 +348,8 @@ export default function Car3dCanvas({
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
   const threads = useRef<(HTMLSpanElement | null)[]>([]);
   const [taps, setTaps] = useState(0);
+  const [ready, setReady] = useState(archetype !== "Hatchback");
+  const onReady = useCallback(() => setReady(true), []);
   return (
     // A sideways swipe turns the car. An up or down swipe still scrolls the page.
     <div className="relative h-full w-full overflow-hidden **:touch-pan-y!">
@@ -379,29 +391,43 @@ export default function Car3dCanvas({
             intensity={1.6}
           />
         </Environment>
-        <Car archetype={archetype} paint={paint} />
-        <mesh rotation-x={-Math.PI / 2}>
-          <circleGeometry args={[2.2, 72]} />
-          <meshStandardMaterial color="#8a929a" transparent opacity={0.1} roughness={0.9} />
-        </mesh>
-        <ContactShadows
-          position={[0, 0.002, 0]}
-          opacity={0.6}
-          scale={7}
-          blur={2.2}
-          far={1.4}
-          frames={1}
-        />
-        <ContextGuard onLost={onLost} />
-        <PinTracker archetype={archetype} pins={pins} buttons={buttons} threads={threads} />
-        <CameraDirector
-          archetype={archetype}
-          selected={selected}
-          taps={taps}
-          reducedMotion={reducedMotion}
-          turns={turns}
-        />
+        <Suspense fallback={null}>
+          {archetype === "Hatchback" ? (
+            <ModelCar paint={paint} selected={selected} onReady={onReady} />
+          ) : (
+            <Car archetype={archetype} paint={paint} />
+          )}
+          <mesh rotation-x={-Math.PI / 2}>
+            <circleGeometry args={[2.2, 72]} />
+            <meshStandardMaterial color="#8a929a" transparent opacity={0.1} roughness={0.9} />
+          </mesh>
+          <ContactShadows
+            position={[0, 0.002, 0]}
+            opacity={0.6}
+            scale={7}
+            blur={2.2}
+            far={1.4}
+            frames={1}
+          />
+          <ContextGuard onLost={onLost} />
+          <PinTracker archetype={archetype} pins={pins} buttons={buttons} threads={threads} />
+          <CameraDirector
+            archetype={archetype}
+            selected={selected}
+            taps={taps}
+            reducedMotion={reducedMotion}
+            turns={turns}
+          />
+        </Suspense>
       </Canvas>
+      {ready ? null : (
+        <p
+          role="status"
+          className="text-text-secondary absolute inset-0 grid place-items-center text-sm"
+        >
+          Loading the 3D car
+        </p>
+      )}
       {pins.map((pin, index) => (
         <span
           key={pin.id}
