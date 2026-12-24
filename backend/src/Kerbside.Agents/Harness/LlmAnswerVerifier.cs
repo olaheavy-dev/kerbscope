@@ -407,9 +407,10 @@ public static partial class LlmAnswerVerifier
             return false;
         }
 
+        var obdComponentScope = $"{obdEntry.Description} {obdEntry.Subsystem} {GetObdSubsystemComponentAliases(obdEntry)}";
         var allowedComponentSource = motProfile is null
-            ? obdEntry.Description
-            : $"{obdEntry.Description} {string.Join(" ", motProfile.Tests.SelectMany(t => t.Defects).Select(d => $"{d.Text} {d.Zone}"))}";
+            ? obdComponentScope
+            : $"{obdComponentScope} {string.Join(" ", motProfile.Tests.SelectMany(t => t.Defects).Select(d => $"{d.Text} {d.Zone}"))}";
 
         foreach (var clause in SplitClauses(text))
         {
@@ -435,6 +436,22 @@ public static partial class LlmAnswerVerifier
 
         return true;
     }
+
+    private static string GetObdSubsystemComponentAliases(ObdCodeEntry entry) =>
+        entry.Subsystem.Trim().ToLowerInvariant() switch
+        {
+            "ignition system" or "fuel & air metering" or "turbocharger / supercharger" or "idle control" => "engine",
+            "cooling system" => "engine coolant",
+            "emissions (egr)" => "engine exhaust emission",
+            "emissions (catalyst)" => "engine exhaust emission catalytic",
+            "evaporative emissions" => "engine emission",
+            "diesel particulate filter" => "engine exhaust dpf emission",
+            "transmission" => "engine gearbox clutch",
+            "chassis / abs" => "chassis abs brake",
+            "body / srs" => "airbag",
+            "network / can bus" => "engine",
+            _ => entry.Code.StartsWith("P", StringComparison.OrdinalIgnoreCase) ? "engine" : string.Empty
+        };
 
     private static bool IsMotFailResult(string? result) =>
         !string.IsNullOrWhiteSpace(result) &&

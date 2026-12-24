@@ -808,4 +808,29 @@ public sealed class LlmAnswerVerifierTests
         Assert.DoesNotContain(secretMessage, entry.Message, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("personal secret", entry.Message, StringComparison.OrdinalIgnoreCase);
     }
+
+    [Fact]
+    public void Verify_AllowsValidObdSubsystemTerminologyWhileRejectingWrongDiagnosis()
+    {
+        var p0300 = ObdCodeCatalog.Lookup("P0300");
+        Assert.NotNull(p0300);
+
+        const string evidence = "P0300 (Ignition System): Random / Multiple Cylinder Misfire Detected. Source: SAE J2012 / ISO 15031-6 generic OBD-II DTC.";
+
+        var accurate = LlmAnswerVerifier.Verify(
+            "P0300 indicates random / multiple cylinder misfire in the engine.",
+            evidence,
+            obdEntry: p0300);
+
+        Assert.True(accurate.Passed);
+        Assert.Equal("verified-against-evidence", accurate.ReasonCode);
+
+        var wrongDiagnosis = LlmAnswerVerifier.Verify(
+            "P0300 means the engine oil pressure is low.",
+            evidence,
+            obdEntry: p0300);
+
+        Assert.False(wrongDiagnosis.Passed);
+        Assert.Equal("contradictory-obd-conclusion", wrongDiagnosis.ReasonCode);
+    }
 }
