@@ -2,17 +2,17 @@
 
 **Last updated:** 2026-12-24
 **Repository:** https://github.com/olaheavy-dev/kerbside (public)
-**Current `main`:** `75c298e`
+**Current `main`:** `a0b122e`
 
 ## Where we are
 - **Pages:** Page 1 (home and split workspace, with Claude Haiku choosing which checked facts an answer shows) and Page 2 (vehicle case file, 6 car shapes) are built. Pages 3 to 5 have approved designs only.
 - **Backend:** .NET 11 API with live DVLA and DVSA clients, deterministic checks (`JevVerifiers`), MCP tool servers, a router with 4 specialist agents, and case files saved in Postgres.
 - **Reviews:** a full code review, a visual review and a comparison with the course repository were done in December. Their findings are issues #52 to #65.
-- **Trust fixes:** the plan is `docs/superpowers/plans/2026-12-24-trust-fixes.md`. #52 (PR #80, answers built from checked facts, which replaced PR #73), #53 with #70 (PR #76), #54 (PR #67), #55 (PR #68), #56 (PR #66), #57 with #77 (PR #88) and the YamlDotNet fix #71 (PR #83) are merged. Follow-up fixes from their review are merged too (PR #74).
+- **Trust fixes:** the plan is `docs/superpowers/plans/2026-12-24-trust-fixes.md`. #52 (PR #80, answers built from checked facts, which replaced PR #73), #53 with #70 (PR #76), #54 (PR #67), #55 (PR #68), #56 (PR #66), #57 with #77 (PR #88), #81 (PR #89) and the YamlDotNet fix #71 (PR #83) are merged. Follow-up fixes from their review are merged too (PR #74).
 
 ## Open pull requests
-- **Search numbers** (#81): the pull request that carries this update. A number counts as a law section only when the question uses it as one.
-- **Payment method and cash price** (#75), and **small fixes** (#78 old handover file, #79 MOT receipt format, #82 colour in answers): built on local branches, waiting for their turn because all three edit this file.
+- **Small fixes** (#78 old handover file, #79 MOT receipt format, #82 colour in answers): the pull request that carries this update.
+- **Payment method and cash price** (#75): built on a local branch, next in line.
 - **Dependabot:** #10, #11, #15 and #17 are waiting for review.
 
 ## Next, in order
