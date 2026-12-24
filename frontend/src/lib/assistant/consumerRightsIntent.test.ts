@@ -3,6 +3,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   isConsumerRightsOrAdvocacyPrompt,
+  LETTER_REQUEST,
   LETTER_TOPIC,
   shouldSendRightsDetails,
 } from "./consumerRightsIntent";
@@ -32,12 +33,14 @@ describe("isConsumerRightsOrAdvocacyPrompt", () => {
     },
   );
 
-  it("ignores the same plate and DVSA letter phrases as the router", () => {
-    const pattern =
-      /GeneratedRegex\(\s*@"([^"]+)"[^\]]*\]\s*private static partial Regex LetterTopicRegex/.exec(
-        routerSource,
-      )?.[1];
-    expect(LETTER_TOPIC.source).toBe(pattern);
+  it.each([
+    ["LetterTopicRegex", LETTER_TOPIC],
+    ["LetterRequestRegex", LETTER_REQUEST],
+  ])("uses the same pattern as the router's %s", (name, pattern) => {
+    const inRouter = new RegExp(
+      `GeneratedRegex\\(@"([^"]+)"\\)\\]\\s*private static partial Regex ${name}`,
+    ).exec(routerSource)?.[1];
+    expect(pattern.source).toBe(inRouter);
   });
 
   it.each([
@@ -53,6 +56,17 @@ describe("isConsumerRightsOrAdvocacyPrompt", () => {
     "I got a letter from the DVSA, what is it?",
     "Why would the DVLA send letters?",
     "The DVSA sent me a letter about a recall",
+    "What do the letters on UK number plates mean?",
+    "What do the letters on my car's number plate mean",
+    "What do the first letters on my car reg mean?",
+    "What do the letters LD on my number plate mean?",
+    "what does the letter Q on a plate mean",
+    "how many letters does a number plate have",
+    "my plate starts with the letters LD",
+    "DVSA recall letter",
+    "DVLA V5C letter",
+    "Does the DVLA send reminder letters",
+    "I had a letter through from the DVSA",
   ])("does not treat %s as a letter request", (message) => {
     expect(isConsumerRightsOrAdvocacyPrompt(message)).toBe(false);
   });
@@ -65,6 +79,11 @@ describe("isConsumerRightsOrAdvocacyPrompt", () => {
     "Draft a reply to the DVSA letter",
     "I need a complaint letter, the DVSA letter backs me up",
     "Send a letter to the garage",
+    "Write a complaint to the dealer about the DVSA letter",
+    "Can you write a letter on the registration mix up to the dealer?",
+    "write a DVLA letter",
+    "Reply to the DVLA letter",
+    "I need a letter about my number plate",
   ])("sends the dates for the letter request %s", (message) => {
     expect(isConsumerRightsOrAdvocacyPrompt(message)).toBe(true);
   });

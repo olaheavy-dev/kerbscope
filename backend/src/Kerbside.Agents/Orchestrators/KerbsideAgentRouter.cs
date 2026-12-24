@@ -130,12 +130,17 @@ public sealed partial class KerbsideAgentRouter(MultiAgentOptions options)
     private static readonly string[] RemedyKeywords =
         ["money back", "liable", "my rights", "return it", "return the car", "claim", "sue", "court", "compensation"];
 
-    // Letters on a number plate, or a letter from the DVSA or DVLA, are something to explain, not a
-    // letter to write. Only these phrases are set aside, so "draft" and "complaint letter" still count.
+    // With one of these topics, "letter" usually means the letters on a plate or one the person received,
+    // so it counts as a request only when the message also asks for something to be written.
     // Mirrored in frontend/src/lib/assistant/consumerRightsIntent.ts, and a frontend test compares them.
-    [GeneratedRegex(
-        @"\b(?:(?:number[ -]?plate|plate|registration|reg|dvsa|dvla)(?:['’]s)? letters?\b|letters?(?: and numbers)?(?: mean| stand for)? (?:on|in|of|from|at the (?:start|end|beginning) of) (?:(?:my|the|a|an|this|your|their) )?(?:(?:uk|private|personalised) )?(?:number[ -]?plate|plate|registration|reg|dvsa|dvla)\b|(?:dvsa|dvla) (?:(?:has|have) )?(?:sent|sends?) (?:me )?(?:(?:a|an|the|this) )?letters?\b)")]
+    [GeneratedRegex(@"\b(?:plates?|registrations?|regs?|dvsa|dvla)\b")]
     private static partial Regex LetterTopicRegex();
+
+    [GeneratedRegex(@"\b(?:write|writing|draft\w*|compose|reply|respond|complain\w*|templates?|(?:need|want) (?:a|an|another) letter|letters? (?:to|for) (?:(?:the|my|a|an) )?(?:dealer\w*|garage|seller|mechanic|lender|finance|insurer|dvsa|dvla))\b")]
+    private static partial Regex LetterRequestRegex();
+
+    [GeneratedRegex(@"\bletters?\b")]
+    private static partial Regex LetterWordRegex();
 
     [GeneratedRegex(@"\b[PBCU][0-9]{4}\b", RegexOptions.IgnoreCase)]
     private static partial Regex ObdCodeRegex();
@@ -145,7 +150,8 @@ public sealed partial class KerbsideAgentRouter(MultiAgentOptions options)
         ArgumentNullException.ThrowIfNull(request);
         var text = (request.Message ?? string.Empty).Trim().ToLowerInvariant();
 
-        if (ContainsAny(LetterTopicRegex().Replace(text, " "), AdvocacyKeywords))
+        var asksAboutLetters = LetterTopicRegex().IsMatch(text) && !LetterRequestRegex().IsMatch(text);
+        if (ContainsAny(asksAboutLetters ? LetterWordRegex().Replace(text, " ") : text, AdvocacyKeywords))
         {
             return BuildDecision(
                 KerbsideAgentCatalog.AdvocateLetterDrafter,

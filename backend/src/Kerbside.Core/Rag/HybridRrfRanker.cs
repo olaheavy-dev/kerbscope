@@ -17,14 +17,23 @@ public static partial class HybridRrfRanker
     [GeneratedRegex(@"[a-z0-9]+(?:\.[0-9]+)*", RegexOptions.CultureInvariant)]
     private static partial Regex TokenRegex();
 
-    // The numbers that follow "section", "s." or "reg", such as both in "sections 22 and 24".
-    [GeneratedRegex(@"(?<![\w'’])(?:sections?|s|regs?|regulations?)\b\.?\s*(?:(\d+(?:\.\d+)*)(?:\s*(?:,|&|/|and|or|to)\s*)?)+", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    // The numbers after "section", "s." or "reg", such as both in "sections 22 and 24". "Model S 75" is a car.
+    private const string NumberList = @"(?:no\.?|numbers?)?\s*(?:(\d+(?:\.\d+)*)(?:\s*(?:,|&|/|-|–|and|or|to)\s*)*)+";
+
+    [GeneratedRegex(@"(?:§|(?<![\w'’]|\b(?:model|galaxy|class)\s+)(?:sections?|sect?|ss?)(?![a-z0-9]))[\s.:(-]*" + NumberList, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex SectionNumbersRegex();
+
+    [GeneratedRegex(@"\b(?:regulations?|regs?)(?![a-z0-9])[\s.:(-]*" + NumberList, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex RegulationNumbersRegex();
+
+    // People often write "s75 claim". Other numbers need a gap, because "S24" is a phone.
+    [GeneratedRegex(@"\bs75\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex Section75ShortRegex();
 
     [GeneratedRegex(@"\b(?:cra|cca|ccr|consumer (?:rights|credit) act|consumer contracts)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex ActNameRegex();
 
-    [GeneratedRegex(@"\b(?:mot|brakes?|discs?|drums?|tyres?|tread|chassis|sills?|subframe|corrosion|dpf|exhaust|defects?)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"\b(?:mot|advisor(?:y|ies)|fail(?:s|ed|ure)?|certificate|defects?|brakes?|discs?|drums?|wheels?|tyres?|tread|chassis|sills?|subframe|corrosion|corroded|rust(?:y|ed)?|dpf|exhaust|emissions?|smoke)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex CarPartRegex();
 
     private static readonly HashSet<string> StopWords = new(StringComparer.Ordinal)
@@ -33,7 +42,7 @@ public static partial class HybridRrfRanker
         "can", "could", "did", "do", "does", "for", "from", "get", "good",
         "got", "has", "have", "how", "i", "if", "in", "into", "is", "it",
         "just", "know", "many", "may", "me", "might", "much", "must", "my",
-        "need", "of", "on", "or", "our", "please", "really", "should", "tell",
+        "need", "of", "on", "or", "our", "please", "really", "s", "should", "tell",
         "that", "the", "their", "them", "there", "these", "they", "this",
         "those", "to", "us", "very", "was", "we", "what", "when", "where",
         "which", "who", "why", "will", "with", "would", "you", "your"
@@ -65,21 +74,11 @@ public static partial class HybridRrfRanker
             return [];
         }
 
-        // A number counts only when the question uses it as a section reference: after "section", "s."
-        // or "reg", in a question that names an Act, or as a dotted MOT item (5.2.3) next to a car word.
-        // A year never counts. Any other number matches nothing, though it still counts as a word of the
-        // question. "s.75" and a full reference such as "MOT 5.2.3" hold letters, so they are unaffected.
-        var sectionNumbers = SectionNumbersRegex().Matches(query)
-            .SelectMany(m => m.Groups[1].Captures.Select(c => c.Value))
-            .ToHashSet(StringComparer.Ordinal);
-        var namesAct = ActNameRegex().IsMatch(query);
-        var namesCarPart = CarPartRegex().IsMatch(query);
+        // A number counts only when the question uses it as a reference: after "section", "s." or "reg",
+        // in a question that names an Act, or as a dotted MOT item (5.2.3) next to a car word. Any other
+        // number matches nothing, though it still counts as a word of the question.
         var queryTokens = Tokenize(query).Distinct(StringComparer.Ordinal).ToList();
-        var matchableTokens = queryTokens
-            .Where(t => !char.IsAsciiDigit(t[0]) ||
-                (!IsYear(t) &&
-                 (sectionNumbers.Contains(t) || (t.Count(c => c == '.') >= 2 ? namesCarPart : namesAct))))
-            .ToList();
+        var matchableTokens = MatchableTokens(query, queryTokens);
         var queryTrigrams = BuildTrigramVector(query);
 
         var lexicalScored = corpus
@@ -187,12 +186,6 @@ public static partial class HybridRrfRanker
                     matchedSectionRef = true;
                 }
             }
-            else if (sectionTokens.Contains("s." + token) || sectionTokens.Contains("reg." + token))
-            {
-                score += 3.5;
-                tokenMatched = true;
-                matchedSectionRef = true;
-            }
 
             if (titleTokens.Contains(token))
             {
@@ -219,8 +212,31 @@ public static partial class HybridRrfRanker
         return (score, matchedTokens, matchedSectionRef, matchedSpecificToken);
     }
 
-    private static bool IsYear(string token) =>
-        token.Length == 4 && (token.StartsWith("19", StringComparison.Ordinal) || token.StartsWith("20", StringComparison.Ordinal));
+    /// <summary>The words of the question, plus its section references written as the corpus writes them, such as "s.75".</summary>
+    private static List<string> MatchableTokens(string query, IReadOnlyList<string> queryTokens)
+    {
+        var namesAct = ActNameRegex().IsMatch(query);
+        var namesCarPart = CarPartRegex().IsMatch(query);
+        var numbers = queryTokens.Where(t => char.IsAsciiDigit(t[0])).ToList();
+        var tokens = queryTokens
+            .Where(t => !char.IsAsciiDigit(t[0]) || (t.Count(c => c == '.') >= 2 ? namesCarPart : namesAct))
+            .Concat(ReferenceNumbers(SectionNumbersRegex(), query).Select(n => n.Contains('.') ? n : "s." + n))
+            .Concat(ReferenceNumbers(RegulationNumbersRegex(), query).Select(n => "reg." + n));
+        if (namesAct)
+        {
+            tokens = tokens.Concat(numbers.SelectMany(n => new[] { "s." + n, "reg." + n }));
+        }
+
+        if (Section75ShortRegex().IsMatch(query))
+        {
+            tokens = tokens.Append("s.75");
+        }
+
+        return tokens.Distinct(StringComparer.Ordinal).ToList();
+    }
+
+    private static IEnumerable<string> ReferenceNumbers(Regex regex, string query) =>
+        regex.Matches(query).SelectMany(m => m.Groups[1].Captures.Select(c => c.Value));
 
     private static List<string> Tokenize(string text)
     {

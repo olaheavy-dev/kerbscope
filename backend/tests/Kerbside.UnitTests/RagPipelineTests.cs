@@ -114,6 +114,12 @@ public sealed class RagPipelineTests
     [InlineData("29 February birthday ideas")]
     [InlineData("30 minute pasta recipe")]
     [InlineData("section 1974 of the stadium")]
+    [InlineData("how fast is a Model S 100")]
+    [InlineData("Galaxy S 24 phone price")]
+    [InlineData("Galaxy S24 price")]
+    [InlineData("is a reg 24 car worth buying")]
+    [InlineData("What does reg 24 mean?")]
+    [InlineData("bought a reg 22 car")]
     public async Task OffTopicEvaluationSet_ReturnsNoCitations(string offTopicQuery)
     {
         var store = CreateSeedStore();
@@ -121,6 +127,14 @@ public sealed class RagPipelineTests
         var hits = await store.SearchAsync(new RagSearchRequest(offTopicQuery, TopK: 3));
 
         Assert.Empty(hits);
+    }
+
+    [Fact]
+    public async Task ATeslaModelNameIsNotASection()
+    {
+        var hits = await CreateSeedStore().SearchAsync(new RagSearchRequest("Is a Tesla Model S 75 ULEZ compliant?", TopK: 3));
+
+        Assert.Equal("UK-CAZ-EURO", Assert.Single(hits).Chunk.SectionRef);
     }
 
     [Theory]
@@ -141,6 +155,30 @@ public sealed class RagPipelineTests
     [InlineData("tyre 5.2.3", "MOT 5.2.3")]
     [InlineData("chassis 6.1.1", "MOT 6.1.1")]
     [InlineData("MOT item 8.2.2", "MOT 8.2.2")]
+    [InlineData("What does the CRA 2015 say?", "CRA 2015 s.22")]
+    [InlineData("How does CRA 2015 protect me?", "CRA 2015 s.22")]
+    [InlineData("What is the CCA 1974?", "CCA 1974 s.75")]
+    [InlineData("What is the CCR 2013?", "CCR 2013 reg.29")]
+    [InlineData("how do I use sec 75", "CCA 1974 s.75")]
+    [InlineData("sect 75", "CCA 1974 s.75")]
+    [InlineData("§75", "CCA 1974 s.75")]
+    [InlineData("Section-75", "CCA 1974 s.75")]
+    [InlineData("section (75)", "CCA 1974 s.75")]
+    [InlineData("Section: 75", "CCA 1974 s.75")]
+    [InlineData("section number 75", "CCA 1974 s.75")]
+    [InlineData("make a section no. 75 claim", "CCA 1974 s.75")]
+    [InlineData("can I make a s75 claim", "CCA 1974 s.75")]
+    [InlineData("Does section no. 99 let me hand the car back", "CCA 1974 s.99")]
+    [InlineData("ss 22 and 24", "CRA 2015 s.24")]
+    [InlineData("sections 22-24", "CRA 2015 s.24")]
+    [InlineData("s.22-24", "CRA 2015 s.24")]
+    [InlineData("my car failed on 5.2.3", "MOT 5.2.3")]
+    [InlineData("What does 5.2.3 mean on my certificate?", "MOT 5.2.3")]
+    [InlineData("advisory notice 6.1.1", "MOT 6.1.1")]
+    [InlineData("Rear suspension corroded 6.1.1", "MOT 6.1.1")]
+    [InlineData("emissions test 8.2.2", "MOT 8.2.2")]
+    [InlineData("smoke 8.2.2", "MOT 8.2.2")]
+    [InlineData("wheel cord showing 5.2.3", "MOT 5.2.3")]
     public async Task NumberUsedAsASectionReference_FindsThatSection(string query, string expectedSectionRef)
     {
         var store = CreateSeedStore();

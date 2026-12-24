@@ -12,7 +12,8 @@
 
 ## Open pull requests
 - **YamlDotNet security fix** (#71): the pull request that carries this update.
-- **Rule wording** (#57, #77) and **search numbers and number plate letters** (#81, #72): being built on local branches.
+- **Rule wording** (#57, #77): being built on a local branch.
+- **Search numbers and number plate letters** (#81, #72): the pull request that carries this update.
 - **Dependabot:** #10, #11, #15 and #17 are waiting for review.
 
 ## Next, in order

@@ -168,6 +168,22 @@ public sealed class AgentOrchestratorTests
     [InlineData("I got a letter from the DVSA, what is it?", KerbsideAgentCatalog.MotHistoryAnalystId)]
     [InlineData("Why would the DVLA send letters?", KerbsideAgentCatalog.MotHistoryAnalystId)]
     [InlineData("The DVSA sent me a letter about a recall", KerbsideAgentCatalog.MotHistoryAnalystId)]
+    [InlineData("What do the letters on UK number plates mean?", KerbsideAgentCatalog.MotHistoryAnalystId)]
+    [InlineData("What do the letters on my car's number plate mean", KerbsideAgentCatalog.MotHistoryAnalystId)]
+    [InlineData("What do the first letters on my car reg mean?", KerbsideAgentCatalog.MotHistoryAnalystId)]
+    [InlineData("What do the letters LD on my number plate mean?", KerbsideAgentCatalog.MotHistoryAnalystId)]
+    [InlineData("what does the letter Q on a plate mean", KerbsideAgentCatalog.MotHistoryAnalystId)]
+    [InlineData("how many letters does a number plate have", KerbsideAgentCatalog.MotHistoryAnalystId)]
+    [InlineData("my plate starts with the letters LD", KerbsideAgentCatalog.MotHistoryAnalystId)]
+    [InlineData("DVSA recall letter", KerbsideAgentCatalog.MotHistoryAnalystId)]
+    [InlineData("DVLA V5C letter", KerbsideAgentCatalog.MotHistoryAnalystId)]
+    [InlineData("Does the DVLA send reminder letters", KerbsideAgentCatalog.MotHistoryAnalystId)]
+    [InlineData("I had a letter through from the DVSA", KerbsideAgentCatalog.MotHistoryAnalystId)]
+    [InlineData("Write a complaint to the dealer about the DVSA letter", KerbsideAgentCatalog.AdvocateLetterDrafterId)]
+    [InlineData("Can you write a letter on the registration mix up to the dealer?", KerbsideAgentCatalog.AdvocateLetterDrafterId)]
+    [InlineData("write a DVLA letter", KerbsideAgentCatalog.AdvocateLetterDrafterId)]
+    [InlineData("Reply to the DVLA letter", KerbsideAgentCatalog.AdvocateLetterDrafterId)]
+    [InlineData("I need a letter about my number plate", KerbsideAgentCatalog.AdvocateLetterDrafterId)]
     public void Router_DraftsForALetterRequestButNotAQuestionAboutPlateOrDvsaLetters(string message, string expectedAgentId)
     {
         var router = new KerbsideAgentRouter(new MultiAgentOptions());
