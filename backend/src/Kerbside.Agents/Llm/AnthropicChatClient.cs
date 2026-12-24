@@ -101,6 +101,12 @@ public sealed class AnthropicChatClient(HttpClient httpClient, LlmOptions option
             payload["system"] = string.Join("\n\n", systemParts);
         }
 
+        // Structured outputs: https://platform.claude.com/docs/en/build-with-claude/structured-outputs
+        if (chatOptions?.ResponseFormat is ChatResponseFormatJson { Schema: { } schema })
+        {
+            payload["output_config"] = new { format = new { type = "json_schema", schema } };
+        }
+
         using var request = new HttpRequestMessage(HttpMethod.Post, BuildMessagesUri(options.BaseUrl));
         request.Headers.Add("x-api-key", options.ApiKey);
         request.Headers.Add("anthropic-version", options.AnthropicVersion);

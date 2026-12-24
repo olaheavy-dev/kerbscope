@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text;
+using System.Text.Json;
 using Kerbside.Agents.Harness;
 using Kerbside.Agents.Llm;
 using Kerbside.Agents.Orchestrators;
@@ -355,6 +356,55 @@ public sealed class AnthropicChatClientTests
         Assert.Equal(2, result.ToolReceipts.Count);
         Assert.Contains(result.ToolReceipts, r => r.ToolName == "dvla_ves_lookup" && r.Succeeded);
         Assert.Contains(result.ToolReceipts, r => r.ToolName == "verify_mileage_and_ulez" && r.Succeeded);
+    }
+
+    [Fact]
+    public async Task SendsTheJsonSchemaWhenAsked()
+    {
+        var schema = JsonDocument.Parse(
+            """{"type":"object","properties":{"facts":{"type":"array"}},"required":["facts"],"additionalProperties":false}""")
+            .RootElement;
+
+        using var body = await CaptureRequestBodyAsync(
+            new ChatOptions { ResponseFormat = ChatResponseFormat.ForJsonSchema(schema) });
+
+        var format = body.RootElement.GetProperty("output_config").GetProperty("format");
+        Assert.Equal("json_schema", format.GetProperty("type").GetString());
+        Assert.True(JsonElement.DeepEquals(schema, format.GetProperty("schema")));
+    }
+
+    [Fact]
+    public async Task LeavesOutputConfigOutOtherwise()
+    {
+        foreach (var chatOptions in new ChatOptions?[]
+        {
+            null,
+            new ChatOptions { ResponseFormat = ChatResponseFormat.Text },
+            new ChatOptions { ResponseFormat = ChatResponseFormat.Json }
+        })
+        {
+            using var body = await CaptureRequestBodyAsync(chatOptions);
+
+            Assert.False(body.RootElement.TryGetProperty("output_config", out _));
+        }
+    }
+
+    private static async Task<JsonDocument> CaptureRequestBodyAsync(ChatOptions? chatOptions)
+    {
+        string? capturedBody = null;
+        using var httpClient = new HttpClient(new StubHttpHandler(async (req, ct) =>
+        {
+            capturedBody = await req.Content!.ReadAsStringAsync(ct);
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent("data: {\"type\":\"message_stop\"}", Encoding.UTF8, "text/event-stream")
+            };
+        }));
+        using var client = new AnthropicChatClient(httpClient, new LlmOptions { ApiKey = "sk-ant-test" });
+
+        await client.GetResponseAsync([new ChatMessage(ChatRole.User, "Pick facts.")], chatOptions);
+
+        return JsonDocument.Parse(capturedBody!);
     }
 
     private static string FindRagSeedDir()
