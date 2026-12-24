@@ -165,6 +165,21 @@ public sealed class LlmAnswerVerifierTests
             activeFiveDayReport.Summary,
             craReport: activeFiveDayReport);
         Assert.True(accurateRemaining.Passed);
+
+        var falseExpired = LlmAnswerVerifier.Verify(
+            "Your short-term right to reject has expired.",
+            activeFiveDayReport.Summary,
+            craReport: activeFiveDayReport);
+        Assert.False(falseExpired.Passed);
+        Assert.Equal("contradictory-cra-conclusion", falseExpired.ReasonCode);
+
+        var activePcpReport = activeFiveDayReport with { FinanceCompanyJointLiability = true };
+        var falseNoJointLiability = LlmAnswerVerifier.Verify(
+            "There is no joint liability for your finance provider.",
+            activePcpReport.Summary,
+            craReport: activePcpReport);
+        Assert.False(falseNoJointLiability.Passed);
+        Assert.Equal("contradictory-cra-conclusion", falseNoJointLiability.ReasonCode);
     }
 
     [Fact]
