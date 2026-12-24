@@ -87,6 +87,9 @@ public static partial class LlmAnswerVerifier
     [GeneratedRegex(@"\b(?:excluded|not|no|cannot|can't|doesn't|don't|does not|do not|outside|ended|expired|passed|lapsed|no longer|unless|without)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex NegationOrExpiryRegex();
 
+    [GeneratedRegex(@"\b(?:your\s+(?:short[- ]term\s+)?right\s+to\s+reject\s+is\s+active|you\s+(?:have|qualify\s+for|are\s+entitled\s+to|are\s+eligible\s+for)\s+(?:an?\s+active\s+)?(?:short[- ]term\s+right\s+to\s+reject|full\s+refund|statutory\s+refund)|the\s+dealer\s+must\s+(?:give\s+you\s+a\s+full\s+refund|refund\s+you|repair\s+or\s+replace))\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex PersonalisedEligibilityAssertionRegex();
+
     [GeneratedRegex(@"\b(?:ulez\s+(?:compliant|exempt)|meets\s+(?:uk\s+)?ulez|passes\s+ulez|exempt\s+from\s+ulez)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex UlezCompliantClaimRegex();
 
@@ -230,12 +233,22 @@ public static partial class LlmAnswerVerifier
             }
         }
 
-        if (craReport is not null && !MatchesCraConclusion(candidateText, craReport))
+        if (craReport is not null)
+        {
+            if (!MatchesCraConclusion(candidateText, craReport))
+            {
+                return new AnswerVerificationResult(
+                    false,
+                    "contradictory-cra-conclusion",
+                    $"Candidate answer contradicts verified CRA tier {craReport.Tier}.");
+            }
+        }
+        else if (HasUnverifiedPersonalisedEligibilityAssertion(candidateText))
         {
             return new AnswerVerificationResult(
                 false,
-                "contradictory-cra-conclusion",
-                $"Candidate answer contradicts verified CRA tier {craReport.Tier}.");
+                "unverified-eligibility-claim",
+                "Candidate answer makes a personalised CRA eligibility assertion without a verified CRA report.");
         }
 
         if (mileageReport is not null && !MatchesVehicleConclusion(candidateText, mileageReport))
@@ -249,32 +262,47 @@ public static partial class LlmAnswerVerifier
         return new AnswerVerificationResult(true, "verified-against-evidence");
     }
 
+    private static IEnumerable<string> SplitClauses(string text) =>
+        text.Split(['.', '!', '?', '\n', ';', ','], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+    private static bool HasUnverifiedPersonalisedEligibilityAssertion(string text)
+    {
+        foreach (var clause in SplitClauses(text))
+        {
+            if (PersonalisedEligibilityAssertionRegex().IsMatch(clause) &&
+                !NegationOrExpiryRegex().IsMatch(clause))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private static bool MatchesVehicleConclusion(string text, MileageAndUlezReport mileage)
     {
-        var sentences = text.Split(['.', '!', '?', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-
-        foreach (var sentence in sentences)
+        foreach (var clause in SplitClauses(text))
         {
             if (!mileage.UlezCompliant &&
-                UlezCompliantClaimRegex().IsMatch(sentence) &&
-                !NegationOrExpiryRegex().IsMatch(sentence))
+                UlezCompliantClaimRegex().IsMatch(clause) &&
+                !NegationOrExpiryRegex().IsMatch(clause))
             {
                 return false;
             }
 
-            if (mileage.UlezCompliant && UlezNonCompliantClaimRegex().IsMatch(sentence))
+            if (mileage.UlezCompliant && UlezNonCompliantClaimRegex().IsMatch(clause))
             {
                 return false;
             }
 
-            if (mileage.ClockingDetected && ClockingDenialRegex().IsMatch(sentence))
+            if (mileage.ClockingDetected && ClockingDenialRegex().IsMatch(clause))
             {
                 return false;
             }
 
             if (!mileage.ClockingDetected &&
-                ClockingAffirmationRegex().IsMatch(sentence) &&
-                !NegationOrExpiryRegex().IsMatch(sentence))
+                ClockingAffirmationRegex().IsMatch(clause) &&
+                !NegationOrExpiryRegex().IsMatch(clause))
             {
                 return false;
             }
@@ -285,27 +313,25 @@ public static partial class LlmAnswerVerifier
 
     private static bool MatchesCraConclusion(string text, CraEligibilityReport cra)
     {
-        var sentences = text.Split(['.', '!', '?', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-
-        foreach (var sentence in sentences)
+        foreach (var clause in SplitClauses(text))
         {
             if (cra.Tier == CraTier.PrivateSaleExcluded &&
-                DealerRemedyClaimRegex().IsMatch(sentence) &&
-                !NegationOrExpiryRegex().IsMatch(sentence))
+                DealerRemedyClaimRegex().IsMatch(clause) &&
+                !NegationOrExpiryRegex().IsMatch(clause))
             {
                 return false;
             }
 
             if (cra.Tier is CraTier.SixMonthRepairOrReplace or CraTier.BeyondSixMonths &&
-                ShortTermRejectClaimRegex().IsMatch(sentence) &&
-                !NegationOrExpiryRegex().IsMatch(sentence))
+                ShortTermRejectClaimRegex().IsMatch(clause) &&
+                !NegationOrExpiryRegex().IsMatch(clause))
             {
                 return false;
             }
 
             if (!cra.FinanceCompanyJointLiability &&
-                JointLiabilityClaimRegex().IsMatch(sentence) &&
-                !NegationOrExpiryRegex().IsMatch(sentence))
+                JointLiabilityClaimRegex().IsMatch(clause) &&
+                !NegationOrExpiryRegex().IsMatch(clause))
             {
                 return false;
             }

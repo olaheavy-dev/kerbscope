@@ -192,6 +192,39 @@ public sealed class LlmAnswerVerifierTests
     }
 
     [Fact]
+    public async Task Harness_RejectsMultiClauseNonUlezClaimWithNegationInSeparateClause()
+    {
+        var stubClient = new StubChatClient(_ =>
+            SingleChunkStream("Your vehicle is ULEZ compliant, so you do not need to pay the charge."));
+        var orchestrator = CreateOrchestrator(stubClient);
+
+        var result = await orchestrator.RunAsync(
+            new AgentRunRequest("Check MOT and mileage history", RegistrationNumber: "MK15 CLK"));
+
+        Assert.Equal(AgentRunStatuses.Completed, result.Status);
+        Assert.False(result.VerificationPassed);
+        Assert.Equal("contradictory-vehicle-conclusion", result.VerificationReasonCode);
+        Assert.Equal("deterministic-fallback", result.SynthesisMode);
+    }
+
+    [Fact]
+    public async Task Harness_RejectsPersonalisedEligibilityAssertionOnDraftRouteWithoutCraInput()
+    {
+        var stubClient = new StubChatClient(_ =>
+            SingleChunkStream("Your short-term right to reject is active and the dealer must give you a full refund."));
+        var orchestrator = CreateOrchestrator(stubClient);
+
+        var result = await orchestrator.RunAsync(
+            new AgentRunRequest("Draft a letter to reject the car for a refund"));
+
+        Assert.Equal(AgentRunStatuses.Completed, result.Status);
+        Assert.False(result.VerificationPassed);
+        Assert.Equal("unverified-eligibility-claim", result.VerificationReasonCode);
+        Assert.Equal("deterministic-fallback", result.SynthesisMode);
+        Assert.NotNull(result.DraftLetter);
+    }
+
+    [Fact]
     public void Verify_FailsOnUnverifiedDate()
     {
         var isoResult = LlmAnswerVerifier.Verify(
