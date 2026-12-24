@@ -882,5 +882,13 @@ public sealed class LlmAnswerVerifierTests
 
         Assert.True(accurateNoFlow.Passed);
         Assert.Equal("verified-against-evidence", accurateNoFlow.ReasonCode);
+
+        var contradictoryNormalFlow = LlmAnswerVerifier.Verify(
+            "P0455 indicates an evaporative emission system leak with normal flow.",
+            p0455Evidence,
+            obdEntry: p0455);
+
+        Assert.False(contradictoryNormalFlow.Passed);
+        Assert.Equal("contradictory-obd-conclusion", contradictoryNormalFlow.ReasonCode);
     }
 }
