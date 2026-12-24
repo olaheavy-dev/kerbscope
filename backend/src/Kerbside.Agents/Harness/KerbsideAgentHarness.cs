@@ -528,7 +528,8 @@ public sealed partial class KerbsideAgentHarness(
                     verifiedQuoteReport,
                     verifiedCraReport,
                     verifiedMileageReport,
-                    verifiedMotProfile);
+                    verifiedMotProfile,
+                    request.CraInput);
                 verification = check;
                 if (check.Passed)
                 {
