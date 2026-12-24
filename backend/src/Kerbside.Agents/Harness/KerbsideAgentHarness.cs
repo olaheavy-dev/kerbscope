@@ -198,6 +198,7 @@ public sealed partial class KerbsideAgentHarness(
         var retrievedPassages = new List<(string SectionRef, string Title, string Content, string CanonicalUrl, string Licence)>();
         CraEligibilityReport? verifiedCraReport = null;
         QuoteMathReport? verifiedQuoteReport = null;
+        MileageAndUlezReport? verifiedMileageReport = null;
         DvlaVehicleRecord? verifiedVehicle = null;
 
         // 3a. Mechanic Quote Auditor branch (verify_quote_math required; ask for line items if missing without calling AI)
@@ -350,6 +351,7 @@ public sealed partial class KerbsideAgentHarness(
                 string verifySummary;
                 if (verifyResult.Found && verifyResult.Report is not null)
                 {
+                    verifiedMileageReport = verifyResult.Report;
                     var flagsText = verifyResult.Report.ClockingFlags.Count > 0
                         ? $" Flags: {string.Join(" ", verifyResult.Report.ClockingFlags)}"
                         : string.Empty;
@@ -518,7 +520,12 @@ public sealed partial class KerbsideAgentHarness(
                     draftLetter,
                     request.CraInput);
 
-                var check = LlmAnswerVerifier.Verify(synthesized.Text, evidenceCorpus, verifiedQuoteReport, verifiedCraReport);
+                var check = LlmAnswerVerifier.Verify(
+                    synthesized.Text,
+                    evidenceCorpus,
+                    verifiedQuoteReport,
+                    verifiedCraReport,
+                    verifiedMileageReport);
                 verification = check;
                 if (check.Passed)
                 {

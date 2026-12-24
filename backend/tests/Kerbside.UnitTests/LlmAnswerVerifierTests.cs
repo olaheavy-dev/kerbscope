@@ -140,6 +140,30 @@ public sealed class LlmAnswerVerifierTests
     }
 
     [Fact]
+    public async Task Harness_BlocksAiTextThatContradictsClockedNonUlezVehicleFindings()
+    {
+        var stubClient = new StubChatClient(_ =>
+            SingleChunkStream("Your vehicle is ULEZ compliant and there is no evidence of odometer clocking."));
+        var orchestrator = CreateOrchestrator(stubClient);
+        var streamedEvents = new List<AgentRunEvent>();
+
+        var result = await orchestrator.RunAsync(
+            new AgentRunRequest("Check MOT and mileage history", RegistrationNumber: "MK15 CLK"),
+            onEvent: (evt, _) =>
+            {
+                streamedEvents.Add(evt);
+                return ValueTask.CompletedTask;
+            });
+
+        Assert.Equal(AgentRunStatuses.Completed, result.Status);
+        Assert.False(result.VerificationPassed);
+        Assert.Equal("contradictory-vehicle-conclusion", result.VerificationReasonCode);
+        Assert.Equal("deterministic-fallback", result.SynthesisMode);
+        Assert.Contains("ClockingFlagged", result.Summary);
+        Assert.DoesNotContain(streamedEvents, e => e.Type == AgentRunEventTypes.TextDelta);
+    }
+
+    [Fact]
     public void Verify_FailsOnUnverifiedDate()
     {
         var isoResult = LlmAnswerVerifier.Verify(
