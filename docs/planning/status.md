@@ -11,7 +11,7 @@
 - **Trust fixes:** the plan is `docs/superpowers/plans/2026-12-24-trust-fixes.md`. #52 (PR #80, answers built from checked facts, which replaced PR #73), #53 with #70 (PR #76), #54 (PR #67), #55 (PR #68), #56 (PR #66), #57 with #77 (PR #88), #81 (PR #89), the small fixes #78, #79 and #82 (PR #90), the payment form #75 (PR #97), the YamlDotNet fix #71 (PR #83), 3D cars #3 (PR #96), and DVLA/DVSA errors #60 (PR #99) are merged. Follow-up fixes from their review are merged too (PR #74).
 
 ## Open pull requests
-- **First question:** #59, the pull request that carries this update.
+- **First question:** #59, the pull request that carries this update. Its plan is `docs/superpowers/plans/2026-12-24-first-question.md`.
 - **Dependabot:** #10, #11, #15 and #100 are waiting for review.
 
 ## Next, in order
