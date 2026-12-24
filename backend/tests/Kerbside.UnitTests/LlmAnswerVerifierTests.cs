@@ -299,6 +299,19 @@ public sealed class LlmAnswerVerifierTests
             motProfile: dangerousProfile);
         Assert.False(deniedDangerous.Passed);
         Assert.Equal("contradictory-mot-conclusion", deniedDangerous.ReasonCode);
+
+        var wrongComponent = LlmAnswerVerifier.Verify(
+            "Your MOT history records major brake defects requiring replacement brake discs.",
+            "DVSA (mock): VAUXHALL ASTRA, 1 MOT test(s). [2025-11-02 MAJOR] Nearside sill corrosion.",
+            motProfile: majorProfile);
+        Assert.False(wrongComponent.Passed);
+        Assert.Equal("contradictory-mot-conclusion", wrongComponent.ReasonCode);
+
+        var matchingComponent = LlmAnswerVerifier.Verify(
+            "Your MOT history records major sill corrosion.",
+            "DVSA (mock): VAUXHALL ASTRA, 1 MOT test(s). [2025-11-02 MAJOR] Nearside sill corrosion.",
+            motProfile: majorProfile);
+        Assert.True(matchingComponent.Passed);
     }
 
     [Fact]

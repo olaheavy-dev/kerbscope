@@ -126,6 +126,14 @@ public static partial class LlmAnswerVerifier
     [GeneratedRegex(@"\b(?:no\s+(?:mot\s+)?(?:defects|advisories)|zero\s+(?:mot\s+)?(?:defects|advisories))\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex NoDefectsClaimRegex();
 
+    [GeneratedRegex(
+        @"\b(brakes?|discs?|pads?|tyres?|tires?|suspension|shocks?|springs?|steering|exhaust|dpf|emissions?|catalytic|corrosion|rust|sills?|subframe|chassis|headlamps?|headlights?|lamps?|bulbs?|wipers?|windscreen|clutch|gearbox|engine|oil|coolant|battery|alternator|bearings?|driveshafts?|airbags?|seatbelts?|abs|handbrake|calipers?|hoses?|bushes?|ball\s+joints?|track\s+rods?)\b",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex DefectComponentRegex();
+
+    [GeneratedRegex(@"\b(?:defect|defects|advisory|advisories|fault|faults|fail(?:ed|ure)?|warn(?:ed|ing)|replace(?:ment)?|worn|corroded|leaking|cracked|damaged|fractured|excessive|dangerous|major|minor)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex DefectContextRegex();
+
     [GeneratedRegex(@"\b(?:expir(?:es?|ed|y)|ends?|ended|deadline|until|runs?\s+out)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex DeadlineRoleRegex();
 
@@ -444,6 +452,7 @@ public static partial class LlmAnswerVerifier
         var hasDangerous = allDefects.Any(d => string.Equals(d.Severity, "DANGEROUS", StringComparison.OrdinalIgnoreCase));
         var hasMajor = allDefects.Any(d => string.Equals(d.Severity, "MAJOR", StringComparison.OrdinalIgnoreCase));
         var hasAnyDefects = allDefects.Count > 0;
+        var recordedDefectText = string.Join(" ", allDefects.Select(d => $"{d.Text} {d.Zone}"));
 
         foreach (var clause in SplitClauses(text))
         {
@@ -501,6 +510,23 @@ public static partial class LlmAnswerVerifier
             if (hasAnyDefects && NoDefectsClaimRegex().IsMatch(clause))
             {
                 return false;
+            }
+
+            if (DefectContextRegex().IsMatch(clause))
+            {
+                foreach (Match compMatch in DefectComponentRegex().Matches(clause))
+                {
+                    if (IsNegatedBefore(clause, compMatch))
+                    {
+                        continue;
+                    }
+
+                    var stem = compMatch.Groups[1].Value.ToLowerInvariant().TrimEnd('s');
+                    if (stem.Length > 0 && !recordedDefectText.Contains(stem, StringComparison.OrdinalIgnoreCase))
+                    {
+                        return false;
+                    }
+                }
             }
         }
 
