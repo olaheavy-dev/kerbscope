@@ -39,11 +39,64 @@ public sealed class LlmAnswerVerifierTests
     public void Verify_FailsOnUnverifiedAmount()
     {
         var result = LlmAnswerVerifier.Verify(
-            "You can save £999.00 on this quote.",
+            "You can save £999.99 on this quote.",
             SampleEvidence);
 
         Assert.False(result.Passed);
         Assert.Equal("unverified-amount", result.ReasonCode);
+
+        var gbpPrefixResult = LlmAnswerVerifier.Verify(
+            "You were overcharged GBP 999.99 on this invoice.",
+            SampleEvidence);
+        Assert.False(gbpPrefixResult.Passed);
+        Assert.Equal("unverified-amount", gbpPrefixResult.ReasonCode);
+
+        var poundsWordResult = LlmAnswerVerifier.Verify(
+            "The repair costs 999 pounds.",
+            SampleEvidence);
+        Assert.False(poundsWordResult.Passed);
+        Assert.Equal("unverified-amount", poundsWordResult.ReasonCode);
+
+        var foreignResult = LlmAnswerVerifier.Verify(
+            "The dealer owes you $500.",
+            SampleEvidence);
+        Assert.False(foreignResult.Passed);
+        Assert.Equal("unverified-amount", foreignResult.ReasonCode);
+    }
+
+    [Fact]
+    public void Verify_FailsWhenQuoteTotalIsMisrepresentedAsSavings()
+    {
+        var quoteReport = new QuoteMathReport(
+            SubtotalExVatGbp: 220m,
+            VatAmountGbp: 44m,
+            TotalIncVatGbp: 264m,
+            UnmatchedExVatGbp: 0m,
+            PotentialSavingsIncVatGbp: 0m);
+
+        var swapped = LlmAnswerVerifier.Verify(
+            "You can save £264.00 on this quote.",
+            SampleEvidence,
+            quoteReport);
+
+        Assert.False(swapped.Passed);
+        Assert.Equal("mismatched-amount-role", swapped.ReasonCode);
+
+        var swappedVat = LlmAnswerVerifier.Verify(
+            "VAT is £264.00 on this quote.",
+            SampleEvidence,
+            quoteReport);
+
+        Assert.False(swappedVat.Passed);
+        Assert.Equal("mismatched-amount-role", swappedVat.ReasonCode);
+
+        var accurate = LlmAnswerVerifier.Verify(
+            "Total is £264.00 inc-VAT, with subtotal £220.00 ex-VAT and VAT £44.00.",
+            SampleEvidence,
+            quoteReport);
+
+        Assert.True(accurate.Passed);
+        Assert.Equal("verified-against-evidence", accurate.ReasonCode);
     }
 
     [Fact]
@@ -82,6 +135,13 @@ public sealed class LlmAnswerVerifierTests
 
         Assert.False(result.Passed);
         Assert.Equal("unverified-percentage", result.ReasonCode);
+
+        var percentWordResult = LlmAnswerVerifier.Verify(
+            "VAT is charged at 35 percent.",
+            SampleEvidence);
+
+        Assert.False(percentWordResult.Passed);
+        Assert.Equal("unverified-percentage", percentWordResult.ReasonCode);
     }
 
     [Fact]
