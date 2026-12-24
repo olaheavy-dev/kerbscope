@@ -355,14 +355,18 @@ describe("VehicleCaseFileClient (Page 2)", () => {
     });
     // Dates without a seller type are never sent as a dealer sale: the page says what is missing.
     fireEvent.click(screen.getByRole("button", { name: "Draft complaint letter" }));
-    expect(screen.getByRole("alert")).toHaveTextContent("Choose a seller type");
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Kerbside still needs the seller type and how you paid.",
+    );
     expect(fetchSpy).toHaveBeenCalledTimes(1);
 
     // The same holds for a typed question that names no remedy or seller, and the text is kept.
     const question = screen.getByLabelText(/Ask Kerbside specialists about/i);
     fireEvent.change(question, { target: { value: "What are my rights?" } });
     fireEvent.click(screen.getByRole("button", { name: "Run agent" }));
-    expect(screen.getByRole("alert")).toHaveTextContent("Choose a seller type");
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Kerbside still needs the seller type and how you paid.",
+    );
     expect(question).toHaveValue("What are my rights?");
     expect(fetchSpy).toHaveBeenCalledTimes(1);
 
@@ -371,7 +375,7 @@ describe("VehicleCaseFileClient (Page 2)", () => {
 
     // Nor is a payment method guessed: a finance or card buyer needs to know about the lender.
     fireEvent.click(screen.getByRole("button", { name: "Draft complaint letter" }));
-    expect(screen.getByRole("alert")).toHaveTextContent("Choose how you paid");
+    expect(screen.getByRole("alert")).toHaveTextContent("Kerbside still needs how you paid.");
     expect(fetchSpy).toHaveBeenCalledTimes(1);
     fireEvent.change(screen.getByLabelText("Payment method"), { target: { value: "Cash" } });
     expect(screen.queryByRole("alert")).toBeNull();
@@ -539,11 +543,11 @@ describe("VehicleCaseFileClient (Page 2)", () => {
     expect([...payment.querySelectorAll("option")].map((option) => option.textContent)).toEqual([
       "Choose how you paid",
       "Cash, debit card or bank transfer",
-      "Credit card",
+      "Credit card (even a deposit)",
       "PCP finance",
       "Hire purchase (HP)",
     ]);
-    expect(screen.queryByLabelText(/Cash price/)).toBeNull();
+    expect(screen.queryByLabelText(/Full price/)).toBeNull();
 
     fireEvent.change(screen.getByLabelText("Purchase date"), { target: { value: "2026-12-01" } });
     fireEvent.change(screen.getByLabelText("Fault reported date"), {
@@ -554,17 +558,32 @@ describe("VehicleCaseFileClient (Page 2)", () => {
     const draft = screen.getByRole("button", { name: "Draft complaint letter" });
 
     for (const wrong of ["0", "-5", "cheap", "8,50", "1e4", "£"]) {
-      fireEvent.change(screen.getByLabelText(/Cash price/), { target: { value: wrong } });
+      fireEvent.change(screen.getByLabelText(/Full price/), { target: { value: wrong } });
       fireEvent.click(draft);
-      expect(screen.getByRole("alert"), wrong).toHaveTextContent("Enter the cash price in pounds");
+      expect(screen.getByRole("alert"), wrong).toHaveTextContent(
+        "Enter the car's full price in pounds",
+      );
     }
     expect(fetchSpy).toHaveBeenCalledTimes(1);
+    const price = screen.getByLabelText("Full price of the car in £ (optional)");
+    expect(price).toHaveAttribute("aria-invalid", "true");
+    expect(price).toHaveAccessibleDescription(/not just the amount on the card.*Enter the car's/);
+
+    // The price changes nothing for a private sale, so a bad one neither shows nor blocks.
+    fetchSpy.mockResolvedValueOnce(new Response("{}", { status: 500 }));
+    fireEvent.change(screen.getByLabelText("Seller type"), { target: { value: "Private" } });
+    expect(screen.queryByLabelText(/Full price/)).toBeNull();
+    fireEvent.click(draft);
+    await waitFor(() => expect(fetchSpy).toHaveBeenCalledTimes(2));
+    expect(String(fetchSpy.mock.calls[1]?.[1]?.body)).not.toContain("cashPriceGbp");
+    await waitFor(() => expect(draft).toBeEnabled());
+    fireEvent.change(screen.getByLabelText("Seller type"), { target: { value: "Dealer" } });
 
     const sends = async (typed: string, method: string, expected: number | undefined) => {
       const call = fetchSpy.mock.calls.length;
       fetchSpy.mockResolvedValueOnce(new Response("{}", { status: 500 }));
       fireEvent.change(payment, { target: { value: "CreditCard" } });
-      fireEvent.change(screen.getByLabelText(/Cash price/), { target: { value: typed } });
+      fireEvent.change(screen.getByLabelText(/Full price/), { target: { value: typed } });
       fireEvent.change(payment, { target: { value: method } });
       await waitFor(() => expect(draft).toBeEnabled());
       fireEvent.click(draft);

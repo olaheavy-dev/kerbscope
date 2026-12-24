@@ -71,6 +71,8 @@ function formatEventLabel(type: string): string {
   }
 }
 
+const CASH_PRICE_PROBLEM = "Enter the car's full price in pounds, such as 8500, or leave it blank.";
+
 /** Pounds typed as "8500", "£8,500" or "8500.50". Null when it is not a price above zero. */
 function parsePounds(text: string): number | null {
   const plain = text.replace(/^£\s*/, "").replace(/,(?=\d{3}(\D|$))/g, "");
@@ -97,28 +99,29 @@ export function AgentRunTelemetryRail({ registrationNumber }: AgentRunTelemetryR
   const [timelineExpanded, setTimelineExpanded] = useState(true);
   const [copiedDraft, setCopiedDraft] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
+  const detailsRef = useRef<HTMLDetailsElement | null>(null);
 
   const rightsDetailsStarted = Boolean(
     purchaseDate || faultReportedDate || sellerType || paymentMethod,
   );
-  const typedCashPrice = paymentMethod === "CreditCard" ? cashPrice.trim() : "";
+  // Section 75 never covers a private sale, so the price is asked for and checked only for a dealer.
+  const asksForPrice = paymentMethod === "CreditCard" && sellerType !== "Private";
+  const typedCashPrice = asksForPrice ? cashPrice.trim() : "";
   const cashPriceGbp = typedCashPrice ? parsePounds(typedCashPrice) : undefined;
 
   /** Rights details are sent only when complete, so a missing choice is never guessed. */
   function rightsDetailsProblem(): string | null {
     if (!rightsDetailsStarted) return null;
-    if (!sellerType) {
-      return "Choose a seller type and enter both dates. Your rights depend on whether you bought from a dealer or a private seller.";
+    const missing = [
+      sellerType ? null : "the seller type",
+      purchaseDate ? null : "the purchase date",
+      faultReportedDate ? null : "the fault reported date",
+      paymentMethod ? null : "how you paid",
+    ].filter((detail) => detail !== null);
+    if (missing.length > 0) {
+      return `To check your rights, Kerbside still needs ${new Intl.ListFormat("en-GB").format(missing)}.`;
     }
-    if (!purchaseDate || !faultReportedDate) {
-      return "Enter both the purchase date and the fault reported date so Kerbside can answer.";
-    }
-    if (!paymentMethod) {
-      return "Choose how you paid. A card or finance provider can also have duties to you.";
-    }
-    return cashPriceGbp === null
-      ? "Enter the cash price in pounds, such as 8500, or leave it blank."
-      : null;
+    return cashPriceGbp === null ? CASH_PRICE_PROBLEM : null;
   }
 
   async function executePrompt(message: string, allowCraInput: boolean) {
@@ -176,6 +179,8 @@ export function AgentRunTelemetryRail({ registrationNumber }: AgentRunTelemetryR
     const problem = allowCraInput ? rightsDetailsProblem() : null;
     if (problem) {
       setErrorMessage(problem);
+      // The message names fields in this section, so it must not stay closed.
+      if (detailsRef.current) detailsRef.current.open = true;
       return false;
     }
     void executePrompt(message, allowCraInput);
@@ -249,9 +254,12 @@ export function AgentRunTelemetryRail({ registrationNumber }: AgentRunTelemetryR
       </form>
 
       {/* Optional Structured CRA 2015 Inputs for deterministic eligibility & rejection letters */}
-      <details className="border-border-primary bg-bg-primary/60 group rounded-md border">
+      <details
+        ref={detailsRef}
+        className="border-border-primary bg-bg-primary/60 group rounded-md border"
+      >
         <summary className="text-text-secondary flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-3 py-2 text-xs font-semibold">
-          <span>Optional dates, seller &amp; payment (for statutory rejection tier)</span>
+          <span>Optional purchase details (for your rights and letters)</span>
           <ChevronDownIcon className="text-text-tertiary h-4 w-4 transition-transform group-open:rotate-180 motion-reduce:transition-none" />
         </summary>
         <div className="border-border-primary grid grid-cols-1 gap-2.5 border-t p-3 sm:grid-cols-2">
@@ -306,15 +314,18 @@ export function AgentRunTelemetryRail({ registrationNumber }: AgentRunTelemetryR
             >
               <option value="">Choose how you paid</option>
               <option value="Cash">Cash, debit card or bank transfer</option>
-              <option value="CreditCard">Credit card</option>
+              <option value="CreditCard">Credit card (even a deposit)</option>
               <option value="PcpFinance">PCP finance</option>
               <option value="HpFinance">Hire purchase (HP)</option>
             </select>
           </label>
-          {paymentMethod === "CreditCard" ? (
-            <label className="flex flex-col gap-1 text-[11px]">
-              <span className="text-text-tertiary font-mono">Cash price in £ (optional)</span>
+          {asksForPrice ? (
+            <div className="flex flex-col gap-1 text-[11px]">
+              <label htmlFor="cash-price" className="text-text-tertiary font-mono">
+                Full price of the car in £ (optional)
+              </label>
               <input
+                id="cash-price"
                 type="text"
                 inputMode="decimal"
                 value={cashPrice}
@@ -322,19 +333,26 @@ export function AgentRunTelemetryRail({ registrationNumber }: AgentRunTelemetryR
                   setCashPrice(e.target.value);
                   setErrorMessage(null);
                 }}
-                aria-describedby="cash-price-hint"
+                aria-invalid={errorMessage === CASH_PRICE_PROBLEM}
+                aria-describedby={
+                  errorMessage === CASH_PRICE_PROBLEM
+                    ? "cash-price-hint rights-problem"
+                    : "cash-price-hint"
+                }
                 className="border-border-primary bg-bg-secondary text-text-primary min-h-11 rounded-md border px-2.5 font-mono text-xs"
               />
               <span id="cash-price-hint" className="text-text-tertiary">
-                Section 75 cover depends on the price.
+                The whole price, not just the amount on the card. Section 75 needs a price over £100
+                and not more than £30,000.
               </span>
-            </label>
+            </div>
           ) : null}
         </div>
       </details>
 
       {errorMessage ? (
         <div
+          id="rights-problem"
           role="alert"
           className="border-status-danger/40 bg-bg-primary text-status-danger rounded-md border p-3 text-xs"
         >
