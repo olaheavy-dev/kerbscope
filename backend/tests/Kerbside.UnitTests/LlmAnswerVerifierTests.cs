@@ -1,0 +1,251 @@
+using System.Runtime.CompilerServices;
+using Kerbside.Agents.Harness;
+using Kerbside.Agents.Orchestrators;
+using Kerbside.Agents.SpecialistAgents;
+using Kerbside.Core.Models;
+using Kerbside.Infrastructure.GovUk;
+using Kerbside.Infrastructure.Providers;
+using Kerbside.Infrastructure.Rag;
+using Kerbside.MCP;
+using Microsoft.Extensions.AI;
+using Microsoft.Extensions.Logging;
+
+namespace Kerbside.UnitTests;
+
+public sealed class LlmAnswerVerifierTests
+{
+    private const string SampleEvidence = """
+        Subtotal £220.00 ex-VAT, VAT £44.00, Total £264.00 inc-VAT (20% UK VAT).
+        DVSA (mock): FORD FOCUS, 3 MOT test(s). Latest test: 2026-04-12 PASS, 42,150 mi, expires 2027-04-11.
+        Consumer Rights Act 2015 s.22: Short-term right to reject within 30 days.
+        CCR 2013 reg.29: 14-day distance cancellation right.
+        MOT 1.1.14: Brake disc fractured or insecure.
+        """;
+
+    [Fact]
+    public void Verify_PassesWhenAllAmountsDatesMileagesPercentagesAndStatutesMatchEvidence()
+    {
+        var answer =
+            "Your total is £264.00 including 20% VAT. The latest MOT on 12 April 2026 recorded 42,150 miles " +
+            "(expires 2027-04-11). Under CRA 2015 s.22 and CCR 2013 reg.29, and MOT 1.1.14, you can raise this.";
+
+        var result = LlmAnswerVerifier.Verify(answer, SampleEvidence);
+
+        Assert.True(result.Passed);
+        Assert.Equal("verified-against-evidence", result.ReasonCode);
+    }
+
+    [Fact]
+    public void Verify_FailsOnUnverifiedAmount()
+    {
+        var result = LlmAnswerVerifier.Verify(
+            "You can save £999.00 on this quote.",
+            SampleEvidence);
+
+        Assert.False(result.Passed);
+        Assert.Equal("unverified-amount", result.ReasonCode);
+    }
+
+    [Fact]
+    public void Verify_FailsOnUnverifiedDate()
+    {
+        var isoResult = LlmAnswerVerifier.Verify(
+            "The MOT expired on 2025-07-04.",
+            SampleEvidence);
+        Assert.False(isoResult.Passed);
+        Assert.Equal("unverified-date", isoResult.ReasonCode);
+
+        var namedResult = LlmAnswerVerifier.Verify(
+            "The MOT expired on 4 July 2025.",
+            SampleEvidence);
+        Assert.False(namedResult.Passed);
+        Assert.Equal("unverified-date", namedResult.ReasonCode);
+    }
+
+    [Fact]
+    public void Verify_FailsOnUnverifiedMileage()
+    {
+        var result = LlmAnswerVerifier.Verify(
+            "The odometer showed 99,500 mi at the last test.",
+            SampleEvidence);
+
+        Assert.False(result.Passed);
+        Assert.Equal("unverified-mileage", result.ReasonCode);
+    }
+
+    [Fact]
+    public void Verify_FailsOnUnverifiedPercentage()
+    {
+        var result = LlmAnswerVerifier.Verify(
+            "You are entitled to a 35% deduction.",
+            SampleEvidence);
+
+        Assert.False(result.Passed);
+        Assert.Equal("unverified-percentage", result.ReasonCode);
+    }
+
+    [Fact]
+    public void Verify_FailsOnUnverifiedStatuteSection()
+    {
+        var sectionResult = LlmAnswerVerifier.Verify(
+            "Under section 99 you can cancel immediately.",
+            SampleEvidence);
+        Assert.False(sectionResult.Passed);
+        Assert.Equal("unverified-statute-section", sectionResult.ReasonCode);
+
+        var regResult = LlmAnswerVerifier.Verify(
+            "Under Regulation 42 you have extra time.",
+            SampleEvidence);
+        Assert.False(regResult.Passed);
+        Assert.Equal("unverified-statute-section", regResult.ReasonCode);
+
+        var motResult = LlmAnswerVerifier.Verify(
+            "This falls under MOT 9.9.9.",
+            SampleEvidence);
+        Assert.False(motResult.Passed);
+        Assert.Equal("unverified-statute-section", motResult.ReasonCode);
+    }
+
+    private sealed class StubChatClient(Func<CancellationToken, IAsyncEnumerable<ChatResponseUpdate>> streamFactory) : IChatClient
+    {
+        public int CallCount { get; private set; }
+
+        public Task<ChatResponse> GetResponseAsync(
+            IEnumerable<ChatMessage> messages,
+            ChatOptions? options = null,
+            CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
+        public async IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(
+            IEnumerable<ChatMessage> messages,
+            ChatOptions? options = null,
+            [EnumeratorCancellation] CancellationToken cancellationToken = default)
+        {
+            CallCount++;
+            await foreach (var item in streamFactory(cancellationToken).WithCancellation(cancellationToken))
+            {
+                yield return item;
+            }
+        }
+
+        public object? GetService(Type serviceType, object? serviceKey = null) =>
+            serviceType == typeof(ChatClientMetadata) ? new ChatClientMetadata("stub") : null;
+
+        public void Dispose()
+        {
+        }
+    }
+
+    private sealed class CapturingLogger : ILogger<KerbsideAgentHarness>
+    {
+        public List<(LogLevel Level, string Message)> Entries { get; } = [];
+
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(
+            LogLevel logLevel,
+            EventId eventId,
+            TState state,
+            Exception? exception,
+            Func<TState, Exception?, string> formatter)
+        {
+            Entries.Add((logLevel, formatter(state, exception)));
+        }
+    }
+
+    private static KerbsideMultiAgentOrchestrator CreateOrchestrator(
+        IChatClient chatClient,
+        ILogger<KerbsideAgentHarness>? logger = null)
+    {
+        var mockProvider = new MockVehicleDataProvider();
+        var dvlaOpts = new DvlaVesOptions();
+        var dvsaOpts = new DvsaMotOptions();
+        var knowledgeStore = new SeedCorpusKnowledgeStore(Path.Combine(AppContext.BaseDirectory, "data", "rag-seed"));
+        var dataTools = new UkVehicleDataMcpTools(mockProvider, mockProvider, dvlaOpts, dvsaOpts, knowledgeStore);
+        var verifierTools = new CarVerifierMcpTools(mockProvider, mockProvider, dvlaOpts, dvsaOpts);
+        var harness = new KerbsideAgentHarness(
+            new AgentHarnessOptions(),
+            new McpOptions(),
+            dataTools,
+            verifierTools,
+            [],
+            chatClient,
+            null,
+            logger);
+        var multi = new MultiAgentOptions();
+        return new KerbsideMultiAgentOrchestrator(multi, new KerbsideAgentRouter(multi), harness);
+    }
+
+    private static async IAsyncEnumerable<ChatResponseUpdate> SingleChunkStream(string text)
+    {
+        yield return new ChatResponseUpdate(ChatRole.Assistant, text) { ModelId = "stub-model" };
+        await Task.CompletedTask;
+    }
+
+    private static async IAsyncEnumerable<ChatResponseUpdate> ThrowingStream()
+    {
+        await Task.Yield();
+        throw new HttpRequestException("Upstream provider unavailable");
+#pragma warning disable CS0162
+        yield break;
+#pragma warning restore CS0162
+    }
+
+    [Fact]
+    public async Task Harness_BlocksUnverifiedAiOutputAndFallsBackToCheckedSummary()
+    {
+        var stubClient = new StubChatClient(_ => SingleChunkStream("The garage overcharged you by £999.99."));
+        var orchestrator = CreateOrchestrator(stubClient);
+        var streamedEvents = new List<AgentRunEvent>();
+
+        var result = await orchestrator.RunAsync(
+            new AgentRunRequest(
+                "Audit this mechanic quote",
+                QuoteItems: [new QuoteLineItem("Front brake discs", 220m, true)]),
+            onEvent: (evt, _) =>
+            {
+                streamedEvents.Add(evt);
+                return ValueTask.CompletedTask;
+            });
+
+        Assert.Equal(AgentRunStatuses.Completed, result.Status);
+        Assert.False(result.VerificationPassed);
+        Assert.Equal("unverified-amount", result.VerificationReasonCode);
+        Assert.Equal("deterministic-fallback", result.SynthesisMode);
+        Assert.Null(result.ModelId);
+        Assert.DoesNotContain("£999.99", result.Summary);
+        Assert.Contains("£264.00", result.Summary);
+        Assert.DoesNotContain(streamedEvents, e => e.Type == AgentRunEventTypes.TextDelta);
+
+        var verificationEvent = Assert.Single(streamedEvents, e => e.Type == AgentRunEventTypes.VerificationCompleted);
+        Assert.Equal(false, verificationEvent.Data["passed"]);
+        Assert.Equal("unverified-amount", verificationEvent.Data["reasonCode"]);
+    }
+
+    [Fact]
+    public async Task Harness_LogsProviderFailureWithoutRegistrationOrMessageText()
+    {
+        var stubClient = new StubChatClient(_ => ThrowingStream());
+        var logger = new CapturingLogger();
+        var orchestrator = CreateOrchestrator(stubClient, logger);
+
+        const string secretMessage = "Check MOT history for my personal secret car note";
+        const string registration = "MK15 CLK";
+
+        var result = await orchestrator.RunAsync(new AgentRunRequest(secretMessage, RegistrationNumber: registration));
+
+        Assert.Equal(AgentRunStatuses.Completed, result.Status);
+        Assert.False(result.VerificationPassed);
+        Assert.Equal("llm-provider-error", result.VerificationReasonCode);
+        Assert.Equal("deterministic-fallback", result.SynthesisMode);
+
+        var entry = Assert.Single(logger.Entries);
+        Assert.Equal(LogLevel.Warning, entry.Level);
+        Assert.Contains("HttpRequestException", entry.Message);
+        Assert.DoesNotContain(registration, entry.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("MK15CLK", entry.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain(secretMessage, entry.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("personal secret", entry.Message, StringComparison.OrdinalIgnoreCase);
+    }
+}

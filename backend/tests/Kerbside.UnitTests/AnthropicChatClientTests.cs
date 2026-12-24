@@ -142,8 +142,13 @@ public sealed class AnthropicChatClientTests
         Assert.Equal("llm-anthropic", result.SynthesisMode);
         Assert.Equal("claude-haiku-4-5-20251001", result.ModelId);
         Assert.Equal("2017 Ford Fiesta is ULEZ compliant.", result.Summary);
+        Assert.True(result.VerificationPassed);
+        Assert.Equal("verified-against-evidence", result.VerificationReasonCode);
         Assert.Contains(result.ToolReceipts, r => r.ToolName == "dvsa_mot_history" && r.Succeeded);
-        Assert.Equal(2, streamedEvents.Count(e => e.Type == AgentRunEventTypes.TextDelta));
+        var verificationIndex = streamedEvents.FindIndex(e => e.Type == AgentRunEventTypes.VerificationCompleted);
+        var deltaIndex = streamedEvents.FindIndex(e => e.Type == AgentRunEventTypes.TextDelta);
+        Assert.True(verificationIndex >= 0 && deltaIndex > verificationIndex);
+        Assert.Equal("2017 Ford Fiesta is ULEZ compliant.", streamedEvents[deltaIndex].Data["delta"]);
     }
 
     [Fact]
@@ -241,7 +246,13 @@ public sealed class AnthropicChatClientTests
             harness);
 
         var result = await orchestrator.RunAsync(
-            new AgentRunRequest("What is my short-term right to reject under Consumer Rights Act 2015?"));
+            new AgentRunRequest(
+                "What is my short-term right to reject under Consumer Rights Act 2015?",
+                CraInput: new CraCheckInput(
+                    new DateOnly(2026, 12, 1),
+                    new DateOnly(2026, 12, 10),
+                    SellerType.Dealer,
+                    PaymentMethod.Cash)));
 
         Assert.NotNull(capturedRequestBody);
         Assert.Contains("Retrieved knowledge passages:", capturedRequestBody, StringComparison.Ordinal);
