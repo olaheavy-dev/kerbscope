@@ -102,6 +102,24 @@ public static partial class LlmAnswerVerifier
     [GeneratedRegex(@"\b(?:clocking\s+(?:detected|flagged|confirmed)|odometer\s+(?:was|has\s+been)\s+clocked|mileage\s+rollback\s+detected)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex ClockingAffirmationRegex();
 
+    [GeneratedRegex(@"\b(?:mot\s+fail(?:ed|ure)?|failed\s+(?:its\s+|the\s+)?(?:latest\s+)?mot)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex MotFailClaimRegex();
+
+    [GeneratedRegex(@"\blatest\s+mot\s+pass(?:ed)?\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex LatestMotPassClaimRegex();
+
+    [GeneratedRegex(@"\bdangerous\b.*\b(?:defect|defects|fault|faults|issue|issues|brake|brakes|tyre|tyres|steering|suspension|corrosion)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex DangerousDefectClaimRegex();
+
+    [GeneratedRegex(@"\bmajor\b.*\b(?:defect|defects|fault|faults|failure|failures)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex MajorDefectClaimRegex();
+
+    [GeneratedRegex(@"\b(?:recorded|flagged|listed|found|has|with)\s+(?:mot\s+)?(?:advisories|advisory|defects|defect)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex HasDefectsClaimRegex();
+
+    [GeneratedRegex(@"\b(?:no\s+(?:mot\s+)?(?:defects|advisories)|zero\s+(?:mot\s+)?(?:defects|advisories))\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex NoDefectsClaimRegex();
+
     private static readonly string[] DayMonthYearFormats =
     [
         "d MMM yyyy",
@@ -135,7 +153,8 @@ public static partial class LlmAnswerVerifier
         string evidenceCorpus,
         QuoteMathReport? quoteReport = null,
         CraEligibilityReport? craReport = null,
-        MileageAndUlezReport? mileageReport = null)
+        MileageAndUlezReport? mileageReport = null,
+        DvsaMotProfile? motProfile = null)
     {
         if (string.IsNullOrWhiteSpace(candidateText))
         {
@@ -259,7 +278,71 @@ public static partial class LlmAnswerVerifier
                 "Candidate answer contradicts verified ULEZ compliance or odometer clocking findings.");
         }
 
+        if (motProfile is not null && !MatchesMotProfileConclusion(candidateText, motProfile))
+        {
+            return new AnswerVerificationResult(
+                false,
+                "contradictory-mot-conclusion",
+                "Candidate answer contradicts verified DVSA MOT test results or recorded defects.");
+        }
+
         return new AnswerVerificationResult(true, "verified-against-evidence");
+    }
+
+    private static bool MatchesMotProfileConclusion(string text, DvsaMotProfile profile)
+    {
+        var hasFailures = profile.Tests.Any(t => string.Equals(t.Result, "FAIL", StringComparison.OrdinalIgnoreCase));
+        var latestTest = profile.Tests.OrderBy(t => t.CompletedAtUtc).LastOrDefault();
+        var latestPassed = latestTest is not null && string.Equals(latestTest.Result, "PASS", StringComparison.OrdinalIgnoreCase);
+        var allDefects = profile.Tests.SelectMany(t => t.Defects).ToList();
+        var hasDangerous = allDefects.Any(d => string.Equals(d.Severity, "DANGEROUS", StringComparison.OrdinalIgnoreCase));
+        var hasMajor = allDefects.Any(d => string.Equals(d.Severity, "MAJOR", StringComparison.OrdinalIgnoreCase));
+        var hasAnyDefects = allDefects.Count > 0;
+
+        foreach (var clause in SplitClauses(text))
+        {
+            if (!hasFailures &&
+                MotFailClaimRegex().IsMatch(clause) &&
+                !NegationOrExpiryRegex().IsMatch(clause))
+            {
+                return false;
+            }
+
+            if (hasFailures && !latestPassed &&
+                LatestMotPassClaimRegex().IsMatch(clause) &&
+                !NegationOrExpiryRegex().IsMatch(clause))
+            {
+                return false;
+            }
+
+            if (!hasDangerous &&
+                DangerousDefectClaimRegex().IsMatch(clause) &&
+                !NegationOrExpiryRegex().IsMatch(clause))
+            {
+                return false;
+            }
+
+            if (!hasMajor &&
+                MajorDefectClaimRegex().IsMatch(clause) &&
+                !NegationOrExpiryRegex().IsMatch(clause))
+            {
+                return false;
+            }
+
+            if (!hasAnyDefects &&
+                HasDefectsClaimRegex().IsMatch(clause) &&
+                !NegationOrExpiryRegex().IsMatch(clause))
+            {
+                return false;
+            }
+
+            if (hasAnyDefects && NoDefectsClaimRegex().IsMatch(clause))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private static IEnumerable<string> SplitClauses(string text) =>

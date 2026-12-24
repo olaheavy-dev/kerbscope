@@ -225,6 +225,23 @@ public sealed class LlmAnswerVerifierTests
     }
 
     [Fact]
+    public async Task Harness_RejectsInventedMotFailureOrDangerousDefectsOnCleanVehicleFixture()
+    {
+        var stubClient = new StubChatClient(_ =>
+            SingleChunkStream("Your latest MOT failed with dangerous brake defects."));
+        var orchestrator = CreateOrchestrator(stubClient);
+
+        var result = await orchestrator.RunAsync(
+            new AgentRunRequest("Check MOT and mileage history", RegistrationNumber: "LD21 VWG"));
+
+        Assert.Equal(AgentRunStatuses.Completed, result.Status);
+        Assert.False(result.VerificationPassed);
+        Assert.Equal("contradictory-mot-conclusion", result.VerificationReasonCode);
+        Assert.Equal("deterministic-fallback", result.SynthesisMode);
+        Assert.DoesNotContain("dangerous brake defects", result.Summary, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
     public void Verify_FailsOnUnverifiedDate()
     {
         var isoResult = LlmAnswerVerifier.Verify(

@@ -199,6 +199,7 @@ public sealed partial class KerbsideAgentHarness(
         CraEligibilityReport? verifiedCraReport = null;
         QuoteMathReport? verifiedQuoteReport = null;
         MileageAndUlezReport? verifiedMileageReport = null;
+        DvsaMotProfile? verifiedMotProfile = null;
         DvlaVehicleRecord? verifiedVehicle = null;
 
         // 3a. Mechanic Quote Auditor branch (verify_quote_math required; ask for line items if missing without calling AI)
@@ -395,6 +396,7 @@ public sealed partial class KerbsideAgentHarness(
 
                     if (motResult.Found && motResult.Profile is not null)
                     {
+                        verifiedMotProfile = motResult.Profile;
                         if (verifiedVehicle is not null &&
                             string.Equals(verifiedVehicle.Model, "Unknown", StringComparison.OrdinalIgnoreCase) &&
                             !string.IsNullOrWhiteSpace(motResult.Profile.Model))
@@ -525,7 +527,8 @@ public sealed partial class KerbsideAgentHarness(
                     evidenceCorpus,
                     verifiedQuoteReport,
                     verifiedCraReport,
-                    verifiedMileageReport);
+                    verifiedMileageReport,
+                    verifiedMotProfile);
                 verification = check;
                 if (check.Passed)
                 {
