@@ -47,6 +47,8 @@ interface ActiveSplitWorkspaceProps {
   onLookupRegistration: (registration: string, prompt: string) => void;
 }
 
+const LEFT_PAGE = "left-page";
+
 interface FollowUpAnswer {
   id: string;
   question: string;
@@ -145,6 +147,8 @@ export function ActiveSplitWorkspace({
   const [copiedSummary, setCopiedSummary] = useState(false);
   const quoteAbortRef = useRef<AbortController | null>(null);
   const answerAbortRef = useRef<AbortController | null>(null);
+  const openingAskedRef = useRef(false);
+  const conversationRef = useRef<HTMLDivElement>(null);
 
   const { vehicle, motHistory, verification, provenance } = audit;
   const mileageStatus = resolveMileageStatus(audit);
@@ -188,8 +192,9 @@ export function ActiveSplitWorkspace({
   }, [quoteItems]);
 
   useEffect(() => {
+    // Next.js hides this page on navigation and keeps its state, so this also runs on leaving.
     return () => {
-      answerAbortRef.current?.abort();
+      answerAbortRef.current?.abort(LEFT_PAGE);
     };
   }, []);
 
@@ -203,10 +208,16 @@ export function ActiveSplitWorkspace({
     answerAbortRef.current?.abort();
     const controller = new AbortController();
     answerAbortRef.current = controller;
+    const addTurn = (outcome: Pick<FollowUpAnswer, "result" | "error">) =>
+      setFollowUpAnswers((prev) => [
+        ...prev,
+        { id: `${Date.now()}-${prev.length}`, question, isOpening, ...outcome },
+      ]);
 
     setIsAnswering(true);
     setStreaming({ question, isOpening });
     setStreamedText("");
+    let outcome: Pick<FollowUpAnswer, "result" | "error">;
     try {
       const result = await runAssistantStream(
         {
@@ -222,45 +233,32 @@ export function ActiveSplitWorkspace({
         },
         controller.signal,
       );
-      if (controller.signal.aborted) {
-        return;
-      }
-      setFollowUpAnswers((prev) => [
-        ...prev,
-        {
-          id: `${Date.now()}-${prev.length}`,
-          question,
-          isOpening,
-          result,
-        },
-      ]);
+      outcome = { result };
     } catch (err) {
-      if (controller.signal.aborted) {
-        return;
-      }
-      setFollowUpAnswers((prev) => [
-        ...prev,
-        {
-          id: `${Date.now()}-${prev.length}`,
-          question,
-          isOpening,
-          error:
-            err instanceof VehicleAuditError
-              ? err.message
-              : "Unable to reach the Kerbside specialist assistant right now.",
-        },
-      ]);
-    } finally {
-      if (!controller.signal.aborted) {
-        setIsAnswering(false);
-        setStreaming(null);
-        setStreamedText("");
-      }
+      outcome = {
+        error:
+          err instanceof VehicleAuditError
+            ? err.message
+            : "Unable to reach the Kerbside specialist assistant right now.",
+      };
     }
+
+    if (controller.signal.aborted) {
+      // Another question took over, so it owns the page now.
+      if (controller.signal.reason !== LEFT_PAGE) return;
+      outcome = { error: "This answer stopped when you left this page." };
+    }
+    addTurn(outcome);
+    setIsAnswering(false);
+    setStreaming(null);
+    setStreamedText("");
   }
 
   const askOpeningQuestion = useEffectEvent(() => {
     const question = initialPrompt.trim();
+    // Once only: coming back to this page runs its effects again, and each run can cost money.
+    if (openingAskedRef.current) return;
+    openingAskedRef.current = true;
     if (question) void runAssistantFollowUp(question, true);
   });
 
@@ -272,6 +270,8 @@ export function ActiveSplitWorkspace({
 
   function retry(turn: FollowUpAnswer) {
     setFollowUpAnswers((prev) => prev.filter(({ id }) => id !== turn.id));
+    // The button is about to go, so keyboard users stay in the conversation.
+    conversationRef.current?.focus({ preventScroll: true });
     void runAssistantFollowUp(turn.question, turn.isOpening);
   }
 
@@ -282,8 +282,8 @@ export function ActiveSplitWorkspace({
     const trimmedPrompt = followUpPrompt.trim();
 
     if (nextReg && nextReg !== currentReg) {
+      // The question stays in the box until the lookup works, when this page is replaced.
       onLookupRegistration(nextReg, trimmedPrompt);
-      setFollowUpPrompt("");
       return;
     }
 
@@ -342,19 +342,9 @@ export function ActiveSplitWorkspace({
             ) : null}
           </div>
           {turn.error ? (
-            <>
-              <p role="alert" className="text-status-danger">
-                {turn.error}
-              </p>
-              <button
-                type="button"
-                onClick={() => retry(turn)}
-                disabled={isAnswering}
-                className="border-border-primary bg-bg-tertiary text-text-primary hover:border-border-secondary min-h-11 cursor-pointer self-start rounded-full border px-4 text-xs font-semibold disabled:opacity-60"
-              >
-                Try again
-              </button>
-            </>
+            <p role="alert" className="text-status-danger">
+              {turn.error}
+            </p>
           ) : turn.result ? (
             <>
               {turn.result.requiresHumanApproval ? (
@@ -415,10 +405,28 @@ export function ActiveSplitWorkspace({
               ) : null}
             </>
           ) : null}
+          {turn.error || turn.result?.status === "EvidenceUnavailable" ? (
+            <button
+              type="button"
+              onClick={() => retry(turn)}
+              disabled={isLoading || isAnswering}
+              className="border-border-primary bg-bg-tertiary text-text-primary hover:border-border-secondary min-h-11 cursor-pointer self-start rounded-full border px-4 text-xs font-semibold disabled:opacity-60"
+            >
+              Try again
+            </button>
+          ) : null}
         </div>
       </div>
     );
   };
+
+  const lastTurn = followUpAnswers.at(-1);
+  // Errors are alerts already, so only the wait and the answer are announced here.
+  const announcement = isAnswering
+    ? "Working on your answer."
+    : lastTurn?.result
+      ? `Answer: ${lastTurn.result.summary}`
+      : "";
 
   const streamingTurn = streaming ? (
     <div className="flex flex-col gap-2">
@@ -428,7 +436,6 @@ export function ActiveSplitWorkspace({
         </div>
       )}
       <div
-        aria-live="polite"
         data-testid="page1-assistant-streaming"
         className="border-accent-primary/40 bg-bg-secondary flex flex-col gap-1.5 rounded-lg border p-3.5 text-xs"
       >
@@ -504,7 +511,15 @@ export function ActiveSplitWorkspace({
           </header>
 
           {/* Structured Chat Stream */}
-          <div className="flex flex-1 flex-col gap-4 overflow-y-auto p-4">
+          <div
+            ref={conversationRef}
+            tabIndex={-1}
+            className="flex flex-1 flex-col gap-4 overflow-y-auto p-4 focus:outline-none"
+          >
+            <p role="status" className="sr-only">
+              {announcement}
+            </p>
+
             {/* User Turn */}
             <div className="bg-bg-secondary border-border-primary self-end rounded-2xl border px-4 py-2 text-sm shadow-xs">
               <span className="font-mono font-bold tracking-wide">
@@ -535,9 +550,11 @@ export function ActiveSplitWorkspace({
                     <span className="border-bg-secondary bg-accent-primary text-text-inverse inline-flex h-5 w-5 items-center justify-center rounded-full border-2 font-mono text-[10px] font-bold">
                       D
                     </span>
-                    <span className="border-bg-secondary bg-plate-bg text-plate-ink inline-flex h-5 w-5 items-center justify-center rounded-full border-2 font-mono text-[10px] font-bold">
-                      M
-                    </span>
+                    {motHistoryRead ? (
+                      <span className="border-bg-secondary bg-plate-bg text-plate-ink inline-flex h-5 w-5 items-center justify-center rounded-full border-2 font-mono text-[10px] font-bold">
+                        M
+                      </span>
+                    ) : null}
                     <span className="border-bg-secondary bg-cta-bg text-cta-ink inline-flex h-5 w-5 items-center justify-center rounded-full border-2 font-mono text-[10px] font-bold">
                       J
                     </span>
@@ -868,7 +885,7 @@ export function ActiveSplitWorkspace({
             audit={audit}
             selectedDefectId={selectedDefectId}
             onSelectDefect={setSelectedDefectId}
-            isAnswering={isAnswering}
+            isBusy={isLoading || isAnswering}
             onAskAboutDefect={(nextPrompt) => {
               setFollowUpPrompt("");
               void runAssistantFollowUp(nextPrompt);

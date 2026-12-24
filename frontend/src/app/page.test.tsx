@@ -587,7 +587,9 @@ describe("Home (Page 1 v5.1 Idle & Active 40/60 Split Workspace)", () => {
       let failures = 1;
       api.mockImplementation(async (input, init) => {
         if (String(input).endsWith("/api/v1/assistant/stream") && failures-- > 0) {
-          return new Response("{}", { status: 503 });
+          return new Response(JSON.stringify({ title: "Bad Gateway", status: 502 }), {
+            status: 502,
+          });
         }
         return answer(input, init);
       });
@@ -599,7 +601,11 @@ describe("Home (Page 1 v5.1 Idle & Active 40/60 Split Workspace)", () => {
       );
       fireEvent.click(within(turn).getByRole("button", { name: "Try again" }));
 
-      await screen.findByText(/Brake discs significantly and obviously worn/);
+      await waitFor(() =>
+        expect(screen.getByTestId("page1-assistant-turn")).toHaveTextContent(
+          "Brake discs significantly and obviously worn",
+        ),
+      );
       expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
       expect(screen.getAllByTestId("page1-assistant-turn")).toHaveLength(1);
       expect(runs(api)).toHaveLength(2);
@@ -612,6 +618,40 @@ describe("Home (Page 1 v5.1 Idle & Active 40/60 Split Workspace)", () => {
       await new Promise((resolve) => setTimeout(resolve, 50));
       expect(runs(api)).toHaveLength(0);
     });
+  });
+
+  it("offers another try when the evidence was unavailable, and waits while another car loads", async () => {
+    const api = mockApiFetch();
+    const answer = api.getMockImplementation()!;
+    let audits = 0;
+    api.mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url.endsWith("/api/v1/vehicles/audit") && ++audits > 1) return new Promise(() => {});
+      const response = await answer(input, init);
+      if (!url.endsWith("/api/v1/assistant/stream")) return response;
+      const run = (await response.json()) as object;
+      return new Response(JSON.stringify({ ...run, status: "EvidenceUnavailable" }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    });
+    render(<Home />);
+    fireEvent.change(screen.getByLabelText("UK vehicle registration"), {
+      target: { value: "YP17 KRB" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Start vehicle check" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Ask Kerbside" }));
+
+    const retry = await screen.findByRole("button", { name: "Try again" });
+    expect(retry).toBeEnabled();
+    expect(screen.getByText(/^Answer: Brake discs/)).toHaveAttribute("role", "status");
+
+    fireEvent.change(screen.getByLabelText("Check another UK registration"), {
+      target: { value: "LD21 VWG" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Submit follow-up or check new plate" }));
+    await waitFor(() => expect(retry).toBeDisabled());
+    expect(screen.getByRole("button", { name: "Ask Kerbside" })).toBeDisabled();
   });
 
   it("counts only the tools that ran", async () => {
