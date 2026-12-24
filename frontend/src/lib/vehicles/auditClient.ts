@@ -191,6 +191,9 @@ async function parseErrorMessage(response: Response, fallback: string): Promise<
   return fallback;
 }
 
+/** Shown when the assistant fails without saying why. */
+const ASSISTANT_FAILED = "Kerbside could not answer just now. Your car checks are not affected.";
+
 export async function fetchVehicleAudit(
   registrationNumber: string,
   signal?: AbortSignal,
@@ -314,10 +317,7 @@ export async function runAssistant(
   });
 
   if (!response.ok) {
-    const message = await parseErrorMessage(
-      response,
-      `Assistant run failed with HTTP ${response.status}.`,
-    );
+    const message = await parseErrorMessage(response, ASSISTANT_FAILED);
     throw new VehicleAuditError(message, response.status);
   }
 
@@ -349,10 +349,7 @@ export async function runAssistantStream(
   }
 
   if (!response.ok) {
-    const message = await parseErrorMessage(
-      response,
-      `Assistant stream failed with HTTP ${response.status}.`,
-    );
+    const message = await parseErrorMessage(response, ASSISTANT_FAILED);
     throw new VehicleAuditError(message, response.status);
   }
 
@@ -415,7 +412,7 @@ export async function runAssistantStream(
   }
 
   if (!finalResult) {
-    throw new VehicleAuditError("Assistant stream ended without a final result.", 502);
+    throw new VehicleAuditError(ASSISTANT_FAILED, 502);
   }
 
   return finalResult;

@@ -594,7 +594,9 @@ describe("Home (Page 1 v5.1 Idle & Active 40/60 Split Workspace)", () => {
       await ask("Is this a good buy?");
 
       const turn = await screen.findByTestId("page1-assistant-turn");
-      expect(within(turn).getByRole("alert")).toBeInTheDocument();
+      expect(within(turn).getByRole("alert")).toHaveTextContent(
+        "Kerbside could not answer just now",
+      );
       fireEvent.click(within(turn).getByRole("button", { name: "Try again" }));
 
       await screen.findByText(/Brake discs significantly and obviously worn/);

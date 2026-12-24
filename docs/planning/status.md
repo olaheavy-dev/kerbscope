@@ -11,12 +11,12 @@
 - **Trust fixes:** the plan is `docs/superpowers/plans/2026-12-24-trust-fixes.md`. #52 (PR #80, answers built from checked facts, which replaced PR #73), #53 with #70 (PR #76), #54 (PR #67), #55 (PR #68), #56 (PR #66), #57 with #77 (PR #88), #81 (PR #89), the small fixes #78, #79 and #82 (PR #90), the payment form #75 (PR #97), the YamlDotNet fix #71 (PR #83), 3D cars #3 (PR #96), and DVLA/DVSA errors #60 (PR #99) are merged. Follow-up fixes from their review are merged too (PR #74).
 
 ## Open pull requests
-- **Honest colours:** #58, #85 and #101, the pull request that carries this update.
+- **First question:** #59, the pull request that carries this update.
 - **Dependabot:** #10, #11, #15 and #100 are waiting for review.
 
 ## Next, in order
-1. #59 (the first question on the home page is never answered). #58, #85 and #101 are fixed in the pull request that carries this update.
-2. #72 (number plate letters): three versions failed review because each lost real letter requests. The findings and options are on the issue, and the owner decides. Also #84 (indirect package vulnerabilities do not fail the check), #86 and #87.
+1. #86 ("write a complaint to the dealer" gets an MOT check) and #87 (some labels still say "verified").
+2. #72 (number plate letters): three versions failed review because each lost real letter requests. The findings and options are on the issue, and the owner decides. Also #84 (indirect package vulnerabilities do not fail the check).
 3. The features in [product-direction.md](product-direction.md): "Should I buy it?", garage quote check (#27), rights page and letters (#29), then comparing two cars. The recovery pages (#31) follow.
 
 ## Blockers
