@@ -37,6 +37,8 @@ export interface MotTestRecord {
 }
 
 export interface MileageAndUlezReport {
+  /** Absent when an older API answers, for example during a deploy. */
+  ulezStatus?: "Compliant" | "NotCompliant" | "Unknown";
   ulezCompliant: boolean;
   ulezReason: string;
   clockingDetected: boolean;
@@ -52,6 +54,8 @@ export interface AuditProvenance {
 export interface VehicleAuditResponse {
   vehicle: DvlaVehicleRecord;
   motHistory: MotTestRecord[];
+  /** False when no history was read, so an empty list does not mean there are no tests. */
+  motHistoryRead?: boolean;
   verification: MileageAndUlezReport;
   provenance: AuditProvenance;
 }
@@ -141,6 +145,8 @@ export interface AgentCraCheckInput {
   faultReportedDate: string;
   sellerType: "Dealer" | "Private";
   paymentMethod: "Cash" | "CreditCard" | "PcpFinance" | "HpFinance";
+  /** Only used for Section 75 on a credit card purchase. */
+  cashPriceGbp?: number;
 }
 
 export interface AgentRunRequestPayload {

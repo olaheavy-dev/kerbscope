@@ -410,30 +410,102 @@ describe("Home (Page 1 v5.1 Idle & Active 40/60 Split Workspace)", () => {
     expect(screen.queryByText("Verified JEV")).toBeNull();
   });
 
-  it("displays Insufficient mileage history and unconfigured MOT state when DVSA is unconfigured", async () => {
-    const newCarAudit: VehicleAuditResponse = {
-      ...SAMPLE_AUDIT,
-      motHistory: [],
-      provenance: {
-        vehicleSource: "live-production",
-        motSource: "unconfigured",
-      },
-    };
-    mockApiFetch(newCarAudit);
-
+  async function startCheck(audit: VehicleAuditResponse) {
+    mockApiFetch(audit);
     render(<Home />);
     fireEvent.change(screen.getByLabelText("UK vehicle registration"), {
-      target: { value: "YD25 GRV" },
+      target: { value: "YP17 KRB" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Start vehicle check" }));
+    await screen.findByRole("region", { name: "3D vehicle showroom stage" });
+  }
 
-    await waitFor(() => {
-      expect(screen.getAllByText("Insufficient mileage history").length).toBeGreaterThanOrEqual(1);
+  async function copiedSummary() {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    fireEvent.click(screen.getByRole("button", { name: "Copy audit summary" }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
+    return writeText.mock.calls[0]?.[0] as string;
+  }
+
+  const UNKNOWN_ULEZ = {
+    ...SAMPLE_AUDIT.verification,
+    ulezStatus: "Unknown",
+    ulezCompliant: false,
+    ulezReason: "Euro emissions status is not recorded by DVLA.",
+  } as const;
+
+  it("says the mileage could not be checked when no MOT history was read", async () => {
+    await startCheck({
+      ...SAMPLE_AUDIT,
+      motHistory: [],
+      motHistoryRead: false,
+      provenance: { vehicleSource: "live-production", motSource: "unconfigured" },
     });
-    expect(screen.queryByText("Mileage verified")).toBeNull();
+
+    expect(screen.getAllByText("Mileage could not be checked").length).toBeGreaterThanOrEqual(1);
+    expect(screen.queryByText(/Mileage verified|Not enough mileage readings/)).toBeNull();
+    expect(screen.getByTestId("verdict-icon")).toHaveAttribute("data-tone", "neutral");
     expect(screen.getByLabelText("Vehicle detail tray")).toHaveTextContent(
       "DVSA MOT History is currently unconfigured; inspection records were not checked.",
     );
+
+    const copied = await copiedSummary();
+    expect(copied).toContain("Odometer check: Mileage could not be checked");
+    expect(copied).toContain("Recorded MOT tests: Not checked");
+  });
+
+  it("does not report no MOT defects when the history was not read", async () => {
+    await startCheck({ ...SAMPLE_AUDIT, motHistory: [], motHistoryRead: false });
+
+    const tray = screen.getByLabelText("Vehicle detail tray");
+    expect(tray).toHaveTextContent("MOT history could not be checked.");
+    expect(tray).not.toHaveTextContent("No MOT defects recorded");
+    expect(tray).toHaveTextContent("Mileage could not be checked because no MOT history");
+  });
+
+  it("says when there are not enough mileage readings", async () => {
+    await startCheck({
+      ...SAMPLE_AUDIT,
+      motHistory: SAMPLE_AUDIT.motHistory.slice(0, 1),
+      motHistoryRead: true,
+    });
+
+    expect(screen.getAllByText("Not enough mileage readings").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByTestId("verdict-icon")).toHaveAttribute("data-tone", "neutral");
+    expect(await copiedSummary()).toContain("Odometer check: Not enough mileage readings");
+  });
+
+  it("shows the all clear only for a compliant car with no mileage drop", async () => {
+    await startCheck(SAMPLE_AUDIT);
+
+    expect(screen.getByTestId("verdict-icon")).toHaveAttribute("data-tone", "clear");
+    expect(screen.getByText("Vehicle check summary")).toBeInTheDocument();
+    expect(screen.getAllByText("No mileage drop found").length).toBeGreaterThanOrEqual(1);
+    const copied = await copiedSummary();
+    expect(copied).toContain("ULEZ: Compliant");
+    expect(copied).toContain("Odometer check: No mileage drop found");
+  });
+
+  it("shows an unknown ULEZ status neutrally, never as a failure", async () => {
+    await startCheck({ ...SAMPLE_AUDIT, verification: UNKNOWN_ULEZ });
+
+    expect(screen.getByTestId("verdict-icon")).toHaveAttribute("data-tone", "neutral");
+    const pill = screen.getByText("Check ULEZ").parentElement!;
+    expect(pill.className).not.toMatch(/danger|accent/);
+    const copied = await copiedSummary();
+    expect(copied).toContain("ULEZ: Unknown (Euro emissions status is not recorded by DVLA.)");
+    expect(copied).not.toContain("on-compliant");
+  });
+
+  it("shows a confirmed non-compliant car as a warning", async () => {
+    await startCheck({
+      ...SAMPLE_AUDIT,
+      verification: { ...UNKNOWN_ULEZ, ulezStatus: "NotCompliant" },
+    });
+
+    expect(screen.getByTestId("verdict-icon")).toHaveAttribute("data-tone", "warning");
+    expect(screen.getByText("Not ULEZ compliant").parentElement!.className).toMatch(/danger/);
   });
 
   it("keeps current expired MOT status visible even when historical defects exist", async () => {

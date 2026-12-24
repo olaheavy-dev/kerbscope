@@ -289,7 +289,8 @@ public sealed partial class KerbsideAgentHarness(
                 request.CraInput.PurchaseDate.ToString("yyyy-MM-dd"),
                 request.CraInput.FaultReportedDate.ToString("yyyy-MM-dd"),
                 request.CraInput.SellerType,
-                request.CraInput.PaymentMethod);
+                request.CraInput.PaymentMethod,
+                request.CraInput.CashPriceGbp);
 
             var ok = craResult.Report is not null && craResult.Error is null;
             var summary = ok
@@ -310,6 +311,10 @@ public sealed partial class KerbsideAgentHarness(
 
             verifiedCraReport = craResult.Report;
             facts.Add(AnswerFacts.FromRights(craResult.Report!));
+            if (AnswerFacts.FromLender(craResult.Report!, request.CraInput.PaymentMethod) is { } lender)
+            {
+                facts.Add(lender);
+            }
         }
 
         // 3c. Vehicle DVLA lookup + required JEV mileage/ULEZ verification for MOT History Analyst
@@ -406,7 +411,7 @@ public sealed partial class KerbsideAgentHarness(
                 {
                     var motResult = await dataTools.DvsaMotHistoryAsync(request.RegistrationNumber, ct);
                     var motSummary = motResult.Found && motResult.Profile is not null
-                        ? BuildMotHistorySummary(motResult.Profile, motResult.Source)
+                        ? string.Join(" ", AnswerFacts.FromMot(motResult.Profile, motResult.Source).Select(f => f.Text))
                         : motResult.Error ?? "MOT history unavailable for this registration.";
 
                     receipts.Add(new AgentToolReceipt("dvsa_mot_history", motResult.Found, motSummary, DateTimeOffset.UtcNow));
@@ -540,7 +545,7 @@ public sealed partial class KerbsideAgentHarness(
         {
             draftLetter = BuildGroundedDraftLetter(request.CraInput, verifiedCraReport, verifiedVehicle, citations);
             requiresHumanApproval = true;
-            approvalNote = BuildApprovalNote(request.CraInput, verifiedCraReport);
+            approvalNote = LetterApprovalNote;
         }
 
         // 5.5 Join the sentences. The AI, when there is one, only chooses which facts to show and in what order.
@@ -731,47 +736,6 @@ public sealed partial class KerbsideAgentHarness(
                 RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     }
 
-    private static string BuildMotHistorySummary(DvsaMotProfile profile, string source)
-    {
-        var sb = new StringBuilder();
-        var modelLabel = !string.IsNullOrWhiteSpace(profile.Model) ? profile.Model : "Unknown model";
-        sb.Append($"DVSA ({source}): {profile.Make} {modelLabel}, {profile.Tests.Count} MOT test(s).");
-
-        if (profile.Tests.Count > 0)
-        {
-            var ordered = profile.Tests.OrderBy(t => t.CompletedAtUtc).ToArray();
-            var latest = ordered[^1];
-            var latestExpiry = latest.ExpiryDate is { } exp ? $", expires {exp:yyyy-MM-dd}" : string.Empty;
-            var latestOdo = latest.OdometerAvailable ? $", {latest.OdometerMiles:N0} mi" : string.Empty;
-            sb.Append($" Latest test: {latest.CompletedDate} {latest.Result}{latestOdo}{latestExpiry}.");
-
-            var odometerReadings = ordered.Where(t => t.OdometerAvailable).ToArray();
-            if (odometerReadings.Length >= 2)
-            {
-                var first = odometerReadings[0];
-                var last = odometerReadings[^1];
-                sb.Append($" Mileage progression: {first.OdometerMiles:N0} mi ({first.CompletedDate}) to {last.OdometerMiles:N0} mi ({last.CompletedDate}).");
-            }
-
-            var recentDefects = ordered
-                .Reverse()
-                .SelectMany(t => t.Defects.Select(d => $"[{t.CompletedDate} {d.Severity}] {d.Text}"))
-                .Take(6)
-                .ToArray();
-
-            if (recentDefects.Length > 0)
-            {
-                sb.Append($" Recorded MOT items: {string.Join("; ", recentDefects)}.");
-            }
-            else
-            {
-                sb.Append(" No MOT defects or advisories recorded.");
-            }
-        }
-
-        return sb.ToString();
-    }
-
     /// <summary>
     /// The buyer's request in their own voice. The verifier's summary is advice for the buyer, so it
     /// must not be pasted into a letter the dealer will read.
@@ -787,25 +751,14 @@ public sealed partial class KerbsideAgentHarness(
         _ => throw new InvalidOperationException($"No dealer letter exists for tier '{report.Tier}'.")
     };
 
+    private const string Section75Ref = "CCA 1974 s.75";
+
     private static bool IsHirePurchaseOrPcp(CraCheckInput input) =>
         input.PaymentMethod is PaymentMethod.HpFinance or PaymentMethod.PcpFinance;
 
-    /// <summary>What the buyer needs to know before sending. The letter itself never carries this advice.</summary>
-    private static string BuildApprovalNote(CraCheckInput? craInput, CraEligibilityReport? report)
-    {
-        var note = "Draft letter prepared for human review. Verify dates, recipient details, and vehicle information before sending.";
-        if (report is not null)
-        {
-            note += $" {report.Summary}";
-        }
-
-        if (craInput is not null && IsHirePurchaseOrPcp(craInput))
-        {
-            note += " Check your agreement to see whether the dealer or the finance provider supplied the vehicle.";
-        }
-
-        return note;
-    }
+    // The rights and lender sentences are in the summary, which both pages show beside this note.
+    private const string LetterApprovalNote =
+        "Draft letter prepared for human review. Verify dates, recipient details, and vehicle information before sending.";
 
     private static string BuildGroundedDraftLetter(
         CraCheckInput? craInput,
@@ -842,7 +795,7 @@ public sealed partial class KerbsideAgentHarness(
             {
                 sb.AppendLine("I am sending this letter to both the dealer and the finance provider.");
             }
-            else if (craReport.FinanceCompanyJointLiability)
+            else if (craReport.CreditCardLiability == CreditCardLiability.Applies)
             {
                 sb.AppendLine("Because I paid by credit card, I am copying the lender to note joint statutory liability.");
             }
@@ -852,11 +805,15 @@ public sealed partial class KerbsideAgentHarness(
             sb.AppendLine("I am writing to raise a formal complaint regarding a fault with the vehicle purchased from you and request a written response within 14 days.");
         }
 
-        if (citations.Count > 0)
+        // The search can find Section 75 for a purchase it does not cover, so the letter lists it only when it applies.
+        var references = citations
+            .Where(c => c.SectionRef != Section75Ref || craReport?.CreditCardLiability == CreditCardLiability.Applies)
+            .ToArray();
+        if (references.Length > 0)
         {
             sb.AppendLine();
             sb.AppendLine("Grounded statutory references:");
-            foreach (var citation in citations)
+            foreach (var citation in references)
             {
                 sb.AppendLine($"- {citation.SectionRef} ({citation.Licence}): {citation.Title} ({citation.CanonicalUrl})");
             }

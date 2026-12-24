@@ -69,7 +69,7 @@ export function isConsumerRightsOrAdvocacyPrompt(message: string): boolean {
 }
 
 const OTHER_TOPIC =
-  /\b(mot|mileage|miles|odometer|history|ulez|tax|obd|[pbcu]\d{4}|quotes?|invoices?|vat|estimates?|overcharg\w*)\b/;
+  /\b(mots?|advisory|advisories|mileage|miles|odometer|history|ulez|tax|obd|[pbcu]\d{4}|quotes?|quoted|invoices?|vat|estimates?|repair bill|overcharg\w*|upsell\w*|upsold)\b/;
 
 /**
  * Decides whether to send the rights details for a typed question. Once someone has started filling

@@ -2,32 +2,31 @@
 
 **Last updated:** 2026-12-24
 **Repository:** https://github.com/olaheavy-dev/kerbside (public)
-**Current `main`:** `14e339a`
-**Active branch:** `feat/best-selling-car-pictures` (issues #95 and #92)
+**Current `main`:** `dc8fd6c`
 
 ## Where we are
-- **Car pictures (#95 & #92):** All 7 missing 2025 UK best-selling car models (`ford-fiesta`, `volkswagen-golf`, `bmw-3-series`, `mini-cooper`, `volkswagen-polo`, `vauxhall-astra`, `nissan-qashqai`) are processed as transparent 800 px `.webp` cutouts and wired into `VEHICLE_MODEL_LIBRARY` with DVLA/DVSA variant matching and collision exclusions. All 14 existing car images have had their yellow front plates recoloured to white. Both home and car stages display an accessible illustration label.
-- **Pages:** Page 1 (home and split workspace, with Claude Haiku choosing which checked facts an answer shows) and Page 2 (vehicle case file, 6 car shapes + 15 specific UK models) are built. Pages 3 to 5 have approved designs only.
-- **Backend:** .NET 11 API with live DVLA and DVSA clients, deterministic checks (`JevVerifiers`, `VehicleArchetypeClassifier` with BMW 3 Series DVSA variant codes and `astravan`), MCP tool servers, a router with 4 specialist agents, and case files saved in Postgres.
-- **Trust fixes:** the plan is `docs/superpowers/plans/2026-12-24-trust-fixes.md`. #53 with #70 (PR #76), #54 (PR #67), #55 (PR #68) and #56 (PR #66) are merged. Follow-up fixes from their review are merged too (PR #74).
+- **Pages:** Page 1 (home and split workspace, with Claude Haiku choosing which checked facts an answer shows) and Page 2 (vehicle case file, 6 car shapes and 15 specific UK models) are built. Pages 3 to 5 have approved designs only.
+- **Backend:** .NET 11 API with live DVLA and DVSA clients, deterministic checks (`JevVerifiers`, `VehicleArchetypeClassifier`), MCP tool servers, a router with 4 specialist agents, and case files saved in Postgres.
+- **Reviews:** a full code review, a visual review and a comparison with the course repository were done in December. Their findings are issues #52 to #65.
+- **Trust fixes:** the plan is `docs/superpowers/plans/2026-12-24-trust-fixes.md`. #52 (PR #80, answers built from checked facts, which replaced PR #73), #53 with #70 (PR #76), #54 (PR #67), #55 (PR #68), #56 (PR #66), #57 with #77 (PR #88), #81 (PR #89), the small fixes #78, #79 and #82 (PR #90), the payment form #75 (PR #97) and the YamlDotNet fix #71 (PR #83) are merged. Follow-up fixes from their review are merged too (PR #74).
 
 ## Open pull requests
-- **Best-selling car pictures (#95, #92):** Ready on branch `feat/best-selling-car-pictures` after `make check` passes; needs commit, push, PR with visual review images, and `@codex review`.
-- **AI answers from checked facts** (#52): replaces PR #73. Waiting for owner review/merge.
-- **Old AI answer check** (#52, PR #73): close once the replacement merges.
+- **Car pictures** (#95, with the plates in #92): PR #98 on `feat/best-selling-car-pictures` adds all 7 missing 2025 best sellers, recolours yellow front plates to white on all 14 existing images, updates DVLA/DVSA model matching, and labels every car picture as an illustration.
+- **Product direction** (PR #91): documents only.
+- **3D cars** (#3): PR #96, all six shapes. Goes in after PR #91.
+- **DVLA and DVSA errors** (#60): built and in review, goes up next.
 - **Dependabot:** #10, #11, #15 and #17 are waiting for review.
 
 ## Next, in order
-1. Commit and open PR for `feat/best-selling-car-pictures` (closes #95 and #92), including before/after screenshots and the new car pictures in the PR description.
-2. #52: merge the checked facts pull request, then close PR #73.
-3. #57: tyre, Section 75, ULEZ and mileage wording, and lender liability wording on the rights route.
-4. Follow-ups: #71, #72, #75, #77, #78, #79.
-5. Page bugs #58 and #59, then provider errors (#60), then Pages 3 to 5 (#27, #29, #31).
+1. Merge the branches above.
+2. #72 (number plate letters): three versions failed review because each lost real letter requests. The findings and options are on the issue, and the owner decides. Also #84 (indirect package vulnerabilities do not fail the check), #86 and #87.
+3. Page bugs #58, #59 and #85, after the car pictures because they change the same pages.
+4. The features in [product-direction.md](product-direction.md): "Should I buy it?", a tappable 3D car, garage quote photos (#27) and comparing two cars. Then the rights page (#29) and the recovery pages (#31).
 
 ## Blockers
 None.
 
 ## Owner to-dos
-- Review the 7 new car pictures and 14 white-plate updates on `feat/best-selling-car-pictures` (and confirm image tool terms for the uploaded Nissan Qashqai image).
-- Review the answer sentences in the #52 checked facts pull request and close PR #73 once merged.
+- Choose where to host the public demo, once the misleading bugs are fixed (see [product-direction.md](product-direction.md)).
+- Choose what to do about #72.
 - Decide whether registration numbers may appear in case file URLs (#61).

@@ -14,6 +14,7 @@ public static class AnswerFacts
 {
     private const string QuoteTotals = "quote.totals";
     private const string RightsWindow = "rights.window";
+    private const string RightsLender = "rights.lender";
     private const string VehicleIdentity = "vehicle.identity";
     private const string VehicleMileage = "vehicle.mileage";
     private const string VehicleUlez = "vehicle.ulez";
@@ -31,6 +32,7 @@ public static class AnswerFacts
     [
         QuoteTotals,
         RightsWindow,
+        RightsLender,
         VehicleIdentity,
         VehicleMileage,
         VehicleUlez,
@@ -53,10 +55,37 @@ public static class AnswerFacts
     public static AnswerFact FromRights(CraEligibilityReport report) =>
         new(RightsWindow, $"{report.StatutoryCitation}: {report.Summary}", AlwaysShow: true);
 
+    /// <summary>
+    /// What paying this way means for a claim against a lender. Null for cash, and for a private sale,
+    /// which the report marks by leaving the credit card state out.
+    /// </summary>
+    public static AnswerFact? FromLender(CraEligibilityReport report, PaymentMethod paymentMethod)
+    {
+        var text = (report.CreditCardLiability, paymentMethod) switch
+        {
+            (null, _) => null,
+            (CreditCardLiability.Applies, _) =>
+                "You paid by credit card and the cash price was over £100 and not more than £30,000, so the card provider can be jointly liable with the dealer for a breach of contract or misrepresentation (Consumer Credit Act 1974 s.75).",
+            (CreditCardLiability.DependsOnPrice, _) =>
+                "You paid by credit card. The card provider can be jointly liable with the dealer, but only if the cash price was over £100 and not more than £30,000 (Consumer Credit Act 1974 s.75).",
+            (CreditCardLiability.OutsideLimits, _) =>
+                "Section 75 of the Consumer Credit Act 1974 does not cover this purchase, because the cash price was not over £100 or was more than £30,000.",
+            (_, PaymentMethod.HpFinance or PaymentMethod.PcpFinance) =>
+                "On HP or PCP finance, what the dealer told you before you signed can count as said on the finance provider's behalf (Consumer Credit Act 1974 s.56). Check your agreement to see who supplied the vehicle.",
+            _ => null
+        };
+
+        return text is null ? null : new AnswerFact(RightsLender, text, AlwaysShow: true);
+    }
+
     public static AnswerFact FromVehicle(DvlaVehicleRecord vehicle, string source)
     {
         var name = JoinRecorded(" ", vehicle.YearOfManufacture?.ToString(CultureInfo.InvariantCulture), vehicle.Make, vehicle.Model);
-        var details = JoinRecorded(", ", name, vehicle.FuelType, vehicle.EuroStatus);
+        // The DVLA client writes "UNKNOWN" when DVLA sends no colour.
+        var colour = string.IsNullOrWhiteSpace(vehicle.Colour) || string.Equals(vehicle.Colour, "Unknown", StringComparison.OrdinalIgnoreCase)
+            ? null
+            : $"colour {vehicle.Colour}";
+        var details = JoinRecorded(", ", name, colour, vehicle.FuelType, vehicle.EuroStatus);
         var expiry = vehicle.MotExpiryDate is { } date ? Invariant($" (expires {date:yyyy-MM-dd})") : string.Empty;
         var taxedAndValid =
             string.Equals(vehicle.TaxStatus, "Taxed", StringComparison.OrdinalIgnoreCase) &&

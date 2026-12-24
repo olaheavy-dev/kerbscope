@@ -55,7 +55,7 @@ erDiagram
 ### Server B: `car-verifier-mcp` (Deterministic JEV Tools)
 4. **`verify_mileage_and_ulez(motTests, fuelType, euroStatus)`**: Deterministically detects any odometer drop between tests (clocking flag), computes average annual miles, and evaluates UK ULEZ compliance (Euro 4 petrol / Euro 6 diesel).
 5. **`verify_quote_math(lineItems, vatRate)`**: Deterministically checks subtotal, 20% UK VAT, duplicate line items, and total against the uploaded quote.
-6. **`verify_cra_eligibility(purchaseDate, sellerType, paymentMethod, faultDate)`**: Deterministically computes days since purchase, outputs exact legal tier (`0_to_30_days_reject`, `31_days_to_6_months_repair`, `over_6_months`, or `private_sale_excluded`), and flags Section 75 / PCP/HP finance company joint liability.
+6. **`verify_cra_eligibility(purchaseDate, sellerType, paymentMethod, faultDate, cashPrice?)`**: Deterministically computes days since purchase, outputs exact legal tier (`0_to_30_days_reject`, `31_days_to_6_months_repair`, `over_6_months`, or `private_sale_excluded`), and says whether Consumer Credit Act s.75 can reach a credit card provider (it needs the cash price).
 
 ---
 
@@ -79,6 +79,8 @@ erDiagram
 * **Dark Mode:** Soft Warm Charcoal (`#161514`) with warm stone borders and glowing amber/emerald 3D highlights.
 
 ### 3D Engine & Asset Plan (Locked: Live Three.js from Day 1 with All 6 Body Archetypes)
+> The order below is replaced by [Product direction](planning/product-direction.md): one hatchback prototype first, then the other five shapes if it looks good.
+
 * **Stack:** `three`, `@react-three/fiber`, `@react-three/drei`, Draco-compressed `.glb` meshes (< 300 KB each) stored in `public/models/`.
 * **6 Stylised Unbranded `.glb` Archetypes:**
   1. `hatchback.glb` (Golf, Fiesta, Polo, Corsa)

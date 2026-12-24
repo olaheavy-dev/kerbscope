@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -127,13 +128,46 @@ public sealed class KerbsideApiSteps : IDisposable
         Assert.Contains(expectedSubstring, summary, StringComparison.OrdinalIgnoreCase);
     }
 
-    [Then("finance company joint liability is {word}")]
-    public void ThenFinanceCompanyJointLiabilityIs(string expectedBool)
+    [When("I check CRA eligibility for a credit card purchase with a cash price of {string}")]
+    public async Task WhenICheckCraEligibilityWithACashPrice(string cashPrice)
+    {
+        var req = new CraCheckRequest(
+            new DateOnly(2026, 12, 1),
+            new DateOnly(2026, 12, 10),
+            SellerType.Dealer,
+            PaymentMethod.CreditCard,
+            decimal.Parse(cashPrice, CultureInfo.InvariantCulture));
+
+        _response = await _client.PostAsJsonAsync("/v1/verifiers/cra-window", req, JsonOptions);
+        await ParseBodyAsync();
+    }
+
+    [Then("credit card liability is {string}")]
+    public void ThenCreditCardLiabilityIs(string expected)
     {
         Assert.NotNull(_body);
-        Assert.Equal(
-            bool.Parse(expectedBool),
-            _body.RootElement.GetProperty("financeCompanyJointLiability").GetBoolean());
+        Assert.Equal(expected, _body.RootElement.GetProperty("creditCardLiability").GetString());
+    }
+
+    [Then("no credit card liability is assessed")]
+    public void ThenNoCreditCardLiabilityIsAssessed()
+    {
+        Assert.NotNull(_body);
+        Assert.Equal(JsonValueKind.Null, _body.RootElement.GetProperty("creditCardLiability").ValueKind);
+    }
+
+    [Then("the ULEZ status is {string}")]
+    public void ThenTheUlezStatusIs(string expected)
+    {
+        Assert.NotNull(_body);
+        Assert.Equal(expected, _body.RootElement.GetProperty("verification").GetProperty("ulezStatus").GetString());
+    }
+
+    [Then("the MOT history was read")]
+    public void ThenTheMotHistoryWasRead()
+    {
+        Assert.NotNull(_body);
+        Assert.True(_body.RootElement.GetProperty("motHistoryRead").GetBoolean());
     }
 
     [When("I search the knowledge base for {string}")]
@@ -269,9 +303,16 @@ public sealed class KerbsideApiSteps : IDisposable
     }
 
     [When("I send rights dates without a seller type to {string}")]
-    public async Task WhenISendRightsDatesWithoutASellerType(string path)
+    public Task WhenISendRightsDatesWithoutASellerType(string path) =>
+        SendRightsDatesWithOnlyAsync(path, "\"paymentMethod\":\"Cash\"");
+
+    [When("I send rights dates without a payment method to {string}")]
+    public Task WhenISendRightsDatesWithoutAPaymentMethod(string path) =>
+        SendRightsDatesWithOnlyAsync(path, "\"sellerType\":\"Dealer\"");
+
+    private async Task SendRightsDatesWithOnlyAsync(string path, string field)
     {
-        const string dates = "\"purchaseDate\":\"2026-12-01\",\"faultReportedDate\":\"2026-12-15\",\"paymentMethod\":\"Cash\"";
+        var dates = $"\"purchaseDate\":\"2026-12-01\",\"faultReportedDate\":\"2026-12-15\",{field}";
         var json = path.Contains("assistant", StringComparison.Ordinal)
             ? $"{{\"message\":\"Draft a letter\",\"craInput\":{{{dates}}}}}"
             : $"{{{dates}}}";

@@ -7,7 +7,7 @@
 ## Phases
 
 1. **Ford Fiesta vertical slice (first).**
-   - Generate `ford-fiesta` matching `frontend/src/assets/vehicles/models/ford-focus.webp` for angle, satin sage green-grey paint, studio lighting, and pale-blue front-wheel X-ray — with a blank white UK front plate, RHD, no badges, and pure white background.
+   - Generate `ford-fiesta` matching `frontend/src/assets/vehicles/models/ford-focus.webp` for angle, satin sage green-grey paint, studio lighting, and pale-blue front-wheel X-ray, with a blank white UK front plate, RHD, no badges, and pure white background.
    - Remove the white background, tight-crop, resize to 800 px wide, and save as `frontend/src/assets/vehicles/models/ford-fiesta.webp`.
    - Wire into `VEHICLE_MODEL_LIBRARY` and verify on `/cases/YP17KRB` before generating the remaining six.
 2. **Remaining six best sellers.**

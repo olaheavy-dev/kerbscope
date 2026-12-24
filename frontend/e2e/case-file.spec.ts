@@ -53,7 +53,9 @@ const MOCK_CLEAN_CASE = {
       completedAtUtc: "2025-03-14T11:30:00Z",
     },
   ],
+  motHistoryRead: true,
   verification: {
+    ulezStatus: "Compliant",
     ulezCompliant: true,
     ulezReason: "EURO 6 petrol/hybrid meets UK ULEZ standard (Euro 4+).",
     clockingDetected: false,
@@ -109,6 +111,7 @@ const MOCK_CLOCKED_CASE = {
     },
   ],
   verification: {
+    ulezStatus: "NotCompliant",
     ulezCompliant: false,
     ulezReason: "EURO 5 diesel does not meet UK ULEZ standard (Euro 6 required).",
     clockingDetected: true,
@@ -142,13 +145,13 @@ test("Page 2 Case File renders cleanly in Dark and Light with zero overflow, 44p
           reasonCode: "registration-audit-requested",
         },
         status: "Completed",
-        summary: "DVLA (live-production): 2017 FORD FIESTA. Mileage verified.",
+        summary: "DVLA (live-production): 2017 FORD FIESTA. No mileage drop found.",
         effectiveTools: ["dvla_ves_lookup", "verify_mileage_and_ulez"],
         toolReceipts: [
           {
             toolName: "verify_mileage_and_ulez",
             succeeded: true,
-            summary: "JEV verification (DVLA=live-production, DVSA=live): Verified.",
+            summary: "JEV verification (DVLA=live-production, DVSA=live): NoDropFound.",
             executedAt: "2026-12-22T15:00:00Z",
           },
         ],
