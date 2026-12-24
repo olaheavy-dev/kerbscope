@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.RegularExpressions;
 using Kerbside.Core.Models;
 using Kerbside.Core.Verifiers;
+using Kerbside.MCP;
 
 namespace Kerbside.Agents.Harness;
 
@@ -63,6 +64,9 @@ public static partial class LlmAnswerVerifier
 
     [GeneratedRegex(@"\bMOT\s+([0-9]+\.[0-9]+\.[0-9]+)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex MotCodeRegex();
+
+    [GeneratedRegex(@"\b([PBCU][0-9]{4})\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex ObdCodeRegex();
 
     [GeneratedRegex(@"\b(?:([A-Za-z]+(?:\s+[A-Za-z]+){0,6}\s+(?:Act|Regulations))\s+([12][0-9]{3})|(CRA|CCA|CCR)\s+([12][0-9]{3}))\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex NamedStatuteRegex();
@@ -195,7 +199,8 @@ public static partial class LlmAnswerVerifier
         MileageAndUlezReport? mileageReport = null,
         DvsaMotProfile? motProfile = null,
         CraCheckInput? craInput = null,
-        string? mileageVerificationStatus = null)
+        string? mileageVerificationStatus = null,
+        ObdCodeEntry? obdEntry = null)
     {
         if (string.IsNullOrWhiteSpace(candidateText))
         {
@@ -355,7 +360,80 @@ public static partial class LlmAnswerVerifier
                 "Candidate answer asserts MOT test results or defects without a verified DVSA MOT test record.");
         }
 
+        if (!MatchesObdConclusion(candidateText, evidence, obdEntry, motProfile))
+        {
+            return new AnswerVerificationResult(
+                false,
+                "contradictory-obd-conclusion",
+                "Candidate answer contradicts or invents an OBD-II diagnostic code interpretation.");
+        }
+
         return new AnswerVerificationResult(true, "verified-against-evidence");
+    }
+
+    private static bool MatchesObdConclusion(
+        string text,
+        string evidence,
+        ObdCodeEntry? obdEntry,
+        DvsaMotProfile? motProfile)
+    {
+        var evidenceCodes = ObdCodeRegex()
+            .Matches(evidence)
+            .Select(m => m.Groups[1].Value.ToUpperInvariant())
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        foreach (Match match in ObdCodeRegex().Matches(text))
+        {
+            if (!evidenceCodes.Contains(match.Groups[1].Value))
+            {
+                return false;
+            }
+        }
+
+        if (obdEntry is null)
+        {
+            return true;
+        }
+
+        var descriptionWords = Regex.Matches(obdEntry.Description, @"[A-Za-z]{4,}")
+            .Select(m => m.Value.ToLowerInvariant())
+            .Where(w => w is not ("with" or "from" or "that" or "this" or "code" or "fault" or "system" or "circuit" or "detected" or "below" or "above" or "high" or "low"))
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+
+        if (descriptionWords.Count > 0 &&
+            !descriptionWords.Any(w => text.Contains(w, StringComparison.OrdinalIgnoreCase)))
+        {
+            return false;
+        }
+
+        var allowedComponentSource = motProfile is null
+            ? obdEntry.Description
+            : $"{obdEntry.Description} {string.Join(" ", motProfile.Tests.SelectMany(t => t.Defects).Select(d => $"{d.Text} {d.Zone}"))}";
+
+        foreach (var clause in SplitClauses(text))
+        {
+            if (motProfile is not null && !clause.Contains(obdEntry.Code, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            foreach (Match compMatch in DefectComponentRegex().Matches(clause))
+            {
+                if (IsNegatedBefore(clause, compMatch))
+                {
+                    continue;
+                }
+
+                var stem = compMatch.Groups[1].Value.ToLowerInvariant().TrimEnd('s');
+                if (stem.Length > 0 && !allowedComponentSource.Contains(stem, StringComparison.OrdinalIgnoreCase))
+                {
+                    return false;
+                }
+            }
+        }
+
+        return true;
     }
 
     private static bool IsMotFailResult(string? result) =>

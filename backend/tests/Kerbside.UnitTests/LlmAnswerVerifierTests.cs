@@ -478,6 +478,23 @@ public sealed class LlmAnswerVerifierTests
     }
 
     [Fact]
+    public async Task Harness_RejectsSubstitutedObdCodeMeaningOnObdOnlyRequest()
+    {
+        var stubClient = new StubChatClient(_ =>
+            SingleChunkStream("P0300 means the engine oil pressure is low."));
+        var orchestrator = CreateOrchestrator(stubClient);
+
+        var result = await orchestrator.RunAsync(new AgentRunRequest("What does P0300 mean?"));
+
+        Assert.Equal(AgentRunStatuses.Completed, result.Status);
+        Assert.False(result.VerificationPassed);
+        Assert.Equal("contradictory-obd-conclusion", result.VerificationReasonCode);
+        Assert.Equal("deterministic-fallback", result.SynthesisMode);
+        Assert.Contains("misfire", result.Summary, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("oil pressure", result.Summary, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
     public void Verify_RejectsSixMonthPresumptionClaimWhenCraTierIsBeyondSixMonths()
     {
         var beyondSixMonthsReport = new CraEligibilityReport(
