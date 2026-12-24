@@ -242,6 +242,44 @@ public sealed class LlmAnswerVerifierTests
     }
 
     [Fact]
+    public void Verify_HandlesDvsaPassedAndFailedVocabularyAndRejectsFalseLatestPass()
+    {
+        var failedProfile = new DvsaMotProfile(
+            "AB12 CDE",
+            "FORD",
+            "FOCUS",
+            [
+                new MotTestRecord(
+                    "T1",
+                    new DateOnly(2025, 5, 1),
+                    "PASSED",
+                    30000,
+                    []),
+                new MotTestRecord(
+                    "T2",
+                    new DateOnly(2026, 5, 1),
+                    "FAILED",
+                    38500,
+                    [new MotDefect("Offside Front Brake pad(s) less than 1.5 mm thick", "DANGEROUS", "front-right")])
+            ]);
+
+        var falsePass = LlmAnswerVerifier.Verify(
+            "Your latest MOT passed with no issues.",
+            "DVSA (live): FORD FOCUS, 2 MOT test(s). Latest test: 2026-05-01 FAILED, 38,500 mi.",
+            motProfile: failedProfile);
+
+        Assert.False(falsePass.Passed);
+        Assert.Equal("contradictory-mot-conclusion", falsePass.ReasonCode);
+
+        var accurateFail = LlmAnswerVerifier.Verify(
+            "Your latest MOT failed with dangerous brake defects.",
+            "DVSA (live): FORD FOCUS, 2 MOT test(s). Latest test: 2026-05-01 FAILED, 38,500 mi. [2026-05-01 DANGEROUS] Offside Front Brake pad(s) less than 1.5 mm thick.",
+            motProfile: failedProfile);
+
+        Assert.True(accurateFail.Passed);
+    }
+
+    [Fact]
     public void Verify_FailsOnUnverifiedDate()
     {
         var isoResult = LlmAnswerVerifier.Verify(

@@ -87,6 +87,9 @@ public static partial class LlmAnswerVerifier
     [GeneratedRegex(@"\b(?:excluded|not|no|cannot|can't|doesn't|don't|does not|do not|outside|ended|expired|passed|lapsed|no longer|unless|without)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex NegationOrExpiryRegex();
 
+    [GeneratedRegex(@"\b(?:ended|expired|passed|lapsed|no longer active|does not apply|excluded)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex ExpiryOrExclusionAfterRegex();
+
     [GeneratedRegex(@"\b(?:your\s+(?:short[- ]term\s+)?right\s+to\s+reject\s+is\s+active|you\s+(?:have|qualify\s+for|are\s+entitled\s+to|are\s+eligible\s+for)\s+(?:an?\s+active\s+)?(?:short[- ]term\s+right\s+to\s+reject|full\s+refund|statutory\s+refund)|the\s+dealer\s+must\s+(?:give\s+you\s+a\s+full\s+refund|refund\s+you|repair\s+or\s+replace))\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex PersonalisedEligibilityAssertionRegex();
 
@@ -289,11 +292,28 @@ public static partial class LlmAnswerVerifier
         return new AnswerVerificationResult(true, "verified-against-evidence");
     }
 
+    private static bool IsMotFailResult(string? result) =>
+        !string.IsNullOrWhiteSpace(result) &&
+        result.Trim().StartsWith("FAIL", StringComparison.OrdinalIgnoreCase);
+
+    private static bool IsMotPassResult(string? result) =>
+        !string.IsNullOrWhiteSpace(result) &&
+        result.Trim().StartsWith("PASS", StringComparison.OrdinalIgnoreCase);
+
+    private static bool IsNegatedBefore(string clause, Match match) =>
+        NegationOrExpiryRegex().IsMatch(clause[..match.Index]);
+
+    private static bool IsNegatedOrExpired(string clause, Match match) =>
+        IsNegatedBefore(clause, match) ||
+        ExpiryOrExclusionAfterRegex().IsMatch(clause[(match.Index + match.Length)..]);
+
     private static bool MatchesMotProfileConclusion(string text, DvsaMotProfile profile)
     {
-        var hasFailures = profile.Tests.Any(t => string.Equals(t.Result, "FAIL", StringComparison.OrdinalIgnoreCase));
-        var latestTest = profile.Tests.OrderBy(t => t.CompletedAtUtc).LastOrDefault();
-        var latestPassed = latestTest is not null && string.Equals(latestTest.Result, "PASS", StringComparison.OrdinalIgnoreCase);
+        var hasFailures = profile.Tests.Any(t => IsMotFailResult(t.Result));
+        var latestTest = profile.Tests
+            .OrderBy(t => t.CompletedAtUtc ?? new DateTimeOffset(t.CompletedDate.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc)))
+            .LastOrDefault();
+        var latestPassed = latestTest is not null && IsMotPassResult(latestTest.Result);
         var allDefects = profile.Tests.SelectMany(t => t.Defects).ToList();
         var hasDangerous = allDefects.Any(d => string.Equals(d.Severity, "DANGEROUS", StringComparison.OrdinalIgnoreCase));
         var hasMajor = allDefects.Any(d => string.Equals(d.Severity, "MAJOR", StringComparison.OrdinalIgnoreCase));
@@ -301,39 +321,49 @@ public static partial class LlmAnswerVerifier
 
         foreach (var clause in SplitClauses(text))
         {
-            if (!hasFailures &&
-                MotFailClaimRegex().IsMatch(clause) &&
-                !NegationOrExpiryRegex().IsMatch(clause))
+            if (!hasFailures)
             {
-                return false;
+                var m = MotFailClaimRegex().Match(clause);
+                if (m.Success && !IsNegatedBefore(clause, m))
+                {
+                    return false;
+                }
             }
 
-            if (hasFailures && !latestPassed &&
-                LatestMotPassClaimRegex().IsMatch(clause) &&
-                !NegationOrExpiryRegex().IsMatch(clause))
+            if (hasFailures && !latestPassed)
             {
-                return false;
+                var m = LatestMotPassClaimRegex().Match(clause);
+                if (m.Success && !IsNegatedBefore(clause, m))
+                {
+                    return false;
+                }
             }
 
-            if (!hasDangerous &&
-                DangerousDefectClaimRegex().IsMatch(clause) &&
-                !NegationOrExpiryRegex().IsMatch(clause))
+            if (!hasDangerous)
             {
-                return false;
+                var m = DangerousDefectClaimRegex().Match(clause);
+                if (m.Success && !IsNegatedBefore(clause, m))
+                {
+                    return false;
+                }
             }
 
-            if (!hasMajor &&
-                MajorDefectClaimRegex().IsMatch(clause) &&
-                !NegationOrExpiryRegex().IsMatch(clause))
+            if (!hasMajor)
             {
-                return false;
+                var m = MajorDefectClaimRegex().Match(clause);
+                if (m.Success && !IsNegatedBefore(clause, m))
+                {
+                    return false;
+                }
             }
 
-            if (!hasAnyDefects &&
-                HasDefectsClaimRegex().IsMatch(clause) &&
-                !NegationOrExpiryRegex().IsMatch(clause))
+            if (!hasAnyDefects)
             {
-                return false;
+                var m = HasDefectsClaimRegex().Match(clause);
+                if (m.Success && !IsNegatedBefore(clause, m))
+                {
+                    return false;
+                }
             }
 
             if (hasAnyDefects && NoDefectsClaimRegex().IsMatch(clause))
@@ -352,8 +382,8 @@ public static partial class LlmAnswerVerifier
     {
         foreach (var clause in SplitClauses(text))
         {
-            if (PersonalisedEligibilityAssertionRegex().IsMatch(clause) &&
-                !NegationOrExpiryRegex().IsMatch(clause))
+            var m = PersonalisedEligibilityAssertionRegex().Match(clause);
+            if (m.Success && !IsNegatedBefore(clause, m))
             {
                 return true;
             }
@@ -366,11 +396,13 @@ public static partial class LlmAnswerVerifier
     {
         foreach (var clause in SplitClauses(text))
         {
-            if (!mileage.UlezCompliant &&
-                UlezCompliantClaimRegex().IsMatch(clause) &&
-                !NegationOrExpiryRegex().IsMatch(clause))
+            if (!mileage.UlezCompliant)
             {
-                return false;
+                var m = UlezCompliantClaimRegex().Match(clause);
+                if (m.Success && !IsNegatedBefore(clause, m))
+                {
+                    return false;
+                }
             }
 
             if (mileage.UlezCompliant && UlezNonCompliantClaimRegex().IsMatch(clause))
@@ -383,11 +415,13 @@ public static partial class LlmAnswerVerifier
                 return false;
             }
 
-            if (!mileage.ClockingDetected &&
-                ClockingAffirmationRegex().IsMatch(clause) &&
-                !NegationOrExpiryRegex().IsMatch(clause))
+            if (!mileage.ClockingDetected)
             {
-                return false;
+                var m = ClockingAffirmationRegex().Match(clause);
+                if (m.Success && !IsNegatedBefore(clause, m))
+                {
+                    return false;
+                }
             }
         }
 
@@ -398,25 +432,31 @@ public static partial class LlmAnswerVerifier
     {
         foreach (var clause in SplitClauses(text))
         {
-            if (cra.Tier == CraTier.PrivateSaleExcluded &&
-                DealerRemedyClaimRegex().IsMatch(clause) &&
-                !NegationOrExpiryRegex().IsMatch(clause))
+            if (cra.Tier == CraTier.PrivateSaleExcluded)
             {
-                return false;
+                var m = DealerRemedyClaimRegex().Match(clause);
+                if (m.Success && !IsNegatedOrExpired(clause, m))
+                {
+                    return false;
+                }
             }
 
-            if (cra.Tier is CraTier.SixMonthRepairOrReplace or CraTier.BeyondSixMonths &&
-                ShortTermRejectClaimRegex().IsMatch(clause) &&
-                !NegationOrExpiryRegex().IsMatch(clause))
+            if (cra.Tier is CraTier.SixMonthRepairOrReplace or CraTier.BeyondSixMonths)
             {
-                return false;
+                var m = ShortTermRejectClaimRegex().Match(clause);
+                if (m.Success && !IsNegatedOrExpired(clause, m))
+                {
+                    return false;
+                }
             }
 
-            if (!cra.FinanceCompanyJointLiability &&
-                JointLiabilityClaimRegex().IsMatch(clause) &&
-                !NegationOrExpiryRegex().IsMatch(clause))
+            if (!cra.FinanceCompanyJointLiability)
             {
-                return false;
+                var m = JointLiabilityClaimRegex().Match(clause);
+                if (m.Success && !IsNegatedOrExpired(clause, m))
+                {
+                    return false;
+                }
             }
         }
 
