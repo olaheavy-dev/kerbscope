@@ -67,11 +67,11 @@ export function anchorFor(zone: string, place: Place, archetype: VehicleArchetyp
         faces: "front",
       };
     case "chassis_underbody":
-      return { position: [0, sill, flank], faces: side };
+      return { position: [axle * 0.6, sill, flank], faces };
     case "exhaust_emissions":
       return { position: [-halfLength, sill + 0.12, lamp], faces: "rear" };
     default:
-      return { position: [0, panel, flank], faces: side };
+      return { position: [axle * 0.6, panel, flank], faces };
   }
 }
 

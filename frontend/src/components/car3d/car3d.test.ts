@@ -83,8 +83,26 @@ describe("3D cars", () => {
     ["front_brakes", "Front brake pads wearing thin", null, "front"],
     ["front_brakes", "Nearside and offside front brake discs worn", "both", "front"],
     ["front_right_brake", "Front brakes pull to the right", null, "front"],
+    ["front_right_suspension", "Front suspension upright worn", null, "front"],
+    ["front_left_brake", "Front brake pads only 3mm left", null, "front"],
+    ["rear_left_brake", "Only 2mm left rear brake pads", null, "rear"],
+    ["front_lights", "Headlamp aims too far to the offside", null, "front"],
+    ["front_lights", "Nearside headlamp beam too far to the offside", "nearside", "front"],
+    ["chassis_underbody", "Corrosion to offside rear sill", "offside", "rear"],
+    ["front_left_tyre", "Front left tyre worn", "nearside", "front"],
+    ["rear_right_tyre", "Right-hand rear tyre worn", "offside", "rear"],
+    [
+      "front_tyres",
+      "Front Tyre worn close to legal limit/worn on edge both (5.2.3 (e))",
+      "both",
+      "front",
+    ],
+    ["front_brakes", "Front Brake pad(s) wearing thin both (1.1.13 (a) (ii))", "both", "front"],
+    ["front_tyres", "Both front tyres worn", "both", "front"],
+    ["tyres", "Tyres worn on both front and rear", null, null],
+    ["rear_tyres", "Rear tyre worn on both edges", null, "rear"],
     ["brakes", "Front and rear brake discs worn", null, null],
-    ["rear_right_tyre", "Tyre worn close to legal limit", "offside", "rear"],
+    ["rear_right_tyre", "Tyre worn close to legal limit", null, "rear"],
   ])("reads where %s is from %s", (zone, text, side, end) => {
     expect(placeOf(zone, text)).toEqual({ side, end });
   });
@@ -99,21 +117,25 @@ describe("3D cars", () => {
     expect(at("tyres", "N/S/F tyre worn")[0]).toBeGreaterThan(1);
     expect(at("brakes", "Brake disc worn")[0]).toBe(0);
     expect(at("front_brakes", "Nearside and offside front brake discs worn")[2]).toBe(0);
+    expect(at("general", "Rear bumper insecure")[0]).toBeLessThan(0);
+    expect(at("chassis_underbody", "Offside rear sill corroded")[0]).toBeLessThan(0);
+    expect(at("chassis_underbody", "Sill corroded")[0]).toBe(0);
     expect(at("something new", "")).toEqual(at("general", ""));
   });
 
   it("knows which items cannot be seen from the front nearside or from the rear", () => {
-    const hidden = (zone: string, camera: { x: number; z: number }) =>
-      isOutOfSight(anchorFor(zone, placeOf(zone, ""), "Hatchback"), camera);
+    const hidden = (zone: string, camera: { x: number; z: number }, text = "") =>
+      isOutOfSight(anchorFor(zone, placeOf(zone, text), "Hatchback"), camera);
     const front = { x: 4, z: -4 };
     const rear = { x: -5, z: -0.5 };
-    expect(hidden("front_left_brake", front)).toBe(false);
-    expect(hidden("front_right_brake", front)).toBe(true);
+    expect(hidden("front_left_brake", front, "Nearside front brake disc worn")).toBe(false);
+    expect(hidden("front_right_brake", front, "Offside front brake disc worn")).toBe(true);
     expect(hidden("rear_glass", front)).toBe(true);
     expect(hidden("windscreen", front)).toBe(false);
     expect(hidden("front_brakes", front)).toBe(false);
     expect(hidden("front_brakes", rear)).toBe(true);
     expect(hidden("rear_brakes", rear)).toBe(false);
+    expect(hidden("general", rear, "Rear bumper insecure")).toBe(false);
     expect(hidden("chassis_underbody", front)).toBe(true);
   });
 

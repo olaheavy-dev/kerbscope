@@ -12,24 +12,35 @@ const NEARSIDE = /\bnear[\s-]?side\b|\bn\/side\b|\bn[./]?s(?:[./]?[fr])?\b/i;
 const OFFSIDE = /\boff[\s-]?side\b|\bo\/side\b|\bo[./]?s(?:[./]?[fr])?\b/i;
 const FRONT = /\bfront\b|\b[no][./]?s[./]?f\b/i;
 const REAR = /\brear\b|\b[no][./]?s[./]?r\b/i;
-// "Kicks up to the right" is where a beam points, not which lamp it is.
-const DIRECTION = /\b(?:to|towards|too far)\s+(?:the\s+)?(?:left|right)\b/gi;
+// "Left" can mean remaining and "right" can be a direction, so they count only beside a word that
+// makes them a place: "right hand", "left rear", "front right", "right sill".
+const PART =
+  "hand|side|front|rear|sill|mirror|door|wheel|tyre|brake|headlamp|headlight|lamp|indicator";
+const LEFT = new RegExp(
+  `(?<!mm\\s|%\\s)\\bleft[\\s-]?(?:${PART})|\\b(?:front|rear)[\\s-]left\\b`,
+  "i",
+);
+const RIGHT = new RegExp(`\\bright[\\s-]?(?:${PART})|\\b(?:front|rear)[\\s-]right\\b`, "i");
+// Where a beam points or a car pulls is not where the fault is.
+const MOVES = /\b(?:aim\w*|beam|kick\w*|pull\w*|drift\w*|veer\w*)\b/i;
+const DIRECTION =
+  /\b(?:to|towards|too far)\s+(?:the\s+)?(?:left|right|near[\s-]?side|off[\s-]?side|[no]\/?s)\b/gi;
+// "Front brake pads wearing thin both (1.1.13)" and "both front tyres" mean the two sides.
+const BOTH = /\bboth\s*(?:$|[(.,;])|\bboth\s+(?:sides|(?:front|rear)(?!\s*(?:and|&|\/)))\b/i;
 // Cars have these lamps at both ends, so the zone alone does not say which.
 const LAMP_AT_EITHER_END = /\b(?:indicators?|fog lamps?|position lamps?)\b/i;
 const HEADLAMP = /\b(?:headlamps?|headlights?|dipped beam|main beam)\b/i;
 
-function sideIn(zone: string, text: string): Place["side"] {
-  const near = NEARSIDE.test(text);
-  const off = OFFSIDE.test(text);
+/**
+ * Reads only the tester's words. The zone is worked out from the same words by a simpler rule, so
+ * it cannot add a side. Anything unclear gives null, and the page says the side is not given.
+ */
+function sideIn(text: string): Place["side"] {
+  const words = MOVES.test(text) ? text.replace(DIRECTION, "") : text;
+  const near = NEARSIDE.test(words) || LEFT.test(words);
+  const off = OFFSIDE.test(words) || RIGHT.test(words);
   if (near || off) return near && off ? "both" : near ? "nearside" : "offside";
-  const plain = text.replace(DIRECTION, "");
-  const left = /\bleft\b/i.test(plain);
-  const right = /\bright\b/i.test(plain);
-  if (left || right) return left && right ? "both" : left ? "nearside" : "offside";
-  // The zone was worked out from the same words, so a direction must not come back through it.
-  if (plain !== text) return null;
-  if (zone.includes("left")) return "nearside";
-  return zone.includes("right") ? "offside" : null;
+  return BOTH.test(words) ? "both" : null;
 }
 
 function endIn(zone: string, text: string): End | null {
@@ -42,7 +53,7 @@ function endIn(zone: string, text: string): End | null {
 }
 
 export function placeOf(zone: string, text: string): Place {
-  return { side: sideIn(zone, text), end: endIn(zone, text) };
+  return { side: sideIn(text), end: endIn(zone, text) };
 }
 
 const list = (numbers: readonly string[]) =>
