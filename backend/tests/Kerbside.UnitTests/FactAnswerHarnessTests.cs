@@ -428,6 +428,21 @@ public sealed class FactAnswerHarnessTests
     }
 
     [Theory]
+    [InlineData(PaymentMethod.CreditCard, "5000", true)]
+    [InlineData(PaymentMethod.CreditCard, "40000", false)]
+    [InlineData(PaymentMethod.CreditCard, null, false)]
+    [InlineData(PaymentMethod.Cash, "5000", false)]
+    public async Task TheLetterListsSection75OnlyWhenItApplies(PaymentMethod payment, string? cashPrice, bool listed)
+    {
+        var (result, _) = await RunAsync(
+            null,
+            new AgentRunRequest("Write a Section 75 credit card letter to the dealer", CraInput: CardInput(payment, cashPrice)));
+
+        Assert.Contains(result.Citations, c => c.SectionRef == "CCA 1974 s.75");
+        Assert.Equal(listed, result.DraftLetter!.Contains("CCA 1974 s.75", StringComparison.Ordinal));
+    }
+
+    [Theory]
     [InlineData(PaymentMethod.Cash, 0)]
     [InlineData(PaymentMethod.PcpFinance, 1)]
     public async Task TheRightsAnswerAlwaysShowsTheLenderSentenceExceptForCash(PaymentMethod payment, int expected)

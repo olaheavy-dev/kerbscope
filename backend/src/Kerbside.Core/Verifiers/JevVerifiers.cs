@@ -100,9 +100,21 @@ public static class JevVerifiers
                 : (UlezStatus.NotCompliant, $"{euroStatus} diesel does not meet UK ULEZ standard (requires Euro 6).");
         }
 
-        return euroNum >= 4
-            ? (UlezStatus.Compliant, $"{euroStatus} petrol/hybrid meets UK ULEZ standard (Euro 4+).")
-            : (UlezStatus.NotCompliant, $"{euroStatus} petrol does not meet UK ULEZ standard (requires Euro 4).");
+        if (fuel.Contains("PETROL", StringComparison.Ordinal))
+        {
+            return euroNum >= 4
+                ? (UlezStatus.Compliant, $"{euroStatus} petrol/hybrid meets UK ULEZ standard (Euro 4+).")
+                : (UlezStatus.NotCompliant, $"{euroStatus} petrol does not meet UK ULEZ standard (requires Euro 4).");
+        }
+
+        // DVLA can record "HYBRID ELECTRIC" or no fuel at all. Euro 4 and 5 pass on petrol and fail on
+        // diesel, so the answer is only known where both standards agree.
+        return euroNum switch
+        {
+            >= 6 => (UlezStatus.Compliant, $"{euroStatus} meets UK ULEZ standard for petrol (Euro 4+) and diesel (Euro 6+)."),
+            < 4 => (UlezStatus.NotCompliant, $"{euroStatus} does not meet UK ULEZ standard for petrol (requires Euro 4) or diesel (requires Euro 6)."),
+            _ => (UlezStatus.Unknown, $"{euroStatus} meets UK ULEZ standard on petrol but not on diesel, and the DVLA record does not say which this vehicle uses; verify compliance using the regional ULEZ or Clean Air Zone checker.")
+        };
     }
 
     private static int ExtractEuroNumber(string euro)

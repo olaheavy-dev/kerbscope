@@ -220,6 +220,14 @@ public sealed class JevVerifiersTests
     [InlineData("ELECTRICITY", "Unknown", UlezStatus.Compliant)]
     [InlineData("PETROL", "Unknown", UlezStatus.Unknown)]
     [InlineData("DIESEL", "", UlezStatus.Unknown)]
+    [InlineData("UNKNOWN", "EURO 5", UlezStatus.Unknown)]
+    [InlineData("", "EURO 4", UlezStatus.Unknown)]
+    [InlineData("HYBRID ELECTRIC", "EURO 5", UlezStatus.Unknown)]
+    [InlineData("OTHER", "EURO 6", UlezStatus.Compliant)]
+    [InlineData("HYBRID ELECTRIC", "EURO 6", UlezStatus.Compliant)]
+    [InlineData("UNKNOWN", "EURO 3", UlezStatus.NotCompliant)]
+    [InlineData("PETROL/ELECTRIC", "EURO 5", UlezStatus.Compliant)]
+    [InlineData("ELECTRIC DIESEL", "EURO 5", UlezStatus.NotCompliant)]
     public void UlezHasThreeStates(string fuel, string euro, UlezStatus expected)
     {
         var report = JevVerifiers.VerifyMileageAndUlez([], fuel, euro);

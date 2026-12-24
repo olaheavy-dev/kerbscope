@@ -792,6 +792,8 @@ public sealed partial class KerbsideAgentHarness(
         _ => throw new InvalidOperationException($"No dealer letter exists for tier '{report.Tier}'.")
     };
 
+    private const string Section75Ref = "CCA 1974 s.75";
+
     private static bool IsHirePurchaseOrPcp(CraCheckInput input) =>
         input.PaymentMethod is PaymentMethod.HpFinance or PaymentMethod.PcpFinance;
 
@@ -852,11 +854,15 @@ public sealed partial class KerbsideAgentHarness(
             sb.AppendLine("I am writing to raise a formal complaint regarding a fault with the vehicle purchased from you and request a written response within 14 days.");
         }
 
-        if (citations.Count > 0)
+        // The search can find Section 75 for a purchase it does not cover, so the letter lists it only when it applies.
+        var references = citations
+            .Where(c => c.SectionRef != Section75Ref || craReport?.CreditCardLiability == CreditCardLiability.Applies)
+            .ToArray();
+        if (references.Length > 0)
         {
             sb.AppendLine();
             sb.AppendLine("Grounded statutory references:");
-            foreach (var citation in citations)
+            foreach (var citation in references)
             {
                 sb.AppendLine($"- {citation.SectionRef} ({citation.Licence}): {citation.Title} ({citation.CanonicalUrl})");
             }
