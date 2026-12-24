@@ -515,6 +515,14 @@ export function CaseFileShowroomStage({
             pictureWithPins
           )}
         </div>
+        {!shows3d ? (
+          <p
+            data-testid="vehicle-illustration-caption"
+            className="text-text-secondary relative z-10 text-center text-xs"
+          >
+            Illustration: representative image, not this specific car.
+          </p>
+        ) : null}
         {has3d ? (
           <button
             type="button"

@@ -46,7 +46,7 @@ public static class VehicleArchetypeClassifier
 
     private static readonly string[] VanModels =
     [
-        "transit", "tourneo", "vivaro", "combo", "movano", "trafic", "kangoo", "master",
+        "transit", "tourneo", "vivaro", "combo", "movano", "astravan", "trafic", "kangoo", "master",
         "berlingo", "dispatch", "relay", "partner", "expert", "boxer",
         "caddy", "transporter", "crafter", "caravelle", "multivan", "id. buzz",
         "sprinter", "vito", "citan", "ducato", "doblo", "scudo", "talento",
@@ -67,7 +67,10 @@ public static class VehicleArchetypeClassifier
 
     private static readonly string[] SaloonModels =
     [
-        "3 series", "5 series", "7 series", "c-class", "e-class", "s-class", "cla", "eqe", "eqs",
+        "3 series", "bmw 316d", "bmw 316i", "bmw 318d", "bmw 318i", "bmw 320d", "bmw 320i",
+        "bmw 325d", "bmw 325i", "bmw 328i", "bmw 330d", "bmw 330e", "bmw 330i",
+        "bmw 335d", "bmw 335i", "bmw 340i", "bmw m340d", "bmw m340i",
+        "5 series", "7 series", "c-class", "e-class", "s-class", "cla", "eqe", "eqs",
         "a4", "a6", "a8", "insignia", "mondeo", "passat", "arteon", "jetta",
         "octavia", "superb", "camry", "model 3", "model s", "giulia",
         "xe", "xf", "xj", "s60", "s90", "is", "es", "gs", "ls", "taycan", "seal", "ioniq 6"
