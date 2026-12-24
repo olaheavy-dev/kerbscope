@@ -156,6 +156,7 @@ public sealed class JevVerifiersTests
             today: new DateOnly(2026, 12, 10));
 
         Assert.Equal(CraTier.PrivateSaleExcluded, report.Tier);
+        Assert.Contains("do not apply to a private sale (s.2 and s.3)", report.Summary, StringComparison.Ordinal);
         Assert.False(report.FinanceCompanyJointLiability);
     }
 

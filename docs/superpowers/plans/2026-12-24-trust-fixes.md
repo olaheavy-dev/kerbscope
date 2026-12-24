@@ -2,7 +2,7 @@
 
 **Goal:** Kerbside never shows a figure, date or legal claim that its own tools or sources don't support.
 
-**Progress:** #54 (PR #67), #55 (PR #68) and #56 (PR #66) are merged, with follow-up fixes in #69. #53, #57 and #52 are still to do.
+**Progress:** #54 (PR #67), #55 (PR #68) and #56 (PR #66) are merged, with follow-up fixes in PR #74. #53 is built, together with #70, and in review. #57 and #52 are still to do.
 
 **How:** six small pull requests, one per issue. The order below is the original one; #56 and #54 were built first. Each starts with a failing test. All tests use a stub AI, so there is no model cost. No new packages.
 
@@ -15,7 +15,7 @@
 4. **Whole word routing (#56).** Change `ContainsAny` in `KerbsideAgentRouter.cs` so "private" no longer matches "vat".
 5. **Rule wording (#57).** Fix the tyre text, add the Section 75 price limits, add an "unknown" ULEZ state, and reword "Mileage verified". This touches the page too, so it needs before and after screenshots.
 6. **AI answer check (#52).** The largest one, last because it relies on the others being right.
-   - **Before the AI:** if a quote has no line items, or a rights question has no dates or seller type, ask for them and don't call the AI.
+   - **Before the AI:** if a quote has no line items, or a rights question or letter request has no dates or seller type, ask for them and don't call the AI.
    - **After the AI:** hold the full text. Check every amount, date, mileage, percentage and statute section against tool results and retrieved passages.
    - **If it fails:** show the summary built from tool results, with a reason code. Log AI failures without the plate or message.
    - Add decision record 0005 for this rule.
