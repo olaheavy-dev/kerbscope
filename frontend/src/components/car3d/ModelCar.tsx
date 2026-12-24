@@ -1,11 +1,24 @@
 import { useLoader } from "@react-three/fiber";
-import { Component, useEffect, useMemo, type ReactNode } from "react";
+import { Component, useEffect, useMemo, useSyncExternalStore, type ReactNode } from "react";
 import { DoubleSide, Mesh, MeshPhysicalMaterial } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import type { CarPin } from "./Car3dCanvas";
 import { MODEL_TO_CAR, partGeometry } from "./realParts";
 
 const HATCHBACK = new URL("../../assets/vehicles/3d/hatchback.glb", import.meta.url).href;
+
+const watchTheme = (notify: () => void) => {
+  const observer = new MutationObserver(notify);
+  observer.observe(document.documentElement, { attributeFilter: ["data-theme"] });
+  return () => observer.disconnect();
+};
+
+/** 3D materials cannot read CSS variables, so this reads the token and follows the theme. */
+function useToken(name: `--color-${string}`): string {
+  return useSyncExternalStore(watchTheme, () =>
+    getComputedStyle(document.documentElement).getPropertyValue(name).trim(),
+  );
+}
 
 /** Tells the page when the file does not load, and forgets the failed try so the next one can work. */
 class ModelGuard extends Component<
@@ -44,6 +57,9 @@ export function ModelCar({ onFailure, ...props }: ModelCarProps & { onFailure: (
 }
 
 function LoadedCar({ paint, selected, onReady }: ModelCarProps) {
+  const glowColour = useToken(
+    selected?.serious ? "--color-status-danger" : "--color-status-warning",
+  );
   const { scene } = useLoader(GLTFLoader, HATCHBACK);
   const car = useMemo(() => {
     const bodywork = new MeshPhysicalMaterial({
@@ -88,8 +104,8 @@ function LoadedCar({ paint, selected, onReady }: ModelCarProps) {
         // Drawn last, over everything, so a disc behind a wheel can still be seen.
         <mesh geometry={glow} renderOrder={10} onBeforeRender={(renderer) => renderer.clearDepth()}>
           <meshStandardMaterial
-            color={selected?.serious ? "#f97066" : "#fdb022"}
-            emissive={selected?.serious ? "#f97066" : "#fdb022"}
+            color={glowColour}
+            emissive={glowColour}
             emissiveIntensity={0.55}
             transparent
             opacity={0.92}

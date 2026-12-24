@@ -1,6 +1,6 @@
-import { render } from "@testing-library/react";
-import { Group } from "three";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanup, render, waitFor } from "@testing-library/react";
+import { BufferGeometry, Group } from "three";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ModelCar } from "./ModelCar";
 import { placeOf } from "./place";
 import { partGeometry } from "./realParts";
@@ -28,17 +28,34 @@ describe("the lit part on the realistic hatchback", () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
   });
 
-  it("is drawn in the colour of its severity", async () => {
-    const { BufferGeometry } = await import("three");
-    vi.mocked(partGeometry).mockReturnValue(new BufferGeometry());
-    const colour = (serious: boolean) => {
-      const { container, unmount } = draw(serious);
-      const value = container.querySelector("mesh meshstandardmaterial")?.getAttribute("color");
-      unmount();
-      return value;
+  afterEach(() => {
+    cleanup();
+    document.documentElement.removeAttribute("style");
+    delete document.documentElement.dataset.theme;
+  });
+
+  it("is drawn in the severity colour of the theme, and follows a change of theme", async () => {
+    const root = document.documentElement;
+    const themed = (warning: string, danger: string) => {
+      root.style.setProperty("--color-status-warning", warning);
+      root.style.setProperty("--color-status-danger", danger);
     };
-    expect(colour(true)).toBe("#f97066");
-    expect(colour(false)).toBe("#fdb022");
+    vi.mocked(partGeometry).mockReturnValue(new BufferGeometry());
+    themed("#111111", "#222222");
+    const { container, unmount } = draw(true);
+    const glow = () => {
+      const material = container.querySelector("mesh meshstandardmaterial");
+      return [material?.getAttribute("color"), material?.getAttribute("emissive")];
+    };
+    expect(glow()).toEqual(["#222222", "#222222"]);
+
+    themed("#333333", "#444444");
+    root.dataset.theme = "light";
+    await waitFor(() => expect(glow()).toEqual(["#444444", "#444444"]));
+    unmount();
+
+    const advisory = draw(false).container.querySelector("mesh meshstandardmaterial");
+    expect(advisory?.getAttribute("color")).toBe("#333333");
   });
 
   it("is not drawn when the MOT text does not place it", () => {
