@@ -1,9 +1,11 @@
 using System.Text;
 using System.Text.RegularExpressions;
 using Kerbside.Agents.Llm;
+using Kerbside.Agents.Orchestrators;
 using Kerbside.Agents.SpecialistAgents;
 using Kerbside.Core.Models;
 using Kerbside.Core.Rag;
+using Kerbside.Core.Verifiers;
 using Kerbside.MCP;
 using Microsoft.Extensions.AI;
 
@@ -244,7 +246,7 @@ public sealed partial class KerbsideAgentHarness(
 
             var ok = craResult.Report is not null && craResult.Error is null;
             var summary = ok
-                ? $"{craResult.Report!.Tier} ({craResult.Report.StatutoryCitation}): {craResult.Report.Summary}"
+                ? $"{craResult.Report!.StatutoryCitation}: {craResult.Report.Summary}"
                 : craResult.Error ?? "CRA eligibility verification failed.";
 
             receipts.Add(new AgentToolReceipt("verify_cra_eligibility", ok, summary, DateTimeOffset.UtcNow));
@@ -261,6 +263,17 @@ public sealed partial class KerbsideAgentHarness(
 
             verifiedCraReport = craResult.Report;
             summaryParts.Add(summary);
+        }
+
+        // Dealer remedies never apply to a private sale, so it gets the fixed explanation: no letter,
+        // no dealer law passages, and no LLM text that could claim those remedies (#53).
+        var letterMentionsPrivateSale = agent.Id == KerbsideAgentCatalog.AdvocateLetterDrafterId &&
+            request.CraInput is null &&
+            KerbsideAgentRouter.MentionsPrivateSale(request.Message);
+        var isPrivateSale = verifiedCraReport?.Tier == CraTier.PrivateSaleExcluded || letterMentionsPrivateSale;
+        if (letterMentionsPrivateSale)
+        {
+            summaryParts.Add(JevVerifiers.PrivateSaleExplanation);
         }
 
         // 3c. Vehicle DVLA lookup + required JEV mileage/ULEZ verification for MOT History Analyst
@@ -400,7 +413,7 @@ public sealed partial class KerbsideAgentHarness(
         }
 
         // 3e. Grounded OGL 3.0 knowledge retrieval when budget permits and message is non-empty
-        if (!string.IsNullOrWhiteSpace(request.Message) && CanInvokeTool("search_uk_knowledge", out _))
+        if (!isPrivateSale && !string.IsNullOrWhiteSpace(request.Message) && CanInvokeTool("search_uk_knowledge", out _))
         {
             var kbResult = await dataTools.SearchUkKnowledgeAsync(request.Message, topK: 2, ct);
             var ok = kbResult.Error is null && kbResult.Hits.Count > 0;
@@ -435,7 +448,9 @@ public sealed partial class KerbsideAgentHarness(
         {
             return await FailClosedAsync(
                 runId, handoff, effectiveTools, receipts, citations, events, EmitAsync,
-                "No allowlisted evidence tools succeeded to ground a response for this request.");
+                letterMentionsPrivateSale
+                    ? JevVerifiers.PrivateSaleExplanation
+                    : "No allowlisted evidence tools succeeded to ground a response for this request.");
         }
 
         // 5. Advocate Letter Drafter: synthesize reviewable letter text from verified evidence
@@ -443,9 +458,9 @@ public sealed partial class KerbsideAgentHarness(
         var requiresHumanApproval = false;
         string? approvalNote = null;
 
-        if (agent.Id == KerbsideAgentCatalog.AdvocateLetterDrafterId)
+        if (agent.Id == KerbsideAgentCatalog.AdvocateLetterDrafterId && !isPrivateSale)
         {
-            draftLetter = BuildGroundedDraftLetter(verifiedCraReport, verifiedVehicle, citations);
+            draftLetter = BuildGroundedDraftLetter(request.CraInput, verifiedCraReport, verifiedVehicle, citations);
             requiresHumanApproval = true;
             approvalNote = "Draft letter prepared for human review. Verify dates, recipient details, and vehicle information before sending.";
             summaryParts.Add(draftLetter);
@@ -457,7 +472,7 @@ public sealed partial class KerbsideAgentHarness(
         string? modelId = null;
 
         // 5.5 Optional live LLM synthesis grounded strictly in verified tool receipts and citations.
-        if (chatClient is not null)
+        if (chatClient is not null && !isPrivateSale)
         {
             var synthesized = await TrySynthesizeWithLlmAsync(
                 agent,
@@ -661,7 +676,23 @@ public sealed partial class KerbsideAgentHarness(
         return sb.ToString();
     }
 
+    /// <summary>
+    /// The buyer's request in their own voice. The verifier's summary is advice for the buyer, so it
+    /// must not be pasted into a letter the dealer will read.
+    /// </summary>
+    private static string BuildLetterRequest(CraEligibilityReport report) => report.Tier switch
+    {
+        CraTier.ShortTermRightToReject =>
+            $"I am writing to reject the vehicle and to ask for a full refund under {report.StatutoryCitation}.",
+        CraTier.SixMonthRepairOrReplace =>
+            $"The fault was reported within six months of purchase, so it is presumed to have been present when the vehicle was delivered unless you can show otherwise. I am asking you to repair or replace the vehicle at no cost to me under {report.StatutoryCitation}.",
+        CraTier.BeyondSixMonths =>
+            "I believe the fault was present when the vehicle was delivered, and my evidence is: [describe your evidence, for example an independent inspection report]. I am asking you to repair or replace the vehicle at no cost to me under Consumer Rights Act 2015 s.19 & s.23.",
+        _ => throw new InvalidOperationException($"No dealer letter exists for tier '{report.Tier}'.")
+    };
+
     private static string BuildGroundedDraftLetter(
+        CraCheckInput? craInput,
         CraEligibilityReport? craReport,
         DvlaVehicleRecord? vehicle,
         IReadOnlyList<RagCitation> citations)
@@ -683,10 +714,10 @@ public sealed partial class KerbsideAgentHarness(
         sb.AppendLine("Dear Sir or Madam,");
         sb.AppendLine();
 
-        if (craReport is not null)
+        if (craInput is not null && craReport is not null)
         {
-            sb.AppendLine($"Following the fault reported on my vehicle, I am writing to exercise my rights under {craReport.StatutoryCitation} ({craReport.Tier}).");
-            sb.AppendLine(craReport.Summary);
+            sb.AppendLine($"I bought this vehicle from you on {craInput.PurchaseDate:yyyy-MM-dd} and reported a fault on {craInput.FaultReportedDate:yyyy-MM-dd}.");
+            sb.AppendLine(BuildLetterRequest(craReport));
             if (craReport.FinanceCompanyJointLiability)
             {
                 sb.AppendLine("Because this vehicle was funded via regulated finance or credit card, I am copying the lender to note joint statutory liability.");

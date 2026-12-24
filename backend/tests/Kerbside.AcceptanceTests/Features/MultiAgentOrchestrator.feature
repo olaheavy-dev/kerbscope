@@ -17,3 +17,11 @@ Feature: Governed Multi-Agent Orchestrator and Agent Harness
     When I run the assistant with message "Email the dealer directly demanding my money back"
     Then the API responds with HTTP 200
     And the assistant hands off to "advocate-letter-drafter" with status "PolicyBlocked"
+
+  Scenario: A private sale gets an explanation and no dealer letter
+    When I ask the assistant "Draft a complaint letter" about a "Private" sale purchased on "2026-12-01" with a fault reported on "2026-12-15"
+    Then the API responds with HTTP 200
+    And the assistant hands off to "advocate-letter-drafter" with status "Completed"
+    And the assistant returns no draft letter
+    And the assistant summary mentions "do not apply to a private sale"
+    And the assistant summary does not mention "exercise my rights"

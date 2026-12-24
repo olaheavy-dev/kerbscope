@@ -6,6 +6,7 @@ using Kerbside.Infrastructure.GovUk;
 using Kerbside.Infrastructure.Providers;
 using Kerbside.Infrastructure.Rag;
 using Kerbside.MCP;
+using Microsoft.Extensions.AI;
 
 namespace Kerbside.UnitTests;
 
@@ -31,7 +32,8 @@ public sealed class AgentOrchestratorTests
         McpOptions? mcpOptions = null,
         AgentHarnessOptions? harnessOptions = null,
         MultiAgentOptions? multiAgentOptions = null,
-        TimeProvider? timeProvider = null)
+        TimeProvider? timeProvider = null,
+        IChatClient? chatClient = null)
     {
         var mockProvider = new MockVehicleDataProvider();
         var dvlaOpts = new DvlaVesOptions();
@@ -56,7 +58,8 @@ public sealed class AgentOrchestratorTests
             effectiveMcp,
             dataTools,
             verifierTools,
-            [observer]);
+            [observer],
+            chatClient);
 
         var router = new KerbsideAgentRouter(effectiveMulti);
         var orchestrator = new KerbsideMultiAgentOrchestrator(effectiveMulti, router, harness);
@@ -222,8 +225,8 @@ public sealed class AgentOrchestratorTests
         Assert.NotNull(draft.ApprovalNote);
         Assert.NotNull(draft.DraftLetter);
         Assert.Contains("DRAFT LETTER FOR HUMAN REVIEW", draft.DraftLetter);
-        Assert.Contains("ShortTermRightToReject", draft.DraftLetter);
-        Assert.Contains("ShortTermRightToReject", draft.Summary);
+        Assert.Contains("s.20 & s.22", draft.DraftLetter);
+        Assert.Contains("s.20 & s.22", draft.Summary);
         Assert.NotEmpty(draft.Citations);
 
         var (disabledOrchestrator, _) = CreateOrchestrator(
@@ -271,6 +274,121 @@ public sealed class AgentOrchestratorTests
         Assert.NotNull(cappedDraft.DraftLetter);
     }
 
+    private sealed class RecordingChatClient : IChatClient
+    {
+        public int Calls { get; private set; }
+
+        public Task<ChatResponse> GetResponseAsync(
+            IEnumerable<ChatMessage> messages, ChatOptions? options = null, CancellationToken cancellationToken = default)
+        {
+            Calls++;
+            return Task.FromResult(new ChatResponse(new ChatMessage(ChatRole.Assistant, "stub")));
+        }
+
+        public async IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(
+            IEnumerable<ChatMessage> messages,
+            ChatOptions? options = null,
+            [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken = default)
+        {
+            Calls++;
+            await Task.Yield();
+            yield return new ChatResponseUpdate(ChatRole.Assistant, "stub");
+        }
+
+        public object? GetService(Type serviceType, object? serviceKey = null) => null;
+
+        public void Dispose()
+        {
+        }
+    }
+
+    private static void AssertPrivateSaleExplanation(string summary)
+    {
+        Assert.Contains("do not apply to a private sale", summary);
+        Assert.Contains("Citizens Advice", summary);
+        Assert.DoesNotContain("exercise my rights", summary);
+        Assert.DoesNotContain("DRAFT LETTER", summary);
+        Assert.DoesNotContain("s.22", summary);
+        Assert.DoesNotContain("s.23", summary);
+        AssertNoTierNames(summary);
+    }
+
+    private static void AssertNoTierNames(string text) =>
+        Assert.All(Enum.GetNames<CraTier>(), name => Assert.DoesNotContain(name, text));
+
+    [Theory]
+    [InlineData("Draft a complaint letter")]
+    [InlineData("What are my consumer rights?")]
+    public async Task Orchestrator_PrivateSaleGetsExplanationWithNoLetterDealerCitationsOrLlm(string message)
+    {
+        var chatClient = new RecordingChatClient();
+        var (orchestrator, _) = CreateOrchestrator(chatClient: chatClient);
+
+        var run = await orchestrator.RunAsync(new AgentRunRequest(
+            message,
+            RegistrationNumber: "YP17 KRB",
+            CraInput: new CraCheckInput(
+                new DateOnly(2026, 12, 1),
+                new DateOnly(2026, 12, 15),
+                SellerType.Private,
+                PaymentMethod.Cash)));
+
+        Assert.Equal(AgentRunStatuses.Completed, run.Status);
+        Assert.Null(run.DraftLetter);
+        Assert.False(run.RequiresHumanApproval);
+        Assert.Empty(run.Citations);
+        Assert.Equal(0, chatClient.Calls);
+        AssertPrivateSaleExplanation(run.Summary);
+    }
+
+    [Theory]
+    [InlineData("Draft a letter to the private seller", "YP17 KRB")]
+    [InlineData("Draft a letter, I bought it in a private sale", null)]
+    public async Task Orchestrator_LetterRequestThatMentionsPrivateSaleWithoutDatesGetsNoLetter(string message, string? registration)
+    {
+        var chatClient = new RecordingChatClient();
+        var (orchestrator, _) = CreateOrchestrator(chatClient: chatClient);
+
+        var run = await orchestrator.RunAsync(new AgentRunRequest(message, RegistrationNumber: registration));
+
+        Assert.Null(run.DraftLetter);
+        Assert.False(run.RequiresHumanApproval);
+        Assert.Empty(run.Citations);
+        Assert.Equal(0, chatClient.Calls);
+        AssertPrivateSaleExplanation(run.Summary);
+    }
+
+    // The fixed clock is 2026-12-20.
+    [Theory]
+    [InlineData("2026-12-01", "2026-12-15", "reject the vehicle", "Consumer Rights Act 2015 s.9, s.20 & s.22")]
+    [InlineData("2026-08-01", "2026-10-15", "repair or replace the vehicle", "Consumer Rights Act 2015 s.19 & s.23")]
+    [InlineData("2026-01-01", "2026-12-15", "evidence", "Consumer Rights Act 2015 s.19 & s.23")]
+    public async Task Orchestrator_DealerLetterNamesTheSectionAndSpeaksForTheBuyer(
+        string purchase, string fault, string expectedRequest, string expectedSection)
+    {
+        var (orchestrator, _) = CreateOrchestrator();
+
+        var run = await orchestrator.RunAsync(new AgentRunRequest(
+            "Draft a letter to the dealer",
+            CraInput: new CraCheckInput(
+                DateOnly.Parse(purchase, System.Globalization.CultureInfo.InvariantCulture),
+                DateOnly.Parse(fault, System.Globalization.CultureInfo.InvariantCulture),
+                SellerType.Dealer,
+                PaymentMethod.Cash)));
+
+        Assert.NotNull(run.DraftLetter);
+        Assert.True(run.RequiresHumanApproval);
+        Assert.Contains($"I bought this vehicle from you on {purchase} and reported a fault on {fault}.", run.DraftLetter);
+        Assert.Contains(expectedRequest, run.DraftLetter);
+        Assert.Contains(expectedSection, run.DraftLetter);
+        // Advice meant for the buyer must not reach the dealer.
+        Assert.DoesNotContain("unless you already rejected", run.DraftLetter);
+        Assert.DoesNotContain("days remaining", run.DraftLetter);
+        Assert.DoesNotContain("burden of proof", run.DraftLetter);
+        AssertNoTierNames(run.DraftLetter);
+        AssertNoTierNames(run.Summary);
+    }
+
     [Fact]
     public async Task Orchestrator_DraftLetterAndSummaryShareSameClockedCraWindowResult()
     {
@@ -286,11 +404,10 @@ public sealed class AgentOrchestratorTests
                 PaymentMethod.Cash)));
 
         Assert.Equal(AgentRunStatuses.Completed, run.Status);
-        Assert.Contains("SixMonthRepairOrReplace", run.Summary);
+        Assert.Contains("s.19 & s.23", run.Summary);
         Assert.Contains("window ended on 2026-01-31", run.Summary);
         Assert.NotNull(run.DraftLetter);
-        Assert.Contains("SixMonthRepairOrReplace", run.DraftLetter);
-        Assert.Contains("window ended on 2026-01-31", run.DraftLetter);
+        Assert.Contains("s.19 & s.23", run.DraftLetter);
         Assert.DoesNotContain("21 days remaining", run.DraftLetter);
     }
 }

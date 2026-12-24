@@ -15,3 +15,4 @@ Hard-to-reverse decisions get a numbered record in this folder (template: [0001]
 
 | Date | Choice | Why |
 | --- | --- | --- |
+| 2026-12-24 | A private sale gets an explanation and no letter (#53) | The owner chose "Explain, no letter": it makes no legal claim without a source. A misrepresentation letter would need new legal sources first. |

@@ -13,16 +13,16 @@
 ## Open pull requests
 - **#68** (off topic questions, #55): in review.
 - **Follow-up fixes** (#69): the pull request that carries this update.
+- **Private sale letters** (#53): the pull request that carries this update. It builds on the #69 pull request, so merge that one first.
 - **Dependabot:** #10, #11, #15 and #17 are waiting for review.
 
 ## Next, in order
-1. Merge #68 and the #69 follow-up.
-2. #53: private sales get an explanation and no letter, and letters get their own wording.
-3. #57: tyre, Section 75, ULEZ and mileage wording.
-4. #52: check AI answers against tool results before showing them.
-5. Page bugs #58 and #59, then provider errors (#60).
-6. The rights form assumes a dealer (#70).
-7. Pages 3 to 5 (#27, #29, #31).
+1. Merge #68, then the #69 follow-up, then #53.
+2. #57: tyre, Section 75, ULEZ and mileage wording.
+3. #52: check AI answers against tool results before showing them.
+4. Page bugs #58 and #59, then provider errors (#60).
+5. The rights form assumes a dealer (#70).
+6. Pages 3 to 5 (#27, #29, #31).
 
 ## Blockers
 None.

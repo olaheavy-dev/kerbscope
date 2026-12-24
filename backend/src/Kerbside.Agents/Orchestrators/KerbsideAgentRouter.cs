@@ -97,6 +97,21 @@ public sealed class KerbsideAgentRouter(MultiAgentOptions options)
         "repair bills"
     ];
 
+    private static readonly string[] PrivateSaleKeywords =
+    [
+        "private sale",
+        "private sales",
+        "private seller",
+        "private sellers",
+        "bought privately",
+        "sold privately",
+        "bought it privately"
+    ];
+
+    /// <summary>True when the message itself says the vehicle came from a private seller.</summary>
+    internal static bool MentionsPrivateSale(string? message) =>
+        ContainsAny((message ?? string.Empty).ToLowerInvariant(), PrivateSaleKeywords);
+
     public AgentRoutingDecision Route(AgentRunRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
