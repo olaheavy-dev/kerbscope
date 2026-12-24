@@ -108,6 +108,9 @@ public static partial class LlmAnswerVerifier
     [GeneratedRegex(@"\b(?:mot\s+fail(?:ed|ure)?|failed\s+(?:its\s+|the\s+)?(?:latest\s+)?mot)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex MotFailClaimRegex();
 
+    [GeneratedRegex(@"\b(?:latest\s+mot\s+fail(?:ed|ure)?|failed\s+(?:its\s+|the\s+)?latest\s+mot)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex LatestMotFailClaimRegex();
+
     [GeneratedRegex(@"\blatest\s+mot\s+pass(?:ed)?\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex LatestMotPassClaimRegex();
 
@@ -386,6 +389,15 @@ public static partial class LlmAnswerVerifier
             if (!hasFailures)
             {
                 var m = MotFailClaimRegex().Match(clause);
+                if (m.Success && !IsNegatedBefore(clause, m))
+                {
+                    return false;
+                }
+            }
+
+            if (latestPassed)
+            {
+                var m = LatestMotFailClaimRegex().Match(clause);
                 if (m.Success && !IsNegatedBefore(clause, m))
                 {
                     return false;
