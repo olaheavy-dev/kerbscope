@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  motProblem,
   resolveCheckSummary,
   resolveMileageStatus,
   resolveUlezStatus,
@@ -103,6 +104,34 @@ describe("resolveCheckSummary", () => {
     expect(summarise({ motExpiryDate: "2026-03-13" }).tone).toBe("clear");
   });
 
+  it.each(["Not valid", "Expired"])(
+    "says when DVLA's %s disagrees with a newer DVSA pass, instead of calling the MOT invalid",
+    (motStatus) => {
+      const renewed = [older, test("PASSED", [], "2026-12-24")];
+      expect(summarise({ motStatus, motExpiryDate: "2026-12-22", motHistory: renewed })).toEqual({
+        tone: "attention",
+        reasons: [
+          "DVLA says the MOT is not valid, but DVSA has a pass on 2026-12-24 that lasts until 2027-03-13. DVLA's record may be behind.",
+        ],
+      });
+      expect(motProblem(audit({ motStatus, motHistory: renewed }), TODAY)).toBeNull();
+    },
+  );
+
+  it("still calls the MOT invalid when the DVSA pass has run out or the latest test failed", () => {
+    const ranOut = [test("PASSED", [], "2025-03-14")];
+    const failed = [test("PASSED", [], "2025-03-14"), test("FAILED")];
+    for (const motHistory of [ranOut, failed]) {
+      expect(motProblem(audit({ motStatus: "Not valid", motHistory }), TODAY)).toBe(
+        "The MOT is not valid.",
+      );
+    }
+  });
+
+  it("uses a current DVSA pass when DVLA has no MOT status", () => {
+    expect(summarise({ motStatus: "No details held by DVLA" }).tone).toBe("clear");
+  });
+
   it("asks for a second look when the tax date has passed", () => {
     expect(summarise({ taxDueDate: "2026-12-01" })).toEqual({
       tone: "attention",
@@ -125,7 +154,11 @@ describe("resolveCheckSummary", () => {
   });
 
   it.each([
-    ["an MOT that is not valid", { motStatus: "Not valid" }, /MOT is not valid/],
+    [
+      "an MOT that is not valid",
+      { motStatus: "Not valid", motHistory: [older, older] },
+      /MOT is not valid/,
+    ],
     ["an untaxed car", { taxStatus: "Untaxed" }, /not taxed/],
     ["a car not taxed for the road", { taxStatus: "Not Taxed for on Road Use" }, /not taxed/],
     ["a failed latest MOT", { motHistory: [older, test("FAILED")] }, /2026-03-14.*fail/],
@@ -154,7 +187,10 @@ describe("resolveCheckSummary", () => {
   });
 
   it.each([
-    ["the MOT status is unknown", { motStatus: "No details held by DVLA" }],
+    [
+      "the MOT status is unknown",
+      { motStatus: "Unknown", motHistory: [older, { ...test(), expiryDate: null }] },
+    ],
     ["the tax status is unknown", { taxStatus: "Unknown" }],
     ["the MOT history was not read", { motHistory: [], motHistoryRead: false }],
     ["the latest result is not recorded", { motHistory: [older, test("UNKNOWN")] }],

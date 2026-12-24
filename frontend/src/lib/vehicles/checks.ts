@@ -100,13 +100,26 @@ export function todayInUk(now = new Date()): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London" }).format(now);
 }
 
+function saysNotValid(motStatus: string): boolean {
+  const status = motStatus.toLowerCase();
+  return status.includes("not valid") || status.includes("expired");
+}
+
+/** The latest DVSA test, when it is a pass that has not run out. */
+function currentPass(audit: SummaryAudit, today: string) {
+  const latest = audit.motHistory.at(-1);
+  return latest?.expiryDate && latest.expiryDate >= today && motResultTone(latest.result) === "pass"
+    ? latest
+    : null;
+}
+
 /**
- * Why the MOT is not valid, or null. DVLA's answer is cached for a day, so its word "Valid" can
- * outlive the expiry date. The later of the two records wins, in case only one has the new test.
+ * Why the MOT is not valid, or null. DVLA and DVSA answers are cached apart for a day, so either can
+ * be behind: "Valid" can outlive its expiry date, and "Not valid" can outlive a renewal.
  */
 export function motProblem(audit: SummaryAudit, today = todayInUk()): string | null {
-  const status = audit.vehicle.motStatus.toLowerCase();
-  if (status.includes("not valid") || status.includes("expired")) return "The MOT is not valid.";
+  if (currentPass(audit, today)) return null;
+  if (saysNotValid(audit.vehicle.motStatus)) return "The MOT is not valid.";
   const expiry = [audit.vehicle.motExpiryDate, audit.motHistory.at(-1)?.expiryDate]
     .filter((date) => date != null)
     .sort()
@@ -134,9 +147,15 @@ export function resolveCheckSummary(
   if (ulez !== "compliant") report(ulez === "non_compliant" ? "warning" : "neutral");
 
   const mot = motProblem(audit, today);
+  const pass = currentPass(audit, today);
   if (mot) {
     report("warning", mot);
-  } else if (audit.vehicle.motStatus.toLowerCase() !== "valid") {
+  } else if (pass && saysNotValid(audit.vehicle.motStatus)) {
+    report(
+      "attention",
+      `DVLA says the MOT is not valid, but DVSA has a pass on ${pass.completedDate} that lasts until ${pass.expiryDate}. DVLA's record may be behind.`,
+    );
+  } else if (!pass && audit.vehicle.motStatus.toLowerCase() !== "valid") {
     report("neutral", "The MOT status is not known.");
   }
 
