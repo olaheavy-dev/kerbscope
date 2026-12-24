@@ -447,10 +447,9 @@ public static partial class LlmAnswerVerifier
 
         foreach (var clause in SplitClauses(text))
         {
-            if (!hasFailures)
             {
                 var m = MotFailClaimRegex().Match(clause);
-                if (m.Success && !IsNegatedBefore(clause, m))
+                if (m.Success && ((!hasFailures && !IsNegatedBefore(clause, m)) || (hasFailures && IsNegatedBefore(clause, m))))
                 {
                     return false;
                 }
@@ -474,19 +473,17 @@ public static partial class LlmAnswerVerifier
                 }
             }
 
-            if (!hasDangerous)
             {
                 var m = DangerousDefectClaimRegex().Match(clause);
-                if (m.Success && !IsNegatedBefore(clause, m))
+                if (m.Success && ((!hasDangerous && !IsNegatedBefore(clause, m)) || (hasDangerous && IsNegatedBefore(clause, m))))
                 {
                     return false;
                 }
             }
 
-            if (!hasMajor)
             {
                 var m = MajorDefectClaimRegex().Match(clause);
-                if (m.Success && !IsNegatedBefore(clause, m))
+                if (m.Success && ((!hasMajor && !IsNegatedBefore(clause, m)) || (hasMajor && IsNegatedBefore(clause, m))))
                 {
                     return false;
                 }

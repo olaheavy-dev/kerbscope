@@ -272,6 +272,36 @@ public sealed class LlmAnswerVerifierTests
     }
 
     [Fact]
+    public void Verify_RejectsDenialsOfRecordedMajorAndDangerousDefects()
+    {
+        var majorProfile = new DvsaMotProfile(
+            "MK15 CLK",
+            "VAUXHALL",
+            "ASTRA",
+            [new MotTestRecord("T1", new DateOnly(2025, 11, 2), "FAILED", 61200, [new MotDefect("Nearside sill corrosion", "MAJOR", "underbody")])]);
+
+        var deniedMajor = LlmAnswerVerifier.Verify(
+            "There are no major defects.",
+            "DVSA (mock): VAUXHALL ASTRA, 1 MOT test(s).",
+            motProfile: majorProfile);
+        Assert.False(deniedMajor.Passed);
+        Assert.Equal("contradictory-mot-conclusion", deniedMajor.ReasonCode);
+
+        var dangerousProfile = new DvsaMotProfile(
+            "AB12 CDE",
+            "FORD",
+            "FOCUS",
+            [new MotTestRecord("T2", new DateOnly(2026, 5, 1), "FAILED", 38500, [new MotDefect("Brake pad < 1.5mm", "DANGEROUS", "front-right")])]);
+
+        var deniedDangerous = LlmAnswerVerifier.Verify(
+            "There are no dangerous defects.",
+            "DVSA (live): FORD FOCUS, 1 MOT test(s).",
+            motProfile: dangerousProfile);
+        Assert.False(deniedDangerous.Passed);
+        Assert.Equal("contradictory-mot-conclusion", deniedDangerous.ReasonCode);
+    }
+
+    [Fact]
     public void Verify_HandlesDvsaPassedAndFailedVocabularyAndRejectsFalseLatestPass()
     {
         var failedProfile = new DvsaMotProfile(
