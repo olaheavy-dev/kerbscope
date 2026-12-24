@@ -988,6 +988,21 @@ public sealed class LlmAnswerVerifierTests
 
         Assert.False(inventedCausalMotDefect.Passed);
         Assert.Equal("contradictory-obd-conclusion", inventedCausalMotDefect.ReasonCode);
+
+        var downgradedMajorToMinor = LlmAnswerVerifier.Verify(
+            "Your latest MOT records only minor sill corrosion defects.",
+            "Latest MOT (2025-10-12): FAILED. Recorded MAJOR defect: Offside outer sill corroded within 30cm of body mounting.",
+            motProfile: corrodedMotProfile);
+
+        Assert.False(downgradedMajorToMinor.Passed);
+        Assert.Equal("contradictory-mot-conclusion", downgradedMajorToMinor.ReasonCode);
+
+        var accurateMajorCorrosion = LlmAnswerVerifier.Verify(
+            "Your latest MOT failed on 2025-10-12 with a major sill corrosion defect.",
+            "Latest MOT (2025-10-12): FAILED. Recorded MAJOR defect: Offside outer sill corroded within 30cm of body mounting.",
+            motProfile: corrodedMotProfile);
+
+        Assert.True(accurateMajorCorrosion.Passed);
         var accurateAllMatched = LlmAnswerVerifier.Verify(
             "Subtotal £220.00 ex-VAT, VAT £44.00 and total £264.00 inc-VAT.",
             "Quote verified: subtotal £220.00 ex-VAT, VAT £44.00, total £264.00 inc-VAT, potential savings £0.00.",
