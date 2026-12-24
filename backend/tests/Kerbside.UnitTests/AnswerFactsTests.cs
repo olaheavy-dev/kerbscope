@@ -1,0 +1,325 @@
+using Kerbside.Agents.Harness;
+using Kerbside.Core.Models;
+
+namespace Kerbside.UnitTests;
+
+public sealed class AnswerFactsTests
+{
+    private static readonly string[] ExpectedIds =
+    [
+        "quote.totals", "rights.window", "vehicle.identity", "vehicle.mileage", "vehicle.ulez",
+        "mot.latest", "mot.progression", "mot.defects", "obd.code", "source.1", "source.2"
+    ];
+
+    [Fact]
+    public void AllIds_ListsTheElevenIdsInTableOrder() => Assert.Equal(ExpectedIds, AnswerFacts.AllIds);
+
+    [Fact]
+    public void Quote_StatesTheFiguresAndIsAlwaysShown()
+    {
+        var fact = AnswerFacts.FromQuote(new QuoteMathReport(220m, 44m, 264m, 100m, 120m));
+
+        Assert.Equal("quote.totals", fact.Id);
+        Assert.Equal(
+            "Subtotal £220.00 ex-VAT, VAT £44.00, Total £264.00 inc-VAT (potential savings £120.00 inc-VAT on unmatched items).",
+            fact.Text);
+        Assert.True(fact.AlwaysShow);
+    }
+
+    [Fact]
+    public void Rights_UsesTheReportCitationAndSummaryUnchanged()
+    {
+        var fact = AnswerFacts.FromRights(new CraEligibilityReport(
+            CraTier.ShortTermRightToReject, 10, 20, false,
+            "Consumer Rights Act 2015 s.9, s.20 & s.22", "Day 10 of 30: the report summary."));
+
+        Assert.Equal("rights.window", fact.Id);
+        Assert.Equal("Consumer Rights Act 2015 s.9, s.20 & s.22: Day 10 of 30: the report summary.", fact.Text);
+        Assert.True(fact.AlwaysShow);
+    }
+
+    [Theory]
+    [InlineData("Taxed", "Valid", false)]
+    [InlineData("TAXED", "valid", false)]
+    [InlineData("SORN", "Valid", true)]
+    [InlineData("Untaxed", "Valid", true)]
+    [InlineData("Taxed", "Not valid", true)]
+    public void VehicleIdentity_IsAlwaysShownUnlessTaxedAndValid(string tax, string mot, bool alwaysShow)
+    {
+        var fact = AnswerFacts.FromVehicle(Vehicle(tax, mot), "mock");
+
+        Assert.Equal("vehicle.identity", fact.Id);
+        Assert.Equal(
+            $"DVLA (mock): 2017 FORD FIESTA, PETROL, EURO 6, tax status {tax}, MOT status {mot} (expires 2027-03-13).",
+            fact.Text);
+        Assert.Equal(alwaysShow, fact.AlwaysShow);
+    }
+
+    [Fact]
+    public void VehicleIdentity_LeavesOutValuesThatAreNotRecorded()
+    {
+        var vehicle = Vehicle("Taxed", "Valid") with { YearOfManufacture = null, EuroStatus = "", MotExpiryDate = null };
+
+        Assert.Equal(
+            "DVLA (live-production): FORD FIESTA, PETROL, tax status Taxed, MOT status Valid.",
+            AnswerFacts.FromVehicle(vehicle, "live-production").Text);
+    }
+
+    [Theory]
+    [InlineData(3, "DVSA (mock) mileage check: the mileage did not go down between tests (3 readings).", false)]
+    [InlineData(2, "DVSA (mock) mileage check: the mileage did not go down between tests (2 readings).", false)]
+    [InlineData(1, "DVSA (mock) mileage check: there are not enough mileage readings to compare (1 reading).", true)]
+    [InlineData(0, "DVSA (mock) mileage check: there are not enough mileage readings to compare (0 readings).", true)]
+    public void Mileage_SaysWhatTheReadingsShow(int readings, string text, bool alwaysShow)
+    {
+        var fact = AnswerFacts.FromMileage(Mileage(), readings, "mock", "mock")[0];
+
+        Assert.Equal("vehicle.mileage", fact.Id);
+        Assert.Equal(text, fact.Text);
+        Assert.Equal(alwaysShow, fact.AlwaysShow);
+    }
+
+    [Fact]
+    public void Mileage_SaysWhenNoHistoryWasRead()
+    {
+        var fact = AnswerFacts.FromMileage(Mileage(), null, "mock", "mock")[0];
+
+        Assert.Equal("Mileage could not be checked because no MOT history was available.", fact.Text);
+        Assert.True(fact.AlwaysShow);
+    }
+
+    [Fact]
+    public void Mileage_SaysWhenItWentDownAndGivesTheRecordedDrop()
+    {
+        var report = Mileage() with
+        {
+            ClockingDetected = true,
+            ClockingFlags = ["Odometer dropped from 82,400 mi (2023-06-12) to 58,900 mi (2024-06-18)."]
+        };
+
+        var fact = AnswerFacts.FromMileage(report, 2, "mock", "live")[0];
+
+        Assert.Equal(
+            "DVSA (live) mileage check: the mileage went down between tests (2 readings). Odometer dropped from 82,400 mi (2023-06-12) to 58,900 mi (2024-06-18).",
+            fact.Text);
+        Assert.True(fact.AlwaysShow);
+    }
+
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public void Ulez_UsesTheReportReasonUnchanged(bool compliant, bool alwaysShow)
+    {
+        var report = Mileage() with { UlezCompliant = compliant, UlezReason = "The reason from the report." };
+
+        var facts = AnswerFacts.FromMileage(report, 3, "live-uat", "mock");
+
+        Assert.Equal(["vehicle.mileage", "vehicle.ulez"], facts.Select(f => f.Id));
+        Assert.Equal("DVLA (live-uat) ULEZ check: The reason from the report.", facts[1].Text);
+        Assert.Equal(alwaysShow, facts[1].AlwaysShow);
+    }
+
+    [Theory]
+    [InlineData("PASSED", "passed", false)]
+    [InlineData("PASS", "passed", false)]
+    [InlineData("passed", "passed", false)]
+    public void LatestMot_AcceptsPassAndPassed(string result, string words, bool alwaysShow)
+    {
+        var latest = AnswerFacts.FromMot(Profile(Test(2025, result, 54_120)), "mock")[0];
+
+        Assert.Equal("mot.latest", latest.Id);
+        Assert.Equal(
+            $"DVSA (mock): FORD FIESTA, 1 MOT test. Latest test: 2025-03-14, {words}, 54,120 mi, expires 2026-03-13.",
+            latest.Text);
+        Assert.Equal(alwaysShow, latest.AlwaysShow);
+    }
+
+    [Theory]
+    [InlineData("FAILED", "failed")]
+    [InlineData("FAIL", "failed")]
+    [InlineData("UNKNOWN", "result not recorded")]
+    [InlineData("ABANDONED", "result recorded as ABANDONED")]
+    public void LatestMot_IsAlwaysShownWhenNotAPass(string result, string words)
+    {
+        var latest = AnswerFacts.FromMot(Profile(Test(2024, "PASSED", 45_080), Test(2025, result, 54_120)), "live")[0];
+
+        Assert.Equal(
+            $"DVSA (live): FORD FIESTA, 2 MOT tests. Latest test: 2025-03-14, {words}, 54,120 mi, expires 2026-03-13.",
+            latest.Text);
+        Assert.True(latest.AlwaysShow);
+    }
+
+    [Fact]
+    public void LatestMot_LeavesOutMileageAndExpiryThatAreNotRecorded()
+    {
+        var test = Test(2025, "FAILED", 0) with { OdometerAvailable = false, ExpiryDate = null };
+        var profile = Profile(test) with { Model = "" };
+
+        Assert.Equal(
+            "DVSA (mock): FORD Unknown model, 1 MOT test. Latest test: 2025-03-14, failed.",
+            AnswerFacts.FromMot(profile, "mock")[0].Text);
+    }
+
+    [Fact]
+    public void Mot_SaysWhenThereAreNoTests()
+    {
+        var fact = Assert.Single(AnswerFacts.FromMot(Profile(), "mock"));
+
+        Assert.Equal("mot.latest", fact.Id);
+        Assert.Equal("DVSA (mock): FORD FIESTA, no MOT tests recorded.", fact.Text);
+        Assert.True(fact.AlwaysShow);
+    }
+
+    [Fact]
+    public void Mot_SaysWhenHistoryWasNotChecked()
+    {
+        var fact = Assert.Single(AnswerFacts.FromMot(null, "unconfigured"));
+
+        Assert.Equal("mot.latest", fact.Id);
+        Assert.Equal("MOT history could not be checked.", fact.Text);
+        Assert.True(fact.AlwaysShow);
+    }
+
+    [Fact]
+    public void Progression_RunsFromTheFirstToTheLastUsableReading()
+    {
+        var unreadable = Test(2026, "PASSED", 0) with { OdometerAvailable = false };
+        var profile = Profile(unreadable, Test(2025, "PASSED", 54_120), Test(2023, "PASSED", 36_210));
+
+        var fact = AnswerFacts.FromMot(profile, "mock").Single(f => f.Id == "mot.progression");
+
+        Assert.Equal("DVSA (mock) mileage progression: 36,210 mi (2023-03-14) to 54,120 mi (2025-03-14).", fact.Text);
+        Assert.False(fact.AlwaysShow);
+    }
+
+    [Fact]
+    public void Progression_NeedsTwoUsableReadings() =>
+        Assert.DoesNotContain(AnswerFacts.FromMot(Profile(Test(2025, "PASSED", 1)), "mock"), f => f.Id == "mot.progression");
+
+    [Fact]
+    public void Mot_SaysWhenNoDefectsAreRecorded()
+    {
+        var fact = Defects(Test(2025, "PASSED", 1));
+
+        Assert.Equal("DVSA (mock): No MOT defects or advisories recorded.", fact.Text);
+        Assert.False(fact.AlwaysShow);
+    }
+
+    [Fact]
+    public void Defects_AreListedSeriousFirstThenNewestAndAlwaysShown()
+    {
+        var fact = Defects(
+            Test(2024, "FAILED", 1, new MotDefect("Sill corroded.", "MAJOR", "chassis_underbody")),
+            Test(2025, "PASSED", 2,
+                new MotDefect("Disc worn", "ADVISORY", "front_left_brake"),
+                new MotDefect("Lamp aim", "MINOR", "front_lights")));
+
+        Assert.Equal(
+            "DVSA (mock): Recorded MOT items: 2024-03-14 (major): Sill corroded; 2025-03-14 (advisory): Disc worn; 2025-03-14 (minor): Lamp aim.",
+            fact.Text);
+        Assert.True(fact.AlwaysShow);
+    }
+
+    [Theory]
+    [InlineData(7, "1 more minor item or advisory is not shown.")]
+    [InlineData(8, "2 more minor items or advisories are not shown.")]
+    public void Defects_SayHowManyWereLeftOut(int advisories, string note)
+    {
+        var fact = Defects(Test(2025, "PASSED", 1, Advisories(advisories)));
+
+        Assert.Contains("Advisory 6", fact.Text, StringComparison.Ordinal);
+        Assert.DoesNotContain("Advisory 7", fact.Text, StringComparison.Ordinal);
+        Assert.EndsWith(note, fact.Text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Defects_AlwaysShowAnOldDangerousItem()
+    {
+        var fact = Defects(
+            Test(2023, "FAILED", 1, new MotDefect("Brake pipe leaking", "DANGEROUS", "front_left_brake")),
+            Test(2025, "PASSED", 2, Advisories(6)));
+
+        Assert.Contains("2023-03-14 (dangerous): Brake pipe leaking", fact.Text, StringComparison.Ordinal);
+        Assert.Contains("Advisory 5", fact.Text, StringComparison.Ordinal);
+        Assert.DoesNotContain("Advisory 6", fact.Text, StringComparison.Ordinal);
+        Assert.EndsWith("1 more minor item or advisory is not shown.", fact.Text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Defects_NeverCutSeriousItemsEvenPastSix()
+    {
+        var serious = Enumerable.Range(1, 7).Select(i => new MotDefect($"Serious {i}", "MAJOR", "body")).ToArray();
+
+        var fact = Defects(Test(2025, "FAILED", 1, [.. serious, new MotDefect("Small thing", "ADVISORY", "body")]));
+
+        Assert.Contains("Serious 7", fact.Text, StringComparison.Ordinal);
+        Assert.DoesNotContain("Small thing", fact.Text, StringComparison.Ordinal);
+        Assert.EndsWith("1 more minor item or advisory is not shown.", fact.Text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Defects_PutPrsIntoPlainWords()
+    {
+        var fact = Defects(Test(2025, "PASSED", 1, new MotDefect("Stop lamp not working", "PRS", "rear_lights")));
+
+        Assert.Equal(
+            "DVSA (mock): Recorded MOT items: 2025-03-14 (fixed at the test station): Stop lamp not working.",
+            fact.Text);
+        Assert.True(fact.AlwaysShow);
+    }
+
+    [Theory]
+    [InlineData(1, "DVSA (mock): 1 MOT test. Latest test: 2025-03-14, passed, 54,120 mi, expires 2026-03-13.")]
+    [InlineData(0, "DVSA (mock): no MOT tests recorded.")]
+    public void LatestMot_LeavesOutAMakeAndModelThatAreNotRecorded(int tests, string text)
+    {
+        var profile = Profile([.. Enumerable.Range(0, tests).Select(_ => Test(2025, "PASSED", 54_120))]) with
+        {
+            Make = "",
+            Model = ""
+        };
+
+        Assert.Equal(text, AnswerFacts.FromMot(profile, "mock")[0].Text);
+    }
+
+    [Fact]
+    public void Obd_KeepsTheSentenceAndIsAlwaysShown() =>
+        Assert.Equal(
+            new AnswerFact("obd.code", "OBD-II code 'P9999' was not found in the seeded catalog.", true),
+            AnswerFacts.FromObd("OBD-II code 'P9999' was not found in the seeded catalog."));
+
+    [Fact]
+    public void Passages_AreLabelledWithSectionAndLicenceAndNeverForced()
+    {
+        var facts = AnswerFacts.FromPassages(
+        [
+            ("CRA 2015 s.22", "Time limit", "First passage.", "https://example.test/1", "OGL-3.0"),
+            ("MOT 1.1.14", "Brake discs", "Second passage.", "https://example.test/2", "OGL-3.0"),
+            ("MOT 8.2.2", "Emissions", "Third passage.", "https://example.test/3", "OGL-3.0")
+        ]);
+
+        Assert.Equal(
+            [
+                new AnswerFact("source.1", "CRA 2015 s.22 [OGL-3.0] (Time limit): First passage.", false),
+                new AnswerFact("source.2", "MOT 1.1.14 [OGL-3.0] (Brake discs): Second passage.", false)
+            ],
+            facts);
+    }
+
+    private static DvlaVehicleRecord Vehicle(string tax, string mot) => new(
+        "YP17KRB", "FORD", "FIESTA", 2017, "BLUE", "PETROL", 998, 99, "EURO 6", tax, mot, "hatchback",
+        MotExpiryDate: new DateOnly(2027, 3, 13));
+
+    private static MileageAndUlezReport Mileage() => new(true, "Reason.", false, [], 9000);
+
+    private static MotTestRecord Test(int year, string result, int miles, params MotDefect[] defects) => new(
+        $"T{year}", new DateOnly(year, 3, 14), result, miles, defects, new DateOnly(year + 1, 3, 13));
+
+    private static DvsaMotProfile Profile(params MotTestRecord[] tests) => new("YP17KRB", "FORD", "FIESTA", tests);
+
+    private static MotDefect[] Advisories(int count) =>
+        [.. Enumerable.Range(1, count).Select(i => new MotDefect($"Advisory {i}", "ADVISORY", "body"))];
+
+    private static AnswerFact Defects(params MotTestRecord[] tests) =>
+        AnswerFacts.FromMot(Profile(tests), "mock").Single(f => f.Id == "mot.defects");
+}

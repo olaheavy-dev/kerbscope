@@ -56,7 +56,8 @@ public sealed record MileageUlezToolResult(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] MileageAndUlezReport? Report,
     string VehicleSource,
     string MotSource,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Error);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Error,
+    bool MotHistoryRead = false);
 
 public sealed record QuoteMathToolResult(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] QuoteMathReport? Report,

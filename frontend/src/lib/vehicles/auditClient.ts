@@ -132,6 +132,8 @@ export interface AgentRunResult {
   draftLetter: string | null;
   synthesisMode?: string;
   modelId?: string | null;
+  verificationPassed?: boolean;
+  verificationReasonCode?: string;
 }
 
 export interface AgentCraCheckInput {

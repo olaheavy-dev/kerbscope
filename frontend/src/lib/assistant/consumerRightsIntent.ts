@@ -26,7 +26,9 @@ const CRA_INTENT_KEYWORDS = [
   "six months",
   "6 months",
   "refund",
-  "reject",
+  "reject the car",
+  "rejected the car",
+  "rejecting the car",
   "section 75",
   "s.75",
   "pcp",
@@ -36,6 +38,10 @@ const CRA_INTENT_KEYWORDS = [
   "warranty",
   "warranties",
 ];
+
+// Mirrors KerbsideAgentRouter.RejectionKeywords: rights words only when nothing else is asked about.
+const REJECTION_KEYWORDS = ["reject", "rejecting", "faulty car", "faulty vehicle"];
+const FAULT_CODE = /\b[pbcu]\d{4}\b/;
 
 // Mirrors the private sale question in KerbsideAgentRouter.Route and SellerCheck, so a chosen seller
 // type is not lost.
@@ -52,10 +58,13 @@ const REMEDY =
  */
 export function isConsumerRightsOrAdvocacyPrompt(message: string): boolean {
   const lower = message.toLowerCase();
+  const asksForRemedy = REMEDY.test(lower);
+  const otherTopic = HISTORY_OR_QUOTE_CHECK.test(lower);
   return (
     CRA_INTENT_KEYWORDS.some((keyword) => lower.includes(keyword)) ||
-    (PRIVATE_SALE.test(lower.replaceAll("-", " ")) &&
-      (!HISTORY_OR_QUOTE_CHECK.test(lower) || REMEDY.test(lower)))
+    (PRIVATE_SALE.test(lower.replaceAll("-", " ")) && (!otherTopic || asksForRemedy)) ||
+    (REJECTION_KEYWORDS.some((keyword) => lower.includes(keyword)) &&
+      ((!otherTopic && !FAULT_CODE.test(lower)) || asksForRemedy))
   );
 }
 

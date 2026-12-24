@@ -81,7 +81,9 @@ public sealed record AgentRunResult(
     IReadOnlyList<AgentRunEvent> Events,
     string? DraftLetter = null,
     string SynthesisMode = "deterministic-fallback",
-    string? ModelId = null);
+    string? ModelId = null,
+    bool VerificationPassed = true,
+    string VerificationReasonCode = "deterministic-tool-summary");
 
 public interface IAgentRunObserver
 {

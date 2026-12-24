@@ -216,7 +216,7 @@ describe("Home (Page 1 v5.1 Idle & Active 40/60 Split Workspace)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Ask Kerbside" }));
     await waitFor(() => {
       expect(screen.getByText("Kerbside MOT & History Analyst")).toBeInTheDocument();
-      expect(screen.getByText("claude-haiku-4-5-20251001")).toBeInTheDocument();
+      expect(screen.getByText("Ordered by claude-haiku-4-5-20251001")).toBeInTheDocument();
       expect(screen.getByText("DVSA MOT Inspection Manual · s.1.1.14")).toBeInTheDocument();
       expect(
         screen.getByText("Brake discs significantly and obviously worn are a major defect."),
@@ -260,6 +260,38 @@ describe("Home (Page 1 v5.1 Idle & Active 40/60 Split Workspace)", () => {
       "alt",
       "3D SUV showroom model for 2017 NISSAN QASHQAI",
     );
+  });
+
+  it("says the answer is ready, not that AI text is streaming, once the checked text arrives", async () => {
+    const api = mockApiFetch();
+    const answer = api.getMockImplementation()!;
+    api.mockImplementation(async (input, init) => {
+      if (String(input).endsWith("/api/v1/assistant/stream")) {
+        const frame = `event: text-delta\ndata: ${JSON.stringify({ data: { delta: "Checked sentence." } })}\n\n`;
+        const open = new ReadableStream({
+          start(controller) {
+            controller.enqueue(new TextEncoder().encode(frame));
+          },
+        });
+        return new Response(open, {
+          status: 200,
+          headers: { "Content-Type": "text/event-stream" },
+        });
+      }
+      return answer(input, init);
+    });
+
+    render(<Home />);
+    fireEvent.change(screen.getByLabelText("UK vehicle registration"), {
+      target: { value: "YP17 KRB" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Start vehicle check" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Ask Kerbside" }));
+
+    const pending = await screen.findByTestId("page1-assistant-streaming");
+    await waitFor(() => expect(pending).toHaveTextContent("Checked sentence."));
+    expect(pending).toHaveTextContent("Answer ready");
+    expect(pending).not.toHaveTextContent(/streaming|haiku/i);
   });
 
   it("renders draftLetter, human-review notice, and PolicyBlocked badge honestly on Page 1 follow-ups", async () => {

@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Kerbside.Agents.Harness;
 using Kerbside.Agents.SpecialistAgents;
 
@@ -11,10 +12,10 @@ public sealed record AgentRoutingDecision(
 /// Deterministic hub-and-spoke router (Module 12 pattern). Selects one specialist without an extra
 /// LLM call so routing is predictable, testable, inexpensive, and emits only safe reason codes.
 /// </summary>
-public sealed class KerbsideAgentRouter(MultiAgentOptions options)
+public sealed partial class KerbsideAgentRouter(MultiAgentOptions options)
 {
     // Keywords match whole words only (see ContainsWholeTerm), so list each plural and past form.
-    // The page mirrors the first two lists in frontend/src/lib/assistant/consumerRightsIntent.ts,
+    // The page mirrors the advocacy and rights lists in frontend/src/lib/assistant/consumerRightsIntent.ts,
     // and a frontend test fails when it misses one.
     private static readonly string[] AdvocacyKeywords =
     [
@@ -78,6 +79,11 @@ public sealed class KerbsideAgentRouter(MultiAgentOptions options)
         "warranties"
     ];
 
+    // Also said of a tyre at an MOT, a fault code or a quote, so these count as a rights question only
+    // when nothing else is asked about. Mirrored in frontend/src/lib/assistant/consumerRightsIntent.ts.
+    private static readonly string[] RejectionKeywords =
+        ["reject", "rejecting", "faulty car", "faulty vehicle"];
+
     private static readonly string[] QuoteAuditKeywords =
     [
         "quote",
@@ -124,6 +130,9 @@ public sealed class KerbsideAgentRouter(MultiAgentOptions options)
     private static readonly string[] RemedyKeywords =
         ["money back", "liable", "my rights", "return it", "return the car", "claim", "sue", "court", "compensation"];
 
+    [GeneratedRegex(@"\b[PBCU][0-9]{4}\b", RegexOptions.IgnoreCase)]
+    private static partial Regex ObdCodeRegex();
+
     public AgentRoutingDecision Route(AgentRunRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -137,12 +146,20 @@ public sealed class KerbsideAgentRouter(MultiAgentOptions options)
                 reasonCode: "advocacy-intent-detected");
         }
 
-        // A private purchase is a rights question unless the person asks for a history or quote check.
-        var privateSaleQuestion = request.QuoteItems is not { Count: > 0 } &&
-            (!ContainsAny(text, OtherTopicKeywords) || ContainsAny(text, RemedyKeywords)) &&
+        // A private purchase or a rejection is a rights question unless the person asks for a history,
+        // fault code or quote check. Naming a remedy makes it one anyway, but quote items never do.
+        var noQuoteItems = request.QuoteItems is not { Count: > 0 };
+        var asksForRemedy = ContainsAny(text, RemedyKeywords);
+        var otherTopic = ContainsAny(text, OtherTopicKeywords);
+        var privateSaleQuestion = noQuoteItems &&
+            (!otherTopic || asksForRemedy) &&
             SellerCheck.MentionsPrivateSale(text);
+        var rejectionQuestion = noQuoteItems &&
+            ((!otherTopic && !ObdCodeRegex().IsMatch(text)) || asksForRemedy) &&
+            ContainsAny(text, RejectionKeywords);
 
-        if (request.CraInput is not null || privateSaleQuestion || ContainsAny(text, ConsumerRightsKeywords))
+        if (request.CraInput is not null || privateSaleQuestion || rejectionQuestion ||
+            ContainsAny(text, ConsumerRightsKeywords))
         {
             return BuildDecision(
                 KerbsideAgentCatalog.ConsumerRightsSpecialist,
