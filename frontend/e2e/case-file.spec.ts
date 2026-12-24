@@ -181,6 +181,11 @@ test("Page 2 Case File renders cleanly in Dark and Light with zero overflow, 44p
 
   await page.goto("/cases/YP17KRB");
   await expect(page.getByRole("heading", { name: "2017 FORD FIESTA" })).toBeVisible();
+  await expect(page.getByTestId("stage-visual-hero-cutout")).toHaveAttribute(
+    "data-model-key",
+    "ford-fiesta",
+  );
+  await expect(page.getByTestId("vehicle-illustration-caption")).toContainText(/illustration/i);
 
   // Trigger AG-UI specialist rail and verify collapsible receipt + timeline render cleanly
   await page.getByRole("button", { name: "Run MOT & mileage audit" }).click();

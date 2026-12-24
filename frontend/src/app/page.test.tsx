@@ -257,9 +257,14 @@ describe("Home (Page 1 v5.1 Idle & Active 40/60 Split Workspace)", () => {
       expect(screen.getByTestId("page1-vehicle-cutout")).toHaveAttribute("data-archetype", "SUV");
     });
     expect(screen.getByTestId("page1-vehicle-cutout")).toHaveAttribute(
-      "alt",
-      "3D SUV showroom model for 2017 NISSAN QASHQAI",
+      "data-model-key",
+      "nissan-qashqai",
     );
+    expect(screen.getByTestId("page1-vehicle-cutout")).toHaveAttribute(
+      "alt",
+      "3D Nissan Qashqai showroom model for 2017 NISSAN QASHQAI",
+    );
+    expect(screen.getByTestId("vehicle-illustration-caption")).toHaveTextContent(/illustration/i);
   });
 
   it("says the answer is ready, not that AI text is streaming, once the checked text arrives", async () => {
