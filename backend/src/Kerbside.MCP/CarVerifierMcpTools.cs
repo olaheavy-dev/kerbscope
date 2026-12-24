@@ -62,7 +62,7 @@ public sealed class CarVerifierMcpTools(
                 ? "Verified"
                 : "InsufficientHistory";
 
-        return new MileageUlezToolResult(true, normalised, mileageStatus, usableReadings, report, vehicleSource, motSource, null);
+        return new MileageUlezToolResult(true, normalised, mileageStatus, usableReadings, report, vehicleSource, motSource, null, MotHistoryRead: motProfile is not null);
     }
 
     [McpServerTool(

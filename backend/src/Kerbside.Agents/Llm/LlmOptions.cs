@@ -1,9 +1,9 @@
 namespace Kerbside.Agents.Llm;
 
 /// <summary>
-/// Configuration for the live LLM synthesis provider (bound from the <c>Llm</c> config section).
-/// Defaults to Anthropic Claude Haiku and falls back cleanly to deterministic JEV synthesis
-/// when <see cref="ApiKey"/> is not configured.
+/// Configuration for the live LLM provider (bound from the <c>Llm</c> config section), which only
+/// chooses which checked facts an answer shows. Defaults to Anthropic Claude Haiku; without an
+/// <see cref="ApiKey"/>, answers show every checked fact.
 /// </summary>
 public sealed class LlmOptions
 {

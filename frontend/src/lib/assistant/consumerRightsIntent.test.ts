@@ -12,7 +12,9 @@ const routerSource = readFileSync(
 );
 
 function routerKeywords(listName: string): string[] {
-  const body = new RegExp(`string\\[\\] ${listName} =\\s*\\[([^\\]]*)\\]`).exec(routerSource)?.[1];
+  // Comments can quote words that are not keywords, so they are dropped first.
+  const code = routerSource.replace(/^\s*\/\/.*$/gm, "");
+  const body = new RegExp(`string\\[\\] ${listName} =\\s*\\[([^\\]]*)\\]`).exec(code)?.[1];
   return [...(body ?? "").matchAll(/"([^"]+)"/g)].flatMap((match) => match[1] ?? []);
 }
 
@@ -25,6 +27,56 @@ describe("isConsumerRightsOrAdvocacyPrompt", () => {
       expect(keywords.filter((keyword) => !isConsumerRightsOrAdvocacyPrompt(keyword))).toEqual([]);
     },
   );
+
+  it("gates the router's rejection words the way the router does", () => {
+    const rejection = routerKeywords("RejectionKeywords");
+    const topics = [...routerKeywords("OtherTopicKeywords"), "P0420"];
+    const remedies = routerKeywords("RemedyKeywords");
+    expect(rejection).toEqual(["reject", "rejecting", "faulty car", "faulty vehicle"]);
+    expect(topics.length).toBeGreaterThan(10);
+    expect(remedies.length).toBeGreaterThan(5);
+
+    for (const word of rejection) {
+      expect(isConsumerRightsOrAdvocacyPrompt(word), word).toBe(true);
+      for (const topic of topics) {
+        expect(isConsumerRightsOrAdvocacyPrompt(`${word} ${topic}`), `${word} ${topic}`).toBe(
+          false,
+        );
+        for (const remedy of remedies) {
+          const message = `${word} ${topic}, ${remedy}`;
+          expect(isConsumerRightsOrAdvocacyPrompt(message), message).toBe(true);
+        }
+      }
+    }
+  });
+
+  it.each([
+    "Would an MOT tester reject this tyre?",
+    "Faulty car, code P0420, what does it mean?",
+    "Should I reject this quote?",
+    "Is this garage quote to fix my faulty car fair?",
+  ])("does not send the dates for %s", (message) => {
+    expect(isConsumerRightsOrAdvocacyPrompt(message)).toBe(false);
+    expect(shouldSendRightsDetails(message, true)).toBe(false);
+  });
+
+  it.each(["Can I return a faulty car to the dealer?", "Can I reject the car after a failed MOT?"])(
+    "sends the dates for the rights question %s",
+    (message) => {
+      expect(isConsumerRightsOrAdvocacyPrompt(message)).toBe(true);
+    },
+  );
+
+  it.each(["How long do I have to reject a faulty car?", "My faulty vehicle", "A faulty car"])(
+    "sends the dates for %s",
+    (message) => {
+      expect(isConsumerRightsOrAdvocacyPrompt(message)).toBe(true);
+    },
+  );
+
+  it("does not treat a faulty part as a rights question", () => {
+    expect(isConsumerRightsOrAdvocacyPrompt("Is a faulty sensor an MOT fail?")).toBe(false);
+  });
 
   it("sends the dates for a private seller question", () => {
     expect(isConsumerRightsOrAdvocacyPrompt("The private seller lied about the car")).toBe(true);

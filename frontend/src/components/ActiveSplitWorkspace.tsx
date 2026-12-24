@@ -87,7 +87,7 @@ function resolveTurnBadge(result: AgentRunResult): { label: string; className: s
   }
   if (result.synthesisMode === "llm-anthropic" && result.modelId) {
     return {
-      label: result.modelId,
+      label: `Ordered by ${result.modelId}`,
       className: "border-accent-primary/40 bg-accent-soft text-accent-primary",
     };
   }
@@ -747,7 +747,7 @@ export function ActiveSplitWorkspace({
                     <SparklesIcon className="h-3.5 w-3.5 shrink-0" />
                     <span>
                       {streamedText
-                        ? "Streaming Claude Haiku response..."
+                        ? "Answer ready"
                         : "Running verified DVLA, DVSA, and JEV tools..."}
                     </span>
                   </div>

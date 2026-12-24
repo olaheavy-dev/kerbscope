@@ -148,6 +148,31 @@ public sealed class AgentOrchestratorTests
         Assert.Equal(expectedAgentId, router.Route(new AgentRunRequest(message)).SelectedAgent.Id);
     }
 
+    [Theory]
+    [InlineData("Would an MOT tester reject this tyre?", "LD21 VWG", false, KerbsideAgentCatalog.MotHistoryAnalystId)]
+    [InlineData("Faulty car, code P0420, what does it mean?", "LD21 VWG", false, KerbsideAgentCatalog.MotHistoryAnalystId)]
+    [InlineData("My faulty vehicle shows p0300", null, false, KerbsideAgentCatalog.MotHistoryAnalystId)]
+    [InlineData("Should I reject this quote?", null, true, KerbsideAgentCatalog.MechanicQuoteAuditorId)]
+    [InlineData("Should I reject this quote?", null, false, KerbsideAgentCatalog.MechanicQuoteAuditorId)]
+    [InlineData("Is this garage quote to fix my faulty car fair?", null, true, KerbsideAgentCatalog.MechanicQuoteAuditorId)]
+    [InlineData("Can I reject this and claim?", null, true, KerbsideAgentCatalog.MechanicQuoteAuditorId)]
+    [InlineData("How long do I have to reject a faulty car?", null, false, KerbsideAgentCatalog.ConsumerRightsSpecialistId)]
+    [InlineData("Can I return a faulty car to the dealer?", null, false, KerbsideAgentCatalog.ConsumerRightsSpecialistId)]
+    [InlineData("Can I reject the car after a failed MOT?", "LD21 VWG", false, KerbsideAgentCatalog.ConsumerRightsSpecialistId)]
+    [InlineData("Faulty car straight after its MOT, can I claim?", null, false, KerbsideAgentCatalog.ConsumerRightsSpecialistId)]
+    public void Router_SendsRejectAndFaultyCarWordsToRightsOnlyWhenNothingElseIsAsked(
+        string message, string? registration, bool hasQuoteItems, string agentId)
+    {
+        var router = new KerbsideAgentRouter(new MultiAgentOptions());
+
+        var decision = router.Route(new AgentRunRequest(
+            message,
+            RegistrationNumber: registration,
+            QuoteItems: hasQuoteItems ? [new QuoteLineItem("Front brake discs", 220m, true)] : null));
+
+        Assert.Equal(agentId, decision.Handoff.ToAgentId);
+    }
+
     [Fact]
     public void Options_ValidateFailClosed()
     {
@@ -177,9 +202,9 @@ public sealed class AgentOrchestratorTests
         Assert.Equal(KerbsideAgentCatalog.MotHistoryAnalystId, result.Handoff.ToAgentId);
         Assert.Contains(result.ToolReceipts, r => r.ToolName == "dvla_ves_lookup" && r.Succeeded);
         Assert.Contains(result.ToolReceipts, r => r.ToolName == "verify_mileage_and_ulez" && r.Succeeded);
-        Assert.Contains("ClockingFlagged", result.Summary);
-        Assert.Contains("DVSA=mock", result.Summary);
-        Assert.Contains("Flags:", result.Summary);
+        Assert.Contains("DVSA (mock) mileage check: the mileage went down between tests", result.Summary);
+        Assert.Contains("Odometer dropped from 82,400 mi", result.Summary);
+        Assert.DoesNotContain("ClockingFlagged", result.Summary);
         Assert.False(result.RequiresHumanApproval);
         Assert.NotEmpty(observer.Events);
         Assert.Contains(observer.Events, e => e.Type == AgentRunEventTypes.HandoffPublished);
@@ -582,7 +607,9 @@ public sealed class AgentOrchestratorTests
     {
         var (orchestrator, _) = CreateOrchestrator();
 
-        var result = await orchestrator.RunAsync(new AgentRunRequest("itemised written garage quote VAT labour hours"));
+        var result = await orchestrator.RunAsync(new AgentRunRequest(
+            "itemised written garage quote VAT labour hours",
+            QuoteItems: [new QuoteLineItem("Front brake discs", 220m, true)]));
 
         Assert.Equal(AgentRunStatuses.Completed, result.Status);
         var playbookCitation = Assert.Single(result.Citations, c => c.SectionRef == "PLAYBOOK-02");

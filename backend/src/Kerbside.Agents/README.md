@@ -11,6 +11,10 @@ Governed hub-and-spoke multi-agent orchestration and shared agent harness for Ke
 | `consumer-rights-specialist` | Kerbside UK Consumer Rights Specialist | `verify_cra_eligibility`, `search_uk_knowledge` |
 | `advocate-letter-drafter` | Kerbside Advocate & Letter Drafter | `verify_cra_eligibility`, `search_uk_knowledge`, `dvla_ves_lookup` |
 
+## Answers
+
+Code turns tool results into checked facts and writes every sentence. A configured AI only returns the ids of the facts to show, and code adds any warning it left out ([decision 0005](../../../docs/decisions/0005-checked-facts-answers.md)).
+
 ## Governance & Endpoints
 
 - `GET /v1/assistant/harness`: Exposes server-owned runtime budgets (`MaximumRunDurationSeconds`, `MaximumConversationMessages`, `MaximumAvailableTools`, `MaximumToolIterations`) and MCP allowlist.
