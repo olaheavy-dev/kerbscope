@@ -571,7 +571,7 @@ public sealed record CraCheckRequest(
     DateOnly PurchaseDate,
     DateOnly FaultReportedDate,
     [property: JsonRequired] SellerType SellerType,
-    PaymentMethod PaymentMethod,
+    [property: JsonRequired] PaymentMethod PaymentMethod,
     decimal? CashPriceGbp = null);
 
 public partial class Program;
