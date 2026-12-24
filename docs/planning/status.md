@@ -18,7 +18,7 @@
 1. #101 (advisory pins are green and should be amber).
 2. #72 (number plate letters): three versions failed review because each lost real letter requests. The findings and options are on the issue, and the owner decides. Also #84 (indirect package vulnerabilities do not fail the check), #86 and #87.
 3. Page bugs #58, #59 and #85. The car pictures they waited for are merged.
-4. The features in [product-direction.md](product-direction.md): "Should I buy it?", garage quote check (#27), rights page and letters (#29), MOT preparation, then comparing two cars. The recovery pages (#31) follow.
+4. The features in [product-direction.md](product-direction.md): "Should I buy it?", garage quote check (#27), rights page and letters (#29), then comparing two cars. The recovery pages (#31) follow.
 
 ## Blockers
 None.
