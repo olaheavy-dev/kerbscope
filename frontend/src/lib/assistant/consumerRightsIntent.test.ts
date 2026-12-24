@@ -30,7 +30,12 @@ describe("isConsumerRightsOrAdvocacyPrompt", () => {
     expect(isConsumerRightsOrAdvocacyPrompt("The private seller lied about the car")).toBe(true);
   });
 
+  it("sends the dates when the vehicle was bought privately", () => {
+    expect(isConsumerRightsOrAdvocacyPrompt("I bought my car privately and it broke")).toBe(true);
+  });
+
   it("does not send the dates for an MOT question", () => {
+    expect(isConsumerRightsOrAdvocacyPrompt("Check the MOT, I am buying it privately")).toBe(false);
     expect(isConsumerRightsOrAdvocacyPrompt("Check the MOT and mileage history")).toBe(false);
   });
 });

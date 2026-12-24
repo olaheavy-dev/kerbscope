@@ -421,6 +421,12 @@ public sealed partial class KerbsideAgentHarness(
         if (dealerRemediesAllowed && !string.IsNullOrWhiteSpace(request.Message) && CanInvokeTool("search_uk_knowledge", out _))
         {
             var kbResult = await dataTools.SearchUkKnowledgeAsync(request.Message, topK: 2, ct);
+            if (SellerCheck.MentionsPrivateSale(request.Message) && sellerStatus == SellerStatus.NotPrivate && request.CraInput is null)
+            {
+                // History and quote answers can mention a private sale too: keep buyer rights law out of them.
+                kbResult = kbResult with { Hits = [.. kbResult.Hits.Where(h => !SellerCheck.IsBuyerRightsSource(h.SectionRef))] };
+            }
+
             var ok = kbResult.Error is null && kbResult.Hits.Count > 0;
             knowledgeSearchedWithoutHits = kbResult.Error is null && kbResult.Hits.Count == 0;
             var kbSummary = ok

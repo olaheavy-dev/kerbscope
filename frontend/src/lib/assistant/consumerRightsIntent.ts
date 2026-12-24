@@ -37,11 +37,18 @@ const CRA_INTENT_KEYWORDS = [
   "warranties",
 ];
 
+// Mirrors the private sale question in KerbsideAgentRouter.Route, so a chosen seller type is not lost.
+const PRIVATE_SALE = /\bprivate(ly)?\b/;
+const HISTORY_CHECK = /\b(mot|mileage|odometer|history|ulez)\b/;
+
 /**
  * True when a typed question should carry the purchase dates and seller type to the agents.
  * Matches parts of words, so "refund" also covers "refunds".
  */
 export function isConsumerRightsOrAdvocacyPrompt(message: string): boolean {
   const lower = message.toLowerCase();
-  return CRA_INTENT_KEYWORDS.some((keyword) => lower.includes(keyword));
+  return (
+    CRA_INTENT_KEYWORDS.some((keyword) => lower.includes(keyword)) ||
+    (PRIVATE_SALE.test(lower) && !HISTORY_CHECK.test(lower))
+  );
 }

@@ -16,3 +16,4 @@ Hard-to-reverse decisions get a numbered record in this folder (template: [0001]
 | Date | Choice | Why |
 | --- | --- | --- |
 | 2026-12-24 | A private sale gets an explanation and no letter (#53) | The owner chose "Explain, no letter": it makes no legal claim without a source. A misrepresentation letter would need new legal sources first. |
+| 2026-12-24 | When a message mentions a private sale and the seller isn't confirmed, Kerbside asks who sold the vehicle (#53) | Default: ask. A trader is defined by what they do (CRA 2015 s.2), so wording alone can't settle it, and a question costs less than a false legal claim. |

@@ -381,6 +381,38 @@ describe("VehicleCaseFileClient (Page 2)", () => {
     };
     expect(motCallBody.craInput).toBeUndefined();
 
+    // A letter request that gets a question instead of a letter shows the reply and nothing to copy.
+    fetchSpy.mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          runId: "77777777-aaaa-bbbb-cccc-1234567890ab",
+          handoff: {
+            fromAgent: "Kerbside Orchestrator",
+            toAgent: "Kerbside Advocate & Letter Drafter",
+            toAgentId: "advocate-letter-drafter",
+            intent: "letter-drafting-and-advocacy",
+            reasonCode: "advocacy-intent-detected",
+          },
+          status: "Completed",
+          summary: "Kerbside needs to know who sold the vehicle.",
+          effectiveTools: [],
+          toolReceipts: [],
+          citations: [],
+          requiresHumanApproval: false,
+          approvalNote: null,
+          events: [],
+          draftLetter: null,
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Draft complaint letter" }));
+    await waitFor(() => {
+      expect(screen.getByText("Kerbside needs to know who sold the vehicle.")).toBeInTheDocument();
+    });
+    expect(screen.queryByText("Human review required before external action")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Copy draft letter" })).toBeNull();
+
     // Regression test: custom consumer-rights prompts like "section 75" retain craInput.
     fetchSpy.mockResolvedValueOnce(
       new Response(
@@ -413,9 +445,9 @@ describe("VehicleCaseFileClient (Page 2)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Run agent" }));
 
     await waitFor(() => {
-      expect(fetchSpy).toHaveBeenCalledTimes(4);
+      expect(fetchSpy).toHaveBeenCalledTimes(5);
     });
-    const s75CallBody = JSON.parse(String(fetchSpy.mock.calls[3]?.[1]?.body)) as {
+    const s75CallBody = JSON.parse(String(fetchSpy.mock.calls[4]?.[1]?.body)) as {
       craInput?: { purchaseDate: string; faultReportedDate: string };
     };
     expect(s75CallBody.craInput?.purchaseDate).toBe("2026-12-01");

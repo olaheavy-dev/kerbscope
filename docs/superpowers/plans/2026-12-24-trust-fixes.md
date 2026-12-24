@@ -15,7 +15,7 @@
 4. **Whole word routing (#56).** Change `ContainsAny` in `KerbsideAgentRouter.cs` so "private" no longer matches "vat".
 5. **Rule wording (#57).** Fix the tyre text, add the Section 75 price limits, add an "unknown" ULEZ state, and reword "Mileage verified". This touches the page too, so it needs before and after screenshots.
 6. **AI answer check (#52).** The largest one, last because it relies on the others being right.
-   - **Before the AI:** if a quote has no line items, or a rights question has no dates or seller type, ask for them and don't call the AI.
+   - **Before the AI:** if a quote has no line items, or a rights question or letter request has no dates or seller type, ask for them and don't call the AI.
    - **After the AI:** hold the full text. Check every amount, date, mileage, percentage and statute section against tool results and retrieved passages.
    - **If it fails:** show the summary built from tool results, with a reason code. Log AI failures without the plate or message.
    - Add decision record 0005 for this rule.

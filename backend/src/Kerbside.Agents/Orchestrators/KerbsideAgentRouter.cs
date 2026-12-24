@@ -110,6 +110,9 @@ public sealed class KerbsideAgentRouter(MultiAgentOptions options)
 
     private static readonly string[] MileageKeywords = ["mileage", "miles", "odometer"];
 
+    // Mirrored in frontend/src/lib/assistant/consumerRightsIntent.ts.
+    private static readonly string[] HistoryKeywords = ["mot", "mileage", "odometer", "history", "ulez"];
+
     public AgentRoutingDecision Route(AgentRunRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -123,7 +126,12 @@ public sealed class KerbsideAgentRouter(MultiAgentOptions options)
                 reasonCode: "advocacy-intent-detected");
         }
 
-        if (request.CraInput is not null || ContainsAny(text, ConsumerRightsKeywords))
+        // A private purchase is a rights question unless the person asks for a history or quote check.
+        var privateSaleQuestion = request.QuoteItems is not { Count: > 0 } &&
+            !ContainsAny(text, HistoryKeywords) &&
+            SellerCheck.MentionsPrivateSale(text);
+
+        if (request.CraInput is not null || privateSaleQuestion || ContainsAny(text, ConsumerRightsKeywords))
         {
             return BuildDecision(
                 KerbsideAgentCatalog.ConsumerRightsSpecialist,

@@ -360,6 +360,25 @@ public sealed class AgentOrchestratorTests
     [InlineData("Draft a letter: the dealer claims it was a private sale", null, null)]
     [InlineData("Draft a letter to the private seller", null, SellerType.Dealer)]
     [InlineData("Draft a letter to the private seller, who is not a dealer", null, SellerType.Dealer)]
+    [InlineData("Draft a letter to the private seller, he isn't actually a dealer", null, SellerType.Dealer)]
+    [InlineData("Draft a letter to the private seller, not a used car dealer", null, SellerType.Dealer)]
+    [InlineData("Draft a letter to the private seller, I didn't buy from a dealer", null, SellerType.Dealer)]
+    [InlineData("Draft a letter to the private seller, I never bought it from a dealer", null, SellerType.Dealer)]
+    [InlineData("Draft a letter to the private seller. He is no dealer", null, SellerType.Dealer)]
+    [InlineData("Draft a letter to the private seller. The main dealer diagnosed a gearbox fault", null, SellerType.Dealer)]
+    [InlineData("Draft a letter to the private seller. The main dealer said it was a private matter", null, SellerType.Dealer)]
+    [InlineData("Draft a letter, it was a private sale and there was no dealer involved", null, SellerType.Dealer)]
+    [InlineData("I bought from a private seller, does the 30 days rule apply like with a dealer?", null, SellerType.Dealer)]
+    [InlineData("Is the private individual who sold me the car liable for the fault?", null, null)]
+    [InlineData("I bought my car privately and the engine failed, what can I do?", null, null)]
+    [InlineData("I bought it from a private owner and it broke, can I return it?", null, null)]
+    [InlineData("Draft a letter, I got the car privately", null, null)]
+    [InlineData("Draft a letter, my privately bought car has a fault", null, null)]
+    [InlineData("Draft a letter, the seller was private", null, null)]
+    [InlineData("Draft a letter to the private car seller", null, null)]
+    [InlineData("Draft a letter about a private used car sale", null, null)]
+    [InlineData("Draft a letter, bought last month from a man in Leeds after seeing an online advert, it was done privately", null, null)]
+    [InlineData("Draft a letter to the private vendor", null, null)]
     public async Task Orchestrator_UnclearSellerIsAskedWithNoLetterDealerCitationsOrLlm(
         string message, string? registration, SellerType? sellerType)
     {
@@ -381,19 +400,54 @@ public sealed class AgentOrchestratorTests
         AssertPrivateSaleExplanation(run.Summary);
     }
 
-    [Fact]
-    public async Task Orchestrator_DealerWhoCallsItAPrivateSaleStillGetsADealerLetter()
+    [Theory]
+    [InlineData("Draft a letter: the dealer claims it was a private sale")]
+    [InlineData("Draft a letter, the dealer says he is not a trader and it was a private sale")]
+    [InlineData("Draft a letter, the dealer claims he is not a dealer and calls it a private sale")]
+    [InlineData("Draft a letter to the dealer, who called it a private sale")]
+    [InlineData("Draft a letter, it was sold as private but I bought it from a dealer")]
+    [InlineData("Draft a letter, the car had one private owner before me")]
+    [InlineData("Draft a letter, I sold my old car privately to pay for this one")]
+    public async Task Orchestrator_ConfirmedDealerSaleStillGetsADealerLetter(string message)
     {
         var (orchestrator, _) = CreateOrchestrator();
 
         var run = await orchestrator.RunAsync(new AgentRunRequest(
-            "Draft a letter: the dealer claims it was a private sale",
+            message,
             CraInput: new CraCheckInput(
                 new DateOnly(2026, 12, 1), new DateOnly(2026, 12, 15), SellerType.Dealer, PaymentMethod.Cash)));
 
         Assert.NotNull(run.DraftLetter);
         Assert.Contains("s.20 & s.22", run.DraftLetter);
     }
+
+    [Fact]
+    public async Task Orchestrator_HistoryCheckOnAPrivatePurchaseStillRunsWithoutBuyerRightsLaw()
+    {
+        var (orchestrator, _) = CreateOrchestrator();
+
+        var run = await orchestrator.RunAsync(new AgentRunRequest(
+            "Check the MOT history, I bought it privately and want a refund within 30 days of a fault",
+            RegistrationNumber: "YP17 KRB"));
+        var history = await orchestrator.RunAsync(new AgentRunRequest(
+            "Check the MOT and mileage, I am buying it privately", RegistrationNumber: "YP17 KRB"));
+
+        // Naming a remedy is a rights question; a plain history check is not.
+        Assert.Equal(KerbsideAgentCatalog.ConsumerRightsSpecialistId, run.Handoff.ToAgentId);
+        Assert.Equal(KerbsideAgentCatalog.MotHistoryAnalystId, history.Handoff.ToAgentId);
+        Assert.Contains(history.ToolReceipts, r => r.ToolName == "dvla_ves_lookup" && r.Succeeded);
+        Assert.DoesNotContain(history.Citations, c => c.SectionRef.StartsWith("CRA", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("CRA 2015 s.22", true)]
+    [InlineData("CCA 1974 s.75", true)]
+    [InlineData("CCR 2013 reg.29", true)]
+    [InlineData("PLAYBOOK-01", true)]
+    [InlineData("PLAYBOOK-02", false)]
+    [InlineData("MOT 5.2.3", false)]
+    public void SellerCheck_KnowsWhichSourcesAreAboutBuyerRights(string sectionRef, bool expected) =>
+        Assert.Equal(expected, SellerCheck.IsBuyerRightsSource(sectionRef));
 
     [Theory]
     [InlineData(PaymentMethod.PcpFinance)]
