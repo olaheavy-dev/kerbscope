@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
 using Kerbside.Core.Models;
 
 namespace Kerbside.Infrastructure.GovUk;
@@ -8,7 +9,7 @@ namespace Kerbside.Infrastructure.GovUk;
 /// Wire contracts matching the official GOV.UK DVSA MOT History API v6 JSON payload.
 /// Supports both v6 "defects" and legacy "rfrAndComments" arrays.
 /// </summary>
-public sealed record DvsaMotVehicleDto(
+public sealed partial record DvsaMotVehicleDto(
     [property: JsonPropertyName("registration")] string Registration,
     [property: JsonPropertyName("make")] string? Make,
     [property: JsonPropertyName("model")] string? Model,
@@ -143,129 +144,132 @@ public sealed record DvsaMotVehicleDto(
         return string.IsNullOrWhiteSpace(type) ? "ADVISORY" : type.Trim().ToUpperInvariant();
     }
 
+    /// <summary>
+    /// The part of the car the tester's words name. The order matters: each rule runs only when the
+    /// ones above it did not match. Anything unclear is "general", which the page lists beside the
+    /// car, because a pin on the wrong part is worse than no pin.
+    /// </summary>
     public static string ClassifyZone(string defectText)
     {
-        var lower = defectText.ToLowerInvariant();
-        var hasFront = lower.Contains("front", StringComparison.Ordinal);
-        var hasRear = lower.Contains("rear", StringComparison.Ordinal);
-        var axle = hasFront && !hasRear ? "front" : hasRear && !hasFront ? "rear" : null;
-
-        var hasLeft = lower.Contains("nearside", StringComparison.Ordinal) ||
-                      lower.Contains("n/s", StringComparison.Ordinal) ||
-                      lower.Contains("left", StringComparison.Ordinal);
-        var hasRight = lower.Contains("offside", StringComparison.Ordinal) ||
-                       lower.Contains("o/s", StringComparison.Ordinal) ||
-                       lower.Contains("right", StringComparison.Ordinal);
-        var side = hasLeft && !hasRight ? "left" : hasRight && !hasLeft ? "right" : null;
-
-        // Check lamps/lights before brakes so "brake light" / "stop lamp" maps to rear_lights.
-        if (lower.Contains("stop lamp", StringComparison.Ordinal) ||
-            lower.Contains("brake light", StringComparison.Ordinal) ||
-            lower.Contains("tail lamp", StringComparison.Ordinal) ||
-            lower.Contains("rear lamp", StringComparison.Ordinal) ||
-            lower.Contains("number plate lamp", StringComparison.Ordinal) ||
-            lower.Contains("registration plate lamp", StringComparison.Ordinal))
+        var text = defectText.ToLowerInvariant();
+        var axle = (FrontWords().IsMatch(text), RearWords().IsMatch(text)) switch
         {
-            return "rear_lights";
+            (true, false) => "front",
+            (false, true) => "rear",
+            _ => null,
+        };
+        // "Pulls to the nearside" is where the car goes, not where the fault is. The page reads sides
+        // the same way in frontend/src/components/car3d/place.ts: change both together.
+        var placeText = Movement().IsMatch(text) ? Direction().Replace(text, "") : text;
+        var side = (NearsideWords().IsMatch(placeText), OffsideWords().IsMatch(placeText)) switch
+        {
+            (true, false) => "left",
+            (false, true) => "right",
+            _ => null,
+        };
+        string AtWheel(string one, string many) => (axle, side) switch
+        {
+            (not null, not null) => $"{axle}_{side}_{one}",
+            (not null, null) => $"{axle}_{many}",
+            _ => many,
+        };
+
+        if (EngineLamp().IsMatch(text)) return "engine_bay";
+        if (NoOnePlace().IsMatch(text)) return "general";
+
+        if (Headlamp().IsMatch(text)) return "front_lights";
+        if (RearLamp().IsMatch(text)) return axle == "front" ? "front_lights" : "rear_lights";
+        if (OtherLamp().IsMatch(text)) return axle == "rear" ? "rear_lights" : "front_lights";
+        if (Glass().IsMatch(text)) return axle == "rear" ? "rear_glass" : "windscreen";
+        if (side is null && RearWindow().IsMatch(text)) return "rear_glass";
+        if (text.Contains("mirror", StringComparison.Ordinal)) return "mirrors";
+        // A jacking pad is under the body, not in a brake.
+        if (text.Contains("jacking", StringComparison.Ordinal)) return "chassis_underbody";
+        if (Brake().IsMatch(text)) return AtWheel("brake", "brakes");
+
+        var isBearing = text.Contains("wheel", StringComparison.Ordinal) &&
+                        text.Contains("bearing", StringComparison.Ordinal);
+        if (!isBearing && (text.Contains("tyre", StringComparison.Ordinal) ||
+                           (text.Contains("wheel", StringComparison.Ordinal) &&
+                            !text.Contains("wheel arch", StringComparison.Ordinal))))
+        {
+            return AtWheel("tyre", "tyres");
         }
 
-        if (lower.Contains("headlamp", StringComparison.Ordinal) ||
-            lower.Contains("headlight", StringComparison.Ordinal) ||
-            lower.Contains("dipped beam", StringComparison.Ordinal) ||
-            lower.Contains("main beam", StringComparison.Ordinal) ||
-            lower.Contains("position lamp", StringComparison.Ordinal) ||
-            lower.Contains("fog lamp", StringComparison.Ordinal) ||
-            lower.Contains("indicator", StringComparison.Ordinal) ||
-            lower.Contains("direction indicator", StringComparison.Ordinal))
+        // Before suspension: "sill corroded within 30cm of suspension mounting" is about the sill.
+        if (Sill().IsMatch(text)) return "chassis_underbody";
+        // Before suspension: "exhaust joint spring" is not a road spring.
+        if (ExhaustWords().IsMatch(text)) return "exhaust_emissions";
+        if (text.Contains("steering lock", StringComparison.Ordinal)) return "general";
+        if (isBearing || Suspension().IsMatch(text) ||
+            (SpringOrStrut().IsMatch(text) && !OtherSpring().IsMatch(text)))
         {
-            return axle == "rear" ? "rear_lights" : "front_lights";
+            return AtWheel("suspension", "suspension");
         }
 
-        if (lower.Contains("windscreen", StringComparison.Ordinal) ||
-            lower.Contains("wiper", StringComparison.Ordinal) ||
-            lower.Contains("washer", StringComparison.Ordinal))
-        {
-            return axle == "rear" ? "rear_glass" : "windscreen";
-        }
+        // After suspension: an arm fixed to the sub-frame is still the arm.
+        if (Underbody().IsMatch(text)) return "chassis_underbody";
 
-        if (lower.Contains("mirror", StringComparison.Ordinal))
-        {
-            return "mirrors";
-        }
-
-        if (lower.Contains("brake", StringComparison.Ordinal) ||
-            lower.Contains("disc", StringComparison.Ordinal) ||
-            lower.Contains("pad", StringComparison.Ordinal) ||
-            lower.Contains("caliper", StringComparison.Ordinal))
-        {
-            return (axle, side) switch
-            {
-                (not null, not null) => $"{axle}_{side}_brake",
-                (not null, null) => $"{axle}_brakes",
-                _ => "brakes"
-            };
-        }
-
-        if (lower.Contains("tyre", StringComparison.Ordinal) ||
-            lower.Contains("wheel", StringComparison.Ordinal))
-        {
-            return (axle, side) switch
-            {
-                (not null, not null) => $"{axle}_{side}_tyre",
-                (not null, null) => $"{axle}_tyres",
-                _ => "tyres"
-            };
-        }
-
-        if (lower.Contains("suspension", StringComparison.Ordinal) ||
-            lower.Contains("wishbone", StringComparison.Ordinal) ||
-            lower.Contains("coil spring", StringComparison.Ordinal) ||
-            lower.Contains("shock absorber", StringComparison.Ordinal) ||
-            lower.Contains("strut", StringComparison.Ordinal) ||
-            lower.Contains("anti-roll", StringComparison.Ordinal) ||
-            lower.Contains("drop link", StringComparison.Ordinal) ||
-            lower.Contains("ball joint", StringComparison.Ordinal) ||
-            lower.Contains("steering", StringComparison.Ordinal) ||
-            lower.Contains("track rod", StringComparison.Ordinal) ||
-            lower.Contains("cv boot", StringComparison.Ordinal) ||
-            lower.Contains("drive shaft", StringComparison.Ordinal))
-        {
-            return (axle, side) switch
-            {
-                (not null, not null) => $"{axle}_{side}_suspension",
-                (not null, null) => $"{axle}_suspension",
-                _ => "suspension"
-            };
-        }
-
-        if (lower.Contains("sill", StringComparison.Ordinal) ||
-            lower.Contains("corrosion", StringComparison.Ordinal) ||
-            lower.Contains("subframe", StringComparison.Ordinal) ||
-            lower.Contains("chassis", StringComparison.Ordinal) ||
-            lower.Contains("underbody", StringComparison.Ordinal))
-        {
-            return "chassis_underbody";
-        }
-
-        if (lower.Contains("exhaust", StringComparison.Ordinal) ||
-            lower.Contains("dpf", StringComparison.Ordinal) ||
-            lower.Contains("emission", StringComparison.Ordinal) ||
-            lower.Contains("catalytic", StringComparison.Ordinal) ||
-            lower.Contains("lambda", StringComparison.Ordinal))
-        {
-            return "exhaust_emissions";
-        }
-
-        if (lower.Contains("oil leak", StringComparison.Ordinal) ||
-            lower.Contains("engine", StringComparison.Ordinal) ||
-            lower.Contains("coolant", StringComparison.Ordinal) ||
-            lower.Contains("battery", StringComparison.Ordinal))
-        {
-            return "engine_bay";
-        }
-
-        return "general";
+        return Engine().IsMatch(text) ? "engine_bay" : "general";
     }
+
+    [GeneratedRegex(@"\bsills?\b", RegexOptions.CultureInvariant)]
+    private static partial Regex Sill();
+    [GeneratedRegex(@"\brear (?:window|screen)\b", RegexOptions.CultureInvariant)]
+    private static partial Regex RearWindow();
+    [GeneratedRegex(@"\b(?:to|towards|too far)\s+(?:the\s+)?(?:left|right|near[\s-]?side|off[\s-]?side|[no]/?s)\b", RegexOptions.CultureInvariant)]
+    private static partial Regex Direction();
+    [GeneratedRegex(@"\b(?:aim\w*|beam|kick\w*|pull\w*|drift\w*|veer\w*)\b", RegexOptions.CultureInvariant)]
+    private static partial Regex Movement();
+    [GeneratedRegex(@"\b(?:springs?|struts?)\b", RegexOptions.CultureInvariant)]
+    private static partial Regex SpringOrStrut();
+    [GeneratedRegex(@"\bfront\b|\b[no][./]?s[./]?f\b", RegexOptions.CultureInvariant)]
+    private static partial Regex FrontWords();
+
+    [GeneratedRegex(@"\brear\b|\b[no][./]?s[./]?r\b", RegexOptions.CultureInvariant)]
+    private static partial Regex RearWords();
+
+    [GeneratedRegex(@"\bnear[\s-]?side\b|\bn/side\b|\bn[./]?s(?:[./]?[fr])?\b|(?<!mm\s|%\s)\bleft[\s-]?(?:hand|side|front|rear|sill|mirror|door|wheel|tyre|brake|headlamp|headlight|lamp|indicator)|\b(?:front|rear)[\s-]left\b", RegexOptions.CultureInvariant)]
+    private static partial Regex NearsideWords();
+
+    [GeneratedRegex(@"\boff[\s-]?side\b|\bo/side\b|\bo[./]?s(?:[./]?[fr])?\b|\bright[\s-]?(?:hand|side|front|rear|sill|mirror|door|wheel|tyre|brake|headlamp|headlight|lamp|indicator)|\b(?:front|rear)[\s-]right\b", RegexOptions.CultureInvariant)]
+    private static partial Regex OffsideWords();
+
+    [GeneratedRegex(@"\b(?:pedals?|efficiency|monitoring|tpms|mil|malfunction indicator|system malfunction|anti-?lock|warning (?:lamp|light)|tell-?tale|steering (?:wheel|column)|spare|seat ?belts?|servo|master cylinder|(?:parking |hand ?)brake lever|vehicle structure|electrical wiring|(?:brake|clutch|steering) fluid (?:below|level|low|reservoir|contaminated|warning))\b|(?<!\bspring\b.{0,20})\bseats?\b", RegexOptions.CultureInvariant)]
+    private static partial Regex NoOnePlace();
+
+    [GeneratedRegex(@"\bengine\b.*\b(?:malfunction|mil|management)\b|\b(?:malfunction|mil)\b.*\bengine\b", RegexOptions.CultureInvariant)]
+    private static partial Regex EngineLamp();
+
+    [GeneratedRegex(@"\bhead ?(?:lamp|light)|\bdipped beam|\bmain beam", RegexOptions.CultureInvariant)]
+    private static partial Regex Headlamp();
+
+    [GeneratedRegex(@"\b(?:stop|brake|tail|rear|revers(?:e|ing)|(?:number|registration) plate) ?(?:lamp|light)|\breflectors?\b", RegexOptions.CultureInvariant)]
+    private static partial Regex RearLamp();
+
+    [GeneratedRegex(@"\b(?:position|fog|side|daytime running) ?(?:lamp|light)|\bindicators?\b", RegexOptions.CultureInvariant)]
+    private static partial Regex OtherLamp();
+
+    [GeneratedRegex(@"\b(?:windscreen|wipers?|washers?)\b", RegexOptions.CultureInvariant)]
+    private static partial Regex Glass();
+
+    [GeneratedRegex(@"brake|\b(?:dis[ck]|pad)s?\b|\bcall?ipers?\b", RegexOptions.CultureInvariant)]
+    private static partial Regex Brake();
+
+    [GeneratedRegex(@"\b(?:suspension|wishbones?|shock absorbers?|dampers?|anti-?roll|drop links?|ball joints?|steering|track ?rods?|drive ?shafts?|constant velocity|cv|(?:lower|upper|control|trailing) arms?)\b", RegexOptions.CultureInvariant)]
+    private static partial Regex Suspension();
+
+    [GeneratedRegex(@"\b(?:tailgate|boot ?lid|bonnet|gas|clutch|door|catch|throttle)\b|\bboot (?:gas )?(?:strut|spring)", RegexOptions.CultureInvariant)]
+    private static partial Regex OtherSpring();
+
+    [GeneratedRegex(@"\b(?:sub-?frames?|chassis|underbody|floor|jacking)\b", RegexOptions.CultureInvariant)]
+    private static partial Regex Underbody();
+
+    [GeneratedRegex(@"\b(?:exhausts?|dpf|emissions?|catalytic|lambda)\b", RegexOptions.CultureInvariant)]
+    private static partial Regex ExhaustWords();
+
+    [GeneratedRegex(@"\b(?:oil leak\w*|engine|coolant|battery)\b", RegexOptions.CultureInvariant)]
+    private static partial Regex Engine();
 }
 
 public sealed record DvsaMotTestDto(
