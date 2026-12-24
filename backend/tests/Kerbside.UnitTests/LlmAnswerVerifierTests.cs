@@ -921,5 +921,22 @@ public sealed class LlmAnswerVerifierTests
 
         Assert.True(combinedMotAndObd.Passed);
         Assert.Equal("verified-against-evidence", combinedMotAndObd.ReasonCode);
+
+        var corrodedMotProfile = new DvsaMotProfile(
+            "MK15 CLK",
+            "BMW",
+            "3 SERIES",
+            [new MotTestRecord("MOT-2", new DateOnly(2025, 10, 12), "FAILED", 54120,
+                [new MotDefect("Offside outer sill corroded within 30cm of body mounting", "MAJOR", "body")],
+                null)]);
+
+        var inventedCausalMotDefect = LlmAnswerVerifier.Verify(
+            "P0300 indicates random / multiple cylinder misfire caused by a corroded sill.",
+            evidence + " Recorded MOT defect: Offside outer sill corroded within 30cm of body mounting.",
+            motProfile: corrodedMotProfile,
+            obdEntry: p0300);
+
+        Assert.False(inventedCausalMotDefect.Passed);
+        Assert.Equal("contradictory-obd-conclusion", inventedCausalMotDefect.ReasonCode);
     }
 }
