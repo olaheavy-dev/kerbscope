@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
 using Kerbside.Core.Models;
+using Kerbside.Core.Verifiers;
 
 namespace Kerbside.Agents.Harness;
 
@@ -90,8 +91,11 @@ public static partial class LlmAnswerVerifier
     [GeneratedRegex(@"\b(?:joint(?:ly)?\s+(?:statutory\s+)?liab(?:le|ility))\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex JointLiabilityClaimRegex();
 
-    [GeneratedRegex(@"\b(?:excluded|not|no|cannot|can't|doesn't|don't|does not|do not|outside|ended|expired|passed|lapsed|no longer|unless|without)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
-    private static partial Regex NegationOrExpiryRegex();
+    [GeneratedRegex(@"\b(?:excluded|not|no|none|never|cannot|can't|doesn't|don't|does not|do not|without)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex StrictNegationRegex();
+
+    [GeneratedRegex(@"\b(?:excluded|not|no|none|never|cannot|can't|doesn't|don't|does not|do not|outside|ended|expired|passed|lapsed|no longer|unless|without)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex CraNegationOrExpiryRegex();
 
     [GeneratedRegex(@"\b(?:ended|expired|passed|lapsed|no longer active|does not apply|excluded)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex ExpiryOrExclusionAfterRegex();
@@ -355,7 +359,7 @@ public static partial class LlmAnswerVerifier
     private static bool MatchesCraDeadlineDates(string text, CraCheckInput craInput)
     {
         var thirtyDayBoundary = craInput.PurchaseDate.AddDays(30);
-        var sixMonthBoundary = craInput.PurchaseDate.AddMonths(6);
+        var sixMonthBoundary = JevVerifiers.LastDayOfSixMonths(craInput.PurchaseDate);
 
         foreach (var clause in SplitClauses(text))
         {
@@ -400,10 +404,10 @@ public static partial class LlmAnswerVerifier
     }
 
     private static bool IsNegatedBefore(string clause, Match match) =>
-        NegationOrExpiryRegex().IsMatch(clause[..match.Index]);
+        StrictNegationRegex().IsMatch(clause[..match.Index]);
 
     private static bool IsNegatedOrExpired(string clause, Match match) =>
-        IsNegatedBefore(clause, match) ||
+        CraNegationOrExpiryRegex().IsMatch(clause[..match.Index]) ||
         ExpiryOrExclusionAfterRegex().IsMatch(clause[(match.Index + match.Length)..]);
 
     private static bool HasUnverifiedVehicleClaim(string text)
