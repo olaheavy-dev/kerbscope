@@ -1,5 +1,7 @@
 # Kerbside: Product, Market & 3D Design Blueprint
 
+> What we build first is in [Product direction](planning/product-direction.md). This page is the long list of ideas.
+
 **Kerbside** is a UK-first, AI-native car buying and ownership advocate covering **used cars, new cars, mechanic quotes, and Consumer Rights Act 2015 protection**, built on the **Production Agentic AI (.NET 10 + React 19)** architecture.
 
 ---
