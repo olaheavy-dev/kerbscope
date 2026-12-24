@@ -268,6 +268,17 @@ public sealed class KerbsideApiSteps : IDisposable
         await ParseBodyAsync();
     }
 
+    [When("I send rights dates without a seller type to {string}")]
+    public async Task WhenISendRightsDatesWithoutASellerType(string path)
+    {
+        const string dates = "\"purchaseDate\":\"2026-12-01\",\"faultReportedDate\":\"2026-12-15\",\"paymentMethod\":\"Cash\"";
+        var json = path.Contains("assistant", StringComparison.Ordinal)
+            ? $"{{\"message\":\"Draft a letter\",\"craInput\":{{{dates}}}}}"
+            : $"{{{dates}}}";
+        using var content = new StringContent(json, System.Text.Encoding.UTF8, "application/json");
+        _response = await _client.PostAsync(path, content);
+    }
+
     [Then("the assistant returns no draft letter")]
     public void ThenTheAssistantReturnsNoDraftLetter()
     {

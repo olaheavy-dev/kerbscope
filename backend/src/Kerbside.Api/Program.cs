@@ -561,7 +561,7 @@ public sealed record VehicleAuditRequest(string RegistrationNumber);
 public sealed record CraCheckRequest(
     DateOnly PurchaseDate,
     DateOnly FaultReportedDate,
-    SellerType SellerType,
+    [property: JsonRequired] SellerType SellerType,
     PaymentMethod PaymentMethod);
 
 public partial class Program;

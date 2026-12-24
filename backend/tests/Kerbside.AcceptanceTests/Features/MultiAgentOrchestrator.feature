@@ -34,3 +34,13 @@ Feature: Governed Multi-Agent Orchestrator and Agent Harness
       | path                 |
       | /v1/assistant/run    |
       | /v1/assistant/stream |
+
+  Scenario Outline: A missing seller type is never assumed to be a dealer
+    When I send rights dates without a seller type to "<path>"
+    Then the API responds with HTTP 400
+
+    Examples:
+      | path                      |
+      | /v1/assistant/run         |
+      | /v1/assistant/stream      |
+      | /v1/verifiers/cra-window  |

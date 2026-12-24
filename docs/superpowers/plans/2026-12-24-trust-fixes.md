@@ -2,7 +2,7 @@
 
 **Goal:** Kerbside never shows a figure, date or legal claim that its own tools or sources don't support.
 
-**Progress:** #54 (PR #67), #55 (PR #68) and #56 (PR #66) are merged, with follow-up fixes in #69. #53 is built and in review. #57 and #52 are still to do.
+**Progress:** #54 (PR #67), #55 (PR #68) and #56 (PR #66) are merged, with follow-up fixes in PR #74. #53 is built, together with #70, and in review. #57 and #52 are still to do.
 
 **How:** six small pull requests, one per issue. The order below is the original one; #56 and #54 were built first. Each starts with a failing test. All tests use a stub AI, so there is no model cost. No new packages.
 

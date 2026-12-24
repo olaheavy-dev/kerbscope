@@ -351,44 +351,50 @@ public sealed class AgentOrchestratorTests
     }
 
     [Theory]
-    [InlineData("Draft a letter to the private seller", "YP17 KRB", null)]
-    [InlineData("Draft a letter, I bought it in a private sale", null, null)]
-    [InlineData("Draft a complaint letter, I bought the car privately", null, null)]
-    [InlineData("Draft a letter, I bought it from a private individual", null, null)]
-    [InlineData("What are my rights in a private sale?", null, null)]
-    [InlineData("Can I get a refund from a private seller?", "YP17 KRB", null)]
-    [InlineData("Draft a letter: the dealer claims it was a private sale", null, null)]
-    [InlineData("Draft a letter to the private seller", null, SellerType.Dealer)]
-    [InlineData("Draft a letter to the private seller, who is not a dealer", null, SellerType.Dealer)]
-    [InlineData("Draft a letter to the private seller, he isn't actually a dealer", null, SellerType.Dealer)]
-    [InlineData("Draft a letter to the private seller, not a used car dealer", null, SellerType.Dealer)]
-    [InlineData("Draft a letter to the private seller, I didn't buy from a dealer", null, SellerType.Dealer)]
-    [InlineData("Draft a letter to the private seller, I never bought it from a dealer", null, SellerType.Dealer)]
-    [InlineData("Draft a letter to the private seller. He is no dealer", null, SellerType.Dealer)]
-    [InlineData("Draft a letter to the private seller. The main dealer diagnosed a gearbox fault", null, SellerType.Dealer)]
-    [InlineData("Draft a letter to the private seller. The main dealer said it was a private matter", null, SellerType.Dealer)]
-    [InlineData("Draft a letter, it was a private sale and there was no dealer involved", null, SellerType.Dealer)]
-    [InlineData("I bought from a private seller, does the 30 days rule apply like with a dealer?", null, SellerType.Dealer)]
-    [InlineData("Is the private individual who sold me the car liable for the fault?", null, null)]
-    [InlineData("I bought my car privately and the engine failed, what can I do?", null, null)]
-    [InlineData("I bought it from a private owner and it broke, can I return it?", null, null)]
-    [InlineData("Draft a letter, I got the car privately", null, null)]
-    [InlineData("Draft a letter, my privately bought car has a fault", null, null)]
-    [InlineData("Draft a letter, the seller was private", null, null)]
-    [InlineData("Draft a letter to the private car seller", null, null)]
-    [InlineData("Draft a letter about a private used car sale", null, null)]
-    [InlineData("Draft a letter, bought last month from a man in Leeds after seeing an online advert, it was done privately", null, null)]
-    [InlineData("Draft a letter to the private vendor", null, null)]
+    [InlineData("Draft a letter to the private seller", "YP17 KRB")]
+    [InlineData("Draft a letter, I bought it in a private sale", null)]
+    [InlineData("Draft a complaint letter, I bought the car privately", null)]
+    [InlineData("Draft a letter, I bought it from a private individual", null)]
+    [InlineData("What are my rights in a private sale?", null)]
+    [InlineData("Can I get a refund from a private seller?", "YP17 KRB")]
+    [InlineData("Draft a letter: the dealer claims it was a private sale", null)]
+    [InlineData("Draft a letter to the private seller", null)]
+    [InlineData("Draft a letter to the private seller, who is not a dealer", null)]
+    [InlineData("Draft a letter to the private seller, he isn't actually a dealer", null)]
+    [InlineData("Draft a letter to the private seller, not a used car dealer", null)]
+    [InlineData("Draft a letter to the private seller, I didn't buy from a dealer", null)]
+    [InlineData("Draft a letter to the private seller, I never bought it from a dealer", null)]
+    [InlineData("Draft a letter to the private seller. He is no dealer", null)]
+    [InlineData("Draft a letter to the private seller. The main dealer diagnosed a gearbox fault", null)]
+    [InlineData("Draft a letter to the private seller. The main dealer said it was a private matter", null)]
+    [InlineData("Draft a letter, it was a private sale and there was no dealer involved", null)]
+    [InlineData("I bought from a private seller, does the 30 days rule apply like with a dealer?", null)]
+    [InlineData("Is the private individual who sold me the car liable for the fault?", null)]
+    [InlineData("I bought my car privately and the engine failed, what can I do?", null)]
+    [InlineData("I bought it from a private owner and it broke, can I return it?", null)]
+    [InlineData("Draft a letter, I got the car privately", null)]
+    [InlineData("Draft a letter, my privately bought car has a fault", null)]
+    [InlineData("Draft a letter, the seller was private", null)]
+    [InlineData("Draft a letter to the private car seller", null)]
+    [InlineData("Draft a letter about a private used car sale", null)]
+    [InlineData("Draft a letter, bought last month from a man in Leeds after seeing an online advert, it was done privately", null)]
+    [InlineData("Draft a letter to the private vendor", null)]
+    [InlineData("Draft a letter to the private seller. He bought it from a dealer last year", null)]
+    [InlineData("If the seller was a dealer I could reject it, but it was a private sale. Draft a letter", null)]
+    [InlineData("Don't write to the dealer, draft a letter to the private seller", null)]
+    [InlineData("Draft a letter, the private seller is a car dealer's cousin", null)]
+    [InlineData("Can I get a refund? I sold my old car and bought this one privately", null)]
+    [InlineData("Draft a letter. We sold our van to buy this car privately and it broke", null)]
+    [InlineData("Can I get a refund within 30 days? The private owner sold me a faulty car", null)]
+    [InlineData("Draft a letter, I bought it in private sale", null)]
+    [InlineData("I bought it privately with a fresh MOT and the engine died, can I get my money back?", null)]
     public async Task Orchestrator_UnclearSellerIsAskedWithNoLetterDealerCitationsOrLlm(
-        string message, string? registration, SellerType? sellerType)
+        string message, string? registration)
     {
         var chatClient = new RecordingChatClient();
         var (orchestrator, _) = CreateOrchestrator(chatClient: chatClient);
-        var craInput = sellerType is { } seller
-            ? new CraCheckInput(new DateOnly(2026, 12, 1), new DateOnly(2026, 12, 15), seller, PaymentMethod.Cash)
-            : null;
 
-        var run = await orchestrator.RunAsync(new AgentRunRequest(message, RegistrationNumber: registration, CraInput: craInput));
+        var run = await orchestrator.RunAsync(new AgentRunRequest(message, RegistrationNumber: registration));
 
         Assert.Equal(AgentRunStatuses.Completed, run.Status);
         Assert.Null(run.DraftLetter);
@@ -408,7 +414,7 @@ public sealed class AgentOrchestratorTests
     [InlineData("Draft a letter, it was sold as private but I bought it from a dealer")]
     [InlineData("Draft a letter, the car had one private owner before me")]
     [InlineData("Draft a letter, I sold my old car privately to pay for this one")]
-    public async Task Orchestrator_ConfirmedDealerSaleStillGetsADealerLetter(string message)
+    public async Task Orchestrator_ChosenDealerAlwaysGetsADealerLetter(string message)
     {
         var (orchestrator, _) = CreateOrchestrator();
 

@@ -36,6 +36,7 @@ describe("isConsumerRightsOrAdvocacyPrompt", () => {
 
   it("does not send the dates for an MOT question", () => {
     expect(isConsumerRightsOrAdvocacyPrompt("Check the MOT, I am buying it privately")).toBe(false);
+    expect(isConsumerRightsOrAdvocacyPrompt("Can I keep my private plate?")).toBe(false);
     expect(isConsumerRightsOrAdvocacyPrompt("Check the MOT and mileage history")).toBe(false);
   });
 });

@@ -37,9 +37,12 @@ const CRA_INTENT_KEYWORDS = [
   "warranties",
 ];
 
-// Mirrors the private sale question in KerbsideAgentRouter.Route, so a chosen seller type is not lost.
-const PRIVATE_SALE = /\bprivate(ly)?\b/;
+// Mirrors the private sale question in KerbsideAgentRouter.Route and SellerCheck, so a chosen seller
+// type is not lost.
+const PRIVATE_SALE =
+  /\bprivately\b|(?<!\bin\s+)\bprivate\b(?!\s+(plates?|number|reg|registration|hire|parking|car\s+park|road|drive|driveway|land|message|garage|mechanic|invoice|owners?)\b)|\bin\s+private\s+(sales?|sellers?)\b|\b(from|by|to)\s+((a|an|the|my|its|their)\s+)?private\s+owners?\b|\bprivate\s+owners?\s+(who\s+)?(sold|sells|selling)\b/;
 const HISTORY_CHECK = /\b(mot|mileage|odometer|history|ulez)\b/;
+const REMEDY = /\b(money back|liable|my rights|return it|return the car)\b/;
 
 /**
  * True when a typed question should carry the purchase dates and seller type to the agents.
@@ -49,6 +52,7 @@ export function isConsumerRightsOrAdvocacyPrompt(message: string): boolean {
   const lower = message.toLowerCase();
   return (
     CRA_INTENT_KEYWORDS.some((keyword) => lower.includes(keyword)) ||
-    (PRIVATE_SALE.test(lower) && !HISTORY_CHECK.test(lower))
+    (PRIVATE_SALE.test(lower.replaceAll("-", " ")) &&
+      (!HISTORY_CHECK.test(lower) || REMEDY.test(lower)))
   );
 }

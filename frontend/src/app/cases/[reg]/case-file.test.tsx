@@ -327,6 +327,12 @@ describe("VehicleCaseFileClient (Page 2)", () => {
     fireEvent.change(screen.getByLabelText("Fault reported date"), {
       target: { value: "2026-12-15" },
     });
+    // Dates without a seller type are never sent as a dealer sale: the page says what is missing.
+    fireEvent.click(screen.getByRole("button", { name: "Draft complaint letter" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("Choose a seller type");
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+
+    fireEvent.change(screen.getByLabelText("Seller type"), { target: { value: "Dealer" } });
     fireEvent.click(screen.getByRole("button", { name: "Draft complaint letter" }));
 
     await waitFor(() => {
@@ -334,10 +340,11 @@ describe("VehicleCaseFileClient (Page 2)", () => {
     });
 
     const assistantCallBody = JSON.parse(String(fetchSpy.mock.calls[1]?.[1]?.body)) as {
-      craInput?: { purchaseDate: string; faultReportedDate: string };
+      craInput?: { purchaseDate: string; faultReportedDate: string; sellerType: string };
     };
     expect(assistantCallBody.craInput?.purchaseDate).toBe("2026-12-01");
     expect(assistantCallBody.craInput?.faultReportedDate).toBe("2026-12-15");
+    expect(assistantCallBody.craInput?.sellerType).toBe("Dealer");
     expect(screen.getByText("Kerbside Advocate & Letter Drafter")).toBeInTheDocument();
     expect(screen.getByText("Human review required before external action")).toBeInTheDocument();
     expect(screen.getByText("Tool-call receipts (1)")).toBeInTheDocument();

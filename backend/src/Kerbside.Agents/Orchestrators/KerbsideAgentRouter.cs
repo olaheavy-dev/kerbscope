@@ -113,6 +113,9 @@ public sealed class KerbsideAgentRouter(MultiAgentOptions options)
     // Mirrored in frontend/src/lib/assistant/consumerRightsIntent.ts.
     private static readonly string[] HistoryKeywords = ["mot", "mileage", "odometer", "history", "ulez"];
 
+    // Asking for one of these is a rights question even when the message also mentions the MOT.
+    private static readonly string[] RemedyKeywords = ["money back", "liable", "my rights", "return it", "return the car"];
+
     public AgentRoutingDecision Route(AgentRunRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -128,7 +131,7 @@ public sealed class KerbsideAgentRouter(MultiAgentOptions options)
 
         // A private purchase is a rights question unless the person asks for a history or quote check.
         var privateSaleQuestion = request.QuoteItems is not { Count: > 0 } &&
-            !ContainsAny(text, HistoryKeywords) &&
+            (!ContainsAny(text, HistoryKeywords) || ContainsAny(text, RemedyKeywords)) &&
             SellerCheck.MentionsPrivateSale(text);
 
         if (request.CraInput is not null || privateSaleQuestion || ContainsAny(text, ConsumerRightsKeywords))

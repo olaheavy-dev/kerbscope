@@ -6,13 +6,13 @@ namespace Kerbside.Agents.Harness;
 
 public enum SellerStatus
 {
-    /// <summary>Nothing suggests a private sale, so the normal checks run.</summary>
+    /// <summary>The person chose Dealer, or nothing suggests a private sale, so the normal checks run.</summary>
     NotPrivate,
 
     /// <summary>The person chose Private as the seller type.</summary>
     Private,
 
-    /// <summary>The message mentions a private sale and nothing confirms who sold the vehicle.</summary>
+    /// <summary>The message mentions a private sale and no seller type is chosen.</summary>
     Unclear
 }
 
@@ -24,7 +24,7 @@ public enum SellerStatus
 public static partial class SellerCheck
 {
     public const string UnclearExplanation =
-        "Your message mentions a private sale, so Kerbside needs to know who sold the vehicle before it can explain your rights or draft a letter. If you bought from a private seller, the Consumer Rights Act 2015 remedies do not apply to a private sale (s.2 and s.3). If the seller was acting as a business, they are a trader even if they call the sale private, and those remedies can apply. To check, enter the dates and seller type in the vehicle's case file, and if the seller is a dealer, say so in your message (for example, \"I bought it from a dealer\").";
+        "Your message mentions a private sale, so Kerbside needs to know who sold the vehicle before it can explain your rights or draft a letter. If you bought from a private seller, the Consumer Rights Act 2015 remedies do not apply to a private sale (s.2 and s.3). If the seller was acting as a business, they are a trader even if they call the sale private, and those remedies can apply. To check, enter the dates and choose the seller type in the vehicle's case file.";
 
     public static readonly RagCitation TraderScopeCitation = new(
         "CRA 2015 s.3",
@@ -35,22 +35,13 @@ public static partial class SellerCheck
     // Broad on purpose: a wrong match costs one question, a miss can cost a false legal claim.
     // The lookaheads drop everyday uses that say nothing about who sold the vehicle.
     [GeneratedRegex(
-        @"\bprivately\b|(?<!\bin\s+)\bprivate\b(?!\s+(plates?|number|reg|registration|hire|parking|car\s+park|road|drive|driveway|land|message|garage|mechanic|invoice|owners?)\b)|\b(from|by|to)\s+((a|an|the|my|its|their)\s+)?private\s+owners?\b",
+        @"\bprivately\b" +
+        @"|(?<!\bin\s+)\bprivate\b(?!\s+(plates?|number|reg|registration|hire|parking|car\s+park|road|drive|driveway|land|message|garage|mechanic|invoice|owners?)\b)" +
+        @"|\bin\s+private\s+(sales?|sellers?)\b" +
+        @"|\b(from|by|to)\s+((a|an|the|my|its|their)\s+)?private\s+owners?\b" +
+        @"|\bprivate\s+owners?\s+(who\s+)?(sold|sells|selling)\b",
         RegexOptions.IgnoreCase)]
     private static partial Regex PrivateSaleRegex();
-
-    // The buyer selling their own previous car privately says nothing about this purchase.
-    [GeneratedRegex(@"\b(i|we)\s+((have|had)\s+)?(sold|sell)\b[^.,;!?]*\bprivately\b", RegexOptions.IgnoreCase)]
-    private static partial Regex BuyersOwnSaleRegex();
-
-    // Each branch states that the seller is a dealer. A mention of a dealer alone never counts.
-    [GeneratedRegex(
-        @"\b(letters?|emails?|write|complain|complaint)\s+to\s+(the|my|a)\s+((used\s+)?car\s+)?(dealer|dealership|trader)\b" +
-        @"|(?<!\b(not|never|no|\w+n't)\s+(\w+\s+){0,2})\b(bought|purchased|got)\s+((it|this|the\s+(car|vehicle))\s+)?from\s+(a|the|my)\s+((used\s+)?car\s+)?(dealer|dealership|trader)\b" +
-        @"|\bseller\s+(is|was)\s+((actually|really)\s+)?a\s+((used\s+)?car\s+)?(dealer|trader)\b" +
-        @"|(?<!\bmain\s+)\b(dealer|dealership|trader)\s+(who\s+)?((now|still)\s+)?(claims?|claimed|says?|said|insists?|insisted|calls?|called)\s+([^.!?]*\b(it|this|the\s+sale)\s+(is|was)\s+(a\s+)?|(it|this|the\s+sale)\s+(a\s+)?|[^.!?]*\bcalls\s+(it|this)\s+(a\s+)?)private\b",
-        RegexOptions.IgnoreCase)]
-    private static partial Regex DealerConfirmedRegex();
 
     /// <summary>True for passages about rights against a trader or lender.</summary>
     public static bool IsBuyerRightsSource(string sectionRef) =>
@@ -61,27 +52,16 @@ public static partial class SellerCheck
 
     /// <summary>True when the message suggests this vehicle came from a private seller.</summary>
     public static bool MentionsPrivateSale(string? message) =>
-        PrivateSaleRegex().IsMatch(BuyersOwnSaleRegex().Replace(Normalise(message), string.Empty));
+        PrivateSaleRegex().IsMatch((message ?? string.Empty).Replace('-', ' '));
 
-    public static SellerStatus Check(string? message, CraCheckInput? craInput)
+    /// <summary>
+    /// A chosen seller type always decides. Working it out from the message failed three reviews, so
+    /// the message is used only to notice that nobody has chosen yet.
+    /// </summary>
+    public static SellerStatus Check(string? message, CraCheckInput? craInput) => craInput?.SellerType switch
     {
-        if (craInput?.SellerType == SellerType.Private)
-        {
-            return SellerStatus.Private;
-        }
-
-        if (!MentionsPrivateSale(message))
-        {
-            return SellerStatus.NotPrivate;
-        }
-
-        // Dealer is the form's default, so it counts only when the message also says so. This lets a buyer
-        // whose dealer calls the sale private get past the question.
-        return craInput?.SellerType == SellerType.Dealer && DealerConfirmedRegex().IsMatch(Normalise(message))
-            ? SellerStatus.NotPrivate
-            : SellerStatus.Unclear;
-    }
-
-    private static string Normalise(string? message) =>
-        (message ?? string.Empty).Replace('\u2019', '\'').Replace('-', ' ');
+        SellerType.Private => SellerStatus.Private,
+        SellerType.Dealer => SellerStatus.NotPrivate,
+        _ => MentionsPrivateSale(message) ? SellerStatus.Unclear : SellerStatus.NotPrivate
+    };
 }
