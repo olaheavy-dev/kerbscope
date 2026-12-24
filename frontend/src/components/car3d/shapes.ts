@@ -58,55 +58,10 @@ const REAR_SCREEN: Window = {
   high: [0.84, 0.87],
 };
 
-export const CAR_SHAPES: Record<VehicleArchetype, CarShape> = {
-  Hatchback: {
-    halfLength: 2.02,
-    halfWidth: 0.87,
-    frontAxle: 1.27,
-    rearAxle: -1.25,
-    wheelRadius: 0.315,
-    archRadius: 0.375,
-    sill: 0.2,
-    belt: 0.95,
-    shoulder: [
-      [-2.02, 0.9],
-      [-1.85, 0.95],
-      [-1.2, 0.955],
-      [0, 0.925],
-      [0.95, 0.91],
-      [1.45, 0.865],
-      [1.8, 0.805],
-      [2.02, 0.74],
-    ],
-    cabin: {
-      base: 0.87,
-      height: 0.565,
-      front: [1.06, 0.2],
-      rear: [-1.93, -1.57],
-      rearCurve: 1.5,
-      halfWidth: [0.795, 0.61],
-      corner: 4.6,
-    },
-    windows: [
-      WINDSCREEN,
-      {
-        key: "front-window",
-        around: [0.222, 0.452],
-        low: [0.17, 0.17],
-        high: [0.8, 0.86],
-        upright: [false, true],
-      },
-      {
-        key: "rear-window",
-        around: [0.468, 0.7],
-        low: [0.17, 0.24],
-        high: [0.86, 0.78],
-        upright: [true, false],
-      },
-      REAR_SCREEN,
-    ],
-    doors: [0.88, 0, -0.88],
-  },
+/** The hatchback is a model file (ModelCar.tsx). Our own code draws the others. */
+export type DrawnArchetype = Exclude<VehicleArchetype, "Hatchback">;
+
+export const CAR_SHAPES: Record<DrawnArchetype, CarShape> = {
   Saloon: {
     halfLength: 2.34,
     halfWidth: 0.9,
@@ -362,22 +317,34 @@ export const CAR_SHAPES: Record<VehicleArchetype, CarShape> = {
 };
 
 /** The top of the roof, used to frame the car. */
-export function roofHeight(shape: CarShape): number {
+export function roofHeight(shape: Measures): number {
   return shape.cabin.base + shape.cabin.height + 0.035;
 }
 
-/** Measured from hatchback.glb, which is a little bigger than the hatchback drawn by code. */
-const HATCHBACK_MODEL: CarShape = {
-  ...CAR_SHAPES.Hatchback,
+/** What placing pins and the camera needs, for a drawn car or a model file. */
+export type Measures = Omit<CarShape, "shoulder" | "windows" | "doors" | "tallDoors">;
+
+/** Measured from hatchback.glb. */
+const HATCHBACK_MODEL: Measures = {
   halfLength: 2.11,
   halfWidth: 0.93,
   frontAxle: 1.32,
   rearAxle: -1.28,
   wheelRadius: 0.325,
-  cabin: { ...CAR_SHAPES.Hatchback.cabin, front: [0.86, 0.02], rear: [-1.98, -1.6] },
+  archRadius: 0.375,
+  sill: 0.2,
+  belt: 0.95,
+  cabin: {
+    base: 0.87,
+    height: 0.565,
+    front: [0.86, 0.02],
+    rear: [-1.98, -1.6],
+    rearCurve: 1.5,
+    halfWidth: [0.795, 0.61],
+    corner: 4.6,
+  },
 };
 
-/** The measurements of the car on screen, for placing pins and the camera. */
-export function measuresOf(archetype: VehicleArchetype): CarShape {
+export function measuresOf(archetype: VehicleArchetype): Measures {
   return archetype === "Hatchback" ? HATCHBACK_MODEL : CAR_SHAPES[archetype];
 }

@@ -5,7 +5,9 @@ import { buildCar } from "./carShape";
 import { paintFor } from "./paint";
 import { layoutPins, PIN_GAP } from "./pinLayout";
 import { placeNotes, placeOf } from "./place";
-import { CAR_SHAPES, measuresOf, roofHeight } from "./shapes";
+import { CAR_SHAPES, measuresOf, roofHeight, type DrawnArchetype } from "./shapes";
+
+const DRAWN = Object.keys(CAR_SHAPES) as DrawnArchetype[];
 
 const ZONES = [
   "front_left_brake",
@@ -30,7 +32,7 @@ describe("3D cars", () => {
     expect(paintFor(null)).toBeNull();
   });
 
-  it.each(VEHICLE_ARCHETYPES)("builds a %s of the right size with no broken points", (name) => {
+  it.each(DRAWN)("builds a %s of the right size with no broken points", (name) => {
     const shape = CAR_SHAPES[name];
     let length = 0;
     let height = 0;
@@ -190,9 +192,9 @@ describe("3D cars", () => {
 
   it("keeps the shapes in proportion to each other", () => {
     expect(roofHeight(CAR_SHAPES.Van)).toBeGreaterThan(roofHeight(CAR_SHAPES.SUV));
-    expect(roofHeight(CAR_SHAPES.SUV)).toBeGreaterThan(roofHeight(CAR_SHAPES.Hatchback));
+    expect(roofHeight(CAR_SHAPES.SUV)).toBeGreaterThan(roofHeight(measuresOf("Hatchback")));
     expect(roofHeight(CAR_SHAPES.Coupe)).toBeLessThan(roofHeight(CAR_SHAPES.Saloon));
-    expect(CAR_SHAPES.Estate.halfLength).toBeGreaterThan(CAR_SHAPES.Hatchback.halfLength);
+    expect(CAR_SHAPES.Estate.halfLength).toBeGreaterThan(measuresOf("Hatchback").halfLength);
   });
 
   it("gives every car a white front plate and a yellow rear plate", () => {

@@ -45,6 +45,16 @@ describe("the realistic hatchback", () => {
     expect(boxOf(partFor("rear_right_tyre", "Offside rear tyre worn")).max.x).toBeLessThan(0);
   });
 
+  it.each([
+    ["front_left_brake", "Nearside front brake caliper seized", -1],
+    ["front_right_brake", "Offside front brake caliper seized", 1],
+  ])("lights up the caliper in the wheel and nothing on the nose: %s", (zone, label, side) => {
+    const box = boxOf(partFor(zone, label));
+    expect(box.max.x).toBeLessThan(shape.frontAxle + shape.wheelRadius);
+    expect(Math.min(Math.abs(box.min.z), Math.abs(box.max.z))).toBeGreaterThan(0.6);
+    expect(Math.sign(box.min.z)).toBe(side);
+  });
+
   it("lights up both sides when the text says both", () => {
     const box = boxOf(partFor("front_brakes", "Front brake pads wearing thin both (1.1.13)"));
     expect(box.min.z).toBeLessThan(0);
@@ -57,6 +67,18 @@ describe("the realistic hatchback", () => {
     ["front_left_brake", "Nearside front brake hose deteriorated"],
     ["windscreen", "Windscreen wiper does not clear the windscreen"],
     ["general", "Offside front seat belt frayed"],
+    ["front_left_brake", "Nearside front brake hose to caliper ferrule corroded"],
+    ["front_left_brake", "Nearside front brake disc back plate corroded"],
+    ["front_left_brake", "Nearside front brake disc splash shield insecure"],
+    ["front_left_tyre", "Nearside front tyre pressure monitoring system warning lamp on"],
+    ["front_left_tyre", "Nearside front tyre valve stem damaged"],
+    ["rear_left_suspension", "Nearside rear suspension spring mounting prescribed area corroded"],
+    ["rear_left_suspension", "Nearside rear spring seat corroded"],
+    ["rear_left_suspension", "Nearside rear shock absorber bush worn"],
+    ["front_lights", "Offside headlamp washer not working"],
+    ["front_lights", "Offside headlamp levelling device not working"],
+    ["exhaust_emissions", "Exhaust emissions carbon monoxide content exceeds limit"],
+    ["exhaust_emissions", "Exhaust mounting insecure"],
   ])("lights up nothing for %s: %s", (zone, label) => {
     expect(partFor(zone, label)).toBeNull();
   });
@@ -88,5 +110,7 @@ describe("the realistic hatchback", () => {
     const box = boxOf(partFor(zone, label));
     if (end === "front") expect(box.min.x).toBeGreaterThan(-0.05);
     if (end === "rear") expect(box.max.x).toBeLessThan(0);
+    if (label.startsWith("Offside")) expect(box.min.z).toBeGreaterThan(0);
+    if (label.startsWith("Nearside")) expect(box.max.z).toBeLessThan(0);
   });
 });

@@ -19,7 +19,7 @@ import { buildCar, type PartMaterial } from "./carShape";
 import { ModelCar } from "./ModelCar";
 import { layoutPins } from "./pinLayout";
 import type { Place } from "./place";
-import { CAR_SHAPES, measuresOf, roofHeight } from "./shapes";
+import { CAR_SHAPES, measuresOf, roofHeight, type DrawnArchetype } from "./shapes";
 
 export interface CarPin {
   id: string;
@@ -37,6 +37,7 @@ interface Car3dCanvasProps {
   onSelect: (id: string) => void;
   reducedMotion: boolean;
   onLost: () => void;
+  onLoadFailure: () => void;
   /** Eighth turns asked for with the buttons, for people who cannot drag. */
   turns: number;
 }
@@ -106,7 +107,7 @@ function PartSurface({ kind, paint }: { kind: PartMaterial; paint: string }) {
   }
 }
 
-function Wheel({ archetype, x, side }: { archetype: VehicleArchetype; x: number; side: number }) {
+function Wheel({ archetype, x, side }: { archetype: DrawnArchetype; x: number; side: number }) {
   const { halfWidth, wheelRadius } = CAR_SHAPES[archetype];
   // The parts below are drawn for a 0.315 m wheel and scaled for larger ones.
   const scale = wheelRadius / 0.315;
@@ -148,7 +149,7 @@ function Wheel({ archetype, x, side }: { archetype: VehicleArchetype; x: number;
   );
 }
 
-function Car({ archetype, paint }: { archetype: VehicleArchetype; paint: string }) {
+function Car({ archetype, paint }: { archetype: DrawnArchetype; paint: string }) {
   const parts = useMemo(() => buildCar(archetype), [archetype]);
   const { cabin, frontAxle, halfLength, halfWidth, rearAxle, sill } = CAR_SHAPES[archetype];
   const mirror = [cabin.front[0] - 0.4, cabin.base + 0.13] as const;
@@ -342,6 +343,7 @@ export default function Car3dCanvas({
   onSelect,
   reducedMotion,
   onLost,
+  onLoadFailure,
   turns,
 }: Car3dCanvasProps) {
   const selected = pins.find((pin) => pin.id === selectedId) ?? null;
@@ -391,9 +393,16 @@ export default function Car3dCanvas({
             intensity={1.6}
           />
         </Environment>
+        {/* Outside Suspense, so it also listens while the hatchback downloads. */}
+        <ContextGuard onLost={onLost} />
         <Suspense fallback={null}>
           {archetype === "Hatchback" ? (
-            <ModelCar paint={paint} selected={selected} onReady={onReady} onFailure={onLost} />
+            <ModelCar
+              paint={paint}
+              selected={selected}
+              onReady={onReady}
+              onFailure={onLoadFailure}
+            />
           ) : (
             <Car archetype={archetype} paint={paint} />
           )}
@@ -409,7 +418,6 @@ export default function Car3dCanvas({
             far={1.4}
             frames={1}
           />
-          <ContextGuard onLost={onLost} />
           <PinTracker archetype={archetype} pins={pins} buttons={buttons} threads={threads} />
           <CameraDirector
             archetype={archetype}
