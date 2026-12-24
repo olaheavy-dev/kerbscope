@@ -770,14 +770,9 @@ public static partial class LlmAnswerVerifier
                 }
             }
             var scopedToLatest = LatestTestScopeRegex().IsMatch(clause);
-            if (scopedToLatest && latestTest is not null)
+            if (scopedToLatest && latestTest is not null && !MatchesLatestMotDateRoles(clause, latestTest))
             {
-                var clauseDates = ExtractDates(clause);
-                if (clauseDates.Count > 0 &&
-                    clauseDates.Any(d => d != latestTest.CompletedDate && d != latestTest.ExpiryDate))
-                {
-                    return false;
-                }
+                return false;
             }
 
             var scopeHasDangerous = scopedToLatest ? latestHasDangerous : hasDangerous;
@@ -856,6 +851,46 @@ public static partial class LlmAnswerVerifier
                     {
                         return false;
                     }
+                }
+            }
+        }
+
+        return true;
+    }
+
+    private static bool MatchesLatestMotDateRoles(string clause, MotTestRecord latestTest)
+    {
+        var subClauses = Regex.Split(clause, @"\s+(?:and|with|but)\s+", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        foreach (var part in subClauses)
+        {
+            var dates = ExtractDates(part);
+            if (dates.Count == 0)
+            {
+                continue;
+            }
+
+            var isExpiryRole = Regex.IsMatch(part, @"\b(?:expir(?:es?|ed|y|ing)|valid\s+until|due)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+            var isCompletedRole = Regex.IsMatch(part, @"\b(?:pass(?:ed)?|fail(?:ed)?|tested|completed|taken|carried\s+out)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+            foreach (var date in dates)
+            {
+                if (isExpiryRole && !isCompletedRole)
+                {
+                    if (latestTest.ExpiryDate is null || date != latestTest.ExpiryDate.Value)
+                    {
+                        return false;
+                    }
+                }
+                else if (isCompletedRole && !isExpiryRole)
+                {
+                    if (date != latestTest.CompletedDate)
+                    {
+                        return false;
+                    }
+                }
+                else if (date != latestTest.CompletedDate && date != latestTest.ExpiryDate)
+                {
+                    return false;
                 }
             }
         }
@@ -1031,6 +1066,12 @@ public static partial class LlmAnswerVerifier
         if (lastAnd >= 0)
         {
             beforeText = beforeText[(lastAnd + 5)..];
+        }
+
+        var firstAnd = afterText.IndexOf(" and ", StringComparison.OrdinalIgnoreCase);
+        if (firstAnd >= 0)
+        {
+            afterText = afterText[..firstAnd];
         }
 
         var localContext = $"{beforeText} {afterText}";

@@ -947,7 +947,7 @@ public sealed class LlmAnswerVerifierTests
         Assert.False(inventedCausalMotDefect.Passed);
         Assert.Equal("contradictory-obd-conclusion", inventedCausalMotDefect.ReasonCode);
         var accurateAllMatched = LlmAnswerVerifier.Verify(
-            "Subtotal £220.00 ex-VAT, VAT £44.00, total £264.00 inc-VAT, with £0.00 unmatched.",
+            "Subtotal £220.00 ex-VAT, VAT £44.00 and total £264.00 inc-VAT.",
             "Quote verified: subtotal £220.00 ex-VAT, VAT £44.00, total £264.00 inc-VAT, potential savings £0.00.",
             quoteReport: new QuoteMathReport(220.00m, 44.00m, 264.00m, 0.00m, 0.00m));
 
@@ -984,5 +984,21 @@ public sealed class LlmAnswerVerifierTests
             motProfile: multiTestMot);
 
         Assert.True(accurateLatestDate.Passed);
+
+        var swappedExpiryDate = LlmAnswerVerifier.Verify(
+            "Your latest MOT expires on 2025-03-14.",
+            "MOT tests: 2023-03-09 (36,210 mi, PASSED), 2025-03-14 (54,120 mi, PASSED, expires 2026-03-13).",
+            motProfile: multiTestMot);
+
+        Assert.False(swappedExpiryDate.Passed);
+        Assert.Equal("contradictory-mot-conclusion", swappedExpiryDate.ReasonCode);
+
+        var swappedCompletedDate = LlmAnswerVerifier.Verify(
+            "Your latest MOT passed on 2026-03-13.",
+            "MOT tests: 2023-03-09 (36,210 mi, PASSED), 2025-03-14 (54,120 mi, PASSED, expires 2026-03-13).",
+            motProfile: multiTestMot);
+
+        Assert.False(swappedCompletedDate.Passed);
+        Assert.Equal("contradictory-mot-conclusion", swappedCompletedDate.ReasonCode);
     }
 }
