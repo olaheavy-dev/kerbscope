@@ -960,5 +960,29 @@ public sealed class LlmAnswerVerifierTests
 
         Assert.False(zeroSubtotal.Passed);
         Assert.Equal("mismatched-amount-role", zeroSubtotal.ReasonCode);
+
+        var multiTestMot = new DvsaMotProfile(
+            "YP17 KRB",
+            "TOYOTA",
+            "YARIS",
+            [
+                new MotTestRecord("MOT-OLD", new DateOnly(2023, 3, 9), "PASSED", 36210, [], new DateOnly(2024, 3, 8)),
+                new MotTestRecord("MOT-NEW", new DateOnly(2025, 3, 14), "PASSED", 54120, [], new DateOnly(2026, 3, 13))
+            ]);
+
+        var olderDateClaimedAsLatest = LlmAnswerVerifier.Verify(
+            "Your latest MOT passed on 2023-03-09.",
+            "MOT tests: 2023-03-09 (36,210 mi, PASSED), 2025-03-14 (54,120 mi, PASSED, expires 2026-03-13).",
+            motProfile: multiTestMot);
+
+        Assert.False(olderDateClaimedAsLatest.Passed);
+        Assert.Equal("contradictory-mot-conclusion", olderDateClaimedAsLatest.ReasonCode);
+
+        var accurateLatestDate = LlmAnswerVerifier.Verify(
+            "Your latest MOT passed on 2025-03-14 and expires on 2026-03-13.",
+            "MOT tests: 2023-03-09 (36,210 mi, PASSED), 2025-03-14 (54,120 mi, PASSED, expires 2026-03-13).",
+            motProfile: multiTestMot);
+
+        Assert.True(accurateLatestDate.Passed);
     }
 }
