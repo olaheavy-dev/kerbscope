@@ -1,7 +1,7 @@
 # Kerbside: Phase 1 Course-Aligned Build Plan
 
 **Locked Scope:** Both used and new cars across the product lifecycle (**v1:** Used Car Pre-Buy Reg/MOT Audit + Mechanic Quote Auditor + Consumer Rights Act 2015 Dispute Shield; **v2:** New-Car PCP/HP/Lease Deal Auditor).
-**Visual Direction:** Warm, friendly everyday consumer 3D studio aesthetic (bright alabaster light mode by default, soft warm charcoal dark mode, a 3D view of all 6 body shapes drawn in code).
+**Visual Direction:** Warm, friendly everyday consumer 3D studio aesthetic (bright alabaster light mode by default, soft warm charcoal dark mode, a 3D view of all 6 body shapes).
 
 ---
 
@@ -81,7 +81,7 @@ erDiagram
 ### 3D Engine & Asset Plan (Locked: Live Three.js from Day 1 with All 6 Body Archetypes)
 > [Product direction](planning/product-direction.md) replaces the order here. All six shapes are built, and the picture shows first.
 
-* **Stack:** `three`, `@react-three/fiber` and `@react-three/drei`. Our own code draws the shapes (`frontend/src/components/car3d/`), so there are no model files.
+* **Stack:** `three`, `@react-three/fiber` and `@react-three/drei`. Our own code draws five shapes (`frontend/src/components/car3d/`). The hatchback is a model file, `frontend/src/assets/vehicles/3d/hatchback.glb`.
 * **6 Stylised Unbranded Shapes:** hatchback, SUV, saloon, estate, coupe and van.
 * **DVLA Paint:** The body takes the car's DVLA colour. A colour we do not recognise is shown in silver, and the page says so.
 * **MOT Item Positions (`anchors.ts`):** Each MOT zone has a position worked out from the shape's measurements. When the MOT text gives no side or axle, the pin sits in the middle and the page says so.

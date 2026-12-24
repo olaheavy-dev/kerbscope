@@ -105,7 +105,7 @@ Every colour, surface, radius, shadow, and motion curve lives in tokens so Light
 3. **State B: Active Split Canvas (Desktop >= 1024 px):**
    * **Left Column (46% width):** Calm conversational thread with AG-UI streaming tool pills, expandable **Verified by JEV** badges, inline Risk/Leverage summary cards, and tactile **HITL Approval Cards**.
    * **Right Column (54% width):** Elevated **Dynamic Automotive Stage** with 3 tabs controlled by the active conversation turn:
-     1. **3D X-Ray:** Live React Three Fiber canvas (6 body shapes drawn in code, DVLA paint tint, clickable glowing MOT hotspots).
+     1. **3D X-Ray:** Live React Three Fiber canvas (a realistic hatchback model and 5 body shapes drawn in code, DVLA paint tint, clickable glowing MOT hotspots).
      2. **MOT & Mileage:** Odometer timeline chart (flags clocking drops in red) + chronological pass/fail/advisory list.
      3. **Document X-Ray:** Split-highlighted garage quote or PCP finance sheet synced to chat findings.
 

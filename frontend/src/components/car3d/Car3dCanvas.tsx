@@ -2,14 +2,24 @@
 
 import { ContactShadows, Environment, Lightformer, OrbitControls } from "@react-three/drei";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { useEffect, useMemo, useRef, useState, type ComponentRef, type RefObject } from "react";
+import {
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentRef,
+  type RefObject,
+} from "react";
 import { DoubleSide, Vector3 } from "three";
 import { anchorFor, isOutOfSight } from "./anchors";
 import type { VehicleArchetype } from "@/lib/vehicles/vehicleAssets";
 import { buildCar, type PartMaterial } from "./carShape";
+import { ModelCar } from "./ModelCar";
 import { layoutPins } from "./pinLayout";
 import type { Place } from "./place";
-import { CAR_SHAPES, roofHeight } from "./shapes";
+import { CAR_SHAPES, measuresOf, roofHeight, type DrawnArchetype } from "./shapes";
 
 export interface CarPin {
   id: string;
@@ -27,6 +37,7 @@ interface Car3dCanvasProps {
   onSelect: (id: string) => void;
   reducedMotion: boolean;
   onLost: () => void;
+  onLoadFailure: () => void;
   /** Eighth turns asked for with the buttons, for people who cannot drag. */
   turns: number;
 }
@@ -96,7 +107,7 @@ function PartSurface({ kind, paint }: { kind: PartMaterial; paint: string }) {
   }
 }
 
-function Wheel({ archetype, x, side }: { archetype: VehicleArchetype; x: number; side: number }) {
+function Wheel({ archetype, x, side }: { archetype: DrawnArchetype; x: number; side: number }) {
   const { halfWidth, wheelRadius } = CAR_SHAPES[archetype];
   // The parts below are drawn for a 0.315 m wheel and scaled for larger ones.
   const scale = wheelRadius / 0.315;
@@ -138,7 +149,7 @@ function Wheel({ archetype, x, side }: { archetype: VehicleArchetype; x: number;
   );
 }
 
-function Car({ archetype, paint }: { archetype: VehicleArchetype; paint: string }) {
+function Car({ archetype, paint }: { archetype: DrawnArchetype; paint: string }) {
   const parts = useMemo(() => buildCar(archetype), [archetype]);
   const { cabin, frontAxle, halfLength, halfWidth, rearAxle, sill } = CAR_SHAPES[archetype];
   const mirror = [cabin.front[0] - 0.4, cabin.base + 0.13] as const;
@@ -257,10 +268,10 @@ function CameraDirector({
   const first = useRef(true);
   const lastTurns = useRef(turns);
   const { camera, invalidate, size } = useThree();
-  const roof = roofHeight(CAR_SHAPES[archetype]);
+  const roof = roofHeight(measuresOf(archetype));
   const target = useMemo(() => new Vector3(0, roof * 0.45, 0), [roof]);
   // How much bigger than the hatchback this car is, so every shape fills the same space.
-  const bulk = Math.max(CAR_SHAPES[archetype].halfLength / 2.02, roof / 1.47);
+  const bulk = Math.max(measuresOf(archetype).halfLength / 2.02, roof / 1.47);
 
   useEffect(() => {
     const change = turns - lastTurns.current;
@@ -332,12 +343,15 @@ export default function Car3dCanvas({
   onSelect,
   reducedMotion,
   onLost,
+  onLoadFailure,
   turns,
 }: Car3dCanvasProps) {
   const selected = pins.find((pin) => pin.id === selectedId) ?? null;
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
   const threads = useRef<(HTMLSpanElement | null)[]>([]);
   const [taps, setTaps] = useState(0);
+  const [ready, setReady] = useState(archetype !== "Hatchback");
+  const onReady = useCallback(() => setReady(true), []);
   return (
     // A sideways swipe turns the car. An up or down swipe still scrolls the page.
     <div className="relative h-full w-full overflow-hidden **:touch-pan-y!">
@@ -379,29 +393,49 @@ export default function Car3dCanvas({
             intensity={1.6}
           />
         </Environment>
-        <Car archetype={archetype} paint={paint} />
-        <mesh rotation-x={-Math.PI / 2}>
-          <circleGeometry args={[2.2, 72]} />
-          <meshStandardMaterial color="#8a929a" transparent opacity={0.1} roughness={0.9} />
-        </mesh>
-        <ContactShadows
-          position={[0, 0.002, 0]}
-          opacity={0.6}
-          scale={7}
-          blur={2.2}
-          far={1.4}
-          frames={1}
-        />
+        {/* Outside Suspense, so it also listens while the hatchback downloads. */}
         <ContextGuard onLost={onLost} />
-        <PinTracker archetype={archetype} pins={pins} buttons={buttons} threads={threads} />
-        <CameraDirector
-          archetype={archetype}
-          selected={selected}
-          taps={taps}
-          reducedMotion={reducedMotion}
-          turns={turns}
-        />
+        <Suspense fallback={null}>
+          {archetype === "Hatchback" ? (
+            <ModelCar
+              paint={paint}
+              selected={selected}
+              onReady={onReady}
+              onFailure={onLoadFailure}
+            />
+          ) : (
+            <Car archetype={archetype} paint={paint} />
+          )}
+          <mesh rotation-x={-Math.PI / 2}>
+            <circleGeometry args={[2.2, 72]} />
+            <meshStandardMaterial color="#8a929a" transparent opacity={0.1} roughness={0.9} />
+          </mesh>
+          <ContactShadows
+            position={[0, 0.002, 0]}
+            opacity={0.6}
+            scale={7}
+            blur={2.2}
+            far={1.4}
+            frames={1}
+          />
+          <PinTracker archetype={archetype} pins={pins} buttons={buttons} threads={threads} />
+          <CameraDirector
+            archetype={archetype}
+            selected={selected}
+            taps={taps}
+            reducedMotion={reducedMotion}
+            turns={turns}
+          />
+        </Suspense>
       </Canvas>
+      {ready ? null : (
+        <p
+          role="status"
+          className="text-text-secondary absolute inset-0 grid place-items-center text-sm"
+        >
+          Loading the 3D car
+        </p>
+      )}
       {pins.map((pin, index) => (
         <span
           key={pin.id}

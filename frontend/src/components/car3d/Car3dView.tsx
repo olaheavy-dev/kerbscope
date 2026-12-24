@@ -101,9 +101,20 @@ export function Car3dView({
   picture: ReactNode;
 }) {
   const [canDraw] = useState(supportsWebGl);
-  const [lost, setLost] = useState(false);
+  // Kept with its body shape: if the hatchback file fails, the other shapes still open.
+  const [problem, setProblem] = useState<{ archetype: VehicleArchetype; text: string } | null>(
+    null,
+  );
+  const lost = problem?.archetype === archetype ? problem : null;
   const [turns, setTurns] = useState(0);
-  const onLost = useCallback(() => setLost(true), []);
+  const onLost = useCallback(
+    () => setProblem({ archetype, text: "The 3D view stopped working, so this is the picture." }),
+    [archetype],
+  );
+  const onLoadFailure = useCallback(
+    () => setProblem({ archetype, text: "The 3D car could not load, so this is the picture." }),
+    [archetype],
+  );
   const reducedMotion = useReducedMotion();
   const paint = paintFor(dvlaColour);
   const pins = useMemo(
@@ -116,14 +127,12 @@ export function Car3dView({
     <>
       {picture}
       <p role="status" className="text-text-secondary mt-3 text-center text-sm">
-        {lost
-          ? "The 3D view stopped working, so this is the picture."
-          : "The 3D view could not open, so this is the picture."}
+        {lost?.text ?? "The 3D view could not open, so this is the picture."}
       </p>
       {lost ? (
         <button
           type="button"
-          onClick={() => setLost(false)}
+          onClick={() => setProblem(null)}
           className="border-border-primary bg-bg-tertiary text-text-secondary hover:text-text-primary mx-auto mt-2 block min-h-11 cursor-pointer rounded-full border px-3.5 text-xs font-semibold"
         >
           Try 3D again
@@ -134,7 +143,7 @@ export function Car3dView({
   if (!canDraw || lost) return fallback;
 
   return (
-    <PictureOnFailure picture={fallback}>
+    <PictureOnFailure key={archetype} picture={fallback}>
       <div className="h-[260px] w-full sm:h-[400px]">
         <Car3dCanvas
           key={archetype}
@@ -145,6 +154,7 @@ export function Car3dView({
           onSelect={onSelect}
           reducedMotion={reducedMotion}
           onLost={onLost}
+          onLoadFailure={onLoadFailure}
           turns={turns}
         />
       </div>
@@ -175,6 +185,19 @@ export function Car3dView({
           : ""}
         {notes.map((note) => ` ${note}`)}
       </p>
+      {archetype === "Hatchback" ? (
+        <p className="text-text-secondary mt-1 text-center text-xs">
+          3D car: &quot;Hot Hatchback&quot; by{" "}
+          <a className="underline" href="https://vinish.dev/free-3d-models/realistic-cars">
+            vinish.dev
+          </a>
+          ,{" "}
+          <a className="underline" href="https://creativecommons.org/licenses/by/4.0/">
+            CC BY 4.0
+          </a>
+          , changed by us.
+        </p>
+      ) : null}
     </PictureOnFailure>
   );
 }

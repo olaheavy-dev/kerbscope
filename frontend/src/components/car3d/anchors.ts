@@ -1,6 +1,6 @@
 import type { VehicleArchetype } from "@/lib/vehicles/vehicleAssets";
 import type { End, Place, Side } from "./place";
-import { CAR_SHAPES } from "./shapes";
+import { measuresOf } from "./shapes";
 
 export interface Anchor {
   position: readonly [x: number, y: number, z: number];
@@ -13,7 +13,7 @@ export interface Anchor {
  * on the centre line. When it names no axle it goes midway, so the car never adds a detail.
  */
 export function anchorFor(zone: string, place: Place, archetype: VehicleArchetype): Anchor {
-  const shape = CAR_SHAPES[archetype];
+  const shape = measuresOf(archetype);
   const { end } = place;
   const side = place.side === "both" ? null : place.side;
   const { belt, cabin, frontAxle, halfLength, halfWidth, rearAxle, sill, wheelRadius } = shape;

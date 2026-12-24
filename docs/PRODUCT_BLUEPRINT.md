@@ -24,7 +24,7 @@ The visual identity blends **warm, approachable everyday consumer design (bright
 
 ### How We Bring 3D Cars to Life in the Web App
 1. **Interactive 3D Vehicle X-Ray Canvas (React Three Fiber / Three.js + 6 Body Archetypes):**
-   * Six stylised, unbranded car shapes drawn by our own code (`hatchback`, `suv`, `saloon`, `estate`, `coupe`, `van`) dynamically tinted to the car's real DVLA paint colour.
+   * Six unbranded car shapes (`hatchback`, `suv`, `saloon`, `estate`, `coupe`, `van`), five drawn by our own code and a realistic hatchback model, dynamically tinted to the car's real DVLA paint colour.
    * When the DVSA MOT API returns advisories (for example, *"Nearside front brake disc worn"* or *"Rear suspension bush perished"*), **interactive 3D hotspot pins** glow directly on that zone of the car (amber for advisories, red for major/dangerous fails, emerald for clean pass).
    * Clicking a hotspot smoothly orbits the camera to that wheel/axle and highlights the matching MOT record and estimated UK repair range.
 2. **Tactile UK Number Plate Hero Input:**
