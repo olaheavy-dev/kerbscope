@@ -37,6 +37,7 @@ public sealed class InMemoryVehicleCaseMemoryStore : IVehicleCaseMemoryStore
         string motSource,
         string vehicleJson,
         string verificationJson,
+        bool keepSavedCheck = false,
         CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(ownerId);
@@ -55,6 +56,11 @@ public sealed class InMemoryVehicleCaseMemoryStore : IVehicleCaseMemoryStore
 
         lock (entry)
         {
+            if (keepSavedCheck && entry.LatestVerificationJson is not null)
+            {
+                return Task.FromResult(ToRecord(entry));
+            }
+
             entry.VehicleSource = vehicleSource;
             entry.MotSource = motSource;
             entry.LatestVehicleJson = vehicleJson;

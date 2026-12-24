@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using Kerbside.Core.Interfaces;
+using Kerbside.Core.Models;
 using Kerbside.Core.Rag;
 using Kerbside.Core.Verifiers;
 using Kerbside.Infrastructure.GovUk;
@@ -45,7 +46,16 @@ public sealed class UkVehicleDataMcpTools(
             return new DvlaLookupToolResult(false, null, source, OglAttribution, "A valid UK vehicle registration number is required.");
         }
 
-        var vehicle = await dvlaClient.LookupVehicleAsync(normalised, cancellationToken);
+        DvlaVehicleRecord? vehicle;
+        try
+        {
+            vehicle = await dvlaClient.LookupVehicleAsync(normalised, cancellationToken);
+        }
+        catch (ProviderException error)
+        {
+            return new DvlaLookupToolResult(false, null, source, OglAttribution, error.Message);
+        }
+
         if (vehicle is null)
         {
             return new DvlaLookupToolResult(false, null, source, OglAttribution, "Vehicle registration not found in the current DVLA provider.");
@@ -81,7 +91,16 @@ public sealed class UkVehicleDataMcpTools(
             return new DvsaMotHistoryToolResult(false, null, 0, source, OglAttribution, "DVSA MOT History provider is not configured.");
         }
 
-        var profile = await dvsaClient.GetVehicleMotProfileAsync(normalised, cancellationToken);
+        DvsaMotProfile? profile;
+        try
+        {
+            profile = await dvsaClient.GetVehicleMotProfileAsync(normalised, cancellationToken);
+        }
+        catch (ProviderException error)
+        {
+            return new DvsaMotHistoryToolResult(false, null, 0, "unavailable", OglAttribution, error.Message);
+        }
+
         if (profile is null)
         {
             return new DvsaMotHistoryToolResult(false, null, 0, source, OglAttribution, "MOT history not found for the requested registration.");

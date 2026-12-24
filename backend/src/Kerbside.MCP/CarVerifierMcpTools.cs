@@ -45,13 +45,32 @@ public sealed class CarVerifierMcpTools(
             return new MileageUlezToolResult(false, string.Empty, "Unknown", 0, null, vehicleSource, motSource, "A valid UK vehicle registration number is required.");
         }
 
-        var vehicle = await dvlaClient.LookupVehicleAsync(normalised, cancellationToken);
+        DvlaVehicleRecord? vehicle;
+        try
+        {
+            vehicle = await dvlaClient.LookupVehicleAsync(normalised, cancellationToken);
+        }
+        catch (ProviderException error)
+        {
+            return new MileageUlezToolResult(false, normalised, "Unknown", 0, null, vehicleSource, motSource, error.Message);
+        }
+
         if (vehicle is null)
         {
             return new MileageUlezToolResult(false, normalised, "Unknown", 0, null, vehicleSource, motSource, "Vehicle registration not found in the current DVLA provider.");
         }
 
-        var motProfile = await dvsaClient.GetVehicleMotProfileAsync(normalised, cancellationToken);
+        // Without DVSA, the ULEZ check still works and the mileage reads as not checked.
+        DvsaMotProfile? motProfile = null;
+        try
+        {
+            motProfile = await dvsaClient.GetVehicleMotProfileAsync(normalised, cancellationToken);
+        }
+        catch (ProviderException)
+        {
+            motSource = "unavailable";
+        }
+
         var tests = motProfile?.Tests ?? [];
         var usableReadings = tests.Count(t => t.OdometerAvailable);
         var report = JevVerifiers.VerifyMileageAndUlez(tests, vehicle.FuelType, vehicle.EuroStatus);

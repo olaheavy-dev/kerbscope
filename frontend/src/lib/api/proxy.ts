@@ -36,8 +36,9 @@ const DROPPED_RESPONSE_HEADERS = [
   "set-cookie",
 ];
 
-// The backend gives up on a request well before this (its statement timeout is 30 s).
-export const TIMEOUT_MS = 60_000;
+// An assistant run may take 120 s (AgentHarnessOptions in the backend). This waits a little longer,
+// so the backend's own answer arrives first.
+export const TIMEOUT_MS = 130_000;
 
 export type ProxyOptions = {
   /** Where the backend is, e.g. http://api:8000; unset answers 503. */
