@@ -298,7 +298,8 @@ describe("VehicleCaseFileClient (Page 2)", () => {
             reasonCode: "advocacy-intent-detected",
           },
           status: "Completed",
-          summary: "Draft letter ready.",
+          summary:
+            "A draft letter is ready for you to review.\nYou paid by credit card. The card provider can be jointly liable with the dealer.",
           effectiveTools: ["dvla_ves_lookup", "search_uk_knowledge", "verify_cra_eligibility"],
           toolReceipts: [
             {
@@ -381,6 +382,10 @@ describe("VehicleCaseFileClient (Page 2)", () => {
     expect(assistantCallBody.craInput?.sellerType).toBe("Dealer");
     expect(screen.getByText("Kerbside Advocate & Letter Drafter")).toBeInTheDocument();
     expect(screen.getByText("Human review required before external action")).toBeInTheDocument();
+    // The lender advice is only in the summary, so it must stay visible next to a letter.
+    expect(
+      screen.getByText(/The card provider can be jointly liable with the dealer/),
+    ).toBeInTheDocument();
     expect(screen.getByText("Tool-call receipts (1)")).toBeInTheDocument();
     expect(screen.getByText("Succeeded")).toBeInTheDocument();
     expect(screen.getByText("AG-UI lifecycle events (2)")).toBeInTheDocument();

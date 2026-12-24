@@ -47,9 +47,10 @@ public sealed record DvsaMotProfile(
 [JsonConverter(typeof(JsonStringEnumConverter<UlezStatus>))]
 public enum UlezStatus
 {
+    // First, so a report saved without a status is never read as a pass.
+    Unknown,
     Compliant,
-    NotCompliant,
-    Unknown
+    NotCompliant
 }
 
 public sealed record MileageAndUlezReport(

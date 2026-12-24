@@ -236,6 +236,22 @@ public sealed class JevVerifiersTests
         Assert.Equal(expected == UlezStatus.Compliant, report.UlezCompliant);
     }
 
+    [Theory]
+    [InlineData("GAS", "DVLA records the fuel as GAS, so")]
+    [InlineData("HYBRID ELECTRIC", "DVLA records the fuel as HYBRID ELECTRIC, so")]
+    [InlineData("UNKNOWN", "The fuel type is not recorded by DVLA, so")]
+    [InlineData("", "The fuel type is not recorded by DVLA, so")]
+    public void AnUnknownUlezStatusSaysWhatDvlaRecordsForTheFuel(string fuel, string start) =>
+        Assert.StartsWith(start, JevVerifiers.VerifyMileageAndUlez([], fuel, "EURO 5").UlezReason, StringComparison.Ordinal);
+
+    [Fact]
+    public void AReportSavedWithoutAUlezStatusIsNeverReadAsAPass()
+    {
+        const string saved = """{"UlezCompliant":false,"UlezReason":"r","ClockingDetected":false,"ClockingFlags":[],"AverageAnnualMiles":0}""";
+
+        Assert.False(JsonSerializer.Deserialize<MileageAndUlezReport>(saved)!.UlezCompliant);
+    }
+
     [Fact]
     public void UlezStatusIsSerialisedAsItsName()
     {

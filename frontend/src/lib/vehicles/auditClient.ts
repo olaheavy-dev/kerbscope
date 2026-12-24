@@ -37,7 +37,7 @@ export interface MotTestRecord {
 }
 
 export interface MileageAndUlezReport {
-  /** Absent on saved reports made before the third state existed. */
+  /** Absent when an older API answers, for example during a deploy. */
   ulezStatus?: "Compliant" | "NotCompliant" | "Unknown";
   ulezCompliant: boolean;
   ulezReason: string;

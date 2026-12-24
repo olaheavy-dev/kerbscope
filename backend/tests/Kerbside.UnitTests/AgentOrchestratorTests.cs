@@ -524,7 +524,7 @@ public sealed class AgentOrchestratorTests
     }
 
     [Fact]
-    public async Task Orchestrator_ApprovalNoteKeepsTheAdviceTheLetterLeavesOut()
+    public async Task Orchestrator_SummaryKeepsTheAdviceTheLetterLeavesOut()
     {
         var (orchestrator, _) = CreateOrchestrator();
 
@@ -535,7 +535,8 @@ public sealed class AgentOrchestratorTests
                 new DateOnly(2026, 11, 10), new DateOnly(2026, 11, 20), SellerType.Dealer, PaymentMethod.Cash)));
 
         Assert.NotNull(run.ApprovalNote);
-        Assert.Contains("unless you already rejected the vehicle in time", run.ApprovalNote);
+        Assert.Contains("unless you already rejected the vehicle in time", run.Summary);
+        Assert.DoesNotContain("unless you already rejected", run.ApprovalNote);
         Assert.DoesNotContain("unless you already rejected", run.DraftLetter);
     }
 

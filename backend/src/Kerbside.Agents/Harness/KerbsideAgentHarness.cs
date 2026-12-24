@@ -545,7 +545,7 @@ public sealed partial class KerbsideAgentHarness(
         {
             draftLetter = BuildGroundedDraftLetter(request.CraInput, verifiedCraReport, verifiedVehicle, citations);
             requiresHumanApproval = true;
-            approvalNote = BuildApprovalNote(verifiedCraReport);
+            approvalNote = LetterApprovalNote;
         }
 
         // 5.5 Join the sentences. The AI, when there is one, only chooses which facts to show and in what order.
@@ -797,17 +797,9 @@ public sealed partial class KerbsideAgentHarness(
     private static bool IsHirePurchaseOrPcp(CraCheckInput input) =>
         input.PaymentMethod is PaymentMethod.HpFinance or PaymentMethod.PcpFinance;
 
-    /// <summary>What the buyer needs to know before sending. The letter itself never carries this advice.</summary>
-    private static string BuildApprovalNote(CraEligibilityReport? report)
-    {
-        var note = "Draft letter prepared for human review. Verify dates, recipient details, and vehicle information before sending.";
-        if (report is not null)
-        {
-            note += $" {report.Summary}";
-        }
-
-        return note;
-    }
+    // The rights and lender sentences are in the summary, which both pages show beside this note.
+    private const string LetterApprovalNote =
+        "Draft letter prepared for human review. Verify dates, recipient details, and vehicle information before sending.";
 
     private static string BuildGroundedDraftLetter(
         CraCheckInput? craInput,

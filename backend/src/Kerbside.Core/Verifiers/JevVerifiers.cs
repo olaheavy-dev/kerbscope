@@ -107,13 +107,13 @@ public static class JevVerifiers
                 : (UlezStatus.NotCompliant, $"{euroStatus} petrol does not meet UK ULEZ standard (requires Euro 4).");
         }
 
-        // DVLA can record "HYBRID ELECTRIC" or no fuel at all. Euro 4 and 5 pass on petrol and fail on
+        // DVLA can record "HYBRID ELECTRIC", another fuel or none at all. Euro 4 and 5 pass on petrol and fail on
         // diesel, so the answer is only known where both standards agree.
         return euroNum switch
         {
             >= 6 => (UlezStatus.Compliant, $"{euroStatus} meets UK ULEZ standard for petrol (Euro 4+) and diesel (Euro 6+)."),
             < 4 => (UlezStatus.NotCompliant, $"{euroStatus} does not meet UK ULEZ standard for petrol (requires Euro 4) or diesel (requires Euro 6)."),
-            _ => (UlezStatus.Unknown, $"{euroStatus} meets UK ULEZ standard on petrol but not on diesel, and the DVLA record does not say which this vehicle uses; verify compliance using the regional ULEZ or Clean Air Zone checker.")
+            _ => (UlezStatus.Unknown, $"{(fuel is "" or "UNKNOWN" ? "The fuel type is not recorded by DVLA" : $"DVLA records the fuel as {fuelType.Trim()}")}, so Kerbside cannot tell whether the petrol (Euro 4+) or diesel (Euro 6+) ULEZ standard applies to a {euroStatus} vehicle; verify compliance using the regional ULEZ or Clean Air Zone checker.")
         };
     }
 
