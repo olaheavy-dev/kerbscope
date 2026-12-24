@@ -34,9 +34,6 @@ Kerbside is not deployed, so nobody outside the project can use it yet.
 ### First: fix what misleads people
 
 - The first question typed on the home page is never answered (#59).
-- MOT passes show in red (#58).
-- The green shield can show for a car with an expired MOT (#85).
-- MOT advisory pins are green and can look like a pass (#101).
 - "Write a complaint to the dealer" gets an MOT check (#86), and some labels still say "verified" (#87).
 
 ### Then: four features

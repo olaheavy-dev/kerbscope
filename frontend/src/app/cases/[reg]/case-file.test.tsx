@@ -33,7 +33,7 @@ const CLEAN_AUDIT: VehicleAuditResponse = {
     {
       testNumber: "1001",
       completedDate: "2024-03-14",
-      result: "PASS",
+      result: "PASSED",
       odometerMiles: 42100,
       defects: [],
       expiryDate: "2025-03-13",
@@ -44,7 +44,7 @@ const CLEAN_AUDIT: VehicleAuditResponse = {
     {
       testNumber: "1002",
       completedDate: "2025-03-14",
-      result: "PASS",
+      result: "PASSED",
       odometerMiles: 51250,
       defects: [
         {
@@ -88,7 +88,7 @@ const CLOCKED_AUDIT: VehicleAuditResponse = {
     {
       testNumber: "2001",
       completedDate: "2024-05-01",
-      result: "PASS",
+      result: "PASSED",
       odometerMiles: 98500,
       defects: [],
       expiryDate: "2025-04-30",
@@ -99,7 +99,7 @@ const CLOCKED_AUDIT: VehicleAuditResponse = {
     {
       testNumber: "2002",
       completedDate: "2025-05-01",
-      result: "FAIL",
+      result: "FAILED",
       odometerMiles: 75000,
       defects: [
         {
@@ -254,6 +254,19 @@ describe("VehicleCaseFileClient (Page 2)", () => {
     expect(warning).toHaveTextContent("Odometer dropped by 23,500 miles");
     expect(warning).toHaveTextContent("EURO 5 diesel does not meet UK ULEZ standard");
     expect(screen.getByText("Clocking flagged")).toBeInTheDocument();
+  });
+
+  it("shows a pass as a pass and a fail as a fail, and keeps a chosen pin red", async () => {
+    vi.spyOn(global, "fetch").mockResolvedValue(
+      new Response(JSON.stringify(CLOCKED_AUDIT), { status: 200 }),
+    );
+    render(<VehicleCaseFileClient registration="MK15CLK" />);
+
+    expect(await screen.findByText("FAILED")).toHaveClass("text-status-danger");
+    expect(screen.getByText("PASSED")).toHaveClass("text-accent-primary");
+    const pin = screen.getByRole("button", { name: /Inspect MOT defect 1, major/ });
+    expect(pin).toHaveAttribute("aria-pressed", "true");
+    expect(pin).toHaveClass("bg-status-danger");
   });
 
   it("renders honest 404 recovery UI when registration is not found", async () => {

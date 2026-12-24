@@ -18,7 +18,13 @@ vi.mock("./realParts", async (original) => ({
 
 const draw = (serious: boolean) => {
   const [zone, label] = ["front_left_brake", "Nearside front brake disc worn"];
-  const pin = { id: "1", zone, label, serious, place: placeOf(zone, label) };
+  const pin = {
+    id: "1",
+    zone,
+    label,
+    severity: serious ? "MAJOR" : "ADVISORY",
+    place: placeOf(zone, label),
+  };
   return render(<ModelCar paint="#123456" selected={pin} onReady={vi.fn()} onFailure={vi.fn()} />);
 };
 

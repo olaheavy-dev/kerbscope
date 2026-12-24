@@ -22,6 +22,12 @@ import {
 } from "@/lib/vehicles/checks";
 import { computeDefectPinCoordinates, formatDefectZoneLabel } from "@/lib/vehicles/defectZones";
 import {
+  SELECTED_PIN_CLASS,
+  SEVERITY_BADGE_CLASS,
+  SEVERITY_PIN_CLASS,
+  severityTone,
+} from "@/lib/vehicles/severity";
+import {
   resolveVehicleVisual,
   VEHICLE_ARCHETYPE_IMAGES,
   VEHICLE_ARCHETYPES,
@@ -39,17 +45,6 @@ export const CAMERA_ANGLES = [
 ] as const;
 
 export type CameraAngleId = (typeof CAMERA_ANGLES)[number]["id"];
-
-function severityBadgeClass(severity: string): string {
-  const upper = severity.toUpperCase();
-  if (upper === "DANGEROUS" || upper === "MAJOR" || upper === "FAIL") {
-    return "border-status-danger/40 bg-bg-tertiary text-status-danger";
-  }
-  if (upper === "MINOR" || upper === "ADVISORY") {
-    return "border-status-warning/40 bg-bg-tertiary text-status-warning";
-  }
-  return "border-border-primary bg-bg-tertiary text-text-secondary";
-}
 
 function formatFuelTitle(fuelType: string): string {
   return fuelType
@@ -367,7 +362,7 @@ export function CaseFileShowroomStage({
           id,
           zone,
           label: text,
-          serious: ["MAJOR", "DANGEROUS"].includes(severity.toUpperCase()),
+          severity,
         })),
     [audit],
   );
@@ -408,17 +403,12 @@ export function CaseFileShowroomStage({
             type="button"
             onClick={() => onSelectDefect(defect.id)}
             aria-pressed={isSelected}
-            aria-label={`Inspect MOT defect ${index + 1}: ${defect.text}`}
-            title={`${formatDefectZoneLabel(defect.zone)}: ${defect.text}`}
+            aria-label={`Inspect MOT defect ${index + 1}, ${defect.severity.toLowerCase()}: ${defect.text}`}
+            title={`${defect.severity}, ${formatDefectZoneLabel(defect.zone)}: ${defect.text}`}
             style={{ left: coords.left, top: coords.top }}
             className={`absolute flex h-11 w-11 -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border-2 font-mono text-xs font-bold shadow-lg transition-transform motion-reduce:transform-none motion-reduce:transition-none ${
-              isSelected
-                ? "border-cta-ink bg-cta-bg text-cta-ink z-10 scale-110"
-                : defect.severity.toUpperCase() === "MAJOR" ||
-                    defect.severity.toUpperCase() === "DANGEROUS"
-                  ? "border-bg-primary bg-status-danger text-text-inverse hover:scale-105"
-                  : "border-bg-primary bg-accent-primary text-text-inverse hover:scale-105"
-            }`}
+              SEVERITY_PIN_CLASS[severityTone(defect.severity)]
+            } ${isSelected ? `${SELECTED_PIN_CLASS} scale-110` : "hover:scale-105"}`}
           >
             {index + 1}
           </button>
@@ -548,7 +538,7 @@ export function CaseFileShowroomStage({
             </div>
             {selectedDefect ? (
               <span
-                className={`rounded-full border px-2 py-0.5 font-mono text-[11px] font-semibold ${severityBadgeClass(selectedDefect.severity)}`}
+                className={`rounded-full border px-2 py-0.5 font-mono text-[11px] font-semibold ${SEVERITY_BADGE_CLASS[severityTone(selectedDefect.severity)]}`}
               >
                 {selectedDefect.severity}
               </span>

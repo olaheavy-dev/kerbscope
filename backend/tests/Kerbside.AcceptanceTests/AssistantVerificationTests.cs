@@ -159,7 +159,7 @@ public sealed class AssistantVerificationTests
             Assert.Equal("llm-invalid-selection", finalRoot.GetProperty("verificationReasonCode").GetString());
             Assert.Equal("deterministic-fallback", finalRoot.GetProperty("synthesisMode").GetString());
             Assert.DoesNotContain("£999.99", finalRoot.GetProperty("summary").GetString() ?? string.Empty);
-            Assert.Contains("MOT status Valid.", finalRoot.GetProperty("summary").GetString() ?? string.Empty);
+            Assert.Contains("MOT status Valid (expires ", finalRoot.GetProperty("summary").GetString() ?? string.Empty);
         }
         finally
         {

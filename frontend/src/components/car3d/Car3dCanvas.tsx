@@ -14,6 +14,12 @@ import {
 } from "react";
 import { DoubleSide, Vector3 } from "three";
 import { anchorFor, isOutOfSight } from "./anchors";
+import {
+  HIDDEN_PIN_CLASS,
+  SELECTED_PIN_CLASS,
+  SEVERITY_PIN_CLASS,
+  severityTone,
+} from "@/lib/vehicles/severity";
 import type { VehicleArchetype } from "@/lib/vehicles/vehicleAssets";
 import { buildCar, type PartMaterial } from "./carShape";
 import { ModelCar } from "./ModelCar";
@@ -26,7 +32,7 @@ export interface CarPin {
   zone: string;
   place: Place;
   label: string;
-  serious: boolean;
+  severity: string;
 }
 
 interface Car3dCanvasProps {
@@ -455,20 +461,18 @@ export default function Car3dCanvas({
           }}
           type="button"
           aria-pressed={pin.id === selectedId}
-          aria-label={`MOT item ${index + 1}: ${pin.label}`}
+          aria-label={`MOT item ${index + 1}, ${pin.severity.toLowerCase()}: ${pin.label}`}
           onClick={() => {
             onSelect(pin.id);
             setTaps((current) => current + 1);
           }}
           style={{ visibility: "hidden" }}
           className={`absolute top-0 left-0 flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border-2 font-mono text-xs font-bold shadow-lg data-[hidden=true]:border-dashed ${
+            SEVERITY_PIN_CLASS[severityTone(pin.severity)]
+          } ${
             pin.id === selectedId
-              ? "border-cta-ink bg-cta-bg text-cta-ink"
-              : `data-[hidden=true]:bg-bg-primary data-[hidden=true]:text-text-primary data-[hidden=true]:border-border-secondary ${
-                  pin.serious
-                    ? "border-bg-primary bg-status-danger text-text-inverse"
-                    : "border-bg-primary bg-accent-primary text-text-inverse"
-                }`
+              ? SELECTED_PIN_CLASS
+              : `data-[hidden=true]:bg-bg-primary data-[hidden=true]:text-text-primary ${HIDDEN_PIN_CLASS[severityTone(pin.severity)]}`
           }`}
         >
           {index + 1}

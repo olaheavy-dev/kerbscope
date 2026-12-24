@@ -27,7 +27,7 @@ const MOCK_CLEAN_CASE = {
     {
       testNumber: "1001",
       completedDate: "2024-03-14",
-      result: "PASS",
+      result: "PASSED",
       odometerMiles: 42100,
       defects: [],
       expiryDate: "2025-03-13",
@@ -38,7 +38,7 @@ const MOCK_CLEAN_CASE = {
     {
       testNumber: "1002",
       completedDate: "2025-03-14",
-      result: "PASS",
+      result: "PASSED",
       odometerMiles: 51250,
       defects: [
         {
@@ -84,7 +84,7 @@ const MOCK_CLOCKED_CASE = {
     {
       testNumber: "2001",
       completedDate: "2024-05-01",
-      result: "PASS",
+      result: "PASSED",
       odometerMiles: 98500,
       defects: [],
       expiryDate: "2025-04-30",
@@ -95,7 +95,7 @@ const MOCK_CLOCKED_CASE = {
     {
       testNumber: "2002",
       completedDate: "2025-05-01",
-      result: "FAIL",
+      result: "FAILED",
       odometerMiles: 75000,
       defects: [
         {
@@ -279,8 +279,9 @@ test("the 3D car opens on request, follows the MOT items and falls back to the p
     "https://creativecommons.org/licenses/by/4.0/",
   );
 
-  const pin = page.getByRole("button", { name: /MOT item 1: Nearside front brake disc/ });
+  const pin = page.getByRole("button", { name: /MOT item 1, advisory: Nearside front brake disc/ });
   await expect3d(pin).toBeVisible();
+  await expect(pin).toHaveClass(/bg-status-warning/);
   const before = await pin.boundingBox();
   await page.getByRole("button", { name: "Turn right" }).click();
   await expect3d.poll(async () => (await pin.boundingBox())?.x).not.toBe(before?.x);
@@ -337,7 +338,7 @@ test("a 3D car that does not download shows the picture, and can be tried again"
   await page.getByRole("button", { name: "Hatchback", exact: true }).click();
   await page.unroute("**/*.glb");
   await page.getByRole("button", { name: "Try 3D again" }).click();
-  await expect3d(page.getByRole("button", { name: /^MOT item 1:/ })).toBeVisible();
+  await expect3d(page.getByRole("button", { name: /^MOT item 1,/ })).toBeVisible();
   await expect3d(page.getByText("Loading the 3D car")).toHaveCount(0);
 });
 
@@ -368,7 +369,7 @@ test("tapping a 3D pin shows that item, and an offside item is on the offside", 
   const pins = page.getByRole("button", { name: /^MOT item/ });
   await expect3d(pins).toHaveCount(4);
   expect(scripts.length).toBeGreaterThan(before);
-  const tyre = page.getByRole("button", { name: /MOT item 4: Offside rear tyre/ });
+  const tyre = page.getByRole("button", { name: /MOT item 4, \w+: Offside rear tyre/ });
   await expect3d(tyre).toHaveAttribute("data-hidden", "true");
   await expect3d(page.getByText("does not give the side for item 3")).toBeVisible();
 
