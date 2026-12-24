@@ -21,10 +21,7 @@ import {
   wasMotHistoryRead,
 } from "@/lib/vehicles/checks";
 import { DefectPicture } from "@/components/DefectPicture";
-import {
-  SEVERITY_BADGE_CLASS,
-  severityTone,
-} from "@/lib/vehicles/severity";
+import { SEVERITY_BADGE_CLASS, severityTone } from "@/lib/vehicles/severity";
 import {
   resolveVehicleVisual,
   VEHICLE_ARCHETYPE_IMAGES,
