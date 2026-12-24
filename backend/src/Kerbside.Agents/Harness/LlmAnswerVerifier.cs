@@ -515,10 +515,11 @@ public static partial class LlmAnswerVerifier
         }
 
         var cylinderMatch = Regex.Match(desc, @"\bCylinder\s+([1-9])\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        var claimedCylinders = Regex.Matches(text, @"\bCylinder\s+([1-9])\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
         if (cylinderMatch.Success)
         {
             var expectedCylinder = cylinderMatch.Groups[1].Value;
-            foreach (Match claimed in Regex.Matches(text, @"\bCylinder\s+([1-9])\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
+            foreach (Match claimed in claimedCylinders)
             {
                 if (!string.Equals(claimed.Groups[1].Value, expectedCylinder, StringComparison.Ordinal))
                 {
@@ -526,18 +527,27 @@ public static partial class LlmAnswerVerifier
                 }
             }
         }
+        else if (claimedCylinders.Count > 0)
+        {
+            return false;
+        }
 
         var bankMatch = Regex.Match(desc, @"\bBank\s+([1-9])\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        var claimedBanks = Regex.Matches(text, @"\bBank\s+([1-9])\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
         if (bankMatch.Success)
         {
             var expectedBank = bankMatch.Groups[1].Value;
-            foreach (Match claimed in Regex.Matches(text, @"\bBank\s+([1-9])\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
+            foreach (Match claimed in claimedBanks)
             {
                 if (!string.Equals(claimed.Groups[1].Value, expectedBank, StringComparison.Ordinal))
                 {
                     return false;
                 }
             }
+        }
+        else if (claimedBanks.Count > 0)
+        {
+            return false;
         }
 
         return true;
