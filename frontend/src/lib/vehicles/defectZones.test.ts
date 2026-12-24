@@ -78,6 +78,11 @@ describe("the part each MOT item names", () => {
     ).toMatchObject({ x: 50, y: 50 });
   });
 
+  it("keeps a headlamp at the front when the text says centre", () => {
+    const text = "Nearside Headlamp beam image centre too high";
+    expect(on("ford-fiesta", "front_lights", text)).toMatchObject({ x: 37, y: 51, hidden: false });
+  });
+
   it("puts a high level stop lamp at the top of the back, not in a side lamp", () => {
     const [x, y] = PICTURE_POINTS.SUV!.rearGlass;
     expect(on("SUV", "rear_lights", "High level stop lamp out")).toMatchObject({ x, y });

@@ -1,4 +1,4 @@
-import { placeOf } from "@/components/car3d/place";
+import { isHighStopLamp, isInteriorMirror, isPlateLamp, placeOf } from "@/components/car3d/place";
 import type { PicturePoints, Point } from "./picturePoints";
 
 /** The photo, or one of the two drawings on the case page. */
@@ -9,8 +9,6 @@ export interface PartSpot {
   x: number;
   y: number;
   hidden: boolean;
-  /** The car has only one, so the page must not say that a side is missing. */
-  only?: true;
 }
 
 const MIN_PIN_SEPARATION_PX = 46;
@@ -27,10 +25,6 @@ const spot = ([x, y]: Point, hidden = false, [dx, dy]: Point = [0, 0]): PartSpot
   y: Math.min(100, Math.max(0, y + dy)),
   hidden,
 });
-
-/** "Rear view mirror" alone is the one inside. With a side, or a door, it is outside. */
-const isInteriorMirror = (text: string, side: string | null) =>
-  side === null && /\brear[\s-]?view\b/i.test(text) && !/\b(?:door|exterior|wing)\b/i.test(text);
 
 const isSubframe = (text: string) => /\bsub-?frames?\b/i.test(text);
 
@@ -57,9 +51,9 @@ function heroSpot(car: PicturePoints, zone: string, text: string): PartSpot | nu
     return far ? spot(car.farFrontWheel, true, [0, -22]) : spot(car.frontStrut);
   }
   if (/lights$/.test(zone)) {
-    if (/\bplate\b/i.test(text)) return { ...spot(car.tailLamp, true, [0, 12]), only: true };
-    if (/\b(?:high[\s-]?level|cent(?:re|er))\b/i.test(text)) {
-      return { ...spot(car.rearGlass, true), only: true };
+    if (isPlateLamp(zone, text)) return spot(car.tailLamp, true, [0, 12]);
+    if (isHighStopLamp(zone, text)) {
+      return spot(car.rearGlass, true);
     }
     if (rear) return spot(car.tailLamp, far, far ? [-26, 4] : undefined);
     return spot(
@@ -75,8 +69,8 @@ function heroSpot(car: PicturePoints, zone: string, text: string): PartSpot | nu
     case "rear_glass":
       return spot(car.rearGlass, true);
     case "mirrors":
-      if (/\b(?:interior|inside)\b/i.test(text) || isInteriorMirror(text, side)) {
-        return { ...spot(car.windscreen), only: true };
+      if (isInteriorMirror(zone, text)) {
+        return spot(car.windscreen);
       }
       return far ? spot(car.farMirror, true) : spot(car.mirror);
     case "engine_bay":
@@ -100,7 +94,7 @@ function frontAxleSpot(zone: string, text: string): PartSpot | null {
   if (end === "rear") return null;
   const far = side === "offside";
   if (/(?:brakes?|tyres?)$/.test(zone)) return spot([far ? 81.7 : 18.3, 60.7]);
-  if (end === "front" && isSubframe(text)) return { ...spot([50, 50]), only: true };
+  if (zone === "chassis_underbody" && end === "front" && isSubframe(text)) return spot([50, 50]);
   if (/suspension$/.test(zone)) return spot([far ? 75 : 25, 34]);
   return null;
 }
@@ -112,8 +106,8 @@ function underbodySpot(zone: string, text: string): PartSpot | null {
   if (/(?:brakes?|tyres?|suspension)$/.test(zone)) {
     return spot([end === "rear" ? 75.3 : 24.7, far ? 76.5 : 18]);
   }
-  if (isSubframe(text) && end !== null) {
-    return { ...spot([end === "rear" ? 75.3 : 24.7, 47]), only: true };
+  if (zone === "chassis_underbody" && isSubframe(text) && end !== null) {
+    return spot([end === "rear" ? 75.3 : 24.7, 47]);
   }
   if (zone === "chassis_underbody") {
     if (!/\bsills?\b/i.test(text)) return null;

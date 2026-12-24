@@ -158,7 +158,10 @@ public sealed partial record DvsaMotVehicleDto(
             (false, true) => "rear",
             _ => null,
         };
-        var side = (NearsideWords().IsMatch(text), OffsideWords().IsMatch(text)) switch
+        // "Pulls to the nearside" is where the car goes, not where the fault is. The page reads sides
+        // the same way in frontend/src/components/car3d/place.ts: change both together.
+        var placeText = Movement().IsMatch(text) ? Direction().Replace(text, "") : text;
+        var side = (NearsideWords().IsMatch(placeText), OffsideWords().IsMatch(placeText)) switch
         {
             (true, false) => "left",
             (false, true) => "right",
@@ -173,36 +176,53 @@ public sealed partial record DvsaMotVehicleDto(
 
         if (EngineLamp().IsMatch(text)) return "engine_bay";
         if (NoOnePlace().IsMatch(text)) return "general";
-        // A low fluid level is about the reservoir. A leak "at the nearside front" is not.
-        if (text.Contains("fluid", StringComparison.Ordinal) && axle is null && side is null) return "general";
 
         if (Headlamp().IsMatch(text)) return "front_lights";
         if (RearLamp().IsMatch(text)) return axle == "front" ? "front_lights" : "rear_lights";
         if (OtherLamp().IsMatch(text)) return axle == "rear" ? "rear_lights" : "front_lights";
         if (Glass().IsMatch(text)) return axle == "rear" ? "rear_glass" : "windscreen";
+        if (side is null && RearWindow().IsMatch(text)) return "rear_glass";
         if (text.Contains("mirror", StringComparison.Ordinal)) return "mirrors";
+        // A jacking pad is under the body, not in a brake.
+        if (text.Contains("jacking", StringComparison.Ordinal)) return "chassis_underbody";
         if (Brake().IsMatch(text)) return AtWheel("brake", "brakes");
 
         var isBearing = text.Contains("wheel", StringComparison.Ordinal) &&
                         text.Contains("bearing", StringComparison.Ordinal);
         if (!isBearing && (text.Contains("tyre", StringComparison.Ordinal) ||
-                           text.Contains("wheel", StringComparison.Ordinal)))
+                           (text.Contains("wheel", StringComparison.Ordinal) &&
+                            !text.Contains("wheel arch", StringComparison.Ordinal))))
         {
             return AtWheel("tyre", "tyres");
         }
 
         // Before suspension: "sill corroded within 30cm of suspension mounting" is about the sill.
-        if (Underbody().IsMatch(text)) return "chassis_underbody";
+        if (Sill().IsMatch(text)) return "chassis_underbody";
         // Before suspension: "exhaust joint spring" is not a road spring.
         if (ExhaustWords().IsMatch(text)) return "exhaust_emissions";
-        if (isBearing || (Suspension().IsMatch(text) && !OtherSpring().IsMatch(text)))
+        if (text.Contains("steering lock", StringComparison.Ordinal)) return "general";
+        if (isBearing || Suspension().IsMatch(text) ||
+            (SpringOrStrut().IsMatch(text) && !OtherSpring().IsMatch(text)))
         {
             return AtWheel("suspension", "suspension");
         }
 
+        // After suspension: an arm fixed to the sub-frame is still the arm.
+        if (Underbody().IsMatch(text)) return "chassis_underbody";
+
         return Engine().IsMatch(text) ? "engine_bay" : "general";
     }
 
+    [GeneratedRegex(@"\bsills?\b", RegexOptions.CultureInvariant)]
+    private static partial Regex Sill();
+    [GeneratedRegex(@"\brear (?:window|screen)\b", RegexOptions.CultureInvariant)]
+    private static partial Regex RearWindow();
+    [GeneratedRegex(@"\b(?:to|towards|too far)\s+(?:the\s+)?(?:left|right|near[\s-]?side|off[\s-]?side|[no]/?s)\b", RegexOptions.CultureInvariant)]
+    private static partial Regex Direction();
+    [GeneratedRegex(@"\b(?:aim\w*|beam|kick\w*|pull\w*|drift\w*|veer\w*)\b", RegexOptions.CultureInvariant)]
+    private static partial Regex Movement();
+    [GeneratedRegex(@"\b(?:springs?|struts?)\b", RegexOptions.CultureInvariant)]
+    private static partial Regex SpringOrStrut();
     [GeneratedRegex(@"\bfront\b|\b[no][./]?s[./]?f\b", RegexOptions.CultureInvariant)]
     private static partial Regex FrontWords();
 
@@ -215,40 +235,40 @@ public sealed partial record DvsaMotVehicleDto(
     [GeneratedRegex(@"\boff[\s-]?side\b|\bo/side\b|\bo[./]?s(?:[./]?[fr])?\b|\bright[\s-]?(?:hand|side|front|rear|sill|mirror|door|wheel|tyre|brake|headlamp|headlight|lamp|indicator)|\b(?:front|rear)[\s-]right\b", RegexOptions.CultureInvariant)]
     private static partial Regex OffsideWords();
 
-    [GeneratedRegex(@"\b(?:pedals?|efficiency|monitoring|tpms|warning (?:lamp|light)|tell-?tale|steering (?:wheel|column|lock)|spare|seat ?belts?|servo|master cylinder|(?:parking |hand ?)brake lever)\b|(?<!spring )\bseats?\b", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"\b(?:pedals?|efficiency|monitoring|tpms|mil|malfunction indicator|system malfunction|anti-?lock|warning (?:lamp|light)|tell-?tale|steering (?:wheel|column)|spare|seat ?belts?|servo|master cylinder|(?:parking |hand ?)brake lever|vehicle structure|electrical wiring|(?:brake|clutch|steering) fluid (?:below|level|low|reservoir|contaminated|warning))\b|(?<!spring )\bseats?\b", RegexOptions.CultureInvariant)]
     private static partial Regex NoOnePlace();
 
-    [GeneratedRegex(@"\bmalfunction\b|\bmil\b", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"\bengine\b.*\b(?:malfunction|mil|management)\b|\b(?:malfunction|mil)\b.*\bengine\b", RegexOptions.CultureInvariant)]
     private static partial Regex EngineLamp();
 
     [GeneratedRegex(@"\bhead ?(?:lamp|light)|\bdipped beam|\bmain beam", RegexOptions.CultureInvariant)]
     private static partial Regex Headlamp();
 
-    [GeneratedRegex(@"\b(?:stop|brake|tail|rear|revers(?:e|ing)|(?:number|registration) plate) (?:lamp|light)|\breflectors?\b", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"\b(?:stop|brake|tail|rear|revers(?:e|ing)|(?:number|registration) plate) ?(?:lamp|light)|\breflectors?\b", RegexOptions.CultureInvariant)]
     private static partial Regex RearLamp();
 
     [GeneratedRegex(@"\b(?:position|fog|side|daytime running) ?(?:lamp|light)|\bindicators?\b", RegexOptions.CultureInvariant)]
     private static partial Regex OtherLamp();
 
-    [GeneratedRegex(@"\b(?:windscreen|wipers?|washers?|rear (?:window|screen))\b", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"\b(?:windscreen|wipers?|washers?)\b", RegexOptions.CultureInvariant)]
     private static partial Regex Glass();
 
     [GeneratedRegex(@"brake|\b(?:dis[ck]|pad)s?\b|\bcall?ipers?\b", RegexOptions.CultureInvariant)]
     private static partial Regex Brake();
 
-    [GeneratedRegex(@"\b(?:suspension|wishbones?|shock absorbers?|dampers?|struts?|anti-?roll|drop links?|ball joints?|steering|track ?rods?|drive ?shafts?|constant velocity|cv|(?:lower|upper|control|trailing) arms?)\b|\bsprings?\b", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"\b(?:suspension|wishbones?|shock absorbers?|dampers?|anti-?roll|drop links?|ball joints?|steering|track ?rods?|drive ?shafts?|constant velocity|cv|(?:lower|upper|control|trailing) arms?)\b", RegexOptions.CultureInvariant)]
     private static partial Regex Suspension();
 
-    [GeneratedRegex(@"\b(?:tailgate|boot ?lid|bonnet|gas|clutch|door|catch|throttle)\b", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"\b(?:tailgate|boot ?lid|bonnet|gas|clutch|door|catch|throttle)\b|\bboot (?:gas )?(?:strut|spring)", RegexOptions.CultureInvariant)]
     private static partial Regex OtherSpring();
 
-    [GeneratedRegex(@"\b(?:sills?|sub-?frames?|chassis|underbody|floor|jacking)\b", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"\b(?:sub-?frames?|chassis|underbody|floor|jacking)\b", RegexOptions.CultureInvariant)]
     private static partial Regex Underbody();
 
     [GeneratedRegex(@"\b(?:exhausts?|dpf|emissions?|catalytic|lambda)\b", RegexOptions.CultureInvariant)]
     private static partial Regex ExhaustWords();
 
-    [GeneratedRegex(@"\b(?:oil leaks?|engine|coolant|battery)\b", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"\b(?:oil leak\w*|engine|coolant|battery)\b", RegexOptions.CultureInvariant)]
     private static partial Regex Engine();
 }
 

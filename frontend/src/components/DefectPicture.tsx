@@ -50,14 +50,12 @@ export function DefectPicture({
     heightOverWidth,
   );
   const notes = placeNotes(
-    placed
-      .filter(({ part }) => !part.only)
-      .map(({ defect, number }) => ({
-        number,
-        zone: defect.zone,
-        label: defect.text,
-        place: placeOf(defect.zone, defect.text),
-      })),
+    placed.map(({ defect, number }) => ({
+      number,
+      zone: defect.zone,
+      label: defect.text,
+      place: placeOf(defect.zone, defect.text),
+    })),
     view === "hero"
       ? "Those pins are on the side, or at the end, that you can see best."
       : "Those pins are on the nearside, or at the front.",

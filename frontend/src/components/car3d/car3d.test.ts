@@ -155,6 +155,13 @@ describe("3D cars", () => {
     expect(notes(["windscreen", "Windscreen chipped"])).toEqual([]);
     expect(
       notes(
+        ["mirrors", "Interior mirror insecure"],
+        ["rear_lights", "Centre Stop lamp not working"],
+        ["rear_lights", "Number plate lamp not working"],
+      ),
+    ).toEqual([]);
+    expect(
+      notes(
         ["chassis_underbody", "Sill corroded"],
         ["front_brakes", "Nearside and offside front brake discs worn"],
         ["brakes", "Brake disc worn"],
