@@ -11,6 +11,14 @@ internal static class GovUkRequest
     /// <summary>One slow provider must not hold a page for long. A retry has to fit inside this too.</summary>
     public static readonly TimeSpan Timeout = TimeSpan.FromSeconds(15);
 
+    /// <summary>The header gives either a number of seconds or a date. A date in the past says nothing useful.</summary>
+    private static TimeSpan? WaitAskedFor(HttpResponseMessage response)
+    {
+        var header = response.Headers.RetryAfter;
+        var wait = header?.Delta ?? header?.Date - DateTimeOffset.UtcNow;
+        return wait > TimeSpan.Zero ? wait : null;
+    }
+
     /// <returns>The answer, or null when the provider has no record (404).</returns>
     public static async Task<T?> ReadAsync<T>(
         string provider,
@@ -42,7 +50,7 @@ internal static class GovUkRequest
                 };
                 logger?.LogWarning(
                     "{Provider} answered HTTP {StatusCode} ({Failure}).", provider, (int)response.StatusCode, failure);
-                throw new ProviderException(provider, failure, response.Headers.RetryAfter?.Delta);
+                throw new ProviderException(provider, failure, WaitAskedFor(response));
             }
 
             return await response.Content.ReadFromJsonAsync<T>(limit.Token)

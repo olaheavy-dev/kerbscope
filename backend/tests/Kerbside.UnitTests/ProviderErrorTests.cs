@@ -71,6 +71,25 @@ public sealed class ProviderErrorTests
         Assert.Equal(TimeSpan.FromSeconds(90), error.RetryAfter);
     }
 
+    [Theory]
+    [InlineData(3600, true)]
+    [InlineData(-3600, false)]
+    public async Task Dvla_ReadsAWaitGivenAsADate(int secondsFromNow, bool isUseful)
+    {
+        var error = await Assert.ThrowsAsync<ProviderException>(() => Dvla(async (_, _) =>
+        {
+            var response = await Answer(HttpStatusCode.TooManyRequests, "{}");
+            response.Headers.RetryAfter = new(DateTimeOffset.UtcNow.AddSeconds(secondsFromNow));
+            return response;
+        }).LookupVehicleAsync("YP17KRB"));
+
+        Assert.Equal(isUseful, error.RetryAfter is not null);
+        if (error.RetryAfter is { } wait)
+        {
+            Assert.InRange(wait.TotalSeconds, secondsFromNow - 60, secondsFromNow);
+        }
+    }
+
     [Fact]
     public async Task Dvsa_ErrorAnswersSayWhatWentWrong_AndNeverNameThePlate()
     {

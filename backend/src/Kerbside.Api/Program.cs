@@ -256,10 +256,7 @@ app.MapPost("/v1/vehicles/audit", async (
     var provenance = new { vehicleSource, motSource };
 
     var ownerId = ResolveAuthenticatedOwnerId(httpContext, env);
-    // An outage must not replace a full check that was saved earlier.
-    if (ownerId is not null &&
-        (!motUnavailable ||
-         (await caseStore.GetCaseAsync(ownerId, vehicle.RegistrationNumber, ct))?.LatestVerificationJson is null))
+    if (ownerId is not null)
     {
         await caseStore.UpsertAuditSnapshotAsync(
             ownerId,
@@ -268,7 +265,9 @@ app.MapPost("/v1/vehicles/audit", async (
             motSource,
             JsonSerializer.Serialize(vehicle),
             JsonSerializer.Serialize(verification),
-            ct);
+            // An outage must not replace a full check that was saved earlier.
+            keepSavedCheck: motUnavailable,
+            cancellationToken: ct);
     }
 
     // An empty history can mean no tests or that nothing was read, so the page is told which.

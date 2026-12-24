@@ -157,13 +157,17 @@ public sealed class ProviderErrorTests
         Assert.Equal(240, stub.Requests);
     }
 
-    [Fact]
-    public async Task RateLimit_IsPassedOnAtOnce_WithoutSendingMore()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RateLimit_IsPassedOnAtOnce_WithoutSendingMore(bool waitIsADate)
     {
         var stub = new Stub((_, _) =>
         {
             var response = new HttpResponseMessage(HttpStatusCode.TooManyRequests);
-            response.Headers.RetryAfter = new(TimeSpan.FromSeconds(90));
+            response.Headers.RetryAfter = waitIsADate
+                ? new(DateTimeOffset.UtcNow.AddSeconds(90))
+                : new(TimeSpan.FromSeconds(90));
             return Task.FromResult(response);
         });
         await using var factory = WithLiveDvla(stub);
@@ -172,7 +176,7 @@ public sealed class ProviderErrorTests
         var response = await client.PostAsJsonAsync("/v1/vehicles/audit", new { registrationNumber = "YP17KRB" });
 
         Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
-        Assert.Equal(TimeSpan.FromSeconds(90), response.Headers.RetryAfter?.Delta);
+        Assert.InRange(response.Headers.RetryAfter!.Delta!.Value.TotalSeconds, 70, 90);
         Assert.Contains("too many requests", await response.Content.ReadAsStringAsync(), StringComparison.Ordinal);
         Assert.Equal(1, stub.Requests);
     }
