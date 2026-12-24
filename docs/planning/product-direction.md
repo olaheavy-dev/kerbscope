@@ -39,19 +39,18 @@ Kerbside is not deployed, so nobody outside the project can use it yet.
 - MOT advisory pins are green and can look like a pass (#101).
 - "Write a complaint to the dealer" gets an MOT check (#86), and some labels still say "verified" (#87).
 
-### Then: five features
+### Then: four features
 
 The owner agreed this order on 24 December 2026, after the check of other products below.
 
 | Order | Feature | The driver's question | What a recruiter sees |
 | --- | --- | --- | --- |
-| 1 | **Should I buy it?** The problems found, each shown on the car with its date, questions to ask the seller, points to negotiate on, and what was not checked | "Is this a good buy?" | AI answers built only from checked facts, with interactive 3D |
+| 1 | **Should I buy it?** The problems found, each shown on the car with its date, questions to ask the seller, points to negotiate on, a short "before the next MOT" list, and what was not checked | "Is this a good buy?" | AI answers built only from checked facts, with interactive 3D |
 | 2 | **Check my garage quote.** Take a photo, the AI reads it, the person confirms the lines, and code checks the sums and the MOT history (#27) | "Am I being overcharged?" | AI image reading with human approval |
 | 3 | **Rights page and letters.** The rights that apply and a letter filled in from the car's own record (#29) | "Can I give this car back?" | Legal wording that comes only from checked sources |
-| 4 | **MOT preparation.** What to fix before the next test, from all past tests | "Will it pass?" | More use from data we already have |
-| 5 | **Compare two cars** side by side, kept small | "Which one should I get?" | Product thinking at low cost |
+| 4 | **Compare two cars** side by side, kept small | "Which one should I get?" | Product thinking at low cost |
 
-Tapping a problem on the car is built, so it is now part of the first feature. Quote photos are also covered by #7. "Should I buy it?", "MOT preparation" and "Compare two cars" need issues before work starts.
+Tapping a problem on the car is built, so it is now part of the first feature. Quote photos are also covered by #7. MOT preparation is a short list inside "Should I buy it?", because good free versions already exist. "Should I buy it?" and "Compare two cars" need issues before work starts.
 
 ### How each feature compares with what exists
 
