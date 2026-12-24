@@ -1,9 +1,9 @@
-using System.Net;
 using System.Net.Http.Headers;
-using System.Net.Http.Json;
 using Kerbside.Core.Interfaces;
 using Kerbside.Core.Models;
 using Kerbside.Core.Verifiers;
+
+using Microsoft.Extensions.Logging;
 
 namespace Kerbside.Infrastructure.GovUk;
 
@@ -15,6 +15,9 @@ public sealed class DvsaOAuthTokenProvider : IDisposable
 {
     private static readonly TimeSpan RefreshSkew = TimeSpan.FromSeconds(60);
 
+    /// <summary>After a failed sign-in, everyone gets the same answer for this long instead of waiting in turn.</summary>
+    private static readonly TimeSpan FailurePause = TimeSpan.FromSeconds(30);
+
     private readonly HttpClient _httpClient;
     private readonly DvsaMotOptions _options;
     private readonly TimeProvider _timeProvider;
@@ -22,9 +25,17 @@ public sealed class DvsaOAuthTokenProvider : IDisposable
 
     private string? _cachedToken;
     private DateTimeOffset _expiresAtUtc = DateTimeOffset.MinValue;
+    private ProviderException? _lastFailure;
+    private DateTimeOffset _failedUntilUtc = DateTimeOffset.MinValue;
+    private readonly ILogger? _logger;
 
-    public DvsaOAuthTokenProvider(HttpClient httpClient, DvsaMotOptions options, TimeProvider? timeProvider = null)
+    public DvsaOAuthTokenProvider(
+        HttpClient httpClient,
+        DvsaMotOptions options,
+        TimeProvider? timeProvider = null,
+        ILogger<DvsaOAuthTokenProvider>? logger = null)
     {
+        _logger = logger;
         _httpClient = httpClient;
         _options = options;
         _timeProvider = timeProvider ?? TimeProvider.System;
@@ -38,7 +49,12 @@ public sealed class DvsaOAuthTokenProvider : IDisposable
             return _cachedToken;
         }
 
-        await _lock.WaitAsync(ct);
+        ThrowIfFailedRecently(now);
+        if (!await _lock.WaitAsync(GovUkRequest.Timeout, ct))
+        {
+            throw new ProviderException("DVSA", ProviderFailure.Unavailable);
+        }
+
         try
         {
             now = _timeProvider.GetUtcNow();
@@ -46,6 +62,8 @@ public sealed class DvsaOAuthTokenProvider : IDisposable
             {
                 return _cachedToken;
             }
+
+            ThrowIfFailedRecently(now);
 
             if (!_options.IsConfigured)
             {
@@ -60,15 +78,16 @@ public sealed class DvsaOAuthTokenProvider : IDisposable
                 ["scope"] = _options.ScopeUrl!
             });
 
-            using var response = await _httpClient.PostAsync(_options.TokenUrl, form, ct);
-            response.EnsureSuccessStatusCode();
+            var tokenDto = await GovUkRequest.ReadAsync<DvsaOAuthTokenResponseDto>(
+                "DVSA",
+                limit => _httpClient.PostAsync(_options.TokenUrl, form, limit),
+                _logger,
+                ct,
+                isSignIn: true);
 
-            var tokenDto = await response.Content.ReadFromJsonAsync<DvsaOAuthTokenResponseDto>(cancellationToken: ct)
-                ?? throw new InvalidOperationException("DVSA OAuth token endpoint returned an empty payload.");
-
-            if (string.IsNullOrWhiteSpace(tokenDto.AccessToken))
+            if (string.IsNullOrWhiteSpace(tokenDto?.AccessToken))
             {
-                throw new InvalidOperationException("DVSA OAuth token endpoint returned a blank access_token.");
+                throw new ProviderException("DVSA", ProviderFailure.Unavailable);
             }
 
             var lifetimeSeconds = Math.Max(60, tokenDto.ExpiresInSeconds);
@@ -76,9 +95,23 @@ public sealed class DvsaOAuthTokenProvider : IDisposable
             _expiresAtUtc = now.AddSeconds(lifetimeSeconds);
             return _cachedToken;
         }
+        catch (ProviderException failure)
+        {
+            _lastFailure = failure;
+            _failedUntilUtc = _timeProvider.GetUtcNow() + FailurePause;
+            throw;
+        }
         finally
         {
             _lock.Release();
+        }
+    }
+
+    private void ThrowIfFailedRecently(DateTimeOffset now)
+    {
+        if (_lastFailure is { } failure && now < _failedUntilUtc)
+        {
+            throw new ProviderException(failure.Provider, failure.Failure, failure.RetryAfter);
         }
     }
 
@@ -92,13 +125,16 @@ public sealed class LiveDvsaMotClient : IDvsaMotClient
 {
     private readonly HttpClient _httpClient;
     private readonly DvsaOAuthTokenProvider _tokenProvider;
+    private readonly ILogger? _logger;
     private readonly DvsaMotOptions _options;
 
     public LiveDvsaMotClient(
         HttpClient httpClient,
         DvsaOAuthTokenProvider tokenProvider,
-        DvsaMotOptions options)
+        DvsaMotOptions options,
+        ILogger<LiveDvsaMotClient>? logger = null)
     {
+        _logger = logger;
         _httpClient = httpClient;
         _tokenProvider = tokenProvider;
         _options = options;
@@ -125,14 +161,7 @@ public sealed class LiveDvsaMotClient : IDvsaMotClient
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         request.Headers.Add("x-api-key", _options.ApiKey);
 
-        using var response = await _httpClient.SendAsync(request, ct);
-        if (response.StatusCode == HttpStatusCode.NotFound)
-        {
-            return null;
-        }
-
-        response.EnsureSuccessStatusCode();
-        var dto = await response.Content.ReadFromJsonAsync<DvsaMotVehicleDto>(cancellationToken: ct);
+        var dto = await GovUkRequest.ReadAsync<DvsaMotVehicleDto>("DVSA", limit => _httpClient.SendAsync(request, limit), _logger, ct);
         return dto?.ToDomain();
     }
 }

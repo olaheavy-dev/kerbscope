@@ -45,6 +45,10 @@ public interface IVehicleCaseMemoryStore
 {
     string StorageMode { get; }
 
+    /// <param name="keepSavedCheck">
+    /// True after an outage: a check that is already saved stays. The store decides this in the same
+    /// step as the write, so a full check saved at the same moment is never replaced.
+    /// </param>
     Task<VehicleCaseFileRecord> UpsertAuditSnapshotAsync(
         string ownerId,
         string registrationNumber,
@@ -52,6 +56,7 @@ public interface IVehicleCaseMemoryStore
         string motSource,
         string vehicleJson,
         string verificationJson,
+        bool keepSavedCheck = false,
         CancellationToken cancellationToken = default);
 
     Task AppendAgentRunAsync(

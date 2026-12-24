@@ -1,3 +1,5 @@
+using Kerbside.Api;
+using System.Globalization;
 using System.Security.Claims;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -50,7 +52,7 @@ if (dvlaOptions.IsConfigured)
     builder.Services.AddHttpClient<LiveDvlaVesClient>(client =>
     {
         client.BaseAddress = new Uri(dvlaOptions.EffectiveBaseUrl);
-    });
+    }).UseProviderRetry();
     builder.Services.AddTransient<IDvlaVesClient>(sp =>
         new CachingDvlaVesClient(
             sp.GetRequiredService<LiveDvlaVesClient>(),
@@ -67,15 +69,18 @@ else
 
 if (dvsaOptions.IsConfigured)
 {
-    builder.Services.AddHttpClient<DvsaOAuthTokenProvider>();
+    builder.Services.AddHttpClient<DvsaOAuthTokenProvider>().UseProviderRetry();
     builder.Services.AddSingleton(sp =>
         new DvsaOAuthTokenProvider(
             sp.GetRequiredService<IHttpClientFactory>().CreateClient(nameof(DvsaOAuthTokenProvider)),
-            dvsaOptions));
+            dvsaOptions,
+            sp.GetRequiredService<TimeProvider>(),
+            sp.GetRequiredService<ILogger<DvsaOAuthTokenProvider>>()));
     builder.Services.AddHttpClient<LiveDvsaMotClient>(client =>
     {
         client.BaseAddress = new Uri(dvsaOptions.BaseUrl);
     })
+    .UseProviderRetry()
     // Remove default HttpClientFactory loggers so DVSA v6 registration path segments are never written to HTTP logs or OpenTelemetry log scopes.
     .RemoveAllLoggers();
     builder.Services.AddTransient<IDvsaMotClient>(sp =>
@@ -195,13 +200,39 @@ app.MapPost("/v1/vehicles/audit", async (
         });
     }
 
-    var vehicle = await dvla.LookupVehicleAsync(req.RegistrationNumber, ct);
+    DvlaVehicleRecord? vehicle;
+    try
+    {
+        vehicle = await dvla.LookupVehicleAsync(req.RegistrationNumber, ct);
+    }
+    catch (ProviderException error) when (error.Failure == ProviderFailure.InvalidRegistration)
+    {
+        return Results.BadRequest(new { error = error.Message });
+    }
+    catch (ProviderException error)
+    {
+        var wait = error.RetryAfter ?? TimeSpan.FromMinutes(1);
+        httpContext.Response.Headers.RetryAfter = Math.Ceiling(wait.TotalSeconds).ToString(CultureInfo.InvariantCulture);
+        return Results.Json(new { error = error.Message }, statusCode: StatusCodes.Status503ServiceUnavailable);
+    }
+
     if (vehicle is null)
     {
         return Results.NotFound(new { error = "Vehicle registration not found in current provider." });
     }
 
-    var motProfile = await dvsa.GetVehicleMotProfileAsync(req.RegistrationNumber, ct);
+    // The car still shows without DVSA, and the page says that its MOT history was not checked.
+    DvsaMotProfile? motProfile = null;
+    var motUnavailable = false;
+    try
+    {
+        motProfile = await dvsa.GetVehicleMotProfileAsync(req.RegistrationNumber, ct);
+    }
+    catch (ProviderException)
+    {
+        motUnavailable = true;
+    }
+
     if (string.Equals(vehicle.Model, "Unknown", StringComparison.OrdinalIgnoreCase) &&
         !string.IsNullOrWhiteSpace(motProfile?.Model))
     {
@@ -221,7 +252,7 @@ app.MapPost("/v1/vehicles/audit", async (
     var verification = JevVerifiers.VerifyMileageAndUlez(motHistory, vehicle.FuelType, vehicle.EuroStatus);
     var anyLive = dvlaOpts.IsConfigured || dvsaOpts.IsConfigured;
     var vehicleSource = dvlaOpts.IsConfigured ? (dvlaOpts.IsUat ? "live-uat" : "live-production") : (anyLive ? "unconfigured" : "mock");
-    var motSource = dvsaOpts.IsConfigured ? "live" : (anyLive ? "unconfigured" : "mock");
+    var motSource = motUnavailable ? "unavailable" : dvsaOpts.IsConfigured ? "live" : (anyLive ? "unconfigured" : "mock");
     var provenance = new { vehicleSource, motSource };
 
     var ownerId = ResolveAuthenticatedOwnerId(httpContext, env);
@@ -234,7 +265,9 @@ app.MapPost("/v1/vehicles/audit", async (
             motSource,
             JsonSerializer.Serialize(vehicle),
             JsonSerializer.Serialize(verification),
-            ct);
+            // An outage must not replace a full check that was saved earlier.
+            keepSavedCheck: motUnavailable,
+            cancellationToken: ct);
     }
 
     // An empty history can mean no tests or that nothing was read, so the page is told which.
