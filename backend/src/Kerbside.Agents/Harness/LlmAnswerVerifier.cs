@@ -483,15 +483,36 @@ public static partial class LlmAnswerVerifier
         }
 
         if (desc.Contains("Efficiency Below", StringComparison.OrdinalIgnoreCase) &&
-            (!HasNonNegatedWord(clauses, "efficiency") && !HasNonNegatedWord(clauses, "below") &&
+            (!HasNonNegatedWord(clauses, "below") &&
+             !HasNonNegatedWord(clauses, "low") &&
+             !HasNonNegatedWord(clauses, "underperforming") &&
+             !HasNonNegatedWord(clauses, "degraded") &&
+             !HasNonNegatedWord(clauses, "insufficient")))
+        {
+            return false;
+        }
+
+        if (desc.Contains("Below Thermostat", StringComparison.OrdinalIgnoreCase) &&
+            (!HasNonNegatedWord(clauses, "below") &&
+             !HasNonNegatedWord(clauses, "low") &&
+             !HasNonNegatedWord(clauses, "cold") &&
              !clauses.Any(c => HasNonNegatedMatch(c, ObdFaultConditionWordRegex()))))
         {
             return false;
         }
 
         if (desc.Contains("Lost Communication", StringComparison.OrdinalIgnoreCase) &&
-            (!HasNonNegatedWord(clauses, "lost") && !HasNegatedWord(clauses, "communication") &&
-             !clauses.Any(c => HasNonNegatedMatch(c, ObdFaultConditionWordRegex()))))
+            (!HasNonNegatedWord(clauses, "lost") && !HasNegatedWord(clauses, "communication")))
+        {
+            return false;
+        }
+
+        if ((desc.Contains("Circuit Fault", StringComparison.OrdinalIgnoreCase) ||
+             desc.Contains("Sensor Circuit", StringComparison.OrdinalIgnoreCase) ||
+             desc.Contains("MIL Request", StringComparison.OrdinalIgnoreCase)) &&
+            !clauses.Any(c => HasNonNegatedMatch(c, ObdFaultConditionWordRegex())) &&
+            !HasNonNegatedWord(clauses, "mil") &&
+            !HasNonNegatedWord(clauses, "warning"))
         {
             return false;
         }
@@ -626,7 +647,7 @@ public static partial class LlmAnswerVerifier
         return match.Success && !IsNegatedBefore(clause, match);
     }
 
-    [GeneratedRegex(@"\b(?:above|overheating|excessive)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"\b(?:above|overheating|excessive|meets?\s+(?:the\s+)?(?:required\s+)?threshold|within\s+threshold|exceeds?)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex RegexBelowOpposite();
 
     [GeneratedRegex(@"\b(?:gross|large)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
