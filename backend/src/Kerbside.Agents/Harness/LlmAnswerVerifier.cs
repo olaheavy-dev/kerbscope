@@ -143,6 +143,15 @@ public static partial class LlmAnswerVerifier
     [GeneratedRegex(@"\bmajor\b.*\b(?:defect|defects|fault|faults|failure|failures)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex MajorDefectClaimRegex();
 
+    [GeneratedRegex(@"\bminor\b.*\b(?:defect|defects|fault|faults|issue|issues)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex MinorDefectClaimRegex();
+
+    [GeneratedRegex(@"\badvisor(?:y|ies)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex AdvisoryDefectClaimRegex();
+
+    [GeneratedRegex(@"\bonly\s+(?:minor|advisories|advisory)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex OnlyLowerSeverityClaimRegex();
+
     [GeneratedRegex(@"\b(?:recorded|flagged|listed|found|has|with)\s+(?:mot\s+)?(?:advisories|advisory|defects|defect)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex HasDefectsClaimRegex();
 
@@ -805,12 +814,16 @@ public static partial class LlmAnswerVerifier
         var allDefects = profile.Tests.SelectMany(t => t.Defects).ToList();
         var hasDangerous = allDefects.Any(d => string.Equals(d.Severity, "DANGEROUS", StringComparison.OrdinalIgnoreCase));
         var hasMajor = allDefects.Any(d => string.Equals(d.Severity, "MAJOR", StringComparison.OrdinalIgnoreCase));
+        var hasMinor = allDefects.Any(d => string.Equals(d.Severity, "MINOR", StringComparison.OrdinalIgnoreCase));
+        var hasAdvisory = allDefects.Any(d => string.Equals(d.Severity, "ADVISORY", StringComparison.OrdinalIgnoreCase));
         var hasAnyDefects = allDefects.Count > 0;
         var recordedDefectText = string.Join(" ", allDefects.Select(d => $"{d.Text} {d.Zone}"));
 
         var latestDefects = latestTest?.Defects ?? [];
         var latestHasDangerous = latestDefects.Any(d => string.Equals(d.Severity, "DANGEROUS", StringComparison.OrdinalIgnoreCase));
         var latestHasMajor = latestDefects.Any(d => string.Equals(d.Severity, "MAJOR", StringComparison.OrdinalIgnoreCase));
+        var latestHasMinor = latestDefects.Any(d => string.Equals(d.Severity, "MINOR", StringComparison.OrdinalIgnoreCase));
+        var latestHasAdvisory = latestDefects.Any(d => string.Equals(d.Severity, "ADVISORY", StringComparison.OrdinalIgnoreCase));
         var latestHasAnyDefects = latestDefects.Count > 0;
         var latestDefectText = string.Join(" ", latestDefects.Select(d => $"{d.Text} {d.Zone}"));
         var latestUsableOdometer = profile.Tests
@@ -835,8 +848,11 @@ public static partial class LlmAnswerVerifier
                 return false;
             }
 
+            var scopeDefects = scopedToLatest ? latestDefects : allDefects;
             var scopeHasDangerous = scopedToLatest ? latestHasDangerous : hasDangerous;
             var scopeHasMajor = scopedToLatest ? latestHasMajor : hasMajor;
+            var scopeHasMinor = scopedToLatest ? latestHasMinor : hasMinor;
+            var scopeHasAdvisory = scopedToLatest ? latestHasAdvisory : hasAdvisory;
             var scopeHasAnyDefects = scopedToLatest ? latestHasAnyDefects : hasAnyDefects;
             var scopeDefectText = scopedToLatest ? latestDefectText : recordedDefectText;
 
@@ -882,6 +898,34 @@ public static partial class LlmAnswerVerifier
                 }
             }
 
+            {
+                var m = MinorDefectClaimRegex().Match(clause);
+                if (m.Success && !IsNegatedBefore(clause, m) && !scopeHasMinor)
+                {
+                    return false;
+                }
+            }
+
+            {
+                var m = AdvisoryDefectClaimRegex().Match(clause);
+                if (m.Success && !IsNegatedBefore(clause, m) && !scopeHasAdvisory)
+                {
+                    return false;
+                }
+            }
+
+            {
+                var m = OnlyLowerSeverityClaimRegex().Match(clause);
+                if (m.Success && !IsNegatedBefore(clause, m))
+                {
+                    var onlyAdvisory = m.Value.Contains("advis", StringComparison.OrdinalIgnoreCase);
+                    if (scopeHasDangerous || scopeHasMajor || (onlyAdvisory && scopeHasMinor))
+                    {
+                        return false;
+                    }
+                }
+            }
+
             if (!scopeHasAnyDefects)
             {
                 var m = HasDefectsClaimRegex().Match(clause);
@@ -899,6 +943,7 @@ public static partial class LlmAnswerVerifier
             var isObdOnlyClause = ObdCodeRegex().IsMatch(clause) && !MotMentionRegex().IsMatch(clause);
             if (!isObdOnlyClause && DefectContextRegex().IsMatch(clause))
             {
+                var claimedSeverity = GetClaimedDefectSeverity(clause);
                 foreach (Match compMatch in DefectComponentRegex().Matches(clause))
                 {
                     if (IsNegatedBefore(clause, compMatch))
@@ -907,7 +952,15 @@ public static partial class LlmAnswerVerifier
                     }
 
                     var stem = compMatch.Groups[1].Value.ToLowerInvariant().TrimEnd('s');
-                    if (stem.Length > 0 && !scopeDefectText.Contains(stem, StringComparison.OrdinalIgnoreCase))
+                    if (stem.Length > 0 && !MatchesDefectStem(scopeDefectText, stem))
+                    {
+                        return false;
+                    }
+
+                    if (claimedSeverity is not null &&
+                        !scopeDefects.Any(d =>
+                            string.Equals(d.Severity, claimedSeverity, StringComparison.OrdinalIgnoreCase) &&
+                            MatchesDefectStem($"{d.Text} {d.Zone}", stem)))
                     {
                         return false;
                     }
@@ -916,6 +969,39 @@ public static partial class LlmAnswerVerifier
         }
 
         return true;
+    }
+
+    private static bool MatchesDefectStem(string defectText, string stem) =>
+        stem switch
+        {
+            "corrosion" => defectText.Contains("corros", StringComparison.OrdinalIgnoreCase) ||
+                           defectText.Contains("corrod", StringComparison.OrdinalIgnoreCase),
+            "tyre" or "tire" => defectText.Contains("tyre", StringComparison.OrdinalIgnoreCase) ||
+                                defectText.Contains("tire", StringComparison.OrdinalIgnoreCase),
+            _ => defectText.Contains(stem, StringComparison.OrdinalIgnoreCase)
+        };
+
+    private static string? GetClaimedDefectSeverity(string clause)
+    {
+        var severities = new List<string>();
+        if (HasNonNegatedMatch(clause, DangerousDefectClaimRegex()))
+        {
+            severities.Add("DANGEROUS");
+        }
+        if (HasNonNegatedMatch(clause, MajorDefectClaimRegex()))
+        {
+            severities.Add("MAJOR");
+        }
+        if (HasNonNegatedMatch(clause, MinorDefectClaimRegex()))
+        {
+            severities.Add("MINOR");
+        }
+        if (HasNonNegatedMatch(clause, AdvisoryDefectClaimRegex()))
+        {
+            severities.Add("ADVISORY");
+        }
+
+        return severities.Count == 1 ? severities[0] : null;
     }
 
     private static bool MatchesLatestMotDateRoles(string clause, MotTestRecord latestTest)
