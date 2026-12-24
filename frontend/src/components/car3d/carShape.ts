@@ -1,15 +1,11 @@
 import { BufferGeometry, Float32BufferAttribute, Vector3 } from "three";
+import type { VehicleArchetype } from "@/lib/vehicles/vehicleAssets";
+import { CAR_SHAPES, type CarShape, type Knot } from "./shapes";
 
 /**
- * An unbranded hatchback drawn from formulas, in metres. x points to the nose, y up and z to the
+ * Unbranded cars drawn from formulas, in metres. x points to the nose, y up and z to the
  * driver's side (UK right), so the nearside is negative z. No model file is downloaded.
  */
-export const AXLES = { front: 1.27, rear: -1.25, height: 0.315, track: 0.755 } as const;
-const HALF_LENGTH = 2.02;
-const HALF_WIDTH = 0.87;
-const ARCH_RADIUS = 0.375;
-
-type Knot = readonly [at: number, value: number];
 
 function curve(knots: readonly Knot[], at: number): number {
   const last = knots.length - 1;
@@ -65,64 +61,74 @@ function halfRing(power: number): (q: number) => [number, number] {
 }
 
 const bodyRing = halfRing(5.5);
-const cabinRing = halfRing(4.6);
 
-const SHOULDER: readonly Knot[] = [
-  [-2.02, 0.9],
-  [-1.85, 0.95],
-  [-1.2, 0.955],
-  [0, 0.925],
-  [0.95, 0.91],
-  [1.45, 0.865],
-  [1.8, 0.805],
-  [2.02, 0.74],
-];
+/** How far round the body a point on the side is, given its distance along the car. */
+function aroundAt(x: number, halfLength: number): number {
+  let low = 0;
+  let high = 1;
+  for (let i = 0; i < 24; i += 1) {
+    const middle = (low + high) / 2;
+    if (bodyRing(middle)[0] * halfLength > x) low = middle;
+    else high = middle;
+  }
+  return (low + high) / 2;
+}
 
-function underside(x: number): number {
-  const sill = curve(
+function underside(shape: CarShape, x: number): number {
+  const { archRadius, frontAxle, halfLength, rearAxle, sill, wheelRadius } = shape;
+  const edge = curve(
     [
-      [-2.02, 0.33],
-      [-1.7, 0.24],
-      [0, 0.2],
-      [1.7, 0.21],
-      [2.02, 0.25],
+      [-halfLength, sill + 0.13],
+      [-halfLength + 0.32, sill + 0.04],
+      [0, sill],
+      [halfLength - 0.32, sill + 0.01],
+      [halfLength, sill + 0.05],
     ],
     x,
   );
-  const reach = [AXLES.front, AXLES.rear].map((axle) => ARCH_RADIUS ** 2 - (x - axle) ** 2);
-  const inside = Math.max(...reach);
-  return inside > 0 ? Math.max(sill, AXLES.height + Math.sqrt(inside)) : sill;
-}
-
-/** A point on the lower body: q runs from nose to tail, v from the sill up to the shoulder. */
-function bodyPoint(q: number, v: number, side: number): Vector3 {
-  const [px, pz] = bodyRing(q);
-  const x = px * HALF_LENGTH;
-  const low = underside(x);
-  const high = curve(SHOULDER, x);
-  const y = low + (high - low) * v;
-  const height = (y - 0.2) / 0.75;
-  const roundTop = v > 0.86 ? 1 - Math.sqrt(1 - ((v - 0.86) / 0.14) ** 2) : 0;
-  const tuck = 0.05 * Math.max(0, 0.35 - height) + 0.03 * Math.max(0, height - 0.55);
-  const inset = tuck + roundTop * 0.075 - 0.012 * Math.exp(-(((height - 0.62) / 0.07) ** 2));
-  const lean = x > 0 ? 0.045 * height ** 2 : 0.03 * height ** 3;
-  return new Vector3(
-    x * (1 - inset / HALF_LENGTH - lean),
-    y,
-    side * pz * HALF_WIDTH * (1 - inset / HALF_WIDTH),
+  const inside = Math.max(
+    ...[frontAxle, rearAxle].map((axle) => archRadius ** 2 - (x - axle) ** 2),
   );
+  return inside > 0 ? Math.max(edge, wheelRadius + Math.sqrt(inside)) : edge;
 }
 
-/** A point on the cabin: k runs from the window line up to the edge of the roof. */
-function cabinPoint(q: number, k: number, side: number): Vector3 {
-  const [px, pz] = cabinRing(q);
-  const front = 1.06 - 0.86 * k ** 0.94;
-  const rear = -1.93 + 0.36 * k ** 1.5;
-  const roundTop = k > 0.88 ? 1 - Math.sqrt(1 - ((k - 0.88) / 0.12) ** 2) : 0;
-  const halfWidth = 0.795 - 0.185 * k ** 1.25 - roundTop * 0.07;
-  const middle = (front + rear) / 2;
-  const x = middle + px * ((front - rear) / 2 - roundTop * 0.07);
-  return new Vector3(x, 0.87 + 0.565 * k, side * pz * halfWidth);
+/** Round the car and up it, on the nearside (-1) or offside (1). */
+type Skin = (around: number, up: number, side: number) => Vector3;
+
+/** The lower body: from nose to tail, and from the sill up to the shoulder. */
+function bodySkin(shape: CarShape): Skin {
+  const { belt, halfLength, halfWidth, shoulder, sill } = shape;
+  return (q, v, side) => {
+    const [px, pz] = bodyRing(q);
+    const x = px * halfLength;
+    const low = underside(shape, x);
+    const y = low + (curve(shoulder, x) - low) * v;
+    const height = (y - sill) / (belt - sill);
+    const roundTop = v > 0.86 ? 1 - Math.sqrt(1 - ((v - 0.86) / 0.14) ** 2) : 0;
+    const tuck = 0.05 * Math.max(0, 0.35 - height) + 0.03 * Math.max(0, height - 0.55);
+    const inset = tuck + roundTop * 0.075 - 0.012 * Math.exp(-(((height - 0.62) / 0.07) ** 2));
+    const lean = x > 0 ? 0.045 * height ** 2 : 0.03 * height ** 3;
+    return new Vector3(
+      x * (1 - inset / halfLength - lean),
+      y,
+      side * pz * halfWidth * (1 - inset / halfWidth),
+    );
+  };
+}
+
+/** The cabin: from the window line up to the edge of the roof. */
+function cabinSkin({ cabin }: CarShape): Skin {
+  const ring = halfRing(cabin.corner);
+  return (q, k, side) => {
+    const [px, pz] = ring(q);
+    const front = cabin.front[0] + (cabin.front[1] - cabin.front[0]) * k ** 0.94;
+    const rear = cabin.rear[0] + (cabin.rear[1] - cabin.rear[0]) * k ** cabin.rearCurve;
+    const roundTop = k > 0.88 ? 1 - Math.sqrt(1 - ((k - 0.88) / 0.12) ** 2) : 0;
+    const [wide, narrow] = cabin.halfWidth;
+    const halfWidth = wide + (narrow - wide) * k ** 1.25 - roundTop * 0.07;
+    const x = (front + rear) / 2 + px * ((front - rear) / 2 - roundTop * 0.07);
+    return new Vector3(x, cabin.base + cabin.height * k, side * pz * halfWidth);
+  };
 }
 
 type Surface = (a: number, b: number) => Vector3;
@@ -196,7 +202,7 @@ export interface CarPart {
 
 /** A panel that hugs the body or cabin, lifted slightly so it does not flicker against it. */
 function panel(
-  surface: (q: number, v: number, side: number) => Vector3,
+  surface: Skin,
   side: number,
   [q0, q1]: readonly [number, number],
   [low0, low1]: readonly [number, number],
@@ -222,7 +228,23 @@ function panel(
   );
 }
 
-export function buildHatchback(): CarPart[] {
+export function buildCar(archetype: VehicleArchetype): CarPart[] {
+  const shape = CAR_SHAPES[archetype];
+  const { archRadius, doors, frontAxle, halfLength, rearAxle } = shape;
+  const bodyPoint = bodySkin(shape);
+  const cabinPoint = cabinSkin(shape);
+  const at = (x: number) => aroundAt(x, halfLength);
+  /** How far round the cabin a point is at height k, given its distance along the car. */
+  const aroundCabin = (x: number, k: number) => {
+    let low = 0;
+    let high = 1;
+    for (let i = 0; i < 24; i += 1) {
+      const middle = (low + high) / 2;
+      if (cabinPoint(middle, k, 1).x > x) low = middle;
+      else high = middle;
+    }
+    return (low + high) / 2;
+  };
   const parts: CarPart[] = [];
   const add = (key: string, material: PartMaterial, geometry: BufferGeometry) =>
     parts.push({ key, material, geometry });
@@ -252,16 +274,16 @@ export function buildHatchback(): CarPart[] {
       grid((a, b) => cabinPoint(a, b, side), 140, 26, flip),
     );
 
-    const glass = (
-      key: string,
-      q: readonly [number, number],
-      low: readonly [number, number],
-      high: readonly [number, number],
-    ) => add(`${key}-${name}`, "glass", panel(cabinPoint, side, q, low, high, 0.006));
-    glass("windscreen", [0, 0.158], [0.1, 0.1], [0.89, 0.87]);
-    glass("front-window", [0.222, 0.452], [0.17, 0.17], [0.8, 0.86]);
-    glass("rear-window", [0.468, 0.7], [0.17, 0.24], [0.86, 0.78]);
-    glass("rear-screen", [0.862, 1], [0.32, 0.28], [0.84, 0.87]);
+    for (const { key, around, low, high, upright } of shape.windows) {
+      const [front, rear] = [0, 1].map((end) => {
+        const q = around[end]!;
+        if (!upright?.[end]) return () => q;
+        const { x } = cabinPoint(q, 0.5, side);
+        return (k: number) => aroundCabin(x, k);
+      }) as [(k: number) => number, (k: number) => number];
+      const glass: Skin = (t, k) => cabinPoint(front(k) + (rear(k) - front(k)) * t, k, side);
+      add(`${key}-${name}`, "glass", panel(glass, side, [0, 1], low, high, 0.006));
+    }
 
     const onBody = (
       key: string,
@@ -281,17 +303,31 @@ export function buildHatchback(): CarPart[] {
     onBody("rear-bumper", "trim", [0.88, 1], [0.05, 0.05], [0.24, 0.24]);
     onBody("front-plate", "plate-white", [0, 0.047], [0.4, 0.4], [0.56, 0.56], 0.014);
     onBody("rear-plate", "plate-yellow", [0.953, 1], [0.4, 0.4], [0.56, 0.56], 0.014);
-    for (const [key, q] of [
-      ["door-front", 0.348],
-      ["door-middle", 0.5],
-      ["door-rear", 0.652],
-    ] as const) {
-      onBody(key, "seam", [q, q + 0.0016], [0.08, 0.08], [0.93, 0.93], 0.002);
+    doors.forEach((x, index) => {
+      const q = at(x);
+      onBody(`door-${index + 1}`, "seam", [q, q + 0.0016], [0.08, 0.08], [0.93, 0.93], 0.002);
+      if (index === 0) return;
+      const handle = [at(x + 0.28), at(x + 0.09)] as const;
+      onBody(`handle-${index}`, "trim", handle, [0.76, 0.76], [0.79, 0.79], 0.016);
+    });
+    for (const [x, top] of shape.tallDoors ?? []) {
+      // The same line carried straight on up the cabin.
+      const line = grid(
+        (a, b) => {
+          const k = 0.08 + (top - 0.08) * b;
+          const point = cabinPoint(aroundCabin(x, k) + a * 0.0016, k, side);
+          return point.setZ(point.z + side * 0.003);
+        },
+        2,
+        24,
+        flip,
+      );
+      add(`tall-door-${x}-${name}`, "seam", line);
     }
-    onBody("side-crease", "seam", [0.36, 0.648], [0.36, 0.42], [0.365, 0.425], 0.002);
-    onBody("sill", "trim", [0.336, 0.668], [0.01, 0.01], [0.1, 0.1], 0.004);
-    onBody("handle-front", "trim", [0.452, 0.484], [0.76, 0.76], [0.79, 0.79], 0.016);
-    onBody("handle-rear", "trim", [0.604, 0.636], [0.76, 0.76], [0.79, 0.79], 0.016);
+    const crease = [at(doors[0]! - 0.05), at(doors[doors.length - 1]! + 0.02)] as const;
+    onBody("side-crease", "seam", crease, [0.36, 0.42], [0.365, 0.425], 0.002);
+    const sill = [at(frontAxle - archRadius + 0.05), at(rearAxle + archRadius - 0.09)] as const;
+    onBody("sill", "trim", sill, [0.01, 0.01], [0.1, 0.1], 0.004);
   }
   return parts;
 }

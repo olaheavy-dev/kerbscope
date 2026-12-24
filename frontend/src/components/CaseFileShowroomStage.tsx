@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Car3dView } from "@/components/car3d/Car3dView";
 import {
   BoltIcon,
@@ -354,12 +354,23 @@ export function CaseFileShowroomStage({
   const [archetype, setArchetype] = useState<VehicleArchetype>(detectedVisual.archetype);
   const [cameraAngle, setCameraAngle] = useState<CameraAngleId>("hero");
   const [wants3d, setWants3d] = useState(false);
-  // Only the hatchback has a 3D shape so far.
-  const has3d = archetype === "Hatchback" && cameraAngle === "hero";
+  const has3d = cameraAngle === "hero";
   const shows3d = has3d && wants3d;
 
   const defects: FlattenedDefect[] = flattenAuditDefects(audit);
   const visibleDefects = defects.slice(0, 6);
+  const items3d = useMemo(
+    () =>
+      flattenAuditDefects(audit)
+        .slice(0, 6)
+        .map(({ id, severity, text, zone }) => ({
+          id,
+          zone,
+          label: text,
+          serious: ["MAJOR", "DANGEROUS"].includes(severity.toUpperCase()),
+        })),
+    [audit],
+  );
   const pinCoordinates = computeDefectPinCoordinates(visibleDefects.map((d) => d.zone));
   const selectedDefect = defects.find((d) => d.id === selectedDefectId) ?? defects[0] ?? null;
   const activeCamera = CAMERA_ANGLES.find((angle) => angle.id === cameraAngle) ?? CAMERA_ANGLES[0];
@@ -377,6 +388,44 @@ export function CaseFileShowroomStage({
   const isElectrified =
     vehicle.fuelType.toUpperCase().includes("ELECTRIC") ||
     vehicle.fuelType.toUpperCase().includes("HYBRID");
+
+  const pictureWithPins = (
+    <>
+      <StageVisualCanvas
+        archetype={archetype}
+        detectedVisual={detectedVisual}
+        cameraAngle={cameraAngle}
+        vehicleTitle={vehicleTitle}
+        clockingDetected={verification.clockingDetected}
+      />
+
+      {visibleDefects.map((defect, index) => {
+        const coords = pinCoordinates[index]!;
+        const isSelected = selectedDefect?.id === defect.id;
+        return (
+          <button
+            key={defect.id}
+            type="button"
+            onClick={() => onSelectDefect(defect.id)}
+            aria-pressed={isSelected}
+            aria-label={`Inspect MOT defect ${index + 1}: ${defect.text}`}
+            title={`${formatDefectZoneLabel(defect.zone)}: ${defect.text}`}
+            style={{ left: coords.left, top: coords.top }}
+            className={`absolute flex h-11 w-11 -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border-2 font-mono text-xs font-bold shadow-lg transition-transform motion-reduce:transform-none motion-reduce:transition-none ${
+              isSelected
+                ? "border-cta-ink bg-cta-bg text-cta-ink z-10 scale-110"
+                : defect.severity.toUpperCase() === "MAJOR" ||
+                    defect.severity.toUpperCase() === "DANGEROUS"
+                  ? "border-bg-primary bg-status-danger text-text-inverse hover:scale-105"
+                  : "border-bg-primary bg-accent-primary text-text-inverse hover:scale-105"
+            }`}
+          >
+            {index + 1}
+          </button>
+        );
+      })}
+    </>
+  );
 
   return (
     <section
@@ -448,61 +497,19 @@ export function CaseFileShowroomStage({
         <div className={`relative w-full ${shows3d ? "max-w-[860px]" : "max-w-[600px]"}`}>
           {shows3d ? (
             <Car3dView
+              archetype={archetype}
+              shapeKnown={
+                vehicle.bodyArchetype.toLowerCase() !== "unknown" ||
+                archetype !== detectedVisual.archetype
+              }
               dvlaColour={vehicle.colour}
-              pins={visibleDefects.map((defect) => ({
-                id: defect.id,
-                zone: defect.zone,
-                label: defect.text,
-                serious: ["MAJOR", "DANGEROUS"].includes(defect.severity.toUpperCase()),
-              }))}
+              items={items3d}
               selectedId={selectedDefect?.id ?? null}
               onSelect={onSelectDefect}
-              picture={
-                <StageVisualCanvas
-                  archetype={archetype}
-                  detectedVisual={detectedVisual}
-                  cameraAngle={cameraAngle}
-                  vehicleTitle={vehicleTitle}
-                  clockingDetected={verification.clockingDetected}
-                />
-              }
+              picture={<div className="relative mx-auto max-w-[600px]">{pictureWithPins}</div>}
             />
           ) : (
-            <>
-              <StageVisualCanvas
-                archetype={archetype}
-                detectedVisual={detectedVisual}
-                cameraAngle={cameraAngle}
-                vehicleTitle={vehicleTitle}
-                clockingDetected={verification.clockingDetected}
-              />
-
-              {visibleDefects.map((defect, index) => {
-                const coords = pinCoordinates[index]!;
-                const isSelected = selectedDefect?.id === defect.id;
-                return (
-                  <button
-                    key={defect.id}
-                    type="button"
-                    onClick={() => onSelectDefect(defect.id)}
-                    aria-pressed={isSelected}
-                    aria-label={`Inspect MOT defect ${index + 1}: ${defect.text}`}
-                    title={`${formatDefectZoneLabel(defect.zone)}: ${defect.text}`}
-                    style={{ left: coords.left, top: coords.top }}
-                    className={`absolute flex h-11 w-11 -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border-2 font-mono text-xs font-bold shadow-lg transition-transform motion-reduce:transform-none motion-reduce:transition-none ${
-                      isSelected
-                        ? "border-cta-ink bg-cta-bg text-cta-ink z-10 scale-110"
-                        : defect.severity.toUpperCase() === "MAJOR" ||
-                            defect.severity.toUpperCase() === "DANGEROUS"
-                          ? "border-bg-primary bg-status-danger text-text-inverse hover:scale-105"
-                          : "border-bg-primary bg-accent-primary text-text-inverse hover:scale-105"
-                    }`}
-                  >
-                    {index + 1}
-                  </button>
-                );
-              })}
-            </>
+            pictureWithPins
           )}
         </div>
         {has3d ? (

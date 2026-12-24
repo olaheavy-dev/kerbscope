@@ -4,22 +4,29 @@ import { ContactShadows, Environment, Lightformer, OrbitControls } from "@react-
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, type ComponentRef, type RefObject } from "react";
 import { DoubleSide, Vector3 } from "three";
-import { anchorFor } from "./anchors";
-import { AXLES, buildHatchback, type PartMaterial } from "./hatchbackShape";
+import { anchorFor, isBehind, type Side } from "./anchors";
+import type { VehicleArchetype } from "@/lib/vehicles/vehicleAssets";
+import { buildCar, type PartMaterial } from "./carShape";
+import { layoutPins } from "./pinLayout";
+import { CAR_SHAPES, roofHeight } from "./shapes";
 
 export interface CarPin {
   id: string;
   zone: string;
+  /** The side the MOT text names, or null when it names none. */
+  side: Side | null;
   label: string;
   serious: boolean;
 }
 
 interface Car3dCanvasProps {
+  archetype: VehicleArchetype;
   paint: string;
   pins: readonly CarPin[];
   selectedId: string | null;
   onSelect: (id: string) => void;
   reducedMotion: boolean;
+  onLost: () => void;
   /** Eighth turns asked for with the buttons, for people who cannot drag. */
   turns: number;
 }
@@ -89,11 +96,15 @@ function PartSurface({ kind, paint }: { kind: PartMaterial; paint: string }) {
   }
 }
 
-function Wheel({ x, side }: { x: number; side: number }) {
+function Wheel({ archetype, x, side }: { archetype: VehicleArchetype; x: number; side: number }) {
+  const { halfWidth, wheelRadius } = CAR_SHAPES[archetype];
+  // The parts below are drawn for a 0.315 m wheel and scaled for larger ones.
+  const scale = wheelRadius / 0.315;
   return (
     <group
-      position={[x, AXLES.height, side * AXLES.track]}
+      position={[x, wheelRadius, side * (halfWidth - 0.115)]}
       rotation={[side > 0 ? Math.PI / 2 : -Math.PI / 2, 0, 0]}
+      scale={[scale, 1, scale]}
     >
       <mesh>
         <cylinderGeometry args={[0.315, 0.315, 0.2, 56]} />
@@ -127,8 +138,10 @@ function Wheel({ x, side }: { x: number; side: number }) {
   );
 }
 
-function Hatchback({ paint }: { paint: string }) {
-  const parts = useMemo(() => buildHatchback(), []);
+function Car({ archetype, paint }: { archetype: VehicleArchetype; paint: string }) {
+  const parts = useMemo(() => buildCar(archetype), [archetype]);
+  const { cabin, frontAxle, halfLength, halfWidth, rearAxle, sill } = CAR_SHAPES[archetype];
+  const mirror = [cabin.front[0] - 0.4, cabin.base + 0.13] as const;
   useEffect(() => () => parts.forEach((part) => part.geometry.dispose()), [parts]);
   return (
     <group>
@@ -138,19 +151,22 @@ function Hatchback({ paint }: { paint: string }) {
         </mesh>
       ))}
       {/* A dark floor and wheel wells, so nobody sees straight through the arches. */}
-      <mesh position={[0, 0.36, 0]}>
-        <boxGeometry args={[3.5, 0.26, 1.16]} />
+      <mesh position={[0, sill + 0.16, 0]}>
+        <boxGeometry args={[halfLength * 2 - 0.54, 0.26, halfWidth * 2 - 0.58]} />
         <meshStandardMaterial color="#0c0e10" roughness={1} />
       </mesh>
       {[-1, 1].map((side) => (
         <group key={side}>
-          <Wheel x={AXLES.front} side={side} />
-          <Wheel x={AXLES.rear} side={side} />
-          <mesh position={[0.68, 0.955, side * 0.8]}>
+          <Wheel archetype={archetype} x={frontAxle} side={side} />
+          <Wheel archetype={archetype} x={rearAxle} side={side} />
+          <mesh position={[mirror[0] + 0.02, mirror[1] - 0.045, side * (halfWidth - 0.07)]}>
             <boxGeometry args={[0.05, 0.035, 0.12]} />
             <meshStandardMaterial color="#16191d" roughness={0.7} />
           </mesh>
-          <mesh position={[0.66, 1.0, side * 0.88]} scale={[0.07, 0.065, 0.12]}>
+          <mesh
+            position={[mirror[0], mirror[1], side * (halfWidth + 0.01)]}
+            scale={[0.07, 0.065, 0.12]}
+          >
             <sphereGeometry args={[1, 28, 20]} />
             <PartSurface kind="paint" paint={paint} />
           </mesh>
@@ -160,60 +176,65 @@ function Hatchback({ paint }: { paint: string }) {
   );
 }
 
-const PIN_GAP = 48;
-
 /**
  * Moves the pin buttons to follow the car. The buttons are ordinary page buttons above the canvas,
- * so the keyboard and screen readers reach them in order. Pins on the far side are drawn hollow.
+ * so the keyboard and screen readers reach them in order. Pins behind the car are drawn hollow.
  */
 function PinTracker({
+  archetype,
   pins,
   buttons,
 }: {
+  archetype: VehicleArchetype;
   pins: readonly CarPin[];
   buttons: RefObject<(HTMLButtonElement | null)[]>;
 }) {
   const point = useMemo(() => new Vector3(), []);
+  const anchors = useMemo(
+    () => pins.map((pin) => anchorFor(pin.zone, pin.side, archetype)),
+    [archetype, pins],
+  );
+  const invalidate = useThree((state) => state.invalidate);
+  useEffect(() => invalidate(), [anchors, invalidate]);
+
   useFrame(({ camera, size }) => {
-    const placed: [number, number][] = [];
-    pins.forEach((pin, index) => {
+    const wanted = anchors.map(({ position }) => {
+      point.set(...position).project(camera);
+      return {
+        left: ((point.x + 1) / 2) * size.width,
+        top: ((1 - point.y) / 2) * size.height,
+      };
+    });
+    layoutPins(wanted, size).forEach(({ left, top }, index) => {
       const button = buttons.current[index];
       if (!button) return;
-      const [x, y, z] = anchorFor(pin.zone);
-      point.set(x, y, z).project(camera);
-      let left = Math.min(size.width - 26, Math.max(26, ((point.x + 1) / 2) * size.width));
-      let top = Math.min(size.height - 26, Math.max(26, ((1 - point.y) / 2) * size.height));
-      for (let turn = 0; turn < 12; turn += 1) {
-        const clash = placed.find(([px, py]) => Math.hypot(px - left, py - top) < PIN_GAP);
-        if (!clash) break;
-        left = left >= clash[0] ? clash[0] + PIN_GAP : clash[0] - PIN_GAP;
-        if (left < 26 || left > size.width - 26) {
-          left = clash[0];
-          top = clash[1] - PIN_GAP;
-        }
-      }
-      placed.push([left, top]);
       button.style.transform = `translate(${left}px, ${top}px) translate(-50%, -50%)`;
       button.style.visibility = "visible";
-      const farSide = Math.abs(z) > 0.3 && camera.position.z * Math.sign(z) < -0.4;
-      const farEnd = Math.abs(x) > 1.8 && camera.position.x * Math.sign(x) < -0.4;
-      button.dataset.hidden = String(farSide || farEnd);
+      button.dataset.behind = String(isBehind(anchors[index]!, camera.position));
     });
   });
   return null;
 }
 
-const TARGET = new Vector3(0, 0.66, 0);
+/** A phone can take the drawing context away. Then the page goes back to the picture. */
+function ContextGuard({ onLost }: { onLost: () => void }) {
+  const canvas = useThree((state) => state.gl.domElement);
+  useEffect(() => {
+    canvas.addEventListener("webglcontextlost", onLost);
+    return () => canvas.removeEventListener("webglcontextlost", onLost);
+  }, [canvas, onLost]);
+  return null;
+}
 
 /** Turns the camera to the side the selected pin is on, then hands control back. */
 function CameraDirector({
-  zone,
-  selectionKey,
+  archetype,
+  selected,
   reducedMotion,
   turns,
 }: {
-  zone: string | null;
-  selectionKey: string | null;
+  archetype: VehicleArchetype;
+  selected: CarPin | null;
   reducedMotion: boolean;
   turns: number;
 }) {
@@ -222,45 +243,52 @@ function CameraDirector({
   const first = useRef(true);
   const lastTurns = useRef(turns);
   const { camera, invalidate, size } = useThree();
+  const roof = roofHeight(CAR_SHAPES[archetype]);
+  const target = useMemo(() => new Vector3(0, roof * 0.45, 0), [roof]);
+  // How much bigger than the hatchback this car is, so every shape fills the same space.
+  const bulk = Math.max(CAR_SHAPES[archetype].halfLength / 2.02, roof / 1.47);
 
   useEffect(() => {
     const change = turns - lastTurns.current;
     lastTurns.current = turns;
     if (change === 0 || !controls.current) return;
-    goal.current = (goal.current ?? controls.current.getAzimuthalAngle()) + (change * Math.PI) / 4;
+    goal.current = (goal.current ?? controls.current.getAzimuthalAngle()) - (change * Math.PI) / 4;
     invalidate();
   }, [turns, invalidate]);
 
   useEffect(() => {
     // A narrow screen needs more distance to fit the whole car.
     const distance = size.width / size.height < 1.5 ? 7.4 : 5;
-    const offset = camera.position.clone().sub(TARGET).setLength(distance);
-    camera.position.copy(TARGET).add(offset);
+    const offset = camera.position
+      .clone()
+      .sub(target)
+      .setLength(distance * bulk);
+    camera.position.copy(target).add(offset);
     controls.current?.update();
     invalidate();
-  }, [camera, invalidate, size.height, size.width]);
+  }, [bulk, camera, invalidate, size.height, size.width, target]);
 
   useEffect(() => {
-    if (first.current || !zone) {
-      first.current = false;
-      return;
-    }
-    const [x, , z] = anchorFor(zone);
+    if (!selected) return;
+    const { position } = anchorFor(selected.zone, selected.side, archetype);
+    const [x, , z] = position;
     goal.current = Math.atan2(x + Math.sign(x || 1) * 0.9, (z || -0.6) * 2.6);
     invalidate();
-  }, [zone, selectionKey, invalidate]);
+  }, [archetype, selected, invalidate]);
 
   useFrame((_, delta) => {
     const orbit = controls.current;
     if (goal.current === null || !orbit) return;
     const now = orbit.getAzimuthalAngle();
     const gap = Math.atan2(Math.sin(goal.current - now), Math.cos(goal.current - now));
-    const step = reducedMotion ? gap : gap * Math.min(1, delta * 5);
+    // The view opens already facing the chosen item, then glides between items.
+    const step = reducedMotion || first.current ? gap : gap * Math.min(1, delta * 5);
     const offset = camera.position
       .clone()
-      .sub(TARGET)
+      .sub(target)
       .applyAxisAngle(new Vector3(0, 1, 0), step);
-    camera.position.copy(TARGET).add(offset);
+    first.current = false;
+    camera.position.copy(target).add(offset);
     orbit.update();
     if (Math.abs(gap - step) < 0.005) goal.current = null;
     else invalidate();
@@ -269,7 +297,7 @@ function CameraDirector({
   return (
     <OrbitControls
       ref={controls}
-      target={TARGET}
+      target={target}
       enablePan={false}
       enableZoom={false}
       enableDamping={!reducedMotion}
@@ -283,11 +311,13 @@ function CameraDirector({
 }
 
 export default function Car3dCanvas({
+  archetype,
   paint,
   pins,
   selectedId,
   onSelect,
   reducedMotion,
+  onLost,
   turns,
 }: Car3dCanvasProps) {
   const selected = pins.find((pin) => pin.id === selectedId) ?? null;
@@ -333,7 +363,7 @@ export default function Car3dCanvas({
             intensity={1.6}
           />
         </Environment>
-        <Hatchback paint={paint} />
+        <Car archetype={archetype} paint={paint} />
         <mesh rotation-x={-Math.PI / 2}>
           <circleGeometry args={[2.2, 72]} />
           <meshStandardMaterial color="#8a929a" transparent opacity={0.1} roughness={0.9} />
@@ -346,10 +376,11 @@ export default function Car3dCanvas({
           far={1.4}
           frames={1}
         />
-        <PinTracker pins={pins} buttons={buttons} />
+        <ContextGuard onLost={onLost} />
+        <PinTracker archetype={archetype} pins={pins} buttons={buttons} />
         <CameraDirector
-          zone={selected?.zone ?? null}
-          selectionKey={selectedId}
+          archetype={archetype}
+          selected={selected}
           reducedMotion={reducedMotion}
           turns={turns}
         />
@@ -365,12 +396,14 @@ export default function Car3dCanvas({
           aria-label={`MOT item ${index + 1}: ${pin.label}`}
           onClick={() => onSelect(pin.id)}
           style={{ visibility: "hidden" }}
-          className={`data-[hidden=true]:bg-bg-primary data-[hidden=true]:text-text-primary data-[hidden=true]:border-border-secondary absolute top-0 left-0 flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border-2 font-mono text-xs font-bold shadow-lg data-[hidden=true]:border-dashed ${
+          className={`absolute top-0 left-0 flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border-2 font-mono text-xs font-bold shadow-lg data-[behind=true]:border-dashed ${
             pin.id === selectedId
               ? "border-cta-ink bg-cta-bg text-cta-ink"
-              : pin.serious
-                ? "border-bg-primary bg-status-danger text-text-inverse"
-                : "border-bg-primary bg-accent-primary text-text-inverse"
+              : `data-[behind=true]:bg-bg-primary data-[behind=true]:text-text-primary data-[behind=true]:border-border-secondary ${
+                  pin.serious
+                    ? "border-bg-primary bg-status-danger text-text-inverse"
+                    : "border-bg-primary bg-accent-primary text-text-inverse"
+                }`
           }`}
         >
           {index + 1}

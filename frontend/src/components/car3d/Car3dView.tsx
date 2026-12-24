@@ -1,7 +1,16 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { Component, useState, useSyncExternalStore, type ReactNode } from "react";
+import {
+  Component,
+  useCallback,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
+import type { VehicleArchetype } from "@/lib/vehicles/vehicleAssets";
+import { hasTwoSides, sideOf } from "./anchors";
 import type { CarPin } from "./Car3dCanvas";
 import { paintFor } from "./paint";
 
@@ -56,43 +65,69 @@ class PictureOnFailure extends Component<
   }
 }
 
+const SHAPE_NAMES: Record<VehicleArchetype, string> = {
+  Hatchback: "A general hatchback",
+  Saloon: "A general saloon",
+  SUV: "A general SUV",
+  Estate: "A general estate",
+  Coupe: "A general coupe",
+  Van: "A general van",
+};
+
 export function Car3dView({
+  archetype,
+  shapeKnown,
   dvlaColour,
-  pins,
+  items,
   selectedId,
   onSelect,
   picture,
 }: {
+  archetype: VehicleArchetype;
+  /** False when the record did not say what kind of car this is. */
+  shapeKnown: boolean;
   dvlaColour: string;
-  pins: readonly CarPin[];
+  items: readonly Omit<CarPin, "side">[];
   selectedId: string | null;
   onSelect: (id: string) => void;
   picture: ReactNode;
 }) {
   const [canDraw] = useState(supportsWebGl);
+  const [lost, setLost] = useState(false);
   const [turns, setTurns] = useState(0);
+  const onLost = useCallback(() => setLost(true), []);
   const reducedMotion = useReducedMotion();
   const paint = paintFor(dvlaColour);
+  const pins = useMemo(
+    () => items.map((item) => ({ ...item, side: sideOf(item.zone, item.label) })),
+    [items],
+  );
+  const noSide = pins.flatMap((pin, index) =>
+    pin.side === null && hasTwoSides(pin.zone) ? [String(index + 1)] : [],
+  );
 
   const fallback = (
     <>
       {picture}
       <p role="status" className="text-text-secondary mt-3 text-center text-sm">
-        The 3D view does not work on this device, so this is the picture.
+        The 3D view could not open, so this is the picture.
       </p>
     </>
   );
-  if (!canDraw) return fallback;
+  if (!canDraw || lost) return fallback;
 
   return (
     <PictureOnFailure picture={fallback}>
       <div className="h-[260px] w-full sm:h-[400px]">
         <Car3dCanvas
+          key={archetype}
+          archetype={archetype}
           paint={paint ?? NEUTRAL_PAINT}
           pins={pins}
           selectedId={selectedId}
           onSelect={onSelect}
           reducedMotion={reducedMotion}
+          onLost={onLost}
           turns={turns}
         />
       </div>
@@ -115,9 +150,13 @@ export function Car3dView({
       </div>
       <p className="text-text-secondary mt-2 text-center text-xs">
         {paint
-          ? "A general hatchback in the colour DVLA records, not this exact model."
-          : "A general hatchback, not this exact model. DVLA gives no colour we recognise, so it is shown in silver."}
-        {pins.length > 0 ? " A dashed circle marks an item on the far side." : ""}
+          ? `${SHAPE_NAMES[archetype]} in the colour DVLA records, not this exact model.`
+          : `${SHAPE_NAMES[archetype]}, not this exact model. DVLA gives no colour we recognise, so it is shown in silver.`}
+        {shapeKnown ? "" : " The record does not say what body shape this car is."}
+        {pins.length > 0 ? " A dashed circle marks an item behind the car." : ""}
+        {noSide.length > 0
+          ? ` The MOT text gives no clear side for item ${new Intl.ListFormat("en-GB").format(noSide)}, so the pin is in the middle.`
+          : ""}
       </p>
     </PictureOnFailure>
   );

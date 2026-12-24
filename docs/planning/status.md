@@ -14,7 +14,7 @@
 - **Product direction:** the pull request that carries this update (documents only).
 - **Small fixes** (#78, #79, #82): PR #90. Checks pass, but Codex has reached its usage limit.
 - **Payment method and cash price** (#75): built on a local branch, goes up after PR #90.
-- **3D hatchback** (#3): "View in 3D" on the car page, for hatchbacks only. It builds on the product direction pull request.
+- **3D cars** (#3): "View in 3D" on the car page, for all six body shapes. It builds on the product direction pull request.
 - **Dependabot:** #10, #11, #15 and #17 are waiting for review.
 
 ## Next, in order
