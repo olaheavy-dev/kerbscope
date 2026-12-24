@@ -52,10 +52,11 @@ public sealed class AgentHarnessOptions
 
     public void Validate()
     {
-        if (MaximumRunDurationSeconds is < 5 or > 600)
+        // The web app waits 130 s for the API (TIMEOUT_MS in frontend/src/lib/api/proxy.ts), so a run must end first.
+        if (MaximumRunDurationSeconds is < 5 or > 120)
         {
             throw new InvalidOperationException(
-                "AgentHarness:MaximumRunDurationSeconds must be between 5 and 600.");
+                "AgentHarness:MaximumRunDurationSeconds must be between 5 and 120.");
         }
 
         if (MaximumConversationMessages is < 1 or > 100)

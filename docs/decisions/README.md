@@ -16,6 +16,8 @@ Hard-to-reverse decisions get a numbered record in this folder (template: [0001]
 
 | Date | Choice | Why |
 | --- | --- | --- |
+| 2026-12-24 | Wait up to 15 seconds for each DVLA or DVSA request, and 130 seconds for the API (#60) | Defaults chosen while building. A slow provider should not hold the page for the 100 seconds .NET waits by default. The API wait is just over the 120 seconds an assistant run may take, which is now the most the settings allow. |
+| 2026-12-24 | Retry DVLA and DVSA once, and never when they say to slow down (#60) | Default chosen while building. The shared retry rules send up to four requests and can stop sending at all for a few seconds, which made a real outage look like a crash. |
 | 2026-12-24 | Build for everyday drivers first ([product-direction.md](../planning/product-direction.md)) | The owner asked for "features that will be useful to everyday car users, easily relatable and would impress recruiters". They confirmed the feature order with "Yes, keep this order". |
 | 2026-12-24 | Use `three`, `@react-three/fiber` and `@react-three/drei` for one 3D hatchback prototype | The owner answered "add the packages". They are free and MIT licensed. The owner sees the prototype before more shapes are made. |
 | 2026-12-24 | With reduced motion on, 3D still opens on request but does not glide (#3) | Default chosen while building. The picture comes first, so nobody gets movement they did not ask for. The earlier plan showed only the picture. |

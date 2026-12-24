@@ -96,6 +96,7 @@ public sealed class PostgresVehicleCaseMemoryStore : IVehicleCaseMemoryStore, IA
         string motSource,
         string vehicleJson,
         string verificationJson,
+        bool keepSavedCheck = false,
         CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(ownerId);
@@ -115,7 +116,8 @@ public sealed class PostgresVehicleCaseMemoryStore : IVehicleCaseMemoryStore, IA
                 mot_source = EXCLUDED.mot_source,
                 latest_vehicle_json = EXCLUDED.latest_vehicle_json,
                 latest_verification_json = EXCLUDED.latest_verification_json,
-                updated_at = EXCLUDED.updated_at;
+                updated_at = EXCLUDED.updated_at
+            WHERE NOT $10 OR vehicle_case_files.latest_verification_json IS NULL;
             """;
 
         await using var conn = await _dataSource.OpenConnectionAsync(cancellationToken);
@@ -131,7 +133,8 @@ public sealed class PostgresVehicleCaseMemoryStore : IVehicleCaseMemoryStore, IA
                 new NpgsqlParameter { Value = vehicleJson },
                 new NpgsqlParameter { Value = verificationJson },
                 new NpgsqlParameter { Value = now },
-                new NpgsqlParameter { Value = now }
+                new NpgsqlParameter { Value = now },
+                new NpgsqlParameter { Value = keepSavedCheck }
             }
         })
         {

@@ -66,4 +66,21 @@ public sealed class VehicleCaseMemoryStoreTests
         using var pgStore = new PostgresVehicleCaseMemoryStore("Host=127.0.0.1;Database=kerbside;Username=postgres");
         Assert.Equal("postgres", pgStore.StorageMode);
     }
+
+    [Fact]
+    public async Task AFullCheckIsNeverReplacedByAnOutage_EvenWhenBothAreSavedAtOnce()
+    {
+        var store = new InMemoryVehicleCaseMemoryStore();
+
+        await Parallel.ForEachAsync(Enumerable.Range(0, 500), async (i, ct) =>
+        {
+            var reg = $"AB12{i:D3}";
+            Task Save(string motSource, bool keepSavedCheck) => Task.Run(
+                () => store.UpsertAuditSnapshotAsync("owner", reg, "live", motSource, "{}", "{}", keepSavedCheck, ct), ct);
+
+            await Task.WhenAll(Save("unavailable", true), Save("live", false), Save("unavailable", true));
+
+            Assert.Equal("live", (await store.GetCaseAsync("owner", reg, ct))!.MotSource);
+        });
+    }
 }
