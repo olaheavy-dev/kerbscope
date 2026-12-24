@@ -406,14 +406,16 @@ public static partial class LlmAnswerVerifier
             return false;
         }
 
-        var obdComponentScope = $"{obdEntry.Description} {obdEntry.Subsystem} {GetObdSubsystemComponentAliases(obdEntry)}";
-        var allowedComponentSource = motProfile is null
-            ? obdComponentScope
-            : $"{obdComponentScope} {string.Join(" ", motProfile.Tests.SelectMany(t => t.Defects).Select(d => $"{d.Text} {d.Zone}"))}";
+        var allowedComponentSource = $"{obdEntry.Description} {obdEntry.Subsystem} {GetObdSubsystemComponentAliases(obdEntry)}";
 
         foreach (var clause in SplitClauses(text))
         {
             if (motProfile is not null && !clause.Contains(obdEntry.Code, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            if (motProfile is not null && MotMentionRegex().IsMatch(clause))
             {
                 continue;
             }
