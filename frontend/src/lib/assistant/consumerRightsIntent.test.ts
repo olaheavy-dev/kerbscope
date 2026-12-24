@@ -116,12 +116,17 @@ describe("shouldSendRightsDetails", () => {
     expect(shouldSendRightsDetails(message, true)).toBe(true);
   });
 
-  it.each(["Check the MOT and mileage history", "Explain OBD code P2002", "Is this quote fair?"])(
-    "keeps the details out of %s",
-    (message) => {
-      expect(shouldSendRightsDetails(message, true)).toBe(false);
-    },
-  );
+  it.each([
+    "Check the MOT and mileage history",
+    "Explain OBD code P2002",
+    "Is this quote fair?",
+    "I was quoted £400 for brakes, is that fair?",
+    "Is this repair bill right?",
+    "What do the MOTs show?",
+    "How many advisories are there?",
+  ])("keeps the details out of %s", (message) => {
+    expect(shouldSendRightsDetails(message, true)).toBe(false);
+  });
 
   it("does not ask for details nobody started when the question is general", () => {
     expect(shouldSendRightsDetails("Can I hand the car back?", false)).toBe(false);
