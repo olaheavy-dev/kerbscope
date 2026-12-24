@@ -946,5 +946,19 @@ public sealed class LlmAnswerVerifierTests
 
         Assert.False(inventedCausalMotDefect.Passed);
         Assert.Equal("contradictory-obd-conclusion", inventedCausalMotDefect.ReasonCode);
+        var accurateAllMatched = LlmAnswerVerifier.Verify(
+            "Subtotal £220.00 ex-VAT, VAT £44.00, total £264.00 inc-VAT, with £0.00 unmatched.",
+            "Quote verified: subtotal £220.00 ex-VAT, VAT £44.00, total £264.00 inc-VAT, potential savings £0.00.",
+            quoteReport: new QuoteMathReport(220.00m, 44.00m, 264.00m, 0.00m, 0.00m));
+
+        Assert.True(accurateAllMatched.Passed);
+
+        var zeroSubtotal = LlmAnswerVerifier.Verify(
+            "Subtotal £0.00 ex-VAT.",
+            "Quote verified: subtotal £220.00 ex-VAT, VAT £44.00, total £264.00 inc-VAT, potential savings £0.00.",
+            quoteReport: new QuoteMathReport(220.00m, 44.00m, 264.00m, 0.00m, 0.00m));
+
+        Assert.False(zeroSubtotal.Passed);
+        Assert.Equal("mismatched-amount-role", zeroSubtotal.ReasonCode);
     }
 }
