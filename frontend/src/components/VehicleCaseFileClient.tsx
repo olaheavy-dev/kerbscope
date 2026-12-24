@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import { AgentRunTelemetryRail } from "@/components/AgentRunTelemetryRail";
+import { BuyerAnswer, NotChecked } from "@/components/BuyerAnswer";
 import { CaseFileShowroomStage } from "@/components/CaseFileShowroomStage";
 import {
   CheckIcon,
@@ -11,7 +12,6 @@ import {
   CopyIcon,
   GaugeIcon,
   ShieldAlertIcon,
-  ShieldCheckIcon,
   WrenchIcon,
 } from "@/components/Icons";
 import { ThemeToggle } from "@/components/ThemeToggle";
@@ -22,18 +22,17 @@ import {
   type MotTestRecord,
   type VehicleAuditResponse,
 } from "@/lib/vehicles/auditClient";
+import { buyerAnswer } from "@/lib/vehicles/buyerAnswer";
 import {
   MILEAGE_LABELS,
   MILEAGE_NOT_CHECKED_SENTENCE,
   MOT_NOT_CHECKED_SENTENCE,
   ULEZ_SUMMARY_TEXT,
-  SUMMARY_ICON_CLASS,
-  SUMMARY_LABELS,
-  resolveCheckSummary,
   resolveMileageStatus,
   resolveUlezStatus,
   wasMotHistoryRead,
 } from "@/lib/vehicles/checks";
+import { formatDate, formatMonth } from "@/lib/vehicles/dates";
 import {
   SEVERITY_BADGE_CLASS,
   motResultTone,
@@ -72,8 +71,8 @@ function CaseFileOdometerSparkline({ audit }: { audit: VehicleAuditResponse }) {
     return (
       <p className="text-text-secondary text-sm leading-relaxed">
         {points.length === 1 && points[0]
-          ? `1 MOT odometer reading recorded: ${points[0].miles.toLocaleString("en-GB")} mi on ${points[0].date}. At least 2 readings are needed to compare mileage.`
-          : "No MOT odometer readings recorded yet. Mileage progression appears once 2 or more DVSA MOT tests are on file."}
+          ? `1 mileage reading recorded: ${points[0].miles.toLocaleString("en-GB")} miles on ${formatDate(points[0].date)}. At least 2 readings are needed to compare mileage.`
+          : "No mileage readings recorded yet. They appear here after 2 MOT tests."}
       </p>
     );
   }
@@ -105,7 +104,7 @@ function CaseFileOdometerSparkline({ audit }: { audit: VehicleAuditResponse }) {
       <svg
         viewBox={`0 0 ${width} ${height}`}
         role="img"
-        aria-label={`JEV odometer progression from ${first?.miles.toLocaleString("en-GB")} to ${latest?.miles.toLocaleString("en-GB")} miles across ${points.length} MOT tests`}
+        aria-label={`Mileage from ${first?.miles.toLocaleString("en-GB")} to ${latest?.miles.toLocaleString("en-GB")} miles across ${points.length} MOT tests`}
         className="h-24 w-full overflow-visible"
       >
         <polyline
@@ -137,7 +136,7 @@ function CaseFileOdometerSparkline({ audit }: { audit: VehicleAuditResponse }) {
               const isDrop = delta !== null && delta < 0;
               return (
                 <tr key={`${pt.date}-${pt.miles}`} className="border-border-primary/60 border-b">
-                  <td className="text-text-secondary py-2 pr-3">{pt.date}</td>
+                  <td className="text-text-secondary py-2 pr-3">{formatDate(pt.date)}</td>
                   <td className="text-text-primary py-2 pr-3 font-semibold">
                     {pt.miles.toLocaleString("en-GB")} mi
                   </td>
@@ -147,7 +146,7 @@ function CaseFileOdometerSparkline({ audit }: { audit: VehicleAuditResponse }) {
                     }`}
                   >
                     {delta === null
-                      ? "Baseline"
+                      ? "First reading"
                       : `${delta >= 0 ? "+" : ""}${delta.toLocaleString("en-GB")} mi`}
                   </td>
                 </tr>
@@ -174,9 +173,7 @@ function MotHistoryAccordion({
   if (tests.length === 0) {
     return (
       <p className="text-text-secondary text-sm leading-relaxed">
-        {historyRead
-          ? "No DVSA MOT test records are currently held for this registration."
-          : MOT_NOT_CHECKED_SENTENCE}
+        {historyRead ? "There are no MOT tests on record for this car." : MOT_NOT_CHECKED_SENTENCE}
       </p>
     );
   }
@@ -202,7 +199,7 @@ function MotHistoryAccordion({
                   {test.result}
                 </span>
                 <span className="font-mono text-xs font-semibold tabular-nums">
-                  {test.completedDate}
+                  {formatDate(test.completedDate)}
                 </span>
                 <span className="text-text-secondary font-mono text-xs tabular-nums">
                   {test.odometerAvailable
@@ -263,100 +260,6 @@ function MotHistoryAccordion({
   );
 }
 
-function MileagePill({ audit }: { audit: VehicleAuditResponse }) {
-  const status = resolveMileageStatus(audit);
-  const tone =
-    status === "flagged"
-      ? "border-status-danger/40 bg-bg-secondary text-status-danger"
-      : status === "no_drop"
-        ? "border-accent-primary/40 bg-accent-soft text-accent-primary"
-        : "border-border-primary bg-bg-tertiary text-text-secondary";
-  const Icon =
-    status === "flagged" ? ShieldAlertIcon : status === "no_drop" ? ShieldCheckIcon : GaugeIcon;
-
-  return (
-    <span
-      className={`inline-flex min-h-11 items-center gap-1.5 rounded-full border px-3.5 font-mono text-xs font-semibold ${tone}`}
-    >
-      <Icon className="h-4 w-4 shrink-0" />
-      <span>{MILEAGE_LABELS[status]}</span>
-    </span>
-  );
-}
-
-/** A warning for what a check found, and a neutral notice for a ULEZ status it could not find. */
-function CaseFileWarnings({ audit }: { audit: VehicleAuditResponse }) {
-  const { clockingDetected, clockingFlags, ulezReason } = audit.verification;
-  const ulezStatus = resolveUlezStatus(audit.verification);
-
-  if (clockingDetected || ulezStatus === "non_compliant") {
-    return (
-      <section
-        role="alert"
-        aria-label="Walk-away risk warning"
-        className="border-status-danger/60 bg-bg-secondary flex flex-col gap-2 rounded-lg border-2 p-4"
-      >
-        <div className="text-status-danger flex items-center gap-2 text-sm font-extrabold">
-          <ShieldAlertIcon className="h-5 w-5 shrink-0" />
-          <span>
-            {clockingDetected
-              ? "Walk-away warning: JEV verifier flagged an odometer drop"
-              : "Emissions warning: vehicle is not ULEZ compliant"}
-          </span>
-        </div>
-        {clockingFlags.length > 0 ? (
-          <ul className="text-text-primary list-disc space-y-1 pl-5 text-sm">
-            {clockingFlags.map((flag) => (
-              <li key={flag}>{flag}</li>
-            ))}
-          </ul>
-        ) : null}
-        {ulezStatus !== "compliant" ? (
-          <p className="text-text-secondary text-sm">{ulezReason}</p>
-        ) : null}
-      </section>
-    );
-  }
-
-  if (ulezStatus === "compliant") return null;
-
-  return (
-    <section
-      aria-label="ULEZ status"
-      className="border-border-primary bg-bg-secondary flex flex-col gap-2 rounded-lg border p-4"
-    >
-      <div className="text-text-primary flex items-center gap-2 text-sm font-bold">
-        <ShieldAlertIcon className="text-text-secondary h-5 w-5 shrink-0" />
-        <span>ULEZ status unknown: check it with the official TfL checker</span>
-      </div>
-      <p className="text-text-secondary text-sm">{ulezReason}</p>
-    </section>
-  );
-}
-
-/** What the MOT and tax records say needs a look. Mileage and ULEZ have their own notice above. */
-function CaseFileFindings({ audit }: { audit: VehicleAuditResponse }) {
-  const { tone, reasons } = resolveCheckSummary(audit);
-  if (reasons.length === 0) return null;
-
-  return (
-    <section
-      aria-label="MOT and tax findings"
-      className="border-border-primary bg-bg-secondary flex flex-col gap-2 rounded-lg border p-4"
-    >
-      <h2 className="text-text-primary flex items-center gap-2 text-sm font-bold">
-        <ShieldAlertIcon className={`h-5 w-5 shrink-0 ${SUMMARY_ICON_CLASS[tone]}`} />
-        <span>{SUMMARY_LABELS[tone]}</span>
-      </h2>
-      <ul className="text-text-primary list-disc space-y-1 pl-5 text-sm">
-        {reasons.map((reason) => (
-          <li key={reason}>{reason}</li>
-        ))}
-      </ul>
-    </section>
-  );
-}
-
 interface VehicleCaseFileClientProps {
   registration: string;
 }
@@ -391,7 +294,7 @@ export function VehicleCaseFileClient({ registration }: VehicleCaseFileClientPro
         if (error instanceof VehicleAuditError) {
           setErrorMessage(error.message);
         } else {
-          setErrorMessage("Could not load this vehicle case file right now.");
+          setErrorMessage("We could not check this car just now. Try again in a few minutes.");
         }
         setIsLoading(false);
       });
@@ -418,7 +321,8 @@ export function VehicleCaseFileClient({ registration }: VehicleCaseFileClientPro
       ? `Sources: DVLA=${provenance.vehicleSource}, DVSA=${provenance.motSource} (Open Government Licence v3.0)`
       : `Sources: DVLA=${provenance.vehicleSource}, DVSA=${provenance.motSource} (non-production or incomplete provider data)`;
     const summaryLines = [
-      `Kerbside Vehicle Case File: ${vehicle.registrationNumber}`,
+      `Kerbside car check: ${vehicle.registrationNumber}`,
+      buyerAnswer(audit).headline,
       `Vehicle: ${[vehicle.yearOfManufacture, vehicle.make, vehicle.model !== "Unknown" ? vehicle.model : null].filter(Boolean).join(" ")}`,
       `Fuel / Euro: ${vehicle.fuelType} / ${vehicle.euroStatus}`,
       `ULEZ: ${ulezText} (${verification.ulezReason})`,
@@ -479,13 +383,13 @@ export function VehicleCaseFileClient({ registration }: VehicleCaseFileClientPro
       <main className="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-6 sm:px-6">
         {isLoading ? (
           <section
-            aria-label="Loading vehicle case file"
+            aria-label="Loading car check"
             className="border-border-primary bg-bg-secondary flex flex-col gap-4 rounded-lg border p-6"
           >
             <div className="bg-bg-tertiary h-6 w-56 animate-pulse rounded-md motion-reduce:animate-none" />
             <div className="bg-bg-tertiary h-64 w-full animate-pulse rounded-lg motion-reduce:animate-none" />
             <p className="text-text-secondary text-sm">
-              Loading official DVLA VES and DVSA MOT records for{" "}
+              Getting the DVLA and MOT records for{" "}
               <span className="font-mono font-semibold">{normalised}</span>...
             </p>
           </section>
@@ -496,10 +400,10 @@ export function VehicleCaseFileClient({ registration }: VehicleCaseFileClientPro
           >
             <div className="text-status-danger flex items-center gap-2 text-sm font-bold">
               <ShieldAlertIcon className="h-5 w-5 shrink-0" />
-              <h1>Case file unavailable for {normalised || "requested plate"}</h1>
+              <h1>We could not check {normalised || "this car"}</h1>
             </div>
             <p className="text-text-secondary text-sm">
-              {errorMessage ?? "Vehicle registration not found in current provider."}
+              {errorMessage ?? "We could not find this number plate."}
             </p>
             <div className="flex flex-wrap items-center gap-2">
               {SAMPLE_PLATES.map((plate) => (
@@ -508,7 +412,7 @@ export function VehicleCaseFileClient({ registration }: VehicleCaseFileClientPro
                   href={`/cases/${normaliseReg(plate)}`}
                   className="border-border-primary bg-bg-tertiary text-text-primary hover:border-border-secondary inline-flex min-h-11 items-center rounded-full border px-4 font-mono text-xs font-semibold"
                 >
-                  Inspect {plate}
+                  Check {plate}
                 </Link>
               ))}
               <Link
@@ -521,13 +425,9 @@ export function VehicleCaseFileClient({ registration }: VehicleCaseFileClientPro
           </section>
         ) : (
           <>
-            {/* Case Title Row */}
             <div className="flex flex-wrap items-end justify-between gap-4">
               <div>
-                <p className="text-text-tertiary font-mono text-xs font-semibold tracking-wider uppercase">
-                  Durable Vehicle Case File
-                </p>
-                <h1 className="text-text-primary mt-1 text-2xl font-extrabold tracking-tight sm:text-3xl">
+                <h1 className="text-text-primary text-2xl font-extrabold tracking-tight sm:text-3xl">
                   {[
                     audit.vehicle.yearOfManufacture
                       ? String(audit.vehicle.yearOfManufacture)
@@ -539,40 +439,32 @@ export function VehicleCaseFileClient({ registration }: VehicleCaseFileClientPro
                     .join(" ")}
                 </h1>
               </div>
-
-              <div className="flex flex-wrap items-center gap-2">
-                <MileagePill audit={audit} />
-              </div>
             </div>
 
-            <CaseFileWarnings audit={audit} />
-            <CaseFileFindings audit={audit} />
-
-            {/* Full-Width 6-Archetype 3D Stage + Docked 3-Column Inspection Tray */}
+            <BuyerAnswer audit={audit} />
             <CaseFileShowroomStage
               audit={audit}
               selectedDefectId={selectedDefectId}
               onSelectDefect={setSelectedDefectId}
             />
 
-            {/* Asymmetric 60/40 Below-Stage Case Ledger */}
+            <NotChecked />
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-              {/* Left 60% (7 of 12 cols): JEV Odometer Sparkline + Expandable DVSA MOT History */}
               <div className="flex flex-col gap-6 lg:col-span-7">
                 <section
-                  aria-label="JEV odometer progression"
+                  aria-label="Mileage"
                   className="border-border-primary bg-bg-secondary flex flex-col gap-4 rounded-lg border p-5"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <h2 className="text-text-primary flex items-center gap-2 text-sm font-bold tracking-wide uppercase">
                       <GaugeIcon className="text-accent-primary h-4 w-4 shrink-0" />
-                      <span>JEV odometer progression</span>
+                      <span>Mileage</span>
                     </h2>
                     <span className="text-text-tertiary font-mono text-xs tabular-nums">
                       {audit.verification.clockingDetected
-                        ? "Discrepancy detected"
+                        ? "The mileage went down"
                         : resolveMileageStatus(audit) === "no_drop"
-                          ? `Avg ${audit.verification.averageAnnualMiles.toLocaleString("en-GB")} mi/yr`
+                          ? `About ${audit.verification.averageAnnualMiles.toLocaleString("en-GB")} miles a year`
                           : MILEAGE_LABELS[resolveMileageStatus(audit)]}
                     </span>
                   </div>
@@ -581,13 +473,13 @@ export function VehicleCaseFileClient({ registration }: VehicleCaseFileClientPro
                 </section>
 
                 <section
-                  aria-label="DVSA MOT history ledger"
+                  aria-label="MOT history"
                   className="border-border-primary bg-bg-secondary flex flex-col gap-4 rounded-lg border p-5"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <h2 className="text-text-primary flex items-center gap-2 text-sm font-bold tracking-wide uppercase">
                       <WrenchIcon className="text-accent-primary h-4 w-4 shrink-0" />
-                      <span>DVSA MOT history ledger</span>
+                      <span>MOT history</span>
                     </h2>
                     <span className="text-text-tertiary font-mono text-xs tabular-nums">
                       {wasMotHistoryRead(audit)
@@ -604,15 +496,13 @@ export function VehicleCaseFileClient({ registration }: VehicleCaseFileClientPro
                   />
                 </section>
               </div>
-
-              {/* Right 40% (5 of 12 cols): DVLA Official Record + Grounded Case File Actions */}
               <div className="flex flex-col gap-6 lg:col-span-5">
                 <section
-                  aria-label="DVLA official vehicle record"
+                  aria-label="Car details"
                   className="border-border-primary bg-bg-secondary flex flex-col gap-4 rounded-lg border p-5"
                 >
                   <h2 className="text-text-primary text-sm font-bold tracking-wide uppercase">
-                    DVLA official record
+                    Car details
                   </h2>
 
                   <dl className="divide-border-primary/60 divide-y text-sm">
@@ -644,19 +534,22 @@ export function VehicleCaseFileClient({ registration }: VehicleCaseFileClientPro
                       [
                         "Tax status",
                         audit.vehicle.taxDueDate
-                          ? `${audit.vehicle.taxStatus} (due ${audit.vehicle.taxDueDate})`
+                          ? `${audit.vehicle.taxStatus} (due ${formatDate(audit.vehicle.taxDueDate)})`
                           : audit.vehicle.taxStatus,
                       ],
                       [
                         "MOT status",
                         audit.vehicle.motExpiryDate
-                          ? `${audit.vehicle.motStatus} (expires ${audit.vehicle.motExpiryDate})`
+                          ? `${audit.vehicle.motStatus} (expires ${formatDate(audit.vehicle.motExpiryDate)})`
                           : audit.vehicle.motStatus,
                       ],
-                      ["Last V5C issued", audit.vehicle.dateOfLastV5CIssued ?? "Not recorded"],
+                      [
+                        "Last logbook (V5C)",
+                        formatDate(audit.vehicle.dateOfLastV5CIssued ?? "Not recorded"),
+                      ],
                       [
                         "First registered",
-                        audit.vehicle.monthOfFirstRegistration ?? "Not recorded",
+                        formatMonth(audit.vehicle.monthOfFirstRegistration ?? "Not recorded"),
                       ],
                       [
                         "Marked for export",
@@ -691,16 +584,16 @@ export function VehicleCaseFileClient({ registration }: VehicleCaseFileClientPro
                 </section>
 
                 <section
-                  aria-label="Case file actions"
+                  aria-label="Check another car"
                   className="border-border-primary bg-bg-secondary flex flex-col gap-4 rounded-lg border p-5"
                 >
                   <h2 className="text-text-primary text-sm font-bold tracking-wide uppercase">
-                    Case file actions
+                    Check another car
                   </h2>
 
                   <form onSubmit={handleSwitchSubmit} className="flex flex-wrap gap-2">
                     <label htmlFor="case-switch-reg" className="sr-only">
-                      Inspect another UK registration plate
+                      Another number plate
                     </label>
                     <input
                       id="case-switch-reg"
@@ -714,7 +607,7 @@ export function VehicleCaseFileClient({ registration }: VehicleCaseFileClientPro
                       type="submit"
                       className="bg-cta-bg text-cta-ink hover:bg-cta-hover min-h-11 cursor-pointer rounded-md px-4 text-xs font-bold"
                     >
-                      Load case
+                      Check
                     </button>
                   </form>
 
@@ -738,12 +631,12 @@ export function VehicleCaseFileClient({ registration }: VehicleCaseFileClientPro
                     {copiedSummary ? (
                       <>
                         <CheckIcon className="text-accent-primary h-4 w-4 shrink-0" />
-                        <span>Case summary copied</span>
+                        <span>Summary copied</span>
                       </>
                     ) : (
                       <>
                         <CopyIcon className="h-4 w-4 shrink-0" />
-                        <span>Copy case summary</span>
+                        <span>Copy summary</span>
                       </>
                     )}
                   </button>

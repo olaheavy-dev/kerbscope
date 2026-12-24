@@ -493,7 +493,7 @@ describe("Home (Page 1 v5.1 Idle & Active 40/60 Split Workspace)", () => {
 
     expect(screen.getByTestId("verdict-icon")).toHaveAttribute("data-tone", "warning");
     expect(screen.getByRole("list", { name: "Things to look at" })).toHaveTextContent(
-      "The latest MOT (2025-03-14) recorded 7 items: Nearside front brake disc worn, pitted or scored; Offside rear suspension arm bush worn; Item 3 defect; and 4 more",
+      "The latest MOT (14 March 2025) recorded 7 items: Nearside front brake disc worn, pitted or scored; Offside rear suspension arm bush worn; Item 3 defect; and 4 more",
     );
     const pin = screen.getByRole("button", { name: /Inspect MOT defect 1, advisory/ });
     expect(pin).toHaveAttribute("aria-pressed", "true");
@@ -544,7 +544,7 @@ describe("Home (Page 1 v5.1 Idle & Active 40/60 Split Workspace)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Start vehicle check" }));
 
     await waitFor(() => {
-      expect(screen.getByText(/Not valid · 2024-03-14/)).toBeInTheDocument();
+      expect(screen.getByText(/Not valid · 14 March 2024/)).toBeInTheDocument();
     });
   });
 

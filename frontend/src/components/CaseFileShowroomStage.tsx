@@ -14,13 +14,14 @@ import {
   WrenchIcon,
 } from "@/components/Icons";
 import { flattenAuditDefects, type FlattenedDefect } from "@/components/VehicleShowroomStage";
-import type { VehicleAuditResponse } from "@/lib/vehicles/auditClient";
+import type { AuditProvenance, VehicleAuditResponse } from "@/lib/vehicles/auditClient";
 import {
   MOT_NOT_CHECKED_SENTENCE,
   resolveUlezStatus,
   wasMotHistoryRead,
 } from "@/lib/vehicles/checks";
 import { DefectPicture } from "@/components/DefectPicture";
+import { formatDate } from "@/lib/vehicles/dates";
 import { SEVERITY_BADGE_CLASS, severityTone } from "@/lib/vehicles/severity";
 import {
   resolveVehicleVisual,
@@ -34,12 +35,21 @@ import {
 export { VEHICLE_ARCHETYPES, type VehicleArchetype };
 
 export const CAMERA_ANGLES = [
-  { id: "hero", label: "3/4 Hero" },
-  { id: "front-axle", label: "Front Axle" },
-  { id: "underbody", label: "Underbody X-Ray" },
+  { id: "hero", label: "Whole car" },
+  { id: "front-axle", label: "Front wheels" },
+  { id: "underbody", label: "Underneath" },
 ] as const;
 
 export type CameraAngleId = (typeof CAMERA_ANGLES)[number]["id"];
+
+/** Where the records came from. Only the live services count as this car's real records. */
+export function sourceNote({ vehicleSource, motSource }: AuditProvenance): string {
+  if (vehicleSource === "mock" || motSource === "mock") return "Sample data, not a real car.";
+  if (vehicleSource === "live-production" && motSource === "live") {
+    return "From live DVLA and DVSA records.";
+  }
+  return "Some records are test data or were not available.";
+}
 
 function formatFuelTitle(fuelType: string): string {
   return fuelType
@@ -74,7 +84,7 @@ function StageVisualCanvas({
         data-testid="stage-visual-schematic"
         data-archetype={archetype}
         data-view="front-axle"
-        aria-label={`Front axle suspension, brake discs, and steering rack inspection schematic for ${archetype} ${vehicleTitle}`}
+        aria-label={`Drawing of the front wheels, brakes and suspension of a general ${archetype.toLowerCase()}`}
         className="h-auto w-full"
       >
         {/* Front subframe crossmember and steering rack */}
@@ -203,7 +213,7 @@ function StageVisualCanvas({
         data-testid="stage-visual-schematic"
         data-archetype={archetype}
         data-view="underbody"
-        aria-label={`Underbody X-Ray chassis, sill rails, and exhaust schematic for ${archetype} ${vehicleTitle}`}
+        aria-label={`Drawing of the underneath of a general ${archetype.toLowerCase()}, with its sills and exhaust`}
         className="h-auto w-full"
       >
         {/* Outer Chassis & Sill Perimeter */}
@@ -315,7 +325,7 @@ function StageVisualCanvas({
   return (
     <Image
       src={cutoutImage}
-      alt={`3D ${visualLabel} showroom model for ${vehicleTitle} (3/4 Hero view)`}
+      alt={`Picture of a ${visualLabel}, standing in for the ${vehicleTitle}`}
       width={600}
       height={isLegacyTransparent ? 314 : 338}
       priority
@@ -404,16 +414,12 @@ export function CaseFileShowroomStage({
 
   return (
     <section
-      aria-label="6-archetype 3D vehicle stage"
+      aria-label="The car"
       className="border-border-primary bg-stage-bg overflow-hidden rounded-lg border"
     >
       {/* Top Controls Bar: 6-Archetype Selector + Camera Angle Toggles */}
       <div className="border-border-primary bg-bg-secondary/75 flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3 backdrop-blur-xs">
-        <div
-          role="group"
-          aria-label="Vehicle body archetype"
-          className="flex flex-wrap items-center gap-1.5"
-        >
+        <div role="group" aria-label="Body shape" className="flex flex-wrap items-center gap-1.5">
           {VEHICLE_ARCHETYPES.map((item) => {
             const active = archetype === item;
             return (
@@ -434,11 +440,7 @@ export function CaseFileShowroomStage({
           })}
         </div>
 
-        <div
-          role="group"
-          aria-label="3D stage camera angle"
-          className="flex flex-wrap items-center gap-1.5"
-        >
+        <div role="group" aria-label="View" className="flex flex-wrap items-center gap-1.5">
           {CAMERA_ANGLES.map((angle) => {
             const active = cameraAngle === angle.id;
             return (
@@ -509,9 +511,10 @@ export function CaseFileShowroomStage({
         ) : null}
       </div>
 
-      {/* Docked 3-Column Inspection Tray Directly Below the Car (Zero Overlap) */}
+      {/* Under the car, never over it. */}
       <div
-        aria-label="Docked 3-column inspection tray"
+        role="group"
+        aria-label="Selected item and key facts"
         className="border-border-primary bg-bg-secondary grid grid-cols-1 gap-4 border-t p-4 md:grid-cols-3"
       >
         {/* Column 1: Selected MOT Inspection Pin */}
@@ -519,7 +522,7 @@ export function CaseFileShowroomStage({
           <div className="flex items-center justify-between gap-2">
             <div className="text-text-primary flex items-center gap-2 text-xs font-bold tracking-wide uppercase">
               <WrenchIcon className="text-accent-primary h-4 w-4 shrink-0" />
-              <span>Inspection focus</span>
+              <span>Selected MOT item</span>
             </div>
             {selectedDefect ? (
               <span
@@ -534,12 +537,12 @@ export function CaseFileShowroomStage({
             <>
               <p className="text-text-primary text-sm leading-snug">{selectedDefect.text}</p>
               <div className="text-text-tertiary font-mono text-xs">
-                {selectedDefect.completedDate} · {selectedDefect.zone.replaceAll("_", " ")}
+                {formatDate(selectedDefect.completedDate)}
               </div>
             </>
           ) : provenance.motSource === "unconfigured" ? (
             <p className="text-text-secondary text-xs leading-relaxed">
-              DVSA MOT History is unconfigured. DVLA MOT status:{" "}
+              MOT history is not set up here. DVLA MOT status:{" "}
               <strong className="text-text-primary">{vehicle.motStatus}</strong>.
             </p>
           ) : !motHistoryRead ? (
@@ -549,9 +552,9 @@ export function CaseFileShowroomStage({
             </p>
           ) : (
             <p className="text-text-secondary text-xs leading-relaxed">
-              No MOT defects recorded in DVSA MOT History. DVLA MOT status:{" "}
+              No faults are recorded on any MOT. DVLA MOT status:{" "}
               <strong className="text-text-primary">{vehicle.motStatus}</strong>
-              {vehicle.motExpiryDate ? ` (expires ${vehicle.motExpiryDate})` : ""}.
+              {vehicle.motExpiryDate ? ` (expires ${formatDate(vehicle.motExpiryDate)})` : ""}.
             </p>
           )}
         </div>
@@ -613,7 +616,7 @@ export function CaseFileShowroomStage({
         <div className="border-border-primary bg-bg-primary/70 flex flex-col justify-between gap-2 rounded-lg border p-3.5">
           <div className="flex items-center justify-between gap-2">
             <span className="text-text-tertiary font-mono text-xs">
-              {archetype} · {activeCamera.label}
+              {archetype}, {activeCamera.label.toLowerCase()}
             </span>
             <span
               className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-semibold ${
@@ -644,8 +647,8 @@ export function CaseFileShowroomStage({
           <div className="text-text-tertiary font-mono text-[11px]">
             {motHistoryRead
               ? `${defects.length} recorded MOT ${defects.length === 1 ? "item" : "items"}`
-              : "MOT items not checked"}{" "}
-            · DVLA: {provenance.vehicleSource} · DVSA: {provenance.motSource}
+              : "MOT items not checked"}
+            . {sourceNote(provenance)}
           </div>
         </div>
       </div>

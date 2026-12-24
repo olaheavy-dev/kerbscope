@@ -217,8 +217,8 @@ test("Page 2 Case File renders cleanly in Dark and Light with zero overflow, 44p
   // Test archetype and camera angle toggles
   await page.getByRole("button", { name: "SUV" }).click();
   await expect(page.getByRole("button", { name: "SUV" })).toHaveAttribute("aria-pressed", "true");
-  await page.getByRole("button", { name: "Underbody X-Ray" }).click();
-  await expect(page.getByText("SUV · Underbody X-Ray")).toBeVisible();
+  await page.getByRole("button", { name: "Underneath" }).click();
+  await expect(page.getByText("SUV, underneath")).toBeVisible();
 
   // Current theme WCAG 2.2 AA check
   const initialAxe = await new AxeBuilder({ page }).withTags(WCAG).analyze();
@@ -230,7 +230,7 @@ test("Page 2 Case File renders cleanly in Dark and Light with zero overflow, 44p
   expect(toggledAxe.violations).toEqual([]);
 });
 
-test("Page 2 Case File surfaces walk-away clocking banner for MK15 CLK with 0 axe violations", async ({
+test("Page 2 Case File answers first with a walk-away warning for MK15 CLK with 0 axe violations", async ({
   page,
 }) => {
   await page.route("**/api/v1/vehicles/audit", async (route) => {
@@ -243,8 +243,9 @@ test("Page 2 Case File surfaces walk-away clocking banner for MK15 CLK with 0 ax
 
   await page.goto("/cases/MK15CLK");
   await expect(page.getByRole("heading", { name: "2015 VAUXHALL INSIGNIA" })).toBeVisible();
-  await expect(page.getByRole("alert", { name: "Walk-away risk warning" })).toBeVisible();
-  await expect(page.getByText("Clocking flagged")).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Walk away unless the seller can explain the mileage" }),
+  ).toBeInViewport();
 
   const axe = await new AxeBuilder({ page }).withTags(WCAG).analyze();
   expect(axe.violations).toEqual([]);
@@ -381,7 +382,9 @@ test("tapping a 3D pin shows that item, and an offside item is on the offside", 
   await tyre.click();
   await expect3d(tyre).toHaveAttribute("data-hidden", "false");
   await expect3d(
-    page.getByLabel("Docked 3-column inspection tray").getByText("Offside rear tyre worn"),
+    page
+      .getByRole("group", { name: "Selected item and key facts" })
+      .getByText("Offside rear tyre worn"),
   ).toBeVisible();
 
   // Turned away, then tapped again: the car turns back to the same item.
@@ -405,3 +408,31 @@ test("tapping a 3D pin shows that item, and an offside item is on the offside", 
   await page.getByRole("button", { name: "Try 3D again" }).click();
   await expect3d(page.locator("canvas")).toBeVisible();
 });
+
+for (const [width, height] of [
+  [360, 740],
+  [768, 1024],
+  [820, 1180],
+  [844, 390],
+  [1024, 768],
+  [1440, 900],
+  [1920, 1080],
+] as const) {
+  test(`the answer comes first and nothing scrolls sideways at ${width} x ${height}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await page.route("**/api/v1/vehicles/audit", (route) =>
+      route.fulfill({ contentType: "application/json", body: JSON.stringify(MOCK_CLOCKED_CASE) }),
+    );
+    await page.goto("/cases/MK15CLK");
+
+    const answer = page.getByRole("heading", { name: /^Walk away unless/ });
+    await expect(answer).toBeInViewport({ ratio: 1 });
+    const car = page.getByRole("region", { name: "The car", exact: true });
+    expect((await answer.boundingBox())!.y).toBeLessThan((await car.boundingBox())!.y);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
+    ).toBeLessThanOrEqual(0);
+  });
+}

@@ -143,8 +143,17 @@ describe("VehicleCaseFileClient (Page 2)", () => {
       expect(screen.getByRole("heading", { name: "2017 FORD FIESTA" })).toBeInTheDocument();
     });
 
-    expect(screen.getByText("No mileage drop found")).toBeInTheDocument();
-    expect(screen.queryByRole("alert", { name: "Walk-away risk warning" })).not.toBeInTheDocument();
+    const answer = screen.getByRole("region", { name: /^Worth a look/ });
+    expect(answer).toHaveAttribute("data-tone", "attention");
+    expect(answer).toHaveTextContent("Worth a look, but ask about 1 thing from the last MOT");
+    expect(answer).toHaveTextContent(
+      "The latest MOT (14 March 2025) recorded 1 item: Nearside front brake disc worn, pitted or scored.",
+    );
+    const notChecked = screen.getByRole("region", { name: "What we did not check" });
+    expect(notChecked).toHaveTextContent(/Money owed on it.*Stolen or written off/);
+    expect(screen.getByText(/Sample data, not a real car/)).toBeInTheDocument();
+    // Words for people who build the site, not for people who buy cars.
+    expect(document.body.textContent).not.toMatch(/JEV odometer|ledger|3\/4|Durable|archetype/i);
 
     const suvButton = screen.getByRole("button", { name: "SUV" });
     fireEvent.click(suvButton);
@@ -152,12 +161,12 @@ describe("VehicleCaseFileClient (Page 2)", () => {
     expect(screen.getByTestId("stage-visual-hero-cutout")).toHaveAttribute("data-archetype", "SUV");
     expect(screen.getByTestId("stage-visual-hero-cutout")).toHaveAttribute("data-view", "hero");
 
-    const xrayButton = screen.getByRole("button", { name: "Underbody X-Ray" });
+    const xrayButton = screen.getByRole("button", { name: "Underneath" });
     fireEvent.click(xrayButton);
     expect(xrayButton).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByTestId("stage-visual-schematic")).toHaveAttribute("data-view", "underbody");
 
-    expect(screen.getByText("SUV · Underbody X-Ray")).toBeInTheDocument();
+    expect(screen.getByText("SUV, underneath")).toBeInTheDocument();
     expect(screen.getByText("Open Government Licence v3.0")).toBeInTheDocument();
 
     const writeText = vi.fn().mockResolvedValue(undefined);
@@ -165,7 +174,7 @@ describe("VehicleCaseFileClient (Page 2)", () => {
       value: { writeText },
       configurable: true,
     });
-    fireEvent.click(screen.getByRole("button", { name: "Copy case summary" }));
+    fireEvent.click(screen.getByRole("button", { name: "Copy summary" }));
     await waitFor(() => {
       expect(writeText).toHaveBeenCalledTimes(1);
     });
@@ -189,7 +198,7 @@ describe("VehicleCaseFileClient (Page 2)", () => {
   async function copiedCaseSummary() {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
-    fireEvent.click(screen.getByRole("button", { name: "Copy case summary" }));
+    fireEvent.click(screen.getByRole("button", { name: "Copy summary" }));
     await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
     return writeText.mock.calls[0]?.[0] as string;
   }
@@ -208,10 +217,11 @@ describe("VehicleCaseFileClient (Page 2)", () => {
         },
       });
 
-      const notice = screen.getByRole("region", { name: "ULEZ status" });
-      expect(notice).toHaveTextContent("ULEZ status unknown");
-      expect(notice.outerHTML).not.toMatch(/danger|warning/);
-      expect(screen.queryByRole("alert")).toBeNull();
+      const answer = screen.getByRole("region", { name: /last MOT$/ });
+      expect(answer).toHaveTextContent(
+        "The ULEZ status is not known. Euro emissions status is not recorded by DVLA.",
+      );
+      expect(answer).not.toHaveTextContent("does not meet");
       expect(screen.getByText("Check ULEZ").parentElement!.className).not.toMatch(/danger|accent/);
       expect(await copiedCaseSummary()).toContain("ULEZ: Unknown (check via TfL)");
     },
@@ -220,22 +230,24 @@ describe("VehicleCaseFileClient (Page 2)", () => {
   it("says mileage could not be checked when no MOT history was read", async () => {
     await renderCase({ ...CLEAN_AUDIT, motHistory: [], motHistoryRead: false });
 
-    const pill = screen.getAllByText("Mileage could not be checked")[0]!.parentElement!;
-    expect(pill.className).not.toMatch(/accent/);
-    expect(screen.getByLabelText("JEV odometer progression")).toHaveTextContent(
+    expect(screen.getByRole("region", { name: /^We cannot answer yet/ })).toHaveAttribute(
+      "data-tone",
+      "neutral",
+    );
+    expect(screen.getByRole("region", { name: "Mileage" })).toHaveTextContent(
       "Mileage could not be checked because no MOT history was available.",
     );
-    expect(screen.getByLabelText("DVSA MOT history ledger")).toHaveTextContent(
+    expect(screen.getByRole("region", { name: "MOT history" })).toHaveTextContent(
       "MOT history could not be checked.",
     );
-    expect(screen.queryByText(/No MOT defects recorded|No DVSA MOT test records/)).toBeNull();
+    expect(screen.queryByText(/No faults are recorded|There are no MOT tests/)).toBeNull();
 
     const copied = await copiedCaseSummary();
     expect(copied).toContain("Odometer check: Mileage could not be checked");
     expect(copied).toContain("MOT tests on file: Not checked");
   });
 
-  it("renders high-contrast walk-away danger banner when JevVerifiers flags clocking and non-ULEZ", async () => {
+  it("says to walk away when the mileage went down, and still lists the other problems", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
       new Response(JSON.stringify(CLOCKED_AUDIT), {
         status: 200,
@@ -249,11 +261,17 @@ describe("VehicleCaseFileClient (Page 2)", () => {
       expect(screen.getByRole("heading", { name: "2015 VAUXHALL INSIGNIA" })).toBeInTheDocument();
     });
 
-    const warning = screen.getByRole("alert", { name: "Walk-away risk warning" });
-    expect(warning).toHaveTextContent("Walk-away warning: JEV verifier flagged an odometer drop");
-    expect(warning).toHaveTextContent("Odometer dropped by 23,500 miles");
+    const warning = screen.getByRole("region", {
+      name: "Walk away unless the seller can explain the mileage",
+    });
+    expect(warning).toHaveAttribute("data-tone", "warning");
+    expect(warning).toHaveTextContent(
+      "Odometer dropped by 23,500 miles between 1 May 2024 and 1 May 2025.",
+    );
+    expect(warning).toHaveTextContent("a changed dial or a typing mistake");
+    expect(warning).toHaveTextContent("Offside outer sill excessively corroded");
     expect(warning).toHaveTextContent("EURO 5 diesel does not meet UK ULEZ standard");
-    expect(screen.getByText("Clocking flagged")).toBeInTheDocument();
+    expect(screen.getByText("The mileage went down")).toBeInTheDocument();
   });
 
   it("shows a pass as a pass and a fail as a fail, and keeps a chosen pin red", async () => {
@@ -283,9 +301,9 @@ describe("VehicleCaseFileClient (Page 2)", () => {
     render(<VehicleCaseFileClient registration="ZZ99ZZZ" />);
 
     await waitFor(() => {
-      expect(screen.getByRole("alert")).toHaveTextContent("Case file unavailable for ZZ99ZZZ");
+      expect(screen.getByRole("alert")).toHaveTextContent("We could not check ZZ99ZZZ");
     });
-    expect(screen.getByRole("link", { name: "Inspect YP17 KRB" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Check YP17 KRB" })).toHaveAttribute(
       "href",
       "/cases/YP17KRB",
     );
