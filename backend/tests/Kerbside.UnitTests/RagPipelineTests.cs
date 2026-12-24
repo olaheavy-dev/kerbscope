@@ -93,6 +93,27 @@ public sealed class RagPipelineTests
     [InlineData("what is the capital of France")]
     [InlineData("recipe for spicy chicken curry")]
     [InlineData("train times from Leeds to Manchester")]
+    [InlineData("who won the 2015 election")]
+    [InlineData("24 hour pharmacy")]
+    [InlineData("best movies of 1974")]
+    [InlineData("9 to 5 jobs")]
+    [InlineData("I have 75 cats")]
+    [InlineData("the 2015 election")]
+    [InlineData("what happened in 1974")]
+    [InlineData("the year 2013 in review")]
+    [InlineData("24 hours in Paris")]
+    [InlineData("99 red balloons lyrics")]
+    [InlineData("my 9 year old loves dinosaurs")]
+    [InlineData("flights under 50 pounds")]
+    [InlineData("chapter 22 of my novel")]
+    [InlineData("what is new in version 5.2.3")]
+    [InlineData("it's 24 hours until the party")]
+    [InlineData("what's 9 times 9")]
+    [InlineData("bus 56 to town")]
+    [InlineData("the 100 metres world record")]
+    [InlineData("29 February birthday ideas")]
+    [InlineData("30 minute pasta recipe")]
+    [InlineData("section 1974 of the stadium")]
     public async Task OffTopicEvaluationSet_ReturnsNoCitations(string offTopicQuery)
     {
         var store = CreateSeedStore();
@@ -100,6 +121,33 @@ public sealed class RagPipelineTests
         var hits = await store.SearchAsync(new RagSearchRequest(offTopicQuery, TopK: 3));
 
         Assert.Empty(hits);
+    }
+
+    [Theory]
+    [InlineData("What does section 24 say?", "CRA 2015 s.24")]
+    [InlineData("s.75 claim", "CCA 1974 s.75")]
+    [InlineData("s 75 claim", "CCA 1974 s.75")]
+    [InlineData("MOT 5.2.3", "MOT 5.2.3")]
+    [InlineData("Section 99 voluntary termination", "CCA 1974 s.99")]
+    [InlineData("sections 22 and 24", "CRA 2015 s.22")]
+    [InlineData("sections 22 and 24", "CRA 2015 s.24")]
+    [InlineData("reg 29 cooling off", "CCR 2013 reg.29")]
+    [InlineData("what is regulation 29?", "CCR 2013 reg.29")]
+    [InlineData("CRA 24", "CRA 2015 s.24")]
+    [InlineData("what does CCA 99 say", "CCA 1974 s.99")]
+    [InlineData("CCR 29", "CCR 2013 reg.29")]
+    [InlineData("explain 9 of the Consumer Rights Act", "CRA 2015 s.9")]
+    [InlineData("brake defect 1.1.14", "MOT 1.1.14")]
+    [InlineData("tyre 5.2.3", "MOT 5.2.3")]
+    [InlineData("chassis 6.1.1", "MOT 6.1.1")]
+    [InlineData("MOT item 8.2.2", "MOT 8.2.2")]
+    public async Task NumberUsedAsASectionReference_FindsThatSection(string query, string expectedSectionRef)
+    {
+        var store = CreateSeedStore();
+
+        var hits = await store.SearchAsync(new RagSearchRequest(query, TopK: 3));
+
+        Assert.Contains(hits, h => h.Chunk.SectionRef == expectedSectionRef);
     }
 
     [Theory]
