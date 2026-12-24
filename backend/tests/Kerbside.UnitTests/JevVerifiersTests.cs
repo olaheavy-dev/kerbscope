@@ -173,6 +173,7 @@ public sealed class JevVerifiersTests
         Assert.Equal(CraTier.SixMonthRepairOrReplace, report.Tier);
         Assert.Equal(182, report.DaysSincePurchase);
         Assert.Equal(1, report.DaysRemainingInCurrentWindow);
+        Assert.Contains("1 day remaining", report.Summary, StringComparison.Ordinal);
     }
 
     [Fact]

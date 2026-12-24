@@ -20,6 +20,7 @@ public sealed class KerbsideAgentRouter(MultiAgentOptions options)
     [
         "draft",
         "drafts",
+        "drafted",
         "drafting",
         "draft an email",
         "letter",
@@ -35,8 +36,10 @@ public sealed class KerbsideAgentRouter(MultiAgentOptions options)
         "templates",
         "ombudsman",
         "escalate",
+        "escalates",
         "escalated",
         "escalating",
+        "escalation",
         "formal rejection",
         "send to dealer",
         "send to dealers",
@@ -61,6 +64,8 @@ public sealed class KerbsideAgentRouter(MultiAgentOptions options)
         "refunding",
         "refundable",
         "reject the car",
+        "rejected the car",
+        "rejecting the car",
         "section 75",
         "s.75",
         "pcp",
@@ -77,7 +82,6 @@ public sealed class KerbsideAgentRouter(MultiAgentOptions options)
     [
         "quote",
         "quotes",
-        "quoted",
         "invoice",
         "invoices",
         "invoiced",
@@ -88,14 +92,23 @@ public sealed class KerbsideAgentRouter(MultiAgentOptions options)
         "vat",
         "estimate",
         "estimates",
-        "estimated",
         "upsell",
         "upsells",
         "upselling",
+        "upsold",
+        "overcharge",
+        "overcharges",
         "overcharged",
+        "overcharging",
         "repair bill",
         "repair bills"
     ];
+
+    // Sellers also quote and estimate mileage, so these count as a garage quote only when the
+    // message says nothing about mileage.
+    private static readonly string[] AmbiguousQuoteKeywords = ["quoted", "estimated"];
+
+    private static readonly string[] MileageKeywords = ["mileage", "miles", "odometer"];
 
     public AgentRoutingDecision Route(AgentRunRequest request)
     {
@@ -120,7 +133,7 @@ public sealed class KerbsideAgentRouter(MultiAgentOptions options)
                     : "consumer-rights-intent-detected");
         }
 
-        if ((request.QuoteItems is { Count: > 0 }) || ContainsAny(text, QuoteAuditKeywords))
+        if ((request.QuoteItems is { Count: > 0 }) || MentionsGarageQuote(text))
         {
             return BuildDecision(
                 KerbsideAgentCatalog.MechanicQuoteAuditor,
@@ -147,6 +160,10 @@ public sealed class KerbsideAgentRouter(MultiAgentOptions options)
                 ToAgentId: agent.Id,
                 Intent: intent,
                 ReasonCode: reasonCode));
+
+    private static bool MentionsGarageQuote(string text) =>
+        ContainsAny(text, QuoteAuditKeywords) ||
+        (ContainsAny(text, AmbiguousQuoteKeywords) && !ContainsAny(text, MileageKeywords));
 
     private static bool ContainsAny(string text, string[] keywords) =>
         keywords.Any(k => ContainsWholeTerm(text, k));

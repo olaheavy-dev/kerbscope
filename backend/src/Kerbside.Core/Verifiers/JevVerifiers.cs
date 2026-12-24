@@ -123,6 +123,8 @@ public static class JevVerifiers
         return new QuoteMathReport(subtotal, vat, total, unmatchedExVat, savingsIncVat);
     }
 
+    private static string FormatDays(int days) => days == 1 ? "1 day" : $"{days} days";
+
     /// <summary>
     /// CRA 2015 s.19(14) counts six months "beginning with the day" of delivery, so the period ends the
     /// day before the matching date (1 May runs to 31 October). Where the sixth month has no matching
@@ -181,7 +183,7 @@ public static class JevVerifiers
             var remainingDays = 30 - daysSincePurchase;
             var remainingNote = remainingDays == 0
                 ? $"0 days remaining; window ends today, {thirtyDayBoundary:yyyy-MM-dd}"
-                : $"{remainingDays} days remaining until {thirtyDayBoundary:yyyy-MM-dd}";
+                : $"{FormatDays(remainingDays)} remaining until {thirtyDayBoundary:yyyy-MM-dd}";
             return new CraEligibilityReport(
                 CraTier.ShortTermRightToReject,
                 daysSincePurchase,
@@ -196,7 +198,7 @@ public static class JevVerifiers
         {
             var daysRemaining = Math.Max(0, sixMonthBoundary.DayNumber - asOfDate.DayNumber);
             var windowNote = daysRemaining > 0
-                ? $"ends {sixMonthBoundary:yyyy-MM-dd}, {daysRemaining} days remaining"
+                ? $"ends {sixMonthBoundary:yyyy-MM-dd}, {FormatDays(daysRemaining)} remaining"
                 : asOfDate == sixMonthBoundary
                 ? $"ends today, {sixMonthBoundary:yyyy-MM-dd}"
                 : $"6-month presumption period ended {sixMonthBoundary:yyyy-MM-dd}, but applies because the fault was reported on day {daysToFault}";

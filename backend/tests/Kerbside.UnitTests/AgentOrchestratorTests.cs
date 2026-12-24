@@ -127,6 +127,16 @@ public sealed class AgentOrchestratorTests
     [InlineData("Write two letters to the dealer", KerbsideAgentCatalog.AdvocateLetterDrafterId)]
     [InlineData("I need help drafting a complaint", KerbsideAgentCatalog.AdvocateLetterDrafterId)]
     [InlineData("How do I contact the dealership?", KerbsideAgentCatalog.AdvocateLetterDrafterId)]
+    [InlineData("I drafted a complaint", KerbsideAgentCatalog.AdvocateLetterDrafterId)]
+    [InlineData("What if the dispute escalates?", KerbsideAgentCatalog.AdvocateLetterDrafterId)]
+    [InlineData("How does escalation work?", KerbsideAgentCatalog.AdvocateLetterDrafterId)]
+    [InlineData("I rejected the car last week", KerbsideAgentCatalog.ConsumerRightsSpecialistId)]
+    [InlineData("Is rejecting the car allowed?", KerbsideAgentCatalog.ConsumerRightsSpecialistId)]
+    [InlineData("Did they overcharge me?", KerbsideAgentCatalog.MechanicQuoteAuditorId)]
+    [InlineData("Are they overcharging me?", KerbsideAgentCatalog.MechanicQuoteAuditorId)]
+    [InlineData("They upsold me new pads", KerbsideAgentCatalog.MechanicQuoteAuditorId)]
+    [InlineData("What is the estimated mileage for this car?", KerbsideAgentCatalog.MotHistoryAnalystId)]
+    [InlineData("The dealer quoted 60,000 miles, is that right?", KerbsideAgentCatalog.MotHistoryAnalystId)]
     [InlineData("Was the car elevated on a ramp in private?", KerbsideAgentCatalog.MotHistoryAnalystId)]
     public void Router_MatchesPluralAndPastFormsAsWholeWords(string message, string expectedAgentId)
     {
