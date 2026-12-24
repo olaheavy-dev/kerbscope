@@ -81,6 +81,18 @@ public static partial class LlmAnswerVerifier
     [GeneratedRegex(@"\b(?:excluded|not|no|cannot|can't|doesn't|don't|does not|do not|outside|ended|expired|passed|lapsed|no longer|unless|without)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex NegationOrExpiryRegex();
 
+    [GeneratedRegex(@"\b(?:ulez\s+(?:compliant|exempt)|meets\s+(?:uk\s+)?ulez|passes\s+ulez|exempt\s+from\s+ulez)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex UlezCompliantClaimRegex();
+
+    [GeneratedRegex(@"\b(?:not\s+ulez\s+compliant|non[- ]ulez|fails\s+ulez|does\s+not\s+meet\s+(?:uk\s+)?ulez)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex UlezNonCompliantClaimRegex();
+
+    [GeneratedRegex(@"\b(?:no\s+(?:evidence\s+of\s+)?(?:odometer\s+|mileage\s+)?(?:clocking|rollback|discrepanc(?:y|ies))|not\s+clocked|mileage\s+(?:is|looks|appears)\s+(?:clean|consistent|verified|genuine))\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex ClockingDenialRegex();
+
+    [GeneratedRegex(@"\b(?:clocking\s+(?:detected|flagged|confirmed)|odometer\s+(?:was|has\s+been)\s+clocked|mileage\s+rollback\s+detected)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex ClockingAffirmationRegex();
+
     private static readonly string[] DayMonthYearFormats =
     [
         "d MMM yyyy",
@@ -113,7 +125,8 @@ public static partial class LlmAnswerVerifier
         string candidateText,
         string evidenceCorpus,
         QuoteMathReport? quoteReport = null,
-        CraEligibilityReport? craReport = null)
+        CraEligibilityReport? craReport = null,
+        MileageAndUlezReport? mileageReport = null)
     {
         if (string.IsNullOrWhiteSpace(candidateText))
         {
@@ -195,7 +208,49 @@ public static partial class LlmAnswerVerifier
                 $"Candidate answer contradicts verified CRA tier {craReport.Tier}.");
         }
 
+        if (mileageReport is not null && !MatchesVehicleConclusion(candidateText, mileageReport))
+        {
+            return new AnswerVerificationResult(
+                false,
+                "contradictory-vehicle-conclusion",
+                "Candidate answer contradicts verified ULEZ compliance or odometer clocking findings.");
+        }
+
         return new AnswerVerificationResult(true, "verified-against-evidence");
+    }
+
+    private static bool MatchesVehicleConclusion(string text, MileageAndUlezReport mileage)
+    {
+        var sentences = text.Split(['.', '!', '?', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+        foreach (var sentence in sentences)
+        {
+            if (!mileage.UlezCompliant &&
+                UlezCompliantClaimRegex().IsMatch(sentence) &&
+                !NegationOrExpiryRegex().IsMatch(sentence))
+            {
+                return false;
+            }
+
+            if (mileage.UlezCompliant && UlezNonCompliantClaimRegex().IsMatch(sentence))
+            {
+                return false;
+            }
+
+            if (mileage.ClockingDetected && ClockingDenialRegex().IsMatch(sentence))
+            {
+                return false;
+            }
+
+            if (!mileage.ClockingDetected &&
+                ClockingAffirmationRegex().IsMatch(sentence) &&
+                !NegationOrExpiryRegex().IsMatch(sentence))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private static bool MatchesCraConclusion(string text, CraEligibilityReport cra)
