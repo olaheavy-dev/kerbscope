@@ -7,12 +7,15 @@ Feature: UK Vehicle Registration Audit
     When I audit vehicle registration "YP17 KRB"
     Then the API responds with HTTP 200
     And the vehicle is marked ULEZ compliant
+    And the ULEZ status is "Compliant"
+    And the MOT history was read
     And mileage clocking is not detected
 
   Scenario: Clocked Euro 5 diesel car flags both clocking and ULEZ
     When I audit vehicle registration "MK15 CLK"
     Then the API responds with HTTP 200
     And the vehicle is marked not ULEZ compliant
+    And the ULEZ status is "NotCompliant"
     And mileage clocking is detected
 
   Scenario: Unknown registration returns HTTP 404

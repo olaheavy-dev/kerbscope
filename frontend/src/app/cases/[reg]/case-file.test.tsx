@@ -143,7 +143,7 @@ describe("VehicleCaseFileClient (Page 2)", () => {
       expect(screen.getByRole("heading", { name: "2017 FORD FIESTA" })).toBeInTheDocument();
     });
 
-    expect(screen.getByText("Mileage verified")).toBeInTheDocument();
+    expect(screen.getByText("No mileage drop found")).toBeInTheDocument();
     expect(screen.queryByRole("alert", { name: "Walk-away risk warning" })).not.toBeInTheDocument();
 
     const suvButton = screen.getByRole("button", { name: "SUV" });
@@ -165,49 +165,74 @@ describe("VehicleCaseFileClient (Page 2)", () => {
       value: { writeText },
       configurable: true,
     });
-    fireEvent.click(screen.getByRole("button", { name: "Copy verified case summary" }));
+    fireEvent.click(screen.getByRole("button", { name: "Copy case summary" }));
     await waitFor(() => {
       expect(writeText).toHaveBeenCalledTimes(1);
     });
     const copied = writeText.mock.calls[0]?.[0] as string;
     expect(copied).toContain("Sources: DVLA=mock, DVSA=mock");
     expect(copied).toContain("non-production");
+    expect(copied).toContain("Odometer check: No mileage drop found");
   });
 
-  it("distinguishes unknown Euro status as unverified ULEZ rather than confirmed non-compliance", async () => {
-    const unknownEuroAudit: VehicleAuditResponse = {
-      ...CLEAN_AUDIT,
-      vehicle: {
-        ...CLEAN_AUDIT.vehicle,
-        euroStatus: "Unknown",
-      },
-      verification: {
-        ulezCompliant: false,
-        ulezReason:
-          "Euro emissions status is Unknown in DVLA VES; verify via TfL ULEZ checker before buying.",
-        clockingDetected: false,
-        clockingFlags: [],
-        averageAnnualMiles: 9150,
-      },
-    };
-
+  async function renderCase(audit: VehicleAuditResponse) {
     vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
-      new Response(JSON.stringify(unknownEuroAudit), {
+      new Response(JSON.stringify(audit), {
         status: 200,
         headers: { "Content-Type": "application/json" },
       }),
     );
-
     render(<VehicleCaseFileClient registration="YP17 KRB" />);
+    await screen.findByRole("heading", { name: "2017 FORD FIESTA" });
+  }
 
-    await waitFor(() => {
-      expect(screen.getByRole("heading", { name: "2017 FORD FIESTA" })).toBeInTheDocument();
-    });
+  async function copiedCaseSummary() {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    fireEvent.click(screen.getByRole("button", { name: "Copy case summary" }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
+    return writeText.mock.calls[0]?.[0] as string;
+  }
 
-    const banner = screen.getByRole("alert", { name: "Walk-away risk warning" });
-    expect(banner).toHaveTextContent("ULEZ status unverified");
-    expect(banner).not.toHaveTextContent("vehicle is not ULEZ compliant");
-    expect(screen.getByText("Check ULEZ")).toBeInTheDocument();
+  it.each(["Unknown", undefined] as const)(
+    "shows an unknown ULEZ status neutrally (API status %s)",
+    async (ulezStatus) => {
+      await renderCase({
+        ...CLEAN_AUDIT,
+        vehicle: { ...CLEAN_AUDIT.vehicle, euroStatus: "Unknown" },
+        verification: {
+          ...CLEAN_AUDIT.verification,
+          ulezStatus,
+          ulezCompliant: false,
+          ulezReason: "Euro emissions status is not recorded by DVLA.",
+        },
+      });
+
+      const notice = screen.getByRole("region", { name: "ULEZ status" });
+      expect(notice).toHaveTextContent("ULEZ status unknown");
+      expect(notice.outerHTML).not.toMatch(/danger|warning/);
+      expect(screen.queryByRole("alert")).toBeNull();
+      expect(screen.getByText("Check ULEZ").parentElement!.className).not.toMatch(/danger|accent/);
+      expect(await copiedCaseSummary()).toContain("ULEZ: Unknown (check via TfL)");
+    },
+  );
+
+  it("says mileage could not be checked when no MOT history was read", async () => {
+    await renderCase({ ...CLEAN_AUDIT, motHistory: [], motHistoryRead: false });
+
+    const pill = screen.getAllByText("Mileage could not be checked")[0]!.parentElement!;
+    expect(pill.className).not.toMatch(/accent/);
+    expect(screen.getByLabelText("JEV odometer progression")).toHaveTextContent(
+      "Mileage could not be checked because no MOT history was available.",
+    );
+    expect(screen.getByLabelText("DVSA MOT history ledger")).toHaveTextContent(
+      "MOT history could not be checked.",
+    );
+    expect(screen.queryByText(/No MOT defects recorded|No DVSA MOT test records/)).toBeNull();
+
+    const copied = await copiedCaseSummary();
+    expect(copied).toContain("Odometer check: Mileage could not be checked");
+    expect(copied).toContain("MOT tests on file: Not checked");
   });
 
   it("renders high-contrast walk-away danger banner when JevVerifiers flags clocking and non-ULEZ", async () => {
@@ -273,7 +298,8 @@ describe("VehicleCaseFileClient (Page 2)", () => {
             reasonCode: "advocacy-intent-detected",
           },
           status: "Completed",
-          summary: "Draft letter ready.",
+          summary:
+            "A draft letter is ready for you to review.\nYou paid by credit card. The card provider can be jointly liable with the dealer.",
           effectiveTools: ["dvla_ves_lookup", "search_uk_knowledge", "verify_cra_eligibility"],
           toolReceipts: [
             {
@@ -356,6 +382,10 @@ describe("VehicleCaseFileClient (Page 2)", () => {
     expect(assistantCallBody.craInput?.sellerType).toBe("Dealer");
     expect(screen.getByText("Kerbside Advocate & Letter Drafter")).toBeInTheDocument();
     expect(screen.getByText("Human review required before external action")).toBeInTheDocument();
+    // The lender advice is only in the summary, so it must stay visible next to a letter.
+    expect(
+      screen.getByText(/The card provider can be jointly liable with the dealer/),
+    ).toBeInTheDocument();
     expect(screen.getByText("Tool-call receipts (1)")).toBeInTheDocument();
     expect(screen.getByText("Succeeded")).toBeInTheDocument();
     expect(screen.getByText("AG-UI lifecycle events (2)")).toBeInTheDocument();

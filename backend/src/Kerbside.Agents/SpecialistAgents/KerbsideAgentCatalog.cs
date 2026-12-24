@@ -43,7 +43,7 @@ public static class KerbsideAgentCatalog
     public static readonly AgentDefinition ConsumerRightsSpecialist = new(
         Id: ConsumerRightsSpecialistId,
         Name: "Kerbside UK Consumer Rights Specialist",
-        Role: "Evaluates UK Consumer Rights Act 2015 remedy tiers (s.2, s.9, s.19, s.20, s.22, s.23) and PCP/HP/CreditCard joint lender liability with OGL 3.0 citations.",
+        Role: "Evaluates UK Consumer Rights Act 2015 remedy tiers (s.2, s.9, s.19, s.20, s.22, s.23) and lender liability under Consumer Credit Act 1974 s.75 (credit card, within its cash price limits) and s.56 (HP and PCP), with OGL 3.0 citations.",
         Instructions: "Always invoke verify_cra_eligibility for statutory day windows and search_uk_knowledge for exact statutory citations. Exclude private sales under s.2.",
         AllowedTools: new HashSet<string>(StringComparer.Ordinal)
         {

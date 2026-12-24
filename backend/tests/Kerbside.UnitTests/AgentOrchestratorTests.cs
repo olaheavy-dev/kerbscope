@@ -518,11 +518,13 @@ public sealed class AgentOrchestratorTests
         Assert.Contains("both the dealer and the finance provider", run.DraftLetter);
         Assert.DoesNotContain("I bought this vehicle from you", run.DraftLetter);
         Assert.DoesNotContain("copying the lender", run.DraftLetter);
-        Assert.Contains("Check your agreement", run.ApprovalNote);
+        // The advice is in the lender sentence shown beside the note, so the note does not repeat it.
+        Assert.DoesNotContain("Check your agreement", run.ApprovalNote);
+        Assert.Equal(1, run.Summary.Split("Check your agreement").Length - 1);
     }
 
     [Fact]
-    public async Task Orchestrator_ApprovalNoteKeepsTheAdviceTheLetterLeavesOut()
+    public async Task Orchestrator_SummaryKeepsTheAdviceTheLetterLeavesOut()
     {
         var (orchestrator, _) = CreateOrchestrator();
 
@@ -533,7 +535,8 @@ public sealed class AgentOrchestratorTests
                 new DateOnly(2026, 11, 10), new DateOnly(2026, 11, 20), SellerType.Dealer, PaymentMethod.Cash)));
 
         Assert.NotNull(run.ApprovalNote);
-        Assert.Contains("unless you already rejected the vehicle in time", run.ApprovalNote);
+        Assert.Contains("unless you already rejected the vehicle in time", run.Summary);
+        Assert.DoesNotContain("unless you already rejected", run.ApprovalNote);
         Assert.DoesNotContain("unless you already rejected", run.DraftLetter);
     }
 
