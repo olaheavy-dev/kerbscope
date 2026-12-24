@@ -68,6 +68,7 @@ public sealed class RagPipelineTests
     [InlineData("Should I buy a Cat S car", "UK-WRITEOFF-CAT", "OGL-3.0")]
     [InlineData("Is it safe to buy a Cat S car?", "UK-WRITEOFF-CAT", "OGL-3.0")]
     [InlineData("is cat s ok to buy", "UK-WRITEOFF-CAT", "OGL-3.0")]
+    [InlineData("is a category-s car insurable", "UK-WRITEOFF-CAT", "OGL-3.0")]
     [InlineData("the dealer didn't say it was cat s", "UK-WRITEOFF-CAT", "OGL-3.0")]
     public async Task GoldenEvaluationSet_RetrievesExpectedSectionInTopTwo(
         string query,

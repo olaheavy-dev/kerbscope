@@ -26,7 +26,7 @@ public static partial class HybridRrfRanker
     [GeneratedRegex(@"\b(?:regulations?|regs?)(?![a-z0-9])[\s.:(-]*" + NumberList, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex RegulationNumbersRegex();
 
-    [GeneratedRegex(@"\bcat(?:egory)?\.? s\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"\bcat(?:egory)?\.?[\s-]s\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex CategorySRegex();
 
     // People often write "s75 claim". Other numbers need a gap, because "S24" is a phone.
