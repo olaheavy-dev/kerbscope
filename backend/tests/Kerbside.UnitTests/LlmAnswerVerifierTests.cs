@@ -907,6 +907,14 @@ public sealed class LlmAnswerVerifierTests
         Assert.False(unsupportedSafetyAdvice.Passed);
         Assert.Equal("contradictory-obd-conclusion", unsupportedSafetyAdvice.ReasonCode);
 
+        var unsupportedRepairAdvice = LlmAnswerVerifier.Verify(
+            "P0300 indicates random / multiple cylinder misfire. You must replace the engine.",
+            evidence,
+            obdEntry: p0300);
+
+        Assert.False(unsupportedRepairAdvice.Passed);
+        Assert.Equal("contradictory-obd-conclusion", unsupportedRepairAdvice.ReasonCode);
+
         var cleanMotProfile = new DvsaMotProfile(
             "LD21 VWG",
             "VOLKSWAGEN",

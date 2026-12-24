@@ -400,8 +400,8 @@ public static partial class LlmAnswerVerifier
             return false;
         }
 
-        if (!UnsupportedDrivingSafetyAdviceRegex().IsMatch(evidence) &&
-            SplitClauses(text).Any(c => HasNonNegatedMatch(c, UnsupportedDrivingSafetyAdviceRegex())))
+        if (!UnsupportedObdAdviceRegex().IsMatch(evidence) &&
+            SplitClauses(text).Any(c => HasNonNegatedMatch(c, UnsupportedObdAdviceRegex())))
         {
             return false;
         }
@@ -605,9 +605,9 @@ public static partial class LlmAnswerVerifier
     private static partial Regex RegexLeftFrontOpposite();
 
     [GeneratedRegex(
-        @"\b(?:safe\s+to\s+(?:continue\s+|keep\s+)?driv(?:e|ing)|fine\s+to\s+(?:continue\s+|keep\s+)?driv(?:e|ing)|okay\s+to\s+(?:continue\s+|keep\s+)?driv(?:e|ing)|no\s+(?:need|urgency)\s+to\s+(?:repair|fix|stop\s+driving)|harmless\s+(?:code|fault)|can\s+safely\s+(?:ignore|drive))\b",
+        @"\b(?:safe\s+to\s+(?:continue\s+|keep\s+)?driv(?:e|ing)|fine\s+to\s+(?:continue\s+|keep\s+)?driv(?:e|ing)|okay\s+to\s+(?:continue\s+|keep\s+)?driv(?:e|ing)|unsafe\s+to\s+driv(?:e|ing)|stop\s+driving\s+immediately|no\s+(?:need|urgency)\s+to\s+(?:repair|fix|stop\s+driving)|harmless\s+(?:code|fault)|can\s+safely\s+(?:ignore|drive)|(?:must|need\s+to|needs\s+to|should|have\s+to)\s+(?:replace|rebuild|repair|change|swap|fit)|(?:requires?|needs?)\s+(?:a\s+)?(?:new\s+|full\s+)?(?:replacement|rebuild|repair)|replace\s+the\s+[a-z]+|(?:critical|severe|minor|major|dangerous|low|high)\s+(?:severity|fault|issue)|(?:urgent|immediate)\s+repair)\b",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
-    private static partial Regex UnsupportedDrivingSafetyAdviceRegex();
+    private static partial Regex UnsupportedObdAdviceRegex();
 
     [GeneratedRegex(@"\b(?:mot|advisories|advisory|defects?|test)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex MotMentionRegex();
