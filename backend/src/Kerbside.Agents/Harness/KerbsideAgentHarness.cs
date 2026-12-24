@@ -199,6 +199,7 @@ public sealed partial class KerbsideAgentHarness(
         CraEligibilityReport? verifiedCraReport = null;
         QuoteMathReport? verifiedQuoteReport = null;
         MileageAndUlezReport? verifiedMileageReport = null;
+        string? verifiedMileageStatus = null;
         DvsaMotProfile? verifiedMotProfile = null;
         DvlaVehicleRecord? verifiedVehicle = null;
 
@@ -372,6 +373,7 @@ public sealed partial class KerbsideAgentHarness(
                 if (verifyResult.Found && verifyResult.Report is not null)
                 {
                     verifiedMileageReport = verifyResult.Report;
+                    verifiedMileageStatus = verifyResult.MileageVerificationStatus;
                     var flagsText = verifyResult.Report.ClockingFlags.Count > 0
                         ? $" Flags: {string.Join(" ", verifyResult.Report.ClockingFlags)}"
                         : string.Empty;
@@ -555,7 +557,8 @@ public sealed partial class KerbsideAgentHarness(
                     verifiedCraReport,
                     verifiedMileageReport,
                     verifiedMotProfile,
-                    request.CraInput);
+                    request.CraInput,
+                    verifiedMileageStatus);
                 verification = check;
                 if (check.Passed)
                 {

@@ -245,6 +245,23 @@ public sealed class LlmAnswerVerifierTests
             mileageReport: compliantReport);
         Assert.False(notCompliantWith.Passed);
         Assert.Equal("contradictory-vehicle-conclusion", notCompliantWith.ReasonCode);
+
+        // Zero or one usable odometer readings yield InsufficientHistory with ClockingDetected = false.
+        var insufficientZeroReadings = LlmAnswerVerifier.Verify(
+            "Your mileage is verified.",
+            "JEV verification (DVLA=live, DVSA=live): InsufficientHistory (0 readings); ULEZ: Zero-emission electric vehicle is ULEZ exempt.",
+            mileageReport: compliantReport,
+            mileageVerificationStatus: "InsufficientHistory");
+        Assert.False(insufficientZeroReadings.Passed);
+        Assert.Equal("contradictory-vehicle-conclusion", insufficientZeroReadings.ReasonCode);
+
+        var insufficientOneReading = LlmAnswerVerifier.Verify(
+            "The mileage looks consistent with no clocking.",
+            "JEV verification (DVLA=live, DVSA=live): InsufficientHistory (1 readings); ULEZ: Zero-emission electric vehicle is ULEZ exempt.",
+            mileageReport: compliantReport,
+            mileageVerificationStatus: "InsufficientHistory");
+        Assert.False(insufficientOneReading.Passed);
+        Assert.Equal("contradictory-vehicle-conclusion", insufficientOneReading.ReasonCode);
     }
 
     [Fact]
