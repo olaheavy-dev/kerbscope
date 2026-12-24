@@ -76,7 +76,8 @@ public static class FactSelection
                 }
             }
         }
-        catch (JsonException)
+        // GetString throws InvalidOperationException for half of a surrogate pair, such as "\ud800".
+        catch (Exception ex) when (ex is JsonException or InvalidOperationException)
         {
             return false;
         }
@@ -90,5 +91,6 @@ public static class FactSelection
         return true;
     }
 
-    public static string Join(IReadOnlyList<AnswerFact> facts) => string.Join(" ", facts.Select(f => f.Text));
+    /// <summary>One fact per line, so the pages must keep line breaks.</summary>
+    public static string Join(IReadOnlyList<AnswerFact> facts) => string.Join("\n", facts.Select(f => f.Text));
 }

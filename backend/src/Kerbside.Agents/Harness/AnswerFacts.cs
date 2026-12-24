@@ -68,12 +68,14 @@ public static class AnswerFacts
             AlwaysShow: !taxedAndValid);
     }
 
+    /// <summary>A null <paramref name="readingsInHistory"/> means no MOT history was read.</summary>
     public static IReadOnlyList<AnswerFact> FromMileage(
         MileageAndUlezReport report,
-        int usableReadings,
+        int? readingsInHistory,
         string vehicleSource,
         string motSource)
     {
+        var usableReadings = readingsInHistory ?? 0;
         var readings = Count(usableReadings, "reading", "readings");
         var enough = usableReadings >= 2;
         var mileage = report.ClockingDetected
@@ -81,12 +83,15 @@ public static class AnswerFacts
             : enough
                 ? $"the mileage did not go down between tests ({readings})."
                 : $"there are not enough mileage readings to compare ({readings}).";
+        var sentence = readingsInHistory is null
+            ? "Mileage could not be checked because no MOT history was available."
+            : $"DVSA ({motSource}) mileage check: {mileage}";
 
         return
         [
             new AnswerFact(
                 VehicleMileage,
-                $"DVSA ({motSource}) mileage check: {mileage}",
+                sentence,
                 AlwaysShow: report.ClockingDetected || !enough),
             new AnswerFact(
                 VehicleUlez,
@@ -146,7 +151,11 @@ public static class AnswerFacts
         return facts;
     }
 
-    public static AnswerFact FromObd(string sentence) => new(ObdCode, sentence, AlwaysShow: true);
+    /// <summary>The lookup of one fault code, if it ran, then each code in the question that was not looked up.</summary>
+    public static AnswerFact FromObd(string? lookupSentence, params IReadOnlyList<string> notChecked) => new(
+        ObdCode,
+        JoinRecorded(" ", [lookupSentence, .. notChecked.Select(code => $"Fault code {code} was not checked.")]),
+        AlwaysShow: true);
 
     public static IReadOnlyList<AnswerFact> FromPassages(
         IReadOnlyList<(string SectionRef, string Title, string Content, string CanonicalUrl, string Licence)> passages) =>

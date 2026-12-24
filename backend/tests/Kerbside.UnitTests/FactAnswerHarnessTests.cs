@@ -30,7 +30,7 @@ public sealed class FactAnswerHarnessTests
 
         var (result, events) = await RunAsync(ai, new AgentRunRequest("Is it ULEZ compliant?", RegistrationNumber: "LD21 VWG"));
 
-        Assert.Equal($"{Ld21Ulez} {Ld21Identity}", result.Summary);
+        Assert.Equal($"{Ld21Ulez}\n{Ld21Identity}", result.Summary);
         Assert.True(result.VerificationPassed);
         Assert.Equal("facts-selected", result.VerificationReasonCode);
         Assert.Equal("llm-stub", result.SynthesisMode);
@@ -116,7 +116,8 @@ public sealed class FactAnswerHarnessTests
         Assert.True(result.RequiresHumanApproval);
         Assert.DoesNotContain("DRAFT LETTER", result.Summary, StringComparison.Ordinal);
         Assert.DoesNotContain("Dear Sir or Madam", result.Summary, StringComparison.Ordinal);
-        Assert.StartsWith("Consumer Rights Act 2015", result.Summary, StringComparison.Ordinal);
+        Assert.StartsWith(
+            "A draft letter is ready for you to review.\nConsumer Rights Act 2015", result.Summary, StringComparison.Ordinal);
         Assert.Contains("DVLA (mock): 2017 FORD FIESTA ZETEC", result.Summary, StringComparison.Ordinal);
     }
 
@@ -127,7 +128,7 @@ public sealed class FactAnswerHarnessTests
 
         Assert.NotNull(result.DraftLetter);
         Assert.Equal(
-            "A draft letter is ready for you to review. CRA 2015 s.22 [OGL-3.0] (Time limit): Right to reject text.",
+            "A draft letter is ready for you to review.\nCRA 2015 s.22 [OGL-3.0] (Time limit): Right to reject text.",
             result.Summary);
     }
 
@@ -147,6 +148,8 @@ public sealed class FactAnswerHarnessTests
     [InlineData("LD21 VWG", "Check MOT for LD21 VWG")]
     [InlineData("LD21 VWG", "Check MOT for ld21vwg please")]
     [InlineData("ld21vwg", "Check MOT for Ld21  Vwg")]
+    [InlineData("LD21 VWG", "Check MOT for LD21-VWG")]
+    [InlineData("LD21 VWG", "Check MOT for l.d.2.1_v/w\u2013g")]
     public async Task RegistrationIsNotSentToTheAi(string registration, string message)
     {
         var ai = StubChatClient.Returning("""{"facts":["vehicle.identity"]}""");
@@ -154,7 +157,7 @@ public sealed class FactAnswerHarnessTests
         await RunAsync(ai, new AgentRunRequest(message, RegistrationNumber: registration));
 
         Assert.Equal(1, ai.CallCount);
-        Assert.DoesNotContain("LD21VWG", ai.Prompt.Replace(" ", ""), StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("LD21VWG", new string([.. ai.Prompt.Where(char.IsLetterOrDigit)]), StringComparison.OrdinalIgnoreCase);
         Assert.Contains("Check MOT for [registration]", ai.Prompt, StringComparison.Ordinal);
     }
 
@@ -281,6 +284,134 @@ public sealed class FactAnswerHarnessTests
         Assert.DoesNotContain("personal secret", entry.Message, StringComparison.OrdinalIgnoreCase);
     }
 
+    [Theory]
+    [InlineData("How long do I have to reject a faulty car?")]
+    [InlineData("Can I return a faulty car to the dealer?")]
+    [InlineData("Is rejecting it still possible?")]
+    [InlineData("I have a faulty vehicle")]
+    public async Task RightsQuestionsGoToTheRightsSpecialistAndAskForDetails(string message)
+    {
+        var (result, _) = await RunAsync(null, new AgentRunRequest(message));
+
+        Assert.Equal(KerbsideAgentCatalog.ConsumerRightsSpecialistId, result.Handoff.ToAgentId);
+        Assert.Equal("missing-cra-input", result.VerificationReasonCode);
+    }
+
+    [Fact]
+    public async Task AFaultyPartIsNotARightsQuestion()
+    {
+        var (result, _) = await RunAsync(null, new AgentRunRequest("Is a faulty sensor an MOT fail?"));
+
+        Assert.Equal(KerbsideAgentCatalog.MotHistoryAnalystId, result.Handoff.ToAgentId);
+    }
+
+    [Fact]
+    public async Task WhenOnlyBuyerRightsSourcesMatchOnTheMotRouteItAsksForTheSellerDetails()
+    {
+        var (result, _) = await RunAsync(
+            null,
+            new AgentRunRequest("How long is the time limit after buying?"),
+            new StubKnowledgeStore(("CRA 2015 s.22", "Time limit", "Right to reject text.")));
+
+        Assert.Equal(KerbsideAgentCatalog.MotHistoryAnalystId, result.Handoff.ToAgentId);
+        Assert.Equal(AgentRunStatuses.EvidenceUnavailable, result.Status);
+        Assert.Equal("missing-cra-input", result.VerificationReasonCode);
+        Assert.Contains("seller type", result.Summary, StringComparison.Ordinal);
+        Assert.Empty(result.Citations);
+        Assert.Equal(
+            "Buyer rights sources were left out because the seller is not known.",
+            Assert.Single(result.ToolReceipts).Summary);
+    }
+
+    [Fact]
+    public async Task TheReceiptSaysWhyBuyerRightsSourcesWereLeftOutWhenThereAreCheckedFacts()
+    {
+        var (result, _) = await RunAsync(
+            null,
+            new AgentRunRequest("Check MOT history", RegistrationNumber: "LD21 VWG"),
+            new StubKnowledgeStore(("CRA 2015 s.22", "Time limit", "Right to reject text.")));
+
+        Assert.Equal(AgentRunStatuses.Completed, result.Status);
+        Assert.Equal(
+            "Buyer rights sources were left out because the seller is not known.",
+            Assert.Single(result.ToolReceipts, r => r.ToolName == "search_uk_knowledge").Summary);
+    }
+
+    [Fact]
+    public async Task NoMotProfileSaysMileageCouldNotBeChecked()
+    {
+        var (result, _) = await RunAsync(
+            null,
+            new AgentRunRequest("Check MOT history", RegistrationNumber: "LD21 VWG"),
+            dvsa: new AlteredProvider { HasMotProfile = false });
+
+        Assert.Contains("Mileage could not be checked because no MOT history was available.", result.Summary, StringComparison.Ordinal);
+        Assert.DoesNotContain("mileage readings", result.Summary, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("Check MOT and code P0420", "OBD P0420 (SAE J2012 / ISO 15031-6 generic OBD-II DTC): Catalyst System Efficiency Below Threshold (Bank 1).")]
+    [InlineData("Check MOT and code P9999", "OBD-II code 'P9999' was not found in the seeded catalog.")]
+    public async Task TheFaultCodeLookupIsInTheAnswerFoundOrNot(string message, string sentence)
+    {
+        var (result, _) = await RunAsync(null, new AgentRunRequest(message, RegistrationNumber: "LD21 VWG"));
+
+        Assert.Contains(sentence, result.Summary.Split('\n'));
+    }
+
+    [Fact]
+    public async Task ASecondFaultCodeSaysItWasNotChecked()
+    {
+        var (result, _) = await RunAsync(
+            null, new AgentRunRequest("Codes p0420, P0300 and P0420", RegistrationNumber: "LD21 VWG"));
+
+        Assert.EndsWith("(Bank 1). Fault code P0300 was not checked.", Line(result, "OBD P0420"), StringComparison.Ordinal);
+        Assert.DoesNotContain("P0420 was not checked", result.Summary, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task FaultCodesSkippedByTheToolLimitSayTheyWereNotChecked()
+    {
+        var (result, _) = await RunAsync(
+            null,
+            new AgentRunRequest("Check codes P0420 and P0300", RegistrationNumber: "LD21 VWG"),
+            options: new AgentHarnessOptions { MaximumToolIterations = 3 });
+
+        Assert.Contains(
+            "Fault code P0420 was not checked. Fault code P0300 was not checked.", result.Summary.Split('\n'));
+    }
+
+    [Fact]
+    public async Task DvlaAndDvsaSentencesNameTheirOwnSource()
+    {
+        var (result, _) = await RunAsync(
+            null,
+            new AgentRunRequest("Check MOT history", RegistrationNumber: "LD21 VWG"),
+            dvlaOptions: new DvlaVesOptions { ProductionApiKey = "test-key" },
+            dvsaOptions: new DvsaMotOptions { ApiKey = "k", ClientId = "i", ClientSecret = "s", TokenUrl = "https://example.test" });
+
+        Assert.StartsWith("DVLA (live-production): 2021", result.Summary, StringComparison.Ordinal);
+        Assert.StartsWith("DVSA (live) mileage check:", Line(result, "mileage check"), StringComparison.Ordinal);
+        Assert.StartsWith("DVLA (live-production) ULEZ check:", Line(result, "ULEZ check"), StringComparison.Ordinal);
+        Assert.StartsWith("DVSA (live): ", Line(result, "Latest test"), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AnInvalidReplyFromTheAiIsNeverLogged()
+    {
+        var logger = new CapturingLogger();
+
+        await RunAsync(
+            StubChatClient.Returning("SECRET-REPLY"),
+            new AgentRunRequest("Check MOT history", RegistrationNumber: "LD21 VWG"),
+            logger: logger);
+
+        Assert.DoesNotContain(logger.Entries, e => e.Message.Contains("SECRET-REPLY", StringComparison.Ordinal));
+    }
+
+    private static string Line(AgentRunResult result, string containing) =>
+        Assert.Single(result.Summary.Split('\n'), l => l.Contains(containing, StringComparison.Ordinal));
+
     private static CraCheckInput CraInput(SellerType seller) =>
         new(new DateOnly(2026, 12, 1), new DateOnly(2026, 12, 15), seller, PaymentMethod.Cash);
 
@@ -298,14 +429,16 @@ public sealed class FactAnswerHarnessTests
         AgentHarnessOptions? options = null,
         IDvlaVesClient? dvla = null,
         IDvsaMotClient? dvsa = null,
-        ILogger<KerbsideAgentHarness>? logger = null)
+        ILogger<KerbsideAgentHarness>? logger = null,
+        DvlaVesOptions? dvlaOptions = null,
+        DvsaMotOptions? dvsaOptions = null)
     {
         var mock = new MockVehicleDataProvider();
         dvla ??= mock;
         dvsa ??= mock;
         knowledge ??= new SeedCorpusKnowledgeStore(Path.Combine(AppContext.BaseDirectory, "data", "rag-seed"));
-        var dvlaOptions = new DvlaVesOptions();
-        var dvsaOptions = new DvsaMotOptions();
+        dvlaOptions ??= new DvlaVesOptions();
+        dvsaOptions ??= new DvsaMotOptions();
         var harness = new KerbsideAgentHarness(
             options ?? new AgentHarnessOptions(),
             new McpOptions(),

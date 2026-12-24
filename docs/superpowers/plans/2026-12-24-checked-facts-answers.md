@@ -4,7 +4,7 @@
 
 **Goal:** the AI can never state a wrong fact, because it no longer writes any of the answer.
 
-**Architecture:** tool results become a list of facts, each with a fixed id and a sentence written by our code. The AI gets the question and the facts, and returns only the ids to show, in order. Our code checks the ids, adds any warning the AI left out, and joins the sentences.
+**Architecture:** tool results become a list of facts, each with a fixed id and a sentence written by our code. The AI gets the question and the facts, and returns only the ids to show, in order. Our code checks the ids, adds any warning the AI left out, and puts each sentence on its own line.
 
 **Tech stack:** .NET 11, `Microsoft.Extensions.AI.Abstractions` 11.1.0 (already used), Anthropic structured outputs. No new packages.
 
@@ -75,23 +75,23 @@ PR #73 searches free text for wrong claims. Codex has raised 20 P1 findings on i
 | `quote.totals` | `QuoteMathReport` | always |
 | `rights.window` | `CraEligibilityReport` | always |
 | `vehicle.identity` | `DvlaVehicleRecord` | tax status is not `Taxed`, or MOT status is not `Valid` (ignoring case) |
-| `vehicle.mileage` | `MileageAndUlezReport` and its status text | `ClockingDetected`, or fewer than 2 usable readings |
+| `vehicle.mileage` | `MileageAndUlezReport` and whether a history was read | `ClockingDetected`, fewer than 2 usable readings, or no history ("Mileage could not be checked because no MOT history was available.") |
 | `vehicle.ulez` | `MileageAndUlezReport.UlezReason` | not `UlezCompliant` |
 | `mot.latest` | `DvsaMotProfile`, newest test | the result is not `PASS` or `PASSED`, there are no tests, or the history could not be checked |
 | `mot.progression` | first and last usable readings | never |
 | `mot.defects` | recorded defects, or "No MOT defects or advisories recorded" | any defect is recorded |
-| `obd.code` | OBD lookup, or "code not found" | always |
+| `obd.code` | OBD lookup, or "code not found", then "Fault code X was not checked." for each code not looked up | always |
 | `source.1`, `source.2` | retrieved passages, with section and licence | never |
 
 **Rules our code applies, whatever the AI returns**
 
 - **Checked facts come before sources.** A passage on the 30 day right to reject must never open an answer that goes on to say the window has ended.
 - **Sources only when chosen, or when nothing else exists.** With no AI, or after a failed choice, show all checked facts. Show `source.1` only if there are no checked facts, as today.
-- **Buyer rights passages stay on the rights and letter routes.** On the MOT and quote routes, drop every passage that matches `SellerCheck.IsBuyerRightsSource`, even if the message doesn't mention a private sale, because the seller is unknown there. The knowledge base holds no garage services law today, so quote answers lose nothing relevant.
+- **Buyer rights passages stay on the rights and letter routes.** On the MOT and quote routes, drop every passage that matches `SellerCheck.IsBuyerRightsSource`, even if the message doesn't mention a private sale, because the seller is unknown there. `PLAYBOOK-02` cites Consumer Rights Act 2015 s.49 and s.51 and is not filtered, so quote answers keep it. If the filter removes every passage and there is no checked fact, ask for the rights details (`missing-cra-input`). The search receipt says the passages were left out because the seller is not known.
 - **Serious defects are never cut.** Show every defect except `ADVISORY` and `MINOR`. Then fill up to 6 items with minor items and advisories, newest first, and say how many were left out.
 - **A check that didn't run says so.** If the MOT history is missing, fails or is skipped by the tool limit, `mot.latest` says "MOT history could not be checked", with no reason that blames the car.
 
-**Fixed text, not facts:** `SellerCheck.UnclearExplanation` and the draft letter never go to the AI. The unclear seller reply stays the whole summary. The letter stays in `DraftLetter` and leaves `Summary`, because the page already shows both and would print it twice.
+**Fixed text, not facts:** `SellerCheck.UnclearExplanation` and the draft letter never go to the AI. The unclear seller reply stays the whole summary. The letter stays in `DraftLetter` and leaves `Summary`, because the page already shows both and would print it twice. On the letter route the summary starts "A draft letter is ready for you to review.", then the checked facts.
 
 **Wording:** sentences keep today's figures and data sources (`DVLA` and `DVSA`, live or mock), but status names become words: "The mileage went down between tests", not `ClockingFlagged`. Tool receipts keep their current text, because the run details show them. The owner reviews the final sentences in the pull request.
 
@@ -136,7 +136,7 @@ The schema is one object with a required `facts` array, `minItems` 1, whose item
 
 - Build the summary from `List<AnswerFact>`, using the rules under the facts table. Without the AI, checked facts show in table order.
 - Call the AI only when there are at least 2 facts, the seller check allows it, and this is not the letter route. A letter's text is fixed, so ordering adds nothing.
-- The prompt asks for the ids that answer the question, most useful first, and lists each fact as `id: sentence`. Write a new short system prompt; don't reuse `agent.Instructions`, which tells the AI to call tools and draft letters. Leave out the registration field, and replace the request's plate in the question with `[registration]`, with or without spaces and in any case. A different plate typed in the question is not caught. Use `ChatResponseFormat.ForJsonSchema(FactSelection.Schema)` and `MaxOutputTokens` 256.
+- The prompt asks for the ids that answer the question, most useful first, and lists each fact as `id: sentence`. Write a new short system prompt; don't reuse `agent.Instructions`, which tells the AI to call tools and draft letters. Leave out the registration field, and replace the request's plate in the question with `[registration]`, however it is spaced or punctuated and in any case. A different plate typed in the question is not caught. Use `ChatResponseFormat.ForJsonSchema(FactSelection.Schema)` and `MaxOutputTokens` 256.
 - Reason codes: `facts-selected`, `llm-invalid-selection`, and the existing `llm-provider-error`, `llm-empty-response` and `deterministic-tool-summary`.
 - Send one `text-delta` with the joined answer, after `verification-completed`, only for `facts-selected`. Other answers send none, as today.
 - Move `AnswerVerificationResult` into `FactSelection.cs`: the harness still uses it after its file is deleted.
@@ -149,7 +149,7 @@ The schema is one object with a required `facts` array, `minItems` 1, whose item
 
 ## Task 5: honest label and docs
 
-- [ ] Page: the badge and run details say `Ordered by <model id>` instead of only the model id or `Model: <model id>`. Replace "Claude Haiku token", "Streaming Claude Haiku response..." and "Streaming synthesis..." with "Answer ready" and "Choosing what to show...", because no AI text streams. Update `page.test.tsx` first and see it fail. Take before and after screenshots at 390 and 1440 px.
+- [ ] Page: the badge and run details say `Ordered by <model id>` instead of only the model id or `Model: <model id>`. Replace "Claude Haiku token", "Streaming Claude Haiku response..." and "Streaming synthesis..." with "Answer ready" and "Checking records...", because no AI text streams. Every place that shows the answer keeps its line breaks. Update `page.test.tsx` first and see it fail. Take before and after screenshots at 390 and 1440 px.
 - [ ] Add `docs/decisions/0005-checked-facts-answers.md` with the reason, what we lose and the alternative above. Add it to the decisions index.
 - [ ] Update step 6, "Limits" and decision 2 in `2026-12-24-trust-fixes.md`, the criteria in #52, the PR #73 description and `docs/planning/status.md`.
 - [ ] Search the repository for "streaming", "synthesis", "Haiku" and "LlmAnswerVerifier", and correct anything now untrue.

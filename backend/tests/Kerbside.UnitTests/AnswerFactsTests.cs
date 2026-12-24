@@ -80,6 +80,15 @@ public sealed class AnswerFactsTests
     }
 
     [Fact]
+    public void Mileage_SaysWhenNoHistoryWasRead()
+    {
+        var fact = AnswerFacts.FromMileage(Mileage(), null, "mock", "mock")[0];
+
+        Assert.Equal("Mileage could not be checked because no MOT history was available.", fact.Text);
+        Assert.True(fact.AlwaysShow);
+    }
+
+    [Fact]
     public void Mileage_SaysWhenItWentDownAndGivesTheRecordedDrop()
     {
         var report = Mileage() with

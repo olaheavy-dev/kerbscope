@@ -38,6 +38,9 @@ public sealed partial class KerbsideAgentHarness(
         "bypass approval"
     ];
 
+    private const string MissingRightsDetailsMessage =
+        "To verify your UK Consumer Rights Act 2015 window deterministically, please provide the purchase date, the date the fault was reported, the seller type (Dealer or Private), and the payment method.";
+
     [GeneratedRegex(@"\b[PBCU][0-9]{4}\b", RegexOptions.IgnoreCase | RegexOptions.Compiled)]
     private static partial Regex ObdCodeRegex();
 
@@ -269,7 +272,7 @@ public sealed partial class KerbsideAgentHarness(
                 citations,
                 events,
                 EmitAsync,
-                "To verify your UK Consumer Rights Act 2015 window deterministically, please provide the purchase date, the date the fault was reported, the seller type (Dealer or Private), and the payment method.",
+                MissingRightsDetailsMessage,
                 "missing-cra-input");
         }
         if ((agent.Id == KerbsideAgentCatalog.ConsumerRightsSpecialistId ||
@@ -390,7 +393,7 @@ public sealed partial class KerbsideAgentHarness(
 
                 facts.AddRange(AnswerFacts.FromMileage(
                     verifyResult.Report!,
-                    verifyResult.UsableOdometerReadings,
+                    verifyResult.MotHistoryRead ? verifyResult.UsableOdometerReadings : null,
                     verifyResult.VehicleSource,
                     verifyResult.MotSource));
 
@@ -436,13 +439,18 @@ public sealed partial class KerbsideAgentHarness(
         }
 
         // 3d. Optional OBD-II lookup when code appears in message and tool budget permits
-        var obdMatch = ObdCodeRegex().Match(request.Message ?? string.Empty);
-        if (obdMatch.Success && CanInvokeTool("lookup_obd_code", out _))
+        // Only the first code is looked up. The answer says which others were not.
+        var obdCodes = ObdCodeRegex().Matches(request.Message ?? string.Empty)
+            .Select(m => m.Value.ToUpperInvariant())
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+        string? obdLookupSentence = null;
+        if (obdCodes.Count > 0 && CanInvokeTool("lookup_obd_code", out _))
         {
-            var obdResult = await dataTools.LookupObdCodeAsync(obdMatch.Value, ct);
+            var obdResult = await dataTools.LookupObdCodeAsync(obdCodes[0], ct);
             var obdSummary = obdResult.Found && obdResult.Entry is not null
                 ? $"OBD {obdResult.Entry.Code} ({obdResult.Entry.StandardSource}): {obdResult.Entry.Description}."
-                : obdResult.Error ?? $"OBD code {obdMatch.Value} not found.";
+                : obdResult.Error ?? $"OBD code {obdCodes[0]} not found.";
 
             receipts.Add(new AgentToolReceipt("lookup_obd_code", obdResult.Found, obdSummary, DateTimeOffset.UtcNow));
             await EmitAsync(AgentRunEventTypes.ToolExecuted, new Dictionary<string, object?>
@@ -454,25 +462,37 @@ public sealed partial class KerbsideAgentHarness(
             {
                 citations.Add(obdResult.MotEvidence.Citation);
             }
-            facts.Add(AnswerFacts.FromObd(obdSummary));
+            obdLookupSentence = obdSummary;
+            obdCodes.RemoveAt(0);
+        }
+
+        if (obdLookupSentence is not null || obdCodes.Count > 0)
+        {
+            facts.Add(AnswerFacts.FromObd(obdLookupSentence, obdCodes));
         }
 
         // 3e. Grounded knowledge retrieval when budget permits and message is non-empty
         var knowledgeSearchedWithoutHits = false;
+        var onlyBuyerRightsSourcesMatched = false;
         if (dealerRemediesAllowed && !string.IsNullOrWhiteSpace(request.Message) && CanInvokeTool("search_uk_knowledge", out _))
         {
             var kbResult = await dataTools.SearchUkKnowledgeAsync(request.Message, topK: 2, ct);
             if (agent.Id is KerbsideAgentCatalog.MotHistoryAnalystId or KerbsideAgentCatalog.MechanicQuoteAuditorId)
             {
                 // The seller is unknown on these routes, so buyer rights law stays out of them.
+                var found = kbResult.Hits.Count;
                 kbResult = kbResult with { Hits = [.. kbResult.Hits.Where(h => !SellerCheck.IsBuyerRightsSource(h.SectionRef))] };
+                onlyBuyerRightsSourcesMatched = found > 0 && kbResult.Hits.Count == 0;
             }
 
             var ok = kbResult.Error is null && kbResult.Hits.Count > 0;
-            knowledgeSearchedWithoutHits = kbResult.Error is null && kbResult.Hits.Count == 0;
+            knowledgeSearchedWithoutHits =
+                kbResult.Error is null && kbResult.Hits.Count == 0 && !onlyBuyerRightsSourcesMatched;
             var kbSummary = ok
                 ? $"Retrieved {kbResult.Hits.Count} grounded knowledge passage(s): {string.Join(", ", kbResult.Hits.Select(h => $"{h.SectionRef} ({h.Citation.Licence})"))}."
-                : "No matching source found in the UK automotive knowledge base for this question.";
+                : onlyBuyerRightsSourcesMatched
+                    ? "Buyer rights sources were left out because the seller is not known."
+                    : "No matching source found in the UK automotive knowledge base for this question.";
 
             receipts.Add(new AgentToolReceipt("search_uk_knowledge", ok, kbSummary, DateTimeOffset.UtcNow));
             await EmitAsync(AgentRunEventTypes.ToolExecuted, new Dictionary<string, object?>
@@ -489,6 +509,14 @@ public sealed partial class KerbsideAgentHarness(
                     citations.Add(hit.Citation);
                 }
             }
+        }
+
+        // Only buyer rights law matched and there is nothing else to show: ask who sold the vehicle.
+        if (onlyBuyerRightsSourcesMatched && facts.Count == 0)
+        {
+            return await FailClosedAsync(
+                runId, handoff, effectiveTools, receipts, citations, events, EmitAsync,
+                MissingRightsDetailsMessage, "missing-cra-input");
         }
 
         // 4. Require at least one successful evidence receipt before declaring Completed
@@ -588,7 +616,8 @@ public sealed partial class KerbsideAgentHarness(
     }
 
     /// <summary>
-    /// Every checked fact, in table order. A source passage shows only when there is no checked fact.
+    /// Every checked fact, in table order, one per line. A source passage shows only when there is no
+    /// checked fact. A letter's summary first says that the draft is ready.
     /// </summary>
     private static string BuildCheckedSummary(
         SellerStatus sellerStatus,
@@ -601,18 +630,14 @@ public sealed partial class KerbsideAgentHarness(
             return SellerCheck.UnclearExplanation;
         }
 
-        if (checkedFacts.Count > 0)
+        var shown = FactSelection.Join(checkedFacts.Count > 0 ? checkedFacts : [.. sources.Take(1)]);
+        if (draftLetter is null)
         {
-            return FactSelection.Join(checkedFacts);
+            return shown;
         }
 
-        IEnumerable<string> sentences = sources.Take(1).Select(f => f.Text);
-        if (draftLetter is not null)
-        {
-            sentences = sentences.Prepend("A draft letter is ready for you to review.");
-        }
-
-        return string.Join(" ", sentences);
+        const string ready = "A draft letter is ready for you to review.";
+        return shown.Length == 0 ? ready : $"{ready}\n{shown}";
     }
 
     private async Task<(IReadOnlyList<AnswerFact>? Chosen, string ReasonCode, string Mode, string? ModelId)> TrySelectFactsAsync(
@@ -693,7 +718,7 @@ public sealed partial class KerbsideAgentHarness(
         }
     }
 
-    /// <summary>Keeps this request's plate out of the prompt, with or without spaces and in any case.</summary>
+    /// <summary>Keeps this request's plate out of the prompt, however it is spaced or punctuated, in any case.</summary>
     private static string RedactRegistration(string? message, string? registrationNumber)
     {
         var plate = JevVerifiers.NormaliseRegistration(registrationNumber ?? string.Empty);
@@ -701,7 +726,7 @@ public sealed partial class KerbsideAgentHarness(
             ? message ?? string.Empty
             : Regex.Replace(
                 message ?? string.Empty,
-                string.Join(@"\s*", plate.Select(c => Regex.Escape(c.ToString()))),
+                string.Join(@"[^\p{L}\p{N}]*", plate.Select(c => Regex.Escape(c.ToString()))),
                 "[registration]",
                 RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     }

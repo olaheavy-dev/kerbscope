@@ -52,11 +52,12 @@ public sealed class FactSelectionTests
     [InlineData("""{"facts":"vehicle.identity"}""")]
     [InlineData("""{"facts":[1]}""")]
     [InlineData("""{"facts":[null]}""")]
+    [InlineData("""{"facts":["\ud800"]}""")]
     public void RejectsEmptyListBrokenJsonAndPlainText(string json) => AssertRejected(json);
 
     [Fact]
-    public void Join_PutsOneSpaceBetweenSentences() =>
-        Assert.Equal("Rights. Vehicle.", FactSelection.Join([Rights, Vehicle]));
+    public void Join_PutsEachFactOnItsOwnLine() =>
+        Assert.Equal("Rights.\nVehicle.", FactSelection.Join([Rights, Vehicle]));
 
     [Fact]
     public void Schema_AllowsOnlyAListOfTheKnownIds()

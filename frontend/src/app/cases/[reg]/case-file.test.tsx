@@ -509,7 +509,7 @@ describe("VehicleCaseFileClient (Page 2)", () => {
               reasonCode: "registration-audit-requested",
             },
             status: "Completed",
-            summary: "Checked sentence.",
+            summary: "Checked sentence.\nSecond sentence.",
             effectiveTools: [],
             toolReceipts: [],
             citations: [],
@@ -544,12 +544,13 @@ describe("VehicleCaseFileClient (Page 2)", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Run MOT & mileage audit" }));
 
     expect(await screen.findByTestId("agent-stream-preview")).toHaveTextContent(
-      "Choosing what to show...",
+      "Checking records...",
     );
     finish?.();
 
     const timeline = await screen.findByTestId("agent-run-timeline");
     expect(timeline).toHaveTextContent("Ordered by claude-haiku-4-5-20251001");
+    expect(screen.getByText(/Second sentence\./)).toHaveClass("whitespace-pre-line");
     expect(timeline).toHaveTextContent("Answer ready");
     expect(timeline).not.toHaveTextContent(/token|streaming|Model:/);
   });

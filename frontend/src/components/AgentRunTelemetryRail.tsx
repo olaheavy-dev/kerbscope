@@ -300,9 +300,9 @@ export function AgentRunTelemetryRail({ registrationNumber }: AgentRunTelemetryR
           className="border-accent-primary/40 bg-bg-primary/80 text-text-primary rounded-lg border p-3.5 text-xs leading-relaxed"
         >
           <div className="text-accent-primary mb-1 font-mono text-[10px] font-semibold uppercase">
-            {streamedText ? "Answer ready" : "Choosing what to show..."}
+            {streamedText ? "Answer ready" : "Checking records..."}
           </div>
-          {streamedText ? <p>{streamedText}</p> : null}
+          {streamedText ? <p className="whitespace-pre-line">{streamedText}</p> : null}
         </div>
       ) : null}
 
@@ -340,7 +340,9 @@ export function AgentRunTelemetryRail({ registrationNumber }: AgentRunTelemetryR
 
           {/* Grounded Summary */}
           {!run.draftLetter ? (
-            <p className="text-text-primary text-xs leading-relaxed">{run.summary}</p>
+            <p className="text-text-primary text-xs leading-relaxed whitespace-pre-line">
+              {run.summary}
+            </p>
           ) : null}
 
           {/* HITL Approval Banner & Draft Letter */}

@@ -145,7 +145,7 @@ public sealed class AnthropicChatClientTests
         // YP17KRB has recorded advisories, so that warning comes before the two facts chosen.
         Assert.StartsWith("DVSA (mock): Recorded MOT items:", result.Summary, StringComparison.Ordinal);
         Assert.Contains(
-            "DVLA (mock) ULEZ check: EURO 6 petrol/hybrid meets UK ULEZ standard (Euro 4+). DVLA (mock): 2017 FORD FIESTA ZETEC,",
+            "DVLA (mock) ULEZ check: EURO 6 petrol/hybrid meets UK ULEZ standard (Euro 4+).\nDVLA (mock): 2017 FORD FIESTA ZETEC,",
             result.Summary,
             StringComparison.Ordinal);
         Assert.True(result.VerificationPassed);

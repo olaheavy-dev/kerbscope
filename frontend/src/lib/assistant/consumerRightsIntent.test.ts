@@ -26,6 +26,17 @@ describe("isConsumerRightsOrAdvocacyPrompt", () => {
     },
   );
 
+  it.each(["How long do I have to reject a faulty car?", "My faulty vehicle", "A faulty car"])(
+    "sends the dates for %s",
+    (message) => {
+      expect(isConsumerRightsOrAdvocacyPrompt(message)).toBe(true);
+    },
+  );
+
+  it("does not treat a faulty part as a rights question", () => {
+    expect(isConsumerRightsOrAdvocacyPrompt("Is a faulty sensor an MOT fail?")).toBe(false);
+  });
+
   it("sends the dates for a private seller question", () => {
     expect(isConsumerRightsOrAdvocacyPrompt("The private seller lied about the car")).toBe(true);
   });
