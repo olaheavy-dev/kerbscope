@@ -435,6 +435,83 @@ public sealed class FactAnswerHarnessTests
         Assert.DoesNotContain(logger.Entries, e => e.Message.Contains("SECRET-REPLY", StringComparison.Ordinal));
     }
 
+    [Theory]
+    [InlineData(PaymentMethod.CreditCard, "9500", "can be jointly liable with the dealer for a breach of contract", true)]
+    [InlineData(PaymentMethod.CreditCard, null, "but only if the cash price was over £100", false)]
+    [InlineData(PaymentMethod.CreditCard, "30000.01", "does not cover this purchase", false)]
+    public async Task TheCreditCardLenderLineIsInTheLetterOnlyWhenSection75Applies(
+        PaymentMethod payment, string? cashPrice, string sentence, bool inLetter)
+    {
+        var request = LetterRequest(SellerType.Dealer) with { CraInput = CardInput(payment, cashPrice) };
+
+        var (result, _) = await RunAsync(null, request);
+
+        var lines = result.Summary.Split('\n');
+        Assert.StartsWith("Consumer Rights Act 2015", lines[1], StringComparison.Ordinal);
+        Assert.Contains(sentence, lines[2], StringComparison.Ordinal);
+        Assert.Equal(inLetter, result.DraftLetter!.Contains("copying the lender", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData(PaymentMethod.CreditCard, "5000", true)]
+    [InlineData(PaymentMethod.CreditCard, "40000", false)]
+    [InlineData(PaymentMethod.CreditCard, null, false)]
+    [InlineData(PaymentMethod.Cash, "5000", false)]
+    public async Task TheLetterListsSection75OnlyWhenItApplies(PaymentMethod payment, string? cashPrice, bool listed)
+    {
+        var (result, _) = await RunAsync(
+            null,
+            new AgentRunRequest("Write a Section 75 credit card letter to the dealer", CraInput: CardInput(payment, cashPrice)));
+
+        Assert.Contains(result.Citations, c => c.SectionRef == "CCA 1974 s.75");
+        Assert.Equal(listed, result.DraftLetter!.Contains("CCA 1974 s.75", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData(PaymentMethod.Cash, 0)]
+    [InlineData(PaymentMethod.PcpFinance, 1)]
+    public async Task TheRightsAnswerAlwaysShowsTheLenderSentenceExceptForCash(PaymentMethod payment, int expected)
+    {
+        var ai = StubChatClient.Returning("""{"facts":["rights.window"]}""");
+
+        var (result, _) = await RunAsync(
+            ai, new AgentRunRequest("What are my consumer rights?", CraInput: CardInput(payment, null)));
+
+        Assert.Equal("facts-selected", result.VerificationReasonCode);
+        Assert.Equal(expected, result.Summary.Split('\n').Count(l => l.Contains("finance provider", StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public async Task APrivateSaleGetsNoLenderSentence()
+    {
+        var input = CardInput(PaymentMethod.CreditCard, "9500") with { SellerType = SellerType.Private };
+
+        var (result, _) = await RunAsync(null, new AgentRunRequest("What are my consumer rights?", CraInput: input));
+
+        Assert.DoesNotContain("Section 75", result.Summary, StringComparison.Ordinal);
+        Assert.DoesNotContain("credit card", result.Summary, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Theory]
+    [InlineData(true, "NoDropFound")]
+    [InlineData(false, "NotChecked")]
+    public async Task TheMileageReceiptSaysWhatWasChecked(bool hasHistory, string status)
+    {
+        var (result, _) = await RunAsync(
+            null,
+            new AgentRunRequest("Check MOT history", RegistrationNumber: "LD21 VWG"),
+            dvsa: new AlteredProvider { HasMotProfile = hasHistory });
+
+        Assert.Contains(
+            $": {status} (",
+            Assert.Single(result.ToolReceipts, r => r.ToolName == "verify_mileage_and_ulez").Summary,
+            StringComparison.Ordinal);
+    }
+
+    private static CraCheckInput CardInput(PaymentMethod payment, string? cashPrice) => new(
+        new DateOnly(2026, 12, 1), new DateOnly(2026, 12, 15), SellerType.Dealer, payment,
+        cashPrice is null ? null : decimal.Parse(cashPrice, CultureInfo.InvariantCulture));
+
     private static string Line(AgentRunResult result, string containing) =>
         Assert.Single(result.Summary.Split('\n'), l => l.Contains(containing, StringComparison.Ordinal));
 

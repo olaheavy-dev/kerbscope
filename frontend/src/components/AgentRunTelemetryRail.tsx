@@ -339,11 +339,9 @@ export function AgentRunTelemetryRail({ registrationNumber }: AgentRunTelemetryR
           </div>
 
           {/* Grounded Summary */}
-          {!run.draftLetter ? (
-            <p className="text-text-primary text-xs leading-relaxed whitespace-pre-line">
-              {run.summary}
-            </p>
-          ) : null}
+          <p className="text-text-primary text-xs leading-relaxed whitespace-pre-line">
+            {run.summary}
+          </p>
 
           {/* HITL Approval Banner & Draft Letter */}
           {run.requiresHumanApproval ? (

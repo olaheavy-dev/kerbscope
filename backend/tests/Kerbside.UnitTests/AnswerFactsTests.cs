@@ -7,12 +7,12 @@ public sealed class AnswerFactsTests
 {
     private static readonly string[] ExpectedIds =
     [
-        "quote.totals", "rights.window", "vehicle.identity", "vehicle.mileage", "vehicle.ulez",
+        "quote.totals", "rights.window", "rights.lender", "vehicle.identity", "vehicle.mileage", "vehicle.ulez",
         "mot.latest", "mot.progression", "mot.defects", "obd.code", "source.1", "source.2"
     ];
 
     [Fact]
-    public void AllIds_ListsTheElevenIdsInTableOrder() => Assert.Equal(ExpectedIds, AnswerFacts.AllIds);
+    public void AllIds_ListsTheTwelveIdsInTableOrder() => Assert.Equal(ExpectedIds, AnswerFacts.AllIds);
 
     [Fact]
     public void Quote_StatesTheFiguresAndIsAlwaysShown()
@@ -30,13 +30,34 @@ public sealed class AnswerFactsTests
     public void Rights_UsesTheReportCitationAndSummaryUnchanged()
     {
         var fact = AnswerFacts.FromRights(new CraEligibilityReport(
-            CraTier.ShortTermRightToReject, 10, 20, false,
+            CraTier.ShortTermRightToReject, 10, 20, CreditCardLiability.NotCreditCard,
             "Consumer Rights Act 2015 s.9, s.20 & s.22", "Day 10 of 30: the report summary."));
 
         Assert.Equal("rights.window", fact.Id);
         Assert.Equal("Consumer Rights Act 2015 s.9, s.20 & s.22: Day 10 of 30: the report summary.", fact.Text);
         Assert.True(fact.AlwaysShow);
     }
+
+    [Theory]
+    [InlineData(PaymentMethod.CreditCard, CreditCardLiability.Applies,
+        "You paid by credit card and the cash price was over £100 and not more than £30,000, so the card provider can be jointly liable with the dealer for a breach of contract or misrepresentation (Consumer Credit Act 1974 s.75).")]
+    [InlineData(PaymentMethod.CreditCard, CreditCardLiability.DependsOnPrice,
+        "You paid by credit card. The card provider can be jointly liable with the dealer, but only if the cash price was over £100 and not more than £30,000 (Consumer Credit Act 1974 s.75).")]
+    [InlineData(PaymentMethod.CreditCard, CreditCardLiability.OutsideLimits,
+        "Section 75 of the Consumer Credit Act 1974 does not cover this purchase, because the cash price was not over £100 or was more than £30,000.")]
+    [InlineData(PaymentMethod.HpFinance, CreditCardLiability.NotCreditCard,
+        "On HP or PCP finance, what the dealer told you before you signed can count as said on the finance provider's behalf (Consumer Credit Act 1974 s.56). Check your agreement to see who supplied the vehicle.")]
+    [InlineData(PaymentMethod.PcpFinance, CreditCardLiability.NotCreditCard,
+        "On HP or PCP finance, what the dealer told you before you signed can count as said on the finance provider's behalf (Consumer Credit Act 1974 s.56). Check your agreement to see who supplied the vehicle.")]
+    public void Lender_SaysWhatThePaymentMethodMeans(PaymentMethod payment, CreditCardLiability liability, string text) =>
+        Assert.Equal(new AnswerFact("rights.lender", text, true), AnswerFacts.FromLender(Rights(liability), payment));
+
+    [Theory]
+    [InlineData(PaymentMethod.Cash, CreditCardLiability.NotCreditCard)]
+    [InlineData(PaymentMethod.CreditCard, null)]
+    [InlineData(PaymentMethod.HpFinance, null)]
+    public void Lender_HasNoSentenceForCashOrAPrivateSale(PaymentMethod payment, CreditCardLiability? liability) =>
+        Assert.Null(AnswerFacts.FromLender(Rights(liability), payment));
 
     [Theory]
     [InlineData("Taxed", "Valid", false)]
@@ -118,11 +139,12 @@ public sealed class AnswerFactsTests
     }
 
     [Theory]
-    [InlineData(true, false)]
-    [InlineData(false, true)]
-    public void Ulez_UsesTheReportReasonUnchanged(bool compliant, bool alwaysShow)
+    [InlineData(UlezStatus.Compliant, false)]
+    [InlineData(UlezStatus.NotCompliant, true)]
+    [InlineData(UlezStatus.Unknown, true)]
+    public void Ulez_UsesTheReportReasonUnchanged(UlezStatus status, bool alwaysShow)
     {
-        var report = Mileage() with { UlezCompliant = compliant, UlezReason = "The reason from the report." };
+        var report = Mileage() with { UlezStatus = status, UlezReason = "The reason from the report." };
 
         var facts = AnswerFacts.FromMileage(report, 3, "live-uat", "mock");
 
@@ -322,7 +344,10 @@ public sealed class AnswerFactsTests
         "YP17KRB", "FORD", "FIESTA", 2017, "BLUE", "PETROL", 998, 99, "EURO 6", tax, mot, "hatchback",
         MotExpiryDate: new DateOnly(2027, 3, 13));
 
-    private static MileageAndUlezReport Mileage() => new(true, "Reason.", false, [], 9000);
+    private static CraEligibilityReport Rights(CreditCardLiability? liability) => new(
+        CraTier.ShortTermRightToReject, 10, 20, liability, "Citation", "Summary.");
+
+    private static MileageAndUlezReport Mileage() => new(UlezStatus.Compliant, "Reason.", false, [], 9000);
 
     private static MotTestRecord Test(int year, string result, int miles, params MotDefect[] defects) => new(
         $"T{year}", new DateOnly(year, 3, 14), result, miles, defects, new DateOnly(year + 1, 3, 13));
