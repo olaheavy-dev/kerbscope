@@ -30,4 +30,4 @@
 ## Decisions
 1. **Private sale letter (decided 24 December 2026):** explain why dealer rights don't apply, with no letter. The owner chose this over a misrepresentation letter, which would need new legal sources first.
 2. **Live typing effect (closed 24 December 2026):** the answer shows all at once. No AI text is shown at all (record 0005), so there is nothing to type out.
-3. **Real AI test at the end of #52 (decided 24 December 2026, not yet run):** the owner chose "Yes, up to 5 calls (Recommended)", with mock car data, to confirm the API accepts the schema.
+3. **Real AI test at the end of #52 (done 24 December 2026, all 5 worked):** the owner chose "Yes, up to 5 calls (Recommended)", with mock car data, to confirm the API accepts the schema.
