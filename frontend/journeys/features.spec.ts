@@ -7,36 +7,63 @@ function daysAgo(days: number): string {
   return date.toISOString().slice(0, 10);
 }
 
-async function checkCar(page: Page, plate: string, question = "") {
+async function checkCar(page: Page, plate: string) {
   await page.goto("/");
   // The notice needs an answer from the API, so the form is ready once it shows.
   await expect(page.getByText("This demo has made-up cars only.")).toBeVisible();
-  await page.getByLabel("Number plate").fill(plate);
-  if (question) await page.getByLabel("Your question (optional)").fill(question);
+  await page.getByLabel("Number plate", { exact: true }).fill(plate);
   await page.getByRole("button", { name: "Check this car" }).click();
 }
 
-test("home page: check a car, ask a question, choose a topic and get an answer", async ({
-  page,
-}) => {
-  await checkCar(page, "yp17 kri", "What did the last MOT find?");
-  await expect(page.getByText("What do you need help with?")).toBeVisible();
-  await page.getByRole("button", { name: "Car history and MOT" }).click();
-  const answers = page.getByTestId("page1-assistant-turn");
-  await expect(answers.last()).toContainText("front brake disc worn, pitted or scored");
+const ask = async (page: Page, text: string) => {
+  await page.getByRole("textbox", { name: /number plate$/ }).fill(text);
+  await page.getByRole("button", { name: "Ask" }).click();
+};
 
-  await page.getByLabel("Ask a follow-up question").fill("Is it allowed in the ULEZ?");
-  await page.getByRole("button", { name: "Submit follow-up or check new plate" }).click();
-  await expect(answers).toHaveCount(2);
-  await answers.last().getByRole("button", { name: "Car history and MOT" }).click();
-  await expect(answers.last()).toContainText("ULEZ standard");
+test("chat: check a car, open an MOT item, choose a topic and get an answer", async ({ page }) => {
+  await checkCar(page, "yp17 kri");
+  const result = page.getByRole("article", { name: "Result for YP17 KRI" });
+  await expect(result).toContainText("2017 Ford Fiesta");
+  await expect(result).toContainText("Sample data, not a real car.");
+  await result
+    .getByRole("button", { name: /^What does this mean/ })
+    .first()
+    .click();
+  const turns = page.getByTestId("chat-turn");
+  await expect(turns.last()).toContainText("It is something to watch");
+
+  await ask(page, "Is it allowed in the ULEZ?");
+  await turns.last().getByRole("button", { name: "Car history and MOT" }).click();
+  await expect(turns.last()).toContainText("ULEZ standard");
+  await expect(turns).toHaveCount(3);
 });
 
-test("home page: taking a repair off the quote changes the total", async ({ page }) => {
+test("chat: a question first, then the car, and another car from the question box", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await expect(page.getByText("This demo has made-up cars only.")).toBeVisible();
+  await ask(page, "What did the last MOT find?");
+  const turns = page.getByTestId("chat-turn");
+  await turns.last().getByRole("button", { name: "Car history and MOT" }).click();
+  await page.getByRole("button", { name: "Try YP17 KRI" }).click();
+  await expect(turns.last()).toContainText("front brake disc worn, pitted or scored");
+
+  await ask(page, "BD18 KMI");
+  await expect(page.getByRole("article", { name: "Result for BD18 KMI" })).toContainText(
+    "Vauxhall Astra",
+  );
+});
+
+test("chat: the buttons lead to the quote and rights pages", async ({ page }) => {
   await checkCar(page, "YP17 KRI");
-  await expect(page.getByText("£264.00").first()).toBeVisible();
-  await page.getByRole("button", { name: "Removed" }).click();
-  await expect(page.getByText("£438.00").first()).toBeVisible();
+  await page.getByRole("button", { name: "Garage quote" }).click();
+  await page.getByTestId("chat-turn").last().getByRole("link").click();
+  await expect(page).toHaveURL(/\/quote$/);
+  await page.goBack();
+  await page.getByRole("button", { name: "My rights" }).click();
+  await page.getByTestId("chat-turn").last().getByRole("link").click();
+  await expect(page).toHaveURL(/\/rights$/);
 });
 
 test("car page: a fault code is explained", async ({ page }) => {
@@ -56,10 +83,10 @@ test("car page: every sample car is offered, and another plate can be checked", 
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Volkswagen Golf/);
 });
 
-test("home page: a plate that nobody has is explained, and stays in the box", async ({ page }) => {
+test("chat: a plate that nobody has is explained, and stays in the box", async ({ page }) => {
   await checkCar(page, "AB12 CDI");
   await expect(page.getByText(/that number plate is not one of them/)).toBeVisible();
-  await expect(page.getByLabel("Number plate")).toHaveValue("AB12 CDI");
+  await expect(page.getByLabel("Number plate", { exact: true })).toHaveValue("AB12 CDI");
 });
 
 test("car page: a dealer sale gets a draft letter, with a warning to check it", async ({

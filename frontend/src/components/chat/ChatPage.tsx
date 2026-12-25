@@ -1,0 +1,593 @@
+"use client";
+
+import Image from "next/image";
+import { type FormEvent, useEffect, useRef, useState } from "react";
+
+import {
+  AssistantAnswer,
+  CARD_CLASS,
+  CarResult,
+  CHIP_CLASS,
+  FailedAnswer,
+  FaultAnswer,
+  PageAnswer,
+  type PageTopic,
+} from "@/components/chat/ChatCards";
+import { PlateForm } from "@/components/chat/PlateForm";
+import { SiteFooter } from "@/components/SiteFooter";
+import { SiteHeader } from "@/components/SiteHeader";
+import { isTopicNeeded, type HelpTopic } from "@/lib/assistant/topics";
+import {
+  type AgentRunResult,
+  fetchSamplePlates,
+  fetchVehicleAudit,
+  runAssistantStream,
+  type VehicleAuditResponse,
+  VehicleAuditError,
+} from "@/lib/vehicles/auditClient";
+import { carName } from "@/lib/vehicles/carName";
+import type { Fault } from "@/lib/vehicles/faults";
+import { findPlate, plainPlate } from "@/lib/vehicles/plate";
+import { resolveVehicleVisual, VEHICLE_CUTOUT_IMAGE_CLASS } from "@/lib/vehicles/vehicleAssets";
+
+const LEFT_PAGE = "left-page";
+const PLATE_NEEDED = "Enter a number plate, so we know which car to check.";
+const WHICH_CAR =
+  "Which car is it? Enter its number plate, and we read its records. We found no general answer to this.";
+const CHECK_FAILED = "We could not check this car just now. Try again in a few minutes.";
+
+/** What the bottom buttons ask, in the person's words. */
+const SHORTCUTS: readonly { topic: PageTopic; label: string; says: string }[] = [
+  { topic: "Quote", label: "Garage quote", says: "My garage gave me a quote" },
+  { topic: "Rights", label: "My rights", says: "I bought a car and it has a fault" },
+  { topic: "Letter", label: "Write a letter", says: "I need to write a letter" },
+];
+
+const START_CAR = resolveVehicleVisual("FORD", "FIESTA", "hatchback");
+
+/** A question for the assistant. It keeps its own car, so a retry never asks about another one. */
+interface Question {
+  text: string;
+  plate?: string;
+  topic?: HelpTopic;
+}
+
+type Reply =
+  | { kind: "car"; audit: VehicleAuditResponse }
+  | { kind: "fault"; fault: Fault }
+  | { kind: "page"; topic: PageTopic }
+  | { kind: "which-car" }
+  | {
+      kind: "ask";
+      question: Question;
+      /** The checked text, which can arrive before the sources. */
+      early: string;
+      result?: AgentRunResult;
+      error?: string;
+    };
+
+interface Turn {
+  id: number;
+  /** What the person said or pressed. */
+  says: string;
+  reply: Reply;
+  /** How many times this turn was asked again. */
+  tries: number;
+}
+
+const isWaiting = ({ reply }: Turn) => reply.kind === "ask" && !reply.result && !reply.error;
+
+/** What a screen reader says about the newest turn. Errors are alerts already. */
+function announce(turn: Turn | undefined, checking: string | null): string {
+  if (checking) return `Checking the records for ${checking}...`;
+  if (!turn) return "";
+  if (isWaiting(turn)) return "Working on your answer.";
+  const { reply } = turn;
+  if (reply.kind === "car")
+    return `The result for ${reply.audit.vehicle.registrationNumber} is ready.`;
+  if (reply.kind === "which-car") return WHICH_CAR;
+  // The words must differ each time, or a screen reader stays silent.
+  if (reply.kind === "fault") return `${reply.fault.text}: ${reply.fault.meaning}`;
+  if (reply.kind === "page") return `Answer ready: ${turn.says}.`;
+  if (!reply.result) return "";
+  return isTopicNeeded(reply.result)
+    ? "Choose what you need help with."
+    : `Answer: ${reply.result.summary}`;
+}
+
+/** The home page: one conversation, where each answer is a card. */
+export function ChatPage() {
+  const [turns, setTurns] = useState<Turn[]>([]);
+  const [car, setCar] = useState<VehicleAuditResponse | null>(null);
+  const [plate, setPlate] = useState("");
+  const [typed, setTyped] = useState("");
+  const [plateOpen, setPlateOpen] = useState(false);
+  /** A question that needs a car first. */
+  const [held, setHeld] = useState<Omit<Question, "plate"> | null>(null);
+  const [checking, setChecking] = useState<string | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  // Null until we know whether this copy uses real records or made-up cars.
+  const [samplePlates, setSamplePlates] = useState<string[] | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
+  const countRef = useRef(0);
+  const plateRef = useRef<HTMLInputElement>(null);
+  const plateFormRef = useRef<HTMLDivElement>(null);
+  const newestRef = useRef<HTMLElement>(null);
+  const shownRef = useRef<string | null>(null);
+  const shownFormRef = useRef<string | null>(null);
+  const restartedRef = useRef(false);
+
+  // The records can write the plate with a space, so it is always compared and sent without one.
+  const carPlate = car ? plainPlate(car.vehicle.registrationNumber) : undefined;
+  const newest = turns.at(-1);
+  const busy = checking !== null || turns.some(isWaiting);
+  const started = turns.length > 0;
+
+  // Next.js hides this page when the person leaves and keeps its state, so this also runs then.
+  useEffect(() => () => abortRef.current?.abort(LEFT_PAGE), []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void fetchSamplePlates(controller.signal).then((plates) => {
+      if (plates && !controller.signal.aborted) setSamplePlates(plates);
+    });
+    return () => controller.abort();
+  }, []);
+
+  // Each new turn comes into view twice: while the person waits, and from its start once answered.
+  const shown = newest ? `${newest.id}.${newest.tries}.${isWaiting(newest)}` : null;
+  useEffect(() => {
+    // Coming back to this page runs this again, and must not move it.
+    if (!shown || shownRef.current === shown) return;
+    shownRef.current = shown;
+    newestRef.current?.scrollIntoView?.({ block: "start" });
+    // The button that was pressed can be gone, so keyboard users go on from the new turn.
+    if (document.activeElement === document.body) {
+      newestRef.current?.focus({ preventScroll: true });
+    }
+  }, [shown]);
+
+  // The number plate box is at the end of the conversation, so each change in it comes into view.
+  const formShown =
+    started && (plateOpen || checking) ? [checking, problem, held?.text].join("|") : null;
+  useEffect(() => {
+    if (shownFormRef.current === formShown) return;
+    shownFormRef.current = formShown;
+    if (formShown === null) return;
+    plateFormRef.current?.scrollIntoView?.({ block: "center" });
+    const field = document.activeElement;
+    const isTyping = field instanceof HTMLInputElement && field.value !== "";
+    if (!isTyping) plateRef.current?.focus({ preventScroll: true });
+  }, [formShown]);
+
+  useEffect(() => {
+    if (started || !restartedRef.current) return;
+    restartedRef.current = false;
+    plateRef.current?.focus({ preventScroll: true });
+  }, [started]);
+
+  function addTurn(says: string, reply: Reply): number {
+    const id = ++countRef.current;
+    setTurns((before) => [...before, { id, says, reply, tries: 0 }]);
+    return id;
+  }
+
+  function newRequest(): AbortController {
+    abortRef.current?.abort();
+    abortRef.current = new AbortController();
+    return abortRef.current;
+  }
+
+  async function answerInto(id: number, question: Question) {
+    const { signal } = newRequest();
+    const update = (reply: Reply) =>
+      setTurns((before) => before.map((turn) => (turn.id === id ? { ...turn, reply } : turn)));
+    let early = "";
+    let outcome: Reply;
+    try {
+      const result = await runAssistantStream(
+        {
+          message: question.text,
+          ...(question.plate ? { registrationNumber: question.plate } : {}),
+          ...(question.topic ? { topic: question.topic } : {}),
+        },
+        {
+          onTextDelta: (delta) => {
+            early += delta;
+            if (!signal.aborted) update({ kind: "ask", question, early });
+          },
+        },
+        signal,
+      );
+      outcome = replyFor(question, result);
+    } catch (error) {
+      outcome = {
+        kind: "ask",
+        question,
+        early,
+        error:
+          error instanceof VehicleAuditError
+            ? error.message
+            : "We could not answer just now. Try again in a few minutes.",
+      };
+    }
+    if (signal.aborted) {
+      // Always settled, so no card waits for ever. After "Start again" there is no turn to update.
+      const error =
+        signal.reason === LEFT_PAGE
+          ? "This answer stopped when you left this page."
+          : "This answer stopped.";
+      outcome = { kind: "ask", question, early, error };
+    }
+    update(outcome);
+    if (outcome.kind === "which-car") {
+      // The topic is known now, so asking again needs no AI to choose it.
+      setHeld({ text: question.text, topic: "History" });
+      setProblem(null);
+      setPlateOpen(true);
+    }
+  }
+
+  function askQuestion(question: Question) {
+    const id = addTurn(question.text, { kind: "ask", question, early: "" });
+    void answerInto(id, question);
+  }
+
+  /** Asks the same question again, now or with the topic that the person chose. */
+  function askAgain(turn: Turn, topic?: HelpTopic) {
+    if (turn.reply.kind !== "ask") return;
+    const question = { ...turn.reply.question, ...(topic ? { topic } : {}) };
+    if (topic && topic !== "History") {
+      replaceReply(turn.id, { kind: "page", topic });
+      return;
+    }
+    if (topic === "History" && !question.plate) {
+      replaceReply(turn.id, { kind: "which-car" });
+      setHeld({ text: question.text, topic });
+      setProblem(null);
+      setPlateOpen(true);
+      return;
+    }
+    replaceReply(turn.id, { kind: "ask", question, early: "" });
+    void answerInto(turn.id, question);
+  }
+
+  function replaceReply(id: number, reply: Reply) {
+    setTurns((before) =>
+      before.map((turn) => (turn.id === id ? { ...turn, reply, tries: turn.tries + 1 } : turn)),
+    );
+  }
+
+  async function checkCar(text: string, question: Omit<Question, "plate"> | null) {
+    const wanted = plainPlate(text);
+    if (!wanted) {
+      setProblem(PLATE_NEEDED);
+      plateRef.current?.focus();
+      return;
+    }
+    const { signal } = newRequest();
+    setChecking(wanted);
+    setProblem(null);
+    setHeld(question);
+    try {
+      const audit = await fetchVehicleAudit(wanted, signal);
+      if (signal.aborted) return;
+      setCar(audit);
+      setPlate("");
+      setPlateOpen(false);
+      setHeld(null);
+      setChecking(null);
+      addTurn(`Check ${audit.vehicle.registrationNumber}`, { kind: "car", audit });
+      if (question) askQuestion({ ...question, plate: wanted });
+    } catch (error) {
+      if (signal.aborted) {
+        if (signal.reason !== LEFT_PAGE) return;
+        setProblem("This check stopped when you left this page.");
+        setPlateOpen(true);
+        return;
+      }
+      setProblem(error instanceof VehicleAuditError ? error.message : CHECK_FAILED);
+      setPlateOpen(true);
+    } finally {
+      // Also after leaving the page, which cancels the check: Next.js can show this page again.
+      if (abortRef.current?.signal === signal || signal.reason === LEFT_PAGE) setChecking(null);
+    }
+  }
+
+  function submitTyped(event: FormEvent) {
+    event.preventDefault();
+    const text = typed.trim();
+    if (!text || busy) return;
+    setTyped("");
+    const found = findPlate(text);
+    if (found && found.plate !== carPlate) {
+      setPlate(found.plate);
+      void checkCar(found.plate, found.question ? { text: found.question } : held);
+      return;
+    }
+    if (found && !found.question && car) {
+      addTurn(`Check ${car.vehicle.registrationNumber}`, { kind: "car", audit: car });
+      return;
+    }
+    askQuestion({ text, plate: carPlate });
+  }
+
+  function startAgain() {
+    abortRef.current?.abort();
+    restartedRef.current = true;
+    setTurns([]);
+    setCar(null);
+    setPlate("");
+    setPlateOpen(false);
+    setHeld(null);
+    setChecking(null);
+    setProblem(null);
+    window.scrollTo?.({ top: 0 });
+  }
+
+  const plateForm = (
+    <PlateForm
+      value={plate}
+      onChange={(value) => {
+        setPlate(value);
+        setProblem(null);
+      }}
+      onCheck={() => void checkCar(plate, held)}
+      problem={problem}
+      onRetry={problem === PLATE_NEEDED ? undefined : () => void checkCar(plate, held)}
+      busy={busy}
+      inputRef={plateRef}
+    >
+      {checking ? (
+        <p className="text-text-secondary text-base">Checking the records for {checking}...</p>
+      ) : null}
+      {held && !checking ? (
+        <p className="text-text-secondary text-base break-words">Then we answer: “{held.text}”</p>
+      ) : null}
+      {samplePlates?.length ? (
+        <div className="flex flex-col gap-2">
+          <p className="text-text-secondary text-sm">This demo has made-up cars only.</p>
+          <div className="flex flex-wrap gap-2">
+            {samplePlates.map((sample) => (
+              <button
+                key={sample}
+                type="button"
+                disabled={busy}
+                aria-label={`Try ${sample}`}
+                onClick={() => {
+                  setPlate(sample);
+                  void checkCar(sample, held);
+                }}
+                className={`${CHIP_CLASS} font-mono`}
+              >
+                {sample}
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : null}
+    </PlateForm>
+  );
+
+  const renderReply = (turn: Turn) => {
+    const { reply } = turn;
+    switch (reply.kind) {
+      case "car":
+        return (
+          <CarResult
+            audit={reply.audit}
+            busy={busy}
+            onAskFault={(fault) =>
+              addTurn(`What does this mean? ${fault.text}`, { kind: "fault", fault })
+            }
+          />
+        );
+      case "fault":
+        return <FaultAnswer fault={reply.fault} />;
+      case "page":
+        return <PageAnswer topic={reply.topic} />;
+      case "which-car":
+        return (
+          <article aria-label="Answer" className={CARD_CLASS}>
+            <p className="text-text-primary text-base">{WHICH_CAR}</p>
+          </article>
+        );
+      case "ask":
+        if (reply.error) {
+          return (
+            <FailedAnswer busy={busy} onRetry={() => askAgain(turn)}>
+              {reply.error}
+            </FailedAnswer>
+          );
+        }
+        if (!reply.result) {
+          return (
+            <div
+              data-testid="chat-waiting"
+              className="border-border-primary bg-bg-secondary flex flex-col gap-2 rounded-lg border p-4 sm:p-5"
+            >
+              <p className="text-text-secondary text-base font-semibold">
+                {reply.early ? "Answer ready" : "Checking the records..."}
+              </p>
+              {reply.early ? (
+                <p className="text-text-primary text-base leading-relaxed whitespace-pre-line">
+                  {reply.early}
+                </p>
+              ) : null}
+            </div>
+          );
+        }
+        return (
+          <AssistantAnswer
+            question={reply.question.text}
+            plate={reply.question.plate}
+            result={reply.result}
+            busy={busy}
+            onChoose={(topic) => askAgain(turn, topic)}
+            onRetry={() => askAgain(turn)}
+          />
+        );
+    }
+  };
+
+  return (
+    <div className="bg-bg-primary text-text-primary flex min-h-dvh flex-col">
+      <SiteHeader page="home" />
+
+      {started ? (
+        <div className="bg-bg-tertiary border-border-primary z-20 border-b [@media(min-height:32rem)]:sticky [@media(min-height:32rem)]:top-0">
+          <div className="mx-auto flex max-w-[820px] flex-wrap items-center gap-x-3 gap-y-1 px-4 py-1 sm:px-5">
+            {car ? (
+              <>
+                <span className="bg-plate-bg text-plate-ink rounded-sm px-2 py-0.5 font-mono text-sm font-bold tracking-wider">
+                  {car.vehicle.registrationNumber}
+                </span>
+                <span className="text-text-primary hidden text-sm font-semibold sm:inline">
+                  {carName(car.vehicle)}
+                </span>
+              </>
+            ) : null}
+            <span className="ml-auto flex gap-1">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  // A question that waits for a car stays when the person goes on to choose one.
+                  if (car) setHeld(null);
+                  setProblem(null);
+                  setPlateOpen(true);
+                  plateRef.current?.focus();
+                }}
+                className={BAR_BUTTON_CLASS}
+              >
+                {car ? "Change car" : "Choose a car"}
+              </button>
+              <button type="button" onClick={startAgain} className={BAR_BUTTON_CLASS}>
+                Start again
+              </button>
+            </span>
+          </div>
+        </div>
+      ) : null}
+
+      <main
+        className={`mx-auto flex w-full flex-1 flex-col gap-6 px-4 pt-6 pb-10 sm:px-5 [&_a]:scroll-mt-16 [&_a]:scroll-mb-40 [&_button]:scroll-mt-16 [&_button]:scroll-mb-40 [&_input]:scroll-mb-40 ${started ? "max-w-[820px]" : "max-w-[1080px]"}`}
+      >
+        <p role="status" className="sr-only">
+          {announce(newest, checking)}
+        </p>
+        {started ? (
+          <h1 className="sr-only">Your conversation</h1>
+        ) : (
+          <div className="grid items-center gap-8 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-12 lg:pt-6">
+            <div className="flex min-w-0 flex-col gap-5">
+              <div>
+                <h1 className="text-text-primary text-3xl leading-[1.08] font-semibold tracking-[-0.035em] text-balance sm:text-5xl">
+                  What do you need help with?
+                </h1>
+                <p className="text-text-secondary mt-3 max-w-[46ch] text-base leading-relaxed sm:text-lg">
+                  Buying a used car, paying a garage, or stuck with a faulty car? Start with a
+                  number plate, or ask.
+                </p>
+              </div>
+              {plateForm}
+              <p className="text-text-secondary max-w-[60ch] text-sm leading-relaxed">
+                Free, with no account.{" "}
+                {samplePlates === null
+                  ? "Each result says where its records come from."
+                  : samplePlates.length > 0
+                    ? "The cars and their records are made up."
+                    : "The records come from DVLA and DVSA."}{" "}
+                We do not check for money owed on the car, theft or write-offs.
+              </p>
+            </div>
+            <Image
+              src={START_CAR.image}
+              width={600}
+              height={338}
+              alt=""
+              priority
+              sizes="(min-width: 1024px) 20rem, 60vw"
+              className={`${VEHICLE_CUTOUT_IMAGE_CLASS} mx-auto max-w-64 lg:max-w-none`}
+            />
+          </div>
+        )}
+
+        {turns.map((turn) => (
+          <section
+            key={turn.id}
+            ref={turn === newest ? newestRef : undefined}
+            tabIndex={-1}
+            aria-label={turn.says}
+            data-testid="chat-turn"
+            className="flex scroll-mt-16 flex-col gap-3 outline-none"
+          >
+            <p className="bg-bg-tertiary text-text-primary max-w-[85%] self-end rounded-2xl rounded-br-sm px-4 py-2.5 text-base font-semibold break-words">
+              {turn.says}
+            </p>
+            {renderReply(turn)}
+          </section>
+        ))}
+
+        {started && (plateOpen || checking) ? <div ref={plateFormRef}>{plateForm}</div> : null}
+      </main>
+
+      <div className="border-border-primary bg-bg-primary z-20 border-t [@media(min-height:32rem)]:sticky [@media(min-height:32rem)]:bottom-0">
+        <div className="mx-auto flex max-w-[820px] flex-col gap-2.5 px-4 py-3 sm:px-5">
+          <div className="flex flex-wrap gap-2">
+            {SHORTCUTS.map(({ topic, label, says }) => (
+              <button
+                key={topic}
+                type="button"
+                disabled={busy}
+                onClick={() => addTurn(says, { kind: "page", topic })}
+                className={`${CHIP_CLASS} max-sm:px-3`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <form onSubmit={submitTyped} className="flex gap-2.5">
+            <input
+              type="text"
+              value={typed}
+              onChange={(event) => setTyped(event.target.value)}
+              aria-label={
+                car
+                  ? "Ask about this car, or type another number plate"
+                  : "Ask a question, or type a number plate"
+              }
+              placeholder={car ? "Ask about this car" : "Ask a question"}
+              maxLength={1000}
+              className="border-border-secondary bg-bg-secondary text-text-primary placeholder:text-text-secondary min-h-12 min-w-0 flex-1 rounded-md border px-3 text-base"
+            />
+            <button
+              type="submit"
+              disabled={busy}
+              className="bg-cta-bg text-cta-ink hover:bg-cta-hover min-h-12 cursor-pointer rounded-md px-5 text-base font-bold disabled:cursor-wait disabled:opacity-60"
+            >
+              Ask
+            </button>
+          </form>
+        </div>
+      </div>
+      <SiteFooter />
+    </div>
+  );
+}
+
+const BAR_BUTTON_CLASS =
+  "text-text-primary hover:bg-surface-hover min-h-11 cursor-pointer rounded-md px-2.5 text-sm font-semibold underline underline-offset-4 disabled:cursor-default disabled:opacity-60";
+
+/** What to show for a result. Some results only say that details are missing, in words for the API. */
+function replyFor(question: Question, result: AgentRunResult): Reply {
+  if (result.verificationReasonCode === "missing-quote-items")
+    return { kind: "page", topic: "Quote" };
+  if (result.verificationReasonCode === "missing-cra-input")
+    return { kind: "page", topic: "Rights" };
+  const needsCar =
+    !question.plate &&
+    result.status === "EvidenceUnavailable" &&
+    result.handoff.toAgentId === "mot-history-analyst";
+  return needsCar ? { kind: "which-car" } : { kind: "ask", question, early: "", result };
+}

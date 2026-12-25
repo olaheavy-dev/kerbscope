@@ -68,21 +68,6 @@ export interface VehicleAuditResponse {
   provenance: AuditProvenance;
 }
 
-export interface QuoteDiffItem {
-  id: string;
-  description: string;
-  exVatGbp: number;
-  included: boolean;
-}
-
-export interface QuoteMathReport {
-  subtotalExVatGbp: number;
-  vatAmountGbp: number;
-  totalIncVatGbp: number;
-  unmatchedExVatGbp: number;
-  potentialSavingsIncVatGbp: number;
-}
-
 export interface KnowledgeCitation {
   sectionRef: string;
   title: string;
@@ -233,60 +218,6 @@ export async function fetchVehicleAudit(
   }
 
   return (await response.json()) as VehicleAuditResponse;
-}
-
-async function postQuoteMath(
-  payload: Array<{ description: string; exVatAmountGbp: number; matchesMotDefect: boolean }>,
-  signal?: AbortSignal,
-): Promise<QuoteMathReport> {
-  const response = await fetch("/api/v1/verifiers/quote-math", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Accept: "application/json",
-    },
-    body: JSON.stringify(payload),
-    signal,
-  });
-
-  if (!response.ok) {
-    const message = await parseErrorMessage(response, "We could not add the VAT just now.");
-    throw new VehicleAuditError(message, response.status);
-  }
-
-  return (await response.json()) as QuoteMathReport;
-}
-
-export async function verifyQuoteMath(
-  items: readonly QuoteDiffItem[],
-  signal?: AbortSignal,
-): Promise<QuoteMathReport> {
-  const keptPayload = items
-    .filter((item) => item.included)
-    .map((item) => ({
-      description: item.description,
-      exVatAmountGbp: item.exVatGbp,
-      matchesMotDefect: true,
-    }));
-
-  const fullPayload = items.map((item) => ({
-    description: item.description,
-    exVatAmountGbp: item.exVatGbp,
-    matchesMotDefect: item.included,
-  }));
-
-  const [keptReport, fullReport] = await Promise.all([
-    postQuoteMath(keptPayload, signal),
-    postQuoteMath(fullPayload, signal),
-  ]);
-
-  return {
-    subtotalExVatGbp: keptReport.subtotalExVatGbp,
-    vatAmountGbp: keptReport.vatAmountGbp,
-    totalIncVatGbp: keptReport.totalIncVatGbp,
-    unmatchedExVatGbp: fullReport.unmatchedExVatGbp,
-    potentialSavingsIncVatGbp: fullReport.potentialSavingsIncVatGbp,
-  };
 }
 
 export async function searchKnowledgeBase(

@@ -192,6 +192,26 @@ public sealed class SpecialistChooserTests
             schema.GetProperty("properties").GetProperty("specialist").GetProperty("enum").EnumerateArray().Select(id => id.GetString()));
     }
 
+    [Theory]
+    [InlineData("Is LD21 VWI better than YP17 KRI?", "Is [registration] better than [registration]?")]
+    [InlineData("is ld21vwi ok", "is [registration] ok")]
+    [InlineData("Is LD 21 VWI ok?", "Is [registration] ok?")]
+    [InlineData("Is A123 BCD ok?", "Is [registration] ok?")]
+    [InlineData("Is ABC-123D ok?", "Is [registration] ok?")]
+    [InlineData("Is ABZ 1234 ok?", "Is [registration] ok?")]
+    [InlineData("What does P2002 mean?", "What does P2002 mean?")]
+    [InlineData("is 45 mpg realistic for a 1.6 petrol automatic", "is 45 mpg realistic for a 1.6 petrol automatic")]
+    [InlineData("Is a BMW 320D ok on E10 fuel?", "Is a BMW 320D ok on E10 fuel?")]
+    [InlineData("MOT 2026: does a Euro 6 car pass?", "MOT 2026: does a Euro 6 car pass?")]
+    public async Task EveryPlateInTheQuestionIsHidden(string question, string sent)
+    {
+        var ai = new Ai(Choice(History));
+
+        await Chooser(ai).ChooseAsync(new AgentRunRequest(question, RegistrationNumber: "YP17 KRI"));
+
+        Assert.Contains(sent, ai.Prompt, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void ThePersonNeverWaitsLongForTheChoice() =>
         Assert.Equal(TimeSpan.FromSeconds(4), SpecialistChooser.DefaultLimit);

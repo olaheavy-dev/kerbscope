@@ -1,5 +1,7 @@
 # Page 1 Design Review: Home & Spatial Conversational Workspace (v5.1)
 
+> **Replaced on 25 December 2026.** The home page is now one chat. See [the chat plan](../../superpowers/plans/2026-12-25-chat-home.md).
+
 **Status:** `APPROVED`. The idle home part (left rail, tilted cards, bottom bar, no intro line) was replaced by #124 on 25 December 2026. See [Design direction](../DESIGN_DIRECTION.md).
 **Approved Scope:** Gemini-inspired dark obsidian collage Idle Home + Round-inspired 40/60 spatial split + docked below-car 3D detail tray + structured chat widgets + Light/Dark parity.
 **Target Prototype:** `docs/design-review/page-1-home/proposed.html`

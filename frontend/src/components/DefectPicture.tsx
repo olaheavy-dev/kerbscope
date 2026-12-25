@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { placeNotes, placeOf } from "@/components/car3d/place";
 import { UnplacedPins } from "@/components/UnplacedPins";
-import type { FlattenedDefect } from "@/components/VehicleShowroomStage";
+import type { MotDefect } from "@/lib/vehicles/auditClient";
 import {
   formatDefectZoneLabel,
   layOutPins,
@@ -16,7 +16,7 @@ import {
   severityTone,
 } from "@/lib/vehicles/severity";
 
-type PictureItem = Pick<FlattenedDefect, "id" | "severity" | "zone" | "text">;
+export type PictureItem = Pick<MotDefect, "severity" | "zone" | "text"> & { id: string };
 
 interface DefectPictureProps {
   /** The model key or body shape whose picture is shown. */

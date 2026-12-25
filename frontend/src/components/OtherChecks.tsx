@@ -38,7 +38,7 @@ type SourcedAudit = Pick<VehicleAuditResponse, "motHistory" | "motHistoryRead" |
 };
 
 /** One line about the MOT that never disagrees with the main answer. */
-function motCheck(
+export function motCheck(
   audit: VehicleAuditResponse,
   today: string,
 ): { tone: AnswerTone; title: string; until?: string | null; lead?: string } {
