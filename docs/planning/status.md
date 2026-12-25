@@ -2,7 +2,7 @@
 
 **Last updated:** 2026-12-25
 **Repository:** https://github.com/olaheavy-dev/kerbscope (public)
-**Current `main`:** `a486896`
+**Current `main`:** `0fbbd9d`
 
 ## Where we are
 - **Pages:** Page 1 (home and split workspace, with Claude Haiku choosing the specialist and which checked facts an answer shows) and Page 2 (vehicle case file, 6 car shapes, each with "View in 3D" from PR #96, a realistic hatchback whose faulty part lights up from PR #104, and 15 specific UK models from PR #98) are built. Pages 3 to 5 have approved designs only.

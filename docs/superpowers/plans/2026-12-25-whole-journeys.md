@@ -36,6 +36,7 @@ Every plate ends in I, which DVLA never uses, so none can be a real car.
 
 ## Decisions
 
+- On 25 December 2026 this added 75 seconds to that job. It took about 4 minutes in all, and runs beside the longer `make check`.
 - The API starts with `env -i`, which gives it none of the machine's settings.
 - On CI the journeys run in the backend job, the one with the .NET SDK. It is not a new required check, so whoever merges reads that job too, as the merge rules already ask.
 - The Picanto keeps its 2025 year until 2028. A "25" plate is then too old for a car with no MOT, so the plate needs changing.
