@@ -1,4 +1,4 @@
-import type { Ref } from "react";
+import { type Ref, useId } from "react";
 
 import { ChevronDownIcon } from "@/components/Icons";
 import {
@@ -62,7 +62,16 @@ function Statements({
 }
 
 /** The three time limits. After a check, the person's own place says so in words. */
-export function TimeLimits({ report, today }: { report: RightsReport | null; today: string }) {
+export function TimeLimits({
+  report,
+  today,
+  isWide,
+}: {
+  report: RightsReport | null;
+  today: string;
+  isWide: boolean;
+}) {
+  const id = useId();
   const { lastDayToReject, lastDayOfSixMonths } = report ?? {};
   // The six month date is about when the fault shows, not about when the person asks.
   const limits = [
@@ -74,11 +83,11 @@ export function TimeLimits({ report, today }: { report: RightsReport | null; tod
     report?.tier === "SixMonthRepairOrReplace" &&
     Boolean(lastDayOfSixMonths && lastDayOfSixMonths < today);
   return (
-    <section aria-labelledby="time-limits">
-      <h2 id="time-limits" className="text-text-primary text-xl font-bold">
+    <section aria-labelledby={`${id}-title`}>
+      <h2 id={`${id}-title`} className="text-text-primary text-xl font-bold">
         The three time limits
       </h2>
-      <ol className="mt-4 grid gap-4 md:grid-cols-3">
+      <ol className={`mt-4 grid gap-4 ${isWide ? "md:grid-cols-3" : ""}`}>
         {STAGES.map(({ tier, name, text, sources }, index) => {
           const isHere = report?.tier === tier;
           return (
@@ -143,10 +152,13 @@ function LawWords({ tier }: { tier: keyof typeof LAW_WORDS }) {
 export function RightsResult({
   checked,
   headingRef,
+  isWide,
 }: {
   checked: CheckedRights;
   headingRef: Ref<HTMLHeadingElement>;
+  isWide: boolean;
 }) {
+  const id = useId();
   const isDealer = checked.seller === "Dealer";
   const answer: RightsAnswer | null = isDealer
     ? rightsAnswer(checked.report, checked.received, checked.payment, checked.today)
@@ -155,38 +167,43 @@ export function RightsResult({
   const tier = isDealer ? checked.report.tier : null;
 
   return (
-    <section aria-labelledby="rights-result" className={`${CARD_CLASS} flex flex-col gap-5`}>
+    <section
+      aria-labelledby={`${id}-title`}
+      className={`${CARD_CLASS} flex scroll-mt-16 flex-col gap-5`}
+    >
       <h2
-        id="rights-result"
+        id={`${id}-title`}
         ref={headingRef}
         tabIndex={-1}
         className="text-text-primary max-w-[30ch] text-2xl leading-tight font-bold text-balance outline-none sm:text-3xl"
       >
         {answer.headline}
       </h2>
-      <Statements isWide statements={answer.statements} />
+      <Statements isWide={isWide} statements={answer.statements} />
       {tier && tier !== "PrivateSaleExcluded" ? <LawWords tier={tier} /> : null}
     </section>
   );
 }
 
 /** When the dealer rules may not help, and who to ask. Shown before and after a check. */
-export function RightsNotes() {
+export function RightsNotes({ isWide }: { isWide: boolean }) {
+  const id = useId();
   return (
-    <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-16">
-      <section aria-labelledby="rights-limits">
-        <h2 id="rights-limits" className="text-text-primary mb-3 text-xl font-bold">
+    <div
+      className={`grid items-start ${isWide ? "gap-10 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-16" : "gap-6"}`}
+    >
+      <section aria-labelledby={`${id}-limits`}>
+        <h2 id={`${id}-limits`} className="text-text-primary mb-3 text-xl font-bold">
           When these rules may not help
         </h2>
         <Statements statements={LIMITS} />
       </section>
-      <section aria-labelledby="rights-help">
-        <h2 id="rights-help" className="text-text-primary mb-3 text-xl font-bold">
+      <section aria-labelledby={`${id}-help`}>
+        <h2 id={`${id}-help`} className="text-text-primary mb-3 text-xl font-bold">
           Free help from a person
         </h2>
         <p className="text-text-secondary text-base leading-relaxed">
-          This page gives general information. It is not legal advice, and it does not know your
-          full story.
+          This is general information. It is not legal advice, and we do not know your full story.
         </p>
         <ul className="mt-2 flex flex-col text-base">
           {[

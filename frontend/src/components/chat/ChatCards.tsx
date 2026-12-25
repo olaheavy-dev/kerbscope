@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { AnswerDetails, TopicChoices } from "@/components/AnswerDetails";
 import { ShieldAlertIcon, ShieldCheckIcon } from "@/components/Icons";
 import { QuoteTool } from "@/components/QuoteTool";
+import { RightsTool } from "@/components/RightsTool";
 import { OtherMotItems, SEVERITY_TEXT_CLASS } from "@/components/FaultCards";
 import { motCheck, sourceNote } from "@/components/OtherChecks";
 import { answerTitle, isTopicNeeded, type HelpTopic } from "@/lib/assistant/topics";
@@ -44,11 +45,13 @@ export function CarResult({
   busy,
   onAskFault,
   onQuote,
+  onRights,
 }: {
   audit: VehicleAuditResponse;
   busy: boolean;
   onAskFault: (fault: Fault) => void;
   onQuote: () => void;
+  onRights: () => void;
 }) {
   const { vehicle } = audit;
   const { tone, headline, reasons } = buyerAnswer(audit);
@@ -160,9 +163,9 @@ export function CarResult({
         <button type="button" disabled={busy} onClick={onQuote} className={CHIP_CLASS}>
           Check a garage quote
         </button>
-        <Link href="/rights" className={CHIP_CLASS}>
+        <button type="button" disabled={busy} onClick={onRights} className={CHIP_CLASS}>
           I bought it and it has a fault
-        </Link>
+        </button>
       </div>
     </article>
   );
@@ -221,31 +224,51 @@ export function QuoteCard({ plate }: { plate?: string }) {
   );
 }
 
-export function RightsAnswer() {
+/** The rights check and the letter. The letter starts with the car that the chat is about. */
+export function RightsCard({ plate }: { plate?: string }) {
   return (
-    <article aria-label="Answer" className={CARD_CLASS}>
-      <p className="text-text-primary text-base leading-relaxed">
-        Your rights depend on who sold the car, two dates and how you paid. Four questions show
-        which time limit applies.
-      </p>
-      <Link href="/rights" className={`${CHIP_CLASS} self-start`}>
-        Check my rights
-      </Link>
+    <article aria-label="Your rights" className={CARD_CLASS}>
+      <RightsTool
+        inChat
+        plate={plate}
+        intro={
+          <div>
+            <h2 className="text-text-primary text-xl font-bold sm:text-2xl">
+              Bought a car with a fault?
+            </h2>
+            <p className="text-text-secondary mt-1 text-base leading-relaxed">
+              Answer four questions to see your rights under the Consumer Rights Act 2015. Then we
+              can fill in a letter for you.
+            </p>
+            <Link href="/rights" className={LINK_CLASS}>
+              Open an empty form on a full page
+            </Link>
+          </div>
+        }
+      />
     </article>
   );
 }
 
-export function LetterAnswer({ onQuote }: { onQuote: () => void }) {
+export function LetterAnswer({
+  busy,
+  onQuote,
+  onRights,
+}: {
+  busy: boolean;
+  onQuote: () => void;
+  onRights: () => void;
+}) {
   return (
     <article aria-label="Answer" className={CARD_CLASS}>
       <p className="text-text-primary text-base leading-relaxed">
         Who is it for? We fill it in from your answers, and you send it yourself.
       </p>
       <div className="flex flex-wrap gap-2.5">
-        <Link href="/rights" className={CHIP_CLASS}>
+        <button type="button" disabled={busy} onClick={onRights} className={CHIP_CLASS}>
           The dealer or finance company
-        </Link>
-        <button type="button" onClick={onQuote} className={CHIP_CLASS}>
+        </button>
+        <button type="button" disabled={busy} onClick={onQuote} className={CHIP_CLASS}>
           The garage
         </button>
       </div>

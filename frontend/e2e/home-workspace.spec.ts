@@ -284,13 +284,17 @@ for (const [width, height] of [
   [844, 390],
   [1440, 900],
 ] as const) {
-  test(`a car result and a quote fit at ${width} x ${height}, with nothing too small to press`, async ({
+  test(`every card fits at ${width} x ${height}, with nothing too small to press`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height });
     await checkedCar(page);
     await page.getByRole("button", { name: "Garage quote", exact: true }).click();
     await page.getByRole("button", { name: "Add a line" }).click();
+    await page.getByRole("button", { name: "My rights" }).click();
+    await page.getByLabel("A private seller").check();
+    await page.getByRole("button", { name: "Check my rights" }).click();
+    await page.getByLabel("A dealer", { exact: true }).check();
     for (const size of ["100%", "200%"]) {
       await page.evaluate((fontSize) => {
         document.documentElement.style.fontSize = fontSize;

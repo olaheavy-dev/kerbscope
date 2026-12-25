@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 import { DraftToCopy } from "@/components/DraftToCopy";
 import { Choices, FieldProblem } from "@/components/FormFields";
@@ -108,6 +108,7 @@ export function RightsLetter({
   words: LetterWords;
   onWords: (words: LetterWords) => void;
 }) {
+  const uid = useId();
   const { form, draft } = words;
   const { report, received, noticed, payment, today } = checked;
   const onFinance = isOnFinance(payment);
@@ -126,7 +127,7 @@ export function RightsLetter({
   useEffect(() => {
     if (!focusNext.current) return;
     if (focusNext.current === "draft") box.current?.focus();
-    else document.getElementById(focusNext.current)?.focus();
+    else document.getElementById(`${uid}-${focusNext.current}`)?.focus();
     focusNext.current = null;
   });
 
@@ -204,18 +205,18 @@ export function RightsLetter({
   }
 
   const field = (name: Exclude<keyof LetterForm, "wish">) => ({
-    id: LETTER_FIELD[name],
+    id: `${uid}-${LETTER_FIELD[name]}`,
     value: form[name],
     problem: problems.get(LETTER_FIELD[name]),
   });
 
   return (
     <section
-      aria-labelledby="rights-letter"
+      aria-labelledby={`${uid}-title`}
       className="border-border-secondary bg-bg-secondary flex flex-col gap-6 rounded-lg border p-5 sm:p-6"
     >
       <div>
-        <h2 id="rights-letter" className="text-text-primary text-2xl font-bold">
+        <h2 id={`${uid}-title`} className="text-text-primary text-2xl font-bold">
           Write to the {onFinance ? "finance company" : "dealer"}
         </h2>
         <p className="text-text-secondary mt-1 max-w-[68ch] text-base leading-relaxed">
@@ -239,7 +240,7 @@ export function RightsLetter({
       >
         {canReturn(report) ? (
           <Choices
-            id={LETTER_FIELD.wish}
+            id={`${uid}-${LETTER_FIELD.wish}`}
             legend="What do you want?"
             hint="If you ask for a repair, you must give them a reasonable time to do it before you can return the car."
             options={wishes(onFinance)}
