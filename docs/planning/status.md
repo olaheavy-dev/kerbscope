@@ -15,6 +15,7 @@
 - **Real data check:** 8 real cars with 88 MOT tests, on 25 December 2026. It led to #127, #128, #129 and #130. No plates are in the project. All four are fixed in one pull request: worn pads are on the brakes, tester notes are apart from faults, a fail and a pass on the same day are both named, and ULEZ says "probably" from the car's age when DVLA gives no Euro status (not for vans).
 
 ## Open pull requests
+- **PR #133:** the fixes from the real data check (#127 to #130). It merges once Codex and every check are clean.
 - **Dependabot:** #10, #11, #15 and #100 are waiting for review.
 
 ## Next, in order
