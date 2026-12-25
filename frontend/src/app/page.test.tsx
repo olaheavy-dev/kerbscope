@@ -1,3 +1,4 @@
+import { Activity } from "react";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { vi } from "vitest";
 import Home from "./page";
@@ -836,8 +837,8 @@ describe("Home (Page 1 v5.1 Idle & Active 40/60 Split Workspace)", () => {
 
   it("shows a sample result, marked as a sample, whose pins open its fault cards", () => {
     render(<Home />);
-    const sample = screen.getByRole("region", { name: /^Sample result: Worth a look/ });
-    expect(sample).toHaveTextContent("It is not a real car.");
+    const sample = screen.getByRole("region", { name: /^Sample result: worth a look/ });
+    expect(sample).toHaveTextContent("not a real car.");
 
     const tyre = within(sample).getByRole("button", {
       name: /rear tyre.*Advisory/is,
@@ -859,7 +860,36 @@ describe("Home (Page 1 v5.1 Idle & Active 40/60 Split Workspace)", () => {
     fireEvent.click(screen.getByRole("button", { name: /back|home/i }));
 
     expect(screen.getByRole("heading", { name: "Cars you checked" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "YP17KRB" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "YP17KRB" }));
+    expect(screen.getByRole("button", { name: "Check this car" })).toBeDisabled();
+    expect(screen.getByRole("status")).toHaveTextContent("Checking the records for YP17KRB...");
+    expect(await screen.findByText("Vehicle check summary")).toBeInTheDocument();
+  });
+
+  it("can check again after someone leaves the page during a check and comes back", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(
+      (_url, init) =>
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () =>
+            reject(new DOMException("Aborted", "AbortError")),
+          );
+        }),
+    );
+    const page = (mode: "visible" | "hidden") => (
+      <Activity mode={mode}>
+        <Home />
+      </Activity>
+    );
+    const { rerender } = render(page("visible"));
+    fireEvent.change(screen.getByLabelText("Number plate"), { target: { value: "YP17 KRB" } });
+    fireEvent.click(screen.getByRole("button", { name: "Check this car" }));
+    expect(screen.getByRole("button", { name: "Check this car" })).toBeDisabled();
+
+    rerender(page("hidden"));
+    rerender(page("visible"));
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Check this car" })).toBeEnabled(),
+    );
   });
 
   it("defaults to dark theme, toggles to light, and persists the choice", () => {

@@ -103,10 +103,10 @@ export function SampleResult() {
           id="sample-title"
           className="text-text-primary text-xl leading-tight font-bold tracking-tight text-balance sm:text-2xl"
         >
-          <span className="sr-only">Sample result:</span> {ANSWER.headline}
+          Sample result: {ANSWER.headline.charAt(0).toLowerCase() + ANSWER.headline.slice(1)}
         </h2>
         <p className="text-text-secondary col-start-2 text-sm">
-          A sample result for a 2017 Ford Fiesta. It is not a real car.
+          A made-up 2017 Ford Fiesta, not a real car.
         </p>
       </div>
       <div id={CAR_ID} className="bg-stage-bg scroll-mt-4 overflow-hidden px-4 py-5">

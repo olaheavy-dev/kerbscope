@@ -95,13 +95,10 @@ Every colour, surface, radius, shadow, and motion curve lives in tokens so Light
 
 ## 3. Core Layout Architecture (Claude-Style Split Canvas)
 
-1. **Navigation Rail (240 px collapsible on desktop, drawer on mobile):**
-   * Brand wordmark (**Kerbside**), "+ New Car Check", saved **Vehicle Case Files** (each showing mini UK reg badge + car make/colour dot), and Light/Dark theme switch.
-2. **State A: Home / Plate-First Entry (Centred Single Column, max-width 760 px):**
-   * Warm 3D car hero stage above the composer.
-   * Editorial greeting headline (*"Look under the bonnet before you spend a penny."*).
-   * **Plate-First Chat Composer:** Integrates a tactile UK yellow reg-plate input pill (`UK | AB12 CDE`) directly inside the left side of the prompt box, alongside natural-language chat input and a file-upload button for garage quotes or PCP PDFs.
-   * Three one-click demo chips (*Clean 2021 VW Golf*, *Clocked 2017 Fiesta with Rust*, *£840 Garage Quote Audit*).
+1. **No side menu.** The top of the page holds the brand and the Light/Dark theme switch. The menu went with #124, because its buttons only changed the hint in the question box.
+2. **State A: Home (two columns from 1024 px, max-width 1320 px; one column below that):**
+   * **Left:** the heading, one line on what Kerbside does, and a form with the yellow plate box, one optional question with three examples, and "Check this car".
+   * **Right (below the form on a phone):** a sample result for a made-up car, made by the same code as a real one and labelled "Sample result".
 3. **State B: Active Split Canvas (Desktop >= 1024 px):**
    * **Left Column (46% width):** Calm conversational thread with plain answers, "How Kerbside worked this out" closed until opened, inline Risk/Leverage summary cards, and tactile **HITL Approval Cards**.
    * **Right Column (54% width):** Elevated **Dynamic Automotive Stage** with 3 tabs controlled by the active conversation turn:

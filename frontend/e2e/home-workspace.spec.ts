@@ -109,7 +109,10 @@ for (const [width, height] of [
     ).toBe(true);
     const smallTargets = await page.evaluate(() =>
       Array.from(document.querySelectorAll("button, a, input"))
-        .map((el) => [el.textContent || el.id, el.getBoundingClientRect().height] as const)
+        .map((el) => {
+          const { width, height } = el.getBoundingClientRect();
+          return [el.textContent || el.id, Math.min(width, height)] as const;
+        })
         .filter(([, size]) => size > 0 && size < 44),
     );
     expect(smallTargets).toEqual([]);
@@ -120,6 +123,23 @@ for (const [width, height] of [
     }
   });
 }
+
+test("the reason a check failed is on the screen", async ({ page }) => {
+  await page.route("**/api/v1/vehicles/audit", (route) => route.fulfill({ status: 503 }));
+  for (const [width, height] of [
+    [1024, 768],
+    [360, 740],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await page.goto("/");
+    await page.waitForLoadState("networkidle");
+    await page.getByLabel("Number plate").fill("AB12");
+    await page.getByRole("button", { name: "Check this car" }).click();
+    await expect(page.getByRole("alert").filter({ hasText: "We could not check" })).toBeInViewport({
+      ratio: 1,
+    });
+  }
+});
 
 test("Active 40/60 Split stage renders cleanly with WCAG 2.2 AA in Dark and Light modes", async ({
   page,

@@ -1,6 +1,6 @@
 # Page 1 Design Review: Home & Spatial Conversational Workspace (v5.1)
 
-**Status:** `APPROVED`
+**Status:** `APPROVED`. The idle home part (left rail, tilted cards, bottom bar, no intro line) was replaced by #124 on 25 December 2026. See [Design direction](../DESIGN_DIRECTION.md).
 **Approved Scope:** Gemini-inspired dark obsidian collage Idle Home + Round-inspired 40/60 spatial split + docked below-car 3D detail tray + structured chat widgets + Light/Dark parity.
 **Target Prototype:** `docs/design-review/page-1-home/proposed.html`
 **Bespoke Cutout Asset:** `docs/design-review/page-1-home/assets/hero-car-cutout.webp`

@@ -62,7 +62,8 @@ export function HomePage() {
           : "We could not check this car just now. Try again in a few minutes.",
       );
     } finally {
-      if (!controller.signal.aborted) setChecking(null);
+      // Also after leaving the page, which cancels the check: Next.js can show this same page again.
+      if (abortRef.current === controller) setChecking(null);
     }
   }, []);
 
@@ -108,7 +109,7 @@ export function HomePage() {
   const plateMissing = errorMessage === PLATE_NEEDED;
 
   return (
-    <div className="bg-bg-primary text-text-primary min-h-dvh overflow-x-clip">
+    <div className="bg-bg-primary text-text-primary min-h-dvh">
       <header className="mx-auto flex max-w-[1320px] items-center justify-between px-4 py-3 sm:px-8">
         <span className="text-text-primary inline-flex items-center gap-2.5 text-lg font-bold tracking-tight">
           <span
@@ -163,10 +164,34 @@ export function HomePage() {
                   autoComplete="off"
                   spellCheck={false}
                   maxLength={10}
-                  className="text-plate-ink min-w-0 flex-1 bg-transparent px-4 font-mono text-3xl font-bold tracking-wider uppercase focus:outline-none"
+                  placeholder="Enter reg"
+                  className="text-plate-ink placeholder:text-plate-placeholder min-w-0 flex-1 bg-transparent px-4 font-mono text-3xl font-bold tracking-wider uppercase placeholder:font-medium placeholder:tracking-normal placeholder:normal-case focus:outline-none"
                 />
               </div>
             </div>
+
+            <p role="status" className={checking ? "text-text-secondary text-sm" : "sr-only"}>
+              {checking ? `Checking the records for ${checking}...` : ""}
+            </p>
+
+            {errorMessage ? (
+              <div
+                id="check-problem"
+                role="alert"
+                className="border-status-danger/50 bg-bg-primary text-status-danger flex flex-wrap items-center justify-between gap-2 rounded-md border px-4 py-3 text-sm"
+              >
+                <span>{errorMessage}</span>
+                {plateMissing ? null : (
+                  <button
+                    type="button"
+                    onClick={() => void checkCar(registration, prompt.trim())}
+                    className="border-status-danger/40 text-text-primary hover:bg-surface-hover min-h-11 cursor-pointer rounded-full border px-4 text-sm font-semibold"
+                  >
+                    Try again
+                  </button>
+                )}
+              </div>
+            ) : null}
 
             <div className="flex flex-col gap-1.5">
               <label htmlFor="question" className="text-text-primary text-sm font-semibold">
@@ -200,29 +225,6 @@ export function HomePage() {
             >
               Check this car
             </button>
-
-            <p role="status" className={checking ? "text-text-secondary text-sm" : "sr-only"}>
-              {checking ? `Checking the records for ${checking}...` : ""}
-            </p>
-
-            {errorMessage ? (
-              <div
-                id="check-problem"
-                role="alert"
-                className="border-status-danger/50 bg-bg-primary text-status-danger flex flex-wrap items-center justify-between gap-2 rounded-md border px-4 py-3 text-sm"
-              >
-                <span>{errorMessage}</span>
-                {plateMissing ? null : (
-                  <button
-                    type="button"
-                    onClick={() => void checkCar(registration, prompt.trim())}
-                    className="border-status-danger/40 text-text-primary hover:bg-surface-hover min-h-11 cursor-pointer rounded-full border px-4 text-sm font-semibold"
-                  >
-                    Try again
-                  </button>
-                )}
-              </div>
-            ) : null}
           </form>
 
           {recentChecks.length > 0 ? (

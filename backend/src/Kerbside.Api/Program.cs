@@ -225,7 +225,13 @@ app.MapPost("/v1/vehicles/audit", async (
 
     if (vehicle is null)
     {
-        return Results.NotFound(new { error = "We could not find that number plate. Check it and try again." });
+        // Without a DVLA key nobody asked DVLA, so the plate itself may be right.
+        return Results.NotFound(new
+        {
+            error = dvlaOpts.IsConfigured
+                ? "We could not find that number plate. Check it and try again."
+                : "This copy of Kerbside has only a few sample cars, and that number plate is not one of them."
+        });
     }
 
     // The car still shows without DVSA, and the page says that its MOT history was not checked.
