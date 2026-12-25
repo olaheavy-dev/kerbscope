@@ -27,6 +27,7 @@ The owner chose "New look, keep features" on 25 December 2026. So each page:
 - **Questions:** the conversation on the left (40%) and the car on the right (60%) from 768 px. This changes with #194.
 - **Car page:** the answer first, then each MOT fault beside the car, then the questions for the seller, the other checks and the records.
 - **Garage quote:** the lines on the left and the results on the right from 1024 px.
+- **Your rights:** the four questions beside a picture, then the answer, then the three time limits in a row from 768 px. The picture is small and above the heading below 1024 px.
 - No side menu (#124).
 
 ## Parts

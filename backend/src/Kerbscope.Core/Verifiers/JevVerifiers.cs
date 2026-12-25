@@ -266,6 +266,7 @@ public static class JevVerifiers
         }
 
         var thirtyDayBoundary = purchaseDate.AddDays(30);
+        var sixMonthBoundary = LastDayOfSixMonths(purchaseDate);
         if (daysSincePurchase <= 30)
         {
             var remainingDays = 30 - daysSincePurchase;
@@ -278,10 +279,13 @@ public static class JevVerifiers
                 remainingDays,
                 cardLiability,
                 "Consumer Rights Act 2015 s.9, s.20 & s.22",
-                $"Day {daysSincePurchase} of 30: Short-term right to reject for a full refund is active ({remainingNote}). Under CRA 2015 s.22, the 30-day period pauses while the dealer carries out a repair or replacement.");
+                $"Day {daysSincePurchase} of 30: Short-term right to reject for a full refund is active ({remainingNote}). Under CRA 2015 s.22, the 30-day period pauses while the dealer carries out a repair or replacement.")
+            {
+                LastDayToReject = thirtyDayBoundary,
+                LastDayOfSixMonths = sixMonthBoundary
+            };
         }
 
-        var sixMonthBoundary = LastDayOfSixMonths(purchaseDate);
         if (faultReportedDate <= sixMonthBoundary)
         {
             var daysRemaining = Math.Max(0, sixMonthBoundary.DayNumber - asOfDate.DayNumber);
@@ -296,7 +300,11 @@ public static class JevVerifiers
                 daysRemaining,
                 cardLiability,
                 "Consumer Rights Act 2015 s.19 & s.23",
-                Invariant($"The 30-day short-term right to reject window ended on {thirtyDayBoundary:yyyy-MM-dd} unless you already rejected the vehicle in time (the 30-day period also pauses during a repair under CRA 2015 s.22). Fault reported within 6 calendar months ({windowNote}): fault is presumed present at sale and the dealer must repair or replace at their expense."));
+                Invariant($"The 30-day short-term right to reject window ended on {thirtyDayBoundary:yyyy-MM-dd} unless you already rejected the vehicle in time (the 30-day period also pauses during a repair under CRA 2015 s.22). Fault reported within 6 calendar months ({windowNote}): fault is presumed present at sale and the dealer must repair or replace at their expense."))
+            {
+                LastDayToReject = thirtyDayBoundary,
+                LastDayOfSixMonths = sixMonthBoundary
+            };
         }
 
         return new CraEligibilityReport(
@@ -305,7 +313,11 @@ public static class JevVerifiers
             0,
             cardLiability,
             "Consumer Rights Act 2015 s.19(14)",
-            Invariant($"The 30-day short-term right to reject window ended on {thirtyDayBoundary:yyyy-MM-dd} unless you already rejected the vehicle in time (the 30-day period also pauses during a repair under CRA 2015 s.22). Fault reported over 6 calendar months since purchase (day {daysToFault}): statutory rights still apply up to 6 years, but the buyer bears the burden of proof."));
+            Invariant($"The 30-day short-term right to reject window ended on {thirtyDayBoundary:yyyy-MM-dd} unless you already rejected the vehicle in time (the 30-day period also pauses during a repair under CRA 2015 s.22). Fault reported over 6 calendar months since purchase (day {daysToFault}): statutory rights still apply up to 6 years, but the buyer bears the burden of proof."))
+        {
+            LastDayToReject = thirtyDayBoundary,
+            LastDayOfSixMonths = sixMonthBoundary
+        };
     }
 
     public static PcpCostReport VerifyPcpDeal(

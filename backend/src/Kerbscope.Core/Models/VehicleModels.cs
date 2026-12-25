@@ -191,7 +191,14 @@ public sealed record CraEligibilityReport(
     int DaysRemainingInCurrentWindow,
     CreditCardLiability? CreditCardLiability,
     string StatutoryCitation,
-    string Summary);
+    string Summary)
+{
+    /// <summary>The last day to reject the car for a full refund (s.22(3)). Null for a private sale.</summary>
+    public DateOnly? LastDayToReject { get; init; }
+
+    /// <summary>The last day of the first six months (s.19(14)). Null for a private sale.</summary>
+    public DateOnly? LastDayOfSixMonths { get; init; }
+}
 
 public sealed record PcpCostReport(
     decimal DepositGbp,

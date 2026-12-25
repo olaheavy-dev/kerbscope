@@ -159,3 +159,35 @@ test("garage quote: each line is compared with the last MOT, and becomes a messa
   await mot.getByRole("link", { name: "See the MOT items on the car" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Ford Fiesta/);
 });
+
+test("your rights: a dealer sale moves through the time limits, a private sale does not", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("contentinfo").getByRole("link", { name: "Your rights" }).click();
+  await page.getByLabel("A dealer", { exact: true }).check();
+  await page.getByLabel("When did you get the car?").fill(daysAgo(10));
+  await page.getByLabel("When did you first notice the fault?").fill(daysAgo(5));
+  await page.getByLabel("Credit card").check();
+  await page.getByRole("button", { name: "Check my rights" }).click();
+  await expect(
+    page.getByRole("heading", { name: /return it for a full refund until/ }),
+  ).toBeVisible();
+  const here = page.getByRole("listitem").filter({ hasText: "You are here" });
+  await expect(here).toContainText("The first 30 days");
+
+  await page.getByLabel("When did you get the car?").fill(daysAgo(60));
+  await page.getByRole("button", { name: "Check my rights" }).click();
+  await expect(here).toContainText("Up to six months");
+
+  await page.getByLabel("When did you get the car?").fill(daysAgo(400));
+  await page.getByRole("button", { name: "Check my rights" }).click();
+  await expect(here).toContainText("After six months");
+
+  await page.getByLabel("A private seller").check();
+  await page.getByRole("button", { name: "Check my rights" }).click();
+  await expect(
+    page.getByRole("heading", { name: "The dealer rules do not cover a private sale" }),
+  ).toBeVisible();
+  await expect(here).toHaveCount(0);
+});
