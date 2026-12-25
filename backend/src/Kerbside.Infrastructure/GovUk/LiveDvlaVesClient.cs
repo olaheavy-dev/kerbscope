@@ -1,4 +1,3 @@
-using System.Net.Http.Json;
 using Kerbside.Core.Interfaces;
 using Kerbside.Core.Models;
 using Kerbside.Core.Verifiers;

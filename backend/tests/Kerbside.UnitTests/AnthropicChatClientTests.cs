@@ -367,9 +367,8 @@ public sealed class AnthropicChatClientTests
     [Fact]
     public async Task SendsTheJsonSchemaWhenAsked()
     {
-        var schema = JsonDocument.Parse(
-            """{"type":"object","properties":{"facts":{"type":"array"}},"required":["facts"],"additionalProperties":false}""")
-            .RootElement;
+        var schema = JsonElement.Parse(
+            """{"type":"object","properties":{"facts":{"type":"array"}},"required":["facts"],"additionalProperties":false}""");
 
         using var body = await CaptureRequestBodyAsync(
             new ChatOptions { ResponseFormat = ChatResponseFormat.ForJsonSchema(schema) });
@@ -382,7 +381,7 @@ public sealed class AnthropicChatClientTests
     [Fact]
     public async Task LeavesOutputConfigOutOtherwise()
     {
-        foreach (var chatOptions in new ChatOptions?[]
+        foreach (var chatOptions in new[]
         {
             null,
             new ChatOptions { ResponseFormat = ChatResponseFormat.Text },

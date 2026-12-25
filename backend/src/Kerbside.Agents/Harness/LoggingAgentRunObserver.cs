@@ -10,12 +10,15 @@ public sealed class LoggingAgentRunObserver(ILogger<LoggingAgentRunObserver> log
 {
     public ValueTask OnEventAsync(AgentRunEvent runEvent, CancellationToken cancellationToken = default)
     {
-        logger.LogInformation(
-            "AgentRunEvent {EventType} for {AgentName} (RunId={AgentRunId}, Keys={DataKeys})",
-            runEvent.Type,
-            runEvent.AgentName,
-            runEvent.RunId,
-            string.Join(",", runEvent.Data.Keys));
+        if (logger.IsEnabled(LogLevel.Information))
+        {
+            logger.LogInformation(
+                "AgentRunEvent {EventType} for {AgentName} (RunId={AgentRunId}, Keys={DataKeys})",
+                runEvent.Type,
+                runEvent.AgentName,
+                runEvent.RunId,
+                string.Join(",", runEvent.Data.Keys));
+        }
 
         return ValueTask.CompletedTask;
     }

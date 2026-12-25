@@ -1,11 +1,9 @@
 using System.Net;
-using System.Net.Http.Json;
 using System.Text.Json;
 using Kerbside.Core.Interfaces;
 using Kerbside.Core.Models;
 using Kerbside.Infrastructure.GovUk;
 using Kerbside.Infrastructure.Providers;
-using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;

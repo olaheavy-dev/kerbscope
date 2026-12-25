@@ -108,6 +108,39 @@ public sealed class FactAnswerHarnessTests
         Assert.DoesNotContain(events, e => e.Type == AgentRunEventTypes.TextDelta);
     }
 
+    [Theory]
+    [InlineData("th-TH")] // Counts years from the Buddhist calendar, 543 ahead.
+    [InlineData("de-DE")] // Writes 1.234,50 for 1,234.50.
+    public async Task Answers_StayTheSame_WhateverTheComputersLanguage(string language)
+    {
+        AgentRunRequest[] requests =
+        [
+            LetterRequest(SellerType.Dealer),
+            new("Check this garage quote", QuoteItems: [new QuoteLineItem("Front brake discs", 1220.5m, true)]),
+            new("Check MOT history", RegistrationNumber: "MK15 CLI", Topic: HelpTopic.History)
+        ];
+        var before = CultureInfo.CurrentCulture;
+        foreach (var request in requests)
+        {
+            var expected = await AnswerIn(CultureInfo.InvariantCulture, request);
+            Assert.Equal(expected, await AnswerIn(CultureInfo.GetCultureInfo(language), request));
+        }
+
+        async Task<string> AnswerIn(CultureInfo culture, AgentRunRequest request)
+        {
+            try
+            {
+                CultureInfo.CurrentCulture = culture;
+                var (result, _) = await RunAsync(null, request);
+                return string.Join('\n', [result.Summary, result.DraftLetter, .. result.ToolReceipts.Select(r => r.Summary)]);
+            }
+            finally
+            {
+                CultureInfo.CurrentCulture = before;
+            }
+        }
+    }
+
     [Fact]
     public async Task LetterIsNotRepeatedInTheSummary()
     {

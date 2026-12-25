@@ -4,7 +4,7 @@
 CHECKS += check-dotnet
 FAST_CHECKS += check-fast-dotnet
 
-.PHONY: check-dotnet check-fast-dotnet build-backend test-backend evals evals-paid dev-aspire
+.PHONY: check-dotnet check-fast-dotnet build-backend test-backend inspect-backend evals evals-paid dev-aspire
 
 dev-aspire: ## Run the .NET 11 Aspire AppHost (Postgres + pgvector + Kerbside.Api + Dashboard)
 	dotnet run --project backend/src/Kerbside.AppHost/Kerbside.AppHost.csproj
@@ -38,7 +38,16 @@ evals: ## Score search (free, no AI calls) and write .artifacts/evals/report.htm
 	@status=0; KERBSIDE_EVAL_RESULTS="$(EVAL_RESULTS)" dotnet test backend/tests/Kerbside.Evals --configuration Release --no-build --logger "console;verbosity=detailed" || status=$$?; \
 		DOTNET_AIEVAL_TELEMETRY_OPTOUT=1 dotnet tool run aieval report --path "$(EVAL_RESULTS)" --output "$(EVAL_RESULTS)/report.html" && exit $$status
 
-check-dotnet: build-backend test-backend ## Run full .NET 11 backend checks
+inspect-backend: build-backend ## Run ReSharper's checks on the C# code; any warning fails
+	@if [ "$${GITHUB_ACTIONS:-}" = "true" ]; then \
+		echo "inspect-backend: runs in dedicated Backend (.NET 11) workflow on CI"; \
+	elif [ -f backend/Kerbside.slnx ] && command -v dotnet >/dev/null 2>&1 && dotnet --list-sdks 2>/dev/null | grep -q '^11\.'; then \
+		tools/inspect-backend.sh; \
+	else \
+		echo "inspect-backend: skipped (.NET 11 SDK not found)"; \
+	fi
+
+check-dotnet: build-backend test-backend inspect-backend ## Run full .NET 11 backend checks
 
 check-fast-dotnet: ## Quick .NET 11 check for pre-push and stop hooks
 	@if [ -f backend/Kerbside.slnx ] && command -v dotnet >/dev/null 2>&1 && dotnet --list-sdks 2>/dev/null | grep -q '^11\.'; then \

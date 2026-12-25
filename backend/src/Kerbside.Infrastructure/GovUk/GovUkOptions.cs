@@ -18,6 +18,7 @@ public sealed class DvlaVesOptions
     public string? UatApiKey { get; set; }
 
     // Legacy single-environment properties kept for direct override compatibility.
+    // ReSharper disable once UnusedAutoPropertyAccessor.Global (set from configuration)
     public string? BaseUrl { get; set; }
 
     public string? ApiKey { get; set; }

@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Kerbside.Agents.Harness;
 
 namespace Kerbside.UnitTests;

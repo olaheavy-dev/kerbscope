@@ -154,7 +154,7 @@ public static partial class HybridRrfRanker
 
     private static (double Score, int MatchedTokens, bool MatchedSectionRef, bool MatchedSpecificToken) ScoreLexical(
         string rawQuery,
-        IReadOnlyList<string> queryTokens,
+        List<string> queryTokens,
         RagDocumentChunk chunk)
     {
         if (queryTokens.Count == 0)

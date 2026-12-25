@@ -438,7 +438,7 @@ public sealed class GovUkClientsTests
         var clock = new MutableTimeProvider(new DateTimeOffset(2026, 12, 20, 12, 0, 0, TimeSpan.Zero));
         var cache = new InMemoryVehicleResponseCache(TimeSpan.FromHours(24), clock, maxEntriesPerStore: 2);
 
-        var rec1 = new Kerbside.Core.Models.DvlaVehicleRecord("AA11AAA", "FORD", "FIESTA", 2020, "BLUE", "PETROL", 999, 100, "EURO 6", "Taxed", "Valid", "hatchback");
+        var rec1 = new DvlaVehicleRecord("AA11AAA", "FORD", "FIESTA", 2020, "BLUE", "PETROL", 999, 100, "EURO 6", "Taxed", "Valid", "hatchback");
         var rec2 = rec1 with { RegistrationNumber = "BB22BBB" };
         var rec3 = rec1 with { RegistrationNumber = "CC33CCC" };
 

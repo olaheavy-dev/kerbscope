@@ -118,10 +118,10 @@ public sealed class ProviderErrorTests
     {
         var signIns = 0;
         var client = Dvsa(
-            async (_, _) =>
+            async (_, ct) =>
             {
                 Interlocked.Increment(ref signIns);
-                await Task.Delay(50);
+                await Task.Delay(50, ct);
                 return await Answer(HttpStatusCode.ServiceUnavailable, "{}");
             },
             (_, _) => Answer(HttpStatusCode.OK, "{}"));
