@@ -3,13 +3,14 @@
  * names only (bg-bg-primary, bg-bg-secondary, text-text-primary, border-border-primary...), never
  * raw hex values.
  *
- * Palette: Kerbscope Matte Obsidian Dark (#111215) default with Cool Chalk Light (#F6F7F9) toggle.
+ * Palette: Kerbscope Matte Obsidian Dark (#111215) and Cool Chalk Light (#F6F7F9). The site follows the
+ * device until the person chooses one (src/lib/theme.ts).
  * Every text colour meets WCAG 2.2 AA (4.5:1) on its surfaces, and interactive borders and focus
  * rings meet 3:1 in both themes.
  */
 
 @theme {
-  /* Backgrounds (Matte Obsidian Dark default) */
+  /* Backgrounds (Matte Obsidian Dark) */
   --color-bg-primary: #111215;
   --color-bg-secondary: #1c1f25;
   --color-bg-tertiary: #242830;
@@ -33,9 +34,12 @@
   --color-accent-primary: #34d399;
   --color-accent-primary-hover: #6ee7b7;
   --color-accent-soft: #132a23;
-  --color-cta-bg: #ffffff;
-  --color-cta-ink: #0f1115;
-  --color-cta-hover: #e2e8f0;
+  --color-cta-bg: #34d399;
+  --color-cta-ink: #092218;
+  --color-cta-hover: #6ee7b7;
+  --color-logo-badge: #34d399;
+  --color-logo-beam: #ecfdf5;
+  --color-logo-car: #092218;
   --color-plate-bg: #f5b800;
   --color-plate-blue: #1d4ed8;
   --color-plate-ink: #111827;
@@ -81,6 +85,9 @@
   --color-cta-bg: #0f5132;
   --color-cta-ink: #ffffff;
   --color-cta-hover: #0a3c24;
+  --color-logo-badge: #0f5132;
+  --color-logo-beam: #d1fae5;
+  --color-logo-car: #092218;
   --color-status-success: #067647;
   --color-status-warning: #93530a;
   --color-status-danger: #b42318;

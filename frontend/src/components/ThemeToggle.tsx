@@ -1,63 +1,35 @@
 "use client";
 
-import { useEffect, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 
-type ThemeMode = "dark" | "light";
+import { LIGHT_DEVICE, type Theme, rememberTheme, showTheme, themeToShow } from "@/lib/theme";
 
-const STORAGE_KEY = "kerbscope-theme";
-const THEME_EVENT = "kerbscope-theme-change";
-
-function readClientTheme(): ThemeMode {
-  const explicit = document.documentElement.dataset.theme;
-  if (explicit === "light" || explicit === "dark") {
-    return explicit;
-  }
-
-  try {
-    const stored = window.localStorage.getItem(STORAGE_KEY);
-    if (stored === "light" || stored === "dark") {
-      return stored;
-    }
-  } catch {
-    // Ignore storage failures in restricted browsing modes.
-  }
-
-  return "dark";
-}
-
-function subscribeTheme(onStoreChange: () => void): () => void {
-  window.addEventListener(THEME_EVENT, onStoreChange);
-  window.addEventListener("storage", onStoreChange);
-
+function subscribe(notify: () => void): () => void {
+  const shown = new MutationObserver(notify);
+  shown.observe(document.documentElement, { attributeFilter: ["data-theme"] });
+  // Follow a device that changes at sunset, and a choice made in another tab.
+  const device = window.matchMedia(LIGHT_DEVICE);
+  const follow = () => showTheme(themeToShow());
+  device.addEventListener("change", follow);
+  window.addEventListener("storage", follow);
   return () => {
-    window.removeEventListener(THEME_EVENT, onStoreChange);
-    window.removeEventListener("storage", onStoreChange);
+    shown.disconnect();
+    device.removeEventListener("change", follow);
+    window.removeEventListener("storage", follow);
   };
 }
 
-export function ThemeToggle() {
-  const theme = useSyncExternalStore<ThemeMode>(subscribeTheme, readClientTheme, () => "dark");
+const shownTheme = (): Theme =>
+  document.documentElement.dataset.theme === "light" ? "light" : "dark";
 
-  useEffect(() => {
-    try {
-      const stored = window.localStorage.getItem(STORAGE_KEY);
-      if (stored === "light" || stored === "dark") {
-        document.documentElement.dataset.theme = stored;
-      }
-    } catch {
-      // Ignore storage failures in restricted browsing modes.
-    }
-  }, []);
+/** Light or dark. Until the person presses it, the site follows the device (lib/theme.ts). */
+export function ThemeToggle() {
+  const theme = useSyncExternalStore<Theme>(subscribe, shownTheme, () => "dark");
 
   function toggleTheme() {
-    const next: ThemeMode = theme === "dark" ? "light" : "dark";
-    document.documentElement.dataset.theme = next;
-    try {
-      window.localStorage.setItem(STORAGE_KEY, next);
-    } catch {
-      // Ignore storage failures in restricted browsing modes.
-    }
-    window.dispatchEvent(new Event(THEME_EVENT));
+    const next: Theme = theme === "dark" ? "light" : "dark";
+    showTheme(next);
+    rememberTheme(next);
   }
 
   return (

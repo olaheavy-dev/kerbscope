@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { JetBrains_Mono, Onest } from "next/font/google";
+import { THEME_SCRIPT } from "@/lib/theme";
 import "./globals.css";
 
 const onest = Onest({
@@ -24,7 +25,15 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${onest.variable} ${jetbrainsMono.variable}`}>
+    // The script sets data-theme before React starts, so the server's html differs on purpose.
+    <html
+      lang="en"
+      className={`${onest.variable} ${jetbrainsMono.variable}`}
+      suppressHydrationWarning
+    >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
       <body className="bg-bg-primary text-text-primary antialiased">{children}</body>
     </html>
   );

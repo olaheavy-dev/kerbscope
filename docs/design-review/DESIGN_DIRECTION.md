@@ -13,7 +13,7 @@ This document records every locked-in visual rule, brand asset, and approved pag
 
 1. **Unified Logo (#206):** **Direction A (`Spotlight Reveal Badge`)**, a side-profile British hatchback illuminated by a diagonal spotlight cone inside a British Racing Green (`#0F5132` light) / Racing Emerald (`#34D399` dark) rounded badge, paired with the `"Kerbscope"` wordmark outlined from **Onest Bold** (SIL Open Font License 1.1). Replaces both the mini-plate icon on Home and the `K` square on the Car page across web headers, `16 px` favicon, `180 px` phone icon, social avatars, and video end-cards.
    - Assets: `docs/design-review/2026-review/logo/direction-a-*.svg`
-2. **Theme Default & Primary CTA:** Automatically follow the user's phone/OS preference (`prefers-color-scheme`) on first visit, with a simple 2-way **Light / Dark** toggle in the header (no separate "System" option). In Dark mode, primary CTA buttons use **Racing Emerald (`#34D399` with `#092218` ink, 10.7:1 contrast)** instead of flat white.
+2. **Theme Default & Primary CTA:** Automatically follow the user's phone/OS preference (`prefers-color-scheme`) on first visit, with a simple 2-way **Light / Dark** toggle in the header (no separate "System" option). In Dark mode, primary CTA buttons use **Racing Emerald (`#34D399` with `#092218` ink, 8.7:1 contrast)** instead of flat white.
 3. **Post-Check Destination:** Entering a number plate on Home goes straight to the **Car page (`/cases/[reg]`)**, designed cleanly across desktop (`1440 px`), tablet (`768 px`), and mobile (`390 px` / `360 px`). "Ask about this car" is integrated on the page and via `#194` Q&A, while Garage Quote moves to its own dedicated page (`#191`).
 4. **Optional Sign-In Slot (#211):** Checking a car, asking a question, and checking a garage quote stay 100% free with no account and no sign-in walls. Reserve one quiet `Sign in` button (signed out) or `My cars` + account menu (signed in) in the header, and a `Save car` button on the Car page.
 5. **Iconography:** Keep all 21 existing custom `24 × 24`, `1.75 px` stroke SVGs in `frontend/src/components/Icons.tsx` (including all 10 MOT part icons) and add 7 matching utility icons (`Cube/3D`, `Plus`, `Trash`, `Lock`, `Letter`, `User`, `Bookmark`). Use icons only for status, parts, and actions.
@@ -67,6 +67,6 @@ Home (`#193`), Car Page (`#192`), and About (`#199`) continue using the 15 trans
 | Elevated surface (`--surface`) | `#FFFFFF` | `#181B20` / `#1C1F25` | Raised |
 | Primary ink (`--text`) | `#0F172A` | `#F8FAFC` | `> 16:1` (AAA) |
 | Muted ink (`--muted`) | `#475569` | `#C7CDD8` | `> 7:1` (AAA) |
-| Primary action (`--accent`) | `#0F5132` (`#FFFFFF` ink) | `#34D399` (`#092218` ink) | `9.4:1` / `10.7:1` (AAA) |
+| Primary action (`--accent`) | `#0F5132` (`#FFFFFF` ink) | `#34D399` (`#092218` ink) | `9.4:1` / `8.7:1` (AAA) |
 | UK plate (`--plate-bg`, plate only) | `#F5B800` (`#111827` ink) | `#F5B800` (`#111827` ink) | `11.1:1` (AAA) |
 | Status danger | `#B42318` | `#F97066` | `> 6:1` (AA+) |

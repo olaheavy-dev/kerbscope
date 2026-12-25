@@ -5,6 +5,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { type MotComparison, QuoteMotLines } from "@/components/QuoteMotLines";
 import { QuoteMessage } from "@/components/QuoteMessage";
 import { type CheckedQuote, QuoteResult, describeQuote } from "@/components/QuoteResult";
+import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { api } from "@/lib/api/browser";
 import { thingsToAsk } from "@/lib/quote/garageMessage";
@@ -273,9 +274,9 @@ export function QuoteChecker() {
   const isFull = lines.length >= MAX_LINES;
 
   return (
-    <div className="bg-bg-primary text-text-primary min-h-dvh">
+    <div className="bg-bg-primary text-text-primary flex min-h-dvh flex-col">
       <SiteHeader page="quote" />
-      <main className="mx-auto grid max-w-[1320px] grid-cols-1 gap-10 px-4 pt-4 pb-16 sm:px-8 sm:pt-8 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:items-start lg:gap-16">
+      <main className="mx-auto grid w-full max-w-[1320px] flex-1 grid-cols-1 content-start gap-10 px-4 pt-6 pb-16 sm:px-8 sm:pt-10 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:items-start lg:gap-16">
         <div className="flex min-w-0 flex-col gap-6">
           <div>
             <h1 className="text-text-primary text-3xl leading-[1.08] font-semibold tracking-[-0.035em] text-balance sm:text-5xl">
@@ -487,6 +488,7 @@ export function QuoteChecker() {
           <VatHelp />
         </div>
       </main>
+      <SiteFooter />
     </div>
   );
 }
