@@ -10,9 +10,9 @@ import { wasMotHistoryRead } from "@/lib/vehicles/checks";
 import { formatDate } from "@/lib/vehicles/dates";
 import {
   type Fault,
+  failsBeforePass,
   isFault,
   isFixedDuringTest,
-  sameDayRetest,
   withoutRuleNumber,
 } from "@/lib/vehicles/faults";
 import { motResultTone } from "@/lib/vehicles/severity";
@@ -102,12 +102,14 @@ function Compared({ audit, texts }: { audit: VehicleAuditResponse; texts: string
   const result = tone === "pass" ? "a pass" : tone === "fail" ? "a fail" : "result not recorded";
   // Such as a child seat that hid a belt: not a fault, but the part was not seen.
   const notes = latest.defects.filter((item) => !isFault(item));
-  const retest = sameDayRetest(audit.motHistory);
+  const fails = failsBeforePass(audit.motHistory);
   return (
     <>
       <p className="text-text-secondary text-base leading-relaxed">
         The last MOT was on {formatDate(latest.completedDate)} ({result}).{" "}
-        {retest ? `${retest.sentence} We compared both tests.` : ""}
+        {fails
+          ? `${fails.sentence} We compared ${fails.tests === 1 ? "both" : "all of these"} tests.`
+          : ""}
       </p>
       <ol className="flex flex-col">
         {lines.map(({ text, kind, faults, maybe }, index) => {
@@ -131,7 +133,8 @@ function Compared({ audit, texts }: { audit: VehicleAuditResponse; texts: string
       {notLinked.length > 0 ? (
         <div className="border-border-primary flex flex-col gap-3 border-t pt-4">
           <h3 className="text-text-primary text-base font-bold">
-            Also on the last MOT. We did not link these to a line
+            {fails && !fails.isSameDay ? "Also on these MOTs" : "Also on the last MOT"}. We did not
+            link these to a line
           </h3>
           <RecordedFaults faults={notLinked} />
         </div>

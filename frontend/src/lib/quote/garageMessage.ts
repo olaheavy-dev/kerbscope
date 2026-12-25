@@ -28,11 +28,20 @@ function questionFor(line: MotLine | undefined, history: readonly MotTestRecord[
     if (fixed.length > 0) {
       return `The MOT on ${date} recorded ${quoted(fixed)}, and says that it was put right at the test station. Why is this needed again?`;
     }
-    // Anything that is not on the latest test comes from the one that failed earlier that day.
+    // Anything that is not on the latest test comes from a failed test before it.
     const onLatest = new Set(latestFaults(history).map(({ text }) => text));
     const earlier = line.faults.filter(({ text }) => !onLatest.has(text));
     if (earlier.length > 0) {
-      return `The car failed its MOT on ${date} with ${quoted(earlier)}, then passed a retest that day. Why is this needed now?`;
+      const days = [...new Set(earlier.map(({ completedDate }) => completedDate))].sort();
+      const failed = days.map(
+        (day) =>
+          `on ${formatDate(day)} with ${quoted(earlier.filter(({ completedDate }) => completedDate === day))}`,
+      );
+      const passed =
+        days.length === 1 && days[0] === latest.completedDate
+          ? "passed a retest that day"
+          : `passed on ${date}`;
+      return `The car failed its MOT ${list.format(failed)}, then ${passed}. Why is this needed now?`;
     }
     const recorded = `The MOT on ${date} recorded ${quoted(line.faults)}.`;
     return line.kind === "matched"

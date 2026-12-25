@@ -44,8 +44,30 @@ it.each([
     "The car failed its MOT on 14 March 2026 with “Front brake disc worn, both”, then passed a retest that day. Why is this needed now?",
     true,
   ],
+  [
+    "Front discs",
+    [
+      mot([[DISCS, "MAJOR"]], { testNumber: "1", completedDate: "2026-03-12", result: "FAILED" }),
+      mot([]),
+    ],
+    "The car failed its MOT on 12 March 2026 with “Front brake disc worn, both”, then passed on 14 March 2026. Why is this needed now?",
+    true,
+  ],
 ])("%s: asks the right question", (text, history, question, isSuggested) => {
   expect(ask(text, history)).toEqual([`${text}: ${question}`, isSuggested]);
+});
+
+it("says which failed test each fault came from", () => {
+  const failed = (completedDate: string, text: string) =>
+    mot([[text, "MAJOR"]], { testNumber: completedDate, completedDate, result: "FAILED" });
+  const history = [
+    failed("2026-03-02", DISCS),
+    failed("2026-03-12", "Front brake pads worn, both"),
+    mot([]),
+  ];
+  expect(ask("Front discs and pads", history)[0]).toContain(
+    "failed its MOT on 2 March 2026 with “Front brake disc worn, both” and on 12 March 2026 with “Front brake pads worn, both”, then passed on 14 March 2026.",
+  );
 });
 
 it("lists several faults in one sentence", () => {

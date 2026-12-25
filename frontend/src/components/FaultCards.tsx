@@ -18,10 +18,11 @@ import { formatDate } from "@/lib/vehicles/dates";
 import { hasUnreadNewerMot } from "@/lib/vehicles/buyerAnswer";
 import { partSpotFor } from "@/lib/vehicles/defectZones";
 import {
+  failsBeforePass,
   isFault,
   isFixedDuringTest,
+  listDates,
   MOT_RESULTS_GUIDE_URL,
-  sameDayRetest,
   severityLabel,
   withoutRuleNumber,
   type Fault,
@@ -68,7 +69,8 @@ function emptyMessage(audit: VehicleAuditResponse): string {
   if (result === "fail") {
     return `The latest MOT, on ${date}, was a fail, but the record does not say why.`;
   }
-  if (sameDayRetest(audit.motHistory)) return `The retest on ${date} lists no faults.`;
+  const fails = failsBeforePass(audit.motHistory);
+  if (fails) return `The ${fails.isSameDay ? "retest" : "pass"} on ${date} lists no faults.`;
   const sameDay = audit.motHistory.some(
     (test) => test.completedDate === latest.completedDate && test.defects.some(isFault),
   );
@@ -217,7 +219,7 @@ export function FaultCards({
 }) {
   const latest = audit.motHistory.at(-1);
   const which = hasUnreadNewerMot(audit) ? "the last MOT we could read" : "the last MOT";
-  const retest = sameDayRetest(audit.motHistory);
+  const fails = failsBeforePass(audit.motHistory);
   const notes = (latest?.defects ?? []).filter((item) => !isFault(item));
   const fixed = faults.filter(isFixedDuringTest).length;
   return (
@@ -266,13 +268,17 @@ export function FaultCards({
         </>
       )}
 
-      {retest && retest.items.length > 0 ? (
+      {fails && fails.items.length > 0 ? (
         <SmallList
-          title="On the failed test earlier that day"
+          title={`On the failed ${fails.tests === 1 ? "test" : "tests"} ${
+            fails.isSameDay ? "earlier that day" : `on ${listDates(fails.dates)}`
+          }`}
           intro="The later pass does not list these. The record does not say what was done, so ask to see the bill."
-          items={retest.items.map(({ text, severity }) => [
+          items={fails.items.map(({ text, severity, completedDate }) => [
             withoutRuleNumber(text),
-            severityLabel(severity),
+            fails.dates.length === 1
+              ? severityLabel(severity)
+              : `${severityLabel(severity)}, ${formatDate(completedDate)}`,
           ])}
         />
       ) : null}

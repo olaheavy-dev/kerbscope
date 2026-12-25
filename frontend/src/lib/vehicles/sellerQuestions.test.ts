@@ -133,6 +133,16 @@ it("puts the mileage first, then serious faults, then the rest", () => {
 
 it("asks what was done between a fail and a pass on the same day", () => {
   expect(ask([mot([item("Lamp out", "MAJOR")], "FAILED"), mot([])])[0]).toBe(
-    "What was done to the car between the failed MOT and the pass on 14 March 2026?",
+    "What was done to the car between the failed MOT and the pass on 14 March 2026? Can I see the bill for it?",
+  );
+});
+
+it("asks what was done between a fail on an earlier day and the pass, and for the bill", () => {
+  const failed = {
+    ...mot([item("Sill corroded", "MAJOR")], "FAILED"),
+    completedDate: "2026-03-12",
+  };
+  expect(ask([failed, mot([])])[0]).toBe(
+    "What was done to the car between the failed MOT on 12 March 2026 and the pass on 14 March 2026? Can I see the bill for it?",
   );
 });
