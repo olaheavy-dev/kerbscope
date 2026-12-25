@@ -167,7 +167,7 @@ public sealed class ProviderErrorTests
         var plates = samples.GetProperty("plates").EnumerateArray().Select(p => p.GetString()!).ToList();
 
         Assert.NotEmpty(plates);
-        // DVLA guide INF46: a current style number never has an I or a Q.
+        // "Current Style registrations cannot contain an 'I' or a 'Q'": https://dvlaregistrations.dvla.gov.uk/help/
         Assert.All(plates, plate => Assert.Matches("^[A-Z]{2}[0-9]{2} [A-Z]{2}I$", plate));
         foreach (var plate in plates)
         {

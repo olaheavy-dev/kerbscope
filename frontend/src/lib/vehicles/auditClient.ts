@@ -430,14 +430,14 @@ export async function runAssistantStream(
   return finalResult;
 }
 
-/** The made-up cars to offer, or none when real records are used or the answer cannot be read. */
-export async function fetchSamplePlates(signal?: AbortSignal): Promise<string[]> {
+/** The made-up cars to offer: an empty list when real records are used, and null when we cannot tell. */
+export async function fetchSamplePlates(signal?: AbortSignal): Promise<string[] | null> {
   try {
     const response = await fetch("/api/v1/vehicles/sample-cars", { signal });
     const body: unknown = response.ok ? await response.json() : null;
     const plates = (body as { plates?: unknown } | null)?.plates;
-    return Array.isArray(plates) ? plates.filter((plate) => typeof plate === "string") : [];
+    return Array.isArray(plates) ? plates.filter((plate) => typeof plate === "string") : null;
   } catch {
-    return [];
+    return null;
   }
 }

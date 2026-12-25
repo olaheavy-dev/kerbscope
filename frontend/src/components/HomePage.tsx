@@ -31,7 +31,9 @@ export function HomePage() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [activeAudit, setActiveAudit] = useState<VehicleAuditResponse | null>(null);
   const [activePrompt, setActivePrompt] = useState("");
-  const [samplePlate, setSamplePlate] = useState<string | null>(null);
+  // Null until we know whether this copy uses real records or made-up cars.
+  const [samplePlates, setSamplePlates] = useState<string[] | null>(null);
+  const samplePlate = samplePlates?.[0];
   const plateRef = useRef<HTMLInputElement>(null);
   const abortRef = useRef<AbortController | null>(null);
 
@@ -40,7 +42,7 @@ export function HomePage() {
   useEffect(() => {
     const controller = new AbortController();
     void fetchSamplePlates(controller.signal).then((plates) => {
-      if (!controller.signal.aborted) setSamplePlate(plates[0] ?? null);
+      if (plates && !controller.signal.aborted) setSamplePlates(plates);
     });
     return () => controller.abort();
   }, []);
@@ -278,9 +280,11 @@ export function HomePage() {
 
           <p className="text-text-secondary max-w-[60ch] text-sm leading-relaxed">
             Free, with no account.{" "}
-            {samplePlate
-              ? "The cars and their records are made up."
-              : "The records come from DVLA and DVSA."}{" "}
+            {samplePlates === null
+              ? "Each result says where its records come from."
+              : samplePlate
+                ? "The cars and their records are made up."
+                : "The records come from DVLA and DVSA."}{" "}
             We do not check for money owed on the car, theft or write-offs.
           </p>
         </div>

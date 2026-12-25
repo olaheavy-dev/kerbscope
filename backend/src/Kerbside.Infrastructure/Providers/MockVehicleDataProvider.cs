@@ -7,8 +7,8 @@ namespace Kerbside.Infrastructure.Providers;
 /// <summary>
 /// Made-up sample cars. Their dates move forward by whole years, so the latest MOT is always less than
 /// a year old and "Valid" stays true however long ago this file was written.
-/// Every plate ends in I. DVLA never puts an I or a Q in a current style number (guide INF46), so no
-/// sample can be a real car.
+/// Every plate ends in I. A current style number "cannot contain an 'I' or a 'Q'", so no sample can be
+/// a real car: https://dvlaregistrations.dvla.gov.uk/help/
 /// </summary>
 public sealed class MockVehicleDataProvider(TimeProvider? clock = null) : IDvlaVesClient, IDvsaMotClient
 {

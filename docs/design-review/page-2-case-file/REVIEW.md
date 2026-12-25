@@ -4,7 +4,7 @@
 **Scope:** Durable Vehicle Case File (`/cases/[reg]`) with full-width 6-archetype 3D showroom, zero-overlap docked 3-column inspection tray, JEV odometer sparkline and walk-away clocking alert, expandable DVSA MOT history ledger, DVLA official record, and grounded OGL 3.0 citations.
 **Target Prototype:** `docs/design-review/page-2-case-file/proposed.html`
 **Shared Cutout Asset:** `docs/design-review/page-1-home/assets/hero-car-cutout.webp`
-**Verified Renders:** `docs/design-review/page-2-case-file/renders/` (8 captures across 390, 768, and 1440 px in Dark and Light, plus the `MK15 CLI` clocked walk-away state)
+**Verified Renders:** `docs/design-review/page-2-case-file/renders/` (8 captures across 390, 768, and 1440 px in Dark and Light, plus the clocked walk-away state; they show the old sample plates, see #180)
 
 ---
 

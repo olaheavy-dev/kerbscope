@@ -1,5 +1,5 @@
 import { Activity } from "react";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { vi } from "vitest";
 import Home from "./page";
 import type { VehicleAuditResponse } from "@/lib/vehicles/auditClient";
@@ -865,34 +865,72 @@ describe("Home (Page 1 v5.1 Idle & Active 40/60 Split Workspace)", () => {
     expect(await screen.findByText("Vehicle check summary")).toBeInTheDocument();
   });
 
+  const SOURCE = {
+    unknown: /Each result says where its records come from\./,
+    real: /The records come from DVLA and DVSA\./,
+    sample: /The cars and their records are made up\./,
+  };
+
+  /** Answers the question about made-up cars, and everything else as usual. */
+  function answerSampleCars(answer: () => Promise<Response>) {
+    const usual = mockApiFetch().getMockImplementation()!;
+    return vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation((input, init) =>
+        String(input).endsWith("/sample-cars") ? answer() : usual(input, init),
+      );
+  }
+
   it("says when only made-up cars are available, and checks one with a single press", async () => {
-    vi.spyOn(globalThis, "fetch").mockImplementation((url) =>
-      Promise.resolve(
-        Response.json(
-          String(url).endsWith("/sample-cars")
-            ? { plates: ["YP17 KRI", "MK15 CLI"] }
-            : SAMPLE_AUDIT,
-        ),
-      ),
-    );
+    answerSampleCars(() => Promise.resolve(Response.json({ plates: ["YP17 KRI", "MK15 CLI"] })));
     render(<Home />);
     expect(await screen.findByText("This demo has made-up cars only.")).toBeInTheDocument();
-    expect(screen.getByText(/The cars and their records are made up\./)).toBeInTheDocument();
-    expect(screen.queryByText(/The records come from DVLA and DVSA\./)).not.toBeInTheDocument();
+    expect(screen.getByText(SOURCE.sample)).toBeInTheDocument();
+    expect(screen.queryByText(SOURCE.real)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Try YP17 KRI" }));
     expect(await screen.findByText("Vehicle check summary")).toBeInTheDocument();
   });
 
-  it.each([
-    ["real records are used", () => Promise.resolve(Response.json({ plates: [] }))],
-    ["the answer cannot be read", () => Promise.reject(new TypeError("offline"))],
-  ])("offers no made-up car when %s", async (_name, answer) => {
-    const asked = vi.spyOn(globalThis, "fetch").mockImplementation(answer);
+  it("names DVLA and DVSA only once it knows that real records are used", async () => {
+    let answer: (response: Response) => void = () => {};
+    answerSampleCars(() => new Promise((resolve) => (answer = resolve)));
+    render(<Home />);
+    expect(screen.getByText(SOURCE.unknown)).toBeInTheDocument();
+    expect(screen.queryByText(SOURCE.real)).not.toBeInTheDocument();
+    answer(Response.json({ plates: [] }));
+    expect(await screen.findByText(SOURCE.real)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Try / })).not.toBeInTheDocument();
+  });
+
+  it("keeps what it knows about made-up cars when a later answer fails", async () => {
+    let asked = 0;
+    let failed = false;
+    answerSampleCars(async () => {
+      if (++asked === 1) return Response.json({ plates: ["YP17 KRI"] });
+      failed = true;
+      return new Response("Bad gateway", { status: 502 });
+    });
+    const page = (mode: "visible" | "hidden") => (
+      <Activity mode={mode}>
+        <Home />
+      </Activity>
+    );
+    const { rerender } = render(page("visible"));
+    await screen.findByText(SOURCE.sample);
+    rerender(page("hidden"));
+    rerender(page("visible"));
+    await waitFor(() => expect(failed).toBe(true));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    expect(screen.getByText(SOURCE.sample)).toBeInTheDocument();
+  });
+
+  it("makes no claim about the records when the answer fails", async () => {
+    const asked = answerSampleCars(() => Promise.reject(new TypeError("offline")));
     render(<Home />);
     await waitFor(() => expect(asked).toHaveBeenCalled());
-    await Promise.resolve();
-    expect(screen.queryByRole("button", { name: /^Try / })).not.toBeInTheDocument();
-    expect(screen.getByText(/The records come from DVLA and DVSA\./)).toBeInTheDocument();
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    expect(screen.getByText(SOURCE.unknown)).toBeInTheDocument();
+    expect(screen.queryByText(SOURCE.real)).not.toBeInTheDocument();
   });
 
   it("can check again after someone leaves the page during a check and comes back", async () => {

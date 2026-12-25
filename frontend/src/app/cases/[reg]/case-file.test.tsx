@@ -548,6 +548,22 @@ describe("VehicleCaseFileClient (Page 2)", () => {
     );
   });
 
+  it.each([
+    ["mock", 1],
+    ["live-production", 0],
+  ])("offers made-up cars only beside made-up records (%s)", async (vehicleSource, count) => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      Response.json({
+        ...CLEAN_AUDIT,
+        provenance: { ...CLEAN_AUDIT.provenance, vehicleSource },
+      }),
+    );
+    render(<VehicleCaseFileClient registration="YP17KRI" />);
+    await screen.findByRole("heading", { name: "Check another car" });
+    expect(screen.queryAllByText("Made-up cars you can try:")).toHaveLength(count);
+    expect(screen.queryAllByRole("link", { name: "MK15 CLI" })).toHaveLength(count);
+  });
+
   it("renders honest 404 recovery UI when registration is not found", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
       new Response(
@@ -564,10 +580,8 @@ describe("VehicleCaseFileClient (Page 2)", () => {
     await waitFor(() => {
       expect(screen.getByRole("alert")).toHaveTextContent("We could not check ZZ99ZZZ");
     });
-    expect(screen.getByRole("link", { name: "Check YP17 KRI" })).toHaveAttribute(
-      "href",
-      "/cases/YP17KRI",
-    );
+    expect(screen.getByRole("link", { name: "Return home" })).toHaveAttribute("href", "/");
+    expect(screen.queryByRole("link", { name: /YP17 KRI/ })).not.toBeInTheDocument();
   });
 
   it("answers a question in plain words, with the letter, its sources and how it was made", async () => {
