@@ -70,6 +70,14 @@ describe("buyerAnswer", () => {
     });
   });
 
+  it("names every open item only in the copied text", () => {
+    const lines = answerLines(
+      audit({ motHistory: [older, test("PASSED", ["MINOR", "PRS", "MINOR"])] }),
+    );
+    expect(lines).toContain("- The latest MOT (14 March 2026) recorded 2 items.");
+    expect(lines).toContain("On the last MOT: Fault 1; Fault 3.");
+  });
+
   it("does not count the tester's notes", () => {
     const noted = {
       ...test(),
@@ -116,7 +124,7 @@ describe("buyerAnswer", () => {
       { motHistory: [older, test("PASSED", ["DANGEROUS"])] },
       "warning",
       "Do not buy it until the MOT faults are fixed",
-      "The latest MOT (14 March 2026) recorded 1 item: Fault 1.",
+      "The latest MOT (14 March 2026) recorded 1 item.",
     ],
     [
       "the MOT is not valid",
@@ -137,14 +145,14 @@ describe("buyerAnswer", () => {
       { motHistory: [older, test("PASSED", ["ADVISORY"])] },
       "attention",
       "Worth a look, but ask about 1 thing from the last MOT",
-      "The latest MOT (14 March 2026) recorded 1 item: Fault 1.",
+      "The latest MOT (14 March 2026) recorded 1 item.",
     ],
     [
       "the latest MOT has five items",
       { motHistory: [older, test("PASSED", Array(5).fill("MINOR"))] },
       "attention",
       "Worth a look, but ask about 5 things from the last MOT",
-      "The latest MOT (14 March 2026) recorded 5 items: Fault 1; Fault 2; Fault 3; and 2 more.",
+      "The latest MOT (14 March 2026) recorded 5 items.",
     ],
     [
       "the car is off the road",

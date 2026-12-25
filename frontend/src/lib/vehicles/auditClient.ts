@@ -52,6 +52,8 @@ export interface MileageAndUlezReport {
 export interface AuditProvenance {
   vehicleSource: string;
   motSource: string;
+  /** When the older of the two records was fetched. Absent for sample cars. */
+  fetchedAtUtc?: string | null;
 }
 
 export interface VehicleAuditResponse {

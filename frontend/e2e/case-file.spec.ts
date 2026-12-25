@@ -184,7 +184,7 @@ test("Page 2 Case File renders cleanly in Dark and Light with zero overflow, 44p
   });
 
   await page.goto("/cases/YP17KRB");
-  await expect(page.getByRole("heading", { name: "2017 FORD FIESTA" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "2017 Ford Fiesta" })).toBeVisible();
   await expect(page.getByTestId("stage-visual-hero-cutout")).toHaveAttribute(
     "data-model-key",
     "ford-fiesta",
@@ -247,7 +247,7 @@ test("Page 2 Case File answers first with a walk-away warning for MK15 CLK with 
   });
 
   await page.goto("/cases/MK15CLK");
-  await expect(page.getByRole("heading", { name: "2015 VAUXHALL INSIGNIA" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "2015 Vauxhall Insignia" })).toBeVisible();
   await expect(
     page.getByRole("heading", { name: "Walk away unless the seller can explain the mileage" }),
   ).toBeInViewport();
@@ -478,7 +478,7 @@ test("the car stays in view beside a long list of faults", async ({ page }) => {
 
 test("a retest on the same day, notes from the tester and an estimated ULEZ status fit on the page", async ({
   page,
-}, testInfo) => {
+}) => {
   const [first, latest] = MOCK_CLEAN_CASE.motHistory;
   const body = {
     ...MOCK_CLEAN_CASE,
@@ -542,5 +542,4 @@ test("a retest on the same day, notes from the tester and an estimated ULEZ stat
     true,
   );
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
-  await page.screenshot({ path: testInfo.outputPath("batch1.png"), fullPage: true });
 });

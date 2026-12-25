@@ -20,7 +20,8 @@ public sealed record DvlaVehicleRecord(
     DateOnly? DateOfLastV5CIssued = null,
     bool? MarkedForExport = null,
     string? MonthOfFirstRegistration = null,
-    string? TypeApproval = null);
+    string? TypeApproval = null,
+    DateTimeOffset? FetchedAtUtc = null);
 
 /// <summary>
 /// Something the tester wrote down that is not a fault. PartNotSeen means that a cover or a child seat
@@ -55,7 +56,8 @@ public sealed record DvsaMotProfile(
     string RegistrationNumber,
     string Make,
     string Model,
-    IReadOnlyList<MotTestRecord> Tests);
+    IReadOnlyList<MotTestRecord> Tests,
+    DateTimeOffset? FetchedAtUtc = null);
 
 /// <summary>
 /// Unknown means there was not enough recorded data to check, which is not a failure. The two "Probably"

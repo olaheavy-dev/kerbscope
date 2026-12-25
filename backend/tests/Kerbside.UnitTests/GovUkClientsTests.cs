@@ -386,10 +386,14 @@ public sealed class GovUkClientsTests
 
         using var dvlaHttp = new HttpClient(dvlaHandler) { BaseAddress = new Uri("https://driver-vehicle-licensing.api.gov.uk") };
         var liveDvla = new LiveDvlaVesClient(dvlaHttp, new DvlaVesOptions { ProductionApiKey = "test-key" });
-        var cachedDvla = new CachingDvlaVesClient(liveDvla, cache);
+        var cachedDvla = new CachingDvlaVesClient(liveDvla, cache, clock);
+        var firstFetch = clock.GetUtcNow();
 
         var r1 = await cachedDvla.LookupVehicleAsync("yd25 grv");
+        clock.Advance(TimeSpan.FromMinutes(30));
         var r2 = await cachedDvla.LookupVehicleAsync("YD25GRV");
+        Assert.Equal(firstFetch, r1!.FetchedAtUtc);
+        Assert.Equal(firstFetch, r2!.FetchedAtUtc);
         Assert.NotNull(r1);
         Assert.NotNull(r2);
         Assert.Equal(1, dvlaCalls);

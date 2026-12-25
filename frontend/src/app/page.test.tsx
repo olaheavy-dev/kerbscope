@@ -493,7 +493,7 @@ describe("Home (Page 1 v5.1 Idle & Active 40/60 Split Workspace)", () => {
 
     expect(screen.getByTestId("verdict-icon")).toHaveAttribute("data-tone", "warning");
     expect(screen.getByRole("list", { name: "Why" })).toHaveTextContent(
-      "The latest MOT (14 March 2098) recorded 7 items: Nearside front brake disc worn, pitted or scored; Offside rear suspension arm bush worn; Item 3 defect; and 4 more",
+      "The latest MOT (14 March 2098) recorded 7 items.",
     );
     const pin = screen.getByRole("button", { name: /Inspect MOT defect 1, advisory/ });
     expect(pin).toHaveAttribute("aria-pressed", "true");

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { sourceNote } from "@/components/CaseFileShowroomStage";
+import { sourceNote } from "@/components/OtherChecks";
 
 describe("sourceNote", () => {
   it.each([
