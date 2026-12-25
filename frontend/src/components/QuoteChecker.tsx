@@ -283,8 +283,8 @@ export function QuoteChecker() {
             </h1>
             <p className="text-text-secondary mt-3 max-w-[56ch] text-base leading-relaxed sm:text-lg">
               Type in the lines from your quote. We check that the sums and the VAT add up. With the
-              number plate, we also show which lines the last MOT recorded. We cannot tell you if a
-              price is fair, because we have no trusted source for repair prices.
+              number plate, we also show which lines look like items on the last MOT. We cannot tell
+              you if a price is fair, because we have no trusted source for repair prices.
             </p>
           </div>
 

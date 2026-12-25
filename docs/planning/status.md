@@ -2,7 +2,7 @@
 
 **Last updated:** 2026-12-25
 **Repository:** https://github.com/olaheavy-dev/kerbscope (public)
-**Current `main`:** `72607f9`
+**Current `main`:** `bf735a5`
 
 ## Where we are
 - **Pages:** Page 1 (home and split workspace, with Claude Haiku choosing the specialist and which checked facts an answer shows) and Page 2 (vehicle case file, 6 car shapes, each with "View in 3D" from PR #96, a realistic hatchback whose faulty part lights up from PR #104, and 15 specific UK models from PR #98) are built. Pages 3 to 5 have approved designs only.
@@ -21,7 +21,7 @@
 - **Car page (#140, #141, PR #204):** points for the price talk, and a short list before the next MOT.
 - **Name (PR #205):** Kerbside is now Kerbscope, in the pages, the code and the docs, and on GitHub. Old GitHub links still work.
 - **Garage quote page (#142):** `/quote` checks the sums and the VAT on lines that people type in. It is linked from the home page.
-- **Quote lines and the last MOT (#143):** with a number plate, `/quote` shows which lines the last MOT recorded, and says when a match is not clear or not found.
+- **Quote lines and the last MOT (#143):** with a number plate, `/quote` shows which lines look like items on the last MOT, and says when a match is not clear or not found.
 - **Message to the garage (#144):** the quote page drafts a message about the lines that the person picks. Copy works only after they confirm the words. Kerbscope never sends it.
 - **Whole journeys (#209):** `make e2e-journeys` runs a browser against the real API with 8 made-up cars. Every new feature adds one.
 - **Epics:** each feature is an epic with its steps as sub-issues. The list is in [product-direction.md](product-direction.md). The first plan's issues (#1, #2, #4, #7, #8) are closed, and each names where its unfinished parts went.
@@ -39,9 +39,9 @@ The same day the owner said "yes, start on them and merge each when clean" to th
 
 The page design review (#198) is for Antigravity: it reviews the pages, compares them with rivals and makes mock-ups. Claude Code checks each mock-up and builds the one that the owner chooses. The owner added About (#199), Pricing (#200) and Privacy (#201) pages and new home page sections (#193) to it the same day, and later sign-in and saving (#211). Those four are new, so their mock-ups can start before the review. New features use the current design until then. #64 is closed, because it asked for the older design.
 
-1. The garage quote page: match the lines to the MOT history (#143), then a message to the garage (#144).
+1. Reading a photo or PDF of a quote (#145) needs paid AI calls, so it waits for the owner. The typed garage quote check is finished (#142, #143, #144).
 2. Test the answers on Claude Haiku 5.5, which costs a tenth as much per token as the Haiku 4.5 they use now, though the same text makes about 30% more tokens.
-3. The features in [product-direction.md](product-direction.md): garage quote check (#27), rights page and letters (#29), then comparing two cars (#151). The recovery pages (#31) follow. New free data comes after the home page: safety recalls (#131), then what similar cars often fail on (#132).
+3. The features in [product-direction.md](product-direction.md): rights page and letters (#29), then comparing two cars (#151). The recovery pages (#31) follow. New free data comes after the home page: safety recalls (#131), then what similar cars often fail on (#132).
 
 ## Blockers
 None.

@@ -8,12 +8,12 @@
 
 | Case | Test |
 |---|---|
-| The question for each kind of line, and which are ticked. A line that the MOT recorded is not ticked, unless the fault was already put right | The table in `garageMessage.test.ts` |
+| The question for each kind of line, and which are ticked. A line that looks like an MOT item is not ticked, unless the fault was already put right | The table in `garageMessage.test.ts` |
 | The sums are ticked, unless the difference may only be rounding | "does not suggest a question about rounding" |
 | Copy is off until the person confirms. A change to the words or the ticks asks again | "writes a message to change, confirm and copy" in `quote.test.tsx` |
 | The person's own words stay when the quote changes, with a note to read them again | "keeps the person's own words" |
 | A copy that finishes after a change says nothing | "does not say that new words are copied" |
-| A new draft replaces the person's words only when they press the button, which says so | The same test |
+| A new draft replaces the person's words only when they press the button, which says so | "writes a message to change, confirm and copy" |
 | No plate, a line with no description, and a copy that fails | "asks about any line when there is no plate" |
 | Phone and desktop, with axe | "the last MOT comparison and the message fit every screen size" in `quote.spec.ts` |
 | Whole journey, with YP17 KRI | "garage quote: each line is compared with the last MOT, and becomes a message" |
