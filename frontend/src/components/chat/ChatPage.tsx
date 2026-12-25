@@ -163,7 +163,7 @@ export function ChatPage() {
     setPlateOpen(false);
     setHeld(null);
     setProblem(null);
-    if (question) askAbout(question, audit);
+    if (question) askAbout(question, audit, null);
     if (topic) openTool(topic, wanted);
   });
   useEffect(() => {
@@ -376,16 +376,17 @@ export function ChatPage() {
     const text = typed.trim();
     if (!text || busy) return;
     setTyped("");
-    askAbout(text, car);
+    askAbout(text, car, held);
   }
 
-  /** Asks about this car, or first checks another car that the words name. */
-  function askAbout(text: string, about: VehicleAuditResponse | null) {
+  /** Asks about this car, or first checks another car that the words name. A number plate alone answers the
+   * question that waits for one. */
+  function askAbout(text: string, about: VehicleAuditResponse | null, waiting: typeof held) {
     const aboutPlate = about ? plainPlate(about.vehicle.registrationNumber) : undefined;
     const found = findPlate(text);
     if (found && found.plate !== aboutPlate) {
       setPlate(found.plate);
-      void checkCar(found.plate, found.question ? { text: found.question } : held);
+      void checkCar(found.plate, found.question ? { text: found.question } : waiting);
       return;
     }
     if (found && !found.question && about) {

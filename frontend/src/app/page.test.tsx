@@ -1127,6 +1127,26 @@ describe("questions", () => {
     expect(sent(fetchMock, "/audit")[0]).toMatchObject({ registrationNumber: "MK15CLI" });
   });
 
+  it("does not ask an old question about a car that the car page names", async () => {
+    const fetchMock = mockAnswers([
+      () =>
+        Response.json({
+          ...RUN,
+          status: "EvidenceUnavailable",
+          handoff: from("mot-history-analyst"),
+        }),
+    ]);
+    const { rerender } = render(page("visible"));
+    say("What did the last MOT find?");
+    await screen.findByText(/Then we answer/);
+    rerender(page("hidden"));
+    sendToChat({ audit: SAMPLE_AUDIT, question: "MK15 CLI" });
+    rerender(page("visible"));
+    await waitFor(() => expect(sent(fetchMock, "/audit")).toHaveLength(1));
+    await pause();
+    expect(sent(fetchMock, "/stream")).toEqual([{ message: "What did the last MOT find?" }]);
+  });
+
   it("moves the focus to a card that the car page opened", async () => {
     mockApiFetch();
     const pressed = document.body.appendChild(document.createElement("button"));
