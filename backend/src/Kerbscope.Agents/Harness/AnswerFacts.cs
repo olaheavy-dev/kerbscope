@@ -79,7 +79,7 @@ public static partial class AnswerFacts
             (CreditCardLiability.DependsOnPrice, _) =>
                 "You paid by credit card. The card provider can be jointly liable with the dealer, but only if the cash price was over £100 and not more than £30,000 (Consumer Credit Act 1974 s.75).",
             (CreditCardLiability.OutsideLimits, _) =>
-                "Section 75 of the Consumer Credit Act 1974 does not cover this purchase, because the cash price was not over £100 or was more than £30,000.",
+                "Section 75 of the Consumer Credit Act 1974 does not cover this purchase, because the cash price was not over £100 or was more than £30,000. The card provider may still be responsible for what the dealer told you before you bought the car (s.56), and you can ask it about a chargeback.",
             (_, PaymentMethod.HpFinance or PaymentMethod.PcpFinance) =>
                 "On HP or PCP finance, what the dealer told you before you signed can count as said on the finance provider's behalf (Consumer Credit Act 1974 s.56). Check your agreement to see who supplied the vehicle.",
             _ => null

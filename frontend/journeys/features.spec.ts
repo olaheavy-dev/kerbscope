@@ -240,6 +240,11 @@ test("your rights: a dealer sale moves through the time limits, a private sale d
   ).toBeVisible();
   const here = page.getByRole("listitem").filter({ hasText: "You are here" });
   await expect(here).toContainText("The first 30 days");
+  await expect(page.getByText(/more than £100 and not more than £30,000/)).toBeVisible();
+  await expect(page.getByText(/not for a charge card/)).toBeVisible();
+  await page.getByLabel("PCP finance").check();
+  await page.getByRole("button", { name: "Check my rights" }).click();
+  await expect(page.getByText(/as if the finance company said it too/)).toBeVisible();
 
   await page.getByLabel("When did you get the car?").fill(daysAgo(60));
   await page.getByRole("button", { name: "Check my rights" }).click();
