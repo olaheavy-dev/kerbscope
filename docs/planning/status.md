@@ -15,11 +15,13 @@
 - **Real data check:** 8 real cars with 88 MOT tests, on 25 December 2026. It led to #127, #128, #129 and #130. No plates are in the project. All four are fixed (PR #133): worn pads are on the brakes, tester notes are apart from faults, a fail and a pass on the same day are both named, and ULEZ says "probably" from the car's age when DVLA gives no Euro status (not for vans).
 
 ## Open pull requests
-- **`feat/home-page-plain`:** the home page in plain words with a sample result (#124). The owner sees the pictures before it merges.
+- **`feat/home-page-plain`:** the home page in plain words with a sample result (#124). The owner saw the pictures on 25 December 2026 and approved the merge once the checks are clean.
 - **Dependabot:** #10, #11, #15 and #100 are waiting for review.
 
 ## Next, in order
-The owner chose on 25 December 2026 to do the car page and the home page before the C# checks and the Safari tests. The owner approved the next five batches together the same day: the real data fixes, #111 part 3 and the question box (#123, #125, #87) (all merged), the home page (#124, shown to the owner before it merges), then the checks (#117, #84, #120), the sample plate and Dependabot.
+The owner chose on 25 December 2026 to do the car page and the home page before the C# checks and the Safari tests. The owner approved the next five batches together the same day: the real data fixes, #111 part 3 and the question box (#123, #125, #87) (all merged), the home page (#124), then the checks (#117, #84, #120), the sample plate and Dependabot. The same day the owner approved merging #117, #120 and Dependabot #11 and #15 without another question, as long as the checks pass.
+
+The owner also chose cartoon stories with AI voices that end in the real app, to explain MOTs and market Kerbside. They use made-up cars, no government logos and facts from GOV.UK. Posting starts when a public demo is online.
 
 1. #124, the home page. Then compare both pages with the four rival sites again. #137, saying so when only sample cars are available, goes with the change of sample plate.
 2. #117, checks for the C# backend: CodeQL is done (PR #119). .NET's own rules and ReSharper remain. #84 (indirect package vulnerabilities do not fail the check) goes with it.
@@ -31,7 +33,7 @@ The owner chose on 25 December 2026 to do the car page and the home page before 
 None.
 
 ## Owner to-dos
-- Look at the home page pictures and say whether #124 may merge.
+- Watch the first video draft and say what to change. Nothing is posted and no ad is paid for without the owner.
 - Run the paid check of the AI routing once (`make evals-paid`, up to 165 calls, about 1 US cent, already approved).
 - Choose where to host the public demo, once the misleading bugs are fixed (see [product-direction.md](product-direction.md)).
 - Add about 5 more plates to the private list: an electric car, a van, one under 3 years old, one from before 2006, and one off the road or untaxed.
