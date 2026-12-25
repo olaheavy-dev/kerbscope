@@ -1,7 +1,12 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { isConsumerRightsOrAdvocacyPrompt, shouldSendRightsDetails } from "./consumerRightsIntent";
+import {
+  isConsumerRightsOrAdvocacyPrompt,
+  shouldSendRightsDetails,
+  WIDER_LETTER,
+  WIDER_RIGHTS,
+} from "./consumerRightsIntent";
 
 const routerSource = readFileSync(
   path.resolve(
@@ -27,6 +32,25 @@ describe("isConsumerRightsOrAdvocacyPrompt", () => {
       expect(keywords.filter((keyword) => !isConsumerRightsOrAdvocacyPrompt(keyword))).toEqual([]);
     },
   );
+
+  it.each([
+    ["WiderLetterRegex", WIDER_LETTER],
+    ["WiderRightsRegex", WIDER_RIGHTS],
+  ])("uses the same wording as the router's %s", (name, copy) => {
+    const pattern = new RegExp(
+      `GeneratedRegex\\(@"(.*)", RegexOptions\\.NonBacktracking\\)\\]\\s+private static partial Regex ${name}`,
+    ).exec(routerSource)?.[1];
+    expect(copy.source).toBe(pattern);
+  });
+
+  it.each([
+    "Write a complaint to the dealer",
+    "I want my money back",
+    "The dealer refuses to fix it",
+    "It broke after two weeks",
+  ])("sends the dates for %s", (message) => {
+    expect(isConsumerRightsOrAdvocacyPrompt(message)).toBe(true);
+  });
 
   it("gates the router's rejection words the way the router does", () => {
     const rejection = routerKeywords("RejectionKeywords");
@@ -129,6 +153,6 @@ describe("shouldSendRightsDetails", () => {
   });
 
   it("does not ask for details nobody started when the question is general", () => {
-    expect(shouldSendRightsDetails("Can I hand the car back?", false)).toBe(false);
+    expect(shouldSendRightsDetails("What should I do next?", false)).toBe(false);
   });
 });

@@ -14,9 +14,11 @@ The AI writes no part of an answer.
 1. Code turns each tool result into a fact with a fixed id and a sentence (`AnswerFacts`). A retrieved passage is a fact too, labelled with its section and licence.
 2. The AI receives the question and the facts, and returns only fact ids in the order to show them. The request uses [structured outputs](https://platform.claude.com/docs/en/build-with-claude/structured-outputs) with one fixed schema.
 3. Code checks every id (`FactSelection`), adds any warning the AI left out, puts checked results before source passages, and puts each sentence on its own line. An invalid choice or a provider error shows all the checked facts.
-4. The AI is not called for a letter, for a private or unclear seller, or when there are fewer than two facts.
+4. The AI does not choose facts for a letter, for a private or unclear seller, or when there are fewer than two facts.
 5. A check that did not run says so: MOT history, mileage without a history, and fault codes that were not looked up.
 6. On the MOT and quote routes the seller is unknown, so buyer rights passages are left out. If nothing else is left, Kerbside asks who sold the vehicle.
+
+**Update, 25 December 2026 ([#116](https://github.com/olaheavy-dev/kerbside/issues/116)):** one earlier AI call now chooses which specialist answers. It returns only an id from a fixed list, so the rule above still holds: the AI writes no part of an answer.
 
 ## Consequences
 

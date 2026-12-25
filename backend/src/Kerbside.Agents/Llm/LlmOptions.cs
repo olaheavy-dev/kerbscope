@@ -13,6 +13,8 @@ public sealed class LlmOptions
     public string BaseUrl { get; set; } = "https://api.anthropic.com";
     public string ApiKey { get; set; } = string.Empty;
     public string Model { get; set; } = "claude-haiku-4-5-20251001";
+    /// <summary>Chooses which specialist answers. It writes no text that users see.</summary>
+    public string RoutingModel { get; set; } = "claude-haiku-5-5";
     public string AnthropicVersion { get; set; } = "2023-06-01";
     public int MaxOutputTokens { get; set; } = 1024;
     public float Temperature { get; set; } = 0.2f;

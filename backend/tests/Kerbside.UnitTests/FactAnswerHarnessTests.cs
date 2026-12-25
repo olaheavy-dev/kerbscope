@@ -554,7 +554,7 @@ public sealed class FactAnswerHarnessTests
         var multi = new MultiAgentOptions();
         var events = new List<AgentRunEvent>();
 
-        var result = await new KerbsideMultiAgentOrchestrator(multi, new KerbsideAgentRouter(multi), harness).RunAsync(
+        var result = await new KerbsideMultiAgentOrchestrator(multi, new SpecialistChooser(new KerbsideAgentRouter(multi), new AgentHarnessOptions()), harness).RunAsync(
             request,
             onEvent: (evt, _) =>
             {

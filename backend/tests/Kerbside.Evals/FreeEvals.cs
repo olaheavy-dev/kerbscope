@@ -14,14 +14,7 @@ namespace Kerbside.Evals;
 /// </summary>
 public sealed class FreeEvals(ITestOutputHelper output)
 {
-    private static readonly string[] KnownRoutingMistakes =
-    [
-        "history-16", "history-17", "history-18", "history-19",
-        "quote-01", "quote-04", "quote-06", "quote-07", "quote-10", "quote-14",
-        "rights-01", "rights-02", "rights-03", "rights-04", "rights-05", "rights-07", "rights-08", "rights-09",
-        "rights-10", "rights-11", "rights-13", "rights-15",
-        "letter-01", "letter-02", "letter-03", "letter-11", "letter-12", "letter-14", "letter-15",
-    ];
+    private static readonly string[] KnownRoutingMistakes = [];
 
     private static readonly string[] KnownSearchMistakes =
     [
@@ -42,6 +35,29 @@ public sealed class FreeEvals(ITestOutputHelper output)
         Check("Routing", score, KnownRoutingMistakes);
     }
 
+    // Written and labelled without sight of the word lists. Do not tune the lists to these questions.
+    private static readonly string[] KnownUnseenMistakes =
+    [
+        "unseen-007", "unseen-008", "unseen-009", "unseen-011", "unseen-013", "unseen-015", "unseen-026",
+        "unseen-030", "unseen-031", "unseen-037", "unseen-038", "unseen-041", "unseen-044", "unseen-047",
+        "unseen-048", "unseen-049", "unseen-050", "unseen-051", "unseen-052", "unseen-053", "unseen-054",
+        "unseen-055", "unseen-057", "unseen-058", "unseen-059", "unseen-064", "unseen-074", "unseen-078",
+        "unseen-080", "unseen-082", "unseen-089", "unseen-091", "unseen-092", "unseen-094",
+    ];
+
+    [Fact]
+    public async Task Routing_SendsUnseenQuestionsToTheRightSpecialist()
+    {
+        var router = new KerbsideAgentRouter(new MultiAgentOptions());
+
+        var score = await EvalSet.RunAsync(
+            "Unseen",
+            EvalSet.Load("routing-unseen.json"),
+            question => Task.FromResult(router.Route(new AgentRunRequest(question)).SelectedAgent.Id));
+
+        Check("Unseen", score, KnownUnseenMistakes);
+    }
+
     [Fact]
     public async Task Search_FindsTheRightPassageInTheTopTwo()
     {
@@ -59,7 +75,7 @@ public sealed class FreeEvals(ITestOutputHelper output)
     [Fact]
     public void Questions_HaveTheirOwnIdsAndRealAnswers()
     {
-        var routing = EvalSet.Load("routing.json");
+        var routing = EvalSet.Load("routing.json").Concat(EvalSet.Load("routing-unseen.json")).ToList();
         var search = EvalSet.Load("search.json");
         var passages = Directory
             .GetFiles(Path.Combine(AppContext.BaseDirectory, "data", "rag-seed"), "*.md", SearchOption.AllDirectories)

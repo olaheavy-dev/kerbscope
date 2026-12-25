@@ -62,7 +62,7 @@ public sealed class AgentOrchestratorTests
             chatClient);
 
         var router = new KerbsideAgentRouter(effectiveMulti);
-        var orchestrator = new KerbsideMultiAgentOrchestrator(effectiveMulti, router, harness);
+        var orchestrator = new KerbsideMultiAgentOrchestrator(effectiveMulti, new SpecialistChooser(router, new AgentHarnessOptions()), harness);
         return (orchestrator, observer);
     }
 

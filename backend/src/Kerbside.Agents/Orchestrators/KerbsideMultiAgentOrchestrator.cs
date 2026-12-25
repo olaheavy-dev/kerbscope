@@ -4,15 +4,15 @@ using Kerbside.Agents.SpecialistAgents;
 namespace Kerbside.Agents.Orchestrators;
 
 /// <summary>
-/// Hub-and-spoke multi-agent orchestrator (Module 12 pattern). Performs at most one deterministic
+/// Hub-and-spoke multi-agent orchestrator (Module 12 pattern). Performs at most one
 /// specialist handoff per request and delegates execution to <see cref="IKerbsideAgentHarness"/>.
 /// </summary>
 public sealed class KerbsideMultiAgentOrchestrator(
     MultiAgentOptions multiAgentOptions,
-    KerbsideAgentRouter router,
+    SpecialistChooser chooser,
     IKerbsideAgentHarness harness)
 {
-    public Task<AgentRunResult> RunAsync(
+    public async Task<AgentRunResult> RunAsync(
         AgentRunRequest request,
         CancellationToken cancellationToken = default,
         Func<AgentRunEvent, CancellationToken, ValueTask>? onEvent = null)
@@ -29,10 +29,10 @@ public sealed class KerbsideMultiAgentOrchestrator(
                 Intent: "single-agent-fallback",
                 ReasonCode: "multi-agent-disabled");
 
-            return harness.RunAsync(fallback, handoff, request, cancellationToken, onEvent);
+            return await harness.RunAsync(fallback, handoff, request, cancellationToken, onEvent);
         }
 
-        var decision = router.Route(request);
-        return harness.RunAsync(decision.SelectedAgent, decision.Handoff, request, cancellationToken, onEvent);
+        var decision = await chooser.ChooseAsync(request, cancellationToken);
+        return await harness.RunAsync(decision.SelectedAgent, decision.Handoff, request, cancellationToken, onEvent);
     }
 }
