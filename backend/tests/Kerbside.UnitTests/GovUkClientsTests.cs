@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text;
 using System.Text.Json;
+using Kerbside.Core.Models;
 using Kerbside.Core.Verifiers;
 using Kerbside.Infrastructure.GovUk;
 
@@ -44,8 +45,34 @@ public sealed class GovUkClientsTests
         Assert.Equal(new DateOnly(2022, 5, 10), domain.DateOfLastV5CIssued);
         Assert.Equal("unknown", domain.BodyArchetype);
 
+        Assert.Equal("M1", domain.TypeApproval);
+        Assert.Null((dto with { TypeApproval = " " }).ToDomain().TypeApproval);
+
         var vanDomain = (dto with { TypeApproval = "N1" }).ToDomain();
         Assert.Equal("van", vanDomain.BodyArchetype);
+    }
+
+    [Fact]
+    public void AnMotRecordMarksTheTestersNotesAndGivesThemNoPlaceOnTheCar()
+    {
+        const string json = """
+            {
+              "registration": "YP17KRB",
+              "motTests": [{
+                "completedDate": "2026-03-14T11:30:00.000Z",
+                "testResult": "PASSED",
+                "defects": [
+                  { "text": "Manufactures engine and body covers fitted restricting inspection of components", "type": "ADVISORY", "dangerous": false },
+                  { "text": "Front Brake pad(s) worn down to wear indicator (1.1.13 (a) (i))", "type": "ADVISORY", "dangerous": false }
+                ]
+              }]
+            }
+            """;
+
+        var defects = JsonSerializer.Deserialize<DvsaMotVehicleDto>(json)!.ToDomain().Tests[0].Defects;
+
+        Assert.Equal(((TesterNote?)TesterNote.PartNotSeen, "general"), (defects[0].Note, defects[0].Zone));
+        Assert.Equal(((TesterNote?)null, "front_brakes"), (defects[1].Note, defects[1].Zone));
     }
 
     [Fact]

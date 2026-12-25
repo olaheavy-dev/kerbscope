@@ -45,7 +45,8 @@ public sealed record DvlaVesResponseDto(
         MotExpiryDate: ParseOptionalDate(MotExpiryDate),
         DateOfLastV5CIssued: ParseOptionalDate(DateOfLastV5CIssued),
         MarkedForExport: MarkedForExport,
-        MonthOfFirstRegistration: MonthOfFirstRegistration);
+        MonthOfFirstRegistration: MonthOfFirstRegistration,
+        TypeApproval: string.IsNullOrWhiteSpace(TypeApproval) ? null : TypeApproval.Trim());
 
     private static DateOnly? ParseOptionalDate(string? raw) =>
         DateOnly.TryParseExact(raw, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date)

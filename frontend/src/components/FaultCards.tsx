@@ -18,8 +18,12 @@ import { formatDate } from "@/lib/vehicles/dates";
 import { hasUnreadNewerMot } from "@/lib/vehicles/buyerAnswer";
 import { partSpotFor } from "@/lib/vehicles/defectZones";
 import {
+  isFault,
   isFixedDuringTest,
   MOT_RESULTS_GUIDE_URL,
+  sameDayRetest,
+  severityLabel,
+  withoutRuleNumber,
   type Fault,
   type FaultPart,
 } from "@/lib/vehicles/faults";
@@ -64,15 +68,16 @@ function emptyMessage(audit: VehicleAuditResponse): string {
   if (result === "fail") {
     return `The latest MOT, on ${date}, was a fail, but the record does not say why.`;
   }
+  if (sameDayRetest(audit.motHistory)) return `The retest on ${date} lists no faults.`;
   const sameDay = audit.motHistory.some(
-    (test) => test.completedDate === latest.completedDate && test.defects.length > 0,
+    (test) => test.completedDate === latest.completedDate && test.defects.some(isFault),
   );
   if (sameDay) {
     return `The latest MOT, on ${date}, lists no items, but another test that day does. See the MOT history below.`;
   }
   return result === "pass"
     ? `The car passed on ${date}, with no faults and nothing to watch on the record.`
-    : `The latest MOT record, on ${date}, lists no items.`;
+    : `The latest MOT record, on ${date}, lists no faults.`;
 }
 
 /** Some items, such as a seat belt, have no one place on the car. They are listed beside it. */
@@ -169,6 +174,32 @@ function FaultCard({
   );
 }
 
+function SmallList({
+  title,
+  intro,
+  items,
+}: {
+  title: string;
+  intro: string;
+  /** Each item, and a line about it. */
+  items: (readonly [string, string | null])[];
+}) {
+  return (
+    <div className="border-border-primary mt-2 border-t pt-4">
+      <h3 className="text-text-primary text-base font-bold">{title}</h3>
+      <p className="text-text-secondary mt-0.5 text-sm leading-relaxed">{intro}</p>
+      <ul className="mt-3 flex flex-col gap-3">
+        {items.map(([text, more], index) => (
+          <li key={index}>
+            <span className="text-text-primary block text-base leading-snug">{text}</span>
+            {more ? <span className="text-text-secondary mt-0.5 block text-sm">{more}</span> : null}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 /** One card for each item on the latest MOT, numbered like its pin on the car. */
 export function FaultCards({
   audit,
@@ -186,6 +217,8 @@ export function FaultCards({
 }) {
   const latest = audit.motHistory.at(-1);
   const which = hasUnreadNewerMot(audit) ? "the last MOT we could read" : "the last MOT";
+  const retest = sameDayRetest(audit.motHistory);
+  const notes = (latest?.defects ?? []).filter((item) => !isFault(item));
   const fixed = faults.filter(isFixedDuringTest).length;
   return (
     <section aria-labelledby="latest-mot" className="flex min-w-0 flex-col gap-3">
@@ -232,6 +265,27 @@ export function FaultCards({
           </p>
         </>
       )}
+
+      {retest && retest.items.length > 0 ? (
+        <SmallList
+          title="On the failed test earlier that day"
+          intro="The later pass does not list these. The record does not say what was done, so ask to see the bill."
+          items={retest.items.map(({ text, severity }) => [
+            withoutRuleNumber(text),
+            severityLabel(severity),
+          ])}
+        />
+      ) : null}
+      {notes.length > 0 ? (
+        <SmallList
+          title="Notes from the tester"
+          intro="These are not faults."
+          items={notes.map(({ text, note }) => [
+            withoutRuleNumber(text),
+            note === "PartNotSeen" ? "The tester could not see this part." : null,
+          ])}
+        />
+      ) : null}
     </section>
   );
 }

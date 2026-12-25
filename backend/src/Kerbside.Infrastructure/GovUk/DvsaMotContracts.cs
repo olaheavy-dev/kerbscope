@@ -37,10 +37,16 @@ public sealed partial record DvsaMotVehicleDto(
                 var rawDefects = test.Defects ?? test.RfrAndComments ?? [];
                 var defects = rawDefects
                     .Where(d => !string.IsNullOrWhiteSpace(d.Text))
-                    .Select(d => new MotDefect(
-                        Text: d.Text!.Trim(),
-                        Severity: NormalizeSeverity(d.Type, d.Dangerous),
-                        Zone: ClassifyZone(d.Text!)))
+                    .Select(d =>
+                    {
+                        var severity = NormalizeSeverity(d.Type, d.Dangerous);
+                        var note = ReadNote(d.Text!, severity);
+                        return new MotDefect(
+                            Text: d.Text!.Trim(),
+                            Severity: severity,
+                            Zone: note is null ? ClassifyZone(d.Text!) : "general",
+                            Note: note);
+                    })
                     .ToList();
 
                 tests.Add(new MotTestRecord(
@@ -143,6 +149,27 @@ public sealed partial record DvsaMotVehicleDto(
         if (dangerous == true) return "DANGEROUS";
         return string.IsNullOrWhiteSpace(type) ? "UNKNOWN" : type.Trim().ToUpperInvariant();
     }
+
+    /// <summary>
+    /// Testers also record notes that are not faults, as advisories. The whole text must be a known kind
+    /// of note: "under tray fitted, oil leak" does not match, so a fault is never hidden as a note.
+    /// </summary>
+    public static TesterNote? ReadNote(string text, string severity)
+    {
+        if (!string.Equals(severity, "ADVISORY", StringComparison.OrdinalIgnoreCase)) return null;
+        var words = text.Trim().Replace('\u2019', '\'');
+        if (ItemsRemoved().IsMatch(words)) return TesterNote.Information;
+        return ChildSeatFitted().IsMatch(words) || CoversFitted().IsMatch(words) ? TesterNote.PartNotSeen : null;
+    }
+
+    [GeneratedRegex(@"^items? removed from driver'?s view prior to test\.?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex ItemsRemoved();
+
+    [GeneratedRegex(@"^(?:(?:nearside|offside|front|rear|centre|both)\s+)*child seats? fitted(?: not allowing full inspection of (?:the )?(?:adult )?(?:seat ?)?belts?)?\.?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex ChildSeatFitted();
+
+    [GeneratedRegex(@"^(?:(?:front|rear|manufacturer'?s'?|manufactures|engine|body|under|and|&)\s+)*(?:under ?)?(?:covers?|trays?)(?:\s+(?:and|&)\s+(?:(?:engine|body|under)\s+)*(?:under ?)?(?:covers?|trays?))*\s+fitted(?:\s+(?:obscuring|restricting|preventing|limiting)(?:\s+(?:full|the|some|inspection|view|of|underside|under ?body|engine|components?|parts?|areas?))+)?\.?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex CoversFitted();
 
     /// <summary>
     /// The part of the car the tester's words name. The order matters: each rule runs only when the

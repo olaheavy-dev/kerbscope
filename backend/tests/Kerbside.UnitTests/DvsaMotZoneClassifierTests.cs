@@ -1,9 +1,35 @@
+using Kerbside.Core.Models;
 using Kerbside.Infrastructure.GovUk;
 
 namespace Kerbside.UnitTests;
 
 public sealed class DvsaMotZoneClassifierTests
 {
+    // Real DVSA wording, except the last one.
+    [Theory]
+    [InlineData("Items removed from driver's view prior to test", TesterNote.Information)]
+    [InlineData("Nearside Front Child Seat fitted not allowing full inspection of adult belt", TesterNote.PartNotSeen)]
+    [InlineData("Rear Child Seat fitted not allowing full inspection of adult belt", TesterNote.PartNotSeen)]
+    [InlineData("under trays fitted obscuring underside components", TesterNote.PartNotSeen)]
+    [InlineData("Manufacturer\u2019s engine and body covers fitted restricting inspection of components", TesterNote.PartNotSeen)]
+    [InlineData("Manufactures engine and body covers fitted restricting inspection of components", TesterNote.PartNotSeen)]
+    [InlineData("manufactures engine covers and under trays fitted", TesterNote.PartNotSeen)]
+    [InlineData("Undertray fitted", TesterNote.PartNotSeen)]
+    public void ATestersNoteIsNotAFault(string text, TesterNote expected) =>
+        Assert.Equal(expected, DvsaMotVehicleDto.ReadNote(text, "ADVISORY"));
+
+    [Theory]
+    [InlineData("under trays fitted, oil leak", "ADVISORY")]
+    [InlineData("under tray insecure", "ADVISORY")]
+    [InlineData("Engine cover fitted obscuring oil leak", "ADVISORY")]
+    [InlineData("Child seat fitted, belt frayed", "ADVISORY")]
+    [InlineData("Brake pipe covers fitted corroded", "ADVISORY")]
+    [InlineData("Front brake disc worn", "ADVISORY")]
+    [InlineData("Undertray fitted", "MAJOR")]
+    [InlineData("Undertray fitted", "UNKNOWN")]
+    public void AnythingUnclearStaysAFault(string text, string severity) =>
+        Assert.Null(DvsaMotVehicleDto.ReadNote(text, severity));
+
     [Theory]
     [InlineData("Nearside Front Nail in tyre", "front_left_tyre")]
     [InlineData("Offside Rear Tyre worn close to legal limit", "rear_right_tyre")]

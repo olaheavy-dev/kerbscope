@@ -14,7 +14,7 @@ import {
   ShieldCheckIcon,
 } from "@/components/Icons";
 import type { AuditProvenance, VehicleAuditResponse } from "@/lib/vehicles/auditClient";
-import { resolveUlezStatus } from "@/lib/vehicles/checks";
+import { resolveUlezStatus, TFL_CHECKER_URL } from "@/lib/vehicles/checks";
 import { DefectPicture } from "@/components/DefectPicture";
 import type { Fault } from "@/lib/vehicles/faults";
 import {
@@ -560,9 +560,9 @@ export function CarFacts({ audit }: { audit: VehicleAuditResponse }) {
             className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-semibold ${
               ulezStatus === "compliant"
                 ? "border-accent-primary/40 bg-accent-soft text-accent-primary"
-                : ulezStatus === "unknown"
-                  ? "border-border-primary bg-bg-tertiary text-text-secondary"
-                  : "border-status-danger/40 bg-bg-secondary text-status-danger"
+                : ulezStatus === "non_compliant"
+                  ? "border-status-danger/40 bg-bg-secondary text-status-danger"
+                  : "border-border-primary bg-bg-tertiary text-text-secondary"
             }`}
           >
             {ulezStatus === "compliant" ? (
@@ -573,14 +573,28 @@ export function CarFacts({ audit }: { audit: VehicleAuditResponse }) {
             <span>
               {ulezStatus === "compliant"
                 ? "ULEZ OK"
-                : ulezStatus === "unknown"
-                  ? "Check ULEZ"
-                  : "Non-ULEZ"}
+                : ulezStatus === "non_compliant"
+                  ? "Non-ULEZ"
+                  : ulezStatus === "unknown"
+                    ? "Check ULEZ"
+                    : ulezStatus === "probably_compliant"
+                      ? "Probably OK"
+                      : "Probably not OK"}
             </span>
           </span>
         </div>
 
         <p className="text-text-secondary text-xs leading-relaxed">{verification.ulezReason}</p>
+        {ulezStatus === "compliant" || ulezStatus === "non_compliant" ? null : (
+          <a
+            href={TFL_CHECKER_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-text-link inline-flex min-h-11 items-center self-start text-sm underline underline-offset-2"
+          >
+            Check this car on TfL&apos;s website
+          </a>
+        )}
 
         <div className="text-text-tertiary font-mono text-[11px]">{sourceNote(provenance)}</div>
       </div>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { MotDefect, MotTestRecord } from "@/lib/vehicles/auditClient";
-import { latestFaults, withoutRuleNumber } from "@/lib/vehicles/faults";
+import { latestFaults, sameDayRetest, withoutRuleNumber } from "@/lib/vehicles/faults";
 
 const BRAKE = { text: "Front brake disc worn", severity: "ADVISORY", zone: "front_brakes" };
 
@@ -41,6 +41,8 @@ describe("withoutRuleNumber", () => {
       "Tyre tread depth below requirements of 1.6mm",
     ],
     ["Tyre worn (1.6mm)", "Tyre worn (1.6mm)"],
+    ["Tyre worn (1.6m)", "Tyre worn (1.6m)"],
+    ["Front tyre tread low (2.5)", "Front tyre tread low (2.5)"],
     ["Oil leak (engine)", "Oil leak (engine)"],
     ["Coolant leak", "Coolant leak"],
     ["(4.1.1)", "(4.1.1)"],
@@ -49,7 +51,54 @@ describe("withoutRuleNumber", () => {
   });
 });
 
+describe("sameDayRetest", () => {
+  const day = "2026-09-08";
+  const tyre = { text: "Rear tyre worn (5.2.3 (e))", severity: "MAJOR", zone: "rear_tyres" };
+  const prs = { text: "Lamp aim too high", severity: "PRS", zone: "front_lights" };
+  const note = {
+    text: "Undertray fitted",
+    severity: "ADVISORY",
+    zone: "general",
+    note: "PartNotSeen",
+  } as const;
+
+  it("lists only the faults that the later pass leaves out, once", () => {
+    const failed = mot(day, [tyre, BRAKE, prs, note], "FAILED");
+    expect(sameDayRetest([failed, failed, mot(day, [BRAKE])])).toEqual({
+      sentence: "It failed earlier on 8 September 2026, then passed a retest that day.",
+      items: [tyre],
+    });
+  });
+
+  it("does not say that the pass leaves out a fault that differs only in its rule number", () => {
+    const pass = { ...tyre, text: "Rear tyre worn (5.2.3 (d))", severity: "ADVISORY" };
+    expect(sameDayRetest([mot(day, [tyre], "FAILED"), mot(day, [pass])])!.items).toEqual([]);
+  });
+
+  it.each([
+    ["a fail on another day", [mot("2026-09-07", [tyre], "FAILED"), mot(day, [])]],
+    ["two passes", [mot(day, [tyre]), mot(day, [])]],
+    ["a fail as the latest test", [mot(day, []), mot(day, [tyre], "FAILED")]],
+    ["no tests", []],
+  ])("is null for %s", (_, history) => {
+    expect(sameDayRetest(history)).toBeNull();
+  });
+});
+
 describe("latestFaults", () => {
+  it("leaves out the tester's notes and still numbers the faults from 1", () => {
+    const note = {
+      text: "Undertray fitted",
+      severity: "ADVISORY",
+      zone: "general",
+      note: "PartNotSeen",
+    } as const;
+    const faults = latestFaults([mot("2026-03-14", [note, BRAKE])]);
+    expect(faults.map(({ number, text }) => [number, text])).toEqual([
+      [1, "Front brake disc worn"],
+    ]);
+  });
+
   it("lists only the latest test, numbered in the tester's order", () => {
     const faults = latestFaults([
       mot("2025-03-11", [{ ...BRAKE, text: "Old fault" }]),

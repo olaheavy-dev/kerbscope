@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
 using Kerbside.Core.Models;
 
 namespace Kerbside.Agents.Harness;
@@ -10,7 +11,7 @@ public sealed record AnswerFact(string Id, string Text, bool AlwaysShow);
 /// Turns tool results into the sentences an answer is built from. The AI only chooses ids, so every
 /// word a person reads comes from here or from a labelled source passage.
 /// </summary>
-public static class AnswerFacts
+public static partial class AnswerFacts
 {
     private const string QuoteTotals = "quote.totals";
     private const string RightsWindow = "rights.window";
@@ -124,7 +125,9 @@ public static class AnswerFacts
                 AlwaysShow: report.ClockingDetected || !enough),
             new AnswerFact(
                 VehicleUlez,
-                $"DVLA ({vehicleSource}) ULEZ check: {report.UlezReason}",
+                report.UlezStatus is UlezStatus.ProbablyCompliant or UlezStatus.ProbablyNotCompliant
+                    ? $"ULEZ estimate, because DVLA ({vehicleSource}) gives no emissions standard: {report.UlezReason}"
+                    : $"DVLA ({vehicleSource}) ULEZ check: {report.UlezReason}",
                 AlwaysShow: !report.UlezCompliant)
         ];
     }
@@ -155,14 +158,19 @@ public static class AnswerFacts
         var passed = latest.Result.ToUpperInvariant() is "PASS" or "PASSED";
         var odometer = latest.OdometerAvailable ? Invariant($", {latest.OdometerMiles:N0} mi") : string.Empty;
         var expiry = latest.ExpiryDate is { } date ? Invariant($", expires {date:yyyy-MM-dd}") : string.Empty;
+        var failedThatDay = passed && oldestFirst.Any(t =>
+            t.CompletedDate == latest.CompletedDate && (t.Result.ToUpperInvariant() is "FAIL" or "FAILED"));
+        var retest = failedThatDay
+            ? Invariant($" It failed earlier on {latest.CompletedDate:yyyy-MM-dd}, then passed a retest that day.")
+            : string.Empty;
         var tests = Count(oldestFirst.Length, "MOT test", "MOT tests");
 
         var facts = new List<AnswerFact>
         {
             new(
                 MotLatest,
-                Invariant($"{car}{tests}. Latest test: {latest.CompletedDate:yyyy-MM-dd}, {ResultInWords(latest.Result)}{odometer}{expiry}."),
-                AlwaysShow: !passed)
+                Invariant($"{car}{tests}. Latest test: {latest.CompletedDate:yyyy-MM-dd}, {ResultInWords(latest.Result)}{odometer}{expiry}.{retest}"),
+                AlwaysShow: !passed || failedThatDay)
         };
 
         var readings = oldestFirst.Where(t => t.OdometerAvailable).ToArray();
@@ -201,10 +209,14 @@ public static class AnswerFacts
     /// </summary>
     private static AnswerFact DefectFact(IEnumerable<MotTestRecord> newestFirst, string source)
     {
-        var all = newestFirst.SelectMany(t => t.Defects.Select(d => (t.CompletedDate, Defect: d))).ToArray();
+        var tests = newestFirst.ToArray();
+        var all = tests.SelectMany(t => t.Defects.Where(d => d.Note is null).Select(d => (t.CompletedDate, Defect: d))).ToArray();
         if (all.Length == 0)
         {
-            return new AnswerFact(MotDefects, $"DVSA ({source}): No MOT defects or advisories recorded.", AlwaysShow: false);
+            var nothing = tests.Any(t => t.Defects.Count > 0)
+                ? "No MOT faults recorded, only notes from the tester."
+                : "No MOT defects or advisories recorded.";
+            return new AnswerFact(MotDefects, $"DVSA ({source}): {nothing}", AlwaysShow: false);
         }
 
         var serious = all.Where(x => !IsMinor(x.Defect)).ToArray();
@@ -212,7 +224,7 @@ public static class AnswerFacts
         var shownMinor = minor.Take(Math.Max(0, DefectLimit - serious.Length)).ToArray();
 
         var items = serious.Concat(shownMinor).Select(x => Invariant(
-            $"{x.CompletedDate:yyyy-MM-dd} ({SeverityInWords(x.Defect.Severity)}): {x.Defect.Text.TrimEnd('.', ' ')}"));
+            $"{x.CompletedDate:yyyy-MM-dd} ({SeverityInWords(x.Defect.Severity)}): {WithoutRuleNumber(x.Defect.Text).TrimEnd('.', ' ')}"));
         var text = $"DVSA ({source}): Recorded MOT items: {string.Join("; ", items)}.";
 
         var leftOut = minor.Length - shownMinor.Length;
@@ -225,6 +237,25 @@ public static class AnswerFacts
 
         return new AnswerFact(MotDefects, text, AlwaysShow: true);
     }
+
+    /// <summary>
+    /// Leaves out the MOT manual's rule number, such as "(4.1.1 (a) (ii))". The page does the same in
+    /// frontend/src/lib/vehicles/faults.ts: change both together.
+    /// </summary>
+    private static string WithoutRuleNumber(string text)
+    {
+        var match = RuleNumber().Match(text);
+        return !match.Success || match.Index == 0 || (match.Groups["short"].Success && Measured().IsMatch(text))
+            ? text
+            : text[..match.Index];
+    }
+
+    [GeneratedRegex(@"\s*\((?:(?<short>\d+\.\d+)|\d+(?:\.\d+)+[a-ln-z]?(?:\s*\([a-z]+\))*)\)\s*\.?\s*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex RuleNumber();
+
+    /// <summary>"Tread low (2.5)" is a measurement, not rule 2.5.</summary>
+    [GeneratedRegex(@"\b(?:tread|depth|pressure|mm)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex Measured();
 
     private static bool IsMinor(MotDefect defect) => defect.Severity.ToUpperInvariant() is "ADVISORY" or "MINOR";
 

@@ -22,6 +22,8 @@ export interface MotDefect {
   text: string;
   severity: string;
   zone: string;
+  /** Set when the tester wrote a note that is not a fault. Absent from an older API. */
+  note?: "Information" | "PartNotSeen" | null;
 }
 
 export interface MotTestRecord {
@@ -38,7 +40,8 @@ export interface MotTestRecord {
 
 export interface MileageAndUlezReport {
   /** Absent when an older API answers, for example during a deploy. */
-  ulezStatus?: "Compliant" | "NotCompliant" | "Unknown";
+  ulezStatus?:
+    "Compliant" | "NotCompliant" | "ProbablyCompliant" | "ProbablyNotCompliant" | "Unknown";
   ulezCompliant: boolean;
   ulezReason: string;
   clockingDetected: boolean;
