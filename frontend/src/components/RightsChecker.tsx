@@ -1,9 +1,11 @@
 "use client";
 
 import Image from "next/image";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import rightsPicture from "@/assets/rights-hero.webp";
+import { Choices, FieldProblem, describedBy } from "@/components/FormFields";
+import { type LetterWords, NO_WORDS, RightsLetter } from "@/components/RightsLetter";
 import {
   type CheckedRights,
   RightsNotes,
@@ -38,17 +40,6 @@ const PAYMENTS: { value: PaymentMethod; label: string }[] = [
   { value: "PcpFinance", label: "PCP finance" },
 ];
 
-function Problem({ id, children }: { id: string; children: string | undefined }) {
-  return children ? (
-    <p id={`${id}-problem`} className="text-status-danger text-sm font-medium">
-      {children}
-    </p>
-  ) : null;
-}
-
-const describedBy = (id: string, problem: string | undefined) =>
-  problem ? `${id}-problem ${id}-hint` : `${id}-hint`;
-
 function DateField({
   id,
   label,
@@ -72,7 +63,7 @@ function DateField({
       <p id={`${id}-hint`} className="text-text-secondary text-sm">
         {hint}
       </p>
-      <Problem id={id}>{problem}</Problem>
+      <FieldProblem id={id}>{problem}</FieldProblem>
       <input
         id={id}
         type="date"
@@ -88,57 +79,12 @@ function DateField({
   );
 }
 
-function Choices<Value extends string>({
-  id,
-  legend,
-  hint,
-  options,
-  value,
-  problem,
-  onChange,
-}: {
-  id: string;
-  legend: string;
-  hint: ReactNode;
-  options: readonly { value: Value; label: string }[];
-  value: Value | "";
-  problem: string | undefined;
-  onChange: (value: Value) => void;
-}) {
-  return (
-    <fieldset aria-describedby={describedBy(id, problem)}>
-      <legend className="text-text-primary text-lg font-bold">{legend}</legend>
-      <p id={`${id}-hint`} className="text-text-secondary mt-1.5 text-sm">
-        {hint}
-      </p>
-      <Problem id={id}>{problem}</Problem>
-      <div className="mt-1 flex flex-col sm:flex-row sm:flex-wrap sm:gap-x-6">
-        {options.map((option, index) => (
-          <label
-            key={option.value}
-            className="text-text-primary flex min-h-11 cursor-pointer items-center gap-2.5 text-base"
-          >
-            <input
-              // The first answer has the question's id, so a mistake can move the focus there.
-              id={index === 0 ? id : undefined}
-              type="radio"
-              name={id}
-              checked={value === option.value}
-              onChange={() => onChange(option.value)}
-              className="accent-accent-primary h-5 w-5 shrink-0"
-            />
-            {option.label}
-          </label>
-        ))}
-      </div>
-    </fieldset>
-  );
-}
-
 /** Two dates, the seller and the payment show which rights a buyer has. Nothing is saved. */
 export function RightsChecker() {
   const [form, setForm] = useState<RightsForm>(EMPTY_FORM);
   const [problems, setProblems] = useState(new Map<string, string>());
+  // An answer goes when a date changes, but words that a person typed do not.
+  const [letter, setLetter] = useState<LetterWords>(NO_WORDS);
   const [checked, setChecked] = useState<CheckedRights | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
@@ -225,7 +171,7 @@ export function RightsChecker() {
         signal: run.signal,
       });
       if (running.current !== run) return;
-      if (data) setChecked({ seller, report: data, received, payment, today });
+      if (data) setChecked({ seller, report: data, received, noticed: fault, payment, today });
       else setFailure(response.status === 400 ? REFUSED : FAILED);
     } catch {
       if (running.current !== run) return;
@@ -325,6 +271,9 @@ export function RightsChecker() {
         </div>
 
         {checked ? <RightsResult checked={checked} headingRef={resultHeading} /> : null}
+        {checked?.seller === "Dealer" ? (
+          <RightsLetter checked={checked} words={letter} onWords={setLetter} />
+        ) : null}
         {isPrivate ? null : (
           <TimeLimits
             report={checked?.seller === "Dealer" ? checked.report : null}
