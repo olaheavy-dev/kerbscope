@@ -83,6 +83,19 @@ We searched for a UK consumer product that shows a car's own MOT faults on a pic
 - **We cannot say a repair price is too high.** We can check the sums today. Matching each line to the MOT history still has to be built. A price judgement needs a trusted source of repair prices, which we do not have.
 - **Quote photos cost money to read,** because each one is an AI call. The owner approves that spend first.
 
+### What it costs to run
+
+In pounds. Dollar prices use [HMRC's rate](https://www.trade-tariff.service.gov.uk/exchange_rates) for December 2026: £1 = $1.3158.
+
+| Use | Cost to us | How we know |
+| --- | --- | --- |
+| Check a car without a question | No AI cost, and the records are free | DVLA's terms say that the service is free now, and that it may charge later |
+| Choose the topic of a question | 0.005p | Measured: 165 calls cost about 0.8p |
+| Choose which facts to show | About 0.1p to 0.25p | Estimate from [Anthropic's prices](https://platform.claude.com/docs/en/about-claude/pricing), not measured yet |
+| Hosting | Not known | The host is not chosen (#166) |
+
+1,000 questions cost about £1 to £2.50. New costs go in this table, in pounds, with their source and date. Checked on 25 December 2026.
+
 ### A demo recruiters can open
 
 A public demo with sample cars matters as much as any single feature. It can run on sample data with no paid AI calls. Hosting is an owner decision. Sign in and usage limits (#62) come before live AI is open to the public.

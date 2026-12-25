@@ -43,7 +43,7 @@ Two calls can run for one question. This car's registration number is hidden fro
 
 ## Scores, 25 December 2026
 
-One paid run of 165 calls, approved by the owner, cost about 1.06 US cents. An AI wrote and labelled the 100 unseen questions, so real drivers will be harder.
+One paid run of 165 calls, approved by the owner, cost about 0.8p (1.06 US cents). An AI wrote and labelled the 100 unseen questions, so real drivers will be harder.
 
 | Way of choosing | Unseen 100 | First 65 |
 |---|---|---|

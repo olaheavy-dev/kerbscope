@@ -21,6 +21,7 @@
 - **Real data check:** 8 real cars with 88 MOT tests, on 25 December 2026. It led to #127, #128, #129 and #130. No plates are in the project. All four are fixed (PR #133): worn pads are on the brakes, tester notes are apart from faults, a fail and a pass on the same day are both named, and ULEZ says "probably" from the car's age when DVLA gives no Euro status (not for vans).
 
 ## Open pull requests
+- **`feat/negotiate-and-next-mot`:** the car page gets points for the price talk, and a short list before the next MOT (#140, #141).
 - **`fix/questions-and-answers`:** follow-up answers come into view, and fewer questions wait for purchase details (#135, #121).
 - **Held back:** ESLint 10, TypeScript 7 and the OpenTelemetry updates. The packages that use them do not support them yet (`@vercel/otel`, the ESLint plugins, `eslint-config-next` and `openapi-typescript`). #186 lists what each waits for.
 
@@ -33,7 +34,7 @@ The same day the owner said "yes, start on them and merge each when clean" to th
 
 The page design review (#198) is for Antigravity: it reviews the pages, compares them with rivals and makes mock-ups. Claude Code checks each mock-up and builds the one that the owner chooses. The owner added About (#199), Pricing (#200) and Privacy (#201) pages and new home page sections (#193) to it the same day. Those three pages are new, so their mock-ups can start before the review. New features use the current design until then. #64 is closed, because it asked for the older design.
 
-1. #140 and #141 on the car page, then #142, #143 and #144.
+1. The garage quote page: #142, then #143 and #144.
 2. Test the answers on Claude Haiku 5.5, which costs a tenth as much per token as the Haiku 4.5 they use now, though the same text makes about 30% more tokens.
 3. The features in [product-direction.md](product-direction.md): garage quote check (#27), rights page and letters (#29), then comparing two cars (#151). The recovery pages (#31) follow. New free data comes after the home page: safety recalls (#131), then what similar cars often fail on (#132).
 
@@ -42,9 +43,10 @@ None.
 
 ## Owner to-dos
 - Give Antigravity the brief in #190, then read its review and choose what goes into the mock-ups.
-- For the new pages: write a few sentences about yourself for About, give a name and contact address for Privacy, and say whether Kerbside will ever charge.
+- For the new pages: write a few sentences about yourself for About, give a name and contact address for Privacy, and confirm or change the proposed prices in #200 (£9.99 for one full check, £19.99 for three). The pricing page is designed in full but stays behind a feature flag until the owner turns it on.
+- Check the wording of the two new car page sections (#140).
 - Watch the first video draft and say what to change (#172). Nothing is posted and no ad is paid for without the owner.
-- Run the paid check of the AI routing once (`make evals-paid`, up to 165 calls, about 1 US cent, already approved).
+- Run the paid check of the AI routing once (`make evals-paid`, up to 165 calls, about 1p, already approved).
 - Choose where to host the public demo (#166, see [product-direction.md](product-direction.md)).
 - Add about 5 more plates to the private list: an electric car, a van, one under 3 years old, one from before 2006, and one off the road or untaxed.
 - Decide whether registration numbers may appear in case file URLs (#61).

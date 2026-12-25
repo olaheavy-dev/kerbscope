@@ -530,6 +530,41 @@ describe("VehicleCaseFileClient (Page 2)", () => {
     ).toBeInTheDocument();
   });
 
+  it("gives points for the price talk, with the test date and no amount", async () => {
+    await renderCase(CLEAN_AUDIT);
+    const points = screen.getByRole("region", { name: "When you talk about the price" });
+    expect(within(points).getByRole("listitem")).toHaveTextContent(
+      "Nearside front brake disc worn, pitted or scoredRecorded at the MOT on 14 March 2026.",
+    );
+    expect(points).not.toHaveTextContent("£");
+    expect(points).toHaveTextContent("We do not suggest an amount");
+  });
+
+  it("shows no price points for a car with nothing recorded", async () => {
+    await renderCase(withFaults([], []));
+    expect(screen.queryByText("When you talk about the price")).toBeNull();
+    expect(screen.getByText(/The latest MOT has no minor faults/)).toBeInTheDocument();
+  });
+
+  it("says when the next MOT is due, what to look at first, and what the list is not", async () => {
+    await renderCase(CLEAN_AUDIT);
+    const box = screen.getByRole("heading", { name: "Before the next MOT" }).closest("details")!;
+    expect(box).not.toHaveAttribute("open");
+    expect(box).toHaveTextContent(
+      "The next MOT is due by 13 March 2027. 1 thing to have looked at.",
+    );
+    expect(within(box).getByRole("listitem")).toHaveTextContent("Nearside front brake disc worn");
+    expect(box).toHaveTextContent("It is not a full inspection");
+  });
+
+  it("says so in both lists when DVLA knows about a newer MOT", async () => {
+    const vehicle = { ...CLEAN_AUDIT.vehicle, motExpiryDate: "2028-03-13" };
+    await renderCase({ ...CLEAN_AUDIT, vehicle });
+    expect(screen.getAllByText(/DVLA knows about a newer MOT that we could not read/)).toHaveLength(
+      2,
+    );
+  });
+
   it("offers to show an item on the car only when it has a place there", async () => {
     await renderCase(
       withFaults(

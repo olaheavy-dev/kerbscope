@@ -7,7 +7,9 @@ import { AskAboutCar } from "@/components/AskAboutCar";
 import { BuyerAnswer, NotChecked } from "@/components/BuyerAnswer";
 import { CarRecords } from "@/components/CarRecords";
 import { CaseFileShowroomStage } from "@/components/CaseFileShowroomStage";
+import { NextMot } from "@/components/NextMot";
 import { OtherChecks, sourceNote } from "@/components/OtherChecks";
+import { PricePoints } from "@/components/PricePoints";
 import { SellerQuestions } from "@/components/SellerQuestions";
 import { CAR_ID, FaultCards, faultCardId } from "@/components/FaultCards";
 import { CheckIcon, CopyIcon, ShieldAlertIcon } from "@/components/Icons";
@@ -247,8 +249,14 @@ export function VehicleCaseFileClient({ registration }: VehicleCaseFileClientPro
               />
             </div>
             <div className="grid items-start gap-6 lg:grid-cols-2">
-              <SellerQuestions audit={audit} />
-              <OtherChecks audit={audit} />
+              <div className="flex flex-col gap-6">
+                <SellerQuestions audit={audit} />
+                <PricePoints audit={audit} />
+              </div>
+              <div className="flex flex-col gap-6">
+                <OtherChecks audit={audit} />
+                <NextMot audit={audit} />
+              </div>
             </div>
             <NotChecked />
             <CarRecords audit={audit} />

@@ -586,3 +586,15 @@ test("the four choices work with a keyboard at every width", async ({ page }) =>
   await expect(page.getByTestId("car-answer")).toContainText("No mileage drop found.");
   expect(asked.map(({ topic }) => topic)).toEqual([undefined, "History"]);
 });
+
+test("the next MOT list opens with a keyboard, and passes axe when open", async ({ page }) => {
+  await page.route("**/api/v1/vehicles/audit", (route) => route.fulfill({ json: MOCK_CLEAN_CASE }));
+  await page.goto("/cases/YP17KRI");
+  const box = page.locator("details", { hasText: "Before the next MOT" });
+  await box.locator("summary").focus();
+  await page.keyboard.press("Enter");
+  const link = box.getByRole("link", { name: "What an MOT checks, on GOV.UK" });
+  await expect(link).toBeVisible();
+  const { violations } = await new AxeBuilder({ page }).analyze();
+  expect(violations.map(({ id }) => id)).toEqual([]);
+});
