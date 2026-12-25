@@ -1,0 +1,727 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Kerbscope Logo Directions Showcase (#206)</title>
+    <style>
+      :root {
+        --bg: #f6f7f9;
+        --surface: #ffffff;
+        --subtle: #eef1f5;
+        --line: #d8dee6;
+        --ink: #0f172a;
+        --muted: #475569;
+        --green: #0f5132;
+        --dark-bg: #111215;
+        --dark-surface: #1c1f25;
+        --dark-line: #2a2f3a;
+        --dark-ink: #f8fafc;
+        --dark-muted: #c7cdd8;
+        --emerald: #34d399;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: "Onest", ui-sans-serif, system-ui, -apple-system, sans-serif;
+        line-height: 1.5;
+      }
+
+      .wrap {
+        max-width: 1360px;
+        margin: 0 auto;
+        padding-block: 36px 72px;
+        padding-inline: 24px;
+      }
+
+      header.page-head {
+        margin-bottom: 36px;
+      }
+
+      h1 {
+        margin: 0 0 8px;
+        font-size: clamp(1.75rem, 3vw, 2.4rem);
+        letter-spacing: -0.03em;
+        line-height: 1.1;
+      }
+
+      h2 {
+        margin: 40px 0 14px;
+        font-size: 1.25rem;
+        letter-spacing: -0.02em;
+      }
+
+      h3 {
+        margin: 0 0 6px;
+        font-size: 1rem;
+        letter-spacing: -0.01em;
+      }
+
+      p.lead {
+        margin: 0;
+        max-width: 68ch;
+        color: var(--muted);
+        font-size: 1rem;
+      }
+
+      .grid-3 {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 20px;
+      }
+
+      @media (max-width: 900px) {
+        .grid-3 {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      .card {
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        padding: 20px;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+      }
+
+      .card.dark {
+        background: var(--dark-surface);
+        border-color: var(--dark-line);
+        color: var(--dark-ink);
+      }
+
+      .card.obsidian {
+        background: var(--dark-bg);
+        border-color: var(--dark-line);
+        color: var(--dark-ink);
+      }
+
+      .card.mono-dark {
+        background: #111827;
+        border-color: #1f2937;
+        color: #ffffff;
+      }
+
+      .tag {
+        display: inline-flex;
+        align-items: center;
+        align-self: flex-start;
+        font-size: 0.78rem;
+        font-weight: 600;
+        padding: 3px 10px;
+        border-radius: 999px;
+        background: #e6f4ec;
+        color: var(--green);
+      }
+
+      .meta {
+        margin: 0;
+        font-size: 0.88rem;
+        color: var(--muted);
+      }
+
+      .card.dark .meta,
+      .card.obsidian .meta,
+      .card.mono-dark .meta {
+        color: var(--dark-muted);
+      }
+
+      .specimen-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        padding: 18px 16px;
+        border-radius: 10px;
+        background: var(--bg);
+      }
+
+      .card.dark .specimen-row {
+        background: var(--dark-bg);
+      }
+
+      .card.mono-dark .specimen-row {
+        background: #111827;
+      }
+
+      .specimen-row.white {
+        background: #ffffff;
+        border: 1px solid var(--line);
+      }
+
+      /* Photo test */
+      .photo-stage {
+        position: relative;
+        height: 180px;
+        border-radius: 12px;
+        overflow: hidden;
+        background: #1e242b;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        padding: 16px;
+      }
+
+      .photo-stage img.car-bg {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        opacity: 0.55;
+      }
+
+      .photo-stage .scrim {
+        position: absolute;
+        inset: 0;
+        background: rgba(15, 23, 42, 0.52);
+      }
+
+      .photo-stage .overlay {
+        position: relative;
+        z-index: 1;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+
+      .photo-caption {
+        position: relative;
+        z-index: 1;
+        color: #f8fafc;
+        font-size: 0.85rem;
+        font-weight: 500;
+      }
+
+      /* 16px browser tab */
+      .tab-chrome {
+        background: #dee1e6;
+        border-radius: 10px 10px 0 0;
+        padding: 8px 10px 0;
+        display: flex;
+        align-items: flex-end;
+        gap: 8px;
+      }
+
+      .tab-chrome.dark {
+        background: #202124;
+      }
+
+      .browser-tab {
+        background: #ffffff;
+        color: #111827;
+        border-radius: 8px 8px 0 0;
+        padding: 7px 12px;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 12px;
+        font-weight: 500;
+        max-width: 240px;
+        white-space: nowrap;
+        overflow: hidden;
+      }
+
+      .tab-chrome.dark .browser-tab {
+        background: #35363a;
+        color: #f8fafc;
+      }
+
+      .browser-tab img {
+        width: 16px;
+        height: 16px;
+        flex-shrink: 0;
+        display: block;
+      }
+
+      /* 180px phone icon */
+      .icon-180-wrap {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 10px;
+        padding: 12px 0;
+      }
+
+      .phone-icon-180 {
+        width: 180px;
+        height: 180px;
+        border-radius: 40px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border: 1px solid rgba(15, 23, 42, 0.08);
+      }
+
+      .phone-icon-180.light-bg {
+        background: #f6f7f9;
+      }
+
+      .phone-icon-180.green-bg {
+        background: #0f5132;
+      }
+
+      .phone-icon-180.dark-bg {
+        background: #111215;
+      }
+
+      /* Round social avatar */
+      .avatar-row {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 24px;
+        padding: 12px 0;
+      }
+
+      .avatar {
+        border-radius: 9999px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border: 1px solid var(--line);
+      }
+
+      .avatar-96 {
+        width: 96px;
+        height: 96px;
+      }
+
+      .avatar-40 {
+        width: 40px;
+        height: 40px;
+      }
+
+      /* Page header mocks (390px and 1440px) */
+      .header-strip-390 {
+        width: 100%;
+        max-width: 390px;
+        margin: 0 auto;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        background: var(--surface);
+        padding: 10px 14px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+
+      .header-strip-1440 {
+        width: 100%;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        background: var(--surface);
+        padding: 12px 24px;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+
+      .header-strip-1440.dark {
+        background: var(--dark-surface);
+        border-color: var(--dark-line);
+        color: var(--dark-ink);
+      }
+
+      .mock-nav {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 14px;
+        font-size: 0.88rem;
+        color: var(--muted);
+      }
+
+      .header-strip-1440.dark .mock-nav {
+        color: var(--dark-muted);
+      }
+
+      .mock-pill {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 36px;
+        padding: 0 14px;
+        border-radius: 999px;
+        border: 1px solid var(--line);
+        font-size: 0.8rem;
+        font-weight: 600;
+        color: var(--ink);
+        background: var(--subtle);
+      }
+
+      .header-strip-1440.dark .mock-pill {
+        background: #242830;
+        border-color: var(--dark-line);
+        color: var(--dark-ink);
+      }
+
+      /* Video end frame (16:9) */
+      .video-frame {
+        aspect-ratio: 16 / 9;
+        border-radius: 12px;
+        background: #111215;
+        color: #f8fafc;
+        border: 1px solid #2a2f3a;
+        padding: 24px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        gap: 12px;
+      }
+
+      .video-tagline {
+        margin: 0;
+        font-size: 0.95rem;
+        color: #c7cdd8;
+      }
+
+      .video-url {
+        margin: 0;
+        font-family: "JetBrains Mono", ui-monospace, monospace;
+        font-size: 0.85rem;
+        font-weight: 600;
+        color: #34d399;
+        letter-spacing: 0.02em;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header class="page-head">
+        <h1>Kerbscope logo directions (#206)</h1>
+        <p class="lead">
+          Three unique "car + spotlight" directions built from "kerb" (where the car stands) and
+          "scope" (shining a light on what matters). Flat colour only, zero gradients, zero
+          magnifying glasses or rival front-car icons, and wordmark letters outlined from Onest Bold
+          (SIL Open Font License 1.1).
+        </p>
+      </header>
+
+      <!-- 1. LIGHT MODE -->
+      <h2>1. Light mode (Cool Chalk #F6F7F9 and white surfaces)</h2>
+      <div class="grid-3">
+        <section class="card">
+          <span class="tag">Recommended</span>
+          <div>
+            <h3>Direction A: Spotlight Reveal Badge</h3>
+            <p class="meta">Wide diagonal spotlight sweeping down to illuminate a side-profile car inside a racing-green badge.</p>
+          </div>
+          <div class="specimen-row">
+            <img src="direction-a-lockup-light.svg" alt="Direction A lockup light" height="36" />
+            <img src="direction-a-symbol-light.svg" alt="Direction A symbol light" width="36" height="36" />
+          </div>
+        </section>
+
+        <section class="card">
+          <div>
+            <h3>Direction B: Spotlight Pool</h3>
+            <p class="meta">Circular optical spotlight aperture encircling a parked hatchback on a kerb line.</p>
+          </div>
+          <div class="specimen-row">
+            <img src="direction-b-lockup-light.svg" alt="Direction B lockup light" height="36" />
+            <img src="direction-b-symbol-light.svg" alt="Direction B symbol light" width="36" height="36" />
+          </div>
+        </section>
+
+        <section class="card">
+          <div>
+            <h3>Direction C: Headlamp Beam</h3>
+            <p class="meta">Sculpted fastback profile projecting a crisp angular spotlight beam forward along the kerb.</p>
+          </div>
+          <div class="specimen-row">
+            <img src="direction-c-lockup-light.svg" alt="Direction C lockup light" height="36" />
+            <img src="direction-c-symbol-light.svg" alt="Direction C symbol light" width="36" height="36" />
+          </div>
+        </section>
+      </div>
+
+      <!-- 2. DARK MODE -->
+      <h2>2. Dark mode (Matte Obsidian #111215 and #1C1F25)</h2>
+      <div class="grid-3">
+        <section class="card dark">
+          <h3>Direction A: Spotlight Reveal Badge</h3>
+          <div class="specimen-row">
+            <img src="direction-a-lockup-dark.svg" alt="Direction A lockup dark" height="36" />
+            <img src="direction-a-symbol-dark.svg" alt="Direction A symbol dark" width="36" height="36" />
+          </div>
+        </section>
+
+        <section class="card dark">
+          <h3>Direction B: Spotlight Pool</h3>
+          <div class="specimen-row">
+            <img src="direction-b-lockup-dark.svg" alt="Direction B lockup dark" height="36" />
+            <img src="direction-b-symbol-dark.svg" alt="Direction B symbol dark" width="36" height="36" />
+          </div>
+        </section>
+
+        <section class="card dark">
+          <h3>Direction C: Headlamp Beam</h3>
+          <div class="specimen-row">
+            <img src="direction-c-lockup-dark.svg" alt="Direction C lockup dark" height="36" />
+            <img src="direction-c-symbol-dark.svg" alt="Direction C symbol dark" width="36" height="36" />
+          </div>
+        </section>
+      </div>
+
+      <!-- 3. ONE COLOUR -->
+      <h2>3. One colour (black on white and white on dark)</h2>
+      <div class="grid-3">
+        <section class="card">
+          <h3>Direction A (one colour)</h3>
+          <div class="specimen-row white">
+            <img src="direction-a-lockup-mono.svg" alt="Direction A mono dark" height="32" />
+            <img src="direction-a-symbol-mono.svg" alt="Direction A symbol mono" width="32" height="32" />
+          </div>
+          <div class="specimen-row" style="background: #111827">
+            <img src="direction-a-lockup-white.svg" alt="Direction A mono white" height="32" />
+          </div>
+        </section>
+
+        <section class="card">
+          <h3>Direction B (one colour)</h3>
+          <div class="specimen-row white">
+            <img src="direction-b-lockup-mono.svg" alt="Direction B mono dark" height="32" />
+            <img src="direction-b-symbol-mono.svg" alt="Direction B symbol mono" width="32" height="32" />
+          </div>
+          <div class="specimen-row" style="background: #111827">
+            <img src="direction-b-lockup-white.svg" alt="Direction B mono white" height="32" />
+          </div>
+        </section>
+
+        <section class="card">
+          <h3>Direction C (one colour)</h3>
+          <div class="specimen-row white">
+            <img src="direction-c-lockup-mono.svg" alt="Direction C mono dark" height="32" />
+            <img src="direction-c-symbol-mono.svg" alt="Direction C symbol mono" width="32" height="32" />
+          </div>
+          <div class="specimen-row" style="background: #111827">
+            <img src="direction-c-lockup-white.svg" alt="Direction C mono white" height="32" />
+          </div>
+        </section>
+      </div>
+
+      <!-- 4. ON A PHOTO -->
+      <h2>4. On a photo (white lockup over studio car image)</h2>
+      <div class="grid-3">
+        <div class="photo-stage">
+          <img class="car-bg" src="../../../../frontend/src/assets/vehicles/models/ford-fiesta.webp" alt="" />
+          <div class="scrim"></div>
+          <div class="overlay">
+            <img src="direction-a-lockup-white.svg" alt="Direction A on photo" height="30" />
+          </div>
+          <div class="photo-caption">Direction A on photography</div>
+        </div>
+
+        <div class="photo-stage">
+          <img class="car-bg" src="../../../../frontend/src/assets/vehicles/models/ford-fiesta.webp" alt="" />
+          <div class="scrim"></div>
+          <div class="overlay">
+            <img src="direction-b-lockup-white.svg" alt="Direction B on photo" height="30" />
+          </div>
+          <div class="photo-caption">Direction B on photography</div>
+        </div>
+
+        <div class="photo-stage">
+          <img class="car-bg" src="../../../../frontend/src/assets/vehicles/models/ford-fiesta.webp" alt="" />
+          <div class="scrim"></div>
+          <div class="overlay">
+            <img src="direction-c-lockup-white.svg" alt="Direction C on photo" height="30" />
+          </div>
+          <div class="photo-caption">Direction C on photography</div>
+        </div>
+      </div>
+
+      <!-- 5. 16px BROWSER TAB -->
+      <h2>5. 16 px browser tab (light and dark browser chrome)</h2>
+      <div class="grid-3">
+        <div class="card">
+          <h3>Direction A at 16 px</h3>
+          <div class="tab-chrome">
+            <div class="browser-tab">
+              <img src="direction-a-symbol-light.svg" alt="Direction A 16px light" width="16" height="16" />
+              <span>Kerbscope: check a used car</span>
+            </div>
+          </div>
+          <div class="tab-chrome dark">
+            <div class="browser-tab">
+              <img src="direction-a-symbol-dark.svg" alt="Direction A 16px dark" width="16" height="16" />
+              <span>Kerbscope: check a used car</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Direction B at 16 px</h3>
+          <div class="tab-chrome">
+            <div class="browser-tab">
+              <img src="direction-b-symbol-light.svg" alt="Direction B 16px light" width="16" height="16" />
+              <span>Kerbscope: check a used car</span>
+            </div>
+          </div>
+          <div class="tab-chrome dark">
+            <div class="browser-tab">
+              <img src="direction-b-symbol-dark.svg" alt="Direction B 16px dark" width="16" height="16" />
+              <span>Kerbscope: check a used car</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Direction C at 16 px</h3>
+          <div class="tab-chrome">
+            <div class="browser-tab">
+              <img src="direction-c-symbol-light.svg" alt="Direction C 16px light" width="16" height="16" />
+              <span>Kerbscope: check a used car</span>
+            </div>
+          </div>
+          <div class="tab-chrome dark">
+            <div class="browser-tab">
+              <img src="direction-c-symbol-dark.svg" alt="Direction C 16px dark" width="16" height="16" />
+              <span>Kerbscope: check a used car</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 6. 180px PHONE ICON & ROUND SOCIAL MEDIA -->
+      <h2>6. 180 px phone icon and round social media avatar</h2>
+      <div class="grid-3">
+        <section class="card">
+          <h3>Direction A</h3>
+          <div class="icon-180-wrap">
+            <div class="phone-icon-180 light-bg">
+              <img src="direction-a-symbol-light.svg" alt="Direction A 180px icon" width="108" height="108" />
+            </div>
+            <span class="meta">180 × 180 px phone icon</span>
+          </div>
+          <div class="avatar-row">
+            <div class="avatar avatar-96" style="background: #f6f7f9">
+              <img src="direction-a-symbol-light.svg" alt="Direction A 96px social" width="54" height="54" />
+            </div>
+            <div class="avatar avatar-40" style="background: #111215; border-color: #2a2f3a">
+              <img src="direction-a-symbol-dark.svg" alt="Direction A 40px social" width="22" height="22" />
+            </div>
+          </div>
+        </section>
+
+        <section class="card">
+          <h3>Direction B</h3>
+          <div class="icon-180-wrap">
+            <div class="phone-icon-180 light-bg">
+              <img src="direction-b-symbol-light.svg" alt="Direction B 180px icon" width="108" height="108" />
+            </div>
+            <span class="meta">180 × 180 px phone icon</span>
+          </div>
+          <div class="avatar-row">
+            <div class="avatar avatar-96" style="background: #f6f7f9">
+              <img src="direction-b-symbol-light.svg" alt="Direction B 96px social" width="54" height="54" />
+            </div>
+            <div class="avatar avatar-40" style="background: #111215; border-color: #2a2f3a">
+              <img src="direction-b-symbol-dark.svg" alt="Direction B 40px social" width="22" height="22" />
+            </div>
+          </div>
+        </section>
+
+        <section class="card">
+          <h3>Direction C</h3>
+          <div class="icon-180-wrap">
+            <div class="phone-icon-180 light-bg">
+              <img src="direction-c-symbol-light.svg" alt="Direction C 180px icon" width="114" height="108" />
+            </div>
+            <span class="meta">180 × 180 px phone icon</span>
+          </div>
+          <div class="avatar-row">
+            <div class="avatar avatar-96" style="background: #f6f7f9">
+              <img src="direction-c-symbol-light.svg" alt="Direction C 96px social" width="58" height="54" />
+            </div>
+            <div class="avatar avatar-40" style="background: #111215; border-color: #2a2f3a">
+              <img src="direction-c-symbol-dark.svg" alt="Direction C 40px social" width="24" height="22" />
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- 7. PAGE HEADER AT 390px AND 1440px -->
+      <h2>7. Page header at 390 px (mobile) and 1440 px (desktop)</h2>
+      <div class="grid-3" style="margin-bottom: 18px">
+        <div class="header-strip-390">
+          <img src="direction-a-lockup-light.svg" alt="Direction A 390px header" height="26" />
+          <span class="mock-pill">Light</span>
+        </div>
+        <div class="header-strip-390">
+          <img src="direction-b-lockup-light.svg" alt="Direction B 390px header" height="26" />
+          <span class="mock-pill">Light</span>
+        </div>
+        <div class="header-strip-390">
+          <img src="direction-c-lockup-light.svg" alt="Direction C 390px header" height="26" />
+          <span class="mock-pill">Light</span>
+        </div>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 12px">
+        <div class="header-strip-1440">
+          <img src="direction-a-lockup-light.svg" alt="Direction A 1440px header" height="30" />
+          <div class="mock-nav">
+            <span>Garage quote</span>
+            <span>About</span>
+            <span>Privacy</span>
+            <span class="mock-pill">Dark mode</span>
+          </div>
+        </div>
+        <div class="header-strip-1440 dark">
+          <img src="direction-b-lockup-dark.svg" alt="Direction B 1440px dark header" height="30" />
+          <div class="mock-nav">
+            <span>Garage quote</span>
+            <span>About</span>
+            <span>Privacy</span>
+            <span class="mock-pill">Light mode</span>
+          </div>
+        </div>
+        <div class="header-strip-1440">
+          <img src="direction-c-lockup-light.svg" alt="Direction C 1440px header" height="30" />
+          <div class="mock-nav">
+            <span>Garage quote</span>
+            <span>About</span>
+            <span>Privacy</span>
+            <span class="mock-pill">Dark mode</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 8. LAST FRAME OF A VIDEO -->
+      <h2>8. Last frame of a video (16:9 end-card)</h2>
+      <div class="grid-3">
+        <div class="video-frame">
+          <img src="direction-a-lockup-dark.svg" alt="Direction A video end frame" height="44" />
+          <p class="video-tagline">Check a used car in plain English.</p>
+          <p class="video-url">kerbscope.co.uk</p>
+        </div>
+
+        <div class="video-frame">
+          <img src="direction-b-lockup-dark.svg" alt="Direction B video end frame" height="44" />
+          <p class="video-tagline">Check a used car in plain English.</p>
+          <p class="video-url">kerbscope.co.uk</p>
+        </div>
+
+        <div class="video-frame">
+          <img src="direction-c-lockup-dark.svg" alt="Direction C video end frame" height="44" />
+          <p class="video-tagline">Check a used car in plain English.</p>
+          <p class="video-url">kerbscope.co.uk</p>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>

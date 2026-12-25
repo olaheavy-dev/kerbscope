@@ -1,67 +1,72 @@
-# Kerbscope Shared Design Direction
+# Kerbscope Shared Design Direction (2026 Locked)
 
-This document accumulates every locked-in visual rule as pages pass `/product-design-review`. Every subsequent page inherits these rules unless an intentional deviation is documented and approved.
+**Last updated:** 25 December 2026 (Epic [#198](https://github.com/olaheavy-dev/kerbscope/issues/198) / [#197](https://github.com/olaheavy-dev/kerbscope/issues/197))
+
+This document records every locked-in visual rule, brand asset, and approved page direction for **Kerbscope**. Every page and implementation PR inherits these rules unless a new decision is explicitly approved by the owner.
 
 ## One-Line Definition of Quality
-> "Reads like a calm, honest British motoring handbook paired with a live workshop X-Ray, and lets a driver check a reg plate or audit a garage quote in 60 seconds, one-handed."
-
-## Page Review Order (Approved)
-1. **Page 1:** Home / Spatial Conversational Workspace *(APPROVED v5.1)*
-2. **Page 2:** Vehicle Case File & Live Three.js 6-Archetype 3D Stage *(APPROVED v1.0)*
-3. **Page 3:** Mechanic Quote & PCP Document X-Ray + HITL Approval Gate *(APPROVED v1.0)*
-4. **Page 4:** UK Consumer Rights Act 2015 Dispute Shield *(APPROVED v1.0)*
-5. **Page 5:** Recovery, Empty & Loading States (`404`, `error`, zero-CLS skeletons) *(APPROVED v1.0)*
-
-## Locked Spatial & Shell Rules (From Page 1 v5.1)
-* **Default Theme:** Matte Obsidian Dark (`#111215`) with equally finished Cool Chalk Light (`#F6F7F9`) toggle.
-* **Home page (#124, 25 December 2026):** The number plate, one optional question and "Check this car" on the left, and a sample result made by the same code as a real one on the right. On a phone the sample is below. It replaces the left rail, the tilted cards and the bottom bar: their buttons only changed the hint in the question box. An active check still uses the 40/60 split.
-* **3D Showroom & Detail Tray:** Full-height rounded inset stage on the right; inspection details dock cleanly **below** the 3D car (never overlapping the car).
-* **Chat Widgets:** Every AI response renders structured widgets (`Used N tools` accordion, Verdict stat strip, hairline interactive diff rows, and full-width pill CTA Action Draft Cards).
-* **Vehicle Case File (From Page 2 v1.0):** Full-width rounded 6-archetype 3D showroom with zero-overlap docked 3-column inspection tray, asymmetric 60/40 below-stage ledger (JEV odometer sparkline + expandable DVSA MOT history on left, DVLA official record + grounded actions on right), and, first on the page, one plain answer to "Should I buy it?" with every finding under it. The answer replaced the walk-away banner on 24 December 2026 (#111).
-* **Quote & PCP X-Ray + HITL Gate (From Page 3 v1.0):** Flat matte surfaces (zero gradients per UNVIBE Rule 8), segmented dual-mode switcher (`Mechanic Quote` vs `PCP Finance`), interactive `Keep` / `Challenged` line-item diff rows with live deterministic 20% UK VAT recalculation, and an emerald-bordered Human-in-the-Loop Approval Gate with editable draft, explicit confirmation checkbox, and disabled-until-confirmed export CTA.
-* **CRA 2015 Dispute Shield (From Page 4 v1.0):** Deterministic calendar-month eligibility calculator (`POST /v1/verifiers/cra-window`), all-visible 3-tier statutory timeline highlighting the active remedy window, layered `<details>` OGL 3.0 statutory disclosures, explicit Private Seller exclusion state, and HITL approval auto-reset whenever dates, seller type, payment method, or draft text change.
-* **Recovery, Empty & Loading States (From Page 5 v1.0):** First-class branded recovery cards (`404 ERR` UK plate + cutout car, `PIT STOP` error card with trace reference and retry CTA, Empty Garage quick-start sample plates), balanced headings (`text-wrap: balance`), and exact-geometry zero-CLS skeletons with `animation: none` under `prefers-reduced-motion: reduce`.
+> "Reads like a calm, honest British motoring handbook paired with tactile editorial craft and live fault mapping, letting any UK driver check a plate or audit a garage quote in 60 seconds on a phone."
 
 ---
 
-## Locked Typography (Unvibe Rule 6 Compliant)
-* **Display & Body (`--font-sans`):** `Onest` (modern geometric-humanist sans with tight `-0.025em` heading tracking and crisp tabular numerals; closest to ChatGPT's Söhne and Linear's sharpness while staying 100% off the banned font list).
-* **Mono (`--font-mono`):** `JetBrains Mono` (UK reg plates, OBD codes, JEV verification formulas, and aligned £/mileage columns).
+## 1. Locked Brand, Theme & Navigation Rules (25 December 2026)
 
-## Locked Colour Tokens & Verified WCAG 2.2 AA Contrast Ratios
+1. **Unified Logo (#206):** **Direction A (`Spotlight Reveal Badge`)**, a side-profile British hatchback illuminated by a diagonal spotlight cone inside a British Racing Green (`#0F5132` light) / Racing Emerald (`#34D399` dark) rounded badge, paired with the `"Kerbscope"` wordmark outlined from **Onest Bold** (SIL Open Font License 1.1). Replaces both the mini-plate icon on Home and the `K` square on the Car page across web headers, `16 px` favicon, `180 px` phone icon, social avatars, and video end-cards.
+   - Assets: `docs/design-review/2026-review/logo/direction-a-*.svg`
+2. **Theme Default & Primary CTA:** Automatically follow the user's phone/OS preference (`prefers-color-scheme`) on first visit, with a simple 2-way **Light / Dark** toggle in the header (no separate "System" option). In Dark mode, primary CTA buttons use **Racing Emerald (`#34D399` with `#092218` ink, 10.7:1 contrast)** instead of flat white.
+3. **Post-Check Destination:** Entering a number plate on Home goes straight to the **Car page (`/cases/[reg]`)**, designed cleanly across desktop (`1440 px`), tablet (`768 px`), and mobile (`390 px` / `360 px`). "Ask about this car" is integrated on the page and via `#194` Q&A, while Garage Quote moves to its own dedicated page (`#191`).
+4. **Optional Sign-In Slot (#211):** Checking a car, asking a question, and checking a garage quote stay 100% free with no account and no sign-in walls. Reserve one quiet `Sign in` button (signed out) or `My cars` + account menu (signed in) in the header, and a `Save car` button on the Car page.
+5. **Iconography:** Keep all 21 existing custom `24 × 24`, `1.75 px` stroke SVGs in `frontend/src/components/Icons.tsx` (including all 10 MOT part icons) and add 7 matching utility icons (`Cube/3D`, `Plus`, `Trash`, `Lock`, `Letter`, `User`, `Bookmark`). Use icons only for status, parts, and actions.
+6. **Typography & Guardrails (`docs/UNVIBE.md`):** `Onest` for headings/UI and `JetBrains Mono` for UK plates and tabular figures. Flat colour only (zero gradients), zero middots, zero uppercase eyebrow labels, `>= 44 × 44 px` touch targets, `0 px` horizontal overflow at `360 px`, WCAG 2.2 AA contrast (`>= 4.5:1` text, `>= 3:1` graphics), and `prefers-reduced-motion: reduce` disables all motion.
 
-### Light Mode (Default: Cool Chalk Studio)
-| Token | Hex | Role | Verified Contrast |
+---
+
+## 2. Approved Page-by-Page Index (Epic #198)
+
+| Issue | Page | Approved Direction | Mock-up & Notes |
 | :--- | :--- | :--- | :--- |
-| `--bg` | `#F6F7F9` | Page canvas | Base surface |
-| `--surface` | `#FFFFFF` | Elevated cards & composer | Base card surface |
-| `--surface-subtle` | `#ECEFF3` | Secondary panels & hover | Base subtle surface |
-| `--line` | `#D5DCE4` | Structural borders (inputs, tables) | 1.4:1 decorative / `#64748B` focus |
-| `--text` | `#111827` | Primary body & headings | **16.6:1** on `#F6F7F9` (AAA) |
-| `--text-muted` | `#475569` | Secondary copy & captions | **7.1:1** on `#F6F7F9` (AAA) |
-| `--accent` | `#0F5132` | British Racing Green (primary action) | **9.4:1** with `#FFFFFF` text (AAA) |
-| `--accent-hover` | `#0B3D26` | Primary button hover | **12.2:1** with `#FFFFFF` text (AAA) |
-| `--plate-bg` | `#F5B800` | UK Number Plate (strictly plate only) | **11.1:1** with `#111827` plate text (AAA) |
-| `--plate-blue` | `#1D4ED8` | UK side band on plate | **6.7:1** with `#FFFFFF` `UK` text (AA+) |
-| `--danger` | `#B91C1C` | Walk-away MOT risk / clocking | **6.1:1** on `#F6F7F9` (AA+) |
-| `--focus` | `#0F5132` | Visible `:focus-visible` ring (2px + 2px offset) | **8.8:1** on `#F6F7F9` (AAA) |
+| `#190` | Baseline Design Review | Scored audit vs 6 UK rivals + 2 benchmarks | [REVIEW.md](2026-review/REVIEW.md) |
+| `#206` | Logo & Icons | **Direction A:** Spotlight Reveal Badge | [showcase.html](2026-review/logo/showcase.html), [NOTES.md](2026-review/logo/NOTES.md) |
+| `#191` | Garage Quote | **Direction A:** Side-by-Side Workshop Ledger (with `Keep` chips, MOT matches & `quote-hero.webp`) | [direction-a.html](2026-review/garage-quote/direction-a.html), [NOTES.md](2026-review/garage-quote/NOTES.md) |
+| `#192` | Car Page | **Hybrid (A + B):** Side-by-side faults on desktop, car + `View in 3D` + docked 4-metric bar first on mobile/tablet, named part pins, full `Icons.tsx` parity | [direction-a.html](2026-review/car-page/direction-a.html), [NOTES.md](2026-review/car-page/NOTES.md) |
+| `#193` | Home Page | **Direction B:** Centred Forecourt Entry + Full-Width Sample Fiesta Showcase + 3 steps / What we check / FAQ / Footer | [direction-b.html](2026-review/home/direction-b.html), [NOTES.md](2026-review/home/NOTES.md) |
+| `#199` | About Page | **Direction A:** Elevated Full-Bleed Editorial (Deep British Racing Green spotlight hero, Obsidian car showroom, GitHub link removed) | [direction-a.html](2026-review/about/direction-a.html), [NOTES.md](2026-review/about/NOTES.md) |
+| `#200` | Pricing & Full Check | **Direction A:** Neutral Canvas + Obsidian Flagship Card (`£0` / `£9.99` / `£14.99` inc. VAT, behind feature flag, `pricing-hero.webp`) | [direction-a.html](2026-review/pricing/direction-a.html), [NOTES.md](2026-review/pricing/NOTES.md) |
+| `#201` | Privacy Page | **Direction A:** 1-Minute Visual Data Flow + Layered ICO Disclosures (`privacy-hero.webp`) | [direction-a.html](2026-review/privacy/direction-a.html), [NOTES.md](2026-review/privacy/NOTES.md) |
+| `#211` | Sign in, Saving & My Cars | **Direction A:** 3-Car Comparison Grid + Passwordless Email/Google Sign-in (`signin-hero.webp`, `my-cars-empty.webp`) | [direction-a.html](2026-review/sign-in/direction-a.html), [NOTES.md](2026-review/sign-in/NOTES.md) |
+| `#194` | Questions & Answers | **Direction A:** Source-Backed Q&A + 4 Topic Buttons + Sticky Car Summary (`qa-hero.webp`) | [direction-a.html](2026-review/questions/direction-a.html), [NOTES.md](2026-review/questions/NOTES.md) |
+| `#195` | Rights & Complaint Letter | **Direction A:** 3-Tier CRA 2015 Timeline + HITL-Gated Draft Letter (`rights-hero.webp`) | [direction-a.html](2026-review/rights/direction-a.html), [NOTES.md](2026-review/rights/NOTES.md) |
+| `#196` | Not Found, Error & Loading | **Direction A:** Branded `404 ERR` / Error Digest / Zero-CLS Car Skeleton (`recovery-car.webp`, `my-cars-empty.webp`) | [direction-a.html](2026-review/recovery/direction-a.html), [NOTES.md](2026-review/recovery/NOTES.md) |
 
-### Dark Mode (Deep Slate Cockpit)
-| Token | Hex | Role | Verified Contrast |
+---
+
+## 3. Bespoke Tactile Illustration Asset Register (True-Alpha WebPs)
+
+All 8 bespoke illustrations follow one cohesive British miniature/papercraft studio style (zero text, zero halos on Light and Dark surfaces, floated directly without inner boxes):
+
+| Asset path | Used on |
+| :--- | :--- |
+| `docs/design-review/2026-review/garage-quote/quote-hero.webp` | Garage Quote (`#191`) |
+| `docs/design-review/2026-review/pricing/pricing-hero.webp` | Pricing (`#200`) |
+| `docs/design-review/2026-review/privacy/privacy-hero.webp` | Privacy (`#201`) |
+| `docs/design-review/2026-review/sign-in/signin-hero.webp` | Sign in (`#211`) |
+| `docs/design-review/2026-review/sign-in/my-cars-empty.webp` | Empty My Cars (`#211`, `#196`) |
+| `docs/design-review/2026-review/questions/qa-hero.webp` | Questions & Answers (`#194`) |
+| `docs/design-review/2026-review/rights/rights-hero.webp` | Rights & Complaint Letter (`#195`) |
+| `docs/design-review/2026-review/recovery/recovery-car.webp` | 404 Not Found & Error (`#196`) |
+
+Home (`#193`), Car Page (`#192`), and About (`#199`) continue using the 15 transparent UK car model WebPs and 6 body-shape defaults in `frontend/src/assets/vehicles/` plus interactive 3D.
+
+---
+
+## 4. Locked Colour Tokens & Verified Contrast
+
+| Role | Light (Cool Chalk) | Dark (Matte Obsidian) | Contrast |
 | :--- | :--- | :--- | :--- |
-| `--bg` | `#121417` | Page canvas | Base dark surface |
-| `--surface` | `#1A1E23` | Raised cards & composer (lighter than base) | Raised surface |
-| `--surface-subtle` | `#232830` | Secondary panels & hover | Subtle surface |
-| `--line` | `#333B46` | Structural borders | Subtle dark border |
-| `--text` | `#F1F5F9` | Primary body & headings | **16.8:1** on `#121417` (AAA) |
-| `--text-muted` | `#94A3B8` | Secondary copy & captions | **7.4:1** on `#121417` (AAA) |
-| `--accent` | `#34D399` | Luminous Racing Emerald (primary action) | **10.7:1** with `#092218` text (AAA) |
-| `--accent-hover` | `#22C58B` | Primary button hover | **9.3:1** with `#092218` text (AAA) |
-| `--danger` | `#F87171` | Walk-away MOT risk / clocking | **7.1:1** on `#121417` (AAA) |
-| `--focus` | `#34D399` | Visible `:focus-visible` ring | **10.7:1** on `#121417` (AAA) |
-
-## Locked Layout, Target & Motion Rules
-* **Minimum touch/click target:** `>= 44 × 44 px` on every button, link, tab, and input.
-* **Container gutters:** Always use `padding-block` / `padding-inline` cleanly; never collapse horizontal gutters at `390 px`. Zero horizontal overflow (`scrollWidth <= innerWidth`).
-* **Artwork placement:** Bespoke 3D car illustrations are cut out to true-alpha transparent WebP on pure `#FFFFFF` and floated directly on the canvas with zero inner card box.
-* **Motion:** `150–250 ms` hover/press, `<= 16 px` travel, `opacity` and `transform` only, zero motion under `prefers-reduced-motion: reduce`.
+| Page canvas (`--bg`) | `#F6F7F9` | `#111215` | Base |
+| Elevated surface (`--surface`) | `#FFFFFF` | `#181B20` / `#1C1F25` | Raised |
+| Primary ink (`--text`) | `#0F172A` | `#F8FAFC` | `> 16:1` (AAA) |
+| Muted ink (`--muted`) | `#475569` | `#C7CDD8` | `> 7:1` (AAA) |
+| Primary action (`--accent`) | `#0F5132` (`#FFFFFF` ink) | `#34D399` (`#092218` ink) | `9.4:1` / `10.7:1` (AAA) |
+| UK plate (`--plate-bg`, plate only) | `#F5B800` (`#111827` ink) | `#F5B800` (`#111827` ink) | `11.1:1` (AAA) |
+| Status danger | `#B42318` | `#F97066` | `> 6:1` (AA+) |

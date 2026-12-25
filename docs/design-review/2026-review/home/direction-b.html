@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Kerbscope: check a used car before you buy it (Direction B)</title>
+    <style>
+      :root {
+        --bg: #f6f7f9;
+        --surface: #ffffff;
+        --subtle: #eef1f5;
+        --line: #d8dee6;
+        --line-strong: #64748b;
+        --text: #0f172a;
+        --muted: #475569;
+        --accent: #0f5132;
+        --accent-hover: #0a3c24;
+        --accent-ink: #ffffff;
+        --accent-soft: #e6f4ec;
+        --plate-bg: #f5b800;
+        --plate-blue: #1d4ed8;
+        --plate-ink: #111827;
+        --plate-placeholder: #3b2f00;
+        --ok: #067647;
+        --warn: #93530a;
+        --danger: #b42318;
+        --danger-bg: #fee2e2;
+        --focus: #0f5132;
+        --font-sans: "Onest", ui-sans-serif, system-ui, -apple-system, sans-serif;
+        --font-mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+      }
+      [data-theme="dark"] {
+        --bg: #111215;
+        --surface: #1c1f25;
+        --subtle: #242830;
+        --line: #2a2f3a;
+        --line-strong: #6b7689;
+        --text: #f8fafc;
+        --muted: #c7cdd8;
+        --accent: #34d399;
+        --accent-hover: #22c58b;
+        --accent-ink: #092218;
+        --accent-soft: #132a23;
+        --ok: #47cd89;
+        --warn: #fdb022;
+        --danger: #f97066;
+        --danger-bg: #351717;
+        --focus: #34d399;
+      }
+
+      * { box-sizing: border-box; }
+      body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--font-sans); line-height: 1.5; overflow-x: clip; }
+      a, button, input { font: inherit; }
+      :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+      .state-bar { background: var(--subtle); border-bottom: 1px solid var(--line); padding: 8px 16px; }
+      .state-bar-inner { max-width: 1080px; margin: 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 0.82rem; }
+      .state-btn { min-height: 44px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--text); cursor: pointer; font-weight: 600; font-size: 0.8rem; }
+      .state-btn[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+
+      header.site-head { background: var(--surface); border-bottom: 1px solid var(--line); }
+      .head-inner { max-width: 1080px; margin: 0 auto; padding: 12px 16px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+      @media (min-width: 640px) { .head-inner, .wrap, .foot-inner { padding-inline: 28px; } }
+      .brand-link { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; }
+      .logo-dark { display: none; }
+      [data-theme="dark"] .logo-light { display: none; }
+      [data-theme="dark"] .logo-dark { display: block; }
+
+      .nav-link { min-height: 44px; padding: 0 12px; border-radius: 999px; color: var(--text); text-decoration: none; font-weight: 600; font-size: 0.88rem; display: inline-flex; align-items: center; }
+      .btn-secondary { min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--text); font-weight: 600; font-size: 0.86rem; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; }
+      .btn-primary { min-height: 54px; padding: 0 26px; border-radius: 10px; border: 1px solid var(--accent); background: var(--accent); color: var(--accent-ink); font-weight: 700; font-size: 1rem; cursor: pointer; white-space: nowrap; }
+
+      .wrap { max-width: 1080px; margin: 0 auto; padding-block: 40px 64px; padding-inline: 16px; display: flex; flex-direction: column; gap: 56px; }
+
+      /* Centred Forecourt Hero */
+      .hero-center { max-width: 720px; margin: 0 auto; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 18px; }
+      h1 { margin: 0; font-size: clamp(2.1rem, 4.6vw, 3.5rem); letter-spacing: -0.035em; line-height: 1.05; }
+      .lead { margin: 0; max-width: 52ch; color: var(--muted); font-size: 1.08rem; }
+
+      .hero-box {
+        width: 100%;
+        background: var(--surface);
+        border: 1px solid var(--line-strong);
+        border-radius: 16px;
+        padding: 20px;
+        text-align: left;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+      }
+      .plate-submit-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: stretch; }
+      @media (max-width: 560px) { .plate-submit-row { grid-template-columns: 1fr; } }
+      .plate-input-wrap { display: flex; align-items: stretch; min-height: 58px; border-radius: 10px; overflow: hidden; background: var(--plate-bg); }
+      .plate-uk { background: var(--plate-blue); color: #fff; padding: 0 12px; font-weight: 700; font-size: 0.9rem; display: flex; align-items: center; }
+      .plate-input { min-width: 0; flex: 1; border: none; background: transparent; padding: 0 14px; font-family: var(--font-mono); font-size: 1.7rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--plate-ink); }
+      .plate-input::placeholder { color: var(--plate-placeholder); text-transform: none; letter-spacing: 0; font-weight: 500; }
+
+      .input { min-height: 46px; width: 100%; padding: 10px 14px; border-radius: 10px; border: 1px solid var(--line-strong); background: var(--bg); color: var(--text); font-size: 0.95rem; }
+      .chip-row { display: flex; flex-wrap: wrap; gap: 8px; }
+      .chip { min-height: 44px; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--subtle); color: var(--text); font-size: 0.84rem; font-weight: 500; cursor: pointer; }
+
+      .trust-strip { display: flex; flex-wrap: wrap; justify-content: center; gap: 18px; font-size: 0.9rem; color: var(--muted); }
+      .trust-strip span { display: inline-flex; align-items: center; gap: 6px; }
+      .trust-strip svg { color: var(--ok); }
+
+      /* Full-width Sample Result Showcase */
+      .sample-wide {
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 18px;
+        padding: 24px;
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 24px;
+        align-items: center;
+      }
+      @media (min-width: 860px) { .sample-wide { grid-template-columns: 1.1fr 0.9fr; } }
+      .car-frame { position: relative; width: 100%; aspect-ratio: 16 / 9; display: flex; align-items: center; justify-content: center; }
+      .car-frame img { width: 92%; height: 92%; object-fit: contain; }
+      .named-pin { position: absolute; min-height: 44px; padding: 4px 12px 4px 8px; border-radius: 999px; border: 2px solid var(--surface); background: var(--warn); color: #fff; font-size: 0.78rem; font-weight: 700; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; white-space: nowrap; }
+      [data-theme="dark"] .named-pin { color: #111827; }
+      .pin-num { width: 22px; height: 22px; border-radius: 999px; background: rgba(255,255,255,0.22); display: inline-flex; align-items: center; justify-content: center; font-family: var(--font-mono); font-size: 0.74rem; }
+      [data-theme="dark"] .pin-num { background: rgba(17,24,39,0.16); }
+
+      .steps-grid { display: grid; grid-template-columns: 1fr; gap: 18px; }
+      @media (min-width: 768px) { .steps-grid { grid-template-columns: repeat(3, 1fr); } }
+      .card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 20px; }
+
+      footer.site-foot { border-top: 1px solid var(--line); background: var(--surface); padding-block: 28px; }
+      .foot-inner { max-width: 1080px; margin: 0 auto; padding-inline: 16px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; }
+    </style>
+  </head>
+  <body>
+    <div class="state-bar" role="region" aria-label="Mock-up state switcher">
+      <div class="state-bar-inner">
+        <strong>Home Direction B (Centred Forecourt Entry)</strong>
+        <button class="state-btn" data-state="demo" aria-pressed="true">Demo (made-up cars)</button>
+        <button class="state-btn" data-state="empty" aria-pressed="false">Empty (live)</button>
+        <button class="state-btn" data-state="checking" aria-pressed="false">Checking</button>
+        <button class="state-btn" data-state="not-found" aria-pressed="false">Plate not found</button>
+        <button class="state-btn" data-state="unavailable" aria-pressed="false">Service unavailable</button>
+      </div>
+    </div>
+
+    <header class="site-head">
+      <div class="head-inner">
+        <a href="#" class="brand-link" aria-label="Kerbscope home">
+          <img class="logo-light" src="../logo/direction-a-lockup-light.svg" alt="Kerbscope" height="30" />
+          <img class="logo-dark" src="../logo/direction-a-lockup-dark.svg" alt="Kerbscope" height="30" />
+        </a>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+          <a href="../garage-quote/direction-a.html" class="nav-link">Garage quote</a>
+          <a href="#" class="btn-secondary">Sign in</a>
+          <button type="button" class="btn-secondary" id="themeBtn">Dark mode</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="wrap">
+      <section class="hero-center" aria-label="Check a car">
+        <h1>Check any UK used car in plain English</h1>
+        <p class="lead">Enter the number plate to get one plain buying answer, every MOT fault pinned on the car, and what to ask the seller.</p>
+
+        <form class="hero-box" onsubmit="event.preventDefault()">
+          <label for="plateB" style="font-size:0.88rem;font-weight:700;">Number plate</label>
+          <div class="plate-submit-row">
+            <div class="plate-input-wrap">
+              <span class="plate-uk" aria-hidden="true">UK</span>
+              <input id="plateB" class="plate-input" type="text" placeholder="Enter reg" autocomplete="off" spellcheck="false" />
+            </div>
+            <button type="submit" class="btn-primary" id="submitBtnB">Check this car</button>
+          </div>
+          <div id="stateSlotB"></div>
+          <details>
+            <summary style="min-height:44px;display:flex;align-items:center;font-size:0.9rem;font-weight:600;cursor:pointer;color:var(--muted);">Add an optional question (e.g. mileage or buyer rights)</summary>
+            <div style="display:flex;flex-direction:column;gap:10px;padding-top:8px;">
+              <input class="input" type="text" placeholder="Your question (optional)" aria-label="Your question" />
+              <div class="chip-row">
+                <button type="button" class="chip">What did the last MOT find?</button>
+                <button type="button" class="chip">Has the mileage ever gone down?</button>
+                <button type="button" class="chip">Can I take a faulty car back?</button>
+              </div>
+            </div>
+          </details>
+        </form>
+
+        <div class="trust-strip">
+          <span><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg> Free, no account</span>
+          <span><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg> Official DVLA &amp; DVSA records</span>
+          <span>We do not check finance, theft or write-offs</span>
+        </div>
+      </section>
+
+      <section class="sample-wide" aria-labelledby="sampleB">
+        <div>
+          <h2 id="sampleB" style="margin:0 0 6px;font-size:1.35rem;">Sample result: worth a look, but ask about 2 things</h2>
+          <p style="margin:0 0 14px;color:var(--muted);font-size:0.9rem;">A made-up 2017 Ford Fiesta, not a real car. Tested on 14 March 2026.</p>
+          <div class="car-frame">
+            <img src="../../../../frontend/src/assets/vehicles/models/ford-fiesta.webp" alt="Illustration of a green Ford Fiesta" />
+            <button type="button" class="named-pin" style="left:36%;top:64%;"><span class="pin-num">1</span><span>Front brake disc</span></button>
+            <button type="button" class="named-pin" style="left:66%;top:62%;"><span class="pin-num">2</span><span>Rear tyre</span></button>
+          </div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:12px;">
+          <div class="card" style="border-color:var(--warn);">
+            <strong>1. Nearside front brake disc worn, pitted or scored</strong>
+            <p style="margin:4px 0 0;font-size:0.88rem;color:var(--muted);">Advisory. Ask the seller if the front discs have been replaced since 14 March 2026.</p>
+          </div>
+          <div class="card">
+            <strong>2. Nearside rear tyre worn close to the legal limit</strong>
+            <p style="margin:4px 0 0;font-size:0.88rem;color:var(--muted);">Advisory. Check tread depth before buying.</p>
+          </div>
+          <a href="https://www.gov.uk/getting-an-mot/after-the-test" target="_blank" rel="noopener noreferrer" style="color:var(--accent);font-weight:600;font-size:0.9rem;min-height:44px;display:inline-flex;align-items:center;">What MOT results mean, on GOV.UK</a>
+        </div>
+      </section>
+
+      <section class="steps-grid" aria-label="How it works">
+        <div class="card"><h3 style="margin:0 0 6px;">1. Enter the UK plate</h3><p style="margin:0;color:var(--muted);font-size:0.92rem;">Official DVLA and DVSA records fetched in seconds with no account.</p></div>
+        <div class="card"><h3 style="margin:0 0 6px;">2. See faults on the car</h3><p style="margin:0;color:var(--muted);font-size:0.92rem;">Plain-English notes pinned to the exact part, plus mileage history.</p></div>
+        <div class="card"><h3 style="margin:0 0 6px;">3. Decide with confidence</h3><p style="margin:0;color:var(--muted);font-size:0.92rem;">Copy seller questions, check a garage quote, or check your UK rights.</p></div>
+      </section>
+    </main>
+
+    <footer class="site-foot">
+      <div class="foot-inner">
+        <span style="font-size:0.86rem;color:var(--muted);">Kerbscope. DVLA and DVSA records licensed under Open Government Licence v3.0.</span>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;">
+          <a href="#" class="nav-link">About</a>
+          <a href="#" class="nav-link">Pricing</a>
+          <a href="#" class="nav-link">Privacy</a>
+          <a href="https://github.com/olaheavy-dev/kerbscope" class="nav-link">Code on GitHub</a>
+        </div>
+      </div>
+    </footer>
+
+    <script>
+      function render(state) {
+        document.querySelectorAll(".state-btn").forEach((b) =>
+          b.setAttribute("aria-pressed", String(b.dataset.state === state)),
+        );
+        const slot = document.getElementById("stateSlotB");
+        const plate = document.getElementById("plateB");
+        const btn = document.getElementById("submitBtnB");
+        btn.disabled = false;
+        btn.textContent = "Check this car";
+        if (state === "demo") {
+          plate.value = "";
+          slot.innerHTML = `<div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;font-size:0.88rem;color:var(--muted);"><span>This demo has made-up cars only.</span><button type="button" class="btn-secondary" style="font-family:var(--font-mono);">Try YP17 KRI</button></div>`;
+        } else if (state === "empty") {
+          plate.value = "";
+          slot.innerHTML = "";
+        } else if (state === "checking") {
+          plate.value = "YP17 KRI";
+          btn.disabled = true;
+          btn.textContent = "Checking...";
+          slot.innerHTML = `<p role="status" style="margin:0;color:var(--accent);font-weight:600;font-size:0.9rem;">Checking the DVLA and MOT records for YP17 KRI...</p>`;
+        } else if (state === "not-found") {
+          plate.value = "ZZ99 ZZI";
+          slot.innerHTML = `<p role="alert" style="margin:0;color:var(--danger);font-size:0.9rem;">No vehicle record was found for ZZ99 ZZI. Check the letters and numbers and try again.</p>`;
+        } else if (state === "unavailable") {
+          plate.value = "YP17 KRI";
+          slot.innerHTML = `<div role="alert" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;color:var(--danger);font-size:0.9rem;"><span>We could not check this car just now.</span><button type="button" class="btn-secondary">Try again</button></div>`;
+        }
+      }
+      document.querySelectorAll(".state-btn").forEach((b) => b.addEventListener("click", () => render(b.dataset.state)));
+      document.getElementById("themeBtn").addEventListener("click", (e) => {
+        const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+        document.documentElement.dataset.theme = next;
+        e.target.textContent = next === "dark" ? "Light mode" : "Dark mode";
+      });
+      const params = new URLSearchParams(location.search);
+      if (params.get("theme") === "dark") {
+        document.documentElement.dataset.theme = "dark";
+        document.getElementById("themeBtn").textContent = "Light mode";
+      }
+      render(params.get("state") || "demo");
+    </script>
+  </body>
+</html>
