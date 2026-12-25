@@ -50,6 +50,8 @@ test("every control is big enough to tap, and mistakes are named", async ({ page
     .locator("a, button, input[type=text], label:has(input)")
     .evaluateAll((all) =>
       all
+        // A link that this screen size hides has no size.
+        .filter((element) => element.getClientRects().length > 0)
         .filter((element) => element.getBoundingClientRect().height < 44)
         .map((element) => element.textContent),
     );
