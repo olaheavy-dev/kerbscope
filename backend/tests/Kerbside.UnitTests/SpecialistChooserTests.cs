@@ -115,6 +115,7 @@ public sealed class SpecialistChooserTests
     [InlineData("It was written off and nobody told me, where do I stand?", Rights)]
     [InlineData("It turned out to be stolen, what can I do?", Rights)]
     [InlineData("The previous owners hid the fault, what can I do?", Rights)]
+    [InlineData("Is it stolen? What can I do to find out?", History)]
     public void Router_PurchaseDetailsDecideOnlyWhenNothingElseIsNamed(string message, string expected) =>
         Assert.Equal(expected, Route(message, Details));
 
@@ -289,6 +290,10 @@ public sealed class SpecialistChooserTests
     [InlineData("Do a letter in my name, plate AB12 CDE", Letter)]
     [InlineData("The dealer won't pay for the recall, my rights?", Rights)]
     [InlineData("They charged me twice for the congestion zone", History)]
+    [InlineData("Do you know what the letters on my plate mean?", History)]
+    [InlineData("Can the letters on my plate tell me the age?", History)]
+    [InlineData("Do the letters on the plate mean a year?", History)]
+    [InlineData("Can you do letters on headed paper about my plates?", Letter)]
     public void Router_HandlesLetterWords(string message, string expected) =>
         Assert.Equal(expected, Route(message));
 

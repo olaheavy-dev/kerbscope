@@ -133,7 +133,7 @@ public sealed class FactAnswerHarnessTests
         AssertNeutral(result);
         Assert.StartsWith(
             "A draft letter is ready for you to review. It does not mention your legal rights.", result.Summary, StringComparison.Ordinal);
-        Assert.EndsWith("press \"Draft complaint letter\".", result.Summary, StringComparison.Ordinal);
+        Assert.EndsWith("with your purchase details filled in.", result.Summary, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -150,7 +150,7 @@ public sealed class FactAnswerHarnessTests
             null, LetterRequest(SellerType.Dealer) with { Message = message, DealerLetter = false }, BuyerRightsAndMotStore());
 
         AssertNeutral(result);
-        Assert.Contains("press \"Draft complaint letter\".", result.Summary, StringComparison.Ordinal);
+        Assert.Contains("use \"Draft complaint letter\"", result.Summary, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -498,19 +498,28 @@ public sealed class FactAnswerHarnessTests
     }
 
     [Theory]
-    [InlineData(PaymentMethod.CreditCard, "5000", true)]
-    [InlineData(PaymentMethod.CreditCard, "40000", false)]
-    [InlineData(PaymentMethod.CreditCard, null, false)]
-    [InlineData(PaymentMethod.Cash, "5000", false)]
-    public async Task TheLetterListsSection75OnlyWhenItApplies(PaymentMethod payment, string? cashPrice, bool listed)
+    [InlineData(ButtonMessage, PaymentMethod.CreditCard, "5000", true)]
+    [InlineData(CardMessage, PaymentMethod.CreditCard, "5000", true)]
+    [InlineData(CardMessage, PaymentMethod.CreditCard, "40000", false)]
+    [InlineData(CardMessage, PaymentMethod.CreditCard, null, false)]
+    [InlineData(CardMessage, PaymentMethod.Cash, "5000", false)]
+    public async Task TheLetterListsSection75OnlyWhenItApplies(string message, PaymentMethod payment, string? cashPrice, bool listed)
     {
         var (result, _) = await RunAsync(
             null,
-            new AgentRunRequest("Write a Section 75 credit card letter to the dealer", CraInput: CardInput(payment, cashPrice), DealerLetter: true));
+            new AgentRunRequest(message, CraInput: CardInput(payment, cashPrice), DealerLetter: true));
 
-        Assert.Contains(result.Citations, c => c.SectionRef == "CCA 1974 s.75");
+        if (message == ButtonMessage)
+        {
+            Assert.Contains("- CRA 2015", result.DraftLetter!, StringComparison.Ordinal);
+        }
+
         Assert.Equal(listed, result.DraftLetter!.Contains("CCA 1974 s.75", StringComparison.Ordinal));
     }
+
+    // What the "Draft complaint letter" button sends. It does not say how the person paid.
+    private const string ButtonMessage = "Draft a Consumer Rights Act 2015 complaint or rejection letter for this vehicle";
+    private const string CardMessage = "Write a Section 75 credit card letter to the dealer";
 
     [Theory]
     [InlineData(PaymentMethod.Cash, 0)]

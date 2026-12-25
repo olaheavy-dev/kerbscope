@@ -12,7 +12,7 @@
 - **Free evals:** `make evals` scores routing and search without an AI (#113, PR #115). A question that used to work and stops working fails the check.
 
 ## Open pull requests
-- **AI routing:** #116, the pull request that carries this update. It fixes #72 and #86. Its plan is `docs/superpowers/plans/2026-12-25-ai-routing.md`. Scores: AI 100 of 100 unseen questions, backup word lists 55. The extra wait was 0.72 seconds in the middle and 1.11 at most, over 20 calls.
+- **AI routing:** the pull request that carries this update, for issue #116. It fixes #72 and #86. Its plan is `docs/superpowers/plans/2026-12-25-ai-routing.md`. Scores: AI 100 of 100 unseen questions, backup word lists 55. The extra wait was 0.72 seconds in the middle and 1.11 at most, over 20 calls.
 - **Dependabot:** #10, #11, #15 and #100 are waiting for review.
 
 ## Next, in order
@@ -20,7 +20,8 @@
 2. Parts 2 and 3 of #111, the car page. Part 1 merged in PR #112.
 3. Test the answers on Claude Haiku 5.5, which costs a tenth as much per token as the Haiku 4.5 they use now, though the same text makes about 30% more tokens.
 4. The features in [product-direction.md](product-direction.md): "Should I buy it?", garage quote check (#27), rights page and letters (#29), then comparing two cars. The recovery pages (#31) follow.
-5. #117, checks for the C# backend: CodeQL first, then .NET's own rules and ReSharper after the routing change (#116) merges.
+5. #117, checks for the C# backend: CodeQL is done (PR #119). .NET's own rules and ReSharper follow once the routing change (#116) merges.
+6. #120, Safari tests for the home page and the car page.
 
 ## Blockers
 None.

@@ -156,7 +156,7 @@ public sealed partial class KerbsideAgentRouter(MultiAgentOptions options)
 
     // "What do the letters on my number plate mean?" asks about letters, not for one (#72). Only the
     // shapes below count, and never with a word that belongs to a request, so a real request is not lost.
-    [GeneratedRegex(@"^(do|can) (a |the |my |number |private |personal |registration )*plates?\b.*\bletters?\b|^(what|how many|why|does)\b.*(\bletters? (on|in|of|do|does|have)\b.*\bplates?\b|\bplates?\b.*\b(have|has|contain)\b.*\bletters?\b)|^(is|are) (this|that|these|the|my)\b.*\bletters?\b.*\b(genuine|real|fake|scam)\b", RegexOptions.NonBacktracking)]
+    [GeneratedRegex(@"^(do|can) (a |the |my |number |private |personal |registration )*plates?\b.*\bletters?\b|^(do|can) (the|these|those|my) letters? (on|in|of)\b.*\bplates?\b|^do you know what\b.*\bletters?\b.*\bplates?\b|^(what|how many|why|does)\b.*(\bletters? (on|in|of|do|does|have)\b.*\bplates?\b|\bplates?\b.*\b(have|has|contain)\b.*\bletters?\b)|^(is|are) (this|that|these|the|my)\b.*\bletters?\b.*\b(genuine|real|fake|scam)\b", RegexOptions.NonBacktracking)]
     private static partial Regex AboutLettersRegex();
 
     [GeneratedRegex(@"\b(dealers?|dealership|seller|lender|garage|reject\w*|refund\w*|complain\w*|write|draft|send|create|reply|email|need|want|prepare|help|use|letters? (for|saying|to))\b", RegexOptions.NonBacktracking)]
@@ -202,7 +202,8 @@ public sealed partial class KerbsideAgentRouter(MultiAgentOptions options)
         // The page sends purchase details with every question, so they decide only when nothing else is named.
         var namesAnotherTopic = otherTopic || ContainsAny(text, CarRecordKeywords) || ObdCodeRegex().IsMatch(text);
         var asksAboutHiddenPast = ContainsAny(text, ["stolen", "written off", "write off", "hid", "nobody told me"]) &&
-            ContainsAny(text, ["what can i do", "where do i stand"]);
+            ContainsAny(text, ["what can i do", "where do i stand"]) &&
+            !ContainsAny(text, ["find out", "to check", "last night"]);
         var detailsDecide = request.CraInput is not null && noQuoteItems && (!namesAnotherTopic || asksForRemedy || asksAboutHiddenPast);
 
         if (detailsDecide || privateSaleQuestion || rejectionQuestion ||
@@ -242,7 +243,7 @@ public sealed partial class KerbsideAgentRouter(MultiAgentOptions options)
                 reasonCode: "consumer-rights-intent-detected");
         }
 
-        if (!namesAnotherTopic && ((GarageBillRegex().IsMatch(text) && !ContainsAny(text, ["bill of sale", "congestion", "ulez", "parking", "toll"])) || (PriceRegex().IsMatch(text) && GarageWorkRegex().IsMatch(text))))
+        if (!namesAnotherTopic && ((GarageBillRegex().IsMatch(text) && !ContainsAny(text, ["bill of sale", "congestion", "ulez", "parking", "toll", "tolls"])) || (PriceRegex().IsMatch(text) && GarageWorkRegex().IsMatch(text))))
         {
             return BuildDecision(
                 KerbsideAgentCatalog.MechanicQuoteAuditor,

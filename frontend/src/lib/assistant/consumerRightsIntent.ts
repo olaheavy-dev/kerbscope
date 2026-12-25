@@ -4,7 +4,7 @@ const RETURN_REQUEST =
   /\b(return (it|(the|this|my|a) (faulty )?(car|vehicle))|(give|take|hand|send) (it|(the|this|my) car) back)\b/;
 const RETEST_OR_RECALL = /\b(retest|recall)\b/;
 const LETTER_REQUEST =
-  /\b(draft|write|compose|create|prepare|send|need|want)\b.*\b(letter|email|complaint)\b|\b(please|me|us|rejection|formal) (an? )?letter\b|\bletter (to|for|please|rejecting)\b|\b(write|email|message|reply|complain|tell)( to| about)? ((the|my|a|this) )*(private )?(sellers?|dealers?|dealership|lender|him|her|them)\b/;
+  /\b(draft|write|compose|create|prepare|send|need|want)\b.*\b(letter|email|complaint)\b|\b(please|me|us|rejection|complaint|formal) (an? )?letter\b(?! codes)|\bletter (to|please|rejecting)\b|\b(write|email|message|reply|complain)( to| about)? ((the|my|a|this) )*(private )?(sellers?|dealers?|dealership|lender|him|her|them)\b/;
 
 /**
  * True when a typed question clearly needs the purchase details, so half-filled ones must be finished

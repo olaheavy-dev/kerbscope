@@ -225,7 +225,7 @@ public sealed partial class KerbsideAgentHarness(
                 runId,
                 handoff,
                 AgentRunStatuses.PolicyBlocked,
-                "Kerbside never sends emails or contacts dealers automatically. Ask to draft a rejection or escalation letter instead so you can review and send it yourself.",
+                "Kerbside never sends emails or contacts dealers automatically. It can draft a letter for you to review and send yourself. For one about your buyer rights, use \"Draft complaint letter\" in the vehicle's case file.",
                 effectiveTools,
                 receipts,
                 citations,
@@ -527,7 +527,12 @@ public sealed partial class KerbsideAgentHarness(
         var onlyBuyerRightsSourcesMatched = false;
         if (dealerRemediesAllowed && !isNeutralLetter && !string.IsNullOrWhiteSpace(request.Message) && CanInvokeTool("search_uk_knowledge", out _))
         {
-            var kbResult = await dataTools.SearchUkKnowledgeAsync(request.Message, topK: 2, ct);
+            // The letter button always sends the same message, which does not mention how the person paid.
+            var letterNamesTheCardProvider = isLetter && verifiedCraReport?.CreditCardLiability == CreditCardLiability.Applies;
+            var kbResult = await dataTools.SearchUkKnowledgeAsync(
+                letterNamesTheCardProvider ? $"{request.Message}. Section 75 credit card" : request.Message,
+                topK: letterNamesTheCardProvider ? 3 : 2,
+                ct);
             if (agent.Id is KerbsideAgentCatalog.MotHistoryAnalystId or KerbsideAgentCatalog.MechanicQuoteAuditorId)
             {
                 // The seller is unknown on these routes, so buyer rights law stays out of them.
@@ -671,7 +676,7 @@ public sealed partial class KerbsideAgentHarness(
 
     /// <summary>Says how to get the letter about buyer rights, in case that is what the person wanted.</summary>
     private const string NeutralLetterNote =
-        " It does not mention your legal rights. For a letter to the dealer or lender that does, fill in your purchase details in the vehicle's case file and press \"Draft complaint letter\".";
+        " It does not mention your legal rights. For a letter to the dealer or lender that does, use \"Draft complaint letter\" in the vehicle's case file, with your purchase details filled in.";
 
     /// <summary>
     /// Every checked fact, in table order, one per line. A source passage shows only when there is no

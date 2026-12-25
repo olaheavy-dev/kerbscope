@@ -20,6 +20,7 @@ describe("needsCompleteRightsDetails", () => {
     "Can you do me a letter?",
     "Email the dealer about the gearbox",
     "Give me a letter for the dealer",
+    "Complaint letter",
   ])("asks for the rest of the details with %s", (message) => {
     expect(needsCompleteRightsDetails(message)).toBe(true);
   });
@@ -38,6 +39,9 @@ describe("needsCompleteRightsDetails", () => {
     "Do I have to return it for a recall?",
     "What does the engine light mean?",
     "What should I do next?",
+    "What should I tell the dealer about the advisories?",
+    "What does the letter for the year mean?",
+    "Show me letter codes for MOT defects",
   ])("does not hold up %s", (message) => {
     expect(needsCompleteRightsDetails(message)).toBe(false);
   });
