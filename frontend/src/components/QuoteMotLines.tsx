@@ -27,7 +27,7 @@ const KINDS: Record<MotLine["kind"], { label: string; tone: string; note?: strin
   partly: {
     label: "Partly recorded at the last MOT",
     tone: "text-text-primary",
-    note: "We found nothing about the rest of this line. That does not mean that the work is not needed.",
+    note: "The MOT recorded what is below. We cannot say that it recorded the rest of this line, so ask the garage.",
   },
   unclear: {
     label: "Not clear",
@@ -42,7 +42,7 @@ const KINDS: Record<MotLine["kind"], { label: string; tone: string; note?: strin
   unread: {
     label: "Not compared",
     tone: "text-text-primary",
-    note: "The words do not name a part that we know, so we cannot say if the MOT recorded it.",
+    note: "We cannot tell exactly which part this is, so we cannot say if the MOT recorded it.",
   },
 };
 
@@ -85,7 +85,7 @@ function Compared({ audit, texts }: { audit: VehicleAuditResponse; texts: string
     );
   }
 
-  const { lines, notOnQuote } = compareWithMot(texts, lastMotFaults(audit.motHistory));
+  const { lines, notLinked } = compareWithMot(texts, lastMotFaults(audit.motHistory));
   const tone = motResultTone(latest.result);
   const result = tone === "pass" ? "a pass" : tone === "fail" ? "a fail" : "result not recorded";
   // Such as a child seat that hid a belt: not a fault, but the part was not seen.
@@ -116,12 +116,12 @@ function Compared({ audit, texts }: { audit: VehicleAuditResponse; texts: string
           );
         })}
       </ol>
-      {notOnQuote.length > 0 ? (
+      {notLinked.length > 0 ? (
         <div className="border-border-primary flex flex-col gap-3 border-t pt-4">
           <h3 className="text-text-primary text-base font-bold">
-            On the last MOT, but not found on your quote
+            Also on the last MOT. We did not link these to a line
           </h3>
-          <RecordedFaults faults={notOnQuote} />
+          <RecordedFaults faults={notLinked} />
         </div>
       ) : null}
       {notes.length > 0 ? (

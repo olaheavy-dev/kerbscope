@@ -369,7 +369,9 @@ it("shows which lines the last MOT recorded, with the date and the place", async
   expect(tyre).toHaveTextContent("Offside rear tyre worn");
   expect(screenLine).toHaveTextContent("That does not mean that the work is not needed");
   expect(labour).toHaveTextContent("Not compared");
-  expect(within(region).queryByText("On the last MOT, but not found on your quote")).toBeNull();
+  expect(
+    within(region).queryByText("Also on the last MOT. We did not link these to a line"),
+  ).toBeNull();
   expect(within(region).getByText(/Sample data, not a real car/)).toBeVisible();
   expect(within(region).getByRole("link", { name: /on the car/ })).toHaveAttribute(
     "href",
@@ -445,4 +447,37 @@ it("still compares the lines when the sums are refused, and shows the tester's n
   expect(await within(region).findByText("Nothing recorded")).toBeVisible();
   expect(within(region).getByRole("heading", { name: "The tester also wrote" })).toBeVisible();
   expect(within(region).getByText("Child seat fitted")).toBeVisible();
+});
+
+it("shows the rest of the record: partly, may also be, other items and a same-day retest", async () => {
+  const failed = {
+    ...MOT_TEST,
+    testNumber: "0",
+    result: "FAILED",
+    defects: [
+      { text: "Front brake disc worn, both", severity: "PRS", zone: "front_brakes" },
+      { text: "Nearside front tyre worn", severity: "MAJOR", zone: "front_left_tyre" },
+      { text: "Horn not working", severity: "MAJOR", zone: "general" },
+    ],
+  };
+  const passed = { ...MOT_TEST, defects: [failed.defects[0]] };
+  vi.spyOn(globalThis, "fetch").mockResolvedValue(
+    Response.json(audit({ motHistory: [failed, passed] })),
+  );
+  render(<QuotePage />);
+  type(PLATE, "YP17KRI");
+  type("What is it for? (optional)", "Front brake disc and tyre");
+  type(PRICE, "321");
+  press("Check the sums and the MOT");
+  const region = await mot();
+  await within(region).findByText(/then passed a retest that day\. We compared both tests\./);
+  const [line] = within(region)
+    .getAllByRole("listitem")
+    .filter((item) => within(item).queryByRole("heading"));
+  expect(line).toHaveTextContent("Partly recorded at the last MOT");
+  expect(line).toHaveTextContent("We cannot say that it recorded the rest of this line");
+  expect(line).toHaveTextContent(/It was put right at the test station\./);
+  expect(line).toHaveTextContent(/It may also be about this:Nearside front tyre worn/);
+  const others = within(region).getByText("Also on the last MOT. We did not link these to a line");
+  expect(others.parentElement).toHaveTextContent("Horn not working");
 });

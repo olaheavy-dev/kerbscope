@@ -1,191 +1,145 @@
-import { type Place, placeOf } from "@/components/car3d/place";
+import { type End, type Place, placeOf } from "@/components/car3d/place";
 import type { MotTestRecord } from "@/lib/vehicles/auditClient";
 import { type Fault, latestFaults, sameDayRetest } from "@/lib/vehicles/faults";
 
+import { FILLER, PARTS } from "./partNames";
+
 // Compares the lines of a garage quote with the faults on the last MOT. It reads only the words, so
-// the same quote always gives the same answer. A match needs the same part in the same place, and
-// anything doubtful is "unclear": a wrong "recorded" or "nothing recorded" could cost someone money.
+// the same quote always gives the same answer. A wrong answer could cost someone money, so:
+// - "recorded" needs every word of the line to be known, and the same part in the same place
+// - "nothing recorded" needs every word of the line, and a part of every fault, to be known
+// - anything else is "unclear", or is not compared.
 
-/** Phrases where a part's name means something else. */
-const OTHER_SENSES: [words: RegExp, instead: string][] = [
-  [/\bwear (?:indicator|sensor)s?\b/g, " "],
-  [/\b(?:engine )?(?:management|malfunction indicator) (?:lamp|light)s?\b/g, " engine "],
-  [/\b(?:warning|indicator) (?:lamp|light)s? (?=on\b)|\bwarning (?:lamp|light)s?\b/g, " "],
-  [/\b(?:key|fob|remote)s? batter(?:y|ies)\b/g, " "],
-  // The name of a mirror, not a place.
-  [/\brear[\s-]?view\b/g, " "],
-];
+/** A car has one of these on each side, so silence about the side is a doubt. */
+const ON_EACH_SIDE = new Set(
+  "brakes tyres suspension bearings driveshaft lights mirrors seat-belts body door".split(" "),
+);
+const AT_EACH_WHEEL = new Set("brakes tyres suspension bearings driveshaft".split(" "));
+/** One for the whole car, although the others in its area are at each wheel. */
+const ONE_ONLY = new Set(["handbrake", "brake fluid", "steering rack", "plate light"]);
+const ONE_AT_EACH_END = new Set(["subframe"]);
+/** A joint or a bush belongs to another part, so alone it does not say which. */
+const BELONGS_TO_ANOTHER = new Set(["ball joint", "bush"]);
 
-/** Longer names come first, because each name found is taken out before the next one is looked for. */
-const PARTS: [area: string, part: string, words: RegExp][] = [
-  ["lights", "brake light", /\b(?:brake|stop)[\s-]?(?:lamp|light)s?\b/g],
-  ["lights", "plate light", /\b(?:registration|number)[\s-]plate (?:lamp|light)s?\b/g],
-  ["lights", "headlight", /\bhead[\s-]?(?:lamp|light)s?\b|\b(?:dipped|main) beams?\b/g],
-  ["lights", "fog light", /\bfog[\s-]?(?:lamp|light)s?\b/g],
-  ["lights", "indicator", /\b(?:direction )?indicators?\b/g],
-  ["bearings", "wheel bearing", /\bwheel[\s-]bearings?\b/g],
-  ["wipers", "wiper", /\b(?:wind[\s-]?screen )?wipers?(?:[\s-](?:blade|arm)s?)?\b/g],
-  ["washers", "washer", /\b(?:wind[\s-]?screen |screen[\s-]?)?washers?\b|\bscreen[\s-]?wash\b/g],
-  ["brakes", "handbrake", /\b(?:hand|parking)[\s-]?brakes?\b/g],
-  ["brakes", "brake fluid", /\bbrake fluid\b/g],
-  ["brakes", "brake hose", /\b(?:brake|flexi(?:ble)?)[\s-](?:brake )?hoses?\b/g],
-  ["brakes", "brake pipe", /\bbrake[\s-]pipes?\b/g],
-  ["brakes", "brake disc", /\b(?:dis[ck]|rotor)s?\b/g],
-  ["brakes", "brake pad", /\bpads?\b|\bpad\(s\)/g],
-  ["brakes", "brake drum", /\bdrums?\b/g],
-  ["brakes", "brake shoe", /\bshoes?\b/g],
-  ["brakes", "brake caliper", /\bcall?ipers?\b/g],
-  [
-    "tyre pressure",
-    "tyre pressure sensor",
-    /\btpms\b|\bt[yi]re pressure (?:monitor\w*|sensors?)\b/g,
-  ],
-  ["spare", "spare tyre", /\bspare (?:t[yi]re|wheel)s?\b/g],
-  ["tyres", "tyre", /\bt[yi]res?\b/g],
-  // Steering joints are here too, because a ball joint can belong to either.
-  ["suspension", "track rod", /\b(?:track|tie)[\s-]rods?(?:[\s-]ends?)?\b/g],
-  ["suspension", "steering rack", /\bsteering racks?\b/g],
-  [
-    "suspension",
-    "anti-roll bar",
-    /\b(?:drop|stabili[sz]er)[\s-]links?\b|\banti[\s-]?roll[\s-]bars?\b/g,
-  ],
-  [
-    "suspension",
-    "shock absorber",
-    /\bshock[\s-]?absorbers?\b|\bshocks?\b|\bdampers?\b|\bstruts?\b/g,
-  ],
-  [
-    "suspension",
-    "suspension arm",
-    /\bwishbones?\b|\b(?:control|suspension|track control|trailing|lower|upper)[\s-]arms?\b/g,
-  ],
-  ["suspension", "spring", /\bsprings?\b/g],
-  ["suspension", "ball joint", /\bball[\s-]?joints?\b/g],
-  ["suspension", "bush", /\bbush(?:es|ings?)?\b/g],
-  ["driveshaft", "driveshaft", /\bdrive[\s-]?shafts?\b|\bcv\b|\bconstant velocity\b/g],
-  ["exhaust", "catalytic converter", /\bcatalytic converters?\b|\bcatalysts?\b/g],
-  ["exhaust", "particulate filter", /\bdpf\b|\bparticulate filters?\b/g],
-  ["exhaust", "oxygen sensor", /\b(?:oxygen|lambda|o2)[\s-]sensors?\b/g],
-  ["windscreen", "windscreen", /\bwind[\s-]?screens?\b/g],
-  ["mirrors", "mirror", /\bmirrors?\b/g],
-  ["seat belts", "seat belt", /\bseat[\s-]?belts?\b/g],
-  ["number plates", "number plate", /\b(?:number|registration)[\s-]plates?\b/g],
-  ["battery", "battery", /\bbatter(?:y|ies)\b/g],
-  ["horn", "horn", /\bhorns?\b/g],
-  ["body", "sill", /\bsills?\b/g],
-  ["body", "subframe", /\bsub[\s-]?frames?\b/g],
-];
-
-/** Words that name an area of the car, but no part of it. */
-const AREAS: [area: string, words: RegExp][] = [
-  ["lights", /\b(?:lamp|light|bulb)s?\b/],
-  ["brakes", /\bbrak(?:es?|ing)\b|\blinings?\b|\bactuators?\b/],
-  ["suspension", /\bsuspension\b|\bsteering\b/],
-  ["exhaust", /\bexhausts?\b|\bsilencers?\b|\bemissions?\b/],
-  ["engine", /\bengine\b|\boil\b|\bcoolant\b/],
-  ["body", /\bweld\w*/],
-];
 const CORROSION = /\bcorro\w+|\brust\w*/;
 const STRUCTURE =
   /\bprescribed area\b|\bmounting\b|\banchorage\b|\bstructur\w*|\bchassis\b|\bfloor\b/;
-
-/** A car has one of these on each side, so silence about the side is a doubt. */
-const ON_EACH_SIDE = new Set([
-  "brakes",
-  "tyres",
-  "suspension",
-  "bearings",
-  "driveshaft",
-  "lights",
-  "mirrors",
-  "seat belts",
-  "body",
-]);
-/** One for the whole car, although the others in its area are at each wheel. */
-const ONE_ONLY = new Set(["handbrake", "brake fluid", "steering rack", "plate light"]);
-/** A joint or a bush belongs to another part, so alone it does not say which. */
-const BELONGS_TO_ANOTHER = new Set(["ball joint", "bush"]);
+/** "Discs ok" and "not included" turn the meaning round. */
+const NEGATIVE = /\b(?:ok|okay|not?|none|without|excl\w*|except\w*|unless|if)\b/;
+const PLACE_WORDS =
+  /\b(?:near|off)[\s-]?side\b|\b[no]\/?s(?:\/?[fr])?\b|\b[no]\/side\b|\b(?:front|rear|left|right|hand|side|driver'?s?|passenger'?s?|both|all|pair|set)\b/g;
 
 /** One job on a line, or one part of a fault. */
 interface Job {
   /** Each area named, with its parts. No parts means that only the area is named. */
   areas: Map<string, { parts: Set<string>; isPlural: boolean }>;
   place: Place;
+  /** True when the place comes from the job beside it: "front discs and pads". */
+  isPlaceBorrowed: boolean;
   /** "Front and rear", or all four tyres. */
   isBothEnds: boolean;
+  level: "upper" | "lower" | null;
+  unknown: string[];
 }
 
 function readJob(text: string): Job {
-  let rest = text;
-  for (const [words, instead] of OTHER_SENSES) rest = rest.replace(words, instead);
+  // "Windscreen" already means the front one, and a rear view mirror is not at the rear.
+  let rest = text.replace(/\bfront (?=wind)/g, "").replace(/\brear[\s-]?view\b/g, " ");
   const place = placeOf("", rest);
   const isCounted = /\b(?:pair|set|both)\b|\bx\s?[2-4]\b|\b[2-4]\s?x\b/.test(rest);
   const isFour = /\b(?:4|four)\b|\bx4\b|\b4x\b/.test(rest);
   const isCorroded = CORROSION.test(rest);
+  const isStructure = STRUCTURE.test(rest);
+  const isUpper = /\bupper\b/.test(rest);
+  const isLower = /\blower\b/.test(rest);
 
   const areas: Job["areas"] = new Map();
   for (const [area, part, words] of PARTS) {
+    // Tester's prose mentions oil and the engine beside other parts.
+    if (area === "engine" && areas.size > 0) continue;
     rest = rest.replace(words, (found) => {
       const known = areas.get(area) ?? { parts: new Set<string>(), isPlural: isCounted };
-      known.parts.add(part);
+      if (part) known.parts.add(part);
       if (/s\)?$/.test(found)) known.isPlural = true;
       areas.set(area, known);
       return " ";
     });
   }
-  const addArea = (area: string) => {
-    if (!areas.has(area)) areas.set(area, { parts: new Set(), isPlural: isCounted });
-  };
-  for (const [area, words] of AREAS) if (words.test(rest)) addArea(area);
   // "Brake pipe corroded" is about the pipe. A corroded mounting is about the body too.
-  if (isCorroded && (areas.size === 0 || STRUCTURE.test(rest))) addArea("body");
+  if (isCorroded && (areas.size === 0 || isStructure) && !areas.has("body")) {
+    areas.set("body", { parts: new Set(), isPlural: false });
+  }
 
   const namesBothEnds = /\bfront\b/.test(text) && /\brear\b/.test(text) && place.end === null;
   const isAllTyres = isFour && place.end === null && place.side === null && areas.has("tyres");
-  return { areas, place, isBothEnds: namesBothEnds || isAllTyres };
+  return {
+    areas,
+    place,
+    isPlaceBorrowed: false,
+    isBothEnds: namesBothEnds || isAllTyres,
+    level: isUpper === isLower ? null : isUpper ? "upper" : "lower",
+    unknown: (rest.replace(PLACE_WORDS, " ").match(/[a-z][a-z']+(?![\d])/g) ?? []).filter(
+      (word) => !FILLER.has(word),
+    ),
+  };
 }
+
+const hasNoPlace = ({ place, isBothEnds }: Job) => !place.end && !place.side && !isBothEnds;
 
 /** "Front discs and pads, nearside rear tyre" is three jobs, and the pads are at the front too. */
 function readJobs(text: string): Job[] {
   const pieces = text
     .toLowerCase()
     .replace(/’/g, "'")
-    .split(/([,;&+]|\s\/\s|\band\b|\bplus\b)/);
-  const texts: string[] = [];
+    .replace(/\b([lr])\/?h\b/g, (_, side) => (side === "l" ? "left hand" : "right hand"))
+    .split(/([,;&+()]|\s\/\s|\band\b|\bplus\b)/);
+  const jobs: Job[] = [];
   let waiting = "";
-  pieces.forEach((piece) => {
+  let lastText = "";
+  pieces.forEach((piece, index) => {
     waiting += piece;
-    // A piece that names no part, such as "nearside and", goes with the next one.
-    if (/^(?:[,;&+]|\s\/\s|and|plus)$/.test(piece) || readJob(piece).areas.size === 0) return;
-    texts.push(waiting);
+    if (index % 2 === 1) return;
+    const read = readJob(piece);
+    // Places and small words, such as "nearside and", go with the next piece.
+    if (read.areas.size === 0 && read.unknown.length === 0) return;
+    lastText = waiting;
+    jobs.push(readJob(waiting));
     waiting = "";
   });
-  if (waiting.trim() && texts.length > 0) texts[texts.length - 1] += waiting;
+  if (waiting.trim() && jobs.length > 0) jobs[jobs.length - 1] = readJob(lastText + waiting);
 
-  const jobs = texts.map(readJob);
-  jobs.forEach((job, index) => {
-    const before = jobs[index - 1];
-    const hasNoPlace = job.place.end === null && job.place.side === null && !job.isBothEnds;
-    if (before && hasNoPlace && [...job.areas.keys()].some((area) => before.areas.has(area))) {
-      jobs[index] = { ...job, place: before.place, isBothEnds: before.isBothEnds };
-    }
+  return jobs.map((job, index) => {
+    if (job.place.end || job.isBothEnds) return job;
+    const beside = [jobs[index - 1], jobs[index + 1]].find(
+      (other) =>
+        other && !hasNoPlace(other) && [...job.areas.keys()].some((area) => other.areas.has(area)),
+    );
+    if (!beside) return job;
+    // A side alone keeps its own side: "nearside front pads, offside discs".
+    const side = job.place.side ?? beside.place.side;
+    return {
+      ...job,
+      place: { end: beside.place.end, side },
+      isBothEnds: beside.isBothEnds,
+      isPlaceBorrowed: true,
+    };
   });
-  return jobs;
 }
 
 type Agreement = "same" | "unclear" | "different";
 
-function compareParts(line: Set<string>, fault: Set<string>): Agreement {
+const mainParts = (parts: Set<string>) =>
+  [...parts].filter((part) => !BELONGS_TO_ANOTHER.has(part));
+
+function compareParts(area: string, line: Set<string>, fault: Set<string>): Agreement {
   if (line.size === 0 || fault.size === 0) return "unclear";
-  const shared = [...line].filter((part) => fault.has(part));
-  if (shared.some((part) => !BELONGS_TO_ANOTHER.has(part))) return "same";
-  if (shared.length > 0) return line.size === 1 && fault.size === 1 ? "same" : "unclear";
-  const isLoose = (parts: Set<string>) => [...parts].every((part) => BELONGS_TO_ANOTHER.has(part));
-  return isLoose(line) || isLoose(fault) ? "unclear" : "different";
+  if (mainParts(line).some((part) => fault.has(part))) return "same";
+  if (line.size === 1 && fault.size === 1 && fault.has([...line][0]!)) return "same";
+  // These parts join each other, and garages and testers name them in different ways.
+  return area === "suspension" ? "unclear" : "different";
 }
 
-function compareEnd(line: Job, fault: Job, isAtWheel: boolean): Agreement {
+function compareEnds(line: Job, fault: Job, isAtWheel: boolean): Agreement {
   if (line.isBothEnds || fault.isBothEnds) {
     return line.isBothEnds && !fault.isBothEnds && !fault.place.end ? "unclear" : "same";
   }
@@ -195,7 +149,7 @@ function compareEnd(line: Job, fault: Job, isAtWheel: boolean): Agreement {
   return line.place.end || fault.place.end || isAtWheel ? "unclear" : "same";
 }
 
-function compareSide(line: Job, fault: Job, isSided: boolean, isPlural: boolean): Agreement {
+function compareSides(line: Job, fault: Job, isSided: boolean, isPlural: boolean): Agreement {
   const ours = line.place.side;
   const theirs = fault.place.side;
   if (ours && theirs) {
@@ -210,31 +164,40 @@ function compareSide(line: Job, fault: Job, isSided: boolean, isPlural: boolean)
 /** "Nearside front, offside rear" does not cover the other two corners. */
 const isMixed = ({ isBothEnds, place }: Job) => isBothEnds && place.side === "both";
 
-const AT_EACH_WHEEL = new Set(["brakes", "tyres", "suspension", "bearings", "driveshaft"]);
-
-function compareJobs(line: Job, fault: Job): Agreement {
-  let best: Agreement = "different";
-  for (const [area, { parts, isPlural }] of line.areas) {
-    const recorded = fault.areas.get(area);
-    if (!recorded) continue;
-    const found = [compareParts(parts, recorded.parts)];
-    const isOneOnly = [...parts, ...recorded.parts].some((part) => ONE_ONLY.has(part));
-    if (!isOneOnly) {
-      found.push(
-        compareEnd(line, fault, AT_EACH_WHEEL.has(area)),
-        compareSide(line, fault, ON_EACH_SIDE.has(area), isPlural),
-      );
-    }
-    if (found.includes("different")) continue;
-    if (!found.includes("unclear") && !isMixed(line) && !isMixed(fault)) return "same";
-    best = "unclear";
+function comparePlaces(line: Job, fault: Job, area: string, isPlural: boolean): Agreement {
+  const isSided = ON_EACH_SIDE.has(area);
+  const found = [
+    compareEnds(line, fault, AT_EACH_WHEEL.has(area)),
+    compareSides(line, fault, isSided, isPlural),
+  ];
+  if (found.includes("different")) {
+    return line.isPlaceBorrowed || fault.isPlaceBorrowed ? "unclear" : "different";
   }
-  return best;
+  return found.includes("unclear") || isMixed(line) || isMixed(fault) ? "unclear" : "same";
+}
+
+/** How one area of a job compares with a fault. */
+function compareArea(area: string, line: Job, fault: Job): Agreement {
+  const ours = line.areas.get(area)!;
+  const theirs = fault.areas.get(area);
+  if (!theirs) return "different";
+  const parts = [...ours.parts, ...theirs.parts];
+  const byPart = compareParts(area, ours.parts, theirs.parts);
+  if (byPart === "different") return "different";
+  const isLevelWrong = line.level && fault.level && line.level !== fault.level;
+  const byPlace = parts.some((part) => ONE_ONLY.has(part))
+    ? "same"
+    : comparePlaces(line, fault, area, ours.isPlural || parts.some((p) => ONE_AT_EACH_END.has(p)));
+  if (byPlace === "different") return "different";
+  return byPart === "same" && byPlace === "same" && !isLevelWrong ? "same" : "unclear";
 }
 
 export interface MotLine {
   text: string;
-  /** "partly" means that the MOT recorded some of the jobs. "unread" names no part that we know. */
+  /**
+   * "partly" means that the MOT recorded some of the line. "unread" means that we do not know enough
+   * of the words to say that nothing was recorded.
+   */
   kind: "matched" | "partly" | "unclear" | "none" | "unread";
   /** What the MOT recorded about this line. */
   faults: Fault[];
@@ -244,8 +207,8 @@ export interface MotLine {
 
 export interface MotLines {
   lines: MotLine[];
-  /** Recorded, but no line of the quote seems to be about it. */
-  notOnQuote: Fault[];
+  /** Recorded, but we linked no line of the quote to it. */
+  notLinked: Fault[];
 }
 
 /** The last MOT's faults. After a same-day retest, also what the failed test listed. */
@@ -264,43 +227,81 @@ interface Recorded {
   jobs: Job[];
 }
 
+const isPlaceWrong = (line: Job, fault: Job) =>
+  !line.isPlaceBorrowed &&
+  ((line.place.end && fault.place.end && line.place.end !== fault.place.end) ||
+    (line.place.side &&
+      fault.place.side &&
+      compareSides(line, fault, true, false) === "different"));
+
 function compareLine(text: string, recorded: readonly Recorded[]): MotLine {
   const jobs = readJobs(text);
-  if (jobs.length === 0) return { text, kind: "unread", faults: [], maybe: [] };
-
+  const isNegative = NEGATIVE.test(text.toLowerCase());
   const same = new Set<Fault>();
-  const unclear = new Set<Fault>();
-  let isAllCovered = true;
+  const maybe = new Set<Fault>();
+  let isAllRecorded = jobs.length > 0;
+  let isAllRead = jobs.length > 0;
+
   for (const job of jobs) {
-    const ends = new Set<string>();
-    let isDoubtful = false;
-    for (const { fault, jobs: parts } of recorded) {
-      for (const part of parts) {
-        const agreement = compareJobs(job, part);
-        if (agreement === "unclear") {
-          unclear.add(fault);
-          isDoubtful = true;
+    if (job.areas.size === 0 || job.unknown.length > 0) isAllRead = false;
+    if (job.areas.size === 0) isAllRecorded = false;
+    // Each part of the job must be recorded: "discs/pads" is only partly about worn discs.
+    const wanted = new Set(
+      [...job.areas].flatMap(([area, { parts }]) => {
+        const main = mainParts(parts);
+        return (main.length > 0 ? main : [...parts, area]).map((part) => `${area} ${part}`);
+      }),
+    );
+    const ends = new Set<End>();
+
+    for (const { fault, jobs: faultJobs } of recorded) {
+      for (const faultJob of faultJobs) {
+        for (const area of job.areas.keys()) {
+          const agreement = compareArea(area, job, faultJob);
+          if (agreement === "different") continue;
+          if (agreement === "unclear" || isNegative || job.unknown.length > 0) {
+            maybe.add(fault);
+            continue;
+          }
+          same.add(fault);
+          faultJob.areas.get(area)!.parts.forEach((part) => wanted.delete(`${area} ${part}`));
+          wanted.delete(`${area} ${area}`);
+          if (faultJob.isBothEnds) ends.add("front").add("rear");
+          else if (faultJob.place.end) ends.add(faultJob.place.end);
         }
-        if (agreement !== "same") continue;
-        same.add(fault);
-        if (part.isBothEnds) ["front", "rear"].forEach((end) => ends.add(end));
-        else ends.add(part.place.end ?? "");
+        // The same unknown word on both, such as "bracket", or a fault whose part we do not know.
+        const isSameWord = job.unknown.some((word) => faultJob.unknown.includes(word));
+        const isFaultUnread = faultJob.areas.size === 0;
+        if (isSameWord || (isFaultUnread && !isPlaceWrong(job, faultJob))) maybe.add(fault);
       }
     }
-    // "Front and rear discs" is covered only when both ends are recorded.
-    const isCovered = job.isBothEnds ? ends.has("front") && ends.has("rear") : ends.size > 0;
-    if (!isCovered && !isDoubtful) isAllCovered = false;
+    if (wanted.size > 0 || (job.isBothEnds && ends.size < 2)) isAllRecorded = false;
   }
 
-  const maybe = [...unclear].filter((fault) => !same.has(fault));
+  same.forEach((fault) => maybe.delete(fault));
   const kind =
-    same.size > 0 ? (isAllCovered ? "matched" : "partly") : maybe.length > 0 ? "unclear" : "none";
-  return { text, kind, faults: [...same], maybe };
+    same.size > 0
+      ? isAllRecorded
+        ? "matched"
+        : "partly"
+      : maybe.size > 0
+        ? "unclear"
+        : isAllRead
+          ? "none"
+          : "unread";
+  return { text, kind, faults: [...same], maybe: [...maybe] };
+}
+
+/** The tester's prose has many small words, so only the first unread piece of a fault is a doubt. */
+function readFault(fault: Fault): Recorded {
+  const jobs = readJobs(fault.text);
+  const known = jobs.filter(({ areas }) => areas.size > 0);
+  return { fault, jobs: known.length > 0 ? known : jobs.slice(0, 1) };
 }
 
 export function compareWithMot(texts: readonly string[], faults: readonly Fault[]): MotLines {
-  const recorded = faults.map((fault) => ({ fault, jobs: readJobs(fault.text) }));
+  const recorded = faults.map(readFault);
   const lines = texts.map((text) => compareLine(text, recorded));
-  const shown = new Set(lines.flatMap((line) => [...line.faults, ...line.maybe]));
-  return { lines, notOnQuote: faults.filter((fault) => !shown.has(fault)) };
+  const linked = new Set(lines.flatMap((line) => [...line.faults, ...line.maybe]));
+  return { lines, notLinked: faults.filter((fault) => !linked.has(fault)) };
 }

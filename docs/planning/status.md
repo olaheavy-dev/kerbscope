@@ -36,7 +36,7 @@ The owner also chose cartoon stories with AI voices that end in the real app, to
 
 The same day the owner said "yes, start on them and merge each when clean" to these: #121, #135, #140 and #141, then the garage quote steps #142, #143 and #144. A new package, a cost or a product choice still needs a question.
 
-The page design review (#198) is for Antigravity: it reviews the pages, compares them with rivals and makes mock-ups. Claude Code checks each mock-up and builds the one that the owner chooses. The owner added About (#199), Pricing (#200) and Privacy (#201) pages and new home page sections (#193) to it the same day. Those three pages are new, so their mock-ups can start before the review. New features use the current design until then. #64 is closed, because it asked for the older design.
+The page design review (#198) is for Antigravity: it reviews the pages, compares them with rivals and makes mock-ups. Claude Code checks each mock-up and builds the one that the owner chooses. The owner added About (#199), Pricing (#200) and Privacy (#201) pages and new home page sections (#193) to it the same day, and later sign-in and saving (#211). Those four are new, so their mock-ups can start before the review. New features use the current design until then. #64 is closed, because it asked for the older design.
 
 1. The garage quote page: match the lines to the MOT history (#143), then a message to the garage (#144).
 2. Test the answers on Claude Haiku 5.5, which costs a tenth as much per token as the Haiku 4.5 they use now, though the same text makes about 30% more tokens.

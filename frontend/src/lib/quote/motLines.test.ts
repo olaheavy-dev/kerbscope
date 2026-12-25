@@ -26,7 +26,16 @@ const TYRE = "Offside rear tyre worn close to legal limit (5.2.3 (e))";
 describe("one line against one fault", () => {
   it.each([
     ["Front brake discs", DISCS],
-    ["Front discs/pads", DISCS],
+    ["Supply and fit 2 x Michelin front tyres", "Nearside front tyre worn"],
+    ["Discs and pads front", "Front brake disc and pads worn, both"],
+    ["LH front tyre", "Nearside front tyre worn"],
+    ["Exhaust", "Exhaust has a minor leak of exhaust gases"],
+    ["Wiper blades", "Front windscreen wiper does not clear the windscreen"],
+    ["Front subframe", "Front sub-frame corroded but not seriously weakened"],
+    ["Nearside front tyre", "Nearside front tread depth 2mm"],
+    ["Nearside front wheel bearing", "Nearside front hub bearing noisy"],
+    ["Airbag light", "SRS malfunction indicator lamp indicates a system malfunction"],
+    ["ABS light diagnostic", "ABS warning lamp indicates a fault"],
     ["Front tyres", "Front tyre worn"],
     ["Nearside front wishbone", "Nearside front suspension arm ball joint worn"],
     ["Rear suspension arm nearside", "Nearside rear trailing arm bush worn"],
@@ -53,6 +62,20 @@ describe("one line against one fault", () => {
     ["Rear windscreen replacement", "Windscreen damaged"],
     ["Rear wiper blade", "Windscreen wiper blade defective"],
     ["Front tyre and wiper blades", "Nearside front tyre worn"],
+    ["Driver side front tyre", "Offside front tyre worn"],
+    // A word that we do not know, or one that turns the meaning round.
+    ["Nearside front Zyx tyre", "Nearside front tyre worn"],
+    ["Front brake pads (discs ok)", "Front brake discs worn, both"],
+    ["Front left tyre, rear tyre", "Nearside rear tyre worn"],
+    ["Front bracket", "Nearside front bracket insecure"],
+    ["New battery", "Nearside front widget insecure"],
+    // The place comes from the job beside it.
+    ["Front suspension arm and coil springs", "Nearside rear coil spring fractured or broken"],
+    ["Front discs and pads, brake pipes", "Rear brake pipe corroded"],
+    ["Offside headlight bulb and brake light bulb", "Nearside stop lamp not working"],
+    // Parts that join each other.
+    ["Nearside front upper arm", "Nearside front lower suspension arm pin or bush worn"],
+    ["Nearside front drop link", "Nearside front anti-roll bar bush worn"],
     // Some joint or bush, but not which.
     ["Nearside front lower ball joint", "Nearside front track rod end ball joint worn"],
     ["Front suspension arm bushes", "Front anti-roll bar bush worn"],
@@ -92,19 +115,23 @@ describe("one line against one fault", () => {
     ["Battery", "Tyre worn"],
     ["All four tyres", "Spare tyre defective"],
     ["Brake pipe", "Nearside front brake hose damaged"],
+    ["Rear tailgate struts", "Nearside rear shock absorber leaking"],
+    ["Front bonnet struts", "Front shock absorbers leaking"],
+    ["Oil change", "Nearside front shock absorber has a light misting of oil"],
+    ["Rear tyres", "Nearside front widget insecure"],
   ])("%s is not recorded: %s", (line, fault) => expect(kindOf(line, fault)).toBe("none"));
 
-  it.each(["", "Labour", "MOT", "Car wash", "Key fob battery", "Parts and fitting", "Misc"])(
+  it.each(["", "Labour", "MOT", "Car wash", "Parts and fitting", "Misc", "Front grommet"])(
     "cannot read “%s”",
     (line) => expect(kindOf(line, DISCS)).toBe("unread"),
   );
 });
 
-it("lists what is recorded but is not on the quote", () => {
+it("lists what is recorded but is not linked to a line", () => {
   const faults = latestFaults([test({ defects: [defect(DISCS), defect(ARM), defect(TYRE)] })]);
-  const { lines, notOnQuote } = compareWithMot(["Front discs", "Rear tyre"], faults);
+  const { lines, notLinked } = compareWithMot(["Front discs", "Rear tyre"], faults);
   expect(lines.map(({ kind }) => kind)).toEqual(["matched", "unclear"]);
-  expect(notOnQuote.map(({ number }) => number)).toEqual([2]);
+  expect(notLinked.map(({ number }) => number)).toEqual([2]);
 });
 
 it("keeps what a failed test found when the car passed a retest that day", () => {
@@ -120,6 +147,10 @@ it("keeps what a failed test found when the car passed a retest that day", () =>
 
 it.each([
   ["Front brake discs and pads", [DISCS]],
+  ["Front discs/pads", [DISCS]],
+  ["Front brake pads and clutch kit", ["Front brake pads worn, both"]],
+  ["Front brake pads and sundry widgets", ["Front brake pads worn, both"]],
+  ["Battery and alternator", ["Battery insecure"]],
   ["Front and rear discs", [DISCS]],
   ["4 new tyres, all four", [TYRE]],
   ["Front discs and pads, nearside rear tyre", ["Offside front brake disc worn"]],
@@ -138,11 +169,11 @@ it("covers front and rear when both are recorded, and keeps a doubtful item besi
       ],
     }),
   ]);
-  const { lines, notOnQuote } = compareWithMot(
+  const { lines, notLinked } = compareWithMot(
     ["Front and rear discs", "Front brake disc and tyre"],
     faults,
   );
-  expect(lines.map(({ kind }) => kind)).toEqual(["matched", "matched"]);
+  expect(lines.map(({ kind }) => kind)).toEqual(["matched", "partly"]);
   expect(lines[1]!.maybe.map(({ number }) => number)).toEqual([3]);
-  expect(notOnQuote).toEqual([]);
+  expect(notLinked).toEqual([]);
 });
