@@ -32,7 +32,7 @@ public sealed class QuoteCheckTests
 
         Assert.Equal(differenceInPence / 100m, report.TotalDifferenceGbp);
         Assert.Null(report.VatDifferenceGbp);
-        Assert.Equal(QuoteCheckResult.DoesNotMatch, report.Result);
+        Assert.Equal(QuoteCheckResult.WrongTotal, report.Result);
     }
 
     [Fact]
@@ -42,7 +42,7 @@ public sealed class QuoteCheckTests
 
         Assert.Equal(10m, report.VatDifferenceGbp);
         Assert.Equal(0m, report.TotalDifferenceGbp);
-        Assert.Equal(QuoteCheckResult.DoesNotMatch, report.Result);
+        Assert.Equal(QuoteCheckResult.WrongVat, report.Result);
     }
 
     [Fact]
@@ -92,7 +92,37 @@ public sealed class QuoteCheckTests
     [InlineData(QuoteVatMode.Included, 100.01)]
     [InlineData(QuoteVatMode.None, 100.01)]
     public void MoreThanRounding_IsAMistake(QuoteVatMode mode, decimal total) =>
-        Assert.Equal(QuoteCheckResult.DoesNotMatch, Check(mode, null, total, Line(100m)).Result);
+        Assert.Equal(QuoteCheckResult.WrongTotal, Check(mode, null, total, Line(100m)).Result);
+
+    [Fact]
+    public void WhenVatIsShown_TheTotalMustAddUpToThePenny()
+    {
+        var lines = Enumerable.Repeat(Line(10m), 50).ToArray();
+
+        Assert.Equal(QuoteCheckResult.WrongTotal, Check(QuoteVatMode.Added, 100m, 600.25m, lines).Result);
+        Assert.Equal(QuoteCheckResult.WrongTotal, Check(QuoteVatMode.Added, 64.20m, 385.21m, Line(321m)).Result);
+    }
+
+    [Fact]
+    public void AWrongVatLine_LeadsWhenItMakesTheTotalWrongToo()
+    {
+        var report = Check(QuoteVatMode.Added, 74.20m, 395.20m, Line(321m));
+
+        Assert.Equal(QuoteCheckResult.WrongVat, report.Result);
+        Assert.Equal(10m, report.TotalDifferenceGbp);
+    }
+
+    [Fact]
+    public void VatWithinRounding_IsNotBlamedForAWrongTotal() =>
+        Assert.Equal(
+            QuoteCheckResult.WrongTotal,
+            Check(QuoteVatMode.Included, 20.02m, 120.01m, Line(40m), Line(40m), Line(40m)).Result);
+
+    [Fact]
+    public void ADiscountAfterVat_TakesNothingOffTheVat() =>
+        Assert.Equal(
+            QuoteCheckResult.Matches,
+            Check(QuoteVatMode.Added, 20m, 110m, Line(100m), Line(-10m, noVat: true)).Result);
 
     [Fact]
     public void ADiscount_IsANegativeLine()
@@ -125,6 +155,9 @@ public sealed class QuoteCheckTests
         { new([Line(10m), Line(-10.01m)], QuoteVatMode.Added, null, null), "The discounts are more than the prices." },
         { new([Line(1m)], QuoteVatMode.Added, -1m, null), "The VAT and the total cannot be less than zero." },
         { new([Line(1m)], QuoteVatMode.Added, null, -1m), "The VAT and the total cannot be less than zero." },
+        { new([Line(54.85m, noVat: true), Line(-10m)], QuoteVatMode.Added, null, 44.85m), "The discounts with VAT are more than the prices with VAT. Tick the box on any discount that has no VAT." },
+        { new([new("Pads", null, false)], QuoteVatMode.Added, null, null), "Each line needs a price." },
+        { new([Line(1m)], null, null, null), "Say how the quote shows VAT." },
         { new([Line(1m)], (QuoteVatMode)9, null, null), "Say how the quote shows VAT." },
     };
 

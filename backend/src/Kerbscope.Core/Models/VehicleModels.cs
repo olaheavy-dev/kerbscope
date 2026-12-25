@@ -121,18 +121,21 @@ public enum QuoteVatMode
 public enum QuoteCheckResult
 {
     Matches,
-    DoesNotMatch,
+
+    /// <summary>The VAT is wrong. The total may be wrong too.</summary>
+    WrongVat,
+    WrongTotal,
     NoTotalGiven
 }
 
 /// <param name="NoVat">True for a line that has no VAT, such as an MOT fee at an approved test centre.</param>
-public sealed record QuoteCheckLine(string? Description, decimal AmountGbp, bool NoVat);
+public sealed record QuoteCheckLine(string? Description, decimal? AmountGbp, bool NoVat);
 
 /// <param name="StatedVatGbp">The VAT that the quote shows, or null when it shows none.</param>
 /// <param name="StatedTotalGbp">The total that the quote shows, or null.</param>
 public sealed record QuoteCheckRequest(
     IReadOnlyList<QuoteCheckLine> Lines,
-    QuoteVatMode VatMode,
+    QuoteVatMode? VatMode,
     decimal? StatedVatGbp,
     decimal? StatedTotalGbp);
 

@@ -273,7 +273,7 @@ export interface components {
         QuoteCheckLine: {
             description: null | string;
             /** Format: double */
-            amountGbp: number | string;
+            amountGbp: null | number | string;
             noVat: boolean;
         };
         QuoteCheckReport: {
@@ -291,14 +291,14 @@ export interface components {
         };
         QuoteCheckRequest: {
             lines: components["schemas"]["QuoteCheckLine"][];
-            vatMode: components["schemas"]["QuoteVatMode"];
+            vatMode: null | components["schemas"]["QuoteVatMode"];
             /** Format: double */
             statedVatGbp: null | number | string;
             /** Format: double */
             statedTotalGbp: null | number | string;
         };
         /** @enum {unknown} */
-        QuoteCheckResult: "Matches" | "DoesNotMatch" | "NoTotalGiven";
+        QuoteCheckResult: "Matches" | "WrongVat" | "WrongTotal" | "NoTotalGiven";
         QuoteLineItem: {
             description: string;
             /** Format: double */
@@ -306,7 +306,7 @@ export interface components {
             matchesMotDefect: boolean;
         };
         /** @enum {unknown} */
-        QuoteVatMode: "Added" | "Included" | "None";
+        QuoteVatMode: "Added" | "Included" | "None" | null;
         /** @enum {unknown} */
         RagCollection: "Statutes" | "MotManual" | "Recalls" | "UkRules" | "Playbooks" | null;
         RagSearchRequest: {

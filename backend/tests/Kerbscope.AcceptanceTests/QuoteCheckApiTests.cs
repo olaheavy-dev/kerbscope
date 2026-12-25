@@ -32,7 +32,16 @@ public sealed class QuoteCheckApiTests : IClassFixture<WebApplicationFactory<Pro
         var body = await response.Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal(385.20m, body.GetProperty("totalGbp").GetDecimal());
         Assert.Equal(94.80m, body.GetProperty("totalDifferenceGbp").GetDecimal());
-        Assert.Equal("DoesNotMatch", body.GetProperty("result").GetString());
+        Assert.Equal("WrongTotal", body.GetProperty("result").GetString());
+    }
+
+    [Fact]
+    public async Task ALineWithNoPrice_IsRefused()
+    {
+        var response = await PostAsync(new { lines = new[] { new { description = "Pads" } }, vatMode = "Added" });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Contains("Each line needs a price.", await response.Content.ReadAsStringAsync());
     }
 
     [Fact]
