@@ -1,0 +1,363 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Kerbscope: Sign in, saving &amp; My cars (Direction A)</title>
+    <style>
+      :root {
+        --bg: #f6f7f9;
+        --surface: #ffffff;
+        --subtle: #eef1f5;
+        --line: #d8dee6;
+        --line-strong: #64748b;
+        --text: #0f172a;
+        --muted: #475569;
+        --accent: #0f5132;
+        --accent-hover: #0a3c24;
+        --accent-ink: #ffffff;
+        --accent-soft: #e6f4ec;
+        --plate-bg: #f5b800;
+        --plate-blue: #1d4ed8;
+        --plate-ink: #111827;
+        --ok: #067647;
+        --ok-bg: #e6f4ec;
+        --warn: #93530a;
+        --warn-bg: #fef3c7;
+        --danger: #b42318;
+        --danger-bg: #fee2e2;
+        --focus: #0f5132;
+        --font-sans: "Onest", ui-sans-serif, system-ui, -apple-system, sans-serif;
+        --font-mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+      }
+      [data-theme="dark"] {
+        --bg: #111215;
+        --surface: #181b20;
+        --subtle: #22262f;
+        --line: #2a2f3a;
+        --line-strong: #6b7689;
+        --text: #f8fafc;
+        --muted: #c7cdd8;
+        --accent: #34d399;
+        --accent-hover: #22c58b;
+        --accent-ink: #092218;
+        --accent-soft: #132a23;
+        --ok: #47cd89;
+        --ok-bg: #132a23;
+        --warn: #fdb022;
+        --warn-bg: #2f230b;
+        --danger: #f97066;
+        --danger-bg: #351717;
+        --focus: #34d399;
+      }
+
+      * { box-sizing: border-box; }
+      body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--font-sans); line-height: 1.5; overflow-x: clip; }
+      a, button, input { font: inherit; }
+      :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+      .container { max-width: 1200px; margin: 0 auto; padding-inline: 18px; }
+      @media (min-width: 640px) { .container { padding-inline: 32px; } }
+
+      .state-bar { background: var(--subtle); border-bottom: 1px solid var(--line); padding: 8px 16px; }
+      .state-bar-inner { max-width: 1200px; margin: 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 0.78rem; }
+      .state-btn { min-height: 44px; padding: 0 11px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--text); cursor: pointer; font-weight: 600; font-size: 0.76rem; }
+      .state-btn[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+
+      header.site-head { background: var(--surface); border-bottom: 1px solid var(--line); }
+      .head-inner { padding-block: 12px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+      .brand-link { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; }
+      .logo-dark { display: none; }
+      [data-theme="dark"] .logo-light { display: none; }
+      [data-theme="dark"] .logo-dark { display: block; }
+
+      .nav-link { min-height: 44px; padding: 0 12px; border-radius: 999px; color: var(--text); text-decoration: none; font-weight: 600; font-size: 0.88rem; display: inline-flex; align-items: center; gap: 6px; }
+      .btn-secondary { min-height: 44px; padding: 0 15px; border-radius: 999px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--text); font-weight: 600; font-size: 0.86rem; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+      .btn-primary { min-height: 48px; padding: 0 20px; border-radius: 10px; border: 1px solid var(--accent); background: var(--accent); color: var(--accent-ink); font-weight: 700; font-size: 0.94rem; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+      .btn-danger { min-height: 44px; padding: 0 16px; border-radius: 10px; border: 1px solid var(--danger); background: var(--danger-bg); color: var(--danger); font-weight: 700; font-size: 0.88rem; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+
+      /* Official Google Identity Button Styling */
+      .btn-google {
+        min-height: 48px;
+        width: 100%;
+        padding: 0 16px;
+        border-radius: 10px;
+        border: 1px solid #747775;
+        background: #ffffff;
+        color: #1f1f1f;
+        font-weight: 600;
+        font-size: 0.94rem;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+      }
+
+      main { padding-block: 36px 72px; }
+      h1 { margin: 0 0 8px; font-size: clamp(1.85rem, 3.6vw, 2.75rem); letter-spacing: -0.03em; line-height: 1.08; }
+      h2 { margin: 0 0 10px; font-size: 1.2rem; letter-spacing: -0.02em; }
+      .sub { margin: 0; color: var(--muted); max-width: 60ch; }
+
+      .plate-pill { display: inline-flex; background: var(--plate-bg); border-radius: 6px; overflow: hidden; font-family: var(--font-mono); font-weight: 700; color: var(--plate-ink); font-size: 0.82rem; }
+      .plate-uk { background: var(--plate-blue); color: #fff; padding: 3px 6px; font-size: 0.68rem; display: inline-flex; align-items: center; }
+      .plate-val { padding: 3px 8px; letter-spacing: 0.06em; }
+
+      .input { min-height: 48px; width: 100%; padding: 10px 14px; border-radius: 10px; border: 1px solid var(--line-strong); background: var(--bg); color: var(--text); font-size: 0.96rem; }
+      .card { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 22px; }
+
+      /* Sign-in split layout with floating illustration */
+      .signin-grid { display: grid; grid-template-columns: 1fr; gap: 32px; align-items: center; }
+      @media (min-width: 860px) { .signin-grid { grid-template-columns: 1fr 1fr; gap: 56px; } }
+      .illus-float { width: 100%; max-width: 460px; height: auto; display: block; margin: 0 auto; }
+
+      /* My cars grid (compare 2-3 saved cars side by side) */
+      .cars-grid { display: grid; grid-template-columns: 1fr; gap: 20px; margin-top: 24px; }
+      @media (min-width: 720px) { .cars-grid { grid-template-columns: repeat(2, 1fr); } }
+      @media (min-width: 1080px) { .cars-grid { grid-template-columns: repeat(3, 1fr); } }
+      .car-card { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 12px; }
+      .car-card img { width: 100%; height: 125px; object-fit: contain; display: block; }
+      .tone-ok { color: var(--ok); font-weight: 700; }
+      .tone-warn { color: var(--warn); font-weight: 700; }
+      .tone-danger { color: var(--danger); font-weight: 700; }
+      .stale-note { font-size: 0.82rem; color: var(--muted); padding: 8px 10px; border-radius: 8px; background: var(--subtle); }
+      .later-box { margin-top: 28px; padding: 16px 20px; border-radius: 12px; border: 1.5px dashed var(--line-strong); background: var(--subtle); font-size: 0.9rem; color: var(--muted); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; }
+
+      .alert { border-radius: 12px; padding: 14px 16px; border: 1.5px solid var(--line); margin-bottom: 14px; font-size: 0.92rem; }
+      .alert.ok { border-color: var(--ok); background: var(--ok-bg); }
+      .alert.warn { border-color: var(--warn); background: var(--warn-bg); }
+      .alert.danger { border-color: var(--danger); background: var(--danger-bg); }
+    </style>
+  </head>
+  <body>
+    <div class="state-bar" role="region" aria-label="Sign-in &amp; My cars view switcher">
+      <div class="state-bar-inner">
+        <strong>#211 Direction A</strong>
+        <button class="state-btn" data-view="my-cars" aria-pressed="true">My cars (3 saved)</button>
+        <button class="state-btn" data-view="sign-in" aria-pressed="false">Sign in</button>
+        <button class="state-btn" data-view="check-email" aria-pressed="false">Check email / errors</button>
+        <button class="state-btn" data-view="save-states" aria-pressed="false">Save button states</button>
+        <button class="state-btn" data-view="saved-car" aria-pressed="false">Saved car &amp; chats</button>
+        <button class="state-btn" data-view="empty-cars" aria-pressed="false">My cars (empty)</button>
+        <button class="state-btn" data-view="account" aria-pressed="false">Account &amp; delete</button>
+      </div>
+    </div>
+
+    <header class="site-head">
+      <div class="container head-inner" id="headerInner"></div>
+    </header>
+
+    <main class="container" id="appMain"></main>
+
+    <script>
+      const GOOGLE_G = `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>`;
+      const BOOKMARK = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>`;
+
+      function renderHeader(signedIn) {
+        const el = document.getElementById("headerInner");
+        const nav = signedIn
+          ? `<a href="#" class="nav-link">${BOOKMARK} My cars (3)</a><button type="button" class="btn-secondary">alex@example.com ▾</button>`
+          : `<a href="../garage-quote/direction-a.html" class="nav-link">Garage quote</a><button type="button" class="btn-secondary">Sign in</button>`;
+        el.innerHTML = `
+          <a href="../home/direction-b.html" class="brand-link" aria-label="Kerbscope home">
+            <img class="logo-light" src="../logo/direction-a-lockup-light.svg" alt="Kerbscope" height="30" />
+            <img class="logo-dark" src="../logo/direction-a-lockup-dark.svg" alt="Kerbscope" height="30" />
+          </a>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+            ${nav}
+            <button type="button" class="btn-secondary" id="themeBtn">${document.documentElement.dataset.theme === "dark" ? "Light mode" : "Dark mode"}</button>
+          </div>
+        `;
+        document.getElementById("themeBtn").addEventListener("click", () => {
+          document.documentElement.dataset.theme = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+          renderHeader(signedIn);
+        });
+      }
+
+      function render(view) {
+        document.querySelectorAll(".state-btn").forEach((b) =>
+          b.setAttribute("aria-pressed", String(b.dataset.view === view)),
+        );
+        const main = document.getElementById("appMain");
+        const signedIn = !["sign-in", "check-email"].includes(view);
+        renderHeader(signedIn);
+
+        if (view === "my-cars") {
+          main.innerHTML = `
+            <div style="display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:14px;">
+              <div>
+                <h1>My cars</h1>
+                <p class="sub">Compare the cars you saved side by side. Saved results show the day they were checked and can go out of date.</p>
+              </div>
+              <a href="../home/direction-b.html" class="btn-primary">Check another car</a>
+            </div>
+
+            <div class="cars-grid">
+              <article class="car-card">
+                <img src="../../../../frontend/src/assets/vehicles/models/volkswagen-golf.webp" alt="2021 Volkswagen Golf" />
+                <div style="display:flex;justify-content:space-between;align-items:center;">
+                  <span class="plate-pill"><span class="plate-uk">UK</span><span class="plate-val">LD21 VWI</span></span>
+                  <span style="font-size:0.8rem;color:var(--muted);">Checked 25 Dec 2026</span>
+                </div>
+                <strong style="font-size:1.05rem;">2021 Volkswagen Golf Life</strong>
+                <div class="tone-ok">Nothing worrying on its records</div>
+                <div style="font-size:0.86rem;color:var(--muted);">MOT valid until 4 April 2027. 1 saved conversation.</div>
+                <div class="stale-note">Saved records do not update automatically.</div>
+                <div style="display:flex;gap:8px;margin-top:auto;">
+                  <button type="button" class="btn-primary" style="flex:1;min-height:44px;">Open saved car</button>
+                  <button type="button" class="btn-secondary">Check again</button>
+                </div>
+              </article>
+
+              <article class="car-card">
+                <img src="../../../../frontend/src/assets/vehicles/models/ford-fiesta.webp" alt="2017 Ford Fiesta" />
+                <div style="display:flex;justify-content:space-between;align-items:center;">
+                  <span class="plate-pill"><span class="plate-uk">UK</span><span class="plate-val">YP17 KRI</span></span>
+                  <span style="font-size:0.8rem;color:var(--muted);">Checked 22 Dec 2026</span>
+                </div>
+                <strong style="font-size:1.05rem;">2017 Ford Fiesta Zetec</strong>
+                <div class="tone-warn">Worth a look, ask about 2 MOT items</div>
+                <div style="font-size:0.86rem;color:var(--muted);">MOT valid until 13 March 2027. 2 saved conversations.</div>
+                <div class="stale-note">Checked 3 days ago. May be out of date.</div>
+                <div style="display:flex;gap:8px;margin-top:auto;">
+                  <button type="button" class="btn-primary" style="flex:1;min-height:44px;">Open saved car</button>
+                  <button type="button" class="btn-secondary">Check again</button>
+                </div>
+              </article>
+
+              <article class="car-card">
+                <img src="../../../../frontend/src/assets/vehicles/models/vauxhall-corsa.webp" alt="2015 Vauxhall Corsa" />
+                <div style="display:flex;justify-content:space-between;align-items:center;">
+                  <span class="plate-pill"><span class="plate-uk">UK</span><span class="plate-val">MK15 CLI</span></span>
+                  <span style="font-size:0.8rem;color:var(--muted);">Checked 20 Dec 2026</span>
+                </div>
+                <strong style="font-size:1.05rem;">2015 Vauxhall Corsa</strong>
+                <div class="tone-danger">Walk away unless mileage drop is explained</div>
+                <div style="font-size:0.86rem;color:var(--muted);">MOT valid until 19 June 2027 (after sill retest).</div>
+                <div class="stale-note">Checked 5 days ago. May be out of date.</div>
+                <div style="display:flex;gap:8px;margin-top:auto;">
+                  <button type="button" class="btn-primary" style="flex:1;min-height:44px;">Open saved car</button>
+                  <button type="button" class="btn-secondary">Check again</button>
+                </div>
+              </article>
+            </div>
+
+            <div class="later-box">
+              <span><strong>Planned for later:</strong> MOT expiry reminders (only if you opt in) and remaining full-check bundle credits (#200).</span>
+              <span>Retention period: [To be settled in #168]</span>
+            </div>
+          `;
+        } else if (view === "sign-in") {
+          main.innerHTML = `
+            <section class="signin-grid">
+              <div class="card" style="display:flex;flex-direction:column;gap:16px;">
+                <div>
+                  <h1 style="font-size:2rem;">Sign in to save cars</h1>
+                  <p class="sub">Checking a car is always free with no account. Sign in only to keep saved cars and conversations. No password needed.</p>
+                </div>
+                <button type="button" class="btn-google">${GOOGLE_G} Continue with Google</button>
+                <div style="text-align:center;font-size:0.84rem;color:var(--muted);">or sign in with an email link</div>
+                <form onsubmit="event.preventDefault()" style="display:flex;flex-direction:column;gap:10px;">
+                  <label for="emailIn" style="font-size:0.88rem;font-weight:700;">Email address</label>
+                  <input id="emailIn" class="input" type="email" value="alex@example.com" placeholder="you@example.com" />
+                  <button type="submit" class="btn-primary">Send sign-in link</button>
+                </form>
+                <p style="margin:0;font-size:0.84rem;color:var(--muted);">After signing in you return straight to <strong>YP17 KRI</strong> and it is saved automatically. You never type anything twice.</p>
+              </div>
+              <div>
+                <img class="illus-float" src="signin-hero.webp" alt="Miniature forest-green garage tray holding two parked British hatchbacks with a brass key and blank envelope" />
+              </div>
+            </section>
+          `;
+        } else if (view === "check-email") {
+          main.innerHTML = `
+            <div style="max-width:680px;display:flex;flex-direction:column;gap:16px;">
+              <h1>Sign-in states</h1>
+              <div class="alert ok"><strong>Check your email</strong><p style="margin:4px 0 0;">We sent a one-time sign-in link to <strong>alex@example.com</strong>. Open it on this device to return straight to YP17 KRI.</p></div>
+              <div class="alert warn"><strong>This sign-in link has expired or was already used</strong><p style="margin:4px 0 10px;">Links work once for security. Enter your email to get a fresh one.</p><button type="button" class="btn-secondary">Send a new link</button></div>
+              <div class="alert danger"><strong>Enter a valid email address</strong><p style="margin:4px 0 0;">Check for a missing @ or domain, such as alex@example.com.</p></div>
+              <div class="alert"><strong>Google sign-in was cancelled</strong><p style="margin:4px 0 0;color:var(--muted);">Nothing was changed. You can try Google again or use an email link instead.</p></div>
+            </div>
+          `;
+        } else if (view === "save-states") {
+          main.innerHTML = `
+            <div style="max-width:740px;display:flex;flex-direction:column;gap:16px;">
+              <h1>Save button states (on Car page &amp; conversations)</h1>
+              <div class="card" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;">
+                <div><strong>Signed out:</strong> <span style="color:var(--muted);">Sign in with an email link or Google so YP17 KRI stays saved for you.</span></div>
+                <button type="button" class="btn-secondary">${BOOKMARK} Save car</button>
+              </div>
+              <div class="card" style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;">
+                <button type="button" class="btn-secondary">${BOOKMARK} Save car</button>
+                <button type="button" class="btn-secondary" disabled>Saving...</button>
+                <button type="button" class="btn-primary" style="min-height:44px;">✓ Saved to My cars</button>
+                <span class="tone-danger" style="font-size:0.9rem;">Could not save just now. Try again.</span>
+              </div>
+            </div>
+          `;
+        } else if (view === "saved-car") {
+          main.innerHTML = `
+            <div style="max-width:860px;display:flex;flex-direction:column;gap:20px;">
+              <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;">
+                <div>
+                  <span class="plate-pill"><span class="plate-uk">UK</span><span class="plate-val">YP17 KRI</span></span>
+                  <h1 style="margin-top:8px;">2017 Ford Fiesta Zetec</h1>
+                  <p class="sub">Saved on 22 December 2026. Records may have changed since then.</p>
+                </div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                  <button type="button" class="btn-primary">Check again (live)</button>
+                  <button type="button" class="btn-danger">Remove car</button>
+                </div>
+              </div>
+              <div class="card">
+                <h2>Saved conversations for YP17 KRI</h2>
+                <div style="padding-block:12px;border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;align-items:center;">
+                  <div><strong>"Have the front brake discs been advised before?"</strong><div style="font-size:0.84rem;color:var(--muted);">22 Dec 2026, 3 replies</div></div>
+                  <button type="button" class="btn-secondary">Open &amp; continue</button>
+                </div>
+                <div style="padding-top:12px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;align-items:center;">
+                  <div><strong>"What can I ask under Consumer Rights Act 2015?"</strong><div style="font-size:0.84rem;color:var(--muted);">22 Dec 2026, 2 replies</div></div>
+                  <button type="button" class="btn-secondary">Open &amp; continue</button>
+                </div>
+              </div>
+              <div class="alert danger" role="alert">
+                <strong>Remove YP17 KRI and its 2 saved conversations?</strong>
+                <p style="margin:4px 0 12px;">This cannot be undone. You can always run a fresh check on YP17 KRI later.</p>
+                <div style="display:flex;gap:10px;"><button type="button" class="btn-danger">Yes, remove permanently</button><button type="button" class="btn-secondary">Cancel</button></div>
+              </div>
+            </div>
+          `;
+        } else if (view === "empty-cars") {
+          main.innerHTML = `
+            <div class="card" style="max-width:640px;margin:24px auto;text-align:center;display:flex;flex-direction:column;align-items:center;gap:14px;">
+              <img src="my-cars-empty.webp" alt="" style="max-width:300px;width:100%;height:auto;" />
+              <h1 style="font-size:1.75rem;">No saved cars yet</h1>
+              <p class="sub">Check any UK car for free and press Save to keep its MOT findings and conversations here.</p>
+              <a href="../home/direction-b.html" class="btn-primary">Check a car now</a>
+            </div>
+          `;
+        } else if (view === "account") {
+          main.innerHTML = `
+            <div style="max-width:680px;display:flex;flex-direction:column;gap:20px;">
+              <h1>Account</h1>
+              <div class="card" style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;">
+                <div><div style="font-size:0.84rem;color:var(--muted);">Signed in as</div><strong>alex@example.com</strong></div>
+                <button type="button" class="btn-secondary">Sign out</button>
+              </div>
+              <div class="card" style="border-color:var(--danger);">
+                <h2 style="color:var(--danger);">Delete account and all saved data</h2>
+                <p class="sub" style="margin-bottom:14px;">Deletes your email address, all 3 saved cars and all saved conversations permanently. This cannot be undone. [Retention rule to be settled in #168.]</p>
+                <button type="button" class="btn-danger">Delete my account permanently</button>
+              </div>
+            </div>
+          `;
+        }
+      }
+
+      document.querySelectorAll(".state-btn").forEach((b) => b.addEventListener("click", () => render(b.dataset.view)));
+      const params = new URLSearchParams(location.search);
+      if (params.get("theme") === "dark") document.documentElement.dataset.theme = "dark";
+      render(params.get("view") || "my-cars");
+    </script>
+  </body>
+</html>

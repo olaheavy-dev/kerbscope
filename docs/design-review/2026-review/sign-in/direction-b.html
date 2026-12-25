@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Kerbscope: Sign in, saving &amp; My cars (Direction B)</title>
+    <style>
+      :root {
+        --bg: #f6f7f9; --surface: #ffffff; --subtle: #eef1f5; --line: #d8dee6; --line-strong: #64748b;
+        --text: #0f172a; --muted: #475569; --accent: #0f5132; --accent-ink: #ffffff;
+        --plate-bg: #f5b800; --plate-blue: #1d4ed8; --plate-ink: #111827;
+        --ok: #067647; --warn: #93530a; --danger: #b42318;
+        --font-sans: "Onest", ui-sans-serif, system-ui, sans-serif;
+        --font-mono: "JetBrains Mono", ui-monospace, monospace;
+      }
+      [data-theme="dark"] {
+        --bg: #111215; --surface: #181b20; --subtle: #22262f; --line: #2a2f3a; --line-strong: #6b7689;
+        --text: #f8fafc; --muted: #c7cdd8; --accent: #34d399; --accent-ink: #092218;
+        --ok: #47cd89; --warn: #fdb022; --danger: #f97066;
+      }
+      * { box-sizing: border-box; }
+      body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--font-sans); line-height: 1.5; overflow-x: clip; }
+      .container { max-width: 980px; margin: 0 auto; padding-inline: 18px; }
+      @media (min-width: 640px) { .container { padding-inline: 32px; } }
+      header.site-head { background: var(--surface); border-bottom: 1px solid var(--line); }
+      .head-inner { padding-block: 12px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+      .logo-dark { display: none; } [data-theme="dark"] .logo-light { display: none; } [data-theme="dark"] .logo-dark { display: block; }
+      .btn-secondary { min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--text); font-weight: 600; font-size: 0.86rem; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; }
+      .btn-primary { min-height: 44px; padding: 0 18px; border-radius: 10px; border: 1px solid var(--accent); background: var(--accent); color: var(--accent-ink); font-weight: 700; font-size: 0.9rem; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; }
+      main { padding-block: 36px 72px; }
+      h1 { margin: 0 0 8px; font-size: clamp(1.85rem, 3.6vw, 2.6rem); letter-spacing: -0.03em; }
+      .row-list { margin-top: 24px; border-top: 1px solid var(--line); }
+      .car-row { padding-block: 18px; border-bottom: 1px solid var(--line); display: grid; grid-template-columns: 110px minmax(0, 1fr) auto; gap: 18px; align-items: center; }
+      @media (max-width: 680px) { .car-row { grid-template-columns: 1fr; } }
+      .car-row img { width: 110px; height: 64px; object-fit: contain; }
+      .plate-pill { display: inline-flex; background: var(--plate-bg); border-radius: 6px; overflow: hidden; font-family: var(--font-mono); font-weight: 700; color: var(--plate-ink); font-size: 0.82rem; }
+      .plate-uk { background: var(--plate-blue); color: #fff; padding: 2px 6px; font-size: 0.68rem; display: inline-flex; align-items: center; }
+      .plate-val { padding: 2px 8px; }
+    </style>
+  </head>
+  <body>
+    <header class="site-head">
+      <div class="container head-inner">
+        <a href="../home/direction-b.html" style="display:inline-flex;align-items:center;min-height:44px;">
+          <img class="logo-light" src="../logo/direction-a-lockup-light.svg" alt="Kerbscope" height="30" />
+          <img class="logo-dark" src="../logo/direction-a-lockup-dark.svg" alt="Kerbscope" height="30" />
+        </a>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <span style="font-size:0.86rem;font-weight:600;">alex@example.com</span>
+          <button type="button" class="btn-secondary" id="themeBtn">Dark mode</button>
+        </div>
+      </div>
+    </header>
+    <main class="container">
+      <h1>My saved cars (list view)</h1>
+      <p style="margin:0;color:var(--muted);">Compact horizontal ledger of saved cars with last-checked dates and instant re-check actions.</p>
+      <div class="row-list">
+        <div class="car-row">
+          <img src="../../../../frontend/src/assets/vehicles/models/volkswagen-golf.webp" alt="2021 VW Golf" />
+          <div>
+            <span class="plate-pill"><span class="plate-uk">UK</span><span class="plate-val">LD21 VWI</span></span>
+            <strong style="margin-left:8px;">2021 Volkswagen Golf Life</strong>
+            <div style="color:var(--ok);font-weight:700;font-size:0.9rem;margin-top:4px;">Nothing worrying on its records (MOT to 4 Apr 2027)</div>
+            <div style="font-size:0.82rem;color:var(--muted);">Checked 25 Dec 2026. May be out of date.</div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;"><a href="#" class="btn-primary">Open</a><button type="button" class="btn-secondary">Check again</button></div>
+        </div>
+        <div class="car-row">
+          <img src="../../../../frontend/src/assets/vehicles/models/ford-fiesta.webp" alt="2017 Ford Fiesta" />
+          <div>
+            <span class="plate-pill"><span class="plate-uk">UK</span><span class="plate-val">YP17 KRI</span></span>
+            <strong style="margin-left:8px;">2017 Ford Fiesta Zetec</strong>
+            <div style="color:var(--warn);font-weight:700;font-size:0.9rem;margin-top:4px;">Worth a look, ask about 2 MOT items (MOT to 13 Mar 2027)</div>
+            <div style="font-size:0.82rem;color:var(--muted);">Checked 22 Dec 2026. May be out of date.</div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;"><a href="#" class="btn-primary">Open</a><button type="button" class="btn-secondary">Check again</button></div>
+        </div>
+        <div class="car-row">
+          <img src="../../../../frontend/src/assets/vehicles/models/vauxhall-corsa.webp" alt="2015 Vauxhall Corsa" />
+          <div>
+            <span class="plate-pill"><span class="plate-uk">UK</span><span class="plate-val">MK15 CLI</span></span>
+            <strong style="margin-left:8px;">2015 Vauxhall Corsa</strong>
+            <div style="color:var(--danger);font-weight:700;font-size:0.9rem;margin-top:4px;">Walk away unless mileage drop is explained</div>
+            <div style="font-size:0.82rem;color:var(--muted);">Checked 20 Dec 2026. May be out of date.</div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;"><a href="#" class="btn-primary">Open</a><button type="button" class="btn-secondary">Check again</button></div>
+        </div>
+      </div>
+    </main>
+    <script>
+      document.getElementById("themeBtn").addEventListener("click", (e) => {
+        const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+        document.documentElement.dataset.theme = next;
+        e.target.textContent = next === "dark" ? "Light mode" : "Dark mode";
+      });
+      if (new URLSearchParams(location.search).get("theme") === "dark") {
+        document.documentElement.dataset.theme = "dark";
+        document.getElementById("themeBtn").textContent = "Light mode";
+      }
+    </script>
+  </body>
+</html>

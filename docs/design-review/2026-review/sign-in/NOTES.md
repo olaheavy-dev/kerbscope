@@ -1,0 +1,19 @@
+# Sign in, Saving & My Cars Mock-ups (#211)
+
+**Date:** 25 December 2026
+**Status:** Owner approved **Direction A (3-Car Comparison Grid + Illustrated Passwordless Sign-in with `signin-hero.webp` and `my-cars-empty.webp`)** on 25 December 2026
+**Issue:** [#211](https://github.com/olaheavy-dev/kerbscope/issues/211) (under Epic [#198](https://github.com/olaheavy-dev/kerbscope/issues/198))
+**Mock-ups:** [direction-a.html](direction-a.html) (all 7 pages/states interactive) and [direction-b.html](direction-b.html)
+
+## Requirements met
+- Checking a car, asking a question and checking a garage quote stay 100% free with no sign-in wall and no pop-ups.
+- Single passwordless sign-in page (email magic link + Google button following Google Identity Branding Guidelines), returning the user straight to the car they pressed Save on.
+- Covers all 7 views/states in `direction-a.html`: signed-out & signed-in header, Save button states, Sign in + email/expired/wrong-email/Google-cancelled states, My cars (3-car side-by-side comparison grid with last-checked dates, stale warnings and `Check again`, plus empty state), Saved car + saved conversations + irreversible removal warning, Account & permanent delete, and clearly marked `"Planned for later"` slots for opt-in MOT reminders & paid bundle credits (`#200`).
+- Uses only made-up plates (`YP17 KRI`, `LD21 VWI`, `MK15 CLI`) and `@example.com` emails.
+
+## Direction A: Comparison Card Grid + Illustrated Sign-in *(Recommended)*
+- Side-by-side 3-car comparison grid on desktop (`1440 px`) makes choosing between saved cars effortless, while the Sign-in and Empty states float the tactile miniature Kerbscope diorama cleanly with zero card clutter.
+- **Cost to build:** Medium (requires auth provider package & email-sending cost approval in `#160`).
+
+## Direction B: Compact Horizontal Ledger
+- Clean single-column list of saved cars, faster to scan vertically for 10+ saved cars, less visual for comparing 2 or 3 shortlist cars side by side.

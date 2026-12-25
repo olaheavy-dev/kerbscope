@@ -19,6 +19,7 @@
 - **Safari tests (#120, PR #189):** the home page and car page tests also run in Safari's engine. They add 1.8 minutes to CI.
 - **Questions and answers (#121, #135, PR #202):** follow-up answers come into view, and fewer questions wait for purchase details.
 - **Car page (#140, #141, PR #204):** points for the price talk, and a short list before the next MOT.
+- **Page design review (Epic #198, completed 25 December 2026):** All 11 review & mock-up issues (`#190`, `#206`, `#191` to `#197`, `#199` to `#201`, `#211`) are reviewed, verified across `360`, `390`, `768`, and `1440 px` in light and dark mode (`0` overflow, `0` WCAG 2.2 AA violations), and approved by the owner on branch `docs/design-review-190`. Locked rules and the 8 bespoke true-alpha WebP illustrations are registered in [DESIGN_DIRECTION.md](../design-review/DESIGN_DIRECTION.md). Ready for Claude Code fact/accessibility audit and implementation.
 - **Name (PR #205):** Kerbside is now Kerbscope, in the pages, the code and the docs, and on GitHub. Old GitHub links still work.
 - **Epics:** each feature is an epic with its steps as sub-issues. The list is in [product-direction.md](product-direction.md). The first plan's issues (#1, #2, #4, #7, #8) are closed, and each names where its unfinished parts went.
 - **Real data check:** 8 real cars with 88 MOT tests, on 25 December 2026. It led to #127, #128, #129 and #130. No plates are in the project. All four are fixed (PR #133): worn pads are on the brakes, tester notes are apart from faults, a fail and a pass on the same day are both named, and ULEZ says "probably" from the car's age when DVLA gives no Euro status (not for vans).
@@ -34,6 +35,8 @@ The owner also chose cartoon stories with AI voices that end in the real app, to
 The same day the owner said "yes, start on them and merge each when clean" to these: #121, #135, #140 and #141, then the garage quote steps #142, #143 and #144. A new package, a cost or a product choice still needs a question.
 
 The page design review (#198) is for Antigravity: it reviews the pages, compares them with rivals and makes mock-ups. Claude Code checks each mock-up and builds the one that the owner chooses. The owner added About (#199), Pricing (#200) and Privacy (#201) pages and new home page sections (#193) to it the same day. Those three pages are new, so their mock-ups can start before the review. New features use the current design until then. #64 is closed, because it asked for the older design.
+
+The [illustration prompts and seven transparent WebPs](../design-review/2026-review/ILLUSTRATION_PROMPTS.md) are ready for design review. Both themes were checked in temporary mock-ups. Pricing artwork fits beside the desktop headline. The mobile header stays text-only because the artwork pushed the price options down. The empty My Cars tray matches Sign-in. The Recovery cutout is an option for review, with the approved `404 ERR` and `PIT STOP` badges kept in the page.
 
 1. The garage quote page: #142, then #143 and #144.
 2. Test the answers on Claude Haiku 5.5, which costs a tenth as much per token as the Haiku 4.5 they use now, though the same text makes about 30% more tokens.

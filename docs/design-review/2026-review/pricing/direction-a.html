@@ -1,0 +1,453 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Kerbscope Pricing (Elevated)</title>
+    <style>
+      :root {
+        --bg: #f6f7f9;
+        --surface: #ffffff;
+        --subtle: #eef1f5;
+        --line: #d8dee6;
+        --line-strong: #64748b;
+        --text: #0f172a;
+        --muted: #475569;
+        --accent: #0f5132;
+        --accent-hover: #0a3c24;
+        --accent-ink: #ffffff;
+        --accent-soft: #e6f4ec;
+        --emerald: #34d399;
+        --emerald-ink: #092218;
+        --flagship-bg: #111215;
+        --flagship-surface: #1b1f26;
+        --flagship-line: #2d333f;
+        --flagship-text: #f8fafc;
+        --flagship-muted: #c7cdd8;
+        --plate-bg: #f5b800;
+        --plate-blue: #1d4ed8;
+        --plate-ink: #111827;
+        --ok: #067647;
+        --ok-bg: #e6f4ec;
+        --warn: #93530a;
+        --warn-bg: #fef3c7;
+        --danger: #b42318;
+        --danger-bg: #fee2e2;
+        --focus: #0f5132;
+        --font-sans: "Onest", ui-sans-serif, system-ui, -apple-system, sans-serif;
+        --font-mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+      }
+      [data-theme="dark"] {
+        --bg: #111215;
+        --surface: #181b20;
+        --subtle: #22262f;
+        --line: #2a2f3a;
+        --line-strong: #6b7689;
+        --text: #f8fafc;
+        --muted: #c7cdd8;
+        --accent: #34d399;
+        --accent-hover: #22c58b;
+        --accent-ink: #092218;
+        --accent-soft: #132a23;
+        --flagship-bg: #1b1f26;
+        --flagship-surface: #232833;
+        --flagship-line: #34d399;
+        --flagship-text: #f8fafc;
+        --flagship-muted: #c7cdd8;
+        --ok: #47cd89;
+        --ok-bg: #132a23;
+        --warn: #fdb022;
+        --warn-bg: #2f230b;
+        --danger: #f97066;
+        --danger-bg: #351717;
+        --focus: #34d399;
+      }
+
+      * { box-sizing: border-box; }
+      body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--font-sans); line-height: 1.5; overflow-x: clip; }
+      a, button, input { font: inherit; }
+      :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+      .container { max-width: 1180px; margin: 0 auto; padding-inline: 18px; }
+      @media (min-width: 640px) { .container { padding-inline: 32px; } }
+
+      .state-bar { background: var(--subtle); border-bottom: 1px solid var(--line); padding: 8px 16px; }
+      .state-bar-inner { max-width: 1180px; margin: 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 0.8rem; }
+      .state-btn { min-height: 44px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--text); cursor: pointer; font-weight: 600; font-size: 0.78rem; }
+      .state-btn[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+
+      header.site-head { background: var(--surface); border-bottom: 1px solid var(--line); }
+      .head-inner { padding-block: 12px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+      .brand-link { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; }
+      .logo-dark { display: none; }
+      [data-theme="dark"] .logo-light { display: none; }
+      [data-theme="dark"] .logo-dark { display: block; }
+
+      .nav-link { min-height: 44px; padding: 0 12px; border-radius: 999px; color: var(--text); text-decoration: none; font-weight: 600; font-size: 0.88rem; display: inline-flex; align-items: center; }
+      .btn-secondary { min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--text); font-weight: 600; font-size: 0.86rem; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+      .btn-emerald { min-height: 52px; padding: 0 22px; border-radius: 10px; border: 1px solid var(--emerald); background: var(--emerald); color: var(--emerald-ink); font-weight: 700; font-size: 0.96rem; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+      .btn-primary { min-height: 50px; padding: 0 22px; border-radius: 10px; border: 1px solid var(--accent); background: var(--accent); color: var(--accent-ink); font-weight: 700; font-size: 0.96rem; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+      .btn-primary:disabled { opacity: 0.45; cursor: not-allowed; }
+
+      /* Airy Editorial Page Header (no green wall!) */
+      .intro {
+        padding-block: 40px 32px;
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 24px;
+        align-items: center;
+      }
+      @media (min-width: 860px) {
+        .intro { grid-template-columns: 1.15fr 0.85fr; gap: 40px; }
+      }
+      .intro-copy { display: flex; flex-direction: column; gap: 12px; }
+      .intro-illus { width: 100%; max-width: 400px; height: auto; justify-self: center; display: block; }
+      .example-note {
+        display: inline-flex;
+        align-items: center;
+        align-self: flex-start;
+        gap: 6px;
+        padding: 4px 11px;
+        border-radius: 6px;
+        background: var(--subtle);
+        color: var(--muted);
+        font-family: var(--font-mono);
+        font-size: 0.78rem;
+        font-weight: 600;
+      }
+      h1 { margin: 0; font-size: clamp(2.1rem, 4.8vw, 3.6rem); letter-spacing: -0.04em; line-height: 1.03; max-width: 19ch; }
+      .lead { margin: 0; max-width: 56ch; color: var(--muted); font-size: 1.08rem; }
+
+      /* Architectural Contrast Tiers: Crisp White Free vs Elevated Obsidian Full Check */
+      .tier-grid { display: grid; grid-template-columns: 1fr; gap: 24px; align-items: stretch; }
+      @media (min-width: 860px) { .tier-grid { grid-template-columns: 0.92fr 1.15fr; gap: 28px; } }
+
+      .card-free {
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 20px;
+        padding: 30px;
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+      }
+      .card-flagship {
+        position: relative;
+        overflow: hidden;
+        background: var(--flagship-bg);
+        color: var(--flagship-text);
+        border: 1.5px solid var(--flagship-line);
+        border-radius: 20px;
+        padding: 30px;
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+      }
+      .spotlight-bg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+      .card-flagship > :not(.spotlight-bg) { position: relative; z-index: 1; }
+
+      .price-xl { font-family: var(--font-mono); font-size: clamp(2.4rem, 4vw, 3.1rem); font-weight: 700; letter-spacing: -0.04em; line-height: 1; }
+      .tier-sub { margin: 6px 0 0; font-size: 0.94rem; color: var(--muted); }
+      .card-flagship .tier-sub { color: var(--flagship-muted); }
+
+      .bundle-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+      @media (max-width: 440px) { .bundle-row { grid-template-columns: 1fr; } }
+      .bundle-btn {
+        min-height: 82px;
+        padding: 14px 16px;
+        border-radius: 12px;
+        border: 1.5px solid rgba(255,255,255,0.22);
+        background: var(--flagship-surface);
+        color: var(--flagship-text);
+        text-align: left;
+        cursor: pointer;
+      }
+      .bundle-btn.active { border-color: var(--emerald); background: #132a23; }
+      .bundle-btn strong { display: block; font-family: var(--font-mono); font-size: 1.45rem; color: #ffffff; }
+      .bundle-btn span { display: block; margin-top: 2px; font-size: 0.84rem; color: var(--flagship-muted); }
+
+      .feat-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 11px; font-size: 0.95rem; }
+      .feat-list li { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 10px; align-items: start; }
+      .feat-list svg { width: 18px; height: 18px; margin-top: 2px; color: var(--ok); }
+      .card-flagship .feat-list svg { color: var(--emerald); }
+
+      /* Borderless Comparison Matrix */
+      .section-block { padding-block: 48px 0; }
+      .section-block h2 { margin: 0 0 18px; font-size: clamp(1.45rem, 2.5vw, 1.9rem); letter-spacing: -0.025em; }
+      .matrix { width: 100%; border-collapse: collapse; border-top: 1px solid var(--line); }
+      .matrix th, .matrix td { padding: 15px 12px; border-bottom: 1px solid var(--line); text-align: left; font-size: 0.95rem; }
+      .matrix th { font-weight: 700; color: var(--muted); font-size: 0.88rem; }
+      .matrix td.c, .matrix th.c { text-align: center; width: 150px; }
+      .yes { color: var(--ok); font-weight: 700; }
+      .no { color: var(--muted); }
+
+      /* Checkout & Post-pay sheets */
+      .sheet { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 26px; max-width: 780px; }
+      .plate-pill { display: inline-flex; background: var(--plate-bg); border-radius: 6px; overflow: hidden; font-family: var(--font-mono); font-weight: 700; color: var(--plate-ink); font-size: 0.85rem; }
+      .plate-uk { background: var(--plate-blue); color: #fff; padding: 3px 6px; font-size: 0.7rem; display: inline-flex; align-items: center; }
+      .plate-val { padding: 3px 9px; letter-spacing: 0.06em; }
+      .alert { border-radius: 12px; padding: 16px 18px; border: 1.5px solid var(--line); }
+      .alert.ok { border-color: var(--ok); background: var(--ok-bg); }
+      .alert.danger { border-color: var(--danger); background: var(--danger-bg); }
+      .alert.warn { border-color: var(--warn); background: var(--warn-bg); }
+
+      details.faq { border-bottom: 1px solid var(--line); padding-block: 4px; }
+      details.faq summary { min-height: 54px; display: flex; align-items: center; justify-content: space-between; font-weight: 600; cursor: pointer; list-style: none; }
+      details.faq p { margin: 0 0 16px; color: var(--muted); font-size: 0.94rem; max-width: 68ch; }
+
+      footer.site-foot { margin-top: 64px; border-top: 1px solid var(--line); background: var(--surface); padding-block: 26px; }
+      .foot-inner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; }
+    </style>
+  </head>
+  <body>
+    <div class="state-bar" role="region" aria-label="Pricing state switcher">
+      <div class="state-bar-inner">
+        <strong>Pricing Elevated (Neutral Canvas + Obsidian Flagship)</strong>
+        <button class="state-btn" data-state="flag-on" aria-pressed="true">1. Flag on (Pricing)</button>
+        <button class="state-btn" data-state="flag-off" aria-pressed="false">2. Flag off (Free only)</button>
+        <button class="state-btn" data-state="car-offer" aria-pressed="false">3. On car page</button>
+        <button class="state-btn" data-state="before-paying" aria-pressed="false">4. Before paying</button>
+        <button class="state-btn" data-state="after-paying" aria-pressed="false">5. After paying</button>
+        <button class="state-btn" data-state="problems" aria-pressed="false">6. Problems</button>
+      </div>
+    </div>
+
+    <header class="site-head">
+      <div class="container head-inner">
+        <a href="../home/direction-b.html" class="brand-link" aria-label="Kerbscope home">
+          <img class="logo-light" src="../logo/direction-a-lockup-light.svg" alt="Kerbscope" height="30" />
+          <img class="logo-dark" src="../logo/direction-a-lockup-dark.svg" alt="Kerbscope" height="30" />
+        </a>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+          <a href="../home/direction-b.html" class="nav-link">Check a car</a>
+          <a href="../about/direction-a.html" class="nav-link">About</a>
+          <button type="button" class="btn-secondary" id="themeBtn">Dark mode</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="container" id="appMain"></main>
+
+    <footer class="site-foot">
+      <div class="container foot-inner">
+        <span style="font-size:0.86rem;color:var(--muted);">Kerbscope. Full prices include VAT. Pay once. No subscription.</span>
+        <div style="display:flex;gap:4px;flex-wrap:wrap;">
+          <a href="../home/direction-b.html" class="nav-link">Home</a>
+          <a href="../about/direction-a.html" class="nav-link">About</a>
+          <a href="#" class="nav-link">Privacy</a>
+        </div>
+      </div>
+    </footer>
+
+    <script>
+      const PRICES = { free: "£0", one: "£9.99", three: "£14.99" };
+      const CHECK_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>`;
+      const LOCK_SVG = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="16" height="11" x="4" y="11" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>`;
+
+      const ROWS = [
+        ['"Should I buy it?" in plain words', true, true],
+        ["Every MOT fault shown on the car", true, true],
+        ["Mileage, tax and ULEZ checks", true, true],
+        ["Questions for the seller and price-talk points", true, true],
+        ["Garage quote check", true, true],
+        ["Letter to the seller", true, true],
+        ["Money owed on the car (finance)", false, true],
+        ["Recorded as stolen", false, true],
+        ["Written off by an insurer", false, true]
+      ];
+
+      function render(state) {
+        document.querySelectorAll(".state-btn").forEach((b) =>
+          b.setAttribute("aria-pressed", String(b.dataset.state === state)),
+        );
+        const main = document.getElementById("appMain");
+
+        if (state === "flag-on") {
+          main.innerHTML = `
+            <section class="intro">
+              <div class="intro-copy">
+                <span class="example-note">${LOCK_SVG} Example only (paid checks are behind a feature flag)</span>
+                <h1>Free for everyday checks. Pay once for hidden history.</h1>
+                <p class="lead">Everything from DVLA and DVSA stays free with no account. Pay once only if you need finance, stolen and write-off records. Full price includes VAT, with nothing added later.</p>
+              </div>
+              <img class="intro-illus" src="pricing-hero.webp" alt="Miniature British hatchback parked beside two forest-green inspection folios and a brass key fob" />
+            </section>
+
+            <section class="tier-grid" aria-label="Free and Full check options">
+              <article class="card-free">
+                <div>
+                  <h2 style="margin:0 0 8px;font-size:1.15rem;">Free check</h2>
+                  <div class="price-xl">${PRICES.free}</div>
+                  <p class="tier-sub">No account needed. Unlimited UK car checks from official DVLA and DVSA records.</p>
+                </div>
+                <ul class="feat-list">
+                  <li>${CHECK_SVG}<span>Plain-English buying answer &amp; MOT faults on the car</span></li>
+                  <li>${CHECK_SVG}<span>Mileage drop, road tax &amp; ULEZ checks</span></li>
+                  <li>${CHECK_SVG}<span>Seller questions, garage quote sums &amp; complaint letter</span></li>
+                </ul>
+                <a href="../home/direction-b.html" class="btn-secondary" style="margin-top:auto;border-radius:10px;min-height:50px;">Start a free check</a>
+              </article>
+
+              <article class="card-flagship">
+                <svg class="spotlight-bg" viewBox="0 0 600 420" preserveAspectRatio="none" aria-hidden="true">
+                  <polygon points="460,0 600,0 380,420 180,420" fill="#34d399" opacity="0.09" />
+                </svg>
+                <div>
+                  <h2 style="margin:0 0 6px;font-size:1.15rem;color:#34d399;">Full check</h2>
+                  <p class="tier-sub" style="margin:0;"><strong>Pay once. No subscription.</strong> Three checks suit choosing between cars.</p>
+                </div>
+                <div class="bundle-row">
+                  <button type="button" class="bundle-btn active"><strong>${PRICES.one}</strong><span>One car (inc. VAT)</span></button>
+                  <button type="button" class="bundle-btn"><strong>${PRICES.three}</strong><span>Three cars (inc. VAT)</span></button>
+                </div>
+                <ul class="feat-list">
+                  <li>${CHECK_SVG}<span>Everything in the free check</span></li>
+                  <li>${CHECK_SVG}<span><strong>Money owed on the car</strong> (outstanding finance)</span></li>
+                  <li>${CHECK_SVG}<span><strong>Recorded as stolen</strong> &amp; <strong>written off by an insurer</strong></span></li>
+                </ul>
+                <button type="button" class="btn-emerald" style="margin-top:auto;">Choose a car to check (Example only)</button>
+              </article>
+            </section>
+
+            <section class="section-block" aria-labelledby="comp-h2">
+              <h2 id="comp-h2">What is included</h2>
+              <table class="matrix" aria-label="Comparison of Free and Full check">
+                <thead><tr><th>Check</th><th class="c">Free (${PRICES.free})</th><th class="c">Full (${PRICES.one} / ${PRICES.three})</th></tr></thead>
+                <tbody>
+                  ${ROWS.map(([label, free]) => `<tr><td>${label}</td><td class="c ${free ? "yes" : "no"}">${free ? "Yes" : "No"}</td><td class="c yes">Yes</td></tr>`).join("")}
+                </tbody>
+              </table>
+            </section>
+
+            <section class="section-block" aria-labelledby="faq-h2">
+              <h2 id="faq-h2">Common questions</h2>
+              <div style="border-top:1px solid var(--line);">
+                <details class="faq" open><summary><span>What is checked, and what is not?</span><span>▾</span></summary><p>The full check adds outstanding finance, police stolen markers and insurance write-off categories to the free DVLA and DVSA checks. It does not inspect the car's physical condition today.</p></details>
+                <details class="faq"><summary><span>What happens if we cannot find the car?</span><span>▾</span></summary><p>We confirm the car's make, model and colour before you pay. If the records cannot be read after payment, you are not charged or your payment is refunded automatically.</p></details>
+                <details class="faq"><summary><span>Can I get a refund?</span><span>▾</span></summary><p>Because the check is delivered immediately after you confirm, you waive the 14-day right to cancel once the records are fetched. If a technical fault stops the records loading, you get a full refund.</p></details>
+              </div>
+            </section>
+          `;
+        } else if (state === "flag-off") {
+          main.innerHTML = `
+            <section class="intro">
+              <h1>Kerbscope is free</h1>
+              <p class="lead">Check any UK car's MOT history, mileage, tax, ULEZ, seller questions, garage quote sums and buyer-rights letters for ${PRICES.free}, with no account.</p>
+            </section>
+            <section class="tier-grid">
+              <article class="card-free">
+                <h2 style="margin:0;">Included for free (${PRICES.free})</h2>
+                <ul class="feat-list">
+                  <li>${CHECK_SVG}<span>Plain-English "Should I buy it?" answer</span></li>
+                  <li>${CHECK_SVG}<span>Every MOT fault shown on the car + 3D view</span></li>
+                  <li>${CHECK_SVG}<span>Mileage, road tax, ULEZ, seller questions &amp; garage quote check</span></li>
+                  <li>${CHECK_SVG}<span>Consumer Rights Act 2015 letter to the seller</span></li>
+                </ul>
+                <a href="../home/direction-b.html" class="btn-primary" style="align-self:flex-start;">Check a car now</a>
+              </article>
+              <article class="card-free" style="background:var(--subtle);">
+                <h2 style="margin:0;">What we do not check</h2>
+                <p style="margin:0;color:var(--muted);">Free UK government records do not show money owed on finance, stolen markers or insurance write-offs. Always get a full provenance check before paying for a used car.</p>
+              </article>
+            </section>
+          `;
+        } else if (state === "car-offer") {
+          main.innerHTML = `
+            <section style="padding-top:36px;">
+              <div class="sheet" style="max-width:960px;">
+                <span class="example-note" style="margin-bottom:12px;">Example only (shown calmly beside "What we did not check" on the Car page)</span>
+                <h1 style="font-size:1.6rem;margin-bottom:8px;">What we did not check for YP17 KRI</h1>
+                <p style="margin:0 0 18px;color:var(--muted);">Your free MOT, mileage, tax and ULEZ check is complete above. Free records do not show finance, stolen markers or insurance write-offs.</p>
+                <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;padding:20px;border-radius:14px;background:var(--flagship-bg);color:var(--flagship-text);">
+                  <div>
+                    <strong style="display:block;font-size:1.02rem;color:#34d399;">Add finance, stolen and write-off checks for YP17 KRI</strong>
+                    <span style="font-size:0.9rem;color:#c7cdd8;">${PRICES.one} for this car, or ${PRICES.three} for three cars (inc. VAT). Pay once. No subscription.</span>
+                  </div>
+                  <button type="button" class="btn-emerald">Check finance &amp; history</button>
+                </div>
+              </div>
+            </section>
+          `;
+        } else if (state === "before-paying") {
+          main.innerHTML = `
+            <section style="padding-top:36px;">
+              <div class="sheet">
+                <span class="example-note" style="margin-bottom:12px;">Example only (Step before payment provider)</span>
+                <h1 style="font-size:1.8rem;margin-bottom:14px;">Confirm the car before paying</h1>
+                <div style="display:flex;flex-wrap:wrap;align-items:center;gap:16px;padding:16px;border-radius:12px;background:var(--bg);border:1px solid var(--line);margin-bottom:18px;">
+                  <img src="../../../../frontend/src/assets/vehicles/models/ford-fiesta.webp" alt="Ford Fiesta illustration" style="width:110px;height:62px;object-fit:contain;" />
+                  <div>
+                    <span class="plate-pill"><span class="plate-uk">UK</span><span class="plate-val">YP17 KRI</span></span>
+                    <p style="margin:6px 0 0;font-weight:700;">2017 Silver Ford Fiesta Zetec (Petrol)</p>
+                    <p style="margin:2px 0 0;font-size:0.86rem;color:var(--muted);">Check this matches the car you are looking at.</p>
+                  </div>
+                </div>
+                <div style="display:flex;justify-content:space-between;padding-block:12px;border-bottom:1px solid var(--line);font-weight:700;">
+                  <span>Full check (1 car, inc. VAT)</span>
+                  <span style="font-family:var(--font-mono);font-size:1.2rem;">${PRICES.one}</span>
+                </div>
+                <p style="margin:12px 0 16px;font-size:0.88rem;color:var(--muted);">Pay once. No subscription. Payment is handled on our payment provider's secure page.</p>
+                <label style="display:flex;gap:12px;align-items:flex-start;min-height:44px;padding:12px;border-radius:10px;border:1px solid var(--line-strong);background:var(--bg);margin-bottom:18px;cursor:pointer;font-size:0.9rem;">
+                  <input type="checkbox" id="waiverBox" style="width:20px;height:20px;margin-top:2px;accent-color:var(--accent);" />
+                  <span>I want the full check result straight away, and I understand I lose the 14-day right to cancel once the records are fetched.</span>
+                </label>
+                <button type="button" id="payBtn" class="btn-primary" disabled style="width:100%;">Continue to payment (${PRICES.one})</button>
+              </div>
+            </section>
+          `;
+          document.getElementById("waiverBox").addEventListener("change", (e) => {
+            document.getElementById("payBtn").disabled = !e.target.checked;
+          });
+        } else if (state === "after-paying") {
+          main.innerHTML = `
+            <section style="padding-top:36px;display:flex;flex-direction:column;gap:18px;max-width:780px;">
+              <span class="example-note">Example only (After paying states)</span>
+              <div class="alert ok">
+                <strong>Nothing found on finance, stolen or write-off records (YP17 KRI)</strong>
+                <p style="margin:4px 0 0;font-size:0.92rem;">Checked on 25 December 2026: no outstanding finance, no police stolen marker and no insurer write-off record were returned.</p>
+                <p style="margin:8px 0 0;font-family:var(--font-mono);font-size:0.85rem;font-weight:700;">Bundle balance: 2 checks left</p>
+              </div>
+              <div class="alert danger">
+                <strong>Something found: outstanding finance and Cat S write-off (MK15 CLI)</strong>
+                <p style="margin:4px 0 0;font-size:0.92rem;">Checked on 25 December 2026: an active finance agreement and a Category S structural write-off were returned.</p>
+              </div>
+              <div class="alert">
+                <strong>Waiting for records...</strong>
+                <p style="margin:4px 0 0;font-size:0.92rem;color:var(--muted);">Payment confirmed. Fetching finance, stolen and write-off records for YP17 KRI now.</p>
+              </div>
+            </section>
+          `;
+        } else if (state === "problems") {
+          main.innerHTML = `
+            <section style="padding-top:36px;display:flex;flex-direction:column;gap:18px;max-width:780px;">
+              <span class="example-note">Example only (Payment &amp; provider failure states)</span>
+              <div class="alert warn" role="alert">
+                <strong>Payment was cancelled or did not go through</strong>
+                <p style="margin:4px 0 12px;font-size:0.92rem;">No money was taken. Your free check for YP17 KRI is still available.</p>
+                <button type="button" class="btn-secondary">Try payment again</button>
+              </div>
+              <div class="alert danger" role="alert">
+                <strong>We could not read the hidden-history records after payment</strong>
+                <p style="margin:4px 0 12px;font-size:0.92rem;">You have not been charged (or your ${PRICES.one} payment will be refunded automatically).</p>
+                <button type="button" class="btn-secondary">Back to free car check</button>
+              </div>
+            </section>
+          `;
+        }
+      }
+
+      document.querySelectorAll(".state-btn").forEach((b) => b.addEventListener("click", () => render(b.dataset.state)));
+      document.getElementById("themeBtn").addEventListener("click", (e) => {
+        const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+        document.documentElement.dataset.theme = next;
+        e.target.textContent = next === "dark" ? "Light mode" : "Dark mode";
+      });
+      const params = new URLSearchParams(location.search);
+      if (params.get("theme") === "dark") {
+        document.documentElement.dataset.theme = "dark";
+        document.getElementById("themeBtn").textContent = "Light mode";
+      }
+      render(params.get("state") || "flag-on");
+    </script>
+  </body>
+</html>
