@@ -43,7 +43,7 @@ The page design review (#198) is for Antigravity: it reviews the pages, compares
 None.
 
 ## Owner to-dos
-- Buy kerbscope.co.uk and kerbscope.com, and check the name on the [trade mark register](https://www.gov.uk/search-for-trademark).
+- The owner bought kerbscope.com and kerbscope.co.uk on 25 December 2026. Still to do: check the name on the [trade mark register](https://www.gov.uk/search-for-trademark).
 - If your local settings name the database, `ConnectionStrings:kerbside` is now `ConnectionStrings:kerbscope`.
 - Give Antigravity the brief in #190, then read its review and choose what goes into the mock-ups.
 - For the new pages: write a few sentences about yourself for About, give a name and contact address for Privacy, and choose a data supplier before any check is sold. The pricing page (#200) is designed in full with £9.99 for one check and £14.99 for three, and stays behind a feature flag until the owner turns it on.
