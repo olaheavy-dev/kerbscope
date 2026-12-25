@@ -2,6 +2,7 @@
 
 import { type ReactNode, useEffect, useRef, useState } from "react";
 
+import { type MotComparison, QuoteMotLines } from "@/components/QuoteMotLines";
 import { type CheckedQuote, QuoteResult } from "@/components/QuoteResult";
 import { SiteHeader } from "@/components/SiteHeader";
 import { api } from "@/lib/api/browser";
@@ -17,8 +18,11 @@ import {
   quoteProblems,
   toRequest,
 } from "@/lib/quote/quoteForm";
+import { VehicleAuditError, fetchVehicleAudit } from "@/lib/vehicles/auditClient";
 
 const FAILED = "We could not check the sums just now. Your figures are still here. Try again.";
+
+const MOT_FAILED = "We could not read the last MOT just now. The sums are not affected.";
 
 const VAT_MODES: { mode: VatMode; label: string }[] = [
   { mode: "Added", label: "VAT is added at the end" },
@@ -135,6 +139,8 @@ export function QuoteChecker() {
     vat: "",
     total: "",
   });
+  const [plate, setPlate] = useState("");
+  const [mot, setMot] = useState<MotComparison | null>(null);
   const [nextId, setNextId] = useState(2);
   const [problems, setProblems] = useState(new Map<string, string>());
   const [checked, setChecked] = useState<CheckedQuote | null>(null);
@@ -165,6 +171,7 @@ export function QuoteChecker() {
     running.current = null;
     setChecking(false);
     setChecked(null);
+    setMot(null);
     setFailure(null);
     setForm((current) => ({ ...current, ...next }));
     if (field) {
@@ -190,6 +197,22 @@ export function QuoteChecker() {
     focusNext.current = "add-line";
   }
 
+  async function compareLines(registration: string, run: AbortController) {
+    // A discount is not work, so there is nothing to compare.
+    const texts = form.lines
+      .filter(({ kind }) => kind === "work")
+      .map(({ description }) => description.trim());
+    setMot({ status: "loading" });
+    try {
+      const audit = await fetchVehicleAudit(registration, run.signal);
+      if (running.current === run) setMot({ status: "done", audit, texts });
+    } catch (error) {
+      if (running.current !== run) return;
+      const message = error instanceof VehicleAuditError ? error.message : MOT_FAILED;
+      setMot({ status: "failed", message });
+    }
+  }
+
   async function check() {
     const found = quoteProblems(form);
     setProblems(found);
@@ -205,6 +228,9 @@ export function QuoteChecker() {
     setChecking(true);
     setFailure(null);
     setChecked(null);
+    setMot(null);
+    const registration = plate.replace(/[^a-z0-9]/gi, "").toUpperCase();
+    if (registration) void compareLines(registration, run);
     const request = toRequest(form);
     try {
       const { data, error } = await api.POST("/v1/verifiers/quote-check", {
@@ -234,9 +260,9 @@ export function QuoteChecker() {
               Check a garage quote
             </h1>
             <p className="text-text-secondary mt-3 max-w-[56ch] text-base leading-relaxed sm:text-lg">
-              Type in the lines from your quote. We check that the sums and the VAT add up. We
-              cannot tell you if a price is fair, because we have no trusted source for repair
-              prices.
+              Type in the lines from your quote. We check that the sums and the VAT add up. With the
+              number plate, we also show which lines the last MOT recorded. We cannot tell you if a
+              price is fair, because we have no trusted source for repair prices.
             </p>
           </div>
 
@@ -248,6 +274,30 @@ export function QuoteChecker() {
             }}
             className="border-border-secondary bg-bg-secondary flex flex-col gap-6 rounded-lg border p-4 sm:p-6"
           >
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="quote-plate" className="text-text-primary text-lg font-bold">
+                Number plate (optional)
+              </label>
+              <p id="quote-plate-hint" className="text-text-secondary text-sm">
+                Add it to compare your quote with the last MOT.
+              </p>
+              <input
+                id="quote-plate"
+                type="text"
+                autoComplete="off"
+                autoCapitalize="characters"
+                spellCheck={false}
+                maxLength={10}
+                value={plate}
+                aria-describedby="quote-plate-hint"
+                onChange={(event) => {
+                  change({});
+                  setPlate(event.target.value);
+                }}
+                className="bg-plate-bg text-plate-ink border-border-secondary min-h-12 w-full max-w-56 rounded-md border px-4 font-mono text-xl font-bold tracking-wider uppercase"
+              />
+            </div>
+
             <fieldset>
               <legend className="text-text-primary text-lg font-bold">
                 How does the quote show VAT?
@@ -390,7 +440,7 @@ export function QuoteChecker() {
               aria-disabled={checking}
               className="bg-cta-bg text-cta-ink hover:bg-cta-hover min-h-13 cursor-pointer rounded-md px-6 text-base font-bold transition-colors aria-disabled:cursor-wait aria-disabled:opacity-60"
             >
-              Check the sums
+              {plate.trim() ? "Check the sums and the MOT" : "Check the sums"}
             </button>
             <p role="status" className="sr-only">
               {checking ? "Checking the sums..." : ""}
@@ -403,6 +453,7 @@ export function QuoteChecker() {
 
         <div className="flex min-w-0 flex-col gap-10 lg:sticky lg:top-8">
           {checked ? <QuoteResult quote={checked} headingRef={resultHeading} /> : null}
+          {mot ? <QuoteMotLines comparison={mot} /> : null}
           <VatHelp />
         </div>
       </main>
