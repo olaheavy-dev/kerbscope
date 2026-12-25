@@ -50,6 +50,6 @@ One paid run of 165 calls, approved by the owner, cost about 1.06 US cents. An A
 
 One unseen question that the old lists got right now goes wrong in the backup, and 12 that were wrong are now right. An earlier version scored 66, but it wrote letters nobody asked for and asked for quote lines or dates when the person wanted facts about the car. The wider wording now runs only when the old lists find nothing. The lists were tuned on the first 65 and on messages from our own reviews, so their 63 of 65 means little. Do not tune them to the unseen set.
 
-## Not measured
+## The extra wait
 
-How long the extra call takes. The 4 second limit is a guess until a small paid run, which needs the owner's approval.
+The owner ran 20 calls on 2026-12-25, one after another, from their own computer. The fastest took 0.64 seconds, the middle one 0.72 and the slowest 1.11. All 20 gave a usable answer, and none came near the 4 second limit. The test called Claude Haiku 5.5 directly with the same settings, so it leaves out Kerbside's own time. A hosted server may see different times.
