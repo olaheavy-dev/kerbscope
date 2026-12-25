@@ -235,6 +235,10 @@ it.each([
   ["N/S mirror indicator", "Nearside Mirror glass cracked"],
   ["N/S/F tyre valve & balance", "Nearside Front Tyre worn"],
   ["Handbrake cable", "Driver side parking brake cable frayed"],
+  [
+    "Nearside front seat belt buckle",
+    "Nearside front seat belt and offside front seat belt buckle damaged",
+  ],
   ["N/S/F tyre", "Front tyre worn, nearside sill corroded"],
   ["O/S/F tyre", "Front tyre worn, offside sill corroded"],
   ["N/S/F brake disc", "Front brake disc worn and nearside headlamp aim too low"],

@@ -480,6 +480,7 @@ function readFault(fault: Fault): Recorded {
 
   const lower = writeOut(fault.text);
   const start = lower.search(WHAT_IS_WRONG);
+  const subjectWords = wordsIn(start > 0 ? lower.slice(0, start) : lower);
   const subject = readJobs(start > 0 ? lower.slice(0, start) : "");
   const isSubject = (area: string, part: string) =>
     subject.some(({ areas }) => areas.get(area)?.parts.has(part));
@@ -490,7 +491,8 @@ function readFault(fault: Fault): Recorded {
     const mentioned = subject.length > 0 ? named.filter((name) => !isSubject(...name)) : [];
     return {
       ...job,
-      words: wordsIn(start > 0 ? lower.slice(0, start) : lower),
+      // Its own words only: a "buckle" on the other side is not for this part.
+      words: new Set([...job.words].filter((word) => subjectWords.has(word))),
       onlyMentioned: new Set(mentioned.map(([, part]) => part)),
       unknown: [...job.unknown, ...strange],
     };
