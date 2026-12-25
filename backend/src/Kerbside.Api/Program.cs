@@ -144,12 +144,11 @@ if (llmOptions.IsAnthropicConfigured)
     .RemoveAllLoggers();
     builder.Services.AddScoped<IChatClient>(sp => sp.GetRequiredService<AnthropicChatClient>());
 }
-builder.Services.AddSingleton<KerbsideAgentRouter>();
 builder.Services.AddSingleton<IAgentRunObserver, LoggingAgentRunObserver>();
 builder.Services.AddScoped<KerbsideAgentHarness>();
 builder.Services.AddScoped<IKerbsideAgentHarness>(sp => sp.GetRequiredService<KerbsideAgentHarness>());
 builder.Services.AddScoped(sp => new SpecialistChooser(
-    sp.GetRequiredService<KerbsideAgentRouter>(),
+    multiAgentOptions,
     harnessOptions,
     sp.GetService<IChatClient>(),
     llmOptions,
@@ -403,7 +402,8 @@ app.MapPost("/v1/assistant/run", async (
     var result = await orchestrator.RunAsync(req, ct);
 
     var ownerId = ResolveAuthenticatedOwnerId(httpContext, env);
-    if (ownerId is not null)
+    // A question about the topic is not an answer, so it is not saved to the case.
+    if (ownerId is not null && result.Status != AgentRunStatuses.TopicNeeded)
     {
         await caseStore.AppendAgentRunAsync(
             new VehicleCaseRunRecord(
@@ -470,7 +470,8 @@ app.MapPost("/v1/assistant/stream", async (
         onEvent: (evt, token) => WriteSseAsync(evt.Type, evt, token));
 
     var ownerId = ResolveAuthenticatedOwnerId(httpContext, env);
-    if (ownerId is not null)
+    // A question about the topic is not an answer, so it is not saved to the case.
+    if (ownerId is not null && result.Status != AgentRunStatuses.TopicNeeded)
     {
         await caseStore.AppendAgentRunAsync(
             new VehicleCaseRunRecord(

@@ -46,7 +46,7 @@ public sealed partial class KerbsideAgentHarness(
         AutonomousExternalActionPhrases.Any(p => (message ?? string.Empty).Contains(p, StringComparison.OrdinalIgnoreCase));
 
     private const string MissingRightsDetailsMessage =
-        "To verify your UK Consumer Rights Act 2015 window deterministically, please provide the purchase date, the date the fault was reported, the seller type (Dealer or Private), and the payment method.";
+        "To check your rights, Kerbside needs the purchase date, the date you reported the fault, the seller type (dealer or private) and how you paid. Enter them under \"Purchase details\" in the vehicle's case file.";
 
     [GeneratedRegex(@"\b[PBCU][0-9]{4}\b", RegexOptions.IgnoreCase | RegexOptions.Compiled)]
     private static partial Regex ObdCodeRegex();
@@ -182,7 +182,7 @@ public sealed partial class KerbsideAgentHarness(
                 runId,
                 handoff,
                 AgentRunStatuses.PolicyBlocked,
-                "The Kerbside agent harness is disabled by server configuration.",
+                "Questions are switched off at the moment. You can still see the car's records.",
                 effectiveTools,
                 receipts,
                 citations,
@@ -204,7 +204,7 @@ public sealed partial class KerbsideAgentHarness(
                 runId,
                 handoff,
                 AgentRunStatuses.PolicyBlocked,
-                $"Conversation exceeds the server limit of {harnessOptions.MaximumConversationMessages} messages. Start a fresh case thread to continue.",
+                $"This conversation is too long: the limit is {harnessOptions.MaximumConversationMessages} messages. Start a new check to carry on.",
                 effectiveTools,
                 receipts,
                 citations,
@@ -230,7 +230,7 @@ public sealed partial class KerbsideAgentHarness(
                 receipts,
                 citations,
                 RequiresHumanApproval: true,
-                ApprovalNote: "External correspondence requires explicit human review and manual dispatch.",
+                ApprovalNote: "You send every letter and email yourself.",
                 events);
         }
 
@@ -259,7 +259,7 @@ public sealed partial class KerbsideAgentHarness(
                     citations,
                     events,
                     EmitAsync,
-                    "To audit a mechanic quote and verify 20% UK VAT deterministically, please provide the quote line items (description and ex-VAT amount for each item).",
+                    "To check a garage quote, Kerbside needs its line items: what each one is and its price before VAT. The website has no place to enter them yet.",
                     "missing-quote-items");
             }
 
@@ -341,7 +341,7 @@ public sealed partial class KerbsideAgentHarness(
             var ok = craResult.Report is not null && craResult.Error is null;
             var summary = ok
                 ? $"{craResult.Report!.StatutoryCitation}: {craResult.Report.Summary}"
-                : craResult.Error ?? "CRA eligibility verification failed.";
+                : craResult.Error ?? "The buyer rights check could not run.";
 
             receipts.Add(new AgentToolReceipt("verify_cra_eligibility", ok, summary, DateTimeOffset.UtcNow));
             await EmitAsync(AgentRunEventTypes.ToolExecuted, new Dictionary<string, object?>
@@ -423,11 +423,11 @@ public sealed partial class KerbsideAgentHarness(
                         ? $" Flags: {string.Join(" ", verifyResult.Report.ClockingFlags)}"
                         : string.Empty;
                     verifySummary =
-                        $"JEV verification (DVLA={verifyResult.VehicleSource}, DVSA={verifyResult.MotSource}): {verifyResult.MileageVerificationStatus} ({verifyResult.UsableOdometerReadings} readings);{flagsText} ULEZ: {verifyResult.Report.UlezReason}";
+                        $"Mileage and ULEZ check (DVLA={verifyResult.VehicleSource}, DVSA={verifyResult.MotSource}): {verifyResult.MileageVerificationStatus} ({verifyResult.UsableOdometerReadings} readings);{flagsText} ULEZ: {verifyResult.Report.UlezReason}";
                 }
                 else
                 {
-                    verifySummary = verifyResult.Error ?? "Mileage and ULEZ verification unavailable.";
+                    verifySummary = verifyResult.Error ?? "The mileage and ULEZ check could not run.";
                 }
 
                 receipts.Add(new AgentToolReceipt("verify_mileage_and_ulez", verifyResult.Found, verifySummary, DateTimeOffset.UtcNow));
@@ -545,10 +545,10 @@ public sealed partial class KerbsideAgentHarness(
             knowledgeSearchedWithoutHits =
                 kbResult.Error is null && kbResult.Hits.Count == 0 && !onlyBuyerRightsSourcesMatched;
             var kbSummary = ok
-                ? $"Retrieved {kbResult.Hits.Count} grounded knowledge passage(s): {string.Join(", ", kbResult.Hits.Select(h => $"{h.SectionRef} ({h.Citation.Licence})"))}."
+                ? $"Sources found: {kbResult.Hits.Count}. {string.Join(", ", kbResult.Hits.Select(h => $"{h.SectionRef} ({h.Citation.Licence})"))}."
                 : onlyBuyerRightsSourcesMatched
                     ? "Buyer rights sources were left out because the seller is not known."
-                    : "No matching source found in the UK automotive knowledge base for this question.";
+                    : "No matching source found for this question.";
 
             receipts.Add(new AgentToolReceipt("search_uk_knowledge", ok, kbSummary, DateTimeOffset.UtcNow));
             await EmitAsync(AgentRunEventTypes.ToolExecuted, new Dictionary<string, object?>
@@ -580,8 +580,8 @@ public sealed partial class KerbsideAgentHarness(
         if (sellerStatus != SellerStatus.Unclear && !isNeutralLetter && !receipts.Any(r => r.Succeeded))
         {
             var unavailableMessage = knowledgeSearchedWithoutHits
-                ? "No matching source found in the UK automotive knowledge base for this question. Ask about UK vehicle MOT or DVLA history, mechanic quotes, or UK car buyer rights."
-                : "No allowlisted evidence tools succeeded to ground a response for this request.";
+                ? "No matching source found for this question. Ask about a UK vehicle's MOT or DVLA history, or your rights as a car buyer."
+                : "Kerbside could not find a checked answer to this question.";
             return await FailClosedAsync(
                 runId, handoff, effectiveTools, receipts, citations, events, EmitAsync,
                 unavailableMessage);
@@ -805,7 +805,7 @@ public sealed partial class KerbsideAgentHarness(
 
     // The rights and lender sentences are in the summary, which both pages show beside this note.
     private const string LetterApprovalNote =
-        "Draft letter prepared for human review. Verify dates, recipient details, and vehicle information before sending.";
+        "Check the dates, the names and the vehicle's details before you send it.";
 
     /// <summary>A letter that states nothing Kerbside has not checked, for any recipient.</summary>
     private static string BuildNeutralDraftLetter(DvlaVehicleRecord? vehicle) =>

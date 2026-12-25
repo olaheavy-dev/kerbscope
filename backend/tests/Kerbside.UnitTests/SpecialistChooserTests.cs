@@ -25,7 +25,7 @@ public sealed class SpecialistChooserTests
     private static string Choice(string id) => JsonSerializer.Serialize(new { specialist = id });
 
     private static SpecialistChooser Chooser(IChatClient? ai, bool enabled = true, TimeSpan? limit = null) =>
-        new(new KerbsideAgentRouter(new MultiAgentOptions()), new AgentHarnessOptions { Enabled = enabled }, ai, limit: limit);
+        new(new MultiAgentOptions(), new AgentHarnessOptions { Enabled = enabled }, ai, limit: limit);
 
     [Theory]
     [InlineData(History)]
@@ -36,9 +36,9 @@ public sealed class SpecialistChooserTests
     {
         var decision = await Chooser(new Ai(Choice(id))).ChooseAsync(new AgentRunRequest("Hello"));
 
-        Assert.Equal(id, decision.SelectedAgent.Id);
+        Assert.Equal(id, decision!.SelectedAgent.Id);
         Assert.Equal(id, decision.Handoff.ToAgentId);
-        Assert.Equal(KerbsideAgentRouter.AiReasonCode, decision.Handoff.ReasonCode);
+        Assert.Equal(SpecialistChooser.AiReasonCode, decision.Handoff.ReasonCode);
     }
 
     [Theory]
@@ -51,13 +51,35 @@ public sealed class SpecialistChooserTests
     [InlineData("{\"facts\":[]}")]
     [InlineData("error")]
     [InlineData("slow")]
-    public async Task TheWordListsDecideWhenTheAiCannot(string reply)
+    public async Task NothingIsGuessedWhenTheAiCannotChoose(string reply)
     {
         var decision = await Chooser(new Ai(reply), limit: TimeSpan.FromMilliseconds(100))
             .ChooseAsync(new AgentRunRequest("Audit this garage quote"));
 
-        Assert.Equal(Quote, decision.SelectedAgent.Id);
-        Assert.Equal("quote-audit-intent-detected", decision.Handoff.ReasonCode);
+        Assert.Null(decision);
+    }
+
+    [Theory]
+    [InlineData(HelpTopic.History, History)]
+    [InlineData(HelpTopic.Quote, Quote)]
+    [InlineData(HelpTopic.Rights, Rights)]
+    [InlineData(HelpTopic.Letter, Letter)]
+    public async Task AChosenTopicGoesStraightToItsSpecialist(HelpTopic topic, string id)
+    {
+        var ai = new Ai(Choice(id == History ? Quote : History));
+
+        var decision = await Chooser(ai).ChooseAsync(new AgentRunRequest("Hello", Topic: topic));
+
+        Assert.Equal(0, ai.Calls);
+        Assert.Equal(id, decision!.SelectedAgent.Id);
+        Assert.Equal("topic-chosen", decision.Handoff.ReasonCode);
+    }
+
+    [Fact]
+    public async Task WithNoAiTheTopicButtonsStillWork()
+    {
+        Assert.Null(await Chooser(null).ChooseAsync(new AgentRunRequest("Is this quote fair?")));
+        Assert.NotNull(await Chooser(null).ChooseAsync(new AgentRunRequest("Is this quote fair?", Topic: HelpTopic.Quote)));
     }
 
     [Fact]
@@ -68,25 +90,20 @@ public sealed class SpecialistChooserTests
         var decision = await Chooser(ai).ChooseAsync(new AgentRunRequest("Is this quote fair?", DealerLetter: true));
 
         Assert.Equal(0, ai.Calls);
-        Assert.Equal(Letter, decision.SelectedAgent.Id);
+        Assert.Equal(Letter, decision!.SelectedAgent.Id);
         Assert.Equal("letter-button-pressed", decision.Handoff.ReasonCode);
     }
 
-    [Theory]
-    [InlineData(true, false)]
-    [InlineData(false, false)]
-    [InlineData(true, true)]
-    public async Task TheAiIsNotAsked(bool assistantOn, bool hasQuoteLines)
+    [Fact]
+    public async Task QuoteLinesGoStraightToTheQuoteSpecialist()
     {
         var ai = new Ai(Choice(History));
 
-        var decision = await Chooser(ai, assistantOn)
-            .ChooseAsync(new AgentRunRequest(
-                "Audit this garage quote",
-                QuoteItems: hasQuoteLines ? [new QuoteLineItem("Front brake discs", 220m, true)] : null));
+        var decision = await Chooser(ai).ChooseAsync(
+            new AgentRunRequest("Hello", QuoteItems: [new QuoteLineItem("Front brake discs", 220m, true)]));
 
-        Assert.Equal(assistantOn && !hasQuoteLines ? 1 : 0, ai.Calls);
-        Assert.Equal(assistantOn && !hasQuoteLines ? History : Quote, decision.SelectedAgent.Id);
+        Assert.Equal(0, ai.Calls);
+        Assert.Equal(Quote, decision!.SelectedAgent.Id);
     }
 
     [Theory]
@@ -98,26 +115,8 @@ public sealed class SpecialistChooserTests
     {
         var decision = await Chooser(new Ai(Choice(chosen))).ChooseAsync(new AgentRunRequest("Hello", CraInput: Details));
 
-        Assert.Equal(chosen, decision.SelectedAgent.Id);
+        Assert.Equal(chosen, decision!.SelectedAgent.Id);
     }
-
-    [Theory]
-    [InlineData("Hello", Rights)]
-    [InlineData("What can I do now?", Rights)]
-    [InlineData("I got an email from the seller saying the MOT is clean, is that right?", History)]
-    [InlineData("How many advisories are there?", History)]
-    [InlineData("What does P0420 mean?", History)]
-    [InlineData("Is this repair bill right?", Quote)]
-    [InlineData("How many owners has it had?", History)]
-    [InlineData("Has it been written off?", History)]
-    [InlineData("What does the engine warning light mean?", History)]
-    [InlineData("The MOT was wrong, can I sue?", Rights)]
-    [InlineData("It was written off and nobody told me, where do I stand?", Rights)]
-    [InlineData("It turned out to be stolen, what can I do?", Rights)]
-    [InlineData("The previous owners hid the fault, what can I do?", Rights)]
-    [InlineData("Is it stolen? What can I do to find out?", History)]
-    public void Router_PurchaseDetailsDecideOnlyWhenNothingElseIsNamed(string message, string expected) =>
-        Assert.Equal(expected, Route(message, Details));
 
     [Fact]
     public async Task ARequestThatWillBeRefusedCostsNothing()
@@ -125,8 +124,10 @@ public sealed class SpecialistChooserTests
         var ai = new Ai(Choice(Letter));
         var tooLong = Enumerable.Repeat(new AgentConversationTurn("user", "Hello"), 500).ToList();
 
-        await Chooser(ai).ChooseAsync(new AgentRunRequest("Send this email to the dealer now"));
-        await Chooser(ai).ChooseAsync(new AgentRunRequest("Hello", History: tooLong));
+        // Each still reaches the harness, which says why. Asking for a topic first would waste the person's time.
+        Assert.NotNull(await Chooser(ai).ChooseAsync(new AgentRunRequest("Send this email to the dealer now")));
+        Assert.NotNull(await Chooser(ai).ChooseAsync(new AgentRunRequest("Hello", History: tooLong)));
+        Assert.NotNull(await Chooser(ai, enabled: false).ChooseAsync(new AgentRunRequest("Hello")));
 
         Assert.Equal(0, ai.Calls);
     }
@@ -134,7 +135,7 @@ public sealed class SpecialistChooserTests
     [Theory]
     [InlineData("{\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"refusal\"}}")]
     [InlineData("{\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"max_tokens\"}}")]
-    public async Task ARefusedOrCutOffReplyUsesTheWordLists(string lastEvent)
+    public async Task ARefusedOrCutOffReplyIsNotUsed(string lastEvent)
     {
         var answer = JsonSerializer.Serialize(new
         {
@@ -151,7 +152,7 @@ public sealed class SpecialistChooserTests
 
         var decision = await Chooser(client).ChooseAsync(new AgentRunRequest("Audit this garage quote"));
 
-        Assert.Equal("quote-audit-intent-detected", decision.Handoff.ReasonCode);
+        Assert.Null(decision);
     }
 
     [Theory]
@@ -161,7 +162,7 @@ public sealed class SpecialistChooserTests
     {
         var log = new LogLines();
         var chooser = new SpecialistChooser(
-            new KerbsideAgentRouter(new MultiAgentOptions()), new AgentHarnessOptions(), new Ai(reply), logger: log);
+            new MultiAgentOptions(), new AgentHarnessOptions(), new Ai(reply), logger: log);
 
         await chooser.ChooseAsync(new AgentRunRequest("My secret question"));
 
@@ -230,87 +231,6 @@ public sealed class SpecialistChooserTests
         using var json = JsonDocument.Parse(body!);
         Assert.Equal(temperature is not null, json.RootElement.TryGetProperty("temperature", out _));
         Assert.Equal("low", json.RootElement.GetProperty("output_config").GetProperty("effort").GetString());
-    }
-
-    [Theory]
-    [InlineData("Reply to the DVLA letter", Letter)]
-    [InlineData("Rejection letter for reg LD21 VWG", Letter)]
-    [InlineData("Send the dealer a letter about my car, reg LD21 VWG, which broke down after a week", Letter)]
-    [InlineData("Create a letter to explain the fault to the dealer, reg LD21 VWG", Letter)]
-    [InlineData("Send the DVLA a letter", Letter)]
-    [InlineData("Write two letters to the dealer", Letter)]
-    [InlineData("Write a complaint to the dealer", Letter)]
-    [InlineData("Write a letter about my number plate", Letter)]
-    [InlineData("What do the letters on my number plate mean?", History)]
-    [InlineData("How many letters does a number plate have", History)]
-    [InlineData("Is this letter from DVLA genuine?", History)]
-    [InlineData("Can a private plate have 3 letters?", History)]
-    // Real requests that an earlier version of this change lost.
-    [InlineData("Letter to dealer, reg plate LD21 VWG, gearbox failed", Letter)]
-    [InlineData("Give me a rejection letter, plate AB12 CDE", Letter)]
-    [InlineData("Formal letter of rejection, plate AB12 CDE", Letter)]
-    [InlineData("Generate a letter to the dealer, plate AB12 CDE", Letter)]
-    [InlineData("A strong letter to the dealer. The car has a real gearbox problem", Letter)]
-    [InlineData("Please do a letter to the dealer, the logbook was fake", Letter)]
-    [InlineData("Could I have a letter to the dealer about my plates?", Letter)]
-    [InlineData("I got a fake letter, escalate to the ombudsman", Letter)]
-    [InlineData("Make a letter for my plate AB12 CDE rejecting the car", Letter)]
-    [InlineData("What letter can I use for a fake service history?", Letter)]
-    [InlineData("Which letter do I use for a car with fake plates?", Letter)]
-    [InlineData("Are you able to do a letter? The logbook is fake", Letter)]
-    [InlineData("What about a letter saying the MOT was fake?", Letter)]
-    [InlineData("Is there a letter for a cloned plate?", Letter)]
-    // Nobody asked for a letter here.
-    [InlineData("Check the tyres and then write them down", History)]
-    [InlineData("Do owners complain about this gearbox?", History)]
-    [InlineData("Common complaints on the 2015 Golf?", History)]
-    [InlineData("Is this email from the DVLA a scam?", History)]
-    [InlineData("I got a text message from DVLA saying my tax failed", History)]
-    [InlineData("Email me the MOT history the dealer showed", History)]
-    [InlineData("I got an email from the garage with an invoice for £300, is VAT right?", Quote)]
-    [InlineData("Check this garage quote before I send it to them", Quote)]
-    [InlineData("The garage put the estimate in writing, is it fair?", Quote)]
-    [InlineData("Do I have to reject the car in writing?", Rights)]
-    [InlineData("I sent a message to the dealer asking for a refund and he said no. What are my rights?", Rights)]
-    [InlineData("Section 75: do I write to the lender?", Rights)]
-    // These need the car's facts, not purchase dates or quote lines.
-    [InlineData("The car refuses to start", History)]
-    [InlineData("I need to take it back for a retest, when is it due?", History)]
-    [InlineData("Do I have to return it for a recall?", History)]
-    [InlineData("Has the seller lied about the owners?", History)]
-    [InlineData("This bill of sale, is it right?", History)]
-    [InlineData("Which parts fail most and what do they cost?", History)]
-    [InlineData("What should I check before buying from a dealer?", History)]
-    [InlineData("Is the car on finance?", History)]
-    [InlineData("Has the dealer had this car serviced on time?", History)]
-    [InlineData("Do I pay the congestion charge?", History)]
-    [InlineData("The battery won't hold a charge", History)]
-    [InlineData("Are the brakes in fair condition?", History)]
-    [InlineData("What does the diagnostic light mean?", History)]
-    [InlineData("Do a letter in my name, plate AB12 CDE", Letter)]
-    [InlineData("The dealer won't pay for the recall, my rights?", Rights)]
-    [InlineData("They charged me twice for the congestion zone", History)]
-    [InlineData("Do you know what the letters on my plate mean?", History)]
-    [InlineData("Can the letters on my plate tell me the age?", History)]
-    [InlineData("Do the letters on the plate mean a year?", History)]
-    [InlineData("Can you do letters on headed paper about my plates?", Letter)]
-    public void Router_HandlesLetterWords(string message, string expected) =>
-        Assert.Equal(expected, Route(message));
-
-    private static string Route(string message, CraCheckInput? details = null) =>
-        new KerbsideAgentRouter(new MultiAgentOptions()).Route(new AgentRunRequest(message, CraInput: details)).SelectedAgent.Id;
-
-    [Fact]
-    public void Router_IsQuickForAVeryLongMessage()
-    {
-        var router = new KerbsideAgentRouter(new MultiAgentOptions());
-        router.Route(new AgentRunRequest("warm up"));
-        var message = string.Concat(Enumerable.Repeat("write letter ", 8_000));
-
-        var timer = System.Diagnostics.Stopwatch.StartNew();
-        router.Route(new AgentRunRequest(message));
-
-        Assert.True(timer.Elapsed < TimeSpan.FromSeconds(2), $"Took {timer.Elapsed}.");
     }
 
     private sealed class LogLines : ILogger<SpecialistChooser>

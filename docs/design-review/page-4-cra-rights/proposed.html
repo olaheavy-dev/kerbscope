@@ -584,7 +584,7 @@
           </div>
           <div class="title-block">
             <h1>UK Consumer Rights Dispute Shield</h1>
-            <p>Deterministic CRA 2015 calendar window &middot; CCA 1974 joint liability</p>
+            <p>Deterministic CRA 2015 calendar window &middot; CCA 1974 s.56 and s.75</p>
           </div>
         </div>
 
@@ -683,11 +683,11 @@
 
             <details class="law-row">
               <summary>
-                <span>Motor finance &amp; credit card joint liability</span>
+                <span>If you paid by finance or credit card</span>
                 <span class="badge ok">CCA 1974 s.56 &amp; s.75</span>
               </summary>
               <div class="law-body">
-                Section 56 treats dealer negotiations on regulated HP/PCP as conducted on behalf of the finance company. Section 75 makes a UK credit card provider jointly and severally liable for single items over £100 and up to £30,000.
+                On HP or PCP finance, what the dealer told you before you signed can count as said on the finance provider's behalf (s.56). Check your agreement to see who supplied the vehicle. On a credit card, the card provider can be jointly liable with the dealer if the cash price was over £100 and not more than £30,000 (s.75).
                 <div><a class="cite-link" href="https://www.legislation.gov.uk/ukpga/1974/39/contents" target="_blank" rel="noreferrer">legislation.gov.uk/ukpga/1974/39</a></div>
               </div>
             </details>
@@ -728,8 +728,8 @@
               <span class="badge ok" id="burdenBadge">Applies</span>
             </div>
             <div class="ledger-line">
-              <span>Finance / Card Joint Liability</span>
-              <span class="badge ok" id="liabilityBadge">Active (PCP/HP)</span>
+              <span>Finance or credit card</span>
+              <span class="badge ok" id="liabilityBadge">Check your agreement (s.56)</span>
             </div>
             <div class="ledger-line">
               <span>Free ADR Escalation Body</span>
@@ -857,7 +857,7 @@
           draft = `Note: The Consumer Rights Act 2015 Part 1 statutory satisfactory quality remedies apply only to sales by a motor trader.\n\nFor a private sale on ${purchase}, legal recourse is limited to misrepresentation (if the seller falsely described the vehicle) or unroadworthy sale under the Road Traffic Act 1988. Retain screenshots of the original advert and written messages.`;
         } else {
           const hasJoint = payment === "PcpOrHpFinance" || payment === "CreditCard";
-          liability.textContent = payment === "PcpOrHpFinance" ? "Active (CCA s.56)" : payment === "CreditCard" ? "Active (CCA s.75)" : "Trader only";
+          liability.textContent = payment === "PcpOrHpFinance" ? "Check your agreement (s.56)" : payment === "CreditCard" ? "Card provider can be liable (s.75)" : "Trader only";
           liability.className = "badge " + (hasJoint ? "ok" : "warn");
           adr.textContent = hasJoint ? "Financial Ombudsman (FOS)" : "The Motor Ombudsman";
 

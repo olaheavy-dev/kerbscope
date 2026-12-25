@@ -131,7 +131,7 @@ public sealed class UkVehicleDataMcpTools(
         var entry = ObdCodeCatalog.Lookup(normalised);
         if (entry is null)
         {
-            return new ObdLookupToolResult(false, null, null, $"OBD-II code '{normalised}' was not found in the seeded catalog.");
+            return new ObdLookupToolResult(false, null, null, $"Fault code {normalised} is not in Kerbside's list of fault codes.");
         }
 
         ObdMotEvidenceDto? motEvidence = null;

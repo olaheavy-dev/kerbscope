@@ -103,7 +103,7 @@ Every colour, surface, radius, shadow, and motion curve lives in tokens so Light
    * **Plate-First Chat Composer:** Integrates a tactile UK yellow reg-plate input pill (`UK | AB12 CDE`) directly inside the left side of the prompt box, alongside natural-language chat input and a file-upload button for garage quotes or PCP PDFs.
    * Three one-click demo chips (*Clean 2021 VW Golf*, *Clocked 2017 Fiesta with Rust*, *£840 Garage Quote Audit*).
 3. **State B: Active Split Canvas (Desktop >= 1024 px):**
-   * **Left Column (46% width):** Calm conversational thread with AG-UI streaming tool pills, expandable **Verified by JEV** badges, inline Risk/Leverage summary cards, and tactile **HITL Approval Cards**.
+   * **Left Column (46% width):** Calm conversational thread with plain answers, "How Kerbside worked this out" closed until opened, inline Risk/Leverage summary cards, and tactile **HITL Approval Cards**.
    * **Right Column (54% width):** Elevated **Dynamic Automotive Stage** with 3 tabs controlled by the active conversation turn:
      1. **3D X-Ray:** Live React Three Fiber canvas (a realistic hatchback model and 5 body shapes drawn in code, DVLA paint tint, clickable glowing MOT hotspots).
      2. **MOT & Mileage:** Odometer timeline chart (flags clocking drops in red) + chronological pass/fail/advisory list.
@@ -114,7 +114,7 @@ Every colour, surface, radius, shadow, and motion curve lives in tokens so Light
 ## 4. Signature Components & Interaction Swagger
 
 * **UK Reg Plate Pill:** Authentic UK amber background (`#F5B800`), bold black uppercase monospace (`letter-spacing: 0.08em`), deep blue left band with `UK` badge, auto-formats `AB12CDE` to `AB12 CDE` as you type.
-* **AG-UI Telemetry Pill Rail:** Compact horizontal chips above each assistant message (`DVLA VES` -> `DVSA MOT (7 tests)` -> `JEV Verified`). Clicking expands the raw grounded payload/citation without cluttering the conversation.
-* **JEV Verification Stamp:** Subtle emerald pill (`Verified by JEV`) beside every high-stakes figure (ULEZ status, mileage delta, 20% VAT math, CRA 2015 day-count window). Clicking reveals the exact deterministic rule.
+* **How Kerbside worked this out:** Closed under each answer. Opened, it lists in plain words who chose the topic, which records and rules were checked, and what the AI did. No "verified", "JEV", "AG-UI" or "agent" on any page (#123, #125).
+* **Four choices:** When the AI cannot choose, "What do you need help with?" with "Car history and MOT", "A garage quote", "My rights" and "Write a letter". The question is kept.
 * **HITL Approval Card:** Paper-textured elevated card inside the chat stream with an amber left accent bar, inline statutory/MOT citation pills, editable letter text, and two clear actions: **Approve & Copy / Export** (primary) or **Request Revision** (secondary).
 * **Reduced Motion & Accessibility:** WCAG 2.2 AA contrast in both themes, full keyboard focus rings, zero horizontal scroll at 375 px, and the static picture with 2D hotspots first. 3D opens on request, and turns without gliding when `prefers-reduced-motion: reduce` is active.

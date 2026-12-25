@@ -61,116 +61,32 @@ public sealed class AgentOrchestratorTests
             [observer],
             chatClient);
 
-        var router = new KerbsideAgentRouter(effectiveMulti);
-        var orchestrator = new KerbsideMultiAgentOrchestrator(effectiveMulti, new SpecialistChooser(router, new AgentHarnessOptions()), harness);
+        var orchestrator = new KerbsideMultiAgentOrchestrator(effectiveMulti, new SpecialistChooser(effectiveMulti, effectiveHarness), harness);
         return (orchestrator, observer);
     }
 
     [Fact]
-    public void Router_DeterministicallySelectsAllFourSpecialists()
+    public async Task Orchestrator_AsksWhatThePersonNeedsWhenNobodyCanChoose()
     {
-        var router = new KerbsideAgentRouter(new MultiAgentOptions());
+        var (orchestrator, observer) = CreateOrchestrator();
+        var streamed = new List<AgentRunEvent>();
 
-        Assert.Equal(
-            KerbsideAgentCatalog.MotHistoryAnalystId,
-            router.Route(new AgentRunRequest("Check MOT and mileage for MK15 CLK", RegistrationNumber: "MK15 CLK")).SelectedAgent.Id);
+        var result = await orchestrator.RunAsync(
+            new AgentRunRequest("Is this fair?", RegistrationNumber: "YP17 KRB"),
+            onEvent: (evt, _) =>
+            {
+                streamed.Add(evt);
+                return ValueTask.CompletedTask;
+            });
 
-        Assert.Equal(
-            KerbsideAgentCatalog.MechanicQuoteAuditorId,
-            router.Route(new AgentRunRequest("Audit this mechanic quote with 20% VAT")).SelectedAgent.Id);
-
-        Assert.Equal(
-            KerbsideAgentCatalog.ConsumerRightsSpecialistId,
-            router.Route(new AgentRunRequest("Can I use the Consumer Rights Act 2015 30 days rejection?")).SelectedAgent.Id);
-
-        Assert.Equal(
-            KerbsideAgentCatalog.AdvocateLetterDrafterId,
-            router.Route(new AgentRunRequest("Draft a formal rejection letter to the dealer")).SelectedAgent.Id);
-    }
-
-    [Fact]
-    public void Router_MatchesWholeWordsSoPrivateDoesNotMatchVat()
-    {
-        var router = new KerbsideAgentRouter(new MultiAgentOptions());
-
-        Assert.Equal(
-            KerbsideAgentCatalog.ConsumerRightsSpecialistId,
-            router.Route(new AgentRunRequest("The private seller lied about the car")).SelectedAgent.Id);
-
-        Assert.NotEqual(
-            KerbsideAgentCatalog.MechanicQuoteAuditorId,
-            router.Route(new AgentRunRequest("private")).SelectedAgent.Id);
-
-        Assert.Equal(
-            KerbsideAgentCatalog.MechanicQuoteAuditorId,
-            router.Route(new AgentRunRequest("VAT")).SelectedAgent.Id);
-
-        Assert.Equal(
-            KerbsideAgentCatalog.MechanicQuoteAuditorId,
-            router.Route(new AgentRunRequest("Should this include vat?")).SelectedAgent.Id);
-
-        Assert.Equal(
-            KerbsideAgentCatalog.MechanicQuoteAuditorId,
-            router.Route(new AgentRunRequest("private invoice check for vat")).SelectedAgent.Id);
-    }
-
-    [Theory]
-    [InlineData("Are these quotes fair?", KerbsideAgentCatalog.MechanicQuoteAuditorId)]
-    [InlineData("I was quoted 400 pounds for brakes", KerbsideAgentCatalog.MechanicQuoteAuditorId)]
-    [InlineData("I got two estimates for brakes", KerbsideAgentCatalog.MechanicQuoteAuditorId)]
-    [InlineData("They estimated 400 pounds", KerbsideAgentCatalog.MechanicQuoteAuditorId)]
-    [InlineData("Are garages allowed to charge this?", KerbsideAgentCatalog.MechanicQuoteAuditorId)]
-    [InlineData("Have I paid twice on these invoices?", KerbsideAgentCatalog.MechanicQuoteAuditorId)]
-    [InlineData("My mechanics want 400 pounds", KerbsideAgentCatalog.MechanicQuoteAuditorId)]
-    [InlineData("Is this upselling?", KerbsideAgentCatalog.MechanicQuoteAuditorId)]
-    [InlineData("Do dealers give refunds?", KerbsideAgentCatalog.ConsumerRightsSpecialistId)]
-    [InlineData("Can I get the car refunded?", KerbsideAgentCatalog.ConsumerRightsSpecialistId)]
-    [InlineData("Do used car warranties cover this?", KerbsideAgentCatalog.ConsumerRightsSpecialistId)]
-    [InlineData("Are private sellers allowed to do this?", KerbsideAgentCatalog.ConsumerRightsSpecialistId)]
-    [InlineData("Write two letters to the dealer", KerbsideAgentCatalog.AdvocateLetterDrafterId)]
-    [InlineData("I need help drafting a complaint", KerbsideAgentCatalog.AdvocateLetterDrafterId)]
-    [InlineData("How do I contact the dealership?", KerbsideAgentCatalog.AdvocateLetterDrafterId)]
-    [InlineData("I drafted a complaint", KerbsideAgentCatalog.AdvocateLetterDrafterId)]
-    [InlineData("What if the dispute escalates?", KerbsideAgentCatalog.AdvocateLetterDrafterId)]
-    [InlineData("How does escalation work?", KerbsideAgentCatalog.AdvocateLetterDrafterId)]
-    [InlineData("I rejected the car last week", KerbsideAgentCatalog.ConsumerRightsSpecialistId)]
-    [InlineData("Is rejecting the car allowed?", KerbsideAgentCatalog.ConsumerRightsSpecialistId)]
-    [InlineData("Did they overcharge me?", KerbsideAgentCatalog.MechanicQuoteAuditorId)]
-    [InlineData("Are they overcharging me?", KerbsideAgentCatalog.MechanicQuoteAuditorId)]
-    [InlineData("They upsold me new pads", KerbsideAgentCatalog.MechanicQuoteAuditorId)]
-    [InlineData("What is the estimated mileage for this car?", KerbsideAgentCatalog.MotHistoryAnalystId)]
-    [InlineData("The dealer quoted 60,000 miles, is that right?", KerbsideAgentCatalog.MotHistoryAnalystId)]
-    [InlineData("Was the car elevated on a ramp in private?", KerbsideAgentCatalog.MotHistoryAnalystId)]
-    public void Router_MatchesPluralAndPastFormsAsWholeWords(string message, string expectedAgentId)
-    {
-        var router = new KerbsideAgentRouter(new MultiAgentOptions());
-
-        Assert.Equal(expectedAgentId, router.Route(new AgentRunRequest(message)).SelectedAgent.Id);
-    }
-
-    [Theory]
-    [InlineData("Would an MOT tester reject this tyre?", "LD21 VWG", false, KerbsideAgentCatalog.MotHistoryAnalystId)]
-    [InlineData("Faulty car, code P0420, what does it mean?", "LD21 VWG", false, KerbsideAgentCatalog.MotHistoryAnalystId)]
-    [InlineData("My faulty vehicle shows p0300", null, false, KerbsideAgentCatalog.MotHistoryAnalystId)]
-    [InlineData("Should I reject this quote?", null, true, KerbsideAgentCatalog.MechanicQuoteAuditorId)]
-    [InlineData("Should I reject this quote?", null, false, KerbsideAgentCatalog.MechanicQuoteAuditorId)]
-    [InlineData("Is this garage quote to fix my faulty car fair?", null, true, KerbsideAgentCatalog.MechanicQuoteAuditorId)]
-    [InlineData("Can I reject this and claim?", null, true, KerbsideAgentCatalog.MechanicQuoteAuditorId)]
-    [InlineData("How long do I have to reject a faulty car?", null, false, KerbsideAgentCatalog.ConsumerRightsSpecialistId)]
-    [InlineData("Can I return a faulty car to the dealer?", null, false, KerbsideAgentCatalog.ConsumerRightsSpecialistId)]
-    [InlineData("Can I reject the car after a failed MOT?", "LD21 VWG", false, KerbsideAgentCatalog.ConsumerRightsSpecialistId)]
-    [InlineData("Faulty car straight after its MOT, can I claim?", null, false, KerbsideAgentCatalog.ConsumerRightsSpecialistId)]
-    public void Router_SendsRejectAndFaultyCarWordsToRightsOnlyWhenNothingElseIsAsked(
-        string message, string? registration, bool hasQuoteItems, string agentId)
-    {
-        var router = new KerbsideAgentRouter(new MultiAgentOptions());
-
-        var decision = router.Route(new AgentRunRequest(
-            message,
-            RegistrationNumber: registration,
-            QuoteItems: hasQuoteItems ? [new QuoteLineItem("Front brake discs", 220m, true)] : null));
-
-        Assert.Equal(agentId, decision.Handoff.ToAgentId);
+        Assert.Equal(AgentRunStatuses.TopicNeeded, result.Status);
+        Assert.StartsWith("What do you need help with?", result.Summary, StringComparison.Ordinal);
+        Assert.Contains("History, Quote, Rights, Letter", result.Summary, StringComparison.Ordinal);
+        Assert.False(result.VerificationPassed);
+        // Nothing ran, so nothing may look like a checked answer.
+        Assert.Empty(result.ToolReceipts);
+        Assert.Empty(streamed);
+        Assert.Empty(observer.Events);
     }
 
     [Fact]
@@ -196,13 +112,14 @@ public sealed class AgentOrchestratorTests
 
         var result = await orchestrator.RunAsync(new AgentRunRequest(
             "Check MOT and mileage history",
-            RegistrationNumber: "MK15 CLK"));
+            RegistrationNumber: "MK15 CLK",
+            Topic: HelpTopic.History));
 
         Assert.Equal(AgentRunStatuses.Completed, result.Status);
         Assert.Equal(KerbsideAgentCatalog.MotHistoryAnalystId, result.Handoff.ToAgentId);
         Assert.Contains(result.ToolReceipts, r => r.ToolName == "dvla_ves_lookup" && r.Succeeded);
         Assert.Contains(result.ToolReceipts, r => r.ToolName == "verify_mileage_and_ulez" && r.Succeeded);
-        Assert.Contains("DVSA (mock) mileage check: the mileage went down between tests", result.Summary);
+        Assert.Contains("DVSA (sample data) mileage check: the mileage went down between tests", result.Summary);
         Assert.Contains("Odometer dropped from 82,400 mi", result.Summary);
         Assert.DoesNotContain("ClockingFlagged", result.Summary);
         Assert.False(result.RequiresHumanApproval);
@@ -279,7 +196,7 @@ public sealed class AgentOrchestratorTests
         var (noVerifierOrchestrator, _) = CreateOrchestrator(
             mcpOptions: new McpOptions { AllowedTools = ["dvla_ves_lookup"] });
         var missingVerifier = await noVerifierOrchestrator.RunAsync(
-            new AgentRunRequest("Check MOT and mileage", RegistrationNumber: "MK15 CLK"));
+            new AgentRunRequest("Check MOT and mileage", RegistrationNumber: "MK15 CLK", Topic: HelpTopic.History));
         Assert.Equal(AgentRunStatuses.EvidenceUnavailable, missingVerifier.Status);
         Assert.Contains("verify_mileage_and_ulez", missingVerifier.Summary);
 
@@ -353,9 +270,9 @@ public sealed class AgentOrchestratorTests
         Assert.All(Enum.GetNames<CraTier>(), name => Assert.DoesNotContain(name, text));
 
     [Theory]
-    [InlineData("Draft a complaint letter")]
-    [InlineData("What are my consumer rights?")]
-    public async Task Orchestrator_PrivateSaleGetsExplanationWithNoLetterDealerCitationsOrLlm(string message)
+    [InlineData("Draft a complaint letter", HelpTopic.Letter)]
+    [InlineData("What are my consumer rights?", HelpTopic.Rights)]
+    public async Task Orchestrator_PrivateSaleGetsExplanationWithNoLetterDealerCitationsOrLlm(string message, HelpTopic topic)
     {
         var chatClient = new RecordingChatClient();
         var (orchestrator, _) = CreateOrchestrator(chatClient: chatClient);
@@ -363,6 +280,7 @@ public sealed class AgentOrchestratorTests
         var run = await orchestrator.RunAsync(new AgentRunRequest(
             message,
             RegistrationNumber: "YP17 KRB",
+            Topic: topic,
             CraInput: new CraCheckInput(
                 new DateOnly(2026, 12, 1),
                 new DateOnly(2026, 12, 15),
@@ -378,52 +296,52 @@ public sealed class AgentOrchestratorTests
     }
 
     [Theory]
-    [InlineData("Draft a letter to the private seller", "YP17 KRB")]
-    [InlineData("Draft a letter, I bought it in a private sale", null)]
-    [InlineData("Draft a complaint letter, I bought the car privately", null)]
-    [InlineData("Draft a letter, I bought it from a private individual", null)]
-    [InlineData("What are my rights in a private sale?", null)]
-    [InlineData("Can I get a refund from a private seller?", "YP17 KRB")]
-    [InlineData("Draft a letter: the dealer claims it was a private sale", null)]
-    [InlineData("Draft a letter to the private seller", null)]
-    [InlineData("Draft a letter to the private seller, who is not a dealer", null)]
-    [InlineData("Draft a letter to the private seller, he isn't actually a dealer", null)]
-    [InlineData("Draft a letter to the private seller, not a used car dealer", null)]
-    [InlineData("Draft a letter to the private seller, I didn't buy from a dealer", null)]
-    [InlineData("Draft a letter to the private seller, I never bought it from a dealer", null)]
-    [InlineData("Draft a letter to the private seller. He is no dealer", null)]
-    [InlineData("Draft a letter to the private seller. The main dealer diagnosed a gearbox fault", null)]
-    [InlineData("Draft a letter to the private seller. The main dealer said it was a private matter", null)]
-    [InlineData("Draft a letter, it was a private sale and there was no dealer involved", null)]
-    [InlineData("I bought from a private seller, does the 30 days rule apply like with a dealer?", null)]
-    [InlineData("Is the private individual who sold me the car liable for the fault?", null)]
-    [InlineData("I bought my car privately and the engine failed, what can I do?", null)]
-    [InlineData("I bought it from a private owner and it broke, can I return it?", null)]
-    [InlineData("Draft a letter, I got the car privately", null)]
-    [InlineData("Draft a letter, my privately bought car has a fault", null)]
-    [InlineData("Draft a letter, the seller was private", null)]
-    [InlineData("Draft a letter to the private car seller", null)]
-    [InlineData("Draft a letter about a private used car sale", null)]
-    [InlineData("Draft a letter, bought last month from a man in Leeds after seeing an online advert, it was done privately", null)]
-    [InlineData("Draft a letter to the private vendor", null)]
-    [InlineData("Draft a letter to the private seller. He bought it from a dealer last year", null)]
-    [InlineData("If the seller was a dealer I could reject it, but it was a private sale. Draft a letter", null)]
-    [InlineData("Don't write to the dealer, draft a letter to the private seller", null)]
-    [InlineData("Draft a letter, the private seller is a car dealer's cousin", null)]
-    [InlineData("Can I get a refund? I sold my old car and bought this one privately", null)]
-    [InlineData("Draft a letter. We sold our van to buy this car privately and it broke", null)]
-    [InlineData("Can I get a refund within 30 days? The private owner sold me a faulty car", null)]
-    [InlineData("Draft a letter, I bought it in private sale", null)]
-    [InlineData("I bought it privately with a fresh MOT and the engine died, can I get my money back?", null)]
-    [InlineData("I bought it privately, MOT was wrong, can I claim against the seller?", null)]
-    [InlineData("Bought privately. The MOT was fake, can I sue?", null)]
+    [InlineData("Draft a letter to the private seller", "YP17 KRB", HelpTopic.Letter)]
+    [InlineData("Draft a letter, I bought it in a private sale", null, HelpTopic.Letter)]
+    [InlineData("Draft a complaint letter, I bought the car privately", null, HelpTopic.Letter)]
+    [InlineData("Draft a letter, I bought it from a private individual", null, HelpTopic.Letter)]
+    [InlineData("What are my rights in a private sale?", null, HelpTopic.Rights)]
+    [InlineData("Can I get a refund from a private seller?", "YP17 KRB", HelpTopic.Rights)]
+    [InlineData("Draft a letter: the dealer claims it was a private sale", null, HelpTopic.Letter)]
+    [InlineData("Draft a letter to the private seller", null, HelpTopic.Letter)]
+    [InlineData("Draft a letter to the private seller, who is not a dealer", null, HelpTopic.Letter)]
+    [InlineData("Draft a letter to the private seller, he isn't actually a dealer", null, HelpTopic.Letter)]
+    [InlineData("Draft a letter to the private seller, not a used car dealer", null, HelpTopic.Letter)]
+    [InlineData("Draft a letter to the private seller, I didn't buy from a dealer", null, HelpTopic.Letter)]
+    [InlineData("Draft a letter to the private seller, I never bought it from a dealer", null, HelpTopic.Letter)]
+    [InlineData("Draft a letter to the private seller. He is no dealer", null, HelpTopic.Letter)]
+    [InlineData("Draft a letter to the private seller. The main dealer diagnosed a gearbox fault", null, HelpTopic.Letter)]
+    [InlineData("Draft a letter to the private seller. The main dealer said it was a private matter", null, HelpTopic.Letter)]
+    [InlineData("Draft a letter, it was a private sale and there was no dealer involved", null, HelpTopic.Letter)]
+    [InlineData("I bought from a private seller, does the 30 days rule apply like with a dealer?", null, HelpTopic.Rights)]
+    [InlineData("Is the private individual who sold me the car liable for the fault?", null, HelpTopic.Rights)]
+    [InlineData("I bought my car privately and the engine failed, what can I do?", null, HelpTopic.Rights)]
+    [InlineData("I bought it from a private owner and it broke, can I return it?", null, HelpTopic.Rights)]
+    [InlineData("Draft a letter, I got the car privately", null, HelpTopic.Letter)]
+    [InlineData("Draft a letter, my privately bought car has a fault", null, HelpTopic.Letter)]
+    [InlineData("Draft a letter, the seller was private", null, HelpTopic.Letter)]
+    [InlineData("Draft a letter to the private car seller", null, HelpTopic.Letter)]
+    [InlineData("Draft a letter about a private used car sale", null, HelpTopic.Letter)]
+    [InlineData("Draft a letter, bought last month from a man in Leeds after seeing an online advert, it was done privately", null, HelpTopic.Letter)]
+    [InlineData("Draft a letter to the private vendor", null, HelpTopic.Letter)]
+    [InlineData("Draft a letter to the private seller. He bought it from a dealer last year", null, HelpTopic.Letter)]
+    [InlineData("If the seller was a dealer I could reject it, but it was a private sale. Draft a letter", null, HelpTopic.Letter)]
+    [InlineData("Don't write to the dealer, draft a letter to the private seller", null, HelpTopic.Letter)]
+    [InlineData("Draft a letter, the private seller is a car dealer's cousin", null, HelpTopic.Letter)]
+    [InlineData("Can I get a refund? I sold my old car and bought this one privately", null, HelpTopic.Rights)]
+    [InlineData("Draft a letter. We sold our van to buy this car privately and it broke", null, HelpTopic.Letter)]
+    [InlineData("Can I get a refund within 30 days? The private owner sold me a faulty car", null, HelpTopic.Rights)]
+    [InlineData("Draft a letter, I bought it in private sale", null, HelpTopic.Letter)]
+    [InlineData("I bought it privately with a fresh MOT and the engine died, can I get my money back?", null, HelpTopic.Rights)]
+    [InlineData("I bought it privately, MOT was wrong, can I claim against the seller?", null, HelpTopic.Rights)]
+    [InlineData("Bought privately. The MOT was fake, can I sue?", null, HelpTopic.Rights)]
     public async Task Orchestrator_UnclearSellerIsAskedWithNoLetterDealerCitationsOrLlm(
-        string message, string? registration)
+        string message, string? registration, HelpTopic topic)
     {
         var chatClient = new RecordingChatClient();
         var (orchestrator, _) = CreateOrchestrator(chatClient: chatClient);
 
-        var run = await orchestrator.RunAsync(new AgentRunRequest(message, RegistrationNumber: registration));
+        var run = await orchestrator.RunAsync(new AgentRunRequest(message, RegistrationNumber: registration, Topic: topic));
 
         Assert.Equal(AgentRunStatuses.Completed, run.Status);
         Assert.Null(run.DraftLetter);
@@ -457,41 +375,25 @@ public sealed class AgentOrchestratorTests
         Assert.Contains("s.20 & s.22", run.DraftLetter);
     }
 
-    [Theory]
-    [InlineData("I bought it privately. Is this garage quote fair?", KerbsideAgentCatalog.MechanicQuoteAuditorId)]
-    [InlineData("I bought it privately, is the VAT on this invoice right?", KerbsideAgentCatalog.MechanicQuoteAuditorId)]
-    [InlineData("I bought it privately, did the garage overcharge me?", KerbsideAgentCatalog.MechanicQuoteAuditorId)]
-    [InlineData("I bought it privately and got a repair quote, is the seller liable?", KerbsideAgentCatalog.ConsumerRightsSpecialistId)]
-    [InlineData("I bought it privately and the garage found a fault", KerbsideAgentCatalog.ConsumerRightsSpecialistId)]
-    public async Task Orchestrator_QuoteCheckOnAPrivatePurchaseStaysAQuoteCheck(string message, string expectedAgentId)
-    {
-        var (orchestrator, _) = CreateOrchestrator();
-
-        var run = await orchestrator.RunAsync(new AgentRunRequest(message));
-
-        Assert.Equal(expectedAgentId, run.Handoff.ToAgentId);
-        Assert.Equal(
-            expectedAgentId == KerbsideAgentCatalog.ConsumerRightsSpecialistId,
-            run.Summary.Contains("needs to know who sold the vehicle", StringComparison.Ordinal));
-        Assert.DoesNotContain(run.Citations, c => c.SectionRef is "CRA 2015 s.22" or "CRA 2015 s.23");
-    }
-
     [Fact]
-    public async Task Orchestrator_HistoryCheckOnAPrivatePurchaseStillRunsWithoutBuyerRightsLaw()
+    public async Task Orchestrator_AQuoteOrHistoryCheckOnAPrivatePurchaseStaysThatCheck()
     {
         var (orchestrator, _) = CreateOrchestrator();
 
-        var run = await orchestrator.RunAsync(new AgentRunRequest(
-            "Check the MOT history, I bought it privately and want a refund within 30 days of a fault",
-            RegistrationNumber: "YP17 KRB"));
+        var quote = await orchestrator.RunAsync(new AgentRunRequest(
+            "I bought it privately. Is this garage quote fair?",
+            QuoteItems: [new QuoteLineItem("Front brake discs", 220m, true)]));
         var history = await orchestrator.RunAsync(new AgentRunRequest(
-            "Check the MOT and mileage, I am buying it privately", RegistrationNumber: "YP17 KRB"));
+            "Check the MOT and mileage, I am buying it privately", RegistrationNumber: "YP17 KRB", Topic: HelpTopic.History));
 
-        // Naming a remedy is a rights question; a plain history check is not.
-        Assert.Equal(KerbsideAgentCatalog.ConsumerRightsSpecialistId, run.Handoff.ToAgentId);
+        Assert.Equal(KerbsideAgentCatalog.MechanicQuoteAuditorId, quote.Handoff.ToAgentId);
         Assert.Equal(KerbsideAgentCatalog.MotHistoryAnalystId, history.Handoff.ToAgentId);
         Assert.Contains(history.ToolReceipts, r => r.ToolName == "dvla_ves_lookup" && r.Succeeded);
-        Assert.DoesNotContain(history.Citations, c => c.SectionRef.StartsWith("CRA", StringComparison.Ordinal));
+        Assert.All([quote, history], run =>
+        {
+            Assert.DoesNotContain("needs to know who sold the vehicle", run.Summary, StringComparison.Ordinal);
+            Assert.DoesNotContain(run.Citations, c => c.SectionRef.StartsWith("CRA", StringComparison.Ordinal));
+        });
     }
 
     [Theory]
@@ -605,7 +507,7 @@ public sealed class AgentOrchestratorTests
     {
         var (orchestrator, _) = CreateOrchestrator();
 
-        var result = await orchestrator.RunAsync(new AgentRunRequest("best pizza restaurant in Leeds"));
+        var result = await orchestrator.RunAsync(new AgentRunRequest("best pizza restaurant in Leeds", Topic: HelpTopic.History));
 
         Assert.Equal(AgentRunStatuses.EvidenceUnavailable, result.Status);
         Assert.Empty(result.Citations);

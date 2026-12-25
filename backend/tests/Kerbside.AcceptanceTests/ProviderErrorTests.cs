@@ -99,7 +99,7 @@ public sealed class ProviderErrorTests
 
         var response = await client.PostAsJsonAsync(
             "/v1/assistant/run",
-            new { message = "Check the MOT history and mileage", registrationNumber = "YP17KRB" });
+            new { message = "Check the MOT history and mileage", registrationNumber = "YP17KRB", topic = "History" });
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var summary = (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("summary").GetString();
@@ -115,7 +115,7 @@ public sealed class ProviderErrorTests
 
         var response = await client.PostAsJsonAsync(
             "/v1/assistant/run",
-            new { message = "Check the MOT history and mileage", registrationNumber = "YP17KRB" });
+            new { message = "Check the MOT history and mileage", registrationNumber = "YP17KRB", topic = "History" });
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var body = await response.Content.ReadFromJsonAsync<JsonElement>();
@@ -201,7 +201,7 @@ public sealed class ProviderErrorTests
 
         var response = await client.PostAsJsonAsync(
             path,
-            new { message = "Check the MOT history and mileage", registrationNumber = "YP17KRB" });
+            new { message = "Check the MOT history and mileage", registrationNumber = "YP17KRB", topic = "History" });
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var body = await response.Content.ReadAsStringAsync();
@@ -240,7 +240,7 @@ public sealed class ProviderErrorTests
         }
         else if (before == "assistant run first")
         {
-            await client.PostAsJsonAsync("/v1/assistant/run", new { message = "Check the MOT history", plate.registrationNumber });
+            await client.PostAsJsonAsync("/v1/assistant/run", new { message = "Check the MOT history", plate.registrationNumber, topic = "History" });
         }
 
         dvsa.Down = true;

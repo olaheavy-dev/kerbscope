@@ -98,7 +98,7 @@ public sealed class AssistantVerificationTests
         await using var factory = CreateFactoryWithStubAi(stubAi);
         using var client = factory.CreateClient();
 
-        var request = new AgentRunRequest("Check MOT history", RegistrationNumber: "LD21 VWG");
+        var request = new AgentRunRequest("Check MOT history", RegistrationNumber: "LD21 VWG", Topic: HelpTopic.History);
 
         using var response = await client.PostAsJsonAsync("/v1/assistant/stream", request, JsonOptions);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
@@ -137,7 +137,7 @@ public sealed class AssistantVerificationTests
         await using var factory = CreateFactoryWithStubAi(stubAi);
         using var client = factory.CreateClient();
 
-        var request = new AgentRunRequest("Check MOT history", RegistrationNumber: "LD21 VWG");
+        var request = new AgentRunRequest("Check MOT history", RegistrationNumber: "LD21 VWG", Topic: HelpTopic.History);
 
         using var response = await client.PostAsJsonAsync("/v1/assistant/stream", request, JsonOptions);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
@@ -171,7 +171,7 @@ public sealed class AssistantVerificationTests
     }
 
     [Fact]
-    public async Task RunEndpoint_QuoteQuestionWithoutLineItemsAsksForThemAfterOnlyChoosingASpecialist()
+    public async Task RunEndpoint_QuoteQuestionWithoutLineItemsAsksForThemWithoutCallingAi()
     {
         var stubAi = new CountingStubChatClient("Not a specialist.");
         await using var factory = CreateFactoryWithStubAi(stubAi);
@@ -179,7 +179,7 @@ public sealed class AssistantVerificationTests
 
         using var response = await client.PostAsJsonAsync(
             "/v1/assistant/run",
-            new AgentRunRequest("Check if this mechanic quote with VAT is fair"),
+            new AgentRunRequest("Check if this mechanic quote with VAT is fair", Topic: HelpTopic.Quote),
             JsonOptions);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
@@ -190,14 +190,13 @@ public sealed class AssistantVerificationTests
         Assert.Equal("missing-quote-items", root.GetProperty("verificationReasonCode").GetString());
         Assert.False(root.GetProperty("verificationPassed").GetBoolean());
         Assert.Contains("line items", root.GetProperty("summary").GetString() ?? string.Empty, StringComparison.OrdinalIgnoreCase);
-        // One call to choose the specialist, and none to choose facts.
-        Assert.Equal(1, stubAi.CallCount);
+        Assert.Equal(0, stubAi.CallCount);
     }
 
     [Fact]
     public async Task RunEndpoint_ConsumerRightsQuestionWithoutDatesAndSellerTypeAsksForThemAfterOnlyChoosingASpecialist()
     {
-        var stubAi = new CountingStubChatClient("Not a specialist.");
+        var stubAi = new CountingStubChatClient("""{"specialist":"consumer-rights-specialist"}""");
         await using var factory = CreateFactoryWithStubAi(stubAi);
         using var client = factory.CreateClient();
 
