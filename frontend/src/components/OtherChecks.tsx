@@ -7,6 +7,7 @@ import {
   MILEAGE_LABELS,
   MOT_NOT_CHECKED_SENTENCE,
   motProblem,
+  motValidUntil,
   resolveMileageStatus,
   resolveUlezStatus,
   saysNotValid,
@@ -54,11 +55,9 @@ function motCheck(
       ? { tone: "clear", title: "MOT is valid", until: pass.expiryDate }
       : { tone: "neutral", title: "MOT status not known" };
   }
-  // DVLA and DVSA are kept apart, so either date can be the old one.
-  const until = [motExpiryDate, pass?.expiryDate]
-    .filter((date) => date != null)
-    .sort()
-    .at(-1);
+  const until = motValidUntil(audit, today);
+  // DVLA still says "Valid", but its own date has passed and no test that we read explains it.
+  if (!until && motExpiryDate) return { tone: "neutral", title: "MOT status not known" };
   const latest = audit.motHistory.at(-1);
   return latest && motResultTone(latest.result) === "fail"
     ? {

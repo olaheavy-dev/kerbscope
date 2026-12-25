@@ -530,6 +530,62 @@ describe("VehicleCaseFileClient (Page 2)", () => {
     ).toBeInTheDocument();
   });
 
+  it("gives points for the price talk, with the test date and no amount", async () => {
+    await renderCase(CLEAN_AUDIT);
+    const points = screen.getByRole("region", { name: "When you talk about the price" });
+    expect(within(points).getByRole("listitem")).toHaveTextContent(
+      "Nearside front brake disc worn, pitted or scoredAdvisory. Recorded at the MOT on 14 March 2026.",
+    );
+    expect(points).not.toHaveTextContent("£");
+    expect(points).toHaveTextContent("We do not suggest an amount");
+  });
+
+  it("shows no price points for a car with nothing recorded", async () => {
+    await renderCase(withFaults([], []));
+    expect(screen.queryByText("When you talk about the price")).toBeNull();
+    expect(
+      screen.getByText(/The latest MOT we could read has no minor faults/),
+    ).toBeInTheDocument();
+  });
+
+  it("says when the next MOT is due, what to look at first, and what the list is not", async () => {
+    await renderCase(CLEAN_AUDIT);
+    const box = screen.getByRole("heading", { name: "Before the next MOT" }).closest("details")!;
+    expect(box).not.toHaveAttribute("open");
+    expect(box).toHaveTextContent(
+      "The next MOT is due by 13 March 2027. 1 thing to have looked at.",
+    );
+    expect(within(box).getByRole("listitem")).toHaveTextContent("Nearside front brake disc worn");
+    expect(box).toHaveTextContent("It is not a full inspection");
+  });
+
+  it("puts a serious fault first in the price talk, and never leaves it out of the MOT box", async () => {
+    await renderCase(withFaults([], [defect("Brake pipe leaking", "DANGEROUS", "front_brakes")]));
+    const points = screen.getByRole("region", { name: "When you talk about the price" });
+    expect(points).toHaveTextContent("fixed before you buy, whatever the price");
+    const box = screen.getByRole("heading", { name: "Before the next MOT" }).closest("details")!;
+    expect(box).toHaveTextContent("That MOT also recorded 1 other fault");
+  });
+
+  it("does not call an MOT valid when DVLA's date has passed and the last result is unknown", async () => {
+    const [first, latest] = CLEAN_AUDIT.motHistory;
+    await renderCase({
+      ...CLEAN_AUDIT,
+      vehicle: { ...CLEAN_AUDIT.vehicle, motExpiryDate: "2026-12-22" },
+      motHistory: [first!, { ...latest!, result: "UNKNOWN", expiryDate: "2027-12-19" }],
+    });
+    expect(screen.getByText("MOT status not known")).toBeInTheDocument();
+    expect(screen.queryByText("MOT is valid")).toBeNull();
+  });
+
+  it("says so in both lists when DVLA knows about a newer MOT", async () => {
+    const vehicle = { ...CLEAN_AUDIT.vehicle, motExpiryDate: "2028-03-13" };
+    await renderCase({ ...CLEAN_AUDIT, vehicle });
+    expect(screen.getAllByText(/DVLA knows about a newer MOT that we could not read/)).toHaveLength(
+      2,
+    );
+  });
+
   it("offers to show an item on the car only when it has a place there", async () => {
     await renderCase(
       withFaults(

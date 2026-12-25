@@ -82,6 +82,4 @@ Everything lives inside a single **Vehicle Case File** (keyed by UK Reg Plate or
 
 * **Zero-Cost Live Core:** Register free keys on GOV.UK for **DVLA VES** and **DVSA MOT History** (cache lookups in Postgres to respect rate limits). Pair with open-source **OBDb** diagnostic fault codes and curated UK legal/MOT RAG documents.
 * **Optional Paid Upgrades Later:** Plug in **One Auto API** or **UK Vehicle Data (UKVD)** behind an MCP tool for paid HPI finance, stolen, and Cat S/N write-off checks.
-* **Product Monetisation (If Launched):**
-  * *Free Wedge:* Instant UK reg-plate 3D MOT & ULEZ X-Ray audit.
-  * *Paid (£4.99 to £9.99 per vehicle or £5/month):* Unlimited mechanic quote & PCP deal X-Ray audits, CRA 2015 dispute packs, and optional HPI history bundle.
+* **Product Monetisation (If Launched):** everything built today stays free. One paid extra is planned: a full check for finance, stolen and write-off records. The prices and the reason are in the [decisions list](decisions/README.md) (25 December 2026, #200). This replaces the earlier idea of charging for quote checks and letters.

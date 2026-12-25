@@ -24,8 +24,8 @@ flowchart LR
 | Garage quote check | Demo only: it checks the sums on example lines, and people cannot enter their own quote (#142) |
 | PCP or finance deal check | The calculation is written, but no page uses it (#155) |
 | Saved cars | Stored by the API, with no sign in or list to come back to (#62, #63) |
-| "Should I buy it?" | Works on the car page and the home page: one plain answer, each fault on the car, and questions for the seller. Points to negotiate on (#140) and the "before the next MOT" list (#141) are left |
-| Notes for negotiating with the seller | Not built (#140) |
+| "Should I buy it?" | Works on the car page and the home page: one plain answer, each fault on the car, and questions for the seller. It also gives points for the price talk (#140), and a short list before the next MOT (#141) |
+| Notes for negotiating with the seller | Works: recorded faults with their dates, never an amount (#140) |
 | 3D car | A general car of the right body shape opens from "View in 3D" on the car page (see "The car in 3D") |
 
 Kerbside is not deployed, so nobody outside the project can use it yet.
@@ -82,6 +82,19 @@ We searched for a UK consumer product that shows a car's own MOT faults on a pic
 - **Finance, theft and write-offs are not checked.** "Should I buy it?" must say so. The checks need paid data.
 - **We cannot say a repair price is too high.** We can check the sums today. Matching each line to the MOT history still has to be built. A price judgement needs a trusted source of repair prices, which we do not have.
 - **Quote photos cost money to read,** because each one is an AI call. The owner approves that spend first.
+
+### What it costs to run
+
+In pounds. Dollar prices use [HMRC's rate](https://www.trade-tariff.service.gov.uk/exchange_rates) for December 2026: £1 = $1.3158.
+
+| Use | Cost to us | How we know |
+| --- | --- | --- |
+| Check a car without a question | No AI cost, and the records are free | [DVLA's terms](https://register-for-ves.driver-vehicle-licensing.api.gov.uk/terms-and-conditions) say that the service is free now, and that it may charge later |
+| Choose the topic of a question | 0.005p | Measured: 165 calls cost about 0.8p |
+| Choose which facts to show | About 0.1p to 0.25p | Estimate, not measured yet: Claude Haiku 4.5, 800 to 2,000 tokens in and 100 to 256 out, at [Anthropic's prices](https://platform.claude.com/docs/en/about-claude/pricing) |
+| Hosting | Not known | The host is not chosen (#166) |
+
+1,000 questions cost about £1 to £2.50. New costs go in this table, in pounds, with their source and date. Checked on 25 December 2026.
 
 ### A demo recruiters can open
 
