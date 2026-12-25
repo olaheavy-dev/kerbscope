@@ -19,6 +19,7 @@ import { hasUnreadNewerMot } from "@/lib/vehicles/buyerAnswer";
 import { partSpotFor } from "@/lib/vehicles/defectZones";
 import {
   failsBeforePass,
+  faultDetails,
   isFault,
   isFixedDuringTest,
   listDates,
@@ -101,19 +102,7 @@ function FaultCard({
   const tone = severityTone(fault.severity);
   const Icon = PART_ICON[fault.part];
   const bodyId = `${faultCardId(fault.id)}-more`;
-  const details = [
-    ["What it means", fault.meaning],
-    ...(fault.where ? [["Where it is", fault.where]] : []),
-    ...(fault.seenBefore.length > 0
-      ? [
-          [
-            "Seen before",
-            `Also recorded on ${new Intl.ListFormat("en-GB").format(fault.seenBefore.map(formatDate))}.`,
-          ],
-        ]
-      : []),
-    ...(fault.question ? [["Ask the seller", fault.question]] : []),
-  ];
+  const details = faultDetails(fault);
 
   return (
     <li

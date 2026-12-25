@@ -1,19 +1,16 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { DefectPicture } from "./DefectPicture";
-import type { FlattenedDefect } from "./VehicleShowroomStage";
+import { DefectPicture, type PictureItem } from "./DefectPicture";
 
-const item = (id: string, zone: string, text: string): FlattenedDefect => ({
+const item = (id: string, zone: string, text: string): PictureItem => ({
   id,
   zone,
   text,
   severity: "ADVISORY",
-  completedDate: "2026-03-14",
-  testResult: "PASSED",
 });
 
 function show(
-  defects: FlattenedDefect[],
+  defects: PictureItem[],
   view: "hero" | "front-axle" = "hero",
   onSelect: (id: string) => void = () => {},
 ) {

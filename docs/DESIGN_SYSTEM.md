@@ -4,13 +4,13 @@ How the pages look and behave today. The approved mock-ups and their reasons are
 
 ## Where each thing is defined
 
-| What | Where |
-|---|---|
+| What                                               | Where                                                                           |
+| -------------------------------------------------- | ------------------------------------------------------------------------------- |
 | Colours, type and corner sizes, for light and dark | `frontend/src/styles/tokens.css`. Components use its names, never a colour code |
-| Light, dark, and following the device | `frontend/src/lib/theme.ts` and `components/ThemeToggle.tsx` |
-| Logo | `components/Logo.tsx`. The browser tab and phone icons are in `src/app` |
-| Header and footer | `components/SiteHeader.tsx` and `components/SiteFooter.tsx` |
-| Icons | `components/Icons.tsx` |
+| Light, dark, and following the device              | `frontend/src/lib/theme.ts` and `components/ThemeToggle.tsx`                    |
+| Logo                                               | `components/Logo.tsx`. The browser tab and phone icons are in `src/app`         |
+| Header and footer                                  | `components/SiteHeader.tsx` and `components/SiteFooter.tsx`                     |
+| Icons                                              | `components/Icons.tsx`                                                          |
 
 ## Building an approved mock-up
 
@@ -23,8 +23,7 @@ The owner chose "New look, keep features" on 25 December 2026. So each page:
 
 ## Layout
 
-- **Home:** two columns from 1024 px, one below that. On the left, one line on what Kerbscope does and the form. On the right, a sample result for a made-up car, made by the same code as a real one.
-- **Questions:** the conversation on the left (40%) and the car on the right (60%) from 768 px. This changes with #194.
+- **Home:** one chat. It starts with the number plate box and a car picture, side by side from 1024 px. Once it starts, each answer is a card in one 820 px column, under a strip with the chosen car. A bar at the bottom always has the question box and three buttons, so nobody has to type. The strip and the bar stay on the screen when it is at least 512 px high.
 - **Car page:** the answer first, then each MOT fault beside the car, then the questions for the seller, the other checks and the records.
 - **Garage quote:** the lines on the left and the results on the right from 1024 px.
 - **Your rights:** the four questions beside a picture, then the answer, then the three time limits in a row from 768 px. The picture is small and above the heading below 1024 px.

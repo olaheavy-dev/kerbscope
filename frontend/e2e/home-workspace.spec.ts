@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 
 // The home page asks which made-up cars it may offer. No backend runs here, so answer for it.
 test.beforeEach(({ page }) =>
@@ -151,7 +151,7 @@ test("the reason a check failed is on the screen", async ({ page }) => {
     await page.setViewportSize({ width, height });
     await page.goto("/");
     await page.waitForLoadState("networkidle");
-    await page.getByLabel("Number plate").fill("AB12");
+    await page.getByLabel("Number plate", { exact: true }).fill("AB12");
     await page.getByRole("button", { name: "Check this car" }).click();
     await expect(page.getByRole("alert").filter({ hasText: "We could not check" })).toBeInViewport({
       ratio: 1,
@@ -239,256 +239,196 @@ test("every page has the logo, the main links and the footer, and fits a small p
   }
 });
 
-test("Active 40/60 Split stage renders cleanly with WCAG 2.2 AA in Dark and Light modes", async ({
-  page,
-}) => {
-  await page.route("**/api/v1/vehicles/audit", async (route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify(MOCK_AUDIT_PAYLOAD),
-    });
-  });
+const askBox = (page: Page) => page.getByRole("textbox", { name: /number plate$/ });
 
-  await page.route("**/api/v1/verifiers/quote-math", async (route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({
-        subtotalExVatGbp: 365,
-        vatAmountGbp: 73,
-        totalIncVatGbp: 438,
-        unmatchedExVatGbp: 145,
-        potentialSavingsIncVatGbp: 174,
-      }),
-    });
-  });
-
-  await page.goto("/");
-  await page.waitForLoadState("networkidle");
-  await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
-
-  await page.getByLabel("Number plate").fill("YP17 KRI");
-  await page.getByRole("button", { name: "Check this car" }).click();
-
-  await expect(page.getByRole("region", { name: "3D vehicle showroom stage" })).toBeVisible();
-  await expect(page.getByText("Vehicle check summary")).toBeVisible();
-
-  const hasOverflow = await page.evaluate(
-    () => document.documentElement.scrollWidth > window.innerWidth,
-  );
-  expect(hasOverflow).toBe(false);
-
-  const darkAxe = await new AxeBuilder({ page }).withTags(WCAG).analyze();
-  expect(
-    darkAxe.violations.map(({ id, help, nodes }) => ({ id, help, nodes: nodes.length })),
-  ).toEqual([]);
-
-  // Toggle to Cool Chalk Light mode and verify WCAG 2.2 AA contrast.
-  await page.getByRole("button", { name: "Switch to light theme" }).first().click();
-  await expect(page.locator("html")).toHaveCSS("background-color", "rgb(246, 247, 249)");
-
-  const lightAxe = await new AxeBuilder({ page }).withTags(WCAG).analyze();
-  expect(
-    lightAxe.violations.map(({ id, help, nodes }) => ({ id, help, nodes: nodes.length })),
-  ).toEqual([]);
-});
-
-test("Active 40/60 Split shows side by side at 768px and 3D showroom first at 390px", async ({
-  page,
-}) => {
-  await page.route("**/api/v1/vehicles/audit", async (route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify(MOCK_AUDIT_PAYLOAD),
-    });
-  });
-
-  await page.route("**/api/v1/verifiers/quote-math", async (route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({
-        subtotalExVatGbp: 220,
-        vatAmountGbp: 44,
-        totalIncVatGbp: 264,
-        unmatchedExVatGbp: 145,
-        potentialSavingsIncVatGbp: 174,
-      }),
-    });
-  });
-
-  await page.setViewportSize({ width: 768, height: 600 });
-  await page.goto("/");
-  await page.waitForLoadState("networkidle");
-  await page.getByLabel("Number plate").fill("YP17 KRI");
-  await page.getByRole("button", { name: "Check this car" }).click();
-
-  const chat = page.getByRole("region", { name: "Questions about this car" });
-  const stage = page.getByRole("region", { name: "3D vehicle showroom stage" });
-  await expect(stage).toBeVisible();
-
-  const tabletChatBox = await chat.boundingBox();
-  const tabletStageBox = await stage.boundingBox();
-  expect(tabletChatBox).not.toBeNull();
-  expect(tabletStageBox).not.toBeNull();
-  expect(tabletStageBox!.x).toBeGreaterThan(tabletChatBox!.x);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
-    true,
-  );
-
-  // Bottom tray content (OGL attribution link) remains reachable via stage scroll at 768x600.
-  const oglLink = stage.getByRole("link", { name: "Open Government Licence v3.0" });
-  await oglLink.scrollIntoViewIfNeeded();
-  await expect(oglLink).toBeInViewport();
-
-  // At 390px mobile width, 3D showroom stacks above the conversation column with zero overflow.
-  await page.setViewportSize({ width: 390, height: 844 });
-  const mobileChatBox = await chat.boundingBox();
-  const mobileStageBox = await stage.boundingBox();
-  expect(mobileStageBox!.y).toBeLessThan(mobileChatBox!.y);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
-    true,
-  );
-});
-
-test("the first question from the home page gets one answer", async ({ page }) => {
-  let runs = 0;
+/** Opens the chat with a car already checked. */
+async function checkedCar(page: Page) {
   await page.route("**/api/v1/vehicles/audit", (route) =>
     route.fulfill({ json: MOCK_AUDIT_PAYLOAD }),
   );
-  await page.route("**/api/v1/verifiers/quote-math", (route) => route.fulfill({ status: 503 }));
-  await page.route("**/api/v1/assistant/stream", async (route) => {
-    runs += 1;
-    if (runs === 1) return route.fulfill({ status: 503, json: {} });
-    return route.fulfill({
-      json: ANSWER,
-    });
-  });
-
   await page.goto("/");
   await page.waitForLoadState("networkidle");
-  await page.getByLabel("Number plate").fill("YP17 KRI");
-  await page.getByLabel("Your question (optional)").fill("Is this a good buy?");
+  await page.getByLabel("Number plate", { exact: true }).fill("YP17 KRI");
   await page.getByRole("button", { name: "Check this car" }).click();
+  await expect(page.getByRole("article", { name: "Result for YP17KRI" })).toBeVisible();
+}
 
-  const turn = page.getByTestId("page1-assistant-turn");
+const noViolations = async (page: Page) => {
+  const axe = await new AxeBuilder({ page }).withTags(WCAG).analyze();
+  expect(axe.violations.map(({ id, nodes }) => [id, nodes.map(({ html }) => html)])).toEqual([]);
+};
+
+for (const colorScheme of ["light", "dark"] as const) {
+  test(`the chat passes axe and looks right in ${colorScheme}`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
+    // Tall enough that the bar at the bottom covers nothing: axe measures only what is not covered.
+    await page.setViewportSize({ width: page.viewportSize()!.width, height: 3000 });
+    await page.route("**/api/v1/assistant/stream", (route) => route.fulfill({ json: ANSWER }));
+    await checkedCar(page);
+    await noViolations(page);
+    await page.getByRole("button", { name: /^What does this mean/ }).click();
+    await askBox(page).fill("What did the last MOT find?");
+    await page.getByRole("button", { name: "Ask" }).click();
+    await expect(page.getByTestId("chat-turn").last()).toContainText(ANSWER.summary);
+    await page.getByRole("button", { name: "Write a letter" }).click();
+    await page.getByRole("button", { name: "Change car" }).click();
+    await noViolations(page);
+  });
+}
+
+for (const [width, height] of [
+  [360, 740],
+  [390, 844],
+  [768, 1024],
+  [844, 390],
+  [1440, 900],
+] as const) {
+  test(`a car result fits at ${width} x ${height}, with nothing too small to press`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await checkedCar(page);
+    for (const size of ["100%", "200%"]) {
+      await page.evaluate((fontSize) => {
+        document.documentElement.style.fontSize = fontSize;
+      }, size);
+      expect(
+        await page.evaluate(() => {
+          const width = document.documentElement.scrollWidth;
+          if (width <= window.innerWidth) return [];
+          const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+          const wide = [`page ${width}`];
+          const range = document.createRange();
+          while (walker.nextNode()) {
+            range.selectNodeContents(walker.currentNode);
+            const { right } = range.getBoundingClientRect();
+            if (right > window.innerWidth) wide.push(`${walker.currentNode.textContent} ${right}`);
+          }
+          return wide;
+        }),
+        `too wide at ${size}`,
+      ).toEqual([]);
+    }
+    await page.evaluate(() => document.documentElement.style.removeProperty("font-size"));
+    const small = await page.evaluate(() =>
+      Array.from(document.querySelectorAll("main button, main a, form button, form input"))
+        .map((el) => [el.textContent, el.getBoundingClientRect().height] as const)
+        .filter(([, size]) => size > 0 && size < 44),
+    );
+    expect(small).toEqual([]);
+  });
+}
+
+test("the first question gets one answer, and a failed one can be tried again", async ({
+  page,
+}) => {
+  let runs = 0;
+  await page.route("**/api/v1/assistant/stream", (route) => {
+    runs += 1;
+    return runs === 1
+      ? route.fulfill({ status: 503, json: {} })
+      : route.fulfill({ json: { ...ANSWER, handoff: { ...ANSWER.handoff, toAgentId: "" } } });
+  });
+  await page.goto("/");
+  await page.waitForLoadState("networkidle");
+  await askBox(page).fill("Can I take a faulty car back?");
+  await page.keyboard.press("Enter");
+
+  const turn = page.getByTestId("chat-turn");
   await expect(turn.getByRole("alert")).toBeVisible();
   expect(runs).toBe(1);
-  const axe = await new AxeBuilder({ page }).withTags(WCAG).analyze();
-  expect(axe.violations.map(({ id }) => id)).toEqual([]);
-
+  await noViolations(page);
   await turn.getByRole("button", { name: "Try again" }).click();
-  await expect(turn).toContainText("The latest MOT was a pass with one advisory.");
+  await expect(turn).toContainText(ANSWER.summary);
+  await expect(turn).toHaveCount(1);
   expect(runs).toBe(2);
+  // What people type stays out of the address.
+  expect(new URL(page.url()).search).toBe("");
 });
 
-test("leaving for the case file and coming back never asks twice or locks the page", async ({
+test("leaving for the car page and coming back never asks twice or locks the page", async ({
   page,
 }) => {
   let runs = 0;
   let answer = () => {};
-  await page.route("**/api/v1/vehicles/audit", (route) =>
-    route.fulfill({ json: MOCK_AUDIT_PAYLOAD }),
-  );
-  await page.route("**/api/v1/verifiers/quote-math", (route) => route.fulfill({ status: 503 }));
   await page.route("**/api/v1/assistant/stream", async (route) => {
     runs += 1;
     if (runs === 1) await new Promise<void>((resolve) => (answer = resolve));
     await route.fulfill({ json: ANSWER }).catch(() => {});
   });
-
-  await page.goto("/");
-  await page.waitForLoadState("networkidle");
-  await page.getByLabel("Number plate").fill("YP17 KRI");
-  await page.getByLabel("Your question (optional)").fill("Is this a good buy?");
-  await page.getByRole("button", { name: "Check this car" }).click();
+  await checkedCar(page);
+  await askBox(page).fill("Is this a good buy?");
+  await page.keyboard.press("Enter");
   await expect.poll(() => runs).toBe(1);
 
   const visit = async () => {
-    await page.getByRole("link", { name: "Case file" }).click();
+    await page.getByRole("link", { name: "Full car page" }).click();
     await expect(page).toHaveURL(/\/cases\/YP17KRI/);
     await page.goBack();
-    await expect(page.getByText("Vehicle check summary")).toBeVisible();
+    await expect(page.getByRole("article", { name: "Result for YP17KRI" })).toBeVisible();
   };
 
   // Leaving while the answer loads keeps the question and offers it again.
   await visit();
   answer();
-  const turn = page.getByTestId("page1-assistant-turn");
+  const turn = page.getByTestId("chat-turn").last();
   await expect(turn).toContainText("stopped when you left this page");
   await turn.getByRole("button", { name: "Try again" }).click();
   await expect(turn).toContainText(ANSWER.summary);
   expect(runs).toBe(2);
 
-  // Leaving once it is answered asks nothing more.
+  // Leaving once it is answered asks nothing more, so the next question is the third run.
   await visit();
-  await expect(turn).toHaveCount(1);
-  // The next question is the third run, so coming back did not start one of its own.
-  await page.getByLabel("Ask a follow-up question").fill("Has it failed before?");
+  await expect(page.getByTestId("chat-turn")).toHaveCount(2);
+  await askBox(page).fill("Has it failed before?");
   await page.keyboard.press("Enter");
-  await expect(turn).toHaveCount(2);
+  await expect(page.getByTestId("chat-turn")).toHaveCount(3);
+  await expect(page.getByTestId("chat-turn").last()).toContainText(ANSWER.summary);
   expect(runs).toBe(3);
-});
-
-test("a follow-up that needs a choice brings the four buttons into view", async ({ page }) => {
-  await page.route("**/api/v1/vehicles/audit", (route) =>
-    route.fulfill({ json: MOCK_AUDIT_PAYLOAD }),
-  );
-  await page.route("**/api/v1/verifiers/quote-math", (route) => route.fulfill({ status: 503 }));
-  await page.route("**/api/v1/assistant/stream", (route) =>
-    route.fulfill({ json: { ...ANSWER, status: "TopicNeeded" } }),
-  );
-  await page.goto("/");
-  await page.waitForLoadState("networkidle");
-  await page.getByLabel("Number plate").fill("YP17 KRI");
-  await page.getByRole("button", { name: "Check this car" }).click();
-  await expect(page.getByText("We could not add the VAT just now.")).toBeAttached();
-  await page.getByLabel("Ask a follow-up question").fill("Is this fair?");
-  await page.keyboard.press("Enter");
-
-  await expect(page.getByRole("group", { name: "What do you need help with?" })).toBeFocused();
-  await expect(page.getByRole("button", { name: "Write a letter" })).toBeInViewport({ ratio: 1 });
 });
 
 for (const [width, height] of [
   [390, 844],
   [1440, 900],
 ] as const) {
-  test(`a follow-up answer comes into view at ${width} x ${height}`, async ({ page }) => {
+  test(`choices and answers come into view at ${width} x ${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
-    await page.route("**/api/v1/vehicles/audit", (route) =>
-      route.fulfill({ json: MOCK_AUDIT_PAYLOAD }),
-    );
-    await page.route("**/api/v1/verifiers/quote-math", (route) => route.fulfill({ status: 503 }));
     let answer: () => void = () => {};
     const answered = new Promise<void>((resolve) => (answer = resolve));
     const summary = Array.from({ length: 30 }, (_, i) => `Fact ${i + 1} about this car.`).join(
       "\n",
     );
+    let runs = 0;
     await page.route("**/api/v1/assistant/stream", async (route) => {
+      runs += 1;
+      if (runs === 1) return route.fulfill({ json: { ...ANSWER, status: "TopicNeeded" } });
       await answered;
-      await route.fulfill({ json: { ...ANSWER, summary } });
+      return route.fulfill({ json: { ...ANSWER, summary } });
     });
-    await page.goto("/");
-    await page.waitForLoadState("networkidle");
-    await page.getByLabel("Number plate").fill("YP17 KRI");
-    await page.getByRole("button", { name: "Check this car" }).click();
-    await expect(page.getByText("We could not add the VAT just now.")).toBeAttached();
-    await page.getByLabel("Ask a follow-up question").fill("Has it failed before?");
-    await page.keyboard.press("Enter");
+    await checkedCar(page);
+    await askBox(page).fill("Has it failed before?");
+    await page.getByRole("button", { name: "Ask" }).click();
+
+    const choices = page.getByRole("group", { name: "What do you need help with?" });
+    await expect(choices).toBeFocused();
+    const last = choices.getByRole("button", { name: "Write a letter" });
+    await expect(last).toBeInViewport({ ratio: 1 });
+    // The bar at the bottom must not lie over the last choice.
+    const bar = (await page
+      .getByRole("button", { name: "Garage quote", exact: true })
+      .boundingBox())!;
+    const choice = (await last.boundingBox())!;
+    expect(choice.y + choice.height).toBeLessThan(bar.y);
 
     // The wait shows first, then the start of the answer, even when the answer is long.
-    await expect(page.getByText("Has it failed before?")).toBeInViewport({ ratio: 1 });
+    await choices.getByRole("button", { name: "Car history and MOT" }).click();
+    const turn = page.getByTestId("chat-turn").last();
+    const question = turn.getByText("Has it failed before?");
+    await expect(page.getByTestId("chat-waiting")).toBeInViewport({ ratio: 1 });
     answer();
-    const turn = page.getByTestId("page1-assistant-turn");
     await expect(turn).toContainText("Fact 30 about this car.");
-    await expect(page.getByText("Has it failed before?")).toBeInViewport({ ratio: 1 });
+    await expect(question).toBeInViewport({ ratio: 1 });
     await expect(turn.getByRole("heading")).toBeInViewport({ ratio: 1 });
-    // The question is now at the top, so the start of the answer has the whole screen.
-    await expect
-      .poll(async () => (await page.getByText("Has it failed before?").boundingBox())?.y)
-      .toBeLessThan(150);
+    await expect.poll(async () => (await question.boundingBox())!.y).toBeLessThan(150);
   });
 }

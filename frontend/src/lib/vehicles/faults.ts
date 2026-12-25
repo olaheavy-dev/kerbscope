@@ -85,6 +85,19 @@ function explain(severity: string): { label: string; meaning: string } {
   }
 }
 
+/** What to tell a buyer about one item, as a heading and a sentence for each point. */
+export function faultDetails(fault: Fault): [title: string, text: string][] {
+  const { meaning, where, seenBefore, question } = fault;
+  return [
+    ["What it means", meaning],
+    ...(where ? [["Where it is", where] as [string, string]] : []),
+    ...(seenBefore.length > 0
+      ? [["Seen before", `Also recorded on ${listDates(seenBefore)}.`] as [string, string]]
+      : []),
+    ...(question ? [["Ask the seller", question] as [string, string]] : []),
+  ];
+}
+
 export const severityLabel = (severity: string) => explain(severity).label;
 
 function partOf(zone: string): FaultPart {
