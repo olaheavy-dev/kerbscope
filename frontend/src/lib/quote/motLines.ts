@@ -314,6 +314,7 @@ function compareArea(area: string, line: Job, fault: Job): Agreement {
     : found === "different" ||
         isOneSideNamed ||
         line.isSideUnread ||
+        fault.isSideUnread ||
         compareSides(line, fault, true, false) === "different"
       ? "unclear"
       : "same";
