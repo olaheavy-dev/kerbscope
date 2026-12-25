@@ -197,7 +197,7 @@ export function FaultCards({
         </h2>
         {faults.length > 0 && latest ? (
           <p className="text-text-secondary mt-0.5 text-sm">
-            Tested on {formatDate(latest.completedDate)}, as written on the MOT record.
+            Tested on {formatDate(latest.completedDate)}.
           </p>
         ) : null}
       </div>

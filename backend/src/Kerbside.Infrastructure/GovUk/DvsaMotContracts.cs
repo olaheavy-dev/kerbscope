@@ -247,7 +247,7 @@ public sealed partial record DvsaMotVehicleDto(
     [GeneratedRegex(@"\b(?:stop|brake|tail|rear|revers(?:e|ing)|(?:number|registration) plate) ?(?:lamp|light)|\breflectors?\b", RegexOptions.CultureInvariant)]
     private static partial Regex RearLamp();
 
-    [GeneratedRegex(@"\b(?:position|fog|side|daytime running) ?(?:lamp|light)|\bindicators?\b", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"\b(?:position|fog|side|daytime running) ?(?:lamp|light)|(?<!\bwear )\bindicators?\b", RegexOptions.CultureInvariant)]
     private static partial Regex OtherLamp();
 
     [GeneratedRegex(@"\b(?:windscreen|wipers?|washers?)\b", RegexOptions.CultureInvariant)]

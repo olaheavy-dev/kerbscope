@@ -9,6 +9,7 @@ import {
   type DatedAudit,
 } from "@/lib/vehicles/checks";
 import { formatDate, withPlainDates } from "@/lib/vehicles/dates";
+import { withoutRuleNumber } from "@/lib/vehicles/faults";
 import { motResultTone, severityTone } from "@/lib/vehicles/severity";
 
 // The one place that answers "should I buy it?". Code picks the answer, so the same records always
@@ -153,7 +154,9 @@ export function buyerAnswer(audit: AnswerAudit, today = todayInUk()): BuyerAnswe
     openItems = open.length;
     if (open.length > 0) {
       const serious = open.some(({ severity }) => severityTone(severity) === "danger");
-      const named = open.slice(0, NAMED_ITEMS).map(({ text }) => text.replace(/\.$/, ""));
+      const named = open
+        .slice(0, NAMED_ITEMS)
+        .map(({ text }) => withoutRuleNumber(text).replace(/\.$/, ""));
       const more = open.length - named.length;
       add(
         serious ? "faults" : "items",

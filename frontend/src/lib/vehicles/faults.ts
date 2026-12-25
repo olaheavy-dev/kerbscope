@@ -7,6 +7,14 @@ import { formatDate } from "@/lib/vehicles/dates";
 
 export const MOT_RESULTS_GUIDE_URL = "https://www.gov.uk/getting-an-mot/after-the-test";
 
+/**
+ * The item without the MOT manual's rule number at the end, such as "(4.1.1 (a) (ii))". Buyers do not
+ * need it. The MOT history still shows the record in full.
+ */
+export function withoutRuleNumber(text: string): string {
+  return text.replace(/\s*\(\d+(?:\.\d+)+[a-z]?(?:\s*\([a-z]+\))*\)\s*\.?\s*$/i, "") || text;
+}
+
 export type FaultPart =
   | "brakes"
   | "tyres"
@@ -23,7 +31,7 @@ export interface Fault {
   /** The same id as its pin on the car. */
   id: string;
   number: number;
-  /** The tester's own words. */
+  /** The record's words, without the rule number. */
   text: string;
   severity: string;
   /** The severity in plain case. */
@@ -137,7 +145,7 @@ export function latestFaults(motHistory: readonly MotTestRecord[]): Fault[] {
     return {
       id: `${latest.testNumber || latest.completedDate}-${index}`,
       number: index + 1,
-      text,
+      text: withoutRuleNumber(text),
       severity,
       ...explain(severity),
       zone,

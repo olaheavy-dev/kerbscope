@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { MotDefect, MotTestRecord } from "@/lib/vehicles/auditClient";
-import { latestFaults } from "@/lib/vehicles/faults";
+import { latestFaults, withoutRuleNumber } from "@/lib/vehicles/faults";
 
 const BRAKE = { text: "Front brake disc worn", severity: "ADVISORY", zone: "front_brakes" };
 
@@ -19,6 +19,35 @@ function mot(completedDate: string, defects: MotDefect[], result = "PASSED"): Mo
 }
 
 const only = (defect: MotDefect) => latestFaults([mot("2026-03-14", [defect])])[0]!;
+
+describe("withoutRuleNumber", () => {
+  // Real DVSA wording.
+  it.each([
+    [
+      "Nearside Headlamp not working on dipped beam (4.1.1 (a) (ii))",
+      "Nearside Headlamp not working on dipped beam",
+    ],
+    [
+      "Nearside Headlamp aim too high and too far to the right. (1.8)",
+      "Nearside Headlamp aim too high and too far to the right.",
+    ],
+    [
+      "Windscreen has a sticker within zone 'A' sat.nav. (8.3.1b)",
+      "Windscreen has a sticker within zone 'A' sat.nav.",
+    ],
+    ["Brake pad(s) wearing thin rears (1.1.13 (a) (ii))", "Brake pad(s) wearing thin rears"],
+    [
+      "Tyre tread depth below requirements of 1.6mm (5.2.3 (e))",
+      "Tyre tread depth below requirements of 1.6mm",
+    ],
+    ["Tyre worn (1.6mm)", "Tyre worn (1.6mm)"],
+    ["Oil leak (engine)", "Oil leak (engine)"],
+    ["Coolant leak", "Coolant leak"],
+    ["(4.1.1)", "(4.1.1)"],
+  ])("%s", (text, plain) => {
+    expect(withoutRuleNumber(text)).toBe(plain);
+  });
+});
 
 describe("latestFaults", () => {
   it("lists only the latest test, numbered in the tester's order", () => {
