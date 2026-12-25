@@ -122,15 +122,60 @@ public sealed class FactAnswerHarnessTests
         Assert.Contains("DVLA (mock): 2017 FORD FIESTA ZETEC", result.Summary, StringComparison.Ordinal);
     }
 
-    [Fact]
-    public async Task LetterRouteWithNoCheckedFactsSaysTheDraftIsReady()
+    [Theory]
+    [InlineData("Draft a rejection letter")]
+    [InlineData("Bought it from a bloke on Facebook. Draft a letter rejecting the car and asking for a full refund")]
+    [InlineData("Draft a letter to my neighbour who sold me the car, the gearbox is faulty")]
+    public async Task ALetterWithoutPurchaseDetailsQuotesNoLaw(string message)
     {
-        var (result, _) = await RunAsync(null, new AgentRunRequest("Draft a complaint letter"), BuyerRightsAndMotStore());
+        var (result, _) = await RunAsync(null, new AgentRunRequest(message), BuyerRightsAndMotStore());
 
-        Assert.NotNull(result.DraftLetter);
-        Assert.Equal(
-            "A draft letter is ready for you to review.\nCRA 2015 s.22 [OGL-3.0] (Time limit): Right to reject text.",
-            result.Summary);
+        AssertNeutral(result);
+        Assert.StartsWith(
+            "A draft letter is ready for you to review. It does not mention your legal rights.", result.Summary, StringComparison.Ordinal);
+        Assert.EndsWith("with your purchase details filled in.", result.Summary, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("Draft a letter to the garage saying they serviced it badly")]
+    [InlineData("Draft a letter to Halfords")]
+    [InlineData("Reply to the DVLA letter")]
+    [InlineData("Draft a letter to the ombudsman")]
+    [InlineData("Draft a rejection letter to the dealer")]
+    [InlineData("Write a letter about the bad clutch job to the garage")]
+    [InlineData("Halfords damaged my wheel, draft a complaint letter")]
+    public async Task ATypedLetterQuotesNoLawEvenWithPurchaseDetails(string message)
+    {
+        var (result, _) = await RunAsync(
+            null, LetterRequest(SellerType.Dealer) with { Message = message, DealerLetter = false }, BuyerRightsAndMotStore());
+
+        AssertNeutral(result);
+        Assert.Contains("use \"Draft complaint letter\"", result.Summary, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("Draft a letter to him, I will go to the police")]
+    [InlineData("Draft a letter to the man, the car was an insurance write-off")]
+    [InlineData("Draft a letter, I took it to a garage and the gearbox has failed")]
+    [InlineData("Draft a letter to the seller")]
+    public async Task APrivateSellerStillGetsTheExplanationAndNoLetter(string message)
+    {
+        var (result, _) = await RunAsync(null, LetterRequest(SellerType.Private) with { Message = message, DealerLetter = false });
+
+        Assert.Null(result.DraftLetter);
+        Assert.Contains("do not apply to a private sale", result.Summary, StringComparison.Ordinal);
+    }
+
+    private static void AssertNeutral(AgentRunResult result)
+    {
+        Assert.Equal(AgentRunStatuses.Completed, result.Status);
+        Assert.True(result.RequiresHumanApproval);
+        Assert.Empty(result.Citations);
+        Assert.Contains("[Say what happened, with dates, and what you want them to do.]", result.DraftLetter, StringComparison.Ordinal);
+        foreach (var claim in new[] { "Consumer", "CRA", "bought", "purchased", "s.22" })
+        {
+            Assert.DoesNotContain(claim, result.DraftLetter, StringComparison.Ordinal);
+        }
     }
 
     [Fact]
@@ -453,19 +498,28 @@ public sealed class FactAnswerHarnessTests
     }
 
     [Theory]
-    [InlineData(PaymentMethod.CreditCard, "5000", true)]
-    [InlineData(PaymentMethod.CreditCard, "40000", false)]
-    [InlineData(PaymentMethod.CreditCard, null, false)]
-    [InlineData(PaymentMethod.Cash, "5000", false)]
-    public async Task TheLetterListsSection75OnlyWhenItApplies(PaymentMethod payment, string? cashPrice, bool listed)
+    [InlineData(ButtonMessage, PaymentMethod.CreditCard, "5000", true)]
+    [InlineData(CardMessage, PaymentMethod.CreditCard, "5000", true)]
+    [InlineData(CardMessage, PaymentMethod.CreditCard, "40000", false)]
+    [InlineData(CardMessage, PaymentMethod.CreditCard, null, false)]
+    [InlineData(CardMessage, PaymentMethod.Cash, "5000", false)]
+    public async Task TheLetterListsSection75OnlyWhenItApplies(string message, PaymentMethod payment, string? cashPrice, bool listed)
     {
         var (result, _) = await RunAsync(
             null,
-            new AgentRunRequest("Write a Section 75 credit card letter to the dealer", CraInput: CardInput(payment, cashPrice)));
+            new AgentRunRequest(message, CraInput: CardInput(payment, cashPrice), DealerLetter: true));
 
-        Assert.Contains(result.Citations, c => c.SectionRef == "CCA 1974 s.75");
+        if (message == ButtonMessage)
+        {
+            Assert.Contains("- CRA 2015", result.DraftLetter!, StringComparison.Ordinal);
+        }
+
         Assert.Equal(listed, result.DraftLetter!.Contains("CCA 1974 s.75", StringComparison.Ordinal));
     }
+
+    // What the "Draft complaint letter" button sends. It does not say how the person paid.
+    private const string ButtonMessage = "Draft a Consumer Rights Act 2015 complaint or rejection letter for this vehicle";
+    private const string CardMessage = "Write a Section 75 credit card letter to the dealer";
 
     [Theory]
     [InlineData(PaymentMethod.Cash, 0)]
@@ -519,7 +573,7 @@ public sealed class FactAnswerHarnessTests
         new(new DateOnly(2026, 12, 1), new DateOnly(2026, 12, 15), seller, PaymentMethod.Cash);
 
     private static AgentRunRequest LetterRequest(SellerType seller) =>
-        new("Draft a rejection letter", RegistrationNumber: "YP17 KRB", CraInput: CraInput(seller));
+        new("Draft a rejection letter", RegistrationNumber: "YP17 KRB", CraInput: CraInput(seller), DealerLetter: true);
 
     private static StubKnowledgeStore BuyerRightsAndMotStore() => new(
         ("CRA 2015 s.22", "Time limit", "Right to reject text."),
@@ -554,7 +608,7 @@ public sealed class FactAnswerHarnessTests
         var multi = new MultiAgentOptions();
         var events = new List<AgentRunEvent>();
 
-        var result = await new KerbsideMultiAgentOrchestrator(multi, new KerbsideAgentRouter(multi), harness).RunAsync(
+        var result = await new KerbsideMultiAgentOrchestrator(multi, new SpecialistChooser(new KerbsideAgentRouter(multi), new AgentHarnessOptions()), harness).RunAsync(
             request,
             onEvent: (evt, _) =>
             {

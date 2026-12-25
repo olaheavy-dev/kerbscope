@@ -54,7 +54,7 @@ public static class KerbsideAgentCatalog
     public static readonly AgentDefinition AdvocateLetterDrafter = new(
         Id: AdvocateLetterDrafterId,
         Name: "Kerbside Advocate & Letter Drafter",
-        Role: "Drafts grounded dealer rejection and Motor Ombudsman escalation letters for explicit human review before sending.",
+        Role: "Drafts a buyer rights letter to a dealer or lender from checked purchase details, or a plain letter with blanks for anyone else. A person reviews and sends it.",
         Instructions: "Draft structured letters grounded in verify_cra_eligibility and OGL 3.0 citations. Never send external emails or contact dealers directly without explicit human approval.",
         AllowedTools: new HashSet<string>(StringComparer.Ordinal)
         {

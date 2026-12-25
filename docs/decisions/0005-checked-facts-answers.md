@@ -18,6 +18,8 @@ The AI writes no part of an answer.
 5. A check that did not run says so: MOT history, mileage without a history, and fault codes that were not looked up.
 6. On the MOT and quote routes the seller is unknown, so buyer rights passages are left out. If nothing else is left, Kerbside asks who sold the vehicle.
 
+**Update, 25 December 2026 ([#116](https://github.com/olaheavy-dev/kerbside/issues/116)):** one earlier AI call now chooses which specialist answers. It runs before the letter and seller checks, so point 4 now covers only the call that chooses facts. The new call returns only an id from a fixed list, so the rule above still holds: the AI writes no part of an answer.
+
 ## Consequences
 
 - No text that the AI returns is shown, so it cannot state a wrong figure, date or legal claim.
