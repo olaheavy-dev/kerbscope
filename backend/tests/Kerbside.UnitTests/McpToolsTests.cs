@@ -28,6 +28,14 @@ public sealed class McpToolsTests
     }
 
     [Fact]
+    public void EveryAllowedTool_IsOfferedToOtherAiApps()
+    {
+        var offered = McpServerToolRegistry.BuildAllowedTools(new McpOptions()).Select(t => t.ProtocolTool.Name);
+
+        Assert.Equal(McpOptions.DefaultAllowedTools.Order(), offered.Order());
+    }
+
+    [Fact]
     public async Task DvlaVesLookup_ReturnsVehicleWithOglLicenceAndSerializesNullError()
     {
         var (dataTools, _) = CreateMockTools();
