@@ -150,7 +150,8 @@ public sealed class InMemoryVehicleResponseCache : IVehicleResponseCache
     private sealed record CacheEntry<T>(T Value, DateTimeOffset ExpiresAtUtc);
 }
 
-public sealed class CachingDvlaVesClient(IDvlaVesClient inner, IVehicleResponseCache cache) : IDvlaVesClient
+/// <summary>Marks each new answer with the time it came, so the page can say how old a kept one is.</summary>
+public sealed class CachingDvlaVesClient(IDvlaVesClient inner, IVehicleResponseCache cache, TimeProvider? timeProvider = null) : IDvlaVesClient
 {
     public async Task<DvlaVehicleRecord?> LookupVehicleAsync(string registrationNumber, CancellationToken ct = default)
     {
@@ -168,6 +169,7 @@ public sealed class CachingDvlaVesClient(IDvlaVesClient inner, IVehicleResponseC
         var live = await inner.LookupVehicleAsync(key, ct);
         if (live is not null)
         {
+            live = live with { FetchedAtUtc = (timeProvider ?? TimeProvider.System).GetUtcNow() };
             cache.SetDvla(key, live);
         }
 
@@ -175,7 +177,8 @@ public sealed class CachingDvlaVesClient(IDvlaVesClient inner, IVehicleResponseC
     }
 }
 
-public sealed class CachingDvsaMotClient(IDvsaMotClient inner, IVehicleResponseCache cache) : IDvsaMotClient
+/// <inheritdoc cref="CachingDvlaVesClient"/>
+public sealed class CachingDvsaMotClient(IDvsaMotClient inner, IVehicleResponseCache cache, TimeProvider? timeProvider = null) : IDvsaMotClient
 {
     public async Task<IReadOnlyList<MotTestRecord>> GetMotHistoryAsync(string registrationNumber, CancellationToken ct = default)
     {
@@ -199,6 +202,7 @@ public sealed class CachingDvsaMotClient(IDvsaMotClient inner, IVehicleResponseC
         var live = await inner.GetVehicleMotProfileAsync(key, ct);
         if (live is not null)
         {
+            live = live with { FetchedAtUtc = (timeProvider ?? TimeProvider.System).GetUtcNow() };
             cache.SetMotProfile(key, live);
         }
 

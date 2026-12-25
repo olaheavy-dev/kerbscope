@@ -56,7 +56,8 @@ if (dvlaOptions.IsConfigured)
     builder.Services.AddTransient<IDvlaVesClient>(sp =>
         new CachingDvlaVesClient(
             sp.GetRequiredService<LiveDvlaVesClient>(),
-            sp.GetRequiredService<IVehicleResponseCache>()));
+            sp.GetRequiredService<IVehicleResponseCache>(),
+            sp.GetRequiredService<TimeProvider>()));
 }
 else if (anyLiveConfigured)
 {
@@ -86,7 +87,8 @@ if (dvsaOptions.IsConfigured)
     builder.Services.AddTransient<IDvsaMotClient>(sp =>
         new CachingDvsaMotClient(
             sp.GetRequiredService<LiveDvsaMotClient>(),
-            sp.GetRequiredService<IVehicleResponseCache>()));
+            sp.GetRequiredService<IVehicleResponseCache>(),
+            sp.GetRequiredService<TimeProvider>()));
 }
 else if (anyLiveConfigured)
 {
@@ -259,7 +261,8 @@ app.MapPost("/v1/vehicles/audit", async (
     var anyLive = dvlaOpts.IsConfigured || dvsaOpts.IsConfigured;
     var vehicleSource = dvlaOpts.IsConfigured ? (dvlaOpts.IsUat ? "live-uat" : "live-production") : (anyLive ? "unconfigured" : "mock");
     var motSource = motUnavailable ? "unavailable" : dvsaOpts.IsConfigured ? "live" : (anyLive ? "unconfigured" : "mock");
-    var provenance = new { vehicleSource, motSource };
+    var fetchedAtUtc = DvsaMotProfile.OlderFetch(vehicle, motProfile);
+    var provenance = new { vehicleSource, motSource, fetchedAtUtc };
 
     var ownerId = ResolveAuthenticatedOwnerId(httpContext, env);
     if (ownerId is not null)

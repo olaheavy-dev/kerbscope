@@ -113,7 +113,7 @@ export function DefectPicture({
               title={`${item.defect.severity}, ${formatDefectZoneLabel(item.defect.zone)}: ${item.defect.text}`}
               data-hidden={item.part.hidden}
               style={{ left: `${pin.x.toFixed(1)}%`, top: `${pin.y.toFixed(1)}%` }}
-              className={`absolute flex h-11 w-11 -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border-2 font-mono text-xs font-bold shadow-lg transition-transform data-[hidden=true]:border-dashed motion-reduce:transform-none motion-reduce:transition-none ${
+              className={`absolute flex h-11 w-11 -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border-2 text-sm font-bold shadow-lg transition-transform data-[hidden=true]:border-dashed motion-reduce:transform-none motion-reduce:transition-none ${
                 SEVERITY_PIN_CLASS[severityTone(item.defect.severity)]
               } ${
                 isSelected

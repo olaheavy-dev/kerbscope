@@ -149,15 +149,13 @@ describe("VehicleCaseFileClient (Page 2)", () => {
     render(<VehicleCaseFileClient registration="YP17 KRB" />);
 
     await waitFor(() => {
-      expect(screen.getByRole("heading", { name: "2017 FORD FIESTA" })).toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: "2017 Ford Fiesta" })).toBeInTheDocument();
     });
 
     const answer = screen.getByRole("region", { name: /^Worth a look/ });
     expect(answer).toHaveAttribute("data-tone", "attention");
     expect(answer).toHaveTextContent("Worth a look, but ask about 1 thing from the last MOT");
-    expect(answer).toHaveTextContent(
-      "The latest MOT (14 March 2026) recorded 1 item: Nearside front brake disc worn, pitted or scored.",
-    );
+    expect(answer).toHaveTextContent("The latest MOT (14 March 2026) recorded 1 item.");
     const notChecked = screen.getByRole("region", { name: "What we did not check" });
     expect(notChecked).toHaveTextContent(/Money owed on it.*Stolen or written off/);
     expect(screen.getByText(/Sample data, not a real car/)).toBeInTheDocument();
@@ -206,7 +204,7 @@ describe("VehicleCaseFileClient (Page 2)", () => {
       }),
     );
     render(<VehicleCaseFileClient registration="YP17 KRB" />);
-    await screen.findByRole("heading", { name: "2017 FORD FIESTA" });
+    await screen.findByRole("heading", { name: "2017 Ford Fiesta" });
   }
 
   async function copiedCaseSummary() {
@@ -238,7 +236,10 @@ describe("VehicleCaseFileClient (Page 2)", () => {
           : "The ULEZ status is not known.",
       );
       expect(answer).not.toHaveTextContent("does not meet");
-      expect(screen.getByText("Check ULEZ").parentElement!.className).not.toMatch(/danger|accent/);
+      expect(screen.getByText("ULEZ not known").closest("li")).toHaveAttribute(
+        "data-tone",
+        "neutral",
+      );
       expect(await copiedCaseSummary()).toContain("ULEZ: Unknown (check via TfL)");
     },
   );
@@ -274,7 +275,7 @@ describe("VehicleCaseFileClient (Page 2)", () => {
     render(<VehicleCaseFileClient registration="MK15CLK" />);
 
     await waitFor(() => {
-      expect(screen.getByRole("heading", { name: "2015 VAUXHALL INSIGNIA" })).toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: "2015 Vauxhall Insignia" })).toBeInTheDocument();
     });
 
     const warning = screen.getByRole("region", {
@@ -285,7 +286,11 @@ describe("VehicleCaseFileClient (Page 2)", () => {
       "Odometer dropped by 23,500 miles between 1 May 2024 and 1 May 2025.",
     );
     expect(warning).toHaveTextContent("a changed dial or a typing mistake");
-    expect(warning).toHaveTextContent("Offside outer sill excessively corroded");
+    expect(warning).toHaveTextContent("recorded 1 item.");
+    expect(screen.getByText("Does not meet the ULEZ standard").closest("li")).toHaveAttribute(
+      "data-tone",
+      "warning",
+    );
     expect(warning).toHaveTextContent("EURO 5 diesel does not meet UK ULEZ standard");
     expect(screen.getByRole("region", { name: "Mileage" })).toHaveTextContent(
       "The mileage went down",
@@ -298,8 +303,8 @@ describe("VehicleCaseFileClient (Page 2)", () => {
     );
     render(<VehicleCaseFileClient registration="MK15CLK" />);
 
-    expect(await screen.findByText("FAILED")).toHaveClass("text-status-danger");
-    expect(screen.getByText("PASSED")).toHaveClass("text-accent-primary");
+    expect(await screen.findByText("Failed")).toHaveClass("text-status-danger");
+    expect(screen.getByText("Passed")).toHaveClass("text-accent-primary");
     const pin = screen.getByRole("button", { name: /Inspect MOT defect 1, major/ });
     expect(pin).toHaveAttribute("aria-pressed", "true");
     expect(pin).toHaveClass("bg-status-danger");
@@ -449,12 +454,53 @@ describe("VehicleCaseFileClient (Page 2)", () => {
         ulezReason,
       },
     });
-    expect(screen.getByText("Probably OK").parentElement!.className).not.toMatch(/danger|accent/);
+    expect(screen.getByText("ULEZ: an estimate").closest("li")).toHaveAttribute(
+      "data-tone",
+      "neutral",
+    );
     expect(screen.getByRole("link", { name: "Check this car on TfL's website" })).toHaveAttribute(
       "href",
       "https://tfl.gov.uk/modes/driving/check-your-vehicle/",
     );
     expect(await copiedCaseSummary()).toContain(`ULEZ: Probably compliant (${ulezReason})`);
+  });
+
+  it("keeps the records closed, says when they were fetched, and copies the questions", async () => {
+    await renderCase({
+      ...CLEAN_AUDIT,
+      provenance: {
+        vehicleSource: "live-production",
+        motSource: "live",
+        fetchedAtUtc: "2026-03-20T09:15:00Z",
+      },
+    });
+    expect(
+      screen.getByText("From live DVLA and DVSA records, fetched 20 March 2026, 9:15am."),
+    ).toBeInTheDocument();
+    for (const name of ["MOT history", "Mileage", "Car details"]) {
+      expect(screen.getByRole("region", { name }).querySelector("details")).not.toHaveAttribute(
+        "open",
+      );
+    }
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    fireEvent.click(screen.getByRole("button", { name: "Copy the questions" }));
+    expect(await screen.findByText("Questions copied")).toBeInTheDocument();
+    expect(writeText.mock.calls[0]![0]).toBe(
+      [
+        "- The MOT on 14 March 2026 recorded: Nearside front brake disc worn, pitted or scored. Has this been checked or put right?",
+        "- Is any finance still owed on the car?",
+        "- Can I see the logbook (V5C) and the bills for any work?",
+      ].join("\n"),
+    );
+  });
+
+  it("says so when the browser refuses to copy", async () => {
+    await renderCase(CLEAN_AUDIT);
+    const writeText = vi.fn().mockRejectedValue(new Error("refused"));
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    fireEvent.click(screen.getByRole("button", { name: "Copy the questions" }));
+    expect(await screen.findByText("Could not copy. Select the text instead.")).toBeInTheDocument();
   });
 
   it("counts an item fixed during the test, and opens the first one that is still open", async () => {
@@ -590,7 +636,7 @@ describe("VehicleCaseFileClient (Page 2)", () => {
     render(<VehicleCaseFileClient registration="YP17 KRB" />);
 
     await waitFor(() => {
-      expect(screen.getByRole("heading", { name: "2017 FORD FIESTA" })).toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: "2017 Ford Fiesta" })).toBeInTheDocument();
     });
 
     fireEvent.change(screen.getByLabelText("Purchase date"), {
@@ -785,7 +831,7 @@ describe("VehicleCaseFileClient (Page 2)", () => {
     );
     render(<VehicleCaseFileClient registration="YP17 KRB" />);
     await waitFor(() => {
-      expect(screen.getByRole("heading", { name: "2017 FORD FIESTA" })).toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: "2017 Ford Fiesta" })).toBeInTheDocument();
     });
     const ask = async (question: string) => {
       const call = fetchSpy.mock.calls.length;
@@ -831,7 +877,7 @@ describe("VehicleCaseFileClient (Page 2)", () => {
     );
     render(<VehicleCaseFileClient registration="YP17 KRB" />);
     await waitFor(() => {
-      expect(screen.getByRole("heading", { name: "2017 FORD FIESTA" })).toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: "2017 Ford Fiesta" })).toBeInTheDocument();
     });
 
     const payment = screen.getByLabelText("Payment method");

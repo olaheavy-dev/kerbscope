@@ -469,7 +469,7 @@ export default function Car3dCanvas({
             setTaps((current) => current + 1);
           }}
           style={{ visibility: "hidden" }}
-          className={`absolute top-0 left-0 flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border-2 font-mono text-xs font-bold shadow-lg data-[hidden=true]:border-dashed ${
+          className={`absolute top-0 left-0 flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border-2 text-sm font-bold shadow-lg data-[hidden=true]:border-dashed ${
             SEVERITY_PIN_CLASS[severityTone(pin.severity)]
           } ${
             pin.id === selectedId

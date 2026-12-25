@@ -4,6 +4,7 @@ using System.Text.Json;
 using Kerbside.Core.Models;
 using Kerbside.Core.Verifiers;
 using Kerbside.Infrastructure.GovUk;
+using Kerbside.Infrastructure.Providers;
 
 namespace Kerbside.UnitTests;
 
@@ -369,6 +370,33 @@ public sealed class GovUkClientsTests
     }
 
     [Fact]
+    public async Task AKeptMotAnswerKeepsTheTimeItWasFetched()
+    {
+        var clock = new MutableTimeProvider(new DateTimeOffset(2026, 12, 20, 12, 0, 0, TimeSpan.Zero));
+        var fetched = clock.GetUtcNow();
+        var client = new CachingDvsaMotClient(new MockVehicleDataProvider(clock), new InMemoryVehicleResponseCache(TimeSpan.FromHours(24), clock), clock);
+
+        Assert.Equal(fetched, (await client.GetVehicleMotProfileAsync("YP17KRB"))!.FetchedAtUtc);
+        clock.Advance(TimeSpan.FromHours(3));
+        Assert.Equal(fetched, (await client.GetVehicleMotProfileAsync("YP17KRB"))!.FetchedAtUtc);
+    }
+
+    [Theory]
+    [InlineData(9, 8, 8)]
+    [InlineData(8, 9, 8)]
+    [InlineData(9, null, 9)]
+    [InlineData(null, 9, 9)]
+    [InlineData(null, null, null)]
+    public void ThePageGetsTheOlderFetchTime(int? vehicleHour, int? motHour, int? expectedHour)
+    {
+        static DateTimeOffset? At(int? hour) => hour is { } h ? new DateTimeOffset(2026, 12, 20, h, 0, 0, TimeSpan.Zero) : null;
+        var vehicle = new DvlaVehicleRecord("A", "FORD", "FIESTA", 2017, "BLUE", "PETROL", 1, 1, "EURO 6", "Taxed", "Valid", "hatchback", FetchedAtUtc: At(vehicleHour));
+
+        Assert.Equal(At(expectedHour), DvsaMotProfile.OlderFetch(vehicle, new DvsaMotProfile("A", "FORD", "FIESTA", [], At(motHour))));
+        Assert.Equal(At(vehicleHour), DvsaMotProfile.OlderFetch(vehicle, null));
+    }
+
+    [Fact]
     public async Task VehicleResponseCache_CachesDvlaAndDvsaFor24HoursAndExpiresAfterTtl()
     {
         var clock = new MutableTimeProvider(new DateTimeOffset(2026, 12, 20, 12, 0, 0, TimeSpan.Zero));
@@ -386,10 +414,14 @@ public sealed class GovUkClientsTests
 
         using var dvlaHttp = new HttpClient(dvlaHandler) { BaseAddress = new Uri("https://driver-vehicle-licensing.api.gov.uk") };
         var liveDvla = new LiveDvlaVesClient(dvlaHttp, new DvlaVesOptions { ProductionApiKey = "test-key" });
-        var cachedDvla = new CachingDvlaVesClient(liveDvla, cache);
+        var cachedDvla = new CachingDvlaVesClient(liveDvla, cache, clock);
+        var firstFetch = clock.GetUtcNow();
 
         var r1 = await cachedDvla.LookupVehicleAsync("yd25 grv");
+        clock.Advance(TimeSpan.FromMinutes(30));
         var r2 = await cachedDvla.LookupVehicleAsync("YD25GRV");
+        Assert.Equal(firstFetch, r1!.FetchedAtUtc);
+        Assert.Equal(firstFetch, r2!.FetchedAtUtc);
         Assert.NotNull(r1);
         Assert.NotNull(r2);
         Assert.Equal(1, dvlaCalls);

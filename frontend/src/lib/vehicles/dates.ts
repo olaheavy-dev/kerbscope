@@ -22,3 +22,22 @@ export function formatDate(iso: string): string {
 export function withPlainDates(text: string): string {
   return text.replace(/\b\d{4}-\d{2}-\d{2}\b/g, formatDate);
 }
+
+const UK_CLOCK = new Intl.DateTimeFormat("en-GB", {
+  hour: "numeric",
+  minute: "2-digit",
+  hour12: true,
+  timeZone: "Europe/London",
+});
+const UK_DAY = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London" });
+
+/** "today, 9:15am", "yesterday, 3:40pm" or "24 December 2026, 3:40pm", in UK time. */
+export function formatWhen(utc: string, now = new Date()): string | null {
+  const when = new Date(utc);
+  if (Number.isNaN(when.getTime())) return null;
+  const day = UK_DAY.format(when);
+  const today = UK_DAY.format(now);
+  const daysAgo = (Date.parse(today) - Date.parse(day)) / 86_400_000;
+  const name = daysAgo === 0 ? "today" : daysAgo === 1 ? "yesterday" : formatDate(day);
+  return `${name}, ${UK_CLOCK.format(when).replace(/\s/g, "").toLowerCase()}`;
+}

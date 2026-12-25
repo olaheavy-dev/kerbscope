@@ -34,7 +34,7 @@ export function UnplacedPins({
           onClick={() => onSelect(id)}
           aria-pressed={id === selectedId}
           aria-label={name}
-          className={`flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border-2 font-mono text-xs font-bold shadow-lg ${
+          className={`flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border-2 text-sm font-bold shadow-lg ${
             SEVERITY_PIN_CLASS[severityTone(severity)]
           } ${id === selectedId ? SELECTED_PIN_CLASS : ""}`}
         >
