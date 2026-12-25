@@ -7,8 +7,13 @@
 1. `SpecialistChooser` asks Claude Haiku 5.5 for one specialist id, using structured outputs, low effort and a 4 second limit.
 2. `KerbsideAgentRouter` (word lists) decides instead when the AI is off, slow, down, refuses or returns anything else.
 3. Quote lines that the person entered always use the word lists, with no AI call.
-4. With purchase details, only the rights or letter specialist can answer. Any other choice becomes rights.
-5. The registration number is hidden, and only the first 4,000 characters are sent.
+4. The page sends completed purchase details with every typed question. They never change the AI's choice. In the word lists they decide only when the question names nothing else.
+5. A message that the assistant will refuse (too long a conversation, or "send this email") costs no AI call.
+6. A letter quotes buyer rights law only with the purchase details, and only to a dealer or lender. Any other letter is a neutral draft with blanks (`LetterRecipient`).
+
+## What Anthropic receives
+
+Every typed question now goes to Anthropic, except those with quote lines. Before, letter requests and questions that stopped for missing details did not. This car's registration number is hidden and only the first 4,000 characters are sent. Another plate, a name or a phone number that the person types is not hidden. Purchase details are not sent.
 
 ## Cases and tests
 
@@ -17,13 +22,17 @@
 | Each of the four ids is used | `TheAiChoosesTheSpecialist` |
 | Error, slow reply, empty, broken or unknown answer | `TheWordListsDecideWhenTheAiCannot` |
 | AI off, assistant off, or quote lines entered: no call | `TheAiIsNotAsked` |
-| Purchase details limit the choice | `PurchaseDetailsAllowOnlyRightsOrALetter` |
+| Purchase details do not change the choice | `PurchaseDetailsDoNotChangeTheChoice`, `Router_PurchaseDetailsDecideOnlyWhenNothingElseIsNamed` |
+| A refused request costs nothing | `ARequestThatWillBeRefusedCostsNothing` |
+| Refusal or cut-off reply from Anthropic | `ARefusedOrCutOffReplyUsesTheWordLists` |
+| The log holds no question or reply | `TheLogNeverHoldsTheQuestionOrTheReply` |
+| No law in a letter without details, or to someone else | `ALetterWithoutPurchaseDetailsQuotesNoLaw`, `ALetterToSomeoneElseIgnoresThePurchaseDetails` |
 | Plate hidden, long message cut | `ThePlateIsHiddenAndALongMessageIsCut` |
 | The person cancels: the run stops | `CancellingStopsTheRun` |
 | Haiku 5.5 gets no temperature | `SendsNoTemperatureUnlessAsked` |
 | #72 and #86 wording, without the AI | `Router_HandlesLetterWords` |
 | Backup score on both question sets | `Kerbside.Evals` |
-| Purchase dates go with the wider rights and letter wording | `consumerRightsIntent.test.ts` |
+| Completed details go with any typed question, half-filled ones do not | `case-file.test.tsx` |
 
 ## Scores, 25 December 2026
 
@@ -32,7 +41,11 @@ One paid run of 165 calls, approved by the owner, cost about 1.06 US cents. An A
 | Way of choosing | Unseen 100 | First 65 |
 |---|---|---|
 | Word lists before this change | 44 | 36 |
-| Word lists after this change, the backup | 66 | 65 |
+| Word lists after this change, the backup | 55 | 63 |
 | Haiku 5.5 | 100 | 65 |
 
-Three unseen questions that the old lists got right now go wrong in the backup, and 25 that were wrong are now right. The lists were tuned on the first 65 only, so their 65 of 65 means little. Do not tune them to the unseen set.
+One unseen question that the old lists got right now goes wrong in the backup, and 12 that were wrong are now right. An earlier version scored 66, but it wrote letters nobody asked for and asked for quote lines or dates when the person wanted facts about the car. The wider wording now runs only when the old lists find nothing. The lists were tuned on the first 65 only, so their 63 of 65 means little. Do not tune them to the unseen set.
+
+## Not measured
+
+How long the extra call takes. The 4 second limit is a guess until a small paid run, which needs the owner's approval.

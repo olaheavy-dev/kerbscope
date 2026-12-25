@@ -52,14 +52,8 @@ const HISTORY_OR_QUOTE_CHECK =
 const REMEDY =
   /\b(money back|liable|my rights|return it|return the car|claim|sue|court|compensation)\b/;
 
-// Exact copies of WiderLetterRegex and WiderRightsRegex in KerbsideAgentRouter. A test compares them.
-export const WIDER_LETTER =
-  /\b(write|draft|email|message|send|reply)\b.*\b(dealers?|dealership|garage|seller|trader|dvla|dvsa|finance company|lender|them|him|her)\b|\b(complain|complaint|complaints|in writing)\b/;
-export const WIDER_RIGHTS =
-  /\bmoney back\b|\b(give|take|hand|send) (it|this|the car|my car) back\b|\breturn (it|a car|the car|this car)\b|\brights\b|\bliable\b|\bcredit card\b|\bon finance\b|\bsold me\b|\blied\b|\bchanged my mind\b|\brefus(es|ed|ing)\b|\bbroke (down|after)\b|\bdealers?\b|\bdealership\b/;
-
 /**
- * True when a typed question should carry the purchase dates and seller type to the agents.
+ * True when a typed question is about buyer rights or a letter.
  * Matches parts of words, so "refund" also covers "refunds".
  */
 export function isConsumerRightsOrAdvocacyPrompt(message: string): boolean {
@@ -68,8 +62,6 @@ export function isConsumerRightsOrAdvocacyPrompt(message: string): boolean {
   const otherTopic = HISTORY_OR_QUOTE_CHECK.test(lower);
   return (
     CRA_INTENT_KEYWORDS.some((keyword) => lower.includes(keyword)) ||
-    WIDER_LETTER.test(lower) ||
-    (WIDER_RIGHTS.test(lower) && ((!otherTopic && !FAULT_CODE.test(lower)) || asksForRemedy)) ||
     (PRIVATE_SALE.test(lower.replaceAll("-", " ")) && (!otherTopic || asksForRemedy)) ||
     (REJECTION_KEYWORDS.some((keyword) => lower.includes(keyword)) &&
       ((!otherTopic && !FAULT_CODE.test(lower)) || asksForRemedy))
@@ -80,10 +72,11 @@ const OTHER_TOPIC =
   /\b(mots?|advisory|advisories|mileage|miles|odometer|history|ulez|tax|obd|[pbcu]\d{4}|quotes?|quoted|invoices?|vat|estimates?|repair bill|overcharg\w*|upsell\w*|upsold)\b/;
 
 /**
- * Decides whether to send the rights details for a typed question. Once someone has started filling
- * them in, their choice goes with every question except a plain history, fault code or quote check.
+ * Decides whether half-filled rights details must be finished before a typed question is sent. A
+ * plain history, fault code or quote check never waits for them. Completed details go with every
+ * question, and the server decides whether to use them.
  */
-export function shouldSendRightsDetails(message: string, detailsStarted: boolean): boolean {
+export function needsCompleteRightsDetails(message: string, detailsStarted: boolean): boolean {
   if (isConsumerRightsOrAdvocacyPrompt(message)) return true;
   const lower = message.toLowerCase();
   return detailsStarted && (REMEDY.test(lower) || !OTHER_TOPIC.test(lower));

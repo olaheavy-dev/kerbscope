@@ -122,15 +122,44 @@ public sealed class FactAnswerHarnessTests
         Assert.Contains("DVLA (mock): 2017 FORD FIESTA ZETEC", result.Summary, StringComparison.Ordinal);
     }
 
-    [Fact]
-    public async Task LetterRouteWithNoCheckedFactsSaysTheDraftIsReady()
+    [Theory]
+    [InlineData("Draft a rejection letter")]
+    [InlineData("Bought it from a bloke on Facebook. Draft a letter rejecting the car and asking for a full refund")]
+    [InlineData("Draft a letter to my neighbour who sold me the car, the gearbox is faulty")]
+    public async Task ALetterWithoutPurchaseDetailsQuotesNoLaw(string message)
     {
-        var (result, _) = await RunAsync(null, new AgentRunRequest("Draft a complaint letter"), BuyerRightsAndMotStore());
+        var (result, _) = await RunAsync(null, new AgentRunRequest(message), BuyerRightsAndMotStore());
 
-        Assert.NotNull(result.DraftLetter);
-        Assert.Equal(
-            "A draft letter is ready for you to review.\nCRA 2015 s.22 [OGL-3.0] (Time limit): Right to reject text.",
-            result.Summary);
+        AssertNeutral(result);
+        Assert.StartsWith(
+            "A draft letter is ready for you to review. It does not mention your legal rights.", result.Summary, StringComparison.Ordinal);
+        Assert.EndsWith("add your purchase details in the vehicle's case file and ask again.", result.Summary, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("Draft a letter to the garage saying they serviced it badly", SellerType.Dealer)]
+    [InlineData("Reply to the DVLA letter", SellerType.Dealer)]
+    [InlineData("Reply to the DVLA letter", SellerType.Private)]
+    [InlineData("Draft a letter to the ombudsman", SellerType.Dealer)]
+    public async Task ALetterToSomeoneElseIgnoresThePurchaseDetails(string message, SellerType seller)
+    {
+        var (result, _) = await RunAsync(
+            null, LetterRequest(seller) with { Message = message }, BuyerRightsAndMotStore());
+
+        AssertNeutral(result);
+        Assert.StartsWith("A draft letter is ready for you to review.\nDVLA (mock)", result.Summary, StringComparison.Ordinal);
+    }
+
+    private static void AssertNeutral(AgentRunResult result)
+    {
+        Assert.Equal(AgentRunStatuses.Completed, result.Status);
+        Assert.True(result.RequiresHumanApproval);
+        Assert.Empty(result.Citations);
+        Assert.Contains("[Say what happened, with dates, and what you want them to do.]", result.DraftLetter, StringComparison.Ordinal);
+        foreach (var claim in new[] { "Consumer", "CRA", "bought", "purchased", "s.22" })
+        {
+            Assert.DoesNotContain(claim, result.DraftLetter, StringComparison.Ordinal);
+        }
     }
 
     [Fact]

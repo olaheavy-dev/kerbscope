@@ -3,9 +3,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   isConsumerRightsOrAdvocacyPrompt,
-  shouldSendRightsDetails,
-  WIDER_LETTER,
-  WIDER_RIGHTS,
+  needsCompleteRightsDetails,
 } from "./consumerRightsIntent";
 
 const routerSource = readFileSync(
@@ -32,25 +30,6 @@ describe("isConsumerRightsOrAdvocacyPrompt", () => {
       expect(keywords.filter((keyword) => !isConsumerRightsOrAdvocacyPrompt(keyword))).toEqual([]);
     },
   );
-
-  it.each([
-    ["WiderLetterRegex", WIDER_LETTER],
-    ["WiderRightsRegex", WIDER_RIGHTS],
-  ])("uses the same wording as the router's %s", (name, copy) => {
-    const pattern = new RegExp(
-      `GeneratedRegex\\(@"(.*)", RegexOptions\\.NonBacktracking\\)\\]\\s+private static partial Regex ${name}`,
-    ).exec(routerSource)?.[1];
-    expect(copy.source).toBe(pattern);
-  });
-
-  it.each([
-    "Write a complaint to the dealer",
-    "I want my money back",
-    "The dealer refuses to fix it",
-    "It broke after two weeks",
-  ])("sends the dates for %s", (message) => {
-    expect(isConsumerRightsOrAdvocacyPrompt(message)).toBe(true);
-  });
 
   it("gates the router's rejection words the way the router does", () => {
     const rejection = routerKeywords("RejectionKeywords");
@@ -79,20 +58,20 @@ describe("isConsumerRightsOrAdvocacyPrompt", () => {
     "Faulty car, code P0420, what does it mean?",
     "Should I reject this quote?",
     "Is this garage quote to fix my faulty car fair?",
-  ])("does not send the dates for %s", (message) => {
+  ])("leaves out %s", (message) => {
     expect(isConsumerRightsOrAdvocacyPrompt(message)).toBe(false);
-    expect(shouldSendRightsDetails(message, true)).toBe(false);
+    expect(needsCompleteRightsDetails(message, true)).toBe(false);
   });
 
   it.each(["Can I return a faulty car to the dealer?", "Can I reject the car after a failed MOT?"])(
-    "sends the dates for the rights question %s",
+    "spots the rights question %s",
     (message) => {
       expect(isConsumerRightsOrAdvocacyPrompt(message)).toBe(true);
     },
   );
 
   it.each(["How long do I have to reject a faulty car?", "My faulty vehicle", "A faulty car"])(
-    "sends the dates for %s",
+    "spots %s",
     (message) => {
       expect(isConsumerRightsOrAdvocacyPrompt(message)).toBe(true);
     },
@@ -102,15 +81,15 @@ describe("isConsumerRightsOrAdvocacyPrompt", () => {
     expect(isConsumerRightsOrAdvocacyPrompt("Is a faulty sensor an MOT fail?")).toBe(false);
   });
 
-  it("sends the dates for a private seller question", () => {
+  it("spots a private seller question", () => {
     expect(isConsumerRightsOrAdvocacyPrompt("The private seller lied about the car")).toBe(true);
   });
 
-  it("sends the dates when the vehicle was bought privately", () => {
+  it("spots a vehicle that was bought privately", () => {
     expect(isConsumerRightsOrAdvocacyPrompt("I bought my car privately and it broke")).toBe(true);
   });
 
-  it("does not send the dates for an MOT question", () => {
+  it("leaves out an MOT question", () => {
     expect(isConsumerRightsOrAdvocacyPrompt("Check the MOT, I am buying it privately")).toBe(false);
     expect(isConsumerRightsOrAdvocacyPrompt("Can I keep my private plate?")).toBe(false);
   });
@@ -118,7 +97,7 @@ describe("isConsumerRightsOrAdvocacyPrompt", () => {
   it("keeps a quote check on a private purchase out, unless it asks for a remedy", () => {
     const quote = "I bought it privately. Is this garage quote fair?";
     expect(isConsumerRightsOrAdvocacyPrompt(quote)).toBe(false);
-    expect(shouldSendRightsDetails(quote, true)).toBe(false);
+    expect(needsCompleteRightsDetails(quote, true)).toBe(false);
     expect(
       isConsumerRightsOrAdvocacyPrompt("Bought privately, got a quote, is the seller liable?"),
     ).toBe(true);
@@ -126,7 +105,7 @@ describe("isConsumerRightsOrAdvocacyPrompt", () => {
   });
 });
 
-describe("shouldSendRightsDetails", () => {
+describe("needsCompleteRightsDetails", () => {
   it.each([
     "What are my rights?",
     "Can I return the car?",
@@ -136,8 +115,8 @@ describe("shouldSendRightsDetails", () => {
     "Can I hand the car back?",
     "Can I get compensation for the faulty gearbox?",
     "The MOT was wrong, can I sue?",
-  ])("sends a choice the person made with %s", (message) => {
-    expect(shouldSendRightsDetails(message, true)).toBe(true);
+  ])("asks for the rest of the details with %s", (message) => {
+    expect(needsCompleteRightsDetails(message, true)).toBe(true);
   });
 
   it.each([
@@ -148,11 +127,11 @@ describe("shouldSendRightsDetails", () => {
     "Is this repair bill right?",
     "What do the MOTs show?",
     "How many advisories are there?",
-  ])("keeps the details out of %s", (message) => {
-    expect(shouldSendRightsDetails(message, true)).toBe(false);
+  ])("does not hold up %s", (message) => {
+    expect(needsCompleteRightsDetails(message, true)).toBe(false);
   });
 
   it("does not ask for details nobody started when the question is general", () => {
-    expect(shouldSendRightsDetails("What should I do next?", false)).toBe(false);
+    expect(needsCompleteRightsDetails("What should I do next?", false)).toBe(false);
   });
 });

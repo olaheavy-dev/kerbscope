@@ -575,6 +575,44 @@ describe("VehicleCaseFileClient (Page 2)", () => {
     expect(privateCallBody.craInput?.sellerType).toBe("Private");
   });
 
+  it("sends completed purchase details with any typed question, and half-filled ones with none", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    fetchSpy.mockImplementation(() => Promise.resolve(new Response("{}", { status: 500 })));
+    fetchSpy.mockResolvedValueOnce(
+      new Response(JSON.stringify(CLEAN_AUDIT), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+    render(<VehicleCaseFileClient registration="YP17 KRB" />);
+    await waitFor(() => {
+      expect(screen.getByRole("heading", { name: "2017 FORD FIESTA" })).toBeInTheDocument();
+    });
+    const ask = async (question: string) => {
+      const call = fetchSpy.mock.calls.length;
+      fireEvent.change(screen.getByLabelText(/Ask Kerbside specialists about/i), {
+        target: { value: question },
+      });
+      const run = await screen.findByRole("button", { name: "Run agent" });
+      fireEvent.click(run);
+      await waitFor(() => expect(fetchSpy).toHaveBeenCalledTimes(call + 1));
+      return JSON.parse(String(fetchSpy.mock.calls[call]?.[1]?.body)) as { craInput?: object };
+    };
+    const question =
+      "The car failed its MOT a week after I bought it. Does the dealer have to fix it?";
+
+    fireEvent.change(screen.getByLabelText("Seller type"), { target: { value: "Dealer" } });
+    expect((await ask(question)).craInput).toBeUndefined();
+
+    await screen.findByRole("button", { name: "Run agent" });
+    fireEvent.change(screen.getByLabelText("Purchase date"), { target: { value: "2026-12-01" } });
+    fireEvent.change(screen.getByLabelText("Fault reported date"), {
+      target: { value: "2026-12-15" },
+    });
+    fireEvent.change(screen.getByLabelText("Payment method"), { target: { value: "Cash" } });
+    expect((await ask(question)).craInput).toMatchObject({ sellerType: "Dealer" });
+  });
+
   it("asks a credit card buyer for the price and sends only a real one", async () => {
     const fetchSpy = vi.spyOn(globalThis, "fetch");
     fetchSpy.mockResolvedValueOnce(

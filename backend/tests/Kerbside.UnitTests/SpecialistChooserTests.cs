@@ -8,6 +8,7 @@ using Kerbside.Agents.Orchestrators;
 using Kerbside.Agents.SpecialistAgents;
 using Kerbside.Core.Models;
 using Microsoft.Extensions.AI;
+using Microsoft.Extensions.Logging;
 
 namespace Kerbside.UnitTests;
 
@@ -77,15 +78,77 @@ public sealed class SpecialistChooserTests
     }
 
     [Theory]
-    [InlineData(History, Rights)]
-    [InlineData(Quote, Rights)]
-    [InlineData(Rights, Rights)]
-    [InlineData(Letter, Letter)]
-    public async Task PurchaseDetailsAllowOnlyRightsOrALetter(string chosen, string expected)
+    [InlineData(History)]
+    [InlineData(Quote)]
+    [InlineData(Rights)]
+    [InlineData(Letter)]
+    public async Task PurchaseDetailsDoNotChangeTheChoice(string chosen)
     {
         var decision = await Chooser(new Ai(Choice(chosen))).ChooseAsync(new AgentRunRequest("Hello", CraInput: Details));
 
-        Assert.Equal(expected, decision.SelectedAgent.Id);
+        Assert.Equal(chosen, decision.SelectedAgent.Id);
+    }
+
+    [Theory]
+    [InlineData("Hello", Rights)]
+    [InlineData("What can I do now?", Rights)]
+    [InlineData("I got an email from the seller saying the MOT is clean, is that right?", History)]
+    [InlineData("How many advisories are there?", History)]
+    [InlineData("What does P0420 mean?", History)]
+    [InlineData("Is this repair bill right?", Quote)]
+    [InlineData("The MOT was wrong, can I sue?", Rights)]
+    public void Router_PurchaseDetailsDecideOnlyWhenNothingElseIsNamed(string message, string expected) =>
+        Assert.Equal(expected, Route(message, Details));
+
+    [Fact]
+    public async Task ARequestThatWillBeRefusedCostsNothing()
+    {
+        var ai = new Ai(Choice(Letter));
+        var tooLong = Enumerable.Repeat(new AgentConversationTurn("user", "Hello"), 500).ToList();
+
+        await Chooser(ai).ChooseAsync(new AgentRunRequest("Send this email to the dealer now"));
+        await Chooser(ai).ChooseAsync(new AgentRunRequest("Hello", History: tooLong));
+
+        Assert.Equal(0, ai.Calls);
+    }
+
+    [Theory]
+    [InlineData("{\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"refusal\"}}")]
+    [InlineData("{\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"max_tokens\"}}")]
+    public async Task ARefusedOrCutOffReplyUsesTheWordLists(string lastEvent)
+    {
+        var answer = JsonSerializer.Serialize(new
+        {
+            type = "content_block_delta",
+            index = 0,
+            delta = new { type = "text_delta", text = Choice(History) }
+        });
+        using var http = new HttpClient(new Handler(_ => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent(
+                $"data: {answer}\n\ndata: {lastEvent}\n\ndata: {{\"type\":\"message_stop\"}}\n\n", Encoding.UTF8, "text/event-stream")
+        })));
+        using var client = new AnthropicChatClient(http, new LlmOptions { ApiKey = "test" });
+
+        var decision = await Chooser(client).ChooseAsync(new AgentRunRequest("Audit this garage quote"));
+
+        Assert.Equal("quote-audit-intent-detected", decision.Handoff.ReasonCode);
+    }
+
+    [Theory]
+    [InlineData("error")]
+    [InlineData("{\"specialist\":\"someone-else\"}")]
+    public async Task TheLogNeverHoldsTheQuestionOrTheReply(string reply)
+    {
+        var log = new LogLines();
+        var chooser = new SpecialistChooser(
+            new KerbsideAgentRouter(new MultiAgentOptions()), new AgentHarnessOptions(), new Ai(reply), logger: log);
+
+        await chooser.ChooseAsync(new AgentRunRequest("My secret question"));
+
+        var line = Assert.Single(log.Lines);
+        Assert.DoesNotContain("secret", line, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("someone-else", line, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -101,6 +164,12 @@ public sealed class SpecialistChooserTests
         Assert.InRange(ai.Prompt.Length, 4_000, 4_100);
         Assert.Equal("claude-haiku-5-5", ai.Options!.ModelId);
         Assert.Null(ai.Options.Temperature);
+        Assert.Equal(1_000, ai.Options.MaxOutputTokens);
+        Assert.Equal("low", ai.Options.AdditionalProperties![AnthropicChatClient.EffortProperty]);
+        var schema = Assert.IsType<ChatResponseFormatJson>(ai.Options.ResponseFormat).Schema!.Value;
+        Assert.Equal(
+            [History, Quote, Rights, Letter],
+            schema.GetProperty("properties").GetProperty("specialist").GetProperty("enum").EnumerateArray().Select(id => id.GetString()));
     }
 
     [Fact]
@@ -153,8 +222,42 @@ public sealed class SpecialistChooserTests
     [InlineData("How many letters does a number plate have", History)]
     [InlineData("Is this letter from DVLA genuine?", History)]
     [InlineData("Can a private plate have 3 letters?", History)]
+    // Real requests that an earlier version of this change lost.
+    [InlineData("Letter to dealer, reg plate LD21 VWG, gearbox failed", Letter)]
+    [InlineData("Give me a rejection letter, plate AB12 CDE", Letter)]
+    [InlineData("Formal letter of rejection, plate AB12 CDE", Letter)]
+    [InlineData("Generate a letter to the dealer, plate AB12 CDE", Letter)]
+    [InlineData("A strong letter to the dealer. The car has a real gearbox problem", Letter)]
+    [InlineData("Please do a letter to the dealer, the logbook was fake", Letter)]
+    [InlineData("Could I have a letter to the dealer about my plates?", Letter)]
+    [InlineData("I got a fake letter, escalate to the ombudsman", Letter)]
+    [InlineData("Make a letter for my plate AB12 CDE rejecting the car", Letter)]
+    // Nobody asked for a letter here.
+    [InlineData("Do owners complain about this gearbox?", History)]
+    [InlineData("Common complaints on the 2015 Golf?", History)]
+    [InlineData("Is this email from the DVLA a scam?", History)]
+    [InlineData("I got a text message from DVLA saying my tax failed", History)]
+    [InlineData("Email me the MOT history the dealer showed", History)]
+    [InlineData("I got an email from the garage with an invoice for £300, is VAT right?", Quote)]
+    [InlineData("Check this garage quote before I send it to them", Quote)]
+    [InlineData("The garage put the estimate in writing, is it fair?", Quote)]
+    [InlineData("Do I have to reject the car in writing?", Rights)]
+    [InlineData("I sent a message to the dealer asking for a refund and he said no. What are my rights?", Rights)]
+    [InlineData("Section 75: do I write to the lender?", Rights)]
+    // These need the car's facts, not purchase dates or quote lines.
+    [InlineData("The car refuses to start", History)]
+    [InlineData("What should I check before buying from a dealer?", History)]
+    [InlineData("Is the car on finance?", History)]
+    [InlineData("Has the dealer had this car serviced on time?", History)]
+    [InlineData("Do I pay the congestion charge?", History)]
+    [InlineData("The battery won't hold a charge", History)]
+    [InlineData("Are the brakes in fair condition?", History)]
+    [InlineData("What does the diagnostic light mean?", History)]
     public void Router_HandlesLetterWords(string message, string expected) =>
-        Assert.Equal(expected, new KerbsideAgentRouter(new MultiAgentOptions()).Route(new AgentRunRequest(message)).SelectedAgent.Id);
+        Assert.Equal(expected, Route(message));
+
+    private static string Route(string message, CraCheckInput? details = null) =>
+        new KerbsideAgentRouter(new MultiAgentOptions()).Route(new AgentRunRequest(message, CraInput: details)).SelectedAgent.Id;
 
     [Fact]
     public void Router_IsQuickForAVeryLongMessage()
@@ -167,6 +270,19 @@ public sealed class SpecialistChooserTests
         router.Route(new AgentRunRequest(message));
 
         Assert.True(timer.Elapsed < TimeSpan.FromSeconds(2), $"Took {timer.Elapsed}.");
+    }
+
+    private sealed class LogLines : ILogger<SpecialistChooser>
+    {
+        public List<string> Lines { get; } = [];
+
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(
+            LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) =>
+            Lines.Add($"{formatter(state, exception)} {exception}");
     }
 
     private sealed class Handler(Func<HttpRequestMessage, Task<HttpResponseMessage>> answer) : HttpMessageHandler

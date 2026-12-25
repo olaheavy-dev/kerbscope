@@ -54,22 +54,18 @@ public sealed class SpecialistChooser(
         ArgumentNullException.ThrowIfNull(request);
 
         if (chatClient is null || !harnessOptions.Enabled || request.QuoteItems is { Count: > 0 } ||
-            string.IsNullOrWhiteSpace(request.Message))
+            string.IsNullOrWhiteSpace(request.Message) ||
+            // The harness refuses these, so a paid call would be wasted.
+            KerbsideAgentHarness.HasTooManyMessages(request, harnessOptions) ||
+            KerbsideAgentHarness.AsksKerbsideToSend(request.Message))
         {
             return router.Route(request);
         }
 
         var chosen = await AskAsync(chatClient, request, ct);
-        if (chosen is null)
-        {
-            return router.Route(request);
-        }
-
-        // Purchase details are only for a rights check or a letter about one.
-        return router.HandOffTo(
-            request.CraInput is not null && chosen != KerbsideAgentCatalog.AdvocateLetterDrafterId
-                ? KerbsideAgentCatalog.ConsumerRightsSpecialistId
-                : chosen);
+        // The page sends completed purchase details with every question. Only the rights and letter
+        // specialists read them, so they do not change the choice.
+        return chosen is null ? router.Route(request) : router.HandOffTo(chosen);
     }
 
     private async Task<string?> AskAsync(IChatClient client, AgentRunRequest request, CancellationToken ct)

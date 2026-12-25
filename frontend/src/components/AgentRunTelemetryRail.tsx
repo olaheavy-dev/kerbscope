@@ -10,7 +10,7 @@ import {
   SparklesIcon,
   WrenchIcon,
 } from "@/components/Icons";
-import { shouldSendRightsDetails } from "@/lib/assistant/consumerRightsIntent";
+import { needsCompleteRightsDetails } from "@/lib/assistant/consumerRightsIntent";
 import {
   VehicleAuditError,
   runAssistantStream,
@@ -124,7 +124,7 @@ export function AgentRunTelemetryRail({ registrationNumber }: AgentRunTelemetryR
     return cashPriceGbp === null ? CASH_PRICE_PROBLEM : null;
   }
 
-  async function executePrompt(message: string, allowCraInput: boolean) {
+  async function executePrompt(message: string, sendRightsDetails: boolean) {
     const trimmed = message.trim();
     if (!trimmed) return;
 
@@ -137,7 +137,12 @@ export function AgentRunTelemetryRail({ registrationNumber }: AgentRunTelemetryR
     setErrorMessage(null);
 
     const craInput: AgentCraCheckInput | undefined =
-      allowCraInput && purchaseDate && faultReportedDate && sellerType && paymentMethod
+      sendRightsDetails &&
+      purchaseDate &&
+      faultReportedDate &&
+      sellerType &&
+      paymentMethod &&
+      cashPriceGbp !== null
         ? {
             purchaseDate,
             faultReportedDate,
@@ -175,22 +180,27 @@ export function AgentRunTelemetryRail({ registrationNumber }: AgentRunTelemetryR
   }
 
   /** Returns false, and says why, when the rights details are half filled in. */
-  function startPrompt(message: string, allowCraInput: boolean): boolean {
-    const problem = allowCraInput ? rightsDetailsProblem() : null;
+  function startPrompt(
+    message: string,
+    needsRightsDetails: boolean,
+    sendRightsDetails: boolean,
+  ): boolean {
+    const problem = needsRightsDetails ? rightsDetailsProblem() : null;
     if (problem) {
       setErrorMessage(problem);
       // The message names fields in this section, so it must not stay closed.
       if (detailsRef.current) detailsRef.current.open = true;
       return false;
     }
-    void executePrompt(message, allowCraInput);
+    void executePrompt(message, sendRightsDetails);
     return true;
   }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!prompt.trim() || isRunning) return;
-    if (startPrompt(prompt, shouldSendRightsDetails(prompt, rightsDetailsStarted))) setPrompt("");
+    const needsDetails = needsCompleteRightsDetails(prompt, rightsDetailsStarted);
+    if (startPrompt(prompt, needsDetails, true)) setPrompt("");
   }
 
   async function handleCopyDraft() {
@@ -223,7 +233,7 @@ export function AgentRunTelemetryRail({ registrationNumber }: AgentRunTelemetryR
             key={item.label}
             type="button"
             disabled={isRunning}
-            onClick={() => startPrompt(item.prompt, item.includeCraInput)}
+            onClick={() => startPrompt(item.prompt, item.includeCraInput, item.includeCraInput)}
             className="border-border-primary bg-bg-tertiary text-text-primary hover:border-border-secondary hover:bg-surface-hover min-h-11 cursor-pointer rounded-full border px-3.5 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-60"
           >
             {item.label}
@@ -545,7 +555,7 @@ export function AgentRunTelemetryRail({ registrationNumber }: AgentRunTelemetryR
         </div>
       ) : (
         <p className="text-text-secondary text-xs leading-relaxed">
-          Run a specialist audit to inspect deterministic handoffs, MCP tool receipts, JEV
+          Run a specialist audit to see which specialist answers, MCP tool receipts, JEV
           verification events, and OGL 3.0 citations in real time.
         </p>
       )}
