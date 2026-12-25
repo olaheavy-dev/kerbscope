@@ -64,8 +64,6 @@ export const HEADLINES: Record<Exclude<Rule, "items">, { tone: AnswerTone; headl
   },
 };
 
-const NAMED_ITEMS = 3;
-
 export interface BuyerAnswer {
   tone: AnswerTone;
   headline: string;
@@ -111,10 +109,22 @@ function passedReasons(audit: AnswerAudit, latestDate: string, retest?: string):
 export const NOT_CHECKED_SENTENCE =
   "We did not check for money owed on the car, theft or write-offs.";
 
-/** The answer as text to copy, with its reasons and its limits. */
+/** Faults on the last MOT. PRS items were put right at the test station before the result was recorded. */
+const openItemsOf = (audit: AnswerAudit) =>
+  (audit.motHistory.at(-1)?.defects ?? []).filter(
+    (item) => isFault(item) && item.severity.toUpperCase() !== "PRS",
+  );
+
+/** The answer as text to copy, with its reasons, every open item and its limits. */
 export function answerLines(audit: AnswerAudit): string[] {
   const { headline, reasons } = buyerAnswer(audit);
-  return [headline, ...reasons.map((reason) => `- ${reason}`), NOT_CHECKED_SENTENCE];
+  const items = openItemsOf(audit).map(({ text }) => withoutRuleNumber(text).replace(/\.$/, ""));
+  return [
+    headline,
+    ...reasons.map((reason) => `- ${reason}`),
+    ...(items.length > 0 ? [`On the last MOT: ${items.join("; ")}.`] : []),
+    NOT_CHECKED_SENTENCE,
+  ];
 }
 
 /** "Nothing worrying" needs every check to have run and found nothing. */
@@ -150,20 +160,13 @@ export function buyerAnswer(audit: AnswerAudit, today = todayInUk()): BuyerAnswe
     if (result === "unknown") {
       add("incomplete", `The result of the latest MOT (${date}) is not recorded.`);
     }
-    // PRS items were put right at the test station before the result was recorded.
-    const open = latest.defects.filter(
-      (item) => isFault(item) && item.severity.toUpperCase() !== "PRS",
-    );
+    const open = openItemsOf(audit);
     openItems = open.length;
     if (open.length > 0) {
       const serious = open.some(({ severity }) => severityTone(severity) === "danger");
-      const named = open
-        .slice(0, NAMED_ITEMS)
-        .map(({ text }) => withoutRuleNumber(text).replace(/\.$/, ""));
-      const more = open.length - named.length;
       add(
         serious ? "faults" : "items",
-        `The latest MOT (${date}) recorded ${open.length} ${open.length === 1 ? "item" : "items"}: ${named.join("; ")}${more > 0 ? `; and ${more} more` : ""}.`,
+        `The latest MOT (${date}) recorded ${open.length} ${open.length === 1 ? "item" : "items"}.`,
       );
     }
   }

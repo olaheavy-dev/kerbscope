@@ -3,18 +3,9 @@
 import Image from "next/image";
 import { useMemo, useState } from "react";
 import { Car3dView } from "@/components/car3d/Car3dView";
-import {
-  BoltIcon,
-  CalendarCheckIcon,
-  ChevronDownIcon,
-  EngineIcon,
-  FuelIcon,
-  LeafIcon,
-  ShieldAlertIcon,
-  ShieldCheckIcon,
-} from "@/components/Icons";
-import type { AuditProvenance, VehicleAuditResponse } from "@/lib/vehicles/auditClient";
-import { resolveUlezStatus, TFL_CHECKER_URL } from "@/lib/vehicles/checks";
+import { ChevronDownIcon } from "@/components/Icons";
+import type { VehicleAuditResponse } from "@/lib/vehicles/auditClient";
+import { carName } from "@/lib/vehicles/carName";
 import { DefectPicture } from "@/components/DefectPicture";
 import type { Fault } from "@/lib/vehicles/faults";
 import {
@@ -35,23 +26,6 @@ export const CAMERA_ANGLES = [
 ] as const;
 
 export type CameraAngleId = (typeof CAMERA_ANGLES)[number]["id"];
-
-/** Where the records came from. Only the live services count as this car's real records. */
-export function sourceNote({ vehicleSource, motSource }: AuditProvenance): string {
-  if (vehicleSource === "mock" || motSource === "mock") return "Sample data, not a real car.";
-  if (vehicleSource === "live-production" && motSource === "live") {
-    return "From live DVLA and DVSA records.";
-  }
-  return "Some records are test data or were not available.";
-}
-
-function formatFuelTitle(fuelType: string): string {
-  return fuelType
-    .toLowerCase()
-    .split(/\s+/)
-    .map((word) => (word ? `${word[0]?.toUpperCase() ?? ""}${word.slice(1)}` : ""))
-    .join(" ");
-}
 
 function StageVisualCanvas({
   archetype,
@@ -364,13 +338,7 @@ export function CaseFileShowroomStage({
       : null;
   const shownImage = exactModelKey ? detectedVisual.image : VEHICLE_ARCHETYPE_IMAGES[archetype];
 
-  const vehicleTitle = [
-    vehicle.yearOfManufacture ? String(vehicle.yearOfManufacture) : null,
-    vehicle.make,
-    vehicle.model !== "Unknown" ? vehicle.model : null,
-  ]
-    .filter(Boolean)
-    .join(" ");
+  const vehicleTitle = carName(vehicle);
 
   const pictureWithPins = (
     <DefectPicture
@@ -485,118 +453,6 @@ export function CaseFileShowroomStage({
             })}
           </div>
         </details>
-      </div>
-    </section>
-  );
-}
-
-/** Fuel, tax and ULEZ, with where the records came from. */
-export function CarFacts({ audit }: { audit: VehicleAuditResponse }) {
-  const { vehicle, verification, provenance } = audit;
-  const ulezStatus = resolveUlezStatus(verification);
-  const isElectrified =
-    vehicle.fuelType.toUpperCase().includes("ELECTRIC") ||
-    vehicle.fuelType.toUpperCase().includes("HYBRID");
-
-  return (
-    <section
-      aria-label="Key facts"
-      className="border-border-primary bg-bg-secondary grid grid-cols-1 gap-4 rounded-lg border p-4 md:grid-cols-2"
-    >
-      <div className="border-border-primary bg-bg-primary/70 grid grid-cols-2 gap-2.5 rounded-lg border p-3.5">
-        <div className="flex items-start gap-2">
-          <span className="bg-accent-soft text-accent-primary inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md">
-            {isElectrified ? <BoltIcon /> : <FuelIcon />}
-          </span>
-          <div className="min-w-0">
-            <div className="text-text-tertiary font-mono text-[10px] uppercase">Fuel</div>
-            <div className="text-text-primary truncate text-xs font-bold">
-              {formatFuelTitle(vehicle.fuelType)}
-            </div>
-          </div>
-        </div>
-
-        <div className="flex items-start gap-2">
-          <span className="bg-accent-soft text-accent-primary inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md">
-            <LeafIcon />
-          </span>
-          <div className="min-w-0">
-            <div className="text-text-tertiary font-mono text-[10px] uppercase">CO2</div>
-            <div className="text-text-primary font-mono text-xs font-bold tabular-nums">
-              {vehicle.co2Emissions !== null ? `${vehicle.co2Emissions} g/km` : "Not recorded"}
-            </div>
-          </div>
-        </div>
-
-        <div className="flex items-start gap-2">
-          <span className="bg-accent-soft text-accent-primary inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md">
-            <EngineIcon />
-          </span>
-          <div className="min-w-0">
-            <div className="text-text-tertiary font-mono text-[10px] uppercase">Engine</div>
-            <div className="text-text-primary font-mono text-xs font-bold tabular-nums">
-              {vehicle.engineCapacityCc !== null
-                ? `${vehicle.engineCapacityCc.toLocaleString("en-GB")} cc`
-                : "Not recorded"}
-            </div>
-          </div>
-        </div>
-
-        <div className="flex items-start gap-2">
-          <span className="bg-accent-soft text-accent-primary inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md">
-            <CalendarCheckIcon />
-          </span>
-          <div className="min-w-0">
-            <div className="text-text-tertiary font-mono text-[10px] uppercase">Road tax</div>
-            <div className="text-text-primary truncate text-xs font-bold">{vehicle.taxStatus}</div>
-          </div>
-        </div>
-      </div>
-
-      <div className="border-border-primary bg-bg-primary/70 flex flex-col justify-between gap-2 rounded-lg border p-3.5">
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-text-tertiary font-mono text-xs">ULEZ</span>
-          <span
-            className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-semibold ${
-              ulezStatus === "compliant"
-                ? "border-accent-primary/40 bg-accent-soft text-accent-primary"
-                : ulezStatus === "non_compliant"
-                  ? "border-status-danger/40 bg-bg-secondary text-status-danger"
-                  : "border-border-primary bg-bg-tertiary text-text-secondary"
-            }`}
-          >
-            {ulezStatus === "compliant" ? (
-              <ShieldCheckIcon className="h-3.5 w-3.5 shrink-0" />
-            ) : (
-              <ShieldAlertIcon className="h-3.5 w-3.5 shrink-0" />
-            )}
-            <span>
-              {ulezStatus === "compliant"
-                ? "ULEZ OK"
-                : ulezStatus === "non_compliant"
-                  ? "Non-ULEZ"
-                  : ulezStatus === "unknown"
-                    ? "Check ULEZ"
-                    : ulezStatus === "probably_compliant"
-                      ? "Probably OK"
-                      : "Probably not OK"}
-            </span>
-          </span>
-        </div>
-
-        <p className="text-text-secondary text-xs leading-relaxed">{verification.ulezReason}</p>
-        {ulezStatus === "compliant" || ulezStatus === "non_compliant" ? null : (
-          <a
-            href={TFL_CHECKER_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-text-link inline-flex min-h-11 items-center self-start text-sm underline underline-offset-2"
-          >
-            Check this car on TfL&apos;s website
-          </a>
-        )}
-
-        <div className="text-text-tertiary font-mono text-[11px]">{sourceNote(provenance)}</div>
       </div>
     </section>
   );
