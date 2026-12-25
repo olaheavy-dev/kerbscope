@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 
 import first from "./first.json";
+import fourth from "./fourth.json";
 import { type Question, score } from "./score";
 import second from "./second.json";
 import third from "./third.json";
@@ -12,7 +13,8 @@ const SETS: [name: string, questions: Question[], right: number, overclaims: str
   ["first", first, 103, []],
   // r089: "H/brake adjust" for a handbrake below its minimum. We say it matches, and the set says unclear.
   ["second", second, 78, ["r089"]],
-  ["third", third, 65, []],
+  ["third", third, 66, []],
+  ["fourth", fourth, 62, []],
 ];
 
 it.each(SETS)("the %s set keeps its score", (_name, questions, right, overclaims) => {

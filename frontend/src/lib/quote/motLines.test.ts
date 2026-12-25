@@ -214,9 +214,30 @@ it.each([
   ["Headlight bulbs", "Main beam warning lamp inoperative"],
   ["Front subframe bush", "Front Subframe corroded"],
   ["N/S/F shock", "Nearside Front Strut top mount worn"],
+  ["N/S/F shock absorber", "Nearside Front Shock absorber top mount worn"],
+  ["Thermostat", "Radiator leaking"],
+  ["Coolant flush", "Radiator leaking"],
+  ["Carbon clean", "Fuel injector leaking"],
+  ["Wheel valve & balance n/s/f", "Nearside Front Wheel damaged"],
+  ["Front discs and pads nearside", "Offside Front Brake disc worn"],
+  ["Front discs & pads O/S", "Nearside Front Brake disc worn"],
+  ["Front discs and pads driver side", "Nearside Front Brake disc worn"],
+  ["Rear springs and shocks o/s", "Nearside Rear Coil spring fractured"],
+  ["Front tyres and discs o/s", "Nearside Front Tyre worn"],
+  ["Pair of Ventus Prime 4 tyres", "Nearside front tyre worn"],
+  ["O/S/F caliper", "Offside Front Brake pipe holed at caliper"],
+  ["N/S/R wheel cylinder", "Nearside Rear Brake pipe holed at wheel cylinder"],
+  ["N/S/F tyre", "Nearside Front Wheel bent inside tyre"],
+  ["F/R/H discs", "Nearside Front Brake disc worn"],
+  ["N/S handbrake cable", "Parking brake cable frayed"],
 ])("does not claim that %s is recorded: %s", (line, fault) =>
   expect(["unclear", "none", "unread"]).toContain(kindOf(line, fault)),
 );
+
+it("still matches when the side at the end is the recorded one", () => {
+  expect(kindOf("Front disc and pad nearside", "Nearside Front Brake disc worn")).toBe("partly");
+  expect(kindOf("Front discs and pads nearside", "Nearside Rear Brake disc worn")).toBe("none");
+});
 
 // The MOT did record these, or may have, so "No match found" would be wrong.
 it.each([
@@ -234,6 +255,10 @@ it.each([
   ["F/R/pads", "Front Brake pad(s) wearing thin"],
   ["N/S/F/R tyres", "Nearside Rear Tyre worn"],
   ["OSF/R shocks", "Offside Rear Shock absorber leaking"],
+  ["NSR/F tyres", "Nearside Front Tyre worn"],
+  ["Brake light bulb", "High level stop lamp not working"],
+  ["High level brake light", "Stop lamp not working"],
+  ["ABS sensor o/s/f", "Electronic stability control warning lamp indicates a system malfunction"],
 ])("does not say no match for %s: %s", (line, fault) =>
   expect(kindOf(line, fault)).not.toBe("none"),
 );

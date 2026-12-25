@@ -27,6 +27,8 @@ const ONE_ONLY = new Set([
   "steering rack",
   "plate light",
 ]);
+/** One on most cars and two on some, so a side in only one of the texts is a doubt. */
+const SOMETIMES_TWO = new Set(["handbrake cable", "plate light"]);
 const ONE_AT_EACH_END = new Set(["subframe"]);
 /** A car has these at the front only, so a line or a fault need not say so. */
 const FRONT_ONLY = new Set(["headlight", "track rod", "steering rack gaiter"]);
@@ -48,6 +50,8 @@ interface Job {
   place: Place;
   /** True when the place comes from the job beside it: "front discs and pads". */
   isPlaceBorrowed: boolean;
+  /** True when only the side comes from the next job: "front discs and pads nearside". */
+  isSideBorrowed: boolean;
   /** "Driver side" or "left": there is a side, but we cannot say which for every car. */
   isSideUnread: boolean;
   /** "Front and rear", or all four tyres. */
@@ -103,6 +107,7 @@ function readJob(text: string): Job {
     areas,
     place,
     isPlaceBorrowed: false,
+    isSideBorrowed: false,
     isSideUnread:
       place.side === null &&
       /\b(?:left|right|pass(?:enger)?'?s?|driver'?s?)\b(?! (?:view|vision|air))/.test(rest),
@@ -153,7 +158,22 @@ function readJobs(text: string): Job[] {
   if (waiting.trim() && jobs.length > 0) jobs[jobs.length - 1] = readJob(lastText + waiting);
 
   return jobs.map((job, index) => {
-    if (job.place.end || job.isBothEnds) return job;
+    if (job.place.end || job.isBothEnds) {
+      const next = jobs[index + 1];
+      const isShared =
+        !job.place.side &&
+        next &&
+        next.areas.size > 0 &&
+        !next.place.end &&
+        (next.place.side || next.isSideUnread);
+      if (!isShared) return job;
+      return {
+        ...job,
+        place: { ...job.place, side: next.place.side },
+        isSideUnread: next.isSideUnread,
+        isSideBorrowed: true,
+      };
+    }
     const beside = [jobs[index - 1], jobs[index + 1]].find(
       (other) =>
         other && !hasNoPlace(other) && [...job.areas.keys()].some((area) => other.areas.has(area)),
@@ -165,6 +185,7 @@ function readJobs(text: string): Job[] {
       ...job,
       place: { end: beside.place.end, side },
       isBothEnds: beside.isBothEnds,
+      isSideUnread: job.isSideUnread || (!side && beside.isSideUnread),
       isPlaceBorrowed: true,
     };
   });
@@ -222,14 +243,16 @@ const isMixed = ({ isBothEnds, place }: Job) => isBothEnds && place.side === "bo
 
 function comparePlaces(line: Job, fault: Job, area: string, isPlural: boolean): Agreement {
   const isSided = ON_EACH_SIDE.has(area);
-  const found = [
-    compareEnds(line, fault, AT_EACH_WHEEL.has(area)),
-    compareSides(line, fault, isSided, isPlural),
-  ];
-  if (found.includes("different")) {
-    return line.isPlaceBorrowed || fault.isPlaceBorrowed ? "unclear" : "different";
+  const byEnd = compareEnds(line, fault, AT_EACH_WHEEL.has(area));
+  const bySide = compareSides(line, fault, isSided, isPlural);
+  const isPlaceBorrowed = line.isPlaceBorrowed || fault.isPlaceBorrowed;
+  if (byEnd === "different" && !isPlaceBorrowed) return "different";
+  if (bySide === "different" && !isPlaceBorrowed) {
+    return line.isSideBorrowed || fault.isSideBorrowed ? "unclear" : "different";
   }
-  return found.includes("unclear") || isMixed(line) || isMixed(fault) ? "unclear" : "same";
+  return byEnd !== "same" || bySide !== "same" || isMixed(line) || isMixed(fault)
+    ? "unclear"
+    : "same";
 }
 
 const atFront = (job: Job): Job =>
@@ -267,7 +290,13 @@ function compareArea(area: string, line: Job, fault: Job): Agreement {
     ours.isPlural || parts.some((p) => ONE_AT_EACH_END.has(p)),
   );
   // One for the car needs no place, but two places that differ are still a doubt.
-  const byPlace = isOneOnly ? (found === "different" ? "unclear" : "same") : found;
+  const isOneSideNamed =
+    shared.some((part) => SOMETIMES_TWO.has(part)) && !line.place.side !== !fault.place.side;
+  const byPlace = !isOneOnly
+    ? found
+    : found === "different" || isOneSideNamed || line.isSideUnread
+      ? "unclear"
+      : "same";
   if (byPlace === "different") return "different";
   const isCertain =
     byPart === "same" &&
@@ -333,6 +362,7 @@ const placeKey = (area: string, part: string, end: string, side: string) =>
 
 const isPlaceWrong = (line: Job, fault: Job) =>
   !line.isPlaceBorrowed &&
+  !line.isSideBorrowed &&
   ((line.place.end && fault.place.end && line.place.end !== fault.place.end) ||
     (line.place.side &&
       fault.place.side &&
@@ -410,7 +440,7 @@ function compareLine(text: string, recorded: readonly Recorded[]): MotLine {
 
 /** After words like these, a part is what the fault touches: "caliper leaking brake fluid". */
 const WHAT_IS_WRONG =
-  /\b(?:leak\w*|does|not|has|have|is|are|foul\w*|contaminat\w*|worn|wear\w*|damag\w*|insecure|missing|corroded|near|close|against|twist\w*|chaf\w*|split|cover\w*|fractur\w*|detach\w*|deteriorat\w*|perish\w*|crack\w*|fray\w*|loose|excessiv\w*|serious\w*|slight\w*|touch\w*|rub\w*|contact\w*|caus\w*|allow\w*|affect\w*|obscur\w*|due|by|on|in|to|from|with)\b/;
+  /\b(?:leak\w*|does|not|has|have|is|are|foul\w*|contaminat\w*|worn|wear\w*|damag\w*|insecure|missing|corroded|near|close|at|inside|holed|bent|disconnect\w*|stretch\w*|against|twist\w*|chaf\w*|split|cover\w*|fractur\w*|detach\w*|deteriorat\w*|perish\w*|crack\w*|fray\w*|loose|excessiv\w*|serious\w*|slight\w*|touch\w*|rub\w*|contact\w*|caus\w*|allow\w*|affect\w*|obscur\w*|due|by|on|in|to|from|with)\b/;
 
 function readFault(fault: Fault): Recorded {
   const pieces = readJobs(fault.text);

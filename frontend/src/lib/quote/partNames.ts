@@ -6,9 +6,16 @@ export const SHORTHAND: [short: RegExp, full: string][] = [
   // One corner after the other: "N/S/F/R", "NSF/R" and "F/R pads".
   [/\bn[./]?s[./]?f\s?\/\s?(?:n[./]?s[./]?)?r\b/g, "nearside front and nearside rear"],
   [/\bo[./]?s[./]?f\s?\/\s?(?:o[./]?s[./]?)?r\b/g, "offside front and offside rear"],
-  [/\bf\s?\/\s?r\b/g, "front and rear"],
+  [/\bn[./]?s[./]?r\s?\/\s?(?:n[./]?s[./]?)?f\b/g, "nearside front and nearside rear"],
+  [/\bo[./]?s[./]?r\s?\/\s?(?:o[./]?s[./]?)?f\b/g, "offside front and offside rear"],
+  // Not "F/R/H", the front right hand.
+  [/\bf\s?\/\s?r\b(?!\s?\/?\s?h\b)/g, "front and rear"],
   // Balancing is part of fitting a tyre. Alone, it is another job.
-  [/\b(?:fit\w*|valves?)\s*(?:&|\+|and|,|\/)\s*balanc\w*/g, "fitted"],
+  [
+    /(?<=\btyres?\b.*|\b\d{3}\/\d{2}.*)\b(?:fit\w*|valves?)\s*(?:&|\+|and|,|\/)\s*balanc\w*/g,
+    "fitted",
+  ],
+  [/\b(?:fit\w*|valves?)\s*(?:&|\+|and|,|\/)\s*balanc\w*(?=.*\btyres?\b)/g, "fitted"],
   // "S/F" and "S+F" mean supply and fit, and never a place.
   [/(?<![a-z][/.]?)\bs\s?[/+&]\s?f\b/g, "supply fit"],
   [/\br\s?&\s?r\b/g, "remove refit"],
@@ -104,6 +111,11 @@ export const PARTS: [area: string, part: string | null, words: RegExp][] = [
   // The sensor at one wheel is not the warning light, although one can cause the other.
   [
     "abs",
+    "stability control",
+    /\b(?:electronic )?stability control(?: (?:warning )?(?:lamp|light)s?)?\b|\besc\b|\besp\b/g,
+  ],
+  [
+    "abs",
     "abs sensor",
     /\b(?:abs|anti[\s-]?lock brak\w*(?: system)?)(?: wheel speed)? sensors?\b/g,
   ],
@@ -121,7 +133,7 @@ export const PARTS: [area: string, part: string | null, words: RegExp][] = [
 
   [
     "lights",
-    "high level brake light",
+    "brake light high level",
     /\b(?:high[\s-]level|centre|third|3rd)[\s-](?:mounted )?(?:brake|stop)[\s-]?(?:lamp|light)s?\b/g,
   ],
   ["lights", "brake light", /\b(?:brake|stop)[\s-]?(?:lamp|light)s?\b/g],
@@ -166,7 +178,11 @@ export const PARTS: [area: string, part: string | null, words: RegExp][] = [
     /\b(?:anti[\s-]?roll[\s-]bar[\s-])?(?:drop|stabili[sz]er|anti[\s-]?roll[\s-]bar)[\s-]link(?:s|ages?)?\b/g,
   ],
   ["suspension", "anti-roll bar", /\banti[\s-]?roll[\s-]bars?\b/g],
-  ["suspension", "top mount", /\b(?:strut )?top mount(?:s|ings?)?\b/g],
+  [
+    "suspension",
+    "top mount",
+    /\b(?:(?:strut|shock(?: absorber)?|suspension) )?top mount(?:s|ings?)?\b/g,
+  ],
   [
     "suspension",
     "shock absorber",
@@ -223,10 +239,13 @@ export const PARTS: [area: string, part: string | null, words: RegExp][] = [
   ["engine", "gearbox", /\bgearbox(?:es)?\b/g],
   ["cam belt", "cam belt", /\b(?:cam|timing)[\s-]?(?:belt|chain)s?\b/g],
   ["aux belt", "aux belt", /\b(?:aux|auxiliary|fan|serpentine)[\s-]belts?\b/g],
-  ["engine", "cooling", /\bthermostats?\b|\bradiators?\b|\bcoolant (?:flush|change)\b/g],
+  ["engine", "thermostat", /\bthermostats?\b/g],
+  ["engine", "radiator", /\bradiators?\b/g],
+  ["engine", "coolant change", /\bcoolant (?:flush|change)\b/g],
   ["heater", null, /\bheaters?\b|\bblower motors?\b/g],
   ["windows", null, /\bwindow (?:regulator|motor|switch)(?:e?s)?\b/g],
-  ["fuel", "injector", /\binjectors?\b|\bcarbon clean\b/g],
+  ["fuel", "injector", /\binjectors?\b/g],
+  ["fuel", "carbon clean", /\bcarbon clean\b/g],
   ["flywheel", null, /\b(?:dual mass )?flywheels?\b|\bdmf\b/g],
   ["engine", "turbo", /\bturbo(?:charger)?s?\b/g],
   ["power steering", null, /\bpower steering\b/g],
@@ -256,7 +275,7 @@ export const FILLER = new Set(
   inoperative noisy perished suply     vented amber
   smart plus fully complete only full hydraulic
   falken kumho yokohama toyo uniroyal firestone nexen maxxis landsail nankang davanti rainsport
-  ventus prime crossclimate excel synth
+  crossclimate excel synth
   varta exide yuasa lemforder febi trw ate mintex ferodo luk sachs gates ngk denso valeo hella osram
   philips monroe kyb bilstein apec delphi meyle moog aerotwin eicher textar skf fag
   faulty recon reconditioned investigate diagnose
