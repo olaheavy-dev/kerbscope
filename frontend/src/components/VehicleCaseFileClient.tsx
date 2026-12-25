@@ -31,7 +31,8 @@ import { isFixedDuringTest, latestFaults } from "@/lib/vehicles/faults";
 /** More pins than this cover each other on a phone. The list still shows every item. */
 const MAX_PINS = 6;
 
-const SAMPLE_PLATES = ["YP17 KRB", "LD21 VWG", "MK15 CLK"] as const;
+/** Shown only when the records are samples: no real service knows these plates. */
+const SAMPLE_PLATES = ["YP17 KRI", "LD21 VWI", "MK15 CLI"] as const;
 
 function normaliseReg(raw: string): string {
   return raw.replace(/[^a-zA-Z0-9]/g, "").toUpperCase();
@@ -202,15 +203,6 @@ export function VehicleCaseFileClient({ registration }: VehicleCaseFileClientPro
               {errorMessage ?? "We could not find this number plate."}
             </p>
             <div className="flex flex-wrap items-center gap-2">
-              {SAMPLE_PLATES.map((plate) => (
-                <Link
-                  key={plate}
-                  href={`/cases/${normaliseReg(plate)}`}
-                  className="border-border-primary bg-bg-tertiary text-text-primary hover:border-border-secondary inline-flex min-h-11 items-center rounded-full border px-4 font-mono text-xs font-semibold"
-                >
-                  Check {plate}
-                </Link>
-              ))}
               <Link
                 href="/"
                 className="bg-cta-bg text-cta-ink hover:bg-cta-hover inline-flex min-h-11 items-center rounded-full px-4 text-xs font-bold"
@@ -278,7 +270,7 @@ export function VehicleCaseFileClient({ registration }: VehicleCaseFileClientPro
                       type="text"
                       value={switchPlate}
                       onChange={(e) => setSwitchPlate(e.target.value)}
-                      placeholder="e.g. YP17 KRB"
+                      placeholder="e.g. YP17 KRI"
                       className="border-border-primary bg-bg-primary text-text-primary min-h-11 min-w-0 flex-1 rounded-md border px-3 font-mono text-xs font-semibold uppercase"
                     />
                     <button
@@ -289,17 +281,22 @@ export function VehicleCaseFileClient({ registration }: VehicleCaseFileClientPro
                     </button>
                   </form>
 
-                  <div className="flex flex-wrap gap-2">
-                    {SAMPLE_PLATES.map((plate) => (
-                      <Link
-                        key={plate}
-                        href={`/cases/${normaliseReg(plate)}`}
-                        className="border-border-primary bg-bg-tertiary text-text-primary hover:border-border-secondary inline-flex min-h-11 items-center rounded-full border px-3.5 font-mono text-xs font-semibold"
-                      >
-                        {plate}
-                      </Link>
-                    ))}
-                  </div>
+                  {audit.provenance.vehicleSource === "mock" ? (
+                    <div className="flex flex-col gap-2">
+                      <p className="text-text-secondary text-sm">Made-up cars you can try:</p>
+                      <div className="flex flex-wrap gap-2">
+                        {SAMPLE_PLATES.map((plate) => (
+                          <Link
+                            key={plate}
+                            href={`/cases/${normaliseReg(plate)}`}
+                            className="border-border-primary bg-bg-tertiary text-text-primary hover:border-border-secondary inline-flex min-h-11 items-center rounded-full border px-3.5 font-mono text-xs font-semibold"
+                          >
+                            {plate}
+                          </Link>
+                        ))}
+                      </div>
+                    </div>
+                  ) : null}
                 </section>
 
                 <button

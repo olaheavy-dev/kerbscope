@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Kerbside | Vehicle Case File (YP17 KRB)</title>
+    <title>Kerbside | Vehicle Case File (YP17 KRI)</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -719,7 +719,7 @@
           </a>
           <div class="uk-plate" aria-label="UK vehicle registration">
             <span class="uk-plate-band">UK</span>
-            <span class="uk-plate-reg" id="plateText">YP17 KRB</span>
+            <span class="uk-plate-reg" id="plateText">YP17 KRI</span>
           </div>
           <div class="case-title-group">
             <h1 id="carTitle">2017 Ford Fiesta Zetec</h1>
@@ -729,9 +729,9 @@
 
         <div class="topbar-actions">
           <div class="switcher-group" role="group" aria-label="Switch sample vehicle case">
-            <button class="switch-pill" data-reg="YP17KRB" aria-pressed="true">YP17 KRB</button>
-            <button class="switch-pill" data-reg="LD21VWG" aria-pressed="false">LD21 VWG</button>
-            <button class="switch-pill" data-reg="MK15CLK" aria-pressed="false">MK15 CLK</button>
+            <button class="switch-pill" data-reg="YP17KRI" aria-pressed="true">YP17 KRI</button>
+            <button class="switch-pill" data-reg="LD21VWI" aria-pressed="false">LD21 VWI</button>
+            <button class="switch-pill" data-reg="MK15CLI" aria-pressed="false">MK15 CLI</button>
           </div>
           <button class="icon-btn" id="themeBtn" type="button" aria-label="Toggle light and dark theme">
             <span id="themeLabel">Light</span>
@@ -909,8 +909,8 @@
 
     <script>
       const VEHICLES = {
-        YP17KRB: {
-          reg: "YP17 KRB",
+        YP17KRI: {
+          reg: "YP17 KRI",
           title: "2017 Ford Fiesta Zetec",
           meta: "998 cc Petrol \u00b7 Silver \u00b7 Euro 6 \u00b7 Case file saved",
           tint: "",
@@ -989,8 +989,8 @@
             }
           }
         },
-        LD21VWG: {
-          reg: "LD21 VWG",
+        LD21VWI: {
+          reg: "LD21 VWI",
           title: "2021 Volkswagen Golf Life",
           meta: "1,498 cc Petrol \u00b7 Silver \u00b7 Euro 6 \u00b7 Clean pass",
           tint: "",
@@ -1045,8 +1045,8 @@
             }
           }
         },
-        MK15CLK: {
-          reg: "MK15 CLK",
+        MK15CLI: {
+          reg: "MK15 CLI",
           title: "2015 Vauxhall Corsa",
           meta: "1,248 cc Diesel \u00b7 Black \u00b7 Euro 5 \u00b7 Walk-away risk",
           tint: "tint-black",
@@ -1116,8 +1116,8 @@
       };
 
       const initialParam = new URLSearchParams(window.location.search).get("reg");
-      let activeReg = initialParam && VEHICLES[initialParam.toUpperCase()] ? initialParam.toUpperCase() : "YP17KRB";
-      let activePin = activeReg === "MK15CLK" ? "chassis_underbody" : "front_left_brake";
+      let activeReg = initialParam && VEHICLES[initialParam.toUpperCase()] ? initialParam.toUpperCase() : "YP17KRI";
+      let activePin = activeReg === "MK15CLI" ? "chassis_underbody" : "front_left_brake";
       document.querySelectorAll(".switch-pill").forEach((b) =>
         b.setAttribute("aria-pressed", b.dataset.reg === activeReg ? "true" : "false")
       );
@@ -1209,7 +1209,7 @@
       document.querySelectorAll(".switch-pill").forEach((btn) => {
         btn.addEventListener("click", () => {
           activeReg = btn.dataset.reg;
-          activePin = activeReg === "MK15CLK" ? "chassis_underbody" : "front_left_brake";
+          activePin = activeReg === "MK15CLI" ? "chassis_underbody" : "front_left_brake";
           document.querySelectorAll(".switch-pill").forEach((b) => b.setAttribute("aria-pressed", b === btn ? "true" : "false"));
           renderVehicle();
         });

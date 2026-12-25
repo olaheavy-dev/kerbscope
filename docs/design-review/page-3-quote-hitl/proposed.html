@@ -588,7 +588,7 @@
           </a>
           <div class="uk-plate" aria-label="Linked UK vehicle registration">
             <span class="uk-plate-band">UK</span>
-            <span class="uk-plate-reg">YP17 KRB</span>
+            <span class="uk-plate-reg">YP17 KRI</span>
           </div>
           <div class="title-block">
             <h1>Document X-Ray &amp; Approval Gate</h1>
@@ -625,7 +625,7 @@
             <div class="dropzone">
               <div class="dropzone-meta">
                 <strong>sheffield-independent-estimate-2025.pdf</strong>
-                <span>4 line items parsed &middot; Cross-checked against YP17 KRB MOT advisories</span>
+                <span>4 line items parsed &middot; Cross-checked against YP17 KRI MOT advisories</span>
               </div>
               <button class="icon-btn" type="button" id="replaceBtn">Upload another quote</button>
             </div>
@@ -802,7 +802,7 @@
             </p>
             <textarea class="draft-box" aria-label="Section 99 Voluntary Termination notice draft">Dear Finance Provider,
 
-I am writing to exercise my statutory right to Voluntary Termination under Section 99 of the Consumer Credit Act 1974 for agreement reference [AGREEMENT-REF] relating to vehicle registration YP17 KRB.
+I am writing to exercise my statutory right to Voluntary Termination under Section 99 of the Consumer Credit Act 1974 for agreement reference [AGREEMENT-REF] relating to vehicle registration YP17 KRI.
 
 Please confirm receipt in writing, state any accrued arrears under Section 99(2) separately from the Section 100(1) 50% Total Amount Payable cap, and arrange vehicle collection.</textarea>
             <a
@@ -832,7 +832,7 @@ Please confirm receipt in writing, state any accrued arrears under Section 99(2)
           net: 245.0,
           tag: "Matches 2025 MOT Advisory",
           tagClass: "ok",
-          note: "Aligned with YP17 KRB 2025 MOT advisory (MOT 1.1.14). Ask whether OEM or aftermarket pads are quoted.",
+          note: "Aligned with YP17 KRI 2025 MOT advisory (MOT 1.1.14). Ask whether OEM or aftermarket pads are quoted.",
           challenged: false
         },
         {
@@ -908,7 +908,7 @@ Please confirm receipt in writing, state any accrued arrears under Section 99(2)
 
         const removedNames = challengedItems.map((i) => "- " + i.name).join("\n");
         document.getElementById("draftReply").value =
-          `Hello,\n\nThank you for the written estimate for YP17 KRB. Please proceed with the authorised items totalling ${fmt(liveGross)} (${fmt(liveNet)} net + ${fmt(liveVat)} VAT) and confirm OEM vs aftermarket part grades in writing.\n\n` +
+          `Hello,\n\nThank you for the written estimate for YP17 KRI. Please proceed with the authorised items totalling ${fmt(liveGross)} (${fmt(liveNet)} net + ${fmt(liveVat)} VAT) and confirm OEM vs aftermarket part grades in writing.\n\n` +
           (challengedItems.length > 0
             ? `Please remove the following unrequested items before work begins:\n${removedNames}\n\n`
             : "") +

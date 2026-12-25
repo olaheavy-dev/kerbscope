@@ -72,7 +72,7 @@ public sealed class AgentOrchestratorTests
         var streamed = new List<AgentRunEvent>();
 
         var result = await orchestrator.RunAsync(
-            new AgentRunRequest("Is this fair?", RegistrationNumber: "YP17 KRB"),
+            new AgentRunRequest("Is this fair?", RegistrationNumber: "YP17 KRI"),
             onEvent: (evt, _) =>
             {
                 streamed.Add(evt);
@@ -112,7 +112,7 @@ public sealed class AgentOrchestratorTests
 
         var result = await orchestrator.RunAsync(new AgentRunRequest(
             "Check MOT and mileage history",
-            RegistrationNumber: "MK15 CLK",
+            RegistrationNumber: "MK15 CLI",
             Topic: HelpTopic.History));
 
         Assert.Equal(AgentRunStatuses.Completed, result.Status);
@@ -184,7 +184,7 @@ public sealed class AgentOrchestratorTests
 
         var (disabledOrchestrator, _) = CreateOrchestrator(
             harnessOptions: new AgentHarnessOptions { Enabled = false });
-        var disabled = await disabledOrchestrator.RunAsync(new AgentRunRequest("Check YP17 KRB", RegistrationNumber: "YP17 KRB"));
+        var disabled = await disabledOrchestrator.RunAsync(new AgentRunRequest("Check YP17 KRI", RegistrationNumber: "YP17 KRI"));
         Assert.Equal(AgentRunStatuses.PolicyBlocked, disabled.Status);
         Assert.Empty(disabled.ToolReceipts);
     }
@@ -196,7 +196,7 @@ public sealed class AgentOrchestratorTests
         var (noVerifierOrchestrator, _) = CreateOrchestrator(
             mcpOptions: new McpOptions { AllowedTools = ["dvla_ves_lookup"] });
         var missingVerifier = await noVerifierOrchestrator.RunAsync(
-            new AgentRunRequest("Check MOT and mileage", RegistrationNumber: "MK15 CLK", Topic: HelpTopic.History));
+            new AgentRunRequest("Check MOT and mileage", RegistrationNumber: "MK15 CLI", Topic: HelpTopic.History));
         Assert.Equal(AgentRunStatuses.EvidenceUnavailable, missingVerifier.Status);
         Assert.Contains("verify_mileage_and_ulez", missingVerifier.Summary);
 
@@ -216,7 +216,7 @@ public sealed class AgentOrchestratorTests
         var cappedDraft = await budgetOneOrchestrator.RunAsync(new AgentRunRequest(
             "Draft a rejection letter",
             DealerLetter: true,
-            RegistrationNumber: "YP17 KRB",
+            RegistrationNumber: "YP17 KRI",
             CraInput: new CraCheckInput(
                 new DateOnly(2026, 12, 1),
                 new DateOnly(2026, 12, 15),
@@ -279,7 +279,7 @@ public sealed class AgentOrchestratorTests
 
         var run = await orchestrator.RunAsync(new AgentRunRequest(
             message,
-            RegistrationNumber: "YP17 KRB",
+            RegistrationNumber: "YP17 KRI",
             Topic: topic,
             CraInput: new CraCheckInput(
                 new DateOnly(2026, 12, 1),
@@ -296,12 +296,12 @@ public sealed class AgentOrchestratorTests
     }
 
     [Theory]
-    [InlineData("Draft a letter to the private seller", "YP17 KRB", HelpTopic.Letter)]
+    [InlineData("Draft a letter to the private seller", "YP17 KRI", HelpTopic.Letter)]
     [InlineData("Draft a letter, I bought it in a private sale", null, HelpTopic.Letter)]
     [InlineData("Draft a complaint letter, I bought the car privately", null, HelpTopic.Letter)]
     [InlineData("Draft a letter, I bought it from a private individual", null, HelpTopic.Letter)]
     [InlineData("What are my rights in a private sale?", null, HelpTopic.Rights)]
-    [InlineData("Can I get a refund from a private seller?", "YP17 KRB", HelpTopic.Rights)]
+    [InlineData("Can I get a refund from a private seller?", "YP17 KRI", HelpTopic.Rights)]
     [InlineData("Draft a letter: the dealer claims it was a private sale", null, HelpTopic.Letter)]
     [InlineData("Draft a letter to the private seller", null, HelpTopic.Letter)]
     [InlineData("Draft a letter to the private seller, who is not a dealer", null, HelpTopic.Letter)]
@@ -384,7 +384,7 @@ public sealed class AgentOrchestratorTests
             "I bought it privately. Is this garage quote fair?",
             QuoteItems: [new QuoteLineItem("Front brake discs", 220m, true)]));
         var history = await orchestrator.RunAsync(new AgentRunRequest(
-            "Check the MOT and mileage, I am buying it privately", RegistrationNumber: "YP17 KRB", Topic: HelpTopic.History));
+            "Check the MOT and mileage, I am buying it privately", RegistrationNumber: "YP17 KRI", Topic: HelpTopic.History));
 
         Assert.Equal(KerbsideAgentCatalog.MechanicQuoteAuditorId, quote.Handoff.ToAgentId);
         Assert.Equal(KerbsideAgentCatalog.MotHistoryAnalystId, history.Handoff.ToAgentId);

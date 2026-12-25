@@ -54,7 +54,7 @@ public sealed class McpProtocolAllowlistTests
         {
             await mcpClient.CallToolAsync(
                 "dvla_ves_lookup",
-                new Dictionary<string, object?> { ["registrationNumber"] = "YP17 KRB" });
+                new Dictionary<string, object?> { ["registrationNumber"] = "YP17 KRI" });
         });
     }
 }

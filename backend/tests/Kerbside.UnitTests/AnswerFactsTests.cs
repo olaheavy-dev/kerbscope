@@ -382,7 +382,7 @@ public sealed class AnswerFactsTests
     }
 
     private static DvlaVehicleRecord Vehicle(string tax, string mot) => new(
-        "YP17KRB", "FORD", "FIESTA", 2017, "BLUE", "PETROL", 998, 99, "EURO 6", tax, mot, "hatchback",
+        "YP17KRI", "FORD", "FIESTA", 2017, "BLUE", "PETROL", 998, 99, "EURO 6", tax, mot, "hatchback",
         MotExpiryDate: new DateOnly(2027, 3, 13));
 
     private static CraEligibilityReport Rights(CreditCardLiability? liability) => new(
@@ -393,7 +393,7 @@ public sealed class AnswerFactsTests
     private static MotTestRecord Test(int year, string result, int miles, params MotDefect[] defects) => new(
         $"T{year}", new DateOnly(year, 3, 14), result, miles, defects, new DateOnly(year + 1, 3, 13));
 
-    private static DvsaMotProfile Profile(params MotTestRecord[] tests) => new("YP17KRB", "FORD", "FIESTA", tests);
+    private static DvsaMotProfile Profile(params MotTestRecord[] tests) => new("YP17KRI", "FORD", "FIESTA", tests);
 
     private static MotDefect[] Advisories(int count) =>
         [.. Enumerable.Range(1, count).Select(i => new MotDefect($"Advisory {i}", "ADVISORY", "body"))];

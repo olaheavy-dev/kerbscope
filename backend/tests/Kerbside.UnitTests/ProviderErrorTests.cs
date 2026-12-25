@@ -18,11 +18,11 @@ public sealed class ProviderErrorTests
     public async Task Dvla_ErrorAnswersSayWhatWentWrong(HttpStatusCode status, ProviderFailure expected)
     {
         var error = await Assert.ThrowsAsync<ProviderException>(() =>
-            Dvla((_, _) => Answer(status, "{}")).LookupVehicleAsync("YP17KRB"));
+            Dvla((_, _) => Answer(status, "{}")).LookupVehicleAsync("YP17KRI"));
 
         Assert.Equal(expected, error.Failure);
         Assert.Equal("DVLA", error.Provider);
-        Assert.DoesNotContain("YP17KRB", error.ToString(), StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("YP17KRI", error.ToString(), StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
@@ -43,7 +43,7 @@ public sealed class ProviderErrorTests
 
         foreach (var failure in failures)
         {
-            var error = await Assert.ThrowsAsync<ProviderException>(() => Dvla(failure).LookupVehicleAsync("YP17KRB"));
+            var error = await Assert.ThrowsAsync<ProviderException>(() => Dvla(failure).LookupVehicleAsync("YP17KRI"));
             Assert.Equal(ProviderFailure.Unavailable, error.Failure);
         }
     }
@@ -55,7 +55,7 @@ public sealed class ProviderErrorTests
         await cts.CancelAsync();
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-            Dvla((_, ct) => Task.FromCanceled<HttpResponseMessage>(ct)).LookupVehicleAsync("YP17KRB", cts.Token));
+            Dvla((_, ct) => Task.FromCanceled<HttpResponseMessage>(ct)).LookupVehicleAsync("YP17KRI", cts.Token));
     }
 
     [Fact]
@@ -66,7 +66,7 @@ public sealed class ProviderErrorTests
             var response = await Answer(HttpStatusCode.TooManyRequests, "{}");
             response.Headers.RetryAfter = new(TimeSpan.FromSeconds(90));
             return response;
-        }).LookupVehicleAsync("YP17KRB"));
+        }).LookupVehicleAsync("YP17KRI"));
 
         Assert.Equal(TimeSpan.FromSeconds(90), error.RetryAfter);
     }
@@ -81,7 +81,7 @@ public sealed class ProviderErrorTests
             var response = await Answer(HttpStatusCode.TooManyRequests, "{}");
             response.Headers.RetryAfter = new(DateTimeOffset.UtcNow.AddSeconds(secondsFromNow));
             return response;
-        }).LookupVehicleAsync("YP17KRB"));
+        }).LookupVehicleAsync("YP17KRI"));
 
         Assert.Equal(isUseful, error.RetryAfter is not null);
         if (error.RetryAfter is { } wait)
@@ -95,11 +95,11 @@ public sealed class ProviderErrorTests
     {
         var error = await Assert.ThrowsAsync<ProviderException>(() => Dvsa(
             (_, _) => Answer(HttpStatusCode.OK, Token),
-            (_, _) => Answer(HttpStatusCode.ServiceUnavailable, "{}")).GetVehicleMotProfileAsync("YP17KRB"));
+            (_, _) => Answer(HttpStatusCode.ServiceUnavailable, "{}")).GetVehicleMotProfileAsync("YP17KRI"));
 
         Assert.Equal(ProviderFailure.Unavailable, error.Failure);
         Assert.Equal("DVSA", error.Provider);
-        Assert.DoesNotContain("YP17KRB", error.ToString(), StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("YP17KRI", error.ToString(), StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
@@ -107,7 +107,7 @@ public sealed class ProviderErrorTests
     {
         var error = await Assert.ThrowsAsync<ProviderException>(() => Dvsa(
             (_, _) => Answer(HttpStatusCode.BadRequest, """{"error":"invalid_client"}"""),
-            (_, _) => Answer(HttpStatusCode.OK, "{}")).GetVehicleMotProfileAsync("YP17KRB"));
+            (_, _) => Answer(HttpStatusCode.OK, "{}")).GetVehicleMotProfileAsync("YP17KRI"));
 
         Assert.Equal(ProviderFailure.AccessRefused, error.Failure);
         Assert.Contains("ours to fix", error.Message, StringComparison.Ordinal);
@@ -127,7 +127,7 @@ public sealed class ProviderErrorTests
             (_, _) => Answer(HttpStatusCode.OK, "{}"));
 
         var people = Enumerable.Range(0, 5)
-            .Select(_ => Assert.ThrowsAsync<ProviderException>(() => client.GetVehicleMotProfileAsync("YP17KRB")));
+            .Select(_ => Assert.ThrowsAsync<ProviderException>(() => client.GetVehicleMotProfileAsync("YP17KRI")));
         await Task.WhenAll(people);
 
         Assert.Equal(1, signIns);

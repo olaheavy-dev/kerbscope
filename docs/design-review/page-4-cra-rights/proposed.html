@@ -580,7 +580,7 @@
           </a>
           <div class="uk-plate" aria-label="Linked UK vehicle registration">
             <span class="uk-plate-band">UK</span>
-            <span class="uk-plate-reg">YP17 KRB</span>
+            <span class="uk-plate-reg">YP17 KRI</span>
           </div>
           <div class="title-block">
             <h1>UK Consumer Rights Dispute Shield</h1>
@@ -867,21 +867,21 @@
             badge.className = "badge ok";
             burden.textContent = "Applies (0 to 30d)";
             burden.className = "badge ok";
-            draft = `Dear Dealership${hasJoint ? " and Finance Provider" : ""},\n\nI purchased vehicle YP17 KRB on ${purchase} and reported a fault on ${fault} (${days} days after delivery). Under Sections 9, 20, and 22 of the Consumer Rights Act 2015, I am exercising my short-term right to reject the vehicle for a full refund.\n\nPlease confirm refund arrangements and vehicle collection in writing within 14 days.`;
+            draft = `Dear Dealership${hasJoint ? " and Finance Provider" : ""},\n\nI purchased vehicle YP17 KRI on ${purchase} and reported a fault on ${fault} (${days} days after delivery). Under Sections 9, 20, and 22 of the Consumer Rights Act 2015, I am exercising my short-term right to reject the vehicle for a full refund.\n\nPlease confirm refund arrangements and vehicle collection in writing within 14 days.`;
           } else if (fault <= cutoff) {
             t2.classList.add("active");
             badge.textContent = "TIER 2: REPAIR OR REPLACEMENT";
             badge.className = "badge warn";
             burden.textContent = "Trader proves (s.19(14))";
             burden.className = "badge ok";
-            draft = `Dear Dealership${hasJoint ? " and Finance Provider" : ""},\n\nI purchased vehicle YP17 KRB on ${purchase} and reported a fault on ${fault} (within the six-month calendar window ending ${cutoff}). Under Section 19(14) of the Consumer Rights Act 2015, the fault is presumed to have been present at delivery.\n\nUnder Section 23, I require one repair free of charge within a reasonable time and without significant inconvenience, reserving my Section 24 final right to reject if the repair fails.`;
+            draft = `Dear Dealership${hasJoint ? " and Finance Provider" : ""},\n\nI purchased vehicle YP17 KRI on ${purchase} and reported a fault on ${fault} (within the six-month calendar window ending ${cutoff}). Under Section 19(14) of the Consumer Rights Act 2015, the fault is presumed to have been present at delivery.\n\nUnder Section 23, I require one repair free of charge within a reasonable time and without significant inconvenience, reserving my Section 24 final right to reject if the repair fails.`;
           } else {
             t3.classList.add("active");
             badge.textContent = "OVER 6 MONTHS: BUYER PROOF";
             badge.className = "badge danger";
             burden.textContent = "Consumer proves";
             burden.className = "badge warn";
-            draft = `Dear Dealership,\n\nI purchased vehicle YP17 KRB on ${purchase} and reported a fault on ${fault} (after the six-month window ending ${cutoff}). Because this falls outside the first six months, I will provide supporting evidence ([ATTACH INDEPENDENT MECHANIC REPORT OR DIAGNOSTIC EVIDENCE CONFIRMING THE FAULT EXISTED AT DELIVERY]) and request a remedy under Sections 9, 23, and 24 of the Consumer Rights Act 2015.`;
+            draft = `Dear Dealership,\n\nI purchased vehicle YP17 KRI on ${purchase} and reported a fault on ${fault} (after the six-month window ending ${cutoff}). Because this falls outside the first six months, I will provide supporting evidence ([ATTACH INDEPENDENT MECHANIC REPORT OR DIAGNOSTIC EVIDENCE CONFIRMING THE FAULT EXISTED AT DELIVERY]) and request a remedy under Sections 9, 23, and 24 of the Consumer Rights Act 2015.`;
           }
         }
 

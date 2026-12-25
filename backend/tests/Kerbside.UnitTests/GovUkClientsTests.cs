@@ -15,7 +15,7 @@ public sealed class GovUkClientsTests
     {
         const string json = """
             {
-              "registrationNumber": "YP17KRB",
+              "registrationNumber": "YP17KRI",
               "taxStatus": "Taxed",
               "taxDueDate": "2027-03-01",
               "motStatus": "Valid",
@@ -38,7 +38,7 @@ public sealed class GovUkClientsTests
         Assert.NotNull(dto);
 
         var domain = dto.ToDomain();
-        Assert.Equal("YP17KRB", domain.RegistrationNumber);
+        Assert.Equal("YP17KRI", domain.RegistrationNumber);
         Assert.Equal("FORD", domain.Make);
         Assert.Equal("Unknown", domain.Model);
         Assert.Equal(new DateOnly(2027, 3, 1), domain.TaxDueDate);
@@ -58,7 +58,7 @@ public sealed class GovUkClientsTests
     {
         const string json = """
             {
-              "registration": "YP17KRB",
+              "registration": "YP17KRI",
               "motTests": [{
                 "completedDate": "2026-03-14T11:30:00.000Z",
                 "testResult": "PASSED",
@@ -261,17 +261,17 @@ public sealed class GovUkClientsTests
 
             return new HttpResponseMessage(HttpStatusCode.OK)
             {
-                Content = new StringContent("""{"registrationNumber":"YP17KRB","make":"FORD","fuelType":"PETROL","euroStatus":"EURO 6"}""", Encoding.UTF8, "application/json")
+                Content = new StringContent("""{"registrationNumber":"YP17KRI","make":"FORD","fuelType":"PETROL","euroStatus":"EURO 6"}""", Encoding.UTF8, "application/json")
             };
         });
 
         using var http = new HttpClient(handler) { BaseAddress = new Uri("https://driver-vehicle-licensing.api.gov.uk") };
         var client = new LiveDvlaVesClient(http, new DvlaVesOptions { ApiKey = "test-dvla-key" });
 
-        var record = await client.LookupVehicleAsync("yp17 krb");
+        var record = await client.LookupVehicleAsync("yp17 kri");
         Assert.NotNull(record);
         Assert.Equal("test-dvla-key", capturedApiKey);
-        Assert.Contains("YP17KRB", capturedBody);
+        Assert.Contains("YP17KRI", capturedBody);
 
         statusToReturn = HttpStatusCode.NotFound;
         var missing = await client.LookupVehicleAsync("ZZ99ZZZ");
@@ -302,7 +302,7 @@ public sealed class GovUkClientsTests
             lastApiKey = req.Headers.TryGetValues("x-api-key", out var vals) ? vals.FirstOrDefault() : null;
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
             {
-                Content = new StringContent("""{"registration":"YP17KRB","make":"FORD","model":"FIESTA","motTests":[]}""", Encoding.UTF8, "application/json")
+                Content = new StringContent("""{"registration":"YP17KRI","make":"FORD","model":"FIESTA","motTests":[]}""", Encoding.UTF8, "application/json")
             });
         });
 
@@ -321,8 +321,8 @@ public sealed class GovUkClientsTests
         using var apiHttp = new HttpClient(handler) { BaseAddress = new Uri(options.BaseUrl) };
         var client = new LiveDvsaMotClient(apiHttp, tokenProvider, options);
 
-        var first = await client.GetVehicleMotProfileAsync("YP17 KRB");
-        var second = await client.GetVehicleMotProfileAsync("YP17 KRB");
+        var first = await client.GetVehicleMotProfileAsync("YP17 KRI");
+        var second = await client.GetVehicleMotProfileAsync("YP17 KRI");
 
         Assert.NotNull(first);
         Assert.NotNull(second);
@@ -376,9 +376,9 @@ public sealed class GovUkClientsTests
         var fetched = clock.GetUtcNow();
         var client = new CachingDvsaMotClient(new MockVehicleDataProvider(clock), new InMemoryVehicleResponseCache(TimeSpan.FromHours(24), clock), clock);
 
-        Assert.Equal(fetched, (await client.GetVehicleMotProfileAsync("YP17KRB"))!.FetchedAtUtc);
+        Assert.Equal(fetched, (await client.GetVehicleMotProfileAsync("YP17KRI"))!.FetchedAtUtc);
         clock.Advance(TimeSpan.FromHours(3));
-        Assert.Equal(fetched, (await client.GetVehicleMotProfileAsync("YP17KRB"))!.FetchedAtUtc);
+        Assert.Equal(fetched, (await client.GetVehicleMotProfileAsync("YP17KRI"))!.FetchedAtUtc);
     }
 
     [Theory]
@@ -408,7 +408,7 @@ public sealed class GovUkClientsTests
             dvlaCalls++;
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
             {
-                Content = new StringContent("""{"registrationNumber":"YD25GRV","make":"FORD","fuelType":"HYBRID ELECTRIC","euroStatus":"EURO 6 EA"}""", Encoding.UTF8, "application/json")
+                Content = new StringContent("""{"registrationNumber":"YD25GRI","make":"FORD","fuelType":"HYBRID ELECTRIC","euroStatus":"EURO 6 EA"}""", Encoding.UTF8, "application/json")
             });
         });
 
@@ -417,9 +417,9 @@ public sealed class GovUkClientsTests
         var cachedDvla = new CachingDvlaVesClient(liveDvla, cache, clock);
         var firstFetch = clock.GetUtcNow();
 
-        var r1 = await cachedDvla.LookupVehicleAsync("yd25 grv");
+        var r1 = await cachedDvla.LookupVehicleAsync("yd25 gri");
         clock.Advance(TimeSpan.FromMinutes(30));
-        var r2 = await cachedDvla.LookupVehicleAsync("YD25GRV");
+        var r2 = await cachedDvla.LookupVehicleAsync("YD25GRI");
         Assert.Equal(firstFetch, r1!.FetchedAtUtc);
         Assert.Equal(firstFetch, r2!.FetchedAtUtc);
         Assert.NotNull(r1);
@@ -427,7 +427,7 @@ public sealed class GovUkClientsTests
         Assert.Equal(1, dvlaCalls);
 
         clock.Advance(TimeSpan.FromHours(24) + TimeSpan.FromSeconds(1));
-        var r3 = await cachedDvla.LookupVehicleAsync("YD25GRV");
+        var r3 = await cachedDvla.LookupVehicleAsync("YD25GRI");
         Assert.NotNull(r3);
         Assert.Equal(2, dvlaCalls);
     }
@@ -476,14 +476,14 @@ public sealed class GovUkClientsTests
     public async Task UnconfiguredDvsaMotClient_NeverReturnsMockFixtures()
     {
         var unconfigured = new UnconfiguredDvsaMotClient();
-        var history = await unconfigured.GetMotHistoryAsync("MK15 CLK");
+        var history = await unconfigured.GetMotHistoryAsync("MK15 CLI");
         Assert.Empty(history);
     }
 
     [Fact]
     public void ServiceDefaults_RedactsDvsaRegistrationPathForTelemetry()
     {
-        var redacted = Microsoft.Extensions.Hosting.Extensions.RedactDvsaRegistrationPath("/v1/trade/vehicles/registration/YD25GRV");
+        var redacted = Microsoft.Extensions.Hosting.Extensions.RedactDvsaRegistrationPath("/v1/trade/vehicles/registration/YD25GRI");
         Assert.Equal("/v1/trade/vehicles/registration/{redacted}", redacted);
         Assert.Null(Microsoft.Extensions.Hosting.Extensions.RedactDvsaRegistrationPath("/vehicle-enquiry/v1/vehicles"));
     }
