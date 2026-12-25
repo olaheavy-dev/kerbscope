@@ -14,30 +14,41 @@ import { motResultTone, severityTone } from "@/lib/vehicles/severity";
 const openFaults = (audit: VehicleAuditResponse) =>
   latestFaults(audit.motHistory).filter((fault) => !isFixedDuringTest(fault));
 
+const LIST = new Intl.ListFormat("en-GB", { type: "conjunction" });
+
+const GRADES = ["DANGEROUS", "MAJOR", "FAIL", "MINOR", "ADVISORY"];
+/** A grade that the record does not give goes last. */
+function rank({ severity }: Fault): number {
+  const at = GRADES.indexOf(severity.toUpperCase());
+  return at === -1 ? GRADES.length : at;
+}
+
 export interface PricePoint {
   id: string;
   text: string;
+  isSerious: boolean;
+  /** Its grade, and the date of each test that recorded it. */
   recorded: string;
 }
 
 /** What is fair to raise about the price: only faults on the latest MOT, each with its dates. */
 export function pricePoints(audit: VehicleAuditResponse): PricePoint[] {
-  const open = openFaults(audit);
-  const isSerious = ({ severity }: Fault) => severityTone(severity) === "danger";
-  return [...open.filter(isSerious), ...open.filter((fault) => !isSerious(fault))].map(
-    ({ id, text, completedDate, seenBefore }) => ({
+  return openFaults(audit)
+    .sort((a, b) => rank(a) - rank(b))
+    .map(({ id, text, label, severity, completedDate, seenBefore }) => ({
       id,
       text,
-      recorded: `Recorded at the MOT on ${formatDate(completedDate)}${
-        seenBefore.length > 0 ? `, and on ${seenBefore.map(formatDate).join(" and ")}` : ""
+      isSerious: severityTone(severity) === "danger",
+      recorded: `${label}. Recorded at the MOT on ${formatDate(completedDate)}${
+        seenBefore.length > 0 ? `, and on ${LIST.format(seenBefore.map(formatDate))}` : ""
       }.`,
-    }),
-  );
+    }));
 }
 
 function nextMotDue(audit: VehicleAuditResponse, today: string): string {
   const problem = motProblem(audit, today);
-  if (problem) return `${problem} The car needs a new one.`;
+  // No "it needs a new one": some cars, such as historic ones, need no MOT.
+  if (problem) return problem;
 
   const pass = currentPass(audit, today);
   if (pass?.expiryDate && saysNotValid(audit.vehicle.motStatus)) {
@@ -47,7 +58,7 @@ function nextMotDue(audit: VehicleAuditResponse, today: string): string {
   if (!until) return "The records do not say when the next MOT is due.";
   const latest = audit.motHistory.at(-1);
   return latest && motResultTone(latest.result) === "fail"
-    ? `The latest MOT was a fail. DVLA says the older one lasts until ${formatDate(until)}.`
+    ? `The latest MOT we could read was a fail. DVLA says that an MOT is valid until ${formatDate(until)}.`
     : `The next MOT is due by ${formatDate(until)}.`;
 }
 
@@ -55,17 +66,22 @@ export interface NextMot {
   due: string;
   /** Minor faults and advisories on the latest test, and any fault that an earlier test also had. */
   faults: Fault[];
+  /** How many open faults on the latest test are not in this list. */
+  others: number;
   /** DVLA knows about a test that we could not read, so the list may be out of date. */
   hasNewerTest: boolean;
 }
 
 export function beforeNextMot(audit: VehicleAuditResponse, today = todayInUk()): NextMot {
+  const open = openFaults(audit);
+  const faults = open.filter(
+    ({ severity, seenBefore }) =>
+      ["MINOR", "ADVISORY"].includes(severity.toUpperCase()) || seenBefore.length > 0,
+  );
   return {
     due: nextMotDue(audit, today),
-    faults: openFaults(audit).filter(
-      ({ severity, seenBefore }) =>
-        ["MINOR", "ADVISORY"].includes(severity.toUpperCase()) || seenBefore.length > 0,
-    ),
+    faults,
+    others: open.length - faults.length,
     hasNewerTest: hasUnreadNewerMot(audit),
   };
 }

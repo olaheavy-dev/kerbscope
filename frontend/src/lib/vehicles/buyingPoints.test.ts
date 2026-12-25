@@ -50,12 +50,32 @@ const LATEST = mot(
 );
 
 describe("pricePoints", () => {
-  it("names each open fault with its test dates, most serious first", () => {
+  it("names each open fault with its grade and test dates, most serious first", () => {
     expect(pricePoints(car([OLD, LATEST])).map(({ text, recorded }) => [text, recorded])).toEqual([
-      ["Brake pipe corroded", "Recorded at the MOT on 14 March 2026."],
-      ["Oil leak", "Recorded at the MOT on 14 March 2026."],
-      ["Tyre worn.", "Recorded at the MOT on 14 March 2026, and on 12 March 2025."],
+      ["Brake pipe corroded", "Major. Recorded at the MOT on 14 March 2026."],
+      ["Oil leak", "Minor. Recorded at the MOT on 14 March 2026."],
+      ["Tyre worn.", "Advisory. Recorded at the MOT on 14 March 2026, and on 12 March 2025."],
     ]);
+  });
+
+  it("puts dangerous before major, and lists several earlier dates in plain words", () => {
+    const again = ["2023-03-01", "2024-03-01", "2025-03-01"].map((day) =>
+      mot(day, [item("Tyre worn", "ADVISORY")]),
+    );
+    const latest = mot("2026-03-14", [
+      item("Tyre worn", "ADVISORY"),
+      item("Brake pipe corroded", "MAJOR"),
+      item("Brake pipe leaking", "DANGEROUS"),
+    ]);
+    const points = pricePoints(car([...again, latest]));
+    expect(points.map(({ text }) => text)).toEqual([
+      "Brake pipe leaking",
+      "Brake pipe corroded",
+      "Tyre worn",
+    ]);
+    expect(points[2]?.recorded).toBe(
+      "Advisory. Recorded at the MOT on 14 March 2026, and on 1 March 2025, 1 March 2024 and 1 March 2023.",
+    );
   });
 
   it.each([
@@ -93,15 +113,11 @@ describe("beforeNextMot", () => {
       car([pass("2027-03-13")], { motStatus: "No details held by DVLA" }),
       "The next MOT is due by 13 March 2027.",
     ],
-    [
-      "an MOT that ran out",
-      car([pass("2026-12-24")]),
-      "The MOT ran out on 24 December 2026. The car needs a new one.",
-    ],
+    ["an MOT that ran out", car([pass("2026-12-24")]), "The MOT ran out on 24 December 2026."],
     [
       "an MOT that DVLA calls not valid",
       car([], { motStatus: "Not valid" }),
-      "The MOT is not valid. The car needs a new one.",
+      "The MOT is not valid.",
     ],
     [
       "a pass that DVLA does not know about",
@@ -109,9 +125,14 @@ describe("beforeNextMot", () => {
       "DVSA has a pass that lasts until 13 March 2027, but DVLA says the MOT is not valid.",
     ],
     [
-      "a fail while the older MOT still runs",
+      "a fail, when DVLA has a date from a test that we may not have read",
       car([mot("2026-12-20", [], "FAILED")], { motExpiryDate: "2027-01-10" }),
-      "The latest MOT was a fail. DVLA says the older one lasts until 10 January 2027.",
+      "The latest MOT we could read was a fail. DVLA says that an MOT is valid until 10 January 2027.",
+    ],
+    [
+      "DVLA's date has passed and the latest result is not known",
+      car([mot("2026-12-20", [], "UNKNOWN", "2027-12-19")], { motExpiryDate: "2026-12-22" }),
+      "The records do not say when the next MOT is due.",
     ],
     [
       "a car with no MOT date",
@@ -120,6 +141,11 @@ describe("beforeNextMot", () => {
     ],
   ])("says when it is due: %s", (_, audit, due) => {
     expect(beforeNextMot(audit, TODAY).due).toBe(due);
+  });
+
+  it("counts the open faults that are not on this list", () => {
+    expect(beforeNextMot(car([OLD, LATEST]), TODAY).others).toBe(1);
+    expect(beforeNextMot(car([OLD]), TODAY).others).toBe(0);
   });
 
   it("says when a newer test could not be read", () => {

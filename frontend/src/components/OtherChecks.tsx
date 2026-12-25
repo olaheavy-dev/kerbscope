@@ -42,7 +42,7 @@ function motCheck(
   audit: VehicleAuditResponse,
   today: string,
 ): { tone: AnswerTone; title: string; until?: string | null; lead?: string } {
-  const { motStatus } = audit.vehicle;
+  const { motStatus, motExpiryDate } = audit.vehicle;
   const problem = motProblem(audit, today);
   if (problem) return { tone: "warning", title: problem.replace(/\.$/, "") };
 
@@ -56,6 +56,8 @@ function motCheck(
       : { tone: "neutral", title: "MOT status not known" };
   }
   const until = motValidUntil(audit, today);
+  // DVLA still says "Valid", but its own date has passed and no test that we read explains it.
+  if (!until && motExpiryDate) return { tone: "neutral", title: "MOT status not known" };
   const latest = audit.motHistory.at(-1);
   return latest && motResultTone(latest.result) === "fail"
     ? {
