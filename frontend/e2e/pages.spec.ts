@@ -130,11 +130,7 @@ for (const path of PAGES) {
 
     await page.goto(path);
     await page.waitForLoadState("networkidle");
-    // The site starts dark whatever the system prefers, so the light project has to ask for light.
-    if (testInfo.project.name === "light") {
-      await page.evaluate(() => {
-        document.documentElement.dataset.theme = "light";
-      });
+    if (testInfo.project.name !== "dark") {
       await expect(page.locator("html")).toHaveCSS("background-color", "rgb(246, 247, 249)");
     }
 

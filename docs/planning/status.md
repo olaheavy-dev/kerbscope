@@ -23,9 +23,10 @@
 - **Garage quote page (#142, PR #208):** `/quote` checks the sums and the VAT on lines that people type in. It is linked from the home page.
 - **Quote lines and the last MOT (#143, PR #212):** with a number plate, `/quote` shows which lines look like items on the last MOT, and says when a match is not clear or not found.
 - **Message to the garage (#144, PR #214):** the quote page drafts a message about the lines that the person picks. Copy works only after they confirm the words. Kerbscope never sends it.
-- **Fail before a pass (#217):** when a car failed and then passed, on the same day or later, the car page, the quote page and the AI answers show what the failed test found, with its date.
+- **Fail before a pass (#217, PR #218):** when a car failed and then passed, on the same day or later, the car page, the quote page and the AI answers show what the failed test found, with its date.
 - **Whole journeys (#209, PR #210):** `make e2e-journeys` runs a browser against the real API with 8 made-up cars. Every new feature adds one.
 - **Page design review (Epic #198, PR #215):** All 11 review and mock-up issues (`#190`, `#206`, `#191` to `#197`, `#199` to `#201`, `#211`) are reviewed, verified across `360`, `390`, `768`, and `1440 px` in light and dark mode (`0` overflow, `0` WCAG 2.2 AA violations), and approved by the owner. Locked rules and the 8 bespoke true-alpha WebP illustrations are registered in [DESIGN_DIRECTION.md](../design-review/DESIGN_DIRECTION.md). Ready for Claude Code fact/accessibility audit and implementation.
+- **Shared look (#206, #197):** every page has the approved logo, header and footer. The colours follow the device until the person chooses. The questions screen keeps its own bar until #194. A picture for shared links waits for the site's address (#219).
 - **Epics:** each feature is an epic with its steps as sub-issues. The list is in [product-direction.md](product-direction.md). The first plan's issues (#1, #2, #4, #7, #8) are closed, and each names where its unfinished parts went.
 - **Real data check:** 8 real cars with 88 MOT tests, on 25 December 2026. It led to #127, #128, #129 and #130. No plates are in the project. All four are fixed (PR #133): worn pads are on the brakes, tester notes are apart from faults, a fail and a pass on the same day are both named, and ULEZ says "probably" from the car's age when DVLA gives no Euro status (not for vans).
 
@@ -43,13 +44,14 @@ The page design review (#198) is for Antigravity: it reviews the pages, compares
 
 On 25 December 2026 the owner chose how to build the redesign (#215): "New look, keep features". Pages take the approved layouts, logo and colours, and keep every working feature and the checked wording. Markers on phones show numbers only. The findings are in a comment on #215. The owner also chose the order: "Shared look, then rights". So the logo, colours, header and footer come first, then the rights page (#146, #147, #148), then the questions, car, home and quote pages.
 
-1. The shared look on every page: logo (#206), colours that follow the device with a Light and Dark switch, header and footer.
-2. The rights page and its letter (#146, #147, #148), built once in the new look. The branch `feat/rights-page` has the dates in the API and 60 worked examples.
-3. The new look for the questions (#194), the car page (#192), the home page (#193), the garage quote (#191), then the recovery pages (#196).
-4. The quote matching scored 57 of 120 unseen lines, with no false match. It says "not clear" too often (#216).
-5. Reading a photo or PDF of a quote (#145) needs paid AI calls, so it waits for the owner.
-6. Test the answers on Claude Haiku 5.5, which costs a tenth as much per token as the Haiku 4.5 they use now, though the same text makes about 30% more tokens.
-7. The other features in [product-direction.md](product-direction.md): comparing two cars (#151). New free data comes after the home page: safety recalls (#131), then what similar cars often fail on (#132).
+The same day the owner approved the whole batch below, with these choices: pushes and merges need no question when every condition holds. A plate check opens the car page, not the chat. The rights page covers the whole UK and says where Scotland has a different time limit. Pictures are small on phones. The pricing page is built but switched off. About and Privacy are built but not linked until the owner sends the words for them. No paid AI, new package or new running cost.
+
+1. The rights page and its letter (#146, #147, #148), built once in the new look, then paying by card or finance (#149). The branch `feat/rights-page` has the dates in the API and 60 worked examples.
+2. The new look for the questions (#194), the car page (#192), the home page (#193), the garage quote (#191), then the recovery pages (#196), and Pricing, About and Privacy (#200, #199, #201).
+3. The quote matching scored 57 of 120 unseen lines, with no false match. It says "not clear" too often (#216).
+4. Reading a photo or PDF of a quote (#145) needs paid AI calls, so it waits for the owner.
+5. Test the answers on Claude Haiku 5.5, which costs a tenth as much per token as the Haiku 4.5 they use now, though the same text makes about 30% more tokens.
+6. The other features in [product-direction.md](product-direction.md): comparing two cars (#151). New free data comes after the home page: safety recalls (#131), then what similar cars often fail on (#132).
 
 ## Blockers
 None.

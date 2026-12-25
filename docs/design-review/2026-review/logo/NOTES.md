@@ -4,6 +4,7 @@
 **Status:** Owner approved **Direction A (`Spotlight Reveal Badge`)** on 25 December 2026
 **Issue:** [#206](https://github.com/olaheavy-dev/kerbscope/issues/206) (under Epic [#198](https://github.com/olaheavy-dev/kerbscope/issues/198))
 **Showcase:** [showcase.html](showcase.html)
+**Changed on 25 December 2026:** the owner asked for a darker car in the light logo. It is now `#092218`, the same as in the dark logo, so the car is easier to see on the green badge.
 
 ## Design constraints met by all three directions
 
