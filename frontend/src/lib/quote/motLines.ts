@@ -48,6 +48,8 @@ interface Job {
   place: Place;
   /** True when the place comes from the job beside it: "front discs and pads". */
   isPlaceBorrowed: boolean;
+  /** "Driver side" or "left": there is a side, but we cannot say which for every car. */
+  isSideUnread: boolean;
   /** "Front and rear", or all four tyres. */
   isBothEnds: boolean;
   /** "Upper", "lower", "inner" and "outer" tell apart parts that share a name. */
@@ -57,7 +59,7 @@ interface Job {
   /** Parts that a fault names but is not about: "caliper leaking brake fluid". */
   onlyMentioned: Set<string>;
   unknown: string[];
-  /** Every word of the text that this job came from. */
+  /** The words that say which part it is. For a fault, those before what is wrong with it. */
   words: Set<string>;
 }
 
@@ -69,10 +71,13 @@ function readJob(text: string): Job {
   if (/\bwipers?\b/.test(rest) && !/\brear\b/.test(rest)) rest = rest.replace(/\bfront\b/g, " ");
   const place = placeOf("", rest);
   const isCounted = /\b(?:pair|set|both)\b|\bx\s?[2-4]\b|\b[2-4]\s?x\b/.test(rest);
-  const isFour = /\b(?:4|four)\b|\bx4\b|\b4x\b/.test(rest);
+  // The 4 in "2 x Ventus Prime 4" is a name.
+  const isFour =
+    !/\b[1-3]\s?x\b|\bx\s?[1-3]\b/.test(rest) &&
+    /\b(?:4|four)\s?(?:x|new|tyres?|off)\b|\bx\s?4\b|\ball (?:4|four)\b/.test(rest);
   const isCorroded = CORROSION.test(rest);
   const isStructure = STRUCTURE.test(rest);
-  const levels: string[] = rest.match(/\b(?:upper|lower|inner|outer)\b/g) ?? [];
+  const levels: string[] = rest.match(/\b(?:upper|lower|inner|outer|trailing)\b/g) ?? [];
   const isFine = /\b(?:ok|okay|fine|good|satisfactory|not worn)\b/.test(rest);
 
   const areas: Job["areas"] = new Map();
@@ -98,6 +103,9 @@ function readJob(text: string): Job {
     areas,
     place,
     isPlaceBorrowed: false,
+    isSideUnread:
+      place.side === null &&
+      /\b(?:left|right|pass(?:enger)?'?s?|driver'?s?)\b(?! (?:view|vision|air))/.test(rest),
     isBothEnds: namesBothEnds || isAllTyres,
     levels,
     isFine,
@@ -177,10 +185,11 @@ function compareParts(area: string, line: Set<string>, fault: Set<string>): Agre
     return isJointNamed ? "same" : "unclear";
   }
   if (line.size === 1 && fault.size === 1 && fault.has([...line][0]!)) return "same";
-  // A worn cable can cause a weak handbrake, and the record names only the brake.
-  if ([line, fault].every((parts) => [...parts].some((part) => part.startsWith("handbrake")))) {
-    return "unclear";
-  }
+  // A cable of the handbrake, a strut of the bonnet: near, but not the same part.
+  const isRelated = [...line].some((ours) =>
+    [...fault].some((theirs) => ours.startsWith(theirs) || theirs.startsWith(ours)),
+  );
+  if (isRelated) return "unclear";
   // These parts join each other, and garages and testers name them in different ways.
   return ["suspension", "exhaust", "abs"].includes(area) ? "unclear" : "different";
 }
@@ -198,6 +207,7 @@ function compareEnds(line: Job, fault: Job, isAtWheel: boolean): Agreement {
 function compareSides(line: Job, fault: Job, isSided: boolean, isPlural: boolean): Agreement {
   const ours = line.place.side;
   const theirs = fault.place.side;
+  if (line.isSideUnread || fault.isSideUnread) return "unclear";
   if (ours && theirs) {
     return ours === theirs || ours === "both" || theirs === "both" ? "same" : "different";
   }
@@ -245,15 +255,19 @@ function compareArea(area: string, line: Job, fault: Job): Agreement {
   const shared = [...ours.parts].filter((part) => theirs.parts.has(part));
   const isAboutPart = !shared.some((part) => fault.onlyMentioned.has(part));
   const isOneOnly = shared.length > 0 && shared.every((part) => ONE_ONLY.has(part));
-  const isFrontOnly = shared.length > 0 && shared.every((part) => FRONT_ONLY.has(part));
-  const byPlace = isOneOnly
-    ? "same"
-    : comparePlaces(
-        isFrontOnly ? atFront(line) : line,
-        isFrontOnly ? atFront(fault) : fault,
-        area,
-        ours.isPlural || parts.some((p) => ONE_AT_EACH_END.has(p)),
-      );
+  // A few cars have track rods at the rear too.
+  const isFrontOnly =
+    shared.length > 0 &&
+    shared.every((part) => FRONT_ONLY.has(part)) &&
+    ![line, fault].some(({ place }) => place.end === "rear");
+  const found = comparePlaces(
+    isFrontOnly ? atFront(line) : line,
+    isFrontOnly ? atFront(fault) : fault,
+    area,
+    ours.isPlural || parts.some((p) => ONE_AT_EACH_END.has(p)),
+  );
+  // One for the car needs no place, but two places that differ are still a doubt.
+  const byPlace = isOneOnly ? (found === "different" ? "unclear" : "same") : found;
   if (byPlace === "different") return "different";
   const isCertain =
     byPart === "same" &&
@@ -396,7 +410,7 @@ function compareLine(text: string, recorded: readonly Recorded[]): MotLine {
 
 /** After words like these, a part is what the fault touches: "caliper leaking brake fluid". */
 const WHAT_IS_WRONG =
-  /\b(?:leak\w*|does|not|has|have|is|are|foul\w*|contaminat\w*|worn|wear\w*|damag\w*|insecure|missing|corroded|touch\w*|rub\w*|contact\w*|caus\w*|allow\w*|affect\w*|obscur\w*|due|by|on|in|to|from|with)\b/;
+  /\b(?:leak\w*|does|not|has|have|is|are|foul\w*|contaminat\w*|worn|wear\w*|damag\w*|insecure|missing|corroded|near|close|against|twist\w*|chaf\w*|split|cover\w*|fractur\w*|detach\w*|deteriorat\w*|perish\w*|crack\w*|fray\w*|loose|excessiv\w*|serious\w*|slight\w*|touch\w*|rub\w*|contact\w*|caus\w*|allow\w*|affect\w*|obscur\w*|due|by|on|in|to|from|with)\b/;
 
 function readFault(fault: Fault): Recorded {
   const pieces = readJobs(fault.text);
@@ -425,7 +439,7 @@ function readFault(fault: Fault): Recorded {
     const mentioned = subject.length > 0 ? named.filter((name) => !isSubject(...name)) : [];
     return {
       ...job,
-      words: wordsIn(lower),
+      words: wordsIn(start > 0 ? lower.slice(0, start) : lower),
       onlyMentioned: new Set(mentioned.map(([, part]) => part)),
       unknown: [...job.unknown, ...strange],
     };
