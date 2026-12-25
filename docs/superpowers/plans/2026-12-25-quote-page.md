@@ -15,7 +15,7 @@
 | A garage that is not VAT registered | No VAT is added | `NoVat_AddsNothing`; "asks for no VAT when there is none" |
 | An MOT fee, or another line with no VAT | That line is left out of the VAT | `ALineWithoutVat_IsLeftOut` |
 | Garages round in different ways | A few pence is called rounding, not a mistake | `RoundingDifferences_AreNotMistakes`; `MoreThanRounding_IsAMistake` |
-| A discount | A line can be negative, but the quote cannot | `ADiscount_IsANegativeLine`; `BadInput_IsRefusedInPlainWords` |
+| A discount | "Add a discount" adds a line that takes money off. The quote cannot be less than zero | `ADiscount_IsANegativeLine`; `BadInput_IsRefusedInPlainWords` |
 | No total typed in | The page says what the total should be | `WithoutATotal_ItSaysWhatTheTotalShouldBe` |
 | Add, change and remove lines | The old result goes when a figure changes | "adds, changes and removes lines" |
 | Empty or wrong figures | Each field names its own problem, and the first one gets the focus | "says what is wrong with each field" |
