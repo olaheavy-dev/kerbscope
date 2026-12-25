@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Kerbscope: Recovery &amp; Loading States (Direction A)</title>
+    <style>
+      :root {
+        --bg: #f6f7f9; --surface: #ffffff; --subtle: #eef1f5; --line: #d8dee6; --line-strong: #64748b;
+        --text: #0f172a; --muted: #475569; --accent: #0f5132; --accent-ink: #ffffff;
+        --plate-bg: #f5b800; --plate-blue: #1d4ed8; --plate-ink: #111827;
+        --focus: #0f5132;
+        --font-sans: "Onest", ui-sans-serif, system-ui, sans-serif;
+        --font-mono: "JetBrains Mono", ui-monospace, monospace;
+      }
+      [data-theme="dark"] {
+        --bg: #111215; --surface: #181b20; --subtle: #22262f; --line: #2a2f3a; --line-strong: #6b7689;
+        --text: #f8fafc; --muted: #c7cdd8; --accent: #34d399; --accent-ink: #092218;
+        --focus: #34d399;
+      }
+      * { box-sizing: border-box; }
+      body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--font-sans); line-height: 1.5; overflow-x: clip; }
+      a, button, input { font: inherit; }
+      :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+      .container { max-width: 1080px; margin: 0 auto; padding-inline: 18px; }
+      @media (min-width: 640px) { .container { padding-inline: 32px; } }
+
+      .state-bar { background: var(--subtle); border-bottom: 1px solid var(--line); padding: 8px 16px; }
+      .state-bar-inner { max-width: 1080px; margin: 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 0.78rem; }
+      .state-btn { min-height: 44px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--text); cursor: pointer; font-weight: 600; font-size: 0.78rem; }
+      .state-btn[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+
+      header.site-head { background: var(--surface); border-bottom: 1px solid var(--line); }
+      .head-inner { padding-block: 12px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+      .brand-link { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; }
+      .logo-dark { display: none; } [data-theme="dark"] .logo-light { display: none; } [data-theme="dark"] .logo-dark { display: block; }
+      .btn-secondary { min-height: 44px; padding: 0 15px; border-radius: 999px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--text); font-weight: 600; font-size: 0.86rem; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; }
+      .btn-primary { min-height: 48px; padding: 0 22px; border-radius: 10px; border: 1px solid var(--accent); background: var(--accent); color: var(--accent-ink); font-weight: 700; font-size: 0.95rem; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; }
+
+      .plate-pill { display: inline-flex; background: var(--plate-bg); border-radius: 7px; overflow: hidden; font-family: var(--font-mono); font-weight: 700; color: var(--plate-ink); font-size: 1rem; }
+      .plate-uk { background: var(--plate-blue); color: #fff; padding: 4px 8px; font-size: 0.72rem; display: inline-flex; align-items: center; }
+      .plate-val { padding: 4px 12px; letter-spacing: 0.08em; }
+
+      main { padding-block: 52px 72px; }
+      .recovery-center { max-width: 620px; margin: 0 auto; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 16px; }
+      .recovery-center img { width: 100%; max-width: 360px; height: auto; display: block; }
+      h1 { margin: 0; font-size: clamp(1.85rem, 3.8vw, 2.7rem); letter-spacing: -0.03em; line-height: 1.1; text-wrap: balance; }
+      .sub { margin: 0; color: var(--muted); max-width: 48ch; }
+      .ref-code { font-family: var(--font-mono); font-size: 0.85rem; padding: 5px 12px; border-radius: 8px; background: var(--subtle); color: var(--muted); }
+
+      .skel { background: var(--subtle); border-radius: 12px; animation: pulse 1.6s ease-in-out infinite; }
+      @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+      @media (prefers-reduced-motion: reduce) { .skel { animation: none; } }
+    </style>
+  </head>
+  <body>
+    <div class="state-bar" role="region" aria-label="Recovery state switcher">
+      <div class="state-bar-inner">
+        <strong>Recovery &amp; Loading (#196)</strong>
+        <button class="state-btn" data-state="not-found" aria-pressed="true">1. Wrong address (404)</button>
+        <button class="state-btn" data-state="error" aria-pressed="false">2. Something broke</button>
+        <button class="state-btn" data-state="loading" aria-pressed="false">3. Car page loading</button>
+        <button class="state-btn" data-state="empty-cars" aria-pressed="false">4. Empty My cars</button>
+      </div>
+    </div>
+
+    <header class="site-head">
+      <div class="container head-inner">
+        <a href="../home/direction-b.html" class="brand-link" aria-label="Kerbscope home">
+          <img class="logo-light" src="../logo/direction-a-lockup-light.svg" alt="Kerbscope" height="30" />
+          <img class="logo-dark" src="../logo/direction-a-lockup-dark.svg" alt="Kerbscope" height="30" />
+        </a>
+        <button type="button" class="btn-secondary" id="themeBtn">Dark mode</button>
+      </div>
+    </header>
+
+    <main class="container" id="appMain"></main>
+
+    <script>
+      function render(st) {
+        document.querySelectorAll(".state-btn").forEach((b) =>
+          b.setAttribute("aria-pressed", String(b.dataset.state === st)),
+        );
+        const main = document.getElementById("appMain");
+        if (st === "not-found") {
+          main.innerHTML = `
+            <section class="recovery-center">
+              <img src="recovery-car.webp" alt="Miniature sage-grey hatchback parked on a kerb" />
+              <span class="plate-pill"><span class="plate-uk">UK</span><span class="plate-val">404 ERR</span></span>
+              <h1>We could not find that page</h1>
+              <p class="sub">The address may have moved or been typed wrong. Head back to the home page to check any UK number plate.</p>
+              <a href="../home/direction-b.html" class="btn-primary">Check a car on the home page</a>
+            </section>
+          `;
+        } else if (st === "error") {
+          main.innerHTML = `
+            <section class="recovery-center" role="alert">
+              <img src="recovery-car.webp" alt="Miniature sage-grey hatchback parked on a kerb" />
+              <h1>Something went wrong</h1>
+              <p class="sub">This page could not be shown just now. Try again, or quote the reference below if you ask us for help.</p>
+              <span class="ref-code">Reference: KS-2026-9A4F</span>
+              <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center;">
+                <button type="button" class="btn-primary">Try again</button>
+                <a href="../home/direction-b.html" class="btn-secondary">Back to home</a>
+              </div>
+            </section>
+          `;
+        } else if (st === "loading") {
+          main.innerHTML = `
+            <section aria-label="Loading car check" style="display:flex;flex-direction:column;gap:20px;">
+              <div class="skel" style="height:36px;width:280px;"></div>
+              <div class="skel" style="height:96px;width:100%;"></div>
+              <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:24px;">
+                <div class="skel" style="height:320px;"></div>
+                <div class="skel" style="height:320px;"></div>
+              </div>
+              <p role="status" style="margin:0;color:var(--muted);">Checking DVLA vehicle details and DVSA MOT history for <strong style="font-family:var(--font-mono);">YP17 KRI</strong>...</p>
+            </section>
+          `;
+        } else if (st === "empty-cars") {
+          main.innerHTML = `
+            <section class="recovery-center">
+              <img src="../sign-in/my-cars-empty.webp" alt="Empty forest-green garage tray with brass key" />
+              <h1>No saved cars yet</h1>
+              <p class="sub">Check any UK car for free and press Save to keep its MOT findings and questions here.</p>
+              <a href="../home/direction-b.html" class="btn-primary">Check a car now</a>
+            </section>
+          `;
+        }
+      }
+      document.querySelectorAll(".state-btn").forEach((b) => b.addEventListener("click", () => render(b.dataset.state)));
+      document.getElementById("themeBtn").addEventListener("click", (e) => {
+        const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+        document.documentElement.dataset.theme = next;
+        e.target.textContent = next === "dark" ? "Light mode" : "Dark mode";
+      });
+      const params = new URLSearchParams(location.search);
+      if (params.get("theme") === "dark") { document.documentElement.dataset.theme = "dark"; document.getElementById("themeBtn").textContent = "Light mode"; }
+      render(params.get("state") || "not-found");
+    </script>
+  </body>
+</html>
