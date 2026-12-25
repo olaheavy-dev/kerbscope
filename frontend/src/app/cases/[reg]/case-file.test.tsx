@@ -175,7 +175,9 @@ describe("VehicleCaseFileClient (Page 2)", () => {
     expect(screen.getByTestId("stage-visual-schematic")).toHaveAttribute("data-view", "underbody");
 
     expect(screen.getByText(/Shown as: SUV/)).toBeInTheDocument();
-    expect(screen.getByText("Open Government Licence v3.0")).toBeInTheDocument();
+    expect(
+      within(screen.getByRole("main")).getByText("Open Government Licence v3.0"),
+    ).toBeInTheDocument();
 
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, "clipboard", {

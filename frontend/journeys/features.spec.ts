@@ -90,7 +90,10 @@ test("car page: a private sale gets an explanation and no letter", async ({ page
 
 test("garage quote: a wrong total is found, and a corrected one adds up", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("link", { name: "Garage quote" }).click();
+  await page
+    .getByRole("navigation", { name: "Main" })
+    .getByRole("link", { name: "Garage quote" })
+    .click();
   await page.getByLabel("What is it for? (optional)").fill("Front brake discs and pads");
   await page.getByLabel("Price, in pounds").fill("£321.00");
   await page.getByRole("button", { name: "Add a line" }).click();

@@ -60,9 +60,15 @@ test("every control is big enough to tap, and mistakes are named", async ({ page
 
 test("the home page leads to the quote page, and back", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("link", { name: "Garage quote" }).click();
+  await page
+    .getByRole("navigation", { name: "Main" })
+    .getByRole("link", { name: "Garage quote" })
+    .click();
   await expect(page.getByRole("heading", { name: "Check a garage quote" })).toBeVisible();
-  await page.getByRole("link", { name: "Car check" }).click();
+  await page
+    .getByRole("navigation", { name: "Main" })
+    .getByRole("link", { name: "Check a car" })
+    .click();
   await expect(page.getByLabel("Number plate", { exact: true })).toBeVisible();
 });
 

@@ -1,117 +1,45 @@
-# Kerbscope Design System
+# Kerbscope design system
 
-**Design Philosophy:** A Claude-calibre conversational AI workspace infused with warm British consumer craft and automotive swagger. Calm editorial typography on the left, live interactive 3D automotive X-Ray and Document X-Ray artifacts on the right.
+How the pages look and behave today. The approved mock-ups and their reasons are in [DESIGN_DIRECTION.md](design-review/DESIGN_DIRECTION.md). Writing and layout rules are in [UNVIBE.md](UNVIBE.md).
 
----
+## Where each thing is defined
 
-## 1. Visual Mockups (Warm Alabaster Light Mode Default)
+| What | Where |
+|---|---|
+| Colours, type and corner sizes, for light and dark | `frontend/src/styles/tokens.css`. Components use its names, never a colour code |
+| Light, dark, and following the device | `frontend/src/lib/theme.ts` and `components/ThemeToggle.tsx` |
+| Logo | `components/Logo.tsx`. The browser tab and phone icons are in `src/app` |
+| Header and footer | `components/SiteHeader.tsx` and `components/SiteFooter.tsx` |
+| Icons | `components/Icons.tsx` |
 
-* **Screen 1 (Home / Plate-First Chat Entry):** `docs/design/screen-1-home.jpg`
-* **Screen 2 (Split Canvas: Chat + Live 3D Car X-Ray Stage):** `docs/design/screen-2-split-stage.jpg`
-* **Screen 3 (Mechanic Quote Document X-Ray + HITL Approval Gate):** `docs/design/screen-3-quote-hitl.jpg`
-* **Clickable Interactive Prototype:** `docs/design/prototype.html`
+## Building an approved mock-up
 
----
+The owner chose "New look, keep features" on 25 December 2026. So each page:
 
-## 2. Design Tokens (CSS Custom Properties)
+- takes the approved layout, logo and colours
+- keeps every working feature of today's page, and its checked wording. A mock-up shows the look, not the facts
+- shows numbers only on the markers on a phone, because names cover each other and the car
+- keeps today's marker places on the car
 
-Every colour, surface, radius, shadow, and motion curve lives in tokens so Light and Dark modes stay equally finished.
+## Layout
 
-```css
-:root {
-  /* Light Mode: Warm Alabaster Consumer Studio (Default) */
-  --bg-canvas: #faf8f5;
-  --bg-surface: #ffffff;
-  --bg-subtle: #f3efe9;
-  --bg-elevated: #ffffff;
-  --border-subtle: #e7e1d8;
-  --border-strong: #d4cbc0;
+- **Home:** two columns from 1024 px, one below that. On the left, one line on what Kerbscope does and the form. On the right, a sample result for a made-up car, made by the same code as a real one.
+- **Questions:** the conversation on the left (40%) and the car on the right (60%) from 768 px. This changes with #194.
+- **Car page:** the answer first, then each MOT fault beside the car, then the questions for the seller, the other checks and the records.
+- **Garage quote:** the lines on the left and the results on the right from 1024 px.
+- No side menu (#124).
 
-  --ink-primary: #1c1917;
-  --ink-secondary: #57534e;
-  --ink-muted: #78716c;
+## Parts
 
-  /* Automotive & Semantic Accents */
-  --plate-yellow: #f5b800;
-  --plate-yellow-soft: #fef7d6;
-  --plate-blue: #1d4ed8;
-  --plate-ink: #111827;
+- **Number plate:** yellow (`#F5B800`) with black letters and a blue band. Yellow is for plates only.
+- **How Kerbscope worked this out:** closed under each answer. Opened, it lists in plain words who chose the topic, which records and rules were checked, and what the AI did. No "verified", "JEV", "AG-UI" or "agent" on any page (#123, #125).
+- **Four choices:** when the AI cannot choose, "What do you need help with?" with "Car history and MOT", "A garage quote", "My rights" and "Write a letter". The question is kept.
+- **Letters and messages:** a person can edit them, and must confirm them before "Copy" works. Kerbscope never sends them.
+- **The car:** a picture with numbered markers first. 3D opens on request.
 
-  --status-verified: #15803d;
-  --status-verified-bg: #dcfce7;
-  --status-advisory: #b45309;
-  --status-advisory-bg: #fef3c7;
-  --status-risk: #b91c1c;
-  --status-risk-bg: #fee2e2;
+## Access for everyone
 
-  /* Typography */
-  --font-display: "Instrument Serif", Georgia, serif;
-  --font-sans: "Plus Jakarta Sans", "Inter", system-ui, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, monospace;
-
-  /* Radii & Shadows */
-  --radius-sm: 8px;
-  --radius-md: 14px;
-  --radius-lg: 20px;
-  --radius-pill: 9999px;
-
-  --shadow-card: 0 2px 12px rgba(28, 25, 23, 0.05), 0 1px 2px rgba(28, 25, 23, 0.04);
-  --shadow-composer: 0 12px 32px rgba(28, 25, 23, 0.08), 0 2px 6px rgba(28, 25, 23, 0.04);
-
-  /* Motion */
-  --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
-  --dur-fast: 160ms;
-  --dur-base: 280ms;
-}
-
-[data-theme="dark"] {
-  /* Dark Mode: Soft Warm Charcoal Cockpit */
-  --bg-canvas: #161514;
-  --bg-surface: #1f1d1b;
-  --bg-subtle: #282522;
-  --bg-elevated: #24221f;
-  --border-subtle: #332f2b;
-  --border-strong: #46403a;
-
-  --ink-primary: #f5f2ed;
-  --ink-secondary: #bdb5ab;
-  --ink-muted: #8c847a;
-
-  --plate-yellow: #f5b800;
-  --plate-yellow-soft: rgba(245, 184, 0, 0.14);
-  --status-verified: #4ade80;
-  --status-verified-bg: rgba(74, 222, 128, 0.14);
-  --status-advisory: #fbbf24;
-  --status-advisory-bg: rgba(251, 191, 36, 0.14);
-  --status-risk: #f87171;
-  --status-risk-bg: rgba(248, 113, 113, 0.14);
-
-  --shadow-card: 0 4px 20px rgba(0, 0, 0, 0.28);
-  --shadow-composer: 0 16px 40px rgba(0, 0, 0, 0.42);
-}
-```
-
----
-
-## 3. Core Layout Architecture (Claude-Style Split Canvas)
-
-1. **No side menu.** The top of the page holds the brand, one link between the car check and the garage quote page, and the Light/Dark theme switch. The menu went with #124, because its buttons only changed the hint in the question box.
-2. **State A: Home (two columns from 1024 px, max-width 1320 px; one column below that):**
-   * **Left:** the heading, one line on what Kerbscope does, and a form with the yellow plate box, one optional question with three examples, and "Check this car". When only made-up cars are available, the form says so and offers one to try.
-   * **Right (below the form on a phone):** a sample result for a made-up car, made by the same code as a real one and labelled "Sample result".
-3. **State B: Active Split Canvas (Desktop >= 1024 px):**
-   * **Left Column (46% width):** Calm conversational thread with plain answers, "How Kerbscope worked this out" closed until opened, inline Risk/Leverage summary cards, and tactile **HITL Approval Cards**.
-   * **Right Column (54% width):** Elevated **Dynamic Automotive Stage** with 3 tabs controlled by the active conversation turn:
-     1. **3D X-Ray:** Live React Three Fiber canvas (a realistic hatchback model and 5 body shapes drawn in code, DVLA paint tint, clickable glowing MOT hotspots).
-     2. **MOT & Mileage:** Odometer timeline chart (flags clocking drops in red) + chronological pass/fail/advisory list.
-     3. **Document X-Ray:** Split-highlighted garage quote or PCP finance sheet synced to chat findings.
-
----
-
-## 4. Signature Components & Interaction Swagger
-
-* **UK Reg Plate Pill:** Authentic UK amber background (`#F5B800`), bold black uppercase monospace (`letter-spacing: 0.08em`), deep blue left band with `UK` badge, auto-formats `AB12CDE` to `AB12 CDE` as you type.
-* **How Kerbscope worked this out:** Closed under each answer. Opened, it lists in plain words who chose the topic, which records and rules were checked, and what the AI did. No "verified", "JEV", "AG-UI" or "agent" on any page (#123, #125).
-* **Four choices:** When the AI cannot choose, "What do you need help with?" with "Car history and MOT", "A garage quote", "My rights" and "Write a letter". The question is kept.
-* **HITL Approval Card:** Paper-textured elevated card inside the chat stream with an amber left accent bar, inline statutory/MOT citation pills, editable letter text, and two clear actions: **Approve & Copy / Export** (primary) or **Request Revision** (secondary).
-* **Reduced Motion & Accessibility:** WCAG 2.2 AA contrast in both themes, full keyboard focus rings, zero horizontal scroll at 375 px, and the static picture with 2D hotspots first. 3D opens on request, and turns without gliding when `prefers-reduced-motion: reduce` is active.
+- Text contrast of at least 4.5:1, and 3:1 for borders and icons, in both themes
+- Everything that people press is at least 44 px high
+- No sideways scroll at 360 px
+- A clear focus ring, and no movement when the device asks for less motion

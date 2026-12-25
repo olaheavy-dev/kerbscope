@@ -11,7 +11,7 @@ export function ErrorMessage({ error, retry }: { error: unknown; retry: () => vo
       ? error.digest
       : undefined;
   return (
-    <main className="mx-auto flex min-h-dvh max-w-2xl flex-col justify-center gap-4 px-6">
+    <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col justify-center gap-4 px-6 py-16">
       <h1 className="text-3xl font-semibold tracking-tight">Something went wrong</h1>
       <p className="text-text-secondary">
         This page couldn&apos;t be shown. Try again; if it keeps happening, tell us what you were
@@ -26,7 +26,7 @@ export function ErrorMessage({ error, retry }: { error: unknown; retry: () => vo
         <button
           type="button"
           onClick={() => retry()}
-          className="bg-accent-primary text-text-inverse hover:bg-accent-primary-hover rounded-md px-4 py-2 font-medium"
+          className="bg-accent-primary text-text-inverse hover:bg-accent-primary-hover min-h-11 cursor-pointer rounded-md px-4 font-medium"
         >
           Try again
         </button>

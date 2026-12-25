@@ -13,7 +13,8 @@ import { PricePoints } from "@/components/PricePoints";
 import { SellerQuestions } from "@/components/SellerQuestions";
 import { CAR_ID, FaultCards, faultCardId } from "@/components/FaultCards";
 import { CheckIcon, CopyIcon, ShieldAlertIcon } from "@/components/Icons";
-import { ThemeToggle } from "@/components/ThemeToggle";
+import { SiteFooter } from "@/components/SiteFooter";
+import { SiteHeader } from "@/components/SiteHeader";
 import {
   VehicleAuditError,
   fetchSamplePlates,
@@ -137,51 +138,29 @@ export function VehicleCaseFileClient({ registration }: VehicleCaseFileClientPro
   }
 
   return (
-    <div className="bg-bg-primary text-text-primary min-h-screen overflow-x-clip">
-      {/* Top Header Bar */}
-      <header className="border-border-primary bg-bg-secondary border-b">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
-          <div className="flex flex-wrap items-center gap-3">
-            <Link
-              href="/"
-              className="text-text-primary inline-flex min-h-11 items-center gap-2 text-base font-extrabold tracking-tight"
+    <div className="bg-bg-primary text-text-primary flex min-h-dvh flex-col overflow-x-clip">
+      <SiteHeader page="other" />
+
+      <main className="mx-auto flex w-full max-w-[1320px] flex-1 flex-col gap-6 px-4 pt-4 pb-16 sm:px-8">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <Link
+            href="/"
+            className="text-text-primary inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4"
+          >
+            Back to chat
+          </Link>
+          <span className="bg-plate-bg inline-flex shrink-0 items-stretch overflow-hidden rounded-sm">
+            <span
+              aria-hidden="true"
+              className="bg-plate-blue flex items-center px-2 text-xs font-bold text-white"
             >
-              <span className="bg-accent-primary text-text-inverse inline-flex h-7 w-7 items-center justify-center rounded-md text-sm font-extrabold">
-                K
-              </span>
-              <span>Kerbscope</span>
-            </Link>
-
-            <span aria-hidden="true" className="text-text-tertiary">
-              /
+              UK
             </span>
-
-            <span className="bg-plate-bg inline-flex shrink-0 items-stretch overflow-hidden rounded-[6px] shadow-xs">
-              <span
-                aria-hidden="true"
-                className="bg-plate-blue flex items-center px-1.5 text-[10px] font-bold text-white"
-              >
-                UK
-              </span>
-              <span className="text-plate-ink px-2.5 py-1 font-mono text-xs font-bold tracking-wider">
-                {normalised || "CASE"}
-              </span>
+            <span className="text-plate-ink px-3 py-1.5 font-mono text-base font-bold tracking-wider">
+              {normalised || "CASE"}
             </span>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <Link
-              href="/"
-              className="border-border-primary bg-bg-tertiary text-text-primary hover:border-border-secondary hover:bg-surface-hover inline-flex min-h-11 items-center rounded-full border px-4 text-xs font-semibold"
-            >
-              Back to chat
-            </Link>
-            <ThemeToggle />
-          </div>
+          </span>
         </div>
-      </header>
-
-      <main className="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-6 sm:px-6">
         {/* Stays on the page while it loads, so a screen reader reads the answer when it arrives. */}
         <p role="status" className="sr-only">
           {isLoading || !audit
@@ -339,6 +318,7 @@ export function VehicleCaseFileClient({ registration }: VehicleCaseFileClientPro
           </>
         )}
       </main>
+      <SiteFooter />
     </div>
   );
 }

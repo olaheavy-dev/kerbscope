@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { ActiveSplitWorkspace } from "@/components/ActiveSplitWorkspace";
 import { SampleResult } from "@/components/SampleResult";
+import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import {
   VehicleAuditError,
@@ -121,10 +122,10 @@ export function HomePage() {
   const plateMissing = errorMessage === PLATE_NEEDED;
 
   return (
-    <div className="bg-bg-primary text-text-primary min-h-dvh">
+    <div className="bg-bg-primary text-text-primary flex min-h-dvh flex-col">
       <SiteHeader page="home" />
 
-      <main className="mx-auto grid max-w-[1320px] grid-cols-1 gap-10 px-4 pt-4 pb-16 sm:px-8 sm:pt-8 lg:grid-cols-2 lg:items-start lg:gap-16">
+      <main className="mx-auto grid w-full max-w-[1320px] flex-1 grid-cols-1 content-start gap-10 px-4 pt-6 pb-16 sm:px-8 sm:pt-10 lg:grid-cols-2 lg:items-start lg:gap-16">
         <div className="flex min-w-0 flex-col gap-6 lg:sticky lg:top-8">
           <div>
             <h1 className="text-text-primary text-3xl leading-[1.08] font-semibold tracking-[-0.035em] text-balance sm:text-5xl xl:text-6xl">
@@ -282,6 +283,7 @@ export function HomePage() {
 
         <SampleResult />
       </main>
+      <SiteFooter />
     </div>
   );
 }

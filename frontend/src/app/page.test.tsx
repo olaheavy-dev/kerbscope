@@ -1030,7 +1030,7 @@ describe("Home (Page 1 v5.1 Idle & Active 40/60 Split Workspace)", () => {
     });
   });
 
-  it("defaults to dark theme, toggles to light, and persists the choice", () => {
+  it("switches from dark to light and keeps the choice", () => {
     render(<Home />);
 
     const [toggleButton] = screen.getAllByRole("button", { name: "Switch to light theme" });

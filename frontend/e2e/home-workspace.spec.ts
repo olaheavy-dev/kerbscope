@@ -159,6 +159,79 @@ test("the reason a check failed is on the screen", async ({ page }) => {
   }
 });
 
+test("the colours follow the device until the person chooses", async ({ page }) => {
+  const background = (rgb: string) =>
+    expect(page.locator("html")).toHaveCSS("background-color", rgb);
+  const LIGHT = "rgb(246, 247, 249)";
+  const DARK = "rgb(17, 18, 21)";
+  // The colours must be right before React starts, so its files never arrive on this first visit.
+  await page.route("**/_next/static/chunks/**/*.js", (route) => route.abort());
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.goto("/quote", { waitUntil: "commit" });
+  await background(LIGHT);
+  await page.unroute("**/_next/static/chunks/**/*.js");
+
+  await page.goto("/quote");
+  await expect(page.getByRole("button", { name: "Switch to dark theme" })).toBeVisible();
+  await page.emulateMedia({ colorScheme: "dark" });
+  await background(DARK);
+  await page.getByRole("button", { name: "Switch to light theme" }).click();
+  await background(LIGHT);
+
+  // The choice stays on the next page and visit, whatever the device does.
+  await page.goto("/");
+  await background(LIGHT);
+  await expect(page.getByRole("button", { name: "Switch to dark theme" })).toBeVisible();
+  // Wait until the page has heard about each change, or the last check would prove nothing.
+  await page.evaluate(() => {
+    const device = window.matchMedia("(prefers-color-scheme: light)");
+    device.addEventListener("change", () => {
+      document.body.dataset.heard = device.matches ? "light" : "dark";
+    });
+  });
+  for (const colorScheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme });
+    await expect(page.locator("body")).toHaveAttribute("data-heard", colorScheme);
+    await background(LIGHT);
+  }
+});
+
+test("every page has the logo, the main links and the footer, and fits a small phone", async ({
+  page,
+}) => {
+  await page.route("**/api/v1/vehicles/audit", (route) =>
+    route.fulfill({ json: MOCK_AUDIT_PAYLOAD }),
+  );
+  await page.setViewportSize({ width: 360, height: 740 });
+  for (const path of ["/", "/quote", "/cases/YP17KRI", "/nothing-here"]) {
+    await page.goto(path);
+    const header = page.getByRole("banner");
+    await expect(header.getByText("Kerbscope", { exact: true }).locator("svg")).toBeVisible();
+    await expect(
+      header.getByRole("link", { name: path === "/quote" ? "Check a car" : "Garage quote" }),
+    ).toBeVisible();
+    expect((await header.boundingBox())!.height, `one row on ${path}`).toBeLessThan(72);
+    const footer = page.getByRole("contentinfo");
+    await expect(footer).toContainText("not part of DVLA, DVSA or GOV.UK");
+    for (const name of ["Check a car", "Garage quote", "Open Government Licence v3.0"]) {
+      await expect(footer.getByRole("link", { name })).toBeVisible();
+    }
+    // The car page hides what does not fit, so also check where the last button ends. The second
+    // time, the text is twice as large.
+    for (const size of ["100%", "200%"]) {
+      await page.evaluate((fontSize) => {
+        document.documentElement.style.fontSize = fontSize;
+      }, size);
+      const theme = (await header.getByRole("button", { name: /^Switch to/ }).boundingBox())!;
+      expect(theme.x + theme.width, `${path} at ${size}`).toBeLessThanOrEqual(360);
+    }
+    await page.evaluate(() => document.documentElement.style.removeProperty("font-size"));
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
+    ).toBeLessThanOrEqual(0);
+  }
+});
+
 test("Active 40/60 Split stage renders cleanly with WCAG 2.2 AA in Dark and Light modes", async ({
   page,
 }) => {
@@ -186,7 +259,7 @@ test("Active 40/60 Split stage renders cleanly with WCAG 2.2 AA in Dark and Ligh
 
   await page.goto("/");
   await page.waitForLoadState("networkidle");
-  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
 
   await page.getByLabel("Number plate").fill("YP17 KRI");
   await page.getByRole("button", { name: "Check this car" }).click();
