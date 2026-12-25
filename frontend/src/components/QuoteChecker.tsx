@@ -22,7 +22,7 @@ import { VehicleAuditError, fetchVehicleAudit } from "@/lib/vehicles/auditClient
 
 const FAILED = "We could not check the sums just now. Your figures are still here. Try again.";
 
-const MOT_FAILED = "We could not read the last MOT just now. The sums are not affected.";
+const MOT_FAILED = "We could not read the last MOT just now. Try again in a few minutes.";
 
 const VAT_MODES: { mode: VatMode; label: string }[] = [
   { mode: "Added", label: "VAT is added at the end" },
@@ -197,7 +197,9 @@ export function QuoteChecker() {
     focusNext.current = "add-line";
   }
 
-  async function compareLines(registration: string, run: AbortController) {
+  const registration = plate.replace(/[^a-z0-9]/gi, "").toUpperCase();
+
+  async function compareLines(run: AbortController) {
     // A discount is not work, so there is nothing to compare.
     const texts = form.lines
       .filter(({ kind }) => kind === "work")
@@ -229,8 +231,7 @@ export function QuoteChecker() {
     setFailure(null);
     setChecked(null);
     setMot(null);
-    const registration = plate.replace(/[^a-z0-9]/gi, "").toUpperCase();
-    if (registration) void compareLines(registration, run);
+    if (registration) void compareLines(run);
     const request = toRequest(form);
     try {
       const { data, error } = await api.POST("/v1/verifiers/quote-check", {
@@ -440,7 +441,7 @@ export function QuoteChecker() {
               aria-disabled={checking}
               className="bg-cta-bg text-cta-ink hover:bg-cta-hover min-h-13 cursor-pointer rounded-md px-6 text-base font-bold transition-colors aria-disabled:cursor-wait aria-disabled:opacity-60"
             >
-              {plate.trim() ? "Check the sums and the MOT" : "Check the sums"}
+              {registration ? "Check the sums and the MOT" : "Check the sums"}
             </button>
             <p role="status" className="sr-only">
               {checking ? "Checking the sums..." : ""}

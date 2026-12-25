@@ -8,7 +8,13 @@ import type { VehicleAuditResponse } from "@/lib/vehicles/auditClient";
 import { carName } from "@/lib/vehicles/carName";
 import { wasMotHistoryRead } from "@/lib/vehicles/checks";
 import { formatDate } from "@/lib/vehicles/dates";
-import { type Fault, isFixedDuringTest, sameDayRetest } from "@/lib/vehicles/faults";
+import {
+  type Fault,
+  isFault,
+  isFixedDuringTest,
+  sameDayRetest,
+  withoutRuleNumber,
+} from "@/lib/vehicles/faults";
 import { motResultTone } from "@/lib/vehicles/severity";
 
 export type MotComparison =
@@ -17,11 +23,16 @@ export type MotComparison =
   | { status: "done"; audit: VehicleAuditResponse; texts: string[] };
 
 const KINDS: Record<MotLine["kind"], { label: string; tone: string; note?: string }> = {
-  matched: { label: "Recorded at the last MOT", tone: "text-status-success" },
+  matched: { label: "Recorded at the last MOT", tone: "text-text-primary" },
+  partly: {
+    label: "Partly recorded at the last MOT",
+    tone: "text-text-primary",
+    note: "We found nothing about the rest of this line. That does not mean that the work is not needed.",
+  },
   unclear: {
     label: "Not clear",
     tone: "text-status-warning",
-    note: "This may be about the item below. Ask the garage which part it is, and where on the car.",
+    note: "This may be about what is below. Ask the garage which part it is, and where on the car.",
   },
   none: {
     label: "Nothing recorded",
@@ -77,6 +88,8 @@ function Compared({ audit, texts }: { audit: VehicleAuditResponse; texts: string
   const { lines, notOnQuote } = compareWithMot(texts, lastMotFaults(audit.motHistory));
   const tone = motResultTone(latest.result);
   const result = tone === "pass" ? "a pass" : tone === "fail" ? "a fail" : "result not recorded";
+  // Such as a child seat that hid a belt: not a fault, but the part was not seen.
+  const notes = latest.defects.filter((item) => !isFault(item));
   const retest = sameDayRetest(audit.motHistory);
   return (
     <>
@@ -85,7 +98,7 @@ function Compared({ audit, texts }: { audit: VehicleAuditResponse; texts: string
         {retest ? `${retest.sentence} We compared both tests.` : ""}
       </p>
       <ol className="flex flex-col">
-        {lines.map(({ text, kind, faults }, index) => {
+        {lines.map(({ text, kind, faults, maybe }, index) => {
           const { label, tone: colour, note } = KINDS[kind];
           return (
             <li key={index} className="border-border-primary flex flex-col gap-2 border-t py-4">
@@ -95,6 +108,10 @@ function Compared({ audit, texts }: { audit: VehicleAuditResponse; texts: string
               <p className={`text-sm font-semibold ${colour}`}>{label}</p>
               {note ? <p className="text-text-secondary text-sm leading-relaxed">{note}</p> : null}
               {faults.length > 0 ? <RecordedFaults faults={faults} /> : null}
+              {maybe.length > 0 && faults.length > 0 ? (
+                <p className="text-text-secondary text-sm">It may also be about this:</p>
+              ) : null}
+              {maybe.length > 0 ? <RecordedFaults faults={maybe} /> : null}
             </li>
           );
         })}
@@ -105,6 +122,16 @@ function Compared({ audit, texts }: { audit: VehicleAuditResponse; texts: string
             On the last MOT, but not found on your quote
           </h3>
           <RecordedFaults faults={notOnQuote} />
+        </div>
+      ) : null}
+      {notes.length > 0 ? (
+        <div className="border-border-primary flex flex-col gap-2 border-t pt-4">
+          <h3 className="text-text-primary text-base font-bold">The tester also wrote</h3>
+          <ul className="text-text-secondary flex flex-col gap-2 text-sm break-words">
+            {notes.map(({ text }, index) => (
+              <li key={index}>{withoutRuleNumber(text)}</li>
+            ))}
+          </ul>
         </div>
       ) : null}
       <p className="text-text-secondary text-sm leading-relaxed">
@@ -153,6 +180,8 @@ export function QuoteMotLines({ comparison }: { comparison: MotComparison }) {
           <Compared audit={comparison.audit} texts={comparison.texts} />
           <Link
             href={`/cases/${comparison.audit.vehicle.registrationNumber.replace(/\s/g, "")}#${CAR_ID}`}
+            // The address holds the plate, so it is asked for only on a press.
+            prefetch={false}
             className="text-text-link inline-flex min-h-11 items-center self-start text-base underline underline-offset-4"
           >
             See the MOT items on the car

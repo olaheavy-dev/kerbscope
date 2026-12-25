@@ -406,3 +406,43 @@ it("still checks the sums when the plate is not found, and drops the answer on a
   await screen.findByRole("heading", { name: "The sums add up" });
   expect(screen.queryByRole("region", { name: "Your quote and the last MOT" })).toBeNull();
 });
+
+it("ignores a late MOT answer to lines that have changed since", async () => {
+  let reply: (response: Response) => void = () => {};
+  vi.spyOn(globalThis, "fetch").mockReturnValue(new Promise((resolve) => (reply = resolve)));
+  render(<QuotePage />);
+  type(PLATE, "YP17KRI");
+  type(PRICE, "321");
+  press("Check the sums and the MOT");
+  expect(await screen.findByText("Reading the last MOT...")).toBeVisible();
+
+  type("What is it for? (optional)", "Rear tyre");
+  await act(async () => reply(Response.json(audit())));
+  expect(screen.queryByRole("region", { name: "Your quote and the last MOT" })).toBeNull();
+});
+
+it("still compares the lines when the sums are refused, and shows the tester's notes", async () => {
+  post.mockResolvedValue({
+    error: { error: "The discounts are more than the prices." },
+    response: new Response(null, { status: 400 }),
+  } as never);
+  const note = {
+    text: "Child seat fitted",
+    severity: "ADVISORY",
+    zone: "general",
+    note: "PartNotSeen",
+  };
+  vi.spyOn(globalThis, "fetch").mockResolvedValue(
+    Response.json(audit({ motHistory: [{ ...MOT_TEST, defects: [note] }] })),
+  );
+  render(<QuotePage />);
+  type(PLATE, "YP17KRI");
+  type("What is it for? (optional)", "Seat belt");
+  type(PRICE, "321");
+  press("Check the sums and the MOT");
+  expect(await screen.findByText("The discounts are more than the prices.")).toBeVisible();
+  const region = await mot();
+  expect(await within(region).findByText("Nothing recorded")).toBeVisible();
+  expect(within(region).getByRole("heading", { name: "The tester also wrote" })).toBeVisible();
+  expect(within(region).getByText("Child seat fitted")).toBeVisible();
+});

@@ -6,19 +6,24 @@
 
 ## Rules
 
-- A line matches when it names the same part, at the same end and on the same side.
+- Each job on a line is read alone, so "front discs and rear pads" is two jobs with two places. The same goes for a fault.
+- A job matches when it names the same part, at the same end and on the same side.
+- When only some of the jobs match, the line is "partly recorded".
+- A joint or a bush belongs to another part, so it is unclear unless both name the same one.
+- Corrosion near a mounting is about the body as well as that part.
 - When the end, the side or the part is missing on either one, the match is unclear.
 - "Discs", "a pair" and "both" cover both sides.
 - A different part, end or side is not a match.
 - Words that name no part that we know, such as "Labour", are not compared.
 - After a same-day retest, the faults of the failed test count too.
 - A discount is not compared.
+- The notes of the tester, such as a child seat that hid a belt, are shown below the lines.
 
 ## Cases and tests
 
 | Case | Test |
 |---|---|
-| Recorded, unclear, not recorded, not readable | The four tables in `motLines.test.ts` |
+| Recorded, partly, unclear, not recorded, not readable | The tables in `motLines.test.ts` |
 | Items that no line mentions | "lists what is recorded but is not on the quote" |
 | A retest on the same day | "keeps what a failed test found" |
 | The fault, the date and the place are shown | "shows which lines the last MOT recorded" in `quote.test.tsx` |
