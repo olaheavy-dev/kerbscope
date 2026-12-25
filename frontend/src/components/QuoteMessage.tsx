@@ -1,13 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 
-import { CheckIcon, CopyIcon } from "@/components/Icons";
+import { DraftToCopy } from "@/components/DraftToCopy";
 import { type AskAbout, garageMessage } from "@/lib/quote/garageMessage";
-
-const COPY_LABEL = {
-  ready: "Copy the message",
-  copied: "Message copied",
-  failed: "Could not copy. Select the text instead.",
-};
 
 const BOX_CLASS = "accent-accent-primary mt-0.5 h-5 w-5 shrink-0";
 
@@ -31,10 +25,8 @@ export function QuoteMessage({
   const [draft, setDraft] = useState(ownWords);
   const [isFromBefore, setIsFromBefore] = useState(ownWords !== null);
   const [written, setWritten] = useState<string | null>(null);
-  const [isConfirmed, setIsConfirmed] = useState(false);
-  const [copy, setCopy] = useState<keyof typeof COPY_LABEL>("ready");
-
-  const version = useRef(0);
+  // A new number asks the person to confirm the words again.
+  const [revision, setRevision] = useState(0);
   const box = useRef<HTMLTextAreaElement>(null);
   const focusBox = useRef(false);
 
@@ -44,12 +36,7 @@ export function QuoteMessage({
     box.current?.focus();
   });
 
-  // The person confirms the exact words that they copy, so any change asks them again.
-  function changed() {
-    version.current += 1;
-    setIsConfirmed(false);
-    setCopy("ready");
-  }
+  const changed = () => setRevision((current) => current + 1);
 
   function write() {
     const questions = things.filter((thing) => picked.has(thing.id));
@@ -63,19 +50,6 @@ export function QuoteMessage({
     onOwnWords(null);
     focusBox.current = true;
     changed();
-  }
-
-  async function copyMessage() {
-    if (!isConfirmed || draft === null) return;
-    const copied = version.current;
-    let result: keyof typeof COPY_LABEL = "copied";
-    try {
-      await navigator.clipboard.writeText(draft);
-    } catch {
-      result = "failed";
-    }
-    // "Copied" must be about the words that are on the page now.
-    if (version.current === copied) setCopy(result);
   }
 
   const isEdited = draft !== written;
@@ -134,60 +108,21 @@ export function QuoteMessage({
 
       {draft === null ? null : (
         <div className="border-border-primary flex flex-col gap-3 border-t pt-4">
-          <label htmlFor={`${id}-draft`} className="text-text-primary text-base font-bold">
-            Your message
-          </label>
-          {isFromBefore ? (
-            <p id={`${id}-before`} className="text-status-warning text-sm leading-relaxed">
-              You wrote this before the quote was last checked. Read it again, because the figures
-              may have changed.
-            </p>
-          ) : null}
-          <textarea
-            ref={box}
-            id={`${id}-draft`}
-            aria-describedby={isFromBefore ? `${id}-before` : undefined}
+          <DraftToCopy
+            noun="message"
             value={draft}
-            rows={12}
-            onChange={(event) => {
-              setDraft(event.target.value);
-              onOwnWords(event.target.value);
-              changed();
+            boxRef={box}
+            revision={revision}
+            warning={
+              isFromBefore
+                ? "You wrote this before the quote was last checked. Read it again, because the figures may have changed."
+                : null
+            }
+            onChange={(words) => {
+              setDraft(words);
+              onOwnWords(words);
             }}
-            className="border-border-secondary bg-bg-primary text-text-primary w-full rounded-md border p-3 text-base leading-relaxed"
           />
-          <label className="text-text-primary flex min-h-11 cursor-pointer items-start gap-3 py-2.5 text-base leading-snug">
-            <input
-              type="checkbox"
-              checked={isConfirmed}
-              disabled={!draft.trim()}
-              onChange={(event) => {
-                setIsConfirmed(event.target.checked);
-                setCopy("ready");
-              }}
-              className={BOX_CLASS}
-            />
-            I have read this message, and it says what I want to say
-          </label>
-          <button
-            type="button"
-            disabled={!isConfirmed}
-            onClick={() => void copyMessage()}
-            className="bg-cta-bg text-cta-ink hover:bg-cta-hover inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-md px-5 text-base font-bold disabled:cursor-default disabled:opacity-60"
-          >
-            {copy === "copied" ? (
-              <CheckIcon className="h-4 w-4 shrink-0" />
-            ) : (
-              <CopyIcon className="h-4 w-4 shrink-0" />
-            )}
-            <span>{COPY_LABEL[copy]}</span>
-          </button>
-          <p role="status" className="sr-only">
-            {copy === "ready" ? "" : COPY_LABEL[copy]}
-          </p>
-          <p className="text-text-secondary text-sm leading-relaxed">
-            Kerbscope does not send or save this message.
-          </p>
         </div>
       )}
     </section>

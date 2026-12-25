@@ -20,6 +20,7 @@ export type CheckedRights =
       seller: "Dealer";
       report: RightsReport;
       received: string;
+      noticed: string;
       payment: PaymentMethod;
       /** The day in the UK when the person asked. */
       today: string;
