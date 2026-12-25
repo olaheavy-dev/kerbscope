@@ -32,7 +32,8 @@ import { resolveVehicleVisual, VEHICLE_CUTOUT_IMAGE_CLASS } from "@/lib/vehicles
 
 const LEFT_PAGE = "left-page";
 const PLATE_NEEDED = "Enter a number plate, so we know which car to check.";
-const WHICH_CAR = "Which car is it? Enter its number plate, and we read its records.";
+const WHICH_CAR =
+  "Which car is it? Enter its number plate, and we read its records. We found no general answer to this.";
 const CHECK_FAILED = "We could not check this car just now. Try again in a few minutes.";
 
 /** What the bottom buttons ask, in the person's words. */
@@ -85,7 +86,9 @@ function announce(turn: Turn | undefined, checking: string | null): string {
   if (reply.kind === "car")
     return `The result for ${reply.audit.vehicle.registrationNumber} is ready.`;
   if (reply.kind === "which-car") return WHICH_CAR;
-  if (reply.kind !== "ask") return "Answer ready.";
+  // The words must differ each time, or a screen reader stays silent.
+  if (reply.kind === "fault") return `${reply.fault.text}: ${reply.fault.meaning}`;
+  if (reply.kind === "page") return `Answer ready: ${turn.says}.`;
   if (!reply.result) return "";
   return isTopicNeeded(reply.result)
     ? "Choose what you need help with."
@@ -111,11 +114,13 @@ export function ChatPage() {
   const plateFormRef = useRef<HTMLDivElement>(null);
   const newestRef = useRef<HTMLElement>(null);
   const shownRef = useRef<string | null>(null);
+  const shownFormRef = useRef<string | null>(null);
+  const restartedRef = useRef(false);
 
   // The records can write the plate with a space, so it is always compared and sent without one.
   const carPlate = car ? plainPlate(car.vehicle.registrationNumber) : undefined;
   const newest = turns.at(-1);
-  const busy = checking !== null || (newest !== undefined && isWaiting(newest));
+  const busy = checking !== null || turns.some(isWaiting);
   const started = turns.length > 0;
 
   // Next.js hides this page when the person leaves and keeps its state, so this also runs then.
@@ -142,11 +147,24 @@ export function ChatPage() {
     }
   }, [shown]);
 
+  // The number plate box is at the end of the conversation, so each change in it comes into view.
+  const formShown =
+    started && (plateOpen || checking) ? [checking, problem, held?.text].join("|") : null;
   useEffect(() => {
-    if (!plateOpen) return;
+    if (shownFormRef.current === formShown) return;
+    shownFormRef.current = formShown;
+    if (formShown === null) return;
     plateFormRef.current?.scrollIntoView?.({ block: "center" });
+    const field = document.activeElement;
+    const isTyping = field instanceof HTMLInputElement && field.value !== "";
+    if (!isTyping) plateRef.current?.focus({ preventScroll: true });
+  }, [formShown]);
+
+  useEffect(() => {
+    if (started || !restartedRef.current) return;
+    restartedRef.current = false;
     plateRef.current?.focus({ preventScroll: true });
-  }, [plateOpen]);
+  }, [started]);
 
   function addTurn(says: string, reply: Reply): number {
     const id = ++countRef.current;
@@ -194,9 +212,11 @@ export function ChatPage() {
       };
     }
     if (signal.aborted) {
-      // Someone who starts again has no turn left to update.
-      if (signal.reason !== LEFT_PAGE) return;
-      const error = "This answer stopped when you left this page.";
+      // Always settled, so no card waits for ever. After "Start again" there is no turn to update.
+      const error =
+        signal.reason === LEFT_PAGE
+          ? "This answer stopped when you left this page."
+          : "This answer stopped.";
       outcome = { kind: "ask", question, early, error };
     }
     update(outcome);
@@ -222,6 +242,7 @@ export function ChatPage() {
       return;
     }
     if (topic === "History" && !question.plate) {
+      replaceReply(turn.id, { kind: "which-car" });
       setHeld({ text: question.text, topic });
       setProblem(null);
       setPlateOpen(true);
@@ -259,9 +280,14 @@ export function ChatPage() {
       addTurn(`Check ${audit.vehicle.registrationNumber}`, { kind: "car", audit });
       if (question) askQuestion({ ...question, plate: wanted });
     } catch (error) {
-      if (signal.aborted) return;
+      if (signal.aborted) {
+        if (signal.reason !== LEFT_PAGE) return;
+        setProblem("This check stopped when you left this page.");
+        setPlateOpen(true);
+        return;
+      }
       setProblem(error instanceof VehicleAuditError ? error.message : CHECK_FAILED);
-      if (started) setPlateOpen(true);
+      setPlateOpen(true);
     } finally {
       // Also after leaving the page, which cancels the check: Next.js can show this page again.
       if (abortRef.current?.signal === signal || signal.reason === LEFT_PAGE) setChecking(null);
@@ -276,7 +302,11 @@ export function ChatPage() {
     const found = findPlate(text);
     if (found && found.plate !== carPlate) {
       setPlate(found.plate);
-      void checkCar(found.plate, found.question ? { text: found.question } : null);
+      void checkCar(found.plate, found.question ? { text: found.question } : held);
+      return;
+    }
+    if (found && !found.question && car) {
+      addTurn(`Check ${car.vehicle.registrationNumber}`, { kind: "car", audit: car });
       return;
     }
     askQuestion({ text, plate: carPlate });
@@ -284,6 +314,7 @@ export function ChatPage() {
 
   function startAgain() {
     abortRef.current?.abort();
+    restartedRef.current = true;
     setTurns([]);
     setCar(null);
     setPlate("");
@@ -345,6 +376,7 @@ export function ChatPage() {
         return (
           <CarResult
             audit={reply.audit}
+            busy={busy}
             onAskFault={(fault) =>
               addTurn(`What does this mean? ${fault.text}`, { kind: "fault", fault })
             }
@@ -388,6 +420,7 @@ export function ChatPage() {
         return (
           <AssistantAnswer
             question={reply.question.text}
+            plate={reply.question.plate}
             result={reply.result}
             busy={busy}
             onChoose={(topic) => askAgain(turn, topic)}
@@ -419,7 +452,8 @@ export function ChatPage() {
                 type="button"
                 disabled={busy}
                 onClick={() => {
-                  setHeld(null);
+                  // A question that waits for a car stays when the person goes on to choose one.
+                  if (car) setHeld(null);
                   setProblem(null);
                   setPlateOpen(true);
                   plateRef.current?.focus();

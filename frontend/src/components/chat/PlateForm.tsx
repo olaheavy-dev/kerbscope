@@ -78,7 +78,8 @@ export function PlateForm({
             <button
               type="button"
               onClick={onRetry}
-              className="border-border-secondary text-text-primary hover:bg-surface-hover min-h-11 cursor-pointer rounded-full border px-4 text-sm font-semibold"
+              disabled={busy}
+              className="border-border-secondary text-text-primary hover:bg-surface-hover min-h-11 cursor-pointer rounded-full border px-4 text-sm font-semibold disabled:opacity-60"
             >
               Try again
             </button>

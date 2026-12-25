@@ -328,10 +328,11 @@ describe("the start of the chat", () => {
     expect(screen.getByRole("status")).toHaveTextContent("Checking the records for YP17KRI...");
     rerender(page("hidden"));
     rerender(page("visible"));
-    await waitFor(() =>
-      expect(screen.getByRole("button", { name: "Check this car" })).toBeEnabled(),
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "This check stopped when you left this page.",
     );
-    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByRole("button", { name: "Check this car" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeEnabled();
   });
 
   it("switches from dark to light and keeps the choice", () => {
@@ -427,7 +428,128 @@ describe("the car result", () => {
       ],
     });
     expect(within(card).getByRole("list", { name: "On the last MOT" }).children).toHaveLength(1);
-    expect(card).not.toHaveTextContent(/Undertray|1\.1\.14/);
+    expect(card).not.toHaveTextContent("1.1.14");
+    const notes = within(card).getByRole("heading", {
+      name: "Notes from the tester",
+    }).parentElement!;
+    expect(notes).toHaveTextContent("Undertray fitted");
+    expect(notes).toHaveTextContent("These are not faults.");
+  });
+
+  it("never hides a serious item, and puts a dangerous one first", async () => {
+    const [older, latest] = SAMPLE_AUDIT.motHistory;
+    const item = (text: string, severity: string) => ({ text, severity, zone: "general" });
+    const { card } = await startCheck({
+      ...SAMPLE_AUDIT,
+      motHistory: [
+        older!,
+        {
+          ...latest!,
+          result: "FAILED",
+          defects: [
+            item("Worn wiper", "ADVISORY"),
+            ...["A", "B", "C", "D"].map((name) => item(`Major ${name}`, "MAJOR")),
+            item("Brake pipe burst", "DANGEROUS"),
+          ],
+        },
+      ],
+    });
+    const items = [...within(card).getByRole("list", { name: "On the last MOT" }).children];
+    expect(items.map((li) => li.querySelector("p")!.textContent)).toEqual([
+      "6. Brake pipe burstDangerous",
+      "2. Major AMajor",
+      "3. Major BMajor",
+      "4. Major CMajor",
+      "5. Major DMajor",
+    ]);
+    expect(within(card).getByRole("link", { name: "See all 6 MOT items" })).toBeInTheDocument();
+  });
+
+  it("lists what a failed test found before the car passed", async () => {
+    const [older, latest] = SAMPLE_AUDIT.motHistory;
+    const { card } = await startCheck({
+      ...SAMPLE_AUDIT,
+      motHistory: [
+        older!,
+        {
+          ...latest!,
+          testNumber: "1001b",
+          result: "FAILED",
+          defects: [{ text: "Brake pipe burst", severity: "DANGEROUS", zone: "brakes" }],
+        },
+        { ...latest!, defects: [] },
+      ],
+    });
+    const failed = within(card).getByRole("heading", {
+      name: /^On the failed test/,
+    }).parentElement!;
+    expect(failed).toHaveTextContent("Brake pipe burst");
+    expect(failed).toHaveTextContent("Dangerous");
+  });
+
+  it.each([
+    ["the latest test was a fail", { motStatus: "Valid" }, "FAILED"],
+    ["DVLA says that it is not valid", { motStatus: "Not valid" }, "PASSED"],
+  ])("does not say that the MOT is valid when %s", async (_case, vehicle, result) => {
+    const [older, latest] = SAMPLE_AUDIT.motHistory;
+    const { card } = await startCheck({
+      ...SAMPLE_AUDIT,
+      vehicle: { ...SAMPLE_AUDIT.vehicle, ...vehicle },
+      motHistory: [older!, { ...latest!, result, defects: [] }],
+    });
+    expect(card).not.toHaveTextContent("The MOT is valid until");
+  });
+
+  it.each([
+    ["ProbablyCompliant", "Probably meets the ULEZ standard, based on its age."],
+    ["Unknown", "Euro emissions status is not recorded by DVLA."],
+  ] as const)("shows a ULEZ status of %s once, with TfL's link", async (ulezStatus, ulezReason) => {
+    const { card } = await startCheck({
+      ...SAMPLE_AUDIT,
+      verification: {
+        ...SAMPLE_AUDIT.verification,
+        ulezStatus,
+        ulezCompliant: false,
+        ulezReason,
+      },
+    });
+    expect(card.textContent.split(ulezReason)).toHaveLength(2);
+    expect(
+      within(card).getByRole("link", { name: "Check this car on TfL's website" }),
+    ).toHaveAttribute("href", "https://tfl.gov.uk/modes/driving/check-your-vehicle/");
+  });
+
+  it("says that a car below the ULEZ standard has running costs to check", async () => {
+    const [older, latest] = SAMPLE_AUDIT.motHistory;
+    const { card } = await startCheck({
+      ...SAMPLE_AUDIT,
+      motHistory: [older!, { ...latest!, defects: [] }],
+      verification: {
+        ...SAMPLE_AUDIT.verification,
+        ulezStatus: "NotCompliant",
+        ulezCompliant: false,
+        ulezReason: "It does not meet the ULEZ standard.",
+      },
+    });
+    expect(card).toHaveTextContent("Worth a look, but check the running costs");
+    expect(card).toHaveTextContent("It does not meet the ULEZ standard.");
+  });
+
+  it("does not claim a mileage check with only one reading", async () => {
+    const { card } = await startCheck({
+      ...SAMPLE_AUDIT,
+      motHistory: SAMPLE_AUDIT.motHistory.slice(0, 1),
+    });
+    expect(card).not.toHaveTextContent("The mileage did not go down");
+    expect(card).toHaveTextContent("There are not enough mileage readings to compare.");
+  });
+
+  it("shows the picture that matches the car", async () => {
+    const { card } = await startCheck({
+      ...SAMPLE_AUDIT,
+      vehicle: { ...SAMPLE_AUDIT.vehicle, make: "NISSAN", model: "QASHQAI", bodyArchetype: "suv" },
+    });
+    expect(card.querySelector("img")!.src).toContain("nissan-qashqai");
   });
 
   it("says that an MOT ran out even when old faults exist", async () => {
@@ -500,9 +622,12 @@ describe("questions", () => {
       "Which car is it?",
     );
     expect(screen.queryByText("No matching source")).toBeNull();
-    expect(screen.getByLabelText("Number plate")).toHaveFocus();
-    checkPlate();
+    await waitFor(() => expect(screen.getByLabelText("Number plate")).toHaveFocus());
+    fireEvent.click(screen.getByRole("button", { name: "Choose a car" }));
+    // The person can answer in either box, and the question is still there.
+    say("YP17 KRI");
     expect(await screen.findByText("It passed.")).toBeInTheDocument();
+    expect(screen.getByText("About YP17KRI")).toBeInTheDocument();
     expect(sent(fetchMock, "/stream")).toEqual([
       { message: "What did the last MOT find?" },
       { message: "What did the last MOT find?", registrationNumber: "YP17KRI", topic: "History" },
@@ -566,6 +691,66 @@ describe("questions", () => {
       { message: "Is this fair?", registrationNumber: "YP17KRI" },
       { message: "Is this fair?", registrationNumber: "YP17KRI", topic: "History" },
     ]);
+  });
+
+  it("asks which car after a topic is chosen, and the old choices go", async () => {
+    mockAnswers([
+      () => Response.json({ ...RUN, status: "TopicNeeded" }),
+      () => Response.json({ ...RUN, summary: "It passed." }),
+    ]);
+    render(<Home />);
+    say("Is this fair?");
+    fireEvent.click(await screen.findByRole("button", { name: "Car history and MOT" }));
+    expect(screen.queryByTestId("topic-choices")).toBeNull();
+    checkPlate();
+    expect(await screen.findByText("It passed.")).toBeInTheDocument();
+  });
+
+  it("shows the car again, with no paid question, when its plate is typed again", async () => {
+    const { fetchMock } = await startCheck();
+    say("yp17 kri");
+    expect(screen.getAllByRole("article", { name: "Result for YP17KRI" })).toHaveLength(2);
+    expect(sent(fetchMock, "/stream")).toEqual([]);
+    expect(sent(fetchMock, "/audit")).toHaveLength(1);
+  });
+
+  it("allows one request at a time, so no answer is thrown away", async () => {
+    let answer: (response: Response) => void = () => {};
+    const fetchMock = mockAnswers([() => new Promise((resolve) => (answer = resolve))]);
+    const respond = fetchMock.getMockImplementation()!;
+    let audits = 0;
+    fetchMock.mockImplementation(async (input, init) =>
+      String(input).endsWith("/audit") && ++audits === 2
+        ? new Response("{}", { status: 503 })
+        : respond(input, init),
+    );
+    render(<Home />);
+    checkPlate();
+    await screen.findByRole("article", { name: "Result for YP17KRI" });
+    say("LD21 VWI");
+    await screen.findByRole("alert");
+    say("Is this a good buy?");
+    for (const button of [
+      screen.getByRole("button", { name: "Ask" }),
+      screen.getByRole("button", { name: "Try again" }),
+      screen.getByRole("button", { name: "Change car" }),
+      ...screen.getAllByRole("button", { name: /^What does this mean/ }),
+    ]) {
+      expect(button).toBeDisabled();
+    }
+    answer(Response.json({ ...RUN, summary: "It passed." }));
+    expect(await screen.findByText("It passed.")).toBeInTheDocument();
+    expect(screen.queryByTestId("chat-waiting")).toBeNull();
+    expect(sent(fetchMock, "/stream")).toHaveLength(1);
+  });
+
+  it("reads out something new for each MOT item", async () => {
+    await startCheck();
+    const read = [0, 1].map((index) => {
+      fireEvent.click(screen.getAllByRole("button", { name: /^What does this mean/ })[index]!);
+      return screen.getByRole("status").textContent;
+    });
+    expect(new Set(read).size).toBe(2);
   });
 
   it("sends a topic that needs details to its page, without a second request", async () => {
@@ -728,6 +913,28 @@ describe("the conversation", () => {
     expect(screen.queryByTestId("chat-turn")).toBeNull();
     expect(screen.getByLabelText("Number plate")).toHaveValue("");
     expect(box()).toHaveAccessibleName("Ask a question, or type a number plate");
+    expect(screen.getByLabelText("Number plate")).toHaveFocus();
+  });
+
+  it("keeps a question whose car check stopped when the person left", async () => {
+    const fetchMock = mockApiFetch();
+    const { rerender } = render(page("visible"));
+    checkPlate();
+    await screen.findByRole("article", { name: "Result for YP17KRI" });
+    const respond = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation((input, init) =>
+      Promise.race([
+        String(input).endsWith("/audit") ? new Promise<Response>(() => {}) : respond(input, init),
+        new Promise<Response>((_resolve, reject) =>
+          init?.signal?.addEventListener("abort", () => reject(new Error("stopped"))),
+        ),
+      ]),
+    );
+    say("Has LD21 VWI failed?");
+    rerender(page("hidden"));
+    rerender(page("visible"));
+    expect(await screen.findByRole("alert")).toHaveTextContent("This check stopped");
+    expect(screen.getByText("Then we answer: “Has LD21 VWI failed?”")).toBeInTheDocument();
   });
 
   it("ignores an answer that arrives after starting again", async () => {

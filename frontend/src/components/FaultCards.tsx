@@ -45,7 +45,7 @@ const PART_ICON: Record<FaultPart, ComponentType<{ className?: string }>> = {
   other: WrenchIcon,
 };
 
-const TEXT_CLASS: Record<SeverityTone, string> = {
+export const SEVERITY_TEXT_CLASS: Record<SeverityTone, string> = {
   danger: "text-status-danger",
   warning: "text-status-warning",
   neutral: "text-text-secondary",
@@ -118,7 +118,7 @@ function FaultCard({
           className="hover:bg-surface-hover grid min-h-16 w-full cursor-pointer grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-md p-3 text-left sm:p-3.5"
         >
           <span
-            className={`bg-bg-tertiary flex h-11 w-11 items-center justify-center rounded-md ${TEXT_CLASS[tone]}`}
+            className={`bg-bg-tertiary flex h-11 w-11 items-center justify-center rounded-md ${SEVERITY_TEXT_CLASS[tone]}`}
           >
             <Icon className="h-6 w-6 shrink-0" />
           </span>
@@ -126,7 +126,7 @@ function FaultCard({
             <span className="text-text-primary block text-base leading-snug font-bold">
               {fault.number}. {fault.text}
             </span>
-            <span className={`mt-0.5 block text-sm font-semibold ${TEXT_CLASS[tone]}`}>
+            <span className={`mt-0.5 block text-sm font-semibold ${SEVERITY_TEXT_CLASS[tone]}`}>
               {fault.label}
             </span>
           </span>
@@ -208,8 +208,6 @@ export function FaultCards({
 }) {
   const latest = audit.motHistory.at(-1);
   const which = hasUnreadNewerMot(audit) ? "the last MOT we could read" : "the last MOT";
-  const fails = failsBeforePass(audit.motHistory);
-  const notes = (latest?.defects ?? []).filter((item) => !isFault(item));
   const fixed = faults.filter(isFixedDuringTest).length;
   return (
     <section aria-labelledby="latest-mot" className="flex min-w-0 flex-col gap-3">
@@ -257,6 +255,17 @@ export function FaultCards({
         </>
       )}
 
+      <OtherMotItems audit={audit} />
+    </section>
+  );
+}
+
+/** What a test before the latest pass found, and the tester's notes, which are not faults. */
+export function OtherMotItems({ audit }: { audit: Pick<VehicleAuditResponse, "motHistory"> }) {
+  const fails = failsBeforePass(audit.motHistory);
+  const notes = (audit.motHistory.at(-1)?.defects ?? []).filter((item) => !isFault(item));
+  return (
+    <>
       {fails && fails.items.length > 0 ? (
         <SmallList
           title={`On the failed ${fails.tests === 1 ? "test" : "tests"} ${
@@ -281,6 +290,6 @@ export function FaultCards({
           ])}
         />
       ) : null}
-    </section>
+    </>
   );
 }

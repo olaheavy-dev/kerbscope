@@ -85,6 +85,18 @@ function explain(severity: string): { label: string; meaning: string } {
   }
 }
 
+const SEVERITY_ORDER = ["DANGEROUS", "MAJOR", "FAIL", "MINOR", "ADVISORY"];
+
+/** The most serious first. Items of one kind stay in the tester's order. */
+export function worstFirst(faults: readonly Fault[]): Fault[] {
+  const rank = (fault: Fault) => {
+    if (isFixedDuringTest(fault)) return SEVERITY_ORDER.length + 1;
+    const place = SEVERITY_ORDER.indexOf(fault.severity.toUpperCase());
+    return place === -1 ? SEVERITY_ORDER.length : place;
+  };
+  return [...faults].sort((a, b) => rank(a) - rank(b));
+}
+
 /** What to tell a buyer about one item, as a heading and a sentence for each point. */
 export function faultDetails(fault: Fault): [title: string, text: string][] {
   const { meaning, where, seenBefore, question } = fault;

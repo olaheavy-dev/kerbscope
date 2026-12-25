@@ -4,18 +4,25 @@ import type { ReactNode } from "react";
 
 import { AnswerDetails, TopicChoices } from "@/components/AnswerDetails";
 import { ShieldAlertIcon, ShieldCheckIcon } from "@/components/Icons";
-import { sourceNote } from "@/components/OtherChecks";
+import { OtherMotItems, SEVERITY_TEXT_CLASS } from "@/components/FaultCards";
+import { motCheck, sourceNote } from "@/components/OtherChecks";
 import { answerTitle, isTopicNeeded, type HelpTopic } from "@/lib/assistant/topics";
 import type { AgentRunResult, VehicleAuditResponse } from "@/lib/vehicles/auditClient";
 import { ANSWER_ICON_CLASS, buyerAnswer, NOT_CHECKED_SENTENCE } from "@/lib/vehicles/buyerAnswer";
 import { carName } from "@/lib/vehicles/carName";
-import { motValidUntil, resolveMileageStatus } from "@/lib/vehicles/checks";
+import {
+  resolveMileageStatus,
+  resolveUlezStatus,
+  TFL_CHECKER_URL,
+  todayInUk,
+} from "@/lib/vehicles/checks";
 import { formatDate } from "@/lib/vehicles/dates";
 import {
   type Fault,
   faultDetails,
   latestFaults,
   MOT_RESULTS_GUIDE_URL,
+  worstFirst,
 } from "@/lib/vehicles/faults";
 import { plainPlate } from "@/lib/vehicles/plate";
 import { severityTone } from "@/lib/vehicles/severity";
@@ -33,9 +40,11 @@ const MOST_ITEMS = 4;
 /** What a buyer needs first. The car page holds everything else. */
 export function CarResult({
   audit,
+  busy,
   onAskFault,
 }: {
   audit: VehicleAuditResponse;
+  busy: boolean;
   onAskFault: (fault: Fault) => void;
 }) {
   const { vehicle } = audit;
@@ -43,13 +52,16 @@ export function CarResult({
   const Icon = tone === "clear" ? ShieldCheckIcon : ShieldAlertIcon;
   const visual = resolveVehicleVisual(vehicle.make, vehicle.model, vehicle.bodyArchetype);
   const faults = latestFaults(audit.motHistory);
-  // The serious ones first, so that none is hidden behind the link to the rest.
-  const isSerious = ({ severity }: Fault) => severityTone(severity) === "danger";
-  const worstFirst = [...faults].sort((a, b) => Number(isSerious(b)) - Number(isSerious(a)));
-  const validUntil = motValidUntil(audit);
+  // Every serious item shows here, however many there are.
+  const serious = faults.filter(({ severity }) => severityTone(severity) === "danger").length;
+  const listed = worstFirst(faults).slice(0, Math.max(MOST_ITEMS, serious));
+  const mot = motCheck(audit, todayInUk());
+  const ulez = resolveUlezStatus(audit.verification);
+  const { ulezReason } = audit.verification;
   const good = [
     resolveMileageStatus(audit) === "no_drop" ? "The mileage did not go down between tests." : null,
-    validUntil ? `The MOT is valid until ${formatDate(validUntil)}.` : null,
+    // A fail, or records that disagree, must never sit beside a plain "valid until".
+    mot.tone === "clear" && mot.until ? `The MOT is valid until ${formatDate(mot.until)}.` : null,
   ].filter(Boolean);
   const carPage = `/cases/${plainPlate(vehicle.registrationNumber)}`;
 
@@ -93,17 +105,22 @@ export function CarResult({
       ) : null}
       {faults.length > 0 ? (
         <ul aria-label="On the last MOT" className="grid gap-3 sm:grid-cols-2">
-          {worstFirst.slice(0, MOST_ITEMS).map((fault) => (
+          {listed.map((fault) => (
             <li
               key={fault.id}
               className="bg-bg-tertiary flex flex-col items-start justify-between gap-2 rounded-md p-3.5"
             >
               <p className="text-text-primary text-base leading-snug font-semibold break-words">
                 {fault.number}. {fault.text}
-                <span className="text-text-secondary mt-1 block text-sm">{fault.label}</span>
+                <span
+                  className={`mt-1 block text-sm ${SEVERITY_TEXT_CLASS[severityTone(fault.severity)]}`}
+                >
+                  {fault.label}
+                </span>
               </p>
               <button
                 type="button"
+                disabled={busy}
                 onClick={() => onAskFault(fault)}
                 aria-label={`What does this mean? ${fault.text}`}
                 className={CHIP_CLASS}
@@ -114,11 +131,27 @@ export function CarResult({
           ))}
         </ul>
       ) : null}
+      <OtherMotItems audit={audit} />
       {good.length > 0 ? <p className="text-text-primary text-base">{good.join(" ")}</p> : null}
+      {ulez === "compliant" || ulez === "non_compliant" ? null : (
+        <p className="text-text-primary text-base">
+          {ulezReason && !reasons.some((reason) => reason.includes(ulezReason))
+            ? `${ulezReason} `
+            : ""}
+          <a
+            href={TFL_CHECKER_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={LINK_CLASS}
+          >
+            Check this car on TfL&apos;s website
+          </a>
+        </p>
+      )}
       <p className="text-text-secondary text-sm leading-relaxed">{NOT_CHECKED_SENTENCE}</p>
       <div className="flex flex-wrap gap-2.5">
         <Link href={carPage} className={CHIP_CLASS}>
-          {faults.length > MOST_ITEMS ? `See all ${faults.length} MOT items` : "Full car page"}
+          {faults.length > listed.length ? `See all ${faults.length} MOT items` : "Full car page"}
         </Link>
         <Link href="/quote" className={CHIP_CLASS}>
           Check a garage quote
@@ -197,12 +230,14 @@ export function PageAnswer({ topic }: { topic: PageTopic }) {
 
 export function AssistantAnswer({
   question,
+  plate,
   result,
   busy,
   onChoose,
   onRetry,
 }: {
   question: string;
+  plate?: string;
   result: AgentRunResult;
   busy: boolean;
   onChoose: (topic: HelpTopic) => void;
@@ -213,7 +248,11 @@ export function AssistantAnswer({
   }
   return (
     <article aria-label="Answer" className={CARD_CLASS}>
-      <h2 className="text-text-primary text-lg font-bold">{answerTitle(result)}</h2>
+      <div>
+        <h2 className="text-text-primary text-lg font-bold">{answerTitle(result)}</h2>
+        {/* A question can name another car, so the answer always says which one it is about. */}
+        {plate ? <p className="text-text-secondary text-sm">About {plate}</p> : null}
+      </div>
       <p className="text-text-primary text-base leading-relaxed break-words whitespace-pre-line">
         {result.summary}
       </p>

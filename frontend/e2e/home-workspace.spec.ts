@@ -432,3 +432,23 @@ for (const [width, height] of [
     await expect.poll(async () => (await question.boundingBox())!.y).toBeLessThan(150);
   });
 }
+
+test("a check typed in the question box shows its progress and its problem", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 700 });
+  await checkedCar(page);
+  let answer: () => void = () => {};
+  const answered = new Promise<void>((resolve) => (answer = resolve));
+  await page.unroute("**/api/v1/vehicles/audit");
+  await page.route("**/api/v1/vehicles/audit", async (route) => {
+    await answered;
+    return route.fulfill({ status: 503 });
+  });
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await askBox(page).fill("LD21 VWI");
+  await page.keyboard.press("Enter");
+  const progress = page.getByText("Checking the records for LD21VWI...").last();
+  await expect(progress).toBeInViewport({ ratio: 1 });
+  await page.evaluate(() => window.scrollTo(0, 0));
+  answer();
+  await expect(page.getByRole("main").getByRole("alert")).toBeInViewport({ ratio: 1 });
+});

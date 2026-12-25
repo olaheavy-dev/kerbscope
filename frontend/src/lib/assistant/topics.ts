@@ -29,11 +29,6 @@ const CHECK_LABELS: Record<string, string> = {
 
 export const isTopicNeeded = (result: AgentRunResult) => result.status === "TopicNeeded";
 
-/** True when the answer asks for details, so asking the same thing again cannot help. */
-export const needsDetails = (result: AgentRunResult) =>
-  result.verificationReasonCode === "missing-cra-input" ||
-  result.verificationReasonCode === "missing-quote-items";
-
 export const answerTitle = (result: AgentRunResult) =>
   LABEL_BY_SPECIALIST[result.handoff.toAgentId] ?? "Answer";
 
