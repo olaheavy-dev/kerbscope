@@ -2,7 +2,7 @@
 
 **Last updated:** 2026-12-25
 **Repository:** https://github.com/olaheavy-dev/kerbside (public)
-**Current `main`:** `91df12a`
+**Current `main`:** `8287569`
 
 ## Where we are
 - **Pages:** Page 1 (home and split workspace, with Claude Haiku choosing the specialist and which checked facts an answer shows) and Page 2 (vehicle case file, 6 car shapes, each with "View in 3D" from PR #96, a realistic hatchback whose faulty part lights up from PR #104, and 15 specific UK models from PR #98) are built. Pages 3 to 5 have approved designs only.
@@ -20,6 +20,7 @@
 2. Parts 2 and 3 of #111, the car page. Part 1 merged in PR #112.
 3. Test the answers on Claude Haiku 5.5, which costs a tenth as much per token as the Haiku 4.5 they use now, though the same text makes about 30% more tokens.
 4. The features in [product-direction.md](product-direction.md): "Should I buy it?", garage quote check (#27), rights page and letters (#29), then comparing two cars. The recovery pages (#31) follow.
+5. #117, checks for the C# backend: CodeQL first, then .NET's own rules and ReSharper after the routing change (#116) merges.
 
 ## Blockers
 None.
