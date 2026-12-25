@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { layOutPins, partSpotFor } from "./defectZones";
+import { layOutPins, nameSideFor, partNameOf, partSpotFor } from "./defectZones";
 import { PICTURE_POINTS } from "./picturePoints";
 import { VEHICLE_ARCHETYPES, VEHICLE_MODEL_LIBRARY } from "./vehicleAssets";
 
@@ -116,5 +116,37 @@ describe("pin layout", () => {
       );
       expect(Math.min(...gaps)).toBeGreaterThanOrEqual(44);
     }
+  });
+});
+
+it.each([
+  ["front_left_brake", "Front brake"],
+  ["rear_right_tyre", "Rear tyre"],
+  ["front_lights", "Front lights"],
+  ["chassis_underbody", "Underneath"],
+])("names %s in plain words, with no side", (zone, name) => {
+  expect(partNameOf(zone)).toBe(name);
+});
+
+describe("nameSideFor", () => {
+  const side = (pin: [number, number], ...others: [number, number][]) =>
+    nameSideFor(
+      "Front left brake",
+      { x: pin[0], y: pin[1] },
+      others.map(([x, y]) => ({ x, y })),
+      0.56,
+    );
+
+  it("puts the name where it stays on the picture", () => {
+    expect(side([20, 50])).toBe("right");
+    expect(side([85, 50])).toBe("left");
+    expect(side([50, 50])).toBe("below");
+    expect(side([50, 90])).toBe("above");
+  });
+
+  it("never covers another pin, and shows no name when nowhere is free", () => {
+    expect(side([20, 50], [50, 50])).toBe(null);
+    expect(side([50, 50], [50, 80])).toBe("above");
+    expect(side([50, 50], [50, 80], [50, 20])).toBe(null);
   });
 });

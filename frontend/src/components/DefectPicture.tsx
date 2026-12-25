@@ -5,7 +5,10 @@ import type { MotDefect } from "@/lib/vehicles/auditClient";
 import {
   formatDefectZoneLabel,
   layOutPins,
+  nameSideFor,
+  partNameOf,
   partSpotFor,
+  type NameSide,
   type PictureView,
 } from "@/lib/vehicles/defectZones";
 import { PICTURE_POINTS } from "@/lib/vehicles/picturePoints";
@@ -15,6 +18,14 @@ import {
   SEVERITY_PIN_CLASS,
   severityTone,
 } from "@/lib/vehicles/severity";
+
+/** Each keeps the name 1.875rem from the middle of the pin, which is what "nameSideFor" checks. */
+const NAME_SIDE_CLASS: Record<NameSide, string> = {
+  right: "translate-x-[1.875rem] -translate-y-1/2",
+  left: "-translate-x-[calc(100%+1.875rem)] -translate-y-1/2",
+  below: "-translate-x-1/2 translate-y-[1.875rem]",
+  above: "-translate-x-1/2 -translate-y-[calc(100%+1.875rem)]",
+};
 
 export type PictureItem = Pick<MotDefect, "severity" | "zone" | "text"> & { id: string };
 
@@ -65,6 +76,12 @@ export function DefectPicture({
   if (placed.some(({ part }) => part.hidden)) {
     notes.push("A dashed pin marks a part the car hides in this picture.");
   }
+
+  const chosen = placed.findIndex(({ defect }) => defect.id === selectedId);
+  const chosenPin = pins[chosen];
+  const chosenName = placed[chosen] ? partNameOf(placed[chosen].defect.zone) : "";
+  const others = pins.filter((_, index) => index !== chosen);
+  const nameSide = chosenPin && nameSideFor(chosenName, chosenPin, others, heightOverWidth);
 
   const nameOf = (defect: PictureItem, number: number) =>
     `Inspect MOT defect ${number}, ${defect.severity.toLowerCase()}: ${defect.text}`;
@@ -125,6 +142,20 @@ export function DefectPicture({
             </button>
           );
         })}
+        {chosenPin && nameSide ? (
+          // The pin's own label says the part and the fault, so a screen reader skips this copy.
+          <span
+            aria-hidden="true"
+            data-testid="chosen-part"
+            style={{
+              left: `${chosenPin.x.toFixed(1)}%`,
+              top: `${chosenPin.y.toFixed(1)}%`,
+            }}
+            className={`bg-text-primary text-bg-primary pointer-events-none absolute rounded-sm px-2 py-0.5 text-sm font-semibold whitespace-nowrap ${NAME_SIDE_CLASS[nameSide]}`}
+          >
+            {chosenName}
+          </span>
+        ) : null}
       </div>
       <UnplacedPins
         title={view === "hero" ? "Not placed on the picture" : "Not part of this drawing"}

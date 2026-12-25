@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { type FormEvent, useEffect, useRef, useState } from "react";
+import { type FormEvent, useEffect, useEffectEvent, useRef, useState } from "react";
 
 import {
   AssistantAnswer,
@@ -27,6 +27,7 @@ import {
   VehicleAuditError,
 } from "@/lib/vehicles/auditClient";
 import { carName } from "@/lib/vehicles/carName";
+import { takeChatRequest, type ToolTopic } from "@/lib/chat/handoff";
 import type { Fault } from "@/lib/vehicles/faults";
 import { findPlate, plainPlate } from "@/lib/vehicles/plate";
 import { resolveVehicleVisual, VEHICLE_CUTOUT_IMAGE_CLASS } from "@/lib/vehicles/vehicleAssets";
@@ -36,8 +37,6 @@ const PLATE_NEEDED = "Enter a number plate, so we know which car to check.";
 const WHICH_CAR =
   "Which car is it? Enter its number plate, and we read its records. We found no general answer to this.";
 const CHECK_FAILED = "We could not check this car just now. Try again in a few minutes.";
-
-type ToolTopic = Exclude<HelpTopic, "History">;
 
 /** What a screen reader calls each card. */
 const TOOL_NAMES: Record<ToolTopic, string> = {
@@ -145,6 +144,35 @@ export function ChatPage() {
   const shownRef = useRef<string | null>(null);
   const shownFormRef = useRef<string | null>(null);
   const restartedRef = useRef(false);
+
+  // Another page can send a question or a card here. Next.js can keep this page while the person is on
+  // the other one, so this runs each time that the chat shows. The wait lets React's checks in
+  // development run it twice without losing the request.
+  const showRequest = useEffectEvent(() => {
+    const request = takeChatRequest();
+    if (!request) return;
+    const { audit, question, topic } = request;
+    const wanted = plainPlate(audit.vehicle.registrationNumber);
+    if (wanted !== carPlate) {
+      addTurn(`Check ${audit.vehicle.registrationNumber}`, { kind: "car", audit });
+      setCar(audit);
+    }
+    setPlate("");
+    setPlateOpen(false);
+    setHeld(null);
+    setProblem(null);
+    if (question) askQuestion({ text: question, plate: wanted });
+    if (topic) openTool(topic, wanted);
+  });
+  useEffect(() => {
+    let isShown = true;
+    void Promise.resolve().then(() => {
+      if (isShown) showRequest();
+    });
+    return () => {
+      isShown = false;
+    };
+  }, []);
 
   // The records can write the plate with a space, so it is always compared and sent without one.
   const carPlate = car ? plainPlate(car.vehicle.registrationNumber) : undefined;

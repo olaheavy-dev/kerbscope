@@ -2,6 +2,7 @@ import { Activity } from "react";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { vi } from "vitest";
 import { api } from "@/lib/api/browser";
+import { sendToChat } from "@/lib/chat/handoff";
 import { todayInUk } from "@/lib/vehicles/checks";
 import Home from "./page";
 import type { VehicleAuditResponse } from "@/lib/vehicles/auditClient";
@@ -1056,6 +1057,38 @@ describe("questions", () => {
     fireEvent.click(screen.getByRole("button", { name: "Check my rights" }));
     expect(await screen.findByText(new RegExp(message))).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Free help from a person" })).toBeInTheDocument();
+  });
+
+  it("goes on with a question from the car page, and asks it once", async () => {
+    const fetchMock = mockApiFetch();
+    sendToChat({ audit: SAMPLE_AUDIT, question: "Is the brake disc serious?" });
+    const { rerender } = render(page("visible"));
+    expect(await screen.findByRole("article", { name: "Answer" })).toHaveTextContent(
+      "major defect",
+    );
+    const turns = screen.getAllByTestId("chat-turn").map((turn) => turn.getAttribute("aria-label"));
+    expect(turns).toEqual(["Check YP17KRI", "Is the brake disc serious?"]);
+    rerender(page("hidden"));
+    rerender(page("visible"));
+    await act(async () => {});
+    expect(sent(fetchMock, "/stream")).toEqual([
+      { message: "Is the brake disc serious?", registrationNumber: "YP17KRI" },
+    ]);
+    // The car page has read the records already.
+    expect(sent(fetchMock, "/audit")).toEqual([]);
+  });
+
+  it("opens a card from the car page in a conversation about the same car", async () => {
+    mockApiFetch();
+    const { rerender } = render(page("visible"));
+    checkPlate();
+    await screen.findByRole("button", { name: "Change car" });
+    rerender(page("hidden"));
+    sendToChat({ audit: SAMPLE_AUDIT, topic: "Quote" });
+    rerender(page("visible"));
+    expect(await screen.findByRole("article", { name: /garage quote/i })).toBeInTheDocument();
+    const turns = screen.getAllByTestId("chat-turn").map((turn) => turn.getAttribute("aria-label"));
+    expect(turns).toEqual(["Check YP17KRI", "My garage gave me a quote"]);
   });
 
   it("keeps two rights checks apart, also after both have an answer", async () => {
