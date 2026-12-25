@@ -122,19 +122,28 @@ export function RightsLetter({
   const [written, setWritten] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [writing, setWriting] = useState(false);
+  const [stopped, setStopped] = useState(false);
+  /** What a screen reader hears when the writing ends. */
+  const [said, setSaid] = useState("");
   const [revision, setRevision] = useState(0);
   const running = useRef<AbortController | null>(null);
   const box = useRef<HTMLTextAreaElement>(null);
   const focusNext = useRef<string | null>(null);
 
-  useEffect(() => stop, []);
+  // Runs when the person starts again, and when Next.js hides the page because they left it.
+  useEffect(
+    () => () => {
+      if (running.current) setStopped(true);
+      stop();
+    },
+    [],
+  );
   useEffect(() => {
     if (!focusNext.current) return;
-    if (focusNext.current !== "draft") {
-      document.getElementById(`${uid}-${focusNext.current}`)?.focus();
-    } else if (!isBusyElsewhere(tool.current)) {
-      // Reading the records takes a moment, so the person can be typing somewhere else by now.
-      box.current?.focus();
+    // Reading the records takes a moment, so the person can be typing somewhere else by now.
+    if (!isBusyElsewhere(tool.current)) {
+      if (focusNext.current === "draft") box.current?.focus();
+      else document.getElementById(`${uid}-${focusNext.current}`)?.focus();
     }
     focusNext.current = null;
   });
@@ -144,10 +153,12 @@ export function RightsLetter({
     running.current?.abort();
     running.current = null;
     setWriting(false);
+    setSaid("");
   }
 
   function change<Name extends keyof LetterForm>(field: Name, value: LetterForm[Name]) {
     stop();
+    setStopped(false);
     if (draft !== null) setIsBehind(true);
     onWords({ ...words, form: { ...form, [field]: value } });
     setProblems(
@@ -171,6 +182,7 @@ export function RightsLetter({
     running.current?.abort();
     const run = new AbortController();
     running.current = run;
+    setStopped(false);
     setWriting(true);
     let car: { name: string; lastMot: string | null } | null = null;
     let carNote: string | null = null;
@@ -189,7 +201,8 @@ export function RightsLetter({
     } catch (error) {
       if (running.current !== run) return;
       if (error instanceof VehicleAuditError && error.status === 400) {
-        setWriting(false);
+        stop();
+        setSaid(error.message);
         refuse(new Map([[LETTER_FIELD.plate, error.message]]));
         return;
       }
@@ -207,7 +220,8 @@ export function RightsLetter({
     setNote(carNote);
     setIsFromBefore(false);
     setIsBehind(false);
-    setWriting(false);
+    stop();
+    setSaid("Your letter is ready.");
     setRevision((current) => current + 1);
     focusNext.current = "draft";
   }
@@ -324,8 +338,13 @@ export function RightsLetter({
                 : "Write it again, without my changes"}
         </button>
       </form>
+      {stopped ? (
+        <p role="alert" className="text-status-danger text-base font-medium">
+          We stopped writing the letter when you left this page. Write it again.
+        </p>
+      ) : null}
       <p role="status" className="sr-only">
-        {writing ? "Writing the letter." : draft === null ? "" : "Your letter is ready."}
+        {writing ? "Writing the letter." : said}
       </p>
       {draft === null ? null : (
         <div className="border-border-primary flex flex-col gap-3 border-t pt-5">

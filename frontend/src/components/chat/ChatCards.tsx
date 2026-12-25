@@ -242,6 +242,7 @@ export function RightsCard({ plate, number }: { plate?: string; number: number }
             <p className="text-text-secondary mt-1 text-base leading-relaxed">
               Answer four questions to see your rights under the Consumer Rights Act 2015. Then we
               can fill in a letter for you.
+              {plate ? ` The letter starts with ${plate}. You can change it.` : ""}
             </p>
             <Link href="/rights" className={LINK_CLASS}>
               Open an empty form on a full page

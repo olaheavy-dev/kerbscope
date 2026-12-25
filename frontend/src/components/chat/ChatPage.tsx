@@ -533,7 +533,10 @@ export function ChatPage() {
           // Safari shows a field's text cursor, but can leave the field under a bar. It scrolls on the
           // next frame, so this waits for it. A field that is clear already does not move.
           if (!target.matches("input, textarea")) return;
-          requestAnimationFrame(() => target.scrollIntoView?.({ block: "nearest" }));
+          requestAnimationFrame(() => {
+            // The person can have moved on within the frame.
+            if (document.activeElement === target) target.scrollIntoView?.({ block: "nearest" });
+          });
         }}
         className={`mx-auto flex w-full flex-1 flex-col gap-6 px-4 pt-6 pb-10 sm:px-5 [&_a]:scroll-mt-16 [&_a]:scroll-mb-40 [&_button]:scroll-mt-16 [&_button]:scroll-mb-40 [&_input]:scroll-mt-32 [&_input]:scroll-mb-40 [&_textarea]:scroll-mt-32 [&_textarea]:scroll-mb-40 ${started ? "max-w-[820px]" : "max-w-[1080px]"}`}
       >

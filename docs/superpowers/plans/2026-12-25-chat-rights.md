@@ -8,7 +8,7 @@ This is the last step of the approved chat plan ([step 1](2026-12-25-chat-home.m
 
 - **`RightsTool`** is the four questions, the answer, the letter, the time limits, and the notes with free help. It was the body of `RightsChecker`. The page and the chat both use it, so they cannot differ.
 - **In the chat**, "My rights", "I bought it and it has a fault", an answer that needs purchase details, and "Write a letter" then "The dealer or finance company" open it as a card. The letter starts with the chat's car.
-- **Before a check**, the card shows only the questions, so the conversation stays short. **After a check**, it shows everything that the page shows, also for a private sale.
+- **Before a check**, the card shows only the questions, so the conversation stays short. **After a check**, it shows everything that the page shows, also for a private sale. The notes and the free help show even when the check fails or a date is refused.
 - **Each card has its own ids and answers**, and follows the rules from step 2: the page does not move while the person types somewhere else, and leaving stops a check.
 
 No law, date or letter wording changes, with one exception: "This page gives general information" is now "This is general information", because the chat shows it too.

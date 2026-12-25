@@ -185,7 +185,7 @@ export function RightsResult({
   );
 }
 
-/** When the dealer rules may not help, and who to ask. Shown before and after a check. */
+/** When the dealer rules may not help, and who to ask. In the chat, shown once the person asked, also when we have no answer. */
 export function RightsNotes({ isWide }: { isWide: boolean }) {
   const id = useId();
   return (

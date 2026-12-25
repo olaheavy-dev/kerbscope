@@ -105,6 +105,8 @@ export function RightsTool({
   const [checked, setChecked] = useState<CheckedRights | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
+  /** True once the person asked, whatever the answer was. */
+  const [asked, setAsked] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const running = useRef<AbortController | null>(null);
   const focusNext = useRef<string | null>(null);
@@ -167,6 +169,7 @@ export function RightsTool({
   }
 
   async function check() {
+    setAsked(true);
     const today = todayInUk();
     const unfinished = [FIELD.received, FIELD.fault].filter((id) => {
       const field = document.getElementById(idOf(id));
@@ -309,7 +312,7 @@ export function RightsTool({
           isWide={!inChat}
         />
       )}
-      {inChat && !checked ? null : <RightsNotes isWide={!inChat} />}
+      {inChat && !asked ? null : <RightsNotes isWide={!inChat} />}
     </div>
   );
 }
