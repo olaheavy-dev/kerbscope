@@ -249,7 +249,11 @@ describe("buyerAnswer", () => {
   });
 
   it("does not count items from an older test, or items fixed at the test station", () => {
-    const history = [test("FAILED", ["MAJOR"], "2025-03-14"), test("PASSED", [], "2025-03-20"), test("PASSED", ["PRS"])];
+    const history = [
+      test("FAILED", ["MAJOR"], "2025-03-14"),
+      test("PASSED", [], "2025-03-20"),
+      test("PASSED", ["PRS"]),
+    ];
     expect(answer({ motHistory: history }).tone).toBe("clear");
   });
 
