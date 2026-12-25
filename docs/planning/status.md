@@ -16,11 +16,12 @@
 - **Sample plates (#137, PR #181):** they end in I, so they cannot belong to a real car. The home page says when only made-up cars are available.
 - **C# checks (#117, #84, PR #183):** a .NET warning, a ReSharper warning or a high or critical package security warning now fails `make check` and CI.
 - **Frontend packages (PR #185):** updated, apart from the ones held back below.
+- **Safari tests (#120, PR #189):** the home page and car page tests also run in Safari's engine. They add 1.8 minutes to CI.
 - **Epics:** each feature is an epic with its steps as sub-issues. The list is in [product-direction.md](product-direction.md). The first plan's issues (#1, #2, #4, #7, #8) are closed, and each names where its unfinished parts went.
 - **Real data check:** 8 real cars with 88 MOT tests, on 25 December 2026. It led to #127, #128, #129 and #130. No plates are in the project. All four are fixed (PR #133): worn pads are on the brakes, tester notes are apart from faults, a fail and a pass on the same day are both named, and ULEZ says "probably" from the car's age when DVLA gives no Euro status (not for vans).
 
 ## Open pull requests
-- **`test/safari`:** the home page and car page tests also run in Safari's engine (#120).
+- **`fix/questions-and-answers`:** follow-up answers come into view, and fewer questions wait for purchase details (#135, #121).
 - **Held back:** ESLint 10, TypeScript 7 and the OpenTelemetry updates. The packages that use them do not support them yet (`@vercel/otel`, the ESLint plugins, `eslint-config-next` and `openapi-typescript`). #186 lists what each waits for.
 
 ## Next, in order
@@ -28,13 +29,19 @@ The owner chose on 25 December 2026 to do the car page and the home page before 
 
 The owner also chose cartoon stories with AI voices that end in the real app, to explain MOTs and market Kerbside. They use made-up cars, no government logos and facts from GOV.UK. Posting starts when a public demo is online.
 
-1. Test the answers on Claude Haiku 5.5, which costs a tenth as much per token as the Haiku 4.5 they use now, though the same text makes about 30% more tokens.
-2. The features in [product-direction.md](product-direction.md): garage quote check (#27), rights page and letters (#29), then comparing two cars (#151). The recovery pages (#31) follow. New free data comes after the home page: safety recalls (#131), then what similar cars often fail on (#132).
+The same day the owner said "yes, start on them and merge each when clean" to these: #121, #135, #140 and #141, then the garage quote steps #142, #143 and #144. A new package, a cost or a product choice still needs a question.
+
+The page design review (#198) is for Antigravity: it reviews the pages, compares them with rivals and makes mock-ups. Claude Code checks each mock-up and builds the one that the owner chooses. New features use the current design until then. #64 is closed, because it asked for the older design.
+
+1. #140 and #141 on the car page, then #142, #143 and #144.
+2. Test the answers on Claude Haiku 5.5, which costs a tenth as much per token as the Haiku 4.5 they use now, though the same text makes about 30% more tokens.
+3. The features in [product-direction.md](product-direction.md): garage quote check (#27), rights page and letters (#29), then comparing two cars (#151). The recovery pages (#31) follow. New free data comes after the home page: safety recalls (#131), then what similar cars often fail on (#132).
 
 ## Blockers
 None.
 
 ## Owner to-dos
+- Give Antigravity the brief in #190, then read its review and choose what goes into the mock-ups.
 - Watch the first video draft and say what to change (#172). Nothing is posted and no ad is paid for without the owner.
 - Run the paid check of the AI routing once (`make evals-paid`, up to 165 calls, about 1 US cent, already approved).
 - Choose where to host the public demo (#166, see [product-direction.md](product-direction.md)).

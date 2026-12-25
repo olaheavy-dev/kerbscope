@@ -959,6 +959,37 @@ describe("Home (Page 1 v5.1 Idle & Active 40/60 Split Workspace)", () => {
     );
   });
 
+  it("moves to a follow-up answer, and coming back does not move the page", async () => {
+    mockApiFetch();
+    const scrolled = vi.fn();
+    const original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = scrolled;
+    try {
+      const page = (mode: "visible" | "hidden") => (
+        <Activity mode={mode}>
+          <Home />
+        </Activity>
+      );
+      const { rerender } = render(page("visible"));
+      fireEvent.change(screen.getByLabelText("Number plate"), { target: { value: "YP17 KRI" } });
+      fireEvent.click(screen.getByRole("button", { name: "Check this car" }));
+      const box = await screen.findByLabelText("Ask a follow-up question");
+      expect(scrolled).not.toHaveBeenCalled();
+
+      fireEvent.change(box, { target: { value: "Has it failed before?" } });
+      fireEvent.submit(box.closest("form")!);
+      await screen.findByTestId("page1-assistant-turn");
+      await waitFor(() => expect(scrolled).toHaveBeenCalledTimes(2));
+
+      rerender(page("hidden"));
+      rerender(page("visible"));
+      await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+      expect(scrolled).toHaveBeenCalledTimes(2);
+    } finally {
+      Element.prototype.scrollIntoView = original;
+    }
+  });
+
   it("defaults to dark theme, toggles to light, and persists the choice", () => {
     render(<Home />);
 
