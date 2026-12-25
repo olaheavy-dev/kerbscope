@@ -68,7 +68,7 @@ test("chat: a garage quote is checked in the conversation", async ({ page }) => 
     quote.getByRole("heading", { name: "The total is £10.00 more than it should be" }),
   ).toBeInViewport();
   await expect(quote.getByRole("region", { name: "Your quote and the last MOT" })).toContainText(
-    "Looks like this MOT item",
+    "Looks like an MOT item",
   );
   await quote.getByRole("button", { name: "Write the message" }).click();
   await expect(quote.getByLabel("Your message")).toHaveValue(/Can you explain the difference/);

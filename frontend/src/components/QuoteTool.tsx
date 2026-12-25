@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 
 import {
   LineMatch,
@@ -27,7 +27,11 @@ import {
   quoteProblems,
   toRequest,
 } from "@/lib/quote/quoteForm";
-import { VehicleAuditError, fetchVehicleAudit } from "@/lib/vehicles/auditClient";
+import {
+  VehicleAuditError,
+  type VehicleAuditResponse,
+  fetchVehicleAudit,
+} from "@/lib/vehicles/auditClient";
 
 const FAILED = "We could not check the sums just now. Your figures are still here. Try again.";
 
@@ -134,6 +138,8 @@ export function QuoteTool({
   });
   const [plate, setPlate] = useState(firstPlate);
   const [mot, setMot] = useState<MotComparison | null>(null);
+  // Belongs to the number plate, so it stays when only the lines change.
+  const [car, setCar] = useState<VehicleAuditResponse | null>(null);
   // A result goes when the figures change, but words that a person wrote do not.
   const [ownWords, setOwnWords] = useState<string | null>(null);
   const [nextId, setNextId] = useState(2);
@@ -146,8 +152,18 @@ export function QuoteTool({
   const waitsForSums = useRef(false);
   const focusNext = useRef<string | null>(null);
   const resultHeading = useRef<HTMLHeadingElement>(null);
+  const keepPlace = useRef<{ field: Element; top: number } | null>(null);
   const linesHeading = useRef<HTMLHeadingElement>(null);
   const shown = useRef<CheckedQuote | null>(null);
+
+  // An edit takes the answers away, also those above the field that the person types in.
+  useLayoutEffect(() => {
+    if (!keepPlace.current) return;
+    const { field, top } = keepPlace.current;
+    keepPlace.current = null;
+    const moved = field.getBoundingClientRect().top - top;
+    if (field.isConnected && moved !== 0) window.scrollBy(0, moved);
+  });
 
   useEffect(() => {
     if (!focusNext.current) return;
@@ -185,6 +201,10 @@ export function QuoteTool({
 
   // A result belongs to the figures it was worked out from, so any change takes it away.
   function change(next: Partial<QuoteForm>, field?: string) {
+    const typing = document.activeElement;
+    if (mot && typing && root.current?.contains(typing)) {
+      keepPlace.current = { field: typing, top: typing.getBoundingClientRect().top };
+    }
     running.current?.abort();
     running.current = null;
     waitsForSums.current = false;
@@ -241,11 +261,13 @@ export function QuoteTool({
     try {
       const audit = await fetchVehicleAudit(registration, run.signal);
       if (running.current === run) {
+        setCar(audit);
         setMot({ status: "done", audit, texts: workLines.map(({ text }) => text) });
       }
     } catch (error) {
       if (running.current !== run) return;
       const message = error instanceof VehicleAuditError ? error.message : MOT_FAILED;
+      setCar(null);
       setMot({ status: "failed", message });
     }
   }
@@ -289,7 +311,11 @@ export function QuoteTool({
   const isFull = lines.length >= MAX_LINES;
   const comparison = mot?.status === "done" ? compareQuote(mot) : null;
   // A discount is not compared, so the answers are in the order of the other lines.
-  const workIds = lines.filter(({ kind }) => kind === "work").map(({ id }) => id);
+  const answers = new Map(
+    lines
+      .filter(({ kind }) => kind === "work")
+      .map(({ id }, index) => [id, comparison?.lines[index]]),
+  );
 
   function seeLines() {
     linesHeading.current?.focus({ preventScroll: true });
@@ -298,7 +324,6 @@ export function QuoteTool({
 
   const tool = (
     <div
-      ref={root}
       className={
         inChat
           ? "flex min-w-0 flex-col gap-5"
@@ -312,7 +337,7 @@ export function QuoteTool({
             event.preventDefault();
             if (!checking) void check();
           }}
-          className="border-border-secondary bg-bg-secondary flex flex-col gap-6 rounded-lg border p-4 sm:p-6"
+          className="border-border-secondary bg-bg-secondary flex flex-col gap-6 rounded-lg border px-[min(1rem,4vw)] py-4 sm:p-6"
         >
           <div className="flex flex-col gap-1.5">
             <label htmlFor={idOf("plate")} className="text-text-primary text-lg font-bold">
@@ -332,11 +357,12 @@ export function QuoteTool({
               aria-describedby={idOf("plate-hint")}
               onChange={(event) => {
                 change({});
+                setCar(null);
                 setPlate(event.target.value);
               }}
               className="bg-plate-bg text-plate-ink border-border-secondary min-h-12 w-full max-w-56 rounded-md border px-4 font-mono text-xl font-bold tracking-wider uppercase"
             />
-            {mot?.status === "done" ? <QuoteCar audit={mot.audit} /> : null}
+            {car ? <QuoteCar audit={car} /> : null}
           </div>
 
           <fieldset>
@@ -370,72 +396,75 @@ export function QuoteTool({
             >
               Lines on your quote
             </h2>
-            {lines.map(({ id, kind, description, amount, noVat }, index) => (
-              <fieldset key={id} className="border-border-primary min-w-0 rounded-md border p-4">
-                <legend className="sr-only">Line {index + 1}</legend>
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-[minmax(0,1fr)_11rem] sm:items-end">
-                  <div className="flex flex-col gap-1.5">
-                    <label
-                      htmlFor={idOf(`description-${id}`)}
-                      className="text-text-primary text-sm font-semibold"
-                    >
-                      What is it for? (optional)
-                    </label>
-                    <input
-                      id={idOf(`description-${id}`)}
-                      type="text"
-                      autoComplete="off"
-                      maxLength={MAX_DESCRIPTION}
-                      value={description}
-                      onChange={(event) => changeLine(id, { description: event.target.value })}
-                      className={FIELD_CLASS}
+            {lines.map(({ id, kind, description, amount, noVat }, index) => {
+              const answer = answers.get(id);
+              return (
+                <fieldset
+                  key={id}
+                  className="border-border-primary min-w-0 rounded-md border px-[min(1rem,4vw)] py-4"
+                >
+                  <legend className="sr-only">Line {index + 1}</legend>
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-[minmax(0,1fr)_11rem] sm:items-end">
+                    <div className="flex flex-col gap-1.5">
+                      <label
+                        htmlFor={idOf(`description-${id}`)}
+                        className="text-text-primary text-sm font-semibold"
+                      >
+                        What is it for? (optional)
+                      </label>
+                      <input
+                        id={idOf(`description-${id}`)}
+                        type="text"
+                        autoComplete="off"
+                        maxLength={MAX_DESCRIPTION}
+                        value={description}
+                        onChange={(event) => changeLine(id, { description: event.target.value })}
+                        className={FIELD_CLASS}
+                      />
+                    </div>
+                    <AmountField
+                      id={idOf(priceField(id))}
+                      label={kind === "discount" ? "Discount, in pounds" : "Price, in pounds"}
+                      value={amount}
+                      problem={problems.get(priceField(id))}
+                      onChange={(value) => changeLine(id, { amount: value })}
                     />
                   </div>
-                  <AmountField
-                    id={idOf(priceField(id))}
-                    label={kind === "discount" ? "Discount, in pounds" : "Price, in pounds"}
-                    value={amount}
-                    problem={problems.get(priceField(id))}
-                    onChange={(value) => changeLine(id, { amount: value })}
-                  />
-                </div>
-                {vatMode !== "None" || lines.length > 1 ? (
-                  <div className="mt-2 flex flex-wrap items-center justify-between gap-x-4">
-                    {vatMode === "None" ? (
-                      <span />
-                    ) : (
-                      <label className="text-text-secondary flex min-h-11 cursor-pointer items-center gap-2.5 text-sm">
-                        <input
-                          type="checkbox"
-                          checked={noVat}
-                          onChange={(event) => changeLine(id, { noVat: event.target.checked })}
-                          className="accent-accent-primary h-5 w-5"
-                        />
-                        {kind === "discount"
-                          ? "No VAT on this discount, such as money off the final total"
-                          : "No VAT on this line, such as an MOT fee"}
-                      </label>
-                    )}
-                    {lines.length > 1 ? (
-                      <button
-                        type="button"
-                        aria-label={`Remove line ${index + 1}`}
-                        onClick={() => removeLine(id)}
-                        className="text-text-primary min-h-11 cursor-pointer px-1 text-sm font-semibold underline underline-offset-4"
-                      >
-                        Remove
-                      </button>
-                    ) : null}
-                  </div>
-                ) : null}
-                {comparison?.lines[workIds.indexOf(id)] ? (
-                  <LineMatch
-                    line={comparison.lines[workIds.indexOf(id)]!}
-                    hasRecorded={comparison.hasRecorded}
-                  />
-                ) : null}
-              </fieldset>
-            ))}
+                  {vatMode !== "None" || lines.length > 1 ? (
+                    <div className="mt-2 flex flex-wrap items-center justify-between gap-x-4">
+                      {vatMode === "None" ? (
+                        <span />
+                      ) : (
+                        <label className="text-text-secondary flex min-h-11 cursor-pointer items-center gap-2.5 text-sm">
+                          <input
+                            type="checkbox"
+                            checked={noVat}
+                            onChange={(event) => changeLine(id, { noVat: event.target.checked })}
+                            className="accent-accent-primary h-5 w-5"
+                          />
+                          {kind === "discount"
+                            ? "No VAT on this discount, such as money off the final total"
+                            : "No VAT on this line, such as an MOT fee"}
+                        </label>
+                      )}
+                      {lines.length > 1 ? (
+                        <button
+                          type="button"
+                          aria-label={`Remove line ${index + 1}`}
+                          onClick={() => removeLine(id)}
+                          className="text-text-primary min-h-11 cursor-pointer px-1 text-sm font-semibold underline underline-offset-4"
+                        >
+                          Remove
+                        </button>
+                      ) : null}
+                    </div>
+                  ) : null}
+                  {answer && comparison ? (
+                    <LineMatch line={answer} hasRecorded={comparison.hasRecorded} />
+                  ) : null}
+                </fieldset>
+              );
+            })}
             <div className="flex flex-wrap gap-3">
               <button
                 id={idOf("add-line")}
@@ -523,13 +552,16 @@ export function QuoteTool({
     </div>
   );
 
-  if (!intro) return tool;
   return (
-    <div className="flex flex-col gap-8 lg:gap-10">
-      <div className="grid items-center gap-x-16 gap-y-4 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
-        {intro}
-        {picture}
-      </div>
+    <div ref={root} className={`flex min-w-0 flex-col ${inChat ? "gap-5" : "gap-8 lg:gap-10"}`}>
+      {picture ? (
+        <div className="grid items-center gap-x-16 gap-y-4 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+          {intro}
+          {picture}
+        </div>
+      ) : (
+        intro
+      )}
       {tool}
     </div>
   );

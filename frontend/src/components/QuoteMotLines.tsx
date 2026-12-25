@@ -3,7 +3,7 @@ import { useId } from "react";
 
 import { placeOf } from "@/components/car3d/place";
 import { CAR_ID } from "@/components/FaultCards";
-import { ShieldAlertIcon, ShieldCheckIcon, WrenchIcon } from "@/components/Icons";
+import { RecordIcon, ShieldAlertIcon, WrenchIcon } from "@/components/Icons";
 import { type MotLine, compareWithMot, lastMotFaults } from "@/lib/quote/motLines";
 import type { VehicleAuditResponse } from "@/lib/vehicles/auditClient";
 import { wasMotHistoryRead } from "@/lib/vehicles/checks";
@@ -22,14 +22,19 @@ export type MotComparison =
   | { status: "failed"; message: string }
   | { status: "done"; audit: VehicleAuditResponse; texts: string[] };
 
-const KINDS: Record<MotLine["kind"], { label: string; tone: string; note?: string }> = {
+const KINDS: Record<
+  MotLine["kind"],
+  { label: string; summary?: string; tone: string; note?: string }
+> = {
   matched: {
     label: "Looks like this MOT item",
+    summary: "Looks like an MOT item",
     tone: "text-text-primary",
     note: "The words match. Ask the garage if it is the same part.",
   },
   partly: {
     label: "Partly looks like this MOT item",
+    summary: "Partly looks like an MOT item",
     tone: "text-text-primary",
     note: "Some of this line matches what is below. We cannot say that the rest does, so ask the garage.",
   },
@@ -100,27 +105,29 @@ export function compareQuote({ audit, texts }: { audit: VehicleAuditResponse; te
 }
 type Comparison = NonNullable<ReturnType<typeof compareQuote>>;
 
-const LOOK: Record<MotLine["kind"], { Icon: typeof ShieldCheckIcon; box: string; icon: string }> = {
-  matched: { Icon: ShieldCheckIcon, box: "border-status-success", icon: "text-status-success" },
-  partly: { Icon: ShieldCheckIcon, box: "border-status-success", icon: "text-status-success" },
-  unclear: { Icon: ShieldAlertIcon, box: "border-status-warning", icon: "text-status-warning" },
-  none: { Icon: WrenchIcon, box: "border-border-secondary", icon: "text-text-secondary" },
-  unread: { Icon: WrenchIcon, box: "border-border-secondary", icon: "text-text-secondary" },
+// No green tick: a match of words does not say that the work or its price is right.
+const LOOK: Record<MotLine["kind"], { Icon: typeof ShieldAlertIcon; icon: string }> = {
+  matched: { Icon: RecordIcon, icon: "text-text-link" },
+  partly: { Icon: RecordIcon, icon: "text-text-link" },
+  unclear: { Icon: ShieldAlertIcon, icon: "text-status-warning" },
+  none: { Icon: WrenchIcon, icon: "text-text-secondary" },
+  unread: { Icon: WrenchIcon, icon: "text-text-secondary" },
 };
 
 /** Under a line of the quote: what the last MOT recorded about it. */
 export function LineMatch({ line, hasRecorded }: { line: MotLine; hasRecorded: boolean }) {
   const { kind, faults, maybe } = line;
   const { label, tone, note } = hasRecorded ? KINDS[kind] : NOTHING;
-  const { Icon, box, icon } = LOOK[hasRecorded ? kind : "none"];
+  const { Icon, icon } = LOOK[hasRecorded ? kind : "none"];
   return (
     <div
       data-testid="line-match"
-      className={`bg-bg-primary mt-3 flex flex-col gap-3 rounded-md border-l-4 px-4 py-3 ${box}`}
+      className="bg-bg-primary mt-3 flex flex-col gap-3 rounded-md px-[min(1rem,4vw)] py-3"
     >
-      <div className="flex items-start gap-2.5">
+      {/* With very large text, the words go under the icon. */}
+      <div className="flex flex-wrap items-start gap-x-2.5 gap-y-1">
         <Icon className={`mt-0.5 h-5 w-5 shrink-0 ${icon}`} />
-        <div className="min-w-0">
+        <div className="min-w-0 flex-[1_1_11rem]">
           <p className={`text-base font-bold ${tone}`}>{label}</p>
           {note ? (
             <p className="text-text-secondary mt-0.5 text-sm leading-relaxed">{note}</p>
@@ -163,7 +170,7 @@ function Compared({
               key={kind}
               className="text-text-primary flex justify-between gap-4 py-2.5 text-base"
             >
-              <span>{KINDS[kind].label}</span>
+              <span>{KINDS[kind].summary ?? KINDS[kind].label}</span>
               <span className="font-semibold tabular-nums">
                 {count} {count === 1 ? "line" : "lines"}
               </span>

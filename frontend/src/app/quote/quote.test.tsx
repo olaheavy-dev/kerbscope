@@ -354,20 +354,22 @@ it("shows which lines the last MOT recorded, with the date and the place", async
   type(PLATE, "yp17 kri");
   type("What is it for? (optional)", "Front brake discs");
   type(PRICE, "321");
+  // Between two lines of work, so that an answer under the wrong line shows.
+  press("Add a discount");
+  type("Discount, in pounds", "5");
   for (const text of ["Rear tyre", "New windscreen", "Labour"]) {
     press("Add a line");
     const index = screen.getAllByLabelText(PRICE).length - 1;
-    type("What is it for? (optional)", text, index);
+    // The discount has a description too, but no price.
+    type("What is it for? (optional)", text, index + 1);
     type(PRICE, "10", index);
   }
-  press("Add a discount");
-  type("Discount, in pounds", "5");
   press("Check the sums and the MOT");
 
   const region = await mot();
   await within(region).findByText(/The last MOT was on 14 March 2026 \(a pass\)/);
   expect(lookup.mock.calls[0]![1]!.body).toBe('{"registrationNumber":"YP17KRI"}');
-  const [discs, tyre, screenLine, labour, discount] = answers();
+  const [discs, discount, tyre, screenLine, labour] = answers();
   // A discount is not work, so nothing is said about it.
   expect(discount).toBeNull();
   expect(discs).toHaveTextContent("Looks like this MOT item");
@@ -388,7 +390,7 @@ it("shows which lines the last MOT recorded, with the date and the place", async
       .getAllByRole("listitem")
       .map(({ textContent }) => textContent),
   ).toEqual([
-    "Looks like this MOT item1 line",
+    "Looks like an MOT item1 line",
     "Not clear1 line",
     "No match found1 line",
     "Not compared1 line",
@@ -423,6 +425,7 @@ it("still checks the sums when the plate is not found, and drops the answer on a
   type(PRICE, "321");
   press("Check the sums and the MOT");
   expect(await screen.findByText("We could not find that number plate.")).toBeVisible();
+  expect(screen.queryByTestId("quote-car")).toBeNull();
   expect(await screen.findByRole("heading", { name: "The sums add up" })).toBeVisible();
 
   type(PLATE, "");
@@ -430,6 +433,30 @@ it("still checks the sums when the plate is not found, and drops the answer on a
   press("Check the sums");
   await screen.findByRole("heading", { name: "The sums add up" });
   expect(screen.queryByRole("region", { name: "Your quote and the last MOT" })).toBeNull();
+});
+
+it.each([
+  ["another word", () => type("What is it for? (optional)", "Rear tyre"), true],
+  ["another price", () => type(PRICE, "5"), true],
+  ["one more line", () => press("Add a line"), true],
+  ["a line less", () => fireEvent.click(screen.getByLabelText("Remove line 1")), true],
+  ["another plate", () => type(PLATE, "LD21 VWI"), false],
+])("takes the answers away after %s, and the car only with its plate", async (_, edit, hasCar) => {
+  vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json(audit()));
+  render(<QuotePage />);
+  type(PLATE, "YP17KRI");
+  type("What is it for? (optional)", "Front brake discs");
+  type(PRICE, "321");
+  press("Add a line");
+  type(PRICE, "10", 1);
+  press("Check the sums and the MOT");
+  expect(screen.queryByTestId("quote-car")).toBeNull();
+  expect(await screen.findAllByTestId("line-match")).toHaveLength(2);
+  expect(screen.getByTestId("quote-car")).toBeVisible();
+
+  edit();
+  expect(screen.queryAllByTestId("line-match")).toEqual([]);
+  expect(screen.queryAllByTestId("quote-car")).toHaveLength(hasCar ? 1 : 0);
 });
 
 it("ignores a late MOT answer to lines that have changed since", async () => {
