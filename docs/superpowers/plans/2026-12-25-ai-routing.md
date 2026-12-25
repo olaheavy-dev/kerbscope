@@ -9,11 +9,14 @@
 3. Quote lines that the person entered always use the word lists, with no AI call.
 4. The page sends completed purchase details with every typed question. They never change the AI's choice. In the word lists they decide only when the question names nothing else.
 5. A message that the assistant will refuse (too long a conversation, or "send this email") costs no AI call.
-6. A letter quotes buyer rights law only with the purchase details, and only to a dealer or lender. Any other letter is a neutral draft with blanks (`LetterRecipient`).
+6. A letter quotes buyer rights law only with the purchase details, and only to a dealer or lender. Any other letter is a neutral draft with blanks, and the answer says how to get the other kind. `LetterRecipientReader` reads who it is for from the request itself ("a letter to X"), not from other people the message mentions.
 
 ## What Anthropic receives
 
-Every typed question now goes to Anthropic, except those with quote lines. Before, letter requests and questions that stopped for missing details did not. This car's registration number is hidden and only the first 4,000 characters are sent. Another plate, a name or a phone number that the person types is not hidden. Purchase details are not sent.
+Two calls can run for one question. This car's registration number is hidden from both. Another plate, a name or a phone number that the person types is not hidden.
+
+- **Choosing the specialist (new):** the question only, cut at 4,000 characters. It runs for every typed question except one with quote lines or one that will be refused. Before, letter requests and questions that stopped for missing details sent nothing.
+- **Choosing the facts (as before):** the whole question and the checked facts. Those can include quote totals, and dates worked out from the purchase details.
 
 ## Cases and tests
 
@@ -26,6 +29,7 @@ Every typed question now goes to Anthropic, except those with quote lines. Befor
 | A refused request costs nothing | `ARequestThatWillBeRefusedCostsNothing` |
 | Refusal or cut-off reply from Anthropic | `ARefusedOrCutOffReplyUsesTheWordLists` |
 | The log holds no question or reply | `TheLogNeverHoldsTheQuestionOrTheReply` |
+| Who a letter is for | `LetterRecipientTests` |
 | No law in a letter without details, or to someone else | `ALetterWithoutPurchaseDetailsQuotesNoLaw`, `ALetterToSomeoneElseIgnoresThePurchaseDetails` |
 | Plate hidden, long message cut | `ThePlateIsHiddenAndALongMessageIsCut` |
 | The person cancels: the run stops | `CancellingStopsTheRun` |
@@ -44,7 +48,7 @@ One paid run of 165 calls, approved by the owner, cost about 1.06 US cents. An A
 | Word lists after this change, the backup | 55 | 63 |
 | Haiku 5.5 | 100 | 65 |
 
-One unseen question that the old lists got right now goes wrong in the backup, and 12 that were wrong are now right. An earlier version scored 66, but it wrote letters nobody asked for and asked for quote lines or dates when the person wanted facts about the car. The wider wording now runs only when the old lists find nothing. The lists were tuned on the first 65 only, so their 63 of 65 means little. Do not tune them to the unseen set.
+One unseen question that the old lists got right now goes wrong in the backup, and 12 that were wrong are now right. An earlier version scored 66, but it wrote letters nobody asked for and asked for quote lines or dates when the person wanted facts about the car. The wider wording now runs only when the old lists find nothing. The lists were tuned on the first 65 and on messages from our own reviews, so their 63 of 65 means little. Do not tune them to the unseen set.
 
 ## Not measured
 

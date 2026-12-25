@@ -138,6 +138,7 @@ public sealed class FactAnswerHarnessTests
 
     [Theory]
     [InlineData("Draft a letter to the garage saying they serviced it badly", SellerType.Dealer)]
+    [InlineData("Draft a letter to Halfords", SellerType.Dealer)]
     [InlineData("Reply to the DVLA letter", SellerType.Dealer)]
     [InlineData("Reply to the DVLA letter", SellerType.Private)]
     [InlineData("Draft a letter to the ombudsman", SellerType.Dealer)]
@@ -147,7 +148,22 @@ public sealed class FactAnswerHarnessTests
             null, LetterRequest(seller) with { Message = message }, BuyerRightsAndMotStore());
 
         AssertNeutral(result);
-        Assert.StartsWith("A draft letter is ready for you to review.\nDVLA (mock)", result.Summary, StringComparison.Ordinal);
+        Assert.Equal(
+            seller == SellerType.Dealer,
+            result.Summary.Contains("For one that does, ask for a letter to the dealer.", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("Draft a letter to him, I will go to the police")]
+    [InlineData("Draft a letter to the man, the car was an insurance write-off")]
+    [InlineData("Draft a letter, I took it to a garage and the gearbox has failed")]
+    [InlineData("Draft a letter to the seller")]
+    public async Task APrivateSellerStillGetsTheExplanationAndNoLetter(string message)
+    {
+        var (result, _) = await RunAsync(null, LetterRequest(SellerType.Private) with { Message = message });
+
+        Assert.Null(result.DraftLetter);
+        Assert.Contains("do not apply to a private sale", result.Summary, StringComparison.Ordinal);
     }
 
     private static void AssertNeutral(AgentRunResult result)

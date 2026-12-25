@@ -21,7 +21,7 @@ public sealed class SpecialistChooser(
     TimeSpan? limit = null)
 {
     private const int MaximumCharacters = 4_000;
-    private static readonly TimeSpan DefaultLimit = TimeSpan.FromSeconds(4);
+    public static readonly TimeSpan DefaultLimit = TimeSpan.FromSeconds(4);
 
     private const string SystemPrompt =
         """

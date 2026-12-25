@@ -15,8 +15,6 @@ public sealed record AgentRoutingDecision(
 public sealed partial class KerbsideAgentRouter(MultiAgentOptions options)
 {
     // Keywords match whole words only (see ContainsWholeTerm), so list each plural and past form.
-    // The page mirrors the advocacy and rights lists in frontend/src/lib/assistant/consumerRightsIntent.ts,
-    // and a frontend test fails when it misses one.
     private static readonly string[] AdvocacyKeywords =
     [
         "draft",
@@ -82,7 +80,7 @@ public sealed partial class KerbsideAgentRouter(MultiAgentOptions options)
     ];
 
     // Also said of a tyre at an MOT, a fault code or a quote, so these count as a rights question only
-    // when nothing else is asked about. Mirrored in frontend/src/lib/assistant/consumerRightsIntent.ts.
+    // when nothing else is asked about.
     private static readonly string[] RejectionKeywords =
         ["reject", "rejecting", "faulty car", "faulty vehicle"];
 
@@ -118,7 +116,7 @@ public sealed partial class KerbsideAgentRouter(MultiAgentOptions options)
 
     private static readonly string[] MileageKeywords = ["mileage", "miles", "odometer"];
 
-    // Mirrored in frontend/src/lib/assistant/consumerRightsIntent.ts.
+    //
     private static readonly string[] OtherTopicKeywords =
     [
         // A history check
@@ -134,12 +132,13 @@ public sealed partial class KerbsideAgentRouter(MultiAgentOptions options)
 
     // Purchase details or wider wording do not make these a rights or price question.
     private static readonly string[] CarRecordKeywords =
-        ["mots", "advisory", "advisories", "tax", "taxed", "obd", "fault code", "service history", "recall"];
+        ["mots", "advisory", "advisories", "tax", "taxed", "obd", "fault code", "service history",
+         "retest", "recall", "recalls", "owners", "written off", "write off", "stolen", "warning light", "engine light", "serviced"];
 
     // Wider wording, tried only when every list above finds nothing, so it can only change a question
     // that would otherwise get the car's history. NonBacktracking keeps a very long message quick.
     // A letter needs a request and someone to send it to: "I got an email from the DVLA" is not one.
-    [GeneratedRegex(@"(^|[.!?,;:] *|\b(please|can you|could you|would you|will you|help me|want to|need to|need you to|like to|and|then|how (do|can|should) i) )((write|compose|put together)\b.*\b(dealers?|dealership|garage|seller|trader|dvla|dvsa|finance company|lender|neighbour|them|him|her)|(email|message|reply to|write to|complain to|complain about) (the |my |this |a |an )*(dealers?|dealership|garage|seller|trader|dvla|dvsa|finance company|lender|mot tester|them|him|her))\b|\b(write|make|send|file|raise) (a |an |my )?(formal )?complaint\b|\bput (this|it|my complaint|a complaint) in writing\b", RegexOptions.NonBacktracking)]
+    [GeneratedRegex(@"(^|[.!?,;:] *|\b(please|can you|could you|would you|will you|help me|want to|need to|need you to|like to|and|then|how (do|can|should) i) )((write|compose|put together)\b.*\b(dealers?|dealership|garage|seller|trader|dvla|dvsa|finance company|lender|neighbour|to (them|him|her))|write (them|him|her) an?|(email|message|reply to|write to|complain to|complain about) (the |my |this |a |an )*(dealers?|dealership|garage|seller|trader|dvla|dvsa|finance company|lender|mot tester|them|him|her))\b|\b(write|make|send|file|raise) (a |an |my )?(formal )?complaint\b|\bput (this|it|my complaint|a complaint) in writing\b", RegexOptions.NonBacktracking)]
     private static partial Regex WiderLetterRegex();
 
     [GeneratedRegex(@"\bmoney back\b|\b(give|take|hand|send) (it|this|the car|my car) back\b|\breturn (it|a car|the car|this car)\b|\brights\b|\bliable\b|\bcredit card\b|\bsold me\b|\blied\b|\bchanged my mind\b|\bon finance\b.*\bfaulty?\b|\bbroke\b.*\bafter\b.*\b(days?|weeks?|months?)\b|\bbroke\b.*\b(bought|buying)\b|\b(bought|buying)\b.*\bbroke\b|\b(dealers?|dealership)\b.*\b(refus(es|ed|ing)|have to (fix|repair|pay)|won't (fix|repair|pay))\b", RegexOptions.NonBacktracking)]
@@ -149,21 +148,18 @@ public sealed partial class KerbsideAgentRouter(MultiAgentOptions options)
     [GeneratedRegex(@"£|\b(charged? me|charged? for|charging|costs?|prices?|pounds|quid|bill|bills|ripped off|rip off|pay for|fair (price|for))\b", RegexOptions.NonBacktracking)]
     private static partial Regex PriceRegex();
 
-    [GeneratedRegex(@"\b(the|my|this) bills?\b", RegexOptions.NonBacktracking)]
+    [GeneratedRegex(@"\b(the|my|this) bills?\b|\bcharged me\b", RegexOptions.NonBacktracking)]
     private static partial Regex GarageBillRegex();
 
-    [GeneratedRegex(@"\b(labour|repairs?|repaired|replac(e|ed|ing|ement)|fit|fitted|fitting|service|parts?|brakes?|pads?|discs?|clutch|exhaust|tyres?|cambelt|timing belt|gearbox|battery|suspension|diagnostics?)\b", RegexOptions.NonBacktracking)]
+    [GeneratedRegex(@"\b(labour|repairs?|repaired|replac(e|ed|ing|ement)|fit|fitted|fitting|brakes?|pads?|discs?|clutch|exhaust|tyres?|cambelt|timing belt|gearbox|battery|suspension|diagnostics?)\b", RegexOptions.NonBacktracking)]
     private static partial Regex GarageWorkRegex();
 
-    // "What do the letters on my number plate mean?" asks about letters, not for one (#72). It must open
-    // as a question and hold no word that belongs to a request, so a real request is never lost.
-    [GeneratedRegex(@"^(what|which|how many|is|are|can a|why)\b", RegexOptions.NonBacktracking)]
-    private static partial Regex OpensAsAQuestionRegex();
+    // "What do the letters on my number plate mean?" asks about letters, not for one (#72). Only the two
+    // shapes below count, and never with a word that belongs to a request, so a real request is not lost.
+    [GeneratedRegex(@"^(what|how many|why|can|do|does)\b.*(\bletters? (on|in|of|do|does|have)\b.*\bplates?\b|\bplates?\b.*\b(have|has|contain)\b.*\bletters?\b)|^(is|are) (this|that|these|the|my)\b.*\bletters?\b.*\b(genuine|real|fake|scam)\b", RegexOptions.NonBacktracking)]
+    private static partial Regex AboutLettersRegex();
 
-    [GeneratedRegex(@"\b(plates?|genuine|real|fake|scam)\b", RegexOptions.NonBacktracking)]
-    private static partial Regex PlateOrScamRegex();
-
-    [GeneratedRegex(@"\b(dealers?|dealership|seller|lender|garage|reject\w*|refund\w*|complain\w*|write|draft|send|create|reply|email|need|want|prepare|help)\b", RegexOptions.NonBacktracking)]
+    [GeneratedRegex(@"\b(dealers?|dealership|seller|lender|garage|reject\w*|refund\w*|complain\w*|write|draft|send|create|reply|email|need|want|prepare|help|use|letters? (for|saying|to))\b", RegexOptions.NonBacktracking)]
     private static partial Regex LetterRequestRegex();
 
     [GeneratedRegex(@"\b[PBCU][0-9]{4}\b", RegexOptions.IgnoreCase)]
@@ -174,9 +170,7 @@ public sealed partial class KerbsideAgentRouter(MultiAgentOptions options)
         ArgumentNullException.ThrowIfNull(request);
         var text = (request.Message ?? string.Empty).Trim().ToLowerInvariant();
 
-        var asksAboutLetters = OpensAsAQuestionRegex().IsMatch(text) &&
-            PlateOrScamRegex().IsMatch(text) &&
-            !LetterRequestRegex().IsMatch(text);
+        var asksAboutLetters = AboutLettersRegex().IsMatch(text) && !LetterRequestRegex().IsMatch(text);
         if (ContainsAny(text, asksAboutLetters ? [.. AdvocacyKeywords.Except(LetterKeywords)] : AdvocacyKeywords))
         {
             return BuildDecision(
@@ -230,7 +224,7 @@ public sealed partial class KerbsideAgentRouter(MultiAgentOptions options)
                 reasonCode: "advocacy-intent-detected");
         }
 
-        if ((!namesAnotherTopic || asksForRemedy) && WiderRightsRegex().IsMatch(text))
+        if ((!namesAnotherTopic || asksForRemedy) && !ContainsAny(text, ["retest", "recall", "recalls"]) && WiderRightsRegex().IsMatch(text))
         {
             return BuildDecision(
                 KerbsideAgentCatalog.ConsumerRightsSpecialist,
@@ -238,7 +232,7 @@ public sealed partial class KerbsideAgentRouter(MultiAgentOptions options)
                 reasonCode: "consumer-rights-intent-detected");
         }
 
-        if (!namesAnotherTopic && (GarageBillRegex().IsMatch(text) || (PriceRegex().IsMatch(text) && GarageWorkRegex().IsMatch(text))))
+        if (!namesAnotherTopic && ((GarageBillRegex().IsMatch(text) && !ContainsAny(text, ["bill of sale"])) || (PriceRegex().IsMatch(text) && GarageWorkRegex().IsMatch(text))))
         {
             return BuildDecision(
                 KerbsideAgentCatalog.MechanicQuoteAuditor,

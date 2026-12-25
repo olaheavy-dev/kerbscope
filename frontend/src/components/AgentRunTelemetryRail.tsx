@@ -199,8 +199,7 @@ export function AgentRunTelemetryRail({ registrationNumber }: AgentRunTelemetryR
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!prompt.trim() || isRunning) return;
-    const needsDetails = needsCompleteRightsDetails(prompt, rightsDetailsStarted);
-    if (startPrompt(prompt, needsDetails, true)) setPrompt("");
+    if (startPrompt(prompt, needsCompleteRightsDetails(prompt), true)) setPrompt("");
   }
 
   async function handleCopyDraft() {

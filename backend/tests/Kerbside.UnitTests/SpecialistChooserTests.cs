@@ -96,6 +96,9 @@ public sealed class SpecialistChooserTests
     [InlineData("How many advisories are there?", History)]
     [InlineData("What does P0420 mean?", History)]
     [InlineData("Is this repair bill right?", Quote)]
+    [InlineData("How many owners has it had?", History)]
+    [InlineData("Has it been written off?", History)]
+    [InlineData("What does the engine warning light mean?", History)]
     [InlineData("The MOT was wrong, can I sue?", Rights)]
     public void Router_PurchaseDetailsDecideOnlyWhenNothingElseIsNamed(string message, string expected) =>
         Assert.Equal(expected, Route(message, Details));
@@ -173,6 +176,10 @@ public sealed class SpecialistChooserTests
     }
 
     [Fact]
+    public void ThePersonNeverWaitsLongForTheChoice() =>
+        Assert.Equal(TimeSpan.FromSeconds(4), SpecialistChooser.DefaultLimit);
+
+    [Fact]
     public async Task CancellingStopsTheRun()
     {
         using var cancelled = new CancellationTokenSource();
@@ -232,7 +239,13 @@ public sealed class SpecialistChooserTests
     [InlineData("Could I have a letter to the dealer about my plates?", Letter)]
     [InlineData("I got a fake letter, escalate to the ombudsman", Letter)]
     [InlineData("Make a letter for my plate AB12 CDE rejecting the car", Letter)]
+    [InlineData("What letter can I use for a fake service history?", Letter)]
+    [InlineData("Which letter do I use for a car with fake plates?", Letter)]
+    [InlineData("Are you able to do a letter? The logbook is fake", Letter)]
+    [InlineData("What about a letter saying the MOT was fake?", Letter)]
+    [InlineData("Is there a letter for a cloned plate?", Letter)]
     // Nobody asked for a letter here.
+    [InlineData("Check the tyres and then write them down", History)]
     [InlineData("Do owners complain about this gearbox?", History)]
     [InlineData("Common complaints on the 2015 Golf?", History)]
     [InlineData("Is this email from the DVLA a scam?", History)]
@@ -246,6 +259,11 @@ public sealed class SpecialistChooserTests
     [InlineData("Section 75: do I write to the lender?", Rights)]
     // These need the car's facts, not purchase dates or quote lines.
     [InlineData("The car refuses to start", History)]
+    [InlineData("I need to take it back for a retest, when is it due?", History)]
+    [InlineData("Do I have to return it for a recall?", History)]
+    [InlineData("Has the seller lied about the owners?", History)]
+    [InlineData("This bill of sale, is it right?", History)]
+    [InlineData("Which parts fail most and what do they cost?", History)]
     [InlineData("What should I check before buying from a dealer?", History)]
     [InlineData("Is the car on finance?", History)]
     [InlineData("Has the dealer had this car serviced on time?", History)]

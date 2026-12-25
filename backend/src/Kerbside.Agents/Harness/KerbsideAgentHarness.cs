@@ -292,12 +292,12 @@ public sealed partial class KerbsideAgentHarness(
         // Only a letter to the dealer or lender, with the purchase details, may mention buyer rights law.
         // Any other letter is a neutral draft with blanks to fill in.
         var isLetter = agent.Id == KerbsideAgentCatalog.AdvocateLetterDrafterId;
-        var letterIsForSomeoneElse = isLetter && LetterRecipient.IsSomeoneElse(request.Message);
-        var isNeutralLetter = isLetter && (request.CraInput is null || letterIsForSomeoneElse);
+        var recipient = LetterRecipientReader.Read(request.Message);
+        var isNeutralLetter = isLetter && (request.CraInput is null || recipient != LetterRecipient.Dealer);
 
         // A private or unclear seller gets a fixed explanation: no letter, no dealer law passages, and no
         // LLM text that could claim dealer remedies (#53).
-        var sellerStatus = agent.Id == KerbsideAgentCatalog.ConsumerRightsSpecialistId || (isLetter && !letterIsForSomeoneElse)
+        var sellerStatus = agent.Id == KerbsideAgentCatalog.ConsumerRightsSpecialistId || (isLetter && recipient != LetterRecipient.SomeoneElse)
             ? SellerCheck.Check(request.Message, request.CraInput)
             : SellerStatus.NotPrivate;
         var dealerRemediesAllowed = sellerStatus == SellerStatus.NotPrivate;
@@ -323,7 +323,7 @@ public sealed partial class KerbsideAgentHarness(
                 MissingRightsDetailsMessage,
                 "missing-cra-input");
         }
-        if ((agent.Id == KerbsideAgentCatalog.ConsumerRightsSpecialistId || (isLetter && !isNeutralLetter)) &&
+        if ((agent.Id == KerbsideAgentCatalog.ConsumerRightsSpecialistId || (isLetter && (!isNeutralLetter || sellerStatus == SellerStatus.Private))) &&
             sellerStatus != SellerStatus.Unclear &&
             request.CraInput is not null)
         {
@@ -601,7 +601,7 @@ public sealed partial class KerbsideAgentHarness(
         List<AnswerFact> checkedFacts = [.. facts.OrderBy(f => AnswerFacts.AllIds.Index().First(x => x.Item == f.Id).Index)];
         var sources = AnswerFacts.FromPassages(retrievedPassages);
         var finalSummary = BuildCheckedSummary(
-            sellerStatus, checkedFacts, sources, draftLetter, needsPurchaseDetails: isNeutralLetter && !letterIsForSomeoneElse);
+            sellerStatus, checkedFacts, sources, draftLetter, isNeutralLetter ? NeutralLetterNote(request.CraInput, recipient) : string.Empty);
         var synthesisMode = "deterministic-fallback";
         string? modelId = null;
         var verification = new AnswerVerificationResult(true, "deterministic-tool-summary");
@@ -674,12 +674,22 @@ public sealed partial class KerbsideAgentHarness(
     /// Every checked fact, in table order, one per line. A source passage shows only when there is no
     /// checked fact. A letter's summary first says that the draft is ready.
     /// </summary>
+    /// <summary>Says how to get the letter about buyer rights, in case that is what the person wanted.</summary>
+    private static string NeutralLetterNote(CraCheckInput? craInput, LetterRecipient recipient) => craInput switch
+    {
+        null when recipient != LetterRecipient.SomeoneElse =>
+            " It does not mention your legal rights. For a letter to a dealer or lender that does, add your purchase details in the vehicle's case file and ask again.",
+        { SellerType: SellerType.Dealer } =>
+            " It does not mention your legal rights. For one that does, ask for a letter to the dealer.",
+        _ => string.Empty
+    };
+
     private static string BuildCheckedSummary(
         SellerStatus sellerStatus,
         IReadOnlyList<AnswerFact> checkedFacts,
         IReadOnlyList<AnswerFact> sources,
         string? draftLetter,
-        bool needsPurchaseDetails)
+        string letterNote)
     {
         if (sellerStatus == SellerStatus.Unclear)
         {
@@ -692,9 +702,7 @@ public sealed partial class KerbsideAgentHarness(
             return shown;
         }
 
-        var ready = "A draft letter is ready for you to review." + (needsPurchaseDetails
-            ? " It does not mention your legal rights. For a letter to a dealer or lender that does, add your purchase details in the vehicle's case file and ask again."
-            : string.Empty);
+        var ready = "A draft letter is ready for you to review." + letterNote;
         return shown.Length == 0 ? ready : $"{ready}\n{shown}";
     }
 

@@ -1,83 +1,21 @@
-const CRA_INTENT_KEYWORDS = [
-  // Mirrors KerbsideAgentRouter.AdvocacyKeywords
-  "draft",
-  "letter",
-  "draft an email",
-  "write an email",
-  "send an email",
-  "send this email",
-  "send the email",
-  "email the dealer",
-  "template",
-  "ombudsman",
-  "escalate",
-  "escalating",
-  "escalation",
-  "formal rejection",
-  "send to dealer",
-  "contact the dealer",
-  "complaint",
-  // Mirrors KerbsideAgentRouter.ConsumerRightsKeywords
-  "consumer rights",
-  "cra 2015",
-  "short-term right to reject",
-  "short term right to reject",
-  "30 days",
-  "six months",
-  "6 months",
-  "refund",
-  "reject the car",
-  "rejected the car",
-  "rejecting the car",
-  "section 75",
-  "s.75",
-  "pcp",
-  "hp finance",
-  "private sale",
-  "private seller",
-  "warranty",
-  "warranties",
-];
-
-// Mirrors KerbsideAgentRouter.RejectionKeywords: rights words only when nothing else is asked about.
-const REJECTION_KEYWORDS = ["reject", "rejecting", "faulty car", "faulty vehicle"];
-const FAULT_CODE = /\b[pbcu]\d{4}\b/;
-
-// Mirrors the private sale question in KerbsideAgentRouter.Route and SellerCheck, so a chosen seller
-// type is not lost.
-const PRIVATE_SALE =
-  /\bprivately\b|(?<!\bin\s+)\bprivate\b(?!\s+(plates?|number|reg|registration|hire|parking|car\s+park|road|drive|driveway|land|message|garage|mechanic|invoice|owners?)\b)|\bin\s+private\s+(sales?|sellers?)\b|\b(from|by|to)\s+((a|an|the|my|its|their)\s+)?private\s+owners?\b|\bprivate\s+owners?\s+(who\s+)?(sold|sells|selling)\b/;
-const HISTORY_OR_QUOTE_CHECK =
-  /\b(mot|mileage|odometer|history|ulez|quotes?|quoted|invoices?|estimates?|vat|repair bill|overcharge|overcharged|overcharging|upsell|upselling|upsold)\b/;
-const REMEDY =
-  /\b(money back|liable|my rights|return it|return the car|claim|sue|court|compensation)\b/;
+const RIGHTS_REQUEST =
+  /\b(refund\w*|money back|(my|consumer) rights|liable|compensation|sue|court|claim|section 75|s\.75|reject(ing|ed)? (it|(the|this|my|a) (faulty )?(car|vehicle)))\b/;
+const RETURN_REQUEST =
+  /\b(return (it|(the|this|my|a) (faulty )?(car|vehicle))|(give|take|hand|send) (it|(the|this|my) car) back)\b/;
+const RETEST_OR_RECALL = /\b(retest|recall)\b/;
+const LETTER_REQUEST =
+  /\b(draft|write|compose|create|prepare|send|need|want)\b.*\b(letter|email|complaint)\b|\bletter to\b/;
 
 /**
- * True when a typed question is about buyer rights or a letter.
- * Matches parts of words, so "refund" also covers "refunds".
+ * True when a typed question clearly needs the purchase details, so half-filled ones must be finished
+ * first. Any other question goes without them, and the server asks for them if it needs them. Completed
+ * details go with every typed question, and the server decides whether to use them.
  */
-export function isConsumerRightsOrAdvocacyPrompt(message: string): boolean {
+export function needsCompleteRightsDetails(message: string): boolean {
   const lower = message.toLowerCase();
-  const asksForRemedy = REMEDY.test(lower);
-  const otherTopic = HISTORY_OR_QUOTE_CHECK.test(lower);
   return (
-    CRA_INTENT_KEYWORDS.some((keyword) => lower.includes(keyword)) ||
-    (PRIVATE_SALE.test(lower.replaceAll("-", " ")) && (!otherTopic || asksForRemedy)) ||
-    (REJECTION_KEYWORDS.some((keyword) => lower.includes(keyword)) &&
-      ((!otherTopic && !FAULT_CODE.test(lower)) || asksForRemedy))
+    RIGHTS_REQUEST.test(lower) ||
+    LETTER_REQUEST.test(lower) ||
+    (RETURN_REQUEST.test(lower) && !RETEST_OR_RECALL.test(lower))
   );
-}
-
-const OTHER_TOPIC =
-  /\b(mots?|advisory|advisories|mileage|miles|odometer|history|ulez|tax|obd|[pbcu]\d{4}|quotes?|quoted|invoices?|vat|estimates?|repair bill|overcharg\w*|upsell\w*|upsold)\b/;
-
-/**
- * Decides whether half-filled rights details must be finished before a typed question is sent. A
- * plain history, fault code or quote check never waits for them. Completed details go with every
- * question, and the server decides whether to use them.
- */
-export function needsCompleteRightsDetails(message: string, detailsStarted: boolean): boolean {
-  if (isConsumerRightsOrAdvocacyPrompt(message)) return true;
-  const lower = message.toLowerCase();
-  return detailsStarted && (REMEDY.test(lower) || !OTHER_TOPIC.test(lower));
 }
