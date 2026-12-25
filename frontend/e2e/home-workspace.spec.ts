@@ -76,8 +76,8 @@ const MOCK_AUDIT_PAYLOAD = {
 const ANSWER = {
   runId: "12345678-aaaa-bbbb-cccc-1234567890ab",
   handoff: {
-    fromAgent: "Kerbside Orchestrator",
-    toAgent: "Kerbside MOT & History Analyst",
+    fromAgent: "Kerbscope Orchestrator",
+    toAgent: "Kerbscope MOT & History Analyst",
     toAgentId: "mot-history-analyst",
     intent: "vehicle-mot-and-history",
     reasonCode: "registration-audit-requested",

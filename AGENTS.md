@@ -1,6 +1,6 @@
 # AGENTS.md
 
-The rulebook for every AI agent and person working on Kerbside. Claude Code reads it through `CLAUDE.md`, which imports this file (`@AGENTS.md`); Codex and other agents read it directly. Edit **this** file only.
+The rulebook for every AI agent and person working on Kerbscope. Claude Code reads it through `CLAUDE.md`, which imports this file (`@AGENTS.md`); Codex and other agents read it directly. Edit **this** file only.
 
 This file comes from `house-template-base` and is updated with `copier update -a .copier-answers.base.yml`. Rules for one part of the code live next to it in `.claude/rules/` (loaded only when an agent touches matching files), and each stack layer adds its own there.
 

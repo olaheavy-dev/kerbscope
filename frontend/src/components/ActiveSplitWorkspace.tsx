@@ -301,7 +301,7 @@ export function ActiveSplitWorkspace({
 
   async function handleCopySummary() {
     const lines = [
-      `Kerbside car check: ${vehicle.registrationNumber} (${vehicleTitle})`,
+      `Kerbscope car check: ${vehicle.registrationNumber} (${vehicleTitle})`,
       ...answerLines(audit),
       `DVLA: ${sourceLabel(provenance.vehicleSource)}. DVSA: ${sourceLabel(provenance.motSource)}.`,
       `Tax: ${vehicle.taxStatus} | MOT: ${vehicle.motStatus}`,

@@ -1,8 +1,8 @@
 # Status & Handover
 
 **Last updated:** 2026-12-25
-**Repository:** https://github.com/olaheavy-dev/kerbside (public)
-**Current `main`:** `f9fa22a`
+**Repository:** https://github.com/olaheavy-dev/kerbscope (public)
+**Current `main`:** `33d882b`
 
 ## Where we are
 - **Pages:** Page 1 (home and split workspace, with Claude Haiku choosing the specialist and which checked facts an answer shows) and Page 2 (vehicle case file, 6 car shapes, each with "View in 3D" from PR #96, a realistic hatchback whose faulty part lights up from PR #104, and 15 specific UK models from PR #98) are built. Pages 3 to 5 have approved designs only.
@@ -18,17 +18,18 @@
 - **Frontend packages (PR #185):** updated, apart from the ones held back below.
 - **Safari tests (#120, PR #189):** the home page and car page tests also run in Safari's engine. They add 1.8 minutes to CI.
 - **Questions and answers (#121, #135, PR #202):** follow-up answers come into view, and fewer questions wait for purchase details.
+- **Car page (#140, #141, PR #204):** points for the price talk, and a short list before the next MOT.
+- **Name (PR #205):** Kerbside is now Kerbscope, in the pages, the code and the docs, and on GitHub. Old GitHub links still work.
 - **Epics:** each feature is an epic with its steps as sub-issues. The list is in [product-direction.md](product-direction.md). The first plan's issues (#1, #2, #4, #7, #8) are closed, and each names where its unfinished parts went.
 - **Real data check:** 8 real cars with 88 MOT tests, on 25 December 2026. It led to #127, #128, #129 and #130. No plates are in the project. All four are fixed (PR #133): worn pads are on the brakes, tester notes are apart from faults, a fail and a pass on the same day are both named, and ULEZ says "probably" from the car's age when DVLA gives no Euro status (not for vans).
 
 ## Open pull requests
-- **`feat/negotiate-and-next-mot`:** the car page gets points for the price talk, and a short list before the next MOT (#140, #141).
 - **Held back:** ESLint 10, TypeScript 7 and the OpenTelemetry updates. The packages that use them do not support them yet (`@vercel/otel`, the ESLint plugins, `eslint-config-next` and `openapi-typescript`). #186 lists what each waits for.
 
 ## Next, in order
 The owner chose on 25 December 2026 to do the car page and the home page before the C# checks and the Safari tests. The owner approved the next five batches together the same day: the real data fixes, #111 part 3 and the question box (#123, #125, #87) (all merged), the home page (#124, merged), then the checks (#117, #84, #120), the sample plate and Dependabot. The same day the owner approved merging #117, #120 and Dependabot #11 and #15 without another question, as long as the checks pass.
 
-The owner also chose cartoon stories with AI voices that end in the real app, to explain MOTs and market Kerbside. They use made-up cars, no government logos and facts from GOV.UK. Posting starts when a public demo is online.
+The owner also chose cartoon stories with AI voices that end in the real app, to explain MOTs and market Kerbscope. They use made-up cars, no government logos and facts from GOV.UK. Posting starts when a public demo is online.
 
 The same day the owner said "yes, start on them and merge each when clean" to these: #121, #135, #140 and #141, then the garage quote steps #142, #143 and #144. A new package, a cost or a product choice still needs a question.
 
@@ -42,6 +43,8 @@ The page design review (#198) is for Antigravity: it reviews the pages, compares
 None.
 
 ## Owner to-dos
+- Buy kerbscope.co.uk and kerbscope.com, and check the name on the [trade mark register](https://www.gov.uk/search-for-trademark).
+- If your local settings name the database, `ConnectionStrings:kerbside` is now `ConnectionStrings:kerbscope`.
 - Give Antigravity the brief in #190, then read its review and choose what goes into the mock-ups.
 - For the new pages: write a few sentences about yourself for About, give a name and contact address for Privacy, and choose a data supplier before any check is sold. The pricing page (#200) is designed in full with £9.99 for one check and £14.99 for three, and stays behind a feature flag until the owner turns it on.
 - Watch the first video draft and say what to change (#172). Nothing is posted and no ad is paid for without the owner.

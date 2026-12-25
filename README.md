@@ -1,10 +1,10 @@
-# Kerbside
+# Kerbscope
 
 **Your UK car buyer and owner advocate.** From instant number-plate MOT X-ray audits to mechanic quote checks, new-car PCP deal reviews, and Consumer Rights Act 2015 protection.
 
-![Kerbside Warm 3D Car X-Ray Concept](docs/assets/hero-car-warm-3d.jpg)
+![Kerbscope Warm 3D Car X-Ray Concept](docs/assets/hero-car-warm-3d.jpg)
 
-## What Kerbside Solves
+## What Kerbscope Solves
 
 Buying or maintaining a car in the UK is fragmented and stressful:
 * **Pre-buy vetting:** Raw GOV.UK MOT logs do not tell you which advisories are walk-away structural risks vs. negotiation leverage, or whether the mileage has been clocked.
@@ -12,7 +12,7 @@ Buying or maintaining a car in the UK is fragmented and stressful:
 * **Post-purchase disputes:** Many buyers do not know their exact rights under the **Consumer Rights Act 2015** (0 to 30-day short-term right to reject, 31-day to 6-month dealer burden of proof, and PCP/HP finance company liability).
 * **New-car finance deals (v2):** PCP/HP agreements hide true total cost, balloon payments, excess mileage traps, and overpriced dealer add-ons.
 
-Kerbside brings these together into one **persistent Vehicle Case File** per car, combining live UK government data, grounded RAG, deterministic verification, and human-in-the-loop approvals.
+Kerbscope brings these together into one **persistent Vehicle Case File** per car, combining live UK government data, grounded RAG, deterministic verification, and human-in-the-loop approvals.
 
 ## Architecture & Stack
 

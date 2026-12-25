@@ -1,8 +1,8 @@
-# Kerbside Handover Document
+# Kerbscope Handover Document
 
 > **Snapshot from 22 December 2026.** The current handover is [`docs/planning/status.md`](planning/status.md). Read this file only for background.
 
-**Repository:** https://github.com/olaheavy-dev/kerbside (Public, `olaheavy-dev` organisation)
+**Repository:** https://github.com/olaheavy-dev/kerbscope (Public, `olaheavy-dev` organisation)
 **Last Updated:** 2026-12-22
 **Branch Baseline:** `main` at `4d4bee0`
 **Course Reference:** Production Agentic AI with .NET 10 & React (Rahul Sahay), adapted for `.NET 11` + Aspire 17.0.1 + Next.js 16 + React 19
@@ -11,7 +11,7 @@
 
 ## 1. Product Summary
 
-**Kerbside** is a UK-first, AI-native car buying and ownership advocate covering **used cars, new cars, mechanic quotes, and Consumer Rights Act 2015 protection**, organised around a persistent **Vehicle Case File** per car.
+**Kerbscope** is a UK-first, AI-native car buying and ownership advocate covering **used cars, new cars, mechanic quotes, and Consumer Rights Act 2015 protection**, organised around a persistent **Vehicle Case File** per car.
 
 * **v1 Scope (Course Build):**
   1. UK Reg Plate Pre-Buy Audit (live DVLA VES v1 + DVSA MOT History v6, ULEZ compliance, deterministic odometer clocking check, grounded UK knowledge answers).
@@ -45,7 +45,7 @@
 
 | PR | Commit | Summary |
 | :--- | :--- | :--- |
-| **#19** | `674d3b6` | Reqnroll BDD acceptance test suite (`Kerbside.AcceptanceTests`) |
+| **#19** | `674d3b6` | Reqnroll BDD acceptance test suite (`Kerbscope.AcceptanceTests`) |
 | **#20** | `b146601` | RAG corpus blueprint (`docs/architecture/RAG_CORPUS.md`) and ADR 0004 |
 | **#21** | `ba6df33` | 8 UK OGL 3.0 RAG seed corpus docs, hybrid RRF ranker, `POST /v1/knowledge/search`, golden tests |
 | **#24, #26, #28, #30** | `3aee75f` | Approved `/product-design-review` specs & verified Light/Dark renders for Pages 2, 3, 4, and 5 (Issues #25, #27, #29, #31) |
@@ -64,7 +64,7 @@
 * Local credentials live in git-ignored `backend/.env` (template at `backend/.env.example`, full setup guide at `docs/architecture/GOVUK_API_SETUP.md`). Never commit or print `backend/.env`.
 * **Start Backend (port 8000, Development mode loads `backend/.env`):**
   ```bash
-  ASPNETCORE_ENVIRONMENT=Development ASPNETCORE_URLS=http://127.0.0.1:8000 dotnet run --project backend/src/Kerbside.Api/Kerbside.Api.csproj --no-launch-profile
+  ASPNETCORE_ENVIRONMENT=Development ASPNETCORE_URLS=http://127.0.0.1:8000 dotnet run --project backend/src/Kerbscope.Api/Kerbscope.Api.csproj --no-launch-profile
   ```
 * **Start Frontend (port 3000):**
   ```bash
@@ -79,9 +79,9 @@
 
 ## 5. Open Issues & Recommended Next Steps
 
-1. **Build `Kerbside.MCP` deterministic MCP tools (Recommended next, Issue #5):** Wrap live DVLA VES, DVSA MOT History, `JevVerifiers`, and `SeedCorpusKnowledgeStore` as MCP tools with unit tests so they are plug-and-play when starting the course's agentic orchestration modules.
+1. **Build `Kerbscope.MCP` deterministic MCP tools (Recommended next, Issue #5):** Wrap live DVLA VES, DVSA MOT History, `JevVerifiers`, and `SeedCorpusKnowledgeStore` as MCP tools with unit tests so they are plug-and-play when starting the course's agentic orchestration modules.
 2. **Page 2 (Issue #25):** Implement Vehicle Case File & 6-Archetype 3D Stage (`docs/design-review/page-2-vehicle-case/`).
 3. **Page 3 (Issue #27):** Implement Mechanic Quote & PCP Document X-Ray + HITL Gate (`docs/design-review/page-3-quote-pcp/`).
 4. **Page 4 (Issue #29):** Implement UK Consumer Rights Act 2015 Dispute Shield (`docs/design-review/page-4-cra-dispute/`).
 5. **Page 5 (Issue #31):** Implement Recovery, Empty & Zero-CLS Loading States (`docs/design-review/page-5-states/`).
-6. **Course Agentic Layer (`Kerbside.Agents`):** The router, specialist agents and fact answers are built. See `docs/planning/status.md` for what is next.
+6. **Course Agentic Layer (`Kerbscope.Agents`):** The router, specialist agents and fact answers are built. See `docs/planning/status.md` for what is next.

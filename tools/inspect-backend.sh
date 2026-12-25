@@ -8,7 +8,7 @@ out=.artifacts/resharper
 mkdir -p "$out"
 rm -f "$out/report.sarif"
 dotnet tool execute JetBrains.ReSharper.GlobalTools@2026.3.2 --yes -- \
-  inspectcode backend/Kerbside.slnx --no-build --severity=WARNING \
+  inspectcode backend/Kerbscope.slnx --no-build --severity=WARNING \
   --properties:Configuration=Release \
   --caches-home="$out/cache" --output="$out/report.sarif" >"$out/log.txt" 2>&1 || {
   tail -20 "$out/log.txt"

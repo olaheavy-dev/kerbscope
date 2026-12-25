@@ -173,7 +173,7 @@ describe("the API proxy", () => {
 
   it("waits longer than the longest assistant run the backend allows", () => {
     const options = readFileSync(
-      "../backend/src/Kerbside.Agents/Harness/AgentHarnessOptions.cs",
+      "../backend/src/Kerbscope.Agents/Harness/AgentHarnessOptions.cs",
       "utf8",
     );
     const seconds = Number(/MaximumRunDurationSeconds is < \d+ or > (\d+)/.exec(options)?.[1]);

@@ -1,17 +1,17 @@
 # AI routing plan (issue #116)
 
-**Changed by #123 on 25 December 2026:** the word lists are deleted. When the AI cannot choose, the page asks "What do you need help with?" with four buttons, and `topic` sends the same question straight to that specialist. The parts below that name `KerbsideAgentRouter`, word lists or a backup score describe the first version.
+**Changed by #123 on 25 December 2026:** the word lists are deleted. When the AI cannot choose, the page asks "What do you need help with?" with four buttons, and `topic` sends the same question straight to that specialist. The parts below that name `KerbscopeAgentRouter`, word lists or a backup score describe the first version.
 
 **Goal:** a question reaches the right specialist, however the driver words it. The AI chooses one of four ids. It writes nothing that users see.
 
 ## How it works
 
 1. `SpecialistChooser` asks Claude Haiku 5.5 for one specialist id, using structured outputs, low effort and a 4 second limit.
-2. `KerbsideAgentRouter` (word lists) decides instead when the AI is off, slow, down, refuses or returns anything else.
+2. `KerbscopeAgentRouter` (word lists) decides instead when the AI is off, slow, down, refuses or returns anything else.
 3. Quote lines that the person entered always use the word lists, with no AI call.
 4. The page sends completed purchase details with every typed question. They never change the AI's choice. In the word lists they decide only when the question names nothing else.
 5. A message that the assistant will refuse (too long a conversation, or "send this email") costs no AI call.
-6. Only the "Draft complaint letter" button makes a letter that quotes buyer rights law, and only with the purchase details. The page sends `dealerLetter: true`, which goes straight to the letter specialist with no AI call. A typed request gets a neutral draft with blanks, and the answer says to use the button. Kerbside does not try to work out from typed words who a letter is for.
+6. Only the "Draft complaint letter" button makes a letter that quotes buyer rights law, and only with the purchase details. The page sends `dealerLetter: true`, which goes straight to the letter specialist with no AI call. A typed request gets a neutral draft with blanks, and the answer says to use the button. Kerbscope does not try to work out from typed words who a letter is for.
 7. A private sale still gets the explanation and no letter (#53).
 
 ## What Anthropic receives
@@ -38,7 +38,7 @@ Two calls can run for one question. This car's registration number is hidden fro
 | The person cancels: the run stops | `CancellingStopsTheRun` |
 | Haiku 5.5 gets no temperature | `SendsNoTemperatureUnlessAsked` |
 | #72 and #86 wording, without the AI | `Router_HandlesLetterWords` |
-| Backup score on both question sets | `Kerbside.Evals` |
+| Backup score on both question sets | `Kerbscope.Evals` |
 | Completed details go with any typed question, half-filled ones do not | `case-file.test.tsx` |
 
 ## Scores, 25 December 2026
@@ -55,4 +55,4 @@ One unseen question that the old lists got right now goes wrong in the backup, a
 
 ## The extra wait
 
-The owner ran 20 calls on 2026-12-25, one after another, from their own computer. The fastest took 0.64 seconds, the middle one 0.72 and the slowest 1.11. All 20 gave a usable answer, and none came near the 4 second limit. The test called Claude Haiku 5.5 directly with the same settings, so it leaves out Kerbside's own time. A hosted server may see different times.
+The owner ran 20 calls on 2026-12-25, one after another, from their own computer. The fastest took 0.64 seconds, the middle one 0.72 and the slowest 1.11. All 20 gave a usable answer, and none came near the 4 second limit. The test called Claude Haiku 5.5 directly with the same settings, so it leaves out Kerbscope's own time. A hosted server may see different times.

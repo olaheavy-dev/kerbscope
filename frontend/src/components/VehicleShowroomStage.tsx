@@ -429,7 +429,7 @@ export function VehicleShowroomStage({
                 className="border-border-primary bg-bg-tertiary text-text-primary hover:border-border-secondary hover:bg-surface-hover inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full border px-4 text-xs font-semibold transition-colors disabled:opacity-60"
               >
                 <SparklesIcon className="text-accent-primary h-3.5 w-3.5 shrink-0" />
-                <span>Ask Kerbside</span>
+                <span>Ask Kerbscope</span>
               </button>
 
               <button
