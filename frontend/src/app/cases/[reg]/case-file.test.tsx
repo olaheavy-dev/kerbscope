@@ -374,7 +374,7 @@ describe("VehicleCaseFileClient (Page 2)", () => {
   it.each([
     [
       "nothing on the latest test",
-      withFaults([defect("Old", "MAJOR", "general")], []),
+      withFaults([], []),
       /passed on 14 March 2026, with no faults and nothing to watch/,
     ],
     [
@@ -442,6 +442,28 @@ describe("VehicleCaseFileClient (Page 2)", () => {
       "Notes from the testerThese are not faults.Undertray fittedThe tester could not see this part.",
     );
     expect(within(list).queryByRole("button", { name: /Undertray|stop lamp/ })).toBeNull();
+  });
+
+  it("shows a fail from a few days before the pass, with both dates", async () => {
+    const [, latest] = CLEAN_AUDIT.motHistory;
+    await renderCase({
+      ...CLEAN_AUDIT,
+      motHistory: [
+        {
+          ...latest!,
+          testNumber: "am",
+          completedDate: "2026-03-12",
+          result: "FAILED",
+          defects: [defect("Nearside rear sill corroded", "MAJOR", "chassis_underbody")],
+        },
+        { ...latest!, defects: [] },
+      ],
+    });
+    const list = screen.getByRole("region", { name: "The last MOT" });
+    expect(list).toHaveTextContent("The pass on 14 March 2026 lists no faults.");
+    expect(list).toHaveTextContent("On the failed test on 12 March 2026");
+    expect(list).toHaveTextContent("Nearside rear sill corrodedMajor");
+    expect(list).not.toHaveTextContent("nothing to watch");
   });
 
   it("links an estimated ULEZ status to TfL's checker, and shows no warning colour", async () => {

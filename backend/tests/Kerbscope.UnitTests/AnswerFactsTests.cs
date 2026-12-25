@@ -309,7 +309,16 @@ public sealed class AnswerFactsTests
 
         Assert.EndsWith(" It failed earlier on 2025-03-14, then passed a retest that day.", latest.Text, StringComparison.Ordinal);
         Assert.True(latest.AlwaysShow);
-        Assert.DoesNotContain("retest", AnswerFacts.FromMot(Profile(Test(2024, "FAILED", 1), Test(2025, "PASSED", 1)), "mock")[0].Text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void EveryFailSinceTheLastPassIsNamedWithItsDate()
+    {
+        var latest = AnswerFacts.FromMot(Profile(Test(2022, "FAILED", 1), Test(2023, "PASSED", 1), Test(2024, "FAILED", 1), Test(2025, "PASSED", 1)), "mock")[0];
+
+        Assert.EndsWith(" It failed on 2024-03-14, then passed on 2025-03-14.", latest.Text, StringComparison.Ordinal);
+        Assert.True(latest.AlwaysShow);
+        Assert.DoesNotContain("failed", AnswerFacts.FromMot(Profile(Test(2023, "FAILED", 1), Test(2024, "PASSED", 1), Test(2025, "PASSED", 1)), "mock")[0].Text, StringComparison.Ordinal);
     }
 
     [Fact]

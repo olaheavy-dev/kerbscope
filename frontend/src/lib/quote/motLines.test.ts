@@ -178,6 +178,21 @@ it("keeps what a failed test found when the car passed a retest that day", () =>
   expect(lastMotFaults([])).toEqual([]);
 });
 
+it("gives a fault from an earlier failed test its own date", () => {
+  const history = [
+    test({
+      completedDate: "2026-03-12",
+      result: "FAILED",
+      defects: [defect(TYRE, "rear_right_tyre", "MAJOR")],
+    }),
+    test({ testNumber: "2", completedDate: "2026-03-14", defects: [defect(DISCS)] }),
+  ];
+  expect(lastMotFaults(history).map(({ completedDate }) => completedDate)).toEqual([
+    "2026-03-14",
+    "2026-03-12",
+  ]);
+});
+
 it.each([
   ["Front brake discs and pads", [DISCS]],
   ["Front discs/pads", [DISCS]],

@@ -8,7 +8,7 @@ import {
   wasMotHistoryRead,
 } from "@/lib/vehicles/checks";
 import { formatDate } from "@/lib/vehicles/dates";
-import { isFixedDuringTest, latestFaults, sameDayRetest } from "@/lib/vehicles/faults";
+import { failsBeforePass, isFixedDuringTest, latestFaults, listDates } from "@/lib/vehicles/faults";
 import { motResultTone, severityTone } from "@/lib/vehicles/severity";
 
 const list = (items: readonly { text: string }[]) =>
@@ -45,8 +45,12 @@ export function sellerQuestions(audit: VehicleAuditResponse, today = todayInUk()
         `The MOT on ${date} recorded: ${list(others)}. ${has(others)} been checked or put right?`,
       );
     }
-    if (sameDayRetest(motHistory)) {
-      questions.push(`What was done to the car between the failed MOT and the pass on ${date}?`);
+    const fails = failsBeforePass(motHistory);
+    if (fails) {
+      const failed = `the failed ${fails.dates.length === 1 ? "MOT" : "MOTs"}${fails.isSameDay ? "" : ` on ${listDates(fails.dates)}`}`;
+      questions.push(
+        `What was done to the car between ${failed} and the pass on ${date}? Can I see the bill for it?`,
+      );
     }
   }
 

@@ -1,6 +1,6 @@
 import { type Place, placeOf } from "@/components/car3d/place";
 import type { MotTestRecord } from "@/lib/vehicles/auditClient";
-import { type Fault, latestFaults, sameDayRetest } from "@/lib/vehicles/faults";
+import { type Fault, failsBeforePass, latestFaults } from "@/lib/vehicles/faults";
 
 import { FILLER, PARTS, TESTER_WORDS } from "./partNames";
 
@@ -242,15 +242,20 @@ export interface MotLines {
   notLinked: Fault[];
 }
 
-/** The last MOT's faults. After a same-day retest, also what the failed test listed. */
+/** The last MOT's faults. When the car failed before that pass, also what the failed tests listed. */
 export function lastMotFaults(history: readonly MotTestRecord[]): Fault[] {
   const latest = history.at(-1);
-  const retest = sameDayRetest(history);
-  if (!latest || !retest) return latestFaults(history);
-  return latestFaults([
+  const items = failsBeforePass(history)?.items ?? [];
+  if (!latest || items.length === 0) return latestFaults(history);
+  const faults = latestFaults([
     ...history.slice(0, -1),
-    { ...latest, defects: [...latest.defects, ...retest.items] },
+    { ...latest, defects: [...latest.defects, ...items] },
   ]);
+  const ownFaults = faults.length - items.length;
+  return faults.map((fault, index) => ({
+    ...fault,
+    completedDate: items[index - ownFaults]?.completedDate ?? fault.completedDate,
+  }));
 }
 
 interface Recorded {

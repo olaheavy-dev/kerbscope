@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { MotDefect, MotTestRecord } from "@/lib/vehicles/auditClient";
-import { latestFaults, sameDayRetest, withoutRuleNumber } from "@/lib/vehicles/faults";
+import { latestFaults, failsBeforePass, withoutRuleNumber } from "@/lib/vehicles/faults";
 
 const BRAKE = { text: "Front brake disc worn", severity: "ADVISORY", zone: "front_brakes" };
 
@@ -51,7 +51,7 @@ describe("withoutRuleNumber", () => {
   });
 });
 
-describe("sameDayRetest", () => {
+describe("failsBeforePass", () => {
   const day = "2026-09-08";
   const tyre = { text: "Rear tyre worn (5.2.3 (e))", severity: "MAJOR", zone: "rear_tyres" };
   const prs = { text: "Lamp aim too high", severity: "PRS", zone: "front_lights" };
@@ -64,24 +64,48 @@ describe("sameDayRetest", () => {
 
   it("lists only the faults that the later pass leaves out, once", () => {
     const failed = mot(day, [tyre, BRAKE, prs, note], "FAILED");
-    expect(sameDayRetest([failed, failed, mot(day, [BRAKE])])).toEqual({
+    expect(failsBeforePass([failed, failed, mot(day, [BRAKE])])).toEqual({
       sentence: "It failed earlier on 8 September 2026, then passed a retest that day.",
-      items: [tyre],
+      dates: [day],
+      isSameDay: true,
+      items: [{ ...tyre, completedDate: day }],
+    });
+  });
+
+  it("counts every fail since the last pass on an earlier day, however long ago, with its date", () => {
+    const found = failsBeforePass([
+      mot("2025-09-01", [BRAKE]),
+      mot("2026-06-01", [tyre, BRAKE], "FAILED"),
+      mot("2026-09-06", [], "ABANDONED"),
+      mot("2026-09-06", [tyre], "FAILED"),
+      mot(day, []),
+    ]);
+    expect(found).toEqual({
+      sentence: "It failed on 1 June 2026 and 6 September 2026, then passed on 8 September 2026.",
+      dates: ["2026-06-01", "2026-09-06"],
+      isSameDay: false,
+      items: [
+        { ...tyre, completedDate: "2026-09-06" },
+        { ...BRAKE, completedDate: "2026-06-01" },
+      ],
     });
   });
 
   it("does not say that the pass leaves out a fault that differs only in its rule number", () => {
     const pass = { ...tyre, text: "Rear tyre worn (5.2.3 (d))", severity: "ADVISORY" };
-    expect(sameDayRetest([mot(day, [tyre], "FAILED"), mot(day, [pass])])!.items).toEqual([]);
+    expect(failsBeforePass([mot(day, [tyre], "FAILED"), mot(day, [pass])])!.items).toEqual([]);
   });
 
   it.each([
-    ["a fail on another day", [mot("2026-09-07", [tyre], "FAILED"), mot(day, [])]],
+    [
+      "a fail before an earlier pass",
+      [mot("2025-09-01", [tyre], "FAILED"), mot("2025-09-02", []), mot(day, [])],
+    ],
     ["two passes", [mot(day, [tyre]), mot(day, [])]],
     ["a fail as the latest test", [mot(day, []), mot(day, [tyre], "FAILED")]],
     ["no tests", []],
   ])("is null for %s", (_, history) => {
-    expect(sameDayRetest(history)).toBeNull();
+    expect(failsBeforePass(history)).toBeNull();
   });
 });
 

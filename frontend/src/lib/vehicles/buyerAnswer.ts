@@ -9,7 +9,7 @@ import {
   type DatedAudit,
 } from "@/lib/vehicles/checks";
 import { formatDate, withPlainDates } from "@/lib/vehicles/dates";
-import { isFault, sameDayRetest, withoutRuleNumber } from "@/lib/vehicles/faults";
+import { failsBeforePass, isFault, withoutRuleNumber } from "@/lib/vehicles/faults";
 import { motResultTone, severityTone } from "@/lib/vehicles/severity";
 
 // The one place that answers "should I buy it?". Code picks the answer, so the same records always
@@ -95,12 +95,12 @@ export function hasUnreadNewerMot(audit: DatedAudit): boolean {
   return Boolean(newestRead && dvla && Date.parse(dvla) - Date.parse(newestRead) > 31 * DAY_MS);
 }
 
-function passedReasons(audit: AnswerAudit, latestDate: string, retest?: string): string[] {
+function passedReasons(audit: AnswerAudit, latestDate: string, failed?: string): string[] {
   const fail = audit.motHistory.filter(({ result }) => motResultTone(result) === "fail").at(-1);
   return [
     `It passed its latest MOT on ${formatDate(latestDate)}.`,
-    ...(retest ? [retest] : []),
-    ...(fail && fail.completedDate !== latestDate
+    ...(failed ? [failed] : []),
+    ...(fail && !failed
       ? [`It failed an earlier test on ${formatDate(fail.completedDate)}, and has passed since.`]
       : []),
   ];
@@ -211,18 +211,18 @@ export function buyerAnswer(audit: AnswerAudit, today = todayInUk()): BuyerAnswe
   findings.sort((a, b) => RULES.indexOf(a.rule) - RULES.indexOf(b.rule));
   const reasons = findings.map(({ reason }) => reason);
   const rule = findings[0]?.rule;
-  const retest = sameDayRetest(audit.motHistory)?.sentence;
+  const failed = failsBeforePass(audit.motHistory)?.sentence;
   if (!rule) {
     return {
       tone: "clear",
       headline: "Nothing worrying on its records",
       reasons: [
-        ...(latest ? passedReasons(audit, latest.completedDate, retest) : []),
+        ...(latest ? passedReasons(audit, latest.completedDate, failed) : []),
         ...(ulez === "probably_compliant" ? [verification.ulezReason] : []),
       ],
     };
   }
-  if (retest) reasons.push(retest);
+  if (failed) reasons.push(failed);
   if (rule === "items") {
     return {
       tone: "attention",

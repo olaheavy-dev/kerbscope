@@ -44,6 +44,15 @@ it.each([
     "The car failed its MOT on 14 March 2026 with “Front brake disc worn, both”, then passed a retest that day. Why is this needed now?",
     true,
   ],
+  [
+    "Front discs",
+    [
+      mot([[DISCS, "MAJOR"]], { testNumber: "1", completedDate: "2026-03-12", result: "FAILED" }),
+      mot([]),
+    ],
+    "The car failed its MOT on 12 March 2026 with “Front brake disc worn, both”, then passed on 14 March 2026. Why is this needed now?",
+    true,
+  ],
 ])("%s: asks the right question", (text, history, question, isSuggested) => {
   expect(ask(text, history)).toEqual([`${text}: ${question}`, isSuggested]);
 });

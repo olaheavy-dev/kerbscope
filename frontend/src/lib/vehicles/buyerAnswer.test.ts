@@ -86,6 +86,14 @@ describe("buyerAnswer", () => {
     expect(answer({ motHistory: [older, noted] }).headline).toBe("Nothing worrying on its records");
   });
 
+  it("says once that the car failed shortly before it passed", () => {
+    const failed = { ...test("FAILED", ["MAJOR"]), completedDate: "2026-03-12" };
+    expect(answer({ motHistory: [older, failed, test()] }).reasons).toEqual([
+      "It passed its latest MOT on 14 March 2026.",
+      "It failed on 12 March 2026, then passed on 14 March 2026.",
+    ]);
+  });
+
   it("says once that the car failed and passed on the same day", () => {
     const sentence = "It failed earlier on 14 March 2026, then passed a retest that day.";
     expect(answer({ motHistory: [older, test("FAILED", ["MAJOR"]), test()] }).reasons).toEqual([
@@ -311,14 +319,18 @@ describe("buyerAnswer", () => {
     expect(answer({ motExpiryDate: "2027-03-14" }).tone).toBe("clear");
   });
 
-  it("mentions a failed test that the car has passed since", () => {
-    const history = [test("FAILED", ["DANGEROUS"], "2026-03-02"), test()];
+  it("mentions a fail from before an earlier pass", () => {
+    const history = [
+      test("FAILED", ["DANGEROUS"], "2025-03-02"),
+      test("PASSED", [], "2025-03-09"),
+      test(),
+    ];
     expect(answer({ motHistory: history })).toEqual({
       tone: "clear",
       headline: "Nothing worrying on its records",
       reasons: [
         "It passed its latest MOT on 14 March 2026.",
-        "It failed an earlier test on 2 March 2026, and has passed since.",
+        "It failed an earlier test on 2 March 2025, and has passed since.",
       ],
     });
   });
