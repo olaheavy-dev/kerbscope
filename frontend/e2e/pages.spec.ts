@@ -3,13 +3,27 @@ import { expect, test } from "@playwright/test";
 
 // The home page asks which made-up cars it may offer. No backend runs here, so answer for it.
 test.beforeEach(({ page }) =>
-  page.route("**/api/v1/vehicles/sample-cars", (route) => route.fulfill({ json: { plates: [] } })),
+  page.route("**/api/v1/vehicles/sample-cars", (route) =>
+    // The car page has a made-up car, so it offers the others. The other pages act as with real records.
+    route.fulfill({ json: { plates: page.url().includes("/cases/") ? SAMPLE_PLATES : [] } }),
+  ),
 );
 
 // Every page of the product, so each is checked for accessibility, CSP violations and errors in
 // light, dark and mobile, and compared with its screenshot. Add each new page here (with real ids
 // for dynamic routes), then make its screenshots with `make screenshots-frontend`.
-const PAGES = ["/", "/cases/YP17KRI", "/a-page-that-does-not-exist"];
+const SAMPLE_PLATES = [
+  "YP17 KRI",
+  "LD21 VWI",
+  "MK15 CLI",
+  "BD18 KMI",
+  "SF14 HTI",
+  "NK25 ZTI",
+  "WN16 VDI",
+  "LB20 EVI",
+];
+
+const PAGES = ["/", "/quote", "/cases/YP17KRI", "/a-page-that-does-not-exist"];
 
 // WCAG 2.2 A and AA, as axe tags them.
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
