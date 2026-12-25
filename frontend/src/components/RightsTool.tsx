@@ -1,0 +1,320 @@
+"use client";
+
+import { type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+
+import { Choices, FieldProblem, describedBy } from "@/components/FormFields";
+import { type LetterWords, NO_WORDS, RightsLetter } from "@/components/RightsLetter";
+import {
+  type CheckedRights,
+  RightsNotes,
+  RightsResult,
+  TimeLimits,
+} from "@/components/RightsResult";
+import { api } from "@/lib/api/browser";
+import { isBusyElsewhere } from "@/lib/focus";
+import {
+  EMPTY_FORM,
+  FIELD,
+  type PaymentMethod,
+  type RightsForm,
+  type SellerType,
+  rightsProblems,
+} from "@/lib/rights/rightsForm";
+import { todayInUk } from "@/lib/vehicles/checks";
+
+const FAILED = "We could not check your dates just now. They are still here. Try again.";
+const STOPPED = "This check stopped when you left this page.";
+const REFUSED = "We could not use these dates. Check them, and check the date on your device.";
+
+const SELLERS: { value: SellerType; label: string }[] = [
+  { value: "Dealer", label: "A dealer" },
+  { value: "Private", label: "A private seller" },
+];
+
+const PAYMENTS: { value: PaymentMethod; label: string }[] = [
+  { value: "Cash", label: "Debit card, bank transfer, cash or a bank loan" },
+  { value: "CreditCard", label: "Credit card" },
+  { value: "HpFinance", label: "Hire purchase (HP)" },
+  { value: "PcpFinance", label: "PCP finance" },
+];
+
+function DateField({
+  id,
+  label,
+  hint,
+  value,
+  problem,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  hint: string;
+  value: string;
+  problem: string | undefined;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <div className="flex min-w-0 flex-col gap-1.5">
+      <label htmlFor={id} className="text-text-primary text-lg font-bold">
+        {label}
+      </label>
+      <p id={`${id}-hint`} className="text-text-secondary text-sm">
+        {hint}
+      </p>
+      <FieldProblem id={id}>{problem}</FieldProblem>
+      <input
+        id={id}
+        type="date"
+        value={value}
+        aria-invalid={problem ? true : undefined}
+        aria-describedby={describedBy(id, problem)}
+        onChange={(event) => onChange(event.target.value)}
+        className={`bg-bg-primary text-text-primary mt-auto min-h-12 w-full max-w-72 min-w-0 rounded-md border px-3 text-base ${
+          problem ? "border-status-danger" : "border-border-secondary"
+        }`}
+      />
+    </div>
+  );
+}
+
+/**
+ * Four questions, the person's rights and a letter. Nothing is saved. The page and the chat both use
+ * it, and more than one can be in the document, so every id and name is its own.
+ */
+export function RightsTool({
+  plate = "",
+  intro,
+  picture,
+  inChat = false,
+}: {
+  /** The car that the letter is about, when it is known. */
+  plate?: string;
+  intro: ReactNode;
+  picture?: ReactNode;
+  inChat?: boolean;
+}) {
+  const uid = useId();
+  const idOf = (field: string) => `${uid}-${field}`;
+  const [form, setForm] = useState<RightsForm>(EMPTY_FORM);
+  const [problems, setProblems] = useState(new Map<string, string>());
+  // An answer goes when a date changes, but words that a person typed do not.
+  const [letter, setLetter] = useState<LetterWords>({
+    ...NO_WORDS,
+    form: { ...NO_WORDS.form, plate },
+  });
+  const [checked, setChecked] = useState<CheckedRights | null>(null);
+  const [failure, setFailure] = useState<string | null>(null);
+  const [checking, setChecking] = useState(false);
+  /** True once the person asked, whatever the answer was. */
+  const [asked, setAsked] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const running = useRef<AbortController | null>(null);
+  const focusNext = useRef<string | null>(null);
+  const resultHeading = useRef<HTMLHeadingElement>(null);
+  const shown = useRef<CheckedRights | null>(null);
+
+  useEffect(() => {
+    if (!focusNext.current) return;
+    document.getElementById(`${uid}-${focusNext.current}`)?.focus();
+    focusNext.current = null;
+  });
+
+  // A layout effect runs as the answer appears. With a later one, a quick press on "Write the letter"
+  // could move the focus first, and the answer would then take it back.
+  useLayoutEffect(() => {
+    // Next.js runs this again when a person comes back to the page, so each result moves the focus once.
+    if (!checked || shown.current === checked) return;
+    shown.current = checked;
+    // In the chat, the person can be typing somewhere else by now. Then the status line tells them.
+    if (isBusyElsewhere(root.current)) return;
+    resultHeading.current?.focus({ preventScroll: true });
+    resultHeading.current?.closest("section")?.scrollIntoView?.({ block: "start" });
+  }, [checked]);
+
+  useEffect(() => {
+    if (checked?.seller !== "Dealer") return;
+    // An answer counts days, so one from yesterday goes when the person comes back to the page. They
+    // come back from another app, or from another page here, when Next.js runs this effect again.
+    const { today } = checked;
+    const clearOldAnswer = () => {
+      if (!document.hidden && todayInUk() !== today) setChecked(null);
+    };
+    clearOldAnswer();
+    document.addEventListener("visibilitychange", clearOldAnswer);
+    return () => document.removeEventListener("visibilitychange", clearOldAnswer);
+  }, [checked]);
+
+  // Runs when the person starts again, and when Next.js hides the page because they left it.
+  useEffect(
+    () => () => {
+      if (!running.current) return;
+      running.current.abort();
+      running.current = null;
+      setChecking(false);
+      setFailure(STOPPED);
+    },
+    [],
+  );
+
+  // A result belongs to the answers it was worked out from, so any change takes it away.
+  function change(field: keyof RightsForm, value: string) {
+    running.current?.abort();
+    running.current = null;
+    setChecking(false);
+    setChecked(null);
+    setFailure(null);
+    setForm((current) => ({ ...current, [field]: value }));
+    // The two dates are checked against each other, so a new one can put the other right.
+    const fixed: string[] =
+      field === "received" || field === "fault" ? [FIELD.received, FIELD.fault] : [FIELD[field]];
+    setProblems((current) => new Map([...current].filter(([name]) => !fixed.includes(name))));
+  }
+
+  async function check() {
+    setAsked(true);
+    const today = todayInUk();
+    const unfinished = [FIELD.received, FIELD.fault].filter((id) => {
+      const field = document.getElementById(idOf(id));
+      return field instanceof HTMLInputElement && field.validity.badInput;
+    });
+    const found = rightsProblems(form, today, unfinished);
+    setProblems(found);
+    const [firstProblem] = found.keys();
+    if (firstProblem) {
+      focusNext.current = firstProblem;
+      return;
+    }
+    const { seller, received, fault, payment } = form;
+    setFailure(null);
+    if (seller === "Private") {
+      setChecked({ seller });
+      return;
+    }
+    if (!seller || !payment) return;
+
+    running.current?.abort();
+    const run = new AbortController();
+    running.current = run;
+    setChecking(true);
+    setChecked(null);
+    try {
+      const { data, response } = await api.POST("/v1/verifiers/cra-window", {
+        body: {
+          purchaseDate: received,
+          faultReportedDate: fault,
+          sellerType: seller,
+          paymentMethod: payment,
+        },
+        signal: run.signal,
+      });
+      if (running.current !== run) return;
+      if (data) setChecked({ seller, report: data, received, noticed: fault, payment, today });
+      else setFailure(response.status === 400 ? REFUSED : FAILED);
+    } catch {
+      if (running.current !== run) return;
+      setFailure(FAILED);
+    }
+    running.current = null;
+    setChecking(false);
+  }
+
+  const isPrivate = form.seller === "Private";
+
+  return (
+    <div ref={root} className={`flex min-w-0 flex-col ${inChat ? "gap-5" : "gap-10 lg:gap-14"}`}>
+      <div
+        className={
+          picture
+            ? "grid items-start gap-8 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-16"
+            : undefined
+        }
+      >
+        <div className="flex min-w-0 flex-col gap-6">
+          {intro}
+          <form
+            noValidate
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (!checking) void check();
+            }}
+            className="border-border-secondary bg-bg-secondary flex flex-col gap-6 rounded-lg border p-4 sm:p-6"
+          >
+            <Choices
+              id={idOf(FIELD.seller)}
+              legend="Who sold you the car?"
+              hint="A dealer is anyone who sells cars as a business, even from home or online."
+              options={SELLERS}
+              value={form.seller}
+              problem={problems.get(FIELD.seller)}
+              onChange={(seller) => change("seller", seller)}
+            />
+            {isPrivate ? null : (
+              <>
+                <div className="grid gap-6 sm:grid-cols-2">
+                  <DateField
+                    id={idOf(FIELD.received)}
+                    label="When did you get the car?"
+                    hint="The day you collected it, or it was delivered."
+                    value={form.received}
+                    problem={problems.get(FIELD.received)}
+                    onChange={(received) => change("received", received)}
+                  />
+                  <DateField
+                    id={idOf(FIELD.fault)}
+                    label="When did you first notice the fault?"
+                    hint="Your best guess is fine."
+                    value={form.fault}
+                    problem={problems.get(FIELD.fault)}
+                    onChange={(fault) => change("fault", fault)}
+                  />
+                </div>
+                <Choices
+                  id={idOf(FIELD.payment)}
+                  legend="How did you pay?"
+                  hint="If you paid in more than one way, choose the credit card or the finance."
+                  options={PAYMENTS}
+                  value={form.payment}
+                  problem={problems.get(FIELD.payment)}
+                  onChange={(payment) => change("payment", payment)}
+                />
+              </>
+            )}
+            {failure ? (
+              <p role="alert" className="text-status-danger text-base font-medium">
+                {failure}
+              </p>
+            ) : null}
+            <button
+              type="submit"
+              className="bg-cta-bg text-cta-ink hover:bg-cta-hover min-h-13 cursor-pointer rounded-md px-6 text-base font-bold"
+            >
+              {checking ? "Checking..." : "Check my rights"}
+            </button>
+            <p role="status" className="sr-only">
+              {checked ? "Your answer is ready." : ""}
+            </p>
+          </form>
+          <p className="text-text-secondary text-sm">
+            Free, with no account. We do not save your answers.
+          </p>
+        </div>
+        {picture}
+      </div>
+
+      {checked ? (
+        <RightsResult checked={checked} headingRef={resultHeading} isWide={!inChat} />
+      ) : null}
+      {checked?.seller === "Dealer" ? (
+        <RightsLetter checked={checked} tool={root} words={letter} onWords={setLetter} />
+      ) : null}
+      {isPrivate || (inChat && !checked) ? null : (
+        <TimeLimits
+          report={checked?.seller === "Dealer" ? checked.report : null}
+          today={checked?.seller === "Dealer" ? checked.today : ""}
+          isWide={!inChat}
+        />
+      )}
+      {inChat && !asked ? null : <RightsNotes isWide={!inChat} />}
+    </div>
+  );
+}

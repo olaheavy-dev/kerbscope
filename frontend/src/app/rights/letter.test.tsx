@@ -140,6 +140,20 @@ it("asks for every missing detail and makes none up", async () => {
   expect(audit).not.toHaveBeenCalled();
 });
 
+it("keeps the focus in the letter when it is pressed as soon as the answer appears", async () => {
+  // The observer runs right after the answer is on the page, before React runs its later effects.
+  const observer = new MutationObserver(() => {
+    const button = screen.queryByRole("button", { name: "Write the letter" });
+    if (!button) return;
+    observer.disconnect();
+    button.click();
+  });
+  observer.observe(document.body, { childList: true, subtree: true });
+  await openLetter();
+  const wish = screen.getByRole("radio", { name: "Return the car for a full refund" });
+  await waitFor(() => expect(wish).toHaveFocus());
+});
+
 it("asks for a repair in the first six months, and never for a full refund", async () => {
   await openLetter("SixMonthRepairOrReplace");
   expect(screen.queryByRole("radio", { name: "Return the car for a full refund" })).toBeNull();

@@ -12,7 +12,7 @@ import {
   FaultAnswer,
   LetterAnswer,
   QuoteCard,
-  RightsAnswer,
+  RightsCard,
 } from "@/components/chat/ChatCards";
 import { PlateForm } from "@/components/chat/PlateForm";
 import { SiteFooter } from "@/components/SiteFooter";
@@ -47,10 +47,15 @@ const TOOL_NAMES: Record<ToolTopic, string> = {
 };
 
 /** What the bottom buttons ask, in the person's words. */
-const SHORTCUTS: readonly { topic: ToolTopic; label: string; says: string }[] = [
-  { topic: "Quote", label: "Garage quote", says: "My garage gave me a quote" },
-  { topic: "Rights", label: "My rights", says: "I bought a car and it has a fault" },
-  { topic: "Letter", label: "Write a letter", says: "I need to write a letter" },
+const SAYS: Record<ToolTopic, string> = {
+  Quote: "My garage gave me a quote",
+  Rights: "I bought a car and it has a fault",
+  Letter: "I need to write a letter",
+};
+const SHORTCUTS: readonly { topic: ToolTopic; label: string }[] = [
+  { topic: "Quote", label: "Garage quote" },
+  { topic: "Rights", label: "My rights" },
+  { topic: "Letter", label: "Write a letter" },
 ];
 
 const START_CAR = resolveVehicleVisual("FORD", "FIESTA", "hatchback");
@@ -209,8 +214,8 @@ export function ChatPage() {
     return id;
   }
 
-  const openQuote = (quotePlate?: string) =>
-    addTurn("My garage gave me a quote", { kind: "tool", topic: "Quote", plate: quotePlate });
+  const openTool = (topic: ToolTopic, toolPlate?: string) =>
+    addTurn(SAYS[topic], { kind: "tool", topic, plate: toolPlate });
 
   function newRequest(): AbortController {
     abortRef.current?.abort();
@@ -420,7 +425,8 @@ export function ChatPage() {
             onAskFault={(fault) =>
               addTurn(`What does this mean? ${fault.text}`, { kind: "fault", fault })
             }
-            onQuote={() => openQuote(plainPlate(reply.audit.vehicle.registrationNumber))}
+            onQuote={() => openTool("Quote", plainPlate(reply.audit.vehicle.registrationNumber))}
+            onRights={() => openTool("Rights", plainPlate(reply.audit.vehicle.registrationNumber))}
           />
         );
       case "fault":
@@ -428,8 +434,15 @@ export function ChatPage() {
       case "tool":
         if (reply.topic === "Quote")
           return <QuoteCard plate={reply.plate} number={numberOf(turns, turn)} />;
-        if (reply.topic === "Rights") return <RightsAnswer />;
-        return <LetterAnswer busy={busy} onQuote={() => openQuote(reply.plate ?? carPlate)} />;
+        if (reply.topic === "Rights")
+          return <RightsCard plate={reply.plate} number={numberOf(turns, turn)} />;
+        return (
+          <LetterAnswer
+            busy={busy}
+            onQuote={() => openTool("Quote", reply.plate ?? carPlate)}
+            onRights={() => openTool("Rights", reply.plate ?? carPlate)}
+          />
+        );
       case "which-car":
         return (
           <article aria-label="Answer" className={CARD_CLASS}>
@@ -520,7 +533,10 @@ export function ChatPage() {
           // Safari shows a field's text cursor, but can leave the field under a bar. It scrolls on the
           // next frame, so this waits for it. A field that is clear already does not move.
           if (!target.matches("input, textarea")) return;
-          requestAnimationFrame(() => target.scrollIntoView?.({ block: "nearest" }));
+          requestAnimationFrame(() => {
+            // The person can have moved on within the frame.
+            if (document.activeElement === target) target.scrollIntoView?.({ block: "nearest" });
+          });
         }}
         className={`mx-auto flex w-full flex-1 flex-col gap-6 px-4 pt-6 pb-10 sm:px-5 [&_a]:scroll-mt-16 [&_a]:scroll-mb-40 [&_button]:scroll-mt-16 [&_button]:scroll-mb-40 [&_input]:scroll-mt-32 [&_input]:scroll-mb-40 [&_textarea]:scroll-mt-32 [&_textarea]:scroll-mb-40 ${started ? "max-w-[820px]" : "max-w-[1080px]"}`}
       >
@@ -586,12 +602,12 @@ export function ChatPage() {
       <div className="border-border-primary bg-bg-primary z-20 border-t [@media(min-height:32rem)]:sticky [@media(min-height:32rem)]:bottom-0">
         <div className="mx-auto flex max-w-[820px] flex-col gap-2.5 px-4 py-3 sm:px-5">
           <div className="flex flex-wrap gap-2">
-            {SHORTCUTS.map(({ topic, label, says }) => (
+            {SHORTCUTS.map(({ topic, label }) => (
               <button
                 key={topic}
                 type="button"
                 disabled={busy}
-                onClick={() => addTurn(says, { kind: "tool", topic, plate: carPlate })}
+                onClick={() => openTool(topic, carPlate)}
                 className={`${CHIP_CLASS} max-sm:px-3`}
               >
                 {label}
