@@ -2,7 +2,7 @@
 
 **Last updated:** 2026-12-25
 **Repository:** https://github.com/olaheavy-dev/kerbside (public)
-**Current `main`:** `ba42e49`
+**Current `main`:** `22b5e69`
 
 ## Where we are
 - **Pages:** Page 1 (home and split workspace, with Claude Haiku choosing the specialist and which checked facts an answer shows) and Page 2 (vehicle case file, 6 car shapes, each with "View in 3D" from PR #96, a realistic hatchback whose faulty part lights up from PR #104, and 15 specific UK models from PR #98) are built. Pages 3 to 5 have approved designs only.
@@ -31,7 +31,7 @@ The owner also chose cartoon stories with AI voices that end in the real app, to
 
 The same day the owner said "yes, start on them and merge each when clean" to these: #121, #135, #140 and #141, then the garage quote steps #142, #143 and #144. A new package, a cost or a product choice still needs a question.
 
-The page design review (#198) is for Antigravity: it reviews the pages, compares them with rivals and makes mock-ups. Claude Code checks each mock-up and builds the one that the owner chooses. New features use the current design until then. #64 is closed, because it asked for the older design.
+The page design review (#198) is for Antigravity: it reviews the pages, compares them with rivals and makes mock-ups. Claude Code checks each mock-up and builds the one that the owner chooses. The owner added About (#199), Pricing (#200) and Privacy (#201) pages and new home page sections (#193) to it the same day. Those three pages are new, so their mock-ups can start before the review. New features use the current design until then. #64 is closed, because it asked for the older design.
 
 1. #140 and #141 on the car page, then #142, #143 and #144.
 2. Test the answers on Claude Haiku 5.5, which costs a tenth as much per token as the Haiku 4.5 they use now, though the same text makes about 30% more tokens.
@@ -42,6 +42,7 @@ None.
 
 ## Owner to-dos
 - Give Antigravity the brief in #190, then read its review and choose what goes into the mock-ups.
+- For the new pages: write a few sentences about yourself for About, give a name and contact address for Privacy, and say whether Kerbside will ever charge.
 - Watch the first video draft and say what to change (#172). Nothing is posted and no ad is paid for without the owner.
 - Run the paid check of the AI routing once (`make evals-paid`, up to 165 calls, about 1 US cent, already approved).
 - Choose where to host the public demo (#166, see [product-direction.md](product-direction.md)).

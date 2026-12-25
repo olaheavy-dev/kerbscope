@@ -348,9 +348,12 @@ test("leaving for the case file and coming back never asks twice or locks the pa
 
   // Leaving once it is answered asks nothing more.
   await visit();
-  await page.waitForTimeout(300);
   await expect(turn).toHaveCount(1);
-  expect(runs).toBe(2);
+  // The next question is the third run, so coming back did not start one of its own.
+  await page.getByLabel("Ask a follow-up question").fill("Has it failed before?");
+  await page.keyboard.press("Enter");
+  await expect(turn).toHaveCount(2);
+  expect(runs).toBe(3);
 });
 
 test("a follow-up that needs a choice brings the four buttons into view", async ({ page }) => {
@@ -407,5 +410,9 @@ for (const [width, height] of [
     await expect(turn).toContainText("Fact 30 about this car.");
     await expect(page.getByText("Has it failed before?")).toBeInViewport({ ratio: 1 });
     await expect(turn.getByRole("heading")).toBeInViewport({ ratio: 1 });
+    // The question is now at the top, so the start of the answer has the whole screen.
+    await expect
+      .poll(async () => (await page.getByText("Has it failed before?").boundingBox())?.y)
+      .toBeLessThan(150);
   });
 }

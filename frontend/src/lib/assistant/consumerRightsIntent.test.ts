@@ -24,6 +24,15 @@ describe("needsCompleteRightsDetails", () => {
     "Can I claim the repair back?",
     "My insurance will not pay, can I claim from the dealer?",
     "I need an email to the seller",
+    "Draft a letter from me to the dealer",
+    "Write an email from me to the seller",
+    "I need a letter from you to send to the seller",
+    "Write a letter from the buyer to the seller",
+    "My insurer refused. Can I claim against the dealers?",
+    "My insurance will not pay, can I claim from the trader?",
+    "My insurance won't pay, can I claim against the man who sold it to me?",
+    "Can I claim from the previous owner if insurance refuses?",
+    "Can I make an insurance claim against the dealer?",
   ])("asks for the rest of the details with %s", (message) => {
     expect(needsCompleteRightsDetails(message)).toBe(true);
   });
@@ -48,6 +57,7 @@ describe("needsCompleteRightsDetails", () => {
     "Do I need an email from the DVLA?",
     "Is there a claim on the car's insurance history?",
     "Has it had an insurance claim?",
+    "Do I need a letter from my insurer?",
   ])("does not hold up %s", (message) => {
     expect(needsCompleteRightsDetails(message)).toBe(false);
   });

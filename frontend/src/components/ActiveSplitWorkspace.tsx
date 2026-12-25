@@ -113,9 +113,10 @@ export function ActiveSplitWorkspace({
   const [followUpReg, setFollowUpReg] = useState(audit.vehicle.registrationNumber);
   const [followUpPrompt, setFollowUpPrompt] = useState("");
   const [followUpAnswers, setFollowUpAnswers] = useState<FollowUpAnswer[]>([]);
-  const [streaming, setStreaming] = useState<Pick<FollowUpAnswer, "question" | "isOpening"> | null>(
-    null,
-  );
+  const [streaming, setStreaming] = useState<Pick<
+    FollowUpAnswer,
+    "id" | "question" | "isOpening"
+  > | null>(null);
   const [streamedText, setStreamedText] = useState("");
   const [isAnswering, setIsAnswering] = useState(false);
   const [quoteItems, setQuoteItems] = useState<QuoteDiffItem[]>([...DEFAULT_CALCULATOR_ITEMS]);
@@ -128,6 +129,7 @@ export function ActiveSplitWorkspace({
   const conversationRef = useRef<HTMLDivElement>(null);
   const newestFollowUpRef = useRef<HTMLDivElement>(null);
   const shownFollowUpRef = useRef<string | null>(null);
+  const runCountRef = useRef(0);
 
   const { vehicle, motHistory, verification, provenance } = audit;
   const mileageStatus = resolveMileageStatus(audit);
@@ -197,7 +199,9 @@ export function ActiveSplitWorkspace({
       ]);
 
     setIsAnswering(true);
-    setStreaming({ question, isOpening });
+    // Each run has its own id, so asking the same question again also brings the wait into view.
+    runCountRef.current += 1;
+    setStreaming({ id: String(runCountRef.current), question, isOpening });
     setStreamedText("");
     let outcome: Pick<FollowUpAnswer, "result" | "error">;
     try {
@@ -253,7 +257,7 @@ export function ActiveSplitWorkspace({
 
   // A follow-up goes below the summary and the quote, so bring it into view: once while the person
   // waits, and once from its start when the answer is in. The four topic buttons do this themselves.
-  const waitingFollowUp = streaming && !streaming.isOpening ? `wait:${streaming.question}` : null;
+  const waitingFollowUp = streaming && !streaming.isOpening ? `wait:${streaming.id}` : null;
   const lastFollowUp = followUpAnswers.at(-1);
   const answeredFollowUp =
     lastFollowUp &&
