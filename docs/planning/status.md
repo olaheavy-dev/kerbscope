@@ -13,7 +13,7 @@
 - **AI routing:** a small AI chooses the specialist, with word lists as backup, and the letter about buyer rights comes only from its button (#116, PR #122). It fixed #72 and #86. Scores: AI 100 of 100 unseen questions, backup 55. The plan is `docs/superpowers/plans/2026-12-25-ai-routing.md`.
 
 ## Open pull requests
-- **Car page, part 2:** a card for each MOT fault beside the car, for issue #111. The owner checks the wording before it merges.
+- **Car page, part 2:** PR #126, a card for each MOT fault beside the car, for issue #111. The owner checks the wording before it merges.
 - **Dependabot:** #10, #11, #15 and #100 are waiting for review.
 
 ## Next, in order
