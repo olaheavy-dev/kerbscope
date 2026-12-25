@@ -105,6 +105,46 @@ public sealed record QuoteMathReport(
     decimal UnmatchedExVatGbp,
     decimal PotentialSavingsIncVatGbp);
 
+/// <summary>How a garage's quote shows VAT.</summary>
+public enum QuoteVatMode
+{
+    /// <summary>The prices are without VAT, and VAT is added at the end.</summary>
+    Added,
+
+    /// <summary>Each price already includes VAT.</summary>
+    Included,
+
+    /// <summary>The garage charges no VAT, for example because it is not VAT registered.</summary>
+    None
+}
+
+public enum QuoteCheckResult
+{
+    Matches,
+    DoesNotMatch,
+    NoTotalGiven
+}
+
+/// <param name="NoVat">True for a line that has no VAT, such as an MOT fee at an approved test centre.</param>
+public sealed record QuoteCheckLine(string? Description, decimal AmountGbp, bool NoVat);
+
+/// <param name="StatedVatGbp">The VAT that the quote shows, or null when it shows none.</param>
+/// <param name="StatedTotalGbp">The total that the quote shows, or null.</param>
+public sealed record QuoteCheckRequest(
+    IReadOnlyList<QuoteCheckLine> Lines,
+    QuoteVatMode VatMode,
+    decimal? StatedVatGbp,
+    decimal? StatedTotalGbp);
+
+/// <summary>What a quote should add up to. A difference is what the quote says, less what we worked out.</summary>
+public sealed record QuoteCheckReport(
+    decimal SubtotalExVatGbp,
+    decimal VatAmountGbp,
+    decimal TotalGbp,
+    decimal? VatDifferenceGbp,
+    decimal? TotalDifferenceGbp,
+    QuoteCheckResult Result);
+
 public enum SellerType
 {
     Dealer,
