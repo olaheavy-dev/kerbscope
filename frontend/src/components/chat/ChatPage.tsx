@@ -144,6 +144,7 @@ export function ChatPage() {
   const shownRef = useRef<string | null>(null);
   const shownFormRef = useRef<string | null>(null);
   const restartedRef = useRef(false);
+  const openedByOtherPageRef = useRef(false);
 
   // Another page can send a question or a card here. Next.js can keep this page while the person is on
   // the other one, so this runs each time that the chat shows. The wait lets React's checks in
@@ -152,6 +153,7 @@ export function ChatPage() {
     const request = takeChatRequest();
     if (!request) return;
     const { audit, question, topic } = request;
+    openedByOtherPageRef.current = true;
     const wanted = plainPlate(audit.vehicle.registrationNumber);
     if (wanted !== carPlate) {
       addTurn(`Check ${audit.vehicle.registrationNumber}`, { kind: "car", audit });
@@ -161,7 +163,7 @@ export function ChatPage() {
     setPlateOpen(false);
     setHeld(null);
     setProblem(null);
-    if (question) askQuestion({ text: question, plate: wanted });
+    if (question) askAbout(question, audit);
     if (topic) openTool(topic, wanted);
   });
   useEffect(() => {
@@ -212,7 +214,9 @@ export function ChatPage() {
     if (isFillingInCard()) return;
     newestRef.current?.scrollIntoView?.({ block: "start" });
     // The button that was pressed can be gone, so keyboard users go on from the new turn.
-    if (document.activeElement === document.body) {
+    // After another page sent the person here, the focus can still be on that page's hidden button.
+    if (openedByOtherPageRef.current || document.activeElement === document.body) {
+      openedByOtherPageRef.current = false;
       newestRef.current?.focus({ preventScroll: true });
     }
   }, [shown]);
@@ -372,17 +376,23 @@ export function ChatPage() {
     const text = typed.trim();
     if (!text || busy) return;
     setTyped("");
+    askAbout(text, car);
+  }
+
+  /** Asks about this car, or first checks another car that the words name. */
+  function askAbout(text: string, about: VehicleAuditResponse | null) {
+    const aboutPlate = about ? plainPlate(about.vehicle.registrationNumber) : undefined;
     const found = findPlate(text);
-    if (found && found.plate !== carPlate) {
+    if (found && found.plate !== aboutPlate) {
       setPlate(found.plate);
       void checkCar(found.plate, found.question ? { text: found.question } : held);
       return;
     }
-    if (found && !found.question && car) {
-      addTurn(`Check ${car.vehicle.registrationNumber}`, { kind: "car", audit: car });
+    if (found && !found.question && about) {
+      addTurn(`Check ${about.vehicle.registrationNumber}`, { kind: "car", audit: about });
       return;
     }
-    askQuestion({ text, plate: carPlate });
+    askQuestion({ text, plate: aboutPlate });
   }
 
   function startAgain() {

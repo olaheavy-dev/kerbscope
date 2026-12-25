@@ -1,8 +1,8 @@
 import { useRouter } from "next/navigation";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useRef, useState, useTransition } from "react";
 
 import { CHIP_CLASS } from "@/components/chat/ChatCards";
-import { sendToChat, type ToolTopic } from "@/lib/chat/handoff";
+import { type ChatRequest, sendToChat, type ToolTopic } from "@/lib/chat/handoff";
 import type { VehicleAuditResponse } from "@/lib/vehicles/auditClient";
 
 const TOOLS: readonly { topic: ToolTopic; label: string }[] = [
@@ -15,14 +15,26 @@ const TOOLS: readonly { topic: ToolTopic; label: string }[] = [
 export function AskAboutCar({ audit }: { audit: VehicleAuditResponse }) {
   const router = useRouter();
   const [text, setText] = useState("");
+  const [isEmpty, setIsEmpty] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+  // The words stay in the box, and a second press does nothing, until the chat is on the screen.
+  const [isOpening, startOpening] = useTransition();
+
+  function openChat(request: ChatRequest) {
+    if (isOpening) return;
+    sendToChat(request);
+    startOpening(() => {
+      setText("");
+      router.push("/");
+    });
+  }
 
   function ask(event: FormEvent) {
     event.preventDefault();
     const question = text.trim();
-    if (!question) return;
-    setText("");
-    sendToChat({ audit, question });
-    router.push("/");
+    if (question) return openChat({ audit, question });
+    setIsEmpty(true);
+    inputRef.current?.focus();
   }
 
   return (
@@ -40,9 +52,15 @@ export function AskAboutCar({ audit }: { audit: VehicleAuditResponse }) {
       </div>
       <form onSubmit={ask} className="flex gap-2.5">
         <input
+          ref={inputRef}
           type="text"
           value={text}
-          onChange={(event) => setText(event.target.value)}
+          onChange={(event) => {
+            setText(event.target.value);
+            setIsEmpty(false);
+          }}
+          aria-describedby={isEmpty ? "ask-about-car-empty" : undefined}
+          aria-invalid={isEmpty || undefined}
           aria-label="Your question about this car"
           placeholder="Is the mileage normal?"
           maxLength={1000}
@@ -55,15 +73,17 @@ export function AskAboutCar({ audit }: { audit: VehicleAuditResponse }) {
           Ask
         </button>
       </form>
+      {isEmpty ? (
+        <p id="ask-about-car-empty" role="alert" className="text-status-danger text-base">
+          Type your question first.
+        </p>
+      ) : null}
       <div className="flex flex-wrap gap-2">
         {TOOLS.map(({ topic, label }) => (
           <button
             key={topic}
             type="button"
-            onClick={() => {
-              sendToChat({ audit, topic });
-              router.push("/");
-            }}
+            onClick={() => openChat({ audit, topic })}
             className={CHIP_CLASS}
           >
             {label}

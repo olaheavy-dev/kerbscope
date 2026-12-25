@@ -170,8 +170,8 @@ export function layOutPins(
 }
 
 /** A short name for the marked part, with no side: the MOT text can name both, and its card says which. */
-export function partNameOf(zone: string): string {
-  if (zone === "chassis_underbody") return "Underneath";
+export function partNameOf(zone: string, text = ""): string {
+  if (zone === "chassis_underbody") return /\bsills?\b/i.test(text) ? "Sill" : "Underneath";
   return sentenceCase(formatDefectZoneLabel(zone).replace(/\b(left|right) /, ""));
 }
 

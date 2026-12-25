@@ -61,12 +61,13 @@ export function MileageOverTime({ audit }: { audit: VehicleAuditResponse }) {
           )}
         </p>
       </div>
-      {points.length >= 2 ? (
+      {/* Readings from one day have no line to draw. */}
+      {new Set(days).size >= 2 ? (
         <div>
           <svg
             viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
             role="img"
-            aria-label={`Mileage from ${miles(first!.value)} to ${miles(last!.value)} miles across ${points.length} MOT tests`}
+            aria-label={`Mileage from ${miles(first!.value)} to ${miles(last!.value)} miles across ${points.length} readings`}
             className="h-auto w-full"
           >
             {dots.slice(1).map(({ x, y }, index) => (
@@ -130,8 +131,8 @@ export function MileageOverTime({ audit }: { audit: VehicleAuditResponse }) {
                         className={`block text-sm ${change < 0 ? "text-status-danger font-semibold" : "text-text-secondary"}`}
                       >
                         {change < 0
-                          ? `${miles(-change)} fewer than the test before`
-                          : `${miles(change)} more than the test before`}
+                          ? `${miles(-change)} fewer than the reading before`
+                          : `${miles(change)} more than the reading before`}
                       </span>
                     )}
                   </span>

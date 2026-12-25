@@ -9,15 +9,18 @@ export type ChatRequest = { audit: VehicleAuditResponse } & (
 );
 
 // It stays in this tab's memory, so a question or a plate never goes into an address or into storage.
-let waiting: ChatRequest | null = null;
+let waiting: { request: ChatRequest; sentAt: number } | null = null;
+
+/** Older than this, the person went somewhere else first, and no longer expects the chat to ask it. */
+const EXPIRES_AFTER_MS = 30_000;
 
 export function sendToChat(request: ChatRequest): void {
-  waiting = request;
+  waiting = { request, sentAt: Date.now() };
 }
 
 /** Gives the request once, so that coming back to the chat later does not ask again. */
 export function takeChatRequest(): ChatRequest | null {
-  const request = waiting;
+  const found = waiting;
   waiting = null;
-  return request;
+  return found && Date.now() - found.sentAt < EXPIRES_AFTER_MS ? found.request : null;
 }

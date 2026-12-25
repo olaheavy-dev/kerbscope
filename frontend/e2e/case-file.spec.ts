@@ -144,7 +144,7 @@ test("Page 2 Case File renders cleanly in Dark and Light with zero overflow, 44p
   await expect(page.getByTestId("vehicle-illustration-caption")).toContainText(/illustration/i);
 
   await page.getByText("See all 2 readings").click();
-  await expect(page.getByText("9,150 more than the test before")).toBeVisible();
+  await expect(page.getByText("9,150 more than the reading before")).toBeVisible();
 
   // Check zero horizontal overflow at current viewport
   const hasOverflow = await page.evaluate(
@@ -524,9 +524,10 @@ test("a question on the car page goes on in the chat, with the same car", async 
 
   // The same car again, now for a garage quote. The conversation goes on.
   await page.goBack();
-  await page.getByRole("button", { name: "Check a garage quote" }).click();
+  await page.getByRole("button", { name: "Check a garage quote" }).press("Enter");
   await expect(page.getByRole("article", { name: "Garage quote", exact: true })).toBeVisible();
   await expect(page.getByTestId("chat-turn")).toHaveCount(3);
+  await expect(page.getByTestId("chat-turn").last()).toBeFocused();
 });
 
 for (const width of [360, 390, 768, 1024, 1440]) {

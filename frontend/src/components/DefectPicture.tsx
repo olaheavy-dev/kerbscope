@@ -79,7 +79,9 @@ export function DefectPicture({
 
   const chosen = placed.findIndex(({ defect }) => defect.id === selectedId);
   const chosenPin = pins[chosen];
-  const chosenName = placed[chosen] ? partNameOf(placed[chosen].defect.zone) : "";
+  const chosenName = placed[chosen]
+    ? partNameOf(placed[chosen].defect.zone, placed[chosen].defect.text)
+    : "";
   const others = pins.filter((_, index) => index !== chosen);
   const nameSide = chosenPin && nameSideFor(chosenName, chosenPin, others, heightOverWidth);
 

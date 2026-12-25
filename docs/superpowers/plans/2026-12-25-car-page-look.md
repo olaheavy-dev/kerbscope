@@ -13,7 +13,7 @@ The owner approved a mix of both [mock-ups](../../design-review/2026-review/car-
 - **"Ask about this car"** is one box and three buttons: a garage quote, "I bought it and it has a fault", and a letter. They open the chat, which gets this car and does not read its records again.
 - **"Copy summary"** moves to the top, beside the car's name.
 
-**Removed:** the page's own assistant, with its purchase details form, three example buttons and draft letter. The chat, the rights card and the letter do that work now (#194). The API is the same.
+**Removed:** the page's own assistant, with its purchase details form (and the price field for credit cards: the rights card says the £100 and £30,000 limits in words instead), three example buttons and draft letter. The chat, the rights card and the letter do that work now (#194). The API takes the same requests, and its answers now send people to "My rights" in the chat.
 
 **The question and the car go to the chat in this tab's memory**, not in the address or in storage. A reload before the chat opens loses the question, and nothing else.
 

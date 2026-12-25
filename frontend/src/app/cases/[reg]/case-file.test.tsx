@@ -298,7 +298,7 @@ describe("VehicleCaseFileClient (Page 2)", () => {
     expect(warning).toHaveTextContent("EURO 5 diesel does not meet UK ULEZ standard");
     const mileage = screen.getByRole("region", { name: "Mileage over time" });
     expect(mileage).toHaveTextContent("The mileage went down.");
-    expect(mileage).toHaveTextContent("23,500 fewer than the test before");
+    expect(mileage).toHaveTextContent("23,500 fewer than the reading before");
     expect(mileage.querySelectorAll("line[stroke*='danger']")).toHaveLength(1);
   });
 
@@ -701,6 +701,8 @@ describe("VehicleCaseFileClient (Page 2)", () => {
     const ask = screen.getByRole("region", { name: "Ask about this car" });
     fireEvent.click(within(ask).getByRole("button", { name: "Ask" }));
     expect(pushMock).not.toHaveBeenCalled();
+    expect(within(ask).getByRole("alert")).toHaveTextContent("Type your question first.");
+    expect(within(ask).getByLabelText("Your question about this car")).toHaveFocus();
 
     fireEvent.change(within(ask).getByLabelText("Your question about this car"), {
       target: { value: " Is the brake disc serious? " },
@@ -753,11 +755,11 @@ describe("VehicleCaseFileClient (Page 2)", () => {
     expect(mileage).toHaveTextContent("No mileage drop found. About 9,150 miles a year.");
     expect(
       within(mileage).getByRole("img", {
-        name: "Mileage from 42,100 to 51,250 miles across 2 MOT tests",
+        name: "Mileage from 42,100 to 51,250 miles across 2 readings",
       }),
     ).toBeInTheDocument();
     expect(within(mileage).getAllByRole("listitem", { hidden: true })[1]).toHaveTextContent(
-      "14 March 202651,250 miles9,150 more than the test before",
+      "14 March 202651,250 miles9,150 more than the reading before",
     );
   });
 

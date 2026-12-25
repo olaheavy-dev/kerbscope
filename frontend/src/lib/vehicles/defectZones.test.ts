@@ -128,6 +128,10 @@ it.each([
   expect(partNameOf(zone)).toBe(name);
 });
 
+it("names a sill, which the marker points to", () => {
+  expect(partNameOf("chassis_underbody", "Nearside Rear Sill corroded")).toBe("Sill");
+});
+
 describe("nameSideFor", () => {
   const side = (pin: [number, number], ...others: [number, number][]) =>
     nameSideFor(

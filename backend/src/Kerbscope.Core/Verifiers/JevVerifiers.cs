@@ -94,6 +94,9 @@ public static class JevVerifiers
     private static readonly (UlezStatus Status, string Reason) ProbablyFails =
         (UlezStatus.ProbablyNotCompliant, "Probably does not meet the ULEZ standard, based on its age. Check with TfL.");
 
+    // A fail and a retest days apart say nothing about a year. Two yearly tests can be 11 months apart.
+    private const int MinimumDaysForYearlyMileage = 330;
+
     public static MileageAndUlezReport VerifyMileageAndUlez(
         IReadOnlyList<MotTestRecord> motTests,
         string fuelType,
@@ -119,9 +122,9 @@ public static class JevVerifiers
         var avgAnnual = 0;
         if (ordered.Count >= 2)
         {
-            var days = Math.Max(1, ordered[^1].CompletedDate.DayNumber - ordered[0].CompletedDate.DayNumber);
+            var days = ordered[^1].CompletedDate.DayNumber - ordered[0].CompletedDate.DayNumber;
             var delta = Math.Max(0, ordered[^1].OdometerMiles - ordered[0].OdometerMiles);
-            avgAnnual = (int)Math.Round(delta * 365.25 / days);
+            avgAnnual = days < MinimumDaysForYearlyMileage ? 0 : (int)Math.Round(delta * 365.25 / days);
         }
 
         var (ulezStatus, ulezReason) = EvaluateUlez(fuelType, euroStatus);

@@ -145,9 +145,12 @@ export function OtherChecks({
 
   return (
     <section
-      aria-label="The other checks"
+      aria-labelledby="other-checks"
       className="border-border-primary bg-bg-secondary overflow-hidden rounded-lg border"
     >
+      <h2 id="other-checks" className="sr-only">
+        The other checks
+      </h2>
       {/* The gaps show the colour behind them, so the lines are right with one column or two. */}
       <ul className="bg-border-primary grid grid-cols-[repeat(auto-fit,minmax(max(9.5rem,40%),1fr))] gap-px">
         <Check
