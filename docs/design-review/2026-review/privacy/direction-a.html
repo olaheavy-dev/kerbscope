@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Kerbscope Privacy Notice (Direction A)</title>
+    <style>
+      :root {
+        --bg: #f6f7f9;
+        --surface: #ffffff;
+        --subtle: #eef1f5;
+        --line: #d8dee6;
+        --line-strong: #64748b;
+        --text: #0f172a;
+        --muted: #475569;
+        --accent: #0f5132;
+        --accent-ink: #ffffff;
+        --accent-soft: #e6f4ec;
+        --warn: #93530a;
+        --warn-bg: #fef3c7;
+        --focus: #0f5132;
+        --font-sans: "Onest", ui-sans-serif, system-ui, -apple-system, sans-serif;
+        --font-mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+      }
+      [data-theme="dark"] {
+        --bg: #111215;
+        --surface: #181b20;
+        --subtle: #22262f;
+        --line: #2a2f3a;
+        --line-strong: #6b7689;
+        --text: #f8fafc;
+        --muted: #c7cdd8;
+        --accent: #34d399;
+        --accent-ink: #092218;
+        --accent-soft: #132a23;
+        --warn: #fdb022;
+        --warn-bg: #2f230b;
+        --focus: #34d399;
+      }
+
+      * { box-sizing: border-box; }
+      body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--font-sans); line-height: 1.55; overflow-x: clip; }
+      a, button { font: inherit; }
+      :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+      .container { max-width: 1120px; margin: 0 auto; padding-inline: 18px; }
+      @media (min-width: 640px) { .container { padding-inline: 32px; } }
+
+      .state-bar { background: var(--subtle); border-bottom: 1px solid var(--line); padding: 8px 16px; }
+      .state-bar-inner { max-width: 1120px; margin: 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 0.8rem; }
+      .state-btn { min-height: 44px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--text); cursor: pointer; font-weight: 600; font-size: 0.78rem; }
+      .state-btn[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+
+      header.site-head { background: var(--surface); border-bottom: 1px solid var(--line); }
+      .head-inner { padding-block: 12px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+      .brand-link { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; }
+      .logo-dark { display: none; }
+      [data-theme="dark"] .logo-light { display: none; }
+      [data-theme="dark"] .logo-dark { display: block; }
+      .nav-link { min-height: 44px; padding: 0 12px; border-radius: 999px; color: var(--text); text-decoration: none; font-weight: 600; font-size: 0.88rem; display: inline-flex; align-items: center; }
+      .btn-secondary { min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--text); font-weight: 600; font-size: 0.86rem; cursor: pointer; }
+
+      main { padding-block: 36px 72px; display: flex; flex-direction: column; gap: 40px; }
+      .priv-hero {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 24px;
+        align-items: center;
+      }
+      @media (min-width: 860px) {
+        .priv-hero { grid-template-columns: 1.05fr 0.95fr; gap: 40px; }
+      }
+      .hero-illus {
+        width: 100%;
+        max-width: 500px;
+        height: auto;
+        justify-self: center;
+        display: block;
+      }
+      h1 { margin: 0 0 10px; font-size: clamp(2rem, 4.2vw, 3.1rem); letter-spacing: -0.035em; line-height: 1.06; max-width: 22ch; }
+      h2 { margin: 0 0 14px; font-size: clamp(1.35rem, 2.2vw, 1.7rem); letter-spacing: -0.025em; }
+      .lead { margin: 0; max-width: 60ch; color: var(--muted); font-size: 1.05rem; }
+
+      /* 60-second visual data-flow strip */
+      .summary-grid { display: grid; grid-template-columns: 1fr; gap: 16px; }
+      @media (min-width: 720px) { .summary-grid { grid-template-columns: repeat(2, 1fr); } }
+      @media (min-width: 1024px) { .summary-grid { grid-template-columns: repeat(4, 1fr); } }
+      .sum-card {
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        padding: 20px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .sum-icon {
+        width: 40px; height: 40px; border-radius: 10px;
+        background: var(--accent-soft); color: var(--accent);
+        display: flex; align-items: center; justify-content: center;
+      }
+      .sum-card h3 { margin: 0; font-size: 1rem; }
+      .sum-card p { margin: 0; font-size: 0.89rem; color: var(--muted); }
+
+      /* Layered ICO disclosures */
+      .disclosure-list { border-top: 1px solid var(--line); }
+      details.notice {
+        border-bottom: 1px solid var(--line);
+        background: var(--surface);
+        padding-inline: 20px;
+      }
+      details.notice summary {
+        min-height: 60px;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        cursor: pointer;
+        list-style: none;
+        font-weight: 700;
+        font-size: 1rem;
+      }
+      .meta-pill {
+        font-family: var(--font-mono);
+        font-size: 0.76rem;
+        font-weight: 600;
+        padding: 3px 10px;
+        border-radius: 999px;
+        background: var(--subtle);
+        color: var(--muted);
+      }
+      .notice-body {
+        padding: 0 0 20px;
+        font-size: 0.94rem;
+        color: var(--muted);
+        max-width: 74ch;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .notice-body strong { color: var(--text); }
+      .todo-slot {
+        padding: 12px 14px;
+        border-radius: 10px;
+        border: 1.5px dashed var(--line-strong);
+        background: var(--subtle);
+        color: var(--text);
+        font-size: 0.9rem;
+      }
+
+      /* Always-open Identity & Rights band */
+      .rights-grid { display: grid; grid-template-columns: 1fr; gap: 20px; }
+      @media (min-width: 768px) { .rights-grid { grid-template-columns: 1fr 1fr; } }
+      .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 24px; display: flex; flex-direction: column; gap: 12px; }
+      .panel a { color: var(--accent); font-weight: 700; display: inline-flex; min-height: 44px; align-items: center; }
+
+      footer.site-foot { border-top: 1px solid var(--line); background: var(--surface); padding-block: 26px; }
+      .foot-inner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; }
+    </style>
+  </head>
+  <body>
+    <div class="state-bar" role="region" aria-label="Privacy state switcher">
+      <div class="state-bar-inner">
+        <strong>Privacy Direction A (1-Minute Summary + Layered Disclosures)</strong>
+        <button class="state-btn" data-state="full" aria-pressed="true">Full page</button>
+        <button class="state-btn" data-state="summary" aria-pressed="false">Summary view</button>
+        <button class="state-btn" data-state="long-open" aria-pressed="false">Long section opened</button>
+      </div>
+    </div>
+
+    <header class="site-head">
+      <div class="container head-inner">
+        <a href="../home/direction-b.html" class="brand-link" aria-label="Kerbscope home">
+          <img class="logo-light" src="../logo/direction-a-lockup-light.svg" alt="Kerbscope" height="30" />
+          <img class="logo-dark" src="../logo/direction-a-lockup-dark.svg" alt="Kerbscope" height="30" />
+        </a>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+          <a href="../home/direction-b.html" class="nav-link">Check a car</a>
+          <a href="../about/direction-a.html" class="nav-link">About</a>
+          <button type="button" class="btn-secondary" id="themeBtn">Dark mode</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="container">
+      <section class="priv-hero" aria-labelledby="priv-h1">
+        <div>
+          <h1 id="priv-h1">What happens to your number plate and your question</h1>
+          <p class="lead">Plain-English summary first, then the full UK GDPR details. Layout draft: final legal wording is checked against the code and approved before launch.</p>
+        </div>
+        <img class="hero-illus" src="privacy-hero.webp" width="960" height="540" alt="Miniature sage-grey British hatchback parked on a kerb atop a locked forest-green folder holding a sealed envelope" />
+      </section>
+
+      <!-- 60-SECOND SUMMARY -->
+      <section aria-labelledby="sum-h2">
+        <h2 id="sum-h2">In one minute</h2>
+        <div class="summary-grid">
+          <article class="sum-card">
+            <div class="sum-icon"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8"><rect width="18" height="10" x="3" y="7" rx="2"/><path d="M7 12h10"/></svg></div>
+            <h3>Your number plate</h3>
+            <p>Sent to DVLA and DVSA to fetch the car's records. Kept in server memory for up to 24 hours, then dropped.</p>
+          </article>
+          <article class="sum-card">
+            <div class="sum-icon"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3L12 3Z"/></svg></div>
+            <h3>Your typed question</h3>
+            <p>Can go to Anthropic (AI) to pick the topic and checked facts. The checked car's number plate is removed first.</p>
+          </article>
+          <article class="sum-card">
+            <div class="sum-icon"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8"><rect width="16" height="11" x="4" y="11" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div>
+            <h3>Your browser</h3>
+            <p>Remembers only your light or dark theme choice. No advertising cookies or cross-site tracking.</p>
+          </article>
+          <article class="sum-card">
+            <div class="sum-icon"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg></div>
+            <h3>Saved cars</h3>
+            <p>Checks and questions are saved to a case file only for a signed-in person. Sign-in is not open yet.</p>
+          </article>
+        </div>
+      </section>
+
+      <!-- LAYERED FULL DETAILS -->
+      <section id="detailsSection" aria-labelledby="det-h2">
+        <h2 id="det-h2">Full privacy details</h2>
+        <div class="disclosure-list">
+          <details class="notice" id="d-records">
+            <summary><span>1. Checking a car (DVLA and DVSA)</span><span class="meta-pill">Cached up to 24h</span></summary>
+            <div class="notice-body">
+              <p>When you enter a UK registration number, Kerbscope sends it to the official DVLA Vehicle Enquiry Service and DVSA MOT History API to retrieve the vehicle details and MOT record.</p>
+              <p>Responses are cached in server memory for up to <strong>24 hours</strong> to stay within government API rate limits and keep the service responsive. Registration segments in outgoing technical traces are redacted.</p>
+            </div>
+          </details>
+
+          <details class="notice" id="d-ai">
+            <summary><span>2. Asking a question (Anthropic AI)</span><span class="meta-pill">Plate removed first</span></summary>
+            <div class="notice-body">
+              <p>If you type a question about a car, Kerbscope may send the question text to <strong>Anthropic</strong> to choose the topic and decide which already-checked facts to show.</p>
+              <p>Before the question leaves Kerbscope, the checked car's number plate is stripped out automatically. Please do not type personal details such as your full name, home address or phone number into the question box.</p>
+            </div>
+          </details>
+
+          <details class="notice" id="d-storage">
+            <summary><span>3. Hosting, saved checks and retention</span><span class="meta-pill">Unsettled items marked</span></summary>
+            <div class="notice-body">
+              <p>Checks and questions are saved to a database case file only when a user is signed in, and sign-in is not open yet.</p>
+              <div class="todo-slot"><strong>[To settle before launch — #166 Hosting]:</strong> Name of hosting provider and data-centre region (UK / EEA).</div>
+              <div class="todo-slot"><strong>[To settle before launch — #168 Retention]:</strong> Exact number of days saved cars and conversations are kept, and how deletion works.</div>
+              <div class="todo-slot"><strong>[To settle before launch — Lawful basis]:</strong> UK GDPR lawful basis for each processing activity (e.g. legitimate interests / contract).</div>
+            </div>
+          </details>
+
+          <details class="notice" id="d-cookies">
+            <summary><span>4. Cookies and browser storage</span><span class="meta-pill">Theme only</span></summary>
+            <div class="notice-body">
+              <p>Kerbscope stores only your light or dark theme preference in your browser. We do not run advertising networks or third-party tracking cookies.</p>
+            </div>
+          </details>
+        </div>
+      </section>
+
+      <!-- ALWAYS-OPEN IDENTITY, RIGHTS & ICO -->
+      <section class="rights-grid" aria-label="Data controller and your rights">
+        <div class="panel">
+          <h2 style="margin:0;font-size:1.2rem;">Who runs Kerbscope &amp; how to contact us</h2>
+          <div class="todo-slot"><strong>[Owner to add before launch]:</strong> Name of the person or company running Kerbscope, postal/contact address, and privacy email address.</div>
+          <p style="margin:0;font-size:0.92rem;color:var(--muted);">You can contact us using the address above to ask for a copy of any saved data, ask for a correction, or ask for it to be deleted.</p>
+        </div>
+
+        <div class="panel">
+          <h2 style="margin:0;font-size:1.2rem;">Your UK GDPR rights &amp; the ICO</h2>
+          <p style="margin:0;font-size:0.92rem;color:var(--muted);">Under UK data protection law, you have the right to be informed, to access your data, to have inaccurate data corrected, to ask for erasure, and to object to or restrict processing.</p>
+          <p style="margin:0;font-size:0.92rem;color:var(--muted);">If you are unhappy with how we handle your data, you can complain to the Information Commissioner's Office (ICO):</p>
+          <a href="https://ico.org.uk/make-a-complaint/" target="_blank" rel="noopener noreferrer">Make a complaint to the ICO (ico.org.uk)</a>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-foot">
+      <div class="container foot-inner">
+        <span style="font-size:0.86rem;color:var(--muted);">Kerbscope Privacy Notice draft. Reviewed against code before launch.</span>
+        <div style="display:flex;gap:4px;flex-wrap:wrap;">
+          <a href="../home/direction-b.html" class="nav-link">Home</a>
+          <a href="../about/direction-a.html" class="nav-link">About</a>
+          <a href="../pricing/direction-a.html" class="nav-link">Pricing</a>
+        </div>
+      </div>
+    </footer>
+
+    <script>
+      function setState(st) {
+        document.querySelectorAll(".state-btn").forEach((b) =>
+          b.setAttribute("aria-pressed", String(b.dataset.state === st)),
+        );
+        const det = document.getElementById("detailsSection");
+        const allD = document.querySelectorAll("details.notice");
+        if (st === "summary") {
+          det.style.display = "none";
+        } else if (st === "long-open") {
+          det.style.display = "block";
+          allD.forEach((d) => (d.open = d.id === "d-storage"));
+        } else {
+          det.style.display = "block";
+          allD.forEach((d, i) => (d.open = i === 0));
+        }
+      }
+      document.querySelectorAll(".state-btn").forEach((b) => b.addEventListener("click", () => setState(b.dataset.state)));
+      document.getElementById("themeBtn").addEventListener("click", (e) => {
+        const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+        document.documentElement.dataset.theme = next;
+        e.target.textContent = next === "dark" ? "Light mode" : "Dark mode";
+      });
+      const params = new URLSearchParams(location.search);
+      if (params.get("theme") === "dark") {
+        document.documentElement.dataset.theme = "dark";
+        document.getElementById("themeBtn").textContent = "Light mode";
+      }
+      setState(params.get("state") || "full");
+    </script>
+  </body>
+</html>

@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Kerbscope Pricing (Direction B)</title>
+    <style>
+      :root {
+        --bg: #f6f7f9;
+        --surface: #ffffff;
+        --subtle: #eef1f5;
+        --line: #d8dee6;
+        --line-strong: #64748b;
+        --text: #0f172a;
+        --muted: #475569;
+        --accent: #0f5132;
+        --accent-ink: #ffffff;
+        --accent-soft: #e6f4ec;
+        --ok: #067647;
+        --focus: #0f5132;
+        --font-sans: "Onest", ui-sans-serif, system-ui, -apple-system, sans-serif;
+        --font-mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+      }
+      [data-theme="dark"] {
+        --bg: #111215;
+        --surface: #1c1f25;
+        --subtle: #242830;
+        --line: #2a2f3a;
+        --line-strong: #6b7689;
+        --text: #f8fafc;
+        --muted: #c7cdd8;
+        --accent: #34d399;
+        --accent-ink: #092218;
+        --accent-soft: #132a23;
+        --ok: #47cd89;
+        --focus: #34d399;
+      }
+
+      * { box-sizing: border-box; }
+      body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--font-sans); line-height: 1.5; overflow-x: clip; }
+      a, button { font: inherit; }
+      :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+      .container { max-width: 960px; margin: 0 auto; padding-inline: 18px; }
+      @media (min-width: 640px) { .container { padding-inline: 28px; } }
+
+      header.site-head { background: var(--surface); border-bottom: 1px solid var(--line); }
+      .head-inner { padding-block: 12px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+      .brand-link { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; }
+      .logo-dark { display: none; }
+      [data-theme="dark"] .logo-light { display: none; }
+      [data-theme="dark"] .logo-dark { display: block; }
+
+      .btn-secondary { min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--text); font-weight: 600; font-size: 0.86rem; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; }
+      .btn-primary { min-height: 48px; padding: 0 22px; border-radius: 10px; border: 1px solid var(--accent); background: var(--accent); color: var(--accent-ink); font-weight: 700; font-size: 0.95rem; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; }
+
+      main { padding-block: 36px 68px; }
+      h1 { margin: 0 0 10px; font-size: clamp(2rem, 4vw, 3rem); letter-spacing: -0.035em; line-height: 1.06; }
+      .lead { margin: 0 0 28px; color: var(--muted); max-width: 58ch; font-size: 1.04rem; }
+
+      .ledger-table { width: 100%; border-collapse: collapse; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
+      .ledger-table th, .ledger-table td { padding: 15px 16px; border-bottom: 1px solid var(--line); text-align: left; }
+      .ledger-table th { background: var(--subtle); vertical-align: top; }
+      .price-col { width: 180px; text-align: center !important; }
+      .price-num { display: block; font-family: var(--font-mono); font-size: 1.4rem; font-weight: 700; color: var(--accent); margin-top: 4px; }
+      .yes { color: var(--ok); font-weight: 700; }
+      .no { color: var(--muted); }
+      .cta-bar { margin-top: 22px; padding: 20px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; }
+    </style>
+  </head>
+  <body>
+    <header class="site-head">
+      <div class="container head-inner">
+        <a href="../home/direction-b.html" class="brand-link" aria-label="Kerbscope home">
+          <img class="logo-light" src="../logo/direction-a-lockup-light.svg" alt="Kerbscope" height="30" />
+          <img class="logo-dark" src="../logo/direction-a-lockup-dark.svg" alt="Kerbscope" height="30" />
+        </a>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <a href="../home/direction-b.html" class="btn-secondary">Check a car</a>
+          <button type="button" class="btn-secondary" id="themeBtn">Dark mode</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="container">
+      <p style="margin:0 0 8px;font-family:var(--font-mono);font-size:0.8rem;color:var(--muted);">Example only (paid checks are behind a feature flag until launch)</p>
+      <h1>What is free, and what costs money</h1>
+      <p class="lead">Pay once. No subscription. Full price includes VAT, with nothing added later. Three checks (£14.99) suit choosing between cars.</p>
+
+      <table class="ledger-table" aria-label="Pricing comparison">
+        <thead>
+          <tr>
+            <th>Included check</th>
+            <th class="price-col">Free<span class="price-num">£0</span></th>
+            <th class="price-col">Full check<span class="price-num">£9.99 / £14.99</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>"Should I buy it?" in plain words</td><td class="price-col yes">Yes</td><td class="price-col yes">Yes</td></tr>
+          <tr><td>Every MOT fault shown on the car</td><td class="price-col yes">Yes</td><td class="price-col yes">Yes</td></tr>
+          <tr><td>Mileage, tax and ULEZ checks</td><td class="price-col yes">Yes</td><td class="price-col yes">Yes</td></tr>
+          <tr><td>Questions for the seller &amp; price-talk points</td><td class="price-col yes">Yes</td><td class="price-col yes">Yes</td></tr>
+          <tr><td>Garage quote check &amp; letter to seller</td><td class="price-col yes">Yes</td><td class="price-col yes">Yes</td></tr>
+          <tr><td><strong>Money owed on the car (finance)</strong></td><td class="price-col no">No</td><td class="price-col yes">Yes</td></tr>
+          <tr><td><strong>Recorded as stolen</strong></td><td class="price-col no">No</td><td class="price-col yes">Yes</td></tr>
+          <tr><td><strong>Written off by an insurer</strong></td><td class="price-col no">No</td><td class="price-col yes">Yes</td></tr>
+        </tbody>
+      </table>
+
+      <div class="cta-bar">
+        <div>
+          <strong>Ready to check a car?</strong>
+          <div style="font-size:0.9rem;color:var(--muted);">Start with the free check first. Add finance, stolen &amp; write-off checks only if you want them.</div>
+        </div>
+        <a href="../home/direction-b.html" class="btn-primary">Start a free check</a>
+      </div>
+    </main>
+
+    <script>
+      document.getElementById("themeBtn").addEventListener("click", (e) => {
+        const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+        document.documentElement.dataset.theme = next;
+        e.target.textContent = next === "dark" ? "Light mode" : "Dark mode";
+      });
+      if (new URLSearchParams(location.search).get("theme") === "dark") {
+        document.documentElement.dataset.theme = "dark";
+        document.getElementById("themeBtn").textContent = "Light mode";
+      }
+    </script>
+  </body>
+</html>

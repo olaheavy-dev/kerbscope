@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Kerbscope Privacy Notice (Direction B)</title>
+    <style>
+      :root {
+        --bg: #f6f7f9;
+        --surface: #ffffff;
+        --subtle: #eef1f5;
+        --line: #d8dee6;
+        --line-strong: #64748b;
+        --text: #0f172a;
+        --muted: #475569;
+        --accent: #0f5132;
+        --accent-ink: #ffffff;
+        --focus: #0f5132;
+        --font-sans: "Onest", ui-sans-serif, system-ui, -apple-system, sans-serif;
+      }
+      [data-theme="dark"] {
+        --bg: #111215;
+        --surface: #181b20;
+        --subtle: #22262f;
+        --line: #2a2f3a;
+        --line-strong: #6b7689;
+        --text: #f8fafc;
+        --muted: #c7cdd8;
+        --accent: #34d399;
+        --accent-ink: #092218;
+        --focus: #34d399;
+      }
+      * { box-sizing: border-box; }
+      body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--font-sans); line-height: 1.6; overflow-x: clip; }
+      a, button { font: inherit; }
+      :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+      .container { max-width: 1080px; margin: 0 auto; padding-inline: 18px; }
+      @media (min-width: 640px) { .container { padding-inline: 32px; } }
+      header.site-head { background: var(--surface); border-bottom: 1px solid var(--line); }
+      .head-inner { padding-block: 12px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+      .brand-link { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; }
+      .logo-dark { display: none; }
+      [data-theme="dark"] .logo-light { display: none; }
+      [data-theme="dark"] .logo-dark { display: block; }
+      .btn-secondary { min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--text); font-weight: 600; font-size: 0.86rem; cursor: pointer; }
+
+      .doc-grid { padding-block: 36px 72px; display: grid; grid-template-columns: 1fr; gap: 32px; align-items: start; }
+      @media (min-width: 860px) { .doc-grid { grid-template-columns: 220px minmax(0, 1fr); gap: 48px; } }
+      nav.toc { position: sticky; top: 24px; display: flex; flex-direction: column; gap: 4px; }
+      nav.toc a { min-height: 44px; display: flex; align-items: center; padding: 0 10px; border-radius: 8px; color: var(--muted); text-decoration: none; font-size: 0.9rem; font-weight: 600; }
+      nav.toc a:hover { background: var(--subtle); color: var(--text); }
+      h1 { margin: 0 0 10px; font-size: clamp(2rem, 4vw, 2.9rem); letter-spacing: -0.03em; line-height: 1.08; }
+      h2 { margin: 28px 0 8px; font-size: 1.3rem; }
+      p { margin: 0 0 12px; color: var(--muted); max-width: 68ch; }
+      .summary-box { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 20px; margin-block: 20px; }
+      .todo { padding: 12px 14px; border: 1.5px dashed var(--line-strong); border-radius: 10px; background: var(--subtle); color: var(--text); font-size: 0.9rem; margin-bottom: 10px; }
+    </style>
+  </head>
+  <body>
+    <header class="site-head">
+      <div class="container head-inner">
+        <a href="../home/direction-b.html" class="brand-link" aria-label="Kerbscope home">
+          <img class="logo-light" src="../logo/direction-a-lockup-light.svg" alt="Kerbscope" height="30" />
+          <img class="logo-dark" src="../logo/direction-a-lockup-dark.svg" alt="Kerbscope" height="30" />
+        </a>
+        <button type="button" class="btn-secondary" id="themeBtn">Dark mode</button>
+      </div>
+    </header>
+
+    <main class="container doc-grid">
+      <nav class="toc" aria-label="Privacy sections">
+        <a href="#s-summary">Summary</a>
+        <a href="#s-records">Plate &amp; records</a>
+        <a href="#s-ai">AI questions</a>
+        <a href="#s-storage">Storage &amp; hosting</a>
+        <a href="#s-rights">Your rights &amp; ICO</a>
+      </nav>
+      <article>
+        <h1 id="s-summary">Privacy notice</h1>
+        <p>How Kerbscope handles your number plate and your questions.</p>
+        <div class="summary-box">
+          <strong>Quick summary:</strong>
+          <ul style="margin:8px 0 0;padding-left:20px;color:var(--muted);">
+            <li>Your plate goes to DVLA and DVSA; answers are cached in memory for up to 24 hours.</li>
+            <li>Typed questions can go to Anthropic (AI) with the checked car's plate removed first.</li>
+            <li>Your browser saves only your light or dark choice.</li>
+            <li>Checks are saved to a case file only when signed in (sign-in is not open yet).</li>
+          </ul>
+        </div>
+        <h2 id="s-records">Plate &amp; official records</h2>
+        <p>Registration numbers are sent to DVLA and DVSA to fetch vehicle details and MOT history, cached in memory for up to 24 hours.</p>
+        <h2 id="s-ai">Typed questions (Anthropic)</h2>
+        <p>Questions may be sent to Anthropic to choose the topic and facts to show, with the checked car's plate stripped first.</p>
+        <h2 id="s-storage">Hosting, retention &amp; controller</h2>
+        <div class="todo"><strong>[Owner to add]:</strong> Who runs Kerbscope, contact address, lawful basis, hosting company (#166), and saved-check retention (#168).</div>
+        <h2 id="s-rights">Your UK GDPR rights &amp; ICO</h2>
+        <p>You have the right to access, correct, or erase saved personal data, and to complain to the <a href="https://ico.org.uk/make-a-complaint/" target="_blank" rel="noopener noreferrer" style="color:var(--accent);font-weight:700;">Information Commissioner's Office (ICO)</a>.</p>
+      </article>
+    </main>
+
+    <script>
+      document.getElementById("themeBtn").addEventListener("click", (e) => {
+        const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+        document.documentElement.dataset.theme = next;
+        e.target.textContent = next === "dark" ? "Light mode" : "Dark mode";
+      });
+      if (new URLSearchParams(location.search).get("theme") === "dark") {
+        document.documentElement.dataset.theme = "dark";
+        document.getElementById("themeBtn").textContent = "Light mode";
+      }
+    </script>
+  </body>
+</html>

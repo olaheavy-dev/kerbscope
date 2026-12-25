@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Kerbscope: Rights &amp; complaint letter (Direction A)</title>
+    <style>
+      :root {
+        --bg: #f6f7f9; --surface: #ffffff; --subtle: #eef1f5; --line: #d8dee6; --line-strong: #64748b;
+        --text: #0f172a; --muted: #475569; --accent: #0f5132; --accent-ink: #ffffff; --accent-soft: #e6f4ec;
+        --plate-bg: #f5b800; --plate-blue: #1d4ed8; --plate-ink: #111827;
+        --ok: #067647; --ok-bg: #e6f4ec; --warn: #93530a; --warn-bg: #fef3c7; --danger: #b42318; --danger-bg: #fee2e2;
+        --focus: #0f5132;
+        --font-sans: "Onest", ui-sans-serif, system-ui, sans-serif;
+        --font-mono: "JetBrains Mono", ui-monospace, monospace;
+      }
+      [data-theme="dark"] {
+        --bg: #111215; --surface: #181b20; --subtle: #22262f; --line: #2a2f3a; --line-strong: #6b7689;
+        --text: #f8fafc; --muted: #c7cdd8; --accent: #34d399; --accent-ink: #092218; --accent-soft: #132a23;
+        --ok: #47cd89; --ok-bg: #132a23; --warn: #fdb022; --warn-bg: #2f230b; --danger: #f97066; --danger-bg: #351717;
+        --focus: #34d399;
+      }
+      * { box-sizing: border-box; }
+      body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--font-sans); line-height: 1.5; overflow-x: clip; }
+      a, button, input, select, textarea { font: inherit; }
+      :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+      .container { max-width: 1180px; margin: 0 auto; padding-inline: 18px; }
+      @media (min-width: 640px) { .container { padding-inline: 32px; } }
+
+      .state-bar { background: var(--subtle); border-bottom: 1px solid var(--line); padding: 8px 16px; }
+      .state-bar-inner { max-width: 1180px; margin: 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 0.78rem; }
+      .state-btn { min-height: 44px; padding: 0 11px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--text); cursor: pointer; font-weight: 600; font-size: 0.76rem; }
+      .state-btn[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+
+      header.site-head { background: var(--surface); border-bottom: 1px solid var(--line); }
+      .head-inner { padding-block: 12px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+      .brand-link { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; }
+      .logo-dark { display: none; } [data-theme="dark"] .logo-light { display: none; } [data-theme="dark"] .logo-dark { display: block; }
+      .btn-secondary { min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--text); font-weight: 600; font-size: 0.86rem; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; }
+      .btn-primary { min-height: 48px; padding: 0 20px; border-radius: 10px; border: 1px solid var(--accent); background: var(--accent); color: var(--accent-ink); font-weight: 700; font-size: 0.94rem; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; }
+      .btn-primary:disabled { opacity: 0.45; cursor: not-allowed; }
+
+      main { padding-block: 32px 72px; display: flex; flex-direction: column; gap: 28px; }
+      .hero-row { display: grid; grid-template-columns: 1fr; gap: 20px; align-items: center; }
+      @media (min-width: 820px) { .hero-row { grid-template-columns: 1.2fr 0.8fr; gap: 36px; } }
+      h1 { margin: 0 0 8px; font-size: clamp(1.85rem, 3.6vw, 2.7rem); letter-spacing: -0.03em; line-height: 1.08; }
+
+      .card { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 22px; }
+      .form-grid { display: grid; grid-template-columns: 1fr; gap: 14px; }
+      @media (min-width: 680px) { .form-grid { grid-template-columns: repeat(3, 1fr); } }
+      .input { min-height: 46px; width: 100%; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--line-strong); background: var(--bg); color: var(--text); }
+
+      /* 3-tier statutory timeline (all visible at once) */
+      .tier-3 { display: grid; grid-template-columns: 1fr; gap: 14px; }
+      @media (min-width: 768px) { .tier-3 { grid-template-columns: repeat(3, 1fr); } }
+      .tier { background: var(--surface); border: 1.5px solid var(--line); border-radius: 14px; padding: 18px; }
+      .tier.active { border-color: var(--accent); background: var(--accent-soft); }
+      .tier strong { display: block; font-size: 1rem; margin-bottom: 4px; }
+      .tier p { margin: 0; font-size: 0.88rem; color: var(--muted); }
+
+      .letter-box { width: 100%; min-height: 220px; padding: 16px; border-radius: 12px; border: 1px solid var(--line-strong); background: var(--bg); color: var(--text); font-family: var(--font-sans); font-size: 0.94rem; line-height: 1.55; }
+      .alert { border-radius: 12px; padding: 16px 18px; border: 1.5px solid var(--line); }
+      .alert.warn { border-color: var(--warn); background: var(--warn-bg); }
+      .alert.danger { border-color: var(--danger); background: var(--danger-bg); }
+    </style>
+  </head>
+  <body>
+    <div class="state-bar" role="region" aria-label="Rights state switcher">
+      <div class="state-bar-inner">
+        <strong>Rights &amp; Letter Direction A (#195)</strong>
+        <button class="state-btn" data-state="dealer-30d" aria-pressed="true">Dealer: within 30 days</button>
+        <button class="state-btn" data-state="dealer-6m" aria-pressed="false">Dealer: 30d to 6m</button>
+        <button class="state-btn" data-state="dealer-over-6m" aria-pressed="false">Dealer: over 6m</button>
+        <button class="state-btn" data-state="private" aria-pressed="false">Private sale</button>
+        <button class="state-btn" data-state="bad-date" aria-pressed="false">Date cannot be right</button>
+        <button class="state-btn" data-state="edited" aria-pressed="false">Edited after approval</button>
+        <button class="state-btn" data-state="empty" aria-pressed="false">Empty</button>
+      </div>
+    </div>
+
+    <header class="site-head">
+      <div class="container head-inner">
+        <a href="../home/direction-b.html" class="brand-link" aria-label="Kerbscope home">
+          <img class="logo-light" src="../logo/direction-a-lockup-light.svg" alt="Kerbscope" height="30" />
+          <img class="logo-dark" src="../logo/direction-a-lockup-dark.svg" alt="Kerbscope" height="30" />
+        </a>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <a href="../car-page/direction-a.html" class="btn-secondary">Back to YP17 KRI</a>
+          <button type="button" class="btn-secondary" id="themeBtn">Dark mode</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="container">
+      <section class="hero-row">
+        <div>
+          <h1>Your buyer rights &amp; letter to the seller</h1>
+          <p style="margin:0;color:var(--muted);max-width:54ch;">Check which Consumer Rights Act 2015 window applies to <strong>YP17 KRI</strong> (2017 Ford Fiesta Zetec) and prepare a sourced letter before you send it.</p>
+        </div>
+        <img src="rights-hero.webp" alt="Miniature open forest-green handbook with folded wax-sealed letter and British hatchback" style="width:100%;max-width:360px;height:auto;justify-self:center;display:block;" />
+      </section>
+
+      <section class="card" aria-label="Purchase details">
+        <h2 style="margin:0 0 14px;font-size:1.15rem;">When and how was the car bought?</h2>
+        <div class="form-grid">
+          <div><label for="pDate" style="display:block;font-size:0.84rem;font-weight:600;margin-bottom:4px;">Purchase date</label><input id="pDate" class="input" type="date" value="2026-12-10" /></div>
+          <div><label for="pSeller" style="display:block;font-size:0.84rem;font-weight:600;margin-bottom:4px;">Bought from</label><select id="pSeller" class="input"><option value="dealer">Car dealer / trader</option><option value="private">Private seller</option></select></div>
+          <div><label for="pPay" style="display:block;font-size:0.84rem;font-weight:600;margin-bottom:4px;">How you paid</label><select id="pPay" class="input"><option>Debit / bank transfer</option><option>Credit card (Section 75)</option><option>PCP / HP finance</option></select></div>
+        </div>
+      </section>
+
+      <div id="rightsOut" style="display:flex;flex-direction:column;gap:22px;"></div>
+    </main>
+
+    <script>
+      const STATE_DATES = {
+        "dealer-30d": "2026-12-10",
+        "dealer-6m": "2026-09-15",
+        "dealer-over-6m": "2026-04-10",
+        private: "2026-12-10",
+        "bad-date": "2027-01-10",
+        edited: "2026-12-10",
+        empty: "",
+      };
+
+      const LETTERS = {
+        "dealer-30d": `Dear [Dealer name],\n\nRe: 2017 Ford Fiesta Zetec (Registration: YP17 KRI), purchased on 10 December 2026.\n\nUnder the Consumer Rights Act 2015 (sections 9, 10, 11 and 20/22), goods must be of satisfactory quality, fit for purpose and as described. The MOT record dated 14 March 2026 notes worn front brake discs and a worn nearside front suspension arm bush.\n\nBecause this is within 30 days of purchase, I am exercising my short-term right to reject the vehicle and request a full refund.\n\nYours faithfully,\n[Your name]`,
+        "dealer-6m": `Dear [Dealer name],\n\nRe: 2017 Ford Fiesta Zetec (Registration: YP17 KRI), purchased on 15 September 2026.\n\nUnder the Consumer Rights Act 2015 (sections 9, 10, 11, 19 and 23), goods must be of satisfactory quality, fit for purpose and as described. Because the fault has appeared within 6 months of purchase, it is presumed to have been present at the point of sale unless you can prove otherwise. The MOT record dated 14 March 2026 notes worn front brake discs and a worn nearside front suspension arm bush.\n\nI am requesting a free repair or replacement within a reasonable time and without significant inconvenience. If a repair or replacement is not possible or fails, I will exercise my right to a price reduction or final right to reject under section 24.\n\nYours faithfully,\n[Your name]`,
+        "dealer-over-6m": `Dear [Dealer name],\n\nRe: 2017 Ford Fiesta Zetec (Registration: YP17 KRI), purchased on 10 April 2026.\n\nUnder the Consumer Rights Act 2015 (sections 9, 10, 11 and 23), goods must be of satisfactory quality, fit for purpose and as described. As more than 6 months have passed since purchase, I am enclosing [independent mechanic inspection report / evidence] showing that the fault (worn front brake discs and nearside front suspension arm bush, noted on the 14 March 2026 MOT record) was present at the point of sale.\n\nPlease confirm within 14 days how you will arrange a repair or an appropriate price reduction.\n\nYours faithfully,\n[Your name]`,
+      };
+
+      function render(st) {
+        document.querySelectorAll(".state-btn").forEach((b) =>
+          b.setAttribute("aria-pressed", String(b.dataset.state === st)),
+        );
+        const out = document.getElementById("rightsOut");
+        document.getElementById("pDate").value = STATE_DATES[st] ?? "2026-12-10";
+        document.getElementById("pSeller").value = st === "private" ? "private" : "dealer";
+
+        if (st === "empty") {
+          out.innerHTML = `<div class="card"><p style="margin:0;color:var(--muted);">Enter your purchase date, seller type and payment method above to see which Consumer Rights Act 2015 window applies.</p></div>`;
+          return;
+        }
+        if (st === "bad-date") {
+          out.innerHTML = `<div class="alert danger" role="alert"><strong>That purchase date cannot be right</strong><p style="margin:4px 0 0;">The date is in the future (after 25 December 2026). Enter the date on your invoice or receipt.</p></div>`;
+          return;
+        }
+        if (st === "private") {
+          out.innerHTML = `<div class="alert warn"><strong>Consumer Rights Act 2015 dealer remedies do not apply to private sales</strong><p style="margin:4px 0 0;">When buying from a private seller, the car must still match its description and the seller must have the legal right to sell it, but the 30-day and 6-month dealer rights do not apply.</p></div>`;
+          return;
+        }
+
+        const activeIdx = st === "dealer-30d" || st === "edited" ? 0 : st === "dealer-6m" ? 1 : 2;
+        const letterKey = st === "edited" ? "dealer-30d" : st;
+        const letterBody = LETTERS[letterKey] || LETTERS["dealer-30d"];
+        out.innerHTML = `
+          <section class="tier-3" aria-label="Consumer Rights Act 2015 time limits">
+            <div class="tier ${activeIdx === 0 ? "active" : ""}"><strong>1. First 30 days ${activeIdx === 0 ? "(You are here)" : ""}</strong><p>Short-term right to reject a faulty car for a full refund (CRA 2015 s.20 &amp; s.22).</p></div>
+            <div class="tier ${activeIdx === 1 ? "active" : ""}"><strong>2. 30 days to 6 months ${activeIdx === 1 ? "(You are here)" : ""}</strong><p>Right to a free repair or replacement; fault is presumed present at sale unless dealer proves otherwise (s.19 &amp; s.23).</p></div>
+            <div class="tier ${activeIdx === 2 ? "active" : ""}"><strong>3. Over 6 months ${activeIdx === 2 ? "(You are here)" : ""}</strong><p>You can still claim, but you must show the fault was present at sale (up to 6 years in England &amp; Wales).</p></div>
+          </section>
+
+          <section class="card" style="display:flex;flex-direction:column;gap:14px;">
+            <h2 style="margin:0;font-size:1.15rem;">Draft letter filled from YP17 KRI's record</h2>
+            ${st === "edited" ? `<div class="alert warn" style="margin:0;"><strong>Approval reset because the letter was edited.</strong> Re-read your changes and tick the box below before copying.</div>` : ""}
+            <textarea id="letterArea" class="letter-box" aria-label="Editable complaint letter">${letterBody}</textarea>
+            <label style="display:flex;gap:10px;align-items:flex-start;min-height:44px;cursor:pointer;font-size:0.92rem;">
+              <input type="checkbox" id="approveBox" style="width:20px;height:20px;margin-top:2px;accent-color:var(--accent);" />
+              <span>I have checked the dates, vehicle details and wording, and I want to copy this letter to send myself.</span>
+            </label>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;">
+              <button type="button" id="copyLetterBtn" class="btn-primary" disabled>Copy letter</button>
+              <span style="font-size:0.84rem;color:var(--muted);align-self:center;">Statutory wording from Consumer Rights Act 2015 (OGL v3.0).</span>
+            </div>
+          </section>
+        `;
+        const box = document.getElementById("approveBox");
+        const btn = document.getElementById("copyLetterBtn");
+        const area = document.getElementById("letterArea");
+        box.addEventListener("change", () => (btn.disabled = !box.checked));
+        area.addEventListener("input", () => { box.checked = false; btn.disabled = true; });
+      }
+      document.querySelectorAll(".state-btn").forEach((b) => b.addEventListener("click", () => render(b.dataset.state)));
+      document.getElementById("themeBtn").addEventListener("click", (e) => {
+        const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+        document.documentElement.dataset.theme = next;
+        e.target.textContent = next === "dark" ? "Light mode" : "Dark mode";
+      });
+      const params = new URLSearchParams(location.search);
+      if (params.get("theme") === "dark") { document.documentElement.dataset.theme = "dark"; document.getElementById("themeBtn").textContent = "Light mode"; }
+      render(params.get("state") || "dealer-30d");
+    </script>
+  </body>
+</html>

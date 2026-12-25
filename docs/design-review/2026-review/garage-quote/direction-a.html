@@ -1,0 +1,861 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Kerbscope: Check a garage quote (Direction A)</title>
+    <style>
+      :root {
+        --bg: #f6f7f9;
+        --surface: #ffffff;
+        --subtle: #eef1f5;
+        --line: #d8dee6;
+        --line-strong: #64748b;
+        --text: #0f172a;
+        --muted: #475569;
+        --accent: #0f5132;
+        --accent-hover: #0a3c24;
+        --accent-ink: #ffffff;
+        --accent-soft: #e6f4ec;
+        --plate-bg: #f5b800;
+        --plate-blue: #1d4ed8;
+        --plate-ink: #111827;
+        --ok: #067647;
+        --ok-bg: #e6f4ec;
+        --warn: #93530a;
+        --warn-bg: #fef3c7;
+        --danger: #b42318;
+        --danger-bg: #fee2e2;
+        --focus: #0f5132;
+        --font-sans: "Onest", ui-sans-serif, system-ui, -apple-system, sans-serif;
+        --font-mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+      }
+
+      [data-theme="dark"] {
+        --bg: #111215;
+        --surface: #1c1f25;
+        --subtle: #242830;
+        --line: #2a2f3a;
+        --line-strong: #6b7689;
+        --text: #f8fafc;
+        --muted: #c7cdd8;
+        --accent: #34d399;
+        --accent-hover: #22c58b;
+        --accent-ink: #092218;
+        --accent-soft: #132a23;
+        --ok: #47cd89;
+        --ok-bg: #132a23;
+        --warn: #fdb022;
+        --warn-bg: #2f230b;
+        --danger: #f97066;
+        --danger-bg: #351717;
+        --focus: #34d399;
+      }
+
+      * { box-sizing: border-box; }
+
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font-family: var(--font-sans);
+        line-height: 1.5;
+        overflow-x: clip;
+      }
+
+      a, button, input {
+        font: inherit;
+      }
+
+      :focus-visible {
+        outline: 2px solid var(--focus);
+        outline-offset: 2px;
+      }
+
+      /* Prototype state bar (for design review only) */
+      .state-bar {
+        background: var(--subtle);
+        border-bottom: 1px solid var(--line);
+        padding-block: 8px;
+        padding-inline: 16px;
+      }
+
+      .state-bar-inner {
+        max-width: 1280px;
+        margin: 0 auto;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        font-size: 0.82rem;
+      }
+
+      .state-btn {
+        min-height: 44px;
+        padding: 0 12px;
+        border-radius: 999px;
+        border: 1px solid var(--line);
+        background: var(--surface);
+        color: var(--text);
+        cursor: pointer;
+        font-weight: 600;
+        font-size: 0.8rem;
+      }
+
+      .state-btn[aria-pressed="true"] {
+        background: var(--accent);
+        color: var(--accent-ink);
+        border-color: var(--accent);
+      }
+
+      /* Header */
+      header.site-head {
+        background: var(--surface);
+        border-bottom: 1px solid var(--line);
+      }
+
+      .head-inner {
+        max-width: 1280px;
+        margin: 0 auto;
+        padding-block: 12px;
+        padding-inline: 16px;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+
+      @media (min-width: 640px) {
+        .head-inner, .wrap { padding-inline: 28px; }
+      }
+
+      .brand-link {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+        text-decoration: none;
+      }
+
+      .logo-dark { display: none; }
+      [data-theme="dark"] .logo-light { display: none; }
+      [data-theme="dark"] .logo-dark { display: block; }
+
+      .head-actions {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .btn-secondary {
+        min-height: 44px;
+        padding: 0 16px;
+        border-radius: 999px;
+        border: 1px solid var(--line-strong);
+        background: var(--surface);
+        color: var(--text);
+        font-weight: 600;
+        font-size: 0.88rem;
+        cursor: pointer;
+        text-decoration: none;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+      }
+
+      .btn-secondary:hover { background: var(--subtle); }
+
+      .btn-primary {
+        min-height: 48px;
+        padding: 0 20px;
+        border-radius: 10px;
+        border: 1px solid var(--accent);
+        background: var(--accent);
+        color: var(--accent-ink);
+        font-weight: 700;
+        font-size: 0.95rem;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+      }
+
+      .btn-primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+
+      /* Main layout: Side-by-side Workshop Ledger on tablet/desktop */
+      .wrap {
+        max-width: 1280px;
+        margin: 0 auto;
+        padding-block: 28px 64px;
+        padding-inline: 16px;
+      }
+
+      .page-intro {
+        margin-bottom: 24px;
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 20px;
+        align-items: center;
+      }
+      @media (min-width: 820px) {
+        .page-intro { grid-template-columns: 1.25fr 0.75fr; gap: 36px; }
+      }
+      .intro-illus {
+        width: 100%;
+        max-width: 340px;
+        height: auto;
+        justify-self: end;
+        display: block;
+      }
+      @media (max-width: 819px) { .intro-illus { justify-self: center; max-width: 260px; } }
+
+      h1 {
+        margin: 0 0 8px;
+        font-size: clamp(1.75rem, 3.2vw, 2.5rem);
+        letter-spacing: -0.03em;
+        line-height: 1.12;
+      }
+
+      .lead {
+        margin: 0;
+        max-width: 66ch;
+        color: var(--muted);
+        font-size: 1rem;
+      }
+
+      .workspace-grid {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 24px;
+        align-items: start;
+      }
+
+      @media (min-width: 960px) {
+        .workspace-grid {
+          grid-template-columns: minmax(0, 1.35fr) minmax(320px, 0.95fr);
+          gap: 28px;
+        }
+      }
+
+      .card {
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        padding: 20px;
+      }
+
+      .stack {
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+      }
+
+      .sticky-col {
+        position: sticky;
+        top: 20px;
+      }
+
+      /* Car context bar */
+      .car-strip {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 14px;
+      }
+
+      .car-id {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        min-width: 0;
+      }
+
+      .car-thumb {
+        width: 84px;
+        height: 48px;
+        object-fit: contain;
+        flex-shrink: 0;
+      }
+
+      .plate-pill {
+        display: inline-flex;
+        align-items: stretch;
+        background: var(--plate-bg);
+        border-radius: 6px;
+        overflow: hidden;
+        font-family: var(--font-mono);
+        font-weight: 700;
+        color: var(--plate-ink);
+        font-size: 0.85rem;
+      }
+
+      .plate-uk {
+        background: var(--plate-blue);
+        color: #ffffff;
+        padding: 3px 6px;
+        font-size: 0.7rem;
+        display: inline-flex;
+        align-items: center;
+      }
+
+      .plate-val {
+        padding: 3px 9px;
+        letter-spacing: 0.06em;
+      }
+
+      .car-name {
+        margin: 4px 0 0;
+        font-size: 0.92rem;
+        color: var(--muted);
+      }
+
+      /* Quote lines table */
+      h2 {
+        margin: 0 0 12px;
+        font-size: 1.15rem;
+        letter-spacing: -0.02em;
+      }
+
+      .line-list {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+
+      .quote-row {
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 14px;
+        background: var(--bg);
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+
+      .quote-row-top {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 118px;
+        gap: 10px;
+        align-items: end;
+      }
+
+      @media (max-width: 440px) {
+        .quote-row-top {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      .field {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        min-width: 0;
+      }
+
+      .field label {
+        font-size: 0.82rem;
+        font-weight: 600;
+        color: var(--muted);
+      }
+
+      .input {
+        min-height: 44px;
+        width: 100%;
+        padding: 8px 12px;
+        border-radius: 8px;
+        border: 1px solid var(--line-strong);
+        background: var(--surface);
+        color: var(--text);
+        font-size: 0.95rem;
+      }
+
+      .input.mono {
+        font-family: var(--font-mono);
+        font-variant-numeric: tabular-nums;
+        text-align: right;
+        font-weight: 600;
+      }
+
+      .mot-match {
+        font-size: 0.85rem;
+        padding: 8px 10px;
+        border-radius: 8px;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+
+      .mot-match.matched {
+        background: var(--ok-bg);
+        color: var(--ok);
+      }
+
+      .mot-match.unmatched {
+        background: var(--warn-bg);
+        color: var(--warn);
+      }
+
+      .mot-match strong { font-weight: 700; }
+
+      .row-actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+
+      .toggle-chip {
+        min-height: 44px;
+        padding: 0 14px;
+        border-radius: 999px;
+        border: 1px solid var(--line-strong);
+        background: var(--surface);
+        color: var(--text);
+        font-size: 0.85rem;
+        font-weight: 600;
+        cursor: pointer;
+      }
+
+      .toggle-chip.active {
+        background: var(--accent-soft);
+        border-color: var(--accent);
+        color: var(--accent);
+      }
+
+      /* Garage total + VAT controls */
+      .totals-inputs {
+        margin-top: 18px;
+        padding-top: 18px;
+        border-top: 1px solid var(--line);
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 14px;
+      }
+
+      @media (min-width: 560px) {
+        .totals-inputs {
+          grid-template-columns: 1fr 1fr;
+        }
+      }
+
+      .checkbox-row {
+        min-height: 44px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 8px 12px;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        background: var(--bg);
+        cursor: pointer;
+        font-size: 0.9rem;
+        font-weight: 600;
+      }
+
+      .checkbox-row input {
+        width: 20px;
+        height: 20px;
+        accent-color: var(--accent);
+      }
+
+      /* Right column: Verdict & Receipt */
+      .verdict-box {
+        border-radius: 12px;
+        padding: 16px;
+        margin-bottom: 16px;
+      }
+
+      .verdict-box.danger { background: var(--danger-bg); color: var(--danger); }
+      .verdict-box.ok { background: var(--ok-bg); color: var(--ok); }
+      .verdict-box.warn { background: var(--warn-bg); color: var(--warn); }
+      .verdict-box.neutral { background: var(--subtle); color: var(--text); }
+
+      .verdict-title {
+        margin: 0 0 6px;
+        font-size: 1.15rem;
+        font-weight: 700;
+        line-height: 1.25;
+      }
+
+      .verdict-row {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+        gap: 10px;
+        align-items: start;
+      }
+      .verdict-row svg { width: 22px; height: 22px; flex-shrink: 0; margin-top: 2px; }
+      .btn-icon { width: 16px; height: 16px; flex-shrink: 0; }
+      .quote-row.removed { opacity: 0.65; }
+      .quote-row.removed input { text-decoration: line-through; }
+      .saved-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        margin-top: 10px;
+        padding: 6px 12px;
+        border-radius: 999px;
+        background: var(--ok-bg);
+        color: var(--ok);
+        font-family: var(--font-mono);
+        font-size: 0.82rem;
+        font-weight: 700;
+      }
+
+      .receipt-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.92rem;
+      }
+
+      .receipt-table td {
+        padding: 9px 0;
+        border-bottom: 1px solid var(--line);
+      }
+
+      .receipt-table td.num {
+        text-align: right;
+        font-family: var(--font-mono);
+        font-variant-numeric: tabular-nums;
+        font-weight: 600;
+      }
+
+      .receipt-table tr.total-row td {
+        border-bottom: none;
+        padding-top: 12px;
+        font-size: 1.05rem;
+        font-weight: 700;
+      }
+
+      .receipt-table tr.diff-row td {
+        border-bottom: none;
+        padding-top: 6px;
+        color: var(--danger);
+        font-weight: 700;
+      }
+
+      .honesty-note {
+        margin: 14px 0 0;
+        font-size: 0.84rem;
+        color: var(--muted);
+        line-height: 1.45;
+      }
+
+      .questions-list {
+        margin: 0 0 14px;
+        padding-left: 20px;
+        font-size: 0.92rem;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+
+      .empty-box {
+        text-align: center;
+        padding: 28px 16px;
+        border: 1px dashed var(--line-strong);
+        border-radius: 10px;
+        color: var(--muted);
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        * { transition: none !important; animation: none !important; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="state-bar" role="region" aria-label="Mock-up state switcher">
+      <div class="state-bar-inner">
+        <strong>Direction A (Side-by-Side Workshop Ledger)</strong>
+        <button class="state-btn" data-state="sums-mismatch" aria-pressed="true">Sums wrong (+£94.80)</button>
+        <button class="state-btn" data-state="sums-match" aria-pressed="false">Sums match</button>
+        <button class="state-btn" data-state="no-vat" aria-pressed="false">Not VAT registered</button>
+        <button class="state-btn" data-state="unmatched-line" aria-pressed="false">Line not on MOT</button>
+        <button class="state-btn" data-state="half-filled" aria-pressed="false">Half filled</button>
+        <button class="state-btn" data-state="empty" aria-pressed="false">Empty</button>
+        <button class="state-btn" data-state="error" aria-pressed="false">Error</button>
+      </div>
+    </div>
+
+    <header class="site-head">
+      <div class="head-inner">
+        <a href="#" class="brand-link" aria-label="Kerbscope home">
+          <img class="logo-light" src="../logo/direction-a-lockup-light.svg" alt="Kerbscope" height="30" />
+          <img class="logo-dark" src="../logo/direction-a-lockup-dark.svg" alt="Kerbscope" height="30" />
+        </a>
+        <div class="head-actions">
+          <a href="#" class="btn-secondary">Back to YP17 KRI</a>
+          <button type="button" class="btn-secondary" id="themeBtn">Dark mode</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="wrap">
+      <div class="page-intro">
+        <div>
+          <h1>Check a garage quote</h1>
+          <p class="lead">
+            Type in the lines from your written quote. We check the sums and 20% UK VAT, and match each line against the car's MOT record.
+          </p>
+        </div>
+        <img class="intro-illus" src="quote-hero.webp" alt="Miniature open workshop ledger with brake disc, spanner and blank paper receipt" />
+      </div>
+
+      <div class="workspace-grid">
+        <!-- LEFT COLUMN: Interactive Quote Ledger -->
+        <div class="stack">
+          <section class="card car-strip" aria-label="Checked car">
+            <div class="car-id">
+              <img class="car-thumb" src="../../../../frontend/src/assets/vehicles/models/ford-fiesta.webp" alt="Representative illustration of a Ford Fiesta" />
+              <div>
+                <span class="plate-pill"><span class="plate-uk">UK</span><span class="plate-val">YP17 KRI</span></span>
+                <p class="car-name">2017 Ford Fiesta Zetec (made-up sample car, latest MOT 14 March 2026)</p>
+              </div>
+            </div>
+            <button type="button" class="btn-secondary">Change car</button>
+          </section>
+
+          <section class="card" aria-label="Quote lines" id="ledgerCard">
+            <h2>Lines on your quote</h2>
+            <div id="linesContainer" class="line-list"></div>
+
+            <div style="margin-top: 14px">
+              <button type="button" class="btn-secondary" id="addLineBtn">+ Add another line</button>
+            </div>
+
+            <div class="totals-inputs">
+              <div class="field">
+                <label for="garageTotal">Total printed on the garage quote (£)</label>
+                <input id="garageTotal" class="input mono" type="text" value="480.00" />
+              </div>
+              <div class="field">
+                <label for="vatToggle">Garage VAT status</label>
+                <label class="checkbox-row" for="vatToggle">
+                  <input id="vatToggle" type="checkbox" checked />
+                  <span>Garage charges 20% UK VAT</span>
+                </label>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <!-- RIGHT COLUMN: Sticky Verdict & Maths Receipt -->
+        <aside class="stack sticky-col" aria-label="Quote check result">
+          <section class="card" id="resultCard"></section>
+
+          <section class="card" id="questionsCard" aria-label="Questions for the garage">
+            <h2>Questions to ask the garage</h2>
+            <ul class="questions-list" id="questionsList"></ul>
+            <button type="button" class="btn-primary" style="width: 100%">
+              <svg viewBox="0 0 24 24" class="btn-icon" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+              Copy questions for the garage
+            </button>
+          </section>
+        </aside>
+      </div>
+    </main>
+
+    <script>
+      const STATES = {
+        "sums-mismatch": {
+          vat: true,
+          printedTotal: "480.00",
+          error: false,
+          lines: [
+            { desc: "Front brake discs and pads", amount: 185.0, match: "matched", mot: "Matches 14 March 2026 advisory: Nearside and offside front brake disc worn, pitted or scored." },
+            { desc: "Nearside front suspension arm bush", amount: 96.0, match: "matched", mot: "Matches 14 March 2026 advisory: Nearside front suspension arm pin or bush worn." },
+            { desc: "Engine oil flush and fuel additive", amount: 40.0, match: "unmatched", mot: "Ask why this is needed now." }
+          ]
+        },
+        "sums-match": {
+          vat: true,
+          printedTotal: "337.20",
+          error: false,
+          lines: [
+            { desc: "Front brake discs and pads", amount: 185.0, match: "matched", mot: "Matches 14 March 2026 advisory: Nearside and offside front brake disc worn, pitted or scored." },
+            { desc: "Nearside front suspension arm bush", amount: 96.0, match: "matched", mot: "Matches 14 March 2026 advisory: Nearside front suspension arm pin or bush worn." }
+          ]
+        },
+        "no-vat": {
+          vat: false,
+          printedTotal: "281.00",
+          error: false,
+          lines: [
+            { desc: "Front brake discs and pads", amount: 185.0, match: "matched", mot: "Matches 14 March 2026 advisory: Nearside and offside front brake disc worn, pitted or scored." },
+            { desc: "Nearside front suspension arm bush", amount: 96.0, match: "matched", mot: "Matches 14 March 2026 advisory: Nearside front suspension arm pin or bush worn." }
+          ]
+        },
+        "unmatched-line": {
+          vat: true,
+          printedTotal: "385.20",
+          error: false,
+          lines: [
+            { desc: "Front brake discs and pads", amount: 185.0, match: "matched", mot: "Matches 14 March 2026 advisory: Nearside and offside front brake disc worn, pitted or scored." },
+            { desc: "Nearside front suspension arm bush", amount: 96.0, match: "matched", mot: "Matches 14 March 2026 advisory: Nearside front suspension arm pin or bush worn." },
+            { desc: "Engine oil flush and fuel additive", amount: 40.0, match: "unmatched", mot: "Ask why this is needed now." }
+          ]
+        },
+        "half-filled": {
+          vat: true,
+          printedTotal: "",
+          error: false,
+          lines: [
+            { desc: "Front brake discs and pads", amount: 185.0, match: "matched", mot: "Matches 14 March 2026 advisory: Nearside and offside front brake disc worn, pitted or scored." },
+            { desc: "", amount: null, match: "none", mot: "" }
+          ]
+        },
+        "empty": {
+          vat: true,
+          printedTotal: "",
+          error: false,
+          lines: []
+        },
+        "error": {
+          vat: true,
+          printedTotal: "480.00",
+          error: true,
+          lines: [
+            { desc: "Front brake discs and pads", amount: 185.0, match: "none", mot: "" }
+          ]
+        }
+      };
+
+      const Q_ICONS = {
+        alert: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/><path d="M12 8v4"/><path d="M12 16h.01"/></svg>`,
+        ok: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/><path d="m9 12 2 2 4-4"/></svg>`,
+        check: `<svg viewBox="0 0 24 24" class="btn-icon" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>`,
+        receipt: `<svg viewBox="0 0 24 24" class="btn-icon" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M8 7h8M8 11h8M8 15h5"/></svg>`
+      };
+
+      const gbp = (n) => "£" + Number(n).toFixed(2);
+
+      function renderState(key) {
+        const s = STATES[key];
+        document.querySelectorAll(".state-btn").forEach((b) => {
+          b.setAttribute("aria-pressed", String(b.dataset.state === key));
+        });
+        document.getElementById("garageTotal").value = s.printedTotal;
+        document.getElementById("vatToggle").checked = s.vat;
+
+        const linesEl = document.getElementById("linesContainer");
+        if (s.lines.length === 0) {
+          linesEl.innerHTML = `<div class="empty-box"><p style="margin:0 0 8px;font-weight:600;color:var(--text);">No quote lines entered yet</p><p style="margin:0;font-size:0.9rem;">Add each part or labour line from your written quote. We add up the numbers and check each line against the MOT record.</p></div>`;
+        } else {
+          linesEl.innerHTML = s.lines.map((l, idx) => `
+            <div class="quote-row">
+              <div class="quote-row-top">
+                <div class="field">
+                  <label for="desc-${idx}">Item ${idx + 1} description</label>
+                  <input id="desc-${idx}" class="input" type="text" value="${l.desc}" placeholder="e.g. Front brake discs and pads" />
+                </div>
+                <div class="field">
+                  <label for="amt-${idx}">${s.vat ? "Ex-VAT (£)" : "Amount (£)"}</label>
+                  <input id="amt-${idx}" class="input mono" type="text" value="${l.amount !== null ? l.amount.toFixed(2) : ""}" placeholder="0.00" />
+                </div>
+              </div>
+              <div class="row-actions">
+                <div style="flex:1;min-width:200px;">
+                  ${l.match === "matched" ? `<div class="mot-match matched"><span><strong>On last MOT:</strong> ${l.mot}</span></div>` : ""}
+                  ${l.match === "unmatched" ? `<div class="mot-match unmatched"><span><strong>Not on last MOT:</strong> ${l.mot}</span></div>` : ""}
+                </div>
+                ${l.amount !== null ? `<button type="button" class="toggle-chip active" aria-pressed="true">${Q_ICONS.check} Keep</button>` : ""}
+              </div>
+            </div>
+          `).join("");
+        }
+
+        const resultEl = document.getElementById("resultCard");
+        const qCard = document.getElementById("questionsCard");
+        const qList = document.getElementById("questionsList");
+
+        if (s.error) {
+          resultEl.innerHTML = `
+            <div class="verdict-box danger" role="alert">
+              <p class="verdict-title">We could not check this quote just now</p>
+              <p class="verdict-body">The MOT record for YP17 KRI did not load. Your typed lines are still here. Try again in a moment.</p>
+            </div>
+            <button type="button" class="btn-primary" style="width:100%">Try again</button>
+          `;
+          qCard.style.display = "none";
+          return;
+        }
+
+        const validLines = s.lines.filter((l) => l.amount !== null);
+        const subtotal = validLines.reduce((sum, l) => sum + l.amount, 0);
+        const vatAmt = s.vat ? +(subtotal * 0.2).toFixed(2) : 0;
+        const checkedTotal = +(subtotal + vatAmt).toFixed(2);
+        const printed = s.printedTotal ? parseFloat(s.printedTotal) : null;
+        const diff = printed !== null ? +(printed - checkedTotal).toFixed(2) : null;
+        const unmatchedCount = validLines.filter((l) => l.match === "unmatched").length;
+
+        let verdictHtml = "";
+        if (validLines.length === 0) {
+          verdictHtml = `<div class="verdict-box neutral"><p class="verdict-title">Ready to check your quote</p><p class="verdict-body">Enter at least one line and the total printed on the quote to see if the sums add up.</p></div>`;
+        } else if (printed === null) {
+          verdictHtml = `<div class="verdict-box neutral"><p class="verdict-title">Add the garage's total to finish</p><p class="verdict-body">Your lines so far come to ${gbp(checkedTotal)}${s.vat ? " including 20% VAT" : " (no VAT)"}. Enter the total printed on the quote to check if it matches.</p></div>`;
+        } else if (Math.abs(diff) >= 0.01) {
+          const dir = diff > 0 ? "higher" : "lower";
+          verdictHtml = `<div class="verdict-box danger"><div class="verdict-row">${Q_ICONS.alert}<div><p class="verdict-title">The garage's total is ${gbp(Math.abs(diff))} ${dir} than the lines add up to</p><p class="verdict-body" style="margin:0;font-size:0.92rem;color:var(--text);">Your lines plus ${s.vat ? "20% VAT" : "0% VAT"} come to ${gbp(checkedTotal)}, not ${gbp(printed)}. Ask the garage to check the maths before you agree to the work.</p></div></div></div>`;
+        } else if (unmatchedCount > 0) {
+          verdictHtml = `<div class="verdict-box warn"><div class="verdict-row">${Q_ICONS.alert}<div><p class="verdict-title">The sums match, but ${unmatchedCount} item was not on the last MOT</p><p class="verdict-body" style="margin:0;font-size:0.92rem;color:var(--text);">The maths and VAT add up to ${gbp(checkedTotal)}. Check whether you want the extra item that was not on the MOT record.</p></div></div></div>`;
+        } else {
+          verdictHtml = `<div class="verdict-box ok"><div class="verdict-row">${Q_ICONS.ok}<div><p class="verdict-title">The sums add up and every line matches the MOT</p><p class="verdict-body" style="margin:0;font-size:0.92rem;color:var(--text);">${s.vat ? "Subtotal plus 20% VAT" : "Lines (garage not VAT registered)"} match the printed total of ${gbp(checkedTotal)}.</p></div></div></div>`;
+        }
+
+        resultEl.innerHTML = `
+          ${verdictHtml}
+          <table class="receipt-table" aria-label="Checked quote maths">
+            <tr><td>Lines subtotal (${validLines.length} ${validLines.length === 1 ? "item" : "items"})</td><td class="num">${gbp(subtotal)}</td></tr>
+            <tr><td>${s.vat ? "UK VAT (20%)" : "VAT (not VAT registered)"}</td><td class="num">${gbp(vatAmt)}</td></tr>
+            <tr class="total-row"><td>Checked total</td><td class="num">${gbp(checkedTotal)}</td></tr>
+            ${printed !== null ? `<tr><td>Total printed on quote</td><td class="num">${gbp(printed)}</td></tr>` : ""}
+            ${diff !== null && Math.abs(diff) >= 0.01 ? `<tr class="diff-row"><td>Difference</td><td class="num">${diff > 0 ? "+" : ""}${gbp(diff)}</td></tr>` : ""}
+          </table>
+          <p class="honesty-note">We check the arithmetic, 20% UK VAT and MOT history. We do not say whether a repair price is too high because we have no trusted source for UK garage prices.</p>
+        `;
+
+        const questions = [];
+        if (diff !== null && Math.abs(diff) >= 0.01) {
+          questions.push(`My lines and ${s.vat ? "20% VAT" : "totals"} add up to ${gbp(checkedTotal)}, but the quote says ${gbp(printed)}. Could you check the total?`);
+        }
+        validLines.filter((l) => l.match === "unmatched").forEach((l) => {
+          questions.push(`"${l.desc}" was not listed on the 14 March 2026 MOT. Is it needed right now, or can it wait?`);
+        });
+        if (!s.vat && validLines.length > 0) {
+          questions.push("Can you confirm you are not VAT registered, so no VAT will be added to the final bill?");
+        }
+        if (validLines.length > 0) {
+          questions.push("Will you call me before doing any extra work not listed on this quote?");
+        }
+
+        if (questions.length > 0) {
+          qCard.style.display = "block";
+          qList.innerHTML = questions.map((q) => `<li>${q}</li>`).join("");
+        } else {
+          qCard.style.display = "none";
+        }
+      }
+
+      document.querySelectorAll(".state-btn").forEach((b) =>
+        b.addEventListener("click", () => renderState(b.dataset.state)),
+      );
+      document.getElementById("themeBtn").addEventListener("click", (e) => {
+        const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+        document.documentElement.dataset.theme = next;
+        e.target.textContent = next === "dark" ? "Light mode" : "Dark mode";
+      });
+
+      const params = new URLSearchParams(location.search);
+      if (params.get("theme") === "dark") {
+        document.documentElement.dataset.theme = "dark";
+        document.getElementById("themeBtn").textContent = "Light mode";
+      }
+      renderState(params.get("state") || "sums-mismatch");
+    </script>
+  </body>
+</html>

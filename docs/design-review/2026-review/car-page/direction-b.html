@@ -1,0 +1,489 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Kerbscope: Car check (Direction B)</title>
+    <style>
+      :root {
+        --bg: #f6f7f9;
+        --surface: #ffffff;
+        --subtle: #eef1f5;
+        --line: #d8dee6;
+        --line-strong: #64748b;
+        --text: #0f172a;
+        --muted: #475569;
+        --accent: #0f5132;
+        --accent-hover: #0a3c24;
+        --accent-ink: #ffffff;
+        --accent-soft: #e6f4ec;
+        --plate-bg: #f5b800;
+        --plate-blue: #1d4ed8;
+        --plate-ink: #111827;
+        --ok: #067647;
+        --ok-bg: #e6f4ec;
+        --warn: #93530a;
+        --warn-bg: #fef3c7;
+        --danger: #b42318;
+        --danger-bg: #fee2e2;
+        --focus: #0f5132;
+        --font-sans: "Onest", ui-sans-serif, system-ui, -apple-system, sans-serif;
+        --font-mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+      }
+      [data-theme="dark"] {
+        --bg: #111215;
+        --surface: #1c1f25;
+        --subtle: #242830;
+        --line: #2a2f3a;
+        --line-strong: #6b7689;
+        --text: #f8fafc;
+        --muted: #c7cdd8;
+        --accent: #34d399;
+        --accent-hover: #22c58b;
+        --accent-ink: #092218;
+        --accent-soft: #132a23;
+        --ok: #47cd89;
+        --ok-bg: #132a23;
+        --warn: #fdb022;
+        --warn-bg: #2f230b;
+        --danger: #f97066;
+        --danger-bg: #351717;
+        --focus: #34d399;
+      }
+
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font-family: var(--font-sans);
+        line-height: 1.5;
+        overflow-x: clip;
+      }
+      a, button, input { font: inherit; }
+      :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+      .state-bar {
+        background: var(--subtle);
+        border-bottom: 1px solid var(--line);
+        padding-block: 8px;
+        padding-inline: 16px;
+      }
+      .state-bar-inner {
+        max-width: 980px;
+        margin: 0 auto;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        font-size: 0.82rem;
+      }
+      .state-btn {
+        min-height: 44px;
+        padding: 0 12px;
+        border-radius: 999px;
+        border: 1px solid var(--line);
+        background: var(--surface);
+        color: var(--text);
+        cursor: pointer;
+        font-weight: 600;
+        font-size: 0.8rem;
+      }
+      .state-btn[aria-pressed="true"] {
+        background: var(--accent);
+        color: var(--accent-ink);
+        border-color: var(--accent);
+      }
+
+      header.site-head {
+        background: var(--surface);
+        border-bottom: 1px solid var(--line);
+      }
+      .head-inner {
+        max-width: 980px;
+        margin: 0 auto;
+        padding-block: 12px;
+        padding-inline: 16px;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      @media (min-width: 640px) {
+        .head-inner, .wrap { padding-inline: 28px; }
+      }
+      .brand-link { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; }
+      .logo-dark { display: none; }
+      [data-theme="dark"] .logo-light { display: none; }
+      [data-theme="dark"] .logo-dark { display: block; }
+
+      .plate-pill {
+        display: inline-flex;
+        flex-shrink: 0;
+        white-space: nowrap;
+        background: var(--plate-bg);
+        border-radius: 6px;
+        overflow: hidden;
+        font-family: var(--font-mono);
+        font-weight: 700;
+        color: var(--plate-ink);
+        font-size: 0.85rem;
+      }
+      .plate-uk { background: var(--plate-blue); color: #fff; padding: 3px 6px; font-size: 0.7rem; display: inline-flex; align-items: center; }
+      .plate-val { padding: 3px 9px; letter-spacing: 0.06em; }
+
+      .btn-secondary {
+        min-height: 44px;
+        padding: 0 15px;
+        border-radius: 999px;
+        border: 1px solid var(--line-strong);
+        background: var(--surface);
+        color: var(--text);
+        font-weight: 600;
+        font-size: 0.86rem;
+        cursor: pointer;
+        text-decoration: none;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        white-space: nowrap;
+      }
+      .btn-primary {
+        min-height: 46px;
+        padding: 0 18px;
+        border-radius: 10px;
+        border: 1px solid var(--accent);
+        background: var(--accent);
+        color: var(--accent-ink);
+        font-weight: 700;
+        font-size: 0.92rem;
+        cursor: pointer;
+        text-decoration: none;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      /* Single-column Editorial Inspection Dossier */
+      .wrap {
+        max-width: 980px;
+        margin: 0 auto;
+        padding-block: 24px 72px;
+        padding-inline: 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 24px;
+      }
+
+      h1 { margin: 0 0 6px; font-size: clamp(1.8rem, 3.2vw, 2.5rem); letter-spacing: -0.03em; line-height: 1.1; }
+      h2 { margin: 0 0 10px; font-size: 1.2rem; letter-spacing: -0.02em; }
+      .sub-meta { margin: 0; font-size: 0.92rem; color: var(--muted); }
+
+      /* Centred Hero Showroom with Docked 4-Metric Strip */
+      .dossier-hero {
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        overflow: hidden;
+      }
+      .hero-verdict {
+        padding: 18px 22px;
+        border-bottom: 1px solid var(--line);
+      }
+      .hero-verdict.ok { background: var(--ok-bg); }
+      .hero-verdict.warn { background: var(--warn-bg); }
+      .hero-verdict.danger { background: var(--danger-bg); }
+      .hero-verdict h2 { margin: 0 0 4px; font-size: 1.35rem; }
+      .hero-verdict.ok h2 { color: var(--ok); }
+      .hero-verdict.warn h2 { color: var(--warn); }
+      .hero-verdict.danger h2 { color: var(--danger); }
+
+      .hero-stage {
+        position: relative;
+        padding: 20px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+      }
+      .car-box {
+        position: relative;
+        width: 100%;
+        max-width: 640px;
+        aspect-ratio: 16 / 9;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .car-box img { width: 92%; height: 92%; object-fit: contain; display: block; }
+      .named-pin {
+        position: absolute;
+        min-height: 44px;
+        padding: 4px 12px 4px 8px;
+        border-radius: 999px;
+        border: 2px solid var(--surface);
+        background: var(--warn);
+        color: #fff;
+        font-size: 0.78rem;
+        font-weight: 700;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      .named-pin.danger { background: var(--danger); }
+      [data-theme="dark"] .named-pin { color: #111827; }
+      [data-theme="dark"] .named-pin .pin-num { background: rgba(17, 24, 39, 0.16); }
+      .named-pin .pin-num {
+        width: 22px; height: 22px; border-radius: 999px;
+        background: rgba(255,255,255,0.22);
+        display: inline-flex; align-items: center; justify-content: center;
+        font-family: var(--font-mono); font-size: 0.75rem;
+      }
+
+      /* Docked 4-metric strip below car */
+      .metric-strip {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        border-top: 1px solid var(--line);
+        background: var(--bg);
+      }
+      @media (min-width: 640px) {
+        .metric-strip { grid-template-columns: repeat(4, 1fr); }
+      }
+      .metric-cell {
+        padding: 14px 16px;
+        border-right: 1px solid var(--line);
+        border-bottom: 1px solid var(--line);
+      }
+      .metric-cell span { display: block; font-size: 0.78rem; color: var(--muted); }
+      .metric-cell strong { display: block; margin-top: 2px; font-size: 0.92rem; }
+      .st-ok { color: var(--ok); }
+      .st-warn { color: var(--warn); }
+      .st-danger { color: var(--danger); }
+
+      .sheet {
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        padding: 22px;
+      }
+      .fault-row {
+        padding-block: 14px;
+        border-bottom: 1px solid var(--line);
+      }
+      .fault-row:last-child { border-bottom: none; padding-bottom: 0; }
+
+      .ask-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; }
+      @media (max-width: 480px) { .ask-form { grid-template-columns: 1fr; } }
+      .input {
+        min-height: 46px; width: 100%; padding: 10px 14px;
+        border-radius: 10px; border: 1px solid var(--line-strong);
+        background: var(--bg); color: var(--text); font-size: 0.95rem;
+      }
+      .skel { background: var(--subtle); border-radius: 10px; }
+    </style>
+  </head>
+  <body>
+    <div class="state-bar" role="region" aria-label="Mock-up state switcher">
+      <div class="state-bar-inner">
+        <strong>Direction B (Editorial Inspection Dossier)</strong>
+        <button class="state-btn" data-state="with-faults" aria-pressed="true">Faults (YP17 KRI)</button>
+        <button class="state-btn" data-state="good-car" aria-pressed="false">Good car (LD21 VWI)</button>
+        <button class="state-btn" data-state="mileage-drop" aria-pressed="false">Mileage drop (MK15 CLI)</button>
+        <button class="state-btn" data-state="partial-records" aria-pressed="false">Partial records</button>
+        <button class="state-btn" data-state="van" aria-pressed="false">Van (VN14 VNI)</button>
+        <button class="state-btn" data-state="loading" aria-pressed="false">Loading</button>
+        <button class="state-btn" data-state="not-found" aria-pressed="false">Not found</button>
+        <button class="state-btn" data-state="error" aria-pressed="false">Error</button>
+      </div>
+    </div>
+
+    <header class="site-head">
+      <div class="head-inner">
+        <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+          <a href="#" class="brand-link" aria-label="Kerbscope home">
+            <img class="logo-light" src="../logo/direction-a-lockup-light.svg" alt="Kerbscope" height="30" />
+            <img class="logo-dark" src="../logo/direction-a-lockup-dark.svg" alt="Kerbscope" height="30" />
+          </a>
+          <span class="plate-pill" id="headerPlate"><span class="plate-uk">UK</span><span class="plate-val">YP17 KRI</span></span>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <a href="../garage-quote/direction-a.html" class="btn-secondary">Check a garage quote</a>
+          <button type="button" class="btn-secondary" id="themeBtn">Dark mode</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="wrap" id="appMain"></main>
+
+    <script>
+      const CARS = {
+        "with-faults": {
+          plate: "YP17 KRI", title: "2017 Ford Fiesta Zetec",
+          meta: "Silver petrol hatchback. Made-up sample car, checked 25 December 2026.",
+          img: "../../../../frontend/src/assets/vehicles/models/ford-fiesta.webp", tone: "warn",
+          verdict: "Worth a look, but ask about 2 things from the last MOT",
+          verdictSub: "Passed on 14 March 2026 with 2 advisories. Mileage rises steadily.",
+          pins: [
+            { num: 1, label: "Front brake disc", left: "46%", top: "66%", tone: "warn" },
+            { num: 2, label: "Front suspension", left: "16%", top: "48%", tone: "warn" }
+          ],
+          checks: [["Mileage", "No drop (54,120 mi)", "ok"], ["MOT", "Valid to 13 Mar 2027", "ok"], ["Tax", "Taxed to 1 Mar 2027", "ok"], ["ULEZ", "Compliant (Euro 6)", "ok"]],
+          faults: [
+            { num: 1, title: "Nearside and offside front brake disc worn, pitted or scored", sev: "Advisory, 14 March 2026", ask: "Have the front discs and pads been replaced since 14 March 2026?" },
+            { num: 2, title: "Nearside front suspension arm pin or bush worn", sev: "Advisory, 14 March 2026 (also 2025)", ask: "Has the front left suspension bush been replaced yet?" }
+          ],
+          questions: ["Have the front brake discs and nearside suspension bush been replaced? Can I see the bills?", "Is any finance still owed on this car?", "Can I see the V5C logbook and service history?"]
+        },
+        "good-car": {
+          plate: "LD21 VWI", title: "2021 Volkswagen Golf Life",
+          meta: "Silver petrol hatchback. Made-up sample car, checked 25 December 2026.",
+          img: "../../../../frontend/src/assets/vehicles/models/volkswagen-golf.webp", tone: "ok",
+          verdict: "Nothing worrying on its records",
+          verdictSub: "Passed on 5 April 2026 with zero faults and zero advisories.",
+          pins: [],
+          checks: [["Mileage", "No drop (26,890 mi)", "ok"], ["MOT", "Valid to 4 Apr 2027", "ok"], ["Tax", "Taxed to 1 Apr 2027", "ok"], ["ULEZ", "Compliant (Euro 6)", "ok"]],
+          faults: [],
+          questions: ["Is any finance still owed on this car?", "Can I see the V5C logbook and service history?"]
+        },
+        "mileage-drop": {
+          plate: "MK15 CLI", title: "2015 Vauxhall Corsa",
+          meta: "Black diesel hatchback. Made-up sample car, checked 25 December 2026.",
+          img: "../../../../frontend/src/assets/vehicles/models/vauxhall-corsa.webp", tone: "danger",
+          verdict: "Walk away unless the seller can explain the mileage drop",
+          verdictSub: "Odometer dropped by 23,500 miles (82,400 to 58,900 mi). Also failed on major sill corrosion on 18 June 2026 before passing a retest 2 days later.",
+          pins: [{ num: 1, label: "Rear sill corrosion (retest)", left: "56%", top: "68%", tone: "danger" }],
+          checks: [["Mileage", "Dropped 23,500 mi", "danger"], ["MOT", "Passed retest 20 Jun", "warn"], ["Tax", "Taxed to 1 Jun 2027", "ok"], ["ULEZ", "Not compliant (Euro 5)", "danger"]],
+          faults: [{ num: 1, title: "Nearside rear sill corroded within 30cm of suspension mounting", sev: "Major fail 18 June 2026, passed retest 20 June 2026", ask: "Can I see the welding invoice and photos from June 2026?" }],
+          questions: ["Why did the mileage drop by 23,500 miles between June 2025 and June 2026?", "Can I see the invoice for the rear sill repair?"]
+        },
+        "partial-records": {
+          plate: "YP17 KRI", title: "2017 Ford Fiesta Zetec",
+          meta: "DVLA record loaded; DVSA MOT history temporarily unavailable.",
+          img: "../../../../frontend/src/assets/vehicles/models/ford-fiesta.webp", tone: "warn",
+          verdict: "Vehicle details loaded, but the MOT history could not be checked",
+          verdictSub: "Do not assume this car has no MOT faults until the MOT history loads.",
+          pins: [],
+          checks: [["Mileage", "Not checked", "warn"], ["MOT", "DVLA says Valid", "ok"], ["Tax", "Taxed to 1 Mar 2027", "ok"], ["ULEZ", "Compliant (Euro 6)", "ok"]],
+          faults: [],
+          questions: ["Can I see paper MOT certificates before paying?"]
+        },
+        "van": {
+          plate: "VN14 VNI", title: "2014 Ford Transit Custom",
+          meta: "White diesel van. Made-up sample vehicle, checked 25 December 2026.",
+          img: "../../../../frontend/src/assets/vehicles/van.webp", tone: "warn",
+          verdict: "Check ULEZ on TfL and ask about 1 rear leaf spring advisory",
+          verdictSub: "DVLA gave no Euro status for this van, so ULEZ cannot be estimated from age alone.",
+          pins: [{ num: 1, label: "Rear leaf spring", left: "64%", top: "66%", tone: "warn" }],
+          checks: [["Mileage", "No drop (121,900 mi)", "ok"], ["MOT", "Valid to 7 May 2027", "ok"], ["Tax", "Taxed to 1 May 2027", "ok"], ["ULEZ", "Check on TfL", "warn"]],
+          faults: [{ num: 1, title: "Offside rear leaf spring slightly weakened", sev: "Advisory, 8 May 2026", ask: "Has the rear leaf spring been inspected?" }],
+          questions: ["Has the rear leaf spring been inspected?", "Is VAT added to the asking price?"]
+        }
+      };
+
+      function render(key) {
+        document.querySelectorAll(".state-btn").forEach((b) =>
+          b.setAttribute("aria-pressed", String(b.dataset.state === key)),
+        );
+        const main = document.getElementById("appMain");
+        const plateEl = document.getElementById("headerPlate");
+
+        if (key === "loading") {
+          main.innerHTML = `<div class="skel" style="height:40px;width:280px;"></div><div class="skel" style="height:380px;"></div><p class="sub-meta">Checking DVLA and DVSA records...</p>`;
+          return;
+        }
+        if (key === "not-found") {
+          plateEl.querySelector(".plate-val").textContent = "ZZ99 ZZI";
+          main.innerHTML = `<section class="sheet"><h1>No vehicle record found for ZZ99 ZZI</h1><p class="sub-meta" style="margin-bottom:14px;">Check the letters and numbers and try again.</p><form class="ask-form" onsubmit="event.preventDefault()"><input class="input" value="ZZ99 ZZI" aria-label="Number plate"><button type="submit" class="btn-primary">Check again</button></form></section>`;
+          return;
+        }
+        if (key === "error") {
+          main.innerHTML = `<section class="sheet" role="alert"><h1>We could not check this car just now</h1><p class="sub-meta" style="margin-bottom:14px;">DVLA or DVSA did not respond in time.</p><button type="button" class="btn-primary">Try again</button></section>`;
+          return;
+        }
+
+        const c = CARS[key];
+        plateEl.querySelector(".plate-val").textContent = c.plate;
+
+        main.innerHTML = `
+          <div>
+            <h1>${c.title}</h1>
+            <p class="sub-meta">${c.meta}</p>
+          </div>
+
+          <section class="dossier-hero">
+            <div class="hero-verdict ${c.tone}">
+              <h2>${c.verdict}</h2>
+              <p style="margin:0;font-size:0.95rem;">${c.verdictSub}</p>
+            </div>
+            <div class="hero-stage">
+              <div class="car-box">
+                <img src="${c.img}" alt="Representative illustration of a ${c.title}" />
+                ${c.pins.map((p) => `<button type="button" class="named-pin ${p.tone === "danger" ? "danger" : ""}" style="left:${p.left};top:${p.top};"><span class="pin-num">${p.num}</span><span>${p.label}</span></button>`).join("")}
+              </div>
+              <div style="width:100%;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+                <span class="sub-meta">Illustration: representative image, not this specific car.</span>
+                ${c.pins.length > 0 ? `<button type="button" class="btn-secondary">View in 3D</button>` : ""}
+              </div>
+            </div>
+            <div class="metric-strip">
+              ${c.checks.map(([label, val, st]) => `<div class="metric-cell"><span>${label}</span><strong class="st-${st}">${val}</strong></div>`).join("")}
+            </div>
+          </section>
+
+          ${c.faults.length > 0 ? `
+            <section class="sheet">
+              <h2>Faults recorded on the car</h2>
+              ${c.faults.map((f) => `
+                <div class="fault-row">
+                  <strong>${f.num}. ${f.title}</strong>
+                  <div class="sub-meta" style="margin:2px 0 6px;">${f.sev}</div>
+                  <p style="margin:0;font-size:0.93rem;"><strong>Ask the seller:</strong> ${f.ask}</p>
+                </div>
+              `).join("")}
+            </section>
+          ` : ""}
+
+          <section class="sheet">
+            <h2>Before you pay, ask the seller</h2>
+            <ul style="margin:0 0 16px;padding-left:20px;display:flex;flex-direction:column;gap:8px;">
+              ${c.questions.map((q) => `<li>${q}</li>`).join("")}
+            </ul>
+            <div style="display:flex;flex-wrap:wrap;gap:10px;">
+              <button type="button" class="btn-secondary">Copy questions</button>
+              <a href="../garage-quote/direction-a.html" class="btn-primary">Check a garage quote for this car</a>
+            </div>
+          </section>
+
+          <section class="sheet">
+            <h2>Ask about this car</h2>
+            <p class="sub-meta" style="margin-bottom:12px;">Ask about its MOT, mileage, tax, a fault code, or your buyer rights.</p>
+            <form class="ask-form" onsubmit="event.preventDefault()">
+              <input class="input" type="text" placeholder="Ask anything about ${c.plate}..." aria-label="Question" />
+              <button type="submit" class="btn-primary">Ask</button>
+            </form>
+          </section>
+
+          <p class="sub-meta">We do not check for money owed on the car, theft or write-offs. Contains public sector information from DVLA and DVSA licensed under the Open Government Licence v3.0.</p>
+        `;
+      }
+
+      document.querySelectorAll(".state-btn").forEach((b) =>
+        b.addEventListener("click", () => render(b.dataset.state)),
+      );
+      document.getElementById("themeBtn").addEventListener("click", (e) => {
+        const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+        document.documentElement.dataset.theme = next;
+        e.target.textContent = next === "dark" ? "Light mode" : "Dark mode";
+      });
+      const params = new URLSearchParams(location.search);
+      if (params.get("theme") === "dark") {
+        document.documentElement.dataset.theme = "dark";
+        document.getElementById("themeBtn").textContent = "Light mode";
+      }
+      render(params.get("state") || "with-faults");
+    </script>
+  </body>
+</html>

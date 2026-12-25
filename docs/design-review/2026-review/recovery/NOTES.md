@@ -1,0 +1,9 @@
+# Not Found, Error & Loading Pages Mock-ups (#196)
+
+**Date:** 25 December 2026
+**Status:** Owner approved **Direction A (with `recovery-car.webp` and `my-cars-empty.webp`)** on 25 December 2026
+**Issue:** [#196](https://github.com/olaheavy-dev/kerbscope/issues/196) (under Epic [#198](https://github.com/olaheavy-dev/kerbscope/issues/198))
+**Mock-up:** [direction-a.html](direction-a.html) (covers all 4 states: `not-found`, `error`, `loading`, and `empty-cars`)
+**Illustrations:** [recovery-car.webp](recovery-car.webp) and `../sign-in/my-cars-empty.webp`
+
+- Replaces bare unbranded Next.js 404/Error screens with the Kerbscope header, tactile miniature car diorama, `404 ERR` UK plate badge, quotable reference code (`KS-2026-9A4F`, zero raw technical errors), and an exact-geometry zero-CLS car loading skeleton (`animation: none` under `prefers-reduced-motion: reduce`).

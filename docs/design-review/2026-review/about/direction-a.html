@@ -1,0 +1,530 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>About Kerbscope (Elevated Editorial)</title>
+    <style>
+      :root {
+        --bg: #f6f7f9;
+        --surface: #ffffff;
+        --subtle: #eef1f5;
+        --line: #d8dee6;
+        --line-strong: #64748b;
+        --text: #0f172a;
+        --muted: #475569;
+        --accent: #0f5132;
+        --accent-deep: #0b3b24;
+        --accent-emerald: #34d399;
+        --accent-ink: #ffffff;
+        --emerald-ink: #092218;
+        --obsidian: #111215;
+        --obsidian-surface: #1a1e24;
+        --obsidian-line: #2a2f3a;
+        --obsidian-text: #f8fafc;
+        --obsidian-muted: #c7cdd8;
+        --focus: #0f5132;
+        --font-sans: "Onest", ui-sans-serif, system-ui, -apple-system, sans-serif;
+        --font-mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+      }
+      [data-theme="dark"] {
+        --bg: #111215;
+        --surface: #181b20;
+        --subtle: #20242c;
+        --line: #2a2f3a;
+        --line-strong: #6b7689;
+        --text: #f8fafc;
+        --muted: #c7cdd8;
+        --accent: #34d399;
+        --accent-deep: #092218;
+        --accent-ink: #092218;
+        --focus: #34d399;
+      }
+
+      * { box-sizing: border-box; }
+      body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--font-sans); line-height: 1.5; overflow-x: clip; }
+      a, button { font: inherit; }
+      :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+      .container {
+        max-width: 1240px;
+        margin: 0 auto;
+        padding-inline: 20px;
+      }
+      @media (min-width: 640px) { .container { padding-inline: 36px; } }
+
+      /* Header integrated seamlessly into the Deep Racing Green hero band */
+      header.site-head {
+        background: var(--accent-deep);
+        border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+      }
+      .head-inner {
+        padding-block: 14px;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      .brand-link { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; }
+      .nav-on-dark {
+        min-height: 44px;
+        padding: 0 14px;
+        border-radius: 999px;
+        color: #f8fafc;
+        text-decoration: none;
+        font-weight: 600;
+        font-size: 0.88rem;
+        display: inline-flex;
+        align-items: center;
+      }
+      .nav-on-dark:hover { background: rgba(255, 255, 255, 0.1); }
+      .btn-ghost-dark {
+        min-height: 44px;
+        padding: 0 16px;
+        border-radius: 999px;
+        border: 1px solid rgba(255, 255, 255, 0.34);
+        background: transparent;
+        color: #ffffff;
+        font-weight: 600;
+        font-size: 0.86rem;
+        cursor: pointer;
+        text-decoration: none;
+        display: inline-flex;
+        align-items: center;
+      }
+      .btn-emerald {
+        min-height: 50px;
+        padding: 0 24px;
+        border-radius: 10px;
+        border: 1px solid var(--accent-emerald);
+        background: var(--accent-emerald);
+        color: var(--emerald-ink);
+        font-weight: 700;
+        font-size: 0.96rem;
+        text-decoration: none;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      /* BAND 1: FULL-BLEED BRITISH RACING GREEN EDITORIAL HERO */
+      .hero-band {
+        background: var(--accent-deep);
+        color: #ffffff;
+        position: relative;
+        overflow: hidden;
+        padding-block: 52px 64px;
+      }
+      .hero-spotlight {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        pointer-events: none;
+      }
+      .hero-grid {
+        position: relative;
+        z-index: 1;
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 32px;
+        align-items: center;
+      }
+      @media (min-width: 900px) {
+        .hero-grid { grid-template-columns: 1fr 1.15fr; gap: 48px; }
+      }
+      .hero-band h1 {
+        margin: 0 0 16px;
+        font-size: clamp(2.4rem, 5.2vw, 4rem);
+        letter-spacing: -0.04em;
+        line-height: 1.02;
+        color: #ffffff;
+      }
+      .hero-band p.lead {
+        margin: 0 0 28px;
+        font-size: 1.12rem;
+        color: #d1fae5;
+        max-width: 44ch;
+      }
+      .hero-car-float {
+        width: 100%;
+        max-height: 320px;
+        object-fit: contain;
+        display: block;
+      }
+
+      /* BAND 2: OVERSIZED FACT STRIP (borderless architectural grid) */
+      .proof-band {
+        background: var(--surface);
+        border-bottom: 1px solid var(--line);
+        padding-block: 36px;
+      }
+      .proof-grid {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 24px;
+      }
+      @media (min-width: 768px) {
+        .proof-grid { grid-template-columns: repeat(4, 1fr); }
+      }
+      .proof-stat strong {
+        display: block;
+        font-family: var(--font-mono);
+        font-size: clamp(1.9rem, 3vw, 2.5rem);
+        letter-spacing: -0.03em;
+        color: var(--accent);
+        line-height: 1.05;
+      }
+      .proof-stat span {
+        display: block;
+        margin-top: 6px;
+        font-size: 0.9rem;
+        color: var(--muted);
+      }
+
+      /* BAND 3: ASYMMETRIC EDITORIAL PIPELINE (NO rounded card soup) */
+      .editorial-band {
+        padding-block: 64px;
+      }
+      .asym-grid {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 32px;
+        align-items: start;
+      }
+      @media (min-width: 860px) {
+        .asym-grid { grid-template-columns: 0.85fr 1.15fr; gap: 64px; }
+      }
+      h2 {
+        margin: 0 0 12px;
+        font-size: clamp(1.75rem, 3vw, 2.35rem);
+        letter-spacing: -0.03em;
+        line-height: 1.1;
+      }
+      .step-list {
+        border-top: 1px solid var(--line);
+      }
+      .step-item {
+        padding-block: 24px;
+        border-bottom: 1px solid var(--line);
+        display: grid;
+        grid-template-columns: 48px minmax(0, 1fr);
+        gap: 18px;
+        align-items: start;
+      }
+      .step-icon {
+        width: 48px;
+        height: 48px;
+        border-radius: 12px;
+        background: var(--surface);
+        border: 1px solid var(--line);
+        color: var(--accent);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .step-item h3 { margin: 0 0 4px; font-size: 1.12rem; letter-spacing: -0.015em; }
+      .step-item p { margin: 0; font-size: 0.96rem; color: var(--muted); max-width: 52ch; }
+
+      /* BAND 4: FULL-BLEED OBSIDIAN SHOWROOM BAND (FLOATED UK CARS, NO BOXES) */
+      .obsidian-band {
+        background: var(--obsidian);
+        color: var(--obsidian-text);
+        padding-block: 64px;
+      }
+      .obsidian-band h2 { color: #ffffff; }
+      .obsidian-band .sub { color: var(--obsidian-muted); margin: 0 0 36px; max-width: 54ch; font-size: 1.02rem; }
+      .car-showcase {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 28px;
+        align-items: end;
+      }
+      @media (min-width: 768px) {
+        .car-showcase { grid-template-columns: repeat(3, 1fr); gap: 36px; }
+      }
+      .car-float-item {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+        gap: 12px;
+      }
+      .car-float-item img {
+        width: 100%;
+        height: 155px;
+        object-fit: contain;
+        display: block;
+      }
+      .car-float-item strong {
+        color: var(--accent-emerald);
+        font-size: 0.92rem;
+        letter-spacing: -0.01em;
+      }
+      .car-float-item span {
+        color: var(--obsidian-muted);
+        font-size: 0.86rem;
+      }
+
+      /* BAND 5: SOURCES vs LIMITS + MAKER NOTE (Clean editorial columns) */
+      .trust-band {
+        padding-block: 64px;
+      }
+      .trust-grid {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 44px;
+      }
+      @media (min-width: 820px) {
+        .trust-grid { grid-template-columns: 1fr 1fr; gap: 64px; }
+      }
+      .clean-list {
+        border-top: 1px solid var(--line);
+        margin-top: 16px;
+      }
+      .clean-row {
+        padding-block: 14px;
+        border-bottom: 1px solid var(--line);
+      }
+      .clean-row a {
+        color: var(--accent);
+        font-weight: 700;
+        font-size: 1rem;
+        display: inline-flex;
+        min-height: 44px;
+        align-items: center;
+      }
+      .clean-row strong { display: block; font-size: 0.98rem; margin-bottom: 2px; }
+      .clean-row p { margin: 0; font-size: 0.92rem; color: var(--muted); }
+
+      .maker-strip {
+        margin-top: 52px;
+        padding-top: 36px;
+        border-top: 1px solid var(--line);
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 20px;
+      }
+      .maker-placeholder {
+        padding: 16px 20px;
+        border-radius: 12px;
+        border: 1.5px dashed var(--line-strong);
+        background: var(--surface);
+        max-width: 58ch;
+        font-size: 0.95rem;
+        color: var(--muted);
+      }
+
+      footer.site-foot {
+        border-top: 1px solid var(--line);
+        background: var(--surface);
+        padding-block: 28px;
+      }
+      .foot-inner {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 14px;
+      }
+      .foot-link {
+        min-height: 44px;
+        padding: 0 12px;
+        color: var(--text);
+        text-decoration: none;
+        font-weight: 600;
+        font-size: 0.88rem;
+        display: inline-flex;
+        align-items: center;
+      }
+    </style>
+  </head>
+  <body>
+    <header class="site-head">
+      <div class="container head-inner">
+        <a href="../home/direction-b.html" class="brand-link" aria-label="Kerbscope home">
+          <img src="../logo/direction-a-lockup-dark.svg" alt="Kerbscope" height="32" />
+        </a>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+          <a href="../home/direction-b.html" class="nav-on-dark">Check a car</a>
+          <a href="../garage-quote/direction-a.html" class="nav-on-dark">Garage quote</a>
+          <button type="button" class="btn-ghost-dark" id="themeBtn">Dark mode</button>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <!-- BAND 1: FULL-BLEED BRITISH RACING GREEN HERO -->
+      <section class="hero-band" aria-labelledby="about-h1">
+        <svg class="hero-spotlight" viewBox="0 0 1440 480" preserveAspectRatio="none" aria-hidden="true">
+          <polygon points="1080,0 1440,0 1060,480 560,480" fill="#135c3a" opacity="0.55" />
+        </svg>
+        <div class="container hero-grid">
+          <div>
+            <h1 id="about-h1">Shine a light on the car before you pay.</h1>
+            <p class="lead">Official DVLA and DVSA records, fixed checks in code, and every MOT fault placed straight on the car in plain English.</p>
+            <div style="display:flex;flex-wrap:wrap;gap:12px;">
+              <a href="../home/direction-b.html" class="btn-emerald">Check a car now</a>
+              <a href="../garage-quote/direction-a.html" class="btn-ghost-dark">Check a garage quote</a>
+            </div>
+          </div>
+          <div>
+            <img class="hero-car-float" src="../../../../frontend/src/assets/vehicles/models/volkswagen-golf.webp" alt="Representative studio illustration of a Volkswagen Golf" />
+          </div>
+        </div>
+      </section>
+
+      <!-- BAND 2: OVERSIZED VERIFIED FACT STRIP -->
+      <section class="proof-band" aria-label="Key facts about Kerbscope">
+        <div class="container proof-grid">
+          <div class="proof-stat">
+            <strong>£0</strong>
+            <span>Free MOT, mileage, tax, ULEZ &amp; quote checks</span>
+          </div>
+          <div class="proof-stat">
+            <strong>15</strong>
+            <span>Top UK used models mapped plus 3D view</span>
+          </div>
+          <div class="proof-stat">
+            <strong>0</strong>
+            <span>Numbers guessed by AI (fixed code rules only)</span>
+          </div>
+          <div class="proof-stat">
+            <strong>UK</strong>
+            <span>Official DVLA &amp; DVSA vehicle records</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- BAND 3: BORDERLESS ASYMMETRIC PIPELINE -->
+      <section class="editorial-band" aria-labelledby="how-h2">
+        <div class="container asym-grid">
+          <div>
+            <h2 id="how-h2">How every answer is built</h2>
+            <p style="margin:0;color:var(--muted);font-size:1.02rem;">No black-box scores. No invented repair prices. Just three transparent steps you can verify yourself.</p>
+          </div>
+          <div class="step-list">
+            <div class="step-item">
+              <span class="step-icon"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><path d="m9 16 2 2 4-4"/></svg></span>
+              <div>
+                <h3>1. Official records first</h3>
+                <p>Live vehicle details from DVLA and every recorded MOT test from DVSA, dated on every page.</p>
+              </div>
+            </div>
+            <div class="step-item">
+              <span class="step-icon"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/><path d="m9 12 2 2 4-4"/></svg></span>
+              <div>
+                <h3>2. Fixed checks in code</h3>
+                <p>Odometer drops, ULEZ Euro rules, 20% UK VAT quote sums and Consumer Rights Act 2015 day windows run in deterministic code.</p>
+              </div>
+            </div>
+            <div class="step-item">
+              <span class="step-icon"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3L12 3Z"/></svg></span>
+              <div>
+                <h3>3. AI only for routing and clarity</h3>
+                <p>AI chooses the topic of your question and selects which checked facts to show. Nothing else.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- BAND 4: FULL-BLEED OBSIDIAN FLOATED CAR SHOWROOM -->
+      <section class="obsidian-band" aria-labelledby="cars-h2">
+        <div class="container">
+          <h2 id="cars-h2">See the fault on the part it names</h2>
+          <p class="sub">Instead of a wall of garage jargon, Kerbscope maps advisories and failures directly onto the car across 15 top UK models, 6 body shapes and interactive 3D.</p>
+          <div class="car-showcase">
+            <div class="car-float-item">
+              <img src="../../../../frontend/src/assets/vehicles/models/ford-fiesta.webp" alt="Ford Fiesta illustration" />
+              <strong>Everyday hatchbacks</strong>
+              <span>Fiesta, Corsa, Golf, Focus, Polo, Astra, A3, Yaris, MINI</span>
+            </div>
+            <div class="car-float-item">
+              <img src="../../../../frontend/src/assets/vehicles/models/nissan-qashqai.webp" alt="Nissan Qashqai illustration" />
+              <strong>Family SUVs &amp; saloons</strong>
+              <span>Qashqai, BMW 3 Series, CR-V, 3008, C-HR, Countryman</span>
+            </div>
+            <div class="car-float-item">
+              <img src="../../../../frontend/src/assets/vehicles/van.webp" alt="Van illustration" />
+              <strong>Vans &amp; all 6 body shapes</strong>
+              <span>Honest van rules, including direct TfL ULEZ links</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- BAND 5: SOURCES, LIMITS & MARKED MAKER SPACE -->
+      <section class="trust-band" aria-label="Sources, limits and maker">
+        <div class="container">
+          <div class="trust-grid">
+            <div>
+              <h2>Official sources</h2>
+              <div class="clean-list">
+                <div class="clean-row">
+                  <a href="https://developer-portal.driver-vehicle-licensing.api.gov.uk/" target="_blank" rel="noopener noreferrer">DVLA Vehicle Enquiry Service</a>
+                  <p>Tax status, MOT status, fuel type, colour and Euro status.</p>
+                </div>
+                <div class="clean-row">
+                  <a href="https://documentation.history.mot.api.gov.uk/" target="_blank" rel="noopener noreferrer">DVSA MOT History API</a>
+                  <p>Every test date, pass or fail result, odometer reading and tester defect.</p>
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <h2>What we do not check</h2>
+              <div class="clean-list">
+                <div class="clean-row">
+                  <strong>Outstanding finance, theft &amp; write-offs</strong>
+                  <p>Free government records do not include finance, stolen registers or insurer write-off categories.</p>
+                </div>
+                <div class="clean-row">
+                  <strong>Repair price judgements</strong>
+                  <p>We check quote arithmetic, 20% UK VAT and MOT matches, never invented UK price averages.</p>
+                </div>
+                <div class="clean-row">
+                  <strong>How the car drives today</strong>
+                  <p>An MOT only shows the day of the test. Always inspect and test-drive in person.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="maker-strip">
+            <div class="maker-placeholder">
+              <strong>Who built Kerbscope [Owner to write]:</strong> A few plain-English sentences about who built Kerbscope, why you started it, and how to get in touch.
+            </div>
+            <a href="../home/direction-b.html" class="btn-emerald" style="background:var(--accent);border-color:var(--accent);color:var(--accent-ink);">Check a car now</a>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-foot">
+      <div class="container foot-inner">
+        <span style="font-size:0.86rem;color:var(--muted);">Contains public sector information from DVLA and DVSA licensed under the Open Government Licence v3.0.</span>
+        <div style="display:flex;gap:4px;flex-wrap:wrap;">
+          <a href="../home/direction-b.html" class="foot-link">Home</a>
+          <a href="#" class="foot-link">Pricing</a>
+          <a href="#" class="foot-link">Privacy</a>
+        </div>
+      </div>
+    </footer>
+
+    <script>
+      document.getElementById("themeBtn").addEventListener("click", (e) => {
+        const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+        document.documentElement.dataset.theme = next;
+        e.target.textContent = next === "dark" ? "Light mode" : "Dark mode";
+      });
+      if (new URLSearchParams(location.search).get("theme") === "dark") {
+        document.documentElement.dataset.theme = "dark";
+        document.getElementById("themeBtn").textContent = "Light mode";
+      }
+    </script>
+  </body>
+</html>
