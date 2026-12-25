@@ -1,3 +1,4 @@
+import { Activity } from "react";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
@@ -206,6 +207,26 @@ it("removes an answer from yesterday when the person comes back", async () => {
   expect(screen.getByRole("heading", { name: RETURN })).toBeInTheDocument();
   today("2026-03-21");
   fireEvent(document, new Event("visibilitychange"));
+  expect(screen.queryByRole("heading", { name: RETURN })).toBeNull();
+});
+
+it("removes an answer from yesterday when the person returns from another page", async () => {
+  // Next.js hides a page that a person leaves in this way, and keeps what is on it.
+  const page = (mode: "visible" | "hidden") => (
+    <Activity mode={mode}>
+      <RightsPage />
+    </Activity>
+  );
+  const { rerender } = render(page("visible"));
+  fillIn();
+  check();
+  await screen.findByRole("heading", { name: RETURN });
+  rerender(page("hidden"));
+  rerender(page("visible"));
+  expect(screen.getByRole("heading", { name: RETURN })).toBeInTheDocument();
+  rerender(page("hidden"));
+  today("2026-03-21");
+  rerender(page("visible"));
   expect(screen.queryByRole("heading", { name: RETURN })).toBeNull();
 });
 

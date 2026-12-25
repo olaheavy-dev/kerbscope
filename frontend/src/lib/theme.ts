@@ -9,26 +9,28 @@ export const THEME_KEY = "kerbscope-theme";
  */
 export const THEME_SCRIPT = `(function(){var t;try{t=localStorage.getItem("${THEME_KEY}")}catch(e){}if(t!=="light"&&t!=="dark")t=matchMedia("(prefers-color-scheme: light)").matches?"light":"dark";document.documentElement.dataset.theme=t})()`;
 
-// Some private browsing modes refuse storage. The choice then lasts until the page closes.
+// Set only when the browser would not store the choice. It then lasts until the page closes, and
+// wins over an older choice that is still in storage.
 let choiceOnThisPage: Theme | null = null;
 
 /** The theme that the person chose, or null when the site follows the device. */
 export function chosenTheme(): Theme | null {
+  if (choiceOnThisPage) return choiceOnThisPage;
   try {
     const stored = window.localStorage.getItem(THEME_KEY);
-    if (stored === "light" || stored === "dark") return stored;
+    return stored === "light" || stored === "dark" ? stored : null;
   } catch {
-    // Use the choice on this page.
+    // Some private browsing modes refuse storage.
+    return null;
   }
-  return choiceOnThisPage;
 }
 
 export function rememberTheme(theme: Theme) {
-  choiceOnThisPage = theme;
   try {
     window.localStorage.setItem(THEME_KEY, theme);
+    choiceOnThisPage = null;
   } catch {
-    // Use the choice on this page.
+    choiceOnThisPage = theme;
   }
 }
 

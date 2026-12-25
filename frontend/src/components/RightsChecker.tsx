@@ -163,11 +163,13 @@ export function RightsChecker() {
 
   useEffect(() => {
     if (checked?.seller !== "Dealer") return;
-    // An answer counts days, so one from yesterday goes when the person comes back to the page.
+    // An answer counts days, so one from yesterday goes when the person comes back to the page. They
+    // come back from another app, or from another page here, when Next.js runs this effect again.
     const { today } = checked;
     const clearOldAnswer = () => {
       if (!document.hidden && todayInUk() !== today) setChecked(null);
     };
+    clearOldAnswer();
     document.addEventListener("visibilitychange", clearOldAnswer);
     return () => document.removeEventListener("visibilitychange", clearOldAnswer);
   }, [checked]);

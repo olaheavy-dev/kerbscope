@@ -5,6 +5,7 @@
 **Current `main`:** `dceb8a5`
 
 ## Where we are
+
 - **Pages:** Page 1 (home and split workspace, with Claude Haiku choosing the specialist and which checked facts an answer shows) and Page 2 (vehicle case file, 6 car shapes, each with "View in 3D" from PR #96, a realistic hatchback whose faulty part lights up from PR #104, and 15 specific UK models from PR #98) are built. Pages 3 to 5 have approved designs only.
 - **Backend:** .NET 11 API with live DVLA and DVSA clients, deterministic checks (`JevVerifiers`, `VehicleArchetypeClassifier`), MCP tool servers, a router with 4 specialist agents, and case files saved in Postgres.
 - **Reviews:** a full code review, a visual review and a comparison with the course repository were done in December. Their findings are issues #52 to #65.
@@ -32,9 +33,11 @@
 - **Real data check:** 8 real cars with 88 MOT tests, on 25 December 2026. It led to #127, #128, #129 and #130. No plates are in the project. All four are fixed (PR #133): worn pads are on the brakes, tester notes are apart from faults, a fail and a pass on the same day are both named, and ULEZ says "probably" from the car's age when DVLA gives no Euro status (not for vans).
 
 ## Open pull requests
+
 - **Held back:** ESLint 10, TypeScript 7 and the OpenTelemetry updates. The packages that use them do not support them yet (`@vercel/otel`, the ESLint plugins, `eslint-config-next` and `openapi-typescript`). #186 lists what each waits for.
 
 ## Next, in order
+
 The owner chose on 25 December 2026 to do the car page and the home page before the C# checks and the Safari tests. The owner approved the next five batches together the same day: the real data fixes, #111 part 3 and the question box (#123, #125, #87) (all merged), the home page (#124, merged), then the checks (#117, #84, #120), the sample plate and Dependabot. The same day the owner approved merging #117, #120 and Dependabot #11 and #15 without another question, as long as the checks pass.
 
 The owner also chose cartoon stories with AI voices that end in the real app, to explain MOTs and market Kerbscope. They use made-up cars, no government logos and facts from GOV.UK. Posting starts when a public demo is online.
@@ -45,7 +48,9 @@ The page design review (#198) is for Antigravity: it reviews the pages, compares
 
 On 25 December 2026 the owner chose how to build the redesign (#215): "New look, keep features". Pages take the approved layouts, logo and colours, and keep every working feature and the checked wording. Markers on phones show numbers only. The findings are in a comment on #215. The owner also chose the order: "Shared look, then rights". So the logo, colours, header and footer come first, then the rights page (#146, #147, #148), then the questions, car, home and quote pages.
 
-The same day the owner approved the whole batch below, with these choices: pushes and merges need no question when every condition holds. A plate check opens the car page, not the chat. The rights page covers the whole UK and says where Scotland has a different time limit. Pictures are small on phones. The pricing page is built but switched off. About and Privacy are built but not linked until the owner sends the words for them. No paid AI, new package or new running cost.
+The same day the owner approved the whole batch below, with these choices: pushes and merges need no question when every condition holds. The rights page covers the whole UK and says where Scotland has a different time limit. Pictures are small on phones. The pricing page is built but switched off. About and Privacy are built but not linked until the owner sends the words for them. No paid AI, new package or new running cost.
+
+Later that day the owner chose "Chat first, keep pages". The home page becomes one chat, and the car results, quote form, rights check and letter open in it as widgets. The full pages stay. This replaces the earlier choice that a plate check opens the car page. The owner sees a mock-up before the home, questions and car pages (#193, #194, #192) are built.
 
 1. The letter on the rights page (#148), then paying by card or finance (#149).
 2. The new look for the questions (#194), the car page (#192), the home page (#193), the garage quote (#191), then the recovery pages (#196), and Pricing, About and Privacy (#200, #199, #201).
@@ -55,9 +60,11 @@ The same day the owner approved the whole batch below, with these choices: pushe
 6. The other features in [product-direction.md](product-direction.md): comparing two cars (#151). New free data comes after the home page: safety recalls (#131), then what similar cars often fail on (#132).
 
 ## Blockers
+
 None.
 
 ## Owner to-dos
+
 - The owner bought kerbscope.com and kerbscope.co.uk on 25 December 2026. Still to do: check the name on the [trade mark register](https://www.gov.uk/search-for-trademark).
 - If your local settings name the database, `ConnectionStrings:kerbside` is now `ConnectionStrings:kerbscope`.
 - For the new pages: write a few sentences about yourself for About, give a name and contact address for Privacy, and choose a data supplier before any check is sold. The pricing page (#200) is designed in full with £9.99 for one check and £14.99 for three, and stays behind a feature flag until the owner turns it on.
