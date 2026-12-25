@@ -225,7 +225,7 @@ app.MapPost("/v1/vehicles/audit", async (
 
     if (vehicle is null)
     {
-        return Results.NotFound(new { error = "Vehicle registration not found in current provider." });
+        return Results.NotFound(new { error = "We could not find that number plate. Check it and try again." });
     }
 
     // The car still shows without DVSA, and the page says that its MOT history was not checked.

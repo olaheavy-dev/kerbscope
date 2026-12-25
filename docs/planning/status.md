@@ -16,6 +16,7 @@
 
 ## Open pull requests
 - **`feat/ask-with-four-buttons`:** the four buttons and plain words in the question box (#123, #125, #87). It merges once Codex and every check are clean. One paid AI run follows it (up to 165 calls, about 1 US cent, already approved).
+- **`feat/home-page-plain`:** the home page in plain words with a sample result (#124). The owner sees the pictures before it merges.
 - **Dependabot:** #10, #11, #15 and #100 are waiting for review.
 
 ## Next, in order
