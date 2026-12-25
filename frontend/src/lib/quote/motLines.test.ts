@@ -94,6 +94,8 @@ describe("one line against one fault", () => {
     ["Front brake discs", "Nearside front brake disc shield insecure"],
     ["Nearside front tyre", "Nearside front tyre valve damaged"],
     ["Front brake pads", "Front brake pad retaining clip missing, both"],
+    ["Nearside front ball joint", "Nearside front ball joint dust cover damaged"],
+    ["Nearside front suspension arm bush", "Nearside front suspension arm pin worn"],
     ["Windscreen", "Windscreen sticker in the swept area"],
     // Parts that join each other.
     ["Nearside front upper arm", "Nearside front lower suspension arm pin or bush worn"],
@@ -176,6 +178,9 @@ it.each([
   ["Front brake pads and clutch kit", ["Front brake pads worn, both"]],
   ["Front brake pads and sundry widgets", ["Front brake pads worn, both"]],
   ["Battery and alternator", ["Battery insecure"]],
+  ["Front and rear discs/pads", ["Front brake discs worn, both", "Rear brake pads worn, both"]],
+  ["Nearside and offside front tyre", ["Nearside front tyre worn"]],
+  ["Nearside front wheel and tyre", ["Nearside front tyre worn"]],
   ["Front and rear discs", [DISCS]],
   ["4 new tyres, all four", [TYRE]],
   ["Front discs and pads, nearside rear tyre", ["Offside front brake disc worn"]],
@@ -201,4 +206,19 @@ it("covers front and rear when both are recorded, and keeps a doubtful item besi
   expect(lines.map(({ kind }) => kind)).toEqual(["matched", "partly"]);
   expect(lines[1]!.maybe.map(({ number }) => number)).toEqual([3]);
   expect(notLinked).toEqual([]);
+});
+
+it.each([
+  [
+    "Front and rear discs/pads",
+    [
+      "Front brake discs and pads worn, both",
+      "Rear brake discs worn, both",
+      "Rear brake pads worn, both",
+    ],
+  ],
+  ["Nearside and offside front tyre", ["Nearside front tyre worn", "Offside front tyre cut"]],
+])("is recorded when every part and place is: %s", (line, faults) => {
+  const history = [test({ defects: faults.map((text) => defect(text)) })];
+  expect(compareWithMot([line], latestFaults(history)).lines[0]!.kind).toBe("matched");
 });

@@ -52,6 +52,7 @@ export const PARTS: [area: string, part: string | null, words: RegExp][] = [
   ["brakes", "brake caliper", /\bcall?ipers?\b/g],
   ["tyre pressure", "sensor", /\btpms\b|\bt[yi]re pressure (?:monitor\w*|sensors?)\b/g],
   ["spare", "spare tyre", /\bspare (?:t[yi]re|wheel)s?\b/g],
+  ["wheels", "wheel", /\bwheels?\b/g],
   ["tyres", "tyre", /\bt[yi]res?\b|\btread(?: depth)?\b/g],
   // Steering joints are here too, because a ball joint can belong to either.
   ["suspension", "track rod", /\b(?:track|tie)[\s-]rods?(?:[\s-]ends?)?\b/g],
@@ -75,6 +76,7 @@ export const PARTS: [area: string, part: string | null, words: RegExp][] = [
   ["suspension", "spring", /\b(?:coil |road )?springs?\b/g],
   ["suspension", "ball joint", /\bball[\s-]?joints?\b/g],
   ["suspension", "bush", /\bbush(?:es|ings?)?\b/g],
+  ["suspension", "pin", /\bpins?\b/g],
   ["driveshaft", "cv boot", /\b(?:cv|constant velocity)(?:[\s-]joint)?[\s-](?:boot|gaiter)s?\b/g],
   ["driveshaft", null, /\bdrive[\s-]?shafts?\b|\bcv\b|\bconstant velocity\b/g],
   ["exhaust", "catalytic converter", /\bcatalytic converters?\b|\bcatalysts?\b/g],
@@ -123,7 +125,7 @@ export const FILLER = new Set(
   `a an the of for to on in at by with your car vehicle new replace replaced replacing replacement
   renew renewed renewal repair repaired repairs fix fit fitted fitting supply supplied remove refit
   install installed diagnostic diagnostics diagnosis check inspect change adjust adjustment labour parts part cost price each per inc including vat
-  genuine oem standard axle wheel corner corners assembly kit quantity qty only and or service
+  genuine oem standard axle corner corners assembly kit quantity qty only and or service
   one two three four worn damaged leaking corroded broken split perished defective
   blown worn-out upper lower inner outer advisory mot
   michelin pirelli continental goodyear dunlop bridgestone hankook avon bosch brembo pagid`
@@ -140,7 +142,7 @@ export const TESTER_WORDS = new Set(
   misted misting light leak leaks leakage minor major dangerous insecure missing inoperative
   working operating correctly incorrectly aim aimed too high beam image contaminated binding
   fluctuating imbalanced seized sticking noisy rough play loose security strength structural
-  structure surface contact area edge edges pin pins joint dust cover adversely affecting affected
+  structure surface contact area edge edges adversely affecting affected
   view driver's vision swept zone clear cleared clears does not but has have is are been be being
   from as so that this it its and or any no more than less mm depth across primary grooves pattern
   tread sidewall ageing aging perishing starting start beginning start near end approx approximately

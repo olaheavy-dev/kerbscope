@@ -1,4 +1,4 @@
-import { type End, type Place, placeOf } from "@/components/car3d/place";
+import { type Place, placeOf } from "@/components/car3d/place";
 import type { MotTestRecord } from "@/lib/vehicles/auditClient";
 import { type Fault, latestFaults, sameDayRetest } from "@/lib/vehicles/faults";
 
@@ -13,14 +13,16 @@ import { FILLER, PARTS, TESTER_WORDS } from "./partNames";
 
 /** A car has one of these on each side, so silence about the side is a doubt. */
 const ON_EACH_SIDE = new Set(
-  "brakes tyres suspension bearings driveshaft lights mirrors seat-belts body door".split(" "),
+  "brakes tyres wheels suspension bearings driveshaft lights mirrors seat-belts body door".split(
+    " ",
+  ),
 );
-const AT_EACH_WHEEL = new Set("brakes tyres suspension bearings driveshaft".split(" "));
+const AT_EACH_WHEEL = new Set("brakes tyres wheels suspension bearings driveshaft".split(" "));
 /** One for the whole car, although the others in its area are at each wheel. */
 const ONE_ONLY = new Set(["handbrake", "brake fluid", "steering rack", "plate light"]);
 const ONE_AT_EACH_END = new Set(["subframe"]);
 /** A joint or a bush belongs to another part, so alone it does not say which. */
-const BELONGS_TO_ANOTHER = new Set(["ball joint", "bush"]);
+const BELONGS_TO_ANOTHER = new Set(["ball joint", "bush", "pin"]);
 
 const CORROSION = /\bcorro\w+|\brust\w*|\bholed\b/;
 const STRUCTURE =
@@ -247,6 +249,11 @@ interface Recorded {
   jobs: Job[];
 }
 
+/** Stands for a job that names only an area, which no fault can fully cover. */
+const ANY_PART = "any part";
+const placeKey = (area: string, part: string, end: string, side: string) =>
+  [area, part, end, side].join("|");
+
 const isPlaceWrong = (line: Job, fault: Job) =>
   !line.isPlaceBorrowed &&
   ((line.place.end && fault.place.end && line.place.end !== fault.place.end) ||
@@ -265,14 +272,18 @@ function compareLine(text: string, recorded: readonly Recorded[]): MotLine {
   for (const job of jobs) {
     if (job.areas.size === 0 || job.unknown.length > 0) isAllRead = false;
     if (job.areas.size === 0) isAllRecorded = false;
-    // Each part of the job must be recorded: "discs/pads" is only partly about worn discs.
+    // Each part must be recorded in each place that the job names: "front and rear discs/pads" is
+    // only partly about front discs and rear pads.
+    const ends = job.isBothEnds ? ["front", "rear"] : ["any"];
+    const sides = job.place.side === "both" ? ["nearside", "offside"] : ["any"];
     const wanted = new Set(
       [...job.areas].flatMap(([area, { parts }]) => {
         const main = mainParts(parts);
-        return (main.length > 0 ? main : [...parts, area]).map((part) => `${area} ${part}`);
+        return (main.length > 0 ? main : parts.size > 0 ? [...parts] : [ANY_PART]).flatMap((part) =>
+          ends.flatMap((end) => sides.map((side) => placeKey(area, part, end, side))),
+        );
       }),
     );
-    const ends = new Set<End>();
 
     for (const { fault, jobs: faultJobs } of recorded) {
       for (const faultJob of faultJobs) {
@@ -284,10 +295,16 @@ function compareLine(text: string, recorded: readonly Recorded[]): MotLine {
             continue;
           }
           same.add(fault);
-          faultJob.areas.get(area)!.parts.forEach((part) => wanted.delete(`${area} ${part}`));
-          wanted.delete(`${area} ${area}`);
-          if (faultJob.isBothEnds) ends.add("front").add("rear");
-          else if (faultJob.place.end) ends.add(faultJob.place.end);
+          for (const part of faultJob.areas.get(area)!.parts) {
+            for (const end of faultJob.isBothEnds ? ["front", "rear"] : [faultJob.place.end]) {
+              const { side } = faultJob.place;
+              for (const one of side === "both" ? ["nearside", "offside"] : [side]) {
+                [end ?? "any", "any"].forEach((e) =>
+                  [one ?? "any", "any"].forEach((o) => wanted.delete(placeKey(area, part, e, o))),
+                );
+              }
+            }
+          }
         }
         // The same unknown word on both, such as "bracket", or a fault whose part we do not know.
         const isSameWord = job.unknown.some((word) => faultJob.unknown.includes(word));
@@ -295,7 +312,7 @@ function compareLine(text: string, recorded: readonly Recorded[]): MotLine {
         if (isSameWord || (isFaultUnread && !isPlaceWrong(job, faultJob))) maybe.add(fault);
       }
     }
-    if (wanted.size > 0 || (job.isBothEnds && ends.size < 2)) isAllRecorded = false;
+    if (wanted.size > 0) isAllRecorded = false;
   }
 
   same.forEach((fault) => maybe.delete(fault));
