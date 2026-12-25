@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { api } from "@/lib/api/browser";
 import { VehicleCaseFileClient } from "@/components/VehicleCaseFileClient";
 import type { VehicleAuditResponse } from "@/lib/vehicles/auditClient";
 
@@ -614,10 +615,16 @@ describe("VehicleCaseFileClient (Page 2)", () => {
         provenance: { ...CLEAN_AUDIT.provenance, vehicleSource },
       }),
     );
+    const samples = vi
+      .spyOn(api, "GET")
+      .mockResolvedValue({ data: { plates: ["YP17 KRI", "MK15 CLI"] } } as never);
     render(<VehicleCaseFileClient registration="YP17KRI" />);
     await screen.findByRole("heading", { name: "Check another car" });
+    await waitFor(() =>
+      expect(screen.queryAllByRole("link", { name: "MK15 CLI" })).toHaveLength(count),
+    );
     expect(screen.queryAllByText("Made-up cars you can try:")).toHaveLength(count);
-    expect(screen.queryAllByRole("link", { name: "MK15 CLI" })).toHaveLength(count);
+    expect(samples).toHaveBeenCalledTimes(count);
   });
 
   it("renders honest 404 recovery UI when registration is not found", async () => {
