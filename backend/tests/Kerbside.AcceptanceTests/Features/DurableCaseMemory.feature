@@ -10,7 +10,7 @@ Feature: Durable Vehicle Case File Memory
   Scenario: Persist owner-scoped vehicle audit and specialist run and isolate from other users
     Given I am signed in as dev user "owner-alice"
     When I audit vehicle registration "YP17 KRB"
-    And I run the assistant with message "Check MOT and mileage history" for registration "YP17 KRB"
+    And I ask the assistant about "History" with message "Check MOT and mileage history" for registration "YP17 KRB"
     And I look up the persisted case file for registration "YP17 KRB"
     Then the API responds with HTTP 200
     And the persisted case file for "YP17KRB" contains at least 1 specialist run

@@ -267,12 +267,12 @@ public sealed class KerbsideApiSteps : IDisposable
         Assert.Equal(4, agentsDoc.RootElement.GetProperty("specialists").GetArrayLength());
     }
 
-    [When("I run the assistant with message {string} for registration {string}")]
-    public async Task WhenIRunTheAssistantWithMessageForRegistration(string message, string registration)
+    [When("I ask the assistant about {string} with message {string} for registration {string}")]
+    public async Task WhenIAskTheAssistantAboutATopic(string topic, string message, string registration)
     {
         _response = await _client.PostAsJsonAsync(
             "/v1/assistant/run",
-            new AgentRunRequest(message, RegistrationNumber: registration),
+            new AgentRunRequest(message, RegistrationNumber: registration, Topic: Enum.Parse<HelpTopic>(topic)),
             JsonOptions);
         await ParseBodyAsync();
     }
@@ -293,7 +293,7 @@ public sealed class KerbsideApiSteps : IDisposable
     {
         _response = await _client.PostAsJsonAsync(
             path,
-            new AgentRunRequest(message, CraInput: new CraCheckInput(
+            new AgentRunRequest(message, Topic: HelpTopic.Letter, CraInput: new CraCheckInput(
                 DateOnly.Parse(purchaseDate, System.Globalization.CultureInfo.InvariantCulture),
                 DateOnly.Parse(faultDate, System.Globalization.CultureInfo.InvariantCulture),
                 Enum.Parse<SellerType>(seller),

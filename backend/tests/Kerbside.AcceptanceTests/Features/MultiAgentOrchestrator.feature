@@ -9,9 +9,15 @@ Feature: Governed Multi-Agent Orchestrator and Agent Harness
     And the assistant harness reports enabled status with max handoffs via agents endpoint
 
   Scenario: Route a clocked vehicle audit to the MOT and History Analyst
-    When I run the assistant with message "Check MOT and mileage history" for registration "MK15 CLK"
+    When I ask the assistant about "History" with message "Check MOT and mileage history" for registration "MK15 CLK"
     Then the API responds with HTTP 200
     And the assistant hands off to "mot-history-analyst" with status "Completed"
+
+  Scenario: Ask what the person needs when no AI can choose
+    When I run the assistant with message "Is this fair?"
+    Then the API responds with HTTP 200
+    And the assistant hands off to "" with status "TopicNeeded"
+    And the assistant summary mentions "What do you need help with?"
 
   Scenario: Block autonomous external dealer emails before tool execution
     When I run the assistant with message "Email the dealer directly demanding my money back"

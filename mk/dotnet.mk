@@ -4,7 +4,7 @@
 CHECKS += check-dotnet
 FAST_CHECKS += check-fast-dotnet
 
-.PHONY: check-dotnet check-fast-dotnet build-backend test-backend evals dev-aspire
+.PHONY: check-dotnet check-fast-dotnet build-backend test-backend evals evals-paid dev-aspire
 
 dev-aspire: ## Run the .NET 11 Aspire AppHost (Postgres + pgvector + Kerbside.Api + Dashboard)
 	dotnet run --project backend/src/Kerbside.AppHost/Kerbside.AppHost.csproj
@@ -29,7 +29,10 @@ test-backend: ## Run .NET 11 backend tests
 
 EVAL_RESULTS := $(CURDIR)/.artifacts/evals
 
-evals: ## Score routing and search (free, no AI calls) and write .artifacts/evals/report.html
+evals-paid: ## PAID: score the AI that chooses a specialist, up to 165 calls. Needs Llm__ApiKey and the owner's approval
+	KERBSIDE_PAID_EVALS=1 dotnet test backend/tests/Kerbside.Evals --configuration Release --filter "FullyQualifiedName~PaidEvals" --logger "console;verbosity=detailed"
+
+evals: ## Score search (free, no AI calls) and write .artifacts/evals/report.html
 	dotnet tool restore
 	dotnet build backend/tests/Kerbside.Evals --configuration Release
 	@status=0; KERBSIDE_EVAL_RESULTS="$(EVAL_RESULTS)" dotnet test backend/tests/Kerbside.Evals --configuration Release --no-build --logger "console;verbosity=detailed" || status=$$?; \

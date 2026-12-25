@@ -127,12 +127,12 @@ public sealed class AnthropicChatClientTests
         var multiAgentOptions = new MultiAgentOptions();
         var orchestrator = new KerbsideMultiAgentOrchestrator(
             multiAgentOptions,
-            new SpecialistChooser(new KerbsideAgentRouter(multiAgentOptions), new AgentHarnessOptions()),
+            new SpecialistChooser(multiAgentOptions, new AgentHarnessOptions()),
             harness);
 
         var streamedEvents = new List<AgentRunEvent>();
         var result = await orchestrator.RunAsync(
-            new AgentRunRequest("Check MOT and ULEZ for YP17KRB", RegistrationNumber: "YP17KRB"),
+            new AgentRunRequest("Check MOT and ULEZ for YP17KRB", RegistrationNumber: "YP17KRB", Topic: HelpTopic.History),
             onEvent: (evt, _) =>
             {
                 streamedEvents.Add(evt);
@@ -189,11 +189,11 @@ public sealed class AnthropicChatClientTests
         var multiAgentOptions = new MultiAgentOptions();
         var orchestrator = new KerbsideMultiAgentOrchestrator(
             multiAgentOptions,
-            new SpecialistChooser(new KerbsideAgentRouter(multiAgentOptions), new AgentHarnessOptions()),
+            new SpecialistChooser(multiAgentOptions, new AgentHarnessOptions()),
             harness);
 
         var result = await orchestrator.RunAsync(
-            new AgentRunRequest("Check MOT and ULEZ for YP17KRB", RegistrationNumber: "YP17KRB"));
+            new AgentRunRequest("Check MOT and ULEZ for YP17KRB", RegistrationNumber: "YP17KRB", Topic: HelpTopic.History));
 
         Assert.Equal(AgentRunStatuses.Completed, result.Status);
         Assert.Equal("deterministic-fallback", result.SynthesisMode);
@@ -248,7 +248,7 @@ public sealed class AnthropicChatClientTests
         var multiAgentOptions = new MultiAgentOptions();
         var orchestrator = new KerbsideMultiAgentOrchestrator(
             multiAgentOptions,
-            new SpecialistChooser(new KerbsideAgentRouter(multiAgentOptions), new AgentHarnessOptions()),
+            new SpecialistChooser(multiAgentOptions, new AgentHarnessOptions()),
             harness);
 
         var result = await orchestrator.RunAsync(
@@ -258,7 +258,8 @@ public sealed class AnthropicChatClientTests
                     new DateOnly(2026, 12, 1),
                     new DateOnly(2026, 12, 10),
                     SellerType.Dealer,
-                    PaymentMethod.Cash)));
+                    PaymentMethod.Cash),
+                Topic: HelpTopic.Rights));
 
         Assert.NotNull(capturedRequestBody);
         Assert.Contains("source.1: ", capturedRequestBody, StringComparison.Ordinal);
@@ -319,11 +320,11 @@ public sealed class AnthropicChatClientTests
         var multiAgentOptions = new MultiAgentOptions();
         var orchestrator = new KerbsideMultiAgentOrchestrator(
             multiAgentOptions,
-            new SpecialistChooser(new KerbsideAgentRouter(multiAgentOptions), new AgentHarnessOptions()),
+            new SpecialistChooser(multiAgentOptions, new AgentHarnessOptions()),
             harness);
 
         var result = await orchestrator.RunAsync(
-            new AgentRunRequest("Check MOT and ULEZ for YP17KRB", RegistrationNumber: "YP17KRB"));
+            new AgentRunRequest("Check MOT and ULEZ for YP17KRB", RegistrationNumber: "YP17KRB", Topic: HelpTopic.History));
 
         Assert.Equal(AgentRunStatuses.Completed, result.Status);
         Assert.Equal("deterministic-fallback", result.SynthesisMode);
@@ -351,11 +352,11 @@ public sealed class AnthropicChatClientTests
         var multiAgentOptions = new MultiAgentOptions();
         var orchestrator = new KerbsideMultiAgentOrchestrator(
             multiAgentOptions,
-            new SpecialistChooser(new KerbsideAgentRouter(multiAgentOptions), new AgentHarnessOptions()),
+            new SpecialistChooser(multiAgentOptions, new AgentHarnessOptions()),
             harness);
 
         var result = await orchestrator.RunAsync(
-            new AgentRunRequest("Check MOT and ULEZ for YP17KRB", RegistrationNumber: "YP17KRB"));
+            new AgentRunRequest("Check MOT and ULEZ for YP17KRB", RegistrationNumber: "YP17KRB", Topic: HelpTopic.History));
 
         Assert.Equal(AgentRunStatuses.Completed, result.Status);
         Assert.Equal(2, result.ToolReceipts.Count);

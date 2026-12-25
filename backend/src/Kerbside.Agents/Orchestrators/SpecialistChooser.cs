@@ -8,12 +8,17 @@ using Microsoft.Extensions.Logging;
 
 namespace Kerbside.Agents.Orchestrators;
 
+public sealed record AgentRoutingDecision(
+    AgentDefinition SelectedAgent,
+    AgentHandoff Handoff);
+
 /// <summary>
-/// Asks a small AI which specialist should answer. It returns one id and no text that users see. The
-/// word lists in <see cref="KerbsideAgentRouter"/> decide whenever the AI cannot.
+/// Finds the one specialist who should answer. A button that the person pressed decides first. For a typed
+/// question a small AI returns one id and no text that users see. When it cannot, nothing guesses: the
+/// result is null and the person is asked (#123).
 /// </summary>
 public sealed class SpecialistChooser(
-    KerbsideAgentRouter router,
+    MultiAgentOptions multiAgentOptions,
     AgentHarnessOptions harnessOptions,
     IChatClient? chatClient = null,
     LlmOptions? llmOptions = null,
@@ -49,23 +54,70 @@ public sealed class SpecialistChooser(
         additionalProperties = false
     });
 
-    public async Task<AgentRoutingDecision> ChooseAsync(AgentRunRequest request, CancellationToken ct = default)
+    public const string AiReasonCode = "ai-chosen";
+
+    /// <returns>Null when the person must say what they need.</returns>
+    public async Task<AgentRoutingDecision?> ChooseAsync(AgentRunRequest request, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        if (request.DealerLetter || chatClient is null || !harnessOptions.Enabled || request.QuoteItems is { Count: > 0 } ||
-            string.IsNullOrWhiteSpace(request.Message) ||
-            // The harness refuses these, so a paid call would be wasted.
-            KerbsideAgentHarness.HasTooManyMessages(request, harnessOptions) ||
-            KerbsideAgentHarness.AsksKerbsideToSend(request.Message))
+        if (request.DealerLetter)
         {
-            return router.Route(request);
+            return HandOffTo(KerbsideAgentCatalog.AdvocateLetterDrafterId, "letter-button-pressed");
         }
 
-        var chosen = await AskAsync(chatClient, request, ct);
+        // The harness refuses these, so there is nothing to ask and a paid call would be wasted.
+        if (KerbsideAgentHarness.AsksKerbsideToSend(request.Message))
+        {
+            return HandOffTo(KerbsideAgentCatalog.AdvocateLetterDrafterId, "request-refused");
+        }
+
+        if (!harnessOptions.Enabled || KerbsideAgentHarness.HasTooManyMessages(request, harnessOptions))
+        {
+            return HandOffTo(KerbsideAgentCatalog.MotHistoryAnalystId, "request-refused");
+        }
+
+        if (request.Topic is { } topic)
+        {
+            return HandOffTo(SpecialistFor(topic), "topic-chosen");
+        }
+
+        if (request.QuoteItems is { Count: > 0 })
+        {
+            return HandOffTo(KerbsideAgentCatalog.MechanicQuoteAuditorId, "structured-quote-items-provided");
+        }
+
+        if (chatClient is null || string.IsNullOrWhiteSpace(request.Message))
+        {
+            return null;
+        }
+
         // The page sends completed purchase details with every question. Only the rights and letter
         // specialists read them, so they do not change the choice.
-        return chosen is null ? router.Route(request) : router.HandOffTo(chosen);
+        var chosen = await AskAsync(chatClient, request, ct);
+        return chosen is null ? null : HandOffTo(chosen, AiReasonCode);
+    }
+
+    private static string SpecialistFor(HelpTopic topic) => topic switch
+    {
+        HelpTopic.History => KerbsideAgentCatalog.MotHistoryAnalystId,
+        HelpTopic.Quote => KerbsideAgentCatalog.MechanicQuoteAuditorId,
+        HelpTopic.Rights => KerbsideAgentCatalog.ConsumerRightsSpecialistId,
+        HelpTopic.Letter => KerbsideAgentCatalog.AdvocateLetterDrafterId,
+        _ => throw new ArgumentOutOfRangeException(nameof(topic), "Unknown topic.")
+    };
+
+    private AgentRoutingDecision HandOffTo(string agentId, string reasonCode)
+    {
+        var agent = KerbsideAgentCatalog.GetById(agentId);
+        var intent = agentId switch
+        {
+            KerbsideAgentCatalog.AdvocateLetterDrafterId => "letter-drafting-and-advocacy",
+            KerbsideAgentCatalog.ConsumerRightsSpecialistId => "uk-consumer-rights",
+            KerbsideAgentCatalog.MechanicQuoteAuditorId => "mechanic-quote-audit",
+            _ => "vehicle-mot-and-history"
+        };
+        return new(agent, new AgentHandoff(multiAgentOptions.OrchestratorName, agent.Name, agent.Id, intent, reasonCode));
     }
 
     private async Task<string?> AskAsync(IChatClient client, AgentRunRequest request, CancellationToken ct)
@@ -105,7 +157,7 @@ public sealed class SpecialistChooser(
                 return id;
             }
 
-            logger?.LogWarning("The AI chose an unknown specialist; using the word lists.");
+            logger?.LogWarning("The AI chose an unknown specialist; asking the person.");
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -114,7 +166,7 @@ public sealed class SpecialistChooser(
         catch (Exception ex)
         {
             // Never log the question or the reply.
-            logger?.LogWarning("The AI could not choose a specialist ({ExceptionType}); using the word lists.", ex.GetType().Name);
+            logger?.LogWarning("The AI could not choose a specialist ({ExceptionType}); asking the person.", ex.GetType().Name);
         }
 
         return null;
