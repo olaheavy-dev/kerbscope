@@ -24,7 +24,8 @@
     *::after {
       animation-duration: 0.01ms !important;
       animation-iteration-count: 1 !important;
-      transition-duration: 0.01ms !important;
+      /* Off, not short: in Safari, short colour changes run one after another down the page. */
+      transition: none !important;
       scroll-behavior: auto !important;
     }
   }

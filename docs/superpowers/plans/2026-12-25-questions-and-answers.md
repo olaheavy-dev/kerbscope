@@ -12,6 +12,7 @@
 | A question that needs a topic | The four buttons come into view, as before | "a follow-up that needs a choice brings the four buttons into view" |
 | The same question runs again after a topic is chosen | The new wait comes into view too | "shows the wait again when a topic is chosen for the same question" in `page.test.tsx` |
 | Someone leaves the page after the answer and comes back | The page does not jump | "shows the wait, then the answer, and coming back does not move the page" in `page.test.tsx` |
+| Someone who asks for less motion changes the theme in Safari | Every colour changes at once. It took 783 ms, because short changes ran one after another down the page | "Active 40/60 Split stage renders cleanly" in `home-workspace.spec.ts`, in Safari, with no retry |
 | A plate that DVLA does not know | "We could not find that number plate. Check it and try again." | `DvlaVesLookup_ReturnsVehicleWithOglLicenceAndSerializesNullError` in `McpToolsTests.cs` |
 
 ## Decisions
