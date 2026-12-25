@@ -15,6 +15,7 @@ The owner approved [Direction A](../../design-review/2026-review/garage-quote/NO
 ## Not taken from the mock-up
 
 - **"Not on last MOT: ask why this is needed now", in amber:** the comparison reads words only, so it can miss. The page keeps "No match found" with no warning colour.
+- **A green tick on a match:** it could look like "this work is right". A match has a neutral record icon.
 - **"Keep" buttons:** they did nothing that the ticks under "Ask the garage" do not do.
 - **One "Garage charges 20% VAT" tick:** the page already has the three ways that a quote can show VAT, lines with no VAT, and discounts.
 - **Sums that change while typing:** the check stays a button, so that a half typed quote is never called wrong.
@@ -26,7 +27,11 @@ The owner approved [Direction A](../../design-review/2026-review/garage-quote/NO
 | Each answer under its own line, and none under a discount | "shows which lines the last MOT recorded" in `quote.test.tsx` |
 | The count of each answer, and the way back to the lines | the same test, and `e2e/quote.spec.ts` |
 | Nothing recorded, no tests, a history that could not be read | "still compares the lines" and "says why there is nothing to compare" |
-| Phone to desktop, both themes, no sideways scroll, axe | `e2e/quote.spec.ts` |
+| Work, discount, work: each answer under its own line | the first test above |
+| After any edit the answers go, and the car goes only with its plate | "takes the answers away after" in `quote.test.tsx` |
+| 360, 768, 1024 and 1440 px, and very large text on a phone | "every answer can be read" in `e2e/quote.spec.ts` |
+| The field that a person types in does not jump when the answers go | "stays where it is" in `e2e/quote.spec.ts` |
+| Light, dark and a phone: no sideways scroll, axe, 44 px | `e2e/quote.spec.ts` |
 | Made-up car, from the browser to the API | "garage quote: each line is compared" in `journeys/features.spec.ts` |
 
 ## Docs checked
