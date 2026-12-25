@@ -202,7 +202,7 @@ test("Active 40/60 Split shows side by side at 768px and 3D showroom first at 39
   await page.getByLabel("UK vehicle registration").fill("YP17 KRB");
   await page.getByRole("button", { name: "Start vehicle check" }).click();
 
-  const chat = page.getByRole("region", { name: "Vehicle audit conversation" });
+  const chat = page.getByRole("region", { name: "Questions about this car" });
   const stage = page.getByRole("region", { name: "3D vehicle showroom stage" });
   await expect(stage).toBeVisible();
 
@@ -304,4 +304,24 @@ test("leaving for the case file and coming back never asks twice or locks the pa
   await page.waitForTimeout(300);
   await expect(turn).toHaveCount(1);
   expect(runs).toBe(2);
+});
+
+test("a follow-up that needs a choice brings the four buttons into view", async ({ page }) => {
+  await page.route("**/api/v1/vehicles/audit", (route) =>
+    route.fulfill({ json: MOCK_AUDIT_PAYLOAD }),
+  );
+  await page.route("**/api/v1/verifiers/quote-math", (route) => route.fulfill({ status: 503 }));
+  await page.route("**/api/v1/assistant/stream", (route) =>
+    route.fulfill({ json: { ...ANSWER, status: "TopicNeeded" } }),
+  );
+  await page.goto("/");
+  await page.waitForLoadState("networkidle");
+  await page.getByLabel("UK vehicle registration").fill("YP17 KRB");
+  await page.getByRole("button", { name: "Start vehicle check" }).click();
+  await expect(page.getByText("We could not add the VAT just now.")).toBeAttached();
+  await page.getByLabel("Ask a follow-up question").fill("Is this fair?");
+  await page.keyboard.press("Enter");
+
+  await expect(page.getByRole("group", { name: "What do you need help with?" })).toBeFocused();
+  await expect(page.getByRole("button", { name: "Write a letter" })).toBeInViewport({ ratio: 1 });
 });

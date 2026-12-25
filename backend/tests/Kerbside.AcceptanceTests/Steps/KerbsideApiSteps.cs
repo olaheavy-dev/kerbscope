@@ -267,14 +267,30 @@ public sealed class KerbsideApiSteps : IDisposable
         Assert.Equal(4, agentsDoc.RootElement.GetProperty("specialists").GetArrayLength());
     }
 
-    [When("I run the assistant with message {string} for registration {string}")]
-    public async Task WhenIRunTheAssistantWithMessageForRegistration(string message, string registration)
+    [When("I ask the assistant about {string} with message {string} for registration {string}")]
+    public async Task WhenIAskTheAssistantAboutATopic(string topic, string message, string registration)
     {
         _response = await _client.PostAsJsonAsync(
             "/v1/assistant/run",
-            new AgentRunRequest(message, RegistrationNumber: registration),
+            new AgentRunRequest(message, RegistrationNumber: registration, Topic: Enum.Parse<HelpTopic>(topic)),
             JsonOptions);
         await ParseBodyAsync();
+    }
+
+    [When("I send the assistant the unknown topic {string}")]
+    public async Task WhenISendAnUnknownTopic(string topic) =>
+        _response = await _client.PostAsJsonAsync("/v1/assistant/run", new { message = "Hello", topic });
+
+    [When("I send the assistant topic number {int}")]
+    public async Task WhenISendATopicNumber(int topic) =>
+        _response = await _client.PostAsJsonAsync("/v1/assistant/run", new { message = "Hello", topic });
+
+    [When("I ask an unclear question {string} for registration {string} at {string}")]
+    public async Task WhenIAskAnUnclearQuestion(string message, string registration, string address)
+    {
+        _response = await _client.PostAsJsonAsync(
+            address, new AgentRunRequest(message, RegistrationNumber: registration), JsonOptions);
+        Assert.Contains("TopicNeeded", await _response.Content.ReadAsStringAsync(), StringComparison.Ordinal);
     }
 
     [When("I run the assistant with message {string}")]
@@ -293,7 +309,7 @@ public sealed class KerbsideApiSteps : IDisposable
     {
         _response = await _client.PostAsJsonAsync(
             path,
-            new AgentRunRequest(message, CraInput: new CraCheckInput(
+            new AgentRunRequest(message, Topic: HelpTopic.Letter, CraInput: new CraCheckInput(
                 DateOnly.Parse(purchaseDate, System.Globalization.CultureInfo.InvariantCulture),
                 DateOnly.Parse(faultDate, System.Globalization.CultureInfo.InvariantCulture),
                 Enum.Parse<SellerType>(seller),
@@ -374,13 +390,13 @@ public sealed class KerbsideApiSteps : IDisposable
         await ParseBodyAsync();
     }
 
-    [Then("the persisted case file for {string} contains at least {int} specialist run")]
-    public void ThenThePersistedCaseFileForContainsAtLeastSpecialistRun(string expectedReg, int minRuns)
+    [Then("the persisted case file for {string} contains exactly {int} specialist run")]
+    public void ThenThePersistedCaseFileForContainsExactlySpecialistRun(string expectedReg, int runs)
     {
         Assert.NotNull(_body);
         var caseFile = _body.RootElement.GetProperty("caseFile");
         Assert.Equal(expectedReg, caseFile.GetProperty("registrationNumber").GetString());
-        Assert.True(caseFile.GetProperty("runs").GetArrayLength() >= minRuns);
+        Assert.Equal(runs, caseFile.GetProperty("runs").GetArrayLength());
     }
 
     private async Task ParseBodyAsync()

@@ -22,6 +22,19 @@ public sealed record CraCheckInput(
     [property: JsonRequired] PaymentMethod PaymentMethod,
     decimal? CashPriceGbp = null);
 
+/// <summary>What a person can choose when no AI could choose for them. The page shows one button for each.</summary>
+public enum HelpTopic
+{
+    History,
+    Quote,
+    Rights,
+    Letter
+}
+
+/// <param name="Topic">
+/// Set when the person pressed a button that says what they need. The question then goes straight to that
+/// specialist and no AI chooses.
+/// </param>
 /// <param name="DealerLetter">
 /// True only when the person pressed "Draft complaint letter". Only then may a letter quote buyer rights law,
 /// because typed words do not reliably say who a letter is for.
@@ -32,7 +45,8 @@ public sealed record AgentRunRequest(
     IReadOnlyList<QuoteLineItem>? QuoteItems = null,
     CraCheckInput? CraInput = null,
     IReadOnlyList<AgentConversationTurn>? History = null,
-    bool DealerLetter = false);
+    bool DealerLetter = false,
+    HelpTopic? Topic = null);
 
 public sealed record AgentHandoff(
     string FromAgent,
@@ -72,6 +86,9 @@ public static class AgentRunStatuses
     public const string Completed = "Completed";
     public const string PolicyBlocked = "PolicyBlocked";
     public const string EvidenceUnavailable = "EvidenceUnavailable";
+
+    /// <summary>Nothing was checked, because the person must first say what they need.</summary>
+    public const string TopicNeeded = "TopicNeeded";
 }
 
 public sealed record AgentRunResult(

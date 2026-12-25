@@ -192,17 +192,17 @@ describe("Home (Page 1 v5.1 Idle & Active 40/60 Split Workspace)", () => {
       }),
     );
 
-    // Canonical JEV quote-math verifier returns £264.00 payable (kept only) and £174.00 removed savings.
+    // The quote check returns £264.00 payable (kept only) and £174.00 removed savings.
     await waitFor(() => {
       expect(screen.getByText("£264.00")).toBeInTheDocument();
-      expect(screen.getByText(/Removed savings: £174\.00/)).toBeInTheDocument();
+      expect(screen.getByText(/Saved by removing: £174\.00/)).toBeInTheDocument();
     });
 
     // Toggling Removed -> Keep re-invokes /api/v1/verifiers/quote-math and updates total to £438.00 and savings to £0.00.
     fireEvent.click(screen.getByRole("button", { name: "Removed" }));
     await waitFor(() => {
       expect(screen.getByText("£438.00")).toBeInTheDocument();
-      expect(screen.getByText(/Removed savings: £0\.00/)).toBeInTheDocument();
+      expect(screen.getByText(/Saved by removing: £0\.00/)).toBeInTheDocument();
     });
 
     // Expanding all MOT items gives access to defect #7 (beyond the 6 stage pins).
@@ -212,16 +212,24 @@ describe("Home (Page 1 v5.1 Idle & Active 40/60 Split Workspace)", () => {
       "Item 7 dangerous defect",
     );
 
-    // Clicking "Ask Kerbside" queries /api/v1/assistant/stream and renders grounded specialist answer, model badge, and OGL citation.
+    // Clicking "Ask Kerbside" queries /api/v1/assistant/stream and shows the answer, its source and how it was made.
     fireEvent.click(screen.getByRole("button", { name: "Ask Kerbside" }));
     await waitFor(() => {
-      expect(screen.getByText("Kerbside MOT & History Analyst")).toBeInTheDocument();
-      expect(screen.getByText("Ordered by claude-haiku-4-5-20251001")).toBeInTheDocument();
-      expect(screen.getByText("DVSA MOT Inspection Manual · s.1.1.14")).toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: "Car history and MOT" })).toBeInTheDocument();
+      expect(screen.getByText(/^An AI \(claude-haiku-4-5-20251001\) chose/)).toBeInTheDocument();
+      expect(
+        screen.getByRole("link", { name: "DVSA MOT Inspection Manual (s.1.1.14)" }),
+      ).toBeInTheDocument();
       expect(
         screen.getByText("Brake discs significantly and obviously worn are a major defect."),
       ).toBeInTheDocument();
     });
+
+    const asked = fetchMock.mock.calls.find(([url]) =>
+      String(url).endsWith("/api/v1/assistant/stream"),
+    );
+    expect(JSON.parse(String(asked?.[1]?.body))).toMatchObject({ topic: "History" });
+    expect(document.body.textContent).not.toMatch(/verified|JEV|AG-UI|\bagents?\b/i);
 
     // OGL v3.0 attribution link is rendered alongside live DVLA/DVSA records.
     expect(screen.getByRole("link", { name: "Open Government Licence v3.0" })).toHaveAttribute(
@@ -299,7 +307,7 @@ describe("Home (Page 1 v5.1 Idle & Active 40/60 Split Workspace)", () => {
     expect(pending).not.toHaveTextContent(/streaming|haiku/i);
   });
 
-  it("renders draftLetter, human-review notice, and PolicyBlocked badge honestly on Page 1 follow-ups", async () => {
+  it("shows a draft letter with its warning, and why Kerbside will not send one", async () => {
     let streamCall = 0;
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
       const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
@@ -392,7 +400,7 @@ describe("Home (Page 1 v5.1 Idle & Active 40/60 Split Workspace)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Submit follow-up or check new plate" }));
 
     await waitFor(() => {
-      expect(screen.getByText("Human review required before external action")).toBeInTheDocument();
+      expect(screen.getByText("Check this letter before you send it")).toBeInTheDocument();
       expect(screen.getByText(/DRAFT LETTER FOR HUMAN REVIEW/)).toBeInTheDocument();
       expect(
         screen.getByText("Verify dates and dealer details before sending."),
@@ -405,9 +413,8 @@ describe("Home (Page 1 v5.1 Idle & Active 40/60 Split Workspace)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Submit follow-up or check new plate" }));
 
     await waitFor(() => {
-      expect(screen.getByText("Policy blocked")).toBeInTheDocument();
+      expect(screen.getByText("Kerbside never sends emails automatically.")).toBeInTheDocument();
     });
-    expect(screen.queryByText("Verified JEV")).toBeNull();
   });
 
   async function startCheck(audit: VehicleAuditResponse) {
@@ -423,7 +430,7 @@ describe("Home (Page 1 v5.1 Idle & Active 40/60 Split Workspace)", () => {
   async function copiedSummary() {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
-    fireEvent.click(screen.getByRole("button", { name: "Copy audit summary" }));
+    fireEvent.click(screen.getByRole("button", { name: "Copy summary" }));
     await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
     return writeText.mock.calls[0]?.[0] as string;
   }
@@ -700,10 +707,78 @@ describe("Home (Page 1 v5.1 Idle & Active 40/60 Split Workspace)", () => {
     expect(screen.getByRole("button", { name: "Ask Kerbside" })).toBeDisabled();
   });
 
-  it("counts only the tools that ran", async () => {
+  it("does not say that an MOT history was checked when none was read", async () => {
     await startCheck({ ...SAMPLE_AUDIT, motHistory: [], motHistoryRead: false });
 
-    expect(screen.getByText("Used 2 tools")).toBeInTheDocument();
+    const records = screen.getByText("Records we checked").closest("details")!;
+    expect(records).toHaveTextContent("DVLA vehicle recordLive record");
+    expect(records).toHaveTextContent("DVSA MOT historyNot checked");
+  });
+
+  it("asks what the person needs when no AI can choose, then answers the same question", async () => {
+    const api = mockApiFetch();
+    const answer = api.getMockImplementation()!;
+    const asked: { message: string; topic?: string }[] = [];
+    api.mockImplementation(async (input, init) => {
+      const response = await answer(input, init);
+      if (!String(input).endsWith("/api/v1/assistant/stream")) return response;
+      asked.push(JSON.parse(String(init?.body)));
+      if (asked.length > 1) return response;
+      const run = (await response.json()) as object;
+      return new Response(
+        JSON.stringify({ ...run, status: "TopicNeeded", summary: "For the API" }),
+        {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        },
+      );
+    });
+    render(<Home />);
+    fireEvent.change(screen.getByLabelText("UK vehicle registration"), {
+      target: { value: "YP17 KRB" },
+    });
+    fireEvent.change(screen.getByLabelText("Ask Kerbside a question"), {
+      target: { value: "Is this fair?" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Start vehicle check" }));
+
+    const choices = await screen.findByRole("group", { name: "What do you need help with?" });
+    expect(screen.queryByText(/For the API/)).toBeNull();
+    fireEvent.click(within(choices).getByRole("button", { name: "Car history and MOT" }));
+
+    expect(await screen.findByText(/^Brake discs significantly/)).toBeInTheDocument();
+    expect(screen.queryByTestId("topic-choices")).toBeNull();
+    expect(asked.map(({ message, topic }) => [message, topic])).toEqual([
+      ["Is this fair?", undefined],
+      ["Is this fair?", "History"],
+    ]);
+  });
+
+  it("does not offer to try again when the answer asks for details", async () => {
+    const api = mockApiFetch();
+    const answer = api.getMockImplementation()!;
+    api.mockImplementation(async (input, init) => {
+      const response = await answer(input, init);
+      if (!String(input).endsWith("/api/v1/assistant/stream")) return response;
+      const run = (await response.json()) as object;
+      return new Response(
+        JSON.stringify({
+          ...run,
+          status: "EvidenceUnavailable",
+          verificationReasonCode: "missing-cra-input",
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+    });
+    render(<Home />);
+    fireEvent.change(screen.getByLabelText("UK vehicle registration"), {
+      target: { value: "YP17 KRB" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Start vehicle check" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Ask Kerbside" }));
+
+    expect(await screen.findByText("How Kerbside worked this out")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
   });
 
   it("shows an accessible alert with retry when the backend returns 404", async () => {

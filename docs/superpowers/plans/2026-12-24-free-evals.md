@@ -1,5 +1,7 @@
 # Free evals plan (issue #113)
 
+**Changed by #123 on 25 December 2026:** `make evals` now scores search only. The routing questions score the AI in `make evals-paid`, because the word lists are deleted. The routing parts below describe the first version.
+
 **Goal:** a score for how well questions reach the right specialist, and how well search finds the right passage. No AI calls.
 
 **An eval** is a test that gives a score over many questions, not one pass or fail.
