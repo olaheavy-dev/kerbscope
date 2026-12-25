@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { ActiveSplitWorkspace } from "@/components/ActiveSplitWorkspace";
 import { SampleResult } from "@/components/SampleResult";
-import { ThemeToggle } from "@/components/ThemeToggle";
+import { SiteHeader } from "@/components/SiteHeader";
 import {
   VehicleAuditError,
   fetchSamplePlates,
@@ -122,16 +122,7 @@ export function HomePage() {
 
   return (
     <div className="bg-bg-primary text-text-primary min-h-dvh">
-      <header className="mx-auto flex max-w-[1320px] items-center justify-between px-4 py-3 sm:px-8">
-        <span className="text-text-primary inline-flex items-center gap-2.5 text-lg font-bold tracking-tight">
-          <span
-            aria-hidden="true"
-            className="border-plate-blue bg-plate-bg inline-block h-3.5 w-6 rounded-[3px] border-l-[5px]"
-          />
-          Kerbscope
-        </span>
-        <ThemeToggle />
-      </header>
+      <SiteHeader page="home" />
 
       <main className="mx-auto grid max-w-[1320px] grid-cols-1 gap-10 px-4 pt-4 pb-16 sm:px-8 sm:pt-8 lg:grid-cols-2 lg:items-start lg:gap-16">
         <div className="flex min-w-0 flex-col gap-6 lg:sticky lg:top-8">
