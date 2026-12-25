@@ -10,8 +10,9 @@ import {
   CHIP_CLASS,
   FailedAnswer,
   FaultAnswer,
-  PageAnswer,
-  type PageTopic,
+  LetterAnswer,
+  QuoteCard,
+  RightsAnswer,
 } from "@/components/chat/ChatCards";
 import { PlateForm } from "@/components/chat/PlateForm";
 import { SiteFooter } from "@/components/SiteFooter";
@@ -36,8 +37,10 @@ const WHICH_CAR =
   "Which car is it? Enter its number plate, and we read its records. We found no general answer to this.";
 const CHECK_FAILED = "We could not check this car just now. Try again in a few minutes.";
 
+type ToolTopic = Exclude<HelpTopic, "History">;
+
 /** What the bottom buttons ask, in the person's words. */
-const SHORTCUTS: readonly { topic: PageTopic; label: string; says: string }[] = [
+const SHORTCUTS: readonly { topic: ToolTopic; label: string; says: string }[] = [
   { topic: "Quote", label: "Garage quote", says: "My garage gave me a quote" },
   { topic: "Rights", label: "My rights", says: "I bought a car and it has a fault" },
   { topic: "Letter", label: "Write a letter", says: "I need to write a letter" },
@@ -55,7 +58,8 @@ interface Question {
 type Reply =
   | { kind: "car"; audit: VehicleAuditResponse }
   | { kind: "fault"; fault: Fault }
-  | { kind: "page"; topic: PageTopic }
+  /** The plate is the car that the chat was about when it opened. */
+  | { kind: "tool"; topic: ToolTopic; plate?: string }
   | { kind: "which-car" }
   | {
       kind: "ask";
@@ -88,7 +92,7 @@ function announce(turn: Turn | undefined, checking: string | null): string {
   if (reply.kind === "which-car") return WHICH_CAR;
   // The words must differ each time, or a screen reader stays silent.
   if (reply.kind === "fault") return `${reply.fault.text}: ${reply.fault.meaning}`;
-  if (reply.kind === "page") return `Answer ready: ${turn.says}.`;
+  if (reply.kind === "tool") return `Answer ready: ${turn.says}.`;
   if (!reply.result) return "";
   return isTopicNeeded(reply.result)
     ? "Choose what you need help with."
@@ -172,6 +176,9 @@ export function ChatPage() {
     return id;
   }
 
+  const openQuote = (quotePlate?: string) =>
+    addTurn("My garage gave me a quote", { kind: "tool", topic: "Quote", plate: quotePlate });
+
   function newRequest(): AbortController {
     abortRef.current?.abort();
     abortRef.current = new AbortController();
@@ -238,7 +245,7 @@ export function ChatPage() {
     if (turn.reply.kind !== "ask") return;
     const question = { ...turn.reply.question, ...(topic ? { topic } : {}) };
     if (topic && topic !== "History") {
-      replaceReply(turn.id, { kind: "page", topic });
+      replaceReply(turn.id, { kind: "tool", topic, plate: question.plate });
       return;
     }
     if (topic === "History" && !question.plate) {
@@ -380,12 +387,15 @@ export function ChatPage() {
             onAskFault={(fault) =>
               addTurn(`What does this mean? ${fault.text}`, { kind: "fault", fault })
             }
+            onQuote={() => openQuote(plainPlate(reply.audit.vehicle.registrationNumber))}
           />
         );
       case "fault":
         return <FaultAnswer fault={reply.fault} />;
-      case "page":
-        return <PageAnswer topic={reply.topic} />;
+      case "tool":
+        if (reply.topic === "Quote") return <QuoteCard plate={reply.plate} />;
+        if (reply.topic === "Rights") return <RightsAnswer />;
+        return <LetterAnswer onQuote={() => openQuote(reply.plate)} />;
       case "which-car":
         return (
           <article aria-label="Answer" className={CARD_CLASS}>
@@ -540,7 +550,7 @@ export function ChatPage() {
                 key={topic}
                 type="button"
                 disabled={busy}
-                onClick={() => addTurn(says, { kind: "page", topic })}
+                onClick={() => addTurn(says, { kind: "tool", topic, plate: carPlate })}
                 className={`${CHIP_CLASS} max-sm:px-3`}
               >
                 {label}
@@ -582,9 +592,9 @@ const BAR_BUTTON_CLASS =
 /** What to show for a result. Some results only say that details are missing, in words for the API. */
 function replyFor(question: Question, result: AgentRunResult): Reply {
   if (result.verificationReasonCode === "missing-quote-items")
-    return { kind: "page", topic: "Quote" };
+    return { kind: "tool", topic: "Quote", plate: question.plate };
   if (result.verificationReasonCode === "missing-cra-input")
-    return { kind: "page", topic: "Rights" };
+    return { kind: "tool", topic: "Rights", plate: question.plate };
   const needsCar =
     !question.plate &&
     result.status === "EvidenceUnavailable" &&

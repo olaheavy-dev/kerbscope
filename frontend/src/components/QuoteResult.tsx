@@ -1,4 +1,4 @@
-import type { Ref } from "react";
+import { type Ref, useId } from "react";
 
 import { ShieldAlertIcon, ShieldCheckIcon } from "@/components/Icons";
 import type { components } from "@/lib/api/schema";
@@ -76,6 +76,7 @@ export function QuoteResult({
   quote: CheckedQuote;
   headingRef: Ref<HTMLHeadingElement>;
 }) {
+  const id = useId();
   const { request, report } = quote;
   const { heading, advice, question } = describeQuote(quote);
   const isWrong = report.result === "WrongVat" || report.result === "WrongTotal";
@@ -89,8 +90,8 @@ export function QuoteResult({
 
   return (
     <section
-      aria-labelledby="quote-result"
-      className={`bg-bg-secondary flex flex-col gap-5 rounded-lg border-2 p-5 sm:p-6 ${isWrong ? "border-status-warning" : "border-status-success"}`}
+      aria-labelledby={`${id}-title`}
+      className={`bg-bg-secondary flex scroll-mt-16 flex-col gap-5 rounded-lg border-2 p-5 sm:p-6 ${isWrong ? "border-status-warning" : "border-status-success"}`}
     >
       <div className="flex items-start gap-3">
         <Icon
@@ -98,7 +99,7 @@ export function QuoteResult({
         />
         <h2
           ref={headingRef}
-          id="quote-result"
+          id={`${id}-title`}
           tabIndex={-1}
           className="text-text-primary text-2xl leading-tight font-bold text-balance outline-none"
         >

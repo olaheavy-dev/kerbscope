@@ -55,12 +55,27 @@ test("chat: a question first, then the car, and another car from the question bo
   );
 });
 
-test("chat: the buttons lead to the quote and rights pages", async ({ page }) => {
+test("chat: a garage quote is checked in the conversation", async ({ page }) => {
   await checkCar(page, "YP17 KRI");
-  await page.getByRole("button", { name: "Garage quote" }).click();
-  await page.getByTestId("chat-turn").last().getByRole("link").click();
-  await expect(page).toHaveURL(/\/quote$/);
-  await page.goBack();
+  await page.getByRole("button", { name: "Garage quote", exact: true }).click();
+  const quote = page.getByRole("article", { name: "Garage quote" });
+  await expect(quote.getByLabel("Number plate (optional)")).toHaveValue("YP17KRI");
+  await quote.getByLabel("What is it for? (optional)").fill("Front brake discs");
+  await quote.getByLabel("Price, in pounds").fill("100");
+  await quote.getByLabel("Total on the quote, in pounds (optional)").fill("130");
+  await quote.getByRole("button", { name: "Check the sums and the MOT" }).click();
+  await expect(
+    quote.getByRole("heading", { name: "The total is £10.00 more than it should be" }),
+  ).toBeInViewport();
+  await expect(quote.getByRole("region", { name: "Your quote and the last MOT" })).toContainText(
+    "Looks like this MOT item",
+  );
+  await quote.getByRole("button", { name: "Write the message" }).click();
+  await expect(quote.getByLabel("Your message")).toHaveValue(/Can you explain the difference/);
+});
+
+test("chat: the rights button leads to the rights page", async ({ page }) => {
+  await page.goto("/");
   await page.getByRole("button", { name: "My rights" }).click();
   await page.getByTestId("chat-turn").last().getByRole("link").click();
   await expect(page).toHaveURL(/\/rights$/);

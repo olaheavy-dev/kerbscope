@@ -362,7 +362,6 @@ describe("the car result", () => {
     expect(card).toHaveTextContent("An illustration, not this car.");
     for (const [name, href] of [
       ["See all 7 MOT items", "/cases/YP17KRI"],
-      ["Check a garage quote", "/quote"],
       ["I bought it and it has a fault", "/rights"],
     ]) {
       expect(within(card).getByRole("link", { name })).toHaveAttribute("href", href);
@@ -759,17 +758,14 @@ describe("questions", () => {
     say("Is this fair?");
     const choices = await screen.findByRole("group", { name: "What do you need help with?" });
     fireEvent.click(within(choices).getByRole("button", { name: "A garage quote" }));
-    expect(within(lastTurn()).getByRole("link", { name: "Check a garage quote" })).toHaveAttribute(
-      "href",
-      "/quote",
-    );
+    expect(within(lastTurn()).getByRole("button", { name: "Check the sums" })).toBeInTheDocument();
     expect(sent(fetchMock, "/stream")).toHaveLength(1);
   });
 
   it.each([
-    ["missing-quote-items", "Check a garage quote", "/quote"],
-    ["missing-cra-input", "Check my rights", "/rights"],
-  ])("leads to the right page when the answer is %s", async (reason, name, href) => {
+    ["missing-quote-items", "Garage quote"],
+    ["missing-cra-input", "Answer"],
+  ])("opens the right tool when the answer is %s", async (reason, name) => {
     mockAnswers([
       () =>
         Response.json({
@@ -781,7 +777,9 @@ describe("questions", () => {
     ]);
     render(<Home />);
     say("Can you check this?");
-    expect(await screen.findByRole("link", { name })).toHaveAttribute("href", href);
+    await waitFor(() =>
+      expect(within(lastTurn()).getByRole("article", { name })).toBeInTheDocument(),
+    );
     expect(screen.queryByText(/no place to enter/)).toBeNull();
     expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
   });
@@ -789,7 +787,7 @@ describe("questions", () => {
   it.each([
     ["Garage quote", ["/quote"]],
     ["My rights", ["/rights"]],
-    ["Write a letter", ["/rights", "/quote"]],
+    ["Write a letter", ["/rights"]],
   ])("answers the %s button without a request", (name, hrefs) => {
     const fetchMock = mockApiFetch();
     render(<Home />);
@@ -797,6 +795,57 @@ describe("questions", () => {
     const links = within(lastTurn()).getAllByRole("link");
     expect(links.map((link) => link.getAttribute("href"))).toEqual(hrefs);
     expect(sent(fetchMock, "/stream")).toEqual([]);
+  });
+
+  it("checks a garage quote in the chat, with the car already filled in", async () => {
+    const { fetchMock, card } = await startCheck();
+    vi.spyOn(api, "POST").mockResolvedValue({
+      data: {
+        subtotalExVatGbp: 100,
+        vatAmountGbp: 20,
+        totalGbp: 120,
+        vatDifferenceGbp: 0,
+        totalDifferenceGbp: 0,
+        result: "NoTotalGiven",
+      },
+      response: new Response(),
+    } as never);
+    fireEvent.click(within(card).getByRole("button", { name: "Check a garage quote" }));
+    const quote = within(within(lastTurn()).getByRole("article", { name: "Garage quote" }));
+    expect(quote.getByLabelText("Number plate (optional)")).toHaveValue("YP17KRI");
+    fireEvent.change(quote.getByLabelText("What is it for? (optional)"), {
+      target: { value: "Front brake discs" },
+    });
+    fireEvent.change(quote.getByLabelText("Price, in pounds"), { target: { value: "100" } });
+    fireEvent.click(quote.getByRole("button", { name: "Check the sums and the MOT" }));
+    expect(
+      await quote.findByRole("heading", { name: "The total should be £120.00" }),
+    ).toBeInTheDocument();
+    expect(
+      await quote.findByRole("region", { name: "Your quote and the last MOT" }),
+    ).toHaveTextContent("Looks like this MOT item");
+    expect(await quote.findByRole("button", { name: "Write the message" })).toBeInTheDocument();
+    expect(sent(fetchMock, "/stream")).toEqual([]);
+  });
+
+  it("keeps two quotes apart, and opens one from the letter button", () => {
+    mockApiFetch();
+    const { container } = render(<Home />);
+    fireEvent.click(screen.getByRole("button", { name: "Garage quote" }));
+    fireEvent.click(screen.getByRole("button", { name: "Write a letter" }));
+    fireEvent.click(within(lastTurn()).getByRole("button", { name: "The garage" }));
+    const [first, second] = screen.getAllByLabelText("Price, in pounds");
+    fireEvent.change(second!, { target: { value: "50" } });
+    expect(first).toHaveValue("");
+    const choices = screen.getAllByRole("radio", { name: "There is no VAT" });
+    fireEvent.click(choices[1]!);
+    expect(choices[0]).not.toBeChecked();
+    expect(screen.getAllByRole("radio", { checked: true })).toHaveLength(2);
+    const ids = [...container.querySelectorAll("[id]")].map(({ id }) => id);
+    expect(new Set(ids).size).toBe(ids.length);
+    // An error moves the focus inside its own form.
+    fireEvent.click(screen.getAllByRole("button", { name: "Check the sums" })[0]!);
+    expect(first).toHaveFocus();
   });
 
   it("can be tried again in the same place after a failure", async () => {

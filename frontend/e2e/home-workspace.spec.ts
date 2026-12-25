@@ -271,6 +271,7 @@ for (const colorScheme of ["light", "dark"] as const) {
     await page.getByRole("button", { name: "Ask" }).click();
     await expect(page.getByTestId("chat-turn").last()).toContainText(ANSWER.summary);
     await page.getByRole("button", { name: "Write a letter" }).click();
+    await page.getByRole("button", { name: "The garage", exact: true }).click();
     await page.getByRole("button", { name: "Change car" }).click();
     await noViolations(page);
   });
@@ -283,11 +284,13 @@ for (const [width, height] of [
   [844, 390],
   [1440, 900],
 ] as const) {
-  test(`a car result fits at ${width} x ${height}, with nothing too small to press`, async ({
+  test(`a car result and a quote fit at ${width} x ${height}, with nothing too small to press`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height });
     await checkedCar(page);
+    await page.getByRole("button", { name: "Garage quote", exact: true }).click();
+    await page.getByRole("button", { name: "Add a line" }).click();
     for (const size of ["100%", "200%"]) {
       await page.evaluate((fontSize) => {
         document.documentElement.style.fontSize = fontSize;
@@ -312,6 +315,8 @@ for (const [width, height] of [
     await page.evaluate(() => document.documentElement.style.removeProperty("font-size"));
     const small = await page.evaluate(() =>
       Array.from(document.querySelectorAll("main button, main a, form button, form input"))
+        // The whole label of a choice can be pressed.
+        .map((el) => (el.matches("[type=radio], [type=checkbox]") ? el.closest("label")! : el))
         .map((el) => [el.textContent, el.getBoundingClientRect().height] as const)
         .filter(([, size]) => size > 0 && size < 44),
     );
