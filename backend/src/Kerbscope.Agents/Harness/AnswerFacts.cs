@@ -1,0 +1,296 @@
+using System.Globalization;
+using System.Text.RegularExpressions;
+using Kerbscope.Core.Models;
+
+namespace Kerbscope.Agents.Harness;
+
+/// <summary>One checked fact: a fixed id, a sentence written by our code, and whether it must be shown.</summary>
+public sealed record AnswerFact(string Id, string Text, bool AlwaysShow);
+
+/// <summary>
+/// Turns tool results into the sentences an answer is built from. The AI only chooses ids, so every
+/// word a person reads comes from here or from a labelled source passage.
+/// </summary>
+public static partial class AnswerFacts
+{
+    private const string QuoteTotals = "quote.totals";
+    private const string RightsWindow = "rights.window";
+    private const string RightsLender = "rights.lender";
+    private const string VehicleIdentity = "vehicle.identity";
+    private const string VehicleMileage = "vehicle.mileage";
+    private const string VehicleUlez = "vehicle.ulez";
+    private const string MotLatest = "mot.latest";
+    private const string MotProgression = "mot.progression";
+    private const string MotDefects = "mot.defects";
+    private const string ObdCode = "obd.code";
+    private const string SourcePrefix = "source.";
+
+    private const int MaxPassages = 2;
+    private const int DefectLimit = 6;
+
+    /// <summary>Every id there is, in the order warnings are shown.</summary>
+    public static IReadOnlyList<string> AllIds { get; } = Array.AsReadOnly(
+    [
+        QuoteTotals,
+        RightsWindow,
+        RightsLender,
+        VehicleIdentity,
+        VehicleMileage,
+        VehicleUlez,
+        MotLatest,
+        MotProgression,
+        MotDefects,
+        ObdCode,
+        SourcePrefix + "1",
+        SourcePrefix + "2"
+    ]);
+
+    /// <summary>True for a retrieved passage, which is never a checked result.</summary>
+    internal static bool IsSource(string id) => id.StartsWith(SourcePrefix, StringComparison.Ordinal);
+
+    /// <summary>Names the record. Only a record that is not live says so, because that is what a person must know.</summary>
+    private static string Record(string service, string source) => source switch
+    {
+        "live-production" or "live" => service,
+        "mock" => $"{service} (sample data)",
+        "live-uat" => $"{service} (test data)",
+        _ => $"{service} (source not known)"
+    };
+
+    public static AnswerFact FromQuote(QuoteMathReport report) => new(
+        QuoteTotals,
+        Invariant($"Subtotal £{report.SubtotalExVatGbp:F2} ex-VAT, VAT £{report.VatAmountGbp:F2}, Total £{report.TotalIncVatGbp:F2} inc-VAT (potential savings £{report.PotentialSavingsIncVatGbp:F2} inc-VAT on unmatched items)."),
+        AlwaysShow: true);
+
+    public static AnswerFact FromRights(CraEligibilityReport report) =>
+        new(RightsWindow, $"{report.StatutoryCitation}: {report.Summary}", AlwaysShow: true);
+
+    /// <summary>
+    /// What paying this way means for a claim against a lender. Null for cash, and for a private sale,
+    /// which the report marks by leaving the credit card state out.
+    /// </summary>
+    public static AnswerFact? FromLender(CraEligibilityReport report, PaymentMethod paymentMethod)
+    {
+        var text = (report.CreditCardLiability, paymentMethod) switch
+        {
+            (null, _) => null,
+            (CreditCardLiability.Applies, _) =>
+                "You paid by credit card and the cash price was over £100 and not more than £30,000, so the card provider can be jointly liable with the dealer for a breach of contract or misrepresentation (Consumer Credit Act 1974 s.75).",
+            (CreditCardLiability.DependsOnPrice, _) =>
+                "You paid by credit card. The card provider can be jointly liable with the dealer, but only if the cash price was over £100 and not more than £30,000 (Consumer Credit Act 1974 s.75).",
+            (CreditCardLiability.OutsideLimits, _) =>
+                "Section 75 of the Consumer Credit Act 1974 does not cover this purchase, because the cash price was not over £100 or was more than £30,000.",
+            (_, PaymentMethod.HpFinance or PaymentMethod.PcpFinance) =>
+                "On HP or PCP finance, what the dealer told you before you signed can count as said on the finance provider's behalf (Consumer Credit Act 1974 s.56). Check your agreement to see who supplied the vehicle.",
+            _ => null
+        };
+
+        return text is null ? null : new AnswerFact(RightsLender, text, AlwaysShow: true);
+    }
+
+    public static AnswerFact FromVehicle(DvlaVehicleRecord vehicle, string source)
+    {
+        var name = JoinRecorded(" ", vehicle.YearOfManufacture?.ToString(CultureInfo.InvariantCulture), vehicle.Make, vehicle.Model);
+        // The DVLA client writes "UNKNOWN" when DVLA sends no colour.
+        var colour = string.IsNullOrWhiteSpace(vehicle.Colour) || string.Equals(vehicle.Colour, "Unknown", StringComparison.OrdinalIgnoreCase)
+            ? null
+            : $"colour {vehicle.Colour}";
+        var details = JoinRecorded(", ", name, colour, vehicle.FuelType, vehicle.EuroStatus);
+        var expiry = vehicle.MotExpiryDate is { } date ? Invariant($" (expires {date:yyyy-MM-dd})") : string.Empty;
+        var taxedAndValid =
+            string.Equals(vehicle.TaxStatus, "Taxed", StringComparison.OrdinalIgnoreCase) &&
+            string.Equals(vehicle.MotStatus, "Valid", StringComparison.OrdinalIgnoreCase);
+
+        return new AnswerFact(
+            VehicleIdentity,
+            $"{Record("DVLA", source)}: {details}, tax status {vehicle.TaxStatus}, MOT status {vehicle.MotStatus}{expiry}.",
+            AlwaysShow: !taxedAndValid);
+    }
+
+    /// <summary>A null <paramref name="readingsInHistory"/> means no MOT history was read.</summary>
+    public static IReadOnlyList<AnswerFact> FromMileage(
+        MileageAndUlezReport report,
+        int? readingsInHistory,
+        string vehicleSource,
+        string motSource)
+    {
+        var usableReadings = readingsInHistory ?? 0;
+        var readings = Count(usableReadings, "reading", "readings");
+        var enough = usableReadings >= 2;
+        var mileage = report.ClockingDetected
+            ? $"the mileage went down between tests ({readings}). {string.Join(" ", report.ClockingFlags)}".TrimEnd()
+            : enough
+                ? $"the mileage did not go down between tests ({readings})."
+                : $"there are not enough mileage readings to compare ({readings}).";
+        var sentence = readingsInHistory is null
+            ? "Mileage could not be checked because no MOT history was available."
+            : $"{Record("DVSA", motSource)} mileage check: {mileage}";
+
+        return
+        [
+            new AnswerFact(
+                VehicleMileage,
+                sentence,
+                AlwaysShow: report.ClockingDetected || !enough),
+            new AnswerFact(
+                VehicleUlez,
+                report.UlezStatus is UlezStatus.ProbablyCompliant or UlezStatus.ProbablyNotCompliant
+                    ? $"ULEZ estimate, because {Record("DVLA", vehicleSource)} gives no emissions standard: {report.UlezReason}"
+                    : $"{Record("DVLA", vehicleSource)} ULEZ check: {report.UlezReason}",
+                AlwaysShow: !report.UlezCompliant)
+        ];
+    }
+
+    /// <summary>A null <paramref name="profile"/> means the history was not checked.</summary>
+    public static IReadOnlyList<AnswerFact> FromMot(DvsaMotProfile? profile, string source)
+    {
+        if (profile is null)
+        {
+            return [new AnswerFact(MotLatest, "MOT history could not be checked.", AlwaysShow: true)];
+        }
+
+        // Some providers return no make or model for the history, so the sentence leaves the car out.
+        var model = string.IsNullOrWhiteSpace(profile.Model) && !string.IsNullOrWhiteSpace(profile.Make)
+            ? "Unknown model"
+            : profile.Model;
+        var name = JoinRecorded(" ", profile.Make, model);
+        var car = name.Length == 0 ? $"{Record("DVSA", source)}: " : $"{Record("DVSA", source)}: {name}, ";
+        if (profile.Tests.Count == 0)
+        {
+            return [new AnswerFact(MotLatest, $"{car}no MOT tests recorded.", AlwaysShow: true)];
+        }
+
+        var oldestFirst = profile.Tests
+            .OrderBy(t => t.CompletedAtUtc ?? new DateTimeOffset(t.CompletedDate.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero))
+            .ToArray();
+        var latest = oldestFirst[^1];
+        var passed = latest.Result.ToUpperInvariant() is "PASS" or "PASSED";
+        var odometer = latest.OdometerAvailable ? Invariant($", {latest.OdometerMiles:N0} mi") : string.Empty;
+        var expiry = latest.ExpiryDate is { } date ? Invariant($", expires {date:yyyy-MM-dd}") : string.Empty;
+        var failedThatDay = passed && oldestFirst.Any(t =>
+            t.CompletedDate == latest.CompletedDate && (t.Result.ToUpperInvariant() is "FAIL" or "FAILED"));
+        var retest = failedThatDay
+            ? Invariant($" It failed earlier on {latest.CompletedDate:yyyy-MM-dd}, then passed a retest that day.")
+            : string.Empty;
+        var tests = Count(oldestFirst.Length, "MOT test", "MOT tests");
+
+        var facts = new List<AnswerFact>
+        {
+            new(
+                MotLatest,
+                Invariant($"{car}{tests}. Latest test: {latest.CompletedDate:yyyy-MM-dd}, {ResultInWords(latest.Result)}{odometer}{expiry}.{retest}"),
+                AlwaysShow: !passed || failedThatDay)
+        };
+
+        var readings = oldestFirst.Where(t => t.OdometerAvailable).ToArray();
+        if (readings.Length >= 2)
+        {
+            var first = readings[0];
+            var last = readings[^1];
+            facts.Add(new AnswerFact(
+                MotProgression,
+                Invariant($"{Record("DVSA", source)} mileage progression: {first.OdometerMiles:N0} mi ({first.CompletedDate:yyyy-MM-dd}) to {last.OdometerMiles:N0} mi ({last.CompletedDate:yyyy-MM-dd})."),
+                AlwaysShow: false));
+        }
+
+        facts.Add(DefectFact(oldestFirst.Reverse(), source));
+        return facts;
+    }
+
+    /// <summary>The lookup of one fault code, if it ran, then each code in the question that was not looked up.</summary>
+    public static AnswerFact FromObd(string? lookupSentence, params IReadOnlyList<string> notChecked) => new(
+        ObdCode,
+        JoinRecorded(" ", [lookupSentence, .. notChecked.Select(code => $"Fault code {code} was not checked.")]),
+        AlwaysShow: true);
+
+    public static IReadOnlyList<AnswerFact> FromPassages(
+        IReadOnlyList<(string SectionRef, string Title, string Content, string CanonicalUrl, string Licence)> passages) =>
+    [
+        .. passages.Take(MaxPassages).Select((p, i) => new AnswerFact(
+            Invariant($"{SourcePrefix}{i + 1}"),
+            $"{p.SectionRef} [{p.Licence}] ({p.Title}): {p.Content}",
+            AlwaysShow: false))
+    ];
+
+    /// <summary>
+    /// Every item more serious than a minor or an advisory is listed. Minor items and advisories only
+    /// fill the space left up to the limit, newest first, and the sentence says how many were left out.
+    /// </summary>
+    private static AnswerFact DefectFact(IEnumerable<MotTestRecord> newestFirst, string source)
+    {
+        var tests = newestFirst.ToArray();
+        var all = tests.SelectMany(t => t.Defects.Where(d => d.Note is null).Select(d => (t.CompletedDate, Defect: d))).ToArray();
+        if (all.Length == 0)
+        {
+            var nothing = tests.Any(t => t.Defects.Count > 0)
+                ? "No MOT faults recorded, only notes from the tester."
+                : "No MOT defects or advisories recorded.";
+            return new AnswerFact(MotDefects, $"{Record("DVSA", source)}: {nothing}", AlwaysShow: false);
+        }
+
+        var serious = all.Where(x => !IsMinor(x.Defect)).ToArray();
+        var minor = all.Where(x => IsMinor(x.Defect)).ToArray();
+        var shownMinor = minor.Take(Math.Max(0, DefectLimit - serious.Length)).ToArray();
+
+        var items = serious.Concat(shownMinor).Select(x => Invariant(
+            $"{x.CompletedDate:yyyy-MM-dd} ({SeverityInWords(x.Defect.Severity)}): {WithoutRuleNumber(x.Defect.Text).TrimEnd('.', ' ')}"));
+        var text = $"{Record("DVSA", source)}: Recorded MOT items: {string.Join("; ", items)}.";
+
+        var leftOut = minor.Length - shownMinor.Length;
+        if (leftOut > 0)
+        {
+            text += leftOut == 1
+                ? " 1 more minor item or advisory is not shown."
+                : Invariant($" {leftOut} more minor items or advisories are not shown.");
+        }
+
+        return new AnswerFact(MotDefects, text, AlwaysShow: true);
+    }
+
+    /// <summary>
+    /// Leaves out the MOT manual's rule number, such as "(4.1.1 (a) (ii))". The page does the same in
+    /// frontend/src/lib/vehicles/faults.ts: change both together.
+    /// </summary>
+    private static string WithoutRuleNumber(string text)
+    {
+        var match = RuleNumber().Match(text);
+        return !match.Success || match.Index == 0 || (match.Groups["short"].Success && Measured().IsMatch(text))
+            ? text
+            : text[..match.Index];
+    }
+
+    [GeneratedRegex(@"\s*\((?:(?<short>\d+\.\d+)|\d+(?:\.\d+)+[a-ln-z]?(?:\s*\([a-z]+\))*)\)\s*\.?\s*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex RuleNumber();
+
+    /// <summary>"Tread low (2.5)" is a measurement, not rule 2.5.</summary>
+    [GeneratedRegex(@"\b(?:tread|depth|pressure|mm)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex Measured();
+
+    private static bool IsMinor(MotDefect defect) => defect.Severity.ToUpperInvariant() is "ADVISORY" or "MINOR";
+
+    /// <summary>
+    /// DVSA's severity labels in lower case. PRS is "Pass after Rectification at Station", a defect put
+    /// right at the test station before the result was recorded:
+    /// https://www.gov.uk/guidance/mot-testing-guide/abbreviations-and-definitions
+    /// </summary>
+    private static string SeverityInWords(string severity) =>
+        string.Equals(severity, "PRS", StringComparison.OrdinalIgnoreCase)
+            ? "fixed at the test station"
+            : severity.ToLowerInvariant();
+
+    private static string ResultInWords(string result) => result.ToUpperInvariant() switch
+    {
+        "PASS" or "PASSED" => "passed",
+        "FAIL" or "FAILED" => "failed",
+        "UNKNOWN" => "result not recorded",
+        _ => $"result recorded as {result}"
+    };
+
+    private static string Count(int count, string one, string many) =>
+        Invariant($"{count} {(count == 1 ? one : many)}");
+
+    private static string JoinRecorded(string separator, params string?[] values) =>
+        string.Join(separator, values.Where(v => !string.IsNullOrWhiteSpace(v)));
+
+    private static string Invariant(FormattableString text) => FormattableString.Invariant(text);
+}

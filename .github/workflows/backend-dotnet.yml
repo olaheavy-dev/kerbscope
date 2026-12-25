@@ -31,10 +31,10 @@ jobs:
           global-json-file: global.json
 
       - name: Build .NET 11 solution
-        run: dotnet build backend/Kerbside.slnx --configuration Release
+        run: dotnet build backend/Kerbscope.slnx --configuration Release
 
       - name: Run .NET 11 unit tests
-        run: dotnet test backend/Kerbside.slnx --configuration Release --no-build
+        run: dotnet test backend/Kerbscope.slnx --configuration Release --no-build
 
       - name: Check the C# code with ReSharper
         run: tools/inspect-backend.sh

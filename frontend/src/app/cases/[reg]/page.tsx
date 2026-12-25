@@ -7,7 +7,7 @@ interface CaseFilePageProps {
 }
 
 export const metadata: Metadata = {
-  title: "Car check | Kerbside",
+  title: "Car check | Kerbscope",
   description:
     "One clear answer about a used car, from its DVLA and MOT records, with the faults shown on the car.",
 };

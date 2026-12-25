@@ -5,7 +5,7 @@ Status: Accepted
 
 ## Context
 
-Issue [#52](https://github.com/olaheavy-dev/kerbside/issues/52): AI text reached the browser without a check, so invented figures looked verified. The first fix, in pull request [#73](https://github.com/olaheavy-dev/kerbside/pull/73), let the AI write the answer and searched it for claims that the tool results did not support. When the redesign was planned, Codex had raised 20 P1 findings on that pull request, and each fix covered one more way to phrase a claim ([plan](../superpowers/plans/2026-12-24-checked-facts-answers.md)). There is always another phrasing.
+Issue [#52](https://github.com/olaheavy-dev/kerbscope/issues/52): AI text reached the browser without a check, so invented figures looked verified. The first fix, in pull request [#73](https://github.com/olaheavy-dev/kerbscope/pull/73), let the AI write the answer and searched it for claims that the tool results did not support. When the redesign was planned, Codex had raised 20 P1 findings on that pull request, and each fix covered one more way to phrase a claim ([plan](../superpowers/plans/2026-12-24-checked-facts-answers.md)). There is always another phrasing.
 
 ## Decision
 
@@ -16,15 +16,15 @@ The AI writes no part of an answer.
 3. Code checks every id (`FactSelection`), adds any warning the AI left out, puts checked results before source passages, and puts each sentence on its own line. An invalid choice or a provider error shows all the checked facts.
 4. The AI is not called for a letter, for a private or unclear seller, or when there are fewer than two facts.
 5. A check that did not run says so: MOT history, mileage without a history, and fault codes that were not looked up.
-6. On the MOT and quote routes the seller is unknown, so buyer rights passages are left out. If nothing else is left, Kerbside asks who sold the vehicle.
+6. On the MOT and quote routes the seller is unknown, so buyer rights passages are left out. If nothing else is left, Kerbscope asks who sold the vehicle.
 
-**Update, 25 December 2026 ([#116](https://github.com/olaheavy-dev/kerbside/issues/116)):** one earlier AI call now chooses which specialist answers. It runs before the letter and seller checks, so point 4 now covers only the call that chooses facts. The new call returns only an id from a fixed list, so the rule above still holds: the AI writes no part of an answer.
+**Update, 25 December 2026 ([#116](https://github.com/olaheavy-dev/kerbscope/issues/116)):** one earlier AI call now chooses which specialist answers. It runs before the letter and seller checks, so point 4 now covers only the call that chooses facts. The new call returns only an id from a fixed list, so the rule above still holds: the AI writes no part of an answer.
 
 ## Consequences
 
 - No text that the AI returns is shown, so it cannot state a wrong figure, date or legal claim.
 - Answers read as a list of plain sentences, not as conversation. The AI adds relevance and order only.
-- A mistake in one of our own sentences is shown as written, so sentence wording needs review ([#57](https://github.com/olaheavy-dev/kerbside/issues/57)).
+- A mistake in one of our own sentences is shown as written, so sentence wording needs review ([#57](https://github.com/olaheavy-dev/kerbscope/issues/57)).
 - The answer appears all at once. No AI text streams.
 - A new kind of fact needs a sentence in code and an id in the schema.
 
@@ -35,6 +35,6 @@ The AI writes no part of an answer.
 
 ## Sources
 
-- Issue #52: https://github.com/olaheavy-dev/kerbside/issues/52
-- Pull request #73 and its review: https://github.com/olaheavy-dev/kerbside/pull/73
+- Issue #52: https://github.com/olaheavy-dev/kerbscope/issues/52
+- Pull request #73 and its review: https://github.com/olaheavy-dev/kerbscope/pull/73
 - Claude structured outputs: https://platform.claude.com/docs/en/build-with-claude/structured-outputs

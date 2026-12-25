@@ -8,7 +8,7 @@ Hard-to-reverse decisions get a numbered record in this folder (template: [0001]
 | --- | --- | --- |
 | [0001](0001-record-decisions.md) | Record decisions in this folder | Accepted |
 | [0002](0002-start-from-house-template.md) | Start from the house template layers | Accepted |
-| [0003](0003-use-dotnet-11-backend.md) | Use .NET 11 for the Kerbside backend | Accepted |
+| [0003](0003-use-dotnet-11-backend.md) | Use .NET 11 for the Kerbscope backend | Accepted |
 | [0004](0004-rag-corpus-and-hybrid-retrieval.md) | Restrict RAG corpus to OGL 3.0 primary sources and hybrid retrieval | Accepted |
 | [0005](0005-checked-facts-answers.md) | Build answers from checked facts | Accepted |
 
@@ -16,7 +16,8 @@ Hard-to-reverse decisions get a numbered record in this folder (template: [0001]
 
 | Date | Choice | Why |
 | --- | --- | --- |
-| 2026-12-25 | Everything that Kerbside does today stays free. The pricing page is designed with one paid extra, a full check (finance, stolen, write-off), at £9.99, or £14.99 for three, behind a feature flag (#200) | The owner said "we should design the page as we would want it, worse case we put behind a feature flag", and chose "£9.99, or 3 for £14.99". Rivals give MOT, tax and mileage away and charge for this data. Easy to change until something is sold |
+| 2026-12-25 | The product is called Kerbscope, and was called Kerbside before (#205) | The owner asked "is kerbscope a good name as kerbside domain is taken", then said "yes, rename it to Kerbscope everywhere including the GitHub project". On that day the .com, .co.uk, .uk and .app names looked free, and Companies House listed no company with the name. The trade mark register still needs a check before money is spent on the name. |
+| 2026-12-25 | Everything that Kerbscope does today stays free. The pricing page is designed with one paid extra, a full check (finance, stolen, write-off), at £9.99, or £14.99 for three, behind a feature flag (#200) | The owner said "we should design the page as we would want it, worse case we put behind a feature flag", and chose "£9.99, or 3 for £14.99". Rivals give MOT, tax and mileage away and charge for this data. Easy to change until something is sold |
 | 2026-12-25 | When DVLA gives no Euro status, estimate a car's ULEZ status from its age and say "probably" (#130) | The owner chose "Say 'probably', with TfL's link (Recommended)", because 7 of 8 real cars had no Euro status. [TfL](https://tfl.gov.uk/modes/driving/ultra-low-emission-zone/cars) says that petrol cars that meet the standard are "generally those first registered as new with the DVLA after 2005", and diesel cars those registered "after September 2015". Petrol from January 2007 and diesel from March 2016 probably meet it, and diesel before September 2014 probably does not. Everything else, and every van and motorbike, stays unknown. |
 | 2026-12-25 | When the AI cannot choose a specialist, ask the person with four buttons and delete the routing word lists (#123) | The owner asked "should we be using word lists at all?" and chose "Ask with four buttons (Recommended)". The lists chose correctly for 55 of 100 unseen questions, and fixing one phrase often broke another. This replaces "with word lists as backup" below. |
 | 2026-12-25 | A small AI chooses which specialist answers, with word lists as backup ([plan](../superpowers/plans/2026-12-25-ai-routing.md), #116) | The owner chose "AI, with word lists as backup (Recommended)". On 100 unseen questions the AI chose correctly for 100, and the backup word lists for 55. It costs about 5p (6.5 US cents) per 1,000 questions. This replaces the rule that routing never calls an AI. |

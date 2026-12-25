@@ -9,7 +9,7 @@ github_org: olaheavy-dev
 license: all-rights-reserved
 owner_github: sunkanmi-olawuwo
 owner_name: Sunkanmi Olawuwo
-project_name: Kerbside
-project_slug: kerbside
+project_name: Kerbscope
+project_slug: kerbscope
 stacks:
 - nextjs

@@ -1,8 +1,8 @@
-# Kerbside RAG Corpus Blueprint
+# Kerbscope RAG Corpus Blueprint
 
-This document defines the authoritative knowledge base powering Kerbside's Retrieval-Augmented Generation (RAG) layer in PostgreSQL 17 with `pgvector`.
+This document defines the authoritative knowledge base powering Kerbscope's Retrieval-Augmented Generation (RAG) layer in PostgreSQL 17 with `pgvector`.
 
-Every external source in this corpus is public, authoritative, and published under the **Open Government Licence v3.0 (OGL 3.0)** with programmatic API or bulk data access. Kerbside never scrapes copyrighted third-party automotive guides, valuations, or classified listings.
+Every external source in this corpus is public, authoritative, and published under the **Open Government Licence v3.0 (OGL 3.0)** with programmatic API or bulk data access. Kerbscope never scrapes copyrighted third-party automotive guides, valuations, or classified listings.
 
 ## 1. The Five Document Collections
 
@@ -20,7 +20,7 @@ Every external source in this corpus is public, authoritative, and published und
     - Sections 99 and 100 (Voluntary Termination and the 50% Total Amount Payable cap on regulated HP and PCP agreements).
   - **Consumer Contracts (Information, Cancellation and Additional Charges) Regulations 2013** (`uksi/2013/3134`):
     - Regulations 29 to 35 (14-day distance selling cooling-off period for cars bought online or over the phone).
-- **Kerbside use:** Grounding statutory rights explanations, dispute timelines, and drafted rejection or Voluntary Termination letters with exact section citations.
+- **Kerbscope use:** Grounding statutory rights explanations, dispute timelines, and drafted rejection or Voluntary Termination letters with exact section citations.
 
 ### Collection 2: DVSA MOT Inspection Manual
 
@@ -28,7 +28,7 @@ Every external source in this corpus is public, authoritative, and published und
 - **Licence:** Open Government Licence v3.0
 - **Scope:** Private passenger and light commercial vehicles (Classes 3, 4, 5, and 7):
   - Section 1 (Brakes), Section 2 (Steering), Section 3 (Visibility), Section 4 (Lamps, reflectors and electrical equipment), Section 5 (Axles, wheels, tyres and suspension), Section 6 (Body, structure and attachments, including prescribed corrosion zones), Section 8 (Nuisance, exhaust emissions, DPF and catalytic converter checks).
-- **Kerbside use:** Translating cryptic MOT advisories and failures into plain English, clarifying **Minor vs Major vs Dangerous** defect classifications, and citing the exact inspection clause.
+- **Kerbscope use:** Translating cryptic MOT advisories and failures into plain English, clarifying **Minor vs Major vs Dangerous** defect classifications, and citing the exact inspection clause.
 
 ### Collection 3: DVSA Vehicle Safety Recalls
 
@@ -47,7 +47,7 @@ Every external source in this corpus is public, authoritative, and published und
   - **Vehicle Excise Duty (VED):** Form V149 tax bands, post-April 2017 flat standard rate, the £40,000 list-price supplement, and EV VED rules.
   - **Written-off vehicle categories and DVLA admin:** Category A, B, S (structural), and N (non-structural) definitions, V5C logbook checks, and SORN rules.
 
-### Collection 5: Kerbside Curated Playbooks and Fair-Price Benchmarks
+### Collection 5: Kerbscope Curated Playbooks and Fair-Price Benchmarks
 
 - **Source:** Authored and maintained inside this repository under `backend/data/rag-seed/` (Markdown and JSON)
 - **Licence:** Project owned
@@ -64,7 +64,7 @@ Every external source in this corpus is public, authoritative, and published und
 
 ## 3. Structure-Aware Chunking Rules
 
-Blind fixed-token chunking breaks legal exceptions (for example, separating Consumer Rights Act 2015 section 24(10) on motor vehicle deductions from section 24(5) on the final right to reject). Kerbside chunks by document structure:
+Blind fixed-token chunking breaks legal exceptions (for example, separating Consumer Rights Act 2015 section 24(10) on motor vehicle deductions from section 24(5) on the final right to reject). Kerbscope chunks by document structure:
 
 - **Statutes (`legislation.gov.uk` XML):** Chunk by section (or subsection group when a section exceeds 800 tokens), always retaining the Act title, Part, Chapter, and Section heading in the chunk header.
 - **MOT Inspection Manual (GOV.UK JSON/HTML):** Chunk by inspection item number (for example, `1.1.14 Brake discs and drums`), keeping the defect table intact inside one chunk.
@@ -83,7 +83,7 @@ Every ingested chunk stores provenance metadata so ingestion is idempotent and e
 | `title` | `text` | Section or topic heading |
 | `content` | `text` | Plain text or Markdown body of the chunk |
 | `canonical_url` | `text` | Official GOV.UK, legislation.gov.uk, or repository link |
-| `licence` | `text` | `OGL-3.0` or `kerbside-curated` |
+| `licence` | `text` | `OGL-3.0` or `kerbscope-curated` |
 | `effective_date` | `date` | Source publication or statutory revision date |
 | `content_hash` | `text` | SHA-256 hash for idempotent re-ingestion |
 | `search_vector` | `tsvector` | Generated PostgreSQL full-text search index |

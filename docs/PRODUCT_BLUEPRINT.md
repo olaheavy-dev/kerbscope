@@ -1,8 +1,8 @@
-# Kerbside: Product, Market & 3D Design Blueprint
+# Kerbscope: Product, Market & 3D Design Blueprint
 
 > What we build first is in [Product direction](planning/product-direction.md). This page is the long list of ideas.
 
-**Kerbside** is a UK-first, AI-native car buying and ownership advocate covering **used cars, new cars, mechanic quotes, and Consumer Rights Act 2015 protection**, built on the **Production Agentic AI (.NET 10 + React 19)** architecture.
+**Kerbscope** is a UK-first, AI-native car buying and ownership advocate covering **used cars, new cars, mechanic quotes, and Consumer Rights Act 2015 protection**, built on the **Production Agentic AI (.NET 10 + React 19)** architecture.
 
 ---
 
@@ -11,16 +11,16 @@
 The visual identity blends **warm, approachable everyday consumer design (bright alabaster studio, soft sage, pearl cream, and UK plate amber)** with **tactile 3D X-ray clarity**. Instead of generic chat bubbles, cars are the hero of the experience: friendly frosted-glass cutaways, illuminated mechanical callouts, and clear verification overlays make invisible AI reasoning feel instantly trustworthy.
 
 ### Warm Studio 3D Hero (Light Mode Default)
-![Kerbside Warm Studio 3D Hero](assets/hero-car-warm-3d.jpg)
+![Kerbscope Warm Studio 3D Hero](assets/hero-car-warm-3d.jpg)
 
 ### Isometric 3D Document X-Ray (Mechanic Quote & PCP Deal Auditor)
-![Kerbside Isometric 3D Document X-Ray](assets/quote-xray-3d.jpg)
+![Kerbscope Isometric 3D Document X-Ray](assets/quote-xray-3d.jpg)
 
 ### Dark Mode Variant (Obsidian 3D Car X-Ray)
-![Kerbside Obsidian Dark Mode 3D Car X-Ray](assets/hero-car-dark-3d.jpg)
+![Kerbscope Obsidian Dark Mode 3D Car X-Ray](assets/hero-car-dark-3d.jpg)
 
 ### Sculptural 3D Buyer Shield (Consumer Rights Act 2015 & New-Car Protection)
-![Kerbside Sculptural 3D Buyer Shield](assets/buyer-shield-3d.jpg)
+![Kerbscope Sculptural 3D Buyer Shield](assets/buyer-shield-3d.jpg)
 
 ### How We Bring 3D Cars to Life in the Web App
 1. **Interactive 3D Vehicle X-Ray Canvas (React Three Fiber / Three.js + 6 Body Archetypes):**
@@ -42,7 +42,7 @@ The visual identity blends **warm, approachable everyday consumer design (bright
 
 ---
 
-## 2. UK Market Research & Why Kerbside Wins in the AI Era
+## 2. UK Market Research & Why Kerbscope Wins in the AI Era
 
 ### Competitive Landscape
 | Category | Existing UK Players | What They Do Well | Where They Fall Short |
@@ -52,7 +52,7 @@ The visual identity blends **warm, approachable everyday consumer design (bright
 | **First-Wave AI Wrappers** | AI Pocket Mechanic, VehicleScore AI Mechanic, Wrenchly, CarLook AI | Quick single-prompt quote scans or conversational search. | Stateless wrappers easily replaced by pasting text into ChatGPT; no deterministic verification or persistent case file. |
 
 ### How the Changing AI Landscape Creates Our Moat
-Generic chatbots can already summarise a pasted MOT or explain basic UK car law. Kerbside wins by delivering what a prompt window cannot:
+Generic chatbots can already summarise a pasted MOT or explain basic UK car law. Kerbscope wins by delivering what a prompt window cannot:
 1. **Live Ground Truth via MCP:** Real-time UK DVLA VES + DVSA MOT history + Euro/ULEZ status pulled automatically from a reg plate.
 2. **Deterministic Verification (JEV):** Zero LLM guesswork on odometer rollbacks, 20% VAT/labour math, PCP APR/balloon totals, or **Consumer Rights Act 2015** statutory windows.
 3. **Persistent Vehicle Case File (Durable Memory):** Connects pre-buy MOT advisories, the purchase invoice, a mechanic quote 5 weeks later, and a formal dealer dispute into one continuous timeline.
