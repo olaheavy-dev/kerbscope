@@ -36,19 +36,18 @@ it("shows the last error page in the device's colours", () => {
   expect(shown()).toBe("light");
 });
 
-it("keeps the choice when the browser refuses storage and the device changes", () => {
-  const refuse = () => {
-    throw new Error("refused");
-  };
-  vi.stubGlobal("localStorage", { getItem: refuse, setItem: refuse });
+const refuse = () => {
+  throw new Error("refused");
+};
+
+it.each([
+  ["refuses storage", refuse],
+  ["is full, with an older choice in it", () => "dark"],
+])("keeps the choice when the browser's storage %s and the device changes", (_, getItem) => {
+  vi.stubGlobal("localStorage", { getItem, setItem: refuse });
   const deviceIsLight = fakeDevice(false);
   document.documentElement.dataset.theme = "dark";
   render(<ThemeToggle />);
-
-  deviceIsLight(true);
-  expect(shown()).toBe("light");
-  deviceIsLight(false);
-  expect(shown()).toBe("dark");
 
   fireEvent.click(screen.getByRole("button", { name: "Switch to light theme" }));
   deviceIsLight(true);

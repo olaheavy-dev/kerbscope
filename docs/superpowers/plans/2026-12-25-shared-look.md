@@ -17,17 +17,17 @@ The questions screen keeps its own bar until #194. About, Pricing, Privacy and S
 
 ## Cases and tests
 
-| Case | Test |
-|---|---|
-| Light or dark device, before React starts | "the colours follow the device until the person chooses" in `home-workspace.spec.ts`, also in Safari's engine |
-| The choice stays on the next page, and when the device changes | The same test |
-| One header row at 360 px, the logo, the links and the footer on every page | "every page has the logo, the main links and the footer" |
-| Contrast in both themes, and no security policy errors | `pages.spec.ts`, with new pictures |
-| Storage is refused, then the device changes | "keeps the choice when the browser refuses storage" in `ThemeToggle.test.tsx` |
-| The last error page, which replaces the whole document | "shows the last error page in the device's colours" in the same file |
-| Text at 200% on a 360 px phone | "every page has the logo, the main links and the footer" |
-| Every link is at least 44 px high | "the home page fits at" and the quote page tests |
-| Whole journey, with YP17 KRI | "garage quote: a wrong total is found" starts from the header link |
+| Case                                                                       | Test                                                                                                          |
+| -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| Light or dark device, before React starts                                  | "the colours follow the device until the person chooses" in `home-workspace.spec.ts`, also in Safari's engine |
+| The choice stays on the next page, and when the device changes             | The same test                                                                                                 |
+| One header row at 360 px, the logo, the links and the footer on every page | "every page has the logo, the main links and the footer"                                                      |
+| Contrast in both themes, and no security policy errors                     | `pages.spec.ts`, with new pictures                                                                            |
+| Storage is refused, then the device changes                                | "keeps the choice when the browser's storage" in `ThemeToggle.test.tsx`                                       |
+| The last error page, which replaces the whole document                     | "shows the last error page in the device's colours" in the same file                                          |
+| Text at 200% on a 360 px phone                                             | "every page has the logo, the main links and the footer"                                                      |
+| Every link is at least 44 px high                                          | "the home page fits at" and the quote page tests                                                              |
+| Whole journey, with YP17 KRI                                               | "garage quote: a wrong total is found" starts from the header link                                            |
 
 ## Decisions
 
