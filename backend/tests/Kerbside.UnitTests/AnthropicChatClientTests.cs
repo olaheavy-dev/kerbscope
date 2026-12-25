@@ -381,7 +381,7 @@ public sealed class AnthropicChatClientTests
     [Fact]
     public async Task LeavesOutputConfigOutOtherwise()
     {
-        foreach (var chatOptions in new ChatOptions?[]
+        foreach (var chatOptions in new[]
         {
             null,
             new ChatOptions { ResponseFormat = ChatResponseFormat.Text },

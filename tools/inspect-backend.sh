@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Runs ReSharper's free command-line checks on the C# code and fails on any warning.
+# Build the solution first. NuGet downloads the tool the first time; nothing is added to the repository.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+out=.artifacts/resharper
+mkdir -p "$out"
+rm -f "$out/report.sarif"
+dotnet tool execute JetBrains.ReSharper.GlobalTools@2026.3.2 --yes -- \
+  inspectcode backend/Kerbside.slnx --no-build --severity=WARNING \
+  --properties:Configuration=Release \
+  --caches-home="$out/cache" --output="$out/report.sarif" >"$out/log.txt" 2>&1 || {
+  tail -20 "$out/log.txt"
+  exit 1
+}
+
+python3 -I - "$out/report.sarif" <<'PY'
+import json, os, sys
+
+results = json.load(open(sys.argv[1]))["runs"][0]["results"]
+for result in results:
+    place = result["locations"][0]["physicalLocation"]
+    file, line = place["artifactLocation"]["uri"], place["region"]["startLine"]
+    text = f"{result['ruleId']}: {result['message']['text']}"
+    # On GitHub this puts the finding next to the line in the pull request.
+    print(f"::error file={file},line={line}::{text}" if os.getenv("GITHUB_ACTIONS") else f"{file}:{line} {text}")
+print(f"ReSharper: {len(results)} warnings")
+sys.exit(1 if results else 0)
+PY

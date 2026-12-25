@@ -5,7 +5,6 @@ using Kerbside.Agents.Llm;
 using Kerbside.Agents.SpecialistAgents;
 using Kerbside.Core.Models;
 using Kerbside.Core.Rag;
-using Kerbside.Core.Verifiers;
 using Kerbside.MCP;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Logging;

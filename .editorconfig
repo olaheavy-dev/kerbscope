@@ -21,7 +21,21 @@ trim_trailing_whitespace = false
 [backend/**.cs]
 # Faster logging calls matter in busy code. We log a few lines per request, and plain calls are easier to read.
 dotnet_diagnostic.CA1848.severity = none
+# ReSharper cannot see that these fields are read as JSON, by the page or by an AI tool.
+resharper_not_accessed_positional_property_global_highlighting = none
+# JSON and AI tools can send a null where the code says there is none, so these null checks stay.
+resharper_null_coalescing_condition_is_always_not_null_according_to_api_contract_highlighting = none
+resharper_condition_is_always_true_or_false_according_to_nullable_api_contract_highlighting = none
+resharper_conditional_access_qualifier_is_non_nullable_according_to_api_contract_highlighting = none
+# We only set plain values there, and that cannot fail.
+resharper_using_statement_resource_initialization_highlighting = none
+# A comment explains only the parameters that need it.
+resharper_invalid_xml_doc_comment_highlighting = none
 
 [backend/tests/**.cs]
 # Test names use underscores to say what is tested, when, and what should happen.
 dotnet_diagnostic.CA1707.severity = none
+# Tests share a counter or a server with the calls they wait for, and check them with small helpers.
+resharper_access_to_disposed_closure_highlighting = none
+resharper_access_to_modified_closure_highlighting = none
+resharper_parameter_only_used_for_precondition_check_local_highlighting = none

@@ -109,6 +109,25 @@ public sealed class FactAnswerHarnessTests
     }
 
     [Fact]
+    public async Task LetterDates_StayTheSame_WhateverTheComputersLanguage()
+    {
+        var (expected, _) = await RunAsync(null, LetterRequest(SellerType.Dealer));
+        var before = CultureInfo.CurrentCulture;
+        try
+        {
+            // Thai settings count years from the Buddhist calendar, 543 ahead.
+            CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("th-TH");
+            var (actual, _) = await RunAsync(null, LetterRequest(SellerType.Dealer));
+            Assert.Equal(expected.DraftLetter, actual.DraftLetter);
+            Assert.Equal(expected.Summary, actual.Summary);
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = before;
+        }
+    }
+
+    [Fact]
     public async Task LetterIsNotRepeatedInTheSummary()
     {
         var (result, _) = await RunAsync(null, LetterRequest(SellerType.Dealer));
