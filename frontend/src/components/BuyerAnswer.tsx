@@ -60,10 +60,10 @@ export function NotChecked() {
       aria-labelledby="not-checked"
       className="border-border-primary bg-bg-secondary flex flex-col gap-3 rounded-lg border p-5"
     >
-      <h2 id="not-checked" className="text-text-primary text-lg font-bold">
+      <h2 id="not-checked" className="text-text-primary text-xl font-bold">
         What we did not check
       </h2>
-      <ul className="grid gap-4 md:grid-cols-3">
+      <ul className="flex flex-col gap-4">
         {NOT_CHECKED.map(({ title, text }) => (
           <li key={title}>
             <p className="text-text-primary text-base font-semibold">{title}</p>

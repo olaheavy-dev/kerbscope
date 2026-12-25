@@ -166,7 +166,7 @@ public sealed class FactAnswerHarnessTests
         AssertNeutral(result);
         Assert.StartsWith(
             "A draft letter is ready for you to review. It does not mention your legal rights.", result.Summary, StringComparison.Ordinal);
-        Assert.EndsWith("with your purchase details filled in.", result.Summary, StringComparison.Ordinal);
+        Assert.EndsWith("and answer the questions.", result.Summary, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -183,7 +183,7 @@ public sealed class FactAnswerHarnessTests
             null, LetterRequest(SellerType.Dealer) with { Message = message, DealerLetter = false, Topic = HelpTopic.Letter }, BuyerRightsAndMotStore());
 
         AssertNeutral(result);
-        Assert.Contains("use \"Draft complaint letter\"", result.Summary, StringComparison.Ordinal);
+        Assert.Contains("choose \"My rights\" in the chat", result.Summary, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -539,7 +539,7 @@ public sealed class FactAnswerHarnessTests
         Assert.Equal(listed, result.DraftLetter!.Contains("CCA 1974 s.75", StringComparison.Ordinal));
     }
 
-    // What the "Draft complaint letter" button sends. It does not say how the person paid.
+    // What the letter button on a rights check sends. It does not say how the person paid.
     private const string ButtonMessage = "Draft a Consumer Rights Act 2015 complaint or rejection letter for this vehicle";
     private const string CardMessage = "Write a Section 75 credit card letter to the dealer";
 

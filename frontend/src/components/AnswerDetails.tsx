@@ -20,7 +20,7 @@ export function TopicChoices({
   const shownRef = useRef(false);
 
   // The page needs an answer before it can go on, so keyboard and screen reader users are taken to
-  // it, unless they are filling something in. An empty question box is in a form; purchase details are not.
+  // it, unless they are filling something in. An empty question box does not count.
   useEffect(() => {
     // Coming back to this page runs this again, and must not move the person.
     if (shownRef.current) return;

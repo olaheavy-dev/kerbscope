@@ -24,7 +24,7 @@ public enum SellerStatus
 public static partial class SellerCheck
 {
     public const string UnclearExplanation =
-        "Your message mentions a private sale, so Kerbscope needs to know who sold the vehicle before it can explain your rights or draft a letter. If you bought from a private seller, the Consumer Rights Act 2015 remedies do not apply to a private sale (s.2 and s.3). If the seller was acting as a business, they are a trader even if they call the sale private, and those remedies can apply. To check, enter the dates and choose the seller type in the vehicle's case file.";
+        "Your message mentions a private sale, so Kerbscope needs to know who sold the vehicle before it can explain your rights or draft a letter. If you bought from a private seller, the Consumer Rights Act 2015 remedies do not apply to a private sale (s.2 and s.3). If the seller was acting as a business, they are a trader even if they call the sale private, and those remedies can apply. To check, choose \"My rights\" in the chat and say who sold you the car.";
 
     public static readonly RagCitation TraderScopeCitation = new(
         "CRA 2015 s.3",
