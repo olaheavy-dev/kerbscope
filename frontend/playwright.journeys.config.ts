@@ -8,7 +8,7 @@ const API_PORT = 5101;
 // Whole journeys: a browser, the production build and the real API with its made-up sample cars.
 // Nothing here prepares an answer, so these fail when the page and the API stop agreeing.
 // The API starts with `env -i`, which gives it none of this machine's settings. It can never use a
-// live DVLA or DVSA key, an AI key or a database. The first test checks that.
+// live DVLA or DVSA key, an AI key or a database. The first test checks the services and the AI.
 export default defineConfig({
   ...base,
   testDir: "./journeys",

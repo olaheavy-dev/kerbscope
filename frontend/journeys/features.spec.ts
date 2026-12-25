@@ -22,8 +22,38 @@ test("home page: check a car, ask a question, choose a topic and get an answer",
   await checkCar(page, "yp17 kri", "What did the last MOT find?");
   await expect(page.getByText("What do you need help with?")).toBeVisible();
   await page.getByRole("button", { name: "Car history and MOT" }).click();
-  await expect(page.getByText("How Kerbscope worked this out")).toBeVisible();
-  await expect(page.getByText(/front brake disc worn, pitted or scored/).first()).toBeVisible();
+  const answers = page.getByTestId("page1-assistant-turn");
+  await expect(answers.last()).toContainText("front brake disc worn, pitted or scored");
+
+  await page.getByLabel("Ask a follow-up question").fill("Is it allowed in the ULEZ?");
+  await page.getByRole("button", { name: "Submit follow-up or check new plate" }).click();
+  await expect(answers).toHaveCount(2);
+  await answers.last().getByRole("button", { name: "Car history and MOT" }).click();
+  await expect(answers.last()).toContainText("ULEZ standard");
+});
+
+test("home page: taking a repair off the quote changes the total", async ({ page }) => {
+  await checkCar(page, "YP17 KRI");
+  await expect(page.getByText("£264.00").first()).toBeVisible();
+  await page.getByRole("button", { name: "Removed" }).click();
+  await expect(page.getByText("£438.00").first()).toBeVisible();
+});
+
+test("car page: a fault code is explained", async ({ page }) => {
+  await page.goto("/cases/YP17KRI");
+  await page.getByRole("button", { name: "Explain fault code P2002" }).click();
+  await expect(page.getByTestId("car-answer")).toContainText("Diesel Particulate Filter");
+});
+
+test("car page: every sample car is offered, and another plate can be checked", async ({
+  page,
+}) => {
+  await page.goto("/cases/BD18KMI");
+  const others = page.getByRole("region", { name: "Check another car" });
+  await expect(others.getByRole("link")).toHaveCount(8);
+  await others.getByLabel("Another number plate").fill("ld21 vwi");
+  await others.getByRole("button", { name: "Check" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Volkswagen Golf/);
 });
 
 test("home page: a plate that nobody has is explained, and stays in the box", async ({ page }) => {
@@ -43,7 +73,7 @@ test("car page: a dealer sale gets a draft letter, with a warning to check it", 
   await page.getByLabel("Payment method").selectOption({ index: 1 });
   await page.getByRole("button", { name: "Draft complaint letter" }).click();
   await expect(page.getByText("Check this letter before you send it")).toBeVisible();
-  await expect(page.getByText(/Consumer Rights Act 2015/).first()).toBeVisible();
+  await expect(page.getByLabel("Draft letter")).toContainText("Consumer Rights Act 2015");
 });
 
 test("car page: a private sale gets an explanation and no letter", async ({ page }) => {
@@ -54,7 +84,7 @@ test("car page: a private sale gets an explanation and no letter", async ({ page
   await page.getByLabel("Seller type").selectOption("Private");
   await page.getByLabel("Payment method").selectOption({ index: 1 });
   await page.getByRole("button", { name: "Draft complaint letter" }).click();
-  await expect(page.getByText("How Kerbscope worked this out")).toBeVisible();
+  await expect(page.getByTestId("car-answer")).toContainText("do not apply to a private sale");
   await expect(page.getByText("Check this letter before you send it")).toHaveCount(0);
 });
 

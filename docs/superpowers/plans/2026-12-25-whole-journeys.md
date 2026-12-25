@@ -10,7 +10,10 @@
 |---|---|
 | No live service or AI key can be used | "every sample car has a journey, and no live service is used" |
 | Every sample car gives its answer on the car page | One test for each car in `sample-cars.spec.ts` |
-| A question from the home page, with a choice of topic | "home page: check a car, ask a question" |
+| A question from the home page, with a choice of topic, then a follow-up | "home page: check a car, ask a question" |
+| The repair price calculator | "home page: taking a repair off the quote changes the total" |
+| A fault code | "car page: a fault code is explained" |
+| Every sample car is offered on the car page, and another plate can be checked | "car page: every sample car is offered" |
 | A plate that is not a sample | "home page: a plate that nobody has is explained" |
 | A dealer sale gets a draft letter, a private sale does not | Two "car page" tests in `features.spec.ts` |
 | A garage quote, wrong and then right, and one that is refused | Two "garage quote" tests |
@@ -34,7 +37,8 @@ Every plate ends in I, which DVLA never uses, so none can be a real car.
 ## Decisions
 
 - The API starts with `env -i`, which gives it none of the machine's settings.
-- On CI the journeys run in the backend job, the one with the .NET SDK. It is not a new required check.
+- On CI the journeys run in the backend job, the one with the .NET SDK. It is not a new required check, so whoever merges reads that job too, as the merge rules already ask.
+- The Picanto keeps its 2025 year until 2028. A "25" plate is then too old for a car with no MOT, so the plate needs changing.
 - The older browser tests stay. They cover states that a sample car cannot make, such as an outage.
 
 ## Docs checked

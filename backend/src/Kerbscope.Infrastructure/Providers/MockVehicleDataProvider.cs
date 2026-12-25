@@ -35,7 +35,8 @@ public sealed class MockVehicleDataProvider(TimeProvider? clock = null) : IDvlaV
         [ExpiredMotKey] = new DvlaVehicleRecord(
             "SF14 HTI", "VOLKSWAGEN", "POLO MATCH", 2014, "WHITE", "PETROL",
             1197, 119, "EURO 5", "SORN", "Not valid", "hatchback"),
-        // Under three years old, so it has had no MOT. Its year moves with the clock.
+        // Under three years old, so it has had no MOT. Its year moves with the clock from 2028, when a "25"
+        // plate would be too old: the plate then needs changing too.
         [NewCarKey] = new DvlaVehicleRecord(
             "NK25 ZTI", "KIA", "PICANTO", null, "RED", "PETROL",
             998, 110, "EURO 6", "Taxed", "No details held by DVLA", "hatchback"),
@@ -111,7 +112,7 @@ public sealed class MockVehicleDataProvider(TimeProvider? clock = null) : IDvlaV
             ? null
             : vehicle with
             {
-                YearOfManufacture = key == NewCarKey ? _clock.GetUtcNow().Year - 1 : vehicle.YearOfManufacture,
+                YearOfManufacture = key == NewCarKey ? Math.Max(2025, JevVerifiers.GetUkToday(_clock).Year - 2) : vehicle.YearOfManufacture,
                 MotExpiryDate = CurrentHistory(key) is [.., var latest] ? latest.ExpiryDate : null
             });
     }
@@ -135,7 +136,7 @@ public sealed class MockVehicleDataProvider(TimeProvider? clock = null) : IDvlaV
     {
         if (!MotHistories.TryGetValue(key, out var history) || history.Count == 0) return [];
 
-        var today = DateOnly.FromDateTime(_clock.GetUtcNow().UtcDateTime);
+        var today = JevVerifiers.GetUkToday(_clock);
         var latest = history[^1].CompletedDate;
         var years = Math.Max(0, today.Year - latest.Year);
         if (years > 0 && latest.AddYears(years) > today) years--;

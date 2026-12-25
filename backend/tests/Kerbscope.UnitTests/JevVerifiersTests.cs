@@ -462,6 +462,16 @@ public sealed class JevVerifiersTests
         }
     }
 
+    [Fact]
+    public async Task Sample_mots_change_at_midnight_in_the_uk_not_in_utc()
+    {
+        // 23:30 in UTC on 15 September is already 16 September in British Summer Time.
+        var provider = new MockVehicleDataProvider(
+            new FixedClock(new DateTimeOffset(2026, 9, 15, 23, 30, 0, TimeSpan.Zero)));
+
+        Assert.Equal(new DateOnly(2026, 9, 16), (await provider.GetMotHistoryAsync("LB20 EVI"))[^1].CompletedDate);
+    }
+
     [Theory]
     [InlineData(2026, 5, 19)]
     [InlineData(2026, 5, 20)]
@@ -479,7 +489,7 @@ public sealed class JevVerifiersTests
         Assert.Equal("FAILED", failed.Result);
 
         var newCar = await provider.LookupVehicleAsync("NK25 ZTI");
-        Assert.Equal(year - 1, newCar!.YearOfManufacture);
+        Assert.Equal(Math.Max(2025, year - 2), newCar!.YearOfManufacture);
         var profile = await provider.GetVehicleMotProfileAsync("NK25 ZTI");
         Assert.Empty(profile!.Tests);
     }

@@ -12,7 +12,7 @@ const CARS = [
     plate: "LD21VWI",
     name: /Volkswagen Golf/,
     answer: "Nothing worrying on its records",
-    also: ["No mileage drop found", "Before the next MOT"],
+    also: ["No mileage drop found", /^The next MOT is due by /],
   },
   {
     plate: "MK15CLI",
@@ -55,6 +55,9 @@ const CARS = [
 test("every sample car has a journey, and no live service is used", async ({ request }) => {
   const health = await request.get("http://127.0.0.1:5101/health/live");
   expect((await health.json()).providers).toEqual({ dvla: "mock", dvsa: "mock" });
+
+  const assistant = await request.get("http://127.0.0.1:5101/v1/assistant/harness");
+  expect((await assistant.json()).llmConfigured).toBe(false);
 
   const samples = await request.get("/api/v1/vehicles/sample-cars");
   const plates: string[] = (await samples.json()).plates;
