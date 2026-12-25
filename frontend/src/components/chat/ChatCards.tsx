@@ -4,6 +4,8 @@ import type { ReactNode } from "react";
 
 import { AnswerDetails, TopicChoices } from "@/components/AnswerDetails";
 import { ShieldAlertIcon, ShieldCheckIcon } from "@/components/Icons";
+import { QuoteTool } from "@/components/QuoteTool";
+import { VatHelp } from "@/components/VatHelp";
 import { OtherMotItems, SEVERITY_TEXT_CLASS } from "@/components/FaultCards";
 import { motCheck, sourceNote } from "@/components/OtherChecks";
 import { answerTitle, isTopicNeeded, type HelpTopic } from "@/lib/assistant/topics";
@@ -42,10 +44,12 @@ export function CarResult({
   audit,
   busy,
   onAskFault,
+  onQuote,
 }: {
   audit: VehicleAuditResponse;
   busy: boolean;
   onAskFault: (fault: Fault) => void;
+  onQuote: () => void;
 }) {
   const { vehicle } = audit;
   const { tone, headline, reasons } = buyerAnswer(audit);
@@ -154,9 +158,9 @@ export function CarResult({
         <Link href={carPage} className={CHIP_CLASS}>
           {faults.length > listed.length ? `See all ${faults.length} MOT items` : "Full car page"}
         </Link>
-        <Link href="/quote" className={CHIP_CLASS}>
+        <button type="button" disabled={busy} onClick={onQuote} className={CHIP_CLASS}>
           Check a garage quote
-        </Link>
+        </button>
         <Link href="/rights" className={CHIP_CLASS}>
           I bought it and it has a fault
         </Link>
@@ -192,38 +196,61 @@ export function FaultAnswer({ fault }: { fault: Fault }) {
   );
 }
 
-export type PageTopic = Exclude<HelpTopic, "History">;
+/** The quote check, filled in with the car that the chat is about. */
+export function QuoteCard({ plate, number }: { plate?: string; number: number }) {
+  return (
+    <article aria-label={`Garage quote${number > 1 ? ` ${number}` : ""}`} className={CARD_CLASS}>
+      <QuoteTool
+        inChat
+        firstPlate={plate}
+        intro={
+          <div>
+            <h2 className="text-text-primary text-xl font-bold sm:text-2xl">
+              What did the garage quote?
+            </h2>
+            <p className="text-text-secondary mt-1 text-base leading-relaxed">
+              Type in the lines. We check the sums and the VAT. With the number plate, we also
+              compare each line with the last MOT. Then we can draft a message to the garage. We
+              cannot tell you if a price is fair.
+            </p>
+            <Link href="/quote" className={LINK_CLASS}>
+              Open an empty form on a full page
+            </Link>
+          </div>
+        }
+        help={<VatHelp inChat />}
+      />
+    </article>
+  );
+}
 
-const PAGES: Record<PageTopic, { text: string; links: { href: string; label: string }[] }> = {
-  Quote: {
-    text: "Type in the lines of the quote. We check the sums and the VAT, and compare each line with the car's last MOT.",
-    links: [{ href: "/quote", label: "Check a garage quote" }],
-  },
-  Rights: {
-    text: "Your rights depend on who sold the car, two dates and how you paid. Four questions show which time limit applies.",
-    links: [{ href: "/rights", label: "Check my rights" }],
-  },
-  Letter: {
-    text: "Who is it for? We fill it in from your answers, and you send it yourself.",
-    links: [
-      { href: "/rights", label: "The dealer or finance company" },
-      { href: "/quote", label: "The garage" },
-    ],
-  },
-};
-
-/** Leads to the page that asks for the details this topic needs. */
-export function PageAnswer({ topic }: { topic: PageTopic }) {
-  const { text, links } = PAGES[topic];
+export function RightsAnswer() {
   return (
     <article aria-label="Answer" className={CARD_CLASS}>
-      <p className="text-text-primary text-base leading-relaxed">{text}</p>
+      <p className="text-text-primary text-base leading-relaxed">
+        Your rights depend on who sold the car, two dates and how you paid. Four questions show
+        which time limit applies.
+      </p>
+      <Link href="/rights" className={`${CHIP_CLASS} self-start`}>
+        Check my rights
+      </Link>
+    </article>
+  );
+}
+
+export function LetterAnswer({ busy, onQuote }: { busy: boolean; onQuote: () => void }) {
+  return (
+    <article aria-label="Answer" className={CARD_CLASS}>
+      <p className="text-text-primary text-base leading-relaxed">
+        Who is it for? We fill it in from your answers, and you send it yourself.
+      </p>
       <div className="flex flex-wrap gap-2.5">
-        {links.map(({ href, label }) => (
-          <Link key={href} href={href} className={CHIP_CLASS}>
-            {label}
-          </Link>
-        ))}
+        <Link href="/rights" className={CHIP_CLASS}>
+          The dealer or finance company
+        </Link>
+        <button type="button" disabled={busy} onClick={onQuote} className={CHIP_CLASS}>
+          The garage
+        </button>
       </div>
     </article>
   );
