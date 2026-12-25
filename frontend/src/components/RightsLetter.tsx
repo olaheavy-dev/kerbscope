@@ -1,8 +1,9 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { type RefObject, useEffect, useId, useRef, useState } from "react";
 
 import { DraftToCopy } from "@/components/DraftToCopy";
 import { Choices, FieldProblem } from "@/components/FormFields";
 import type { CheckedRights } from "@/components/RightsResult";
+import { isBusyElsewhere } from "@/lib/focus";
 import {
   LETTER_FIELD,
   type LetterForm,
@@ -101,10 +102,13 @@ function TextField({
 /** Fills in a letter from the answers, asks for what is missing, and leaves sending to the person. */
 export function RightsLetter({
   checked,
+  tool,
   words,
   onWords,
 }: {
   checked: Extract<CheckedRights, { seller: "Dealer" }>;
+  /** The rights check that this letter is a part of. */
+  tool: RefObject<HTMLElement | null>;
   words: LetterWords;
   onWords: (words: LetterWords) => void;
 }) {
@@ -126,8 +130,12 @@ export function RightsLetter({
   useEffect(() => stop, []);
   useEffect(() => {
     if (!focusNext.current) return;
-    if (focusNext.current === "draft") box.current?.focus();
-    else document.getElementById(`${uid}-${focusNext.current}`)?.focus();
+    if (focusNext.current !== "draft") {
+      document.getElementById(`${uid}-${focusNext.current}`)?.focus();
+    } else if (!isBusyElsewhere(tool.current)) {
+      // Reading the records takes a moment, so the person can be typing somewhere else by now.
+      box.current?.focus();
+    }
     focusNext.current = null;
   });
 
@@ -316,6 +324,9 @@ export function RightsLetter({
                 : "Write it again, without my changes"}
         </button>
       </form>
+      <p role="status" className="sr-only">
+        {writing ? "Writing the letter." : draft === null ? "" : "Your letter is ready."}
+      </p>
       {draft === null ? null : (
         <div className="border-border-primary flex flex-col gap-3 border-t pt-5">
           <DraftToCopy

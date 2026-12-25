@@ -6,6 +6,7 @@ import { type MotComparison, QuoteMotLines } from "@/components/QuoteMotLines";
 import { QuoteMessage } from "@/components/QuoteMessage";
 import { type CheckedQuote, QuoteResult, describeQuote } from "@/components/QuoteResult";
 import { api } from "@/lib/api/browser";
+import { isBusyElsewhere } from "@/lib/focus";
 import { thingsToAsk } from "@/lib/quote/garageMessage";
 import { parseMoney } from "@/lib/quote/money";
 import {
@@ -24,6 +25,7 @@ import { VehicleAuditError, fetchVehicleAudit } from "@/lib/vehicles/auditClient
 
 const FAILED = "We could not check the sums just now. Your figures are still here. Try again.";
 
+const STOPPED = "This check stopped when you left this page.";
 const MOT_FAILED = "We could not read the last MOT just now. Try again in a few minutes.";
 
 const VAT_MODES: { mode: VatMode; label: string }[] = [
@@ -130,7 +132,9 @@ export function QuoteTool({
   const [checked, setChecked] = useState<CheckedQuote | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
   const running = useRef<AbortController | null>(null);
+  const waitsForSums = useRef(false);
   const focusNext = useRef<string | null>(null);
   const resultHeading = useRef<HTMLHeadingElement>(null);
   const shown = useRef<CheckedQuote | null>(null);
@@ -145,16 +149,35 @@ export function QuoteTool({
     // Next.js runs this again when a person comes back to the page, so each result moves the focus once.
     if (!checked || shown.current === checked) return;
     shown.current = checked;
+    // In the chat, the person can be typing somewhere else by now. Then the status line tells them.
+    if (isBusyElsewhere(root.current)) return;
     resultHeading.current?.focus({ preventScroll: true });
     resultHeading.current?.closest("section")?.scrollIntoView?.({
       block: inChat ? "start" : "nearest",
     });
   }, [checked, inChat]);
 
+  // Runs when the person starts again, and when Next.js hides the page because they left it.
+  useEffect(
+    () => () => {
+      running.current?.abort();
+      running.current = null;
+      setMot((current) =>
+        current?.status === "loading" ? { status: "failed", message: STOPPED } : current,
+      );
+      if (!waitsForSums.current) return;
+      waitsForSums.current = false;
+      setChecking(false);
+      setFailure(STOPPED);
+    },
+    [],
+  );
+
   // A result belongs to the figures it was worked out from, so any change takes it away.
   function change(next: Partial<QuoteForm>, field?: string) {
     running.current?.abort();
     running.current = null;
+    waitsForSums.current = false;
     setChecking(false);
     setChecked(null);
     setMot(null);
@@ -229,6 +252,7 @@ export function QuoteTool({
     running.current?.abort();
     const run = new AbortController();
     running.current = run;
+    waitsForSums.current = true;
     setChecking(true);
     setFailure(null);
     setChecked(null);
@@ -247,6 +271,7 @@ export function QuoteTool({
       if (running.current !== run) return;
       setFailure(FAILED);
     }
+    waitsForSums.current = false;
     setChecking(false);
   }
 
@@ -255,6 +280,7 @@ export function QuoteTool({
 
   return (
     <div
+      ref={root}
       className={
         inChat
           ? "flex min-w-0 flex-col gap-5"
@@ -440,7 +466,7 @@ export function QuoteTool({
             {registration ? "Check the sums and the MOT" : "Check the sums"}
           </button>
           <p role="status" className="sr-only">
-            {checking ? "Checking the sums..." : ""}
+            {checking ? "Checking the sums..." : checked ? describeQuote(checked).heading : ""}
           </p>
         </form>
         <p className="text-text-secondary text-sm leading-relaxed">

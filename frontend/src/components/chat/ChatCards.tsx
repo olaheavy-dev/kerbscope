@@ -6,6 +6,7 @@ import { AnswerDetails, TopicChoices } from "@/components/AnswerDetails";
 import { ShieldAlertIcon, ShieldCheckIcon } from "@/components/Icons";
 import { QuoteTool } from "@/components/QuoteTool";
 import { RightsTool } from "@/components/RightsTool";
+import { VatHelp } from "@/components/VatHelp";
 import { OtherMotItems, SEVERITY_TEXT_CLASS } from "@/components/FaultCards";
 import { motCheck, sourceNote } from "@/components/OtherChecks";
 import { answerTitle, isTopicNeeded, type HelpTopic } from "@/lib/assistant/topics";
@@ -199,9 +200,9 @@ export function FaultAnswer({ fault }: { fault: Fault }) {
 }
 
 /** The quote check, filled in with the car that the chat is about. */
-export function QuoteCard({ plate }: { plate?: string }) {
+export function QuoteCard({ plate, number }: { plate?: string; number: number }) {
   return (
-    <article aria-label="Garage quote" className={CARD_CLASS}>
+    <article aria-label={`Garage quote${number > 1 ? ` ${number}` : ""}`} className={CARD_CLASS}>
       <QuoteTool
         inChat
         firstPlate={plate}
@@ -211,23 +212,25 @@ export function QuoteCard({ plate }: { plate?: string }) {
               What did the garage quote?
             </h2>
             <p className="text-text-secondary mt-1 text-base leading-relaxed">
-              Type in the lines. We check the sums and the VAT, and compare each line with the
-              car&apos;s last MOT. We cannot tell you if a price is fair.
+              Type in the lines. We check the sums and the VAT. With the number plate, we also
+              compare each line with the last MOT. Then we can draft a message to the garage. We
+              cannot tell you if a price is fair.
             </p>
             <Link href="/quote" className={LINK_CLASS}>
               Open an empty form on a full page
             </Link>
           </div>
         }
+        help={<VatHelp inChat />}
       />
     </article>
   );
 }
 
 /** The rights check and the letter. The letter starts with the car that the chat is about. */
-export function RightsCard({ plate }: { plate?: string }) {
+export function RightsCard({ plate, number }: { plate?: string; number: number }) {
   return (
-    <article aria-label="Your rights" className={CARD_CLASS}>
+    <article aria-label={`Your rights${number > 1 ? ` ${number}` : ""}`} className={CARD_CLASS}>
       <RightsTool
         inChat
         plate={plate}

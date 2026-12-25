@@ -11,6 +11,7 @@ import {
   TimeLimits,
 } from "@/components/RightsResult";
 import { api } from "@/lib/api/browser";
+import { isBusyElsewhere } from "@/lib/focus";
 import {
   EMPTY_FORM,
   FIELD,
@@ -22,6 +23,7 @@ import {
 import { todayInUk } from "@/lib/vehicles/checks";
 
 const FAILED = "We could not check your dates just now. They are still here. Try again.";
+const STOPPED = "This check stopped when you left this page.";
 const REFUSED = "We could not use these dates. Check them, and check the date on your device.";
 
 const SELLERS: { value: SellerType; label: string }[] = [
@@ -52,7 +54,7 @@ function DateField({
   onChange: (value: string) => void;
 }) {
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className="flex min-w-0 flex-col gap-1.5">
       <label htmlFor={id} className="text-text-primary text-lg font-bold">
         {label}
       </label>
@@ -67,7 +69,7 @@ function DateField({
         aria-invalid={problem ? true : undefined}
         aria-describedby={describedBy(id, problem)}
         onChange={(event) => onChange(event.target.value)}
-        className={`bg-bg-primary text-text-primary mt-auto min-h-12 w-full max-w-72 rounded-md border px-3 text-base ${
+        className={`bg-bg-primary text-text-primary mt-auto min-h-12 w-full max-w-72 min-w-0 rounded-md border px-3 text-base ${
           problem ? "border-status-danger" : "border-border-secondary"
         }`}
       />
@@ -103,6 +105,7 @@ export function RightsTool({
   const [checked, setChecked] = useState<CheckedRights | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
   const running = useRef<AbortController | null>(null);
   const focusNext = useRef<string | null>(null);
   const resultHeading = useRef<HTMLHeadingElement>(null);
@@ -118,6 +121,8 @@ export function RightsTool({
     // Next.js runs this again when a person comes back to the page, so each result moves the focus once.
     if (!checked || shown.current === checked) return;
     shown.current = checked;
+    // In the chat, the person can be typing somewhere else by now. Then the status line tells them.
+    if (isBusyElsewhere(root.current)) return;
     resultHeading.current?.focus({ preventScroll: true });
     resultHeading.current?.closest("section")?.scrollIntoView?.({ block: "start" });
   }, [checked]);
@@ -134,6 +139,18 @@ export function RightsTool({
     document.addEventListener("visibilitychange", clearOldAnswer);
     return () => document.removeEventListener("visibilitychange", clearOldAnswer);
   }, [checked]);
+
+  // Runs when the person starts again, and when Next.js hides the page because they left it.
+  useEffect(
+    () => () => {
+      if (!running.current) return;
+      running.current.abort();
+      running.current = null;
+      setChecking(false);
+      setFailure(STOPPED);
+    },
+    [],
+  );
 
   // A result belongs to the answers it was worked out from, so any change takes it away.
   function change(field: keyof RightsForm, value: string) {
@@ -192,13 +209,14 @@ export function RightsTool({
       if (running.current !== run) return;
       setFailure(FAILED);
     }
+    running.current = null;
     setChecking(false);
   }
 
   const isPrivate = form.seller === "Private";
 
   return (
-    <div className={`flex min-w-0 flex-col ${inChat ? "gap-5" : "gap-10 lg:gap-14"}`}>
+    <div ref={root} className={`flex min-w-0 flex-col ${inChat ? "gap-5" : "gap-10 lg:gap-14"}`}>
       <div
         className={
           picture
@@ -267,6 +285,9 @@ export function RightsTool({
             >
               {checking ? "Checking..." : "Check my rights"}
             </button>
+            <p role="status" className="sr-only">
+              {checked ? "Your answer is ready." : ""}
+            </p>
           </form>
           <p className="text-text-secondary text-sm">
             Free, with no account. We do not save your answers.
@@ -279,7 +300,7 @@ export function RightsTool({
         <RightsResult checked={checked} headingRef={resultHeading} isWide={!inChat} />
       ) : null}
       {checked?.seller === "Dealer" ? (
-        <RightsLetter checked={checked} words={letter} onWords={setLetter} />
+        <RightsLetter checked={checked} tool={root} words={letter} onWords={setLetter} />
       ) : null}
       {isPrivate || (inChat && !checked) ? null : (
         <TimeLimits
