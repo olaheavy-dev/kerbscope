@@ -116,7 +116,7 @@ public sealed partial class KerbsideAgentRouter(MultiAgentOptions options)
 
     private static readonly string[] MileageKeywords = ["mileage", "miles", "odometer"];
 
-    //
+    // Naming one of these means the question is not only about buyer rights.
     private static readonly string[] OtherTopicKeywords =
     [
         // A history check
@@ -154,9 +154,9 @@ public sealed partial class KerbsideAgentRouter(MultiAgentOptions options)
     [GeneratedRegex(@"\b(labour|repairs?|repaired|replac(e|ed|ing|ement)|fit|fitted|fitting|brakes?|pads?|discs?|clutch|exhaust|tyres?|cambelt|timing belt|gearbox|battery|suspension|diagnostics?)\b", RegexOptions.NonBacktracking)]
     private static partial Regex GarageWorkRegex();
 
-    // "What do the letters on my number plate mean?" asks about letters, not for one (#72). Only the two
+    // "What do the letters on my number plate mean?" asks about letters, not for one (#72). Only the
     // shapes below count, and never with a word that belongs to a request, so a real request is not lost.
-    [GeneratedRegex(@"^(what|how many|why|can|do|does)\b.*(\bletters? (on|in|of|do|does|have)\b.*\bplates?\b|\bplates?\b.*\b(have|has|contain)\b.*\bletters?\b)|^(is|are) (this|that|these|the|my)\b.*\bletters?\b.*\b(genuine|real|fake|scam)\b", RegexOptions.NonBacktracking)]
+    [GeneratedRegex(@"^(do|can) (a |the |my |number |private |personal |registration )*plates?\b.*\bletters?\b|^(what|how many|why|does)\b.*(\bletters? (on|in|of|do|does|have)\b.*\bplates?\b|\bplates?\b.*\b(have|has|contain)\b.*\bletters?\b)|^(is|are) (this|that|these|the|my)\b.*\bletters?\b.*\b(genuine|real|fake|scam)\b", RegexOptions.NonBacktracking)]
     private static partial Regex AboutLettersRegex();
 
     [GeneratedRegex(@"\b(dealers?|dealership|seller|lender|garage|reject\w*|refund\w*|complain\w*|write|draft|send|create|reply|email|need|want|prepare|help|use|letters? (for|saying|to))\b", RegexOptions.NonBacktracking)]
@@ -168,6 +168,14 @@ public sealed partial class KerbsideAgentRouter(MultiAgentOptions options)
     public AgentRoutingDecision Route(AgentRunRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
+        if (request.DealerLetter)
+        {
+            return BuildDecision(
+                KerbsideAgentCatalog.AdvocateLetterDrafter,
+                intent: "letter-drafting-and-advocacy",
+                reasonCode: "letter-button-pressed");
+        }
+
         var text = (request.Message ?? string.Empty).Trim().ToLowerInvariant();
 
         var asksAboutLetters = AboutLettersRegex().IsMatch(text) && !LetterRequestRegex().IsMatch(text);
@@ -193,7 +201,9 @@ public sealed partial class KerbsideAgentRouter(MultiAgentOptions options)
 
         // The page sends purchase details with every question, so they decide only when nothing else is named.
         var namesAnotherTopic = otherTopic || ContainsAny(text, CarRecordKeywords) || ObdCodeRegex().IsMatch(text);
-        var detailsDecide = request.CraInput is not null && noQuoteItems && (!namesAnotherTopic || asksForRemedy);
+        var asksAboutHiddenPast = ContainsAny(text, ["stolen", "written off", "write off", "hid", "nobody told me"]) &&
+            ContainsAny(text, ["what can i do", "where do i stand"]);
+        var detailsDecide = request.CraInput is not null && noQuoteItems && (!namesAnotherTopic || asksForRemedy || asksAboutHiddenPast);
 
         if (detailsDecide || privateSaleQuestion || rejectionQuestion ||
             ContainsAny(text, ConsumerRightsKeywords))
@@ -224,7 +234,7 @@ public sealed partial class KerbsideAgentRouter(MultiAgentOptions options)
                 reasonCode: "advocacy-intent-detected");
         }
 
-        if ((!namesAnotherTopic || asksForRemedy) && !ContainsAny(text, ["retest", "recall", "recalls"]) && WiderRightsRegex().IsMatch(text))
+        if ((!namesAnotherTopic || asksForRemedy) && (!ContainsAny(text, ["retest", "recall", "recalls"]) || ContainsAny(text, ["my rights", "liable"])) && WiderRightsRegex().IsMatch(text))
         {
             return BuildDecision(
                 KerbsideAgentCatalog.ConsumerRightsSpecialist,
@@ -232,7 +242,7 @@ public sealed partial class KerbsideAgentRouter(MultiAgentOptions options)
                 reasonCode: "consumer-rights-intent-detected");
         }
 
-        if (!namesAnotherTopic && ((GarageBillRegex().IsMatch(text) && !ContainsAny(text, ["bill of sale"])) || (PriceRegex().IsMatch(text) && GarageWorkRegex().IsMatch(text))))
+        if (!namesAnotherTopic && ((GarageBillRegex().IsMatch(text) && !ContainsAny(text, ["bill of sale", "congestion", "ulez", "parking", "toll"])) || (PriceRegex().IsMatch(text) && GarageWorkRegex().IsMatch(text))))
         {
             return BuildDecision(
                 KerbsideAgentCatalog.MechanicQuoteAuditor,

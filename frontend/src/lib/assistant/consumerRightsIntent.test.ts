@@ -15,6 +15,11 @@ describe("needsCompleteRightsDetails", () => {
     "How long do I have to reject a faulty car?",
     "Write a complaint to the dealer",
     "Draft a rejection letter",
+    "Rejection letter please",
+    "Write to the seller",
+    "Can you do me a letter?",
+    "Email the dealer about the gearbox",
+    "Give me a letter for the dealer",
   ])("asks for the rest of the details with %s", (message) => {
     expect(needsCompleteRightsDetails(message)).toBe(true);
   });

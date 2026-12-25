@@ -436,7 +436,9 @@ describe("VehicleCaseFileClient (Page 2)", () => {
 
     const assistantCallBody = JSON.parse(String(fetchSpy.mock.calls[1]?.[1]?.body)) as {
       craInput?: { purchaseDate: string; faultReportedDate: string; sellerType: string };
+      dealerLetter?: boolean;
     };
+    expect(assistantCallBody.dealerLetter).toBe(true);
     expect(assistantCallBody.craInput?.purchaseDate).toBe("2026-12-01");
     expect(assistantCallBody.craInput?.faultReportedDate).toBe("2026-12-15");
     expect(assistantCallBody.craInput?.sellerType).toBe("Dealer");
@@ -596,7 +598,10 @@ describe("VehicleCaseFileClient (Page 2)", () => {
       const run = await screen.findByRole("button", { name: "Run agent" });
       fireEvent.click(run);
       await waitFor(() => expect(fetchSpy).toHaveBeenCalledTimes(call + 1));
-      return JSON.parse(String(fetchSpy.mock.calls[call]?.[1]?.body)) as { craInput?: object };
+      return JSON.parse(String(fetchSpy.mock.calls[call]?.[1]?.body)) as {
+        craInput?: object;
+        dealerLetter?: boolean;
+      };
     };
     const question =
       "The car failed its MOT a week after I bought it. Does the dealer have to fix it?";
@@ -611,6 +616,12 @@ describe("VehicleCaseFileClient (Page 2)", () => {
     });
     fireEvent.change(screen.getByLabelText("Payment method"), { target: { value: "Cash" } });
     expect((await ask(question)).craInput).toMatchObject({ sellerType: "Dealer" });
+
+    // Only the button asks for the legal letter: typed words do not reliably say who it is for.
+    await screen.findByRole("button", { name: "Run agent" });
+    const typedLetter = await ask("Draft a rejection letter to the dealer");
+    expect(typedLetter.craInput).toMatchObject({ sellerType: "Dealer" });
+    expect(typedLetter.dealerLetter).toBeUndefined();
   });
 
   it("asks a credit card buyer for the price and sends only a real one", async () => {

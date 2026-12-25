@@ -9,14 +9,15 @@
 3. Quote lines that the person entered always use the word lists, with no AI call.
 4. The page sends completed purchase details with every typed question. They never change the AI's choice. In the word lists they decide only when the question names nothing else.
 5. A message that the assistant will refuse (too long a conversation, or "send this email") costs no AI call.
-6. A letter quotes buyer rights law only with the purchase details, and only to a dealer or lender. Any other letter is a neutral draft with blanks, and the answer says how to get the other kind. `LetterRecipientReader` reads who it is for from the request itself ("a letter to X"), not from other people the message mentions.
+6. Only the "Draft complaint letter" button makes a letter that quotes buyer rights law, and only with the purchase details. The page sends `dealerLetter: true`, which goes straight to the letter specialist with no AI call. A typed request gets a neutral draft with blanks, and the answer says to use the button. Kerbside does not try to work out from typed words who a letter is for.
+7. A private sale still gets the explanation and no letter (#53).
 
 ## What Anthropic receives
 
 Two calls can run for one question. This car's registration number is hidden from both. Another plate, a name or a phone number that the person types is not hidden.
 
-- **Choosing the specialist (new):** the question only, cut at 4,000 characters. It runs for every typed question except one with quote lines or one that will be refused. Before, letter requests and questions that stopped for missing details sent nothing.
-- **Choosing the facts (as before):** the whole question and the checked facts. Those can include quote totals, and dates worked out from the purchase details.
+- **Choosing the specialist (new):** the question only, cut at 4,000 characters. It runs for typed questions and for the other fixed buttons, but not for the letter button, a question with quote lines or a request that will be refused. Before, letter requests and questions that stopped for missing details sent nothing.
+- **Choosing the facts (as before):** the whole question, the checked facts and any source passages found. Those can include quote totals, and dates worked out from the purchase details.
 
 ## Cases and tests
 
@@ -29,8 +30,8 @@ Two calls can run for one question. This car's registration number is hidden fro
 | A refused request costs nothing | `ARequestThatWillBeRefusedCostsNothing` |
 | Refusal or cut-off reply from Anthropic | `ARefusedOrCutOffReplyUsesTheWordLists` |
 | The log holds no question or reply | `TheLogNeverHoldsTheQuestionOrTheReply` |
-| Who a letter is for | `LetterRecipientTests` |
-| No law in a letter without details, or to someone else | `ALetterWithoutPurchaseDetailsQuotesNoLaw`, `ALetterToSomeoneElseIgnoresThePurchaseDetails` |
+| The letter button skips the choice | `TheLetterButtonGoesStraightToTheLetterSpecialist` |
+| No law in a letter without details, or in a typed one | `ALetterWithoutPurchaseDetailsQuotesNoLaw`, `ATypedLetterQuotesNoLawEvenWithPurchaseDetails` |
 | Plate hidden, long message cut | `ThePlateIsHiddenAndALongMessageIsCut` |
 | The person cancels: the run stops | `CancellingStopsTheRun` |
 | Haiku 5.5 gets no temperature | `SendsNoTemperatureUnlessAsked` |

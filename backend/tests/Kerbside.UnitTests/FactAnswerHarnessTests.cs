@@ -133,24 +133,24 @@ public sealed class FactAnswerHarnessTests
         AssertNeutral(result);
         Assert.StartsWith(
             "A draft letter is ready for you to review. It does not mention your legal rights.", result.Summary, StringComparison.Ordinal);
-        Assert.EndsWith("add your purchase details in the vehicle's case file and ask again.", result.Summary, StringComparison.Ordinal);
+        Assert.EndsWith("press \"Draft complaint letter\".", result.Summary, StringComparison.Ordinal);
     }
 
     [Theory]
-    [InlineData("Draft a letter to the garage saying they serviced it badly", SellerType.Dealer)]
-    [InlineData("Draft a letter to Halfords", SellerType.Dealer)]
-    [InlineData("Reply to the DVLA letter", SellerType.Dealer)]
-    [InlineData("Reply to the DVLA letter", SellerType.Private)]
-    [InlineData("Draft a letter to the ombudsman", SellerType.Dealer)]
-    public async Task ALetterToSomeoneElseIgnoresThePurchaseDetails(string message, SellerType seller)
+    [InlineData("Draft a letter to the garage saying they serviced it badly")]
+    [InlineData("Draft a letter to Halfords")]
+    [InlineData("Reply to the DVLA letter")]
+    [InlineData("Draft a letter to the ombudsman")]
+    [InlineData("Draft a rejection letter to the dealer")]
+    [InlineData("Write a letter about the bad clutch job to the garage")]
+    [InlineData("Halfords damaged my wheel, draft a complaint letter")]
+    public async Task ATypedLetterQuotesNoLawEvenWithPurchaseDetails(string message)
     {
         var (result, _) = await RunAsync(
-            null, LetterRequest(seller) with { Message = message }, BuyerRightsAndMotStore());
+            null, LetterRequest(SellerType.Dealer) with { Message = message, DealerLetter = false }, BuyerRightsAndMotStore());
 
         AssertNeutral(result);
-        Assert.Equal(
-            seller == SellerType.Dealer,
-            result.Summary.Contains("For one that does, ask for a letter to the dealer.", StringComparison.Ordinal));
+        Assert.Contains("press \"Draft complaint letter\".", result.Summary, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -160,7 +160,7 @@ public sealed class FactAnswerHarnessTests
     [InlineData("Draft a letter to the seller")]
     public async Task APrivateSellerStillGetsTheExplanationAndNoLetter(string message)
     {
-        var (result, _) = await RunAsync(null, LetterRequest(SellerType.Private) with { Message = message });
+        var (result, _) = await RunAsync(null, LetterRequest(SellerType.Private) with { Message = message, DealerLetter = false });
 
         Assert.Null(result.DraftLetter);
         Assert.Contains("do not apply to a private sale", result.Summary, StringComparison.Ordinal);
@@ -506,7 +506,7 @@ public sealed class FactAnswerHarnessTests
     {
         var (result, _) = await RunAsync(
             null,
-            new AgentRunRequest("Write a Section 75 credit card letter to the dealer", CraInput: CardInput(payment, cashPrice)));
+            new AgentRunRequest("Write a Section 75 credit card letter to the dealer", CraInput: CardInput(payment, cashPrice), DealerLetter: true));
 
         Assert.Contains(result.Citations, c => c.SectionRef == "CCA 1974 s.75");
         Assert.Equal(listed, result.DraftLetter!.Contains("CCA 1974 s.75", StringComparison.Ordinal));
@@ -564,7 +564,7 @@ public sealed class FactAnswerHarnessTests
         new(new DateOnly(2026, 12, 1), new DateOnly(2026, 12, 15), seller, PaymentMethod.Cash);
 
     private static AgentRunRequest LetterRequest(SellerType seller) =>
-        new("Draft a rejection letter", RegistrationNumber: "YP17 KRB", CraInput: CraInput(seller));
+        new("Draft a rejection letter", RegistrationNumber: "YP17 KRB", CraInput: CraInput(seller), DealerLetter: true);
 
     private static StubKnowledgeStore BuyerRightsAndMotStore() => new(
         ("CRA 2015 s.22", "Time limit", "Right to reject text."),

@@ -22,12 +22,17 @@ public sealed record CraCheckInput(
     [property: JsonRequired] PaymentMethod PaymentMethod,
     decimal? CashPriceGbp = null);
 
+/// <param name="DealerLetter">
+/// True only when the person pressed "Draft complaint letter". Only then may a letter quote buyer rights law,
+/// because typed words do not reliably say who a letter is for.
+/// </param>
 public sealed record AgentRunRequest(
     string Message,
     string? RegistrationNumber = null,
     IReadOnlyList<QuoteLineItem>? QuoteItems = null,
     CraCheckInput? CraInput = null,
-    IReadOnlyList<AgentConversationTurn>? History = null);
+    IReadOnlyList<AgentConversationTurn>? History = null,
+    bool DealerLetter = false);
 
 public sealed record AgentHandoff(
     string FromAgent,

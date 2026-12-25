@@ -53,7 +53,7 @@ public sealed class SpecialistChooser(
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        if (chatClient is null || !harnessOptions.Enabled || request.QuoteItems is { Count: > 0 } ||
+        if (request.DealerLetter || chatClient is null || !harnessOptions.Enabled || request.QuoteItems is { Count: > 0 } ||
             string.IsNullOrWhiteSpace(request.Message) ||
             // The harness refuses these, so a paid call would be wasted.
             KerbsideAgentHarness.HasTooManyMessages(request, harnessOptions) ||
