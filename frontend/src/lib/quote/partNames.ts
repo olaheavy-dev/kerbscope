@@ -20,8 +20,16 @@ export const PARTS: [area: string, part: string | null, words: RegExp][] = [
     "airbag",
     /\b(?:air[\s-]?bag|srs)s?(?: (?:warning |malfunction indicator )?(?:lamp|light)s?)?\b/g,
   ],
-  ["abs", "abs", /\babs(?: (?:warning )?(?:lamp|light)s?)?\b/g],
-  ["engine", null, /\b(?:engine )?(?:management|malfunction indicator) (?:lamp|light)s?\b/g],
+  [
+    "abs",
+    "abs",
+    /\b(?:abs|anti[\s-]?lock brak\w*(?: system)?)(?: (?:warning )?(?:lamp|light|mil)s?)?\b/g,
+  ],
+  [
+    "engine",
+    "engine warning light",
+    /\b(?:engine )?(?:management|malfunction indicator) (?:lamp|light)s?\b|\bengine (?:mil|warning (?:lamp|light)|light)\b/g,
+  ],
   ["warnings", null, /\bwarning (?:lamp|light)s?\b/g],
 
   ["lights", "brake light", /\b(?:brake|stop)[\s-]?(?:lamp|light)s?\b/g],
@@ -72,9 +80,16 @@ export const PARTS: [area: string, part: string | null, words: RegExp][] = [
   ["exhaust", "catalytic converter", /\bcatalytic converters?\b|\bcatalysts?\b/g],
   ["exhaust", "particulate filter", /\bdpf\b|\bparticulate filters?\b/g],
   ["exhaust", "oxygen sensor", /\b(?:oxygen|lambda|o2)[\s-]sensors?\b/g],
+  // An emissions reading does not say which part is at fault.
+  [
+    "exhaust",
+    null,
+    /\b(?:exhaust )?(?:carbon monoxide|hydrocarbons?|lambda readings?|smoke|emissions?|emits)\b/g,
+  ],
   ["exhaust", "exhaust", /\bexhausts?\b(?: gas(?:es)?)?/g],
-  ["exhaust", null, /\b(?:silencer|emission|back[\s-]?box|mid[\s-]?pipe)(?:s|es)?\b/g],
+  ["exhaust", null, /\b(?:silencer|back[\s-]?box|mid[\s-]?pipe)(?:s|es)?\b/g],
   ["windscreen", "windscreen", /\bwind[\s-]?screens?\b/g],
+  ["interior mirror", "interior mirror", /\b(?:interior|inside)\s+mirrors?\b/g],
   ["mirrors", "mirror", /\b(?:door |wing )?mirrors?\b/g],
   ["seat-belts", "seat belt", /\bseat[\s-]?belts?\b/g],
   ["number plates", "number plate", /\b(?:number|registration)[\s-]plates?\b/g],

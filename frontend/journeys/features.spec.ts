@@ -135,7 +135,7 @@ test("garage quote: each line is compared with the last MOT", async ({ page }) =
   await expect(line("Front brake discs")).toContainText("Recorded at the last MOT");
   await expect(line("Front brake discs")).toContainText("At the front, on both sides.");
   await expect(line("Suspension arm")).toContainText("Not clear");
-  await expect(line("New battery")).toContainText("Nothing recorded");
+  await expect(line("New battery")).toContainText("No match found");
   await expect(page.getByRole("heading", { name: "The total should be £360.00" })).toBeVisible();
 
   await mot.getByRole("link", { name: "See the MOT items on the car" }).click();

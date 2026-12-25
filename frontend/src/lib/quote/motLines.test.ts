@@ -35,6 +35,8 @@ describe("one line against one fault", () => {
     ["Nearside front tyre", "Nearside front tread depth 2mm"],
     ["Nearside front wheel bearing", "Nearside front hub bearing noisy"],
     ["Airbag light", "SRS malfunction indicator lamp indicates a system malfunction"],
+    ["ABS light", "Anti-lock braking system MIL indicates a system malfunction"],
+    ["Engine management light diagnostic", "Engine MIL inoperative or indicates a malfunction"],
     ["ABS light diagnostic", "ABS warning lamp indicates a fault"],
     ["Front tyres", "Front tyre worn"],
     ["Nearside front wishbone", "Nearside front suspension arm ball joint worn"],
@@ -73,6 +75,17 @@ describe("one line against one fault", () => {
     ["Front suspension arm and coil springs", "Nearside rear coil spring fractured or broken"],
     ["Front discs and pads, brake pipes", "Rear brake pipe corroded"],
     ["Offside headlight bulb and brake light bulb", "Nearside stop lamp not working"],
+    ["Offside front outer CV boot", "Offside front inner constant velocity joint gaiter split"],
+    ["Front brake discs", "Front pads low, discs ok"],
+    ["Rear tyres", "Front tyres worn, rear tyres ok"],
+    ["Rear brake pads", "Front tyres worn, rear 3mm"],
+    ["Nearside front wheel bearing", "Front pads 3mm, NSF bearing noisy"],
+    // An emissions reading does not say which part.
+    ["New exhaust", "Exhaust carbon monoxide content after 2nd fast idle exceeds default limits"],
+    ["Catalytic converter", "Exhaust carbon monoxide content at idle excessive"],
+    ["Lambda sensor", "Exhaust lambda reading outside specified limits"],
+    ["DPF", "Exhaust emits an excessive level of metered smoke"],
+    ["Welding", "Nearside rear suspension mounting holed"],
     // Parts that join each other.
     ["Nearside front upper arm", "Nearside front lower suspension arm pin or bush worn"],
     ["Nearside front drop link", "Nearside front anti-roll bar bush worn"],
@@ -115,11 +128,14 @@ describe("one line against one fault", () => {
     ["Battery", "Tyre worn"],
     ["All four tyres", "Spare tyre defective"],
     ["Brake pipe", "Nearside front brake hose damaged"],
+    ["Rear brake caliper", "Nearside front brake caliper leaking brake fluid"],
+    ["Offside front brake hose", "Nearside front brake hose leaking brake fluid"],
+    ["Door mirrors", "Interior rear view mirror insecure"],
     ["Rear tailgate struts", "Nearside rear shock absorber leaking"],
     ["Front bonnet struts", "Front shock absorbers leaking"],
     ["Oil change", "Nearside front shock absorber has a light misting of oil"],
     ["Rear tyres", "Nearside front widget insecure"],
-  ])("%s is not recorded: %s", (line, fault) => expect(kindOf(line, fault)).toBe("none"));
+  ])("%s has no match: %s", (line, fault) => expect(kindOf(line, fault)).toBe("none"));
 
   it.each(["", "Labour", "MOT", "Car wash", "Parts and fitting", "Misc", "Front grommet"])(
     "cannot read “%s”",

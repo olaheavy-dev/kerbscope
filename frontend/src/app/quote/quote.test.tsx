@@ -367,7 +367,9 @@ it("shows which lines the last MOT recorded, with the date and the place", async
   );
   expect(tyre).toHaveTextContent("Not clear");
   expect(tyre).toHaveTextContent("Offside rear tyre worn");
-  expect(screenLine).toHaveTextContent("That does not mean that the work is not needed");
+  expect(screenLine).toHaveTextContent(
+    /No match found.*This does not mean that the work is not needed/,
+  );
   expect(labour).toHaveTextContent("Not compared");
   expect(
     within(region).queryByText("Also on the last MOT. We did not link these to a line"),

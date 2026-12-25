@@ -7,7 +7,7 @@ import { FILLER, PARTS } from "./partNames";
 // Compares the lines of a garage quote with the faults on the last MOT. It reads only the words, so
 // the same quote always gives the same answer. A wrong answer could cost someone money, so:
 // - "recorded" needs every word of the line to be known, and the same part in the same place
-// - "nothing recorded" needs every word of the line, and a part of every fault, to be known
+// - "no match" says only that we found none, and the page then lists every other fault
 // - anything else is "unclear", or is not compared.
 
 /** A car has one of these on each side, so silence about the side is a doubt. */
@@ -21,7 +21,7 @@ const ONE_AT_EACH_END = new Set(["subframe"]);
 /** A joint or a bush belongs to another part, so alone it does not say which. */
 const BELONGS_TO_ANOTHER = new Set(["ball joint", "bush"]);
 
-const CORROSION = /\bcorro\w+|\brust\w*/;
+const CORROSION = /\bcorro\w+|\brust\w*|\bholed\b/;
 const STRUCTURE =
   /\bprescribed area\b|\bmounting\b|\banchorage\b|\bstructur\w*|\bchassis\b|\bfloor\b/;
 /** "Discs ok" and "not included" turn the meaning round. */
@@ -38,7 +38,10 @@ interface Job {
   isPlaceBorrowed: boolean;
   /** "Front and rear", or all four tyres. */
   isBothEnds: boolean;
-  level: "upper" | "lower" | null;
+  /** "Upper", "lower", "inner" and "outer" tell apart parts that share a name. */
+  levels: string[];
+  /** "Discs ok" is a note from the tester, not a fault. */
+  isFine: boolean;
   unknown: string[];
 }
 
@@ -50,8 +53,8 @@ function readJob(text: string): Job {
   const isFour = /\b(?:4|four)\b|\bx4\b|\b4x\b/.test(rest);
   const isCorroded = CORROSION.test(rest);
   const isStructure = STRUCTURE.test(rest);
-  const isUpper = /\bupper\b/.test(rest);
-  const isLower = /\blower\b/.test(rest);
+  const levels: string[] = rest.match(/\b(?:upper|lower|inner|outer)\b/g) ?? [];
+  const isFine = /\b(?:ok|okay|fine|good|satisfactory|not worn)\b/.test(rest);
 
   const areas: Job["areas"] = new Map();
   for (const [area, part, words] of PARTS) {
@@ -77,7 +80,8 @@ function readJob(text: string): Job {
     place,
     isPlaceBorrowed: false,
     isBothEnds: namesBothEnds || isAllTyres,
-    level: isUpper === isLower ? null : isUpper ? "upper" : "lower",
+    levels,
+    isFine,
     unknown: (rest.replace(PLACE_WORDS, " ").match(/[a-z][a-z']+(?![\d])/g) ?? []).filter(
       (word) => !FILLER.has(word),
     ),
@@ -136,7 +140,7 @@ function compareParts(area: string, line: Set<string>, fault: Set<string>): Agre
   if (mainParts(line).some((part) => fault.has(part))) return "same";
   if (line.size === 1 && fault.size === 1 && fault.has([...line][0]!)) return "same";
   // These parts join each other, and garages and testers name them in different ways.
-  return area === "suspension" ? "unclear" : "different";
+  return area === "suspension" || area === "exhaust" ? "unclear" : "different";
 }
 
 function compareEnds(line: Job, fault: Job, isAtWheel: boolean): Agreement {
@@ -176,6 +180,11 @@ function comparePlaces(line: Job, fault: Job, area: string, isPlural: boolean): 
   return found.includes("unclear") || isMixed(line) || isMixed(fault) ? "unclear" : "same";
 }
 
+const OPPOSITES = [
+  ["upper", "lower"],
+  ["inner", "outer"],
+] as const;
+
 /** How one area of a job compares with a fault. */
 function compareArea(area: string, line: Job, fault: Job): Agreement {
   const ours = line.areas.get(area)!;
@@ -184,12 +193,20 @@ function compareArea(area: string, line: Job, fault: Job): Agreement {
   const parts = [...ours.parts, ...theirs.parts];
   const byPart = compareParts(area, ours.parts, theirs.parts);
   if (byPart === "different") return "different";
-  const isLevelWrong = line.level && fault.level && line.level !== fault.level;
-  const byPlace = parts.some((part) => ONE_ONLY.has(part))
+  const isLevelWrong = OPPOSITES.some(
+    ([one, other]) =>
+      (line.levels.includes(one) && fault.levels.includes(other)) ||
+      (line.levels.includes(other) && fault.levels.includes(one)),
+  );
+  const shared = [...ours.parts].filter((part) => theirs.parts.has(part));
+  const isOneOnly = shared.length > 0 && shared.every((part) => ONE_ONLY.has(part));
+  const byPlace = isOneOnly
     ? "same"
     : comparePlaces(line, fault, area, ours.isPlural || parts.some((p) => ONE_AT_EACH_END.has(p)));
   if (byPlace === "different") return "different";
-  return byPart === "same" && byPlace === "same" && !isLevelWrong ? "same" : "unclear";
+  return byPart === "same" && byPlace === "same" && !isLevelWrong && !fault.isFine
+    ? "same"
+    : "unclear";
 }
 
 export interface MotLine {
@@ -292,11 +309,11 @@ function compareLine(text: string, recorded: readonly Recorded[]): MotLine {
   return { text, kind, faults: [...same], maybe: [...maybe] };
 }
 
-/** The tester's prose has many small words, so only the first unread piece of a fault is a doubt. */
+/** Most pieces that name no part are the tester's prose, but one with a place may be another fault. */
 function readFault(fault: Fault): Recorded {
   const jobs = readJobs(fault.text);
-  const known = jobs.filter(({ areas }) => areas.size > 0);
-  return { fault, jobs: known.length > 0 ? known : jobs.slice(0, 1) };
+  const telling = jobs.filter((job) => job.areas.size > 0 || !hasNoPlace(job));
+  return { fault, jobs: telling.length > 0 ? telling : jobs.slice(0, 1) };
 }
 
 export function compareWithMot(texts: readonly string[], faults: readonly Fault[]): MotLines {

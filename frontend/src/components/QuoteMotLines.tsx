@@ -35,15 +35,22 @@ const KINDS: Record<MotLine["kind"], { label: string; tone: string; note?: strin
     note: "This may be about what is below. Ask the garage which part it is, and where on the car.",
   },
   none: {
-    label: "Nothing recorded",
+    label: "No match found",
     tone: "text-text-primary",
-    note: "We found nothing about this on the last MOT. That does not mean that the work is not needed.",
+    note: "We did not find this among the MOT items, but testers can use other words. This does not mean that the work is not needed.",
   },
   unread: {
     label: "Not compared",
     tone: "text-text-primary",
     note: "We cannot tell exactly which part this is, so we cannot say if the MOT recorded it.",
   },
+};
+
+/** The last MOT recorded no fault at all, so this is true whatever the line says. */
+const NOTHING = {
+  label: "Nothing recorded",
+  tone: "text-text-primary",
+  note: "The last MOT recorded no faults. That does not mean that the work is not needed.",
 };
 
 function whereOf({ where, zone, text }: Fault): string | null {
@@ -85,7 +92,8 @@ function Compared({ audit, texts }: { audit: VehicleAuditResponse; texts: string
     );
   }
 
-  const { lines, notLinked } = compareWithMot(texts, lastMotFaults(audit.motHistory));
+  const recorded = lastMotFaults(audit.motHistory);
+  const { lines, notLinked } = compareWithMot(texts, recorded);
   const tone = motResultTone(latest.result);
   const result = tone === "pass" ? "a pass" : tone === "fail" ? "a fail" : "result not recorded";
   // Such as a child seat that hid a belt: not a fault, but the part was not seen.
@@ -99,7 +107,7 @@ function Compared({ audit, texts }: { audit: VehicleAuditResponse; texts: string
       </p>
       <ol className="flex flex-col">
         {lines.map(({ text, kind, faults, maybe }, index) => {
-          const { label, tone: colour, note } = KINDS[kind];
+          const { label, tone: colour, note } = recorded.length > 0 ? KINDS[kind] : NOTHING;
           return (
             <li key={index} className="border-border-primary flex flex-col gap-2 border-t py-4">
               <h3 className="text-text-primary text-base font-bold break-words">
