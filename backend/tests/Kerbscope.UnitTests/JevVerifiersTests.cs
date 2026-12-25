@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Text.Json;
-using Kerbscope.Core.Interfaces;
 using Kerbscope.Core.Models;
 using Kerbscope.Core.Verifiers;
 using Kerbscope.Infrastructure.Providers;
@@ -440,8 +439,9 @@ public sealed class JevVerifiersTests
     }
 
     [Theory]
-    [InlineData(2025, 3, 14)]
+    [InlineData(2025, 4, 5)]
     [InlineData(2026, 3, 13)]
+    [InlineData(2026, 3, 14)]
     [InlineData(2026, 12, 24)]
     [InlineData(2031, 6, 19)]
     public async Task Sample_cars_that_say_their_mot_is_valid_always_have_a_current_one(int year, int month, int day)
@@ -480,7 +480,7 @@ public sealed class JevVerifiersTests
 
         var newCar = await provider.LookupVehicleAsync("NK25 ZTI");
         Assert.Equal(year - 1, newCar!.YearOfManufacture);
-        var profile = await ((IDvsaMotClient)provider).GetVehicleMotProfileAsync("NK25 ZTI");
+        var profile = await provider.GetVehicleMotProfileAsync("NK25 ZTI");
         Assert.Empty(profile!.Tests);
     }
 }
