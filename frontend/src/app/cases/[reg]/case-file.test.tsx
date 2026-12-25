@@ -397,10 +397,64 @@ describe("VehicleCaseFileClient (Page 2)", () => {
     };
     const none = { ...latest!, defects: [] };
     expect(await show(first!, { ...none, result: "FAILED" })).toMatch(/was a fail, but the record/);
-    expect(await show(first!, { ...none, result: "ABANDONED" })).toMatch(/lists no items\.$/);
-    expect(await show({ ...latest!, testNumber: "am", result: "FAILED" }, none)).toMatch(
+    expect(await show(first!, { ...none, result: "ABANDONED" })).toMatch(/lists no faults\.$/);
+    expect(await show({ ...latest!, testNumber: "am" }, none)).toMatch(
       /another test that day does/,
     );
+  });
+
+  it("shows what a failed test listed on the same day, and the tester's notes, apart from the faults", async () => {
+    const [first, latest] = CLEAN_AUDIT.motHistory;
+    await renderCase({
+      ...CLEAN_AUDIT,
+      motHistory: [
+        first!,
+        {
+          ...latest!,
+          testNumber: "am",
+          result: "FAILED",
+          defects: [
+            defect("Offside rear stop lamp not working (4.3.1 (a) (ii))", "MAJOR", "rear_lights"),
+          ],
+        },
+        {
+          ...latest!,
+          defects: [
+            defect("Brake worn", "ADVISORY", "front_brakes"),
+            { ...defect("Undertray fitted", "ADVISORY", "general"), note: "PartNotSeen" },
+          ],
+        },
+      ],
+    });
+    const list = screen.getByRole("region", { name: "1 thing on the last MOT" });
+    expect(list).toHaveTextContent(
+      "On the failed test earlier that day" +
+        "The later pass does not list these. The record does not say what was done, so ask to see the bill." +
+        "Offside rear stop lamp not workingMajor",
+    );
+    expect(list).toHaveTextContent(
+      "Notes from the testerThese are not faults.Undertray fittedThe tester could not see this part.",
+    );
+    expect(within(list).queryByRole("button", { name: /Undertray|stop lamp/ })).toBeNull();
+  });
+
+  it("links an estimated ULEZ status to TfL's checker, and shows no warning colour", async () => {
+    const ulezReason = "Probably meets the ULEZ standard, based on its age. Check with TfL.";
+    await renderCase({
+      ...CLEAN_AUDIT,
+      verification: {
+        ...CLEAN_AUDIT.verification,
+        ulezStatus: "ProbablyCompliant",
+        ulezCompliant: false,
+        ulezReason,
+      },
+    });
+    expect(screen.getByText("Probably OK").parentElement!.className).not.toMatch(/danger|accent/);
+    expect(screen.getByRole("link", { name: "Check this car on TfL's website" })).toHaveAttribute(
+      "href",
+      "https://tfl.gov.uk/modes/driving/check-your-vehicle/",
+    );
+    expect(await copiedCaseSummary()).toContain(`ULEZ: Probably compliant (${ulezReason})`);
   });
 
   it("counts an item fixed during the test, and opens the first one that is still open", async () => {

@@ -1,3 +1,4 @@
+using System.Globalization;
 using Kerbside.Core.Models;
 
 namespace Kerbside.Core.Verifiers;
@@ -34,6 +35,63 @@ public static class JevVerifiers
 
     public static string NormaliseRegistration(string reg) =>
         new(reg.Where(char.IsLetterOrDigit).Select(char.ToUpperInvariant).ToArray());
+
+    /// <summary>
+    /// The same checks for a whole DVLA record. When DVLA gives no Euro status, a car's age gives an
+    /// estimate of its ULEZ status.
+    /// </summary>
+    public static MileageAndUlezReport VerifyMileageAndUlez(
+        IReadOnlyList<MotTestRecord> motTests,
+        DvlaVehicleRecord vehicle)
+    {
+        var report = VerifyMileageAndUlez(motTests, vehicle.FuelType, vehicle.EuroStatus);
+        return report.UlezStatus == UlezStatus.Unknown &&
+               ExtractEuroNumber(vehicle.EuroStatus.Trim().ToUpperInvariant()) == 0 &&
+               EstimateUlezFromAge(vehicle) is { } estimate
+            ? report with { UlezStatus = estimate.Status, UlezReason = estimate.Reason }
+            : report;
+    }
+
+    /// <summary>
+    /// TfL says that petrol cars that meet the standard are "generally those first registered as new with
+    /// the DVLA after 2005", and diesel cars those registered "after September 2015":
+    /// https://tfl.gov.uk/modes/driving/ultra-low-emission-zone/cars
+    /// The dates here leave a gap around both. An older petrol car stays unknown, because TfL says some
+    /// have met the standard since 2001. TfL's dates are for cars, so nothing is estimated for a van or a motorbike.
+    /// </summary>
+    private static (UlezStatus Status, string Reason)? EstimateUlezFromAge(DvlaVehicleRecord vehicle)
+    {
+        // M1 is DVLA's code for a car. Without a code, the model must be a car we know.
+        var shape = VehicleArchetypeClassifier.Classify(vehicle.Make, vehicle.Model);
+        var isCar =
+            vehicle.BodyArchetype != "van" && shape != "van" &&
+            (string.IsNullOrWhiteSpace(vehicle.TypeApproval)
+                ? shape != "unknown"
+                : string.Equals(vehicle.TypeApproval.Trim(), "M1", StringComparison.OrdinalIgnoreCase));
+        if (!isCar ||
+            !DateOnly.TryParseExact(
+                vehicle.MonthOfFirstRegistration, "yyyy-MM", CultureInfo.InvariantCulture, DateTimeStyles.None, out var registered))
+        {
+            return null;
+        }
+
+        var fuel = vehicle.FuelType.ToUpperInvariant();
+        if (fuel.Contains("DIESEL", StringComparison.Ordinal))
+        {
+            if (registered >= new DateOnly(2016, 3, 1)) return ProbablyMeets;
+            return registered < new DateOnly(2014, 9, 1) ? ProbablyFails : null;
+        }
+
+        return fuel.Contains("PETROL", StringComparison.Ordinal) && registered >= new DateOnly(2007, 1, 1)
+            ? ProbablyMeets
+            : null;
+    }
+
+    private static readonly (UlezStatus Status, string Reason) ProbablyMeets =
+        (UlezStatus.ProbablyCompliant, "Probably meets the ULEZ standard, based on its age. Check with TfL.");
+
+    private static readonly (UlezStatus Status, string Reason) ProbablyFails =
+        (UlezStatus.ProbablyNotCompliant, "Probably does not meet the ULEZ standard, based on its age. Check with TfL.");
 
     public static MileageAndUlezReport VerifyMileageAndUlez(
         IReadOnlyList<MotTestRecord> motTests,

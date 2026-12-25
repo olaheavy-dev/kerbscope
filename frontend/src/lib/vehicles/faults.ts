@@ -1,11 +1,26 @@
 import { isInteriorMirror, placeOf } from "@/components/car3d/place";
-import type { MotTestRecord } from "@/lib/vehicles/auditClient";
+import type { MotDefect, MotTestRecord } from "@/lib/vehicles/auditClient";
 import { formatDate } from "@/lib/vehicles/dates";
+import { motResultTone } from "@/lib/vehicles/severity";
 
 // What each item on the latest MOT means, and what to ask the seller about it. Code writes every
 // sentence. The meanings follow GOV.UK, "Getting an MOT: after the test".
 
 export const MOT_RESULTS_GUIDE_URL = "https://www.gov.uk/getting-an-mot/after-the-test";
+
+/**
+ * The item without the MOT manual's rule number at the end, such as "(4.1.1 (a) (ii))". Buyers do not
+ * need it. The MOT history still shows the record in full. AnswerFacts.cs does the same for the AI
+ * answers: change both together.
+ */
+export function withoutRuleNumber(text: string): string {
+  const found = /\s*\((?:(\d+\.\d+)|\d+(?:\.\d+)+[a-ln-z]?(?:\s*\([a-z]+\))*)\)\s*\.?\s*$/i.exec(
+    text,
+  );
+  // "Tread low (2.5)" is a measurement, not rule 2.5.
+  if (!found || (found[1] && /\b(?:tread|depth|pressure|mm)\b/i.test(text))) return text;
+  return text.slice(0, found.index) || text;
+}
 
 export type FaultPart =
   | "brakes"
@@ -23,7 +38,7 @@ export interface Fault {
   /** The same id as its pin on the car. */
   id: string;
   number: number;
-  /** The tester's own words. */
+  /** The record's words, without the rule number. */
   text: string;
   severity: string;
   /** The severity in plain case. */
@@ -69,6 +84,8 @@ function explain(severity: string): { label: string; meaning: string } {
       return { label: "Not graded", meaning: "The record does not say how serious this is." };
   }
 }
+
+export const severityLabel = (severity: string) => explain(severity).label;
 
 function partOf(zone: string): FaultPart {
   if (/brakes?$/.test(zone)) return "brakes";
@@ -120,16 +137,49 @@ function whereOf(zone: string, text: string): string | null {
 }
 
 const sameWords = (text: string) =>
-  text.toLowerCase().replace(/\s+/g, " ").trim().replace(/\.$/, "");
+  withoutRuleNumber(text).toLowerCase().replace(/\s+/g, " ").trim().replace(/\.$/, "");
 
-/** Every item on the latest MOT, in the tester's order. */
+/** A note from the tester, such as "under trays fitted", is on the record but is not a fault. */
+export const isFault = ({ note }: Pick<MotDefect, "note">) => !note;
+
+export interface SameDayRetest<T> {
+  sentence: string;
+  /** What the failed test lists and the later pass does not. The record does not say why. */
+  items: T[];
+}
+
+/** When the latest test is a pass that followed a fail on the same day. */
+export function sameDayRetest<T extends Pick<MotDefect, "severity" | "text" | "note">>(
+  motHistory: ReadonlyArray<{ completedDate: string; result: string; defects: readonly T[] }>,
+): SameDayRetest<T> | null {
+  const latest = motHistory.at(-1);
+  if (!latest || motResultTone(latest.result) !== "pass") return null;
+  const failed = motHistory.filter(
+    ({ completedDate, result }) =>
+      completedDate === latest.completedDate && motResultTone(result) === "fail",
+  );
+  if (failed.length === 0) return null;
+  const listed = new Set(latest.defects.map(({ text }) => sameWords(text)));
+  const items: T[] = [];
+  for (const item of failed.flatMap(({ defects }) => defects)) {
+    if (!isFault(item) || isFixedDuringTest(item) || listed.has(sameWords(item.text))) continue;
+    listed.add(sameWords(item.text));
+    items.push(item);
+  }
+  return {
+    sentence: `It failed earlier on ${formatDate(latest.completedDate)}, then passed a retest that day.`,
+    items,
+  };
+}
+
+/** Every fault on the latest MOT, in the tester's order. */
 export function latestFaults(motHistory: readonly MotTestRecord[]): Fault[] {
   const latest = motHistory.at(-1);
   if (!latest) return [];
   // A second test on the same day repeats the first one's items, so it is not an earlier record.
   const earlier = motHistory.filter(({ completedDate }) => completedDate !== latest.completedDate);
 
-  return latest.defects.map(({ text, severity, zone }, index) => {
+  return latest.defects.filter(isFault).map(({ text, severity, zone }, index) => {
     const part = partOf(zone);
     const days = earlier
       .filter(({ defects }) => defects.some((old) => sameWords(old.text) === sameWords(text)))
@@ -137,7 +187,7 @@ export function latestFaults(motHistory: readonly MotTestRecord[]): Fault[] {
     return {
       id: `${latest.testNumber || latest.completedDate}-${index}`,
       number: index + 1,
-      text,
+      text: withoutRuleNumber(text),
       severity,
       ...explain(severity),
       zone,

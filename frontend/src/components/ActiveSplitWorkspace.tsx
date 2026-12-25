@@ -31,6 +31,7 @@ import {
   motProblem,
   resolveMileageStatus,
   resolveUlezStatus,
+  TFL_CHECKER_URL,
   wasMotHistoryRead,
 } from "@/lib/vehicles/checks";
 import {
@@ -40,6 +41,7 @@ import {
   NOT_CHECKED_SENTENCE,
 } from "@/lib/vehicles/buyerAnswer";
 import { formatDate } from "@/lib/vehicles/dates";
+import { isFault } from "@/lib/vehicles/faults";
 
 interface ActiveSplitWorkspaceProps {
   audit: VehicleAuditResponse;
@@ -159,6 +161,9 @@ export function ActiveSplitWorkspace({
   const mileageLabel = MILEAGE_LABELS[mileageStatus];
   const motHistoryRead = wasMotHistoryRead(audit);
   const ulezStatus = resolveUlezStatus(verification);
+  const notes = (motHistory.at(-1)?.defects ?? [])
+    .filter((item) => !isFault(item))
+    .map(({ text }) => text.replace(/\.$/, ""));
   const answer = buyerAnswer(audit);
 
   const vehicleTitle = [
@@ -636,9 +641,26 @@ export function ActiveSplitWorkspace({
                 </ul>
               ) : null}
 
-              {ulezStatus === "compliant" ? (
+              {ulezStatus !== "non_compliant" &&
+              ulezStatus !== "unknown" &&
+              !answer.reasons.includes(verification.ulezReason) ? (
                 <p className="text-text-secondary text-sm leading-relaxed">
                   {verification.ulezReason}
+                </p>
+              ) : null}
+              {ulezStatus === "probably_compliant" || ulezStatus === "probably_non_compliant" ? (
+                <a
+                  href={TFL_CHECKER_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-text-link inline-flex min-h-11 items-center self-start text-sm underline underline-offset-2"
+                >
+                  Check this car on TfL&apos;s website
+                </a>
+              ) : null}
+              {notes.length > 0 ? (
+                <p className="text-text-secondary text-sm leading-relaxed">
+                  Notes from the tester, not faults: {notes.join("; ")}.
                 </p>
               ) : null}
 

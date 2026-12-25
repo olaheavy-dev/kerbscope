@@ -475,3 +475,72 @@ test("the car stays in view beside a long list of faults", async ({ page }) => {
     .evaluate((card) => card.scrollIntoView({ block: "end" }));
   await expect(page.getByTestId("stage-visual-hero-cutout")).toBeInViewport({ ratio: 1 });
 });
+
+test("a retest on the same day, notes from the tester and an estimated ULEZ status fit on the page", async ({
+  page,
+}, testInfo) => {
+  const [first, latest] = MOCK_CLEAN_CASE.motHistory;
+  const body = {
+    ...MOCK_CLEAN_CASE,
+    motHistory: [
+      first,
+      {
+        ...latest,
+        testNumber: "1002a",
+        result: "FAILED",
+        expiryDate: null,
+        completedAtUtc: "2026-03-14T08:30:00Z",
+        defects: [
+          {
+            text: "Offside Rear Stop lamp(s) not working (4.3.1 (a) (ii))",
+            severity: "MAJOR",
+            zone: "rear_lights",
+          },
+        ],
+      },
+      {
+        ...latest,
+        defects: [
+          ...latest!.defects,
+          {
+            text: "Nearside Rear Child Seat fitted not allowing full inspection of adult belt",
+            severity: "ADVISORY",
+            zone: "general",
+            note: "PartNotSeen",
+          },
+          {
+            text: "Items removed from driver's view prior to test",
+            severity: "ADVISORY",
+            zone: "general",
+            note: "Information",
+          },
+        ],
+      },
+    ],
+    verification: {
+      ...MOCK_CLEAN_CASE.verification,
+      ulezStatus: "ProbablyCompliant",
+      ulezCompliant: false,
+      ulezReason: "Probably meets the ULEZ standard, based on its age. Check with TfL.",
+    },
+  };
+  await page.route("**/api/v1/vehicles/audit", (route) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) }),
+  );
+  await page.goto("/cases/YP17KRB");
+  await expect(page.getByText("then passed a retest that day.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "1 thing on the last MOT" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Notes from the tester" })).toBeVisible();
+  await expect(
+    page.getByText("Offside Rear Stop lamp(s) not working", { exact: true }),
+  ).toBeVisible();
+  const link = await page
+    .getByRole("link", { name: "Check this car on TfL's website" })
+    .boundingBox();
+  expect(link!.height).toBeGreaterThanOrEqual(44);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
+    true,
+  );
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await page.screenshot({ path: testInfo.outputPath("batch1.png"), fullPage: true });
+});

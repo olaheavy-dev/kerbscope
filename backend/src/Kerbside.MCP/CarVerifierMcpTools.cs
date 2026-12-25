@@ -28,7 +28,7 @@ public sealed class CarVerifierMcpTools(
         Idempotent = true,
         OpenWorld = false,
         UseStructuredContent = true)]
-    [Description("Run deterministic JEV odometer clocking detection and UK ULEZ compliance verification for a UK registration plate using official DVLA and DVSA records.")]
+    [Description("Run deterministic JEV odometer clocking detection and UK ULEZ compliance verification for a UK registration plate using official DVLA and DVSA records. When DVLA gives no Euro status, the ULEZ status is an estimate from the age of a car (ProbablyCompliant or ProbablyNotCompliant), never a checked result.")]
     public async Task<MileageUlezToolResult> VerifyMileageAndUlezAsync(
         [Description("UK vehicle registration number, for example YP17 KRB or MK15 CLK.")] string registrationNumber,
         CancellationToken cancellationToken = default)
@@ -73,7 +73,9 @@ public sealed class CarVerifierMcpTools(
 
         var tests = motProfile?.Tests ?? [];
         var usableReadings = tests.Count(t => t.OdometerAvailable);
-        var report = JevVerifiers.VerifyMileageAndUlez(tests, vehicle.FuelType, vehicle.EuroStatus);
+        // DVLA sends no model. DVSA's says whether this is a van, which has other ULEZ dates than a car.
+        var named = string.IsNullOrWhiteSpace(motProfile?.Model) ? vehicle : vehicle with { Model = motProfile.Model };
+        var report = JevVerifiers.VerifyMileageAndUlez(tests, named);
 
         var mileageStatus = motProfile is null
             ? "NotChecked"

@@ -291,6 +291,47 @@ public sealed class AnswerFactsTests
         Assert.EndsWith("1 more minor item or advisory is not shown.", fact.Text, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("Stop lamp not working (4.3.1 (a) (ii))", "Stop lamp not working")]
+    [InlineData("Headlamp aim too high. (1.8)", "Headlamp aim too high")]
+    [InlineData("Front tyre tread low (2.5)", "Front tyre tread low (2.5)")]
+    [InlineData("Tyre worn (1.6m)", "Tyre worn (1.6m)")]
+    [InlineData("Oil leak (engine)", "Oil leak (engine)")]
+    public void AnMotItemLeavesOutTheRuleNumber(string text, string shown) =>
+        Assert.Equal(
+            $"DVSA (mock): Recorded MOT items: 2025-03-14 (major): {shown}.",
+            Defects(Test(2025, "FAILED", 1, new MotDefect(text, "MAJOR", "general"))).Text);
+
+    [Fact]
+    public void AFailAndAPassOnTheSameDayAreBothNamed()
+    {
+        var latest = AnswerFacts.FromMot(Profile(Test(2025, "FAILED", 1), Test(2025, "PASSED", 1)), "mock")[0];
+
+        Assert.EndsWith(" It failed earlier on 2025-03-14, then passed a retest that day.", latest.Text, StringComparison.Ordinal);
+        Assert.True(latest.AlwaysShow);
+        Assert.DoesNotContain("retest", AnswerFacts.FromMot(Profile(Test(2024, "FAILED", 1), Test(2025, "PASSED", 1)), "mock")[0].Text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AUlezEstimateIsNeverCalledADvlaCheck()
+    {
+        var report = new MileageAndUlezReport(UlezStatus.ProbablyCompliant, "Probably meets it.", false, [], 0);
+
+        var fact = AnswerFacts.FromMileage(report, 2, "live", "live").Single(f => f.Id == "vehicle.ulez");
+
+        Assert.Equal("ULEZ estimate, because DVLA (live) gives no emissions standard: Probably meets it.", fact.Text);
+        Assert.True(fact.AlwaysShow);
+    }
+
+    [Fact]
+    public void TestersNotesAreNotListedAsMotItems()
+    {
+        var note = new MotDefect("Undertray fitted", "ADVISORY", "general", TesterNote.PartNotSeen);
+
+        Assert.Equal("DVSA (mock): No MOT faults recorded, only notes from the tester.", Defects(Test(2025, "PASSED", 1, note)).Text);
+        Assert.DoesNotContain("Undertray", Defects(Test(2025, "PASSED", 1, note, new MotDefect("Disc worn", "ADVISORY", "brakes"))).Text, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void Defects_PutPrsIntoPlainWords()
     {

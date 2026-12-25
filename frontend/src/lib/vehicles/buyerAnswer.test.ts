@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { answerLines, buyerAnswer, HEADLINES, RULES, type Rule } from "./buyerAnswer";
+import type { MileageAndUlezReport } from "./auditClient";
 import { motProblem } from "./checks";
 
 const TODAY = "2026-12-24";
@@ -20,7 +21,7 @@ describe("buyerAnswer", () => {
     motHistory?: ReturnType<typeof test>[];
     motHistoryRead?: boolean;
     markedForExport?: boolean;
-    ulezStatus?: "Compliant" | "NotCompliant" | "Unknown";
+    ulezStatus?: MileageAndUlezReport["ulezStatus"];
     clockingDetected?: boolean;
     clockingFlags?: string[];
   }) => ({
@@ -52,6 +53,40 @@ describe("buyerAnswer", () => {
       headline: "Nothing worrying on its records",
       reasons: ["It passed its latest MOT on 14 March 2026."],
     });
+  });
+
+  it("says that an estimated ULEZ pass is one, and still says nothing worrying", () => {
+    expect(answer({ ulezStatus: "ProbablyCompliant" })).toEqual({
+      tone: "clear",
+      headline: "Nothing worrying on its records",
+      reasons: ["It passed its latest MOT on 14 March 2026.", "Reason from the API."],
+    });
+  });
+
+  it("counts a likely ULEZ charge as a running cost", () => {
+    expect(answer({ ulezStatus: "ProbablyNotCompliant" })).toEqual({
+      ...HEADLINES.costs,
+      reasons: ["Reason from the API."],
+    });
+  });
+
+  it("does not count the tester's notes", () => {
+    const noted = {
+      ...test(),
+      defects: [{ severity: "ADVISORY", text: "Undertray fitted", note: "PartNotSeen" as const }],
+    };
+    expect(answer({ motHistory: [older, noted] }).headline).toBe("Nothing worrying on its records");
+  });
+
+  it("says once that the car failed and passed on the same day", () => {
+    const sentence = "It failed earlier on 14 March 2026, then passed a retest that day.";
+    expect(answer({ motHistory: [older, test("FAILED", ["MAJOR"]), test()] }).reasons).toEqual([
+      "It passed its latest MOT on 14 March 2026.",
+      sentence,
+    ]);
+    const items = answer({ motHistory: [older, test("FAILED"), test("PASSED", ["ADVISORY"])] });
+    expect(items.headline).toBe("Worth a look, but ask about 1 thing from the last MOT");
+    expect(items.reasons.at(-1)).toBe(sentence);
   });
 
   it.each([
@@ -269,13 +304,13 @@ describe("buyerAnswer", () => {
   });
 
   it("mentions a failed test that the car has passed since", () => {
-    const history = [test("FAILED", ["DANGEROUS"], "2026-03-14"), test()];
+    const history = [test("FAILED", ["DANGEROUS"], "2026-03-02"), test()];
     expect(answer({ motHistory: history })).toEqual({
       tone: "clear",
       headline: "Nothing worrying on its records",
       reasons: [
         "It passed its latest MOT on 14 March 2026.",
-        "It failed an earlier test on 14 March 2026, and has passed since.",
+        "It failed an earlier test on 2 March 2026, and has passed since.",
       ],
     });
   });

@@ -255,7 +255,7 @@ app.MapPost("/v1/vehicles/audit", async (
     }
 
     var motHistory = motProfile?.Tests ?? [];
-    var verification = JevVerifiers.VerifyMileageAndUlez(motHistory, vehicle.FuelType, vehicle.EuroStatus);
+    var verification = JevVerifiers.VerifyMileageAndUlez(motHistory, vehicle);
     var anyLive = dvlaOpts.IsConfigured || dvsaOpts.IsConfigured;
     var vehicleSource = dvlaOpts.IsConfigured ? (dvlaOpts.IsUat ? "live-uat" : "live-production") : (anyLive ? "unconfigured" : "mock");
     var motSource = motUnavailable ? "unavailable" : dvsaOpts.IsConfigured ? "live" : (anyLive ? "unconfigured" : "mock");

@@ -237,6 +237,68 @@ public sealed class JevVerifiersTests
     }
 
     [Theory]
+    [InlineData("PETROL", "2006-12", UlezStatus.Unknown)]
+    [InlineData("PETROL", "2007-01", UlezStatus.ProbablyCompliant)]
+    [InlineData("DIESEL", "2014-08", UlezStatus.ProbablyNotCompliant)]
+    [InlineData("DIESEL", "2014-09", UlezStatus.Unknown)]
+    [InlineData("DIESEL", "2016-02", UlezStatus.Unknown)]
+    [InlineData("DIESEL", "2016-03", UlezStatus.ProbablyCompliant)]
+    [InlineData("HYBRID ELECTRIC", "2017-05", UlezStatus.Unknown)]
+    [InlineData("GAS", "2017-05", UlezStatus.Unknown)]
+    [InlineData("PETROL", null, UlezStatus.Unknown)]
+    [InlineData("PETROL", "2017", UlezStatus.Unknown)]
+    [InlineData("ELECTRICITY", "2012-05", UlezStatus.Compliant)]
+    public void WithoutAEuroStatusTheAgeOfACarGivesAnEstimate(string fuel, string? registered, UlezStatus expected)
+    {
+        var report = JevVerifiers.VerifyMileageAndUlez([], Car(fuel, "Unknown", registered));
+
+        Assert.Equal(expected, report.UlezStatus);
+        Assert.Equal(expected == UlezStatus.Compliant, report.UlezCompliant);
+    }
+
+    [Fact]
+    public void AnEstimateSaysThatItIsOne()
+    {
+        Assert.Equal("Probably meets the ULEZ standard, based on its age. Check with TfL.", JevVerifiers.VerifyMileageAndUlez([], Car("PETROL", "", "2013-09")).UlezReason);
+        Assert.Equal("Probably does not meet the ULEZ standard, based on its age. Check with TfL.", JevVerifiers.VerifyMileageAndUlez([], Car("DIESEL", "", "2013-09")).UlezReason);
+    }
+
+    [Theory]
+    [InlineData("EURO 5", UlezStatus.NotCompliant)]
+    [InlineData("EURO 6", UlezStatus.Compliant)]
+    public void ARecordedEuroStatusAlwaysWinsOverTheAge(string euro, UlezStatus expected) =>
+        Assert.Equal(expected, JevVerifiers.VerifyMileageAndUlez([], Car("DIESEL", euro, "2017-05")).UlezStatus);
+
+    // TfL's dates are for cars.
+    [Theory]
+    [InlineData("N1", "unknown", "Unknown")]
+    [InlineData("M2", "unknown", "Unknown")]
+    [InlineData(null, "van", "Unknown")]
+    [InlineData(null, "unknown", "TRANSIT")]
+    [InlineData(null, "unknown", "DAILY")]
+    [InlineData(null, "unknown", "CBR600")]
+    [InlineData(null, "unknown", "Unknown")]
+    [InlineData("M1", "unknown", "TRANSIT")]
+    public void NothingIsEstimatedUnlessItIsACar(string? typeApproval, string archetype, string model)
+    {
+        var van = Car("DIESEL", "Unknown", "2013-09") with { TypeApproval = typeApproval, BodyArchetype = archetype, Model = model };
+
+        Assert.Equal(UlezStatus.Unknown, JevVerifiers.VerifyMileageAndUlez([], van).UlezStatus);
+    }
+
+    [Theory]
+    [InlineData(null, "FOCUS")]
+    [InlineData("M1", "Unknown")]
+    public void AKnownCarModelOrACarCodeIsEnoughForAnEstimate(string? typeApproval, string model) =>
+        Assert.Equal(
+            UlezStatus.ProbablyNotCompliant,
+            JevVerifiers.VerifyMileageAndUlez([], Car("DIESEL", "Unknown", "2013-09") with { TypeApproval = typeApproval, Model = model }).UlezStatus);
+
+    private static DvlaVehicleRecord Car(string fuel, string euro, string? registered) => new(
+        "AB12CDE", "FORD", "FOCUS", 2013, "BLUE", fuel, 1598, 120, euro, "Taxed", "Valid", "hatchback",
+        MonthOfFirstRegistration: registered, TypeApproval: "M1");
+
+    [Theory]
     [InlineData("GAS", "DVLA records the fuel as GAS, so")]
     [InlineData("HYBRID ELECTRIC", "DVLA records the fuel as HYBRID ELECTRIC, so")]
     [InlineData("UNKNOWN", "The fuel type is not recorded by DVLA, so")]

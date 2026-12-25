@@ -9,6 +9,7 @@ import {
   type DatedAudit,
 } from "@/lib/vehicles/checks";
 import { formatDate, withPlainDates } from "@/lib/vehicles/dates";
+import { isFault, sameDayRetest, withoutRuleNumber } from "@/lib/vehicles/faults";
 import { motResultTone, severityTone } from "@/lib/vehicles/severity";
 
 // The one place that answers "should I buy it?". Code picks the answer, so the same records always
@@ -96,11 +97,12 @@ export function hasUnreadNewerMot(audit: DatedAudit): boolean {
   return Boolean(newestRead && dvla && Date.parse(dvla) - Date.parse(newestRead) > 31 * DAY_MS);
 }
 
-function passedReasons(audit: AnswerAudit, latestDate: string): string[] {
+function passedReasons(audit: AnswerAudit, latestDate: string, retest?: string): string[] {
   const fail = audit.motHistory.filter(({ result }) => motResultTone(result) === "fail").at(-1);
   return [
     `It passed its latest MOT on ${formatDate(latestDate)}.`,
-    ...(fail
+    ...(retest ? [retest] : []),
+    ...(fail && fail.completedDate !== latestDate
       ? [`It failed an earlier test on ${formatDate(fail.completedDate)}, and has passed since.`]
       : []),
   ];
@@ -149,11 +151,15 @@ export function buyerAnswer(audit: AnswerAudit, today = todayInUk()): BuyerAnswe
       add("incomplete", `The result of the latest MOT (${date}) is not recorded.`);
     }
     // PRS items were put right at the test station before the result was recorded.
-    const open = latest.defects.filter(({ severity }) => severity.toUpperCase() !== "PRS");
+    const open = latest.defects.filter(
+      (item) => isFault(item) && item.severity.toUpperCase() !== "PRS",
+    );
     openItems = open.length;
     if (open.length > 0) {
       const serious = open.some(({ severity }) => severityTone(severity) === "danger");
-      const named = open.slice(0, NAMED_ITEMS).map(({ text }) => text.replace(/\.$/, ""));
+      const named = open
+        .slice(0, NAMED_ITEMS)
+        .map(({ text }) => withoutRuleNumber(text).replace(/\.$/, ""));
       const more = open.length - named.length;
       add(
         serious ? "faults" : "items",
@@ -191,7 +197,7 @@ export function buyerAnswer(audit: AnswerAudit, today = todayInUk()): BuyerAnswe
   }
 
   const ulez = resolveUlezStatus(verification);
-  if (ulez === "non_compliant") {
+  if (ulez === "non_compliant" || ulez === "probably_non_compliant") {
     add("costs", verification.ulezReason || "It does not meet the ULEZ standard.");
   } else if (ulez === "unknown") {
     // An older API sends no status, and its reason can then say more than we know.
@@ -202,13 +208,18 @@ export function buyerAnswer(audit: AnswerAudit, today = todayInUk()): BuyerAnswe
   findings.sort((a, b) => RULES.indexOf(a.rule) - RULES.indexOf(b.rule));
   const reasons = findings.map(({ reason }) => reason);
   const rule = findings[0]?.rule;
+  const retest = sameDayRetest(audit.motHistory)?.sentence;
   if (!rule) {
     return {
       tone: "clear",
       headline: "Nothing worrying on its records",
-      reasons: latest ? passedReasons(audit, latest.completedDate) : [],
+      reasons: [
+        ...(latest ? passedReasons(audit, latest.completedDate, retest) : []),
+        ...(ulez === "probably_compliant" ? [verification.ulezReason] : []),
+      ],
     };
   }
+  if (retest) reasons.push(retest);
   if (rule === "items") {
     return {
       tone: "attention",

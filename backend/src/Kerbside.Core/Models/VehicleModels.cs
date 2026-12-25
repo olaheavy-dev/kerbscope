@@ -19,12 +19,26 @@ public sealed record DvlaVehicleRecord(
     DateOnly? MotExpiryDate = null,
     DateOnly? DateOfLastV5CIssued = null,
     bool? MarkedForExport = null,
-    string? MonthOfFirstRegistration = null);
+    string? MonthOfFirstRegistration = null,
+    string? TypeApproval = null);
 
+/// <summary>
+/// Something the tester wrote down that is not a fault. PartNotSeen means that a cover or a child seat
+/// stopped the tester from seeing a part of the car.
+/// </summary>
+[JsonConverter(typeof(JsonStringEnumConverter<TesterNote>))]
+public enum TesterNote
+{
+    Information,
+    PartNotSeen
+}
+
+/// <summary>A null <paramref name="Note"/> means the item is a fault or something to watch.</summary>
 public sealed record MotDefect(
     string Text,
     string Severity,
-    string Zone);
+    string Zone,
+    TesterNote? Note = null);
 
 public sealed record MotTestRecord(
     string TestNumber,
@@ -43,14 +57,19 @@ public sealed record DvsaMotProfile(
     string Model,
     IReadOnlyList<MotTestRecord> Tests);
 
-/// <summary>Unknown means there was not enough recorded data to check, which is not a failure.</summary>
+/// <summary>
+/// Unknown means there was not enough recorded data to check, which is not a failure. The two "Probably"
+/// values are estimates from the car's age, used only when DVLA gives no Euro status.
+/// </summary>
 [JsonConverter(typeof(JsonStringEnumConverter<UlezStatus>))]
 public enum UlezStatus
 {
     // First, so a report saved without a status is never read as a pass.
     Unknown,
     Compliant,
-    NotCompliant
+    NotCompliant,
+    ProbablyCompliant,
+    ProbablyNotCompliant
 }
 
 public sealed record MileageAndUlezReport(

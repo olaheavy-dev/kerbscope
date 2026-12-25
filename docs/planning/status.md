@@ -2,7 +2,7 @@
 
 **Last updated:** 2026-12-25
 **Repository:** https://github.com/olaheavy-dev/kerbside (public)
-**Current `main`:** `8287569`
+**Current `main`:** `d64b08f`
 
 ## Where we are
 - **Pages:** Page 1 (home and split workspace, with Claude Haiku choosing the specialist and which checked facts an answer shows) and Page 2 (vehicle case file, 6 car shapes, each with "View in 3D" from PR #96, a realistic hatchback whose faulty part lights up from PR #104, and 15 specific UK models from PR #98) are built. Pages 3 to 5 have approved designs only.
@@ -11,26 +11,29 @@
 - **Trust fixes:** the plan is `docs/superpowers/plans/2026-12-24-trust-fixes.md`. #52 (PR #80, answers built from checked facts, which replaced PR #73), #53 with #70 (PR #76), #54 (PR #67), #55 (PR #68), #56 (PR #66), #57 with #77 (PR #88), #81 (PR #89), the small fixes #78, #79 and #82 (PR #90), the payment form #75 (PR #97), the YamlDotNet fix #71 (PR #83), 3D cars #3 (PR #96), and DVLA/DVSA errors #60 (PR #99) are merged, and so are the honest colours #58, #85 and #101 (PR #108), the first question #59 (PR #109) and the pins #94 (PR #110). Follow-up fixes from their review are merged too (PR #74).
 - **Free evals:** `make evals` scores routing and search without an AI (#113, PR #115). A question that used to work and stops working fails the check.
 - **AI routing:** a small AI chooses the specialist, with word lists as backup, and the letter about buyer rights comes only from its button (#116, PR #122). It fixed #72 and #86. Scores: AI 100 of 100 unseen questions, backup 55. The plan is `docs/superpowers/plans/2026-12-25-ai-routing.md`.
+- **Car page, parts 1 and 2 of #111:** the answer comes first (PR #112), then a card for each MOT fault beside the car (PR #126).
+- **Real data check:** 8 real cars with 88 MOT tests, on 25 December 2026. It led to #127, #128, #129 and #130. No plates are in the project. All four are fixed in one pull request: worn pads are on the brakes, tester notes are apart from faults, a fail and a pass on the same day are both named, and ULEZ says "probably" from the car's age when DVLA gives no Euro status (not for vans).
 
 ## Open pull requests
-- **Car page, part 2:** PR #126, a card for each MOT fault beside the car, for issue #111. The owner checks the wording before it merges.
+- **PR #133:** the fixes from the real data check (#127 to #130). It merges once Codex and every check are clean.
 - **Dependabot:** #10, #11, #15 and #100 are waiting for review.
 
 ## Next, in order
-The owner chose on 25 December 2026 to do the car page and the home page before the C# checks and the Safari tests.
+The owner chose on 25 December 2026 to do the car page and the home page before the C# checks and the Safari tests. The owner approved the next five batches together the same day: these fixes, #111 part 3, the question box (#123, #125, #87), the home page (#124, shown to the owner before it merges), then the checks (#117, #84, #120), the sample plate and Dependabot.
 
-1. #123: when the AI cannot choose a specialist, ask with four buttons. This replaces the routing word lists.
-2. Part 3 of #111, the car page: questions to copy, and the records closed until opened. Part 1 merged in PR #112, and part 2 is open.
+1. Part 3 of #111, the car page: questions to copy, and the records closed until opened. Also show when the records were fetched.
+2. #123: when the AI cannot choose a specialist, ask with four buttons. This replaces the routing word lists.
 3. #125, plain words in the question box, with #87 (some labels still say "verified").
 4. #124, the home page. Then compare both pages with the four rival sites again.
 5. #117, checks for the C# backend: CodeQL is done (PR #119). .NET's own rules and ReSharper remain. #84 (indirect package vulnerabilities do not fail the check) goes with it.
 6. #120, Safari tests for the home page and the car page.
 7. Test the answers on Claude Haiku 5.5, which costs a tenth as much per token as the Haiku 4.5 they use now, though the same text makes about 30% more tokens.
-8. The features in [product-direction.md](product-direction.md): garage quote check (#27), rights page and letters (#29), then comparing two cars. The recovery pages (#31) follow.
+8. The features in [product-direction.md](product-direction.md): garage quote check (#27), rights page and letters (#29), then comparing two cars. The recovery pages (#31) follow. New free data comes after the home page: safety recalls (#131), then what similar cars often fail on (#132).
 
 ## Blockers
 None.
 
 ## Owner to-dos
 - Choose where to host the public demo, once the misleading bugs are fixed (see [product-direction.md](product-direction.md)).
+- Add about 5 more plates to the private list: an electric car, a van, one under 3 years old, one from before 2006, and one off the road or untaxed.
 - Decide whether registration numbers may appear in case file URLs (#61).

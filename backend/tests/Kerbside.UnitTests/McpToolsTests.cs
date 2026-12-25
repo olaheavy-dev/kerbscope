@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Kerbside.Core.Interfaces;
 using Kerbside.Core.Models;
 using Kerbside.Infrastructure.GovUk;
 using Kerbside.Infrastructure.Providers;
@@ -135,6 +136,33 @@ public sealed class McpToolsTests
         Assert.NotNull(clean.Report);
         Assert.False(clean.Report.ClockingDetected);
         Assert.True(clean.Report.UlezCompliant);
+    }
+
+    [Theory]
+    [InlineData("FOCUS", UlezStatus.ProbablyNotCompliant)]
+    [InlineData("TRANSIT CUSTOM", UlezStatus.Unknown)]
+    public async Task TheUlezEstimateUsesTheModelFromTheMotRecord(string motModel, UlezStatus expected)
+    {
+        var provider = new NoEuroStatusProvider(motModel);
+        var tools = new CarVerifierMcpTools(provider, provider, new DvlaVesOptions(), new DvsaMotOptions());
+
+        var result = await tools.VerifyMileageAndUlezAsync("AB12 CDE");
+
+        Assert.Equal(expected, result.Report!.UlezStatus);
+    }
+
+    private sealed class NoEuroStatusProvider(string motModel) : IDvlaVesClient, IDvsaMotClient
+    {
+        public Task<DvlaVehicleRecord?> LookupVehicleAsync(string registrationNumber, CancellationToken ct = default) =>
+            Task.FromResult<DvlaVehicleRecord?>(new(
+                registrationNumber, "FORD", "Unknown", 2013, "BLUE", "DIESEL", 1598, 120, "Unknown", "Taxed", "Valid", "unknown",
+                MonthOfFirstRegistration: "2013-09"));
+
+        public Task<IReadOnlyList<MotTestRecord>> GetMotHistoryAsync(string registrationNumber, CancellationToken ct = default) =>
+            Task.FromResult<IReadOnlyList<MotTestRecord>>([]);
+
+        public Task<DvsaMotProfile?> GetVehicleMotProfileAsync(string registrationNumber, CancellationToken ct = default) =>
+            Task.FromResult<DvsaMotProfile?>(new(registrationNumber, "FORD", motModel, []));
     }
 
     [Fact]
