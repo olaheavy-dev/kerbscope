@@ -18,7 +18,13 @@ const CARS = [
     plate: "MK15CLI",
     name: /Vauxhall Corsa/,
     answer: "Walk away unless the seller can explain the mileage",
-    also: ["The mileage went down", "Does not meet the ULEZ standard"],
+    also: [
+      "The mileage went down",
+      "Does not meet the ULEZ standard",
+      /^On the failed test on 18 June /,
+      "Nearside rear sill corroded within 30cm of suspension mounting",
+      /^What was done to the car between the failed MOT on 18 June .* and the pass on 20 June /,
+    ],
   },
   {
     plate: "BD18KMI",

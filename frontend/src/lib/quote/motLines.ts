@@ -1,6 +1,6 @@
 import { type Place, placeOf } from "@/components/car3d/place";
 import type { MotTestRecord } from "@/lib/vehicles/auditClient";
-import { type Fault, latestFaults, sameDayRetest } from "@/lib/vehicles/faults";
+import { type Fault, failsBeforePass, latestFaults } from "@/lib/vehicles/faults";
 
 import { FILLER, PARTS, TESTER_WORDS } from "./partNames";
 
@@ -242,15 +242,27 @@ export interface MotLines {
   notLinked: Fault[];
 }
 
-/** The last MOT's faults. After a same-day retest, also what the failed test listed. */
+/** The last MOT's faults. When the car failed before that pass, also what the failed tests listed. */
 export function lastMotFaults(history: readonly MotTestRecord[]): Fault[] {
   const latest = history.at(-1);
-  const retest = sameDayRetest(history);
-  if (!latest || !retest) return latestFaults(history);
-  return latestFaults([
-    ...history.slice(0, -1),
-    { ...latest, defects: [...latest.defects, ...retest.items] },
-  ]);
+  const fails = failsBeforePass(history);
+  if (!latest || !fails) return latestFaults(history);
+  // Read each failed day as if it were the latest test, so that every fault keeps its own date.
+  const fromFails = [...fails.dates].reverse().flatMap((day) =>
+    latestFaults([
+      ...history.filter(({ completedDate }) => completedDate < day),
+      {
+        ...latest,
+        testNumber: `failed-${day}`,
+        completedDate: day,
+        defects: fails.items.filter(({ completedDate }) => completedDate === day),
+      },
+    ]),
+  );
+  return [...latestFaults(history), ...fromFails].map((fault, index) => ({
+    ...fault,
+    number: index + 1,
+  }));
 }
 
 interface Recorded {
