@@ -55,7 +55,7 @@ public sealed class McpToolsTests
         var missing = await dataTools.DvlaVesLookupAsync("ZZ99 ZZZ");
         Assert.False(missing.Found);
         Assert.Null(missing.Vehicle);
-        Assert.NotNull(missing.Error);
+        Assert.Equal("We could not find that number plate. Check it and try again.", missing.Error);
     }
 
     [Fact]
