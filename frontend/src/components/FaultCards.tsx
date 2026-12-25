@@ -15,8 +15,16 @@ import {
 import type { VehicleAuditResponse } from "@/lib/vehicles/auditClient";
 import { MOT_NOT_CHECKED_SENTENCE, wasMotHistoryRead } from "@/lib/vehicles/checks";
 import { formatDate } from "@/lib/vehicles/dates";
-import { MOT_RESULTS_GUIDE_URL, type Fault, type FaultPart } from "@/lib/vehicles/faults";
-import { severityTone, type SeverityTone } from "@/lib/vehicles/severity";
+import { hasUnreadNewerMot } from "@/lib/vehicles/buyerAnswer";
+import { partSpotFor } from "@/lib/vehicles/defectZones";
+import {
+  isFixedDuringTest,
+  MOT_RESULTS_GUIDE_URL,
+  type Fault,
+  type FaultPart,
+} from "@/lib/vehicles/faults";
+import { PICTURE_POINTS } from "@/lib/vehicles/picturePoints";
+import { motResultTone, severityTone, type SeverityTone } from "@/lib/vehicles/severity";
 
 const PART_ICON: Record<FaultPart, ComponentType<{ className?: string }>> = {
   brakes: BrakeDiscIcon,
@@ -50,10 +58,26 @@ function emptyMessage(audit: VehicleAuditResponse): string {
   if (audit.provenance.motSource === "unconfigured") return "MOT history is not set up here.";
   if (!wasMotHistoryRead(audit)) return MOT_NOT_CHECKED_SENTENCE;
   const latest = audit.motHistory.at(-1);
-  return latest
-    ? `The tester recorded no faults and nothing to watch on ${formatDate(latest.completedDate)}.`
-    : "There are no MOT tests on record for this car.";
+  if (!latest) return "There are no MOT tests on record for this car.";
+  const date = formatDate(latest.completedDate);
+  const result = motResultTone(latest.result);
+  if (result === "fail") {
+    return `The latest MOT, on ${date}, was a fail, but the record does not say why.`;
+  }
+  const sameDay = audit.motHistory.some(
+    (test) => test.completedDate === latest.completedDate && test.defects.length > 0,
+  );
+  if (sameDay) {
+    return `The latest MOT, on ${date}, lists no items, but another test that day does. See the MOT history below.`;
+  }
+  return result === "pass"
+    ? `The car passed on ${date}, with no faults and nothing to watch on the record.`
+    : `The latest MOT record, on ${date}, lists no items.`;
 }
+
+/** Some items, such as a seat belt, have no one place on the car. They are listed beside it. */
+const hasPlace = ({ zone, text }: Fault) =>
+  partSpotFor("hero", PICTURE_POINTS.Hatchback!, zone, text) !== null;
 
 function FaultCard({
   fault,
@@ -87,7 +111,7 @@ function FaultCard({
   return (
     <li
       id={faultCardId(fault.id)}
-      className={`bg-bg-secondary scroll-mt-24 rounded-lg border-2 ${open ? OPEN_CLASS[tone] : "border-border-primary"}`}
+      className={`bg-bg-secondary scroll-mt-4 rounded-lg border-2 ${open ? OPEN_CLASS[tone] : "border-border-primary"}`}
     >
       <h3>
         <button
@@ -155,23 +179,25 @@ export function FaultCards({
 }: {
   audit: VehicleAuditResponse;
   faults: readonly Fault[];
-  /** How many of the items, from the first, have a pin on the car. */
+  /** How many of the items, from the first, have a number on or beside the car. */
   pinned: number;
   selectedId: string | null;
   onSelect: (id: string | null) => void;
 }) {
   const latest = audit.motHistory.at(-1);
+  const which = hasUnreadNewerMot(audit) ? "the last MOT we could read" : "the last MOT";
+  const fixed = faults.filter(isFixedDuringTest).length;
   return (
     <section aria-labelledby="latest-mot" className="flex min-w-0 flex-col gap-3">
       <div>
         <h2 id="latest-mot" className="text-text-primary text-xl font-bold">
           {faults.length === 0
-            ? "The last MOT"
-            : `${faults.length} ${faults.length === 1 ? "thing" : "things"} on the last MOT`}
+            ? which.replace(/^t/, "T")
+            : `${faults.length} ${faults.length === 1 ? "thing" : "things"} on ${which}${fixed > 0 ? `, ${fixed} fixed during the test` : ""}`}
         </h2>
         {faults.length > 0 && latest ? (
           <p className="text-text-secondary mt-0.5 text-sm">
-            Tested on {formatDate(latest.completedDate)}, in the tester&apos;s own words.
+            Tested on {formatDate(latest.completedDate)}, as written on the MOT record.
           </p>
         ) : null}
       </div>
@@ -186,13 +212,15 @@ export function FaultCards({
                 key={fault.id}
                 fault={fault}
                 open={fault.id === selectedId}
-                onCar={fault.number <= pinned}
+                onCar={fault.number <= pinned && hasPlace(fault)}
                 onToggle={() => onSelect(fault.id === selectedId ? null : fault.id)}
               />
             ))}
           </ul>
           <p className="text-text-secondary text-sm leading-relaxed">
-            {faults.length > pinned ? `Only the first ${pinned} are marked on the car. ` : ""}
+            {faults.length > pinned
+              ? `Only the first ${pinned} have a number on or beside the car. `
+              : ""}
             <a
               href={MOT_RESULTS_GUIDE_URL}
               target="_blank"

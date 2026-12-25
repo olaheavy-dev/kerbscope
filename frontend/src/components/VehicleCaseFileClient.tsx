@@ -33,7 +33,7 @@ import {
   wasMotHistoryRead,
 } from "@/lib/vehicles/checks";
 import { formatDate, formatMonth } from "@/lib/vehicles/dates";
-import { latestFaults } from "@/lib/vehicles/faults";
+import { isFixedDuringTest, latestFaults } from "@/lib/vehicles/faults";
 import {
   SEVERITY_BADGE_CLASS,
   motResultTone,
@@ -264,6 +264,7 @@ export function VehicleCaseFileClient({ registration }: VehicleCaseFileClientPro
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [selectedDefectId, setSelectedDefectId] = useState<string | null>(null);
+  const [openedFromCar, setOpenedFromCar] = useState<string | null>(null);
   const [switchPlate, setSwitchPlate] = useState(normalised);
   const [copiedSummary, setCopiedSummary] = useState(false);
 
@@ -274,7 +275,9 @@ export function VehicleCaseFileClient({ registration }: VehicleCaseFileClientPro
       .then((result) => {
         setAudit(result);
         setErrorMessage(null);
-        setSelectedDefectId(latestFaults(result.motHistory)[0]?.id ?? null);
+        const found = latestFaults(result.motHistory);
+        setSelectedDefectId((found.find((f) => !isFixedDuringTest(f)) ?? found[0])?.id ?? null);
+        setOpenedFromCar(null);
         setIsLoading(false);
       })
       .catch((error: unknown) => {
@@ -294,11 +297,13 @@ export function VehicleCaseFileClient({ registration }: VehicleCaseFileClientPro
   }, [normalised]);
 
   const faults = useMemo(() => latestFaults(audit?.motHistory ?? []), [audit]);
+  const openedItem = faults.find(({ id }) => id === openedFromCar);
   const pinnedFaults = useMemo(() => faults.slice(0, MAX_PINS), [faults]);
 
   /** A tapped pin opens its card, and brings it into view if it is off the screen. */
   function selectFromCar(faultId: string) {
     setSelectedDefectId(faultId);
+    setOpenedFromCar(faultId);
     window.requestAnimationFrame(() =>
       document.getElementById(faultCardId(faultId))?.scrollIntoView?.({ block: "nearest" }),
     );
@@ -338,9 +343,9 @@ export function VehicleCaseFileClient({ registration }: VehicleCaseFileClientPro
   }
 
   return (
-    <div className="bg-bg-primary text-text-primary min-h-screen overflow-x-hidden">
+    <div className="bg-bg-primary text-text-primary min-h-screen overflow-x-clip">
       {/* Top Header Bar */}
-      <header className="border-border-primary bg-bg-secondary/80 sticky top-0 z-20 border-b backdrop-blur-sm">
+      <header className="border-border-primary bg-bg-secondary border-b">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <div className="flex flex-wrap items-center gap-3">
             <Link
@@ -385,7 +390,11 @@ export function VehicleCaseFileClient({ registration }: VehicleCaseFileClientPro
       <main className="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-6 sm:px-6">
         {/* Stays on the page while it loads, so a screen reader reads the answer when it arrives. */}
         <p role="status" className="sr-only">
-          {!isLoading && audit ? buyerAnswer(audit).headline : ""}
+          {isLoading || !audit
+            ? ""
+            : openedItem
+              ? `Item ${openedItem.number} is open in the list: ${openedItem.text}`
+              : buyerAnswer(audit).headline}
         </p>
         {isLoading ? (
           <section
@@ -451,7 +460,7 @@ export function VehicleCaseFileClient({ registration }: VehicleCaseFileClientPro
             <div className="grid gap-6 min-[900px]:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] min-[900px]:items-start">
               <div
                 id={CAR_ID}
-                className="min-w-0 scroll-mt-36 min-[900px]:order-2 min-[900px]:[@media(min-height:500px)]:sticky min-[900px]:[@media(min-height:500px)]:top-24"
+                className="min-w-0 scroll-mt-4 min-[900px]:order-2 min-[900px]:[@media(min-height:640px)]:sticky min-[900px]:[@media(min-height:640px)]:top-4"
               >
                 <CaseFileShowroomStage
                   audit={audit}
@@ -465,7 +474,10 @@ export function VehicleCaseFileClient({ registration }: VehicleCaseFileClientPro
                 faults={faults}
                 pinned={pinnedFaults.length}
                 selectedId={selectedDefectId}
-                onSelect={setSelectedDefectId}
+                onSelect={(faultId) => {
+                  setSelectedDefectId(faultId);
+                  setOpenedFromCar(null);
+                }}
               />
             </div>
             <CarFacts audit={audit} />

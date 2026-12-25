@@ -92,29 +92,18 @@ function partOf(zone: string): FaultPart {
   }
 }
 
-const SUBJECT: Record<FaultPart, string> = {
-  brakes: "Have the brakes",
-  tyres: "Have the tyres",
-  suspension: "Has the suspension",
-  lights: "Have the lights",
-  glass: "Has the glass",
-  mirrors: "Have the mirrors",
-  engine: "Has the engine",
-  exhaust: "Has the exhaust",
-  body: "Has the underside",
-  other: "Has this",
-};
-
-function questionFor(severity: string, zone: string, part: FaultPart, date: string) {
+/** Names no part: the tester's words are above it, and a guessed part could be the wrong one. */
+function questionFor(severity: string, date: string): string | null {
   const kind = severity.toUpperCase();
   if (kind === "PRS") return null;
-  const subject = zone === "windscreen" ? "Has the windscreen" : SUBJECT[part];
-  const fixed = part === "tyres" ? "replaced" : "repaired";
   const since = `since ${formatDate(date)}`;
   return ["DANGEROUS", "MAJOR", "FAIL"].includes(kind)
-    ? `${subject} been ${fixed} ${since}, and has the car passed an MOT since? Can I see the bill?`
-    : `${subject} been checked or ${fixed} ${since}? Can I see the bill?`;
+    ? `Has this been put right ${since}, and has the car passed an MOT since? Can I see the bill?`
+    : `Has this been checked or put right ${since}? Can I see the bill?`;
 }
+
+export const isFixedDuringTest = ({ severity }: Pick<Fault, "severity">) =>
+  severity.toUpperCase() === "PRS";
 
 /** Nearside is always the left of the car and offside the right, even on a left-hand-drive car. */
 function whereOf(zone: string, text: string): string | null {
@@ -122,8 +111,12 @@ function whereOf(zone: string, text: string): string | null {
   const { side, end } = placeOf(zone, text);
   if (side !== "nearside" && side !== "offside") return null;
   const hand = side === "nearside" ? "left" : "right";
-  const spot = end ? `${end === "front" ? "Front" : "Rear"} ${hand}` : `The ${hand} side`;
-  return `${spot}, as you sit in the car.`;
+  // "Rear view mirror" is a name, not a place.
+  const spot =
+    end && zone !== "mirrors"
+      ? `${end === "front" ? "Front" : "Rear"} ${hand}`
+      : `The ${hand} side`;
+  return `${spot}, as you sit in the car facing forwards.`;
 }
 
 const sameWords = (text: string) =>
@@ -152,7 +145,7 @@ export function latestFaults(motHistory: readonly MotTestRecord[]): Fault[] {
       completedDate: latest.completedDate,
       where: whereOf(zone, text),
       seenBefore: [...new Set(days)].sort().reverse(),
-      question: questionFor(severity, zone, part, latest.completedDate),
+      question: questionFor(severity, latest.completedDate),
     };
   });
 }

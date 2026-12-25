@@ -456,3 +456,22 @@ for (const [width, height] of [
     ).toBeLessThanOrEqual(0);
   });
 }
+
+test("the car stays in view beside a long list of faults", async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  const [, latest] = MOCK_CLEAN_CASE.motHistory;
+  const defects = Array.from({ length: 10 }, (_, index) => ({
+    text: `Front brake disc worn, item ${index + 1}`,
+    severity: "ADVISORY",
+    zone: "front_brakes",
+  }));
+  await page.route("**/api/v1/vehicles/audit", (route) =>
+    route.fulfill({ json: { ...MOCK_CLEAN_CASE, motHistory: [{ ...latest, defects }] } }),
+  );
+  await page.goto("/cases/YP17KRB");
+  await page.getByRole("button", { name: /^10\. Front brake disc/ }).click();
+  await page
+    .getByRole("button", { name: /^10\. Front brake disc/ })
+    .evaluate((card) => card.scrollIntoView({ block: "end" }));
+  await expect(page.getByTestId("stage-visual-hero-cutout")).toBeInViewport({ ratio: 1 });
+});

@@ -51,35 +51,44 @@ describe("latestFaults", () => {
     expect(fault.meaning).toMatch(meaning);
   });
 
-  it("asks for proof of a repair, and for a pass after a serious fault", () => {
+  it("asks for proof of a repair, and for a pass after a serious fault, without guessing the part", () => {
     expect(only(BRAKE).question).toBe(
-      "Have the brakes been checked or repaired since 14 March 2026? Can I see the bill?",
+      "Has this been checked or put right since 14 March 2026? Can I see the bill?",
     );
-    expect(only({ ...BRAKE, severity: "DANGEROUS" }).question).toBe(
-      "Have the brakes been repaired since 14 March 2026, and has the car passed an MOT since? Can I see the bill?",
-    );
-    expect(only({ ...BRAKE, zone: "windscreen" }).question).toMatch(/^Has the windscreen been/);
-    expect(only({ ...BRAKE, zone: "general" }).question).toMatch(/^Has this been/);
-    expect(only({ ...BRAKE, zone: "something_new" }).question).toMatch(/^Has this been/);
-  });
-
-  it("asks whether tyres were replaced, not repaired", () => {
-    expect(only({ ...BRAKE, zone: "rear_tyres" }).question).toMatch(/checked or replaced since/);
-    expect(only({ ...BRAKE, zone: "rear_tyres", severity: "MAJOR" }).question).toMatch(
-      /^Have the tyres been replaced since/,
+    expect(
+      only({ text: "Offside front wheel nut missing", severity: "MAJOR", zone: "front_right_tyre" })
+        .question,
+    ).toBe(
+      "Has this been put right since 14 March 2026, and has the car passed an MOT since? Can I see the bill?",
     );
   });
 
   it.each([
-    ["Offside front tyre worn", "front_right_tyre", "Front right, as you sit in the car."],
+    [
+      "Offside front tyre worn",
+      "front_right_tyre",
+      "Front right, as you sit in the car facing forwards.",
+    ],
     [
       "Nearside rear coil spring corroded",
       "rear_left_suspension",
-      "Rear left, as you sit in the car.",
+      "Rear left, as you sit in the car facing forwards.",
     ],
-    ["Nearside sill corroded", "chassis_underbody", "The left side, as you sit in the car."],
+    [
+      "Nearside sill corroded",
+      "chassis_underbody",
+      "The left side, as you sit in the car facing forwards.",
+    ],
     ["Front brake pads wearing thin both", "front_brakes", null],
     ["Front brake disc worn", "front_brakes", null],
+    [
+      "Nearside rear view mirror glass cracked",
+      "mirrors",
+      "The left side, as you sit in the car facing forwards.",
+    ],
+    ["Rear view mirror insecure", "mirrors", null],
+    ["Headlamps set for left hand drive", "front_lights", null],
+    ["Headlamps set for right-hand drive", "front_lights", null],
     ["Exhaust leaking", "exhaust_emissions", null],
   ])("says where it is in everyday words: %s", (text, zone, where) => {
     expect(only({ text, zone, severity: "ADVISORY" }).where).toBe(where);
