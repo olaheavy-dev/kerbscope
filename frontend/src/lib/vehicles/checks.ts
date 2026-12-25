@@ -1,14 +1,20 @@
-import type { MileageAndUlezReport } from "@/lib/vehicles/auditClient";
+import type { MileageAndUlezReport, MotDefect } from "@/lib/vehicles/auditClient";
 import { formatDate } from "@/lib/vehicles/dates";
 import { motResultTone } from "@/lib/vehicles/severity";
 
 // What the ULEZ and mileage checks can honestly say, shared by every place the page shows them.
 
-export type UlezDisplayStatus = "compliant" | "non_compliant" | "unknown";
+/** The "probably" states are estimates from the car's age, so they never look like a checked result. */
+export type UlezDisplayStatus =
+  "compliant" | "non_compliant" | "probably_compliant" | "probably_non_compliant" | "unknown";
+
+export const TFL_CHECKER_URL = "https://tfl.gov.uk/modes/driving/check-your-vehicle/";
 
 export const ULEZ_SUMMARY_TEXT: Record<UlezDisplayStatus, string> = {
   compliant: "Compliant",
   non_compliant: "Non-compliant",
+  probably_compliant: "Probably compliant",
+  probably_non_compliant: "Probably not compliant",
   unknown: "Unknown",
 };
 
@@ -21,6 +27,10 @@ export function resolveUlezStatus(
       return "compliant";
     case "NotCompliant":
       return "non_compliant";
+    case "ProbablyCompliant":
+      return "probably_compliant";
+    case "ProbablyNotCompliant":
+      return "probably_non_compliant";
     case "Unknown":
       return "unknown";
     default:
@@ -74,7 +84,7 @@ export interface DatedAudit extends CheckedAudit {
     result: string;
     odometerAvailable: boolean;
     expiryDate?: string | null;
-    defects: ReadonlyArray<{ severity: string; text: string }>;
+    defects: ReadonlyArray<Pick<MotDefect, "severity" | "text" | "note">>;
   }>;
 }
 

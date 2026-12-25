@@ -1,5 +1,6 @@
 "use client";
 
+import { isFault, withoutRuleNumber } from "@/lib/vehicles/faults";
 import Image from "next/image";
 import { useState } from "react";
 import {
@@ -19,6 +20,7 @@ import {
   MILEAGE_NOT_CHECKED_SENTENCE,
   MOT_NOT_CHECKED_SENTENCE,
   resolveUlezStatus,
+  ULEZ_SUMMARY_TEXT,
   wasMotHistoryRead,
 } from "@/lib/vehicles/checks";
 import { DefectPicture } from "@/components/DefectPicture";
@@ -46,9 +48,10 @@ export function flattenAuditDefects(audit: VehicleAuditResponse): FlattenedDefec
   for (let t = audit.motHistory.length - 1; t >= 0; t -= 1) {
     const test = audit.motHistory[t];
     if (!test) continue;
-    test.defects.forEach((defect, idx) => {
+    test.defects.filter(isFault).forEach((defect, idx) => {
       results.push({
         ...defect,
+        text: withoutRuleNumber(defect.text),
         id: `${test.testNumber || test.completedDate}-${idx}`,
         completedDate: test.completedDate,
         testResult: test.result,
@@ -237,7 +240,9 @@ export function VehicleShowroomStage({
               ? "ULEZ compliant"
               : ulezStatus === "non_compliant"
                 ? "Not ULEZ compliant"
-                : "Check ULEZ"}
+                : ulezStatus === "unknown"
+                  ? "Check ULEZ"
+                  : `ULEZ: ${ULEZ_SUMMARY_TEXT[ulezStatus].toLowerCase()}`}
           </span>
         </span>
       </div>
@@ -388,7 +393,7 @@ export function VehicleShowroomStage({
                 </p>
               ) : (
                 <p className="text-text-secondary text-xs leading-relaxed">
-                  No MOT defects recorded in DVSA MOT History. DVLA MOT status:{" "}
+                  No MOT faults recorded in DVSA MOT History. DVLA MOT status:{" "}
                   <strong className="text-text-primary">{vehicle.motStatus}</strong>
                   {vehicle.motExpiryDate ? ` (expires ${formatDate(vehicle.motExpiryDate)})` : ""}.
                 </p>

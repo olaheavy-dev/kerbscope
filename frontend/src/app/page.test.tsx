@@ -516,6 +516,47 @@ describe("Home (Page 1 v5.1 Idle & Active 40/60 Split Workspace)", () => {
     expect(copied).not.toContain("on-compliant");
   });
 
+  it("shows a ULEZ estimate with TfL's link, and the tester's notes apart from the MOT items", async () => {
+    const ulezReason = "Probably meets the ULEZ standard, based on its age. Check with TfL.";
+    const [older, latest] = SAMPLE_AUDIT.motHistory;
+    await startCheck({
+      ...SAMPLE_AUDIT,
+      motHistory: [
+        older!,
+        {
+          ...latest!,
+          defects: [
+            {
+              text: "Front brake disc worn (1.1.14 (a) (ii))",
+              severity: "ADVISORY",
+              zone: "front_brakes",
+            },
+            {
+              text: "Undertray fitted",
+              severity: "ADVISORY",
+              zone: "general",
+              note: "PartNotSeen",
+            },
+          ],
+        },
+      ],
+      verification: { ...UNKNOWN_ULEZ, ulezStatus: "ProbablyCompliant", ulezReason },
+    });
+
+    expect(screen.getAllByText(ulezReason)).toHaveLength(1);
+    expect(screen.getByRole("link", { name: "Check this car on TfL's website" })).toHaveAttribute(
+      "href",
+      "https://tfl.gov.uk/modes/driving/check-your-vehicle/",
+    );
+    expect(screen.getByText("ULEZ: probably compliant").parentElement!.className).not.toMatch(
+      /danger|accent/,
+    );
+    expect(
+      screen.getByText("Notes from the tester, not faults: Undertray fitted."),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Undertray|1\.1\.14/ })).toBeNull();
+  });
+
   it("says a non-compliant car is worth a look, for its running costs", async () => {
     const [older, latest] = SAMPLE_AUDIT.motHistory;
     await startCheck({

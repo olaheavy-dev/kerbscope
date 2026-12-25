@@ -8,6 +8,8 @@ describe("resolveUlezStatus", () => {
     ["Compliant", true, "compliant"],
     ["NotCompliant", false, "non_compliant"],
     ["Unknown", false, "unknown"],
+    ["ProbablyCompliant", false, "probably_compliant"],
+    ["ProbablyNotCompliant", false, "probably_non_compliant"],
   ] as const)("reads the %s status from the API", (ulezStatus, ulezCompliant, expected) => {
     expect(resolveUlezStatus({ ulezStatus, ulezCompliant })).toBe(expected);
   });

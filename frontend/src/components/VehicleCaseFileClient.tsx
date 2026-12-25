@@ -33,7 +33,7 @@ import {
   wasMotHistoryRead,
 } from "@/lib/vehicles/checks";
 import { formatDate, formatMonth } from "@/lib/vehicles/dates";
-import { isFixedDuringTest, latestFaults } from "@/lib/vehicles/faults";
+import { isFault, isFixedDuringTest, latestFaults } from "@/lib/vehicles/faults";
 import {
   SEVERITY_BADGE_CLASS,
   motResultTone,
@@ -236,7 +236,9 @@ function MotHistoryAccordion({
                           {defect.severity}
                         </span>
                         <span className="text-text-tertiary font-mono text-[11px]">
-                          {defect.zone.replaceAll("_", " ")}
+                          {isFault(defect)
+                            ? defect.zone.replaceAll("_", " ")
+                            : "note from the tester"}
                         </span>
                       </div>
                       <p className="text-text-primary text-xs leading-snug">{defect.text}</p>
