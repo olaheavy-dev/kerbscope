@@ -119,3 +119,19 @@ export function motProblem(audit: DatedAudit, today = todayInUk()): string | nul
     .at(-1);
   return expiry && expiry < today ? `The MOT ran out on ${formatDate(expiry)}.` : null;
 }
+
+/**
+ * The last day of the MOT, or null when no record gives one that is still to come. DVLA and DVSA
+ * answers are kept apart, so either date can be the old one.
+ */
+export function motValidUntil(audit: DatedAudit, today = todayInUk()): string | null {
+  const pass = currentPass(audit, today);
+  const dvla =
+    audit.vehicle.motStatus.toLowerCase() === "valid" ? audit.vehicle.motExpiryDate : null;
+  return (
+    [dvla, pass?.expiryDate]
+      .filter((date) => date != null && date >= today)
+      .sort()
+      .at(-1) ?? null
+  );
+}
