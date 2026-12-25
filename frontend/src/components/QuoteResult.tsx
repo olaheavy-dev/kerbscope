@@ -13,10 +13,12 @@ export interface CheckedQuote {
 const ROUNDING = "Garages can round the VAT in different ways";
 
 /** The generated types allow text for a number, because .NET can read one from text. */
-function describe({ request, report }: CheckedQuote): {
+export function describeQuote({ request, report }: CheckedQuote): {
   heading: string;
   advice?: string;
   question?: string;
+  /** The difference is so small that it may only be rounding. */
+  mayBeRounding?: boolean;
 } {
   const total = Number(report.totalGbp);
   const vat = Number(report.vatAmountGbp);
@@ -54,6 +56,7 @@ function describe({ request, report }: CheckedQuote): {
     `${formatMoney(Math.abs(amount))} ${amount > 0 ? "more" : "less"}`;
   const mayBeRounding = Math.abs(gap) < 1 && vat > 0 && (isVat || request.statedVatGbp === null);
   return {
+    mayBeRounding,
     heading: `The ${name} is ${compare(gap)} than it should be`,
     advice: [
       isVat && totalGap ? `The total is ${compare(totalGap)} than it should be too.` : "",
@@ -74,7 +77,7 @@ export function QuoteResult({
   headingRef: Ref<HTMLHeadingElement>;
 }) {
   const { request, report } = quote;
-  const { heading, advice, question } = describe(quote);
+  const { heading, advice, question } = describeQuote(quote);
   const isWrong = report.result === "WrongVat" || report.result === "WrongTotal";
   const Icon = isWrong ? ShieldAlertIcon : ShieldCheckIcon;
 
