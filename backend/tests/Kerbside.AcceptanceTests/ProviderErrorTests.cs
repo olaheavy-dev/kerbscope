@@ -157,6 +157,37 @@ public sealed class ProviderErrorTests
         Assert.Equal(240, stub.Requests);
     }
 
+    [Fact]
+    public async Task WithoutADvlaKey_TheAnswerDoesNotPromiseSampleCars()
+    {
+        await using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+        {
+            builder.UseSetting("DvsaMot:ApiKey", "test-key");
+            builder.UseSetting("DvsaMot:ClientId", "test-client");
+            builder.UseSetting("DvsaMot:ClientSecret", "test-value");
+            builder.UseSetting("DvsaMot:TokenUrl", "https://login.example.test/token");
+        });
+        using var client = factory.CreateClient();
+
+        var response = await client.PostAsJsonAsync("/v1/vehicles/audit", new { registrationNumber = "YP17KRB" });
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Contains("not connected to DVLA", await response.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task UnknownPlate_IsNotFound_WhenDvlaWasAsked()
+    {
+        var stub = new Stub((_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound)));
+        await using var factory = WithLiveDvla(stub);
+        using var client = factory.CreateClient();
+
+        var response = await client.PostAsJsonAsync("/v1/vehicles/audit", new { registrationNumber = "YP17KRB" });
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Contains("We could not find that number plate.", await response.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

@@ -226,11 +226,14 @@ app.MapPost("/v1/vehicles/audit", async (
     if (vehicle is null)
     {
         // Without a DVLA key nobody asked DVLA, so the plate itself may be right.
+        // The sample cars are there only when neither service has a key.
         return Results.NotFound(new
         {
             error = dvlaOpts.IsConfigured
                 ? "We could not find that number plate. Check it and try again."
-                : "This copy of Kerbside has only a few sample cars, and that number plate is not one of them."
+                : dvsaOpts.IsConfigured
+                    ? "This copy of Kerbside is not connected to DVLA, so it cannot look up any car."
+                    : "This copy of Kerbside has only a few sample cars, and that number plate is not one of them."
         });
     }
 
