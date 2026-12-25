@@ -1,4 +1,4 @@
-# Kerbside .NET 11 backend targets, auto-included by Makefile.
+# Kerbscope .NET 11 backend targets, auto-included by Makefile.
 # Locally runs .NET 11 build & tests; on GitHub Actions CI, backend-dotnet.yml runs with setup-dotnet.
 
 CHECKS += check-dotnet
@@ -6,14 +6,14 @@ FAST_CHECKS += check-fast-dotnet
 
 .PHONY: check-dotnet check-fast-dotnet build-backend test-backend inspect-backend evals evals-paid dev-aspire
 
-dev-aspire: ## Run the .NET 11 Aspire AppHost (Postgres + pgvector + Kerbside.Api + Dashboard)
-	dotnet run --project backend/src/Kerbside.AppHost/Kerbside.AppHost.csproj
+dev-aspire: ## Run the .NET 11 Aspire AppHost (Postgres + pgvector + Kerbscope.Api + Dashboard)
+	dotnet run --project backend/src/Kerbscope.AppHost/Kerbscope.AppHost.csproj
 
 build-backend: ## Build the .NET 11 backend solution
 	@if [ "$${GITHUB_ACTIONS:-}" = "true" ]; then \
 		echo "build-backend: runs in dedicated Backend (.NET 11) workflow on CI"; \
-	elif [ -f backend/Kerbside.slnx ] && command -v dotnet >/dev/null 2>&1 && dotnet --list-sdks 2>/dev/null | grep -q '^11\.'; then \
-		dotnet build backend/Kerbside.slnx --configuration Release; \
+	elif [ -f backend/Kerbscope.slnx ] && command -v dotnet >/dev/null 2>&1 && dotnet --list-sdks 2>/dev/null | grep -q '^11\.'; then \
+		dotnet build backend/Kerbscope.slnx --configuration Release; \
 	else \
 		echo "build-backend: skipped (.NET 11 SDK not found)"; \
 	fi
@@ -21,8 +21,8 @@ build-backend: ## Build the .NET 11 backend solution
 test-backend: ## Run .NET 11 backend tests
 	@if [ "$${GITHUB_ACTIONS:-}" = "true" ]; then \
 		echo "test-backend: runs in dedicated Backend (.NET 11) workflow on CI"; \
-	elif [ -f backend/Kerbside.slnx ] && command -v dotnet >/dev/null 2>&1 && dotnet --list-sdks 2>/dev/null | grep -q '^11\.'; then \
-		dotnet test backend/Kerbside.slnx --configuration Release --no-build; \
+	elif [ -f backend/Kerbscope.slnx ] && command -v dotnet >/dev/null 2>&1 && dotnet --list-sdks 2>/dev/null | grep -q '^11\.'; then \
+		dotnet test backend/Kerbscope.slnx --configuration Release --no-build; \
 	else \
 		echo "test-backend: skipped (.NET 11 SDK not found)"; \
 	fi
@@ -30,18 +30,18 @@ test-backend: ## Run .NET 11 backend tests
 EVAL_RESULTS := $(CURDIR)/.artifacts/evals
 
 evals-paid: ## PAID: score the AI that chooses a specialist, up to 165 calls. Needs Llm__ApiKey and the owner's approval
-	KERBSIDE_PAID_EVALS=1 dotnet test backend/tests/Kerbside.Evals --configuration Release --filter "FullyQualifiedName~PaidEvals" --logger "console;verbosity=detailed"
+	KERBSCOPE_PAID_EVALS=1 dotnet test backend/tests/Kerbscope.Evals --configuration Release --filter "FullyQualifiedName~PaidEvals" --logger "console;verbosity=detailed"
 
 evals: ## Score search (free, no AI calls) and write .artifacts/evals/report.html
 	dotnet tool restore
-	dotnet build backend/tests/Kerbside.Evals --configuration Release
-	@status=0; KERBSIDE_EVAL_RESULTS="$(EVAL_RESULTS)" dotnet test backend/tests/Kerbside.Evals --configuration Release --no-build --logger "console;verbosity=detailed" || status=$$?; \
+	dotnet build backend/tests/Kerbscope.Evals --configuration Release
+	@status=0; KERBSCOPE_EVAL_RESULTS="$(EVAL_RESULTS)" dotnet test backend/tests/Kerbscope.Evals --configuration Release --no-build --logger "console;verbosity=detailed" || status=$$?; \
 		DOTNET_AIEVAL_TELEMETRY_OPTOUT=1 dotnet tool run aieval report --path "$(EVAL_RESULTS)" --output "$(EVAL_RESULTS)/report.html" && exit $$status
 
 inspect-backend: build-backend ## Run ReSharper's checks on the C# code; any warning fails
 	@if [ "$${GITHUB_ACTIONS:-}" = "true" ]; then \
 		echo "inspect-backend: runs in dedicated Backend (.NET 11) workflow on CI"; \
-	elif [ -f backend/Kerbside.slnx ] && command -v dotnet >/dev/null 2>&1 && dotnet --list-sdks 2>/dev/null | grep -q '^11\.'; then \
+	elif [ -f backend/Kerbscope.slnx ] && command -v dotnet >/dev/null 2>&1 && dotnet --list-sdks 2>/dev/null | grep -q '^11\.'; then \
 		tools/inspect-backend.sh; \
 	else \
 		echo "inspect-backend: skipped (.NET 11 SDK not found)"; \
@@ -50,8 +50,8 @@ inspect-backend: build-backend ## Run ReSharper's checks on the C# code; any war
 check-dotnet: build-backend test-backend inspect-backend ## Run full .NET 11 backend checks
 
 check-fast-dotnet: ## Quick .NET 11 check for pre-push and stop hooks
-	@if [ -f backend/Kerbside.slnx ] && command -v dotnet >/dev/null 2>&1 && dotnet --list-sdks 2>/dev/null | grep -q '^11\.'; then \
-		dotnet build backend/Kerbside.slnx --no-restore; \
+	@if [ -f backend/Kerbscope.slnx ] && command -v dotnet >/dev/null 2>&1 && dotnet --list-sdks 2>/dev/null | grep -q '^11\.'; then \
+		dotnet build backend/Kerbscope.slnx --no-restore; \
 	else \
 		echo "check-fast-dotnet: ok"; \
 	fi

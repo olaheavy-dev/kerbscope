@@ -10,8 +10,8 @@
 
 | File | What it does |
 |---|---|
-| `backend/tests/Kerbside.Evals/Data/routing.json` | 65 questions, each with the specialist that should answer |
-| `backend/tests/Kerbside.Evals/Data/search.json` | 41 questions, each with the passage that should be in the top two. 19 came from `RagPipelineTests` |
+| `backend/tests/Kerbscope.Evals/Data/routing.json` | 65 questions, each with the specialist that should answer |
+| `backend/tests/Kerbscope.Evals/Data/search.json` | 41 questions, each with the passage that should be in the top two. 19 came from `RagPipelineTests` |
 | `ExpectedAnswerEvaluator.cs` | Marks each answer right or wrong by comparing text |
 | `EvalSet.cs` | Asks the questions and saves the results for the report |
 | `FreeEvals.cs` | Runs both sets and holds the lists of known mistakes |

@@ -60,12 +60,12 @@ PR #73 searches free text for wrong claims. Codex has raised 20 P1 findings on i
 
 | File | Change |
 | --- | --- |
-| `backend/src/Kerbside.Agents/Harness/AnswerFacts.cs` | New: fact type, ids, sentences and which facts are warnings |
-| `backend/src/Kerbside.Agents/Harness/FactSelection.cs` | New: schema, parsing, checking and joining |
-| `backend/src/Kerbside.Agents/Llm/AnthropicChatClient.cs` | Send the schema to the API |
-| `backend/src/Kerbside.Agents/Harness/KerbsideAgentHarness.cs` | Collect facts, ask for ids, delete the evidence text builder |
-| `backend/src/Kerbside.Agents/Harness/LlmAnswerVerifier.cs` and `LlmAnswerVerifierTests.cs` | Delete. Move the logging test and its stub classes to `FactAnswerHarnessTests.cs` first |
-| `backend/src/Kerbside.Core/Verifiers/JevVerifiers.cs` | Make `LastDayOfSixMonths` private again |
+| `backend/src/Kerbscope.Agents/Harness/AnswerFacts.cs` | New: fact type, ids, sentences and which facts are warnings |
+| `backend/src/Kerbscope.Agents/Harness/FactSelection.cs` | New: schema, parsing, checking and joining |
+| `backend/src/Kerbscope.Agents/Llm/AnthropicChatClient.cs` | Send the schema to the API |
+| `backend/src/Kerbscope.Agents/Harness/KerbscopeAgentHarness.cs` | Collect facts, ask for ids, delete the evidence text builder |
+| `backend/src/Kerbscope.Agents/Harness/LlmAnswerVerifier.cs` and `LlmAnswerVerifierTests.cs` | Delete. Move the logging test and its stub classes to `FactAnswerHarnessTests.cs` first |
+| `backend/src/Kerbscope.Core/Verifiers/JevVerifiers.cs` | Make `LastDayOfSixMonths` private again |
 | `frontend/src/components/ActiveSplitWorkspace.tsx`, `AgentRunTelemetryRail.tsx` | Label says the AI ordered the facts, not that it wrote them |
 
 ## The facts
@@ -108,7 +108,7 @@ PR #73 searches free text for wrong claims. Codex has raised 20 P1 findings on i
 **Produces:** `public sealed record AnswerFact(string Id, string Text, bool AlwaysShow)` and `public static class AnswerFacts` with `AllIds` (the 11 ids above, in that order), `FromQuote(QuoteMathReport)`, `FromRights(CraEligibilityReport)`, `FromVehicle(DvlaVehicleRecord, string source)`, `FromMileage(MileageAndUlezReport, int usableReadings, string vehicleSource, string motSource)`, `FromMot(DvsaMotProfile? profile, string source)` where null means not checked, `FromObd(string sentence)` and `FromPassages(...)`. `FromMileage`, `FromMot` and `FromPassages` return `IReadOnlyList<AnswerFact>`; the others return one fact.
 
 - [ ] Write failing tests in `AnswerFactsTests.cs`: one per row of the facts table, checking the id, the exact figures in the text, and `AlwaysShow` both ways. Add `Defects_SayHowManyWereLeftOut` (8 advisories gives "2 more"), `Defects_AlwaysShowAnOldDangerousItem` (6 newer advisories), `Mot_SaysWhenHistoryWasNotChecked`, `Mot_SaysWhenNoDefectsAreRecorded` and `LatestMot_AcceptsPassAndPassed`.
-- [ ] Run `dotnet test backend/tests/Kerbside.UnitTests --filter AnswerFacts`; expect failures.
+- [ ] Run `dotnet test backend/tests/Kerbscope.UnitTests --filter AnswerFacts`; expect failures.
 - [ ] Write `AnswerFacts`. Don't change the harness yet: the old check still reads its text until Task 4.
 - [ ] Run again; expect a pass. Commit `feat: turn tool results into checked facts`.
 
@@ -163,5 +163,5 @@ The schema is one object with a required `facts` array, `minItems` 1, whose item
 ## Sources
 
 - [Structured outputs](https://platform.claude.com/docs/en/build-with-claude/structured-outputs): how to send a schema, and that no beta header is needed.
-- [Structured outputs on Claude 5.5 and earlier](https://platform.claude.com/docs/en/build-with-claude/structured-outputs/earlier-models): lists `claude-haiku-4-5-20251001`, the model Kerbside uses, and says capitals can differ.
+- [Structured outputs on Claude 5.5 and earlier](https://platform.claude.com/docs/en/build-with-claude/structured-outputs/earlier-models): lists `claude-haiku-4-5-20251001`, the model Kerbscope uses, and says capitals can differ.
 - [Schema rules](https://platform.claude.com/docs/en/build-with-claude/structured-outputs/schema-rules): `enum`, `minItems` 0 or 1, and `additionalProperties: false`.

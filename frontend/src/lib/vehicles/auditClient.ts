@@ -204,7 +204,7 @@ async function parseErrorMessage(response: Response, fallback: string): Promise<
   return fallback;
 }
 
-const ASSISTANT_FAILED = "Kerbside could not answer just now. Your car checks are not affected.";
+const ASSISTANT_FAILED = "Kerbscope could not answer just now. Your car checks are not affected.";
 
 async function assistantErrorMessage(response: Response): Promise<string> {
   return response.status >= 500 ? ASSISTANT_FAILED : parseErrorMessage(response, ASSISTANT_FAILED);

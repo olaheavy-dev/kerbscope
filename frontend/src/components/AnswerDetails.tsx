@@ -99,7 +99,7 @@ export function AnswerDetails({ result }: { result: AgentRunResult }) {
       ) : null}
       <details className="border-border-primary group border-t">
         <summary className="text-text-secondary flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 text-sm font-semibold [&::-webkit-details-marker]:hidden">
-          <span>How Kerbside worked this out</span>
+          <span>How Kerbscope worked this out</span>
           <ChevronDownIcon className="h-4 w-4 shrink-0 transition-transform group-open:rotate-180 motion-reduce:transition-none" />
         </summary>
         <ol className="text-text-secondary list-decimal space-y-1.5 pb-2 pl-5 text-sm">

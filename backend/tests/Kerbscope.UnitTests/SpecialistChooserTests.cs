@@ -1,0 +1,289 @@
+using System.Net;
+using System.Runtime.CompilerServices;
+using System.Text;
+using System.Text.Json;
+using Kerbscope.Agents.Harness;
+using Kerbscope.Agents.Llm;
+using Kerbscope.Agents.Orchestrators;
+using Kerbscope.Agents.SpecialistAgents;
+using Kerbscope.Core.Models;
+using Microsoft.Extensions.AI;
+using Microsoft.Extensions.Logging;
+
+namespace Kerbscope.UnitTests;
+
+public sealed class SpecialistChooserTests
+{
+    private const string History = KerbscopeAgentCatalog.MotHistoryAnalystId;
+    private const string Quote = KerbscopeAgentCatalog.MechanicQuoteAuditorId;
+    private const string Rights = KerbscopeAgentCatalog.ConsumerRightsSpecialistId;
+    private const string Letter = KerbscopeAgentCatalog.AdvocateLetterDrafterId;
+
+    private static readonly CraCheckInput Details = new(
+        new DateOnly(2026, 11, 1), new DateOnly(2026, 11, 10), SellerType.Dealer, PaymentMethod.Cash);
+
+    private static string Choice(string id) => JsonSerializer.Serialize(new { specialist = id });
+
+    private static SpecialistChooser Chooser(IChatClient? ai, bool enabled = true, TimeSpan? limit = null) =>
+        new(new MultiAgentOptions(), new AgentHarnessOptions { Enabled = enabled }, ai, limit: limit);
+
+    [Theory]
+    [InlineData(History)]
+    [InlineData(Quote)]
+    [InlineData(Rights)]
+    [InlineData(Letter)]
+    public async Task TheAiChoosesTheSpecialist(string id)
+    {
+        var decision = await Chooser(new Ai(Choice(id))).ChooseAsync(new AgentRunRequest("Hello"));
+
+        Assert.Equal(id, decision!.SelectedAgent.Id);
+        Assert.Equal(id, decision.Handoff.ToAgentId);
+        Assert.Equal(SpecialistChooser.AiReasonCode, decision.Handoff.ReasonCode);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("not json")]
+    [InlineData("[]")]
+    [InlineData("{\"specialist\":null}")]
+    [InlineData("{\"specialist\":7}")]
+    [InlineData("{\"specialist\":\"someone-else\"}")]
+    [InlineData("{\"facts\":[]}")]
+    [InlineData("error")]
+    [InlineData("slow")]
+    public async Task NothingIsGuessedWhenTheAiCannotChoose(string reply)
+    {
+        var decision = await Chooser(new Ai(reply), limit: TimeSpan.FromMilliseconds(100))
+            .ChooseAsync(new AgentRunRequest("Audit this garage quote"));
+
+        Assert.Null(decision);
+    }
+
+    [Theory]
+    [InlineData(HelpTopic.History, History)]
+    [InlineData(HelpTopic.Quote, Quote)]
+    [InlineData(HelpTopic.Rights, Rights)]
+    [InlineData(HelpTopic.Letter, Letter)]
+    public async Task AChosenTopicGoesStraightToItsSpecialist(HelpTopic topic, string id)
+    {
+        var ai = new Ai(Choice(id == History ? Quote : History));
+
+        var decision = await Chooser(ai).ChooseAsync(new AgentRunRequest("Hello", Topic: topic));
+
+        Assert.Equal(0, ai.Calls);
+        Assert.Equal(id, decision!.SelectedAgent.Id);
+        Assert.Equal("topic-chosen", decision.Handoff.ReasonCode);
+    }
+
+    [Fact]
+    public async Task WithNoAiTheTopicButtonsStillWork()
+    {
+        Assert.Null(await Chooser(null).ChooseAsync(new AgentRunRequest("Is this quote fair?")));
+        Assert.NotNull(await Chooser(null).ChooseAsync(new AgentRunRequest("Is this quote fair?", Topic: HelpTopic.Quote)));
+    }
+
+    [Fact]
+    public async Task TheLetterButtonGoesStraightToTheLetterSpecialist()
+    {
+        var ai = new Ai(Choice(History));
+
+        var decision = await Chooser(ai).ChooseAsync(new AgentRunRequest("Is this quote fair?", DealerLetter: true));
+
+        Assert.Equal(0, ai.Calls);
+        Assert.Equal(Letter, decision!.SelectedAgent.Id);
+        Assert.Equal("letter-button-pressed", decision.Handoff.ReasonCode);
+    }
+
+    [Fact]
+    public async Task QuoteLinesGoStraightToTheQuoteSpecialist()
+    {
+        var ai = new Ai(Choice(History));
+
+        var decision = await Chooser(ai).ChooseAsync(
+            new AgentRunRequest("Hello", QuoteItems: [new QuoteLineItem("Front brake discs", 220m, true)]));
+
+        Assert.Equal(0, ai.Calls);
+        Assert.Equal(Quote, decision!.SelectedAgent.Id);
+    }
+
+    [Theory]
+    [InlineData(History)]
+    [InlineData(Quote)]
+    [InlineData(Rights)]
+    [InlineData(Letter)]
+    public async Task PurchaseDetailsDoNotChangeTheChoice(string chosen)
+    {
+        var decision = await Chooser(new Ai(Choice(chosen))).ChooseAsync(new AgentRunRequest("Hello", CraInput: Details));
+
+        Assert.Equal(chosen, decision!.SelectedAgent.Id);
+    }
+
+    [Fact]
+    public async Task ARequestThatWillBeRefusedCostsNothing()
+    {
+        var ai = new Ai(Choice(Letter));
+        var tooLong = Enumerable.Repeat(new AgentConversationTurn("user", "Hello"), 500).ToList();
+
+        // Each still reaches the harness, which says why. Asking for a topic first would waste the person's time.
+        Assert.NotNull(await Chooser(ai).ChooseAsync(new AgentRunRequest("Send this email to the dealer now")));
+        Assert.NotNull(await Chooser(ai).ChooseAsync(new AgentRunRequest("Hello", History: tooLong)));
+        Assert.NotNull(await Chooser(ai, enabled: false).ChooseAsync(new AgentRunRequest("Hello")));
+
+        Assert.Equal(0, ai.Calls);
+    }
+
+    [Theory]
+    [InlineData("{\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"refusal\"}}")]
+    [InlineData("{\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"max_tokens\"}}")]
+    public async Task ARefusedOrCutOffReplyIsNotUsed(string lastEvent)
+    {
+        var answer = JsonSerializer.Serialize(new
+        {
+            type = "content_block_delta",
+            index = 0,
+            delta = new { type = "text_delta", text = Choice(History) }
+        });
+        using var http = new HttpClient(new Handler(_ => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent(
+                $"data: {answer}\n\ndata: {lastEvent}\n\ndata: {{\"type\":\"message_stop\"}}\n\n", Encoding.UTF8, "text/event-stream")
+        })));
+        using var client = new AnthropicChatClient(http, new LlmOptions { ApiKey = "test" });
+
+        var decision = await Chooser(client).ChooseAsync(new AgentRunRequest("Audit this garage quote"));
+
+        Assert.Null(decision);
+    }
+
+    [Theory]
+    [InlineData("error")]
+    [InlineData("{\"specialist\":\"someone-else\"}")]
+    public async Task TheLogNeverHoldsTheQuestionOrTheReply(string reply)
+    {
+        var log = new LogLines();
+        var chooser = new SpecialistChooser(
+            new MultiAgentOptions(), new AgentHarnessOptions(), new Ai(reply), logger: log);
+
+        await chooser.ChooseAsync(new AgentRunRequest("My secret question"));
+
+        var line = Assert.Single(log.Lines);
+        Assert.DoesNotContain("secret", line, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("someone-else", line, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ThePlateIsHiddenAndALongMessageIsCut()
+    {
+        var ai = new Ai(Choice(History));
+
+        await Chooser(ai).ChooseAsync(new AgentRunRequest(
+            "Is ld21-vwi any good? " + new string('x', 50_000), RegistrationNumber: "LD21 VWI"));
+
+        Assert.DoesNotContain("vwi", ai.Prompt, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("[registration]", ai.Prompt, StringComparison.Ordinal);
+        Assert.InRange(ai.Prompt.Length, 4_000, 4_100);
+        Assert.Equal("claude-haiku-5-5", ai.Options!.ModelId);
+        Assert.Null(ai.Options.Temperature);
+        Assert.Equal(1_000, ai.Options.MaxOutputTokens);
+        Assert.Equal("low", ai.Options.AdditionalProperties![AnthropicChatClient.EffortProperty]);
+        var schema = Assert.IsType<ChatResponseFormatJson>(ai.Options.ResponseFormat).Schema!.Value;
+        Assert.Equal(
+            [History, Quote, Rights, Letter],
+            schema.GetProperty("properties").GetProperty("specialist").GetProperty("enum").EnumerateArray().Select(id => id.GetString()));
+    }
+
+    [Fact]
+    public void ThePersonNeverWaitsLongForTheChoice() =>
+        Assert.Equal(TimeSpan.FromSeconds(4), SpecialistChooser.DefaultLimit);
+
+    [Fact]
+    public async Task CancellingStopsTheRun()
+    {
+        using var cancelled = new CancellationTokenSource();
+        await cancelled.CancelAsync();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => Chooser(new Ai("slow")).ChooseAsync(new AgentRunRequest("Hello"), cancelled.Token));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(0.2f)]
+    public async Task SendsNoTemperatureUnlessAsked(float? temperature)
+    {
+        string? body = null;
+        using var http = new HttpClient(new Handler(async request =>
+        {
+            body = await request.Content!.ReadAsStringAsync();
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent("data: {\"type\":\"message_stop\"}\n\n", Encoding.UTF8, "text/event-stream")
+            };
+        }));
+        using var client = new AnthropicChatClient(http, new LlmOptions { ApiKey = "test" });
+
+        await client.GetResponseAsync("Hello", new ChatOptions
+        {
+            Temperature = temperature,
+            AdditionalProperties = new() { [AnthropicChatClient.EffortProperty] = "low" }
+        });
+
+        using var json = JsonDocument.Parse(body!);
+        Assert.Equal(temperature is not null, json.RootElement.TryGetProperty("temperature", out _));
+        Assert.Equal("low", json.RootElement.GetProperty("output_config").GetProperty("effort").GetString());
+    }
+
+    private sealed class LogLines : ILogger<SpecialistChooser>
+    {
+        public List<string> Lines { get; } = [];
+
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(
+            LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) =>
+            Lines.Add($"{formatter(state, exception)} {exception}");
+    }
+
+    private sealed class Handler(Func<HttpRequestMessage, Task<HttpResponseMessage>> answer) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct) => answer(request);
+    }
+
+    private sealed class Ai(string reply) : IChatClient
+    {
+        public int Calls { get; private set; }
+        public string Prompt { get; private set; } = "";
+        public ChatOptions? Options { get; private set; }
+
+        public async IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(
+            IEnumerable<ChatMessage> messages, ChatOptions? options = null, [EnumeratorCancellation] CancellationToken cancellationToken = default)
+        {
+            Calls++;
+            Prompt = messages.Last().Text;
+            Options = options;
+            if (reply == "slow")
+            {
+                await Task.Delay(TimeSpan.FromSeconds(30), cancellationToken);
+            }
+
+            if (reply == "error")
+            {
+                throw new HttpRequestException("down");
+            }
+
+            yield return new ChatResponseUpdate(ChatRole.Assistant, reply);
+        }
+
+        public Task<ChatResponse> GetResponseAsync(
+            IEnumerable<ChatMessage> messages, ChatOptions? options = null, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
+        public object? GetService(Type serviceType, object? serviceKey = null) => null;
+
+        public void Dispose()
+        {
+        }
+    }
+}

@@ -11,7 +11,7 @@
 
 1. **Flat Matte Surfaces (UNVIBE Rule 8):** Zero gradient backgrounds; crisp Matte Obsidian Dark (`#111215`) and Cool Chalk Light (`#F6F7F9`) parity with `Onest` and `JetBrains Mono`.
 2. **Deterministic JEV Quote Math:** Interactive `Keep` / `Challenged` line-item toggles recalculate Net Subtotal, 20% UK VAT, Selected Total, and Challenged Reduction live without fabricating unsourced garage price averages.
-3. **Explicit HITL Approval Gate:** Kerbside never sends garage or lender messages automatically. The approval card carries an emerald border, an editable draft textarea, a mandatory confirmation checkbox, and a disabled-until-confirmed `Approve & copy` CTA.
+3. **Explicit HITL Approval Gate:** Kerbscope never sends garage or lender messages automatically. The approval card carries an emerald border, an editable draft textarea, a mandatory confirmation checkbox, and a disabled-until-confirmed `Approve & copy` CTA.
 4. **Dual-Mode Tab Switcher:** Top-bar segmented tabs switch cleanly between `Mechanic Quote` and `PCP Finance` (`CCA 1974 ss.99 & 100` 50% Voluntary Termination calculation with explicit `s.99(2)` accrued arrears notice).
 
 ## Automated & Visual Verification

@@ -111,7 +111,7 @@ export function VehicleCaseFileClient({ registration }: VehicleCaseFileClientPro
     const ulezText =
       ulezStatus === "unknown" ? "Unknown (check via TfL)" : ULEZ_SUMMARY_TEXT[ulezStatus];
     const summaryLines = [
-      `Kerbside car check: ${vehicle.registrationNumber}`,
+      `Kerbscope car check: ${vehicle.registrationNumber}`,
       ...answerLines(audit),
       `Vehicle: ${carName(vehicle)}`,
       `Fuel / Euro: ${vehicle.fuelType} / ${vehicle.euroStatus}`,
@@ -139,7 +139,7 @@ export function VehicleCaseFileClient({ registration }: VehicleCaseFileClientPro
               <span className="bg-accent-primary text-text-inverse inline-flex h-7 w-7 items-center justify-center rounded-md text-sm font-extrabold">
                 K
               </span>
-              <span>Kerbside</span>
+              <span>Kerbscope</span>
             </Link>
 
             <span aria-hidden="true" className="text-text-tertiary">

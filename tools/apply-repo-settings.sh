@@ -6,7 +6,7 @@
 # What GitHub doesn't expose to the API is listed at the end as manual steps.
 set -euo pipefail
 
-REPO="${REPO:-olaheavy-dev/kerbside}"
+REPO="${REPO:-olaheavy-dev/kerbscope}"
 api() { gh api -H "X-GitHub-Api-Version: 2022-11-28" "$@"; }
 
 echo "Settings for ${REPO}"

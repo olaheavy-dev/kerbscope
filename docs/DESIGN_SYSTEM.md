@@ -1,4 +1,4 @@
-# Kerbside Design System
+# Kerbscope Design System
 
 **Design Philosophy:** A Claude-calibre conversational AI workspace infused with warm British consumer craft and automotive swagger. Calm editorial typography on the left, live interactive 3D automotive X-Ray and Document X-Ray artifacts on the right.
 
@@ -97,10 +97,10 @@ Every colour, surface, radius, shadow, and motion curve lives in tokens so Light
 
 1. **No side menu.** The top of the page holds the brand and the Light/Dark theme switch. The menu went with #124, because its buttons only changed the hint in the question box.
 2. **State A: Home (two columns from 1024 px, max-width 1320 px; one column below that):**
-   * **Left:** the heading, one line on what Kerbside does, and a form with the yellow plate box, one optional question with three examples, and "Check this car". When only made-up cars are available, the form says so and offers one to try.
+   * **Left:** the heading, one line on what Kerbscope does, and a form with the yellow plate box, one optional question with three examples, and "Check this car". When only made-up cars are available, the form says so and offers one to try.
    * **Right (below the form on a phone):** a sample result for a made-up car, made by the same code as a real one and labelled "Sample result".
 3. **State B: Active Split Canvas (Desktop >= 1024 px):**
-   * **Left Column (46% width):** Calm conversational thread with plain answers, "How Kerbside worked this out" closed until opened, inline Risk/Leverage summary cards, and tactile **HITL Approval Cards**.
+   * **Left Column (46% width):** Calm conversational thread with plain answers, "How Kerbscope worked this out" closed until opened, inline Risk/Leverage summary cards, and tactile **HITL Approval Cards**.
    * **Right Column (54% width):** Elevated **Dynamic Automotive Stage** with 3 tabs controlled by the active conversation turn:
      1. **3D X-Ray:** Live React Three Fiber canvas (a realistic hatchback model and 5 body shapes drawn in code, DVLA paint tint, clickable glowing MOT hotspots).
      2. **MOT & Mileage:** Odometer timeline chart (flags clocking drops in red) + chronological pass/fail/advisory list.
@@ -111,7 +111,7 @@ Every colour, surface, radius, shadow, and motion curve lives in tokens so Light
 ## 4. Signature Components & Interaction Swagger
 
 * **UK Reg Plate Pill:** Authentic UK amber background (`#F5B800`), bold black uppercase monospace (`letter-spacing: 0.08em`), deep blue left band with `UK` badge, auto-formats `AB12CDE` to `AB12 CDE` as you type.
-* **How Kerbside worked this out:** Closed under each answer. Opened, it lists in plain words who chose the topic, which records and rules were checked, and what the AI did. No "verified", "JEV", "AG-UI" or "agent" on any page (#123, #125).
+* **How Kerbscope worked this out:** Closed under each answer. Opened, it lists in plain words who chose the topic, which records and rules were checked, and what the AI did. No "verified", "JEV", "AG-UI" or "agent" on any page (#123, #125).
 * **Four choices:** When the AI cannot choose, "What do you need help with?" with "Car history and MOT", "A garage quote", "My rights" and "Write a letter". The question is kept.
 * **HITL Approval Card:** Paper-textured elevated card inside the chat stream with an amber left accent bar, inline statutory/MOT citation pills, editable letter text, and two clear actions: **Approve & Copy / Export** (primary) or **Request Revision** (secondary).
 * **Reduced Motion & Accessibility:** WCAG 2.2 AA contrast in both themes, full keyboard focus rings, zero horizontal scroll at 375 px, and the static picture with 2D hotspots first. 3D opens on request, and turns without gliding when `prefers-reduced-motion: reduce` is active.

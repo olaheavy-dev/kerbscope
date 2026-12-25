@@ -128,7 +128,7 @@ export function HomePage() {
             aria-hidden="true"
             className="border-plate-blue bg-plate-bg inline-block h-3.5 w-6 rounded-[3px] border-l-[5px]"
           />
-          Kerbside
+          Kerbscope
         </span>
         <ThemeToggle />
       </header>

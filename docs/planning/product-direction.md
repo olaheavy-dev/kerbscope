@@ -28,7 +28,7 @@ flowchart LR
 | Notes for negotiating with the seller | Works: recorded faults with their dates, never an amount (#140) |
 | 3D car | A general car of the right body shape opens from "View in 3D" on the car page (see "The car in 3D") |
 
-Kerbside is not deployed, so nobody outside the project can use it yet.
+Kerbscope is not deployed, so nobody outside the project can use it yet.
 
 ## Features, in order
 

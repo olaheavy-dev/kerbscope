@@ -6,7 +6,7 @@
 
 ## Behaviour and tests
 
-Page tests are in `frontend/src/app/page.test.tsx`, car page tests in `frontend/src/app/cases/[reg]/case-file.test.tsx`, API tests in `backend/tests/Kerbside.AcceptanceTests/ProviderErrorTests.cs`.
+Page tests are in `frontend/src/app/page.test.tsx`, car page tests in `frontend/src/app/cases/[reg]/case-file.test.tsx`, API tests in `backend/tests/Kerbscope.AcceptanceTests/ProviderErrorTests.cs`.
 
 | Case | What happens | Test |
 |---|---|---|

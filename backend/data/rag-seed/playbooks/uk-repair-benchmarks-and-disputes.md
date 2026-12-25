@@ -1,8 +1,8 @@
 ---
-source_id: kerbside-playbooks-v1
+source_id: kerbscope-playbooks-v1
 collection: Playbooks
-canonical_url: https://github.com/olaheavy-dev/kerbside/blob/main/docs/architecture/RAG_CORPUS.md
-licence: kerbside-curated
+canonical_url: https://github.com/olaheavy-dev/kerbscope/blob/main/docs/architecture/RAG_CORPUS.md
+licence: kerbscope-curated
 effective_date: 2026-12-14
 ---
 

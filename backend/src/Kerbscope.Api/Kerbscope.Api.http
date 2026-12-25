@@ -1,0 +1,11 @@
+@Kerbscope.Api_HostAddress = http://localhost:5205
+
+GET {{Kerbscope.Api_HostAddress}}/openapi/v1.json
+Accept: application/json
+
+###
+
+GET {{Kerbscope.Api_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

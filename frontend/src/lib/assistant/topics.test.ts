@@ -8,8 +8,8 @@ const result = (
 ): AgentRunResult => ({
   runId: "1",
   handoff: {
-    fromAgent: "Kerbside Orchestrator",
-    toAgent: "Kerbside UK Consumer Rights Specialist",
+    fromAgent: "Kerbscope Orchestrator",
+    toAgent: "Kerbscope UK Consumer Rights Specialist",
     toAgentId: "consumer-rights-specialist",
     intent: "uk-consumer-rights",
     reasonCode,
@@ -37,7 +37,7 @@ describe("howItWasMade", () => {
       "An AI read your question and chose the topic: Your rights.",
       "Dates for your buyer rights: done.",
       "Search of guidance and law: no result.",
-      "An AI (claude-haiku-4-5) chose what to show. Kerbside's code put the answer together from the records and sources, so no AI wrote any of it.",
+      "An AI (claude-haiku-4-5) chose what to show. Kerbscope's code put the answer together from the records and sources, so no AI wrote any of it.",
     ]);
   });
 
@@ -47,7 +47,7 @@ describe("howItWasMade", () => {
     );
     expect(steps[0]).toBe("Your button chose the topic: Your rights.");
     expect(steps.at(-1)).toBe(
-      "Kerbside's code put the answer together from the records and sources. No AI wrote or ordered it.",
+      "Kerbscope's code put the answer together from the records and sources. No AI wrote or ordered it.",
     );
   });
 

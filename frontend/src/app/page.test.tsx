@@ -115,8 +115,8 @@ function mockApiFetch(auditPayload: VehicleAuditResponse = SAMPLE_AUDIT) {
         JSON.stringify({
           runId: "12345678-aaaa-bbbb-cccc-1234567890ab",
           handoff: {
-            fromAgent: "Kerbside Orchestrator",
-            toAgent: "Kerbside MOT & History Analyst",
+            fromAgent: "Kerbscope Orchestrator",
+            toAgent: "Kerbscope MOT & History Analyst",
             toAgentId: "mot-history-analyst",
             intent: "vehicle-mot-and-history",
             reasonCode: "registration-audit-requested",
@@ -214,8 +214,8 @@ describe("Home (Page 1 v5.1 Idle & Active 40/60 Split Workspace)", () => {
       "Item 7 dangerous defect",
     );
 
-    // Clicking "Ask Kerbside" queries /api/v1/assistant/stream and shows the answer, its source and how it was made.
-    fireEvent.click(screen.getByRole("button", { name: "Ask Kerbside" }));
+    // Clicking "Ask Kerbscope" queries /api/v1/assistant/stream and shows the answer, its source and how it was made.
+    fireEvent.click(screen.getByRole("button", { name: "Ask Kerbscope" }));
     await waitFor(() => {
       expect(screen.getByRole("heading", { name: "Car history and MOT" })).toBeInTheDocument();
       expect(screen.getByText(/^An AI \(claude-haiku-4-5-20251001\) chose/)).toBeInTheDocument();
@@ -301,7 +301,7 @@ describe("Home (Page 1 v5.1 Idle & Active 40/60 Split Workspace)", () => {
       target: { value: "YP17 KRI" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Check this car" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Ask Kerbside" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Ask Kerbscope" }));
 
     const pending = await screen.findByTestId("page1-assistant-streaming");
     await waitFor(() => expect(pending).toHaveTextContent("Checked sentence."));
@@ -309,7 +309,7 @@ describe("Home (Page 1 v5.1 Idle & Active 40/60 Split Workspace)", () => {
     expect(pending).not.toHaveTextContent(/streaming|haiku/i);
   });
 
-  it("shows a draft letter with its warning, and why Kerbside will not send one", async () => {
+  it("shows a draft letter with its warning, and why Kerbscope will not send one", async () => {
     let streamCall = 0;
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
       const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
@@ -338,8 +338,8 @@ describe("Home (Page 1 v5.1 Idle & Active 40/60 Split Workspace)", () => {
             JSON.stringify({
               runId: "draft-1",
               handoff: {
-                fromAgent: "Kerbside Orchestrator",
-                toAgent: "Kerbside Advocate & Letter Drafter",
+                fromAgent: "Kerbscope Orchestrator",
+                toAgent: "Kerbscope Advocate & Letter Drafter",
                 toAgentId: "advocate-letter-drafter",
                 intent: "letter-drafting-and-advocacy",
                 reasonCode: "advocacy-intent-detected",
@@ -363,14 +363,14 @@ describe("Home (Page 1 v5.1 Idle & Active 40/60 Split Workspace)", () => {
           JSON.stringify({
             runId: "blocked-2",
             handoff: {
-              fromAgent: "Kerbside Orchestrator",
-              toAgent: "Kerbside Advocate & Letter Drafter",
+              fromAgent: "Kerbscope Orchestrator",
+              toAgent: "Kerbscope Advocate & Letter Drafter",
               toAgentId: "advocate-letter-drafter",
               intent: "letter-drafting-and-advocacy",
               reasonCode: "advocacy-intent-detected",
             },
             status: "PolicyBlocked",
-            summary: "Kerbside never sends emails automatically.",
+            summary: "Kerbscope never sends emails automatically.",
             effectiveTools: [],
             toolReceipts: [],
             citations: [],
@@ -415,7 +415,7 @@ describe("Home (Page 1 v5.1 Idle & Active 40/60 Split Workspace)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Submit follow-up or check new plate" }));
 
     await waitFor(() => {
-      expect(screen.getByText("Kerbside never sends emails automatically.")).toBeInTheDocument();
+      expect(screen.getByText("Kerbscope never sends emails automatically.")).toBeInTheDocument();
     });
   });
 
@@ -652,7 +652,7 @@ describe("Home (Page 1 v5.1 Idle & Active 40/60 Split Workspace)", () => {
 
       const turn = await screen.findByTestId("page1-assistant-turn");
       expect(within(turn).getByRole("alert")).toHaveTextContent(
-        "Kerbside could not answer just now",
+        "Kerbscope could not answer just now",
       );
       fireEvent.click(within(turn).getByRole("button", { name: "Try again" }));
 
@@ -695,7 +695,7 @@ describe("Home (Page 1 v5.1 Idle & Active 40/60 Split Workspace)", () => {
       target: { value: "YP17 KRI" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Check this car" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Ask Kerbside" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Ask Kerbscope" }));
 
     const retry = await screen.findByRole("button", { name: "Try again" });
     expect(retry).toBeEnabled();
@@ -706,7 +706,7 @@ describe("Home (Page 1 v5.1 Idle & Active 40/60 Split Workspace)", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Submit follow-up or check new plate" }));
     await waitFor(() => expect(retry).toBeDisabled());
-    expect(screen.getByRole("button", { name: "Ask Kerbside" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Ask Kerbscope" })).toBeDisabled();
   });
 
   it("does not say that an MOT history was checked when none was read", async () => {
@@ -777,9 +777,9 @@ describe("Home (Page 1 v5.1 Idle & Active 40/60 Split Workspace)", () => {
       target: { value: "YP17 KRI" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Check this car" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Ask Kerbside" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Ask Kerbscope" }));
 
-    expect(await screen.findByText("How Kerbside worked this out")).toBeInTheDocument();
+    expect(await screen.findByText("How Kerbscope worked this out")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
   });
 
@@ -1038,6 +1038,6 @@ describe("Home (Page 1 v5.1 Idle & Active 40/60 Split Workspace)", () => {
     fireEvent.click(toggleButton!);
 
     expect(document.documentElement.dataset.theme).toBe("light");
-    expect(window.localStorage.getItem("kerbside-theme")).toBe("light");
+    expect(window.localStorage.getItem("kerbscope-theme")).toBe("light");
   });
 });

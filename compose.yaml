@@ -7,7 +7,7 @@
 #
 # Compose has no optional include: a listed file that doesn't exist breaks every command. So this
 # lists only layers that ship a compose file, and a stack layer must be applied right after base.
-name: kerbside
+name: kerbscope
 
 include:
   - frontend/compose.yaml

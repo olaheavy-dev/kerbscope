@@ -1,0 +1,16 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Kerbscope.Agents/Kerbscope.Agents.csproj" />
+    <Project Path="src/Kerbscope.Api/Kerbscope.Api.csproj" />
+    <Project Path="src/Kerbscope.AppHost/Kerbscope.AppHost.csproj" />
+    <Project Path="src/Kerbscope.Core/Kerbscope.Core.csproj" />
+    <Project Path="src/Kerbscope.Infrastructure/Kerbscope.Infrastructure.csproj" />
+    <Project Path="src/Kerbscope.MCP/Kerbscope.MCP.csproj" />
+    <Project Path="src/Kerbscope.ServiceDefaults/Kerbscope.ServiceDefaults.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Kerbscope.AcceptanceTests/Kerbscope.AcceptanceTests.csproj" />
+    <Project Path="tests/Kerbscope.Evals/Kerbscope.Evals.csproj" />
+    <Project Path="tests/Kerbscope.UnitTests/Kerbscope.UnitTests.csproj" />
+  </Folder>
+</Solution>

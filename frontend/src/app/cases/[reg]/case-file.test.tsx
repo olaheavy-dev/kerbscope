@@ -653,8 +653,8 @@ describe("VehicleCaseFileClient (Page 2)", () => {
         JSON.stringify({
           runId: "12345678-aaaa-bbbb-cccc-1234567890ab",
           handoff: {
-            fromAgent: "Kerbside Orchestrator",
-            toAgent: "Kerbside Advocate & Letter Drafter",
+            fromAgent: "Kerbscope Orchestrator",
+            toAgent: "Kerbscope Advocate & Letter Drafter",
             toAgentId: "advocate-letter-drafter",
             intent: "letter-drafting-and-advocacy",
             reasonCode: "advocacy-intent-detected",
@@ -684,14 +684,14 @@ describe("VehicleCaseFileClient (Page 2)", () => {
           events: [
             {
               runId: "12345678-aaaa-bbbb-cccc-1234567890ab",
-              agentName: "Kerbside Advocate & Letter Drafter",
+              agentName: "Kerbscope Advocate & Letter Drafter",
               type: "handoff-published",
               occurredAt: "2026-12-22T15:00:00Z",
               data: {},
             },
             {
               runId: "12345678-aaaa-bbbb-cccc-1234567890ab",
-              agentName: "Kerbside Advocate & Letter Drafter",
+              agentName: "Kerbscope Advocate & Letter Drafter",
               type: "run-completed",
               occurredAt: "2026-12-22T15:00:01Z",
               data: {},
@@ -718,7 +718,7 @@ describe("VehicleCaseFileClient (Page 2)", () => {
     // Dates without a seller type are never sent as a dealer sale: the page says what is missing.
     fireEvent.click(screen.getByRole("button", { name: "Draft complaint letter" }));
     expect(screen.getByRole("alert")).toHaveTextContent(
-      "Kerbside still needs the seller type and how you paid.",
+      "Kerbscope still needs the seller type and how you paid.",
     );
     expect(fetchSpy).toHaveBeenCalledTimes(1);
 
@@ -727,7 +727,7 @@ describe("VehicleCaseFileClient (Page 2)", () => {
     fireEvent.change(question, { target: { value: "What are my rights?" } });
     fireEvent.click(screen.getByRole("button", { name: "Ask" }));
     expect(screen.getByRole("alert")).toHaveTextContent(
-      "Kerbside still needs the seller type and how you paid.",
+      "Kerbscope still needs the seller type and how you paid.",
     );
     expect(question).toHaveValue("What are my rights?");
     expect(fetchSpy).toHaveBeenCalledTimes(1);
@@ -737,7 +737,7 @@ describe("VehicleCaseFileClient (Page 2)", () => {
 
     // Nor is a payment method guessed: a finance or card buyer needs to know about the lender.
     fireEvent.click(screen.getByRole("button", { name: "Draft complaint letter" }));
-    expect(screen.getByRole("alert")).toHaveTextContent("Kerbside still needs how you paid.");
+    expect(screen.getByRole("alert")).toHaveTextContent("Kerbscope still needs how you paid.");
     expect(fetchSpy).toHaveBeenCalledTimes(1);
     fireEvent.change(screen.getByLabelText("Payment method"), { target: { value: "Cash" } });
     expect(screen.queryByRole("alert")).toBeNull();
@@ -763,7 +763,7 @@ describe("VehicleCaseFileClient (Page 2)", () => {
         /^A draft letter is ready[^]*The card provider can be jointly liable with the dealer/,
       ),
     ).toBeInTheDocument();
-    const how = screen.getByText("How Kerbside worked this out").closest("details")!;
+    const how = screen.getByText("How Kerbscope worked this out").closest("details")!;
     expect(how).not.toHaveAttribute("open");
     expect(how).toHaveTextContent("DVLA vehicle record: done.");
     expect(document.body.textContent).not.toMatch(/verified|JEV|AG-UI|\bagents?\b|dvla_ves/i);
@@ -775,8 +775,8 @@ describe("VehicleCaseFileClient (Page 2)", () => {
         JSON.stringify({
           runId: "87654321-aaaa-bbbb-cccc-1234567890ab",
           handoff: {
-            fromAgent: "Kerbside Orchestrator",
-            toAgent: "Kerbside MOT & History Analyst",
+            fromAgent: "Kerbscope Orchestrator",
+            toAgent: "Kerbscope MOT & History Analyst",
             toAgentId: "mot-history-analyst",
             intent: "vehicle-mot-and-history",
             reasonCode: "registration-audit-requested",
@@ -812,14 +812,14 @@ describe("VehicleCaseFileClient (Page 2)", () => {
         JSON.stringify({
           runId: "77777777-aaaa-bbbb-cccc-1234567890ab",
           handoff: {
-            fromAgent: "Kerbside Orchestrator",
-            toAgent: "Kerbside Advocate & Letter Drafter",
+            fromAgent: "Kerbscope Orchestrator",
+            toAgent: "Kerbscope Advocate & Letter Drafter",
             toAgentId: "advocate-letter-drafter",
             intent: "letter-drafting-and-advocacy",
             reasonCode: "advocacy-intent-detected",
           },
           status: "Completed",
-          summary: "Kerbside needs to know who sold the vehicle.",
+          summary: "Kerbscope needs to know who sold the vehicle.",
           effectiveTools: [],
           toolReceipts: [],
           citations: [],
@@ -833,7 +833,7 @@ describe("VehicleCaseFileClient (Page 2)", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: "Draft complaint letter" }));
     await waitFor(() => {
-      expect(screen.getByText("Kerbside needs to know who sold the vehicle.")).toBeInTheDocument();
+      expect(screen.getByText("Kerbscope needs to know who sold the vehicle.")).toBeInTheDocument();
     });
     expect(screen.queryByText("Check this letter before you send it")).toBeNull();
     expect(screen.queryByRole("button", { name: "Copy draft letter" })).toBeNull();
@@ -844,8 +844,8 @@ describe("VehicleCaseFileClient (Page 2)", () => {
         JSON.stringify({
           runId: "99999999-aaaa-bbbb-cccc-1234567890ab",
           handoff: {
-            fromAgent: "Kerbside Orchestrator",
-            toAgent: "Kerbside UK Consumer Rights Specialist",
+            fromAgent: "Kerbscope Orchestrator",
+            toAgent: "Kerbscope UK Consumer Rights Specialist",
             toAgentId: "consumer-rights-specialist",
             intent: "uk-consumer-rights",
             reasonCode: "structured-cra-input-provided",
@@ -1026,7 +1026,7 @@ describe("VehicleCaseFileClient (Page 2)", () => {
     const encoder = new TextEncoder();
     const event = (type: string, data: object) => ({
       runId: "12345678-aaaa-bbbb-cccc-1234567890ab",
-      agentName: "Kerbside MOT & History Analyst",
+      agentName: "Kerbscope MOT & History Analyst",
       type,
       occurredAt: "2026-12-24T10:00:00Z",
       data,
@@ -1038,8 +1038,8 @@ describe("VehicleCaseFileClient (Page 2)", () => {
           const result = {
             runId: "12345678-aaaa-bbbb-cccc-1234567890ab",
             handoff: {
-              fromAgent: "Kerbside Orchestrator",
-              toAgent: "Kerbside MOT & History Analyst",
+              fromAgent: "Kerbscope Orchestrator",
+              toAgent: "Kerbscope MOT & History Analyst",
               toAgentId: "mot-history-analyst",
               intent: "vehicle-mot-and-history",
               reasonCode: "registration-audit-requested",
@@ -1095,8 +1095,8 @@ describe("VehicleCaseFileClient (Page 2)", () => {
   const TOPIC_NEEDED = {
     runId: "topic-1",
     handoff: {
-      fromAgent: "Kerbside Orchestrator",
-      toAgent: "Kerbside Orchestrator",
+      fromAgent: "Kerbscope Orchestrator",
+      toAgent: "Kerbscope Orchestrator",
       toAgentId: "",
       intent: "choose-topic",
       reasonCode: "no-specialist-chosen",
@@ -1154,7 +1154,7 @@ describe("VehicleCaseFileClient (Page 2)", () => {
     // Half-filled purchase details must be finished first, and the choice stays on the page.
     fireEvent.change(screen.getByLabelText("Seller type"), { target: { value: "Dealer" } });
     fireEvent.click(within(choices).getByRole("button", { name: "My rights" }));
-    expect(screen.getByRole("alert")).toHaveTextContent("Kerbside still needs");
+    expect(screen.getByRole("alert")).toHaveTextContent("Kerbscope still needs");
     expect(choices).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("Seller type"), { target: { value: "" } });
 
@@ -1180,7 +1180,7 @@ describe("VehicleCaseFileClient (Page 2)", () => {
       },
       status: "EvidenceUnavailable",
       verificationReasonCode: "missing-cra-input",
-      summary: "To check your rights, Kerbside needs the purchase date.",
+      summary: "To check your rights, Kerbscope needs the purchase date.",
     };
     const fetchSpy = vi.spyOn(globalThis, "fetch");
     for (const body of [CLEAN_AUDIT, TOPIC_NEEDED, details]) {
@@ -1206,7 +1206,7 @@ describe("VehicleCaseFileClient (Page 2)", () => {
     expect(screen.getByTestId("car-answer")).toHaveTextContent("You asked: “Can I give it back?”");
     expect(screen.getByLabelText("Purchase date").closest("details")).toHaveAttribute("open");
     fireEvent.click(again);
-    expect(screen.getByRole("alert")).toHaveTextContent("Kerbside still needs the seller type");
+    expect(screen.getByRole("alert")).toHaveTextContent("Kerbscope still needs the seller type");
     expect(fetchSpy).toHaveBeenCalledTimes(3);
 
     for (const [label, value] of [

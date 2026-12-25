@@ -142,8 +142,8 @@ test("Page 2 Case File renders cleanly in Dark and Light with zero overflow, 44p
       body: JSON.stringify({
         runId: "12345678-aaaa-bbbb-cccc-1234567890ab",
         handoff: {
-          fromAgent: "Kerbside Orchestrator",
-          toAgent: "Kerbside MOT & History Analyst",
+          fromAgent: "Kerbscope Orchestrator",
+          toAgent: "Kerbscope MOT & History Analyst",
           toAgentId: "mot-history-analyst",
           intent: "vehicle-mot-and-history",
           reasonCode: "registration-audit-requested",
@@ -165,14 +165,14 @@ test("Page 2 Case File renders cleanly in Dark and Light with zero overflow, 44p
         events: [
           {
             runId: "12345678-aaaa-bbbb-cccc-1234567890ab",
-            agentName: "Kerbside MOT & History Analyst",
+            agentName: "Kerbscope MOT & History Analyst",
             type: "handoff-published",
             occurredAt: "2026-12-22T15:00:00Z",
             data: {},
           },
           {
             runId: "12345678-aaaa-bbbb-cccc-1234567890ab",
-            agentName: "Kerbside MOT & History Analyst",
+            agentName: "Kerbscope MOT & History Analyst",
             type: "run-completed",
             occurredAt: "2026-12-22T15:00:01Z",
             data: {},
@@ -193,7 +193,7 @@ test("Page 2 Case File renders cleanly in Dark and Light with zero overflow, 44p
 
   await page.getByRole("button", { name: "Check the MOT and mileage" }).click();
   await expect(page.getByTestId("car-answer")).toBeVisible();
-  await page.getByText("How Kerbside worked this out").click();
+  await page.getByText("How Kerbscope worked this out").click();
   await expect(page.getByText("Mileage and ULEZ check: done.")).toBeVisible();
 
   // Check zero horizontal overflow at current viewport

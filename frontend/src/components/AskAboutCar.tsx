@@ -94,7 +94,7 @@ export function AskAboutCar({ registrationNumber }: AskAboutCarProps) {
       paymentMethod ? null : "how you paid",
     ].filter((detail) => detail !== null);
     if (missing.length > 0) {
-      return `To check your rights, Kerbside still needs ${new Intl.ListFormat("en-GB").format(missing)}.`;
+      return `To check your rights, Kerbscope still needs ${new Intl.ListFormat("en-GB").format(missing)}.`;
     }
     return cashPriceGbp === null ? CASH_PRICE_PROBLEM : null;
   }

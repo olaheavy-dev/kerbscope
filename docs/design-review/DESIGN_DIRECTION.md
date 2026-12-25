@@ -1,4 +1,4 @@
-# Kerbside Shared Design Direction
+# Kerbscope Shared Design Direction
 
 This document accumulates every locked-in visual rule as pages pass `/product-design-review`. Every subsequent page inherits these rules unless an intentional deviation is documented and approved.
 

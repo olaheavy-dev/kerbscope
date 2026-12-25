@@ -1,6 +1,6 @@
 # Trust fixes plan (issues #52 to #57)
 
-**Goal:** Kerbside never shows a figure, date or legal claim that its own tools or sources don't support.
+**Goal:** Kerbscope never shows a figure, date or legal claim that its own tools or sources don't support.
 
 **Progress:** #54 (PR #67), #55 (PR #68) and #56 (PR #66) are merged, with follow-up fixes in PR #74. #53 with #70 (PR #76) and #52 (PR #80) are merged. #57, with #77, is built and waits for review.
 
@@ -8,11 +8,11 @@
 
 ## Pull requests
 
-1. **Private sale letters (#53).** Change `BuildGroundedDraftLetter` in `KerbsideAgentHarness.cs`. A private sale gets no dealer letter, and no letter prints an internal tier name. Test every tier.
+1. **Private sale letters (#53).** Change `BuildGroundedDraftLetter` in `KerbscopeAgentHarness.cs`. A private sale gets no dealer letter, and no letter prints an internal tier name. Test every tier.
 2. **30 day window (#54).** Pass today's date into `VerifyCraEligibility` through `TimeProvider` (.NET's replaceable clock, so tests can set the date). Update the API, the MCP tool and the letter. The six month presumption still uses the fault date.
    - After day 30, say the window has ended unless the buyer already rejected the car. Mention that a repair can pause the clock.
 3. **Off topic questions (#55).** In `HybridRrfRanker.cs`, letter similarity alone no longer counts as a match; real words must match too. Write about 40 labelled questions, half off topic, and set the threshold from their results. Show each passage's own licence.
-4. **Whole word routing (#56).** Change `ContainsAny` in `KerbsideAgentRouter.cs` so "private" no longer matches "vat".
+4. **Whole word routing (#56).** Change `ContainsAny` in `KerbscopeAgentRouter.cs` so "private" no longer matches "vat".
 5. **Rule wording (#57).** Fix the tyre text, add the Section 75 price limits, add an "unknown" ULEZ state, and reword "Mileage verified" (with #77, the copied summary without MOT history). This touches the page too, so it needs before and after screenshots.
 6. **AI answer check (#52).** The largest one, last because it relies on the others being right.
    - **Before the AI:** if a quote has no line items, or a rights question or letter request has no dates or seller type, ask for them and don't call the AI.

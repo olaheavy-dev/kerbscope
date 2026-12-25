@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Kerbside | UK Car AI Workspace</title>
+    <title>Kerbscope | UK Car AI Workspace</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -1207,11 +1207,11 @@
   <body>
     <div class="app-shell">
       <!-- Gemini-Style Collapsible Left Rail (visible on Idle, hides during Round 40/60 active split) -->
-      <aside class="sidebar" id="sidebar" aria-label="Kerbside navigation">
+      <aside class="sidebar" id="sidebar" aria-label="Kerbscope navigation">
         <div class="sidebar-top">
           <a class="brand" href="#idle" onclick="setState('idle'); return false;">
             <span class="brand-mark" aria-hidden="true"></span>
-            <span>Kerbside</span>
+            <span>Kerbscope</span>
           </a>
           <button class="circle-btn" type="button" onclick="toggleTheme()" aria-label="Toggle dark or light theme">
             <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" /></svg>
@@ -1273,7 +1273,7 @@
       <!-- Main Stage -->
       <main class="main-area">
         <!-- STATE 1: GEMINI-INSPIRED COLLAGE IDLE HOME -->
-        <section id="view-idle" class="idle-stage" aria-label="Start a Kerbside check">
+        <section id="view-idle" class="idle-stage" aria-label="Start a Kerbscope check">
           <!-- Floating Automotive Collage Cards -->
           <div class="collage-layer" aria-hidden="true">
             <div class="float-card fc-car">
@@ -1315,8 +1315,8 @@
               <input
                 class="pill-input"
                 type="text"
-                aria-label="Ask Kerbside"
-                placeholder="Ask Kerbside or drop a garage quote…"
+                aria-label="Ask Kerbscope"
+                placeholder="Ask Kerbscope or drop a garage quote…"
               />
 
               <button class="pill-send" type="submit" aria-label="Send">
@@ -1351,7 +1351,7 @@
         </section>
 
         <!-- STATE 2 & 3: ROUND-INSPIRED 40% / 60% SPATIAL SPLIT -->
-        <section id="view-split" class="spatial-split hidden" aria-label="Active Kerbside spatial workspace">
+        <section id="view-split" class="spatial-split hidden" aria-label="Active Kerbscope spatial workspace">
           <!-- Left 40% Chat Column -->
           <div class="chat-col">
             <header class="round-header">
@@ -1589,7 +1589,7 @@
                   </div>
                   <div style="display: flex; align-items: center; gap: 8px">
                     <button class="cta-full-pill" style="width: auto; padding-inline: 18px" type="button" onclick="closeSheet()">
-                      Ask Kerbside
+                      Ask Kerbscope
                     </button>
                     <button class="circle-btn" type="button" onclick="closeSheet()" aria-label="Collapse detail tray">
                       <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>

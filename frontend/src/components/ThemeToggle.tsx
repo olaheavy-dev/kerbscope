@@ -4,8 +4,8 @@ import { useEffect, useSyncExternalStore } from "react";
 
 type ThemeMode = "dark" | "light";
 
-const STORAGE_KEY = "kerbside-theme";
-const THEME_EVENT = "kerbside-theme-change";
+const STORAGE_KEY = "kerbscope-theme";
+const THEME_EVENT = "kerbscope-theme-change";
 
 function readClientTheme(): ThemeMode {
   const explicit = document.documentElement.dataset.theme;
