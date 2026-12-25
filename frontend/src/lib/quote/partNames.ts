@@ -10,12 +10,16 @@ export const SHORTHAND: [short: RegExp, full: string][] = [
   [/\bo[./]?s[./]?r\s?\/\s?(?:o[./]?s[./]?)?f\b/g, "offside front and offside rear"],
   // Not "F/R/H", the front right hand.
   [/\bf\s?\/\s?r\b(?!\s?\/?\s?h\b)/g, "front and rear"],
-  // Balancing is part of fitting a tyre. Alone, it is another job.
+  // Balancing is part of fitting a tyre. Alone, or with only a valve, it is another job.
+  [/(?<=\btyres?\b.*|\b\d{3}\/\d{2}.*)\bfit\w*\s*(?:&|\+|and|,|\/)\s*balanc\w*/g, "fitted"],
+  [/\bfit\w*\s*(?:&|\+|and|,|\/)\s*balanc\w*(?=.*\btyres?\b)/g, "fitted"],
+  // With a tyre size, or a new tyre, the valve comes with it.
   [
-    /(?<=\btyres?\b.*|\b\d{3}\/\d{2}.*)\b(?:fit\w*|valves?)\s*(?:&|\+|and|,|\/)\s*balanc\w*/g,
+    /(?<=\b\d{3}\/\d{2}.*|\bnew\b.*\btyres?\b.*)\bvalves?\s*(?:&|\+|and|,|\/)\s*balanc\w*/g,
     "fitted",
   ],
-  [/\b(?:fit\w*|valves?)\s*(?:&|\+|and|,|\/)\s*balanc\w*(?=.*\btyres?\b)/g, "fitted"],
+  // Official MOT wording, and not the case of a lamp.
+  [/\bin the case of\b/g, " "],
   // "S/F" and "S+F" mean supply and fit, and never a place.
   [/(?<![a-z][/.]?)\bs\s?[/+&]\s?f\b/g, "supply fit"],
   [/\br\s?&\s?r\b/g, "remove refit"],
@@ -131,6 +135,7 @@ export const PARTS: [area: string, part: string | null, words: RegExp][] = [
   ],
   ["warnings", null, /\b(?:(?:main|dipped) beam )?warning (?:lamp|light)s?\b/g],
 
+  ["lights", "mirror indicator", /\bmirror (?:indicator|repeater)s?\b/g],
   [
     "lights",
     "brake light high level",
@@ -301,19 +306,19 @@ export const TESTER_WORDS = new Set(
   monitor recommend recommended recommends replacing soon future slight heavily badly severely
   indicates indicate system malfunction fault provides insufficient liquid gas gases ineffective
   both serious condition poor inoperative illuminated indicating ply reach enough free excess
-  exterior glass thick covered grease other material exceed exceeds default limited inadequate
+  exterior thick covered grease other material exceed exceeds default limited inadequate
   effectively affect opacity levels
-  rigid multiple sources accordance when rotated lens cloudy operated operative device obviously
-  serious standard reservoir mark movement indicating adjustment open
+  rigid multiple sources accordance when rotated cloudy operated operative obviously
+  serious standard mark movement indicating adjustment open
   whole hydraulic fluid prevents prevent etc no longer working worn-out lump tear separation partial
-  caused causing cause fall falling circuit short vehicle rubbers rubber webbing frayed stretched
+  caused causing cause fall falling circuit short vehicle webbing frayed stretched
   rough excessively rotation play lost missing-part sharp function functions operate operates
   inappropriate incorrect colour emitted intensity obscured reduced illuminate illuminates lamp
   lamps flash flashing rate discoloured rough roughness detached disconnected damaged weakened weak
   position mounting-loose securely fixed secured spread bent distorted deformed misread conform
   conforms specified characters missing unreadable incomplete smear smearing chip chipped stone
   zone circle outside inside within driver passenger ageing unduly
-  holed mechanism showing signs severe split longer preventing ingress dirt case single all obviously obligatory functioning intended
+  holed showing signs severe split longer preventing ingress dirt single all obviously obligatory functioning intended
   road chafed twisted inadvertently release extent rigidity reduced performance`
     .split(/\s+/)
     .filter(Boolean),
