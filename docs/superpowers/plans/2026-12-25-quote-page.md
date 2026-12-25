@@ -10,12 +10,14 @@
 |---|---|---|
 | Lines, VAT and total agree | "The sums add up" | `VatAddedAtTheEnd_AddsUp` in `QuoteCheckTests.cs`; "says when the sums add up" in `quote.test.tsx` |
 | The total does not match | The difference is the first thing shown, as more or less | `ATotalThatDoesNotMatch_ShowsTheDifference`; "leads with the difference" |
-| The VAT line is wrong | The page says that the VAT is wrong, and by how much | `AWrongVatLine_IsFoundEvenWhenTheTotalMatches`; "names a wrong VAT amount" |
+| The VAT line is wrong | The page says that the VAT is wrong, and by how much | `AWrongVatLine_IsFoundEvenWhenTheTotalMatches`; `AWrongVatLine_LeadsWhenItMakesTheTotalWrongToo`; "names a wrong VAT amount" |
 | Prices that already include VAT | VAT is one sixth of the taxed lines | `PricesWithVat_AreNotTaxedAgain` |
 | A garage that is not VAT registered | No VAT is added | `NoVat_AddsNothing`; "asks for no VAT when there is none" |
 | An MOT fee, or another line with no VAT | That line is left out of the VAT | `ALineWithoutVat_IsLeftOut` |
-| Garages round in different ways | A few pence is called rounding, not a mistake | `RoundingDifferences_AreNotMistakes`; `MoreThanRounding_IsAMistake` |
+| Garages round in different ways | A few pence is called rounding, not a mistake | `RoundingDifferences_AreNotMistakes`; `MoreThanRounding_IsAMistake`; `WhenVatIsShown_TheTotalMustAddUpToThePenny` |
 | A discount | "Add a discount" adds a line that takes money off. The quote cannot be less than zero | `ADiscount_IsANegativeLine`; `BadInput_IsRefusedInPlainWords` |
+| The lines alone make the total | The page asks about the VAT choice, and gives no question for the garage | "asks about the VAT choice" |
+| Coming back to the page | The focus stays where it is | "does not move the focus again" |
 | No total typed in | The page says what the total should be | `WithoutATotal_ItSaysWhatTheTotalShouldBe` |
 | Add, change and remove lines | The old result goes when a figure changes | "adds, changes and removes lines" |
 | Empty or wrong figures | Each field names its own problem, and the first one gets the focus | "says what is wrong with each field" |
@@ -26,7 +28,7 @@
 ## Decisions
 
 - Each line has a "no VAT" choice, because an MOT fee at an approved test centre can have none.
-- The allowance for rounding is 1p, plus half a penny for each taxed line. VAT may be rounded for each line or for the total.
+- The allowance for rounding is 1p, plus half a penny for each taxed line. VAT may be rounded for each line or for the total. When the quote shows its VAT, its own figures must add up to the penny.
 - The page never says that a price is too high. We have no trusted source of repair prices.
 - The current design rules are used. The mock-ups (#191) may change the look later.
 

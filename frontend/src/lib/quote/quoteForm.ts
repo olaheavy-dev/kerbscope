@@ -3,7 +3,7 @@ import type { components } from "@/lib/api/schema";
 import { parseMoney } from "./money";
 
 type Schemas = components["schemas"];
-export type VatMode = Schemas["QuoteVatMode"];
+export type VatMode = NonNullable<Schemas["QuoteVatMode"]>;
 export type QuoteCheckRequest = Schemas["QuoteCheckRequest"];
 
 export interface QuoteLine {
@@ -47,9 +47,9 @@ export function quoteProblems({ lines, vatMode, vat, total }: QuoteForm): Map<st
   const problems = new Map<string, string>();
   const add = (field: string, problem: string | null) => problem && problems.set(field, problem);
 
-  lines.forEach(({ id, kind, amount }, index) => {
+  lines.forEach(({ id, kind, amount }) => {
     const name = kind === "discount" ? "discount" : "price";
-    const missing = amount.trim() ? null : `Enter the ${name} for line ${index + 1}.`;
+    const missing = amount.trim() ? null : `Enter the ${name}.`;
     add(priceField(id), missing ?? amountProblem(amount));
   });
   if (vatMode !== "None") add(VAT_FIELD, statedProblem(vat, "The VAT"));

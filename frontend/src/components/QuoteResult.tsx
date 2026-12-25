@@ -10,27 +10,59 @@ export interface CheckedQuote {
   report: components["schemas"]["QuoteCheckReport"];
 }
 
-/** The generated types allow text for a number, because .NET can read one from text. */
-const pounds = (amount: number | string | null) => (amount === null ? null : Number(amount));
+const ROUNDING = "Garages can round the VAT in different ways";
 
-function describe({ request, report }: CheckedQuote) {
+/** The generated types allow text for a number, because .NET can read one from text. */
+function describe({ request, report }: CheckedQuote): {
+  heading: string;
+  advice?: string;
+  question?: string;
+} {
   const total = Number(report.totalGbp);
   const vat = Number(report.vatAmountGbp);
-  if (report.result === "NoTotalGiven") {
-    return { heading: `The total should be ${formatMoney(total)}`, question: null };
-  }
-  if (report.result === "Matches") return { heading: "The sums add up", question: null };
+  const gaps = [report.vatDifferenceGbp, report.totalDifferenceGbp].map(Number);
 
-  // The bigger difference leads. A wrong VAT line often makes the total wrong by the same amount.
-  const totalDifference = pounds(report.totalDifferenceGbp) ?? 0;
-  const vatDifference = pounds(report.vatDifferenceGbp) ?? 0;
-  const isTotal = Math.abs(totalDifference) >= Math.abs(vatDifference);
-  const name = isTotal ? "total" : "VAT";
-  const difference = isTotal ? totalDifference : vatDifference;
-  const stated = Number(isTotal ? request.statedTotalGbp : request.statedVatGbp);
+  if (report.result === "NoTotalGiven") {
+    return { heading: `The total should be ${formatMoney(total)}` };
+  }
+  if (report.result === "Matches") {
+    return {
+      heading: "The sums add up",
+      advice: gaps.some(Boolean) ? `${ROUNDING}, so a difference this small is normal.` : undefined,
+    };
+  }
+
+  // The lines alone make the total, so the likely cause is the choice at the top of the form.
+  if (
+    request.vatMode === "Added" &&
+    vat > 0 &&
+    Number(request.statedTotalGbp) === Number(report.subtotalExVatGbp)
+  ) {
+    return {
+      heading: "Check how the quote shows VAT",
+      advice:
+        "Your lines add up to the total before any VAT is added. If the prices include VAT, or there is no VAT, change that choice at the top and check again.",
+    };
+  }
+
+  const isVat = report.result === "WrongVat";
+  const [vatGap = 0, totalGap = 0] = gaps;
+  const gap = isVat ? vatGap : totalGap;
+  const name = isVat ? "VAT" : "total";
+  const stated = Number(isVat ? request.statedVatGbp : request.statedTotalGbp);
+  const compare = (amount: number) =>
+    `${formatMoney(Math.abs(amount))} ${amount > 0 ? "more" : "less"}`;
+  const mayBeRounding = Math.abs(gap) < 1 && vat > 0 && (isVat || request.statedVatGbp === null);
   return {
-    heading: `The ${name} is ${formatMoney(Math.abs(difference))} ${difference > 0 ? "more" : "less"} than it should be`,
-    question: `I make the ${name} ${formatMoney(isTotal ? total : vat)}, but the quote says ${formatMoney(stated)}. Can you explain the difference?`,
+    heading: `The ${name} is ${compare(gap)} than it should be`,
+    advice: [
+      isVat && totalGap ? `The total is ${compare(totalGap)} than it should be too.` : "",
+      mayBeRounding ? `${ROUNDING}, so this may only be rounding.` : "",
+      "First check that every line is typed in, and that the VAT choices match the quote. Then you can ask:",
+    ]
+      .filter(Boolean)
+      .join(" "),
+    question: `I make the ${name} ${formatMoney(isVat ? vat : total)}, but the quote says ${formatMoney(stated)}. Can you explain the difference?`,
   };
 }
 
@@ -42,10 +74,8 @@ export function QuoteResult({
   headingRef: Ref<HTMLHeadingElement>;
 }) {
   const { request, report } = quote;
-  const { heading, question } = describe(quote);
-  const isWrong = report.result === "DoesNotMatch";
-  const hasRounding =
-    !isWrong && [report.vatDifferenceGbp, report.totalDifferenceGbp].some((gap) => Number(gap));
+  const { heading, advice, question } = describe(quote);
+  const isWrong = report.result === "WrongVat" || report.result === "WrongTotal";
   const Icon = isWrong ? ShieldAlertIcon : ShieldCheckIcon;
 
   const rows = [
@@ -105,18 +135,15 @@ export function QuoteResult({
         </tbody>
       </table>
 
-      {hasRounding ? (
-        <p className="text-text-secondary text-base leading-relaxed">
-          Garages can round the VAT in different ways, so a difference of a penny or two is normal.
-        </p>
-      ) : null}
-      {question ? (
-        <div className="border-border-primary flex flex-col gap-1.5 border-t pt-4">
-          <h3 className="text-text-primary text-base font-bold">What to ask the garage</h3>
-          <p className="text-text-secondary text-base leading-relaxed">
-            First check that every line of the quote is typed in. Then you can ask:
-          </p>
-          <p className="text-text-primary text-base leading-relaxed">{question}</p>
+      {advice || question ? (
+        <div className="border-border-primary flex flex-col gap-2 border-t pt-4">
+          {question ? (
+            <h3 className="text-text-primary text-base font-bold">What to ask the garage</h3>
+          ) : null}
+          <p className="text-text-secondary text-base leading-relaxed">{advice}</p>
+          {question ? (
+            <p className="text-text-primary text-base leading-relaxed">{question}</p>
+          ) : null}
         </div>
       ) : null}
       <p className="text-text-secondary text-sm leading-relaxed">

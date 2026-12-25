@@ -1,4 +1,6 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { Activity } from "react";
+
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 
 import { api } from "@/lib/api/browser";
@@ -60,7 +62,7 @@ it("says when the sums add up, and sends only what was typed", async () => {
 });
 
 it("leads with the difference, and gives a question to ask", async () => {
-  answer({ totalDifferenceGbp: 94.8, result: "DoesNotMatch" });
+  answer({ totalDifferenceGbp: 94.8, result: "WrongTotal" });
   render(<QuotePage />);
   type(PRICE, "321");
   type(TOTAL, "480");
@@ -77,7 +79,7 @@ it("leads with the difference, and gives a question to ask", async () => {
 });
 
 it("says when the total is less than it should be", async () => {
-  answer({ totalDifferenceGbp: -85.2, result: "DoesNotMatch" });
+  answer({ totalDifferenceGbp: -85.2, result: "WrongTotal" });
   render(<QuotePage />);
   type(PRICE, "321");
   type(TOTAL, "300");
@@ -88,17 +90,18 @@ it("says when the total is less than it should be", async () => {
   ).toBeInTheDocument();
 });
 
-it("names a wrong VAT amount, even when the total matches", async () => {
-  answer({ vatDifferenceGbp: 10, totalDifferenceGbp: 0.01, result: "DoesNotMatch" });
+it("names a wrong VAT amount, and says that the total is wrong too", async () => {
+  answer({ vatDifferenceGbp: 10, totalDifferenceGbp: 10, result: "WrongVat" });
   render(<QuotePage />);
   type(PRICE, "321");
   type(VAT, "74.20");
-  type(TOTAL, "385.21");
+  type(TOTAL, "395.20");
   press("Check the sums");
 
   expect(
     await screen.findByRole("heading", { name: "The VAT is £10.00 more than it should be" }),
   ).toBeInTheDocument();
+  expect(screen.getByText(/The total is £10.00 more than it should be too/)).toBeInTheDocument();
   expect(
     screen.getByText(
       "I make the VAT £64.20, but the quote says £74.20. Can you explain the difference?",
@@ -114,7 +117,7 @@ it("calls a small difference rounding", async () => {
   press("Check the sums");
 
   await screen.findByRole("heading", { name: "The sums add up" });
-  expect(screen.getByText(/difference of a penny or two is normal/i)).toBeInTheDocument();
+  expect(screen.getByText(/a difference this small is normal/i)).toBeInTheDocument();
 });
 
 it("says what the total should be when none was typed", async () => {
@@ -178,7 +181,7 @@ it("says what is wrong with each field, and goes to the first one", () => {
   const [first, second] = screen.getAllByLabelText(PRICE);
   expect(first).toHaveFocus();
   expect(first).toBeInvalid();
-  expect(first).toHaveAccessibleDescription(/Enter the price for line 1/);
+  expect(first).toHaveAccessibleDescription(/Enter the price\./);
   expect(second).toHaveAccessibleDescription(/Use pounds and pence, such as 45.50/);
   expect(screen.getByLabelText(TOTAL)).toHaveAccessibleDescription(/cannot be less than zero/);
   expect(post).not.toHaveBeenCalled();
@@ -233,8 +236,8 @@ it("ignores an answer to figures that have changed since", async () => {
   press("Check the sums");
   type(PRICE, "400");
   finish({ data: REPORT, response: new Response(null, { status: 200 }) });
-  await Promise.resolve();
 
+  await act(() => new Promise((resolve) => setTimeout(resolve)));
   expect(screen.queryByRole("heading", { name: "The sums add up" })).not.toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Check the sums" })).toBeEnabled();
 });
@@ -247,4 +250,59 @@ it("says what it cannot tell, and links to the official VAT pages", () => {
     "href",
     "https://www.gov.uk/check-uk-vat-number",
   );
+});
+
+it("asks about the VAT choice when the lines alone make the total", async () => {
+  answer({ totalDifferenceGbp: -64.2, result: "WrongTotal" });
+  render(<QuotePage />);
+  type(PRICE, "321");
+  type(TOTAL, "321");
+  press("Check the sums");
+
+  expect(
+    await screen.findByRole("heading", { name: "Check how the quote shows VAT" }),
+  ).toBeInTheDocument();
+  expect(screen.queryByText("What to ask the garage")).not.toBeInTheDocument();
+});
+
+it.each([
+  { stated: "", mentions: true },
+  { stated: "64.20", mentions: false },
+])("says a few pence may be rounding only when it can be: VAT $stated", async (example) => {
+  answer({ totalDifferenceGbp: 0.05, result: "WrongTotal" });
+  render(<QuotePage />);
+  type(PRICE, "321");
+  type(VAT, example.stated);
+  type(TOTAL, "385.25");
+  press("Check the sums");
+
+  await screen.findByRole("heading", { name: "The total is £0.05 more than it should be" });
+  expect(screen.queryAllByText(/this may only be rounding/)).toHaveLength(example.mentions ? 1 : 0);
+});
+
+it("does not move the focus again when a person comes back to the page", async () => {
+  const page = (mode: "visible" | "hidden") => (
+    <Activity mode={mode}>
+      <QuotePage />
+    </Activity>
+  );
+  const { rerender } = render(page("visible"));
+  type(PRICE, "321");
+  press("Check the sums");
+  const heading = await screen.findByRole("heading", { name: "The sums add up" });
+  heading.blur();
+  rerender(page("hidden"));
+  rerender(page("visible"));
+
+  expect(heading).toBeVisible();
+  expect(heading).not.toHaveFocus();
+});
+
+it("sends one check at a time", () => {
+  post.mockReturnValue(new Promise(() => {}) as never);
+  render(<QuotePage />);
+  type(PRICE, "321");
+  press("Check the sums");
+  press("Check the sums");
+  expect(post).toHaveBeenCalledTimes(1);
 });

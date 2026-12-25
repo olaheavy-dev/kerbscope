@@ -7,7 +7,7 @@ const WRONG_TOTAL = {
   totalGbp: 385.2,
   vatDifferenceGbp: null,
   totalDifferenceGbp: 94.8,
-  result: "DoesNotMatch",
+  result: "WrongTotal",
 };
 
 async function checkQuote(page: Page) {
@@ -42,8 +42,8 @@ test("every control is big enough to tap, and mistakes are named", async ({ page
   await page.waitForLoadState("networkidle");
   await page.getByRole("button", { name: "Add a discount" }).click();
   await page.getByRole("button", { name: "Check the sums" }).click();
-  await expect(page.getByText("Enter the price for line 1.")).toBeVisible();
-  await expect(page.getByText("Enter the discount for line 2.")).toBeVisible();
+  await expect(page.getByText("Enter the price.")).toBeVisible();
+  await expect(page.getByText("Enter the discount.")).toBeVisible();
   await expect(page.getByLabel("Price, in pounds")).toBeFocused();
 
   const small = await page
@@ -54,6 +54,8 @@ test("every control is big enough to tap, and mistakes are named", async ({ page
         .map((element) => element.textContent),
     );
   expect(small).toEqual([]);
+  const { violations } = await new AxeBuilder({ page }).analyze();
+  expect(violations.map(({ id, nodes }) => ({ id, nodes: nodes.length }))).toEqual([]);
 });
 
 test("the home page leads to the quote page, and back", async ({ page }) => {

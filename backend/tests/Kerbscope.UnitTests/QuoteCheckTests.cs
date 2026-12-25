@@ -77,11 +77,12 @@ public sealed class QuoteCheckTests
 
     // Three lines of 33.33: 6.666 each. Rounded for each line that is 20.01, and for the total 20.00.
     [Theory]
-    [InlineData(20.01, 120.00)]
-    [InlineData(19.99, 119.98)]
-    public void RoundingDifferences_AreNotMistakes(decimal vat, decimal total)
+    [InlineData(2001, 12000)]
+    [InlineData(1999, 11998)]
+    [InlineData(null, 12000)]
+    public void RoundingDifferences_AreNotMistakes(int? vatInPence, int totalInPence)
     {
-        var report = Check(QuoteVatMode.Added, vat, total, Line(33.33m), Line(33.33m), Line(33.33m));
+        var report = Check(QuoteVatMode.Added, vatInPence / 100m, totalInPence / 100m, Line(33.33m), Line(33.33m), Line(33.33m));
 
         Assert.Equal(QuoteCheckResult.Matches, report.Result);
         Assert.NotEqual(0m, report.TotalDifferenceGbp);

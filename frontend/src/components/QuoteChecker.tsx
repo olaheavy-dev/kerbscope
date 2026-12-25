@@ -109,14 +109,19 @@ function VatHelp() {
       </h2>
       <ul className="text-text-secondary flex list-disc flex-col gap-2 pl-5 text-base leading-relaxed">
         <li>The standard rate is 20%. We use it for every line that has VAT.</li>
-        <li>An MOT fee often has no VAT.</li>
-        <li>Only a garage that is registered for VAT can charge it. Some small garages are not.</li>
+        <li>An MOT fee can have no VAT.</li>
+        <li>Only a garage that is registered for VAT can charge it.</li>
       </ul>
       <div className="flex flex-wrap gap-x-6">
         <OfficialLink href="https://www.gov.uk/check-uk-vat-number">
           Check a VAT number, on GOV.UK
         </OfficialLink>
-        <OfficialLink href="https://www.gov.uk/vat-rates">VAT rates, on GOV.UK</OfficialLink>
+        <OfficialLink href="https://www.gov.uk/charge-reclaim-record-vat">
+          Who can charge VAT, on GOV.UK
+        </OfficialLink>
+        <OfficialLink href="https://www.gov.uk/guidance/vat-guide-notice-700">
+          VAT rules, with MOT fees at 25.4, on GOV.UK
+        </OfficialLink>
       </div>
     </section>
   );
@@ -138,6 +143,7 @@ export function QuoteChecker() {
   const running = useRef<AbortController | null>(null);
   const focusNext = useRef<string | null>(null);
   const resultHeading = useRef<HTMLHeadingElement>(null);
+  const shown = useRef<CheckedQuote | null>(null);
 
   useEffect(() => {
     if (!focusNext.current) return;
@@ -146,7 +152,9 @@ export function QuoteChecker() {
   });
 
   useEffect(() => {
-    if (!checked) return;
+    // Next.js runs this again when a person comes back to the page, so each result moves the focus once.
+    if (!checked || shown.current === checked) return;
+    shown.current = checked;
     resultHeading.current?.focus({ preventScroll: true });
     resultHeading.current?.closest("section")?.scrollIntoView?.({ block: "nearest" });
   }, [checked]);
@@ -236,7 +244,7 @@ export function QuoteChecker() {
             noValidate
             onSubmit={(event) => {
               event.preventDefault();
-              void check();
+              if (!checking) void check();
             }}
             className="border-border-secondary bg-bg-secondary flex flex-col gap-6 rounded-lg border p-4 sm:p-6"
           >
@@ -306,7 +314,7 @@ export function QuoteChecker() {
                             className="accent-accent-primary h-5 w-5"
                           />
                           {kind === "discount"
-                            ? "This discount is on something with no VAT"
+                            ? "No VAT on this discount, such as money off the final total"
                             : "No VAT on this line, such as an MOT fee"}
                         </label>
                       )}
@@ -379,8 +387,8 @@ export function QuoteChecker() {
             ) : null}
             <button
               type="submit"
-              disabled={checking}
-              className="bg-cta-bg text-cta-ink hover:bg-cta-hover min-h-13 cursor-pointer rounded-md px-6 text-base font-bold transition-colors disabled:cursor-wait disabled:opacity-60"
+              aria-disabled={checking}
+              className="bg-cta-bg text-cta-ink hover:bg-cta-hover min-h-13 cursor-pointer rounded-md px-6 text-base font-bold transition-colors aria-disabled:cursor-wait aria-disabled:opacity-60"
             >
               Check the sums
             </button>
