@@ -126,6 +126,19 @@ test("car page: every sample car is offered, and another plate can be checked", 
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Volkswagen Golf/);
 });
 
+test("car page: a plate that nobody has leads back to the chat", async ({ page }) => {
+  await page.goto("/cases/AB12CDI");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("We could not check AB12CDI");
+  await page.getByRole("link", { name: "Check another car" }).click();
+  await expect(page.getByLabel("Number plate", { exact: true })).toBeVisible();
+});
+
+test("a wrong address leads to the home page", async ({ page }) => {
+  await page.goto("/car/YP17KRI");
+  await page.getByRole("link", { name: "Check a car on the home page" }).click();
+  await expect(page.getByLabel("Number plate", { exact: true })).toBeVisible();
+});
+
 test("chat: a plate that nobody has is explained, and stays in the box", async ({ page }) => {
   await checkCar(page, "AB12 CDI");
   await expect(page.getByText(/that number plate is not one of them/)).toBeVisible();

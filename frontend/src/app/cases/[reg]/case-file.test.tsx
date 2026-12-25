@@ -7,6 +7,10 @@ import type { VehicleAuditResponse } from "@/lib/vehicles/auditClient";
 
 const pushMock = vi.fn();
 
+vi.mock("@/assets/recovery-car.webp", () => ({
+  default: { src: "/recovery-car.webp", width: 1280, height: 720 },
+}));
+
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: pushMock }),
 }));
@@ -692,8 +696,22 @@ describe("VehicleCaseFileClient (Page 2)", () => {
     await waitFor(() => {
       expect(screen.getByRole("alert")).toHaveTextContent("We could not check ZZ99ZZZ");
     });
-    expect(screen.getByRole("link", { name: "Return home" })).toHaveAttribute("href", "/");
+    expect(screen.getByRole("link", { name: "Check another car" })).toHaveAttribute("href", "/");
+    // The same wrong plate would give the same answer.
+    expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /YP17 KRI/ })).not.toBeInTheDocument();
+  });
+
+  it("gets the records again when they could not be read, and keeps the focus", async () => {
+    vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(Response.json({ title: "Bad Gateway" }, { status: 502 }))
+      .mockResolvedValueOnce(Response.json(CLEAN_AUDIT));
+    render(<VehicleCaseFileClient registration="YP17KRI" />);
+    fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
+    expect(screen.getByRole("region", { name: "Loading car check" })).toBeInTheDocument();
+    expect(screen.getByRole("main")).toHaveFocus();
+    expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent(/Ford Fiesta/i);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
   it("sends a question to the chat with this car, and nothing in the address", async () => {

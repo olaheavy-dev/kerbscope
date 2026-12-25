@@ -27,6 +27,8 @@ The owner chose "New look, keep features" on 25 December 2026. So each page:
 - **Car page:** the answer first, then each MOT fault and the questions for the seller beside the car, with four checks right under the car (above the faults on a phone). Then the price talk, the next MOT, one question box that goes on in the chat, the mileage as a line, and the records.
 - **Garage quote:** the lines on the left and the results on the right from 1024 px. In the chat, one column inside a card, with the VAT help closed.
 - **Your rights:** the four questions beside a picture, then the answer, then the three time limits in a row from 768 px. The picture is small and above the heading below 1024 px. In the chat, one column with no picture, and the notes appear after the answer.
+- **When something goes wrong:** the car on a kerb, what happened, and one main button. "Try again" shows only when a second try can help. No technical words. A server reference shows only when there is one.
+- **While a car loads:** shapes in the places that the name, the answer, the car and the faults will take. They do not move with less motion switched on.
 - No side menu (#124).
 
 ## Parts

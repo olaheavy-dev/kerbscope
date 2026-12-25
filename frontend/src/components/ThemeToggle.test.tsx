@@ -4,6 +4,10 @@ import GlobalError from "@/app/global-error";
 
 import { ThemeToggle } from "./ThemeToggle";
 
+vi.mock("@/assets/recovery-car.webp", () => ({
+  default: { src: "/recovery-car.webp", width: 1280, height: 720 },
+}));
+
 /** A device whose colours can change while the page is open. */
 function fakeDevice(isLight: boolean) {
   const listeners = new Set<() => void>();
