@@ -2,6 +2,7 @@ import { Activity } from "react";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { vi } from "vitest";
 import { api } from "@/lib/api/browser";
+import { todayInUk } from "@/lib/vehicles/checks";
 import Home from "./page";
 import type { VehicleAuditResponse } from "@/lib/vehicles/auditClient";
 
@@ -360,12 +361,10 @@ describe("the car result", () => {
     expect(card).toHaveTextContent("The mileage did not go down between tests.");
     expect(card).toHaveTextContent(/We did not check for money owed on the car/);
     expect(card).toHaveTextContent("An illustration, not this car.");
-    for (const [name, href] of [
-      ["See all 7 MOT items", "/cases/YP17KRI"],
-      ["I bought it and it has a fault", "/rights"],
-    ]) {
-      expect(within(card).getByRole("link", { name })).toHaveAttribute("href", href);
-    }
+    expect(within(card).getByRole("link", { name: "See all 7 MOT items" })).toHaveAttribute(
+      "href",
+      "/cases/YP17KRI",
+    );
   });
 
   it("explains one MOT item in our own words, without asking an AI", async () => {
@@ -776,7 +775,7 @@ describe("questions", () => {
 
   it.each([
     ["missing-quote-items", "Garage quote"],
-    ["missing-cra-input", "Answer"],
+    ["missing-cra-input", "Your rights"],
   ])("opens the right tool when the answer is %s", async (reason, name) => {
     mockAnswers([
       () =>
@@ -797,14 +796,14 @@ describe("questions", () => {
   });
 
   it.each([
-    ["My rights", ["/rights"]],
-    ["Write a letter", ["/rights"]],
-  ])("answers the %s button without a request", (name, hrefs) => {
+    ["Garage quote", "Garage quote"],
+    ["My rights", "Your rights"],
+    ["Write a letter", "Answer"],
+  ])("answers the %s button without a request", (name, article) => {
     const fetchMock = mockApiFetch();
     render(<Home />);
     fireEvent.click(screen.getByRole("button", { name }));
-    const links = within(lastTurn()).getAllByRole("link");
-    expect(links.map((link) => link.getAttribute("href"))).toEqual(hrefs);
+    expect(within(lastTurn()).getByRole("article", { name: article })).toBeInTheDocument();
     expect(sent(fetchMock, "/stream")).toEqual([]);
   });
 
@@ -857,6 +856,225 @@ describe("questions", () => {
     // An error moves the focus inside its own form.
     fireEvent.click(screen.getAllByRole("button", { name: "Check the sums" })[0]!);
     expect(first).toHaveFocus();
+  });
+
+  it("checks a buyer's rights and starts the letter in the chat, with the car filled in", async () => {
+    const { fetchMock, card } = await startCheck();
+    const today = todayInUk();
+    vi.spyOn(api, "POST").mockResolvedValue({
+      data: {
+        tier: "ShortTermRightToReject",
+        isEligibleForFullRefund: true,
+        lastDayToReject: today,
+        lastDayOfSixMonths: today,
+      },
+      response: new Response(),
+    } as never);
+    fireEvent.click(within(card).getByRole("button", { name: "I bought it and it has a fault" }));
+    const rights = within(within(lastTurn()).getByRole("article", { name: "Your rights" }));
+    expect(rights.queryByRole("heading", { name: "The three time limits" })).toBeNull();
+    expect(rights.getByText(/The letter starts with YP17KRI/)).toBeInTheDocument();
+    fireEvent.click(rights.getByLabelText("A dealer"));
+    for (const label of ["When did you get the car?", "When did you first notice the fault?"]) {
+      fireEvent.change(rights.getByLabelText(label), { target: { value: today } });
+    }
+    fireEvent.click(rights.getByLabelText("Credit card"));
+    fireEvent.click(rights.getByRole("button", { name: "Check my rights" }));
+    // Nothing that the full page says is left out.
+    for (const name of [
+      "The three time limits",
+      "When these rules may not help",
+      "Free help from a person",
+      "Write to the dealer",
+    ]) {
+      expect(await rights.findByRole("heading", { name })).toBeInTheDocument();
+    }
+    expect(rights.getByLabelText("The car's number plate")).toHaveValue("YP17KRI");
+    expect(sent(fetchMock, "/stream")).toEqual([]);
+  });
+
+  it("warns about a private sale in the chat too", () => {
+    mockApiFetch();
+    render(<Home />);
+    fireEvent.click(screen.getByRole("button", { name: "Write a letter" }));
+    fireEvent.click(
+      within(lastTurn()).getByRole("button", { name: "The dealer or finance company" }),
+    );
+    const rights = within(within(lastTurn()).getByRole("article", { name: "Your rights" }));
+    fireEvent.click(rights.getByLabelText("A private seller"));
+    fireEvent.click(rights.getByRole("button", { name: "Check my rights" }));
+    expect(rights.getByRole("heading", { name: "Free help from a person" })).toBeInTheDocument();
+    expect(
+      rights.getByRole("heading", { name: "The dealer rules do not cover a private sale" }),
+    ).toBeInTheDocument();
+    expect(rights.queryByRole("heading", { name: "The three time limits" })).toBeNull();
+    expect(rights.queryByRole("heading", { name: /^Write to/ })).toBeNull();
+  });
+
+  it("stops a rights check when the person leaves, and does not take the focus on return", async () => {
+    mockApiFetch();
+    const post = vi.spyOn(api, "POST").mockReturnValue(new Promise(() => {}) as never);
+    const { rerender } = render(page("visible"));
+    fireEvent.click(screen.getByRole("button", { name: "My rights" }));
+    const today = todayInUk();
+    fireEvent.click(screen.getByLabelText("A dealer"));
+    for (const label of ["When did you get the car?", "When did you first notice the fault?"]) {
+      fireEvent.change(screen.getByLabelText(label), { target: { value: today } });
+    }
+    fireEvent.click(screen.getByLabelText("Credit card"));
+    fireEvent.click(screen.getByRole("button", { name: "Check my rights" }));
+    rerender(page("hidden"));
+    expect((post.mock.calls[0]![1] as unknown as RequestInit).signal!.aborted).toBe(true);
+    rerender(page("visible"));
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "This check stopped when you left this page.",
+    );
+    post.mockResolvedValue({
+      data: { tier: "ShortTermRightToReject", lastDayToReject: today, lastDayOfSixMonths: today },
+      response: new Response(),
+    } as never);
+    fireEvent.click(screen.getByRole("button", { name: "Check my rights" }));
+    const question = box();
+    question.focus();
+    expect(await screen.findByText("You are here")).toBeInTheDocument();
+    expect(question).toHaveFocus();
+  });
+
+  /** Opens the rights card and answers the questions, with today's date for both. */
+  function answerRights(card = screen.getByRole("main")) {
+    const today = todayInUk();
+    vi.mocked(api.POST).mockResolvedValue({
+      data: { tier: "ShortTermRightToReject", lastDayToReject: today, lastDayOfSixMonths: today },
+      response: new Response(),
+    } as never);
+    const rights = within(card);
+    fireEvent.click(rights.getByLabelText("A dealer"));
+    for (const label of ["When did you get the car?", "When did you first notice the fault?"]) {
+      fireEvent.change(rights.getByLabelText(label), { target: { value: today } });
+    }
+    fireEvent.click(rights.getByLabelText("Credit card"));
+    fireEvent.click(rights.getByRole("button", { name: "Check my rights" }));
+  }
+
+  /** Fills in the letter, and answers its question about the car when the test says so. */
+  async function writeLetter(fetchMock: ReturnType<typeof mockApiFetch>) {
+    fireEvent.click(await screen.findByLabelText("Return the car for a full refund"));
+    for (const [label, value] of [
+      ["What is wrong with the car?", "The brakes grind."],
+      ["The car's number plate", "YP17KRI"],
+      ["The dealer's name", "Sample Motors"],
+      ["Your name", "Sam Sample"],
+    ] as const) {
+      fireEvent.change(screen.getByLabelText(label), { target: { value } });
+    }
+    let settle: (response: Response) => void = () => {};
+    let signal: AbortSignal | null | undefined;
+    fetchMock.mockImplementation((_input, init) => {
+      signal = init?.signal;
+      return new Promise((resolve) => (settle = resolve));
+    });
+    fireEvent.click(screen.getByRole("button", { name: /^Write (the letter|it again)/ }));
+    return {
+      settle: (response: Response) => act(async () => settle(response)),
+      signal: () => signal!,
+    };
+  }
+
+  const statusTexts = () => screen.getAllByRole("status").map((status) => status.textContent);
+
+  it.each([
+    ["the letter is ready", () => Response.json(SAMPLE_AUDIT), "Your letter is ready."],
+    [
+      "the plate is refused",
+      () => Response.json({ error: "Check the plate." }, { status: 400 }),
+      null,
+    ],
+  ])("does not take the focus from the question box when %s", async (_case, response, status) => {
+    const fetchMock = mockApiFetch();
+    vi.spyOn(api, "POST");
+    render(<Home />);
+    const question = box();
+    fireEvent.click(screen.getByRole("button", { name: "My rights" }));
+    answerRights();
+    const { settle } = await writeLetter(fetchMock);
+    question.focus();
+    await settle(response());
+    expect(question).toHaveFocus();
+    const plate = screen.getByLabelText("The car's number plate");
+    if (status) expect(statusTexts()).toContain(status);
+    else {
+      const problem = document.getElementById(plate.getAttribute("aria-describedby")!)!;
+      expect(statusTexts()).toContain(problem.textContent);
+    }
+  });
+
+  it("stops a letter when the person starts again", async () => {
+    const fetchMock = mockApiFetch();
+    vi.spyOn(api, "POST");
+    render(<Home />);
+    fireEvent.click(screen.getByRole("button", { name: "My rights" }));
+    answerRights();
+    const { signal } = await writeLetter(fetchMock);
+    fireEvent.click(screen.getByRole("button", { name: "Start again" }));
+    expect(signal().aborted).toBe(true);
+  });
+
+  it("does not call an old letter ready, and says when leaving stopped it", async () => {
+    const fetchMock = mockApiFetch();
+    vi.spyOn(api, "POST");
+    const { rerender } = render(page("visible"));
+    fireEvent.click(screen.getByRole("button", { name: "My rights" }));
+    answerRights();
+    const { settle } = await writeLetter(fetchMock);
+    await settle(Response.json(SAMPLE_AUDIT));
+    expect(statusTexts()).toContain("Your letter is ready.");
+    await writeLetter(fetchMock);
+    fireEvent.change(screen.getByLabelText("The dealer's name"), { target: { value: "Other" } });
+    expect(statusTexts()).not.toContain("Your letter is ready.");
+    await writeLetter(fetchMock);
+    rerender(page("hidden"));
+    rerender(page("visible"));
+    expect(screen.getByRole("alert")).toHaveTextContent("We stopped writing the letter");
+  });
+
+  it.each([
+    ["the check fails", null, "We could not check your dates just now"],
+    ["the sale is too old for this law", "2015-09-30", "We can only check cars from 1 October"],
+  ])("still shows free help when %s", async (_case, received, message) => {
+    mockApiFetch();
+    vi.spyOn(api, "POST").mockRejectedValue(new Error("offline"));
+    render(<Home />);
+    fireEvent.click(screen.getByRole("button", { name: "My rights" }));
+    fireEvent.click(screen.getByLabelText("A dealer"));
+    const dates = ["When did you get the car?", "When did you first notice the fault?"];
+    for (const label of dates) {
+      fireEvent.change(screen.getByLabelText(label), {
+        target: { value: received ?? todayInUk() },
+      });
+    }
+    fireEvent.click(screen.getByLabelText("Credit card"));
+    fireEvent.click(screen.getByRole("button", { name: "Check my rights" }));
+    expect(await screen.findByText(new RegExp(message))).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Free help from a person" })).toBeInTheDocument();
+  });
+
+  it("keeps two rights checks apart, also after both have an answer", async () => {
+    mockApiFetch();
+    vi.spyOn(api, "POST");
+    const { container } = render(<Home />);
+    const button = screen.getByRole("button", { name: "My rights" });
+    fireEvent.click(button);
+    fireEvent.click(button);
+    const cards = ["Your rights", "Your rights 2"].map((name) =>
+      screen.getByRole("article", { name }),
+    );
+    fireEvent.click(within(cards[1]!).getByRole("button", { name: "Check my rights" }));
+    expect(within(cards[1]!).getByLabelText("A dealer")).toHaveFocus();
+    for (const card of cards) answerRights(card);
+    expect(await screen.findAllByText("You are here")).toHaveLength(2);
+    for (const card of cards) expect(within(card).getByLabelText("A dealer")).toBeChecked();
+    const ids = [...container.querySelectorAll("[id]")].map(({ id }) => id);
+    expect(new Set(ids).size).toBe(ids.length);
   });
 
   /** Answers the sums only when the test says so. */

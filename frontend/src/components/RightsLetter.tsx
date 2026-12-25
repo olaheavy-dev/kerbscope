@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { type RefObject, useEffect, useId, useRef, useState } from "react";
 
 import { DraftToCopy } from "@/components/DraftToCopy";
 import { Choices, FieldProblem } from "@/components/FormFields";
 import type { CheckedRights } from "@/components/RightsResult";
+import { isBusyElsewhere } from "@/lib/focus";
 import {
   LETTER_FIELD,
   type LetterForm,
@@ -101,13 +102,17 @@ function TextField({
 /** Fills in a letter from the answers, asks for what is missing, and leaves sending to the person. */
 export function RightsLetter({
   checked,
+  tool,
   words,
   onWords,
 }: {
   checked: Extract<CheckedRights, { seller: "Dealer" }>;
+  /** The rights check that this letter is a part of. */
+  tool: RefObject<HTMLElement | null>;
   words: LetterWords;
   onWords: (words: LetterWords) => void;
 }) {
+  const uid = useId();
   const { form, draft } = words;
   const { report, received, noticed, payment, today } = checked;
   const onFinance = isOnFinance(payment);
@@ -117,16 +122,29 @@ export function RightsLetter({
   const [written, setWritten] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [writing, setWriting] = useState(false);
+  const [stopped, setStopped] = useState(false);
+  /** What a screen reader hears when the writing ends. */
+  const [said, setSaid] = useState("");
   const [revision, setRevision] = useState(0);
   const running = useRef<AbortController | null>(null);
   const box = useRef<HTMLTextAreaElement>(null);
   const focusNext = useRef<string | null>(null);
 
-  useEffect(() => stop, []);
+  // Runs when the person starts again, and when Next.js hides the page because they left it.
+  useEffect(
+    () => () => {
+      if (running.current) setStopped(true);
+      stop();
+    },
+    [],
+  );
   useEffect(() => {
     if (!focusNext.current) return;
-    if (focusNext.current === "draft") box.current?.focus();
-    else document.getElementById(focusNext.current)?.focus();
+    // Reading the records takes a moment, so the person can be typing somewhere else by now.
+    if (!isBusyElsewhere(tool.current)) {
+      if (focusNext.current === "draft") box.current?.focus();
+      else document.getElementById(`${uid}-${focusNext.current}`)?.focus();
+    }
     focusNext.current = null;
   });
 
@@ -135,10 +153,12 @@ export function RightsLetter({
     running.current?.abort();
     running.current = null;
     setWriting(false);
+    setSaid("");
   }
 
   function change<Name extends keyof LetterForm>(field: Name, value: LetterForm[Name]) {
     stop();
+    setStopped(false);
     if (draft !== null) setIsBehind(true);
     onWords({ ...words, form: { ...form, [field]: value } });
     setProblems(
@@ -162,6 +182,7 @@ export function RightsLetter({
     running.current?.abort();
     const run = new AbortController();
     running.current = run;
+    setStopped(false);
     setWriting(true);
     let car: { name: string; lastMot: string | null } | null = null;
     let carNote: string | null = null;
@@ -180,7 +201,8 @@ export function RightsLetter({
     } catch (error) {
       if (running.current !== run) return;
       if (error instanceof VehicleAuditError && error.status === 400) {
-        setWriting(false);
+        stop();
+        setSaid(error.message);
         refuse(new Map([[LETTER_FIELD.plate, error.message]]));
         return;
       }
@@ -198,24 +220,25 @@ export function RightsLetter({
     setNote(carNote);
     setIsFromBefore(false);
     setIsBehind(false);
-    setWriting(false);
+    stop();
+    setSaid("Your letter is ready.");
     setRevision((current) => current + 1);
     focusNext.current = "draft";
   }
 
   const field = (name: Exclude<keyof LetterForm, "wish">) => ({
-    id: LETTER_FIELD[name],
+    id: `${uid}-${LETTER_FIELD[name]}`,
     value: form[name],
     problem: problems.get(LETTER_FIELD[name]),
   });
 
   return (
     <section
-      aria-labelledby="rights-letter"
+      aria-labelledby={`${uid}-title`}
       className="border-border-secondary bg-bg-secondary flex flex-col gap-6 rounded-lg border p-5 sm:p-6"
     >
       <div>
-        <h2 id="rights-letter" className="text-text-primary text-2xl font-bold">
+        <h2 id={`${uid}-title`} className="text-text-primary text-2xl font-bold">
           Write to the {onFinance ? "finance company" : "dealer"}
         </h2>
         <p className="text-text-secondary mt-1 max-w-[68ch] text-base leading-relaxed">
@@ -239,7 +262,7 @@ export function RightsLetter({
       >
         {canReturn(report) ? (
           <Choices
-            id={LETTER_FIELD.wish}
+            id={`${uid}-${LETTER_FIELD.wish}`}
             legend="What do you want?"
             hint="If you ask for a repair, you must give them a reasonable time to do it before you can return the car."
             options={wishes(onFinance)}
@@ -315,6 +338,14 @@ export function RightsLetter({
                 : "Write it again, without my changes"}
         </button>
       </form>
+      {stopped ? (
+        <p role="alert" className="text-status-danger text-base font-medium">
+          We stopped writing the letter when you left this page. Write it again.
+        </p>
+      ) : null}
+      <p role="status" className="sr-only">
+        {writing ? "Writing the letter." : said}
+      </p>
       {draft === null ? null : (
         <div className="border-border-primary flex flex-col gap-3 border-t pt-5">
           <DraftToCopy

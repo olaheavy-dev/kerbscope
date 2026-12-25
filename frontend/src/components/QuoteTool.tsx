@@ -6,6 +6,7 @@ import { type MotComparison, QuoteMotLines } from "@/components/QuoteMotLines";
 import { QuoteMessage } from "@/components/QuoteMessage";
 import { type CheckedQuote, QuoteResult, describeQuote } from "@/components/QuoteResult";
 import { api } from "@/lib/api/browser";
+import { isBusyElsewhere } from "@/lib/focus";
 import { thingsToAsk } from "@/lib/quote/garageMessage";
 import { parseMoney } from "@/lib/quote/money";
 import {
@@ -149,8 +150,7 @@ export function QuoteTool({
     if (!checked || shown.current === checked) return;
     shown.current = checked;
     // In the chat, the person can be typing somewhere else by now. Then the status line tells them.
-    const active = document.activeElement;
-    if (active && active !== document.body && !root.current?.contains(active)) return;
+    if (isBusyElsewhere(root.current)) return;
     resultHeading.current?.focus({ preventScroll: true });
     resultHeading.current?.closest("section")?.scrollIntoView?.({
       block: inChat ? "start" : "nearest",
