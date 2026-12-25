@@ -208,10 +208,13 @@ test("Active 40/60 Split stage renders cleanly with WCAG 2.2 AA in Dark and Ligh
   await page.getByRole("button", { name: "Switch to light theme" }).first().click();
   await expect(page.locator("html")).toHaveCSS("background-color", "rgb(246, 247, 249)");
 
-  const lightAxe = await new AxeBuilder({ page }).withTags(WCAG).analyze();
-  expect(
-    lightAxe.violations.map(({ id, help, nodes }) => ({ id, help, nodes: nodes.length })),
-  ).toEqual([]);
+  // Safari fades the colours for a moment after the switch, so look again until they settle.
+  await expect(async () => {
+    const lightAxe = await new AxeBuilder({ page }).withTags(WCAG).analyze();
+    expect(
+      lightAxe.violations.map(({ id, help, nodes }) => ({ id, help, nodes: nodes.length })),
+    ).toEqual([]);
+  }).toPass({ timeout: 10_000 });
 });
 
 test("Active 40/60 Split shows side by side at 768px and 3D showroom first at 390px", async ({
