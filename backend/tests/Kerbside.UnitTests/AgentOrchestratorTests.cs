@@ -62,7 +62,7 @@ public sealed class AgentOrchestratorTests
             chatClient);
 
         var router = new KerbsideAgentRouter(effectiveMulti);
-        var orchestrator = new KerbsideMultiAgentOrchestrator(effectiveMulti, router, harness);
+        var orchestrator = new KerbsideMultiAgentOrchestrator(effectiveMulti, new SpecialistChooser(router, new AgentHarnessOptions()), harness);
         return (orchestrator, observer);
     }
 
@@ -248,6 +248,7 @@ public sealed class AgentOrchestratorTests
 
         var draft = await orchestrator.RunAsync(new AgentRunRequest(
             "Draft a Consumer Rights Act 2015 rejection letter for my car",
+            DealerLetter: true,
             CraInput: new CraCheckInput(
                 new DateOnly(2026, 12, 1),
                 new DateOnly(2026, 12, 15),
@@ -297,6 +298,7 @@ public sealed class AgentOrchestratorTests
             harnessOptions: new AgentHarnessOptions { MaximumToolIterations = 1 });
         var cappedDraft = await budgetOneOrchestrator.RunAsync(new AgentRunRequest(
             "Draft a rejection letter",
+            DealerLetter: true,
             RegistrationNumber: "YP17 KRB",
             CraInput: new CraCheckInput(
                 new DateOnly(2026, 12, 1),
@@ -447,6 +449,7 @@ public sealed class AgentOrchestratorTests
 
         var run = await orchestrator.RunAsync(new AgentRunRequest(
             message,
+            DealerLetter: true,
             CraInput: new CraCheckInput(
                 new DateOnly(2026, 12, 1), new DateOnly(2026, 12, 15), SellerType.Dealer, PaymentMethod.Cash)));
 
@@ -510,6 +513,7 @@ public sealed class AgentOrchestratorTests
 
         var run = await orchestrator.RunAsync(new AgentRunRequest(
             "Draft a letter to the dealer",
+            DealerLetter: true,
             CraInput: new CraCheckInput(
                 new DateOnly(2026, 12, 1), new DateOnly(2026, 12, 15), SellerType.Dealer, paymentMethod)));
 
@@ -531,6 +535,7 @@ public sealed class AgentOrchestratorTests
         // Day 40: a buyer who already rejected in time must see the warning before sending.
         var run = await orchestrator.RunAsync(new AgentRunRequest(
             "Draft a letter to the dealer",
+            DealerLetter: true,
             CraInput: new CraCheckInput(
                 new DateOnly(2026, 11, 10), new DateOnly(2026, 11, 20), SellerType.Dealer, PaymentMethod.Cash)));
 
@@ -552,6 +557,7 @@ public sealed class AgentOrchestratorTests
 
         var run = await orchestrator.RunAsync(new AgentRunRequest(
             "Draft a letter to the dealer",
+            DealerLetter: true,
             CraInput: new CraCheckInput(
                 DateOnly.Parse(purchase, System.Globalization.CultureInfo.InvariantCulture),
                 DateOnly.Parse(fault, System.Globalization.CultureInfo.InvariantCulture),
@@ -579,6 +585,7 @@ public sealed class AgentOrchestratorTests
 
         var run = await orchestrator.RunAsync(new AgentRunRequest(
             "Draft a Consumer Rights Act 2015 letter for my car",
+            DealerLetter: true,
             CraInput: new CraCheckInput(
                 new DateOnly(2026, 1, 1),
                 new DateOnly(2026, 1, 10),

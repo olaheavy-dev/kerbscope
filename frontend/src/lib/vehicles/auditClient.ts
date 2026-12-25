@@ -153,6 +153,8 @@ export interface AgentRunRequestPayload {
   message: string;
   registrationNumber?: string;
   craInput?: AgentCraCheckInput;
+  /** Set only by the "Draft complaint letter" button. A typed request never gets a legal letter. */
+  dealerLetter?: boolean;
 }
 
 export class VehicleAuditError extends Error {

@@ -171,9 +171,9 @@ public sealed class AssistantVerificationTests
     }
 
     [Fact]
-    public async Task RunEndpoint_QuoteQuestionWithoutLineItemsAsksForThemWithoutCallingAi()
+    public async Task RunEndpoint_QuoteQuestionWithoutLineItemsAsksForThemAfterOnlyChoosingASpecialist()
     {
-        var stubAi = new CountingStubChatClient("Should never be called.");
+        var stubAi = new CountingStubChatClient("Not a specialist.");
         await using var factory = CreateFactoryWithStubAi(stubAi);
         using var client = factory.CreateClient();
 
@@ -190,13 +190,14 @@ public sealed class AssistantVerificationTests
         Assert.Equal("missing-quote-items", root.GetProperty("verificationReasonCode").GetString());
         Assert.False(root.GetProperty("verificationPassed").GetBoolean());
         Assert.Contains("line items", root.GetProperty("summary").GetString() ?? string.Empty, StringComparison.OrdinalIgnoreCase);
-        Assert.Equal(0, stubAi.CallCount);
+        // One call to choose the specialist, and none to choose facts.
+        Assert.Equal(1, stubAi.CallCount);
     }
 
     [Fact]
-    public async Task RunEndpoint_ConsumerRightsQuestionWithoutDatesAndSellerTypeAsksForThemWithoutCallingAi()
+    public async Task RunEndpoint_ConsumerRightsQuestionWithoutDatesAndSellerTypeAsksForThemAfterOnlyChoosingASpecialist()
     {
-        var stubAi = new CountingStubChatClient("Should never be called.");
+        var stubAi = new CountingStubChatClient("Not a specialist.");
         await using var factory = CreateFactoryWithStubAi(stubAi);
         using var client = factory.CreateClient();
 
@@ -215,6 +216,7 @@ public sealed class AssistantVerificationTests
         var summary = root.GetProperty("summary").GetString() ?? string.Empty;
         Assert.Contains("purchase date", summary, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("seller type", summary, StringComparison.OrdinalIgnoreCase);
-        Assert.Equal(0, stubAi.CallCount);
+        // One call to choose the specialist, and none to choose facts.
+        Assert.Equal(1, stubAi.CallCount);
     }
 }

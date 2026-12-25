@@ -127,7 +127,7 @@ public sealed class AnthropicChatClientTests
         var multiAgentOptions = new MultiAgentOptions();
         var orchestrator = new KerbsideMultiAgentOrchestrator(
             multiAgentOptions,
-            new KerbsideAgentRouter(multiAgentOptions),
+            new SpecialistChooser(new KerbsideAgentRouter(multiAgentOptions), new AgentHarnessOptions()),
             harness);
 
         var streamedEvents = new List<AgentRunEvent>();
@@ -189,7 +189,7 @@ public sealed class AnthropicChatClientTests
         var multiAgentOptions = new MultiAgentOptions();
         var orchestrator = new KerbsideMultiAgentOrchestrator(
             multiAgentOptions,
-            new KerbsideAgentRouter(multiAgentOptions),
+            new SpecialistChooser(new KerbsideAgentRouter(multiAgentOptions), new AgentHarnessOptions()),
             harness);
 
         var result = await orchestrator.RunAsync(
@@ -248,7 +248,7 @@ public sealed class AnthropicChatClientTests
         var multiAgentOptions = new MultiAgentOptions();
         var orchestrator = new KerbsideMultiAgentOrchestrator(
             multiAgentOptions,
-            new KerbsideAgentRouter(multiAgentOptions),
+            new SpecialistChooser(new KerbsideAgentRouter(multiAgentOptions), new AgentHarnessOptions()),
             harness);
 
         var result = await orchestrator.RunAsync(
@@ -319,7 +319,7 @@ public sealed class AnthropicChatClientTests
         var multiAgentOptions = new MultiAgentOptions();
         var orchestrator = new KerbsideMultiAgentOrchestrator(
             multiAgentOptions,
-            new KerbsideAgentRouter(multiAgentOptions),
+            new SpecialistChooser(new KerbsideAgentRouter(multiAgentOptions), new AgentHarnessOptions()),
             harness);
 
         var result = await orchestrator.RunAsync(
@@ -351,7 +351,7 @@ public sealed class AnthropicChatClientTests
         var multiAgentOptions = new MultiAgentOptions();
         var orchestrator = new KerbsideMultiAgentOrchestrator(
             multiAgentOptions,
-            new KerbsideAgentRouter(multiAgentOptions),
+            new SpecialistChooser(new KerbsideAgentRouter(multiAgentOptions), new AgentHarnessOptions()),
             harness);
 
         var result = await orchestrator.RunAsync(

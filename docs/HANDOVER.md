@@ -36,7 +36,7 @@
   * Server-side `/api/[...path]` proxy keeps GOV.UK credentials strictly off the browser.
   * **Automated Verification:** 65/65 Vitest unit tests + 17/17 Playwright e2e & axe WCAG 2.2 AA tests (Dark, Light, `768×600` tablet, `390 px` mobile) + Linux Playwright visual baselines.
 * **Agentic / LLM Layer (updated 24 December 2026):**
-  * When an API key is set, Claude Haiku chooses which checked facts an answer shows. Code writes every sentence (`docs/decisions/0005-checked-facts-answers.md`). Without a key, no model is called and the same checked sentences are shown.
+  * When an API key is set, Claude Haiku chooses the specialist and which checked facts an answer shows. Code writes every sentence (`docs/decisions/0005-checked-facts-answers.md`). Without a key, no model is called and the same checked sentences are shown.
 
 ---
 

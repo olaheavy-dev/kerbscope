@@ -146,6 +146,12 @@ builder.Services.AddSingleton<KerbsideAgentRouter>();
 builder.Services.AddSingleton<IAgentRunObserver, LoggingAgentRunObserver>();
 builder.Services.AddScoped<KerbsideAgentHarness>();
 builder.Services.AddScoped<IKerbsideAgentHarness>(sp => sp.GetRequiredService<KerbsideAgentHarness>());
+builder.Services.AddScoped(sp => new SpecialistChooser(
+    sp.GetRequiredService<KerbsideAgentRouter>(),
+    harnessOptions,
+    sp.GetService<IChatClient>(),
+    llmOptions,
+    sp.GetService<ILogger<SpecialistChooser>>()));
 builder.Services.AddScoped<KerbsideMultiAgentOrchestrator>();
 
 if (mcpOptions.Enabled)
