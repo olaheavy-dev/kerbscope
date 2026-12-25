@@ -74,6 +74,7 @@ export function CarResult({
             width={600}
             height={338}
             alt=""
+            loading="eager"
             sizes="13rem"
             className={VEHICLE_CUTOUT_IMAGE_CLASS}
           />
