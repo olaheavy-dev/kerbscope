@@ -126,6 +126,8 @@ export function ActiveSplitWorkspace({
   const answerAbortRef = useRef<AbortController | null>(null);
   const openingAskedRef = useRef(false);
   const conversationRef = useRef<HTMLDivElement>(null);
+  const newestFollowUpRef = useRef<HTMLDivElement>(null);
+  const shownFollowUpRef = useRef<string | null>(null);
 
   const { vehicle, motHistory, verification, provenance } = audit;
   const mileageStatus = resolveMileageStatus(audit);
@@ -249,6 +251,24 @@ export function ActiveSplitWorkspace({
     return () => window.clearTimeout(timer);
   }, []);
 
+  // A follow-up goes below the summary and the quote, so bring it into view: once while the person
+  // waits, and once from its start when the answer is in. The four topic buttons do this themselves.
+  const waitingFollowUp = streaming && !streaming.isOpening ? `wait:${streaming.question}` : null;
+  const lastFollowUp = followUpAnswers.at(-1);
+  const answeredFollowUp =
+    lastFollowUp &&
+    !lastFollowUp.isOpening &&
+    !(lastFollowUp.result && isTopicNeeded(lastFollowUp.result))
+      ? lastFollowUp.id
+      : null;
+  const newestFollowUp = waitingFollowUp ?? (streaming ? null : answeredFollowUp);
+  useEffect(() => {
+    // Coming back to this page runs this again, and must not move it.
+    if (!newestFollowUp || shownFollowUpRef.current === newestFollowUp) return;
+    shownFollowUpRef.current = newestFollowUp;
+    newestFollowUpRef.current?.scrollIntoView?.({ block: "start" });
+  }, [newestFollowUp]);
+
   /** Asks the same question again, now or with the topic that the person chose. */
   function askAgain(turn: FollowUpAnswer, topic = turn.topic) {
     setFollowUpAnswers((prev) => prev.filter(({ id }) => id !== turn.id));
@@ -301,7 +321,11 @@ export function ActiveSplitWorkspace({
   const renderTurn = (turn: FollowUpAnswer) => {
     const { result } = turn;
     return (
-      <div key={turn.id} className="flex flex-col gap-2">
+      <div
+        key={turn.id}
+        ref={turn === followUpAnswers.at(-1) && !streaming ? newestFollowUpRef : undefined}
+        className="flex scroll-mt-4 flex-col gap-2"
+      >
         {turn.isOpening ? null : (
           <div className="bg-bg-secondary border-border-primary self-end rounded-2xl border px-4 py-2 text-xs">
             {turn.question}
@@ -371,7 +395,7 @@ export function ActiveSplitWorkspace({
         : `Answer: ${lastTurn.result.summary}`;
 
   const streamingTurn = streaming ? (
-    <div className="flex flex-col gap-2">
+    <div ref={newestFollowUpRef} className="flex scroll-mt-4 flex-col gap-2">
       {streaming.isOpening ? null : (
         <div className="bg-bg-secondary border-border-primary self-end rounded-2xl border px-4 py-2 text-xs">
           {streaming.question}

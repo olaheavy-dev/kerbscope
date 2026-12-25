@@ -21,6 +21,9 @@ describe("needsCompleteRightsDetails", () => {
     "Email the dealer about the gearbox",
     "Give me a letter for the dealer",
     "Complaint letter",
+    "Can I claim the repair back?",
+    "My insurance will not pay, can I claim from the dealer?",
+    "I need an email to the seller",
   ])("asks for the rest of the details with %s", (message) => {
     expect(needsCompleteRightsDetails(message)).toBe(true);
   });
@@ -42,6 +45,9 @@ describe("needsCompleteRightsDetails", () => {
     "What should I tell the dealer about the advisories?",
     "What does the letter for the year mean?",
     "Show me letter codes for MOT defects",
+    "Do I need an email from the DVLA?",
+    "Is there a claim on the car's insurance history?",
+    "Has it had an insurance claim?",
   ])("does not hold up %s", (message) => {
     expect(needsCompleteRightsDetails(message)).toBe(false);
   });
