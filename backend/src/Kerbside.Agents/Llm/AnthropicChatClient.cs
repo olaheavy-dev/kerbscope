@@ -12,6 +12,9 @@ namespace Kerbside.Agents.Llm;
 /// </summary>
 public sealed class AnthropicChatClient(HttpClient httpClient, LlmOptions options) : IChatClient
 {
+    /// <summary>Set in <see cref="ChatOptions.AdditionalProperties"/>: how much the model thinks.</summary>
+    public const string EffortProperty = "effort";
+
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
     private readonly ChatClientMetadata _metadata = new(
@@ -55,7 +58,8 @@ public sealed class AnthropicChatClient(HttpClient httpClient, LlmOptions option
 
         var modelId = string.IsNullOrWhiteSpace(chatOptions?.ModelId) ? options.Model : chatOptions.ModelId!;
         var maxTokens = chatOptions?.MaxOutputTokens ?? options.MaxOutputTokens;
-        var temperature = chatOptions?.Temperature ?? options.Temperature;
+        // Newer models reject a temperature, so a caller that passes options without one sends none.
+        var temperature = chatOptions is null ? options.Temperature : chatOptions.Temperature;
 
         var systemParts = new List<string>();
         var wireMessages = new List<object>();
@@ -91,10 +95,14 @@ public sealed class AnthropicChatClient(HttpClient httpClient, LlmOptions option
         {
             ["model"] = modelId,
             ["max_tokens"] = maxTokens,
-            ["temperature"] = temperature,
             ["stream"] = true,
             ["messages"] = wireMessages
         };
+
+        if (temperature is not null)
+        {
+            payload["temperature"] = temperature;
+        }
 
         if (systemParts.Count > 0)
         {
@@ -102,9 +110,20 @@ public sealed class AnthropicChatClient(HttpClient httpClient, LlmOptions option
         }
 
         // Structured outputs: https://platform.claude.com/docs/en/build-with-claude/structured-outputs
+        var outputConfig = new Dictionary<string, object?>();
         if (chatOptions?.ResponseFormat is ChatResponseFormatJson { Schema: { } schema })
         {
-            payload["output_config"] = new { format = new { type = "json_schema", schema } };
+            outputConfig["format"] = new { type = "json_schema", schema };
+        }
+
+        if (chatOptions?.AdditionalProperties?.TryGetValue(EffortProperty, out var effort) == true)
+        {
+            outputConfig["effort"] = effort;
+        }
+
+        if (outputConfig.Count > 0)
+        {
+            payload["output_config"] = outputConfig;
         }
 
         using var request = new HttpRequestMessage(HttpMethod.Post, BuildMessagesUri(options.BaseUrl));

@@ -17,10 +17,10 @@ flowchart LR
 
 ## What works today
 
-| Feature | State on 24 December 2026 |
+| Feature | State on 25 December 2026 |
 | --- | --- |
 | Tax, MOT, mileage and ULEZ check from a number plate | Works, with the bugs listed below |
-| Consumer rights check and complaint letter | Works inside the assistant, with open bugs #72 and #86. The rights page is not built (#29) |
+| Consumer rights check and complaint letter | Works inside the assistant. The letter about buyer rights comes only from the "Draft complaint letter" button (#116). The rights page is not built (#29) |
 | Garage quote check | Demo only: it checks the sums on example lines, and people cannot enter their own quote (#27) |
 | PCP or finance deal check | The calculation is written, but no page uses it (#27) |
 | Saved cars | Stored by the API, with no sign in or list to come back to (#62, #63) |
@@ -34,7 +34,7 @@ Kerbside is not deployed, so nobody outside the project can use it yet.
 
 ### First: fix what misleads people
 
-- "Write a complaint to the dealer" gets an MOT check (#86), and some labels still say "verified" (#87).
+- Some labels still say "verified" (#87).
 
 ### Then: four features
 
