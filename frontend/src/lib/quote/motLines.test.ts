@@ -230,6 +230,17 @@ it.each([
   ["N/S/F tyre", "Nearside Front Wheel bent inside tyre"],
   ["F/R/H discs", "Nearside Front Brake disc worn"],
   ["N/S handbrake cable", "Parking brake cable frayed"],
+  ["N/S/F tyre", "Front tyre worn, nearside sill corroded"],
+  ["O/S/F tyre", "Front tyre worn, offside sill corroded"],
+  ["N/S/F brake disc", "Front brake disc worn and nearside headlamp aim too low"],
+  ["Front tyre and n/s wing mirror", "Nearside Front Tyre worn"],
+  ["Front tyre and wing mirror n/s", "Nearside Front Tyre worn"],
+  ["Front tyre, o/s headlight bulb", "Offside Front Tyre worn"],
+  ["Front coil spring, n/s sill weld", "Nearside Front Coil spring fractured"],
+  ["Front discs, pads and calipers o/s", "Nearside Front Brake disc worn"],
+  ["Front discs, pads and calipers o/s", "Nearside Front Brake pad(s) wearing thin"],
+  ["Front shocks, springs and top mounts n/s", "Offside Front Shock absorber leaking"],
+  ["Handbrake cable and shoes n/s", "Offside Rear Parking brake cable frayed"],
 ])("does not claim that %s is recorded: %s", (line, fault) =>
   expect(["unclear", "none", "unread"]).toContain(kindOf(line, fault)),
 );

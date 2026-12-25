@@ -52,6 +52,8 @@ interface Job {
   isPlaceBorrowed: boolean;
   /** True when only the side comes from the next job: "front discs and pads nearside". */
   isSideBorrowed: boolean;
+  /** True for "pads nearside", where the side can be for the whole list, but not "nearside pads". */
+  isSideAfter: boolean;
   /** "Driver side" or "left": there is a side, but we cannot say which for every car. */
   isSideUnread: boolean;
   /** "Front and rear", or all four tyres. */
@@ -68,6 +70,14 @@ interface Job {
 }
 
 const wordsIn = (text: string) => new Set(text.match(/[a-z][a-z']+/g) ?? []);
+
+const SIDE_WORDS =
+  /\b(?:near|off)[\s-]?side\b|\b[no]\/?s\b|\b(?:left|right|both|driver'?s?|pass(?:enger)?'?s?)\b/;
+
+function isSideAfterPart(text: string): boolean {
+  const side = text.search(SIDE_WORDS);
+  return side > 0 && PARTS.some(([, , words]) => text.slice(0, side).search(words) >= 0);
+}
 
 function readJob(text: string): Job {
   // "Windscreen" already means the front one, and a rear view mirror is not at the rear.
@@ -108,6 +118,7 @@ function readJob(text: string): Job {
     place,
     isPlaceBorrowed: false,
     isSideBorrowed: false,
+    isSideAfter: isSideAfterPart(text),
     isSideUnread:
       place.side === null &&
       /\b(?:left|right|pass(?:enger)?'?s?|driver'?s?)\b(?! (?:view|vision|air))/.test(rest),
@@ -125,6 +136,8 @@ function readJob(text: string): Job {
     ).filter((word) => !FILLER.has(word)),
   };
 }
+
+const isSideNamed = ({ place, isSideUnread }: Job) => Boolean(place.side) || isSideUnread;
 
 const hasNoPlace = ({ place, isBothEnds }: Job) => !place.end && !place.side && !isBothEnds;
 
@@ -157,16 +170,15 @@ function readJobs(text: string): Job[] {
   });
   if (waiting.trim() && jobs.length > 0) jobs[jobs.length - 1] = readJob(lastText + waiting);
 
-  return jobs.map((job, index) => {
+  const sided = jobs.map((job, index): Job => {
     if (job.place.end || job.isBothEnds) {
-      const next = jobs[index + 1];
-      const isShared =
-        !job.place.side &&
-        next &&
-        next.areas.size > 0 &&
-        !next.place.end &&
-        (next.place.side || next.isSideUnread);
-      if (!isShared) return job;
+      // "Front discs, pads and calipers o/s": look past the parts that have no place.
+      const next = jobs.slice(index + 1).find((other) => other.place.end || isSideNamed(other));
+      if (isSideNamed(job) || !next || next.place.end || !next.isSideAfter) return job;
+      // The side of another kind of part, such as a mirror, may not be for this one.
+      if (![...job.areas.keys()].some((area) => next.areas.has(area))) {
+        return { ...job, isSideUnread: true };
+      }
       return {
         ...job,
         place: { ...job.place, side: next.place.side },
@@ -174,7 +186,12 @@ function readJobs(text: string): Job[] {
         isSideBorrowed: true,
       };
     }
-    const beside = [jobs[index - 1], jobs[index + 1]].find(
+    return job;
+  });
+
+  return sided.map((job, index) => {
+    if (job.place.end || job.isBothEnds) return job;
+    const beside = [sided[index - 1], sided[index + 1]].find(
       (other) =>
         other && !hasNoPlace(other) && [...job.areas.keys()].some((area) => other.areas.has(area)),
     );
@@ -294,7 +311,10 @@ function compareArea(area: string, line: Job, fault: Job): Agreement {
     shared.some((part) => SOMETIMES_TWO.has(part)) && !line.place.side !== !fault.place.side;
   const byPlace = !isOneOnly
     ? found
-    : found === "different" || isOneSideNamed || line.isSideUnread
+    : found === "different" ||
+        isOneSideNamed ||
+        line.isSideUnread ||
+        compareSides(line, fault, true, false) === "different"
       ? "unclear"
       : "same";
   if (byPlace === "different") return "different";

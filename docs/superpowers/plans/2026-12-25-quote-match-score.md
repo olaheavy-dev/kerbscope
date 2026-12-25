@@ -8,7 +8,7 @@
 - **`exam.test.ts` scores them** in the normal page tests, with no AI and no cost. It fails when a score goes down, when the page claims more than the right answer does, or when it says "no match" for something that the MOT recorded.
 - **The matching reads more words:** garage shorthand ("n/s/f lwr ball jt"), sizes and codes, common brands, the testers' official wording, and jobs that no MOT covers (servicing, clutch, belts, air con).
 - **A few parts have one place:** a track rod end is nearly always at the front, so a line that gives only the side is enough, unless the other text says rear.
-- **Two reviews attacked the word lists** with pairs of a line and an MOT item that look alike. Their pairs are now tests. They also found old mistakes, such as "Front discs and pads nearside" matching a disc on the other side.
+- **A fresh reviewer attacked the word lists** with pairs of a line and an MOT item that look alike. Their pairs are now tests. They also found old mistakes, such as "Front discs and pads nearside" matching a disc on the other side.
 
 ## Scores
 
@@ -39,7 +39,7 @@ Only the first try counts as a fair score, because the code was then improved wi
 | A possible cause, or the whole part for a small fault | "is unclear" |
 | A job that no MOT covers, beside a fault with a similar word | "has no match" |
 | A service on the same line as a recorded part | "says when only a part of the line is recorded" |
-| A look-alike part, corner or job, from the two reviews | "does not claim that" and "does not say no match for" |
+| A look-alike part, corner or job, from the reviews | "does not claim that" and "does not say no match for" |
 | Unseen wording | `exam/exam.test.ts` |
 
 ## Docs checked
