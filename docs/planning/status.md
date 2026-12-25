@@ -16,15 +16,19 @@
 - **Dependabot:** #10, #11, #15 and #100 are waiting for review.
 
 ## Next, in order
-1. #87 (some labels still say "verified") and #84 (indirect package vulnerabilities do not fail the check).
+The owner chose on 25 December 2026 to do the car page and the home page before the C# checks and the Safari tests.
+
+1. #123: when the AI cannot choose a specialist, ask with four buttons. This replaces the routing word lists.
 2. Parts 2 and 3 of #111, the car page. Part 1 merged in PR #112.
-3. Test the answers on Claude Haiku 5.5, which costs a tenth as much per token as the Haiku 4.5 they use now, though the same text makes about 30% more tokens.
-4. The features in [product-direction.md](product-direction.md): "Should I buy it?", garage quote check (#27), rights page and letters (#29), then comparing two cars. The recovery pages (#31) follow.
-5. #117, checks for the C# backend: CodeQL is done (PR #119). .NET's own rules and ReSharper follow once the routing change (#116) merges.
+3. #125, plain words in the question box, with #87 (some labels still say "verified").
+4. #124, the home page. Then compare both pages with the four rival sites again.
+5. #117, checks for the C# backend: CodeQL is done (PR #119). .NET's own rules and ReSharper remain. #84 (indirect package vulnerabilities do not fail the check) goes with it.
 6. #120, Safari tests for the home page and the car page.
+7. Test the answers on Claude Haiku 5.5, which costs a tenth as much per token as the Haiku 4.5 they use now, though the same text makes about 30% more tokens.
+8. The features in [product-direction.md](product-direction.md): garage quote check (#27), rights page and letters (#29), then comparing two cars. The recovery pages (#31) follow.
 
 ## Blockers
-None.
+- PR #122 waits for a Codex review. Codex reached its usage limit on 25 December 2026, and code does not merge without it.
 
 ## Owner to-dos
 - Choose where to host the public demo, once the misleading bugs are fixed (see [product-direction.md](product-direction.md)).
