@@ -113,13 +113,28 @@
     </main>
 
     <script>
-      const BASE_LETTER = `Dear [Dealer name],\n\nRe: 2017 Ford Fiesta Zetec (Registration: YP17 KRI), purchased on 10 December 2026.\n\nUnder the Consumer Rights Act 2015 (sections 9, 10, 11 and 20/22), goods must be of satisfactory quality, fit for purpose and as described. The MOT record dated 14 March 2026 notes worn front brake discs and a worn nearside front suspension arm bush.\n\nBecause this is within 30 days of purchase, I am exercising my short-term right to reject the vehicle and request a full refund.\n\nYours faithfully,\n[Your name]`;
+      const STATE_DATES = {
+        "dealer-30d": "2026-12-10",
+        "dealer-6m": "2026-09-15",
+        "dealer-over-6m": "2026-04-10",
+        private: "2026-12-10",
+        "bad-date": "2027-01-10",
+        edited: "2026-12-10",
+        empty: "",
+      };
+
+      const LETTERS = {
+        "dealer-30d": `Dear [Dealer name],\n\nRe: 2017 Ford Fiesta Zetec (Registration: YP17 KRI), purchased on 10 December 2026.\n\nUnder the Consumer Rights Act 2015 (sections 9, 10, 11 and 20/22), goods must be of satisfactory quality, fit for purpose and as described. The MOT record dated 14 March 2026 notes worn front brake discs and a worn nearside front suspension arm bush.\n\nBecause this is within 30 days of purchase, I am exercising my short-term right to reject the vehicle and request a full refund.\n\nYours faithfully,\n[Your name]`,
+        "dealer-6m": `Dear [Dealer name],\n\nRe: 2017 Ford Fiesta Zetec (Registration: YP17 KRI), purchased on 15 September 2026.\n\nUnder the Consumer Rights Act 2015 (sections 9, 10, 11, 19 and 23), goods must be of satisfactory quality, fit for purpose and as described. Because the fault has appeared within 6 months of purchase, it is presumed to have been present at the point of sale unless you can prove otherwise. The MOT record dated 14 March 2026 notes worn front brake discs and a worn nearside front suspension arm bush.\n\nI am requesting a free repair or replacement within a reasonable time and without significant inconvenience. If a repair or replacement is not possible or fails, I will exercise my right to a price reduction or final right to reject under section 24.\n\nYours faithfully,\n[Your name]`,
+        "dealer-over-6m": `Dear [Dealer name],\n\nRe: 2017 Ford Fiesta Zetec (Registration: YP17 KRI), purchased on 10 April 2026.\n\nUnder the Consumer Rights Act 2015 (sections 9, 10, 11 and 23), goods must be of satisfactory quality, fit for purpose and as described. As more than 6 months have passed since purchase, I am enclosing [independent mechanic inspection report / evidence] showing that the fault (worn front brake discs and nearside front suspension arm bush, noted on the 14 March 2026 MOT record) was present at the point of sale.\n\nPlease confirm within 14 days how you will arrange a repair or an appropriate price reduction.\n\nYours faithfully,\n[Your name]`,
+      };
 
       function render(st) {
         document.querySelectorAll(".state-btn").forEach((b) =>
           b.setAttribute("aria-pressed", String(b.dataset.state === st)),
         );
         const out = document.getElementById("rightsOut");
+        document.getElementById("pDate").value = STATE_DATES[st] ?? "2026-12-10";
         document.getElementById("pSeller").value = st === "private" ? "private" : "dealer";
 
         if (st === "empty") {
@@ -136,6 +151,8 @@
         }
 
         const activeIdx = st === "dealer-30d" || st === "edited" ? 0 : st === "dealer-6m" ? 1 : 2;
+        const letterKey = st === "edited" ? "dealer-30d" : st;
+        const letterBody = LETTERS[letterKey] || LETTERS["dealer-30d"];
         out.innerHTML = `
           <section class="tier-3" aria-label="Consumer Rights Act 2015 time limits">
             <div class="tier ${activeIdx === 0 ? "active" : ""}"><strong>1. First 30 days ${activeIdx === 0 ? "(You are here)" : ""}</strong><p>Short-term right to reject a faulty car for a full refund (CRA 2015 s.20 &amp; s.22).</p></div>
@@ -146,7 +163,7 @@
           <section class="card" style="display:flex;flex-direction:column;gap:14px;">
             <h2 style="margin:0;font-size:1.15rem;">Draft letter filled from YP17 KRI's record</h2>
             ${st === "edited" ? `<div class="alert warn" style="margin:0;"><strong>Approval reset because the letter was edited.</strong> Re-read your changes and tick the box below before copying.</div>` : ""}
-            <textarea id="letterArea" class="letter-box" aria-label="Editable complaint letter">${BASE_LETTER}</textarea>
+            <textarea id="letterArea" class="letter-box" aria-label="Editable complaint letter">${letterBody}</textarea>
             <label style="display:flex;gap:10px;align-items:flex-start;min-height:44px;cursor:pointer;font-size:0.92rem;">
               <input type="checkbox" id="approveBox" style="width:20px;height:20px;margin-top:2px;accent-color:var(--accent);" />
               <span>I have checked the dates, vehicle details and wording, and I want to copy this letter to send myself.</span>
