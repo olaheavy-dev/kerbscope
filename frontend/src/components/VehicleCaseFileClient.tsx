@@ -16,6 +16,7 @@ import { CheckIcon, CopyIcon, ShieldAlertIcon } from "@/components/Icons";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import {
   VehicleAuditError,
+  fetchSamplePlates,
   fetchVehicleAudit,
   type VehicleAuditResponse,
 } from "@/lib/vehicles/auditClient";
@@ -32,9 +33,6 @@ import { isFixedDuringTest, latestFaults } from "@/lib/vehicles/faults";
 
 /** More pins than this cover each other on a phone. The list still shows every item. */
 const MAX_PINS = 6;
-
-/** Shown only when the records are samples: no real service knows these plates. */
-const SAMPLE_PLATES = ["YP17 KRI", "LD21 VWI", "MK15 CLI"] as const;
 
 function normaliseReg(raw: string): string {
   return raw.replace(/[^a-zA-Z0-9]/g, "").toUpperCase();
@@ -55,6 +53,7 @@ export function VehicleCaseFileClient({ registration }: VehicleCaseFileClientPro
   const [openedFromCar, setOpenedFromCar] = useState<string | null>(null);
   const [switchPlate, setSwitchPlate] = useState(normalised);
   const [copiedSummary, setCopiedSummary] = useState(false);
+  const [samplePlates, setSamplePlates] = useState<string[]>([]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -83,6 +82,17 @@ export function VehicleCaseFileClient({ registration }: VehicleCaseFileClientPro
 
     return () => controller.abort();
   }, [normalised]);
+
+  // Asked for only beside made-up records: no real service knows these plates.
+  const isSample = audit?.provenance.vehicleSource === "mock";
+  useEffect(() => {
+    if (!isSample) return;
+    const controller = new AbortController();
+    void fetchSamplePlates(controller.signal).then((plates) => {
+      if (plates && !controller.signal.aborted) setSamplePlates(plates);
+    });
+    return () => controller.abort();
+  }, [isSample]);
 
   const faults = useMemo(() => latestFaults(audit?.motHistory ?? []), [audit]);
   const openedItem = faults.find(({ id }) => id === openedFromCar);
@@ -289,11 +299,11 @@ export function VehicleCaseFileClient({ registration }: VehicleCaseFileClientPro
                     </button>
                   </form>
 
-                  {audit.provenance.vehicleSource === "mock" ? (
+                  {isSample && samplePlates.length > 0 ? (
                     <div className="flex flex-col gap-2">
                       <p className="text-text-secondary text-sm">Made-up cars you can try:</p>
                       <div className="flex flex-wrap gap-2">
-                        {SAMPLE_PLATES.map((plate) => (
+                        {samplePlates.map((plate) => (
                           <Link
                             key={plate}
                             href={`/cases/${normaliseReg(plate)}`}
