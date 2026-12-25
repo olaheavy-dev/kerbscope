@@ -1,7 +1,8 @@
-import { Activity } from "react";
+import { Activity, StrictMode } from "react";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { vi } from "vitest";
 import { api } from "@/lib/api/browser";
+import { sendToChat } from "@/lib/chat/handoff";
 import { todayInUk } from "@/lib/vehicles/checks";
 import Home from "./page";
 import type { VehicleAuditResponse } from "@/lib/vehicles/auditClient";
@@ -197,6 +198,9 @@ async function startCheck(audit: VehicleAuditResponse = SAMPLE_AUDIT) {
 }
 
 const lastTurn = () => screen.getAllByTestId("chat-turn").at(-1)!;
+
+const turnNames = () =>
+  screen.getAllByTestId("chat-turn").map((turn) => turn.getAttribute("aria-label"));
 
 const page = (mode: "visible" | "hidden") => (
   <Activity mode={mode}>
@@ -1056,6 +1060,126 @@ describe("questions", () => {
     fireEvent.click(screen.getByRole("button", { name: "Check my rights" }));
     expect(await screen.findByText(new RegExp(message))).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Free help from a person" })).toBeInTheDocument();
+  });
+
+  it("goes on with a question from the car page, and asks it once", async () => {
+    const fetchMock = mockApiFetch();
+    sendToChat({ audit: SAMPLE_AUDIT, question: "Is the brake disc serious?" });
+    const { rerender } = render(page("visible"));
+    expect(await screen.findByRole("article", { name: "Answer" })).toHaveTextContent(
+      "major defect",
+    );
+    const turns = screen.getAllByTestId("chat-turn").map((turn) => turn.getAttribute("aria-label"));
+    expect(turns).toEqual(["Check YP17KRI", "Is the brake disc serious?"]);
+    rerender(page("hidden"));
+    rerender(page("visible"));
+    await act(async () => {});
+    expect(sent(fetchMock, "/stream")).toEqual([
+      { message: "Is the brake disc serious?", registrationNumber: "YP17KRI" },
+    ]);
+    // The car page has read the records already.
+    expect(sent(fetchMock, "/audit")).toEqual([]);
+  });
+
+  it("asks a question from the car page once when React runs each effect twice", async () => {
+    const fetchMock = mockApiFetch();
+    sendToChat({ audit: SAMPLE_AUDIT, question: "Is the brake disc serious?" });
+    render(<StrictMode>{page("visible")}</StrictMode>);
+    expect(await screen.findByRole("article", { name: "Answer" })).toHaveTextContent(
+      "major defect",
+    );
+    expect(sent(fetchMock, "/stream")).toHaveLength(1);
+  });
+
+  it("goes over to another car, and forgets what was half done", async () => {
+    mockAnswers([
+      () =>
+        Response.json({
+          ...RUN,
+          status: "EvidenceUnavailable",
+          handoff: from("mot-history-analyst"),
+        }),
+    ]);
+    const { rerender } = render(page("visible"));
+    say("What did the last MOT find?");
+    await screen.findByText(/Then we answer/);
+    checkPlate(" ");
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+    rerender(page("hidden"));
+    const other = {
+      ...SAMPLE_AUDIT,
+      vehicle: { ...SAMPLE_AUDIT.vehicle, registrationNumber: "LD21 VWI" },
+    };
+    sendToChat({ audit: other, topic: "Quote" });
+    rerender(page("visible"));
+    expect(await screen.findByRole("article", { name: /garage quote/i })).toBeInTheDocument();
+    expect(screen.queryByText(/Then we answer/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Number plate")).not.toBeInTheDocument();
+    expect(turnNames().slice(-2)).toEqual(["Check LD21 VWI", "My garage gave me a quote"]);
+  });
+
+  it("checks another car that a question from the car page names", async () => {
+    const fetchMock = mockApiFetch();
+    sendToChat({ audit: SAMPLE_AUDIT, question: "Is MK15 CLI better?" });
+    render(page("visible"));
+    await waitFor(() => expect(sent(fetchMock, "/audit")).toHaveLength(1));
+    expect(sent(fetchMock, "/audit")[0]).toMatchObject({ registrationNumber: "MK15CLI" });
+  });
+
+  it("does not ask an old question about a car that the car page names", async () => {
+    const fetchMock = mockAnswers([
+      () =>
+        Response.json({
+          ...RUN,
+          status: "EvidenceUnavailable",
+          handoff: from("mot-history-analyst"),
+        }),
+    ]);
+    const { rerender } = render(page("visible"));
+    say("What did the last MOT find?");
+    await screen.findByText(/Then we answer/);
+    rerender(page("hidden"));
+    sendToChat({ audit: SAMPLE_AUDIT, question: "MK15 CLI" });
+    rerender(page("visible"));
+    await waitFor(() => expect(sent(fetchMock, "/audit")).toHaveLength(1));
+    await pause();
+    expect(sent(fetchMock, "/stream")).toEqual([{ message: "What did the last MOT find?" }]);
+  });
+
+  it("moves the focus to a card that the car page opened", async () => {
+    mockApiFetch();
+    const pressed = document.body.appendChild(document.createElement("button"));
+    pressed.focus();
+    sendToChat({ audit: SAMPLE_AUDIT, topic: "Quote" });
+    render(page("visible"));
+    await screen.findByRole("article", { name: /garage quote/i });
+    expect(screen.getAllByTestId("chat-turn").at(-1)).toHaveFocus();
+    pressed.remove();
+  });
+
+  it("forgets a request when the person went somewhere else first", async () => {
+    const fetchMock = mockApiFetch();
+    sendToChat({ audit: SAMPLE_AUDIT, question: "Is the brake disc serious?" });
+    const later = Date.now() + 31_000;
+    vi.spyOn(Date, "now").mockReturnValue(later);
+    render(page("visible"));
+    await act(async () => {});
+    expect(sent(fetchMock, "/stream")).toEqual([]);
+    expect(screen.queryAllByTestId("chat-turn")).toEqual([]);
+  });
+
+  it("opens a card from the car page in a conversation about the same car", async () => {
+    mockApiFetch();
+    const { rerender } = render(page("visible"));
+    checkPlate();
+    await screen.findByRole("button", { name: "Change car" });
+    rerender(page("hidden"));
+    sendToChat({ audit: SAMPLE_AUDIT, topic: "Quote" });
+    rerender(page("visible"));
+    expect(await screen.findByRole("article", { name: /garage quote/i })).toBeInTheDocument();
+    const turns = screen.getAllByTestId("chat-turn").map((turn) => turn.getAttribute("aria-label"));
+    expect(turns).toEqual(["Check YP17KRI", "My garage gave me a quote"]);
   });
 
   it("keeps two rights checks apart, also after both have an answer", async () => {

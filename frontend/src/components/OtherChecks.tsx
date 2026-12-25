@@ -115,7 +115,10 @@ function Check({
 }) {
   const Icon = tone === "clear" ? ShieldCheckIcon : ShieldAlertIcon;
   return (
-    <li data-tone={tone} className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 py-3">
+    <li
+      data-tone={tone}
+      className="bg-bg-secondary grid grid-cols-[auto_minmax(0,1fr)] content-start gap-x-2.5 p-4"
+    >
       <Icon className={`mt-0.5 h-5 w-5 shrink-0 ${ANSWER_ICON_CLASS[tone]}`} />
       <div>
         <p className="text-text-primary text-base font-semibold">{title}</p>
@@ -125,7 +128,7 @@ function Check({
   );
 }
 
-/** Mileage, MOT, tax and ULEZ, one line each. */
+/** Mileage, MOT, tax and ULEZ, in one block that sits right under the car. */
 export function OtherChecks({
   audit,
   today = todayInUk(),
@@ -141,11 +144,15 @@ export function OtherChecks({
   const text = "text-text-secondary text-sm leading-relaxed";
 
   return (
-    <section aria-labelledby="other-checks">
-      <h2 id="other-checks" className="text-text-primary text-xl font-bold">
+    <section
+      aria-labelledby="other-checks"
+      className="border-border-primary bg-bg-secondary overflow-hidden rounded-lg border"
+    >
+      <h2 id="other-checks" className="sr-only">
         The other checks
       </h2>
-      <ul className="divide-border-primary mt-1 divide-y">
+      {/* The gaps show the colour behind them, so the lines are right with one column or two. */}
+      <ul className="bg-border-primary grid grid-cols-[repeat(auto-fit,minmax(max(9.5rem,40%),1fr))] gap-px">
         <Check
           tone={mileage === "no_drop" ? "clear" : mileage === "flagged" ? "warning" : "neutral"}
           title={MILEAGE_LABELS[mileage]}
