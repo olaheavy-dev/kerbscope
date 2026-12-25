@@ -208,26 +208,74 @@ export const PRIVATE_SALE: RightsAnswer = {
   ],
 };
 
-/** What paying this way changes. Empty when it changes nothing. */
+const creditAct = (number: number, part = ""): Source => ({
+  name: `Consumer Credit Act 1974, section ${number}${part}`,
+  href: `https://www.legislation.gov.uk/ukpga/1974/39/section/${number}`,
+});
+const OMBUDSMAN: Source = {
+  name: "Financial Ombudsman Service",
+  href: "https://www.financial-ombudsman.org.uk/consumers/complaints-can-help/credit-borrowing-money/goods-services-bought-credit",
+};
+
+const CITIZENS_ADVICE: Source = {
+  name: "Citizens Advice",
+  href: "https://www.citizensadvice.org.uk/consumer/somethings-gone-wrong-with-a-purchase/getting-your-money-back-if-you-paid-by-card-or-paypal/",
+};
+
+/** A chargeback is a rule of the card networks, not a law, so its source is the Ombudsman. */
+const CHARGEBACK =
+  "It can sometimes get your card payment back. You usually have about 120 days, and they do not have to try.";
+
+/** What paying this way changes, and where else to ask when the main rule does not apply. */
 function paymentStatements(payment: PaymentMethod): Statement[] {
   if (payment === "CreditCard") {
     return [
       {
-        text: "You paid by credit card. If the car's cash price was more than £100 and not more than £30,000, you may also be able to claim from the card company.",
-        sources: [
-          {
-            name: "Consumer Credit Act 1974, section 75",
-            href: "https://www.legislation.gov.uk/ukpga/1974/39/section/75",
-          },
-        ],
+        text: "You paid by credit card. If the car's cash price was more than £100 and not more than £30,000, you may also be able to claim from the card company. That can be so even if you paid only the deposit by card.",
+        sources: [creditAct(75), OMBUDSMAN],
+      },
+      {
+        text: "This rule is not for a charge card, which you must pay off in full each time. A credit card still counts if you choose to pay it off in full.",
+        sources: [creditAct(75, "(3)"), OMBUDSMAN],
+      },
+      {
+        text: "If you paid through another company, such as PayPal, the card company might say no to this rule. You can still ask.",
+        sources: [creditAct(75, "(1)"), CITIZENS_ADVICE],
+      },
+      {
+        text: "The card company may also be responsible for what the dealer told you before you bought the car, whatever the price.",
+        sources: [creditAct(56, "(1) and (2)")],
+      },
+      {
+        text: `If these rules do not cover you, ask the card company about a chargeback soon. ${CHARGEBACK}`,
+        sources: [OMBUDSMAN, CITIZENS_ADVICE],
       },
     ];
   }
-  if (!isFinance(payment)) return [];
+  if (!isFinance(payment)) {
+    return [
+      {
+        text: "The rule that can make a credit card company responsible too does not cover a debit card, a bank transfer, cash or a general bank loan.",
+        sources: [creditAct(75), OMBUDSMAN],
+      },
+      {
+        text: `If you paid by debit card, ask your bank about a chargeback soon. ${CHARGEBACK}`,
+        sources: [OMBUDSMAN, CITIZENS_ADVICE],
+      },
+      {
+        text: "If the dealer arranged a loan for this car, the lender may be responsible too. Ask the lender, or get free help.",
+        sources: [creditAct(75), OMBUDSMAN],
+      },
+    ];
+  }
   return [
     {
       text: "With this kind of finance, the finance company usually owns the car until you finish paying. So these rights are usually against the finance company, not the dealer. Write to both.",
       sources: [section(7)],
+    },
+    {
+      text: "What the dealer told you about the car before you signed usually counts as if the finance company said it too. Keep the advert and your messages.",
+      sources: [creditAct(56, "(1) and (2)")],
     },
   ];
 }
