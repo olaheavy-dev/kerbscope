@@ -172,8 +172,8 @@ public static partial class AnswerFacts
         {
             [] => string.Empty,
             [var day] when day == latest.CompletedDate =>
-                Invariant($" It failed earlier on {day:yyyy-MM-dd}, then passed a retest that day."),
-            _ => Invariant($" It failed on {string.Join(" and ", failedOn.Select(d => Invariant($"{d:yyyy-MM-dd}")))}, then passed on {latest.CompletedDate:yyyy-MM-dd}.")
+                Invariant($" It failed its MOT on {day:yyyy-MM-dd}, then passed a retest that day."),
+            _ => Invariant($" It failed its MOT on {ListDates(failedOn)}, then passed on {latest.CompletedDate:yyyy-MM-dd}.")
         };
         var tests = Count(oldestFirst.Length, "MOT test", "MOT tests");
 
@@ -214,6 +214,12 @@ public static partial class AnswerFacts
             .Distinct()
             .Order()
     ];
+
+    private static string ListDates(DateOnly[] dates)
+    {
+        var days = dates.Select(d => Invariant($"{d:yyyy-MM-dd}")).ToArray();
+        return days.Length == 1 ? days[0] : $"{string.Join(", ", days[..^1])} and {days[^1]}";
+    }
 
     /// <summary>The lookup of one fault code, if it ran, then each code in the question that was not looked up.</summary>
     public static AnswerFact FromObd(string? lookupSentence, params IReadOnlyList<string> notChecked) => new(

@@ -245,16 +245,23 @@ export interface MotLines {
 /** The last MOT's faults. When the car failed before that pass, also what the failed tests listed. */
 export function lastMotFaults(history: readonly MotTestRecord[]): Fault[] {
   const latest = history.at(-1);
-  const items = failsBeforePass(history)?.items ?? [];
-  if (!latest || items.length === 0) return latestFaults(history);
-  const faults = latestFaults([
-    ...history.slice(0, -1),
-    { ...latest, defects: [...latest.defects, ...items] },
-  ]);
-  const ownFaults = faults.length - items.length;
-  return faults.map((fault, index) => ({
+  const fails = failsBeforePass(history);
+  if (!latest || !fails) return latestFaults(history);
+  // Read each failed day as if it were the latest test, so that every fault keeps its own date.
+  const fromFails = [...fails.dates].reverse().flatMap((day) =>
+    latestFaults([
+      ...history.filter(({ completedDate }) => completedDate < day),
+      {
+        ...latest,
+        testNumber: `failed-${day}`,
+        completedDate: day,
+        defects: fails.items.filter(({ completedDate }) => completedDate === day),
+      },
+    ]),
+  );
+  return [...latestFaults(history), ...fromFails].map((fault, index) => ({
     ...fault,
-    completedDate: items[index - ownFaults]?.completedDate ?? fault.completedDate,
+    number: index + 1,
   }));
 }
 

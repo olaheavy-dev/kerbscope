@@ -466,6 +466,29 @@ describe("VehicleCaseFileClient (Page 2)", () => {
     expect(list).not.toHaveTextContent("nothing to watch");
   });
 
+  it("says which failed test each fault came from when there were two", async () => {
+    const [, latest] = CLEAN_AUDIT.motHistory;
+    const failed = (completedDate: string, text: string) => ({
+      ...latest!,
+      testNumber: completedDate,
+      completedDate,
+      result: "FAILED",
+      defects: [defect(text, "MAJOR", "front_brakes")],
+    });
+    await renderCase({
+      ...CLEAN_AUDIT,
+      motHistory: [
+        failed("2026-03-02", "Front brake disc worn"),
+        failed("2026-03-12", "Front brake pads worn"),
+        { ...latest!, defects: [] },
+      ],
+    });
+    const list = screen.getByRole("region", { name: "The last MOT" });
+    expect(list).toHaveTextContent("On the failed tests on 2 March 2026 and 12 March 2026");
+    expect(list).toHaveTextContent("Front brake pads wornMajor, 12 March 2026");
+    expect(list).toHaveTextContent("Front brake disc wornMajor, 2 March 2026");
+  });
+
   it("links an estimated ULEZ status to TfL's checker, and shows no warning colour", async () => {
     const ulezReason = "Probably meets the ULEZ standard, based on its age. Check with TfL.";
     await renderCase({

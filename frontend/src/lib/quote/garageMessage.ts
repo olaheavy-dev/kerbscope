@@ -1,6 +1,6 @@
 import type { MotTestRecord } from "@/lib/vehicles/auditClient";
 import { formatDate } from "@/lib/vehicles/dates";
-import { type Fault, isFixedDuringTest, latestFaults, listDates } from "@/lib/vehicles/faults";
+import { type Fault, isFixedDuringTest, latestFaults } from "@/lib/vehicles/faults";
 
 import { formatMoney } from "./money";
 import { type MotLine, compareWithMot, lastMotFaults } from "./motLines";
@@ -33,11 +33,15 @@ function questionFor(line: MotLine | undefined, history: readonly MotTestRecord[
     const earlier = line.faults.filter(({ text }) => !onLatest.has(text));
     if (earlier.length > 0) {
       const days = [...new Set(earlier.map(({ completedDate }) => completedDate))].sort();
+      const failed = days.map(
+        (day) =>
+          `on ${formatDate(day)} with ${quoted(earlier.filter(({ completedDate }) => completedDate === day))}`,
+      );
       const passed =
         days.length === 1 && days[0] === latest.completedDate
           ? "passed a retest that day"
           : `passed on ${date}`;
-      return `The car failed its MOT on ${listDates(days)} with ${quoted(earlier)}, then ${passed}. Why is this needed now?`;
+      return `The car failed its MOT ${list.format(failed)}, then ${passed}. Why is this needed now?`;
     }
     const recorded = `The MOT on ${date} recorded ${quoted(line.faults)}.`;
     return line.kind === "matched"

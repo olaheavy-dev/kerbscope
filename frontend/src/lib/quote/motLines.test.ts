@@ -187,9 +187,16 @@ it("gives a fault from an earlier failed test its own date", () => {
     }),
     test({ testNumber: "2", completedDate: "2026-03-14", defects: [defect(DISCS)] }),
   ];
-  expect(lastMotFaults(history).map(({ completedDate }) => completedDate)).toEqual([
-    "2026-03-14",
-    "2026-03-12",
+  expect(
+    lastMotFaults(history).map(({ number, completedDate, seenBefore, question }) => [
+      number,
+      completedDate,
+      seenBefore,
+      question?.match(/since (.*?)[?,]/)?.[1],
+    ]),
+  ).toEqual([
+    [1, "2026-03-14", [], "14 March 2026"],
+    [2, "2026-03-12", [], "12 March 2026"],
   ]);
 });
 

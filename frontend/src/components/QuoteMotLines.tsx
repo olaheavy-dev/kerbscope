@@ -108,7 +108,7 @@ function Compared({ audit, texts }: { audit: VehicleAuditResponse; texts: string
       <p className="text-text-secondary text-base leading-relaxed">
         The last MOT was on {formatDate(latest.completedDate)} ({result}).{" "}
         {fails
-          ? `${fails.sentence} We compared ${fails.dates.length === 1 ? "both" : "all of these"} tests.`
+          ? `${fails.sentence} We compared ${fails.tests === 1 ? "both" : "all of these"} tests.`
           : ""}
       </p>
       <ol className="flex flex-col">

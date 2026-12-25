@@ -7,7 +7,7 @@
 ## Decisions
 
 - **No limit in days.** Every fail since the last pass on an earlier day counts. A limit of 10 working days (the GOV.UK limit for a partial retest) would hide a car that failed and then passed a full test three weeks later. Each fail shows its date, so the buyer can judge it.
-- The words for a fail and a pass on the same day stay as they were.
+- Such a car is never "Nothing worrying on its records". The headline is "Worth a look, but ask why it failed its MOT before it passed". It ranks above items on the later pass, because a fail is more serious. The same is true when both tests are on one day.
 - The same rule serves the buying answer, the fault list, the seller questions, the garage quote and its message, and the facts for the AI answers.
 - The faults are not marked on the car, because the later pass does not list them.
 
@@ -17,7 +17,8 @@
 |---|---|
 | Several fails since the last pass, oldest first, each fault once with its newest date | "counts every fail since the last pass on an earlier day" in `faults.test.ts` |
 | A fail before an earlier pass does not count | "is null for" in `faults.test.ts` |
-| The buying answer names both dates, once | "says once that the car failed shortly before it passed" |
+| The buying answer asks about the fail, and never says "Nothing worrying" | "never calls a car clear when it failed on" in `buyerAnswer.test.ts` |
+| With two failed tests, each fault has its own date | "says which failed test each fault came from" in `case-file.test.tsx` and `garageMessage.test.ts` |
 | The fault list never says "nothing to watch" | "shows a fail from a few days before the pass" in `case-file.test.tsx` |
 | The seller questions ask for the bill | "asks what was done between a fail on an earlier day" |
 | The garage quote and its message give the date of the failed test | "gives a fault from an earlier failed test its own date", and the table in `garageMessage.test.ts` |

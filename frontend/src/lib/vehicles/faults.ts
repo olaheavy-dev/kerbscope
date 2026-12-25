@@ -148,6 +148,8 @@ export interface FailsBeforePass<T> {
   sentence: string;
   /** The days of the failed tests, oldest first. */
   dates: string[];
+  /** How many tests it failed. Two can be on one day. */
+  tests: number;
   /** The car failed and passed on one day, and on no other day in between. */
   isSameDay: boolean;
   /** What the failed tests list and the later pass does not. The record does not say why. */
@@ -178,7 +180,7 @@ export function failsBeforePass<T extends ItemWords>(
 
   const listed = new Set(latest.defects.map(({ text }) => sameWords(text)));
   const items: (T & { completedDate: string })[] = [];
-  for (const { completedDate, defects } of failed.toReversed()) {
+  for (const { completedDate, defects } of [...failed].reverse()) {
     for (const item of defects) {
       if (!isFault(item) || isFixedDuringTest(item) || listed.has(sameWords(item.text))) continue;
       listed.add(sameWords(item.text));
@@ -190,9 +192,10 @@ export function failsBeforePass<T extends ItemWords>(
   const isSameDay = dates.length === 1 && dates[0] === latest.completedDate;
   return {
     sentence: isSameDay
-      ? `It failed earlier on ${passedOn}, then passed a retest that day.`
-      : `It failed on ${listDates(dates)}, then passed on ${passedOn}.`,
+      ? `It failed its MOT on ${passedOn}, then passed a retest that day.`
+      : `It failed its MOT on ${listDates(dates)}, then passed on ${passedOn}.`,
     dates,
+    tests: failed.length,
     isSameDay,
     items,
   };

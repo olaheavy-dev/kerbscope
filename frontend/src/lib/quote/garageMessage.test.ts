@@ -57,6 +57,19 @@ it.each([
   expect(ask(text, history)).toEqual([`${text}: ${question}`, isSuggested]);
 });
 
+it("says which failed test each fault came from", () => {
+  const failed = (completedDate: string, text: string) =>
+    mot([[text, "MAJOR"]], { testNumber: completedDate, completedDate, result: "FAILED" });
+  const history = [
+    failed("2026-03-02", DISCS),
+    failed("2026-03-12", "Front brake pads worn, both"),
+    mot([]),
+  ];
+  expect(ask("Front discs and pads", history)[0]).toContain(
+    "failed its MOT on 2 March 2026 with “Front brake disc worn, both” and on 12 March 2026 with “Front brake pads worn, both”, then passed on 14 March 2026.",
+  );
+});
+
 it("lists several faults in one sentence", () => {
   const history = [mot([["Front tyre worn, both"], ["Rear tyre worn, both"], ["Rear tyres cut"]])];
   expect(ask("Front and rear tyres", history)[0]).toContain(

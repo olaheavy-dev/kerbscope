@@ -65,8 +65,9 @@ describe("failsBeforePass", () => {
   it("lists only the faults that the later pass leaves out, once", () => {
     const failed = mot(day, [tyre, BRAKE, prs, note], "FAILED");
     expect(failsBeforePass([failed, failed, mot(day, [BRAKE])])).toEqual({
-      sentence: "It failed earlier on 8 September 2026, then passed a retest that day.",
+      sentence: "It failed its MOT on 8 September 2026, then passed a retest that day.",
       dates: [day],
+      tests: 2,
       isSameDay: true,
       items: [{ ...tyre, completedDate: day }],
     });
@@ -81,8 +82,10 @@ describe("failsBeforePass", () => {
       mot(day, []),
     ]);
     expect(found).toEqual({
-      sentence: "It failed on 1 June 2026 and 6 September 2026, then passed on 8 September 2026.",
+      sentence:
+        "It failed its MOT on 1 June 2026 and 6 September 2026, then passed on 8 September 2026.",
       dates: ["2026-06-01", "2026-09-06"],
+      tests: 2,
       isSameDay: false,
       items: [
         { ...tyre, completedDate: "2026-09-06" },

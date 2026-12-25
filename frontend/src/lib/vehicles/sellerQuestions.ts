@@ -47,7 +47,7 @@ export function sellerQuestions(audit: VehicleAuditResponse, today = todayInUk()
     }
     const fails = failsBeforePass(motHistory);
     if (fails) {
-      const failed = `the failed ${fails.dates.length === 1 ? "MOT" : "MOTs"}${fails.isSameDay ? "" : ` on ${listDates(fails.dates)}`}`;
+      const failed = `the failed ${fails.tests === 1 ? "MOT" : "MOTs"}${fails.isSameDay ? "" : ` on ${listDates(fails.dates)}`}`;
       questions.push(
         `What was done to the car between ${failed} and the pass on ${date}? Can I see the bill for it?`,
       );

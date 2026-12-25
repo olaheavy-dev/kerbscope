@@ -270,15 +270,15 @@ export function FaultCards({
 
       {fails && fails.items.length > 0 ? (
         <SmallList
-          title={
-            fails.isSameDay
-              ? "On the failed test earlier that day"
-              : `On the failed ${fails.dates.length === 1 ? "test" : "tests"} on ${listDates(fails.dates)}`
-          }
+          title={`On the failed ${fails.tests === 1 ? "test" : "tests"} ${
+            fails.isSameDay ? "earlier that day" : `on ${listDates(fails.dates)}`
+          }`}
           intro="The later pass does not list these. The record does not say what was done, so ask to see the bill."
-          items={fails.items.map(({ text, severity }) => [
+          items={fails.items.map(({ text, severity, completedDate }) => [
             withoutRuleNumber(text),
-            severityLabel(severity),
+            fails.dates.length === 1
+              ? severityLabel(severity)
+              : `${severityLabel(severity)}, ${formatDate(completedDate)}`,
           ])}
         />
       ) : null}
