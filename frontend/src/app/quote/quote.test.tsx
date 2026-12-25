@@ -48,7 +48,7 @@ it("says when the sums add up, and sends only what was typed", async () => {
   press("Check the sums");
 
   const heading = await screen.findByRole("heading", { name: "The sums add up" });
-  expect(heading).toHaveFocus();
+  await waitFor(() => expect(heading).toHaveFocus());
   expect(post).toHaveBeenCalledWith(
     "/v1/verifiers/quote-check",
     expect.objectContaining({
@@ -361,7 +361,7 @@ it("shows which lines the last MOT recorded, with the date and the place", async
     .getAllByRole("listitem")
     .filter((item) => within(item).queryByRole("heading"));
   expect(rest).toEqual([]);
-  expect(discs).toHaveTextContent("Recorded at the last MOT");
+  expect(discs).toHaveTextContent("Looks like this MOT item");
   expect(discs).toHaveTextContent(
     "Nearside front brake disc wornAdvisory, 14 March 2026. Front left, as you sit in the car",
   );
@@ -476,8 +476,8 @@ it("shows the rest of the record: partly, may also be, other items and a same-da
   const [line] = within(region)
     .getAllByRole("listitem")
     .filter((item) => within(item).queryByRole("heading"));
-  expect(line).toHaveTextContent("Partly recorded at the last MOT");
-  expect(line).toHaveTextContent("We cannot say that it recorded the rest of this line");
+  expect(line).toHaveTextContent("Partly looks like this MOT item");
+  expect(line).toHaveTextContent("We cannot say that the rest does");
   expect(line).toHaveTextContent(/It was put right at the test station\./);
   expect(line).toHaveTextContent(/It may also be about this:Nearside front tyre worn/);
   const others = within(region).getByText("Also on the last MOT. We did not link these to a line");

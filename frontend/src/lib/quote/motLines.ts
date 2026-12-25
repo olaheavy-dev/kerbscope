@@ -45,6 +45,8 @@ interface Job {
   levels: string[];
   /** "Discs ok" is a note from the tester, not a fault. */
   isFine: boolean;
+  /** Parts that a fault names but is not about: "caliper leaking brake fluid". */
+  onlyMentioned: Set<string>;
   unknown: string[];
 }
 
@@ -85,6 +87,7 @@ function readJob(text: string): Job {
     isBothEnds: namesBothEnds || isAllTyres,
     levels,
     isFine,
+    onlyMentioned: new Set(),
     unknown: (rest.replace(PLACE_WORDS, " ").match(/[a-z][a-z']+(?![\d])/g) ?? []).filter(
       (word) => !FILLER.has(word),
     ),
@@ -204,14 +207,20 @@ function compareArea(area: string, line: Job, fault: Job): Agreement {
   // A word such as "shield" can make it another part.
   const isFaultKnown = fault.unknown.every((word) => TESTER_WORDS.has(word));
   const shared = [...ours.parts].filter((part) => theirs.parts.has(part));
+  const isAboutPart = !shared.some((part) => fault.onlyMentioned.has(part));
   const isOneOnly = shared.length > 0 && shared.every((part) => ONE_ONLY.has(part));
   const byPlace = isOneOnly
     ? "same"
     : comparePlaces(line, fault, area, ours.isPlural || parts.some((p) => ONE_AT_EACH_END.has(p)));
   if (byPlace === "different") return "different";
-  return byPart === "same" && byPlace === "same" && isLevelSame && isFaultKnown && !fault.isFine
-    ? "same"
-    : "unclear";
+  const isCertain =
+    byPart === "same" &&
+    byPlace === "same" &&
+    isLevelSame &&
+    isFaultKnown &&
+    isAboutPart &&
+    !fault.isFine;
+  return isCertain ? "same" : "unclear";
 }
 
 export interface MotLine {
@@ -296,6 +305,7 @@ function compareLine(text: string, recorded: readonly Recorded[]): MotLine {
           }
           same.add(fault);
           for (const part of faultJob.areas.get(area)!.parts) {
+            if (faultJob.onlyMentioned.has(part)) continue;
             for (const end of faultJob.isBothEnds ? ["front", "rear"] : [faultJob.place.end]) {
               const { side } = faultJob.place;
               for (const one of side === "both" ? ["nearside", "offside"] : [side]) {
@@ -329,11 +339,34 @@ function compareLine(text: string, recorded: readonly Recorded[]): MotLine {
   return { text, kind, faults: [...same], maybe: [...maybe] };
 }
 
-/** Most pieces that name no part are the tester's prose, but one with a place may be another fault. */
+/** After words like these, a part is what the fault touches: "caliper leaking brake fluid". */
+const WHAT_IS_WRONG =
+  /\b(?:leak\w*|does|not|has|have|is|are|foul\w*|contaminat\w*|worn|wear\w*|damag\w*|insecure|missing|corroded|touch\w*|rub\w*|contact\w*|caus\w*|allow\w*|affect\w*|obscur\w*|due|by|on|in|to|from|with)\b/;
+
 function readFault(fault: Fault): Recorded {
-  const jobs = readJobs(fault.text);
-  const telling = jobs.filter((job) => job.areas.size > 0 || !hasNoPlace(job));
-  return { fault, jobs: telling.length > 0 ? telling : jobs.slice(0, 1) };
+  const all = readJobs(fault.text);
+  // Most pieces that name no part are the tester's prose, but one with a place may be another fault.
+  const telling = all.filter((job) => job.areas.size > 0 || !hasNoPlace(job));
+  // An unknown word in any piece can change the part, as in "brake disc (shield insecure)".
+  const strange = all.filter(({ areas }) => areas.size === 0).flatMap(({ unknown }) => unknown);
+
+  const lower = fault.text.toLowerCase();
+  const start = lower.search(WHAT_IS_WRONG);
+  const subject = readJobs(start > 0 ? lower.slice(0, start) : "");
+  const isSubject = (area: string, part: string) =>
+    subject.some(({ areas }) => areas.get(area)?.parts.has(part));
+  const jobs = (telling.length > 0 ? telling : all.slice(0, 1)).map((job) => {
+    const named = [...job.areas].flatMap(([area, { parts }]) =>
+      [...parts].map((part) => [area, part] as const),
+    );
+    const mentioned = subject.length > 0 ? named.filter((name) => !isSubject(...name)) : [];
+    return {
+      ...job,
+      onlyMentioned: new Set(mentioned.map(([, part]) => part)),
+      unknown: [...job.unknown, ...strange],
+    };
+  });
+  return { fault, jobs };
 }
 
 export function compareWithMot(texts: readonly string[], faults: readonly Fault[]): MotLines {

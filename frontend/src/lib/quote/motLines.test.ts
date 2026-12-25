@@ -98,6 +98,10 @@ describe("one line against one fault", () => {
     ["Front brake pads", "Front brake pad retaining clip missing, both"],
     ["Nearside front ball joint", "Nearside front ball joint dust cover damaged"],
     ["Nearside front suspension arm bush", "Nearside front suspension arm pin worn"],
+    ["Front brake discs", "Nearside front brake disc (shield insecure)"],
+    ["Windscreen replacement", "Front windscreen wiper does not clear the windscreen"],
+    ["Brake fluid change", "Nearside front brake caliper leaking brake fluid"],
+    ["Nearside front tyre", "Nearside front spring fouling the tyre"],
     ["Windscreen", "Windscreen sticker in the swept area"],
     // Parts that join each other.
     ["Nearside front upper arm", "Nearside front lower suspension arm pin or bush worn"],
@@ -180,6 +184,7 @@ it.each([
   ["Front brake pads and clutch kit", ["Front brake pads worn, both"]],
   ["Front brake pads and sundry widgets", ["Front brake pads worn, both"]],
   ["Battery and alternator", ["Battery insecure"]],
+  ["Wiper blades and windscreen", ["Front windscreen wiper does not clear the windscreen"]],
   ["Front and rear discs/pads", ["Front brake discs worn, both", "Rear brake pads worn, both"]],
   ["Nearside and offside front tyre", ["Nearside front tyre worn"]],
   ["Front and rear discs", [DISCS]],

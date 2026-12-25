@@ -23,11 +23,15 @@ export type MotComparison =
   | { status: "done"; audit: VehicleAuditResponse; texts: string[] };
 
 const KINDS: Record<MotLine["kind"], { label: string; tone: string; note?: string }> = {
-  matched: { label: "Recorded at the last MOT", tone: "text-text-primary" },
-  partly: {
-    label: "Partly recorded at the last MOT",
+  matched: {
+    label: "Looks like this MOT item",
     tone: "text-text-primary",
-    note: "The MOT recorded what is below. We cannot say that it recorded the rest of this line, so ask the garage.",
+    note: "The words match. Ask the garage if it is the same part.",
+  },
+  partly: {
+    label: "Partly looks like this MOT item",
+    tone: "text-text-primary",
+    note: "Some of this line matches what is below. We cannot say that the rest does, so ask the garage.",
   },
   unclear: {
     label: "Not clear",

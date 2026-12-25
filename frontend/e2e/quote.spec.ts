@@ -112,7 +112,7 @@ test("the last MOT comparison fits every screen size", async ({ page }) => {
   }
   await page.getByRole("button", { name: "Check the sums and the MOT" }).click();
   const mot = page.getByRole("region", { name: "Your quote and the last MOT" });
-  await expect(mot.getByText("Recorded at the last MOT")).toBeVisible();
+  await expect(mot.getByText("Looks like this MOT item")).toBeVisible();
 
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,

@@ -132,7 +132,7 @@ test("garage quote: each line is compared with the last MOT", async ({ page }) =
   const mot = page.getByRole("region", { name: "Your quote and the last MOT" });
   const line = (name: string) =>
     mot.getByRole("listitem").filter({ has: page.getByRole("heading", { name, exact: true }) });
-  await expect(line("Front brake discs")).toContainText("Recorded at the last MOT");
+  await expect(line("Front brake discs")).toContainText("Looks like this MOT item");
   await expect(line("Front brake discs")).toContainText("At the front, on both sides.");
   await expect(line("Suspension arm")).toContainText("Not clear");
   await expect(line("New battery")).toContainText("No match found");
