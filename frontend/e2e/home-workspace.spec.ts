@@ -253,6 +253,32 @@ async function checkedCar(page: Page) {
   await expect(page.getByRole("article", { name: "Result for YP17KRI" })).toBeVisible();
 }
 
+/** Fills in the newest quote, checks it and writes the message. */
+async function answerQuote(page: Page) {
+  await page.route("**/api/v1/verifiers/quote-check", (route) =>
+    route.fulfill({
+      json: {
+        subtotalExVatGbp: 12345.67,
+        vatAmountGbp: 2469.13,
+        totalGbp: 14814.8,
+        vatDifferenceGbp: 0,
+        totalDifferenceGbp: 100,
+        result: "WrongTotal",
+      },
+    }),
+  );
+  const quote = page.getByRole("article", { name: /^Garage quote/ }).last();
+  await quote.getByLabel("What is it for? (optional)").first().fill("Front brake discs");
+  await quote.getByLabel("Price, in pounds").first().fill("12345.67");
+  await quote.getByLabel("Total on the quote, in pounds (optional)").fill("14914.80");
+  await quote.getByRole("button", { name: "Check the sums and the MOT" }).click();
+  const heading = quote.getByRole("heading", { name: /^The total is £100.00 more/ });
+  await expect(heading).toBeFocused();
+  await expect(heading).toBeInViewport({ ratio: 1 });
+  await quote.getByRole("button", { name: "Write the message" }).click();
+  await expect(quote.getByLabel("Your message")).toBeFocused();
+}
+
 const noViolations = async (page: Page) => {
   const axe = await new AxeBuilder({ page }).withTags(WCAG).analyze();
   expect(axe.violations.map(({ id, nodes }) => [id, nodes.map(({ html }) => html)])).toEqual([]);
@@ -272,6 +298,8 @@ for (const colorScheme of ["light", "dark"] as const) {
     await expect(page.getByTestId("chat-turn").last()).toContainText(ANSWER.summary);
     await page.getByRole("button", { name: "Write a letter" }).click();
     await page.getByRole("button", { name: "The garage", exact: true }).click();
+    await answerQuote(page);
+    await page.getByText("VAT on a garage quote").click();
     await page.getByRole("button", { name: "Change car" }).click();
     await noViolations(page);
   });
@@ -290,7 +318,7 @@ for (const [width, height] of [
     await page.setViewportSize({ width, height });
     await checkedCar(page);
     await page.getByRole("button", { name: "Garage quote", exact: true }).click();
-    await page.getByRole("button", { name: "Add a line" }).click();
+    await answerQuote(page);
     for (const size of ["100%", "200%"]) {
       await page.evaluate((fontSize) => {
         document.documentElement.style.fontSize = fontSize;
@@ -314,8 +342,8 @@ for (const [width, height] of [
     }
     await page.evaluate(() => document.documentElement.style.removeProperty("font-size"));
     const small = await page.evaluate(() =>
-      Array.from(document.querySelectorAll("main button, main a, form button, form input"))
-        // The whole label of a choice can be pressed.
+      Array.from(document.querySelectorAll("main button, main a:not(p a), form button, form input"))
+        // A link inside a sentence follows its line. The whole label of a choice can be pressed.
         .map((el) => (el.matches("[type=radio], [type=checkbox]") ? el.closest("label")! : el))
         .map((el) => [el.textContent, el.getBoundingClientRect().height] as const)
         .filter(([, size]) => size > 0 && size < 44),
@@ -456,4 +484,41 @@ test("a check typed in the question box shows its progress and its problem", asy
   await page.evaluate(() => window.scrollTo(0, 0));
   answer();
   await expect(page.getByRole("main").getByRole("alert")).toBeInViewport({ ratio: 1 });
+});
+
+test("going back up a quote with the keyboard keeps each field clear of the bars", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await checkedCar(page);
+  await page.getByRole("button", { name: "Garage quote", exact: true }).click();
+  await answerQuote(page);
+  const covered: string[] = [];
+  let reached = false;
+  for (let step = 0; step < 30 && !reached; step += 1) {
+    await page.keyboard.press("Shift+Tab");
+    const { name, top, bottom, isPlate, isBig } = await page.evaluate(async () => {
+      // Safari scrolls to a field after the key press, on a later frame.
+      for (let frame = 0; frame < 3; frame += 1) {
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+      }
+      const field = document.activeElement!;
+      const box = field.getBoundingClientRect();
+      const at = (y: number) => {
+        const hit = document.elementFromPoint(box.left + box.width / 2, y);
+        return hit !== null && (field.contains(hit) || hit.contains(field));
+      };
+      return {
+        name: `${field.tagName} ${field.id} ${field.textContent.slice(0, 40)}`,
+        top: at(box.top + 2),
+        bottom: at(box.bottom - 2),
+        isPlate: field.id.endsWith("-plate"),
+        isBig: box.height > 300,
+      };
+    });
+    if (!top || (!bottom && !isBig)) covered.push(name);
+    reached = isPlate;
+  }
+  expect(reached).toBe(true);
+  expect(covered).toEqual([]);
 });

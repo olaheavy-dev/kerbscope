@@ -72,6 +72,12 @@ test("chat: a garage quote is checked in the conversation", async ({ page }) => 
   );
   await quote.getByRole("button", { name: "Write the message" }).click();
   await expect(quote.getByLabel("Your message")).toHaveValue(/Can you explain the difference/);
+
+  // The conversation is still there after another page.
+  await quote.getByRole("link", { name: "See the MOT items on the car" }).click();
+  await expect(page).toHaveURL(/\/cases\/YP17KRI/);
+  await page.goBack();
+  await expect(quote.getByLabel("Your message")).toHaveValue(/Can you explain the difference/);
 });
 
 test("chat: the rights button leads to the rights page", async ({ page }) => {

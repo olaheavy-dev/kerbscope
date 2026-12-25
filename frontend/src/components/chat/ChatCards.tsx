@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { AnswerDetails, TopicChoices } from "@/components/AnswerDetails";
 import { ShieldAlertIcon, ShieldCheckIcon } from "@/components/Icons";
 import { QuoteTool } from "@/components/QuoteTool";
+import { VatHelp } from "@/components/VatHelp";
 import { OtherMotItems, SEVERITY_TEXT_CLASS } from "@/components/FaultCards";
 import { motCheck, sourceNote } from "@/components/OtherChecks";
 import { answerTitle, isTopicNeeded, type HelpTopic } from "@/lib/assistant/topics";
@@ -196,9 +197,9 @@ export function FaultAnswer({ fault }: { fault: Fault }) {
 }
 
 /** The quote check, filled in with the car that the chat is about. */
-export function QuoteCard({ plate }: { plate?: string }) {
+export function QuoteCard({ plate, number }: { plate?: string; number: number }) {
   return (
-    <article aria-label="Garage quote" className={CARD_CLASS}>
+    <article aria-label={`Garage quote${number > 1 ? ` ${number}` : ""}`} className={CARD_CLASS}>
       <QuoteTool
         inChat
         firstPlate={plate}
@@ -208,14 +209,16 @@ export function QuoteCard({ plate }: { plate?: string }) {
               What did the garage quote?
             </h2>
             <p className="text-text-secondary mt-1 text-base leading-relaxed">
-              Type in the lines. We check the sums and the VAT, and compare each line with the
-              car&apos;s last MOT. We cannot tell you if a price is fair.
+              Type in the lines. We check the sums and the VAT. With the number plate, we also
+              compare each line with the last MOT. Then we can draft a message to the garage. We
+              cannot tell you if a price is fair.
             </p>
             <Link href="/quote" className={LINK_CLASS}>
               Open an empty form on a full page
             </Link>
           </div>
         }
+        help={<VatHelp inChat />}
       />
     </article>
   );
@@ -235,7 +238,7 @@ export function RightsAnswer() {
   );
 }
 
-export function LetterAnswer({ onQuote }: { onQuote: () => void }) {
+export function LetterAnswer({ busy, onQuote }: { busy: boolean; onQuote: () => void }) {
   return (
     <article aria-label="Answer" className={CARD_CLASS}>
       <p className="text-text-primary text-base leading-relaxed">
@@ -245,7 +248,7 @@ export function LetterAnswer({ onQuote }: { onQuote: () => void }) {
         <Link href="/rights" className={CHIP_CLASS}>
           The dealer or finance company
         </Link>
-        <button type="button" onClick={onQuote} className={CHIP_CLASS}>
+        <button type="button" disabled={busy} onClick={onQuote} className={CHIP_CLASS}>
           The garage
         </button>
       </div>
