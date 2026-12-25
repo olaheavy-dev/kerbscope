@@ -191,3 +191,31 @@ test("your rights: a dealer sale moves through the time limits, a private sale d
   ).toBeVisible();
   await expect(here).toHaveCount(0);
 });
+
+test("your rights: the letter holds the car's own record", async ({ page }) => {
+  await page.goto("/rights");
+  await page.getByLabel("A dealer", { exact: true }).check();
+  await page.getByLabel("When did you get the car?").fill(daysAgo(10));
+  await page.getByLabel("When did you first notice the fault?").fill(daysAgo(5));
+  await page.getByLabel(/^Debit card/).check();
+  await page.getByRole("button", { name: "Check my rights" }).click();
+  await page.getByLabel("Return the car for a full refund").check();
+  await page.getByLabel("What is wrong with the car?").fill("The gearbox slips.");
+  await page.getByLabel("The dealer's name").fill("Kerb Cars Ltd");
+  await page.getByLabel("Your name").fill("Sam Driver");
+
+  await page.getByLabel("The car's number plate").fill("AB12 CDI");
+  await page.getByRole("button", { name: "Write the letter" }).click();
+  await expect(
+    page.getByText(/not one of them. The letter has only the number plate/),
+  ).toBeVisible();
+
+  await page.getByLabel("The car's number plate").fill("YP17 KRI");
+  await page.getByRole("button", { name: "Write the letter" }).click();
+  const letter = page.getByLabel("Your letter");
+  await expect(letter).toHaveValue(/2017 Ford Fiesta, number plate YP17KRI/);
+  await expect(letter).toHaveValue(/last MOT test before I got it was on 14 March 2026/);
+  await expect(page.getByRole("button", { name: "Copy the letter" })).toBeDisabled();
+  await page.getByLabel(/^I have read this letter/).check();
+  await expect(page.getByRole("button", { name: "Copy the letter" })).toBeEnabled();
+});

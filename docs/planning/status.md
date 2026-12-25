@@ -29,6 +29,7 @@
 - **Page design review (Epic #198, PR #215):** All 11 review and mock-up issues (`#190`, `#206`, `#191` to `#197`, `#199` to `#201`, `#211`) are reviewed, verified across `360`, `390`, `768`, and `1440 px` in light and dark mode (`0` overflow, `0` WCAG 2.2 AA violations), and approved by the owner. Locked rules and the 8 bespoke true-alpha WebP illustrations are registered in [DESIGN_DIRECTION.md](../design-review/DESIGN_DIRECTION.md). Ready for Claude Code fact/accessibility audit and implementation.
 - **Shared look (#206, #197, PR #220):** every page has the approved logo, header and footer. The colours follow the device until the person chooses. The questions screen keeps its own bar until #194. A picture for shared links waits for the site's address (#219).
 - **Your rights (#146, #147):** `/rights` asks who sold the car, two dates and how the person paid. It shows which of the three time limits applies, in words, with a link to the law for each statement. A private sale never shows dealer rights.
+- **Letter to the dealer (#148):** the rights page fills in a letter from the answers and the car's record. Copy works only after the person confirms the words. Kerbscope never sends it.
 - **Epics:** each feature is an epic with its steps as sub-issues. The list is in [product-direction.md](product-direction.md). The first plan's issues (#1, #2, #4, #7, #8) are closed, and each names where its unfinished parts went.
 - **Real data check:** 8 real cars with 88 MOT tests, on 25 December 2026. It led to #127, #128, #129 and #130. No plates are in the project. All four are fixed (PR #133): worn pads are on the brakes, tester notes are apart from faults, a fail and a pass on the same day are both named, and ULEZ says "probably" from the car's age when DVLA gives no Euro status (not for vans).
 
@@ -52,7 +53,7 @@ The same day the owner approved the whole batch below, with these choices: pushe
 
 Later that day the owner chose "Chat first, keep pages". The home page becomes one chat, and the car results, quote form, rights check and letter open in it as widgets. The full pages stay. This replaces the earlier choice that a plate check opens the car page. The owner sees a mock-up before the home, questions and car pages (#193, #194, #192) are built.
 
-1. The letter on the rights page (#148), then paying by card or finance (#149).
+1. Paying by card or finance on the rights page (#149).
 2. The new look for the questions (#194), the car page (#192), the home page (#193), the garage quote (#191), then the recovery pages (#196), and Pricing, About and Privacy (#200, #199, #201).
 3. The quote matching scored 57 of 120 unseen lines, with no false match. It says "not clear" too often (#216).
 4. Reading a photo or PDF of a quote (#145) needs paid AI calls, so it waits for the owner.
