@@ -19,6 +19,7 @@
 2. #87 (some labels still say "verified").
 3. #72 (number plate letters): three versions failed review because each lost real letter requests. The findings and options are on the issue, and the owner decides. Also #84 (indirect package vulnerabilities do not fail the check).
 4. The features in [product-direction.md](product-direction.md): "Should I buy it?", garage quote check (#27), rights page and letters (#29), then comparing two cars. The recovery pages (#31) follow.
+5. #117, checks for the C# backend: CodeQL first, then .NET's own rules and ReSharper after the routing change (#116) merges.
 
 ## Blockers
 None.
