@@ -36,6 +36,8 @@ interface AskOptions {
   /** Half-filled purchase details must be finished first. */
   needsRightsDetails?: boolean;
   sendRightsDetails?: boolean;
+  /** Asking again after an answer that needs the purchase details, so they cannot be empty. */
+  mustHaveDetails?: boolean;
   /** A typed question goes back in the box if the answer fails. */
   isTyped?: boolean;
 }
@@ -63,7 +65,11 @@ export function AskAboutCar({ registrationNumber }: AskAboutCarProps) {
   const [cashPrice, setCashPrice] = useState("");
   const [isRunning, setIsRunning] = useState(false);
   const [streamedText, setStreamedText] = useState("");
-  const [run, setRun] = useState<{ question: string; result: AgentRunResult } | null>(null);
+  const [run, setRun] = useState<{
+    question: string;
+    options: AskOptions;
+    result: AgentRunResult;
+  } | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [copiedDraft, setCopiedDraft] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
@@ -79,8 +85,8 @@ export function AskAboutCar({ registrationNumber }: AskAboutCarProps) {
   const cashPriceGbp = typedCashPrice ? parsePounds(typedCashPrice) : undefined;
 
   /** Rights details are sent only when complete, so a missing choice is never guessed. */
-  function rightsDetailsProblem(): string | null {
-    if (!rightsDetailsStarted) return null;
+  function rightsDetailsProblem(mustHaveDetails = false): string | null {
+    if (!rightsDetailsStarted && !mustHaveDetails) return null;
     const missing = [
       sellerType ? null : "the seller type",
       purchaseDate ? null : "the purchase date",
@@ -136,7 +142,11 @@ export function AskAboutCar({ registrationNumber }: AskAboutCarProps) {
         },
         controller.signal,
       );
-      setRun({ question: trimmed, result });
+      setRun({ question: trimmed, options, result });
+      // The answer names these fields, so they must not stay closed.
+      if (result.verificationReasonCode === "missing-cra-input" && detailsRef.current) {
+        detailsRef.current.open = true;
+      }
       setStreamedText("");
     } catch (error: unknown) {
       if (controller.signal.aborted) {
@@ -157,7 +167,10 @@ export function AskAboutCar({ registrationNumber }: AskAboutCarProps) {
 
   /** Returns false, and says why, when the rights details are half filled in. */
   function startPrompt(message: string, options: AskOptions): boolean {
-    const problem = options.needsRightsDetails ? rightsDetailsProblem() : null;
+    const problem =
+      options.needsRightsDetails || options.mustHaveDetails
+        ? rightsDetailsProblem(options.mustHaveDetails)
+        : null;
     if (problem) {
       setErrorMessage(problem);
       // The message names fields in this section, so it must not stay closed.
@@ -184,6 +197,19 @@ export function AskAboutCar({ registrationNumber }: AskAboutCarProps) {
       sectionRef.current?.focus({ preventScroll: true });
     }
   }
+
+  function askAgain(question: string, options: AskOptions) {
+    const again = { ...options, isTyped: false, sendRightsDetails: true, mustHaveDetails: true };
+    if (startPrompt(question, again)) sectionRef.current?.focus({ preventScroll: true });
+  }
+
+  const announcement = isRunning
+    ? "Checking the records."
+    : !run || errorMessage
+      ? ""
+      : isTopicNeeded(run.result)
+        ? "Choose what you need help with."
+        : `Answer: ${run.result.summary}`;
 
   async function handleCopyDraft() {
     if (!run?.result.draftLetter || typeof navigator === "undefined" || !navigator.clipboard)
@@ -365,19 +391,20 @@ export function AskAboutCar({ registrationNumber }: AskAboutCarProps) {
         </div>
       ) : null}
 
-      <div aria-live="polite" className="empty:hidden">
-        {isRunning ? (
-          <div
-            data-testid="agent-stream-preview"
-            className="border-border-primary bg-bg-primary text-text-primary rounded-lg border p-4 text-sm leading-relaxed"
-          >
-            <p className="text-text-secondary font-semibold">
-              {streamedText ? "Answer ready" : "Checking the records..."}
-            </p>
-            {streamedText ? <p className="mt-1 whitespace-pre-line">{streamedText}</p> : null}
-          </div>
-        ) : null}
-      </div>
+      <p role="status" className="sr-only">
+        {announcement}
+      </p>
+      {isRunning ? (
+        <div
+          data-testid="agent-stream-preview"
+          className="border-border-primary bg-bg-primary text-text-primary rounded-lg border p-4 text-sm leading-relaxed"
+        >
+          <p className="text-text-secondary font-semibold">
+            {streamedText ? "Answer ready" : "Checking the records..."}
+          </p>
+          {streamedText ? <p className="mt-1 whitespace-pre-line">{streamedText}</p> : null}
+        </div>
+      ) : null}
 
       {run && isTopicNeeded(run.result) ? (
         <TopicChoices
@@ -394,10 +421,29 @@ export function AskAboutCar({ registrationNumber }: AskAboutCarProps) {
           data-testid="car-answer"
           className="border-border-primary bg-bg-primary flex flex-col gap-3 rounded-lg border p-4"
         >
-          <h3 className="text-text-primary text-base font-bold">{answerTitle(run.result)}</h3>
+          <div>
+            <p className="text-text-secondary text-sm break-words">
+              You asked: “
+              {QUICK_PROMPTS.find(({ prompt }) => prompt === run.question)?.label ?? run.question}”
+            </p>
+            <h3 className="text-text-primary mt-1 text-base font-bold">
+              {answerTitle(run.result)}
+            </h3>
+          </div>
           <p className="text-text-primary text-sm leading-relaxed whitespace-pre-line">
             {run.result.summary}
           </p>
+
+          {run.result.verificationReasonCode === "missing-cra-input" ? (
+            <button
+              type="button"
+              disabled={isRunning}
+              onClick={() => askAgain(run.question, run.options)}
+              className="border-border-primary bg-bg-tertiary text-text-primary hover:border-border-secondary min-h-11 cursor-pointer self-start rounded-md border px-4 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              Ask again with my purchase details
+            </button>
+          ) : null}
 
           {run.result.draftLetter ? (
             <div className="border-status-warning/50 bg-bg-secondary flex flex-col gap-2 rounded-md border p-3">

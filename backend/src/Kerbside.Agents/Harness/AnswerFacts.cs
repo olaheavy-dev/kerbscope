@@ -48,6 +48,15 @@ public static partial class AnswerFacts
     /// <summary>True for a retrieved passage, which is never a checked result.</summary>
     internal static bool IsSource(string id) => id.StartsWith(SourcePrefix, StringComparison.Ordinal);
 
+    /// <summary>Names the record. Only a record that is not live says so, because that is what a person must know.</summary>
+    private static string Record(string service, string source) => source switch
+    {
+        "live-production" or "live" => service,
+        "mock" => $"{service} (sample data)",
+        "live-uat" => $"{service} (test data)",
+        _ => $"{service} (source not known)"
+    };
+
     public static AnswerFact FromQuote(QuoteMathReport report) => new(
         QuoteTotals,
         Invariant($"Subtotal £{report.SubtotalExVatGbp:F2} ex-VAT, VAT £{report.VatAmountGbp:F2}, Total £{report.TotalIncVatGbp:F2} inc-VAT (potential savings £{report.PotentialSavingsIncVatGbp:F2} inc-VAT on unmatched items)."),
@@ -94,7 +103,7 @@ public static partial class AnswerFacts
 
         return new AnswerFact(
             VehicleIdentity,
-            $"DVLA ({source}): {details}, tax status {vehicle.TaxStatus}, MOT status {vehicle.MotStatus}{expiry}.",
+            $"{Record("DVLA", source)}: {details}, tax status {vehicle.TaxStatus}, MOT status {vehicle.MotStatus}{expiry}.",
             AlwaysShow: !taxedAndValid);
     }
 
@@ -115,7 +124,7 @@ public static partial class AnswerFacts
                 : $"there are not enough mileage readings to compare ({readings}).";
         var sentence = readingsInHistory is null
             ? "Mileage could not be checked because no MOT history was available."
-            : $"DVSA ({motSource}) mileage check: {mileage}";
+            : $"{Record("DVSA", motSource)} mileage check: {mileage}";
 
         return
         [
@@ -126,8 +135,8 @@ public static partial class AnswerFacts
             new AnswerFact(
                 VehicleUlez,
                 report.UlezStatus is UlezStatus.ProbablyCompliant or UlezStatus.ProbablyNotCompliant
-                    ? $"ULEZ estimate, because DVLA ({vehicleSource}) gives no emissions standard: {report.UlezReason}"
-                    : $"DVLA ({vehicleSource}) ULEZ check: {report.UlezReason}",
+                    ? $"ULEZ estimate, because {Record("DVLA", vehicleSource)} gives no emissions standard: {report.UlezReason}"
+                    : $"{Record("DVLA", vehicleSource)} ULEZ check: {report.UlezReason}",
                 AlwaysShow: !report.UlezCompliant)
         ];
     }
@@ -145,7 +154,7 @@ public static partial class AnswerFacts
             ? "Unknown model"
             : profile.Model;
         var name = JoinRecorded(" ", profile.Make, model);
-        var car = name.Length == 0 ? $"DVSA ({source}): " : $"DVSA ({source}): {name}, ";
+        var car = name.Length == 0 ? $"{Record("DVSA", source)}: " : $"{Record("DVSA", source)}: {name}, ";
         if (profile.Tests.Count == 0)
         {
             return [new AnswerFact(MotLatest, $"{car}no MOT tests recorded.", AlwaysShow: true)];
@@ -180,7 +189,7 @@ public static partial class AnswerFacts
             var last = readings[^1];
             facts.Add(new AnswerFact(
                 MotProgression,
-                Invariant($"DVSA ({source}) mileage progression: {first.OdometerMiles:N0} mi ({first.CompletedDate:yyyy-MM-dd}) to {last.OdometerMiles:N0} mi ({last.CompletedDate:yyyy-MM-dd})."),
+                Invariant($"{Record("DVSA", source)} mileage progression: {first.OdometerMiles:N0} mi ({first.CompletedDate:yyyy-MM-dd}) to {last.OdometerMiles:N0} mi ({last.CompletedDate:yyyy-MM-dd})."),
                 AlwaysShow: false));
         }
 
@@ -216,7 +225,7 @@ public static partial class AnswerFacts
             var nothing = tests.Any(t => t.Defects.Count > 0)
                 ? "No MOT faults recorded, only notes from the tester."
                 : "No MOT defects or advisories recorded.";
-            return new AnswerFact(MotDefects, $"DVSA ({source}): {nothing}", AlwaysShow: false);
+            return new AnswerFact(MotDefects, $"{Record("DVSA", source)}: {nothing}", AlwaysShow: false);
         }
 
         var serious = all.Where(x => !IsMinor(x.Defect)).ToArray();
@@ -225,7 +234,7 @@ public static partial class AnswerFacts
 
         var items = serious.Concat(shownMinor).Select(x => Invariant(
             $"{x.CompletedDate:yyyy-MM-dd} ({SeverityInWords(x.Defect.Severity)}): {WithoutRuleNumber(x.Defect.Text).TrimEnd('.', ' ')}"));
-        var text = $"DVSA ({source}): Recorded MOT items: {string.Join("; ", items)}.";
+        var text = $"{Record("DVSA", source)}: Recorded MOT items: {string.Join("; ", items)}.";
 
         var leftOut = minor.Length - shownMinor.Length;
         if (leftOut > 0)

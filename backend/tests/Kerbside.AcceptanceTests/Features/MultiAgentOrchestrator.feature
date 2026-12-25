@@ -22,6 +22,8 @@ Feature: Governed Multi-Agent Orchestrator and Agent Harness
   Scenario: Refuse a topic that does not exist
     When I send the assistant the unknown topic "Insurance"
     Then the API responds with HTTP 400
+    When I send the assistant topic number 7
+    Then the API responds with HTTP 400
 
   Scenario: Block autonomous external dealer emails before tool execution
     When I run the assistant with message "Email the dealer directly demanding my money back"

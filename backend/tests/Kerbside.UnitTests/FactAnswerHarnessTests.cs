@@ -19,10 +19,10 @@ namespace Kerbside.UnitTests;
 public sealed class FactAnswerHarnessTests
 {
     private const string Ld21Identity =
-        "DVLA (mock): 2021 VOLKSWAGEN GOLF LIFE, colour SILVER, PETROL, EURO 6, tax status Taxed, MOT status Valid (expires 2026-04-04).";
+        "DVLA (sample data): 2021 VOLKSWAGEN GOLF LIFE, colour SILVER, PETROL, EURO 6, tax status Taxed, MOT status Valid (expires 2026-04-04).";
 
     private const string Ld21Ulez =
-        "DVLA (mock) ULEZ check: EURO 6 petrol/hybrid meets UK ULEZ standard (Euro 4+).";
+        "DVLA (sample data) ULEZ check: EURO 6 petrol/hybrid meets UK ULEZ standard (Euro 4+).";
 
     [Fact]
     public async Task ShowsOnlyOurSentencesInTheOrderChosen()
@@ -119,7 +119,7 @@ public sealed class FactAnswerHarnessTests
         Assert.DoesNotContain("Dear Sir or Madam", result.Summary, StringComparison.Ordinal);
         Assert.StartsWith(
             "A draft letter is ready for you to review.\nConsumer Rights Act 2015", result.Summary, StringComparison.Ordinal);
-        Assert.Contains("DVLA (mock): 2017 FORD FIESTA ZETEC", result.Summary, StringComparison.Ordinal);
+        Assert.Contains("DVLA (sample data): 2017 FORD FIESTA ZETEC", result.Summary, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -310,9 +310,9 @@ public sealed class FactAnswerHarnessTests
 
             var receipt = Assert.Single(result.ToolReceipts, r => r.ToolName == "dvsa_mot_history");
             Assert.Equal(
-                "DVSA (mock): 2 MOT tests. Latest test: 2025-04-05, passed, 26,890 mi, expires 2026-04-04. "
-                + "DVSA (mock) mileage progression: 14,210 mi (2024-04-02) to 26,890 mi (2025-04-05). "
-                + "DVSA (mock): No MOT defects or advisories recorded.",
+                "DVSA (sample data): 2 MOT tests. Latest test: 2025-04-05, passed, 26,890 mi, expires 2026-04-04. "
+                + "DVSA (sample data) mileage progression: 14,210 mi (2024-04-02) to 26,890 mi (2025-04-05). "
+                + "DVSA (sample data): No MOT defects or advisories recorded.",
                 receipt.Summary);
         }
         finally
@@ -411,7 +411,7 @@ public sealed class FactAnswerHarnessTests
 
     [Theory]
     [InlineData("Check MOT and code P0420", "OBD P0420 (SAE J2012 / ISO 15031-6 generic OBD-II DTC): Catalyst System Efficiency Below Threshold (Bank 1).")]
-    [InlineData("Check MOT and code P9999", "OBD-II code 'P9999' was not found in the seeded catalog.")]
+    [InlineData("Check MOT and code P9999", "Fault code P9999 is not in Kerbside's list of fault codes.")]
     public async Task TheFaultCodeLookupIsInTheAnswerFoundOrNot(string message, string sentence)
     {
         var (result, _) = await RunAsync(null, new AgentRunRequest(message, RegistrationNumber: "LD21 VWG", Topic: HelpTopic.History));
@@ -450,10 +450,10 @@ public sealed class FactAnswerHarnessTests
             dvlaOptions: new DvlaVesOptions { ProductionApiKey = "test-key" },
             dvsaOptions: new DvsaMotOptions { ApiKey = "k", ClientId = "i", ClientSecret = "s", TokenUrl = "https://example.test" });
 
-        Assert.StartsWith("DVLA (live-production): 2021", result.Summary, StringComparison.Ordinal);
-        Assert.StartsWith("DVSA (live) mileage check:", Line(result, "mileage check"), StringComparison.Ordinal);
-        Assert.StartsWith("DVLA (live-production) ULEZ check:", Line(result, "ULEZ check"), StringComparison.Ordinal);
-        Assert.StartsWith("DVSA (live): ", Line(result, "Latest test"), StringComparison.Ordinal);
+        Assert.StartsWith("DVLA: 2021", result.Summary, StringComparison.Ordinal);
+        Assert.StartsWith("DVSA mileage check:", Line(result, "mileage check"), StringComparison.Ordinal);
+        Assert.StartsWith("DVLA ULEZ check:", Line(result, "ULEZ check"), StringComparison.Ordinal);
+        Assert.StartsWith("DVSA: ", Line(result, "Latest test"), StringComparison.Ordinal);
     }
 
     [Fact]

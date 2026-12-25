@@ -37,7 +37,7 @@ describe("howItWasMade", () => {
       "An AI read your question and chose the topic: Your rights.",
       "Dates for your buyer rights: done.",
       "Search of guidance and law: no result.",
-      "An AI (claude-haiku-4-5) chose which checked facts to show. Code wrote every sentence.",
+      "An AI (claude-haiku-4-5) chose what to show. Kerbside's code put the answer together from the records and sources, so no AI wrote any of it.",
     ]);
   });
 
@@ -46,7 +46,9 @@ describe("howItWasMade", () => {
       result({ synthesisMode: "deterministic-fallback", modelId: null }, "topic-chosen"),
     );
     expect(steps[0]).toBe("Your button chose the topic: Your rights.");
-    expect(steps.at(-1)).toBe("Code wrote every sentence. No AI wrote or ordered this answer.");
+    expect(steps.at(-1)).toBe(
+      "Kerbside's code put the answer together from the records and sources. No AI wrote or ordered it.",
+    );
   });
 
   it("never shows a developer name, even for a check or a specialist it does not know", () => {

@@ -149,7 +149,7 @@ test("Page 2 Case File renders cleanly in Dark and Light with zero overflow, 44p
           reasonCode: "registration-audit-requested",
         },
         status: "Completed",
-        summary: "DVLA (live-production): 2017 FORD FIESTA. No mileage drop found.",
+        summary: "DVLA: 2017 FORD FIESTA. No mileage drop found.",
         effectiveTools: ["dvla_ves_lookup", "verify_mileage_and_ulez"],
         toolReceipts: [
           {

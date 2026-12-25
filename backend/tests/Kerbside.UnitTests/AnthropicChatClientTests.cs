@@ -143,9 +143,9 @@ public sealed class AnthropicChatClientTests
         Assert.Equal("llm-anthropic", result.SynthesisMode);
         Assert.Equal("claude-haiku-4-5-20251001", result.ModelId);
         // YP17KRB has recorded advisories, so that warning comes before the two facts chosen.
-        Assert.StartsWith("DVSA (mock): Recorded MOT items:", result.Summary, StringComparison.Ordinal);
+        Assert.StartsWith("DVSA (sample data): Recorded MOT items:", result.Summary, StringComparison.Ordinal);
         Assert.Contains(
-            "DVLA (mock) ULEZ check: EURO 6 petrol/hybrid meets UK ULEZ standard (Euro 4+).\nDVLA (mock): 2017 FORD FIESTA ZETEC,",
+            "DVLA (sample data) ULEZ check: EURO 6 petrol/hybrid meets UK ULEZ standard (Euro 4+).\nDVLA (sample data): 2017 FORD FIESTA ZETEC,",
             result.Summary,
             StringComparison.Ordinal);
         Assert.True(result.VerificationPassed);

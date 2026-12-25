@@ -192,11 +192,12 @@ async function parseErrorMessage(response: Response, fallback: string): Promise<
         return firstError;
       }
     }
-    if (payload.title) {
+    // A server fault carries a title such as "Bad Gateway", which helps nobody.
+    if (payload.title && response.status < 500) {
       return payload.title;
     }
   } catch {
-    // Keep status-based fallback message when response body is not JSON.
+    // Keep the fallback message when the response body is not JSON.
   }
 
   return fallback;
@@ -204,7 +205,6 @@ async function parseErrorMessage(response: Response, fallback: string): Promise<
 
 const ASSISTANT_FAILED = "Kerbside could not answer just now. Your car checks are not affected.";
 
-/** A server fault carries a title such as "Bad Gateway", which helps nobody. */
 async function assistantErrorMessage(response: Response): Promise<string> {
   return response.status >= 500 ? ASSISTANT_FAILED : parseErrorMessage(response, ASSISTANT_FAILED);
 }
@@ -226,7 +226,7 @@ export async function fetchVehicleAudit(
   if (!response.ok) {
     const message = await parseErrorMessage(
       response,
-      `Vehicle audit failed with HTTP ${response.status}.`,
+      "We could not check this car just now. Try again in a few minutes.",
     );
     throw new VehicleAuditError(message, response.status);
   }
@@ -249,10 +249,7 @@ async function postQuoteMath(
   });
 
   if (!response.ok) {
-    const message = await parseErrorMessage(
-      response,
-      `Quote verifier failed with HTTP ${response.status}.`,
-    );
+    const message = await parseErrorMessage(response, "We could not add the VAT just now.");
     throw new VehicleAuditError(message, response.status);
   }
 
@@ -309,7 +306,7 @@ export async function searchKnowledgeBase(
   if (!response.ok) {
     const message = await parseErrorMessage(
       response,
-      `Knowledge search failed with HTTP ${response.status}.`,
+      "Search did not work just now. Try again in a few minutes.",
     );
     throw new VehicleAuditError(message, response.status);
   }

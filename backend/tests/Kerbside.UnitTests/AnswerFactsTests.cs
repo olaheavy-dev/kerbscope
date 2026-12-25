@@ -71,7 +71,7 @@ public sealed class AnswerFactsTests
 
         Assert.Equal("vehicle.identity", fact.Id);
         Assert.Equal(
-            $"DVLA (mock): 2017 FORD FIESTA, colour BLUE, PETROL, EURO 6, tax status {tax}, MOT status {mot} (expires 2027-03-13).",
+            $"DVLA (sample data): 2017 FORD FIESTA, colour BLUE, PETROL, EURO 6, tax status {tax}, MOT status {mot} (expires 2027-03-13).",
             fact.Text);
         Assert.Equal(alwaysShow, fact.AlwaysShow);
     }
@@ -82,7 +82,7 @@ public sealed class AnswerFactsTests
         var vehicle = Vehicle("Taxed", "Valid") with { YearOfManufacture = null, EuroStatus = "", MotExpiryDate = null };
 
         Assert.Equal(
-            "DVLA (live-production): FORD FIESTA, colour BLUE, PETROL, tax status Taxed, MOT status Valid.",
+            "DVLA: FORD FIESTA, colour BLUE, PETROL, tax status Taxed, MOT status Valid.",
             AnswerFacts.FromVehicle(vehicle, "live-production").Text);
     }
 
@@ -95,14 +95,14 @@ public sealed class AnswerFactsTests
     {
         var fact = AnswerFacts.FromVehicle(Vehicle("Taxed", "Valid") with { Colour = colour! }, "mock");
 
-        Assert.StartsWith("DVLA (mock): 2017 FORD FIESTA, PETROL, EURO 6,", fact.Text, StringComparison.Ordinal);
+        Assert.StartsWith("DVLA (sample data): 2017 FORD FIESTA, PETROL, EURO 6,", fact.Text, StringComparison.Ordinal);
     }
 
     [Theory]
-    [InlineData(3, "DVSA (mock) mileage check: the mileage did not go down between tests (3 readings).", false)]
-    [InlineData(2, "DVSA (mock) mileage check: the mileage did not go down between tests (2 readings).", false)]
-    [InlineData(1, "DVSA (mock) mileage check: there are not enough mileage readings to compare (1 reading).", true)]
-    [InlineData(0, "DVSA (mock) mileage check: there are not enough mileage readings to compare (0 readings).", true)]
+    [InlineData(3, "DVSA (sample data) mileage check: the mileage did not go down between tests (3 readings).", false)]
+    [InlineData(2, "DVSA (sample data) mileage check: the mileage did not go down between tests (2 readings).", false)]
+    [InlineData(1, "DVSA (sample data) mileage check: there are not enough mileage readings to compare (1 reading).", true)]
+    [InlineData(0, "DVSA (sample data) mileage check: there are not enough mileage readings to compare (0 readings).", true)]
     public void Mileage_SaysWhatTheReadingsShow(int readings, string text, bool alwaysShow)
     {
         var fact = AnswerFacts.FromMileage(Mileage(), readings, "mock", "mock")[0];
@@ -133,7 +133,7 @@ public sealed class AnswerFactsTests
         var fact = AnswerFacts.FromMileage(report, 2, "mock", "live")[0];
 
         Assert.Equal(
-            "DVSA (live) mileage check: the mileage went down between tests (2 readings). Odometer dropped from 82,400 mi (2023-06-12) to 58,900 mi (2024-06-18).",
+            "DVSA mileage check: the mileage went down between tests (2 readings). Odometer dropped from 82,400 mi (2023-06-12) to 58,900 mi (2024-06-18).",
             fact.Text);
         Assert.True(fact.AlwaysShow);
     }
@@ -149,7 +149,7 @@ public sealed class AnswerFactsTests
         var facts = AnswerFacts.FromMileage(report, 3, "live-uat", "mock");
 
         Assert.Equal(["vehicle.mileage", "vehicle.ulez"], facts.Select(f => f.Id));
-        Assert.Equal("DVLA (live-uat) ULEZ check: The reason from the report.", facts[1].Text);
+        Assert.Equal("DVLA (test data) ULEZ check: The reason from the report.", facts[1].Text);
         Assert.Equal(alwaysShow, facts[1].AlwaysShow);
     }
 
@@ -163,7 +163,7 @@ public sealed class AnswerFactsTests
 
         Assert.Equal("mot.latest", latest.Id);
         Assert.Equal(
-            $"DVSA (mock): FORD FIESTA, 1 MOT test. Latest test: 2025-03-14, {words}, 54,120 mi, expires 2026-03-13.",
+            $"DVSA (sample data): FORD FIESTA, 1 MOT test. Latest test: 2025-03-14, {words}, 54,120 mi, expires 2026-03-13.",
             latest.Text);
         Assert.Equal(alwaysShow, latest.AlwaysShow);
     }
@@ -178,7 +178,7 @@ public sealed class AnswerFactsTests
         var latest = AnswerFacts.FromMot(Profile(Test(2024, "PASSED", 45_080), Test(2025, result, 54_120)), "live")[0];
 
         Assert.Equal(
-            $"DVSA (live): FORD FIESTA, 2 MOT tests. Latest test: 2025-03-14, {words}, 54,120 mi, expires 2026-03-13.",
+            $"DVSA: FORD FIESTA, 2 MOT tests. Latest test: 2025-03-14, {words}, 54,120 mi, expires 2026-03-13.",
             latest.Text);
         Assert.True(latest.AlwaysShow);
     }
@@ -190,7 +190,7 @@ public sealed class AnswerFactsTests
         var profile = Profile(test) with { Model = "" };
 
         Assert.Equal(
-            "DVSA (mock): FORD Unknown model, 1 MOT test. Latest test: 2025-03-14, failed.",
+            "DVSA (sample data): FORD Unknown model, 1 MOT test. Latest test: 2025-03-14, failed.",
             AnswerFacts.FromMot(profile, "mock")[0].Text);
     }
 
@@ -200,7 +200,7 @@ public sealed class AnswerFactsTests
         var fact = Assert.Single(AnswerFacts.FromMot(Profile(), "mock"));
 
         Assert.Equal("mot.latest", fact.Id);
-        Assert.Equal("DVSA (mock): FORD FIESTA, no MOT tests recorded.", fact.Text);
+        Assert.Equal("DVSA (sample data): FORD FIESTA, no MOT tests recorded.", fact.Text);
         Assert.True(fact.AlwaysShow);
     }
 
@@ -222,7 +222,7 @@ public sealed class AnswerFactsTests
 
         var fact = AnswerFacts.FromMot(profile, "mock").Single(f => f.Id == "mot.progression");
 
-        Assert.Equal("DVSA (mock) mileage progression: 36,210 mi (2023-03-14) to 54,120 mi (2025-03-14).", fact.Text);
+        Assert.Equal("DVSA (sample data) mileage progression: 36,210 mi (2023-03-14) to 54,120 mi (2025-03-14).", fact.Text);
         Assert.False(fact.AlwaysShow);
     }
 
@@ -235,7 +235,7 @@ public sealed class AnswerFactsTests
     {
         var fact = Defects(Test(2025, "PASSED", 1));
 
-        Assert.Equal("DVSA (mock): No MOT defects or advisories recorded.", fact.Text);
+        Assert.Equal("DVSA (sample data): No MOT defects or advisories recorded.", fact.Text);
         Assert.False(fact.AlwaysShow);
     }
 
@@ -249,7 +249,7 @@ public sealed class AnswerFactsTests
                 new MotDefect("Lamp aim", "MINOR", "front_lights")));
 
         Assert.Equal(
-            "DVSA (mock): Recorded MOT items: 2024-03-14 (major): Sill corroded; 2025-03-14 (advisory): Disc worn; 2025-03-14 (minor): Lamp aim.",
+            "DVSA (sample data): Recorded MOT items: 2024-03-14 (major): Sill corroded; 2025-03-14 (advisory): Disc worn; 2025-03-14 (minor): Lamp aim.",
             fact.Text);
         Assert.True(fact.AlwaysShow);
     }
@@ -299,7 +299,7 @@ public sealed class AnswerFactsTests
     [InlineData("Oil leak (engine)", "Oil leak (engine)")]
     public void AnMotItemLeavesOutTheRuleNumber(string text, string shown) =>
         Assert.Equal(
-            $"DVSA (mock): Recorded MOT items: 2025-03-14 (major): {shown}.",
+            $"DVSA (sample data): Recorded MOT items: 2025-03-14 (major): {shown}.",
             Defects(Test(2025, "FAILED", 1, new MotDefect(text, "MAJOR", "general"))).Text);
 
     [Fact]
@@ -319,7 +319,7 @@ public sealed class AnswerFactsTests
 
         var fact = AnswerFacts.FromMileage(report, 2, "live", "live").Single(f => f.Id == "vehicle.ulez");
 
-        Assert.Equal("ULEZ estimate, because DVLA (live) gives no emissions standard: Probably meets it.", fact.Text);
+        Assert.Equal("ULEZ estimate, because DVLA gives no emissions standard: Probably meets it.", fact.Text);
         Assert.True(fact.AlwaysShow);
     }
 
@@ -328,7 +328,7 @@ public sealed class AnswerFactsTests
     {
         var note = new MotDefect("Undertray fitted", "ADVISORY", "general", TesterNote.PartNotSeen);
 
-        Assert.Equal("DVSA (mock): No MOT faults recorded, only notes from the tester.", Defects(Test(2025, "PASSED", 1, note)).Text);
+        Assert.Equal("DVSA (sample data): No MOT faults recorded, only notes from the tester.", Defects(Test(2025, "PASSED", 1, note)).Text);
         Assert.DoesNotContain("Undertray", Defects(Test(2025, "PASSED", 1, note, new MotDefect("Disc worn", "ADVISORY", "brakes"))).Text, StringComparison.Ordinal);
     }
 
@@ -338,14 +338,14 @@ public sealed class AnswerFactsTests
         var fact = Defects(Test(2025, "PASSED", 1, new MotDefect("Stop lamp not working", "PRS", "rear_lights")));
 
         Assert.Equal(
-            "DVSA (mock): Recorded MOT items: 2025-03-14 (fixed at the test station): Stop lamp not working.",
+            "DVSA (sample data): Recorded MOT items: 2025-03-14 (fixed at the test station): Stop lamp not working.",
             fact.Text);
         Assert.True(fact.AlwaysShow);
     }
 
     [Theory]
-    [InlineData(1, "DVSA (mock): 1 MOT test. Latest test: 2025-03-14, passed, 54,120 mi, expires 2026-03-13.")]
-    [InlineData(0, "DVSA (mock): no MOT tests recorded.")]
+    [InlineData(1, "DVSA (sample data): 1 MOT test. Latest test: 2025-03-14, passed, 54,120 mi, expires 2026-03-13.")]
+    [InlineData(0, "DVSA (sample data): no MOT tests recorded.")]
     public void LatestMot_LeavesOutAMakeAndModelThatAreNotRecorded(int tests, string text)
     {
         var profile = Profile([.. Enumerable.Range(0, tests).Select(_ => Test(2025, "PASSED", 54_120))]) with
@@ -360,8 +360,8 @@ public sealed class AnswerFactsTests
     [Fact]
     public void Obd_KeepsTheSentenceAndIsAlwaysShown() =>
         Assert.Equal(
-            new AnswerFact("obd.code", "OBD-II code 'P9999' was not found in the seeded catalog.", true),
-            AnswerFacts.FromObd("OBD-II code 'P9999' was not found in the seeded catalog."));
+            new AnswerFact("obd.code", "Fault code P9999 is not in Kerbside's list of fault codes.", true),
+            AnswerFacts.FromObd("Fault code P9999 is not in Kerbside's list of fault codes."));
 
     [Fact]
     public void Passages_AreLabelledWithSectionAndLicenceAndNeverForced()
@@ -400,4 +400,12 @@ public sealed class AnswerFactsTests
 
     private static AnswerFact Defects(params MotTestRecord[] tests) =>
         AnswerFacts.FromMot(Profile(tests), "mock").Single(f => f.Id == "mot.defects");
+
+    [Theory]
+    [InlineData("live-production", "DVLA: ")]
+    [InlineData("live-uat", "DVLA (test data): ")]
+    [InlineData("mock", "DVLA (sample data): ")]
+    [InlineData("unconfigured", "DVLA (source not known): ")]
+    public void OnlyARecordThatIsNotLiveSaysSo(string source, string start) =>
+        Assert.StartsWith(start, AnswerFacts.FromVehicle(Vehicle("Taxed", "Valid"), source).Text, StringComparison.Ordinal);
 }

@@ -186,14 +186,14 @@ describe("VehicleCaseFileClient (Page 2)", () => {
       expect(writeText).toHaveBeenCalledTimes(1);
     });
     const copied = writeText.mock.calls[0]?.[0] as string;
-    expect(copied).toContain("Sources: DVLA=mock, DVSA=mock");
-    expect(copied).toContain("non-production");
+    expect(copied).not.toMatch(/mock|live-production/);
+    expect(copied).toContain("Sample data, not a real car.");
     expect(copied).toContain(
       "Worth a look, but ask about 1 thing from the last MOT\n- The latest MOT",
     );
     expect(copied).toContain("We did not check for money owed on the car, theft or write-offs.");
     expect(copied).toContain("Odometer check: No mileage drop found");
-    expect(screen.getByRole("status")).toHaveTextContent(/^Worth a look/);
+    expect(screen.getAllByRole("status")[0]).toHaveTextContent(/^Worth a look/);
   });
 
   async function renderCase(audit: VehicleAuditResponse) {
@@ -342,7 +342,7 @@ describe("VehicleCaseFileClient (Page 2)", () => {
     fireEvent.click(tyrePin);
     expect(brakeCard).toHaveAttribute("aria-expanded", "false");
     expect(tyreCard).toHaveAttribute("aria-expanded", "true");
-    expect(screen.getByRole("status")).toHaveTextContent("Item 2 is open in the list");
+    expect(screen.getByText(/Item 2 is open in the list/)).toHaveRole("status");
     const more = document.getElementById(tyreCard.getAttribute("aria-controls")!)!;
     expect(more).toBeVisible();
     expect(more).toHaveTextContent("It must be repaired before anyone drives it.");
@@ -689,7 +689,9 @@ describe("VehicleCaseFileClient (Page 2)", () => {
     expect(screen.getByText("Check this letter before you send it")).toBeInTheDocument();
     // The lender advice is only in the summary, so it must stay visible next to a letter.
     expect(
-      screen.getByText(/The card provider can be jointly liable with the dealer/),
+      screen.getByText(
+        /^A draft letter is ready[^]*The card provider can be jointly liable with the dealer/,
+      ),
     ).toBeInTheDocument();
     const how = screen.getByText("How Kerbside worked this out").closest("details")!;
     expect(how).not.toHaveAttribute("open");
@@ -1013,10 +1015,10 @@ describe("VehicleCaseFileClient (Page 2)", () => {
     finish?.();
 
     const answer = await screen.findByTestId("car-answer");
-    expect(answer).toHaveTextContent(
-      "An AI (claude-haiku-4-5-20251001) chose which checked facts to show.",
+    expect(answer).toHaveTextContent("An AI (claude-haiku-4-5-20251001) chose what to show.");
+    expect(screen.getByText(/^Checked sentence\.\s+Second sentence\./)).toHaveClass(
+      "whitespace-pre-line",
     );
-    expect(screen.getByText(/Second sentence\./)).toHaveClass("whitespace-pre-line");
     expect(answer).not.toHaveTextContent(/token|streaming|Model:/);
   });
 
@@ -1095,6 +1097,80 @@ describe("VehicleCaseFileClient (Page 2)", () => {
       registrationNumber: "YP17KRB",
       topic: "Rights",
     });
+  });
+
+  it("keeps the question while the person adds the purchase details it needs", async () => {
+    const details = {
+      ...TOPIC_NEEDED,
+      runId: "details-1",
+      handoff: {
+        ...TOPIC_NEEDED.handoff,
+        toAgentId: "consumer-rights-specialist",
+        reasonCode: "topic-chosen",
+      },
+      status: "EvidenceUnavailable",
+      verificationReasonCode: "missing-cra-input",
+      summary: "To check your rights, Kerbside needs the purchase date.",
+    };
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    for (const body of [CLEAN_AUDIT, TOPIC_NEEDED, details]) {
+      fetchSpy.mockResolvedValueOnce(reply(body));
+    }
+    fetchSpy.mockResolvedValueOnce(
+      reply({
+        ...details,
+        runId: "3",
+        status: "Completed",
+        verificationReasonCode: null,
+        summary: "Your window.",
+      }),
+    );
+    render(<VehicleCaseFileClient registration="YP17 KRB" />);
+    fireEvent.change(await screen.findByLabelText(/Your question about/), {
+      target: { value: "Can I give it back?" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Ask" }));
+    fireEvent.click(await screen.findByRole("button", { name: "My rights" }));
+
+    const again = await screen.findByRole("button", { name: "Ask again with my purchase details" });
+    expect(screen.getByTestId("car-answer")).toHaveTextContent("You asked: “Can I give it back?”");
+    expect(screen.getByLabelText("Purchase date").closest("details")).toHaveAttribute("open");
+    fireEvent.click(again);
+    expect(screen.getByRole("alert")).toHaveTextContent("Kerbside still needs the seller type");
+    expect(fetchSpy).toHaveBeenCalledTimes(3);
+
+    for (const [label, value] of [
+      ["Purchase date", "2026-12-01"],
+      ["Fault reported date", "2026-12-15"],
+      ["Seller type", "Dealer"],
+      ["Payment method", "Cash"],
+    ] as const) {
+      fireEvent.change(screen.getByLabelText(label), { target: { value } });
+    }
+    fireEvent.click(again);
+    await waitFor(() => expect(screen.getByText("Answer: Your window.")).toHaveRole("status"));
+    expect(JSON.parse(String(fetchSpy.mock.calls[3]?.[1]?.body))).toMatchObject({
+      message: "Can I give it back?",
+      topic: "Rights",
+      craInput: { sellerType: "Dealer", paymentMethod: "Cash" },
+    });
+  });
+
+  it("does not take the keyboard from someone who is filling in the purchase details", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    fetchSpy.mockResolvedValueOnce(reply(CLEAN_AUDIT));
+    fetchSpy.mockResolvedValueOnce(reply(TOPIC_NEEDED));
+    render(<VehicleCaseFileClient registration="YP17 KRB" />);
+    fireEvent.change(await screen.findByLabelText(/Your question about/), {
+      target: { value: "Is this fair?" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Ask" }));
+    const seller = screen.getByLabelText("Seller type");
+    seller.closest("details")!.open = true;
+    seller.focus();
+
+    expect(await screen.findByTestId("topic-choices")).toBeInTheDocument();
+    expect(seller).toHaveFocus();
   });
 
   it("does not take the keyboard from someone who is typing the next question", async () => {

@@ -744,25 +744,27 @@ export function ActiveSplitWorkspace({
                     If you buy from a dealer
                   </h2>
                   <p className="text-text-secondary mt-1 text-xs leading-relaxed">
-                    Dealer purchases carry UK statutory rights under the Consumer Rights Act 2015
-                    s.22 (30-day short-term right to reject) and s.23 (6-month repair or replace).
+                    If the car has a fault, the Consumer Rights Act 2015 can give you 30 days to
+                    reject it (s.22), or a free repair or replacement (s.23). For a repair or
+                    replacement, a fault found in the first six months counts as there from the
+                    start, unless the dealer shows otherwise (s.19(14) and (15)).
                   </p>
                 </div>
               </div>
-
-              <button
-                type="button"
-                onClick={handleCopySummary}
-                className="bg-cta-bg text-cta-ink hover:bg-cta-hover inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-full px-4 text-sm font-semibold transition-colors"
-              >
-                {copiedSummary ? (
-                  <CheckIcon className="h-4 w-4 shrink-0" />
-                ) : (
-                  <CopyIcon className="h-4 w-4 shrink-0" />
-                )}
-                <span>{copiedSummary ? "Summary copied" : "Copy summary"}</span>
-              </button>
             </div>
+
+            <button
+              type="button"
+              onClick={handleCopySummary}
+              className="bg-cta-bg text-cta-ink hover:bg-cta-hover inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-full px-4 text-sm font-semibold transition-colors"
+            >
+              {copiedSummary ? (
+                <CheckIcon className="h-4 w-4 shrink-0" />
+              ) : (
+                <CopyIcon className="h-4 w-4 shrink-0" />
+              )}
+              <span>{copiedSummary ? "Summary copied" : "Copy summary"}</span>
+            </button>
 
             {followUpAnswers.filter((turn) => !turn.isOpening).map(renderTurn)}
             {streaming && !streaming.isOpening ? streamingTurn : null}

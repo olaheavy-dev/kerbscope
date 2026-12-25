@@ -103,15 +103,10 @@ export function VehicleCaseFileClient({ registration }: VehicleCaseFileClientPro
 
   async function handleCopySummary() {
     if (!audit || typeof navigator === "undefined" || !navigator.clipboard) return;
-    const { vehicle, verification, motHistory, provenance } = audit;
+    const { vehicle, verification, motHistory } = audit;
     const ulezStatus = resolveUlezStatus(verification);
     const ulezText =
       ulezStatus === "unknown" ? "Unknown (check via TfL)" : ULEZ_SUMMARY_TEXT[ulezStatus];
-    const isLiveProduction =
-      provenance.vehicleSource === "live-production" && provenance.motSource === "live";
-    const sourceLine = isLiveProduction
-      ? `Sources: DVLA=${provenance.vehicleSource}, DVSA=${provenance.motSource} (Open Government Licence v3.0)`
-      : `Sources: DVLA=${provenance.vehicleSource}, DVSA=${provenance.motSource} (non-production or incomplete provider data)`;
     const summaryLines = [
       `Kerbside car check: ${vehicle.registrationNumber}`,
       ...answerLines(audit),
@@ -121,7 +116,7 @@ export function VehicleCaseFileClient({ registration }: VehicleCaseFileClientPro
       `Odometer check: ${MILEAGE_LABELS[resolveMileageStatus(audit)]}${verification.clockingDetected ? ` (${verification.clockingFlags.join("; ")})` : ""}`,
       `MOT tests on file: ${wasMotHistoryRead(audit) ? motHistory.length : "Not checked"}`,
       sourceNote(audit),
-      sourceLine,
+      "MOT and vehicle records: Open Government Licence v3.0.",
     ];
     await navigator.clipboard.writeText(summaryLines.join("\n"));
     setCopiedSummary(true);

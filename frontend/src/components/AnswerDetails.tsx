@@ -19,11 +19,11 @@ export function TopicChoices({
   const groupRef = useRef<HTMLDivElement>(null);
 
   // The page needs an answer before it can go on, so keyboard and screen reader users are taken to
-  // it, unless they have already started to type something else.
+  // it, unless they are filling something in. An empty question box is in a form; purchase details are not.
   useEffect(() => {
-    const active = document.activeElement;
-    if (active instanceof HTMLInputElement && active.value) return;
-    groupRef.current?.focus({ preventScroll: true });
+    const field = document.activeElement?.closest("input, select, textarea");
+    if (field && !(field instanceof HTMLInputElement && field.form && !field.value)) return;
+    groupRef.current?.focus();
   }, []);
 
   return (
@@ -41,7 +41,7 @@ export function TopicChoices({
           What do you need help with?
         </p>
         <p id={`${id}-question`} className="text-text-secondary mt-1 text-sm break-words">
-          Choose one and we will answer: “{question}”
+          Your question: “{question}”
         </p>
       </div>
       <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,11rem),1fr))] gap-2">
@@ -85,6 +85,13 @@ export function AnswerDetails({ result }: { result: AgentRunResult }) {
                     {citation.title} ({citation.sectionRef})
                   </span>
                 )}
+                {citation.licence ? (
+                  <span className="text-text-secondary block text-xs">
+                    {citation.licence === "OGL-3.0"
+                      ? "Open Government Licence v3.0"
+                      : citation.licence}
+                  </span>
+                ) : null}
               </li>
             ))}
           </ul>
