@@ -300,6 +300,13 @@ app.MapPost("/v1/verifiers/quote-math", (IReadOnlyList<QuoteLineItem> items) =>
     Results.Ok(JevVerifiers.VerifyQuoteMath(items)))
     .WithName("VerifyQuoteMath");
 
+app.MapPost("/v1/verifiers/quote-check", (QuoteCheckRequest req) =>
+    QuoteCheck.Problem(req) is { } problem
+        ? Results.BadRequest(new { error = problem })
+        : Results.Ok(QuoteCheck.Check(req)))
+    .WithName("CheckQuote")
+    .Produces<QuoteCheckReport>();
+
 app.MapPost("/v1/verifiers/cra-window", (CraCheckRequest req, TimeProvider timeProvider) =>
 {
     var today = JevVerifiers.GetUkToday(timeProvider);

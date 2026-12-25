@@ -2,7 +2,7 @@
 
 **Last updated:** 2026-12-25
 **Repository:** https://github.com/olaheavy-dev/kerbscope (public)
-**Current `main`:** `33d882b`
+**Current `main`:** `a486896`
 
 ## Where we are
 - **Pages:** Page 1 (home and split workspace, with Claude Haiku choosing the specialist and which checked facts an answer shows) and Page 2 (vehicle case file, 6 car shapes, each with "View in 3D" from PR #96, a realistic hatchback whose faulty part lights up from PR #104, and 15 specific UK models from PR #98) are built. Pages 3 to 5 have approved designs only.
@@ -20,6 +20,7 @@
 - **Questions and answers (#121, #135, PR #202):** follow-up answers come into view, and fewer questions wait for purchase details.
 - **Car page (#140, #141, PR #204):** points for the price talk, and a short list before the next MOT.
 - **Name (PR #205):** Kerbside is now Kerbscope, in the pages, the code and the docs, and on GitHub. Old GitHub links still work.
+- **Garage quote page (#142):** `/quote` checks the sums and the VAT on lines that people type in. It is linked from the home page.
 - **Epics:** each feature is an epic with its steps as sub-issues. The list is in [product-direction.md](product-direction.md). The first plan's issues (#1, #2, #4, #7, #8) are closed, and each names where its unfinished parts went.
 - **Real data check:** 8 real cars with 88 MOT tests, on 25 December 2026. It led to #127, #128, #129 and #130. No plates are in the project. All four are fixed (PR #133): worn pads are on the brakes, tester notes are apart from faults, a fail and a pass on the same day are both named, and ULEZ says "probably" from the car's age when DVLA gives no Euro status (not for vans).
 
@@ -35,7 +36,7 @@ The same day the owner said "yes, start on them and merge each when clean" to th
 
 The page design review (#198) is for Antigravity: it reviews the pages, compares them with rivals and makes mock-ups. Claude Code checks each mock-up and builds the one that the owner chooses. The owner added About (#199), Pricing (#200) and Privacy (#201) pages and new home page sections (#193) to it the same day. Those three pages are new, so their mock-ups can start before the review. New features use the current design until then. #64 is closed, because it asked for the older design.
 
-1. The garage quote page: #142, then #143 and #144.
+1. The garage quote page: match the lines to the MOT history (#143), then a message to the garage (#144).
 2. Test the answers on Claude Haiku 5.5, which costs a tenth as much per token as the Haiku 4.5 they use now, though the same text makes about 30% more tokens.
 3. The features in [product-direction.md](product-direction.md): garage quote check (#27), rights page and letters (#29), then comparing two cars (#151). The recovery pages (#31) follow. New free data comes after the home page: safety recalls (#131), then what similar cars often fail on (#132).
 

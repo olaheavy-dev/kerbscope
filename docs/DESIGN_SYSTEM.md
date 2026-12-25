@@ -95,7 +95,7 @@ Every colour, surface, radius, shadow, and motion curve lives in tokens so Light
 
 ## 3. Core Layout Architecture (Claude-Style Split Canvas)
 
-1. **No side menu.** The top of the page holds the brand and the Light/Dark theme switch. The menu went with #124, because its buttons only changed the hint in the question box.
+1. **No side menu.** The top of the page holds the brand, one link between the car check and the garage quote page, and the Light/Dark theme switch. The menu went with #124, because its buttons only changed the hint in the question box.
 2. **State A: Home (two columns from 1024 px, max-width 1320 px; one column below that):**
    * **Left:** the heading, one line on what Kerbscope does, and a form with the yellow plate box, one optional question with three examples, and "Check this car". When only made-up cars are available, the form says so and offers one to try.
    * **Right (below the form on a phone):** a sample result for a made-up car, made by the same code as a real one and labelled "Sample result".

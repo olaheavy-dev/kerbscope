@@ -1,0 +1,154 @@
+import type { Ref } from "react";
+
+import { ShieldAlertIcon, ShieldCheckIcon } from "@/components/Icons";
+import type { components } from "@/lib/api/schema";
+import { formatMoney } from "@/lib/quote/money";
+import type { QuoteCheckRequest } from "@/lib/quote/quoteForm";
+
+export interface CheckedQuote {
+  request: QuoteCheckRequest;
+  report: components["schemas"]["QuoteCheckReport"];
+}
+
+const ROUNDING = "Garages can round the VAT in different ways";
+
+/** The generated types allow text for a number, because .NET can read one from text. */
+function describe({ request, report }: CheckedQuote): {
+  heading: string;
+  advice?: string;
+  question?: string;
+} {
+  const total = Number(report.totalGbp);
+  const vat = Number(report.vatAmountGbp);
+  const gaps = [report.vatDifferenceGbp, report.totalDifferenceGbp].map(Number);
+
+  if (report.result === "NoTotalGiven") {
+    return { heading: `The total should be ${formatMoney(total)}` };
+  }
+  if (report.result === "Matches") {
+    return {
+      heading: "The sums add up",
+      advice: gaps.some(Boolean) ? `${ROUNDING}, so a difference this small is normal.` : undefined,
+    };
+  }
+
+  // The lines alone make the total, so the likely cause is the choice at the top of the form.
+  if (
+    request.vatMode === "Added" &&
+    vat > 0 &&
+    Number(request.statedTotalGbp) === Number(report.subtotalExVatGbp)
+  ) {
+    return {
+      heading: "Check how the quote shows VAT",
+      advice:
+        "Your lines add up to the total before any VAT is added. If the prices include VAT, or there is no VAT, change that choice at the top and check again.",
+    };
+  }
+
+  const isVat = report.result === "WrongVat";
+  const [vatGap = 0, totalGap = 0] = gaps;
+  const gap = isVat ? vatGap : totalGap;
+  const name = isVat ? "VAT" : "total";
+  const stated = Number(isVat ? request.statedVatGbp : request.statedTotalGbp);
+  const compare = (amount: number) =>
+    `${formatMoney(Math.abs(amount))} ${amount > 0 ? "more" : "less"}`;
+  const mayBeRounding = Math.abs(gap) < 1 && vat > 0 && (isVat || request.statedVatGbp === null);
+  return {
+    heading: `The ${name} is ${compare(gap)} than it should be`,
+    advice: [
+      isVat && totalGap ? `The total is ${compare(totalGap)} than it should be too.` : "",
+      mayBeRounding ? `${ROUNDING}, so this may only be rounding.` : "",
+      "First check that every line is typed in, and that the VAT choices match the quote. Then you can ask:",
+    ]
+      .filter(Boolean)
+      .join(" "),
+    question: `I make the ${name} ${formatMoney(isVat ? vat : total)}, but the quote says ${formatMoney(stated)}. Can you explain the difference?`,
+  };
+}
+
+export function QuoteResult({
+  quote,
+  headingRef,
+}: {
+  quote: CheckedQuote;
+  headingRef: Ref<HTMLHeadingElement>;
+}) {
+  const { request, report } = quote;
+  const { heading, advice, question } = describe(quote);
+  const isWrong = report.result === "WrongVat" || report.result === "WrongTotal";
+  const Icon = isWrong ? ShieldAlertIcon : ShieldCheckIcon;
+
+  const rows = [
+    { name: "Before VAT", ours: report.subtotalExVatGbp },
+    { name: "VAT at 20%", ours: report.vatAmountGbp, theirs: request.statedVatGbp },
+    { name: "Total", ours: report.totalGbp, theirs: request.statedTotalGbp },
+  ].filter(({ name }) => name === "Total" || request.vatMode !== "None");
+
+  return (
+    <section
+      aria-labelledby="quote-result"
+      className={`bg-bg-secondary flex flex-col gap-5 rounded-lg border-2 p-5 sm:p-6 ${isWrong ? "border-status-warning" : "border-status-success"}`}
+    >
+      <div className="flex items-start gap-3">
+        <Icon
+          className={`mt-1 h-6 w-6 shrink-0 ${isWrong ? "text-status-warning" : "text-status-success"}`}
+        />
+        <h2
+          ref={headingRef}
+          id="quote-result"
+          tabIndex={-1}
+          className="text-text-primary text-2xl leading-tight font-bold text-balance outline-none"
+        >
+          {heading}
+        </h2>
+      </div>
+
+      <table className="text-text-primary w-full text-base tabular-nums">
+        <caption className="sr-only">Our sums, next to the quote</caption>
+        <thead>
+          <tr className="text-text-secondary text-sm">
+            <td />
+            <th scope="col" className="pb-2 text-right font-medium">
+              Our sums
+            </th>
+            <th scope="col" className="pb-2 pl-3 text-right font-medium">
+              The quote
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map(({ name, ours, theirs }) => (
+            <tr key={name} className="border-border-primary border-t last:font-bold">
+              <th scope="row" className="py-2.5 text-left font-[inherit]">
+                {name}
+              </th>
+              <td className="py-2.5 text-right">{formatMoney(Number(ours))}</td>
+              <td className="py-2.5 pl-3 text-right">
+                {theirs === undefined ? null : theirs === null ? (
+                  <span className="text-text-secondary text-sm font-normal">Not entered</span>
+                ) : (
+                  formatMoney(Number(theirs))
+                )}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+
+      {advice || question ? (
+        <div className="border-border-primary flex flex-col gap-2 border-t pt-4">
+          {question ? (
+            <h3 className="text-text-primary text-base font-bold">What to ask the garage</h3>
+          ) : null}
+          <p className="text-text-secondary text-base leading-relaxed">{advice}</p>
+          {question ? (
+            <p className="text-text-primary text-base leading-relaxed">{question}</p>
+          ) : null}
+        </div>
+      ) : null}
+      <p className="text-text-secondary text-sm leading-relaxed">
+        This checks the sums only. It does not say if the work is needed or if the price is fair.
+      </p>
+    </section>
+  );
+}
