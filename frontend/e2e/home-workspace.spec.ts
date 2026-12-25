@@ -253,6 +253,33 @@ async function checkedCar(page: Page) {
   await expect(page.getByRole("article", { name: "Result for YP17KRI" })).toBeVisible();
 }
 
+/** Answers the four rights questions, and waits for the result. */
+async function answerRights(page: Page) {
+  await page.route("**/api/v1/verifiers/cra-window", (route) =>
+    route.fulfill({
+      json: {
+        tier: "ShortTermRightToReject",
+        daysSincePurchase: 0,
+        daysRemainingInCurrentWindow: 30,
+        creditCardLiability: "NotCreditCard",
+        statutoryCitation: "",
+        summary: "",
+        lastDayToReject: "2099-04-09",
+        lastDayOfSixMonths: "2099-09-09",
+      },
+    }),
+  );
+  const today = await page.evaluate(() =>
+    new Date().toLocaleDateString("en-CA", { timeZone: "Europe/London" }),
+  );
+  await page.getByLabel("A dealer", { exact: true }).check();
+  await page.getByLabel("When did you get the car?").fill(today);
+  await page.getByLabel("When did you first notice the fault?").fill(today);
+  await page.getByLabel("Hire purchase (HP)").check();
+  await page.getByRole("button", { name: "Check my rights" }).click();
+  await expect(page.getByText("You are here")).toBeVisible();
+}
+
 /** Fills in the newest quote, checks it and writes the message. */
 async function answerQuote(page: Page) {
   await page.route("**/api/v1/verifiers/quote-check", (route) =>
@@ -305,6 +332,30 @@ for (const colorScheme of ["light", "dark"] as const) {
   });
 }
 
+for (const colorScheme of ["light", "dark"] as const) {
+  test(`rights and the letter in the chat pass axe in ${colorScheme}`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await checkedCar(page);
+    await page.getByRole("button", { name: "Write a letter" }).click();
+    await page.getByRole("button", { name: "The dealer or finance company" }).click();
+    await answerRights(page);
+    const answer = page.locator("h2:focus");
+    await expect(answer).toHaveText(/return/i);
+    await expect(answer).toBeInViewport({ ratio: 1 });
+    await page.getByLabel("Return the car and get back what you have paid").check();
+    await page.getByLabel("What is wrong with the car?").fill("The brakes grind.");
+    await page.getByLabel("The finance company's name").fill("Sample Finance");
+    await page.getByLabel("The dealer's name").fill("Sample Motors");
+    await page.getByLabel("Your agreement number").fill("A1");
+    await page.getByLabel("Your name").fill("Sam Sample");
+    await page.getByRole("button", { name: "Write the letter" }).click();
+    await expect(page.getByLabel("Your letter")).toBeFocused();
+    await page.setViewportSize({ width: 390, height: 8000 });
+    await noViolations(page);
+  });
+}
+
 for (const [width, height] of [
   [360, 740],
   [390, 844],
@@ -312,13 +363,15 @@ for (const [width, height] of [
   [844, 390],
   [1440, 900],
 ] as const) {
-  test(`a car result and a quote fit at ${width} x ${height}, with nothing too small to press`, async ({
+  test(`every card fits at ${width} x ${height}, with nothing too small to press`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height });
     await checkedCar(page);
     await page.getByRole("button", { name: "Garage quote", exact: true }).click();
     await answerQuote(page);
+    await page.getByRole("button", { name: "My rights" }).click();
+    await answerRights(page);
     for (const size of ["100%", "200%"]) {
       await page.evaluate((fontSize) => {
         document.documentElement.style.fontSize = fontSize;

@@ -294,8 +294,10 @@ it("keeps the law's own words closed, and links every statement to its source", 
   for (const statement of statements) {
     const links = [...statement.querySelectorAll("a")];
     expect(links.length, statement.textContent!).toBeGreaterThan(0);
-    // The law comes first. Only these two other sites may explain it.
-    expect(links[0]!.href).toMatch(/^https:\/\/www\.legislation\.gov\.uk\//);
+    // The law comes first, but a chargeback is not a law. Only two other sites may explain a rule.
+    if (!statement.textContent!.includes("chargeback")) {
+      expect(links[0]!.href).toMatch(/^https:\/\/www\.legislation\.gov\.uk\//);
+    }
     for (const link of links) {
       expect(link.href).toMatch(
         /^https:\/\/www\.(legislation\.gov|financial-ombudsman\.org|citizensadvice\.org)\.uk\//,

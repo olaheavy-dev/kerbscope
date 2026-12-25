@@ -80,11 +80,28 @@ test("chat: a garage quote is checked in the conversation", async ({ page }) => 
   await expect(quote.getByLabel("Your message")).toHaveValue(/Can you explain the difference/);
 });
 
-test("chat: the rights button leads to the rights page", async ({ page }) => {
-  await page.goto("/");
-  await page.getByRole("button", { name: "My rights" }).click();
-  await page.getByTestId("chat-turn").last().getByRole("link").click();
-  await expect(page).toHaveURL(/\/rights$/);
+test("chat: rights and the letter, in the conversation", async ({ page }) => {
+  await checkCar(page, "BD18 KMI");
+  await page.getByRole("button", { name: "I bought it and it has a fault" }).click();
+  const rights = page.getByRole("article", { name: "Your rights" });
+  await rights.getByLabel("A dealer", { exact: true }).check();
+  await rights.getByLabel("When did you get the car?").fill(daysAgo(10));
+  await rights.getByLabel("When did you first notice the fault?").fill(daysAgo(2));
+  await rights.getByLabel("Credit card").check();
+  await rights.getByRole("button", { name: "Check my rights" }).click();
+  await expect(rights.getByText("You are here")).toBeVisible();
+
+  await rights.getByLabel("Return the car for a full refund").check();
+  await rights.getByLabel("What is wrong with the car?").fill("The brakes grind.");
+  await expect(rights.getByLabel("The car's number plate")).toHaveValue("BD18KMI");
+  await rights.getByLabel("The dealer's name").fill("Sample Motors");
+  await rights.getByLabel("Your name").fill("Sam Sample");
+  await rights.getByRole("button", { name: "Write the letter" }).click();
+  await expect(rights.getByLabel("Your letter")).toHaveValue(/Astra[\s\S]*The brakes grind/);
+  const copy = rights.getByRole("button", { name: "Copy the letter" });
+  await expect(copy).toBeDisabled();
+  await rights.getByLabel(/^I have read this letter/).check();
+  await expect(copy).toBeEnabled();
 });
 
 test("car page: a fault code is explained", async ({ page }) => {
@@ -224,7 +241,7 @@ test("your rights: a dealer sale moves through the time limits, a private sale d
   const here = page.getByRole("listitem").filter({ hasText: "You are here" });
   await expect(here).toContainText("The first 30 days");
   await expect(page.getByText(/more than £100 and not more than £30,000/)).toBeVisible();
-  await expect(page.getByText(/not for a card that you must pay off in full/)).toBeVisible();
+  await expect(page.getByText(/not for a charge card/)).toBeVisible();
   await page.getByLabel("PCP finance").check();
   await page.getByRole("button", { name: "Check my rights" }).click();
   await expect(page.getByText(/as if the finance company said it too/)).toBeVisible();
