@@ -43,8 +43,7 @@ None.
 
 ## Owner to-dos
 - Give Antigravity the brief in #190, then read its review and choose what goes into the mock-ups.
-- For the new pages: write a few sentences about yourself for About, give a name and contact address for Privacy, and confirm or change the proposed prices in #200 (£9.99 for one full check, £19.99 for three). The pricing page is designed in full but stays behind a feature flag until the owner turns it on.
-- Check the wording of the two new car page sections (#140).
+- For the new pages: write a few sentences about yourself for About, give a name and contact address for Privacy, and choose a data supplier before any check is sold. The pricing page (#200) is designed in full with £9.99 for one check and £14.99 for three, and stays behind a feature flag until the owner turns it on.
 - Watch the first video draft and say what to change (#172). Nothing is posted and no ad is paid for without the owner.
 - Run the paid check of the AI routing once (`make evals-paid`, up to 165 calls, about 1p, already approved).
 - Choose where to host the public demo (#166, see [product-direction.md](product-direction.md)).
