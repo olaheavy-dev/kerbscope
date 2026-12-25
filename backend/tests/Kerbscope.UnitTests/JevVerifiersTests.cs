@@ -380,10 +380,24 @@ public sealed class JevVerifiersTests
         Assert.Equal(CraTier.SixMonthRepairOrReplace, onLastDay.Tier);
         Assert.Equal(0, onLastDay.DaysRemainingInCurrentWindow);
         Assert.Contains($"ends today, {lastDay}", onLastDay.Summary, StringComparison.Ordinal);
+        Assert.Equal(last, onLastDay.LastDayOfSixMonths);
+        Assert.Equal(purchaseDate.AddDays(30), onLastDay.LastDayToReject);
 
         var dayAfter = JevVerifiers.VerifyCraEligibility(
             purchaseDate, last.AddDays(1), SellerType.Dealer, PaymentMethod.Cash, today: last.AddDays(1));
         Assert.Equal(CraTier.BeyondSixMonths, dayAfter.Tier);
+        Assert.Equal(last, dayAfter.LastDayOfSixMonths);
+    }
+
+    [Fact]
+    public void CraEligibilityGivesAPrivateSaleNoDealerDates()
+    {
+        var report = JevVerifiers.VerifyCraEligibility(
+            new DateOnly(2026, 12, 1), new DateOnly(2026, 12, 5), SellerType.Private, PaymentMethod.CreditCard,
+            today: new DateOnly(2026, 12, 6));
+        Assert.Null(report.LastDayToReject);
+        Assert.Null(report.LastDayOfSixMonths);
+        Assert.Null(report.CreditCardLiability);
     }
 
     [Theory]

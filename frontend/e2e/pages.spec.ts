@@ -23,7 +23,7 @@ const SAMPLE_PLATES = [
   "LB20 EVI",
 ];
 
-const PAGES = ["/", "/quote", "/cases/YP17KRI", "/a-page-that-does-not-exist"];
+const PAGES = ["/", "/quote", "/rights", "/cases/YP17KRI", "/a-page-that-does-not-exist"];
 
 // WCAG 2.2 A and AA, as axe tags them.
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];

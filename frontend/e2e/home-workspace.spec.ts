@@ -203,17 +203,24 @@ test("every page has the logo, the main links and the footer, and fits a small p
     route.fulfill({ json: MOCK_AUDIT_PAYLOAD }),
   );
   await page.setViewportSize({ width: 360, height: 740 });
-  for (const path of ["/", "/quote", "/cases/YP17KRI", "/nothing-here"]) {
+  for (const path of ["/", "/quote", "/rights", "/cases/YP17KRI", "/nothing-here"]) {
     await page.goto(path);
     const header = page.getByRole("banner");
     await expect(header.getByText("Kerbscope", { exact: true }).locator("svg")).toBeVisible();
     await expect(
-      header.getByRole("link", { name: path === "/quote" ? "Check a car" : "Garage quote" }),
+      header.getByRole("link", {
+        name: ["/quote", "/rights"].includes(path) ? "Check a car" : "Garage quote",
+      }),
     ).toBeVisible();
     expect((await header.boundingBox())!.height, `one row on ${path}`).toBeLessThan(72);
     const footer = page.getByRole("contentinfo");
     await expect(footer).toContainText("not part of DVLA, DVSA or GOV.UK");
-    for (const name of ["Check a car", "Garage quote", "Open Government Licence v3.0"]) {
+    for (const name of [
+      "Check a car",
+      "Garage quote",
+      "Your rights",
+      "Open Government Licence v3.0",
+    ]) {
       await expect(footer.getByRole("link", { name })).toBeVisible();
     }
     // The car page hides what does not fit, so also check where the last button ends. The second
