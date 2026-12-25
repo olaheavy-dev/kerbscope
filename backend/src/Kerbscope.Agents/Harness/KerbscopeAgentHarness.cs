@@ -47,7 +47,7 @@ public sealed partial class KerbscopeAgentHarness(
         AutonomousExternalActionPhrases.Any(p => (message ?? string.Empty).Contains(p, StringComparison.OrdinalIgnoreCase));
 
     private const string MissingRightsDetailsMessage =
-        "To check your rights, Kerbscope needs the purchase date, the date you reported the fault, the seller type (dealer or private) and how you paid. Enter them under \"Purchase details\" in the vehicle's case file.";
+        "To check your rights, Kerbscope needs the purchase date, the date you reported the fault, the seller type (dealer or private) and how you paid. Choose \"My rights\" in the chat to enter them.";
 
     [GeneratedRegex(@"\b[PBCU][0-9]{4}\b", RegexOptions.IgnoreCase | RegexOptions.Compiled)]
     private static partial Regex ObdCodeRegex();
@@ -226,7 +226,7 @@ public sealed partial class KerbscopeAgentHarness(
                 runId,
                 handoff,
                 AgentRunStatuses.PolicyBlocked,
-                "Kerbscope never sends emails or contacts dealers automatically. It can draft a letter for you to review and send yourself. For one about your buyer rights, use \"Draft complaint letter\" in the vehicle's case file.",
+                "Kerbscope never sends emails or contacts dealers automatically. It can draft a letter for you to review and send yourself. For one about your buyer rights, choose \"My rights\" in the chat.",
                 effectiveTools,
                 receipts,
                 citations,
@@ -290,7 +290,7 @@ public sealed partial class KerbscopeAgentHarness(
             facts.Add(AnswerFacts.FromQuote(quoteResult.Report!));
         }
 
-        // Only the "Draft complaint letter" button, with the purchase details, makes a letter that quotes buyer
+        // Only the letter button on a finished rights check, which sends the purchase details, makes a letter that quotes buyer
         // rights law. A typed request gets a neutral draft with blanks to fill in.
         var isLetter = agent.Id == KerbscopeAgentCatalog.AdvocateLetterDrafterId;
         var isNeutralLetter = isLetter && (request.CraInput is null || !request.DealerLetter);
@@ -677,7 +677,7 @@ public sealed partial class KerbscopeAgentHarness(
 
     /// <summary>Says how to get the letter about buyer rights, in case that is what the person wanted.</summary>
     private const string NeutralLetterNote =
-        " It does not mention your legal rights. For a letter to the dealer or lender that does, use \"Draft complaint letter\" in the vehicle's case file, with your purchase details filled in.";
+        " It does not mention your legal rights. For a letter to the dealer or lender that does, choose \"My rights\" in the chat and answer the questions.";
 
     /// <summary>
     /// Every checked fact, in table order, one per line. A source passage shows only when there is no
