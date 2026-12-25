@@ -705,6 +705,18 @@ describe("questions", () => {
     expect(await screen.findByText("It passed.")).toBeInTheDocument();
   });
 
+  it.each(["Has LD 21 VWI failed an MOT?", "Has ABZ 1234 failed an MOT?"])(
+    "checks the car that %j names, and not the chosen one",
+    async (question) => {
+      const { fetchMock } = await startCheck();
+      say(question);
+      await waitFor(() => expect(sent(fetchMock, "/audit")).toHaveLength(2));
+      expect(sent(fetchMock, "/audit")[1]).toEqual({
+        registrationNumber: question.includes("ABZ") ? "ABZ1234" : "LD21VWI",
+      });
+    },
+  );
+
   it("shows the car again, with no paid question, when its plate is typed again", async () => {
     const { fetchMock } = await startCheck();
     say("yp17 kri");
