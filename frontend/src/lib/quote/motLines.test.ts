@@ -64,6 +64,8 @@ describe("one line against one fault", () => {
     ["Front tyre", "Front tyre worn"],
     ["Rear windscreen replacement", "Windscreen damaged"],
     ["Rear wiper blade", "Windscreen wiper blade defective"],
+    // The tyre has no place of its own, and a wheel is not a tyre.
+    ["Nearside front wheel and tyre", "Nearside front tyre worn"],
     ["Front tyre and wiper blades", "Nearside front tyre worn"],
     ["Driver side front tyre", "Offside front tyre worn"],
     // A word that we do not know, or one that turns the meaning round.
@@ -180,7 +182,6 @@ it.each([
   ["Battery and alternator", ["Battery insecure"]],
   ["Front and rear discs/pads", ["Front brake discs worn, both", "Rear brake pads worn, both"]],
   ["Nearside and offside front tyre", ["Nearside front tyre worn"]],
-  ["Nearside front wheel and tyre", ["Nearside front tyre worn"]],
   ["Front and rear discs", [DISCS]],
   ["4 new tyres, all four", [TYRE]],
   ["Front discs and pads, nearside rear tyre", ["Offside front brake disc worn"]],
