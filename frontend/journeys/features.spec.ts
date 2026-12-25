@@ -211,7 +211,7 @@ test("your rights: the letter holds the car's own record", async ({ page }) => {
   ).toBeVisible();
 
   await page.getByLabel("The car's number plate").fill("YP17 KRI");
-  await page.getByRole("button", { name: "Write the letter" }).click();
+  await page.getByRole("button", { name: "Write it again" }).click();
   const letter = page.getByLabel("Your letter");
   await expect(letter).toHaveValue(/2017 Ford Fiesta, number plate YP17KRI/);
   await expect(letter).toHaveValue(/last MOT test before I got it was on 14 March 2026/);
