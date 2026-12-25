@@ -12,7 +12,7 @@
 - **Free evals:** `make evals` scores routing and search without an AI (#113, PR #115). A question that used to work and stops working fails the check.
 
 ## Open pull requests
-- **AI routing:** the pull request that carries this update, for issue #116. It fixes #72 and #86. Its plan is `docs/superpowers/plans/2026-12-25-ai-routing.md`. Scores: AI 100 of 100 unseen questions, backup word lists 55. The extra wait was 0.72 seconds in the middle and 1.11 at most, over 20 calls.
+- **AI routing:** PR #122, for issue #116. It fixes #72 and #86. Its plan is `docs/superpowers/plans/2026-12-25-ai-routing.md`. Scores: AI 100 of 100 unseen questions, backup word lists 55. The extra wait was 0.72 seconds in the middle and 1.11 at most, over 20 calls.
 - **Dependabot:** #10, #11, #15 and #100 are waiting for review.
 
 ## Next, in order
