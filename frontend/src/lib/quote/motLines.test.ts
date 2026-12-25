@@ -52,6 +52,17 @@ describe("one line against one fault", () => {
     ["Offside front strut", "Offside front shock absorber leaking"],
     ["New windscreen", "Windscreen damaged but not adversely affecting vision"],
     ["Brake light bulb, nearside", "Nearside stop lamp not working"],
+    // Garage shorthand, sizes, brands, and rule numbers in the middle of the record.
+    ["O/S/F ARB drop link", "Offside Front Anti-roll bar linkage ball joint worn (5.3.4 (a) (i))"],
+    ["Pads, F/pads 2 x Mintex S&F", "Front Brake pad(s) wearing thin (1.1.13 (a) (ii))"],
+    ["n/s/f lwr ball jt", "Nearside Front Lower Suspension arm ball joint worn (5.3.4 (a) (i))"],
+    ["O/S/R tyre 225/45 R17 91V", "Offside Rear Tyre has ply or cords exposed (5.2.3 (d) (ii))"],
+    ["Exhaust rear silencer", "Exhaust has a major leak (6.1.2 (a)) rear silencer holed"],
+    ["N/S/F and N/S/R tyres", "Nearside front and nearside rear tyres worn"],
+    // These are only at the front, so the record or the line need not say so.
+    ["O/S track rod end", "Offside Front Track rod end ball joint worn (2.1.3 (b) (i))"],
+    // The same rare word on both.
+    ["Nearside front seat belt buckle", "Nearside Front Seat belt buckle not functioning"],
   ])("%s is recorded: %s", (line, fault) => expect(kindOf(line, fault)).toBe("matched"));
 
   it.each([
@@ -123,6 +134,13 @@ describe("one line against one fault", () => {
     ["Front brake pads", "Offside front brake lining worn"],
     ["Front brake pads", "Front brakes imbalanced"],
     ["Welding", "Offside sill corroded"],
+    // A possible cause, which the record does not name.
+    ["Handbrake cable", "Parking brake efficiency below minimum requirement"],
+    ["Rocker cover gasket", "Oil leak, but not excessive"],
+    ["Alternator", "Battery charging warning lamp illuminated"],
+    ["4 wheel laser alignment", "Nearside Front Tyre worn on inner edge"],
+    // The whole lamp, when the record is about its aim.
+    ["Headlight unit n/s", "Nearside Headlamp aim too low (4.1.2 (a))"],
   ])("%s is unclear: %s", (line, fault) => expect(kindOf(line, fault)).toBe("unclear"));
 
   it.each([
@@ -152,6 +170,10 @@ describe("one line against one fault", () => {
     ["Front bonnet struts", "Front shock absorbers leaking"],
     ["Oil change", "Nearside front shock absorber has a light misting of oil"],
     ["Rear tyres", "Nearside front widget insecure"],
+    ["Pollen filter", "Diesel particulate filter has been tampered with"],
+    ["Key fob battery", "Battery insecure"],
+    ["Oil and filter service 5w30", DISCS],
+    ["Door lock actuator o/s/r", "Offside Rear Brake actuator corroded"],
   ])("%s has no match: %s", (line, fault) => expect(kindOf(line, fault)).toBe("none"));
 
   it.each(["", "Labour", "MOT", "Car wash", "Parts and fitting", "Misc", "Front grommet"])(
@@ -206,6 +228,7 @@ it.each([
   ["Front brake pads and clutch kit", ["Front brake pads worn, both"]],
   ["Front brake pads and sundry widgets", ["Front brake pads worn, both"]],
   ["Battery and alternator", ["Battery insecure"]],
+  ["Full service and o/s/f drop link", ["Offside front drop link ball joint worn"]],
   ["Wiper blades and windscreen", ["Front windscreen wiper does not clear the windscreen"]],
   ["Front and rear discs/pads", ["Front brake discs worn, both", "Rear brake pads worn, both"]],
   ["Nearside and offside front tyre", ["Nearside front tyre worn"]],

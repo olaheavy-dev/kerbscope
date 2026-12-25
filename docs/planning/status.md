@@ -58,7 +58,7 @@ Later that day the owner chose "Chat first, keep pages". The home page becomes o
 
 1. Paying by card or finance on the rights page (#149).
 2. The car page (#192), the garage quote page (#191), then the recovery pages (#196), and Pricing, About and Privacy (#200, #199, #201).
-3. The quote matching scored 57 of 120 unseen lines, with no false match. It says "not clear" too often (#216).
+3. The quote matching is right on 59 of 120 unseen lines, up from 41, and never claimed too much (#216). Longer word lists add less each time, so a better score needs AI, which costs money and waits for the owner.
 4. Reading a photo or PDF of a quote (#145) needs paid AI calls, so it waits for the owner.
 5. Test the answers on Claude Haiku 5.5, which costs a tenth as much per token as the Haiku 4.5 they use now, though the same text makes about 30% more tokens.
 6. The other features in [product-direction.md](product-direction.md): comparing two cars (#151). New free data comes after the home page: safety recalls (#131), then what similar cars often fail on (#132).

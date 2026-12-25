@@ -27,14 +27,21 @@ export function answerTo({ line, defects }: Question): MotLine["kind"] {
   return compareWithMot([line], latestFaults(history)).lines[0]!.kind;
 }
 
+/** How sure each answer is that the MOT recorded the line. */
+const CLAIM = { matched: 2, partly: 1 } as Record<string, number>;
+const claimOf = (answer: string) => CLAIM[answer] ?? 0;
+
 export function score(questions: readonly Question[]) {
-  const answers = questions.map((question) => ({ ...question, answer: answerTo(question) }));
-  const wrong = answers.filter(({ accept, answer }) => !accept.includes(answer));
+  const wrong = questions
+    .map((question) => ({ ...question, answer: answerTo(question) }))
+    .filter(({ accept, answer }) => !accept.includes(answer));
   return {
     wrong,
-    /** The worst mistake: "Looks like this MOT item" when it is not. */
-    falseMatches: wrong.filter(({ answer }) => answer === "matched" || answer === "partly"),
-    /** The next worst: "no match" when the MOT recorded it. */
-    falseNones: wrong.filter(({ answer }) => answer === "none"),
+    /** It says that more of the line was recorded than any right answer does. */
+    overclaimed: wrong.filter(
+      ({ accept, answer }) => claimOf(answer) > Math.max(...accept.map(claimOf)),
+    ),
+    /** It says "no match" when the MOT recorded the line, or may have. */
+    missed: wrong.filter(({ answer }) => answer === "none"),
   };
 }

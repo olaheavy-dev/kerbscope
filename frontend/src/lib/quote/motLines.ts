@@ -19,7 +19,14 @@ const ON_EACH_SIDE = new Set(
 );
 const AT_EACH_WHEEL = new Set("brakes tyres wheels suspension bearings driveshaft".split(" "));
 /** One for the whole car, although the others in its area are at each wheel. */
-const ONE_ONLY = new Set(["abs", "handbrake", "brake fluid", "steering rack", "plate light"]);
+const ONE_ONLY = new Set([
+  "abs",
+  "handbrake",
+  "handbrake cable",
+  "brake fluid",
+  "steering rack",
+  "plate light",
+]);
 const ONE_AT_EACH_END = new Set(["subframe"]);
 /** A car has these at the front only, so a line or a fault need not say so. */
 const FRONT_ONLY = new Set(["headlight", "track rod", "steering rack gaiter"]);
@@ -96,9 +103,13 @@ function readJob(text: string): Job {
     isFine,
     onlyMentioned: new Set(),
     words: wordsIn(text),
-    unknown: (rest.replace(PLACE_WORDS, " ").match(/[a-z][a-z']+(?![\d])/g) ?? []).filter(
-      (word) => !FILLER.has(word),
-    ),
+    unknown: (
+      rest
+        .replace(PLACE_WORDS, " ")
+        // Sizes and codes, such as "91v", "70ah" and "p21w".
+        .replace(/\b(?!\d+\s?mm\b)[a-z]*\d[a-z\d]*/g, " ")
+        .match(/[a-z][a-z']+(?![\d])/g) ?? []
+    ).filter((word) => !FILLER.has(word)),
   };
 }
 
@@ -166,6 +177,10 @@ function compareParts(area: string, line: Set<string>, fault: Set<string>): Agre
     return isJointNamed ? "same" : "unclear";
   }
   if (line.size === 1 && fault.size === 1 && fault.has([...line][0]!)) return "same";
+  // A worn cable can cause a weak handbrake, and the record names only the brake.
+  if ([line, fault].every((parts) => [...parts].some((part) => part.startsWith("handbrake")))) {
+    return "unclear";
+  }
   // These parts join each other, and garages and testers name them in different ways.
   return ["suspension", "exhaust", "abs"].includes(area) ? "unclear" : "different";
 }
