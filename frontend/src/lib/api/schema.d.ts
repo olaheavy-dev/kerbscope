@@ -68,6 +68,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/verifiers/quote-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CheckQuote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/verifiers/cra-window": {
         parameters: {
             query?: never;
@@ -254,12 +270,43 @@ export interface components {
         HelpTopic: "History" | "Quote" | "Rights" | "Letter" | null;
         /** @enum {unknown} */
         PaymentMethod: "Cash" | "CreditCard" | "PcpFinance" | "HpFinance";
+        QuoteCheckLine: {
+            description: null | string;
+            /** Format: double */
+            amountGbp: number | string;
+            noVat: boolean;
+        };
+        QuoteCheckReport: {
+            /** Format: double */
+            subtotalExVatGbp: number | string;
+            /** Format: double */
+            vatAmountGbp: number | string;
+            /** Format: double */
+            totalGbp: number | string;
+            /** Format: double */
+            vatDifferenceGbp: null | number | string;
+            /** Format: double */
+            totalDifferenceGbp: null | number | string;
+            result: components["schemas"]["QuoteCheckResult"];
+        };
+        QuoteCheckRequest: {
+            lines: components["schemas"]["QuoteCheckLine"][];
+            vatMode: components["schemas"]["QuoteVatMode"];
+            /** Format: double */
+            statedVatGbp: null | number | string;
+            /** Format: double */
+            statedTotalGbp: null | number | string;
+        };
+        /** @enum {unknown} */
+        QuoteCheckResult: "Matches" | "DoesNotMatch" | "NoTotalGiven";
         QuoteLineItem: {
             description: string;
             /** Format: double */
             exVatAmountGbp: number | string;
             matchesMotDefect: boolean;
         };
+        /** @enum {unknown} */
+        QuoteVatMode: "Added" | "Included" | "None";
         /** @enum {unknown} */
         RagCollection: "Statutes" | "MotManual" | "Recalls" | "UkRules" | "Playbooks" | null;
         RagSearchRequest: {
@@ -367,6 +414,30 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    CheckQuote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuoteCheckRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuoteCheckReport"];
+                };
             };
         };
     };
