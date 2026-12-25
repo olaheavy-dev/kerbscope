@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { VehicleCaseFileClient } from "@/components/VehicleCaseFileClient";
 import type { VehicleAuditResponse } from "@/lib/vehicles/auditClient";
@@ -175,7 +175,7 @@ describe("VehicleCaseFileClient (Page 2)", () => {
     expect(xrayButton).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByTestId("stage-visual-schematic")).toHaveAttribute("data-view", "underbody");
 
-    expect(screen.getByText("SUV, underneath")).toBeInTheDocument();
+    expect(screen.getByText(/Shown as: SUV/)).toBeInTheDocument();
     expect(screen.getByText("Open Government Licence v3.0")).toBeInTheDocument();
 
     const writeText = vi.fn().mockResolvedValue(undefined);
@@ -231,7 +231,7 @@ describe("VehicleCaseFileClient (Page 2)", () => {
         },
       });
 
-      const answer = screen.getByRole("region", { name: /last MOT$/ });
+      const answer = screen.getByRole("region", { name: /^Worth a look/ });
       expect(answer).toHaveTextContent(
         ulezStatus
           ? "The ULEZ status is not known. Euro emissions status is not recorded by DVLA."
@@ -303,6 +303,87 @@ describe("VehicleCaseFileClient (Page 2)", () => {
     const pin = screen.getByRole("button", { name: /Inspect MOT defect 1, major/ });
     expect(pin).toHaveAttribute("aria-pressed", "true");
     expect(pin).toHaveClass("bg-status-danger");
+  });
+
+  const defect = (text: string, severity: string, zone: string) => ({ text, severity, zone });
+
+  function withFaults(...tests: ReturnType<typeof defect>[][]): VehicleAuditResponse {
+    return {
+      ...CLEAN_AUDIT,
+      motHistory: CLEAN_AUDIT.motHistory.map((test, index) => ({
+        ...test,
+        defects: tests[index] ?? [],
+      })),
+    };
+  }
+
+  it("opens one fault card at a time, and a pin and its card choose each other", async () => {
+    const tyre = defect("Offside rear tyre worn", "DANGEROUS", "rear_right_tyre");
+    await renderCase(
+      withFaults(
+        [tyre, defect("An older fault", "MAJOR", "engine_bay")],
+        [defect("Nearside front brake disc worn", "ADVISORY", "front_left_brake"), tyre],
+      ),
+    );
+
+    const list = screen.getByRole("region", { name: "2 things on the last MOT" });
+    const brakeCard = within(list).getByRole("button", { name: /^1\. Nearside front brake disc/ });
+    const tyreCard = within(list).getByRole("button", { name: /^2\. Offside rear tyre worn/ });
+    expect(within(list).queryByText(/An older fault/)).toBeNull();
+    expect(brakeCard).toHaveAttribute("aria-expanded", "true");
+    expect(tyreCard).toHaveAttribute("aria-expanded", "false");
+
+    const tyrePin = screen.getByRole("button", { name: /Inspect MOT defect 2, dangerous/ });
+    fireEvent.click(tyrePin);
+    expect(brakeCard).toHaveAttribute("aria-expanded", "false");
+    expect(tyreCard).toHaveAttribute("aria-expanded", "true");
+    const more = document.getElementById(tyreCard.getAttribute("aria-controls")!)!;
+    expect(more).toBeVisible();
+    expect(more).toHaveTextContent("It must be repaired before anyone drives it.");
+    expect(more).toHaveTextContent("Also recorded on 14 March 2025.");
+    expect(more).toHaveTextContent("Have the tyres been replaced since 14 March 2026");
+    expect(more).toHaveTextContent("Rear right, as you sit in the car.");
+    expect(list).not.toHaveTextContent(/not repaired/);
+
+    const brakePin = screen.getByRole("button", { name: /Inspect MOT defect 1, advisory/ });
+    fireEvent.click(brakeCard);
+    expect(brakePin).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(brakeCard);
+    expect(brakeCard).toHaveAttribute("aria-expanded", "false");
+    expect(brakePin).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("lists every fault, and says when only some are marked on the car", async () => {
+    const many = Array.from({ length: 8 }, (_, index) =>
+      defect(`Fault number ${index + 1}`, "ADVISORY", "engine_bay"),
+    );
+    await renderCase(withFaults([], many));
+    const list = screen.getByRole("region", { name: "8 things on the last MOT" });
+    expect(within(list).getAllByRole("listitem")).toHaveLength(8);
+    expect(screen.getAllByRole("button", { name: /Inspect MOT defect/ })).toHaveLength(6);
+    expect(list).toHaveTextContent("Only the first 6 are marked on the car.");
+  });
+
+  it.each([
+    [
+      "nothing on the latest test",
+      withFaults([defect("Old", "MAJOR", "general")], []),
+      /recorded no faults and nothing to watch on 14 March 2026/,
+    ],
+    [
+      "no tests",
+      { ...CLEAN_AUDIT, motHistory: [], motHistoryRead: true },
+      /There are no MOT tests on record/,
+    ],
+    [
+      "history not read",
+      { ...CLEAN_AUDIT, motHistory: [], motHistoryRead: false },
+      /MOT history could not be checked/,
+    ],
+  ])("says why there are no fault cards: %s", async (_case, audit, message) => {
+    await renderCase(audit);
+    expect(screen.getByRole("region", { name: "The last MOT" })).toHaveTextContent(message);
+    expect(screen.queryByRole("button", { name: /Inspect MOT defect/ })).toBeNull();
   });
 
   it("renders honest 404 recovery UI when registration is not found", async () => {

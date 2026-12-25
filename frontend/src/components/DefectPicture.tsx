@@ -16,12 +16,14 @@ import {
   severityTone,
 } from "@/lib/vehicles/severity";
 
+type PictureItem = Pick<FlattenedDefect, "id" | "severity" | "zone" | "text">;
+
 interface DefectPictureProps {
   /** The model key or body shape whose picture is shown. */
   pictureKey: string;
   view?: PictureView;
   heightOverWidth: number;
-  defects: readonly FlattenedDefect[];
+  defects: readonly PictureItem[];
   selectedId: string | null;
   onSelect: (defectId: string) => void;
   children: ReactNode;
@@ -64,7 +66,7 @@ export function DefectPicture({
     notes.push("A dashed pin marks a part the car hides in this picture.");
   }
 
-  const nameOf = (defect: FlattenedDefect, number: number) =>
+  const nameOf = (defect: PictureItem, number: number) =>
     `Inspect MOT defect ${number}, ${defect.severity.toLowerCase()}: ${defect.text}`;
 
   return (
