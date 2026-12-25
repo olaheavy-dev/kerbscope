@@ -130,3 +130,23 @@ export const FILLER = new Set(
     .split(/\s+/)
     .filter(Boolean),
 );
+
+/** Words in a fault that say what is wrong with a part, and not which part it is. */
+export const TESTER_WORDS = new Set(
+  `pitted scored scoring seriously significantly excessively slightly likely fail failure weakened
+  weakness wear wearing thin low close legal limit limits below requirements requirement minimum
+  meets met only just efficiency movement excessive resulting result results deteriorated
+  deterioration damage cracked cracking fractured cut bulge bulging deep cord cords exposed visible
+  misted misting light leak leaks leakage minor major dangerous insecure missing inoperative
+  working operating correctly incorrectly aim aimed too high beam image contaminated binding
+  fluctuating imbalanced seized sticking noisy rough play loose security strength structural
+  structure surface contact area edge edges pin pins joint dust cover adversely affecting affected
+  view driver's vision swept zone clear cleared clears does not but has have is are been be being
+  from as so that this it its and or any no more than less mm depth across primary grooves pattern
+  tread sidewall ageing aging perishing starting start beginning start near end approx approximately
+  monitor recommend recommended recommends replacing soon future slight heavily badly severely
+  indicates indicate system malfunction fault provides insufficient liquid gas gases ineffective
+  both serious condition poor`
+    .split(/\s+/)
+    .filter(Boolean),
+);

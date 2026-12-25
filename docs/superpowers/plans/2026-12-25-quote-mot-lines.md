@@ -8,7 +8,7 @@
 
 Reviews found wrong answers when the rules listed the doubtful cases. So the rules now list the certain cases, and all the rest is doubt.
 
-- **Recorded:** we know every word of the line, and the fault names the same part, at the same end and on the same side.
+- **Recorded:** we know every word of the line and of the fault, and the fault names the same part, at the same end and on the same side.
 - **Partly recorded:** that is true of some of the line, but not of all of it.
 - **No match found:** we know every word of the line, and none of the faults agree. The page lists every fault that it did not link, because a tester can use words that we do not know.
 - **Nothing recorded:** only when the last MOT recorded no faults at all. Matching words can never prove more than that.

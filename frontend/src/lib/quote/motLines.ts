@@ -2,11 +2,12 @@ import { type End, type Place, placeOf } from "@/components/car3d/place";
 import type { MotTestRecord } from "@/lib/vehicles/auditClient";
 import { type Fault, latestFaults, sameDayRetest } from "@/lib/vehicles/faults";
 
-import { FILLER, PARTS } from "./partNames";
+import { FILLER, PARTS, TESTER_WORDS } from "./partNames";
 
 // Compares the lines of a garage quote with the faults on the last MOT. It reads only the words, so
 // the same quote always gives the same answer. A wrong answer could cost someone money, so:
-// - "recorded" needs every word of the line to be known, and the same part in the same place
+// - "recorded" needs every word of the line and of the fault to be known, and the same part in the
+//   same place
 // - "no match" says only that we found none, and the page then lists every other fault
 // - anything else is "unclear", or is not compared.
 
@@ -137,7 +138,13 @@ const mainParts = (parts: Set<string>) =>
 
 function compareParts(area: string, line: Set<string>, fault: Set<string>): Agreement {
   if (line.size === 0 || fault.size === 0) return "unclear";
-  if (mainParts(line).some((part) => fault.has(part))) return "same";
+  if (mainParts(line).some((part) => fault.has(part))) {
+    // "Suspension arm bush" is not the ball joint on that arm.
+    const isJointNamed = [...line].every(
+      (part) => !BELONGS_TO_ANOTHER.has(part) || fault.has(part),
+    );
+    return isJointNamed ? "same" : "unclear";
+  }
   if (line.size === 1 && fault.size === 1 && fault.has([...line][0]!)) return "same";
   // These parts join each other, and garages and testers name them in different ways.
   return area === "suspension" || area === "exhaust" ? "unclear" : "different";
@@ -180,11 +187,6 @@ function comparePlaces(line: Job, fault: Job, area: string, isPlural: boolean): 
   return found.includes("unclear") || isMixed(line) || isMixed(fault) ? "unclear" : "same";
 }
 
-const OPPOSITES = [
-  ["upper", "lower"],
-  ["inner", "outer"],
-] as const;
-
 /** How one area of a job compares with a fault. */
 function compareArea(area: string, line: Job, fault: Job): Agreement {
   const ours = line.areas.get(area)!;
@@ -193,18 +195,19 @@ function compareArea(area: string, line: Job, fault: Job): Agreement {
   const parts = [...ours.parts, ...theirs.parts];
   const byPart = compareParts(area, ours.parts, theirs.parts);
   if (byPart === "different") return "different";
-  const isLevelWrong = OPPOSITES.some(
-    ([one, other]) =>
-      (line.levels.includes(one) && fault.levels.includes(other)) ||
-      (line.levels.includes(other) && fault.levels.includes(one)),
-  );
+  // "Upper arm" and "arm" may be two parts, so both must say the same.
+  const isLevelSame =
+    line.levels.length === fault.levels.length &&
+    line.levels.every((level) => fault.levels.includes(level));
+  // A word such as "shield" can make it another part.
+  const isFaultKnown = fault.unknown.every((word) => TESTER_WORDS.has(word));
   const shared = [...ours.parts].filter((part) => theirs.parts.has(part));
   const isOneOnly = shared.length > 0 && shared.every((part) => ONE_ONLY.has(part));
   const byPlace = isOneOnly
     ? "same"
     : comparePlaces(line, fault, area, ours.isPlural || parts.some((p) => ONE_AT_EACH_END.has(p)));
   if (byPlace === "different") return "different";
-  return byPart === "same" && byPlace === "same" && !isLevelWrong && !fault.isFine
+  return byPart === "same" && byPlace === "same" && isLevelSame && isFaultKnown && !fault.isFine
     ? "same"
     : "unclear";
 }

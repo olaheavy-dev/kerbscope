@@ -120,6 +120,4 @@ test("the last MOT comparison fits every screen size", async ({ page }) => {
   expect(overflow).toBe(0);
   const { violations } = await new AxeBuilder({ page }).analyze();
   expect(violations.map(({ id, nodes }) => ({ id, nodes: nodes.length }))).toEqual([]);
-  if (process.env.SHOTS)
-    await mot.screenshot({ path: `${process.env.SHOTS}/${test.info().project.name}.png` });
 });
