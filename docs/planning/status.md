@@ -21,6 +21,7 @@
 - **Car page (#140, #141, PR #204):** points for the price talk, and a short list before the next MOT.
 - **Name (PR #205):** Kerbside is now Kerbscope, in the pages, the code and the docs, and on GitHub. Old GitHub links still work.
 - **Garage quote page (#142):** `/quote` checks the sums and the VAT on lines that people type in. It is linked from the home page.
+- **Whole journeys (#209):** `make e2e-journeys` runs a browser against the real API with 8 made-up cars. Every new feature adds one.
 - **Epics:** each feature is an epic with its steps as sub-issues. The list is in [product-direction.md](product-direction.md). The first plan's issues (#1, #2, #4, #7, #8) are closed, and each names where its unfinished parts went.
 - **Real data check:** 8 real cars with 88 MOT tests, on 25 December 2026. It led to #127, #128, #129 and #130. No plates are in the project. All four are fixed (PR #133): worn pads are on the brakes, tester notes are apart from faults, a fail and a pass on the same day are both named, and ULEZ says "probably" from the car's age when DVLA gives no Euro status (not for vans).
 

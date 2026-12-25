@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using Kerbscope.Core.Interfaces;
 using Kerbscope.Core.Models;
 using Kerbscope.Core.Verifiers;
 using Kerbscope.Infrastructure.Providers;
@@ -426,6 +427,10 @@ public sealed class JevVerifiersTests
     [InlineData("YP17 KRI")]
     [InlineData("LD21 VWI")]
     [InlineData("MK15 CLI")]
+    [InlineData("BD18 KMI")]
+    [InlineData("SF14 HTI")]
+    [InlineData("WN16 VDI")]
+    [InlineData("LB20 EVI")]
     public async Task Sample_mot_records_never_pass_a_test_with_a_major_or_dangerous_item(string registration)
     {
         var history = await new MockVehicleDataProvider().GetMotHistoryAsync(registration);
@@ -445,7 +450,7 @@ public sealed class JevVerifiersTests
         var provider = new MockVehicleDataProvider(
             new FixedClock(new DateTimeOffset(today.ToDateTime(new TimeOnly(12, 0)), TimeSpan.Zero)));
 
-        foreach (var registration in (string[])["YP17 KRI", "MK15 CLI"])
+        foreach (var registration in (string[])["YP17 KRI", "LD21 VWI", "MK15 CLI", "WN16 VDI", "LB20 EVI"])
         {
             var vehicle = await provider.LookupVehicleAsync(registration);
             var latest = (await provider.GetMotHistoryAsync(registration))[^1];
@@ -455,5 +460,27 @@ public sealed class JevVerifiersTests
             Assert.InRange(latest.CompletedDate, today.AddYears(-1), today);
             Assert.True(latest.ExpiryDate >= today);
         }
+    }
+
+    [Theory]
+    [InlineData(2026, 5, 19)]
+    [InlineData(2026, 5, 20)]
+    [InlineData(2031, 12, 25)]
+    public async Task Sample_cars_without_a_valid_mot_never_gain_one(int year, int month, int day)
+    {
+        var today = new DateOnly(year, month, day);
+        var provider = new MockVehicleDataProvider(
+            new FixedClock(new DateTimeOffset(today.ToDateTime(new TimeOnly(12, 0)), TimeSpan.Zero)));
+
+        var expired = (await provider.GetMotHistoryAsync("SF14 HTI"))[^1];
+        Assert.InRange(expired.ExpiryDate!.Value, today.AddYears(-1).AddDays(-1), today.AddDays(-1));
+
+        var failed = (await provider.GetMotHistoryAsync("BD18 KMI"))[^1];
+        Assert.Equal("FAILED", failed.Result);
+
+        var newCar = await provider.LookupVehicleAsync("NK25 ZTI");
+        Assert.Equal(year - 1, newCar!.YearOfManufacture);
+        var profile = await ((IDvsaMotClient)provider).GetVehicleMotProfileAsync("NK25 ZTI");
+        Assert.Empty(profile!.Tests);
     }
 }

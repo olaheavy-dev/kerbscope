@@ -1,0 +1,89 @@
+import { type Page, expect, test } from "@playwright/test";
+
+/** A date in the form a date field takes, some days before today. */
+function daysAgo(days: number): string {
+  const date = new Date();
+  date.setDate(date.getDate() - days);
+  return date.toISOString().slice(0, 10);
+}
+
+async function checkCar(page: Page, plate: string, question = "") {
+  await page.goto("/");
+  // The notice needs an answer from the API, so the form is ready once it shows.
+  await expect(page.getByText("This demo has made-up cars only.")).toBeVisible();
+  await page.getByLabel("Number plate").fill(plate);
+  if (question) await page.getByLabel("Your question (optional)").fill(question);
+  await page.getByRole("button", { name: "Check this car" }).click();
+}
+
+test("home page: check a car, ask a question, choose a topic and get an answer", async ({
+  page,
+}) => {
+  await checkCar(page, "yp17 kri", "What did the last MOT find?");
+  await expect(page.getByText("What do you need help with?")).toBeVisible();
+  await page.getByRole("button", { name: "Car history and MOT" }).click();
+  await expect(page.getByText("How Kerbscope worked this out")).toBeVisible();
+  await expect(page.getByText(/front brake disc worn, pitted or scored/).first()).toBeVisible();
+});
+
+test("home page: a plate that nobody has is explained, and stays in the box", async ({ page }) => {
+  await checkCar(page, "AB12 CDI");
+  await expect(page.getByText(/that number plate is not one of them/)).toBeVisible();
+  await expect(page.getByLabel("Number plate")).toHaveValue("AB12 CDI");
+});
+
+test("car page: a dealer sale gets a draft letter, with a warning to check it", async ({
+  page,
+}) => {
+  await page.goto("/cases/BD18KMI");
+  await page.getByText("Purchase details (optional, for your rights and letters)").click();
+  await page.getByLabel("Purchase date").fill(daysAgo(10));
+  await page.getByLabel("Fault reported date").fill(daysAgo(2));
+  await page.getByLabel("Seller type").selectOption("Dealer");
+  await page.getByLabel("Payment method").selectOption({ index: 1 });
+  await page.getByRole("button", { name: "Draft complaint letter" }).click();
+  await expect(page.getByText("Check this letter before you send it")).toBeVisible();
+  await expect(page.getByText(/Consumer Rights Act 2015/).first()).toBeVisible();
+});
+
+test("car page: a private sale gets an explanation and no letter", async ({ page }) => {
+  await page.goto("/cases/BD18KMI");
+  await page.getByText("Purchase details (optional, for your rights and letters)").click();
+  await page.getByLabel("Purchase date").fill(daysAgo(10));
+  await page.getByLabel("Fault reported date").fill(daysAgo(2));
+  await page.getByLabel("Seller type").selectOption("Private");
+  await page.getByLabel("Payment method").selectOption({ index: 1 });
+  await page.getByRole("button", { name: "Draft complaint letter" }).click();
+  await expect(page.getByText("How Kerbscope worked this out")).toBeVisible();
+  await expect(page.getByText("Check this letter before you send it")).toHaveCount(0);
+});
+
+test("garage quote: a wrong total is found, and a corrected one adds up", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("link", { name: "Garage quote" }).click();
+  await page.getByLabel("What is it for? (optional)").fill("Front brake discs and pads");
+  await page.getByLabel("Price, in pounds").fill("£321.00");
+  await page.getByRole("button", { name: "Add a line" }).click();
+  await page.getByLabel("What is it for? (optional)").nth(1).fill("MOT");
+  await page.getByLabel("Price, in pounds").nth(1).fill("54.85");
+  await page.getByLabel("No VAT on this line, such as an MOT fee").nth(1).check();
+  await page.getByLabel("VAT on the quote, in pounds (optional)").fill("64.20");
+  await page.getByLabel("Total on the quote, in pounds (optional)").fill("480");
+  await page.getByRole("button", { name: "Check the sums" }).click();
+  await expect(
+    page.getByRole("heading", { name: "The total is £39.95 more than it should be" }),
+  ).toBeVisible();
+
+  await page.getByLabel("Total on the quote, in pounds (optional)").fill("440.05");
+  await page.getByRole("button", { name: "Check the sums" }).click();
+  await expect(page.getByRole("heading", { name: "The sums add up" })).toBeVisible();
+});
+
+test("garage quote: a quote that the API refuses says why", async ({ page }) => {
+  await page.goto("/quote");
+  await page.getByLabel("Price, in pounds").fill("10");
+  await page.getByRole("button", { name: "Add a discount" }).click();
+  await page.getByLabel("Discount, in pounds").fill("50");
+  await page.getByRole("button", { name: "Check the sums" }).click();
+  await expect(page.getByText("The discounts are more than the prices.")).toBeVisible();
+});
