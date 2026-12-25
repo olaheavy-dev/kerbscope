@@ -121,6 +121,6 @@ public interface IKerbsideAgentHarness
         AgentDefinition agent,
         AgentHandoff handoff,
         AgentRunRequest request,
-        CancellationToken cancellationToken = default,
-        Func<AgentRunEvent, CancellationToken, ValueTask>? onEvent = null);
+        Func<AgentRunEvent, CancellationToken, ValueTask>? onEvent = null,
+        CancellationToken cancellationToken = default);
 }

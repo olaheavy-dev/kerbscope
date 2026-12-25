@@ -18,7 +18,7 @@ public static class ObdCodeCatalog
 {
     public const string StandardAttribution = "SAE J2012 / ISO 15031-6 generic OBD-II DTC";
 
-    private static readonly IReadOnlyDictionary<string, ObdCodeEntry> Entries =
+    private static readonly Dictionary<string, ObdCodeEntry> Entries =
         new Dictionary<string, ObdCodeEntry>(StringComparer.OrdinalIgnoreCase)
         {
             ["P0128"] = new("P0128", "Cooling System", "Coolant Thermostat (Coolant Temperature Below Thermostat Regulating Temperature)", StandardAttribution, null),

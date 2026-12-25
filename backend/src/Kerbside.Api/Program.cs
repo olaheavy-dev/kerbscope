@@ -413,7 +413,7 @@ app.MapPost("/v1/assistant/run", async (
         return problem;
     }
 
-    var result = await orchestrator.RunAsync(req, ct);
+    var result = await orchestrator.RunAsync(req, cancellationToken: ct);
 
     var ownerId = ResolveAuthenticatedOwnerId(httpContext, env);
     // A question about the topic is not an answer, so it is not saved to the case.
@@ -480,8 +480,8 @@ app.MapPost("/v1/assistant/stream", async (
 
     var result = await orchestrator.RunAsync(
         req,
-        ct,
-        onEvent: (evt, token) => WriteSseAsync(evt.Type, evt, token));
+        (evt, token) => WriteSseAsync(evt.Type, evt, token),
+        ct);
 
     var ownerId = ResolveAuthenticatedOwnerId(httpContext, env);
     // A question about the topic is not an answer, so it is not saved to the case.
@@ -621,14 +621,5 @@ static string? ResolveAuthenticatedOwnerId(HttpContext httpContext, IHostEnviron
 
     return null;
 }
-
-public sealed record VehicleAuditRequest(string RegistrationNumber);
-
-public sealed record CraCheckRequest(
-    DateOnly PurchaseDate,
-    DateOnly FaultReportedDate,
-    [property: JsonRequired] SellerType SellerType,
-    [property: JsonRequired] PaymentMethod PaymentMethod,
-    decimal? CashPriceGbp = null);
 
 public partial class Program;

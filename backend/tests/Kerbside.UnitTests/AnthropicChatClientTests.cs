@@ -367,9 +367,8 @@ public sealed class AnthropicChatClientTests
     [Fact]
     public async Task SendsTheJsonSchemaWhenAsked()
     {
-        var schema = JsonDocument.Parse(
-            """{"type":"object","properties":{"facts":{"type":"array"}},"required":["facts"],"additionalProperties":false}""")
-            .RootElement;
+        var schema = JsonElement.Parse(
+            """{"type":"object","properties":{"facts":{"type":"array"}},"required":["facts"],"additionalProperties":false}""");
 
         using var body = await CaptureRequestBodyAsync(
             new ChatOptions { ResponseFormat = ChatResponseFormat.ForJsonSchema(schema) });

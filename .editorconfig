@@ -16,3 +16,12 @@ indent_style = tab
 
 [*.md]
 trim_trailing_whitespace = false
+
+# .NET rules that are off, each with its reason. A build fails on every other warning.
+[backend/**.cs]
+# Faster logging calls matter in busy code. We log a few lines per request, and plain calls are easier to read.
+dotnet_diagnostic.CA1848.severity = none
+
+[backend/tests/**.cs]
+# Test names use underscores to say what is tested, when, and what should happen.
+dotnet_diagnostic.CA1707.severity = none

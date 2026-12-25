@@ -97,7 +97,7 @@ public sealed class CarVerifierMcpTools(
         OpenWorld = false,
         UseStructuredContent = true)]
     [Description("Deterministically verify mechanic quote ex-VAT subtotal, 20% UK VAT, inc-VAT total, and potential inc-VAT savings from items not matching recorded MOT defects.")]
-    public Task<QuoteMathToolResult> VerifyQuoteMathAsync(
+    public static Task<QuoteMathToolResult> VerifyQuoteMathAsync(
         [Description("Line items with description, exVatAmountGbp, and matchesMotDefect.")] IReadOnlyList<QuoteLineItem> items)
     {
         if (items is null || items.Count == 0)

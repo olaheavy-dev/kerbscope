@@ -1,3 +1,4 @@
+using Kerbside.Api;
 using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
@@ -65,8 +66,8 @@ public sealed class KerbsideApiSteps : IDisposable
         string faultDate)
     {
         var req = new CraCheckRequest(
-            DateOnly.Parse(purchaseDate),
-            DateOnly.Parse(faultDate),
+            DateOnly.Parse(purchaseDate, CultureInfo.InvariantCulture),
+            DateOnly.Parse(faultDate, CultureInfo.InvariantCulture),
             Enum.Parse<SellerType>(sellerType),
             Enum.Parse<PaymentMethod>(paymentMethod));
 
