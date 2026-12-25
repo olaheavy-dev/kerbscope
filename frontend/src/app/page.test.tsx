@@ -959,6 +959,77 @@ describe("Home (Page 1 v5.1 Idle & Active 40/60 Split Workspace)", () => {
     );
   });
 
+  describe("bringing follow-ups into view", () => {
+    const original = Element.prototype.scrollIntoView;
+    let shown: string[] = [];
+
+    beforeEach(() => {
+      shown = [];
+      Element.prototype.scrollIntoView = function (this: Element) {
+        const question = this.textContent.includes("Has it failed before?");
+        if (!question) return;
+        const answered = this.querySelector('[data-testid="page1-assistant-turn"]') !== null;
+        shown.push(answered ? "answer" : "wait");
+      };
+    });
+    afterEach(() => {
+      Element.prototype.scrollIntoView = original;
+    });
+
+    const page = (mode: "visible" | "hidden") => (
+      <Activity mode={mode}>
+        <Home />
+      </Activity>
+    );
+
+    async function askFollowUp() {
+      const box = await screen.findByLabelText("Ask a follow-up question");
+      fireEvent.change(box, { target: { value: "Has it failed before?" } });
+      fireEvent.submit(box.closest("form")!);
+    }
+
+    function checkCar() {
+      fireEvent.change(screen.getByLabelText("Number plate"), { target: { value: "YP17 KRI" } });
+      fireEvent.click(screen.getByRole("button", { name: "Check this car" }));
+    }
+
+    it("shows the wait, then the answer, and coming back does not move the page", async () => {
+      mockApiFetch();
+      const { rerender } = render(page("visible"));
+      checkCar();
+      await askFollowUp();
+      await waitFor(() => expect(shown).toEqual(["wait", "answer"]));
+
+      rerender(page("hidden"));
+      rerender(page("visible"));
+      await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+      expect(shown).toEqual(["wait", "answer"]);
+    });
+
+    it("shows the wait again when a topic is chosen for the same question", async () => {
+      const respond = mockApiFetch().getMockImplementation()!;
+      let runs = 0;
+      vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+        const response = await respond(input, init);
+        const url = input instanceof Request ? input.url : String(input);
+        if (!url.endsWith("/api/v1/assistant/stream") || ++runs > 1) return response;
+        const run = (await response.json()) as object;
+        return new Response(JSON.stringify({ ...run, status: "TopicNeeded" }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      });
+      render(page("visible"));
+      checkCar();
+      await askFollowUp();
+      const choices = await screen.findByRole("group", { name: "What do you need help with?" });
+      const before = shown.filter((what) => what === "wait").length;
+      fireEvent.click(within(choices).getByRole("button", { name: "Car history and MOT" }));
+      await waitFor(() => expect(shown.at(-1)).toBe("answer"));
+      expect(shown.filter((what) => what === "wait")).toHaveLength(before + 1);
+    });
+  });
+
   it("defaults to dark theme, toggles to light, and persists the choice", () => {
     render(<Home />);
 

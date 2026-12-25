@@ -58,7 +58,7 @@ public sealed class CarVerifierMcpTools(
 
         if (vehicle is null)
         {
-            return new MileageUlezToolResult(false, normalised, "Unknown", 0, null, vehicleSource, motSource, "Vehicle registration not found in the current DVLA provider.");
+            return new MileageUlezToolResult(false, normalised, "Unknown", 0, null, vehicleSource, motSource, "We could not find that number plate. Check it and try again.");
         }
 
         // Without DVSA, the ULEZ check still works and the mileage reads as not checked.

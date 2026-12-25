@@ -208,14 +208,10 @@ test("Active 40/60 Split stage renders cleanly with WCAG 2.2 AA in Dark and Ligh
   await page.getByRole("button", { name: "Switch to light theme" }).first().click();
   await expect(page.locator("html")).toHaveCSS("background-color", "rgb(246, 247, 249)");
 
-  // Safari applies the new text colours a moment after the switch, even with reduced motion, so
-  // look again until they settle.
-  await expect(async () => {
-    const lightAxe = await new AxeBuilder({ page }).withTags(WCAG).analyze();
-    expect(
-      lightAxe.violations.map(({ id, help, nodes }) => ({ id, help, nodes: nodes.length })),
-    ).toEqual([]);
-  }).toPass({ timeout: 3_000 });
+  const lightAxe = await new AxeBuilder({ page }).withTags(WCAG).analyze();
+  expect(
+    lightAxe.violations.map(({ id, help, nodes }) => ({ id, help, nodes: nodes.length })),
+  ).toEqual([]);
 });
 
 test("Active 40/60 Split shows side by side at 768px and 3D showroom first at 390px", async ({
@@ -348,9 +344,12 @@ test("leaving for the case file and coming back never asks twice or locks the pa
 
   // Leaving once it is answered asks nothing more.
   await visit();
-  await page.waitForTimeout(300);
   await expect(turn).toHaveCount(1);
-  expect(runs).toBe(2);
+  // The next question is the third run, so coming back did not start one of its own.
+  await page.getByLabel("Ask a follow-up question").fill("Has it failed before?");
+  await page.keyboard.press("Enter");
+  await expect(turn).toHaveCount(2);
+  expect(runs).toBe(3);
 });
 
 test("a follow-up that needs a choice brings the four buttons into view", async ({ page }) => {
@@ -372,3 +371,44 @@ test("a follow-up that needs a choice brings the four buttons into view", async 
   await expect(page.getByRole("group", { name: "What do you need help with?" })).toBeFocused();
   await expect(page.getByRole("button", { name: "Write a letter" })).toBeInViewport({ ratio: 1 });
 });
+
+for (const [width, height] of [
+  [390, 844],
+  [1440, 900],
+] as const) {
+  test(`a follow-up answer comes into view at ${width} x ${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.route("**/api/v1/vehicles/audit", (route) =>
+      route.fulfill({ json: MOCK_AUDIT_PAYLOAD }),
+    );
+    await page.route("**/api/v1/verifiers/quote-math", (route) => route.fulfill({ status: 503 }));
+    let answer: () => void = () => {};
+    const answered = new Promise<void>((resolve) => (answer = resolve));
+    const summary = Array.from({ length: 30 }, (_, i) => `Fact ${i + 1} about this car.`).join(
+      "\n",
+    );
+    await page.route("**/api/v1/assistant/stream", async (route) => {
+      await answered;
+      await route.fulfill({ json: { ...ANSWER, summary } });
+    });
+    await page.goto("/");
+    await page.waitForLoadState("networkidle");
+    await page.getByLabel("Number plate").fill("YP17 KRI");
+    await page.getByRole("button", { name: "Check this car" }).click();
+    await expect(page.getByText("We could not add the VAT just now.")).toBeAttached();
+    await page.getByLabel("Ask a follow-up question").fill("Has it failed before?");
+    await page.keyboard.press("Enter");
+
+    // The wait shows first, then the start of the answer, even when the answer is long.
+    await expect(page.getByText("Has it failed before?")).toBeInViewport({ ratio: 1 });
+    answer();
+    const turn = page.getByTestId("page1-assistant-turn");
+    await expect(turn).toContainText("Fact 30 about this car.");
+    await expect(page.getByText("Has it failed before?")).toBeInViewport({ ratio: 1 });
+    await expect(turn.getByRole("heading")).toBeInViewport({ ratio: 1 });
+    // The question is now at the top, so the start of the answer has the whole screen.
+    await expect
+      .poll(async () => (await page.getByText("Has it failed before?").boundingBox())?.y)
+      .toBeLessThan(150);
+  });
+}

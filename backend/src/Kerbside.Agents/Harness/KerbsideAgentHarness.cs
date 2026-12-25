@@ -386,7 +386,7 @@ public sealed partial class KerbsideAgentHarness(
                     : string.Empty;
                 var dvlaSummary = dvlaResult.Found && dvlaResult.Vehicle is not null
                     ? $"DVLA ({dvlaResult.Source}): {dvlaResult.Vehicle.YearOfManufacture} {dvlaResult.Vehicle.Make} {dvlaResult.Vehicle.Model}, {dvlaResult.Vehicle.FuelType}, {dvlaResult.Vehicle.EuroStatus}, Tax {dvlaResult.Vehicle.TaxStatus}, MOT {dvlaResult.Vehicle.MotStatus}{motExpirySuffix}."
-                    : dvlaResult.Error ?? "Vehicle not found in DVLA provider.";
+                    : dvlaResult.Error ?? "We could not find that number plate. Check it and try again.";
 
                 receipts.Add(new AgentToolReceipt("dvla_ves_lookup", dvlaResult.Found, dvlaSummary, DateTimeOffset.UtcNow));
                 await EmitAsync(AgentRunEventTypes.ToolExecuted, new Dictionary<string, object?>

@@ -58,7 +58,7 @@ public sealed class UkVehicleDataMcpTools(
 
         if (vehicle is null)
         {
-            return new DvlaLookupToolResult(false, null, source, OglAttribution, "Vehicle registration not found in the current DVLA provider.");
+            return new DvlaLookupToolResult(false, null, source, OglAttribution, "We could not find that number plate. Check it and try again.");
         }
 
         return new DvlaLookupToolResult(true, vehicle, source, OglAttribution, null);
