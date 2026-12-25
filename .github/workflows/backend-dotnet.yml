@@ -35,3 +35,6 @@ jobs:
 
       - name: Run .NET 11 unit tests
         run: dotnet test backend/Kerbside.slnx --configuration Release --no-build
+
+      - name: Check the C# code with ReSharper
+        run: tools/inspect-backend.sh

@@ -1,12 +1,11 @@
+using Kerbside.Api;
 using System.Globalization;
 using System.Net;
-using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Kerbside.Agents.Harness;
 using Kerbside.Core.Models;
 using Kerbside.Core.Rag;
-using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -65,8 +64,8 @@ public sealed class KerbsideApiSteps : IDisposable
         string faultDate)
     {
         var req = new CraCheckRequest(
-            DateOnly.Parse(purchaseDate),
-            DateOnly.Parse(faultDate),
+            DateOnly.Parse(purchaseDate, CultureInfo.InvariantCulture),
+            DateOnly.Parse(faultDate, CultureInfo.InvariantCulture),
             Enum.Parse<SellerType>(sellerType),
             Enum.Parse<PaymentMethod>(paymentMethod));
 
@@ -314,8 +313,8 @@ public sealed class KerbsideApiSteps : IDisposable
         _response = await _client.PostAsJsonAsync(
             path,
             new AgentRunRequest(message, Topic: HelpTopic.Letter, CraInput: new CraCheckInput(
-                DateOnly.Parse(purchaseDate, System.Globalization.CultureInfo.InvariantCulture),
-                DateOnly.Parse(faultDate, System.Globalization.CultureInfo.InvariantCulture),
+                DateOnly.Parse(purchaseDate, CultureInfo.InvariantCulture),
+                DateOnly.Parse(faultDate, CultureInfo.InvariantCulture),
                 Enum.Parse<SellerType>(seller),
                 PaymentMethod.Cash)),
             JsonOptions);

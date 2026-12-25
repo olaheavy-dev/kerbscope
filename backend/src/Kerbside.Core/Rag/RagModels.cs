@@ -1,5 +1,9 @@
 namespace Kerbside.Core.Rag;
 
+[System.Diagnostics.CodeAnalysis.SuppressMessage(
+    "Naming",
+    "CA1711:Identifiers should not have incorrect suffix",
+    Justification = "A collection here is a named set of documents, not a .NET collection type.")]
 public enum RagCollection
 {
     Statutes,
