@@ -16,9 +16,17 @@ import {
 } from "@/lib/rights/letter";
 import { VehicleAuditError, fetchVehicleAudit } from "@/lib/vehicles/auditClient";
 import { carName } from "@/lib/vehicles/carName";
+import { wasMotHistoryRead } from "@/lib/vehicles/checks";
+import { formatDate } from "@/lib/vehicles/dates";
 
-const WISHES: { value: Wish; label: string }[] = [
-  { value: "refund", label: "Return the car for a full refund" },
+// On finance the refund is what the person has paid so far (section 20(14)).
+const wishes = (onFinance: boolean): { value: Wish; label: string }[] => [
+  {
+    value: "refund",
+    label: onFinance
+      ? "Return the car and get back what you have paid"
+      : "Return the car for a full refund",
+  },
   { value: "repair", label: "Have it repaired or replaced" },
 ];
 
@@ -32,7 +40,7 @@ export interface LetterWords {
 }
 
 export const NO_WORDS: LetterWords = {
-  form: { wish: "", plate: "", fault: "", proof: "", to: "", from: "" },
+  form: { wish: "", plate: "", fault: "", proof: "", to: "", dealer: "", agreement: "", from: "" },
   draft: null,
 };
 
@@ -44,6 +52,7 @@ function TextField({
   problem,
   isLong = false,
   maxLength,
+  autoComplete = "off",
   className = "",
   onChange,
 }: {
@@ -53,7 +62,8 @@ function TextField({
   value: string;
   problem: string | undefined;
   isLong?: boolean;
-  maxLength: number;
+  maxLength?: number;
+  autoComplete?: "name" | "off";
   className?: string;
   onChange: (value: string) => void;
 }) {
@@ -82,7 +92,7 @@ function TextField({
       {isLong ? (
         <textarea {...props} rows={3} className={`${props.className} py-2.5 leading-relaxed`} />
       ) : (
-        <input {...props} type="text" autoComplete="off" />
+        <input {...props} type="text" autoComplete={autoComplete} />
       )}
     </div>
   );
@@ -99,9 +109,11 @@ export function RightsLetter({
   onWords: (words: LetterWords) => void;
 }) {
   const { form, draft } = words;
-  const { report, received, noticed, payment } = checked;
+  const { report, received, noticed, payment, today } = checked;
+  const onFinance = isOnFinance(payment);
   const [problems, setProblems] = useState(new Map<string, string>());
   const [isFromBefore, setIsFromBefore] = useState(draft !== null);
+  const [isBehind, setIsBehind] = useState(false);
   const [written, setWritten] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [writing, setWriting] = useState(false);
@@ -110,7 +122,7 @@ export function RightsLetter({
   const box = useRef<HTMLTextAreaElement>(null);
   const focusNext = useRef<string | null>(null);
 
-  useEffect(() => () => running.current?.abort(), []);
+  useEffect(() => stop, []);
   useEffect(() => {
     if (!focusNext.current) return;
     if (focusNext.current === "draft") box.current?.focus();
@@ -118,10 +130,16 @@ export function RightsLetter({
     focusNext.current = null;
   });
 
-  function change<Name extends keyof LetterForm>(field: Name, value: LetterForm[Name]) {
+  /** Ends the letter being written, so that it never appears after the person moved on. */
+  function stop() {
     running.current?.abort();
     running.current = null;
     setWriting(false);
+  }
+
+  function change<Name extends keyof LetterForm>(field: Name, value: LetterForm[Name]) {
+    stop();
+    if (draft !== null) setIsBehind(true);
     onWords({ ...words, form: { ...form, [field]: value } });
     setProblems(
       (current) => new Map([...current].filter(([name]) => name !== LETTER_FIELD[field])),
@@ -135,7 +153,7 @@ export function RightsLetter({
   }
 
   async function write() {
-    const found = letterProblems(form, report);
+    const found = letterProblems(form, report, payment);
     if (found.size > 0) {
       refuse(found);
       return;
@@ -148,12 +166,17 @@ export function RightsLetter({
     let car: { name: string; lastMot: string | null } | null = null;
     let carNote: string | null = null;
     try {
-      const { vehicle, motHistory } = await fetchVehicleAudit(plainPlate(form.plate), run.signal);
+      const audit = await fetchVehicleAudit(plainPlate(form.plate), run.signal);
+      const { vehicle, motHistory } = audit;
       const before = motHistory
         .map(({ completedDate }) => completedDate)
-        .filter((date) => date <= received)
+        .filter((date) => date < received)
         .sort();
       car = { name: carName(vehicle), lastMot: before.at(-1) ?? null };
+      if (!wasMotHistoryRead(audit)) {
+        carNote =
+          "We could not read the MOT history just now, so the letter does not name an MOT test.";
+      }
     } catch (error) {
       if (running.current !== run) return;
       if (error instanceof VehicleAuditError && error.status === 400) {
@@ -169,11 +192,12 @@ export function RightsLetter({
       carNote = `${reason} The letter has only the number plate, so check it.`;
     }
     if (running.current !== run) return;
-    const text = rightsLetter({ form, report, received, noticed, payment, car });
+    const text = rightsLetter({ form, report, received, noticed, payment, today, car });
     onWords({ form, draft: text });
     setWritten(text);
     setNote(carNote);
     setIsFromBefore(false);
+    setIsBehind(false);
     setWriting(false);
     setRevision((current) => current + 1);
     focusNext.current = "draft";
@@ -184,7 +208,6 @@ export function RightsLetter({
     value: form[name],
     problem: problems.get(LETTER_FIELD[name]),
   });
-  const onFinance = isOnFinance(payment);
 
   return (
     <section
@@ -199,6 +222,12 @@ export function RightsLetter({
           We fill in a letter from your answers and the car&apos;s records. You can change every
           word, and you send it yourself.{onFinance ? " Send a copy to the dealer too." : ""}
         </p>
+        {canReturn(report) ? null : (
+          <p className="text-text-primary mt-3 max-w-[68ch] text-base leading-relaxed">
+            <strong>Has a repair already failed?</strong> You may be able to return the car or pay
+            less for it. This letter does not ask for that, so get free help before you send it.
+          </p>
+        )}
       </div>
       <form
         noValidate
@@ -212,8 +241,8 @@ export function RightsLetter({
           <Choices
             id={LETTER_FIELD.wish}
             legend="What do you want?"
-            hint="You can ask for a repair first and still return the car later if it does not work."
-            options={WISHES}
+            hint="If you ask for a repair, you must give them a reasonable time to do it before you can return the car."
+            options={wishes(onFinance)}
             value={form.wish}
             problem={problems.get(LETTER_FIELD.wish)}
             onChange={(wish) => change("wish", wish)}
@@ -225,7 +254,6 @@ export function RightsLetter({
           label="What is wrong with the car?"
           hint="Say what happens, and when. For example: the gearbox slips out of third gear."
           isLong
-          maxLength={1000}
         />
         {needsProof(report) ? (
           <TextField
@@ -234,7 +262,6 @@ export function RightsLetter({
             label="What shows that the fault was there when you got the car?"
             hint="For example: a report from another garage, with its date."
             isLong
-            maxLength={1000}
           />
         ) : null}
         <div className="grid items-end gap-6 sm:grid-cols-2 lg:grid-cols-3">
@@ -251,10 +278,27 @@ export function RightsLetter({
             label={onFinance ? "The finance company's name" : "The dealer's name"}
             maxLength={100}
           />
+          {onFinance ? (
+            <>
+              <TextField
+                {...field("dealer")}
+                onChange={(value) => change("dealer", value)}
+                label="The dealer's name"
+                maxLength={100}
+              />
+              <TextField
+                {...field("agreement")}
+                onChange={(value) => change("agreement", value)}
+                label="Your agreement number"
+                maxLength={40}
+              />
+            </>
+          ) : null}
           <TextField
             {...field("from")}
             onChange={(value) => change("from", value)}
             label="Your name"
+            autoComplete="name"
             maxLength={100}
           />
         </div>
@@ -282,10 +326,22 @@ export function RightsLetter({
             warning={
               isFromBefore
                 ? "You wrote this before your last check. Read it again, because your rights and the dates may have changed."
-                : note
+                : isBehind
+                  ? "You changed an answer, and the letter still has the old one. Write it again, or change the letter."
+                  : note
             }
-            onChange={(text) => onWords({ form, draft: text })}
+            onChange={(text) => {
+              // The person's own words win over a letter that is still being written.
+              stop();
+              onWords({ form, draft: text });
+            }}
           />
+          {canReturn(report) && form.wish === "refund" && report.lastDayToReject ? (
+            <p className="text-text-primary text-base leading-relaxed">
+              <strong>Send it in time.</strong> They must get it by{" "}
+              {formatDate(report.lastDayToReject)}. Keep proof of when you sent it.
+            </p>
+          ) : null}
         </div>
       )}
     </section>

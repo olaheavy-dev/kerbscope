@@ -82,6 +82,8 @@ for (const width of [360, 1440]) {
     await page.getByLabel("What is wrong with the car?").fill("The gearbox slips.");
     await page.getByLabel("The car's number plate").fill("yp17 kri");
     await page.getByLabel("The finance company's name").fill("Kerb Finance Ltd");
+    await page.getByLabel("The dealer's name").fill("Kerb Cars Ltd");
+    await page.getByLabel("Your agreement number").fill("KF 1234");
     await page.getByLabel("Your name").fill("Sam Driver");
     await page.getByRole("button", { name: "Write the letter" }).click();
     await expect(page.getByLabel("Your letter")).toBeFocused();
