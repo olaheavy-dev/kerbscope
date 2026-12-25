@@ -31,7 +31,7 @@ public static class QuoteCheck
         if (amounts.Any(amount => Math.Abs(amount) > MaxAmountGbp)) return "Each amount must be £100,000 or less.";
         if (amounts.Any(amount => decimal.Round(amount, 2) != amount)) return "Use pounds and pence, such as 45.50.";
 
-        if (lines.Sum(Amount) < 0m) return "The discounts are more than the prices.";
+        if (Check(request).TotalGbp < 0m) return "The discounts are more than the prices.";
         return mode != QuoteVatMode.None && lines.Where(line => !line.NoVat).Sum(Amount) < 0m
             ? "The discounts with VAT are more than the prices with VAT. Tick the box on any discount that has no VAT."
             : null;
@@ -50,26 +50,24 @@ public static class QuoteCheck
         var isIncluded = request.VatMode == QuoteVatMode.Included;
         const decimal rate = JevVerifiers.UkVatRate;
         var vat = Math.Round(taxed * (isIncluded ? rate / (1m + rate) : rate), 2, MidpointRounding.AwayFromZero);
+
+        // VAT may be rounded for each line or for the total (VAT Notice 700, paragraph 17.5), so a VAT
+        // figure within that is used as it stands, and the total must then add up to the penny.
+        var vatAllowance = taxedLines.Length == 0 ? 0m : 0.01m + (0.005m * taxedLines.Length);
+        var isVatWrong = Math.Abs((request.StatedVatGbp - vat) ?? 0m) > vatAllowance;
+        if (request.StatedVatGbp is { } statedVat && !isVatWrong) vat = statedVat;
+
         var subtotal = isIncluded ? sum - vat : sum;
         var total = subtotal + vat;
-
-        // VAT may be rounded for each line or for the total (VAT Notice 700, paragraph 17.5).
-        var vatAllowance = taxedLines.Length == 0 ? 0m : 0.01m + (0.005m * taxedLines.Length);
-        var vatDifference = request.StatedVatGbp - vat;
-        var isVatWrong = Math.Abs(vatDifference ?? 0m) > vatAllowance;
-
-        // Only rounding inside the total is allowed for. When the quote shows its VAT, or its prices
-        // include VAT, its own figures must add up to the penny.
         var totalDifference = request.StatedTotalGbp - total;
-        var isTotalWrong = isIncluded || request.StatedVatGbp is null
-            ? Math.Abs(totalDifference ?? 0m) > (isIncluded ? 0m : vatAllowance)
-            : totalDifference is not (null or 0m) && request.StatedTotalGbp != subtotal + request.StatedVatGbp;
+        var totalAllowance = isIncluded || request.StatedVatGbp is not null ? 0m : vatAllowance;
+        var isTotalWrong = Math.Abs(totalDifference ?? 0m) > totalAllowance;
 
         return new QuoteCheckReport(
             subtotal,
             vat,
             total,
-            vatDifference,
+            request.StatedVatGbp - vat,
             totalDifference,
             isVatWrong ? QuoteCheckResult.WrongVat
                 : isTotalWrong ? QuoteCheckResult.WrongTotal

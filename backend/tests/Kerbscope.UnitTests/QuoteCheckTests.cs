@@ -85,7 +85,8 @@ public sealed class QuoteCheckTests
         var report = Check(QuoteVatMode.Added, vatInPence / 100m, totalInPence / 100m, Line(33.33m), Line(33.33m), Line(33.33m));
 
         Assert.Equal(QuoteCheckResult.Matches, report.Result);
-        Assert.NotEqual(0m, report.TotalDifferenceGbp);
+        Assert.Equal((vatInPence ?? 2000) / 100m, report.VatAmountGbp);
+        Assert.Equal(report.SubtotalExVatGbp + report.VatAmountGbp, report.TotalGbp);
     }
 
     [Theory]
@@ -102,6 +103,11 @@ public sealed class QuoteCheckTests
 
         Assert.Equal(QuoteCheckResult.WrongTotal, Check(QuoteVatMode.Added, 100m, 600.25m, lines).Result);
         Assert.Equal(QuoteCheckResult.WrongTotal, Check(QuoteVatMode.Added, 64.20m, 385.21m, Line(321m)).Result);
+
+        // 99.99 and 20.01 make 120.00, even though our own rounding of the VAT would give 119.99.
+        var report = Check(QuoteVatMode.Added, 20.01m, 119.99m, Line(33.33m), Line(33.33m), Line(33.33m));
+        Assert.Equal(QuoteCheckResult.WrongTotal, report.Result);
+        Assert.Equal(-0.01m, report.TotalDifferenceGbp);
     }
 
     [Fact]
@@ -166,6 +172,15 @@ public sealed class QuoteCheckTests
     [MemberData(nameof(BadRequests))]
     public void BadInput_IsRefusedInPlainWords(QuoteCheckRequest request, string problem) =>
         Assert.Equal(problem, QuoteCheck.Problem(request));
+
+    [Fact]
+    public void ABigDiscountAfterVat_IsAllowed()
+    {
+        var quote = new QuoteCheckRequest([Line(100m), Line(-110m, noVat: true)], QuoteVatMode.Added, 20m, 10m);
+
+        Assert.Null(QuoteCheck.Problem(quote));
+        Assert.Equal(QuoteCheckResult.Matches, QuoteCheck.Check(quote).Result);
+    }
 
     [Fact]
     public void AGoodQuote_HasNoProblem() =>

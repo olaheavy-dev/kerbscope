@@ -140,6 +140,7 @@ public sealed record QuoteCheckRequest(
     decimal? StatedTotalGbp);
 
 /// <summary>What a quote should add up to. A difference is what the quote says, less what we worked out.</summary>
+/// <param name="VatAmountGbp">The quote's own VAT when it is right within rounding, or what we worked out.</param>
 public sealed record QuoteCheckReport(
     decimal SubtotalExVatGbp,
     decimal VatAmountGbp,
