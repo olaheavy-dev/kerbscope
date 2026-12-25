@@ -35,6 +35,7 @@ const TOTAL = "Total on the quote, in pounds (optional)";
 const VAT = "VAT on the quote, in pounds (optional)";
 
 beforeEach(() => {
+  vi.restoreAllMocks();
   post.mockReset();
   answer();
 });
@@ -47,7 +48,7 @@ it("says when the sums add up, and sends only what was typed", async () => {
   press("Check the sums");
 
   const heading = await screen.findByRole("heading", { name: "The sums add up" });
-  expect(heading).toHaveFocus();
+  await waitFor(() => expect(heading).toHaveFocus());
   expect(post).toHaveBeenCalledWith(
     "/v1/verifiers/quote-check",
     expect.objectContaining({
@@ -305,4 +306,180 @@ it("sends one check at a time", () => {
   press("Check the sums");
   press("Check the sums");
   expect(post).toHaveBeenCalledTimes(1);
+});
+
+const MOT_TEST = {
+  testNumber: "1",
+  completedDate: "2026-03-14",
+  result: "PASSED",
+  odometerMiles: 54120,
+  defects: [
+    {
+      text: "Nearside front brake disc worn (1.1.14)",
+      severity: "ADVISORY",
+      zone: "front_left_brake",
+    },
+    { text: "Offside rear tyre worn", severity: "MAJOR", zone: "rear_right_tyre" },
+  ],
+};
+const audit = (over: object = {}) => ({
+  vehicle: {
+    registrationNumber: "YP17 KRI",
+    make: "FORD",
+    model: "FIESTA",
+    yearOfManufacture: 2017,
+  },
+  motHistory: [MOT_TEST],
+  motHistoryRead: true,
+  verification: {},
+  provenance: { vehicleSource: "mock", motSource: "mock" },
+  ...over,
+});
+const PLATE = "Number plate (optional)";
+const mot = () => screen.findByRole("region", { name: "Your quote and the last MOT" });
+
+it("shows which lines the last MOT recorded, with the date and the place", async () => {
+  const lookup = vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json(audit()));
+  render(<QuotePage />);
+  type(PLATE, "yp17 kri");
+  type("What is it for? (optional)", "Front brake discs");
+  type(PRICE, "321");
+  for (const text of ["Rear tyre", "New windscreen", "Labour"]) {
+    press("Add a line");
+    const index = screen.getAllByLabelText(PRICE).length - 1;
+    type("What is it for? (optional)", text, index);
+    type(PRICE, "10", index);
+  }
+  press("Add a discount");
+  type("Discount, in pounds", "5");
+  press("Check the sums and the MOT");
+
+  const region = await mot();
+  await within(region).findByText(/The last MOT was on 14 March 2026 \(a pass\)/);
+  expect(lookup.mock.calls[0]![1]!.body).toBe('{"registrationNumber":"YP17KRI"}');
+  const [discs, tyre, screenLine, labour, ...rest] = within(region)
+    .getAllByRole("listitem")
+    .filter((item) => within(item).queryByRole("heading"));
+  expect(rest).toEqual([]);
+  expect(discs).toHaveTextContent("Looks like this MOT item");
+  expect(discs).toHaveTextContent(
+    "Nearside front brake disc wornAdvisory, 14 March 2026. Front left, as you sit in the car",
+  );
+  expect(tyre).toHaveTextContent("Not clear");
+  expect(tyre).toHaveTextContent("Offside rear tyre worn");
+  expect(screenLine).toHaveTextContent(
+    /No match found.*This does not mean that the work is not needed/,
+  );
+  expect(labour).toHaveTextContent("Not compared");
+  expect(
+    within(region).queryByText("Also on the last MOT. We did not link these to a line"),
+  ).toBeNull();
+  expect(within(region).getByText(/Sample data, not a real car/)).toBeVisible();
+  expect(within(region).getByRole("link", { name: /on the car/ })).toHaveAttribute(
+    "href",
+    "/cases/YP17KRI#the-car",
+  );
+});
+
+it.each([
+  [{ motHistory: [] }, /There are no MOT tests on record/],
+  [{ motHistory: [], motHistoryRead: false }, /The MOT history could not be checked/],
+])("says why there is nothing to compare (%j)", async (over, reason) => {
+  vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json(audit(over)));
+  render(<QuotePage />);
+  type(PLATE, "YP17KRI");
+  type(PRICE, "321");
+  press("Check the sums and the MOT");
+  expect(await screen.findByText(reason)).toBeVisible();
+});
+
+it("still checks the sums when the plate is not found, and drops the answer on a new plate", async () => {
+  vi.spyOn(globalThis, "fetch").mockResolvedValue(
+    Response.json({ error: "We could not find that number plate." }, { status: 404 }),
+  );
+  render(<QuotePage />);
+  type(PLATE, "AB12CDI");
+  type(PRICE, "321");
+  press("Check the sums and the MOT");
+  expect(await screen.findByText("We could not find that number plate.")).toBeVisible();
+  expect(await screen.findByRole("heading", { name: "The sums add up" })).toBeVisible();
+
+  type(PLATE, "");
+  expect(screen.queryByText("We could not find that number plate.")).toBeNull();
+  press("Check the sums");
+  await screen.findByRole("heading", { name: "The sums add up" });
+  expect(screen.queryByRole("region", { name: "Your quote and the last MOT" })).toBeNull();
+});
+
+it("ignores a late MOT answer to lines that have changed since", async () => {
+  let reply: (response: Response) => void = () => {};
+  vi.spyOn(globalThis, "fetch").mockReturnValue(new Promise((resolve) => (reply = resolve)));
+  render(<QuotePage />);
+  type(PLATE, "YP17KRI");
+  type(PRICE, "321");
+  press("Check the sums and the MOT");
+  expect(await screen.findByText("Reading the last MOT...")).toBeVisible();
+
+  type("What is it for? (optional)", "Rear tyre");
+  await act(async () => reply(Response.json(audit())));
+  expect(screen.queryByRole("region", { name: "Your quote and the last MOT" })).toBeNull();
+});
+
+it("still compares the lines when the sums are refused, and shows the tester's notes", async () => {
+  post.mockResolvedValue({
+    error: { error: "The discounts are more than the prices." },
+    response: new Response(null, { status: 400 }),
+  } as never);
+  const note = {
+    text: "Child seat fitted",
+    severity: "ADVISORY",
+    zone: "general",
+    note: "PartNotSeen",
+  };
+  vi.spyOn(globalThis, "fetch").mockResolvedValue(
+    Response.json(audit({ motHistory: [{ ...MOT_TEST, defects: [note] }] })),
+  );
+  render(<QuotePage />);
+  type(PLATE, "YP17KRI");
+  type("What is it for? (optional)", "Seat belt");
+  type(PRICE, "321");
+  press("Check the sums and the MOT");
+  expect(await screen.findByText("The discounts are more than the prices.")).toBeVisible();
+  const region = await mot();
+  expect(await within(region).findByText("Nothing recorded")).toBeVisible();
+  expect(within(region).getByRole("heading", { name: "The tester also wrote" })).toBeVisible();
+  expect(within(region).getByText("Child seat fitted")).toBeVisible();
+});
+
+it("shows the rest of the record: partly, may also be, other items and a same-day retest", async () => {
+  const failed = {
+    ...MOT_TEST,
+    testNumber: "0",
+    result: "FAILED",
+    defects: [
+      { text: "Front brake disc worn, both", severity: "PRS", zone: "front_brakes" },
+      { text: "Nearside front tyre worn", severity: "MAJOR", zone: "front_left_tyre" },
+      { text: "Horn not working", severity: "MAJOR", zone: "general" },
+    ],
+  };
+  const passed = { ...MOT_TEST, defects: [failed.defects[0]] };
+  vi.spyOn(globalThis, "fetch").mockResolvedValue(
+    Response.json(audit({ motHistory: [failed, passed] })),
+  );
+  render(<QuotePage />);
+  type(PLATE, "YP17KRI");
+  type("What is it for? (optional)", "Front brake disc and tyre");
+  type(PRICE, "321");
+  press("Check the sums and the MOT");
+  const region = await mot();
+  await within(region).findByText(/then passed a retest that day\. We compared both tests\./);
+  const [line] = within(region)
+    .getAllByRole("listitem")
+    .filter((item) => within(item).queryByRole("heading"));
+  expect(line).toHaveTextContent("Partly looks like this MOT item");
+  expect(line).toHaveTextContent("We cannot say that the rest does");
+  expect(line).toHaveTextContent(/It was put right at the test station\./);
+  expect(line).toHaveTextContent(/It may also be about this:Nearside front tyre worn/);
+  const others = within(region).getByText("Also on the last MOT. We did not link these to a line");
+  expect(others.parentElement).toHaveTextContent("Horn not working");
 });

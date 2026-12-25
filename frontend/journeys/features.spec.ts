@@ -117,3 +117,27 @@ test("garage quote: a quote that the API refuses says why", async ({ page }) => 
   await page.getByRole("button", { name: "Check the sums" }).click();
   await expect(page.getByText("The discounts are more than the prices.")).toBeVisible();
 });
+
+test("garage quote: each line is compared with the last MOT", async ({ page }) => {
+  await page.goto("/quote");
+  await page.getByLabel("Number plate (optional)").fill("yp17 kri");
+  const lines = ["Front brake discs", "Suspension arm", "New battery"];
+  for (const [index, text] of lines.entries()) {
+    if (index > 0) await page.getByRole("button", { name: "Add a line" }).click();
+    await page.getByLabel("What is it for? (optional)").nth(index).fill(text);
+    await page.getByLabel("Price, in pounds").nth(index).fill("100");
+  }
+  await page.getByRole("button", { name: "Check the sums and the MOT" }).click();
+
+  const mot = page.getByRole("region", { name: "Your quote and the last MOT" });
+  const line = (name: string) =>
+    mot.getByRole("listitem").filter({ has: page.getByRole("heading", { name, exact: true }) });
+  await expect(line("Front brake discs")).toContainText("Looks like this MOT item");
+  await expect(line("Front brake discs")).toContainText("At the front, on both sides.");
+  await expect(line("Suspension arm")).toContainText("Not clear");
+  await expect(line("New battery")).toContainText("No match found");
+  await expect(page.getByRole("heading", { name: "The total should be £360.00" })).toBeVisible();
+
+  await mot.getByRole("link", { name: "See the MOT items on the car" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Ford Fiesta/);
+});

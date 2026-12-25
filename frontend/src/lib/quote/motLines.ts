@@ -1,0 +1,377 @@
+import { type Place, placeOf } from "@/components/car3d/place";
+import type { MotTestRecord } from "@/lib/vehicles/auditClient";
+import { type Fault, latestFaults, sameDayRetest } from "@/lib/vehicles/faults";
+
+import { FILLER, PARTS, TESTER_WORDS } from "./partNames";
+
+// Compares the lines of a garage quote with the faults on the last MOT. It reads only the words, so
+// the same quote always gives the same answer. A wrong answer could cost someone money, so:
+// - "recorded" needs every word of the line and of the fault to be known, and the same part in the
+//   same place
+// - "no match" says only that we found none, and the page then lists every other fault
+// - anything else is "unclear", or is not compared.
+
+/** A car has one of these on each side, so silence about the side is a doubt. */
+const ON_EACH_SIDE = new Set(
+  "brakes tyres wheels suspension bearings driveshaft lights mirrors seat-belts body door".split(
+    " ",
+  ),
+);
+const AT_EACH_WHEEL = new Set("brakes tyres wheels suspension bearings driveshaft".split(" "));
+/** One for the whole car, although the others in its area are at each wheel. */
+const ONE_ONLY = new Set(["handbrake", "brake fluid", "steering rack", "plate light"]);
+const ONE_AT_EACH_END = new Set(["subframe"]);
+/** A joint or a bush belongs to another part, so alone it does not say which. */
+const BELONGS_TO_ANOTHER = new Set(["ball joint", "bush", "pin"]);
+
+const CORROSION = /\bcorro\w+|\brust\w*|\bholed\b/;
+const STRUCTURE =
+  /\bprescribed area\b|\bmounting\b|\banchorage\b|\bstructur\w*|\bchassis\b|\bfloor\b/;
+/** "Discs ok" and "not included" turn the meaning round. */
+const NEGATIVE = /\b(?:ok|okay|not?|none|without|excl\w*|except\w*|unless|if)\b/;
+const PLACE_WORDS =
+  /\b(?:near|off)[\s-]?side\b|\b[no]\/?s(?:\/?[fr])?\b|\b[no]\/side\b|\b(?:front|rear|left|right|hand|side|driver'?s?|passenger'?s?|both|all|pair|set)\b/g;
+
+/** One job on a line, or one part of a fault. */
+interface Job {
+  /** Each area named, with its parts. No parts means that only the area is named. */
+  areas: Map<string, { parts: Set<string>; isPlural: boolean }>;
+  place: Place;
+  /** True when the place comes from the job beside it: "front discs and pads". */
+  isPlaceBorrowed: boolean;
+  /** "Front and rear", or all four tyres. */
+  isBothEnds: boolean;
+  /** "Upper", "lower", "inner" and "outer" tell apart parts that share a name. */
+  levels: string[];
+  /** "Discs ok" is a note from the tester, not a fault. */
+  isFine: boolean;
+  /** Parts that a fault names but is not about: "caliper leaking brake fluid". */
+  onlyMentioned: Set<string>;
+  unknown: string[];
+}
+
+function readJob(text: string): Job {
+  // "Windscreen" already means the front one, and a rear view mirror is not at the rear.
+  let rest = text.replace(/\bfront (?=wind)/g, "").replace(/\brear[\s-]?view\b/g, " ");
+  const place = placeOf("", rest);
+  const isCounted = /\b(?:pair|set|both)\b|\bx\s?[2-4]\b|\b[2-4]\s?x\b/.test(rest);
+  const isFour = /\b(?:4|four)\b|\bx4\b|\b4x\b/.test(rest);
+  const isCorroded = CORROSION.test(rest);
+  const isStructure = STRUCTURE.test(rest);
+  const levels: string[] = rest.match(/\b(?:upper|lower|inner|outer)\b/g) ?? [];
+  const isFine = /\b(?:ok|okay|fine|good|satisfactory|not worn)\b/.test(rest);
+
+  const areas: Job["areas"] = new Map();
+  for (const [area, part, words] of PARTS) {
+    // Tester's prose mentions oil and the engine beside other parts.
+    if (area === "engine" && areas.size > 0) continue;
+    rest = rest.replace(words, (found) => {
+      const known = areas.get(area) ?? { parts: new Set<string>(), isPlural: isCounted };
+      if (part) known.parts.add(part);
+      if (/s\)?$/.test(found)) known.isPlural = true;
+      areas.set(area, known);
+      return " ";
+    });
+  }
+  // "Brake pipe corroded" is about the pipe. A corroded mounting is about the body too.
+  if (isCorroded && (areas.size === 0 || isStructure) && !areas.has("body")) {
+    areas.set("body", { parts: new Set(), isPlural: false });
+  }
+
+  const namesBothEnds = /\bfront\b/.test(text) && /\brear\b/.test(text) && place.end === null;
+  const isAllTyres = isFour && place.end === null && place.side === null && areas.has("tyres");
+  return {
+    areas,
+    place,
+    isPlaceBorrowed: false,
+    isBothEnds: namesBothEnds || isAllTyres,
+    levels,
+    isFine,
+    onlyMentioned: new Set(),
+    unknown: (rest.replace(PLACE_WORDS, " ").match(/[a-z][a-z']+(?![\d])/g) ?? []).filter(
+      (word) => !FILLER.has(word),
+    ),
+  };
+}
+
+const hasNoPlace = ({ place, isBothEnds }: Job) => !place.end && !place.side && !isBothEnds;
+
+/** "Front discs and pads, nearside rear tyre" is three jobs, and the pads are at the front too. */
+function readJobs(text: string): Job[] {
+  const pieces = text
+    .toLowerCase()
+    .replace(/’/g, "'")
+    .replace(/\b([lr])\/?h\b/g, (_, side) => (side === "l" ? "left hand" : "right hand"))
+    .split(/([,;&+()]|\s\/\s|\band\b|\bplus\b)/);
+  const jobs: Job[] = [];
+  let waiting = "";
+  let lastText = "";
+  pieces.forEach((piece, index) => {
+    waiting += piece;
+    if (index % 2 === 1) return;
+    const read = readJob(piece);
+    // Places and small words, such as "nearside and", go with the next piece.
+    if (read.areas.size === 0 && read.unknown.length === 0) return;
+    lastText = waiting;
+    jobs.push(readJob(waiting));
+    waiting = "";
+  });
+  if (waiting.trim() && jobs.length > 0) jobs[jobs.length - 1] = readJob(lastText + waiting);
+
+  return jobs.map((job, index) => {
+    if (job.place.end || job.isBothEnds) return job;
+    const beside = [jobs[index - 1], jobs[index + 1]].find(
+      (other) =>
+        other && !hasNoPlace(other) && [...job.areas.keys()].some((area) => other.areas.has(area)),
+    );
+    if (!beside) return job;
+    // A side alone keeps its own side: "nearside front pads, offside discs".
+    const side = job.place.side ?? beside.place.side;
+    return {
+      ...job,
+      place: { end: beside.place.end, side },
+      isBothEnds: beside.isBothEnds,
+      isPlaceBorrowed: true,
+    };
+  });
+}
+
+type Agreement = "same" | "unclear" | "different";
+
+const mainParts = (parts: Set<string>) =>
+  [...parts].filter((part) => !BELONGS_TO_ANOTHER.has(part));
+
+function compareParts(area: string, line: Set<string>, fault: Set<string>): Agreement {
+  if (line.size === 0 || fault.size === 0) return "unclear";
+  if (mainParts(line).some((part) => fault.has(part))) {
+    // "Suspension arm bush" is not the ball joint on that arm.
+    const isJointNamed = [...line].every(
+      (part) => !BELONGS_TO_ANOTHER.has(part) || fault.has(part),
+    );
+    return isJointNamed ? "same" : "unclear";
+  }
+  if (line.size === 1 && fault.size === 1 && fault.has([...line][0]!)) return "same";
+  // These parts join each other, and garages and testers name them in different ways.
+  return area === "suspension" || area === "exhaust" ? "unclear" : "different";
+}
+
+function compareEnds(line: Job, fault: Job, isAtWheel: boolean): Agreement {
+  if (line.isBothEnds || fault.isBothEnds) {
+    return line.isBothEnds && !fault.isBothEnds && !fault.place.end ? "unclear" : "same";
+  }
+  if (line.place.end && fault.place.end) {
+    return line.place.end === fault.place.end ? "same" : "different";
+  }
+  return line.place.end || fault.place.end || isAtWheel ? "unclear" : "same";
+}
+
+function compareSides(line: Job, fault: Job, isSided: boolean, isPlural: boolean): Agreement {
+  const ours = line.place.side;
+  const theirs = fault.place.side;
+  if (ours && theirs) {
+    return ours === theirs || ours === "both" || theirs === "both" ? "same" : "different";
+  }
+  // More than one part, or a fault on both sides, leaves no doubt about the side.
+  if (ours === "both" || theirs === "both") return "same";
+  if (!ours && isPlural) return "same";
+  return ours || theirs || isSided ? "unclear" : "same";
+}
+
+/** "Nearside front, offside rear" does not cover the other two corners. */
+const isMixed = ({ isBothEnds, place }: Job) => isBothEnds && place.side === "both";
+
+function comparePlaces(line: Job, fault: Job, area: string, isPlural: boolean): Agreement {
+  const isSided = ON_EACH_SIDE.has(area);
+  const found = [
+    compareEnds(line, fault, AT_EACH_WHEEL.has(area)),
+    compareSides(line, fault, isSided, isPlural),
+  ];
+  if (found.includes("different")) {
+    return line.isPlaceBorrowed || fault.isPlaceBorrowed ? "unclear" : "different";
+  }
+  return found.includes("unclear") || isMixed(line) || isMixed(fault) ? "unclear" : "same";
+}
+
+/** How one area of a job compares with a fault. */
+function compareArea(area: string, line: Job, fault: Job): Agreement {
+  const ours = line.areas.get(area)!;
+  const theirs = fault.areas.get(area);
+  if (!theirs) return "different";
+  const parts = [...ours.parts, ...theirs.parts];
+  const byPart = compareParts(area, ours.parts, theirs.parts);
+  if (byPart === "different") return "different";
+  // "Upper arm" and "arm" may be two parts, so both must say the same.
+  const isLevelSame =
+    line.levels.length === fault.levels.length &&
+    line.levels.every((level) => fault.levels.includes(level));
+  // A word such as "shield" can make it another part.
+  const isFaultKnown = fault.unknown.every((word) => TESTER_WORDS.has(word));
+  const shared = [...ours.parts].filter((part) => theirs.parts.has(part));
+  const isAboutPart = !shared.some((part) => fault.onlyMentioned.has(part));
+  const isOneOnly = shared.length > 0 && shared.every((part) => ONE_ONLY.has(part));
+  const byPlace = isOneOnly
+    ? "same"
+    : comparePlaces(line, fault, area, ours.isPlural || parts.some((p) => ONE_AT_EACH_END.has(p)));
+  if (byPlace === "different") return "different";
+  const isCertain =
+    byPart === "same" &&
+    byPlace === "same" &&
+    isLevelSame &&
+    isFaultKnown &&
+    isAboutPart &&
+    !fault.isFine;
+  return isCertain ? "same" : "unclear";
+}
+
+export interface MotLine {
+  text: string;
+  /**
+   * "partly" means that the MOT recorded some of the line. "unread" means that we do not know enough
+   * of the words to say that nothing was recorded.
+   */
+  kind: "matched" | "partly" | "unclear" | "none" | "unread";
+  /** What the MOT recorded about this line. */
+  faults: Fault[];
+  /** What this line may also be about. */
+  maybe: Fault[];
+}
+
+export interface MotLines {
+  lines: MotLine[];
+  /** Recorded, but we linked no line of the quote to it. */
+  notLinked: Fault[];
+}
+
+/** The last MOT's faults. After a same-day retest, also what the failed test listed. */
+export function lastMotFaults(history: readonly MotTestRecord[]): Fault[] {
+  const latest = history.at(-1);
+  const retest = sameDayRetest(history);
+  if (!latest || !retest) return latestFaults(history);
+  return latestFaults([
+    ...history.slice(0, -1),
+    { ...latest, defects: [...latest.defects, ...retest.items] },
+  ]);
+}
+
+interface Recorded {
+  fault: Fault;
+  jobs: Job[];
+}
+
+/** Stands for a job that names only an area, which no fault can fully cover. */
+const ANY_PART = "any part";
+const placeKey = (area: string, part: string, end: string, side: string) =>
+  [area, part, end, side].join("|");
+
+const isPlaceWrong = (line: Job, fault: Job) =>
+  !line.isPlaceBorrowed &&
+  ((line.place.end && fault.place.end && line.place.end !== fault.place.end) ||
+    (line.place.side &&
+      fault.place.side &&
+      compareSides(line, fault, true, false) === "different"));
+
+function compareLine(text: string, recorded: readonly Recorded[]): MotLine {
+  const jobs = readJobs(text);
+  const isNegative = NEGATIVE.test(text.toLowerCase());
+  const same = new Set<Fault>();
+  const maybe = new Set<Fault>();
+  let isAllRecorded = jobs.length > 0;
+  let isAllRead = jobs.length > 0;
+
+  for (const job of jobs) {
+    if (job.areas.size === 0 || job.unknown.length > 0) isAllRead = false;
+    if (job.areas.size === 0) isAllRecorded = false;
+    // Each part must be recorded in each place that the job names: "front and rear discs/pads" is
+    // only partly about front discs and rear pads.
+    const ends = job.isBothEnds ? ["front", "rear"] : ["any"];
+    const sides = job.place.side === "both" ? ["nearside", "offside"] : ["any"];
+    const wanted = new Set(
+      [...job.areas].flatMap(([area, { parts }]) => {
+        const main = mainParts(parts);
+        return (main.length > 0 ? main : parts.size > 0 ? [...parts] : [ANY_PART]).flatMap((part) =>
+          ends.flatMap((end) => sides.map((side) => placeKey(area, part, end, side))),
+        );
+      }),
+    );
+
+    for (const { fault, jobs: faultJobs } of recorded) {
+      for (const faultJob of faultJobs) {
+        for (const area of job.areas.keys()) {
+          const agreement = compareArea(area, job, faultJob);
+          if (agreement === "different") continue;
+          if (agreement === "unclear" || isNegative || job.unknown.length > 0) {
+            maybe.add(fault);
+            continue;
+          }
+          same.add(fault);
+          for (const part of faultJob.areas.get(area)!.parts) {
+            if (faultJob.onlyMentioned.has(part)) continue;
+            for (const end of faultJob.isBothEnds ? ["front", "rear"] : [faultJob.place.end]) {
+              const { side } = faultJob.place;
+              for (const one of side === "both" ? ["nearside", "offside"] : [side]) {
+                [end ?? "any", "any"].forEach((e) =>
+                  [one ?? "any", "any"].forEach((o) => wanted.delete(placeKey(area, part, e, o))),
+                );
+              }
+            }
+          }
+        }
+        // The same unknown word on both, such as "bracket", or a fault whose part we do not know.
+        const isSameWord = job.unknown.some((word) => faultJob.unknown.includes(word));
+        const isFaultUnread = faultJob.areas.size === 0;
+        if (isSameWord || (isFaultUnread && !isPlaceWrong(job, faultJob))) maybe.add(fault);
+      }
+    }
+    if (wanted.size > 0) isAllRecorded = false;
+  }
+
+  same.forEach((fault) => maybe.delete(fault));
+  const kind =
+    same.size > 0
+      ? isAllRecorded
+        ? "matched"
+        : "partly"
+      : maybe.size > 0
+        ? "unclear"
+        : isAllRead
+          ? "none"
+          : "unread";
+  return { text, kind, faults: [...same], maybe: [...maybe] };
+}
+
+/** After words like these, a part is what the fault touches: "caliper leaking brake fluid". */
+const WHAT_IS_WRONG =
+  /\b(?:leak\w*|does|not|has|have|is|are|foul\w*|contaminat\w*|worn|wear\w*|damag\w*|insecure|missing|corroded|touch\w*|rub\w*|contact\w*|caus\w*|allow\w*|affect\w*|obscur\w*|due|by|on|in|to|from|with)\b/;
+
+function readFault(fault: Fault): Recorded {
+  const all = readJobs(fault.text);
+  // Most pieces that name no part are the tester's prose, but one with a place may be another fault.
+  const telling = all.filter((job) => job.areas.size > 0 || !hasNoPlace(job));
+  // An unknown word in any piece can change the part, as in "brake disc (shield insecure)".
+  const strange = all.filter(({ areas }) => areas.size === 0).flatMap(({ unknown }) => unknown);
+
+  const lower = fault.text.toLowerCase();
+  const start = lower.search(WHAT_IS_WRONG);
+  const subject = readJobs(start > 0 ? lower.slice(0, start) : "");
+  const isSubject = (area: string, part: string) =>
+    subject.some(({ areas }) => areas.get(area)?.parts.has(part));
+  const jobs = (telling.length > 0 ? telling : all.slice(0, 1)).map((job) => {
+    const named = [...job.areas].flatMap(([area, { parts }]) =>
+      [...parts].map((part) => [area, part] as const),
+    );
+    const mentioned = subject.length > 0 ? named.filter((name) => !isSubject(...name)) : [];
+    return {
+      ...job,
+      onlyMentioned: new Set(mentioned.map(([, part]) => part)),
+      unknown: [...job.unknown, ...strange],
+    };
+  });
+  return { fault, jobs };
+}
+
+export function compareWithMot(texts: readonly string[], faults: readonly Fault[]): MotLines {
+  const recorded = faults.map(readFault);
+  const lines = texts.map((text) => compareLine(text, recorded));
+  const linked = new Set(lines.flatMap((line) => [...line.faults, ...line.maybe]));
+  return { lines, notLinked: faults.filter((fault) => !linked.has(fault)) };
+}
