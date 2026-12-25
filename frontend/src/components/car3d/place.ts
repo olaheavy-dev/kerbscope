@@ -15,7 +15,7 @@ const REAR = /\brear\b|\b[no][./]?s[./]?r\b/i;
 // "Left" can mean remaining and "right" can be a direction, so they count only beside a word that
 // makes them a place: "right hand", "left rear", "front right", "right sill".
 const PART =
-  "hand|side|front|rear|sill|mirror|door|wheel|tyre|brake|headlamp|headlight|lamp|indicator";
+  "hand(?![\\s-]?drive)|side|front|rear|sill|mirror|door|wheel|tyre|brake|headlamp|headlight|lamp|indicator";
 const LEFT = new RegExp(
   `(?<!mm\\s|%\\s)\\bleft[\\s-]?(?:${PART})|\\b(?:front|rear)[\\s-]left\\b`,
   "i",

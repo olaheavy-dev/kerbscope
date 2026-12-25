@@ -141,7 +141,7 @@ public sealed partial record DvsaMotVehicleDto(
     private static string NormalizeSeverity(string? type, bool? dangerous)
     {
         if (dangerous == true) return "DANGEROUS";
-        return string.IsNullOrWhiteSpace(type) ? "ADVISORY" : type.Trim().ToUpperInvariant();
+        return string.IsNullOrWhiteSpace(type) ? "UNKNOWN" : type.Trim().ToUpperInvariant();
     }
 
     /// <summary>
@@ -229,10 +229,10 @@ public sealed partial record DvsaMotVehicleDto(
     [GeneratedRegex(@"\brear\b|\b[no][./]?s[./]?r\b", RegexOptions.CultureInvariant)]
     private static partial Regex RearWords();
 
-    [GeneratedRegex(@"\bnear[\s-]?side\b|\bn/side\b|\bn[./]?s(?:[./]?[fr])?\b|(?<!mm\s|%\s)\bleft[\s-]?(?:hand|side|front|rear|sill|mirror|door|wheel|tyre|brake|headlamp|headlight|lamp|indicator)|\b(?:front|rear)[\s-]left\b", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"\bnear[\s-]?side\b|\bn/side\b|\bn[./]?s(?:[./]?[fr])?\b|(?<!mm\s|%\s)\bleft[\s-]?(?:hand(?![\s-]?drive)|side|front|rear|sill|mirror|door|wheel|tyre|brake|headlamp|headlight|lamp|indicator)|\b(?:front|rear)[\s-]left\b", RegexOptions.CultureInvariant)]
     private static partial Regex NearsideWords();
 
-    [GeneratedRegex(@"\boff[\s-]?side\b|\bo/side\b|\bo[./]?s(?:[./]?[fr])?\b|\bright[\s-]?(?:hand|side|front|rear|sill|mirror|door|wheel|tyre|brake|headlamp|headlight|lamp|indicator)|\b(?:front|rear)[\s-]right\b", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"\boff[\s-]?side\b|\bo/side\b|\bo[./]?s(?:[./]?[fr])?\b|\bright[\s-]?(?:hand(?![\s-]?drive)|side|front|rear|sill|mirror|door|wheel|tyre|brake|headlamp|headlight|lamp|indicator)|\b(?:front|rear)[\s-]right\b", RegexOptions.CultureInvariant)]
     private static partial Regex OffsideWords();
 
     [GeneratedRegex(@"\b(?:pedals?|efficiency|monitoring|tpms|mil|malfunction indicator|system malfunction|anti-?lock|warning (?:lamp|light)|tell-?tale|steering (?:wheel|column)|spare|seat ?belts?|servo|master cylinder|(?:parking |hand ?)brake lever|vehicle structure|electrical wiring|(?:brake|clutch|steering) fluid (?:below|level|low|reservoir|contaminated|warning))\b|(?<!\bspring\b.{0,20})\bseats?\b", RegexOptions.CultureInvariant)]

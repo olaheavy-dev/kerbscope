@@ -279,3 +279,146 @@ export function ChevronDownIcon({ className = DEFAULT_CLASS }: IconProps) {
     </svg>
   );
 }
+
+export function BrakeDiscIcon({ className = DEFAULT_CLASS }: IconProps) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.75}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <circle cx="12" cy="12" r="9" />
+      <circle cx="12" cy="12" r="3.2" />
+      <path d="M12 5.2v.01M17 7.6v.01M18.6 12.5v.01M7 7.6v.01M5.4 12.5v.01M8 17.4v.01M16 17.4v.01" />
+    </svg>
+  );
+}
+
+export function TyreIcon({ className = DEFAULT_CLASS }: IconProps) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.75}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <circle cx="12" cy="12" r="9.2" />
+      <circle cx="12" cy="12" r="5.4" />
+      <circle cx="12" cy="12" r="2.2" />
+      <path d="M12 6.6v3M12 14.4v3M6.6 12h3M14.4 12h3" />
+    </svg>
+  );
+}
+
+export function SpringIcon({ className = DEFAULT_CLASS }: IconProps) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.75}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M7 3h10M7 21h10M8 5.5l8 2.6-8 2.6 8 2.6-8 2.6 8 2.6" />
+    </svg>
+  );
+}
+
+export function LampIcon({ className = DEFAULT_CLASS }: IconProps) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.75}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M10 5c5 0 8 3 8 7s-3 7-8 7c-2-4-2-10 0-14zM7 7l-4 1M6.5 12h-4M7 17l-4-1" />
+    </svg>
+  );
+}
+
+export function ExhaustIcon({ className = DEFAULT_CLASS }: IconProps) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.75}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M3 9h9v6H3zM12 10.5h4v3h-4M19 8.5c1.5 1 1.5 2 0 3s-1.5 2 0 3 1.5 2 0 3" />
+    </svg>
+  );
+}
+
+export function GlassIcon({ className = DEFAULT_CLASS }: IconProps) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.75}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M6.5 6h11L21 18H3zM8 18l4-5" />
+    </svg>
+  );
+}
+
+export function MirrorIcon({ className = DEFAULT_CLASS }: IconProps) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.75}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M4 7h11a4 4 0 0 1 4 4v1a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4zM15 16l3 4" />
+    </svg>
+  );
+}
+
+export function CarBodyIcon({ className = DEFAULT_CLASS }: IconProps) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.75}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M3 16v-4l2.5-1 2-4h8l3 4 2.5 1v4h-2M8 16h8" />
+      <circle cx="6.5" cy="16.5" r="1.8" />
+      <circle cx="17.5" cy="16.5" r="1.8" />
+    </svg>
+  );
+}

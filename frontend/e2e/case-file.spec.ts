@@ -219,10 +219,11 @@ test("Page 2 Case File renders cleanly in Dark and Light with zero overflow, 44p
   expect(smallTargets).toEqual([]);
 
   // Test archetype and camera angle toggles
+  await page.getByText("Change the shape").click();
   await page.getByRole("button", { name: "SUV" }).click();
   await expect(page.getByRole("button", { name: "SUV" })).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("button", { name: "Underneath" }).click();
-  await expect(page.getByText("SUV, underneath")).toBeVisible();
+  await expect(page.getByText("Shown as: SUV")).toBeVisible();
 
   // Current theme WCAG 2.2 AA check
   const initialAxe = await new AxeBuilder({ page }).withTags(WCAG).analyze();
@@ -306,6 +307,7 @@ test("the 3D car opens on request, follows the MOT items and falls back to the p
 
   // The 3D car follows the body shape. Unit tests build all six.
   await page.getByRole("button", { name: "View in 3D" }).click();
+  await page.getByText("Change the shape").click();
   await page.getByRole("button", { name: "Van", exact: true }).click();
   await expect3d(page.getByText("A general van in")).toBeVisible();
   await expect(author).toHaveCount(0);
@@ -338,6 +340,7 @@ test("a 3D car that does not download shows the picture, and can be tried again"
   await expect3d(page.getByText("The 3D car could not load")).toBeVisible();
 
   // The other shapes need no file, so they still open.
+  await page.getByText("Change the shape").click();
   await page.getByRole("button", { name: "Van", exact: true }).click();
   await expect3d(page.locator("canvas")).toBeVisible();
   await page.getByRole("button", { name: "Hatchback", exact: true }).click();
@@ -385,11 +388,10 @@ test("tapping a 3D pin shows that item, and an offside item is on the offside", 
 
   await tyre.click();
   await expect3d(tyre).toHaveAttribute("data-hidden", "false");
-  await expect3d(
-    page
-      .getByRole("group", { name: "Selected item and key facts" })
-      .getByText("Offside rear tyre worn"),
-  ).toBeVisible();
+  await expect3d(page.getByRole("button", { name: /^5\. Offside rear tyre worn/ })).toHaveAttribute(
+    "aria-expanded",
+    "true",
+  );
 
   // Turned away, then tapped again: the car turns back to the same item.
   for (let turn = 0; turn < 4; turn += 1) {
@@ -434,9 +436,42 @@ for (const [width, height] of [
     const answer = page.getByRole("heading", { name: /^Walk away unless/ });
     await expect(answer).toBeInViewport({ ratio: 1 });
     const car = page.getByRole("region", { name: "The car", exact: true });
-    expect((await answer.boundingBox())!.y).toBeLessThan((await car.boundingBox())!.y);
+    const cards = page.getByRole("region", { name: "1 thing on the last MOT" });
+    const [answerBox, carBox, cardsBox] = [
+      (await answer.boundingBox())!,
+      (await car.boundingBox())!,
+      (await cards.boundingBox())!,
+    ];
+    expect(answerBox.y).toBeLessThan(carBox.y);
+    // The car is beside the cards when there is room, and above them when there is not.
+    if (width >= 900) {
+      expect(carBox.x).toBeGreaterThan(cardsBox.x + cardsBox.width);
+    } else {
+      expect(cardsBox.y).toBeGreaterThanOrEqual(carBox.y + carBox.height);
+      await cards.getByRole("link", { name: "See it on the car" }).click();
+      await expect(page.getByRole("button", { name: /Inspect MOT defect 1/ })).toBeInViewport();
+    }
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
     ).toBeLessThanOrEqual(0);
   });
 }
+
+test("the car stays in view beside a long list of faults", async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  const [, latest] = MOCK_CLEAN_CASE.motHistory;
+  const defects = Array.from({ length: 10 }, (_, index) => ({
+    text: `Front brake disc worn, item ${index + 1}`,
+    severity: "ADVISORY",
+    zone: "front_brakes",
+  }));
+  await page.route("**/api/v1/vehicles/audit", (route) =>
+    route.fulfill({ json: { ...MOCK_CLEAN_CASE, motHistory: [{ ...latest, defects }] } }),
+  );
+  await page.goto("/cases/YP17KRB");
+  await page.getByRole("button", { name: /^10\. Front brake disc/ }).click();
+  await page
+    .getByRole("button", { name: /^10\. Front brake disc/ })
+    .evaluate((card) => card.scrollIntoView({ block: "end" }));
+  await expect(page.getByTestId("stage-visual-hero-cutout")).toBeInViewport({ ratio: 1 });
+});

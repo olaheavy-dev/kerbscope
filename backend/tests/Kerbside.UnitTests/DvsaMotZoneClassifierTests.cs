@@ -70,6 +70,8 @@ public sealed class DvsaMotZoneClassifierTests
     [InlineData("Electrical wiring likely to touch hot or rotating parts, connectors for braking or steering disconnected", "general")]
     [InlineData("Front brakes pull to the nearside", "front_brakes")]
     [InlineData("Front brake pulling to the left hand side", "front_brakes")]
+    [InlineData("Front brakes set up for left hand drive", "front_brakes")]
+    [InlineData("Front brakes set up for right-hand drive", "front_brakes")]
     [InlineData("Vehicle pulls to the offside when front brake applied", "front_brakes")]
     [InlineData("Windscreen washers not working or not providing sufficient fluid to clear the windscreen", "windscreen")]
     [InlineData("Nearside Front tyre fouling wheel arch on full steering lock", "front_left_tyre")]
