@@ -36,7 +36,7 @@ public enum HelpTopic
 /// specialist and no AI chooses.
 /// </param>
 /// <param name="DealerLetter">
-/// True only when the person pressed "Draft complaint letter". Only then may a letter quote buyer rights law,
+/// True only when the person pressed the letter button on a finished rights check. Only then may a letter quote buyer rights law,
 /// because typed words do not reliably say who a letter is for.
 /// </param>
 public sealed record AgentRunRequest(

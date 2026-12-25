@@ -1,3 +1,4 @@
+import { sentenceCase } from "@/lib/vehicles/carName";
 import { isHighStopLamp, isInteriorMirror, isPlateLamp, placeOf } from "@/components/car3d/place";
 import type { PicturePoints, Point } from "./picturePoints";
 
@@ -166,4 +167,65 @@ export function layOutPins(
     placed.push(best);
     return { x: (best.px / width) * 100, y: (best.py / height) * 100 };
   });
+}
+
+/** A short name for the marked part, with no side: the MOT text can name both, and its card says which. */
+export function partNameOf(zone: string, text = ""): string {
+  if (zone === "chassis_underbody") return /\bsills?\b/i.test(text) ? "Sill" : "Underneath";
+  return sentenceCase(formatDefectZoneLabel(zone).replace(/\b(left|right) /, ""));
+}
+
+export type NameSide = "right" | "left" | "below" | "above";
+
+// The name box, in pixels: one line of small text, a little space, and the pin it stands next to.
+const NAME_LETTER_PX = 8;
+const NAME_PADDING_PX = 16;
+const NAME_HEIGHT_PX = 24;
+const PIN_RADIUS_PX = 24;
+const NAME_GAP_PX = 6;
+/** The picture has 16 px of empty card on each side, and a name can use most of it. */
+const NAME_OVERHANG_PX = 12;
+
+/**
+ * Where a pin's part name fits, on the narrowest phone, without leaving the picture or covering
+ * another pin. Null when it fits nowhere: the pin still has its number, and the list has the name.
+ */
+export function nameSideFor(
+  name: string,
+  pin: { x: number; y: number },
+  others: readonly { x: number; y: number }[],
+  heightOverWidth: number,
+): NameSide | null {
+  const width = NARROW_STAGE_WIDTH_PX;
+  const height = width * heightOverWidth;
+  const toPx = ({ x, y }: { x: number; y: number }) => ({
+    px: (x / 100) * width,
+    py: (y / 100) * height,
+  });
+  const { px, py } = toPx(pin);
+  const boxWidth = name.length * NAME_LETTER_PX + NAME_PADDING_PX;
+  const away = PIN_RADIUS_PX + NAME_GAP_PX;
+  const centres: Record<NameSide, { px: number; py: number }> = {
+    right: { px: px + away + boxWidth / 2, py },
+    left: { px: px - away - boxWidth / 2, py },
+    below: { px, py: py + away + NAME_HEIGHT_PX / 2 },
+    above: { px, py: py - away - NAME_HEIGHT_PX / 2 },
+  };
+  const isFree = (side: NameSide) => {
+    const centre = centres[side];
+    return (
+      centre.px >= boxWidth / 2 - NAME_OVERHANG_PX &&
+      centre.px <= width - boxWidth / 2 + NAME_OVERHANG_PX &&
+      centre.py >= NAME_HEIGHT_PX / 2 &&
+      centre.py <= height - NAME_HEIGHT_PX / 2 &&
+      others
+        .map(toPx)
+        .every(
+          (other) =>
+            Math.abs(other.px - centre.px) > boxWidth / 2 + PIN_RADIUS_PX ||
+            Math.abs(other.py - centre.py) > NAME_HEIGHT_PX / 2 + PIN_RADIUS_PX,
+        )
+    );
+  };
+  return (["right", "left", "below", "above"] as const).find(isFree) ?? null;
 }

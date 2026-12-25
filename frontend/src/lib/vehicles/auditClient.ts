@@ -133,21 +133,9 @@ export interface AgentRunResult {
   verificationReasonCode?: string;
 }
 
-export interface AgentCraCheckInput {
-  purchaseDate: string;
-  faultReportedDate: string;
-  sellerType: "Dealer" | "Private";
-  paymentMethod: "Cash" | "CreditCard" | "PcpFinance" | "HpFinance";
-  /** Only used for Section 75 on a credit card purchase. */
-  cashPriceGbp?: number;
-}
-
 export interface AgentRunRequestPayload {
   message: string;
   registrationNumber?: string;
-  craInput?: AgentCraCheckInput;
-  /** Set only by the "Draft complaint letter" button. A typed request never gets a legal letter. */
-  dealerLetter?: boolean;
   /** Set by a button that says what the person needs, so no AI chooses. */
   topic?: HelpTopic;
 }

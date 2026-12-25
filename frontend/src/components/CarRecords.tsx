@@ -2,13 +2,7 @@ import type { ReactNode } from "react";
 import { ChevronDownIcon } from "@/components/Icons";
 import type { MotTestRecord, VehicleAuditResponse } from "@/lib/vehicles/auditClient";
 import { plainName, sentenceCase } from "@/lib/vehicles/carName";
-import {
-  MILEAGE_LABELS,
-  MILEAGE_NOT_CHECKED_SENTENCE,
-  MOT_NOT_CHECKED_SENTENCE,
-  resolveMileageStatus,
-  wasMotHistoryRead,
-} from "@/lib/vehicles/checks";
+import { MOT_NOT_CHECKED_SENTENCE, wasMotHistoryRead } from "@/lib/vehicles/checks";
 import { formatDate, formatMonth } from "@/lib/vehicles/dates";
 import { isFault, severityLabel } from "@/lib/vehicles/faults";
 import {
@@ -23,113 +17,6 @@ const RESULT_BADGE_CLASS: Record<MotResultTone, string> = {
   fail: "border-status-danger/40 bg-bg-secondary text-status-danger",
   unknown: "border-border-primary bg-bg-tertiary text-text-secondary",
 };
-
-function CaseFileOdometerSparkline({ audit }: { audit: VehicleAuditResponse }) {
-  const points = audit.motHistory
-    .filter((test) => test.odometerAvailable)
-    .map((test) => ({
-      date: test.completedDate,
-      miles: test.odometerMiles,
-      result: test.result,
-    }));
-
-  if (!wasMotHistoryRead(audit)) {
-    return (
-      <p className="text-text-secondary text-sm leading-relaxed">{MILEAGE_NOT_CHECKED_SENTENCE}</p>
-    );
-  }
-
-  if (points.length < 2) {
-    return (
-      <p className="text-text-secondary text-sm leading-relaxed">
-        {points.length === 1 && points[0]
-          ? `1 mileage reading recorded: ${points[0].miles.toLocaleString("en-GB")} miles on ${formatDate(points[0].date)}. At least 2 readings are needed to compare mileage.`
-          : "No mileage readings recorded yet. They appear here after 2 MOT tests."}
-      </p>
-    );
-  }
-
-  const width = 460;
-  const height = 104;
-  const padX = 16;
-  const padY = 14;
-  const values = points.map((p) => p.miles);
-  const minVal = Math.min(...values);
-  const maxVal = Math.max(...values);
-  const range = Math.max(1, maxVal - minVal);
-
-  const coords = points.map((point, index) => {
-    const x = padX + (index / (points.length - 1)) * (width - padX * 2);
-    const y = height - padY - ((point.miles - minVal) / range) * (height - padY * 2);
-    return { x, y, ...point };
-  });
-
-  const polylinePoints = coords.map((c) => `${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(" ");
-  const strokeColor = audit.verification.clockingDetected
-    ? "var(--color-status-danger)"
-    : "var(--color-accent-primary)";
-  const first = points[0];
-  const latest = points[points.length - 1];
-
-  return (
-    <div className="flex flex-col gap-3">
-      <svg
-        viewBox={`0 0 ${width} ${height}`}
-        role="img"
-        aria-label={`Mileage from ${first?.miles.toLocaleString("en-GB")} to ${latest?.miles.toLocaleString("en-GB")} miles across ${points.length} MOT tests`}
-        className="h-24 w-full overflow-visible"
-      >
-        <polyline
-          fill="none"
-          stroke={strokeColor}
-          strokeWidth={3}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          points={polylinePoints}
-        />
-        {coords.map((c) => (
-          <circle key={`${c.date}-${c.miles}`} cx={c.x} cy={c.y} r={4.5} fill={strokeColor} />
-        ))}
-      </svg>
-
-      <div className="overflow-x-auto">
-        <table className="w-full border-collapse text-left text-xs tabular-nums">
-          <thead>
-            <tr className="border-border-primary text-text-tertiary border-b">
-              <th className="py-2 pr-3 font-semibold">Test date</th>
-              <th className="py-2 pr-3 font-semibold">Odometer</th>
-              <th className="py-2 text-right font-semibold">Change</th>
-            </tr>
-          </thead>
-          <tbody>
-            {points.map((pt, idx) => {
-              const prev = idx > 0 ? points[idx - 1] : null;
-              const delta = prev ? pt.miles - prev.miles : null;
-              const isDrop = delta !== null && delta < 0;
-              return (
-                <tr key={`${pt.date}-${pt.miles}`} className="border-border-primary/60 border-b">
-                  <td className="text-text-secondary py-2 pr-3">{formatDate(pt.date)}</td>
-                  <td className="text-text-primary py-2 pr-3 font-semibold">
-                    {pt.miles.toLocaleString("en-GB")} mi
-                  </td>
-                  <td
-                    className={`py-2 text-right font-semibold ${
-                      isDrop ? "text-status-danger" : "text-text-secondary"
-                    }`}
-                  >
-                    {delta === null
-                      ? "First reading"
-                      : `${delta >= 0 ? "+" : ""}${delta.toLocaleString("en-GB")} mi`}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-    </div>
-  );
-}
 
 function MotHistoryAccordion({
   tests,
@@ -303,7 +190,6 @@ function CarDetails({ vehicle }: { vehicle: VehicleAuditResponse["vehicle"] }) {
 
 /** The full records, for anyone who wants to check the answer. */
 export function CarRecords({ audit }: { audit: VehicleAuditResponse }) {
-  const mileage = resolveMileageStatus(audit);
   const tests = audit.motHistory.length;
   return (
     <section aria-labelledby="records" className="flex flex-col gap-2.5">
@@ -317,16 +203,6 @@ export function CarRecords({ audit }: { audit: VehicleAuditResponse }) {
         }
       >
         <MotHistoryAccordion tests={audit.motHistory} historyRead={wasMotHistoryRead(audit)} />
-      </Drawer>
-      <Drawer
-        title="Mileage"
-        summary={
-          mileage === "no_drop"
-            ? `About ${audit.verification.averageAnnualMiles.toLocaleString("en-GB")} miles a year`
-            : MILEAGE_LABELS[mileage]
-        }
-      >
-        <CaseFileOdometerSparkline audit={audit} />
       </Drawer>
       <Drawer title="Car details" summary="From DVLA">
         <CarDetails vehicle={audit.vehicle} />

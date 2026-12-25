@@ -104,10 +104,15 @@ test("chat: rights and the letter, in the conversation", async ({ page }) => {
   await expect(copy).toBeEnabled();
 });
 
-test("car page: a fault code is explained", async ({ page }) => {
+test("car page: a question goes on in the chat", async ({ page }) => {
   await page.goto("/cases/YP17KRI");
-  await page.getByRole("button", { name: "Explain fault code P2002" }).click();
-  await expect(page.getByTestId("car-answer")).toContainText("Diesel Particulate Filter");
+  await page.getByLabel("Your question about this car").fill("What does fault code P2002 mean?");
+  await page.getByRole("button", { name: "Ask", exact: true }).click();
+  // No AI runs in these tests, so the chat asks which kind of help this is.
+  await page.getByRole("button", { name: "Car history and MOT" }).click();
+  await expect(page.getByRole("article", { name: "Answer" })).toContainText(
+    "Diesel Particulate Filter",
+  );
 });
 
 test("car page: every sample car is offered, and another plate can be checked", async ({
@@ -127,30 +132,19 @@ test("chat: a plate that nobody has is explained, and stays in the box", async (
   await expect(page.getByLabel("Number plate", { exact: true })).toHaveValue("AB12 CDI");
 });
 
-test("car page: a dealer sale gets a draft letter, with a warning to check it", async ({
+test("car page: your rights open in the chat, and a private sale gets no letter", async ({
   page,
 }) => {
   await page.goto("/cases/BD18KMI");
-  await page.getByText("Purchase details (optional, for your rights and letters)").click();
-  await page.getByLabel("Purchase date").fill(daysAgo(10));
-  await page.getByLabel("Fault reported date").fill(daysAgo(2));
-  await page.getByLabel("Seller type").selectOption("Dealer");
-  await page.getByLabel("Payment method").selectOption({ index: 1 });
-  await page.getByRole("button", { name: "Draft complaint letter" }).click();
-  await expect(page.getByText("Check this letter before you send it")).toBeVisible();
-  await expect(page.getByLabel("Draft letter")).toContainText("Consumer Rights Act 2015");
-});
-
-test("car page: a private sale gets an explanation and no letter", async ({ page }) => {
-  await page.goto("/cases/BD18KMI");
-  await page.getByText("Purchase details (optional, for your rights and letters)").click();
-  await page.getByLabel("Purchase date").fill(daysAgo(10));
-  await page.getByLabel("Fault reported date").fill(daysAgo(2));
-  await page.getByLabel("Seller type").selectOption("Private");
-  await page.getByLabel("Payment method").selectOption({ index: 1 });
-  await page.getByRole("button", { name: "Draft complaint letter" }).click();
-  await expect(page.getByTestId("car-answer")).toContainText("do not apply to a private sale");
-  await expect(page.getByText("Check this letter before you send it")).toHaveCount(0);
+  await page.getByRole("button", { name: "I bought it and it has a fault" }).click();
+  const rights = page.getByRole("article", { name: "Your rights" });
+  await expect(rights.getByText(/The letter starts with BD18KMI/)).toBeVisible();
+  await rights.getByLabel("A private seller").check();
+  await rights.getByRole("button", { name: "Check my rights" }).click();
+  await expect(
+    rights.getByRole("heading", { name: "The dealer rules do not cover a private sale" }),
+  ).toBeVisible();
+  await expect(rights.getByRole("heading", { name: /^Write to/ })).toHaveCount(0);
 });
 
 test("garage quote: a wrong total is found, and a corrected one adds up", async ({ page }) => {

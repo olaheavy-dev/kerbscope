@@ -135,54 +135,6 @@ test("Page 2 Case File renders cleanly in Dark and Light with zero overflow, 44p
     });
   });
 
-  await page.route("**/api/v1/assistant/*", async (route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({
-        runId: "12345678-aaaa-bbbb-cccc-1234567890ab",
-        handoff: {
-          fromAgent: "Kerbscope Orchestrator",
-          toAgent: "Kerbscope MOT & History Analyst",
-          toAgentId: "mot-history-analyst",
-          intent: "vehicle-mot-and-history",
-          reasonCode: "registration-audit-requested",
-        },
-        status: "Completed",
-        summary: "DVLA: 2017 FORD FIESTA. No mileage drop found.",
-        effectiveTools: ["dvla_ves_lookup", "verify_mileage_and_ulez"],
-        toolReceipts: [
-          {
-            toolName: "verify_mileage_and_ulez",
-            succeeded: true,
-            summary: "Mileage and ULEZ check (DVLA=live-production, DVSA=live): NoDropFound.",
-            executedAt: "2026-12-22T15:00:00Z",
-          },
-        ],
-        citations: [],
-        requiresHumanApproval: false,
-        approvalNote: null,
-        events: [
-          {
-            runId: "12345678-aaaa-bbbb-cccc-1234567890ab",
-            agentName: "Kerbscope MOT & History Analyst",
-            type: "handoff-published",
-            occurredAt: "2026-12-22T15:00:00Z",
-            data: {},
-          },
-          {
-            runId: "12345678-aaaa-bbbb-cccc-1234567890ab",
-            agentName: "Kerbscope MOT & History Analyst",
-            type: "run-completed",
-            occurredAt: "2026-12-22T15:00:01Z",
-            data: {},
-          },
-        ],
-        draftLetter: null,
-      }),
-    });
-  });
-
   await page.goto("/cases/YP17KRI");
   await expect(page.getByRole("heading", { name: "2017 Ford Fiesta" })).toBeVisible();
   await expect(page.getByTestId("stage-visual-hero-cutout")).toHaveAttribute(
@@ -191,10 +143,8 @@ test("Page 2 Case File renders cleanly in Dark and Light with zero overflow, 44p
   );
   await expect(page.getByTestId("vehicle-illustration-caption")).toContainText(/illustration/i);
 
-  await page.getByRole("button", { name: "Check the MOT and mileage" }).click();
-  await expect(page.getByTestId("car-answer")).toBeVisible();
-  await page.getByText("How Kerbscope worked this out").click();
-  await expect(page.getByText("Mileage and ULEZ check: done.")).toBeVisible();
+  await page.getByText("See all 2 readings").click();
+  await expect(page.getByText("9,150 more than the reading before")).toBeVisible();
 
   // Check zero horizontal overflow at current viewport
   const hasOverflow = await page.evaluate(
@@ -544,16 +494,16 @@ test("a retest on the same day, notes from the tester and an estimated ULEZ stat
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 });
 
-test("the four choices work with a keyboard at every width", async ({ page }) => {
-  const asked: { topic?: string }[] = [];
+test("a question on the car page goes on in the chat, with the same car", async ({ page }) => {
+  const asked: unknown[] = [];
   await page.route("**/api/v1/vehicles/audit", (route) => route.fulfill({ json: MOCK_CLEAN_CASE }));
   await page.route("**/api/v1/assistant/*", (route) => {
-    asked.push(route.request().postDataJSON() as { topic?: string });
+    asked.push(route.request().postDataJSON());
     return route.fulfill({
       json: {
-        runId: String(asked.length),
+        runId: "1",
         handoff: { toAgentId: "mot-history-analyst", reasonCode: "topic-chosen" },
-        status: asked.length === 1 ? "TopicNeeded" : "Completed",
+        status: "Completed",
         summary: "No mileage drop found.",
         toolReceipts: [],
         citations: [],
@@ -563,29 +513,55 @@ test("the four choices work with a keyboard at every width", async ({ page }) =>
     });
   });
   await page.goto("/cases/YP17KRI");
-  await page.getByLabel(/Your question about/).fill("Is this car any good?");
+  await page.getByLabel("Your question about this car").fill("Has the mileage gone down?");
   await page.keyboard.press("Enter");
+  await expect(page).toHaveURL("/");
+  await expect(page.getByRole("article", { name: "Answer" })).toContainText(
+    "No mileage drop found.",
+  );
+  await expect(page.getByRole("button", { name: "Change car" })).toBeVisible();
+  expect(asked).toEqual([{ message: "Has the mileage gone down?", registrationNumber: "YP17KRI" }]);
 
-  const choices = page.getByRole("group", { name: "What do you need help with?" });
-  await expect(choices).toBeFocused();
-  for (const width of [360, 768, 1920]) {
-    await page.setViewportSize({ width, height: 900 });
-    expect(
-      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
-    ).toBe(true);
-  }
-  // Both themes, without a click, which would move the keyboard away from the choices.
-  for (const theme of ["light", "dark"]) {
-    await page.evaluate((name) => (document.documentElement.dataset.theme = name), theme);
-    expect((await new AxeBuilder({ page }).withTags(WCAG).analyze()).violations).toEqual([]);
-  }
-
-  await page.keyboard.press("Tab");
-  await expect(page.getByRole("button", { name: "Car history and MOT" })).toBeFocused();
-  await page.keyboard.press("Enter");
-  await expect(page.getByTestId("car-answer")).toContainText("No mileage drop found.");
-  expect(asked.map(({ topic }) => topic)).toEqual([undefined, "History"]);
+  // The same car again, now for a garage quote. The conversation goes on.
+  await page.goBack();
+  await page.getByRole("button", { name: "Check a garage quote" }).press("Enter");
+  await expect(page.getByRole("article", { name: "Garage quote", exact: true })).toBeVisible();
+  await expect(page.getByTestId("chat-turn")).toHaveCount(3);
+  await expect(page.getByTestId("chat-turn").last()).toBeFocused();
 });
+
+for (const width of [360, 390, 768, 1024, 1440]) {
+  test(`the four checks and the chosen part's name fit under and on the car at ${width}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.route("**/api/v1/vehicles/audit", (route) =>
+      route.fulfill({ json: MOCK_CLEAN_CASE }),
+    );
+    await page.goto("/cases/YP17KRI");
+    const car = (await page.getByRole("region", { name: "The car", exact: true }).boundingBox())!;
+    const checks = (await page.getByRole("region", { name: "The other checks" }).boundingBox())!;
+    expect(checks.y).toBeGreaterThanOrEqual(car.y + car.height);
+    expect(Math.abs(checks.x - car.x)).toBeLessThan(1);
+    expect(Math.abs(checks.width - car.width)).toBeLessThan(1);
+
+    const name = page.getByTestId("chosen-part");
+    await expect(name).toHaveText("Front brake");
+    const [box, pin] = [
+      (await name.boundingBox())!,
+      (await page.getByRole("button", { name: /Inspect MOT defect 1/ }).boundingBox())!,
+    ];
+    expect(box.x).toBeGreaterThan(car.x);
+    expect(box.x + box.width).toBeLessThan(car.x + car.width);
+    // The name is next to its pin, not over it.
+    const isApart =
+      box.x >= pin.x + pin.width ||
+      box.x + box.width <= pin.x ||
+      box.y >= pin.y + pin.height ||
+      box.y + box.height <= pin.y;
+    expect(isApart).toBe(true);
+  });
+}
 
 test("the next MOT list opens with a keyboard, and passes axe when open", async ({ page }) => {
   await page.route("**/api/v1/vehicles/audit", (route) => route.fulfill({ json: MOCK_CLEAN_CASE }));

@@ -24,6 +24,24 @@ public sealed class JevVerifiersTests
         Assert.InRange(report.AverageAnnualMiles, 8000, 10000);
     }
 
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(2, 0)]
+    [InlineData(329, 0)]
+    [InlineData(330, 1107)]
+    public async Task AYearlyMileageNeedsReadingsAlmostAYearApart(int days, int expected)
+    {
+        var first = (await new MockVehicleDataProvider().GetMotHistoryAsync("yp17 kri"))[0] with
+        {
+            CompletedAtUtc = null,
+            OdometerAvailable = true,
+            OdometerMiles = 45_000
+        };
+        var second = first with { CompletedDate = first.CompletedDate.AddDays(days), OdometerMiles = 46_000 };
+
+        Assert.Equal(expected, JevVerifiers.VerifyMileageAndUlez([first, second], "PETROL", "EURO 6").AverageAnnualMiles);
+    }
+
     [Fact]
     public async Task ClockedEuro5DieselIsFlaggedForBothClockingAndUlez()
     {

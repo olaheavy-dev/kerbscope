@@ -20,7 +20,7 @@ flowchart LR
 | Feature | State on 25 December 2026 |
 | --- | --- |
 | Tax, MOT, mileage and ULEZ check from a number plate | Works |
-| Consumer rights check and complaint letter | Works inside the assistant. The letter about buyer rights comes only from the "Draft complaint letter" button (#116). The rights page is at `/rights` (#146, #147), and it writes a letter too (#148). Both also open in the chat (#194) |
+| Consumer rights check and complaint letter | Works. The rights page is at `/rights` (#146, #147), and it writes a letter (#148). Both also open in the chat (#194), and from the car page (#192). A typed question never gets a letter (#116) |
 | Garage quote check | People can type in a quote, on its own page or in the chat, and we check its sums and its VAT (#142). With a number plate, it shows which lines look like items on the last MOT (#143). It drafts a polite message to the garage, which the person changes, confirms and sends (#144) |
 | PCP or finance deal check | The calculation is written, but no page uses it (#155) |
 | Saved cars | Stored by the API, with no sign in or list to come back to (#62, #63) |
