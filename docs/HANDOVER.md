@@ -32,7 +32,7 @@
   * `POST /v1/verifiers/cra-window`: Canonical deterministic `JevVerifiers.VerifyCraEligibility` (Consumer Rights Act 2015 `s.2`, `s.9`, `s.19`, `s.20`, `s.22`, `s.23`).
   * `POST /v1/knowledge/search`: Deterministic hybrid RRF retrieval (`MarkdownRagChunker`, `HybridRrfRanker`, `SeedCorpusKnowledgeStore`) over 8 OGL 3.0 UK primary-source documents in `backend/data/rag-seed/` (ADR 0004).
   * **Automated Verification:** 38/38 xUnit unit tests + 12/12 Reqnroll BDD acceptance scenarios passing on `net11.0`.
-* **Frontend (`Next.js 16.5.1` + `React 19` + `Tailwind CSS v4`):**
+* **Frontend (`Next.js 16` + `React 19` + `Tailwind CSS v4`):**
   * **Page 1 v5.1 Complete (Issue #9 closed via PRs #35, #36, #37, #38):** Matte Obsidian Dark (`#111215`) default + Cool Chalk Light (`#F6F7F9`) toggle, self-hosted `Onest` + `JetBrains Mono` fonts (`font-src 'self'` CSP clean), Idle Home workspace with collapsible rail and accessible mobile drawer, responsive 40% / 60% Active Split (side by side from `768 px` upward, 3D Showroom first on mobile `< 768 px`), crisp 1.75 px stroke icon library (`Icons.tsx`), studio-lit 3D car cutout with interactive zone-mapped MOT defect pins, 4 official spec tiles (`Powertrain`, `CO2 · Euro`, `Engine`, `Road Tax`), docked MOT & Odometer JEV sparkline inspection panels, Open Government Licence v3.0 attribution, canonical 20% VAT quote verifier, and grounded UK knowledge follow-ups.
   * Server-side `/api/[...path]` proxy keeps GOV.UK credentials strictly off the browser.
   * **Automated Verification:** 65/65 Vitest unit tests + 17/17 Playwright e2e & axe WCAG 2.2 AA tests (Dark, Light, `768×600` tablet, `390 px` mobile) + Linux Playwright visual baselines.
