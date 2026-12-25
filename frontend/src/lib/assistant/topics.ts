@@ -54,8 +54,8 @@ export function howItWasMade(result: AgentRunResult): string[] {
   }
   steps.push(
     result.synthesisMode?.startsWith("llm-")
-      ? `An AI${result.modelId ? ` (${result.modelId})` : ""} chose what to show. Kerbside's code put the answer together from the records and sources, so no AI wrote any of it.`
-      : "Kerbside's code put the answer together from the records and sources. No AI wrote or ordered it.",
+      ? `An AI${result.modelId ? ` (${result.modelId})` : ""} chose what to show. Kerbscope's code put the answer together from the records and sources, so no AI wrote any of it.`
+      : "Kerbscope's code put the answer together from the records and sources. No AI wrote or ordered it.",
   );
   return steps;
 }

@@ -1,0 +1,632 @@
+using Kerbscope.Api;
+using System.Globalization;
+using System.Security.Claims;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Kerbscope.Agents.Harness;
+using Kerbscope.Agents.Llm;
+using Kerbscope.Agents.Orchestrators;
+using Kerbscope.Agents.SpecialistAgents;
+using Microsoft.Extensions.AI;
+using Kerbscope.Core.Interfaces;
+using Kerbscope.Core.Models;
+using Kerbscope.Core.Rag;
+using Kerbscope.Core.Verifiers;
+using Kerbscope.Infrastructure.GovUk;
+using Kerbscope.Infrastructure.Persistence;
+using Kerbscope.Infrastructure.Providers;
+using Kerbscope.Infrastructure.Rag;
+using Kerbscope.MCP;
+
+// Load git-ignored backend/.env for local development before ASP.NET Core builds configuration.
+var aspnetEnv = Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT");
+if (string.IsNullOrEmpty(aspnetEnv) || string.Equals(aspnetEnv, "Development", StringComparison.OrdinalIgnoreCase))
+{
+    var cwd = Directory.GetCurrentDirectory();
+    DotEnvLoader.LoadIfPresent(Path.Combine(cwd, ".env"));
+    DotEnvLoader.LoadIfPresent(Path.GetFullPath(Path.Combine(cwd, "..", "..", ".env")));
+}
+
+var builder = WebApplication.CreateBuilder(args);
+
+builder.AddServiceDefaults();
+builder.Services.AddOpenApi();
+builder.Services.ConfigureHttpJsonOptions(o =>
+    o.SerializerOptions.Converters.Add(new JsonStringEnumConverter(allowIntegerValues: false)));
+
+var dvlaOptions = new DvlaVesOptions();
+builder.Configuration.GetSection(DvlaVesOptions.SectionName).Bind(dvlaOptions);
+var dvsaOptions = new DvsaMotOptions();
+builder.Configuration.GetSection(DvsaMotOptions.SectionName).Bind(dvsaOptions);
+
+builder.Services.AddSingleton(dvlaOptions);
+builder.Services.AddSingleton(dvsaOptions);
+builder.Services.AddSingleton<MockVehicleDataProvider>();
+builder.Services.AddSingleton<IVehicleResponseCache, InMemoryVehicleResponseCache>();
+
+// Use mock fixtures only when neither live provider is configured; never silently mix live and mock data.
+var anyLiveConfigured = dvlaOptions.IsConfigured || dvsaOptions.IsConfigured;
+
+if (dvlaOptions.IsConfigured)
+{
+    builder.Services.AddHttpClient<LiveDvlaVesClient>(client =>
+    {
+        client.BaseAddress = new Uri(dvlaOptions.EffectiveBaseUrl);
+    }).UseProviderRetry();
+    builder.Services.AddTransient<IDvlaVesClient>(sp =>
+        new CachingDvlaVesClient(
+            sp.GetRequiredService<LiveDvlaVesClient>(),
+            sp.GetRequiredService<IVehicleResponseCache>(),
+            sp.GetRequiredService<TimeProvider>()));
+}
+else if (anyLiveConfigured)
+{
+    builder.Services.AddSingleton<IDvlaVesClient, UnconfiguredDvlaVesClient>();
+}
+else
+{
+    builder.Services.AddSingleton<IDvlaVesClient>(sp => sp.GetRequiredService<MockVehicleDataProvider>());
+}
+
+if (dvsaOptions.IsConfigured)
+{
+    builder.Services.AddHttpClient<DvsaOAuthTokenProvider>().UseProviderRetry();
+    builder.Services.AddSingleton(sp =>
+        new DvsaOAuthTokenProvider(
+            sp.GetRequiredService<IHttpClientFactory>().CreateClient(nameof(DvsaOAuthTokenProvider)),
+            dvsaOptions,
+            sp.GetRequiredService<TimeProvider>(),
+            sp.GetRequiredService<ILogger<DvsaOAuthTokenProvider>>()));
+    builder.Services.AddHttpClient<LiveDvsaMotClient>(client =>
+    {
+        client.BaseAddress = new Uri(dvsaOptions.BaseUrl);
+    })
+    .UseProviderRetry()
+    // Remove default HttpClientFactory loggers so DVSA v6 registration path segments are never written to HTTP logs or OpenTelemetry log scopes.
+    .RemoveAllLoggers();
+    builder.Services.AddTransient<IDvsaMotClient>(sp =>
+        new CachingDvsaMotClient(
+            sp.GetRequiredService<LiveDvsaMotClient>(),
+            sp.GetRequiredService<IVehicleResponseCache>(),
+            sp.GetRequiredService<TimeProvider>()));
+}
+else if (anyLiveConfigured)
+{
+    builder.Services.AddSingleton<IDvsaMotClient, UnconfiguredDvsaMotClient>();
+}
+else
+{
+    builder.Services.AddSingleton<IDvsaMotClient>(sp => sp.GetRequiredService<MockVehicleDataProvider>());
+}
+
+builder.Services.AddSingleton<IRagKnowledgeStore>(_ =>
+    new SeedCorpusKnowledgeStore(Path.Combine(AppContext.BaseDirectory, "data", "rag-seed")));
+
+var postgresConnectionString =
+    builder.Configuration.GetConnectionString("kerbscope") ??
+    builder.Configuration.GetConnectionString("DefaultConnection");
+
+if (!string.IsNullOrWhiteSpace(postgresConnectionString))
+{
+    builder.Services.AddSingleton<IVehicleCaseMemoryStore>(_ =>
+        new PostgresVehicleCaseMemoryStore(postgresConnectionString));
+}
+else
+{
+    builder.Services.AddSingleton<IVehicleCaseMemoryStore, InMemoryVehicleCaseMemoryStore>();
+}
+
+var mcpOptions = McpOptions.BindFrom(builder.Configuration);
+mcpOptions.Validate();
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton(mcpOptions);
+builder.Services.AddScoped<UkVehicleDataMcpTools>();
+builder.Services.AddScoped<CarVerifierMcpTools>();
+builder.Services.AddSingleton<KerbscopeMcpResources>();
+
+var harnessOptions = AgentHarnessOptions.BindFrom(builder.Configuration);
+harnessOptions.Validate();
+var multiAgentOptions = MultiAgentOptions.BindFrom(builder.Configuration);
+multiAgentOptions.Validate();
+var llmOptions = new LlmOptions();
+builder.Configuration.GetSection(LlmOptions.SectionName).Bind(llmOptions);
+
+builder.Services.AddSingleton(harnessOptions);
+builder.Services.AddSingleton(multiAgentOptions);
+builder.Services.AddSingleton(llmOptions);
+if (llmOptions.IsAnthropicConfigured)
+{
+    builder.Services.AddHttpClient<AnthropicChatClient>(client =>
+    {
+        client.BaseAddress = new Uri(llmOptions.BaseUrl);
+        client.Timeout = TimeSpan.FromSeconds(Math.Max(10, harnessOptions.MaximumRunDurationSeconds));
+    })
+    .RemoveAllLoggers();
+    builder.Services.AddScoped<IChatClient>(sp => sp.GetRequiredService<AnthropicChatClient>());
+}
+builder.Services.AddSingleton<IAgentRunObserver, LoggingAgentRunObserver>();
+builder.Services.AddScoped<KerbscopeAgentHarness>();
+builder.Services.AddScoped<IKerbscopeAgentHarness>(sp => sp.GetRequiredService<KerbscopeAgentHarness>());
+builder.Services.AddScoped(sp => new SpecialistChooser(
+    multiAgentOptions,
+    harnessOptions,
+    sp.GetService<IChatClient>(),
+    llmOptions,
+    sp.GetService<ILogger<SpecialistChooser>>()));
+builder.Services.AddScoped<KerbscopeMultiAgentOrchestrator>();
+
+if (mcpOptions.Enabled)
+{
+    builder.Services.AddMcpServer()
+        .WithHttpTransport()
+        .WithTools(McpServerToolRegistry.BuildAllowedTools(mcpOptions))
+        .WithResources<KerbscopeMcpResources>();
+}
+
+var app = builder.Build();
+
+app.MapDefaultEndpoints();
+
+if (app.Environment.IsDevelopment())
+{
+    app.MapOpenApi();
+}
+
+app.MapGet("/health/live", (DvlaVesOptions dvla, DvsaMotOptions dvsa) =>
+{
+    var anyLive = dvla.IsConfigured || dvsa.IsConfigured;
+    return Results.Ok(new
+    {
+        status = "ok",
+        service = "kerbscope-api",
+        providers = new
+        {
+            dvla = dvla.IsConfigured ? (dvla.IsUat ? "live-uat" : "live-production") : (anyLive ? "unconfigured" : "mock"),
+            dvsa = dvsa.IsConfigured ? "live" : (anyLive ? "unconfigured" : "mock")
+        }
+    });
+}).WithName("HealthLive");
+
+// Empty when a real service is set up, so the page never offers a made-up car next to real records.
+app.MapGet("/v1/vehicles/sample-cars", (DvlaVesOptions dvla, DvsaMotOptions dvsa) =>
+    TypedResults.Ok(new SampleCarsResponse(dvla.IsConfigured || dvsa.IsConfigured ? [] : MockVehicleDataProvider.SamplePlates)))
+    .WithName("SampleCars");
+
+// Registration numbers are passed in the POST body (never in URLs) to match DVLA privacy rules.
+app.MapPost("/v1/vehicles/audit", async (
+    HttpContext httpContext,
+    VehicleAuditRequest req,
+    IDvlaVesClient dvla,
+    IDvsaMotClient dvsa,
+    DvlaVesOptions dvlaOpts,
+    DvsaMotOptions dvsaOpts,
+    IVehicleCaseMemoryStore caseStore,
+    IHostEnvironment env,
+    CancellationToken ct) =>
+{
+    if (string.IsNullOrWhiteSpace(req.RegistrationNumber))
+    {
+        return Results.ValidationProblem(new Dictionary<string, string[]>
+        {
+            [nameof(req.RegistrationNumber)] = ["A UK vehicle registration number is required."]
+        });
+    }
+
+    DvlaVehicleRecord? vehicle;
+    try
+    {
+        vehicle = await dvla.LookupVehicleAsync(req.RegistrationNumber, ct);
+    }
+    catch (ProviderException error) when (error.Failure == ProviderFailure.InvalidRegistration)
+    {
+        return Results.BadRequest(new { error = error.Message });
+    }
+    catch (ProviderException error)
+    {
+        var wait = error.RetryAfter ?? TimeSpan.FromMinutes(1);
+        httpContext.Response.Headers.RetryAfter = Math.Ceiling(wait.TotalSeconds).ToString(CultureInfo.InvariantCulture);
+        return Results.Json(new { error = error.Message }, statusCode: StatusCodes.Status503ServiceUnavailable);
+    }
+
+    if (vehicle is null)
+    {
+        // Without a DVLA key nobody asked DVLA, so the plate itself may be right.
+        // The sample cars are there only when neither service has a key.
+        return Results.NotFound(new
+        {
+            error = dvlaOpts.IsConfigured
+                ? "We could not find that number plate. Check it and try again."
+                : dvsaOpts.IsConfigured
+                    ? "This copy of Kerbscope is not connected to DVLA, so it cannot look up any car."
+                    : "This copy of Kerbscope has only a few sample cars, and that number plate is not one of them."
+        });
+    }
+
+    // The car still shows without DVSA, and the page says that its MOT history was not checked.
+    DvsaMotProfile? motProfile = null;
+    var motUnavailable = false;
+    try
+    {
+        motProfile = await dvsa.GetVehicleMotProfileAsync(req.RegistrationNumber, ct);
+    }
+    catch (ProviderException)
+    {
+        motUnavailable = true;
+    }
+
+    if (string.Equals(vehicle.Model, "Unknown", StringComparison.OrdinalIgnoreCase) &&
+        !string.IsNullOrWhiteSpace(motProfile?.Model))
+    {
+        vehicle = vehicle with { Model = motProfile.Model };
+    }
+
+    if (string.Equals(vehicle.BodyArchetype, "unknown", StringComparison.OrdinalIgnoreCase))
+    {
+        var classifiedArchetype = VehicleArchetypeClassifier.Classify(vehicle.Make, vehicle.Model);
+        if (!string.Equals(classifiedArchetype, "unknown", StringComparison.OrdinalIgnoreCase))
+        {
+            vehicle = vehicle with { BodyArchetype = classifiedArchetype };
+        }
+    }
+
+    var motHistory = motProfile?.Tests ?? [];
+    var verification = JevVerifiers.VerifyMileageAndUlez(motHistory, vehicle);
+    var anyLive = dvlaOpts.IsConfigured || dvsaOpts.IsConfigured;
+    var vehicleSource = dvlaOpts.IsConfigured ? (dvlaOpts.IsUat ? "live-uat" : "live-production") : (anyLive ? "unconfigured" : "mock");
+    var motSource = motUnavailable ? "unavailable" : dvsaOpts.IsConfigured ? "live" : (anyLive ? "unconfigured" : "mock");
+    var fetchedAtUtc = DvsaMotProfile.OlderFetch(vehicle, motProfile);
+    var provenance = new { vehicleSource, motSource, fetchedAtUtc };
+
+    var ownerId = ResolveAuthenticatedOwnerId(httpContext, env);
+    if (ownerId is not null)
+    {
+        await caseStore.UpsertAuditSnapshotAsync(
+            ownerId,
+            vehicle.RegistrationNumber,
+            vehicleSource,
+            motSource,
+            JsonSerializer.Serialize(vehicle),
+            JsonSerializer.Serialize(verification),
+            // An outage must not replace a full check that was saved earlier.
+            keepSavedCheck: motUnavailable,
+            cancellationToken: ct);
+    }
+
+    // An empty history can mean no tests or that nothing was read, so the page is told which.
+    return Results.Ok(new { vehicle, motHistory, motHistoryRead = motProfile is not null, verification, provenance });
+}).WithName("AuditVehicle");
+
+app.MapPost("/v1/verifiers/quote-math", (IReadOnlyList<QuoteLineItem> items) =>
+    Results.Ok(JevVerifiers.VerifyQuoteMath(items)))
+    .WithName("VerifyQuoteMath");
+
+app.MapPost("/v1/verifiers/quote-check", (QuoteCheckRequest req) =>
+    QuoteCheck.Problem(req) is { } problem
+        ? Results.BadRequest(new { error = problem })
+        : Results.Ok(QuoteCheck.Check(req)))
+    .WithName("CheckQuote")
+    .Produces<QuoteCheckReport>();
+
+app.MapPost("/v1/verifiers/cra-window", (CraCheckRequest req, TimeProvider timeProvider) =>
+{
+    var today = JevVerifiers.GetUkToday(timeProvider);
+    if (ValidateCraInput(req.PurchaseDate, req.FaultReportedDate, today, req.CashPriceGbp) is { } problem)
+    {
+        return problem;
+    }
+
+    return Results.Ok(JevVerifiers.VerifyCraEligibility(
+        req.PurchaseDate, req.FaultReportedDate, req.SellerType, req.PaymentMethod, today, req.CashPriceGbp));
+}).WithName("VerifyCraEligibility");
+
+app.MapPost("/v1/knowledge/search", async (
+    RagSearchRequest req,
+    IRagKnowledgeStore knowledgeStore,
+    CancellationToken ct) =>
+{
+    var errors = new Dictionary<string, string[]>();
+    if (string.IsNullOrWhiteSpace(req.Query))
+    {
+        errors[nameof(req.Query)] = ["A search query is required."];
+    }
+
+    if (req.TopK is < 1 or > 20)
+    {
+        errors[nameof(req.TopK)] = ["TopK must be between 1 and 20."];
+    }
+
+    if (errors.Count > 0)
+    {
+        return Results.ValidationProblem(errors);
+    }
+
+    var hits = await knowledgeStore.SearchAsync(req, ct);
+    return Results.Ok(new
+    {
+        query = req.Query,
+        totalChunksIndexed = knowledgeStore.ChunkCount,
+        hits = hits.Select(h => new
+        {
+            sectionRef = h.Chunk.SectionRef,
+            collection = h.Chunk.Collection,
+            title = h.Chunk.Title,
+            content = h.Chunk.Content,
+            score = h.Score,
+            lexicalRank = h.LexicalRank,
+            semanticRank = h.SemanticRank,
+            citation = h.Citation
+        })
+    });
+}).WithName("SearchKnowledge");
+
+app.MapGet("/v1/mcp/status", (McpOptions options) => Results.Ok(new
+{
+    options.Enabled,
+    endpoint = "/mcp",
+    transport = "Streamable HTTP",
+    protocol = "MCP",
+    capabilitiesResource = "kerbscope://capabilities",
+    allowedTools = options.AllowedTools
+})).WithName("McpStatus");
+
+app.MapGet("/v1/assistant/harness", (AgentHarnessOptions harness, McpOptions mcp, LlmOptions llm) => Results.Ok(new
+{
+    harness.Enabled,
+    harness.MaximumRunDurationSeconds,
+    harness.MaximumConversationMessages,
+    harness.MaximumAvailableTools,
+    harness.MaximumToolIterations,
+    mcpEnabled = mcp.Enabled,
+    mcpAllowedTools = mcp.AllowedTools,
+    llmConfigured = llm.IsAnthropicConfigured,
+    llmProvider = llm.IsAnthropicConfigured ? llm.Provider : "deterministic-fallback",
+    llmModel = llm.IsAnthropicConfigured ? llm.Model : null
+})).WithName("AssistantHarness");
+
+app.MapGet("/v1/assistant/agents", (MultiAgentOptions multiAgent, KerbscopeAgentHarness harness) => Results.Ok(new
+{
+    multiAgent.Enabled,
+    multiAgent.OrchestratorName,
+    multiAgent.MaximumHandoffs,
+    specialists = KerbscopeAgentCatalog.All.Select(agent => new
+    {
+        agent.Id,
+        agent.Name,
+        agent.Role,
+        effectiveTools = harness.ResolveEffectiveTools(agent)
+    })
+})).WithName("AssistantAgents");
+
+app.MapPost("/v1/assistant/run", async (
+    HttpContext httpContext,
+    AgentRunRequest req,
+    KerbscopeMultiAgentOrchestrator orchestrator,
+    IVehicleCaseMemoryStore caseStore,
+    IHostEnvironment env,
+    TimeProvider timeProvider,
+    CancellationToken ct) =>
+{
+    if (string.IsNullOrWhiteSpace(req.Message))
+    {
+        return Results.ValidationProblem(new Dictionary<string, string[]>
+        {
+            [nameof(req.Message)] = ["A message is required to run the Kerbscope assistant."]
+        });
+    }
+
+    if (req.CraInput is { } cra &&
+        ValidateCraInput(cra.PurchaseDate, cra.FaultReportedDate, JevVerifiers.GetUkToday(timeProvider), cra.CashPriceGbp) is { } problem)
+    {
+        return problem;
+    }
+
+    var result = await orchestrator.RunAsync(req, cancellationToken: ct);
+
+    var ownerId = ResolveAuthenticatedOwnerId(httpContext, env);
+    // A question about the topic is not an answer, so it is not saved to the case.
+    if (ownerId is not null && result.Status != AgentRunStatuses.TopicNeeded)
+    {
+        await caseStore.AppendAgentRunAsync(
+            new VehicleCaseRunRecord(
+                result.RunId,
+                ownerId,
+                req.RegistrationNumber ?? string.Empty,
+                result.Handoff.ToAgentId,
+                result.Handoff.ToAgent,
+                result.Handoff.Intent,
+                result.Handoff.ReasonCode,
+                result.Status,
+                req.Message.Trim(),
+                result.Summary,
+                result.RequiresHumanApproval,
+                result.DraftLetter,
+                DateTimeOffset.UtcNow),
+            ct);
+    }
+
+    return Results.Ok(result);
+}).WithName("RunAssistant");
+
+var sseJsonOptions = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+sseJsonOptions.Converters.Add(new JsonStringEnumConverter(allowIntegerValues: false));
+
+app.MapPost("/v1/assistant/stream", async (
+    HttpContext httpContext,
+    AgentRunRequest req,
+    KerbscopeMultiAgentOrchestrator orchestrator,
+    IVehicleCaseMemoryStore caseStore,
+    IHostEnvironment env,
+    TimeProvider timeProvider,
+    CancellationToken ct) =>
+{
+    if (string.IsNullOrWhiteSpace(req.Message))
+    {
+        return Results.ValidationProblem(new Dictionary<string, string[]>
+        {
+            [nameof(req.Message)] = ["A message is required to run the Kerbscope assistant."]
+        });
+    }
+
+    if (req.CraInput is { } cra &&
+        ValidateCraInput(cra.PurchaseDate, cra.FaultReportedDate, JevVerifiers.GetUkToday(timeProvider), cra.CashPriceGbp) is { } problem)
+    {
+        return problem;
+    }
+
+    httpContext.Response.StatusCode = StatusCodes.Status200OK;
+    httpContext.Response.ContentType = "text/event-stream; charset=utf-8";
+    httpContext.Response.Headers.CacheControl = "no-cache, no-store";
+    httpContext.Response.Headers["X-Accel-Buffering"] = "no";
+
+    async ValueTask WriteSseAsync(string eventName, object payload, CancellationToken token)
+    {
+        var json = JsonSerializer.Serialize(payload, sseJsonOptions);
+        await httpContext.Response.WriteAsync($"event: {eventName}\ndata: {json}\n\n", token);
+        await httpContext.Response.Body.FlushAsync(token);
+    }
+
+    var result = await orchestrator.RunAsync(
+        req,
+        (evt, token) => WriteSseAsync(evt.Type, evt, token),
+        ct);
+
+    var ownerId = ResolveAuthenticatedOwnerId(httpContext, env);
+    // A question about the topic is not an answer, so it is not saved to the case.
+    if (ownerId is not null && result.Status != AgentRunStatuses.TopicNeeded)
+    {
+        await caseStore.AppendAgentRunAsync(
+            new VehicleCaseRunRecord(
+                result.RunId,
+                ownerId,
+                req.RegistrationNumber ?? string.Empty,
+                result.Handoff.ToAgentId,
+                result.Handoff.ToAgent,
+                result.Handoff.Intent,
+                result.Handoff.ReasonCode,
+                result.Status,
+                req.Message.Trim(),
+                result.Summary,
+                result.RequiresHumanApproval,
+                result.DraftLetter,
+                DateTimeOffset.UtcNow),
+            ct);
+    }
+
+    await WriteSseAsync("final-result", result, ct);
+    return Results.Empty;
+}).WithName("StreamAssistant");
+
+app.MapGet("/v1/cases/status", async (
+    HttpContext httpContext,
+    IVehicleCaseMemoryStore caseStore,
+    IHostEnvironment env,
+    CancellationToken ct) =>
+{
+    var ownerId = ResolveAuthenticatedOwnerId(httpContext, env);
+    if (ownerId is null)
+    {
+        return Results.Unauthorized();
+    }
+
+    var recent = await caseStore.ListRecentCasesAsync(ownerId, limit: 25, ct);
+    return Results.Ok(new
+    {
+        storageMode = caseStore.StorageMode,
+        recentCaseCount = recent.Count
+    });
+}).WithName("CaseMemoryStatus");
+
+app.MapPost("/v1/cases/lookup", async (
+    HttpContext httpContext,
+    VehicleAuditRequest req,
+    IVehicleCaseMemoryStore caseStore,
+    IHostEnvironment env,
+    CancellationToken ct) =>
+{
+    var ownerId = ResolveAuthenticatedOwnerId(httpContext, env);
+    if (ownerId is null)
+    {
+        return Results.Unauthorized();
+    }
+
+    if (string.IsNullOrWhiteSpace(req.RegistrationNumber))
+    {
+        return Results.ValidationProblem(new Dictionary<string, string[]>
+        {
+            [nameof(req.RegistrationNumber)] = ["A UK vehicle registration number is required."]
+        });
+    }
+
+    var record = await caseStore.GetCaseAsync(ownerId, req.RegistrationNumber, ct);
+    if (record is null)
+    {
+        return Results.NotFound(new { error = "No persisted case file found for that registration." });
+    }
+
+    return Results.Ok(new
+    {
+        storageMode = caseStore.StorageMode,
+        caseFile = record
+    });
+}).WithName("LookupCaseFile");
+
+if (mcpOptions.Enabled)
+{
+    app.MapMcp("/mcp");
+}
+
+app.Run();
+
+// Shared by every endpoint that takes rights details, so they all reject the same impossible values.
+static IResult? ValidateCraInput(DateOnly purchaseDate, DateOnly faultReportedDate, DateOnly today, decimal? cashPriceGbp)
+{
+    if (cashPriceGbp <= 0m)
+    {
+        return Results.ValidationProblem(new Dictionary<string, string[]>
+        {
+            [nameof(CraCheckRequest.CashPriceGbp)] = [JevVerifiers.CashPriceMessage]
+        });
+    }
+
+    var error = faultReportedDate < purchaseDate
+        ? "Fault reported date cannot precede the purchase date."
+        : faultReportedDate > today
+        ? "Fault reported date cannot be in the future."
+        : null;
+
+    return error is null
+        ? null
+        : Results.ValidationProblem(new Dictionary<string, string[]>
+        {
+            [nameof(CraCheckRequest.FaultReportedDate)] = [error]
+        });
+}
+
+// Fails closed in Production unless an authenticated ClaimsPrincipal is present.
+// In Development/Testing, accepts X-Dev-User set server-side by frontend/src/lib/auth.ts.
+static string? ResolveAuthenticatedOwnerId(HttpContext httpContext, IHostEnvironment env)
+{
+    if (httpContext.User.Identity?.IsAuthenticated == true)
+    {
+        var claim = httpContext.User.FindFirstValue(ClaimTypes.NameIdentifier)
+            ?? httpContext.User.FindFirstValue("sub");
+        if (!string.IsNullOrWhiteSpace(claim))
+        {
+            return claim.Trim();
+        }
+    }
+
+    if (!env.IsProduction() &&
+        httpContext.Request.Headers.TryGetValue("X-Dev-User", out var devUsers))
+    {
+        var devUser = devUsers.FirstOrDefault()?.Trim();
+        if (!string.IsNullOrWhiteSpace(devUser))
+        {
+            return devUser;
+        }
+    }
+
+    return null;
+}
+
+public partial class Program;

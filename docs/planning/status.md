@@ -1,7 +1,7 @@
 # Status & Handover
 
 **Last updated:** 2026-12-25
-**Repository:** https://github.com/olaheavy-dev/kerbside (public)
+**Repository:** https://github.com/olaheavy-dev/kerbscope (public)
 **Current `main`:** `f9fa22a`
 
 ## Where we are
@@ -28,7 +28,7 @@
 ## Next, in order
 The owner chose on 25 December 2026 to do the car page and the home page before the C# checks and the Safari tests. The owner approved the next five batches together the same day: the real data fixes, #111 part 3 and the question box (#123, #125, #87) (all merged), the home page (#124, merged), then the checks (#117, #84, #120), the sample plate and Dependabot. The same day the owner approved merging #117, #120 and Dependabot #11 and #15 without another question, as long as the checks pass.
 
-The owner also chose cartoon stories with AI voices that end in the real app, to explain MOTs and market Kerbside. They use made-up cars, no government logos and facts from GOV.UK. Posting starts when a public demo is online.
+The owner also chose cartoon stories with AI voices that end in the real app, to explain MOTs and market Kerbscope. They use made-up cars, no government logos and facts from GOV.UK. Posting starts when a public demo is online.
 
 The same day the owner said "yes, start on them and merge each when clean" to these: #121, #135, #140 and #141, then the garage quote steps #142, #143 and #144. A new package, a cost or a product choice still needs a question.
 

@@ -1,11 +1,11 @@
-# 0003. Use .NET 11 for the Kerbside Backend
+# 0003. Use .NET 11 for the Kerbscope Backend
 
 Date: 2026-12-14
 Status: Accepted
 
 ## Context
 
-Kerbside's backend follows the architecture of *Production Agentic AI with .NET 10 & React* (ASP.NET Core Web APIs, EF Core, PostgreSQL with `pgvector`, MCP tool servers, multi-agent orchestration, JEV verification, and durable workflow memory).
+Kerbscope's backend follows the architecture of *Production Agentic AI with .NET 10 & React* (ASP.NET Core Web APIs, EF Core, PostgreSQL with `pgvector`, MCP tool servers, multi-agent orchestration, JEV verification, and durable workflow memory).
 
 `.NET 11` (STS) shipped on 10 November 2026 alongside EF Core 11 and `Npgsql.EntityFrameworkCore.PostgreSQL` v11. Under Microsoft's updated 2-year STS policy, both `.NET 11` (STS) and `.NET 10` (LTS) reach End of Support on the exact same date: **14 November 2028**.
 

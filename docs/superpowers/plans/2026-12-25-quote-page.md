@@ -2,7 +2,7 @@
 
 **Goal:** a driver types in the lines of a quote and sees whether the sums and the VAT add up.
 
-**Shape:** `QuoteCheck` in `Kerbside.Core` does every sum, `POST /v1/verifiers/quote-check` offers it, and `/quote` is the page. No AI, no number plate, nothing saved, no new packages.
+**Shape:** `QuoteCheck` in `Kerbscope.Core` does every sum, `POST /v1/verifiers/quote-check` offers it, and `/quote` is the page. No AI, no number plate, nothing saved, no new packages.
 
 ## Behaviour and tests
 

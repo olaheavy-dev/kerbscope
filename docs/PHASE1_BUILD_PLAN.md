@@ -1,4 +1,4 @@
-# Kerbside: Phase 1 Course-Aligned Build Plan
+# Kerbscope: Phase 1 Course-Aligned Build Plan
 
 **Locked Scope:** Both used and new cars across the product lifecycle (**v1:** Used Car Pre-Buy Reg/MOT Audit + Mechanic Quote Auditor + Consumer Rights Act 2015 Dispute Shield; **v2:** New-Car PCP/HP/Lease Deal Auditor).
 **Visual Direction:** Warm, friendly everyday consumer 3D studio aesthetic (bright alabaster light mode by default, soft warm charcoal dark mode, a 3D view of all 6 body shapes).
@@ -7,9 +7,9 @@
 
 ## 1. Course-to-Product Module Map
 
-Build each module of **Production Agentic AI with .NET 10 & React** directly for **Kerbside**:
+Build each module of **Production Agentic AI with .NET 10 & React** directly for **Kerbscope**:
 
-| Course Milestone | What You Build for Kerbside |
+| Course Milestone | What You Build for Kerbscope |
 | :--- | :--- |
 | **1. Core Stack & Streaming (.NET 10 + React 19)** | ASP.NET Core Minimal APIs + React 19 AG-UI streaming shell + Warm UK Number Plate hero screen + Docker Compose (Postgres + `pgvector` + Ollama/OpenAI). |
 | **2. Grounded RAG (`pgvector`)** | Ingest UK Consumer Rights Act 2015 (Motor Vehicles), DVSA MOT Inspection Manual, Motor Ombudsman Codes, and UK garage repair/labour benchmarks with exact section/page citations. |
@@ -72,7 +72,7 @@ erDiagram
 
 ## 5. UI Screens & Warm Everyday 3D Visual System
 
-![Kerbside Warm Bright-Studio 3D Hero Concept](assets/hero-car-warm-3d.jpg)
+![Kerbscope Warm Bright-Studio 3D Hero Concept](assets/hero-car-warm-3d.jpg)
 
 ### Palette & Vibe (Warm Consumer Studio)
 * **Light Mode (Default):** Warm Alabaster canvas (`#FAF8F5`), pure white elevated cards, warm charcoal ink (`#1C1917`), authentic UK Plate Amber (`#F5B800`) for primary focus/accents, Friendly Sage/Emerald (`#16A34A`) for verified/pass states, Soft Terracotta/Coral (`#DC2626`) for walk-away risks.
