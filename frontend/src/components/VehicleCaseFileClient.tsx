@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { AgentRunTelemetryRail } from "@/components/AgentRunTelemetryRail";
 import { BuyerAnswer, NotChecked } from "@/components/BuyerAnswer";
-import { CaseFileShowroomStage } from "@/components/CaseFileShowroomStage";
+import { CarFacts, CaseFileShowroomStage } from "@/components/CaseFileShowroomStage";
+import { CAR_ID, FaultCards, faultCardId } from "@/components/FaultCards";
 import {
   CheckIcon,
   ChevronDownIcon,
@@ -15,7 +16,6 @@ import {
   WrenchIcon,
 } from "@/components/Icons";
 import { ThemeToggle } from "@/components/ThemeToggle";
-import { flattenAuditDefects } from "@/components/VehicleShowroomStage";
 import {
   VehicleAuditError,
   fetchVehicleAudit,
@@ -33,6 +33,7 @@ import {
   wasMotHistoryRead,
 } from "@/lib/vehicles/checks";
 import { formatDate, formatMonth } from "@/lib/vehicles/dates";
+import { isFixedDuringTest, latestFaults } from "@/lib/vehicles/faults";
 import {
   SEVERITY_BADGE_CLASS,
   motResultTone,
@@ -45,6 +46,9 @@ const RESULT_BADGE_CLASS: Record<MotResultTone, string> = {
   fail: "border-status-danger/40 bg-bg-secondary text-status-danger",
   unknown: "border-border-primary bg-bg-tertiary text-text-secondary",
 };
+
+/** More pins than this cover each other on a phone. The list still shows every item. */
+const MAX_PINS = 6;
 
 const SAMPLE_PLATES = ["YP17 KRB", "LD21 VWG", "MK15 CLK"] as const;
 
@@ -162,13 +166,9 @@ function CaseFileOdometerSparkline({ audit }: { audit: VehicleAuditResponse }) {
 function MotHistoryAccordion({
   tests,
   historyRead,
-  selectedDefectId,
-  onSelectDefect,
 }: {
   tests: MotTestRecord[];
   historyRead: boolean;
-  selectedDefectId: string | null;
-  onSelectDefect: (defectId: string) => void;
 }) {
   if (tests.length === 0) {
     return (
@@ -224,18 +224,10 @@ function MotHistoryAccordion({
               ) : (
                 test.defects.map((defect, defectIndex) => {
                   const defectId = `${test.testNumber || test.completedDate}-${defectIndex}`;
-                  const active = selectedDefectId === defectId;
                   return (
-                    <button
+                    <div
                       key={defectId}
-                      type="button"
-                      onClick={() => onSelectDefect(defectId)}
-                      aria-pressed={active}
-                      className={`flex min-h-11 w-full cursor-pointer flex-col gap-1.5 rounded-md border p-3 text-left ${
-                        active
-                          ? "border-text-primary bg-surface-hover"
-                          : "border-border-primary bg-bg-secondary hover:border-border-secondary"
-                      }`}
+                      className="border-border-primary bg-bg-secondary flex flex-col gap-1.5 rounded-md border p-3"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span
@@ -248,7 +240,7 @@ function MotHistoryAccordion({
                         </span>
                       </div>
                       <p className="text-text-primary text-xs leading-snug">{defect.text}</p>
-                    </button>
+                    </div>
                   );
                 })
               )}
@@ -272,6 +264,7 @@ export function VehicleCaseFileClient({ registration }: VehicleCaseFileClientPro
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [selectedDefectId, setSelectedDefectId] = useState<string | null>(null);
+  const [openedFromCar, setOpenedFromCar] = useState<string | null>(null);
   const [switchPlate, setSwitchPlate] = useState(normalised);
   const [copiedSummary, setCopiedSummary] = useState(false);
 
@@ -282,8 +275,9 @@ export function VehicleCaseFileClient({ registration }: VehicleCaseFileClientPro
       .then((result) => {
         setAudit(result);
         setErrorMessage(null);
-        const firstDefect = flattenAuditDefects(result)[0] ?? null;
-        setSelectedDefectId(firstDefect?.id ?? null);
+        const found = latestFaults(result.motHistory);
+        setSelectedDefectId((found.find((f) => !isFixedDuringTest(f)) ?? found[0])?.id ?? null);
+        setOpenedFromCar(null);
         setIsLoading(false);
       })
       .catch((error: unknown) => {
@@ -301,6 +295,19 @@ export function VehicleCaseFileClient({ registration }: VehicleCaseFileClientPro
 
     return () => controller.abort();
   }, [normalised]);
+
+  const faults = useMemo(() => latestFaults(audit?.motHistory ?? []), [audit]);
+  const openedItem = faults.find(({ id }) => id === openedFromCar);
+  const pinnedFaults = useMemo(() => faults.slice(0, MAX_PINS), [faults]);
+
+  /** A tapped pin opens its card, and brings it into view if it is off the screen. */
+  function selectFromCar(faultId: string) {
+    setSelectedDefectId(faultId);
+    setOpenedFromCar(faultId);
+    window.requestAnimationFrame(() =>
+      document.getElementById(faultCardId(faultId))?.scrollIntoView?.({ block: "nearest" }),
+    );
+  }
 
   function handleSwitchSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -336,9 +343,9 @@ export function VehicleCaseFileClient({ registration }: VehicleCaseFileClientPro
   }
 
   return (
-    <div className="bg-bg-primary text-text-primary min-h-screen overflow-x-hidden">
+    <div className="bg-bg-primary text-text-primary min-h-screen overflow-x-clip">
       {/* Top Header Bar */}
-      <header className="border-border-primary bg-bg-secondary/80 sticky top-0 z-20 border-b backdrop-blur-sm">
+      <header className="border-border-primary bg-bg-secondary border-b">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <div className="flex flex-wrap items-center gap-3">
             <Link
@@ -383,7 +390,11 @@ export function VehicleCaseFileClient({ registration }: VehicleCaseFileClientPro
       <main className="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-6 sm:px-6">
         {/* Stays on the page while it loads, so a screen reader reads the answer when it arrives. */}
         <p role="status" className="sr-only">
-          {!isLoading && audit ? buyerAnswer(audit).headline : ""}
+          {isLoading || !audit
+            ? ""
+            : openedItem
+              ? `Item ${openedItem.number} is open in the list: ${openedItem.text}`
+              : buyerAnswer(audit).headline}
         </p>
         {isLoading ? (
           <section
@@ -446,11 +457,30 @@ export function VehicleCaseFileClient({ registration }: VehicleCaseFileClientPro
             </div>
 
             <BuyerAnswer audit={audit} />
-            <CaseFileShowroomStage
-              audit={audit}
-              selectedDefectId={selectedDefectId}
-              onSelectDefect={setSelectedDefectId}
-            />
+            <div className="grid gap-6 min-[900px]:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] min-[900px]:items-start">
+              <div
+                id={CAR_ID}
+                className="min-w-0 scroll-mt-4 min-[900px]:order-2 min-[900px]:[@media(min-height:640px)]:sticky min-[900px]:[@media(min-height:640px)]:top-4"
+              >
+                <CaseFileShowroomStage
+                  audit={audit}
+                  faults={pinnedFaults}
+                  selectedDefectId={selectedDefectId}
+                  onSelectDefect={selectFromCar}
+                />
+              </div>
+              <FaultCards
+                audit={audit}
+                faults={faults}
+                pinned={pinnedFaults.length}
+                selectedId={selectedDefectId}
+                onSelect={(faultId) => {
+                  setSelectedDefectId(faultId);
+                  setOpenedFromCar(null);
+                }}
+              />
+            </div>
+            <CarFacts audit={audit} />
 
             <NotChecked />
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
@@ -495,8 +525,6 @@ export function VehicleCaseFileClient({ registration }: VehicleCaseFileClientPro
                   <MotHistoryAccordion
                     tests={audit.motHistory}
                     historyRead={wasMotHistoryRead(audit)}
-                    selectedDefectId={selectedDefectId}
-                    onSelectDefect={setSelectedDefectId}
                   />
                 </section>
               </div>

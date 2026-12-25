@@ -6,23 +6,17 @@ import { Car3dView } from "@/components/car3d/Car3dView";
 import {
   BoltIcon,
   CalendarCheckIcon,
+  ChevronDownIcon,
   EngineIcon,
   FuelIcon,
   LeafIcon,
   ShieldAlertIcon,
   ShieldCheckIcon,
-  WrenchIcon,
 } from "@/components/Icons";
-import { flattenAuditDefects, type FlattenedDefect } from "@/components/VehicleShowroomStage";
 import type { AuditProvenance, VehicleAuditResponse } from "@/lib/vehicles/auditClient";
-import {
-  MOT_NOT_CHECKED_SENTENCE,
-  resolveUlezStatus,
-  wasMotHistoryRead,
-} from "@/lib/vehicles/checks";
+import { resolveUlezStatus } from "@/lib/vehicles/checks";
 import { DefectPicture } from "@/components/DefectPicture";
-import { formatDate } from "@/lib/vehicles/dates";
-import { SEVERITY_BADGE_CLASS, severityTone } from "@/lib/vehicles/severity";
+import type { Fault } from "@/lib/vehicles/faults";
 import {
   resolveVehicleVisual,
   VEHICLE_ARCHETYPE_IMAGES,
@@ -340,16 +334,19 @@ function StageVisualCanvas({
 
 interface CaseFileShowroomStageProps {
   audit: VehicleAuditResponse;
+  /** The items to mark on the car, numbered in this order. */
+  faults: readonly Fault[];
   selectedDefectId: string | null;
   onSelectDefect: (defectId: string) => void;
 }
 
 export function CaseFileShowroomStage({
   audit,
+  faults,
   selectedDefectId,
   onSelectDefect,
 }: CaseFileShowroomStageProps) {
-  const { vehicle, verification, provenance } = audit;
+  const { vehicle, verification } = audit;
   const detectedVisual = resolveVehicleVisual(vehicle.make, vehicle.model, vehicle.bodyArchetype);
   const [archetype, setArchetype] = useState<VehicleArchetype>(detectedVisual.archetype);
   const [cameraAngle, setCameraAngle] = useState<CameraAngleId>("hero");
@@ -357,29 +354,15 @@ export function CaseFileShowroomStage({
   const has3d = cameraAngle === "hero";
   const shows3d = has3d && wants3d;
 
-  const defects: FlattenedDefect[] = flattenAuditDefects(audit);
-  const visibleDefects = defects.slice(0, 6);
   const items3d = useMemo(
-    () =>
-      flattenAuditDefects(audit)
-        .slice(0, 6)
-        .map(({ id, severity, text, zone }) => ({
-          id,
-          zone,
-          label: text,
-          severity,
-        })),
-    [audit],
+    () => faults.map(({ id, severity, text, zone }) => ({ id, zone, label: text, severity })),
+    [faults],
   );
   const exactModelKey =
     detectedVisual.isExactModel && archetype === detectedVisual.archetype
       ? detectedVisual.modelKey
       : null;
   const shownImage = exactModelKey ? detectedVisual.image : VEHICLE_ARCHETYPE_IMAGES[archetype];
-  const selectedDefect = defects.find((d) => d.id === selectedDefectId) ?? defects[0] ?? null;
-  const activeCamera = CAMERA_ANGLES.find((angle) => angle.id === cameraAngle) ?? CAMERA_ANGLES[0];
-  const ulezStatus = resolveUlezStatus(verification);
-  const motHistoryRead = wasMotHistoryRead(audit);
 
   const vehicleTitle = [
     vehicle.yearOfManufacture ? String(vehicle.yearOfManufacture) : null,
@@ -389,17 +372,13 @@ export function CaseFileShowroomStage({
     .filter(Boolean)
     .join(" ");
 
-  const isElectrified =
-    vehicle.fuelType.toUpperCase().includes("ELECTRIC") ||
-    vehicle.fuelType.toUpperCase().includes("HYBRID");
-
   const pictureWithPins = (
     <DefectPicture
       pictureKey={exactModelKey ?? archetype}
       view={cameraAngle}
       heightOverWidth={cameraAngle === "hero" ? shownImage.height / shownImage.width : 290 / 600}
-      defects={visibleDefects}
-      selectedId={selectedDefect?.id ?? null}
+      defects={faults}
+      selectedId={selectedDefectId}
       onSelect={onSelectDefect}
     >
       <StageVisualCanvas
@@ -417,60 +396,8 @@ export function CaseFileShowroomStage({
       aria-label="The car"
       className="border-border-primary bg-stage-bg overflow-hidden rounded-lg border"
     >
-      {/* Top Controls Bar: 6-Archetype Selector + Camera Angle Toggles */}
-      <div className="border-border-primary bg-bg-secondary/75 flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3 backdrop-blur-xs">
-        <div role="group" aria-label="Body shape" className="flex flex-wrap items-center gap-1.5">
-          {VEHICLE_ARCHETYPES.map((item) => {
-            const active = archetype === item;
-            return (
-              <button
-                key={item}
-                type="button"
-                aria-pressed={active}
-                onClick={() => setArchetype(item)}
-                className={`min-h-11 cursor-pointer rounded-full border px-3.5 text-xs font-semibold ${
-                  active
-                    ? "border-accent-primary bg-accent-soft text-accent-primary"
-                    : "border-border-primary bg-bg-tertiary text-text-secondary hover:border-border-secondary hover:text-text-primary"
-                }`}
-              >
-                {item}
-              </button>
-            );
-          })}
-        </div>
-
-        <div role="group" aria-label="View" className="flex flex-wrap items-center gap-1.5">
-          {CAMERA_ANGLES.map((angle) => {
-            const active = cameraAngle === angle.id;
-            return (
-              <button
-                key={angle.id}
-                type="button"
-                aria-pressed={active}
-                onClick={() => setCameraAngle(angle.id)}
-                className={`min-h-11 cursor-pointer rounded-full border px-3.5 font-mono text-xs font-semibold ${
-                  active
-                    ? "border-cta-ink bg-cta-bg text-cta-ink"
-                    : "border-border-primary bg-bg-tertiary text-text-secondary hover:border-border-secondary hover:text-text-primary"
-                }`}
-              >
-                {angle.label}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Studio-Lit Full-Width Stage Canvas (zero modal overlap on the car) */}
-      <div className="relative flex min-h-[260px] flex-col items-center justify-center gap-4 px-6 py-8 sm:min-h-[320px]">
-        <div
-          aria-hidden="true"
-          className={`pointer-events-none absolute bottom-6 h-14 w-3/4 max-w-[540px] rounded-full blur-2xl ${
-            verification.clockingDetected ? "bg-status-danger/15" : "bg-accent-primary/15"
-          }`}
-        />
-
+      {/* The picture or the 3D car, with nothing over it. */}
+      <div className="relative flex min-h-[260px] flex-col items-center justify-center gap-4 px-4 py-6 sm:min-h-[320px]">
         <div className={`relative w-full ${shows3d ? "max-w-[860px]" : "max-w-[600px]"}`}>
           {shows3d ? (
             <Car3dView
@@ -484,7 +411,7 @@ export function CaseFileShowroomStage({
               }
               dvlaColour={vehicle.colour}
               items={items3d}
-              selectedId={selectedDefect?.id ?? null}
+              selectedId={selectedDefectId}
               onSelect={onSelectDefect}
               picture={<div className="relative mx-auto max-w-[600px]">{pictureWithPins}</div>}
             />
@@ -511,148 +438,151 @@ export function CaseFileShowroomStage({
         ) : null}
       </div>
 
-      {/* Under the car, never over it. */}
-      <div
-        role="group"
-        aria-label="Selected item and key facts"
-        className="border-border-primary bg-bg-secondary grid grid-cols-1 gap-4 border-t p-4 md:grid-cols-3"
-      >
-        {/* Column 1: Selected MOT Inspection Pin */}
-        <div className="border-border-primary bg-bg-primary/70 flex flex-col gap-2 rounded-lg border p-3.5">
-          <div className="flex items-center justify-between gap-2">
-            <div className="text-text-primary flex items-center gap-2 text-xs font-bold tracking-wide uppercase">
-              <WrenchIcon className="text-accent-primary h-4 w-4 shrink-0" />
-              <span>Selected MOT item</span>
-            </div>
-            {selectedDefect ? (
-              <span
-                className={`rounded-full border px-2 py-0.5 font-mono text-[11px] font-semibold ${SEVERITY_BADGE_CLASS[severityTone(selectedDefect.severity)]}`}
+      <div className="border-border-primary bg-bg-secondary flex flex-col gap-2 border-t px-4 py-3">
+        <div role="group" aria-label="View" className="flex flex-wrap items-center gap-1.5">
+          {CAMERA_ANGLES.map((angle) => {
+            const active = cameraAngle === angle.id;
+            return (
+              <button
+                key={angle.id}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setCameraAngle(angle.id)}
+                className={`min-h-11 cursor-pointer rounded-full border px-3.5 text-sm font-semibold ${
+                  active
+                    ? "border-cta-ink bg-cta-bg text-cta-ink"
+                    : "border-border-primary bg-bg-tertiary text-text-secondary hover:border-border-secondary hover:text-text-primary"
+                }`}
               >
-                {selectedDefect.severity}
-              </span>
-            ) : null}
-          </div>
-
-          {selectedDefect ? (
-            <>
-              <p className="text-text-primary text-sm leading-snug">{selectedDefect.text}</p>
-              <div className="text-text-tertiary font-mono text-xs">
-                {formatDate(selectedDefect.completedDate)}
-              </div>
-            </>
-          ) : provenance.motSource === "unconfigured" ? (
-            <p className="text-text-secondary text-xs leading-relaxed">
-              MOT history is not set up here. DVLA MOT status:{" "}
-              <strong className="text-text-primary">{vehicle.motStatus}</strong>.
-            </p>
-          ) : !motHistoryRead ? (
-            <p className="text-text-secondary text-xs leading-relaxed">
-              {MOT_NOT_CHECKED_SENTENCE} DVLA MOT status:{" "}
-              <strong className="text-text-primary">{vehicle.motStatus}</strong>.
-            </p>
-          ) : (
-            <p className="text-text-secondary text-xs leading-relaxed">
-              {audit.motHistory.length === 0
-                ? "There are no MOT tests on record for this car."
-                : "No faults are recorded on any MOT."}{" "}
-              DVLA MOT status: <strong className="text-text-primary">{vehicle.motStatus}</strong>
-              {vehicle.motExpiryDate ? ` (expires ${formatDate(vehicle.motExpiryDate)})` : ""}.
-            </p>
-          )}
+                {angle.label}
+              </button>
+            );
+          })}
         </div>
-
-        {/* Column 2: Official Powertrain and Emissions */}
-        <div className="border-border-primary bg-bg-primary/70 grid grid-cols-2 gap-2.5 rounded-lg border p-3.5">
-          <div className="flex items-start gap-2">
-            <span className="bg-accent-soft text-accent-primary inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md">
-              {isElectrified ? <BoltIcon /> : <FuelIcon />}
-            </span>
-            <div className="min-w-0">
-              <div className="text-text-tertiary font-mono text-[10px] uppercase">Fuel</div>
-              <div className="text-text-primary truncate text-xs font-bold">
-                {formatFuelTitle(vehicle.fuelType)}
-              </div>
-            </div>
+        <details className="group">
+          <summary className="text-text-secondary hover:text-text-primary flex min-h-11 cursor-pointer list-none items-center gap-2 text-sm font-semibold">
+            <span>Shown as: {archetype}. Change the shape</span>
+            <ChevronDownIcon className="h-4 w-4 shrink-0 transition-transform group-open:rotate-180 motion-reduce:transition-none" />
+          </summary>
+          <div role="group" aria-label="Body shape" className="flex flex-wrap items-center gap-1.5">
+            {VEHICLE_ARCHETYPES.map((item) => {
+              const active = archetype === item;
+              return (
+                <button
+                  key={item}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setArchetype(item)}
+                  className={`min-h-11 cursor-pointer rounded-full border px-3.5 text-sm font-semibold ${
+                    active
+                      ? "border-accent-primary bg-accent-soft text-accent-primary"
+                      : "border-border-primary bg-bg-tertiary text-text-secondary hover:border-border-secondary hover:text-text-primary"
+                  }`}
+                >
+                  {item}
+                </button>
+              );
+            })}
           </div>
+        </details>
+      </div>
+    </section>
+  );
+}
 
-          <div className="flex items-start gap-2">
-            <span className="bg-accent-soft text-accent-primary inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md">
-              <LeafIcon />
-            </span>
-            <div className="min-w-0">
-              <div className="text-text-tertiary font-mono text-[10px] uppercase">CO2</div>
-              <div className="text-text-primary font-mono text-xs font-bold tabular-nums">
-                {vehicle.co2Emissions !== null ? `${vehicle.co2Emissions} g/km` : "Not recorded"}
-              </div>
-            </div>
-          </div>
+/** Fuel, tax and ULEZ, with where the records came from. */
+export function CarFacts({ audit }: { audit: VehicleAuditResponse }) {
+  const { vehicle, verification, provenance } = audit;
+  const ulezStatus = resolveUlezStatus(verification);
+  const isElectrified =
+    vehicle.fuelType.toUpperCase().includes("ELECTRIC") ||
+    vehicle.fuelType.toUpperCase().includes("HYBRID");
 
-          <div className="flex items-start gap-2">
-            <span className="bg-accent-soft text-accent-primary inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md">
-              <EngineIcon />
-            </span>
-            <div className="min-w-0">
-              <div className="text-text-tertiary font-mono text-[10px] uppercase">Engine</div>
-              <div className="text-text-primary font-mono text-xs font-bold tabular-nums">
-                {vehicle.engineCapacityCc !== null
-                  ? `${vehicle.engineCapacityCc.toLocaleString("en-GB")} cc`
-                  : "Not recorded"}
-              </div>
-            </div>
-          </div>
-
-          <div className="flex items-start gap-2">
-            <span className="bg-accent-soft text-accent-primary inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md">
-              <CalendarCheckIcon />
-            </span>
-            <div className="min-w-0">
-              <div className="text-text-tertiary font-mono text-[10px] uppercase">Road tax</div>
-              <div className="text-text-primary truncate text-xs font-bold">
-                {vehicle.taxStatus}
-              </div>
+  return (
+    <section
+      aria-label="Key facts"
+      className="border-border-primary bg-bg-secondary grid grid-cols-1 gap-4 rounded-lg border p-4 md:grid-cols-2"
+    >
+      <div className="border-border-primary bg-bg-primary/70 grid grid-cols-2 gap-2.5 rounded-lg border p-3.5">
+        <div className="flex items-start gap-2">
+          <span className="bg-accent-soft text-accent-primary inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md">
+            {isElectrified ? <BoltIcon /> : <FuelIcon />}
+          </span>
+          <div className="min-w-0">
+            <div className="text-text-tertiary font-mono text-[10px] uppercase">Fuel</div>
+            <div className="text-text-primary truncate text-xs font-bold">
+              {formatFuelTitle(vehicle.fuelType)}
             </div>
           </div>
         </div>
 
-        {/* Column 3: Stage Telemetry and ULEZ Status */}
-        <div className="border-border-primary bg-bg-primary/70 flex flex-col justify-between gap-2 rounded-lg border p-3.5">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-text-tertiary font-mono text-xs">
-              {archetype}, {activeCamera.label.toLowerCase()}
-            </span>
-            <span
-              className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-semibold ${
-                ulezStatus === "compliant"
-                  ? "border-accent-primary/40 bg-accent-soft text-accent-primary"
-                  : ulezStatus === "unknown"
-                    ? "border-border-primary bg-bg-tertiary text-text-secondary"
-                    : "border-status-danger/40 bg-bg-secondary text-status-danger"
-              }`}
-            >
-              {ulezStatus === "compliant" ? (
-                <ShieldCheckIcon className="h-3.5 w-3.5 shrink-0" />
-              ) : (
-                <ShieldAlertIcon className="h-3.5 w-3.5 shrink-0" />
-              )}
-              <span>
-                {ulezStatus === "compliant"
-                  ? "ULEZ OK"
-                  : ulezStatus === "unknown"
-                    ? "Check ULEZ"
-                    : "Non-ULEZ"}
-              </span>
-            </span>
-          </div>
-
-          <p className="text-text-secondary text-xs leading-relaxed">{verification.ulezReason}</p>
-
-          <div className="text-text-tertiary font-mono text-[11px]">
-            {motHistoryRead
-              ? `${defects.length} recorded MOT ${defects.length === 1 ? "item" : "items"}`
-              : "MOT items not checked"}
-            . {sourceNote(provenance)}
+        <div className="flex items-start gap-2">
+          <span className="bg-accent-soft text-accent-primary inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md">
+            <LeafIcon />
+          </span>
+          <div className="min-w-0">
+            <div className="text-text-tertiary font-mono text-[10px] uppercase">CO2</div>
+            <div className="text-text-primary font-mono text-xs font-bold tabular-nums">
+              {vehicle.co2Emissions !== null ? `${vehicle.co2Emissions} g/km` : "Not recorded"}
+            </div>
           </div>
         </div>
+
+        <div className="flex items-start gap-2">
+          <span className="bg-accent-soft text-accent-primary inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md">
+            <EngineIcon />
+          </span>
+          <div className="min-w-0">
+            <div className="text-text-tertiary font-mono text-[10px] uppercase">Engine</div>
+            <div className="text-text-primary font-mono text-xs font-bold tabular-nums">
+              {vehicle.engineCapacityCc !== null
+                ? `${vehicle.engineCapacityCc.toLocaleString("en-GB")} cc`
+                : "Not recorded"}
+            </div>
+          </div>
+        </div>
+
+        <div className="flex items-start gap-2">
+          <span className="bg-accent-soft text-accent-primary inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md">
+            <CalendarCheckIcon />
+          </span>
+          <div className="min-w-0">
+            <div className="text-text-tertiary font-mono text-[10px] uppercase">Road tax</div>
+            <div className="text-text-primary truncate text-xs font-bold">{vehicle.taxStatus}</div>
+          </div>
+        </div>
+      </div>
+
+      <div className="border-border-primary bg-bg-primary/70 flex flex-col justify-between gap-2 rounded-lg border p-3.5">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-text-tertiary font-mono text-xs">ULEZ</span>
+          <span
+            className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-semibold ${
+              ulezStatus === "compliant"
+                ? "border-accent-primary/40 bg-accent-soft text-accent-primary"
+                : ulezStatus === "unknown"
+                  ? "border-border-primary bg-bg-tertiary text-text-secondary"
+                  : "border-status-danger/40 bg-bg-secondary text-status-danger"
+            }`}
+          >
+            {ulezStatus === "compliant" ? (
+              <ShieldCheckIcon className="h-3.5 w-3.5 shrink-0" />
+            ) : (
+              <ShieldAlertIcon className="h-3.5 w-3.5 shrink-0" />
+            )}
+            <span>
+              {ulezStatus === "compliant"
+                ? "ULEZ OK"
+                : ulezStatus === "unknown"
+                  ? "Check ULEZ"
+                  : "Non-ULEZ"}
+            </span>
+          </span>
+        </div>
+
+        <p className="text-text-secondary text-xs leading-relaxed">{verification.ulezReason}</p>
+
+        <div className="text-text-tertiary font-mono text-[11px]">{sourceNote(provenance)}</div>
       </div>
     </section>
   );

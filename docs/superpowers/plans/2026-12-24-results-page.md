@@ -48,7 +48,7 @@
 - `FaultCards.tsx`: one card for each item on the latest MOT, numbered like its pin. Opening a card selects the pin, and tapping a pin opens the card.
 - Severity meanings come from [GOV.UK, "Getting an MOT"](https://www.gov.uk/getting-an-mot/after-the-test), with the link on the page.
 - "Seen before" appears only when an earlier test, on another day, has the same wording. It says "Also recorded on 11 March 2025" and never "not repaired".
-- The car stays in view beside the cards from 900 px. Below that it sits above them, 270 px high on a phone and 350 px on a tablet. It does not stick when the screen is under 500 px high.
+- The car stays in view beside the cards from 900 px. Below that it sits above them and scrolls away, and each card has a "See it on the car" link. It does not stick when the screen is under 640 px high.
 
 ## Pull request 3: the rest
 

@@ -86,7 +86,7 @@ const DAY_MS = 86_400_000;
  * DVLA and DVSA answers are cached apart, so DVLA can know about a test that we have not read. A
  * month's difference allows for small mismatches; a new test moves the date by far more.
  */
-function hasUnreadNewerMot(audit: AnswerAudit): boolean {
+export function hasUnreadNewerMot(audit: DatedAudit): boolean {
   const newestRead = audit.motHistory
     .map(({ expiryDate }) => expiryDate)
     .filter((date) => date != null)

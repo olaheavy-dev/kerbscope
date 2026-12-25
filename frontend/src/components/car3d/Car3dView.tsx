@@ -75,7 +75,7 @@ const SHAPE_NAMES: Record<VehicleArchetype, string> = {
   Van: "A general van",
 };
 
-/** Whether the body shape came from the record, or the reader picked it above the car. */
+/** Whether the body shape came from the record, or the reader picked it under the car. */
 export type ShapeSource = "record" | "unknown" | "chosen";
 
 const SHAPE_NOTES: Record<ShapeSource, string> = {
