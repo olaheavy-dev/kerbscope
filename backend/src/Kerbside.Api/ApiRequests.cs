@@ -5,6 +5,8 @@ namespace Kerbside.Api;
 
 public sealed record VehicleAuditRequest(string RegistrationNumber);
 
+public sealed record SampleCarsResponse(IReadOnlyList<string> Plates);
+
 public sealed record CraCheckRequest(
     DateOnly PurchaseDate,
     DateOnly FaultReportedDate,

@@ -8,6 +8,7 @@ using Kerbside.Core.Rag;
 using Kerbside.MCP;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Logging;
+using static System.FormattableString;
 
 namespace Kerbside.Agents.Harness;
 
@@ -271,7 +272,7 @@ public sealed partial class KerbsideAgentHarness(
             var quoteResult = await CarVerifierMcpTools.VerifyQuoteMathAsync(request.QuoteItems);
             var ok = quoteResult.Report is not null && quoteResult.Error is null;
             var summary = ok
-                ? $"Subtotal £{quoteResult.Report!.SubtotalExVatGbp:F2} ex-VAT, VAT £{quoteResult.Report.VatAmountGbp:F2}, Total £{quoteResult.Report.TotalIncVatGbp:F2} inc-VAT (potential savings £{quoteResult.Report.PotentialSavingsIncVatGbp:F2} inc-VAT on unmatched items)."
+                ? Invariant($"Subtotal £{quoteResult.Report!.SubtotalExVatGbp:F2} ex-VAT, VAT £{quoteResult.Report.VatAmountGbp:F2}, Total £{quoteResult.Report.TotalIncVatGbp:F2} inc-VAT (potential savings £{quoteResult.Report.PotentialSavingsIncVatGbp:F2} inc-VAT on unmatched items).")
                 : quoteResult.Error ?? "Quote verification failed.";
 
             receipts.Add(new AgentToolReceipt("verify_quote_math", ok, summary, DateTimeOffset.UtcNow));
@@ -381,7 +382,7 @@ public sealed partial class KerbsideAgentHarness(
             {
                 var dvlaResult = await dataTools.DvlaVesLookupAsync(request.RegistrationNumber, ct);
                 var motExpirySuffix = dvlaResult.Vehicle?.MotExpiryDate is { } motExp
-                    ? $" (expires {motExp:yyyy-MM-dd})"
+                    ? Invariant($" (expires {motExp:yyyy-MM-dd})")
                     : string.Empty;
                 var dvlaSummary = dvlaResult.Found && dvlaResult.Vehicle is not null
                     ? $"DVLA ({dvlaResult.Source}): {dvlaResult.Vehicle.YearOfManufacture} {dvlaResult.Vehicle.Make} {dvlaResult.Vehicle.Model}, {dvlaResult.Vehicle.FuelType}, {dvlaResult.Vehicle.EuroStatus}, Tax {dvlaResult.Vehicle.TaxStatus}, MOT {dvlaResult.Vehicle.MotStatus}{motExpirySuffix}."

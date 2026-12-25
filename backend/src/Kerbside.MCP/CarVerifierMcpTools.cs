@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Globalization;
 using Kerbside.Core.Interfaces;
 using Kerbside.Core.Models;
 using Kerbside.Core.Verifiers;
@@ -135,12 +136,12 @@ public sealed class CarVerifierMcpTools(
             return Task.FromResult(new CraEligibilityToolResult(null, JevVerifiers.CashPriceMessage));
         }
 
-        if (!DateOnly.TryParseExact(purchaseDate, "yyyy-MM-dd", out var parsedPurchase))
+        if (!DateOnly.TryParseExact(purchaseDate, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsedPurchase))
         {
             return Task.FromResult(new CraEligibilityToolResult(null, "purchaseDate must be a valid yyyy-MM-dd date."));
         }
 
-        if (!DateOnly.TryParseExact(faultReportedDate, "yyyy-MM-dd", out var parsedFault))
+        if (!DateOnly.TryParseExact(faultReportedDate, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsedFault))
         {
             return Task.FromResult(new CraEligibilityToolResult(null, "faultReportedDate must be a valid yyyy-MM-dd date."));
         }
