@@ -208,26 +208,51 @@ export const PRIVATE_SALE: RightsAnswer = {
   ],
 };
 
-/** What paying this way changes. Empty when it changes nothing. */
+const creditAct = (number: number, part = ""): Source => ({
+  name: `Consumer Credit Act 1974, section ${number}${part}`,
+  href: `https://www.legislation.gov.uk/ukpga/1974/39/section/${number}`,
+});
+const OMBUDSMAN: Source = {
+  name: "Financial Ombudsman Service",
+  href: "https://www.financial-ombudsman.org.uk/consumers/complaints-can-help/credit-borrowing-money/goods-services-bought-credit",
+};
+
+/** What paying this way changes, and when it changes nothing. */
 function paymentStatements(payment: PaymentMethod): Statement[] {
   if (payment === "CreditCard") {
     return [
       {
-        text: "You paid by credit card. If the car's cash price was more than £100 and not more than £30,000, you may also be able to claim from the card company.",
+        text: "You paid by credit card. If the car's cash price was more than £100 and not more than £30,000, you may also be able to claim from the card company. That can be so even if you paid only the deposit by card.",
+        sources: [creditAct(75), OMBUDSMAN],
+      },
+      {
+        text: "This is not for a card that you must pay off in full each time. It may not apply if you paid through another company, such as PayPal.",
         sources: [
+          creditAct(75, "(3)"),
           {
-            name: "Consumer Credit Act 1974, section 75",
-            href: "https://www.legislation.gov.uk/ukpga/1974/39/section/75",
+            name: "Citizens Advice",
+            href: "https://www.citizensadvice.org.uk/consumer/somethings-gone-wrong-with-a-purchase/getting-your-money-back-if-you-paid-by-card-or-paypal/",
           },
         ],
       },
     ];
   }
-  if (!isFinance(payment)) return [];
+  if (!isFinance(payment)) {
+    return [
+      {
+        text: "The rule that can make a credit card company responsible too does not cover a debit card, a bank transfer, cash or a general bank loan. If you paid by debit card, ask your bank about a chargeback, which can get a payment back. If the dealer arranged your loan, get free help, because the rule may apply.",
+        sources: [creditAct(75), OMBUDSMAN],
+      },
+    ];
+  }
   return [
     {
       text: "With this kind of finance, the finance company usually owns the car until you finish paying. So these rights are usually against the finance company, not the dealer. Write to both.",
       sources: [section(7)],
+    },
+    {
+      text: "What the dealer told you about the car before you signed usually counts as if the finance company said it too. Keep the advert and your messages.",
+      sources: [creditAct(56, "(1) and (2)")],
     },
   ];
 }
