@@ -24,7 +24,7 @@ flowchart LR
 | Garage quote check | People can type in a quote, and the page checks its sums and its VAT (#142). With a number plate, it shows which lines look like items on the last MOT (#143). It drafts a polite message to the garage, which the person changes, confirms and sends (#144) |
 | PCP or finance deal check | The calculation is written, but no page uses it (#155) |
 | Saved cars | Stored by the API, with no sign in or list to come back to (#62, #63) |
-| "Should I buy it?" | Works on the car page and the home page: one plain answer, each fault on the car, and questions for the seller. It also gives points for the price talk (#140), and a short list before the next MOT (#141) |
+| "Should I buy it?" | Works on the car page and in the chat on the home page: one plain answer, each fault on the car, and questions for the seller. It also gives points for the price talk (#140), and a short list before the next MOT (#141) |
 | Notes for negotiating with the seller | Works: recorded faults with their dates, never an amount (#140) |
 | 3D car | A general car of the right body shape opens from "View in 3D" on the car page (see "The car in 3D") |
 
