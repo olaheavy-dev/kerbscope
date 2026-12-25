@@ -261,10 +261,7 @@ app.MapPost("/v1/vehicles/audit", async (
     var anyLive = dvlaOpts.IsConfigured || dvsaOpts.IsConfigured;
     var vehicleSource = dvlaOpts.IsConfigured ? (dvlaOpts.IsUat ? "live-uat" : "live-production") : (anyLive ? "unconfigured" : "mock");
     var motSource = motUnavailable ? "unavailable" : dvsaOpts.IsConfigured ? "live" : (anyLive ? "unconfigured" : "mock");
-    // The older of the two, so the page never says that a kept answer is newer than it is.
-    var fetchedAtUtc = vehicle.FetchedAtUtc is { } vehicleAt && motProfile?.FetchedAtUtc is { } motAt && motAt < vehicleAt
-        ? motAt
-        : vehicle.FetchedAtUtc ?? motProfile?.FetchedAtUtc;
+    var fetchedAtUtc = DvsaMotProfile.OlderFetch(vehicle, motProfile);
     var provenance = new { vehicleSource, motSource, fetchedAtUtc };
 
     var ownerId = ResolveAuthenticatedOwnerId(httpContext, env);

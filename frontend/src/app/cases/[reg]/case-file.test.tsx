@@ -495,6 +495,14 @@ describe("VehicleCaseFileClient (Page 2)", () => {
     );
   });
 
+  it("says so when the browser refuses to copy", async () => {
+    await renderCase(CLEAN_AUDIT);
+    const writeText = vi.fn().mockRejectedValue(new Error("refused"));
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    fireEvent.click(screen.getByRole("button", { name: "Copy the questions" }));
+    expect(await screen.findByText("Could not copy. Select the text instead.")).toBeInTheDocument();
+  });
+
   it("counts an item fixed during the test, and opens the first one that is still open", async () => {
     await renderCase(
       withFaults(

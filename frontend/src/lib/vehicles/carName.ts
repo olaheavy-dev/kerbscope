@@ -1,13 +1,29 @@
 // DVLA and DVSA send names in capitals. These rules only change how they look.
 
 /** Short names that are words, not initials. */
-const WORDS = new Set(["KIA", "KA", "UP", "RIO", "ZOE", "ION", "FOX", "ACE", "AIR", "ONE"]);
+const WORDS = new Set([
+  "KIA",
+  "KA",
+  "UP",
+  "RIO",
+  "ZOE",
+  "ION",
+  "FOX",
+  "ACE",
+  "AIR",
+  "ONE",
+  "NEW",
+  "PRO",
+  "VAN",
+  "POP",
+]);
 /** Longer names that are initials. */
 const INITIALS = new Set(["TDCI", "CDTI", "TFSI", "HDPI"]);
 
 function plainWord(word: string): string {
-  if (/\d/.test(word) || INITIALS.has(word)) return word;
-  if (!WORDS.has(word) && (word.length <= 3 || !/[AEIOUY]/.test(word))) return word;
+  const letters = word.replace(/[^A-Z0-9]/g, "");
+  if (/\d/.test(word) || INITIALS.has(letters)) return word;
+  if (!WORDS.has(letters) && (letters.length <= 3 || !/[AEIOUY]/.test(word))) return word;
   return word.charAt(0) + word.slice(1).toLowerCase();
 }
 

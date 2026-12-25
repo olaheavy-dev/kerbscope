@@ -120,6 +120,7 @@ export function VehicleCaseFileClient({ registration }: VehicleCaseFileClientPro
       `ULEZ: ${ulezText} (${verification.ulezReason})`,
       `Odometer check: ${MILEAGE_LABELS[resolveMileageStatus(audit)]}${verification.clockingDetected ? ` (${verification.clockingFlags.join("; ")})` : ""}`,
       `MOT tests on file: ${wasMotHistoryRead(audit) ? motHistory.length : "Not checked"}`,
+      sourceNote(audit),
       sourceLine,
     ];
     await navigator.clipboard.writeText(summaryLines.join("\n"));
@@ -137,7 +138,7 @@ export function VehicleCaseFileClient({ registration }: VehicleCaseFileClientPro
               href="/"
               className="text-text-primary inline-flex min-h-11 items-center gap-2 text-base font-extrabold tracking-tight"
             >
-              <span className="bg-accent-primary text-text-inverse inline-flex h-7 w-7 items-center justify-center rounded-md font-mono text-xs font-extrabold">
+              <span className="bg-accent-primary text-text-inverse inline-flex h-7 w-7 items-center justify-center rounded-md text-sm font-extrabold">
                 K
               </span>
               <span>Kerbside</span>
@@ -230,7 +231,7 @@ export function VehicleCaseFileClient({ registration }: VehicleCaseFileClientPro
                 <h1 className="text-text-primary text-2xl font-extrabold tracking-tight sm:text-3xl">
                   {carName(audit.vehicle)}
                 </h1>
-                <p className="text-text-secondary mt-1 text-sm">{sourceNote(audit.provenance)}</p>
+                <p className="text-text-secondary mt-1 text-sm">{sourceNote(audit)}</p>
               </div>
             </div>
 

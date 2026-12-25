@@ -1,17 +1,22 @@
-import type { MotTestRecord } from "@/lib/vehicles/auditClient";
+import type { VehicleAuditResponse } from "@/lib/vehicles/auditClient";
+import { hasUnreadNewerMot } from "@/lib/vehicles/buyerAnswer";
+import {
+  currentPass,
+  motProblem,
+  saysNotValid,
+  todayInUk,
+  wasMotHistoryRead,
+} from "@/lib/vehicles/checks";
 import { formatDate } from "@/lib/vehicles/dates";
 import { isFixedDuringTest, latestFaults, sameDayRetest } from "@/lib/vehicles/faults";
-import { severityTone } from "@/lib/vehicles/severity";
+import { motResultTone, severityTone } from "@/lib/vehicles/severity";
 
 const list = (items: readonly { text: string }[]) =>
   items.map(({ text }) => text.replace(/\.$/, "")).join("; ");
 
 /** What to ask before paying, most important first. Code writes every question. */
-export function sellerQuestions(audit: {
-  motHistory: readonly MotTestRecord[];
-  verification: { clockingDetected: boolean };
-}): string[] {
-  const { motHistory, verification } = audit;
+export function sellerQuestions(audit: VehicleAuditResponse, today = todayInUk()): string[] {
+  const { vehicle, motHistory, verification } = audit;
   const questions: string[] = [];
   if (verification.clockingDetected) {
     questions.push("Why did the mileage go down between two MOT tests?");
@@ -29,6 +34,12 @@ export function sellerQuestions(audit: {
         `The MOT on ${date} recorded: ${list(serious)}. ${has(serious)} been put right, and has the car passed an MOT since?`,
       );
     }
+    const result = motResultTone(latest.result);
+    if (result === "fail" && serious.length === 0) {
+      questions.push(`Why did it fail its MOT on ${date}, and has it passed one since?`);
+    } else if (result === "unknown") {
+      questions.push(`What was the result of the MOT on ${date}?`);
+    }
     if (others.length > 0) {
       questions.push(
         `The MOT on ${date} recorded: ${list(others)}. ${has(others)} been checked or put right?`,
@@ -37,6 +48,22 @@ export function sellerQuestions(audit: {
     if (sameDayRetest(motHistory)) {
       questions.push(`What was done to the car between the failed MOT and the pass on ${date}?`);
     }
+  }
+
+  if (!wasMotHistoryRead(audit)) {
+    questions.push("Can I see the MOT certificates?");
+  } else if (
+    hasUnreadNewerMot(audit) ||
+    (currentPass(audit, today) && saysNotValid(vehicle.motStatus))
+  ) {
+    questions.push("Can I see the newest MOT certificate?");
+  }
+  if (motProblem(audit, today)) {
+    questions.push("Will you get a new MOT before I buy it?");
+  }
+  if (vehicle.markedForExport) questions.push("Why is the car marked for export?");
+  if (vehicle.taxStatus.toLowerCase() === "sorn") {
+    questions.push("Why is the car declared off the road (SORN)?");
   }
 
   questions.push(

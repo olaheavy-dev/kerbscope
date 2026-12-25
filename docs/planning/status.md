@@ -2,7 +2,7 @@
 
 **Last updated:** 2026-12-25
 **Repository:** https://github.com/olaheavy-dev/kerbside (public)
-**Current `main`:** `d64b08f`
+**Current `main`:** `19ec57c`
 
 ## Where we are
 - **Pages:** Page 1 (home and split workspace, with Claude Haiku choosing the specialist and which checked facts an answer shows) and Page 2 (vehicle case file, 6 car shapes, each with "View in 3D" from PR #96, a realistic hatchback whose faulty part lights up from PR #104, and 15 specific UK models from PR #98) are built. Pages 3 to 5 have approved designs only.
@@ -12,14 +12,14 @@
 - **Free evals:** `make evals` scores routing and search without an AI (#113, PR #115). A question that used to work and stops working fails the check.
 - **AI routing:** a small AI chooses the specialist, with word lists as backup, and the letter about buyer rights comes only from its button (#116, PR #122). It fixed #72 and #86. Scores: AI 100 of 100 unseen questions, backup 55. The plan is `docs/superpowers/plans/2026-12-25-ai-routing.md`.
 - **Car page (#111):** the answer comes first (PR #112), then a card for each MOT fault beside the car (PR #126), then questions to copy for the seller, the other checks, and the records closed until opened. It says when the records were fetched.
-- **Real data check:** 8 real cars with 88 MOT tests, on 25 December 2026. It led to #127, #128, #129 and #130. No plates are in the project. All four are fixed in one pull request: worn pads are on the brakes, tester notes are apart from faults, a fail and a pass on the same day are both named, and ULEZ says "probably" from the car's age when DVLA gives no Euro status (not for vans).
+- **Real data check:** 8 real cars with 88 MOT tests, on 25 December 2026. It led to #127, #128, #129 and #130. No plates are in the project. All four are fixed (PR #133): worn pads are on the brakes, tester notes are apart from faults, a fail and a pass on the same day are both named, and ULEZ says "probably" from the car's age when DVLA gives no Euro status (not for vans).
 
 ## Open pull requests
-- **PR #133:** the fixes from the real data check (#127 to #130). It merges once Codex and every check are clean.
+- **`feat/car-page-shorter`:** the last part of the car page (#111). It merges once Codex and every check are clean.
 - **Dependabot:** #10, #11, #15 and #100 are waiting for review.
 
 ## Next, in order
-The owner chose on 25 December 2026 to do the car page and the home page before the C# checks and the Safari tests. The owner approved the next five batches together the same day: these fixes, #111 part 3, the question box (#123, #125, #87), the home page (#124, shown to the owner before it merges), then the checks (#117, #84, #120), the sample plate and Dependabot.
+The owner chose on 25 December 2026 to do the car page and the home page before the C# checks and the Safari tests. The owner approved the next five batches together the same day: the real data fixes (merged), #111 part 3, the question box (#123, #125, #87), the home page (#124, shown to the owner before it merges), then the checks (#117, #84, #120), the sample plate and Dependabot.
 
 1. #123: when the AI cannot choose a specialist, ask with four buttons. This replaces the routing word lists.
 2. #125, plain words in the question box, with #87 (some labels still say "verified").

@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import type { MotDefect, MotTestRecord } from "./auditClient";
+import type { MotDefect, MotTestRecord, VehicleAuditResponse } from "./auditClient";
 import { sellerQuestions } from "./sellerQuestions";
 
 const ALWAYS = [
@@ -23,8 +23,92 @@ const mot = (defects: MotDefect[], result = "PASSED"): MotTestRecord => ({
   odometerAvailable: true,
   completedAtUtc: null,
 });
-const ask = (motHistory: MotTestRecord[], clockingDetected = false) =>
-  sellerQuestions({ motHistory, verification: { clockingDetected } });
+const TODAY = "2026-12-25";
+function car(
+  motHistory: MotTestRecord[],
+  vehicle: Partial<VehicleAuditResponse["vehicle"]> = {},
+  rest: Partial<VehicleAuditResponse> = {},
+): VehicleAuditResponse {
+  return {
+    vehicle: {
+      registrationNumber: "AB12CDE",
+      make: "FORD",
+      model: "FIESTA",
+      yearOfManufacture: 2017,
+      colour: "BLUE",
+      fuelType: "PETROL",
+      engineCapacityCc: null,
+      co2Emissions: null,
+      euroStatus: "EURO 6",
+      taxStatus: "Taxed",
+      motStatus: "Valid",
+      bodyArchetype: "hatchback",
+      taxDueDate: null,
+      motExpiryDate: null,
+      dateOfLastV5CIssued: null,
+      markedForExport: false,
+      monthOfFirstRegistration: null,
+      ...vehicle,
+    },
+    motHistory,
+    motHistoryRead: true,
+    verification: {
+      ulezStatus: "Compliant",
+      ulezCompliant: true,
+      ulezReason: "",
+      clockingDetected: false,
+      clockingFlags: [],
+      averageAnnualMiles: 0,
+    },
+    provenance: { vehicleSource: "mock", motSource: "mock" },
+    ...rest,
+  };
+}
+const ask = (motHistory: MotTestRecord[], clockingDetected = false) => {
+  const audit = car(motHistory);
+  return sellerQuestions(
+    { ...audit, verification: { ...audit.verification, clockingDetected } },
+    TODAY,
+  );
+};
+
+// Whatever the main answer tells people to ask about is on the list.
+it.each([
+  ["export", car([mot([])], { markedForExport: true }), "Why is the car marked for export?"],
+  [
+    "an expired MOT",
+    car([mot([])], { motStatus: "Not valid" }),
+    "Will you get a new MOT before I buy it?",
+  ],
+  [
+    "a fail with no items",
+    car([mot([], "FAILED")]),
+    "Why did it fail its MOT on 14 March 2026, and has it passed one since?",
+  ],
+  [
+    "a result that is not recorded",
+    car([mot([], "ABANDONED")]),
+    "What was the result of the MOT on 14 March 2026?",
+  ],
+  [
+    "a newer MOT that we could not read",
+    car([{ ...mot([]), expiryDate: "2027-03-13" }], { motExpiryDate: "2027-11-01" }),
+    "Can I see the newest MOT certificate?",
+  ],
+  [
+    "a pass that DVLA does not know about",
+    car([{ ...mot([]), expiryDate: "2027-03-13" }], { motStatus: "Not valid" }),
+    "Can I see the newest MOT certificate?",
+  ],
+  [
+    "a history that was not read",
+    car([], {}, { motHistoryRead: false }),
+    "Can I see the MOT certificates?",
+  ],
+  ["SORN", car([mot([])], { taxStatus: "SORN" }), "Why is the car declared off the road (SORN)?"],
+])("asks about %s", (_, audit, question) => {
+  expect(sellerQuestions(audit, TODAY)).toEqual([question, ...ALWAYS]);
+});
 
 it("always asks about finance and the papers", () => {
   expect(ask([])).toEqual(ALWAYS);

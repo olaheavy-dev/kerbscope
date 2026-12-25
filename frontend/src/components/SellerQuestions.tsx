@@ -3,15 +3,25 @@ import { CheckIcon, CopyIcon } from "@/components/Icons";
 import type { VehicleAuditResponse } from "@/lib/vehicles/auditClient";
 import { sellerQuestions } from "@/lib/vehicles/sellerQuestions";
 
+const LABEL = {
+  ready: "Copy the questions",
+  copied: "Questions copied",
+  failed: "Could not copy. Select the text instead.",
+};
+
 export function SellerQuestions({ audit }: { audit: VehicleAuditResponse }) {
-  const [copied, setCopied] = useState(false);
+  const [state, setState] = useState<"ready" | "copied" | "failed">("ready");
   const questions = sellerQuestions(audit);
 
   async function copy() {
-    if (!navigator.clipboard) return;
-    await navigator.clipboard.writeText(questions.map((question) => `- ${question}`).join("\n"));
-    setCopied(true);
-    window.setTimeout(() => setCopied(false), 2000);
+    try {
+      await navigator.clipboard.writeText(questions.map((question) => `- ${question}`).join("\n"));
+      setState("copied");
+    } catch {
+      // The browser can refuse, or have no clipboard on a page that is not secure.
+      setState("failed");
+    }
+    window.setTimeout(() => setState("ready"), 4000);
   }
 
   return (
@@ -32,12 +42,12 @@ export function SellerQuestions({ audit }: { audit: VehicleAuditResponse }) {
         onClick={copy}
         className="border-border-primary bg-bg-tertiary text-text-primary hover:border-border-secondary hover:bg-surface-hover inline-flex min-h-11 cursor-pointer items-center gap-2 self-start rounded-full border px-4 text-sm font-semibold"
       >
-        {copied ? (
+        {state === "copied" ? (
           <CheckIcon className="text-accent-primary h-4 w-4 shrink-0" />
         ) : (
           <CopyIcon className="h-4 w-4 shrink-0" />
         )}
-        <span aria-live="polite">{copied ? "Questions copied" : "Copy the questions"}</span>
+        <span aria-live="polite">{LABEL[state]}</span>
       </button>
     </section>
   );

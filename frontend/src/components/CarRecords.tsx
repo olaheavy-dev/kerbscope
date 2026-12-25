@@ -235,10 +235,8 @@ function Drawer({
     <section aria-label={title} className="border-border-primary bg-bg-secondary rounded-lg border">
       <details className="group/drawer">
         <summary className="hover:bg-surface-hover flex min-h-14 cursor-pointer list-none items-center gap-3 rounded-lg px-4 py-3">
-          <span className="flex min-w-0 flex-1 flex-wrap items-baseline justify-between gap-x-4">
-            <h3 className="text-text-primary text-base font-bold">{title}</h3>
-            <span className="text-text-secondary text-sm tabular-nums">{summary}</span>
-          </span>
+          <h3 className="text-text-primary flex-1 text-base font-bold">{title}</h3>
+          <span className="text-text-secondary text-right text-sm tabular-nums">{summary}</span>
           <ChevronDownIcon className="text-text-tertiary h-5 w-5 shrink-0 transition-transform group-open/drawer:rotate-180 motion-reduce:transition-none" />
         </summary>
         <div className="px-4 pt-1 pb-4">{children}</div>

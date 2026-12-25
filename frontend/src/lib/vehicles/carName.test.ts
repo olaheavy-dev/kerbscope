@@ -13,6 +13,9 @@ describe("plainName", () => {
     ["VAUXHALL CORSA SXI", "Vauxhall Corsa SXI"],
     ["TESLA MODEL 3", "Tesla Model 3"],
     ["VOLVO XC90", "Volvo XC90"],
+    ["VOLKSWAGEN UP!", "Volkswagen Up!"],
+    ["KIA PRO CEED", "Kia Pro Ceed"],
+    ["VOLKSWAGEN NEW BEETLE", "Volkswagen New Beetle"],
     ["Golf R-Line", "Golf R-Line"],
   ])("%s", (raw, plain) => expect(plainName(raw)).toBe(plain));
 });

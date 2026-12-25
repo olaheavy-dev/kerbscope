@@ -3,28 +3,89 @@ import { ShieldAlertIcon, ShieldCheckIcon } from "@/components/Icons";
 import type { AuditProvenance, VehicleAuditResponse } from "@/lib/vehicles/auditClient";
 import { ANSWER_ICON_CLASS, type AnswerTone } from "@/lib/vehicles/buyerAnswer";
 import {
+  currentPass,
   MILEAGE_LABELS,
+  MOT_NOT_CHECKED_SENTENCE,
   motProblem,
   resolveMileageStatus,
   resolveUlezStatus,
+  saysNotValid,
   TFL_CHECKER_URL,
   todayInUk,
+  wasMotHistoryRead,
   type UlezDisplayStatus,
 } from "@/lib/vehicles/checks";
 import { formatDate, formatWhen } from "@/lib/vehicles/dates";
-import { sentenceCase } from "@/lib/vehicles/carName";
+import { motResultTone } from "@/lib/vehicles/severity";
 
 /** Where the records came from. Only the live services count as this car's real records. */
-export function sourceNote(
-  { vehicleSource, motSource, fetchedAtUtc }: AuditProvenance,
-  now?: Date,
-): string {
+export function sourceNote(audit: SourcedAudit, now?: Date): string {
+  const { vehicleSource, motSource, fetchedAtUtc } = audit.provenance;
   if (vehicleSource === "mock" || motSource === "mock") return "Sample data, not a real car.";
-  if (vehicleSource === "live-production" && motSource === "live") {
-    const when = fetchedAtUtc ? formatWhen(fetchedAtUtc, now) : null;
-    return `From live DVLA and DVSA records${when ? `, fetched ${when}` : ""}.`;
+  if (vehicleSource !== "live-production") {
+    return "Some records are test data or were not available.";
   }
-  return "Some records are test data or were not available.";
+  const when = fetchedAtUtc ? formatWhen(fetchedAtUtc, now) : null;
+  const fetched = when ? `, fetched ${when}` : "";
+  return motSource === "live" && wasMotHistoryRead(audit)
+    ? `From live DVLA and DVSA records${fetched}.`
+    : `From live DVLA records${fetched}. ${MOT_NOT_CHECKED_SENTENCE}`;
+}
+
+type SourcedAudit = Pick<VehicleAuditResponse, "motHistory" | "motHistoryRead" | "verification"> & {
+  provenance: AuditProvenance;
+};
+
+/** One line about the MOT that never disagrees with the main answer. */
+function motCheck(
+  audit: VehicleAuditResponse,
+  today: string,
+): { tone: AnswerTone; title: string; until?: string | null; lead?: string } {
+  const { motStatus, motExpiryDate } = audit.vehicle;
+  const problem = motProblem(audit, today);
+  if (problem) return { tone: "warning", title: problem.replace(/\.$/, "") };
+
+  const pass = currentPass(audit, today);
+  if (pass && saysNotValid(motStatus)) {
+    return { tone: "attention", title: "DVLA and DVSA disagree about the MOT" };
+  }
+  if (motStatus.toLowerCase() !== "valid") {
+    return pass
+      ? { tone: "clear", title: "MOT is valid", until: pass.expiryDate }
+      : { tone: "neutral", title: "MOT status not known" };
+  }
+  // DVLA and DVSA are kept apart, so either date can be the old one.
+  const until = [motExpiryDate, pass?.expiryDate]
+    .filter((date) => date != null)
+    .sort()
+    .at(-1);
+  const latest = audit.motHistory.at(-1);
+  return latest && motResultTone(latest.result) === "fail"
+    ? {
+        tone: "attention",
+        title: "The latest MOT was a fail",
+        until,
+        lead: "DVLA still says that an MOT is valid",
+      }
+    : { tone: "clear", title: "MOT is valid", until };
+}
+
+function taxCheck(
+  { taxStatus, taxDueDate }: VehicleAuditResponse["vehicle"],
+  today: string,
+): { tone: AnswerTone; title: string; text?: string | null } {
+  const status = taxStatus.toLowerCase();
+  if (status === "sorn") return { tone: "attention", title: "Off the road (SORN)" };
+  if (status === "untaxed" || status.startsWith("not taxed")) {
+    return { tone: "attention", title: "Not taxed" };
+  }
+  if (status !== "taxed") return { tone: "neutral", title: "Tax status not known" };
+  const isPast = Boolean(taxDueDate && taxDueDate < today);
+  return {
+    tone: isPast ? "attention" : "clear",
+    title: "Taxed",
+    text: taxDueDate ? `Tax ${isPast ? "was" : "is"} due on ${formatDate(taxDueDate)}.` : null,
+  };
 }
 
 const ULEZ_TITLE: Record<UlezDisplayStatus, string> = {
@@ -66,14 +127,17 @@ function Check({
 }
 
 /** Mileage, MOT, tax and ULEZ, one line each. */
-export function OtherChecks({ audit }: { audit: VehicleAuditResponse }) {
+export function OtherChecks({
+  audit,
+  today = todayInUk(),
+}: {
+  audit: VehicleAuditResponse;
+  today?: string;
+}) {
   const { vehicle, verification } = audit;
-  const today = todayInUk();
   const mileage = resolveMileageStatus(audit);
-  const mot = motProblem(audit, today);
-  const motIsValid = !mot && vehicle.motStatus.toLowerCase() === "valid";
-  const taxed = vehicle.taxStatus.toLowerCase() === "taxed";
-  const taxIsDue = Boolean(vehicle.taxDueDate && vehicle.taxDueDate < today);
+  const mot = motCheck(audit, today);
+  const tax = taxCheck(vehicle, today);
   const ulez = resolveUlezStatus(verification);
   const text = "text-text-secondary text-sm leading-relaxed";
 
@@ -87,27 +151,15 @@ export function OtherChecks({ audit }: { audit: VehicleAuditResponse }) {
           tone={mileage === "no_drop" ? "clear" : mileage === "flagged" ? "warning" : "neutral"}
           title={MILEAGE_LABELS[mileage]}
         />
-        <Check
-          tone={motIsValid ? "clear" : mot ? "warning" : "neutral"}
-          title={mot ? mot.replace(/\.$/, "") : `MOT status: ${vehicle.motStatus.toLowerCase()}`}
-        >
-          {motIsValid && vehicle.motExpiryDate ? (
-            <p className={text}>Until {formatDate(vehicle.motExpiryDate)}.</p>
-          ) : null}
-        </Check>
-        <Check
-          tone={taxed && !taxIsDue ? "clear" : "attention"}
-          title={
-            /^sorn$/i.test(vehicle.taxStatus)
-              ? "Off the road (SORN)"
-              : sentenceCase(vehicle.taxStatus)
-          }
-        >
-          {taxed && vehicle.taxDueDate ? (
+        <Check tone={mot.tone} title={mot.title}>
+          {mot.until ? (
             <p className={text}>
-              Tax {taxIsDue ? "was" : "is"} due on {formatDate(vehicle.taxDueDate)}.
+              {mot.lead ? `${mot.lead}, until` : "Until"} {formatDate(mot.until)}.
             </p>
           ) : null}
+        </Check>
+        <Check tone={tax.tone} title={tax.title}>
+          {tax.text ? <p className={text}>{tax.text}</p> : null}
         </Check>
         <Check tone={ULEZ_TONE[ulez]} title={ULEZ_TITLE[ulez]}>
           <p className={text}>{verification.ulezReason}</p>

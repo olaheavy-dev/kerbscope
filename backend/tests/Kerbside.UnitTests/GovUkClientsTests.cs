@@ -4,6 +4,7 @@ using System.Text.Json;
 using Kerbside.Core.Models;
 using Kerbside.Core.Verifiers;
 using Kerbside.Infrastructure.GovUk;
+using Kerbside.Infrastructure.Providers;
 
 namespace Kerbside.UnitTests;
 
@@ -366,6 +367,33 @@ public sealed class GovUkClientsTests
         Assert.False(opts.IsUat);
         Assert.Equal("https://driver-vehicle-licensing.api.gov.uk", opts.EffectiveBaseUrl);
         Assert.Equal("prod-key", opts.EffectiveApiKey);
+    }
+
+    [Fact]
+    public async Task AKeptMotAnswerKeepsTheTimeItWasFetched()
+    {
+        var clock = new MutableTimeProvider(new DateTimeOffset(2026, 12, 20, 12, 0, 0, TimeSpan.Zero));
+        var fetched = clock.GetUtcNow();
+        var client = new CachingDvsaMotClient(new MockVehicleDataProvider(clock), new InMemoryVehicleResponseCache(TimeSpan.FromHours(24), clock), clock);
+
+        Assert.Equal(fetched, (await client.GetVehicleMotProfileAsync("YP17KRB"))!.FetchedAtUtc);
+        clock.Advance(TimeSpan.FromHours(3));
+        Assert.Equal(fetched, (await client.GetVehicleMotProfileAsync("YP17KRB"))!.FetchedAtUtc);
+    }
+
+    [Theory]
+    [InlineData(9, 8, 8)]
+    [InlineData(8, 9, 8)]
+    [InlineData(9, null, 9)]
+    [InlineData(null, 9, 9)]
+    [InlineData(null, null, null)]
+    public void ThePageGetsTheOlderFetchTime(int? vehicleHour, int? motHour, int? expectedHour)
+    {
+        static DateTimeOffset? At(int? hour) => hour is { } h ? new DateTimeOffset(2026, 12, 20, h, 0, 0, TimeSpan.Zero) : null;
+        var vehicle = new DvlaVehicleRecord("A", "FORD", "FIESTA", 2017, "BLUE", "PETROL", 1, 1, "EURO 6", "Taxed", "Valid", "hatchback", FetchedAtUtc: At(vehicleHour));
+
+        Assert.Equal(At(expectedHour), DvsaMotProfile.OlderFetch(vehicle, new DvsaMotProfile("A", "FORD", "FIESTA", [], At(motHour))));
+        Assert.Equal(At(vehicleHour), DvsaMotProfile.OlderFetch(vehicle, null));
     }
 
     [Fact]

@@ -57,7 +57,15 @@ public sealed record DvsaMotProfile(
     string Make,
     string Model,
     IReadOnlyList<MotTestRecord> Tests,
-    DateTimeOffset? FetchedAtUtc = null);
+    DateTimeOffset? FetchedAtUtc = null)
+{
+    /// <summary>
+    /// When the older of the two records was fetched, so the page never says that a kept answer is newer
+    /// than it is.
+    /// </summary>
+    public static DateTimeOffset? OlderFetch(DvlaVehicleRecord vehicle, DvsaMotProfile? profile) =>
+        new[] { vehicle.FetchedAtUtc, profile?.FetchedAtUtc }.Min();
+}
 
 /// <summary>
 /// Unknown means there was not enough recorded data to check, which is not a failure. The two "Probably"
