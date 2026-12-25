@@ -2,7 +2,7 @@
 
 **Last updated:** 2026-12-25
 **Repository:** https://github.com/olaheavy-dev/kerbside (public)
-**Current `main`:** `54400fd`
+**Current `main`:** `ba42e49`
 
 ## Where we are
 - **Pages:** Page 1 (home and split workspace, with Claude Haiku choosing the specialist and which checked facts an answer shows) and Page 2 (vehicle case file, 6 car shapes, each with "View in 3D" from PR #96, a realistic hatchback whose faulty part lights up from PR #104, and 15 specific UK models from PR #98) are built. Pages 3 to 5 have approved designs only.
@@ -12,29 +12,31 @@
 - **Evals:** `make evals` scores search without an AI (#113, PR #115). `make evals-paid` scores the AI that chooses a specialist, on 165 questions, and needs the owner's approval each time. A search question that used to work and stops working fails the check. The paid run needs at least 95 of 100 unseen questions and 60 of 65 others.
 - **AI routing:** a small AI chooses the specialist, and the letter about buyer rights comes only from its button (#116, PR #122). When the AI cannot choose, the page asks with four buttons (#123, PR #136, which also did #125 and #87). The AI scored 100 of 100 unseen questions. The plan is `docs/superpowers/plans/2026-12-25-ai-routing.md`.
 - **Car page (#111, finished in PR #134):** the answer comes first (PR #112), then a card for each MOT fault beside the car (PR #126), then questions to copy for the seller, the other checks, and the records closed until opened. It says when the records were fetched.
+- **Home page (#124, PR #138):** plain words, one form and a sample result with its faults marked on the car. The left menu, the tilted cards and the bottom bar are gone.
+- **Epics:** each feature is an epic with its steps as sub-issues. The list is in [product-direction.md](product-direction.md). The first plan's issues (#1, #2, #4, #7, #8) are closed, and each names where its unfinished parts went.
 - **Real data check:** 8 real cars with 88 MOT tests, on 25 December 2026. It led to #127, #128, #129 and #130. No plates are in the project. All four are fixed (PR #133): worn pads are on the brakes, tester notes are apart from faults, a fail and a pass on the same day are both named, and ULEZ says "probably" from the car's age when DVLA gives no Euro status (not for vans).
 
 ## Open pull requests
-- **`feat/home-page-plain`:** the home page in plain words with a sample result (#124). The owner saw the pictures on 25 December 2026 and approved the merge once the checks are clean.
+- **`feat/sample-plates`:** sample plates that cannot belong to a real car, and a notice on the home page when only sample cars are available (#137).
 - **Dependabot:** #10, #11, #15 and #100 are waiting for review.
 
 ## Next, in order
-The owner chose on 25 December 2026 to do the car page and the home page before the C# checks and the Safari tests. The owner approved the next five batches together the same day: the real data fixes, #111 part 3 and the question box (#123, #125, #87) (all merged), the home page (#124), then the checks (#117, #84, #120), the sample plate and Dependabot. The same day the owner approved merging #117, #120 and Dependabot #11 and #15 without another question, as long as the checks pass.
+The owner chose on 25 December 2026 to do the car page and the home page before the C# checks and the Safari tests. The owner approved the next five batches together the same day: the real data fixes, #111 part 3 and the question box (#123, #125, #87) (all merged), the home page (#124, merged), then the checks (#117, #84, #120), the sample plate and Dependabot. The same day the owner approved merging #117, #120 and Dependabot #11 and #15 without another question, as long as the checks pass.
 
 The owner also chose cartoon stories with AI voices that end in the real app, to explain MOTs and market Kerbside. They use made-up cars, no government logos and facts from GOV.UK. Posting starts when a public demo is online.
 
-1. #124, the home page. Then compare both pages with the four rival sites again. #137, saying so when only sample cars are available, goes with the change of sample plate.
+1. #137, sample plates and the sample notice.
 2. #117, checks for the C# backend: CodeQL is done (PR #119). .NET's own rules and ReSharper remain. #84 (indirect package vulnerabilities do not fail the check) goes with it.
 3. #120, Safari tests for the home page and the car page.
 4. Test the answers on Claude Haiku 5.5, which costs a tenth as much per token as the Haiku 4.5 they use now, though the same text makes about 30% more tokens.
-5. The features in [product-direction.md](product-direction.md): garage quote check (#27), rights page and letters (#29), then comparing two cars. The recovery pages (#31) follow. New free data comes after the home page: safety recalls (#131), then what similar cars often fail on (#132).
+5. The features in [product-direction.md](product-direction.md): garage quote check (#27), rights page and letters (#29), then comparing two cars (#151). The recovery pages (#31) follow. New free data comes after the home page: safety recalls (#131), then what similar cars often fail on (#132).
 
 ## Blockers
 None.
 
 ## Owner to-dos
-- Watch the first video draft and say what to change. Nothing is posted and no ad is paid for without the owner.
+- Watch the first video draft and say what to change (#172). Nothing is posted and no ad is paid for without the owner.
 - Run the paid check of the AI routing once (`make evals-paid`, up to 165 calls, about 1 US cent, already approved).
-- Choose where to host the public demo, once the misleading bugs are fixed (see [product-direction.md](product-direction.md)).
+- Choose where to host the public demo (#166, see [product-direction.md](product-direction.md)).
 - Add about 5 more plates to the private list: an electric car, a van, one under 3 years old, one from before 2006, and one off the road or untaxed.
 - Decide whether registration numbers may appear in case file URLs (#61).

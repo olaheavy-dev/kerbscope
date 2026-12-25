@@ -1,7 +1,7 @@
 # Page 5 Design Review: Recovery, Empty & Loading States (v1.0)
 
 **Status:** `APPROVED`
-**Scope:** First-class brand recovery, empty, and loading states covering `not-found.tsx` (`404 ERR` UK plate + transparent 3D car cutout), `error.tsx` / `global-error.tsx` (`PIT STOP` calm recovery with trace reference and retry button), `/garage` Empty State (quick-start sample plates `YP17 KRB`, `LD21 VWG`, `MK15 CLK`), and `loading.tsx` (Zero-CLS skeleton matching Page 2's exact geometry with `prefers-reduced-motion` static fallback).
+**Scope:** First-class brand recovery, empty, and loading states covering `not-found.tsx` (`404 ERR` UK plate + transparent 3D car cutout), `error.tsx` / `global-error.tsx` (`PIT STOP` calm recovery with trace reference and retry button), `/garage` Empty State (quick-start sample plates `YP17 KRI`, `LD21 VWI`, `MK15 CLI`), and `loading.tsx` (Zero-CLS skeleton matching Page 2's exact geometry with `prefers-reduced-motion` static fallback).
 **Target Prototype:** `docs/design-review/page-5-recovery-loading/proposed.html`
 **Shared Cutout Asset:** `docs/design-review/page-1-home/assets/hero-car-cutout.webp`
 **Verified Renders:** `docs/design-review/page-5-recovery-loading/renders/` (12 captures across 390, 768, and 1440 px in Dark and Light, covering `404`, `error`, `empty`, and `loading`)

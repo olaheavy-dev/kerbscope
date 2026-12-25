@@ -1,11 +1,16 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
+// The home page asks which made-up cars it may offer. No backend runs here, so answer for it.
+test.beforeEach(({ page }) =>
+  page.route("**/api/v1/vehicles/sample-cars", (route) => route.fulfill({ json: { plates: [] } })),
+);
+
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
 const MOCK_AUDIT_PAYLOAD = {
   vehicle: {
-    registrationNumber: "YP17KRB",
+    registrationNumber: "YP17KRI",
     make: "FORD",
     model: "FIESTA",
     yearOfManufacture: 2017,
@@ -124,6 +129,19 @@ for (const [width, height] of [
   });
 }
 
+test("a demo with made-up cars offers one to try, and still fits a phone", async ({ page }) => {
+  await page.route("**/api/v1/vehicles/sample-cars", (route) =>
+    route.fulfill({ json: { plates: ["YP17 KRI"] } }),
+  );
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto("/");
+  await expect(page.getByRole("button", { name: "Try YP17 KRI" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Check this car" })).toBeInViewport({ ratio: 1 });
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
+  ).toBeLessThanOrEqual(0);
+});
+
 test("the reason a check failed is on the screen", async ({ page }) => {
   await page.route("**/api/v1/vehicles/audit", (route) => route.fulfill({ status: 503 }));
   for (const [width, height] of [
@@ -170,7 +188,7 @@ test("Active 40/60 Split stage renders cleanly with WCAG 2.2 AA in Dark and Ligh
   await page.waitForLoadState("networkidle");
   await page.emulateMedia({ reducedMotion: "reduce" });
 
-  await page.getByLabel("Number plate").fill("YP17 KRB");
+  await page.getByLabel("Number plate").fill("YP17 KRI");
   await page.getByRole("button", { name: "Check this car" }).click();
 
   await expect(page.getByRole("region", { name: "3D vehicle showroom stage" })).toBeVisible();
@@ -224,7 +242,7 @@ test("Active 40/60 Split shows side by side at 768px and 3D showroom first at 39
   await page.setViewportSize({ width: 768, height: 600 });
   await page.goto("/");
   await page.waitForLoadState("networkidle");
-  await page.getByLabel("Number plate").fill("YP17 KRB");
+  await page.getByLabel("Number plate").fill("YP17 KRI");
   await page.getByRole("button", { name: "Check this car" }).click();
 
   const chat = page.getByRole("region", { name: "Questions about this car" });
@@ -271,7 +289,7 @@ test("the first question from the home page gets one answer", async ({ page }) =
 
   await page.goto("/");
   await page.waitForLoadState("networkidle");
-  await page.getByLabel("Number plate").fill("YP17 KRB");
+  await page.getByLabel("Number plate").fill("YP17 KRI");
   await page.getByLabel("Your question (optional)").fill("Is this a good buy?");
   await page.getByRole("button", { name: "Check this car" }).click();
 
@@ -303,14 +321,14 @@ test("leaving for the case file and coming back never asks twice or locks the pa
 
   await page.goto("/");
   await page.waitForLoadState("networkidle");
-  await page.getByLabel("Number plate").fill("YP17 KRB");
+  await page.getByLabel("Number plate").fill("YP17 KRI");
   await page.getByLabel("Your question (optional)").fill("Is this a good buy?");
   await page.getByRole("button", { name: "Check this car" }).click();
   await expect.poll(() => runs).toBe(1);
 
   const visit = async () => {
     await page.getByRole("link", { name: "Case file" }).click();
-    await expect(page).toHaveURL(/\/cases\/YP17KRB/);
+    await expect(page).toHaveURL(/\/cases\/YP17KRI/);
     await page.goBack();
     await expect(page.getByText("Vehicle check summary")).toBeVisible();
   };
@@ -341,7 +359,7 @@ test("a follow-up that needs a choice brings the four buttons into view", async 
   );
   await page.goto("/");
   await page.waitForLoadState("networkidle");
-  await page.getByLabel("Number plate").fill("YP17 KRB");
+  await page.getByLabel("Number plate").fill("YP17 KRI");
   await page.getByRole("button", { name: "Check this car" }).click();
   await expect(page.getByText("We could not add the VAT just now.")).toBeAttached();
   await page.getByLabel("Ask a follow-up question").fill("Is this fair?");

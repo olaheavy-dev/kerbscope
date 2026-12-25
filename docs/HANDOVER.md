@@ -27,6 +27,7 @@
 
 * **Backend (`.NET 11.0.100` + Aspire 17.0.1 + PostgreSQL 17 / `pgvector`):**
   * `POST /v1/vehicles/audit`: Live GOV.UK **DVLA VES v1** (UAT & Production environments) + **DVSA MOT History v6** (OAuth 2.0 Client Credentials + `x-api-key`) HTTP clients wrapped in a bounded 24-hour `InMemoryVehicleResponseCache`, merging vehicle `model` from DVSA when DVLA omits it, redacting registration paths in OpenTelemetry spans and HTTP client logs, and exposing explicit `provenance`. Falls back to `MockVehicleDataProvider` only when neither live provider is configured; never mixes live and mock data.
+  * `GET /v1/vehicles/sample-cars`: the plates of the made-up cars, or an empty list when a DVLA or DVSA key is set.
   * `POST /v1/verifiers/quote-math`: Canonical deterministic `JevVerifiers.VerifyQuoteMath` (20% UK VAT, subtotal, VAT, total, and unmatched savings).
   * `POST /v1/verifiers/cra-window`: Canonical deterministic `JevVerifiers.VerifyCraEligibility` (Consumer Rights Act 2015 `s.2`, `s.9`, `s.19`, `s.20`, `s.22`, `s.23`).
   * `POST /v1/knowledge/search`: Deterministic hybrid RRF retrieval (`MarkdownRagChunker`, `HybridRrfRanker`, `SeedCorpusKnowledgeStore`) over 8 OGL 3.0 UK primary-source documents in `backend/data/rag-seed/` (ADR 0004).

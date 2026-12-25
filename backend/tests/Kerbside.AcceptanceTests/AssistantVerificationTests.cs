@@ -98,7 +98,7 @@ public sealed class AssistantVerificationTests
         await using var factory = CreateFactoryWithStubAi(stubAi);
         using var client = factory.CreateClient();
 
-        var request = new AgentRunRequest("Check MOT history", RegistrationNumber: "LD21 VWG", Topic: HelpTopic.History);
+        var request = new AgentRunRequest("Check MOT history", RegistrationNumber: "LD21 VWI", Topic: HelpTopic.History);
 
         using var response = await client.PostAsJsonAsync("/v1/assistant/stream", request, JsonOptions);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
@@ -137,7 +137,7 @@ public sealed class AssistantVerificationTests
         await using var factory = CreateFactoryWithStubAi(stubAi);
         using var client = factory.CreateClient();
 
-        var request = new AgentRunRequest("Check MOT history", RegistrationNumber: "LD21 VWG", Topic: HelpTopic.History);
+        var request = new AgentRunRequest("Check MOT history", RegistrationNumber: "LD21 VWI", Topic: HelpTopic.History);
 
         using var response = await client.PostAsJsonAsync("/v1/assistant/stream", request, JsonOptions);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);

@@ -1,6 +1,6 @@
 # Best-selling car pictures plan (issues #95 and #92)
 
-**Goal:** Add dedicated studio X-ray illustrations for the seven missing UK top-10 best-selling used cars of 2025 (starting with the Ford Fiesta, our main sample car `YP17 KRB`), label every car picture as an illustration, fix DVLA/DVSA model matching edge cases, and recolour the yellow front plates on all 14 existing car pictures (#92).
+**Goal:** Add dedicated studio X-ray illustrations for the seven missing UK top-10 best-selling used cars of 2025 (starting with the Ford Fiesta, our main sample car `YP17 KRI`), label every car picture as an illustration, fix DVLA/DVSA model matching edge cases, and recolour the yellow front plates on all 14 existing car pictures (#92).
 
 **How:** Work on branch `feat/best-selling-car-pictures`. Generate and test the Ford Fiesta end-to-end first before generating the other six. Process images with local tools (`dwebp`, `cwebp`, `sips`, `ffmpeg`, `python3`) with zero new repository dependencies.
 
@@ -9,7 +9,7 @@
 1. **Ford Fiesta vertical slice (first).**
    - Generate `ford-fiesta` matching `frontend/src/assets/vehicles/models/ford-focus.webp` for angle, satin sage green-grey paint, studio lighting, and pale-blue front-wheel X-ray, with a blank white UK front plate, RHD, no badges, and pure white background.
    - Remove the white background, tight-crop, resize to 800 px wide, and save as `frontend/src/assets/vehicles/models/ford-fiesta.webp`.
-   - Wire into `VEHICLE_MODEL_LIBRARY` and verify on `/cases/YP17KRB` before generating the remaining six.
+   - Wire into `VEHICLE_MODEL_LIBRARY` and verify on `/cases/YP17KRI` before generating the remaining six.
 2. **Remaining six best sellers.**
    - Generate, visually inspect against the checklist, remove background, resize to 800 px wide, and save as `.webp`:
      - `volkswagen-golf.webp` (2018 Volkswagen Golf Mk7.5, 5-door hatchback)

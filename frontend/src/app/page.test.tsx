@@ -1,12 +1,13 @@
 import { Activity } from "react";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { vi } from "vitest";
+import { api } from "@/lib/api/browser";
 import Home from "./page";
 import type { VehicleAuditResponse } from "@/lib/vehicles/auditClient";
 
 const SAMPLE_AUDIT: VehicleAuditResponse = {
   vehicle: {
-    registrationNumber: "YP17KRB",
+    registrationNumber: "YP17KRI",
     make: "FORD",
     model: "FIESTA",
     yearOfManufacture: 2017,
@@ -177,7 +178,7 @@ describe("Home (Page 1 v5.1 Idle & Active 40/60 Split Workspace)", () => {
     render(<Home />);
 
     fireEvent.change(screen.getByLabelText("Number plate"), {
-      target: { value: "yp17 krb" },
+      target: { value: "yp17 kri" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Check this car" }));
 
@@ -189,7 +190,7 @@ describe("Home (Page 1 v5.1 Idle & Active 40/60 Split Workspace)", () => {
       "/api/v1/vehicles/audit",
       expect.objectContaining({
         method: "POST",
-        body: JSON.stringify({ registrationNumber: "YP17KRB" }),
+        body: JSON.stringify({ registrationNumber: "YP17KRI" }),
       }),
     );
 
@@ -240,7 +241,7 @@ describe("Home (Page 1 v5.1 Idle & Active 40/60 Split Workspace)", () => {
 
     // Going back to home preserves the checked registration in Recent checks.
     fireEvent.click(screen.getByRole("button", { name: "Back to home" }));
-    expect(screen.getByRole("button", { name: "YP17KRB" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "YP17KRI" })).toBeInTheDocument();
   });
 
   it("renders the matching 3D archetype cutout on Page 1 when the audit returns a classified bodyArchetype", async () => {
@@ -248,7 +249,7 @@ describe("Home (Page 1 v5.1 Idle & Active 40/60 Split Workspace)", () => {
       ...SAMPLE_AUDIT,
       vehicle: {
         ...SAMPLE_AUDIT.vehicle,
-        registrationNumber: "YD25GRV",
+        registrationNumber: "YD25GRI",
         make: "NISSAN",
         model: "QASHQAI",
         bodyArchetype: "suv",
@@ -258,7 +259,7 @@ describe("Home (Page 1 v5.1 Idle & Active 40/60 Split Workspace)", () => {
 
     render(<Home />);
     fireEvent.change(screen.getByLabelText("Number plate"), {
-      target: { value: "YD25 GRV" },
+      target: { value: "YD25 GRI" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Check this car" }));
 
@@ -297,7 +298,7 @@ describe("Home (Page 1 v5.1 Idle & Active 40/60 Split Workspace)", () => {
 
     render(<Home />);
     fireEvent.change(screen.getByLabelText("Number plate"), {
-      target: { value: "YP17 KRB" },
+      target: { value: "YP17 KRI" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Check this car" }));
     fireEvent.click(await screen.findByRole("button", { name: "Ask Kerbside" }));
@@ -388,7 +389,7 @@ describe("Home (Page 1 v5.1 Idle & Active 40/60 Split Workspace)", () => {
 
     render(<Home />);
     fireEvent.change(screen.getByLabelText("Number plate"), {
-      target: { value: "YP17 KRB" },
+      target: { value: "YP17 KRI" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Check this car" }));
     await waitFor(() => {
@@ -422,7 +423,7 @@ describe("Home (Page 1 v5.1 Idle & Active 40/60 Split Workspace)", () => {
     mockApiFetch(audit);
     render(<Home />);
     fireEvent.change(screen.getByLabelText("Number plate"), {
-      target: { value: "YP17 KRB" },
+      target: { value: "YP17 KRI" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Check this car" }));
     await screen.findByRole("region", { name: "3D vehicle showroom stage" });
@@ -593,7 +594,7 @@ describe("Home (Page 1 v5.1 Idle & Active 40/60 Split Workspace)", () => {
 
     render(<Home />);
     fireEvent.change(screen.getByLabelText("Number plate"), {
-      target: { value: "YP17 KRB" },
+      target: { value: "YP17 KRI" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Check this car" }));
 
@@ -606,7 +607,7 @@ describe("Home (Page 1 v5.1 Idle & Active 40/60 Split Workspace)", () => {
     const ask = async (question: string) => {
       render(<Home />);
       fireEvent.change(screen.getByLabelText("Number plate"), {
-        target: { value: "YP17 KRB" },
+        target: { value: "YP17 KRI" },
       });
       fireEvent.change(screen.getByLabelText("Your question (optional)"), {
         target: { value: question },
@@ -626,7 +627,7 @@ describe("Home (Page 1 v5.1 Idle & Active 40/60 Split Workspace)", () => {
       expect(runs(api)).toHaveLength(1);
       expect(JSON.parse(String(runs(api)[0]![1]?.body))).toMatchObject({
         message: "Is this a good buy?",
-        registrationNumber: "YP17KRB",
+        registrationNumber: "YP17KRI",
       });
       expect(screen.getAllByText(/Is this a good buy\?/)).toHaveLength(1);
       expect(
@@ -691,7 +692,7 @@ describe("Home (Page 1 v5.1 Idle & Active 40/60 Split Workspace)", () => {
     });
     render(<Home />);
     fireEvent.change(screen.getByLabelText("Number plate"), {
-      target: { value: "YP17 KRB" },
+      target: { value: "YP17 KRI" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Check this car" }));
     fireEvent.click(await screen.findByRole("button", { name: "Ask Kerbside" }));
@@ -701,7 +702,7 @@ describe("Home (Page 1 v5.1 Idle & Active 40/60 Split Workspace)", () => {
     expect(screen.getByText(/^Answer: Brake discs/)).toHaveAttribute("role", "status");
 
     fireEvent.change(screen.getByLabelText("Check another UK registration"), {
-      target: { value: "LD21 VWG" },
+      target: { value: "LD21 VWI" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Submit follow-up or check new plate" }));
     await waitFor(() => expect(retry).toBeDisabled());
@@ -736,7 +737,7 @@ describe("Home (Page 1 v5.1 Idle & Active 40/60 Split Workspace)", () => {
     });
     render(<Home />);
     fireEvent.change(screen.getByLabelText("Number plate"), {
-      target: { value: "YP17 KRB" },
+      target: { value: "YP17 KRI" },
     });
     fireEvent.change(screen.getByLabelText("Your question (optional)"), {
       target: { value: "Is this fair?" },
@@ -773,7 +774,7 @@ describe("Home (Page 1 v5.1 Idle & Active 40/60 Split Workspace)", () => {
     });
     render(<Home />);
     fireEvent.change(screen.getByLabelText("Number plate"), {
-      target: { value: "YP17 KRB" },
+      target: { value: "YP17 KRI" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Check this car" }));
     fireEvent.click(await screen.findByRole("button", { name: "Ask Kerbside" }));
@@ -783,13 +784,12 @@ describe("Home (Page 1 v5.1 Idle & Active 40/60 Split Workspace)", () => {
   });
 
   it("shows an accessible alert with retry when the backend returns 404", async () => {
-    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
-      new Response(
-        JSON.stringify({ error: "We could not find that number plate. Check it and try again." }),
-        {
-          status: 404,
-          headers: { "Content-Type": "application/json" },
-        },
+    vi.spyOn(globalThis, "fetch").mockImplementation(() =>
+      Promise.resolve(
+        Response.json(
+          { error: "We could not find that number plate. Check it and try again." },
+          { status: 404 },
+        ),
       ),
     );
 
@@ -822,7 +822,7 @@ describe("Home (Page 1 v5.1 Idle & Active 40/60 Split Workspace)", () => {
     expect(plate).toHaveFocus();
     expect(plate).toBeInvalid();
     expect(screen.getByLabelText("Your question (optional)")).toHaveValue("Is this a good buy?");
-    expect(api).not.toHaveBeenCalled();
+    expect(api.mock.calls.filter(([url]) => String(url).endsWith("/audit"))).toEqual([]);
   });
 
   it("fills in an example question and goes to the number plate", () => {
@@ -860,10 +860,77 @@ describe("Home (Page 1 v5.1 Idle & Active 40/60 Split Workspace)", () => {
     fireEvent.click(screen.getByRole("button", { name: /back|home/i }));
 
     expect(screen.getByRole("heading", { name: "Cars you checked" })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "YP17KRB" }));
+    fireEvent.click(screen.getByRole("button", { name: "YP17KRI" }));
     expect(screen.getByRole("button", { name: "Check this car" })).toBeDisabled();
-    expect(screen.getByRole("status")).toHaveTextContent("Checking the records for YP17KRB...");
+    expect(screen.getByRole("status")).toHaveTextContent("Checking the records for YP17KRI...");
     expect(await screen.findByText("Vehicle check summary")).toBeInTheDocument();
+  });
+
+  const SOURCE = {
+    unknown: /Each result says where its records come from\./,
+    real: /The records come from DVLA and DVSA\./,
+    sample: /The cars and their records are made up\./,
+  };
+
+  /** The answer to "which cars are made up?": a list, or null for a failed request. */
+  function answerSampleCars(answer: () => Promise<string[] | null>) {
+    mockApiFetch();
+    return vi.spyOn(api, "GET").mockImplementation(async () => {
+      const plates = await answer();
+      return { data: plates ? { plates } : undefined } as never;
+    });
+  }
+
+  it("says when only made-up cars are available, and checks one with a single press", async () => {
+    answerSampleCars(() => Promise.resolve(["YP17 KRI", "MK15 CLI"]));
+    render(<Home />);
+    expect(await screen.findByText("This demo has made-up cars only.")).toBeInTheDocument();
+    expect(screen.getByText(SOURCE.sample)).toBeInTheDocument();
+    expect(screen.queryByText(SOURCE.real)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Try YP17 KRI" }));
+    expect(await screen.findByText("Vehicle check summary")).toBeInTheDocument();
+  });
+
+  it("names DVLA and DVSA only once it knows that real records are used", async () => {
+    let answer: (plates: string[]) => void = () => {};
+    answerSampleCars(() => new Promise((resolve) => (answer = resolve)));
+    render(<Home />);
+    expect(screen.getByText(SOURCE.unknown)).toBeInTheDocument();
+    expect(screen.queryByText(SOURCE.real)).not.toBeInTheDocument();
+    answer([]);
+    expect(await screen.findByText(SOURCE.real)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Try / })).not.toBeInTheDocument();
+  });
+
+  it("keeps what it knows about made-up cars when a later answer fails", async () => {
+    let asked = 0;
+    let failed = false;
+    answerSampleCars(async () => {
+      if (++asked === 1) return ["YP17 KRI"];
+      failed = true;
+      return null;
+    });
+    const page = (mode: "visible" | "hidden") => (
+      <Activity mode={mode}>
+        <Home />
+      </Activity>
+    );
+    const { rerender } = render(page("visible"));
+    await screen.findByText(SOURCE.sample);
+    rerender(page("hidden"));
+    rerender(page("visible"));
+    await waitFor(() => expect(failed).toBe(true));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    expect(screen.getByText(SOURCE.sample)).toBeInTheDocument();
+  });
+
+  it("makes no claim about the records when the answer fails", async () => {
+    const asked = answerSampleCars(() => Promise.reject(new TypeError("offline")));
+    render(<Home />);
+    await waitFor(() => expect(asked).toHaveBeenCalled());
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    expect(screen.getByText(SOURCE.unknown)).toBeInTheDocument();
+    expect(screen.queryByText(SOURCE.real)).not.toBeInTheDocument();
   });
 
   it("can check again after someone leaves the page during a check and comes back", async () => {
@@ -881,7 +948,7 @@ describe("Home (Page 1 v5.1 Idle & Active 40/60 Split Workspace)", () => {
       </Activity>
     );
     const { rerender } = render(page("visible"));
-    fireEvent.change(screen.getByLabelText("Number plate"), { target: { value: "YP17 KRB" } });
+    fireEvent.change(screen.getByLabelText("Number plate"), { target: { value: "YP17 KRI" } });
     fireEvent.click(screen.getByRole("button", { name: "Check this car" }));
     expect(screen.getByRole("button", { name: "Check this car" })).toBeDisabled();
 

@@ -5,7 +5,7 @@ const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
 const MOCK_CLEAN_CASE = {
   vehicle: {
-    registrationNumber: "YP17KRB",
+    registrationNumber: "YP17KRI",
     make: "FORD",
     model: "FIESTA",
     yearOfManufacture: 2017,
@@ -72,7 +72,7 @@ const MOCK_CLOCKED_CASE = {
   ...MOCK_CLEAN_CASE,
   vehicle: {
     ...MOCK_CLEAN_CASE.vehicle,
-    registrationNumber: "MK15CLK",
+    registrationNumber: "MK15CLI",
     make: "VAUXHALL",
     model: "INSIGNIA",
     yearOfManufacture: 2015,
@@ -183,7 +183,7 @@ test("Page 2 Case File renders cleanly in Dark and Light with zero overflow, 44p
     });
   });
 
-  await page.goto("/cases/YP17KRB");
+  await page.goto("/cases/YP17KRI");
   await expect(page.getByRole("heading", { name: "2017 Ford Fiesta" })).toBeVisible();
   await expect(page.getByTestId("stage-visual-hero-cutout")).toHaveAttribute(
     "data-model-key",
@@ -235,7 +235,7 @@ test("Page 2 Case File renders cleanly in Dark and Light with zero overflow, 44p
   expect(toggledAxe.violations).toEqual([]);
 });
 
-test("Page 2 Case File answers first with a walk-away warning for MK15 CLK with 0 axe violations", async ({
+test("Page 2 Case File answers first with a walk-away warning for MK15 CLI with 0 axe violations", async ({
   page,
 }) => {
   await page.route("**/api/v1/vehicles/audit", async (route) => {
@@ -246,7 +246,7 @@ test("Page 2 Case File answers first with a walk-away warning for MK15 CLK with 
     });
   });
 
-  await page.goto("/cases/MK15CLK");
+  await page.goto("/cases/MK15CLI");
   await expect(page.getByRole("heading", { name: "2015 Vauxhall Insignia" })).toBeVisible();
   await expect(
     page.getByRole("heading", { name: "Walk away unless the seller can explain the mileage" }),
@@ -267,7 +267,7 @@ test("the 3D car opens on request, follows the MOT items and falls back to the p
   await page.route("**/api/v1/vehicles/audit", (route) => route.fulfill({ json: MOCK_CLEAN_CASE }));
   const failures: string[] = [];
   page.on("pageerror", (error) => failures.push(error.message));
-  await page.goto("/cases/YP17KRB");
+  await page.goto("/cases/YP17KRI");
 
   const picture = page.getByTestId("stage-visual-hero-cutout");
   await expect3d(picture).toBeVisible();
@@ -321,7 +321,7 @@ test("a device that cannot draw 3D keeps the picture and says why", async ({ pag
     HTMLCanvasElement.prototype.getContext = () => null;
   });
   await page.route("**/api/v1/vehicles/audit", (route) => route.fulfill({ json: MOCK_CLEAN_CASE }));
-  await page.goto("/cases/YP17KRB");
+  await page.goto("/cases/YP17KRI");
   await page.getByRole("button", { name: "View in 3D" }).click();
   await expect(page.getByText("The 3D view could not open")).toBeVisible();
   await expect(page.getByTestId("stage-visual-hero-cutout")).toBeVisible();
@@ -334,7 +334,7 @@ test("a 3D car that does not download shows the picture, and can be tried again"
   test.slow();
   await page.route("**/api/v1/vehicles/audit", (route) => route.fulfill({ json: MOCK_CLEAN_CASE }));
   await page.route("**/*.glb", (route) => route.abort());
-  await page.goto("/cases/YP17KRB");
+  await page.goto("/cases/YP17KRI");
   await page.getByRole("button", { name: "View in 3D" }).click();
   await expect3d(page.getByTestId("stage-visual-hero-cutout")).toBeVisible();
   await expect3d(page.getByText("The 3D car could not load")).toBeVisible();
@@ -369,7 +369,7 @@ test("tapping a 3D pin shows that item, and an offside item is on the offside", 
   page.on("response", (response) => {
     if (response.url().endsWith(".js")) scripts.push(response.url());
   });
-  await page.goto("/cases/YP17KRB");
+  await page.goto("/cases/YP17KRI");
   await expect3d(page.getByRole("button", { name: "View in 3D" })).toBeVisible();
   await page.waitForLoadState("networkidle");
   const before = scripts.length;
@@ -431,7 +431,7 @@ for (const [width, height] of [
     await page.route("**/api/v1/vehicles/audit", (route) =>
       route.fulfill({ contentType: "application/json", body: JSON.stringify(MOCK_CLOCKED_CASE) }),
     );
-    await page.goto("/cases/MK15CLK");
+    await page.goto("/cases/MK15CLI");
 
     const answer = page.getByRole("heading", { name: /^Walk away unless/ });
     await expect(answer).toBeInViewport({ ratio: 1 });
@@ -468,7 +468,7 @@ test("the car stays in view beside a long list of faults", async ({ page }) => {
   await page.route("**/api/v1/vehicles/audit", (route) =>
     route.fulfill({ json: { ...MOCK_CLEAN_CASE, motHistory: [{ ...latest, defects }] } }),
   );
-  await page.goto("/cases/YP17KRB");
+  await page.goto("/cases/YP17KRI");
   await page.getByRole("button", { name: /^10\. Front brake disc/ }).click();
   await page
     .getByRole("button", { name: /^10\. Front brake disc/ })
@@ -527,7 +527,7 @@ test("a retest on the same day, notes from the tester and an estimated ULEZ stat
   await page.route("**/api/v1/vehicles/audit", (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) }),
   );
-  await page.goto("/cases/YP17KRB");
+  await page.goto("/cases/YP17KRI");
   await expect(page.getByText("then passed a retest that day.")).toBeVisible();
   await expect(page.getByRole("heading", { name: "1 thing on the last MOT" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Notes from the tester" })).toBeVisible();
@@ -562,7 +562,7 @@ test("the four choices work with a keyboard at every width", async ({ page }) =>
       },
     });
   });
-  await page.goto("/cases/YP17KRB");
+  await page.goto("/cases/YP17KRI");
   await page.getByLabel(/Your question about/).fill("Is this car any good?");
   await page.keyboard.press("Enter");
 

@@ -12,8 +12,8 @@ public sealed class JevVerifiersTests
     public async Task CleanFiestaPassesUlezWithZeroClocking()
     {
         var provider = new MockVehicleDataProvider();
-        var vehicle = await provider.LookupVehicleAsync("yp17 krb");
-        var mot = await provider.GetMotHistoryAsync("yp17 krb");
+        var vehicle = await provider.LookupVehicleAsync("yp17 kri");
+        var mot = await provider.GetMotHistoryAsync("yp17 kri");
 
         Assert.NotNull(vehicle);
         var report = JevVerifiers.VerifyMileageAndUlez(mot, vehicle.FuelType, vehicle.EuroStatus);
@@ -28,8 +28,8 @@ public sealed class JevVerifiersTests
     public async Task ClockedEuro5DieselIsFlaggedForBothClockingAndUlez()
     {
         var provider = new MockVehicleDataProvider();
-        var vehicle = await provider.LookupVehicleAsync("MK15 CLK");
-        var mot = await provider.GetMotHistoryAsync("MK15 CLK");
+        var vehicle = await provider.LookupVehicleAsync("MK15 CLI");
+        var mot = await provider.GetMotHistoryAsync("MK15 CLI");
 
         Assert.NotNull(vehicle);
         var report = JevVerifiers.VerifyMileageAndUlez(mot, vehicle.FuelType, vehicle.EuroStatus);
@@ -423,9 +423,9 @@ public sealed class JevVerifiersTests
     }
 
     [Theory]
-    [InlineData("YP17 KRB")]
-    [InlineData("LD21 VWG")]
-    [InlineData("MK15 CLK")]
+    [InlineData("YP17 KRI")]
+    [InlineData("LD21 VWI")]
+    [InlineData("MK15 CLI")]
     public async Task Sample_mot_records_never_pass_a_test_with_a_major_or_dangerous_item(string registration)
     {
         var history = await new MockVehicleDataProvider().GetMotHistoryAsync(registration);
@@ -445,7 +445,7 @@ public sealed class JevVerifiersTests
         var provider = new MockVehicleDataProvider(
             new FixedClock(new DateTimeOffset(today.ToDateTime(new TimeOnly(12, 0)), TimeSpan.Zero)));
 
-        foreach (var registration in (string[])["YP17 KRB", "MK15 CLK"])
+        foreach (var registration in (string[])["YP17 KRI", "MK15 CLI"])
         {
             var vehicle = await provider.LookupVehicleAsync(registration);
             var latest = (await provider.GetMotHistoryAsync(registration))[^1];

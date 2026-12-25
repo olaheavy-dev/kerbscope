@@ -30,7 +30,7 @@ public sealed class CarVerifierMcpTools(
         UseStructuredContent = true)]
     [Description("Run deterministic JEV odometer clocking detection and UK ULEZ compliance verification for a UK registration plate using official DVLA and DVSA records. When DVLA gives no Euro status, the ULEZ status is an estimate from the age of a car (ProbablyCompliant or ProbablyNotCompliant), never a checked result.")]
     public async Task<MileageUlezToolResult> VerifyMileageAndUlezAsync(
-        [Description("UK vehicle registration number, for example YP17 KRB or MK15 CLK.")] string registrationNumber,
+        [Description("UK vehicle registration number, for example YP17 KRI or MK15 CLI.")] string registrationNumber,
         CancellationToken cancellationToken = default)
     {
         var normalised = JevVerifiers.NormaliseRegistration(registrationNumber ?? string.Empty);

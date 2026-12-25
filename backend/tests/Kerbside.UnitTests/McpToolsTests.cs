@@ -32,7 +32,7 @@ public sealed class McpToolsTests
     {
         var (dataTools, _) = CreateMockTools();
 
-        var result = await dataTools.DvlaVesLookupAsync("yp17 krb");
+        var result = await dataTools.DvlaVesLookupAsync("yp17 kri");
         Assert.True(result.Found);
         Assert.NotNull(result.Vehicle);
         Assert.Equal("FORD", result.Vehicle.Make);
@@ -54,7 +54,7 @@ public sealed class McpToolsTests
     public async Task DvsaMotHistory_ReturnsTestsInMockModeAndFailsExplicitlyWhenUnconfigured()
     {
         var (dataTools, _) = CreateMockTools();
-        var ok = await dataTools.DvsaMotHistoryAsync("YP17 KRB");
+        var ok = await dataTools.DvsaMotHistoryAsync("YP17 KRI");
         Assert.True(ok.Found);
         Assert.True(ok.TestCount >= 2);
         Assert.Equal("mock", ok.Source);
@@ -70,7 +70,7 @@ public sealed class McpToolsTests
             emptyDvsaOpts,
             knowledgeStore);
 
-        var unconfigured = await unconfiguredTools.DvsaMotHistoryAsync("YP17 KRB");
+        var unconfigured = await unconfiguredTools.DvsaMotHistoryAsync("YP17 KRI");
         Assert.False(unconfigured.Found);
         Assert.Equal("unconfigured", unconfigured.Source);
         Assert.Contains("not configured", unconfigured.Error);
@@ -123,14 +123,14 @@ public sealed class McpToolsTests
     {
         var (_, verifierTools) = CreateMockTools();
 
-        var clocked = await verifierTools.VerifyMileageAndUlezAsync("MK15 CLK");
+        var clocked = await verifierTools.VerifyMileageAndUlezAsync("MK15 CLI");
         Assert.True(clocked.Found);
         Assert.Equal("ClockingFlagged", clocked.MileageVerificationStatus);
         Assert.NotNull(clocked.Report);
         Assert.True(clocked.Report.ClockingDetected);
         Assert.False(clocked.Report.UlezCompliant);
 
-        var clean = await verifierTools.VerifyMileageAndUlezAsync("YP17 KRB");
+        var clean = await verifierTools.VerifyMileageAndUlezAsync("YP17 KRI");
         Assert.True(clean.Found);
         Assert.Equal("NoDropFound", clean.MileageVerificationStatus);
         Assert.NotNull(clean.Report);

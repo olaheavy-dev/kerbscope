@@ -97,7 +97,7 @@ Every colour, surface, radius, shadow, and motion curve lives in tokens so Light
 
 1. **No side menu.** The top of the page holds the brand and the Light/Dark theme switch. The menu went with #124, because its buttons only changed the hint in the question box.
 2. **State A: Home (two columns from 1024 px, max-width 1320 px; one column below that):**
-   * **Left:** the heading, one line on what Kerbside does, and a form with the yellow plate box, one optional question with three examples, and "Check this car".
+   * **Left:** the heading, one line on what Kerbside does, and a form with the yellow plate box, one optional question with three examples, and "Check this car". When only made-up cars are available, the form says so and offers one to try.
    * **Right (below the form on a phone):** a sample result for a made-up car, made by the same code as a real one and labelled "Sample result".
 3. **State B: Active Split Canvas (Desktop >= 1024 px):**
    * **Left Column (46% width):** Calm conversational thread with plain answers, "How Kerbside worked this out" closed until opened, inline Risk/Leverage summary cards, and tactile **HITL Approval Cards**.
