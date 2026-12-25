@@ -31,7 +31,7 @@ import { isFixedDuringTest, latestFaults } from "@/lib/vehicles/faults";
 /** More pins than this cover each other on a phone. The list still shows every item. */
 const MAX_PINS = 6;
 
-const SAMPLE_PLATES = ["YP17 KRB", "LD21 VWG", "MK15 CLK"] as const;
+const SAMPLE_PLATES = ["YP17 KRI", "LD21 VWI", "MK15 CLI"] as const;
 
 function normaliseReg(raw: string): string {
   return raw.replace(/[^a-zA-Z0-9]/g, "").toUpperCase();
@@ -278,7 +278,7 @@ export function VehicleCaseFileClient({ registration }: VehicleCaseFileClientPro
                       type="text"
                       value={switchPlate}
                       onChange={(e) => setSwitchPlate(e.target.value)}
-                      placeholder="e.g. YP17 KRB"
+                      placeholder="e.g. YP17 KRI"
                       className="border-border-primary bg-bg-primary text-text-primary min-h-11 min-w-0 flex-1 rounded-md border px-3 font-mono text-xs font-semibold uppercase"
                     />
                     <button

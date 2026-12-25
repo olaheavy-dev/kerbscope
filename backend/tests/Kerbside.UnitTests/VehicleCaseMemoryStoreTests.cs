@@ -13,21 +13,21 @@ public sealed class VehicleCaseMemoryStoreTests
 
         var snapshot = await store.UpsertAuditSnapshotAsync(
             "owner-alice",
-            "yp17 krb",
+            "yp17 kri",
             "mock",
             "mock",
             "{\"make\":\"FORD\"}",
             "{\"ulezCompliant\":true}");
 
         Assert.Equal("owner-alice", snapshot.OwnerId);
-        Assert.Equal("YP17KRB", snapshot.RegistrationNumber);
+        Assert.Equal("YP17KRI", snapshot.RegistrationNumber);
         Assert.Equal("mock", snapshot.VehicleSource);
         Assert.Empty(snapshot.Runs);
 
         var run1 = new VehicleCaseRunRecord(
             Guid.NewGuid(),
             "owner-alice",
-            "YP17 KRB",
+            "YP17 KRI",
             "mot-history-analyst",
             "Kerbside MOT & History Analyst",
             "vehicle-mot-and-history",
@@ -41,14 +41,14 @@ public sealed class VehicleCaseMemoryStoreTests
 
         await store.AppendAgentRunAsync(run1);
 
-        var loaded = await store.GetCaseAsync("owner-alice", "YP17 KRB");
+        var loaded = await store.GetCaseAsync("owner-alice", "YP17 KRI");
         Assert.NotNull(loaded);
         Assert.Equal(snapshot.CaseId, loaded.CaseId);
         Assert.Single(loaded.Runs);
         Assert.Equal(run1.RunId, loaded.Runs[0].RunId);
 
         // Cross-owner isolation: another user checking the exact same registration sees nothing.
-        Assert.Null(await store.GetCaseAsync("owner-bob", "YP17 KRB"));
+        Assert.Null(await store.GetCaseAsync("owner-bob", "YP17 KRI"));
         Assert.Empty(await store.ListRecentCasesAsync("owner-bob"));
 
         var recent = await store.ListRecentCasesAsync("owner-alice");

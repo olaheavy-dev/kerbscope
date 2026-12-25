@@ -9,7 +9,7 @@ Feature: Governed Multi-Agent Orchestrator and Agent Harness
     And the assistant harness reports enabled status with max handoffs via agents endpoint
 
   Scenario: Route a clocked vehicle audit to the MOT and History Analyst
-    When I ask the assistant about "History" with message "Check MOT and mileage history" for registration "MK15 CLK"
+    When I ask the assistant about "History" with message "Check MOT and mileage history" for registration "MK15 CLI"
     Then the API responds with HTTP 200
     And the assistant hands off to "mot-history-analyst" with status "Completed"
 

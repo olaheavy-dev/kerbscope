@@ -4,7 +4,7 @@ Feature: UK Vehicle Registration Audit
   So that Kerbside verifies ULEZ compliance and odometer clocking deterministically
 
   Scenario: Clean Euro 6 petrol car passes ULEZ with zero clocking
-    When I audit vehicle registration "YP17 KRB"
+    When I audit vehicle registration "YP17 KRI"
     Then the API responds with HTTP 200
     And the vehicle is marked ULEZ compliant
     And the ULEZ status is "Compliant"
@@ -12,7 +12,7 @@ Feature: UK Vehicle Registration Audit
     And mileage clocking is not detected
 
   Scenario: Clocked Euro 5 diesel car flags both clocking and ULEZ
-    When I audit vehicle registration "MK15 CLK"
+    When I audit vehicle registration "MK15 CLI"
     Then the API responds with HTTP 200
     And the vehicle is marked not ULEZ compliant
     And the ULEZ status is "NotCompliant"

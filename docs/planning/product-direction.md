@@ -19,24 +19,20 @@ flowchart LR
 
 | Feature | State on 25 December 2026 |
 | --- | --- |
-| Tax, MOT, mileage and ULEZ check from a number plate | Works, with the bugs listed below |
-| Consumer rights check and complaint letter | Works inside the assistant. The letter about buyer rights comes only from the "Draft complaint letter" button (#116). The rights page is not built (#29) |
-| Garage quote check | Demo only: it checks the sums on example lines, and people cannot enter their own quote (#27) |
-| PCP or finance deal check | The calculation is written, but no page uses it (#27) |
+| Tax, MOT, mileage and ULEZ check from a number plate | Works |
+| Consumer rights check and complaint letter | Works inside the assistant. The letter about buyer rights comes only from the "Draft complaint letter" button (#116). The rights page is not built (#146) |
+| Garage quote check | Demo only: it checks the sums on example lines, and people cannot enter their own quote (#142) |
+| PCP or finance deal check | The calculation is written, but no page uses it (#155) |
 | Saved cars | Stored by the API, with no sign in or list to come back to (#62, #63) |
-| "Should I buy it?" | Started: the car page and home page open with one plain answer (#111). Fault cards and seller questions are next |
-| Notes for negotiating with the seller | Not built |
+| "Should I buy it?" | Works on the car page and the home page: one plain answer, each fault on the car, and questions for the seller. Points to negotiate on (#140) and the "before the next MOT" list (#141) are left |
+| Notes for negotiating with the seller | Not built (#140) |
 | 3D car | A general car of the right body shape opens from "View in 3D" on the car page (see "The car in 3D") |
 
 Kerbside is not deployed, so nobody outside the project can use it yet.
 
 ## Features, in order
 
-### First: fix what misleads people
-
-- Some labels still say "verified" (#87).
-
-### Then: four features
+### Four features first
 
 The owner agreed this order on 24 December 2026, after the check of other products below.
 
@@ -47,7 +43,24 @@ The owner agreed this order on 24 December 2026, after the check of other produc
 | 3 | **Rights page and letters.** The rights that apply and a letter filled in from the car's own record (#29) | "Can I give this car back?" | Legal wording that comes only from checked sources |
 | 4 | **Compare two cars** side by side, kept small | "Which one should I get?" | Product thinking at low cost |
 
-Tapping a problem on the car is built, so it is now part of the first feature. Quote photos are also covered by #7. MOT preparation is a short list inside "Should I buy it?", because good free versions already exist. "Should I buy it?" is #111. "Compare two cars" needs an issue before work starts.
+Tapping a problem on the car is built, so it is now part of the first feature. Quote photos are #145. MOT preparation is a short list inside "Should I buy it?", because good free versions already exist.
+
+### Epics
+
+An epic is a parent issue, and its steps are the sub-issues under it. GitHub shows how many steps are done. The owner asked for them on 25 December 2026.
+
+| Epic | Issue |
+| --- | --- |
+| Should I buy it? | #139 |
+| Check my garage quote | #27 |
+| My rights, and a letter to send | #29 |
+| Compare two cars | #151 |
+| Is this finance deal fair? | #155 |
+| Recalls and common faults | #159 |
+| Sign in and saved cars | #160 |
+| Clear error and loading pages | #31 |
+| Public demo | #165 |
+| Videos and ads | #171 |
 
 ### How each feature compares with what exists
 
@@ -133,7 +146,7 @@ Exact 3D for every make and model is not planned: it would need licensed model f
 
 | Question | Recommendation |
 | --- | --- |
-| Where to host the public demo, and what it may cost each month? | The owner chose "Decide later" on 24 December 2026. Ask again when the misleading bugs above are fixed. The options were a server the owner already runs (recommended: no extra cost and always on), the Render free plan and Azure Container Apps |
+| Where to host the public demo, and what it may cost each month? | The owner chose "Decide later" on 24 December 2026. Ask again now that the misleading bugs are fixed (#166). The options were a server the owner already runs (recommended: no extra cost and always on), the Render free plan and Azure Container Apps |
 | Cover car finance commission complaints? | Later. The [FCA dropped its compensation scheme](https://www.fca.org.uk/news/statements/fca-not-defend-motor-finance-scheme-legal-challenges-sets-out-no-scheme-plans) on 15 December 2026 and the position is still changing |
 
 Ideas left for later: EV checks, insurance renewal, lease return charges and a selling pack.

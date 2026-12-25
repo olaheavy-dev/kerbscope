@@ -54,7 +54,7 @@ public sealed class ProviderErrorTests
         await using var factory = With(new FailingDvla(new ProviderException("DVLA", failure)));
         using var client = factory.CreateClient();
 
-        var response = await client.PostAsJsonAsync("/v1/vehicles/audit", new { registrationNumber = "YP17KRB" });
+        var response = await client.PostAsJsonAsync("/v1/vehicles/audit", new { registrationNumber = "YP17KRI" });
 
         Assert.Equal(status, response.StatusCode);
         var body = await response.Content.ReadFromJsonAsync<JsonElement>();
@@ -82,7 +82,7 @@ public sealed class ProviderErrorTests
         await using var factory = With(dvsa: new FailingDvsa(new ProviderException("DVSA", failure)));
         using var client = factory.CreateClient();
 
-        var response = await client.PostAsJsonAsync("/v1/vehicles/audit", new { registrationNumber = "YP17KRB" });
+        var response = await client.PostAsJsonAsync("/v1/vehicles/audit", new { registrationNumber = "YP17KRI" });
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var body = await response.Content.ReadFromJsonAsync<JsonElement>();
@@ -99,7 +99,7 @@ public sealed class ProviderErrorTests
 
         var response = await client.PostAsJsonAsync(
             "/v1/assistant/run",
-            new { message = "Check the MOT history and mileage", registrationNumber = "YP17KRB", topic = "History" });
+            new { message = "Check the MOT history and mileage", registrationNumber = "YP17KRI", topic = "History" });
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var summary = (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("summary").GetString();
@@ -115,7 +115,7 @@ public sealed class ProviderErrorTests
 
         var response = await client.PostAsJsonAsync(
             "/v1/assistant/run",
-            new { message = "Check the MOT history and mileage", registrationNumber = "YP17KRB", topic = "History" });
+            new { message = "Check the MOT history and mileage", registrationNumber = "YP17KRI", topic = "History" });
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var body = await response.Content.ReadFromJsonAsync<JsonElement>();
@@ -151,10 +151,29 @@ public sealed class ProviderErrorTests
         using var client = factory.CreateClient();
 
         var answers = await Task.WhenAll(Enumerable.Range(0, 120).Select(_ =>
-            client.PostAsJsonAsync("/v1/vehicles/audit", new { registrationNumber = "YP17KRB" })));
+            client.PostAsJsonAsync("/v1/vehicles/audit", new { registrationNumber = "YP17KRI" })));
 
         Assert.All(answers, answer => Assert.Equal(HttpStatusCode.ServiceUnavailable, answer.StatusCode));
         Assert.Equal(240, stub.Requests);
+    }
+
+    [Fact]
+    public async Task EverySampleCar_CanBeChecked_AndCannotBeARealPlate()
+    {
+        await using var factory = new WebApplicationFactory<Program>();
+        using var client = factory.CreateClient();
+
+        var samples = await client.GetFromJsonAsync<JsonElement>("/v1/vehicles/sample-cars");
+        var plates = samples.GetProperty("plates").EnumerateArray().Select(p => p.GetString()!).ToList();
+
+        Assert.NotEmpty(plates);
+        // DVLA guide INF46: a current style number never has an I or a Q.
+        Assert.All(plates, plate => Assert.Matches("^[A-Z]{2}[0-9]{2} [A-Z]{2}I$", plate));
+        foreach (var plate in plates)
+        {
+            var response = await client.PostAsJsonAsync("/v1/vehicles/audit", new { registrationNumber = plate });
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        }
     }
 
     [Fact]
@@ -169,10 +188,12 @@ public sealed class ProviderErrorTests
         });
         using var client = factory.CreateClient();
 
-        var response = await client.PostAsJsonAsync("/v1/vehicles/audit", new { registrationNumber = "YP17KRB" });
+        var response = await client.PostAsJsonAsync("/v1/vehicles/audit", new { registrationNumber = "YP17KRI" });
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
         Assert.Contains("not connected to DVLA", await response.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+        var samples = await client.GetFromJsonAsync<JsonElement>("/v1/vehicles/sample-cars");
+        Assert.Equal(0, samples.GetProperty("plates").GetArrayLength());
     }
 
     [Fact]
@@ -182,7 +203,7 @@ public sealed class ProviderErrorTests
         await using var factory = WithLiveDvla(stub);
         using var client = factory.CreateClient();
 
-        var response = await client.PostAsJsonAsync("/v1/vehicles/audit", new { registrationNumber = "YP17KRB" });
+        var response = await client.PostAsJsonAsync("/v1/vehicles/audit", new { registrationNumber = "YP17KRI" });
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
         Assert.Contains("We could not find that number plate.", await response.Content.ReadAsStringAsync(), StringComparison.Ordinal);
@@ -204,7 +225,7 @@ public sealed class ProviderErrorTests
         await using var factory = WithLiveDvla(stub);
         using var client = factory.CreateClient();
 
-        var response = await client.PostAsJsonAsync("/v1/vehicles/audit", new { registrationNumber = "YP17KRB" });
+        var response = await client.PostAsJsonAsync("/v1/vehicles/audit", new { registrationNumber = "YP17KRI" });
 
         Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
         Assert.InRange(response.Headers.RetryAfter!.Delta!.Value.TotalSeconds, 70, 90);
@@ -232,7 +253,7 @@ public sealed class ProviderErrorTests
 
         var response = await client.PostAsJsonAsync(
             path,
-            new { message = "Check the MOT history and mileage", registrationNumber = "YP17KRB", topic = "History" });
+            new { message = "Check the MOT history and mileage", registrationNumber = "YP17KRI", topic = "History" });
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var body = await response.Content.ReadAsStringAsync();
@@ -263,7 +284,7 @@ public sealed class ProviderErrorTests
         await using var factory = With(dvsa: dvsa);
         using var client = factory.CreateClient();
         client.DefaultRequestHeaders.Add("X-Dev-User", Guid.NewGuid().ToString());
-        var plate = new { registrationNumber = "YP17KRB" };
+        var plate = new { registrationNumber = "YP17KRI" };
 
         if (before == "full check first")
         {

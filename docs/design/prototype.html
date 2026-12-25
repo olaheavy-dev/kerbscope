@@ -760,11 +760,11 @@
       <div class="sidebar-label">Saved Vehicle Cases</div>
       <div class="case-list">
         <button class="case-item active" onclick="loadScenario('fiesta')">
-          <span class="mini-plate"><span>UK</span><span>YP17 KRB</span></span>
+          <span class="mini-plate"><span>UK</span><span>YP17 KRI</span></span>
           <span class="case-sub">2017 Ford Fiesta · Advisories + Quote</span>
         </button>
         <button class="case-item" onclick="loadScenario('golf')">
-          <span class="mini-plate"><span>UK</span><span>LD21 VWG</span></span>
+          <span class="mini-plate"><span>UK</span><span>LD21 VWI</span></span>
           <span class="case-sub">2021 VW Golf · Clean ULEZ Buy</span>
         </button>
       </div>
@@ -791,7 +791,7 @@
           <div class="composer-row">
             <div class="uk-plate-input">
               <div class="uk-plate-band">UK</div>
-              <input id="plateInput" type="text" maxlength="8" placeholder="YP17 KRB" />
+              <input id="plateInput" type="text" maxlength="8" placeholder="YP17 KRI" />
             </div>
             <input
               id="homePrompt"
@@ -838,7 +838,7 @@
             <div style="display: flex; align-items: center; gap: 10px">
               <span class="mini-plate" style="font-size: 13px">
                 <span>UK</span>
-                <span id="stagePlate">YP17 KRB</span>
+                <span id="stagePlate">YP17 KRI</span>
               </span>
               <strong id="stageCarTitle" style="font-size: 15px">2017 Ford Fiesta Zetec (Silver)</strong>
             </div>
@@ -970,7 +970,7 @@
       }
 
       function startFromHome() {
-        const plate = document.getElementById("plateInput").value.trim() || "YP17 KRB";
+        const plate = document.getElementById("plateInput").value.trim() || "YP17 KRI";
         loadScenario("fiesta", plate);
       }
 
@@ -980,13 +980,13 @@
 
         const stream = document.getElementById("chatStream");
         if (type === "golf") {
-          document.getElementById("stagePlate").textContent = "LD21 VWG";
+          document.getElementById("stagePlate").textContent = "LD21 VWI";
           document.getElementById("stageCarTitle").textContent = "2021 VW Golf Life 1.5 TSI (Silver)";
           document.getElementById("metricSavings").textContent = "Clean Buy";
           document.getElementById("metricSavings").style.color = "var(--status-verified)";
           stream.innerHTML = `
             <div class="msg-user">
-              <span class="mini-plate"><span>UK</span><span>LD21 VWG</span></span>
+              <span class="mini-plate"><span>UK</span><span>LD21 VWI</span></span>
               <span>Check this Golf before I view it tomorrow.</span>
             </div>
             <div class="msg-ai">
@@ -1004,7 +1004,7 @@
             </div>
           `;
         } else {
-          const plate = customPlate || "YP17 KRB";
+          const plate = customPlate || "YP17 KRI";
           document.getElementById("stagePlate").textContent = plate;
           document.getElementById("stageCarTitle").textContent = "2017 Ford Fiesta Zetec 1.0 (Silver)";
           document.getElementById("metricSavings").textContent = "£342 est.";

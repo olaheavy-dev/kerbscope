@@ -187,6 +187,11 @@ app.MapGet("/health/live", (DvlaVesOptions dvla, DvsaMotOptions dvsa) =>
     });
 }).WithName("HealthLive");
 
+// Empty when a real service is set up, so the page never offers a made-up car next to real records.
+app.MapGet("/v1/vehicles/sample-cars", (DvlaVesOptions dvla, DvsaMotOptions dvsa) =>
+    Results.Ok(new { plates = dvla.IsConfigured || dvsa.IsConfigured ? [] : MockVehicleDataProvider.SamplePlates }))
+    .WithName("SampleCars");
+
 // Registration numbers are passed in the POST body (never in URLs) to match DVLA privacy rules.
 app.MapPost("/v1/vehicles/audit", async (
     HttpContext httpContext,

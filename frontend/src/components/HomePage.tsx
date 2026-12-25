@@ -6,6 +6,7 @@ import { SampleResult } from "@/components/SampleResult";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import {
   VehicleAuditError,
+  fetchSamplePlates,
   fetchVehicleAudit,
   type VehicleAuditResponse,
 } from "@/lib/vehicles/auditClient";
@@ -30,10 +31,19 @@ export function HomePage() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [activeAudit, setActiveAudit] = useState<VehicleAuditResponse | null>(null);
   const [activePrompt, setActivePrompt] = useState("");
+  const [samplePlate, setSamplePlate] = useState<string | null>(null);
   const plateRef = useRef<HTMLInputElement>(null);
   const abortRef = useRef<AbortController | null>(null);
 
   useEffect(() => () => abortRef.current?.abort(), []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void fetchSamplePlates(controller.signal).then((plates) => {
+      if (!controller.signal.aborted) setSamplePlate(plates[0] ?? null);
+    });
+    return () => controller.abort();
+  }, []);
 
   const checkCar = useCallback(async (rawReg: string, question: string) => {
     const plate = normaliseUkReg(rawReg);
@@ -170,6 +180,23 @@ export function HomePage() {
               </div>
             </div>
 
+            {samplePlate ? (
+              <p className="text-text-secondary flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
+                This demo has made-up cars only.
+                <button
+                  type="button"
+                  disabled={checking !== null}
+                  onClick={() => {
+                    setRegistration(samplePlate);
+                    void checkCar(samplePlate, prompt.trim());
+                  }}
+                  className="border-border-primary bg-bg-tertiary text-text-primary hover:bg-surface-hover min-h-11 cursor-pointer rounded-full border px-4 text-sm font-semibold disabled:cursor-default disabled:opacity-60"
+                >
+                  Try {samplePlate}
+                </button>
+              </p>
+            ) : null}
+
             <p role="status" className={checking ? "text-text-secondary text-sm" : "sr-only"}>
               {checking ? `Checking the records for ${checking}...` : ""}
             </p>
@@ -250,8 +277,11 @@ export function HomePage() {
           ) : null}
 
           <p className="text-text-secondary max-w-[60ch] text-sm leading-relaxed">
-            Free, with no account. The records come from DVLA and DVSA. We do not check for money
-            owed on the car, theft or write-offs.
+            Free, with no account.{" "}
+            {samplePlate
+              ? "The cars and their records are made up."
+              : "The records come from DVLA and DVSA."}{" "}
+            We do not check for money owed on the car, theft or write-offs.
           </p>
         </div>
 

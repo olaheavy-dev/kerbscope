@@ -1,17 +1,22 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
+// The home page asks which made-up cars it may offer. No backend runs here, so answer for it.
+test.beforeEach(({ page }) =>
+  page.route("**/api/v1/vehicles/sample-cars", (route) => route.fulfill({ json: { plates: [] } })),
+);
+
 // Every page of the product, so each is checked for accessibility, CSP violations and errors in
 // light, dark and mobile, and compared with its screenshot. Add each new page here (with real ids
 // for dynamic routes), then make its screenshots with `make screenshots-frontend`.
-const PAGES = ["/", "/cases/YP17KRB", "/a-page-that-does-not-exist"];
+const PAGES = ["/", "/cases/YP17KRI", "/a-page-that-does-not-exist"];
 
 // WCAG 2.2 A and AA, as axe tags them.
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
 const DETERMINISTIC_CASE_AUDIT = {
   vehicle: {
-    registrationNumber: "YP17KRB",
+    registrationNumber: "YP17KRI",
     make: "FORD",
     model: "FIESTA",
     yearOfManufacture: 2017,

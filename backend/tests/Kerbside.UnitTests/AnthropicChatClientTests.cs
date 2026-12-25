@@ -61,7 +61,7 @@ public sealed class AnthropicChatClientTests
         await foreach (var update in client.GetStreamingResponseAsync(
             [
                 new ChatMessage(ChatRole.System, "Ground answers in DVSA evidence."),
-                new ChatMessage(ChatRole.User, "Check YP17KRB")
+                new ChatMessage(ChatRole.User, "Check YP17KRI")
             ]))
         {
             if (!string.IsNullOrEmpty(update.Text))
@@ -132,7 +132,7 @@ public sealed class AnthropicChatClientTests
 
         var streamedEvents = new List<AgentRunEvent>();
         var result = await orchestrator.RunAsync(
-            new AgentRunRequest("Check MOT and ULEZ for YP17KRB", RegistrationNumber: "YP17KRB", Topic: HelpTopic.History),
+            new AgentRunRequest("Check MOT and ULEZ for YP17KRI", RegistrationNumber: "YP17KRI", Topic: HelpTopic.History),
             onEvent: (evt, _) =>
             {
                 streamedEvents.Add(evt);
@@ -142,7 +142,7 @@ public sealed class AnthropicChatClientTests
         Assert.Equal(AgentRunStatuses.Completed, result.Status);
         Assert.Equal("llm-anthropic", result.SynthesisMode);
         Assert.Equal("claude-haiku-4-5-20251001", result.ModelId);
-        // YP17KRB has recorded advisories, so that warning comes before the two facts chosen.
+        // YP17KRI has recorded advisories, so that warning comes before the two facts chosen.
         Assert.StartsWith("DVSA (sample data): Recorded MOT items:", result.Summary, StringComparison.Ordinal);
         Assert.Contains(
             "DVLA (sample data) ULEZ check: EURO 6 petrol/hybrid meets UK ULEZ standard (Euro 4+).\nDVLA (sample data): 2017 FORD FIESTA ZETEC,",
@@ -193,7 +193,7 @@ public sealed class AnthropicChatClientTests
             harness);
 
         var result = await orchestrator.RunAsync(
-            new AgentRunRequest("Check MOT and ULEZ for YP17KRB", RegistrationNumber: "YP17KRB", Topic: HelpTopic.History));
+            new AgentRunRequest("Check MOT and ULEZ for YP17KRI", RegistrationNumber: "YP17KRI", Topic: HelpTopic.History));
 
         Assert.Equal(AgentRunStatuses.Completed, result.Status);
         Assert.Equal("deterministic-fallback", result.SynthesisMode);
@@ -324,7 +324,7 @@ public sealed class AnthropicChatClientTests
             harness);
 
         var result = await orchestrator.RunAsync(
-            new AgentRunRequest("Check MOT and ULEZ for YP17KRB", RegistrationNumber: "YP17KRB", Topic: HelpTopic.History));
+            new AgentRunRequest("Check MOT and ULEZ for YP17KRI", RegistrationNumber: "YP17KRI", Topic: HelpTopic.History));
 
         Assert.Equal(AgentRunStatuses.Completed, result.Status);
         Assert.Equal("deterministic-fallback", result.SynthesisMode);
@@ -356,7 +356,7 @@ public sealed class AnthropicChatClientTests
             harness);
 
         var result = await orchestrator.RunAsync(
-            new AgentRunRequest("Check MOT and ULEZ for YP17KRB", RegistrationNumber: "YP17KRB", Topic: HelpTopic.History));
+            new AgentRunRequest("Check MOT and ULEZ for YP17KRI", RegistrationNumber: "YP17KRI", Topic: HelpTopic.History));
 
         Assert.Equal(AgentRunStatuses.Completed, result.Status);
         Assert.Equal(2, result.ToolReceipts.Count);

@@ -177,9 +177,9 @@ public sealed class SpecialistChooserTests
         var ai = new Ai(Choice(History));
 
         await Chooser(ai).ChooseAsync(new AgentRunRequest(
-            "Is ld21-vwg any good? " + new string('x', 50_000), RegistrationNumber: "LD21 VWG"));
+            "Is ld21-vwi any good? " + new string('x', 50_000), RegistrationNumber: "LD21 VWI"));
 
-        Assert.DoesNotContain("vwg", ai.Prompt, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("vwi", ai.Prompt, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("[registration]", ai.Prompt, StringComparison.Ordinal);
         Assert.InRange(ai.Prompt.Length, 4_000, 4_100);
         Assert.Equal("claude-haiku-5-5", ai.Options!.ModelId);

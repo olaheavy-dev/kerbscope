@@ -11,7 +11,7 @@ vi.mock("next/navigation", () => ({
 
 const CLEAN_AUDIT: VehicleAuditResponse = {
   vehicle: {
-    registrationNumber: "YP17KRB",
+    registrationNumber: "YP17KRI",
     make: "FORD",
     model: "FIESTA",
     yearOfManufacture: 2017,
@@ -76,7 +76,7 @@ const CLOCKED_AUDIT: VehicleAuditResponse = {
   ...CLEAN_AUDIT,
   vehicle: {
     ...CLEAN_AUDIT.vehicle,
-    registrationNumber: "MK15CLK",
+    registrationNumber: "MK15CLI",
     make: "VAUXHALL",
     model: "INSIGNIA",
     yearOfManufacture: 2015,
@@ -146,7 +146,7 @@ describe("VehicleCaseFileClient (Page 2)", () => {
       }),
     );
 
-    render(<VehicleCaseFileClient registration="YP17 KRB" />);
+    render(<VehicleCaseFileClient registration="YP17 KRI" />);
 
     await waitFor(() => {
       expect(screen.getByRole("heading", { name: "2017 Ford Fiesta" })).toBeInTheDocument();
@@ -203,7 +203,7 @@ describe("VehicleCaseFileClient (Page 2)", () => {
         headers: { "Content-Type": "application/json" },
       }),
     );
-    render(<VehicleCaseFileClient registration="YP17 KRB" />);
+    render(<VehicleCaseFileClient registration="YP17 KRI" />);
     await screen.findByRole("heading", { name: "2017 Ford Fiesta" });
   }
 
@@ -272,7 +272,7 @@ describe("VehicleCaseFileClient (Page 2)", () => {
       }),
     );
 
-    render(<VehicleCaseFileClient registration="MK15CLK" />);
+    render(<VehicleCaseFileClient registration="MK15CLI" />);
 
     await waitFor(() => {
       expect(screen.getByRole("heading", { name: "2015 Vauxhall Insignia" })).toBeInTheDocument();
@@ -301,7 +301,7 @@ describe("VehicleCaseFileClient (Page 2)", () => {
     vi.spyOn(global, "fetch").mockResolvedValue(
       new Response(JSON.stringify(CLOCKED_AUDIT), { status: 200 }),
     );
-    render(<VehicleCaseFileClient registration="MK15CLK" />);
+    render(<VehicleCaseFileClient registration="MK15CLI" />);
 
     expect(await screen.findByText("Failed")).toHaveClass("text-status-danger");
     expect(screen.getByText("Passed")).toHaveClass("text-accent-primary");
@@ -564,9 +564,9 @@ describe("VehicleCaseFileClient (Page 2)", () => {
     await waitFor(() => {
       expect(screen.getByRole("alert")).toHaveTextContent("We could not check ZZ99ZZZ");
     });
-    expect(screen.getByRole("link", { name: "Check YP17 KRB" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Check YP17 KRI" })).toHaveAttribute(
       "href",
-      "/cases/YP17KRB",
+      "/cases/YP17KRI",
     );
   });
 
@@ -633,7 +633,7 @@ describe("VehicleCaseFileClient (Page 2)", () => {
       ),
     );
 
-    render(<VehicleCaseFileClient registration="YP17 KRB" />);
+    render(<VehicleCaseFileClient registration="YP17 KRI" />);
 
     await waitFor(() => {
       expect(screen.getByRole("heading", { name: "2017 Ford Fiesta" })).toBeInTheDocument();
@@ -833,7 +833,7 @@ describe("VehicleCaseFileClient (Page 2)", () => {
         headers: { "Content-Type": "application/json" },
       }),
     );
-    render(<VehicleCaseFileClient registration="YP17 KRB" />);
+    render(<VehicleCaseFileClient registration="YP17 KRI" />);
     await waitFor(() => {
       expect(screen.getByRole("heading", { name: "2017 Ford Fiesta" })).toBeInTheDocument();
     });
@@ -879,7 +879,7 @@ describe("VehicleCaseFileClient (Page 2)", () => {
         headers: { "Content-Type": "application/json" },
       }),
     );
-    render(<VehicleCaseFileClient registration="YP17 KRB" />);
+    render(<VehicleCaseFileClient registration="YP17 KRI" />);
     await waitFor(() => {
       expect(screen.getByRole("heading", { name: "2017 Ford Fiesta" })).toBeInTheDocument();
     });
@@ -1006,7 +1006,7 @@ describe("VehicleCaseFileClient (Page 2)", () => {
       new Response(body, { status: 200, headers: { "Content-Type": "text/event-stream" } }),
     );
 
-    render(<VehicleCaseFileClient registration="YP17 KRB" />);
+    render(<VehicleCaseFileClient registration="YP17 KRI" />);
     fireEvent.click(await screen.findByRole("button", { name: "Check the MOT and mileage" }));
 
     expect(await screen.findByTestId("agent-stream-preview")).toHaveTextContent(
@@ -1064,7 +1064,7 @@ describe("VehicleCaseFileClient (Page 2)", () => {
         summary: "Checked sentence.",
       }),
     );
-    render(<VehicleCaseFileClient registration="YP17 KRB" />);
+    render(<VehicleCaseFileClient registration="YP17 KRI" />);
     fireEvent.change(await screen.findByLabelText(/Your question about/), {
       target: { value: "Is this fair?" },
     });
@@ -1094,7 +1094,7 @@ describe("VehicleCaseFileClient (Page 2)", () => {
     expect(screen.queryByTestId("topic-choices")).toBeNull();
     expect(JSON.parse(String(fetchSpy.mock.calls[2]?.[1]?.body))).toEqual({
       message: "Is this fair?",
-      registrationNumber: "YP17KRB",
+      registrationNumber: "YP17KRI",
       topic: "Rights",
     });
   });
@@ -1125,7 +1125,7 @@ describe("VehicleCaseFileClient (Page 2)", () => {
         summary: "Your window.",
       }),
     );
-    render(<VehicleCaseFileClient registration="YP17 KRB" />);
+    render(<VehicleCaseFileClient registration="YP17 KRI" />);
     fireEvent.change(await screen.findByLabelText(/Your question about/), {
       target: { value: "Can I give it back?" },
     });
@@ -1160,7 +1160,7 @@ describe("VehicleCaseFileClient (Page 2)", () => {
     const fetchSpy = vi.spyOn(globalThis, "fetch");
     fetchSpy.mockResolvedValueOnce(reply(CLEAN_AUDIT));
     fetchSpy.mockResolvedValueOnce(reply(TOPIC_NEEDED));
-    render(<VehicleCaseFileClient registration="YP17 KRB" />);
+    render(<VehicleCaseFileClient registration="YP17 KRI" />);
     fireEvent.change(await screen.findByLabelText(/Your question about/), {
       target: { value: "Is this fair?" },
     });
@@ -1182,7 +1182,7 @@ describe("VehicleCaseFileClient (Page 2)", () => {
         answer = () => resolve(reply(TOPIC_NEEDED));
       }),
     );
-    render(<VehicleCaseFileClient registration="YP17 KRB" />);
+    render(<VehicleCaseFileClient registration="YP17 KRI" />);
     const box = await screen.findByLabelText(/Your question about/);
     fireEvent.change(box, { target: { value: "Is this fair?" } });
     fireEvent.click(screen.getByRole("button", { name: "Ask" }));
@@ -1198,7 +1198,7 @@ describe("VehicleCaseFileClient (Page 2)", () => {
     const fetchSpy = vi.spyOn(globalThis, "fetch");
     fetchSpy.mockResolvedValueOnce(reply(CLEAN_AUDIT));
     fetchSpy.mockRejectedValueOnce(new TypeError("offline"));
-    render(<VehicleCaseFileClient registration="YP17 KRB" />);
+    render(<VehicleCaseFileClient registration="YP17 KRI" />);
     const box = await screen.findByLabelText(/Your question about/);
     fireEvent.change(box, { target: { value: "Is this fair?" } });
     fireEvent.click(screen.getByRole("button", { name: "Ask" }));
