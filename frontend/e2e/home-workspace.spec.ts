@@ -202,7 +202,7 @@ test("Active 40/60 Split shows side by side at 768px and 3D showroom first at 39
   await page.getByLabel("UK vehicle registration").fill("YP17 KRB");
   await page.getByRole("button", { name: "Start vehicle check" }).click();
 
-  const chat = page.getByRole("region", { name: "Vehicle audit conversation" });
+  const chat = page.getByRole("region", { name: "Questions about this car" });
   const stage = page.getByRole("region", { name: "3D vehicle showroom stage" });
   await expect(stage).toBeVisible();
 

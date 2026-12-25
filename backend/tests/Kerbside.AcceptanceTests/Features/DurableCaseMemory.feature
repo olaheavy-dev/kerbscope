@@ -11,6 +11,7 @@ Feature: Durable Vehicle Case File Memory
     Given I am signed in as dev user "owner-alice"
     When I audit vehicle registration "YP17 KRB"
     And I ask the assistant about "History" with message "Check MOT and mileage history" for registration "YP17 KRB"
+    And I run the assistant with message "Is this fair?"
     And I look up the persisted case file for registration "YP17 KRB"
     Then the API responds with HTTP 200
     And the persisted case file for "YP17KRB" contains at least 1 specialist run

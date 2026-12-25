@@ -345,7 +345,7 @@ export function IdleHomeWorkspace() {
         <div className="flex items-center justify-between px-1.5 py-1">
           <div className="min-w-0">
             <div className="text-text-primary text-sm font-semibold">UK Buyer Copilot</div>
-            <div className="text-text-tertiary text-xs">Deterministic JEV</div>
+            <div className="text-text-tertiary text-xs">Free car checks</div>
           </div>
           <ThemeToggle />
         </div>
@@ -507,12 +507,10 @@ export function IdleHomeWorkspace() {
 
             <div className="border-border-primary bg-bg-secondary absolute right-[5%] bottom-[18%] w-56 -rotate-3 rounded-lg border p-3.5 shadow-xl">
               <div className="text-accent-primary font-mono text-xs font-semibold">
-                JEV VERIFIERS
+                CHECKED BY CODE
               </div>
               <div className="text-text-primary mt-0.5 text-lg font-bold tabular-nums">20% VAT</div>
-              <div className="text-text-secondary mt-1 text-xs">
-                Deterministic odometer, quote, and PCP maths
-              </div>
+              <div className="text-text-secondary mt-1 text-xs">Mileage, quote and PCP sums</div>
             </div>
           </div>
 

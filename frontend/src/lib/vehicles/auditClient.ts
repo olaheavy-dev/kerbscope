@@ -1,3 +1,5 @@
+import type { HelpTopic } from "@/lib/assistant/topics";
+
 export interface DvlaVehicleRecord {
   registrationNumber: string;
   make: string;
@@ -130,7 +132,7 @@ export interface AgentRunEvent {
 export interface AgentRunResult {
   runId: string;
   handoff: AgentHandoff;
-  status: "Completed" | "PolicyBlocked" | "EvidenceUnavailable" | string;
+  status: "Completed" | "PolicyBlocked" | "EvidenceUnavailable" | "TopicNeeded" | string;
   summary: string;
   effectiveTools: string[];
   toolReceipts: AgentToolReceipt[];
@@ -160,6 +162,8 @@ export interface AgentRunRequestPayload {
   craInput?: AgentCraCheckInput;
   /** Set only by the "Draft complaint letter" button. A typed request never gets a legal letter. */
   dealerLetter?: boolean;
+  /** Set by a button that says what the person needs, so no AI chooses. */
+  topic?: HelpTopic;
 }
 
 export class VehicleAuditError extends Error {

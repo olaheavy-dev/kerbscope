@@ -277,6 +277,10 @@ public sealed class KerbsideApiSteps : IDisposable
         await ParseBodyAsync();
     }
 
+    [When("I send the assistant the unknown topic {string}")]
+    public async Task WhenISendAnUnknownTopic(string topic) =>
+        _response = await _client.PostAsJsonAsync("/v1/assistant/run", new { message = "Hello", topic });
+
     [When("I run the assistant with message {string}")]
     public async Task WhenIRunTheAssistantWithMessage(string message)
     {

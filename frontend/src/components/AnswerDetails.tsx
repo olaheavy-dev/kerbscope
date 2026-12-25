@@ -1,0 +1,106 @@
+"use client";
+
+import { useEffect, useId, useRef } from "react";
+import { ChevronDownIcon } from "@/components/Icons";
+import { howItWasMade, TOPICS, type HelpTopic } from "@/lib/assistant/topics";
+import type { AgentRunResult } from "@/lib/vehicles/auditClient";
+
+/** Shown when no AI could choose a topic. The question is kept, so nobody types it twice. */
+export function TopicChoices({
+  question,
+  disabled,
+  onChoose,
+}: {
+  question: string;
+  disabled: boolean;
+  onChoose: (topic: HelpTopic) => void;
+}) {
+  const id = useId();
+  const groupRef = useRef<HTMLDivElement>(null);
+
+  // The page needs an answer before it can go on, so keyboard and screen reader users are taken to
+  // it, unless they have already started to type something else.
+  useEffect(() => {
+    const active = document.activeElement;
+    if (active instanceof HTMLInputElement && active.value) return;
+    groupRef.current?.focus({ preventScroll: true });
+  }, []);
+
+  return (
+    <div
+      ref={groupRef}
+      role="group"
+      tabIndex={-1}
+      aria-labelledby={`${id}-title`}
+      aria-describedby={`${id}-question`}
+      data-testid="topic-choices"
+      className="border-border-secondary bg-bg-primary flex flex-col gap-3 rounded-lg border p-4"
+    >
+      <div>
+        <p id={`${id}-title`} className="text-text-primary text-base font-bold">
+          What do you need help with?
+        </p>
+        <p id={`${id}-question`} className="text-text-secondary mt-1 text-sm break-words">
+          Choose one and we will answer: “{question}”
+        </p>
+      </div>
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,11rem),1fr))] gap-2">
+        {TOPICS.map(({ topic, label }) => (
+          <button
+            key={topic}
+            type="button"
+            disabled={disabled}
+            onClick={() => onChoose(topic)}
+            className="border-border-secondary bg-bg-tertiary text-text-primary hover:bg-surface-hover min-h-11 cursor-pointer rounded-md border px-4 py-2 text-left text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** The sources, then how the answer was made, which stays closed until opened. */
+export function AnswerDetails({ result }: { result: AgentRunResult }) {
+  return (
+    <>
+      {result.citations.length > 0 ? (
+        <div>
+          <p className="text-text-secondary text-sm font-semibold">Where this comes from</p>
+          <ul>
+            {result.citations.map((citation, index) => (
+              <li key={`${citation.sectionRef}-${index}`} className="text-sm">
+                {citation.canonicalUrl ? (
+                  <a
+                    href={citation.canonicalUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-text-link inline-flex min-h-11 items-center underline underline-offset-2"
+                  >
+                    {citation.title} ({citation.sectionRef})
+                  </a>
+                ) : (
+                  <span className="text-text-secondary">
+                    {citation.title} ({citation.sectionRef})
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+      <details className="border-border-primary group border-t">
+        <summary className="text-text-secondary flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 text-sm font-semibold [&::-webkit-details-marker]:hidden">
+          <span>How Kerbside worked this out</span>
+          <ChevronDownIcon className="h-4 w-4 shrink-0 transition-transform group-open:rotate-180 motion-reduce:transition-none" />
+        </summary>
+        <ol className="text-text-secondary list-decimal space-y-1.5 pb-2 pl-5 text-sm">
+          {howItWasMade(result).map((step, index) => (
+            <li key={index}>{step}</li>
+          ))}
+        </ol>
+      </details>
+    </>
+  );
+}

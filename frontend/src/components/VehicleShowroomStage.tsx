@@ -1,5 +1,6 @@
 "use client";
 
+import { sourceNote } from "@/components/OtherChecks";
 import { isFault, withoutRuleNumber } from "@/lib/vehicles/faults";
 import Image from "next/image";
 import { useState } from "react";
@@ -150,7 +151,7 @@ function OdometerSparkline({ audit }: { audit: VehicleAuditResponse }) {
 
       <div className="text-text-tertiary font-mono text-[11px] tabular-nums">
         {audit.verification.clockingDetected
-          ? "Odometer drop flagged by JEV verifier"
+          ? "The mileage went down between tests"
           : `Average ${audit.verification.averageAnnualMiles.toLocaleString("en-GB")} mi/yr`}
       </div>
     </div>
@@ -172,9 +173,6 @@ export function VehicleShowroomStage({
   const { vehicle, verification, provenance } = audit;
   const ulezStatus = resolveUlezStatus(verification);
   const visual = resolveVehicleVisual(vehicle.make, vehicle.model, vehicle.bodyArchetype);
-  const hasClassifiedArchetype =
-    vehicle.bodyArchetype.trim().length > 0 &&
-    vehicle.bodyArchetype.trim().toLowerCase() !== "unknown";
   const vehicleTitle = [
     vehicle.yearOfManufacture ? String(vehicle.yearOfManufacture) : null,
     vehicle.make,
@@ -210,14 +208,7 @@ export function VehicleShowroomStage({
             <div className="text-text-primary truncate text-sm font-bold tracking-tight">
               {vehicleTitle}
             </div>
-            <div className="text-text-tertiary font-mono text-[11px]">
-              DVLA: {provenance.vehicleSource} · DVSA: {provenance.motSource}
-              {visual.isExactModel
-                ? ` · ${visual.label}`
-                : hasClassifiedArchetype
-                  ? ` · ${visual.archetype}`
-                  : ""}
-            </div>
+            <div className="text-text-tertiary text-xs">{sourceNote(audit)}</div>
           </div>
         </div>
 
@@ -353,7 +344,7 @@ export function VehicleShowroomStage({
             </div>
           </div>
 
-          {/* Row 2: Official MOT Inspection + Odometer JEV Sparkline */}
+          {/* Row 2: MOT text and mileage */}
           <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
             <div className="border-border-primary bg-bg-primary/70 flex flex-col gap-2 rounded-lg border p-3.5">
               <div className="flex items-center justify-between gap-2">
@@ -403,7 +394,7 @@ export function VehicleShowroomStage({
             <div className="border-border-primary bg-bg-primary/70 flex flex-col gap-2 rounded-lg border p-3.5">
               <div className="text-text-primary flex items-center gap-2 text-xs font-bold tracking-wide uppercase">
                 <GaugeIcon className="text-accent-primary h-4 w-4 shrink-0" />
-                <span>Odometer JEV sparkline</span>
+                <span>Mileage at each MOT</span>
               </div>
               <OdometerSparkline audit={audit} />
             </div>

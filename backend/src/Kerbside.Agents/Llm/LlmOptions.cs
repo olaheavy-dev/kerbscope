@@ -3,7 +3,7 @@ namespace Kerbside.Agents.Llm;
 /// <summary>
 /// Configuration for the live LLM provider (bound from the <c>Llm</c> config section), which
 /// chooses the specialist and which checked facts an answer shows. It writes no text that users see.
-/// Without an <see cref="ApiKey"/>, word lists choose the specialist and answers show every checked fact.
+/// Without an <see cref="ApiKey"/>, the person chooses what they need and answers show every checked fact.
 /// </summary>
 public sealed class LlmOptions
 {

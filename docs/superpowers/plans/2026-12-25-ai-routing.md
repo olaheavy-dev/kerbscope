@@ -1,5 +1,7 @@
 # AI routing plan (issue #116)
 
+**Changed by #123 on 25 December 2026:** the word lists are deleted. When the AI cannot choose, the page asks "What do you need help with?" with four buttons, and `topic` sends the same question straight to that specialist. The parts below that name `KerbsideAgentRouter`, word lists or a backup score describe the first version.
+
 **Goal:** a question reaches the right specialist, however the driver words it. The AI chooses one of four ids. It writes nothing that users see.
 
 ## How it works

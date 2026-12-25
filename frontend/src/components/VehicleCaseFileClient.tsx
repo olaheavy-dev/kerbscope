@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { AgentRunTelemetryRail } from "@/components/AgentRunTelemetryRail";
+import { AskAboutCar } from "@/components/AskAboutCar";
 import { BuyerAnswer, NotChecked } from "@/components/BuyerAnswer";
 import { CarRecords } from "@/components/CarRecords";
 import { CaseFileShowroomStage } from "@/components/CaseFileShowroomStage";
@@ -266,7 +266,7 @@ export function VehicleCaseFileClient({ registration }: VehicleCaseFileClientPro
             <NotChecked />
             <CarRecords audit={audit} />
             <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
-              <AgentRunTelemetryRail registrationNumber={audit.vehicle.registrationNumber} />
+              <AskAboutCar registrationNumber={audit.vehicle.registrationNumber} />
               <div className="flex flex-col gap-6">
                 <section
                   aria-label="Check another car"

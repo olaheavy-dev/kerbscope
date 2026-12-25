@@ -14,8 +14,10 @@ import {
   SparklesIcon,
   WrenchIcon,
 } from "@/components/Icons";
+import { AnswerDetails, TopicChoices } from "@/components/AnswerDetails";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { VehicleShowroomStage, flattenAuditDefects } from "@/components/VehicleShowroomStage";
+import { answerTitle, isTopicNeeded, needsDetails, type HelpTopic } from "@/lib/assistant/topics";
 import {
   VehicleAuditError,
   runAssistantStream,
@@ -62,6 +64,7 @@ interface FollowUpAnswer {
   error?: string;
   /** The question from the home page. Its answer goes at the top, under the question itself. */
   isOpening: boolean;
+  topic?: HelpTopic;
 }
 
 const DEFAULT_CALCULATOR_ITEMS: readonly QuoteDiffItem[] = [
@@ -87,44 +90,12 @@ function formatGbp(amount: number): string {
   return `£${amount.toFixed(2)}`;
 }
 
-const JEV_VERIFIER_TOOLS = new Set([
-  "verify_mileage_and_ulez",
-  "verify_quote_math",
-  "verify_cra_eligibility",
-]);
-
-function resolveTurnBadge(result: AgentRunResult): { label: string; className: string } {
-  if (result.status === "PolicyBlocked") {
-    return {
-      label: "Policy blocked",
-      className: "border-status-warning/40 bg-bg-tertiary text-status-warning",
-    };
-  }
-  if (result.status === "EvidenceUnavailable" || result.status !== "Completed") {
-    return {
-      label: "Evidence unavailable",
-      className: "border-status-danger/40 bg-bg-tertiary text-status-danger",
-    };
-  }
-  if (result.synthesisMode === "llm-anthropic" && result.modelId) {
-    return {
-      label: `Ordered by ${result.modelId}`,
-      className: "border-accent-primary/40 bg-accent-soft text-accent-primary",
-    };
-  }
-  const hasSucceededJevVerifier = result.toolReceipts.some(
-    (receipt) => receipt.succeeded && JEV_VERIFIER_TOOLS.has(receipt.toolName),
-  );
-  if (hasSucceededJevVerifier) {
-    return {
-      label: "Verified JEV",
-      className: "border-accent-primary/40 bg-accent-soft text-accent-primary",
-    };
-  }
-  return {
-    label: "Grounded reply",
-    className: "border-border-primary bg-bg-tertiary text-text-secondary",
-  };
+/** Where a record came from, for people who do not know our source codes. */
+function sourceLabel(source: string): string {
+  if (source === "live-production" || source === "live") return "Live record";
+  if (source === "mock") return "Sample record";
+  if (source === "live-uat") return "Test record";
+  return "Not checked";
 }
 
 export function ActiveSplitWorkspace({
@@ -190,7 +161,7 @@ export function ActiveSplitWorkspace({
         if (!controller.signal.aborted) {
           setQuoteReport(null);
           setQuoteError(
-            err instanceof VehicleAuditError ? err.message : "Quote verifier endpoint unavailable.",
+            err instanceof VehicleAuditError ? err.message : "We could not add the VAT just now.",
           );
         }
       });
@@ -213,14 +184,14 @@ export function ActiveSplitWorkspace({
     );
   }
 
-  async function runAssistantFollowUp(question: string, isOpening = false) {
+  async function runAssistantFollowUp(question: string, isOpening = false, topic?: HelpTopic) {
     answerAbortRef.current?.abort();
     const controller = new AbortController();
     answerAbortRef.current = controller;
     const addTurn = (outcome: Pick<FollowUpAnswer, "result" | "error">) =>
       setFollowUpAnswers((prev) => [
         ...prev,
-        { id: `${Date.now()}-${prev.length}`, question, isOpening, ...outcome },
+        { id: `${Date.now()}-${prev.length}`, question, isOpening, topic, ...outcome },
       ]);
 
     setIsAnswering(true);
@@ -232,6 +203,7 @@ export function ActiveSplitWorkspace({
         {
           message: question,
           registrationNumber: vehicle.registrationNumber,
+          ...(topic ? { topic } : {}),
         },
         {
           onTextDelta: (delta) => {
@@ -248,7 +220,7 @@ export function ActiveSplitWorkspace({
         error:
           err instanceof VehicleAuditError
             ? err.message
-            : "Unable to reach the Kerbside specialist assistant right now.",
+            : "We could not answer just now. Try again in a few minutes.",
       };
     }
 
@@ -277,11 +249,12 @@ export function ActiveSplitWorkspace({
     return () => window.clearTimeout(timer);
   }, []);
 
-  function retry(turn: FollowUpAnswer) {
+  /** Asks the same question again, now or with the topic that the person chose. */
+  function askAgain(turn: FollowUpAnswer, topic = turn.topic) {
     setFollowUpAnswers((prev) => prev.filter(({ id }) => id !== turn.id));
     // The button is about to go, so keyboard users stay in the conversation.
     conversationRef.current?.focus({ preventScroll: true });
-    void runAssistantFollowUp(turn.question, turn.isOpening);
+    void runAssistantFollowUp(turn.question, turn.isOpening, topic);
   }
 
   function handleFollowUpSubmit(event: FormEvent<HTMLFormElement>) {
@@ -304,9 +277,9 @@ export function ActiveSplitWorkspace({
 
   async function handleCopySummary() {
     const lines = [
-      `Kerbside Vehicle Audit: ${vehicle.registrationNumber} (${vehicleTitle})`,
+      `Kerbside car check: ${vehicle.registrationNumber} (${vehicleTitle})`,
       ...answerLines(audit),
-      `Sources: DVLA=${provenance.vehicleSource}, DVSA=${provenance.motSource}`,
+      `DVLA: ${sourceLabel(provenance.vehicleSource)}. DVSA: ${sourceLabel(provenance.motSource)}.`,
       `Tax: ${vehicle.taxStatus} | MOT: ${vehicle.motStatus}`,
       `Fuel: ${vehicle.fuelType} | Euro: ${vehicle.euroStatus}`,
       `ULEZ: ${ULEZ_SUMMARY_TEXT[ulezStatus]} (${verification.ulezReason})`,
@@ -326,7 +299,7 @@ export function ActiveSplitWorkspace({
   const visibleDefects = showAllDefects ? defects : defects.slice(0, 4);
 
   const renderTurn = (turn: FollowUpAnswer) => {
-    const badge = turn.result ? resolveTurnBadge(turn.result) : null;
+    const { result } = turn;
     return (
       <div key={turn.id} className="flex flex-col gap-2">
         {turn.isOpening ? null : (
@@ -336,89 +309,46 @@ export function ActiveSplitWorkspace({
         )}
         <div
           data-testid="page1-assistant-turn"
-          className="border-border-primary bg-bg-secondary flex flex-col gap-2.5 rounded-lg border p-3.5 text-xs"
+          className="border-border-primary bg-bg-secondary flex flex-col gap-2.5 rounded-lg border p-3.5 text-sm"
         >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="text-text-primary flex items-center gap-1.5 font-semibold">
-              <SparklesIcon className="text-accent-primary h-3.5 w-3.5 shrink-0" />
-              <span>{turn.result?.handoff.toAgent ?? "Kerbside specialist"}</span>
-            </div>
-            {badge ? (
-              <span
-                className={`rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold ${badge.className}`}
-              >
-                {badge.label}
-              </span>
-            ) : null}
-          </div>
           {turn.error ? (
             <p role="alert" className="text-status-danger">
               {turn.error}
             </p>
-          ) : turn.result ? (
+          ) : null}
+          {result && isTopicNeeded(result) ? (
+            <TopicChoices
+              question={turn.question}
+              disabled={isLoading || isAnswering}
+              onChoose={(topic) => askAgain(turn, topic)}
+            />
+          ) : null}
+          {result && !isTopicNeeded(result) ? (
             <>
-              {turn.result.requiresHumanApproval ? (
-                <div
-                  role="status"
-                  className="border-status-warning/40 bg-bg-primary text-status-warning rounded-md border p-2.5"
-                >
-                  <div className="font-semibold">Human review required before external action</div>
-                  {turn.result.approvalNote ? (
-                    <p className="text-text-secondary mt-1">{turn.result.approvalNote}</p>
-                  ) : null}
-                </div>
-              ) : null}
+              <h2 className="text-text-primary font-bold">{answerTitle(result)}</h2>
               <p className="text-text-secondary leading-relaxed whitespace-pre-line">
-                {turn.result.summary}
+                {result.summary}
               </p>
-              {turn.result.draftLetter ? (
-                <div className="border-border-primary bg-bg-primary rounded-md border p-3">
-                  <div className="text-text-primary mb-1.5 font-mono text-[11px] font-semibold">
-                    Draft letter for human review
-                  </div>
-                  <pre className="text-text-secondary font-sans text-xs leading-relaxed whitespace-pre-wrap">
-                    {turn.result.draftLetter}
+              {result.draftLetter ? (
+                <div className="border-status-warning/50 bg-bg-primary rounded-md border p-3">
+                  <p className="text-status-warning font-bold">
+                    Check this letter before you send it
+                  </p>
+                  {result.approvalNote ? (
+                    <p className="text-text-secondary mt-1">{result.approvalNote}</p>
+                  ) : null}
+                  <pre className="text-text-secondary mt-2 font-sans text-sm leading-relaxed whitespace-pre-wrap">
+                    {result.draftLetter}
                   </pre>
                 </div>
               ) : null}
-              {turn.result.toolReceipts.length > 0 ? (
-                <div className="text-text-tertiary font-mono text-[11px]">
-                  Tools:{" "}
-                  {turn.result.toolReceipts
-                    .map((r) => `${r.toolName}${r.succeeded ? "" : " (unavailable)"}`)
-                    .join(" · ")}
-                </div>
-              ) : null}
-              {turn.result.citations.length > 0 ? (
-                <ul className="space-y-1.5 pt-1">
-                  {turn.result.citations.map((citation, idx) => (
-                    <li
-                      key={`${citation.sectionRef}-${idx}`}
-                      className="border-border-primary bg-bg-primary flex flex-wrap items-center justify-between gap-2 rounded-md border px-3 py-1.5"
-                    >
-                      <span className="text-accent-primary font-mono text-[11px] font-semibold">
-                        {citation.title} · {citation.sectionRef}
-                      </span>
-                      {citation.canonicalUrl ? (
-                        <a
-                          href={citation.canonicalUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="text-text-link inline-flex min-h-11 items-center font-mono text-[11px] underline underline-offset-2"
-                        >
-                          Source ({citation.licence})
-                        </a>
-                      ) : null}
-                    </li>
-                  ))}
-                </ul>
-              ) : null}
+              <AnswerDetails result={result} />
             </>
           ) : null}
-          {turn.error || turn.result?.status === "EvidenceUnavailable" ? (
+          {turn.error || (result?.status === "EvidenceUnavailable" && !needsDetails(result)) ? (
             <button
               type="button"
-              onClick={() => retry(turn)}
+              onClick={() => askAgain(turn)}
               disabled={isLoading || isAnswering}
               className="border-border-primary bg-bg-tertiary text-text-primary hover:border-border-secondary min-h-11 cursor-pointer self-start rounded-full border px-4 text-xs font-semibold disabled:opacity-60"
             >
@@ -434,9 +364,11 @@ export function ActiveSplitWorkspace({
   // Errors are alerts already, so only the wait and the answer are announced here.
   const announcement = isAnswering
     ? "Working on your answer."
-    : lastTurn?.result
-      ? `Answer: ${lastTurn.result.summary}`
-      : "";
+    : !lastTurn?.result
+      ? ""
+      : isTopicNeeded(lastTurn.result)
+        ? "Choose what you need help with."
+        : `Answer: ${lastTurn.result.summary}`;
 
   const streamingTurn = streaming ? (
     <div className="flex flex-col gap-2">
@@ -449,11 +381,9 @@ export function ActiveSplitWorkspace({
         data-testid="page1-assistant-streaming"
         className="border-accent-primary/40 bg-bg-secondary flex flex-col gap-1.5 rounded-lg border p-3.5 text-xs"
       >
-        <div className="text-accent-primary flex items-center gap-1.5 font-mono text-[11px] font-semibold">
+        <div className="text-text-secondary flex items-center gap-1.5 text-sm font-semibold">
           <SparklesIcon className="h-3.5 w-3.5 shrink-0" />
-          <span>
-            {streamedText ? "Answer ready" : "Running verified DVLA, DVSA, and JEV tools..."}
-          </span>
+          <span>{streamedText ? "Answer ready" : "Checking the records..."}</span>
         </div>
         {streamedText ? (
           <p className="text-text-secondary leading-relaxed whitespace-pre-line">{streamedText}</p>
@@ -467,7 +397,7 @@ export function ActiveSplitWorkspace({
       <div className="grid flex-1 grid-cols-1 gap-4 p-3 md:min-h-0 md:grid-cols-[minmax(300px,40%)_1fr] md:p-4">
         {/* Left 40% Advocate Conversation Column */}
         <section
-          aria-label="Vehicle audit conversation"
+          aria-label="Questions about this car"
           className="border-border-primary bg-bg-primary flex min-h-0 min-w-0 flex-col overflow-hidden rounded-lg border"
         >
           {/* Minimal Top Bar */}
@@ -555,43 +485,29 @@ export function ActiveSplitWorkspace({
             {/* Widget 1: Overlapping-Badge Tool Trace Accordion */}
             <details className="border-border-primary bg-bg-secondary group rounded-lg border">
               <summary className="text-text-primary flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-3.5 py-2 text-sm font-semibold">
-                <span className="flex items-center gap-2.5">
-                  <span aria-hidden="true" className="flex -space-x-1.5">
-                    <span className="border-bg-secondary bg-accent-primary text-text-inverse inline-flex h-5 w-5 items-center justify-center rounded-full border-2 font-mono text-[10px] font-bold">
-                      D
-                    </span>
-                    {motHistoryRead ? (
-                      <span className="border-bg-secondary bg-plate-bg text-plate-ink inline-flex h-5 w-5 items-center justify-center rounded-full border-2 font-mono text-[10px] font-bold">
-                        M
-                      </span>
-                    ) : null}
-                    <span className="border-bg-secondary bg-cta-bg text-cta-ink inline-flex h-5 w-5 items-center justify-center rounded-full border-2 font-mono text-[10px] font-bold">
-                      J
-                    </span>
-                  </span>
-                  <span>Used {motHistoryRead ? 3 : 2} tools</span>
-                </span>
-                <span className="text-text-tertiary flex items-center gap-1.5 font-mono text-xs">
-                  <span>{provenance.vehicleSource}</span>
+                <span>Records we checked</span>
+                <span className="text-text-tertiary flex items-center gap-1.5 text-xs">
+                  <span>{sourceLabel(provenance.vehicleSource)}</span>
                   <ChevronDownIcon className="h-4 w-4 transition-transform group-open:rotate-180" />
                 </span>
               </summary>
 
               <ul className="border-border-primary text-text-secondary space-y-2 border-t px-3.5 py-3 text-xs">
                 <li className="flex items-center justify-between gap-2">
-                  <span>DVLA VES v1 Lookup</span>
-                  <span className="text-text-primary font-mono">{provenance.vehicleSource}</span>
+                  <span>DVLA vehicle record</span>
+                  <span className="text-text-primary">{sourceLabel(provenance.vehicleSource)}</span>
                 </li>
                 <li className="flex items-center justify-between gap-2">
-                  <span>DVSA MOT History v6</span>
-                  <span className="text-text-primary font-mono">
-                    {provenance.motSource} (
-                    {motHistoryRead ? `${motHistory.length} tests` : "not checked"})
+                  <span>DVSA MOT history</span>
+                  <span className="text-text-primary">
+                    {motHistoryRead
+                      ? `${sourceLabel(provenance.motSource)}, ${motHistory.length} ${motHistory.length === 1 ? "test" : "tests"}`
+                      : "Not checked"}
                   </span>
                 </li>
                 <li className="flex items-center justify-between gap-2">
-                  <span>JEV Mileage &amp; ULEZ Verifier</span>
-                  <span className="text-text-primary font-mono">{mileageLabel}</span>
+                  <span>Mileage check</span>
+                  <span className="text-text-primary">{mileageLabel}</span>
                 </li>
               </ul>
             </details>
@@ -736,13 +652,13 @@ export function ActiveSplitWorkspace({
               ) : null}
             </div>
 
-            {/* Widget 3: Canonical JEV 20% VAT Quote Verifier */}
+            {/* Widget 3: adds VAT to example quote lines */}
             <div className="border-border-primary bg-bg-secondary flex flex-col gap-3 rounded-lg border p-4">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <ReceiptIcon className="text-accent-primary h-4 w-4 shrink-0" />
                   <h2 className="text-text-primary text-sm font-bold tracking-tight">
-                    JEV 20% VAT quote verifier
+                    Add VAT to a garage quote
                   </h2>
                 </div>
                 <span className="border-border-primary bg-bg-primary text-text-tertiary rounded-full border px-2 py-0.5 font-mono text-[11px]">
@@ -792,14 +708,14 @@ export function ActiveSplitWorkspace({
                 <div className="border-border-primary bg-bg-primary/70 flex flex-wrap items-center justify-between gap-2 rounded-md border px-3 py-2.5 font-mono tabular-nums">
                   <div className="flex flex-col">
                     <span className="text-text-tertiary text-[10px] font-semibold uppercase">
-                      Payable inc 20% VAT
+                      To pay, with 20% VAT
                     </span>
                     <strong className="text-text-primary text-base font-bold">
                       {formatGbp(quoteReport.totalIncVatGbp)}
                     </strong>
                   </div>
                   <span className="border-accent-primary/40 bg-accent-soft text-accent-primary rounded-full border px-2.5 py-1 text-xs font-semibold">
-                    Removed savings: {formatGbp(quoteReport.potentialSavingsIncVatGbp)}
+                    Saved by removing: {formatGbp(quoteReport.potentialSavingsIncVatGbp)}
                   </span>
                 </div>
               ) : quoteError ? (
@@ -814,7 +730,7 @@ export function ActiveSplitWorkspace({
                   role="status"
                   className="text-text-tertiary border-border-primary border-t pt-2 text-xs"
                 >
-                  Verifying 20% VAT via JEV backend...
+                  Adding the VAT...
                 </p>
               )}
             </div>
@@ -825,7 +741,7 @@ export function ActiveSplitWorkspace({
                 <ScaleIcon className="text-accent-primary mt-0.5 h-4 w-4 shrink-0" />
                 <div>
                   <h2 className="text-text-primary text-sm font-bold tracking-tight">
-                    Buyer action draft
+                    If you buy from a dealer
                   </h2>
                   <p className="text-text-secondary mt-1 text-xs leading-relaxed">
                     Dealer purchases carry UK statutory rights under the Consumer Rights Act 2015
@@ -844,11 +760,10 @@ export function ActiveSplitWorkspace({
                 ) : (
                   <CopyIcon className="h-4 w-4 shrink-0" />
                 )}
-                <span>{copiedSummary ? "Copied summary" : "Copy audit summary"}</span>
+                <span>{copiedSummary ? "Summary copied" : "Copy summary"}</span>
               </button>
             </div>
 
-            {/* Grounded Live Specialist Follow-Up Turns */}
             {followUpAnswers.filter((turn) => !turn.isOpening).map(renderTurn)}
             {streaming && !streaming.isOpening ? streamingTurn : null}
           </div>
@@ -873,7 +788,7 @@ export function ActiveSplitWorkspace({
                 value={followUpPrompt}
                 onChange={(e) => setFollowUpPrompt(e.target.value)}
                 aria-label="Ask a follow-up question"
-                placeholder="Ask about MOT defects, CRA 2015 rights, or enter a new plate..."
+                placeholder="Ask a question, or change the plate"
                 className="text-text-primary placeholder:text-text-tertiary min-h-11 min-w-0 flex-1 bg-transparent px-1.5 text-sm focus:outline-none"
               />
               <button
@@ -909,7 +824,7 @@ export function ActiveSplitWorkspace({
             isBusy={isLoading || isAnswering}
             onAskAboutDefect={(nextPrompt) => {
               setFollowUpPrompt("");
-              void runAssistantFollowUp(nextPrompt);
+              void runAssistantFollowUp(nextPrompt, false, "History");
             }}
           />
         </main>

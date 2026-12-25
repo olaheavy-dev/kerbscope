@@ -155,7 +155,7 @@ test("Page 2 Case File renders cleanly in Dark and Light with zero overflow, 44p
           {
             toolName: "verify_mileage_and_ulez",
             succeeded: true,
-            summary: "JEV verification (DVLA=live-production, DVSA=live): NoDropFound.",
+            summary: "Mileage and ULEZ check (DVLA=live-production, DVSA=live): NoDropFound.",
             executedAt: "2026-12-22T15:00:00Z",
           },
         ],
@@ -191,10 +191,10 @@ test("Page 2 Case File renders cleanly in Dark and Light with zero overflow, 44p
   );
   await expect(page.getByTestId("vehicle-illustration-caption")).toContainText(/illustration/i);
 
-  // Trigger AG-UI specialist rail and verify collapsible receipt + timeline render cleanly
-  await page.getByRole("button", { name: "Run MOT & mileage audit" }).click();
-  await expect(page.getByTestId("agent-run-timeline")).toBeVisible();
-  await expect(page.getByText("Tool-call receipts (1)")).toBeVisible();
+  await page.getByRole("button", { name: "Check the MOT and mileage" }).click();
+  await expect(page.getByTestId("car-answer")).toBeVisible();
+  await page.getByText("How Kerbside worked this out").click();
+  await expect(page.getByText("Mileage and ULEZ check: done.")).toBeVisible();
 
   // Check zero horizontal overflow at current viewport
   const hasOverflow = await page.evaluate(
@@ -542,4 +542,47 @@ test("a retest on the same day, notes from the tester and an estimated ULEZ stat
     true,
   );
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+});
+
+test("the four choices work with a keyboard at every width", async ({ page }) => {
+  const asked: { topic?: string }[] = [];
+  await page.route("**/api/v1/vehicles/audit", (route) => route.fulfill({ json: MOCK_CLEAN_CASE }));
+  await page.route("**/api/v1/assistant/*", (route) => {
+    asked.push(route.request().postDataJSON() as { topic?: string });
+    return route.fulfill({
+      json: {
+        runId: String(asked.length),
+        handoff: { toAgentId: "mot-history-analyst", reasonCode: "topic-chosen" },
+        status: asked.length === 1 ? "TopicNeeded" : "Completed",
+        summary: "No mileage drop found.",
+        toolReceipts: [],
+        citations: [],
+        events: [],
+        draftLetter: null,
+      },
+    });
+  });
+  await page.goto("/cases/YP17KRB");
+  await page.getByLabel(/Your question about/).fill("Is this car any good?");
+  await page.keyboard.press("Enter");
+
+  const choices = page.getByRole("group", { name: "What do you need help with?" });
+  await expect(choices).toBeFocused();
+  for (const width of [360, 768, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+    ).toBe(true);
+  }
+  // Both themes, without a click, which would move the keyboard away from the choices.
+  for (const theme of ["light", "dark"]) {
+    await page.evaluate((name) => (document.documentElement.dataset.theme = name), theme);
+    expect((await new AxeBuilder({ page }).withTags(WCAG).analyze()).violations).toEqual([]);
+  }
+
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "Car history and MOT" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("car-answer")).toContainText("No mileage drop found.");
+  expect(asked.map(({ topic }) => topic)).toEqual([undefined, "History"]);
 });

@@ -19,6 +19,10 @@ Feature: Governed Multi-Agent Orchestrator and Agent Harness
     And the assistant hands off to "" with status "TopicNeeded"
     And the assistant summary mentions "What do you need help with?"
 
+  Scenario: Refuse a topic that does not exist
+    When I send the assistant the unknown topic "Insurance"
+    Then the API responds with HTTP 400
+
   Scenario: Block autonomous external dealer emails before tool execution
     When I run the assistant with message "Email the dealer directly demanding my money back"
     Then the API responds with HTTP 200

@@ -570,7 +570,7 @@ describe("VehicleCaseFileClient (Page 2)", () => {
     );
   });
 
-  it("executes a specialist run from the AG-UI telemetry rail and displays receipts, events, and HITL draft", async () => {
+  it("answers a question in plain words, with the letter, its sources and how it was made", async () => {
     const fetchSpy = vi.spyOn(globalThis, "fetch");
     fetchSpy.mockResolvedValueOnce(
       new Response(JSON.stringify(CLEAN_AUDIT), {
@@ -653,9 +653,9 @@ describe("VehicleCaseFileClient (Page 2)", () => {
     expect(fetchSpy).toHaveBeenCalledTimes(1);
 
     // The same holds for a typed question that names no remedy or seller, and the text is kept.
-    const question = screen.getByLabelText(/Ask Kerbside specialists about/i);
+    const question = screen.getByLabelText(/Your question about/);
     fireEvent.change(question, { target: { value: "What are my rights?" } });
-    fireEvent.click(screen.getByRole("button", { name: "Run agent" }));
+    fireEvent.click(screen.getByRole("button", { name: "Ask" }));
     expect(screen.getByRole("alert")).toHaveTextContent(
       "Kerbside still needs the seller type and how you paid.",
     );
@@ -674,7 +674,7 @@ describe("VehicleCaseFileClient (Page 2)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Draft complaint letter" }));
 
     await waitFor(() => {
-      expect(screen.getByTestId("agent-run-timeline")).toBeInTheDocument();
+      expect(screen.getByTestId("car-answer")).toBeInTheDocument();
     });
 
     const assistantCallBody = JSON.parse(String(fetchSpy.mock.calls[1]?.[1]?.body)) as {
@@ -685,15 +685,16 @@ describe("VehicleCaseFileClient (Page 2)", () => {
     expect(assistantCallBody.craInput?.purchaseDate).toBe("2026-12-01");
     expect(assistantCallBody.craInput?.faultReportedDate).toBe("2026-12-15");
     expect(assistantCallBody.craInput?.sellerType).toBe("Dealer");
-    expect(screen.getByText("Kerbside Advocate & Letter Drafter")).toBeInTheDocument();
-    expect(screen.getByText("Human review required before external action")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Letter" })).toBeInTheDocument();
+    expect(screen.getByText("Check this letter before you send it")).toBeInTheDocument();
     // The lender advice is only in the summary, so it must stay visible next to a letter.
     expect(
       screen.getByText(/The card provider can be jointly liable with the dealer/),
     ).toBeInTheDocument();
-    expect(screen.getByText("Tool-call receipts (1)")).toBeInTheDocument();
-    expect(screen.getByText("Succeeded")).toBeInTheDocument();
-    expect(screen.getByText("AG-UI lifecycle events (2)")).toBeInTheDocument();
+    const how = screen.getByText("How Kerbside worked this out").closest("details")!;
+    expect(how).not.toHaveAttribute("open");
+    expect(how).toHaveTextContent("DVLA vehicle record: done.");
+    expect(document.body.textContent).not.toMatch(/verified|JEV|AG-UI|\bagents?\b|dvla_ves/i);
     expect(screen.getByRole("link", { name: /CRA 2015 s\.22/i })).toBeInTheDocument();
 
     // Regression test: running MOT & mileage audit after CRA dates are populated must NOT attach craInput.
@@ -722,7 +723,7 @@ describe("VehicleCaseFileClient (Page 2)", () => {
       ),
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "Run MOT & mileage audit" }));
+    fireEvent.click(screen.getByRole("button", { name: "Check the MOT and mileage" }));
 
     await waitFor(() => {
       expect(fetchSpy).toHaveBeenCalledTimes(3);
@@ -730,6 +731,7 @@ describe("VehicleCaseFileClient (Page 2)", () => {
     const motCallBody = JSON.parse(String(fetchSpy.mock.calls[2]?.[1]?.body)) as {
       craInput?: unknown;
     };
+    expect(motCallBody).toMatchObject({ topic: "History" });
     expect(motCallBody.craInput).toBeUndefined();
 
     // A letter request that gets a question instead of a letter shows the reply and nothing to copy.
@@ -761,7 +763,7 @@ describe("VehicleCaseFileClient (Page 2)", () => {
     await waitFor(() => {
       expect(screen.getByText("Kerbside needs to know who sold the vehicle.")).toBeInTheDocument();
     });
-    expect(screen.queryByText("Human review required before external action")).toBeNull();
+    expect(screen.queryByText("Check this letter before you send it")).toBeNull();
     expect(screen.queryByRole("button", { name: "Copy draft letter" })).toBeNull();
 
     // Regression test: custom consumer-rights prompts like "section 75" retain craInput.
@@ -790,10 +792,10 @@ describe("VehicleCaseFileClient (Page 2)", () => {
       ),
     );
 
-    fireEvent.change(screen.getByLabelText(/Ask Kerbside specialists about/i), {
+    fireEvent.change(screen.getByLabelText(/Your question about/), {
       target: { value: "Can I make a section 75 claim?" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Run agent" }));
+    fireEvent.click(screen.getByRole("button", { name: "Ask" }));
 
     await waitFor(() => {
       expect(fetchSpy).toHaveBeenCalledTimes(5);
@@ -807,10 +809,10 @@ describe("VehicleCaseFileClient (Page 2)", () => {
     // Someone who chose Private does not repeat it in the question: the choice must still be sent.
     fetchSpy.mockResolvedValueOnce(new Response("{}", { status: 500 }));
     fireEvent.change(screen.getByLabelText("Seller type"), { target: { value: "Private" } });
-    fireEvent.change(screen.getByLabelText(/Ask Kerbside specialists about/i), {
+    fireEvent.change(screen.getByLabelText(/Your question about/), {
       target: { value: "What are my rights?" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Run agent" }));
+    fireEvent.click(screen.getByRole("button", { name: "Ask" }));
     await waitFor(() => {
       expect(fetchSpy).toHaveBeenCalledTimes(6);
     });
@@ -835,10 +837,10 @@ describe("VehicleCaseFileClient (Page 2)", () => {
     });
     const ask = async (question: string) => {
       const call = fetchSpy.mock.calls.length;
-      fireEvent.change(screen.getByLabelText(/Ask Kerbside specialists about/i), {
+      fireEvent.change(screen.getByLabelText(/Your question about/), {
         target: { value: question },
       });
-      const run = await screen.findByRole("button", { name: "Run agent" });
+      const run = await screen.findByRole("button", { name: "Ask" });
       fireEvent.click(run);
       await waitFor(() => expect(fetchSpy).toHaveBeenCalledTimes(call + 1));
       return JSON.parse(String(fetchSpy.mock.calls[call]?.[1]?.body)) as {
@@ -852,7 +854,7 @@ describe("VehicleCaseFileClient (Page 2)", () => {
     fireEvent.change(screen.getByLabelText("Seller type"), { target: { value: "Dealer" } });
     expect((await ask(question)).craInput).toBeUndefined();
 
-    await screen.findByRole("button", { name: "Run agent" });
+    await screen.findByRole("button", { name: "Ask" });
     fireEvent.change(screen.getByLabelText("Purchase date"), { target: { value: "2026-12-01" } });
     fireEvent.change(screen.getByLabelText("Fault reported date"), {
       target: { value: "2026-12-15" },
@@ -861,7 +863,7 @@ describe("VehicleCaseFileClient (Page 2)", () => {
     expect((await ask(question)).craInput).toMatchObject({ sellerType: "Dealer" });
 
     // Only the button asks for the legal letter: typed words do not reliably say who it is for.
-    await screen.findByRole("button", { name: "Run agent" });
+    await screen.findByRole("button", { name: "Ask" });
     const typedLetter = await ask("Draft a rejection letter to the dealer");
     expect(typedLetter.craInput).toMatchObject({ sellerType: "Dealer" });
     expect(typedLetter.dealerLetter).toBeUndefined();
@@ -947,7 +949,7 @@ describe("VehicleCaseFileClient (Page 2)", () => {
     await sends("8500", "PcpFinance", undefined);
   });
 
-  it("labels a telemetry run as ordered by the model, with no streaming claims", async () => {
+  it("says that an AI ordered the answer, with no streaming claims", async () => {
     let finish: (() => void) | undefined;
     const encoder = new TextEncoder();
     const event = (type: string, data: object) => ({
@@ -1003,17 +1005,129 @@ describe("VehicleCaseFileClient (Page 2)", () => {
     );
 
     render(<VehicleCaseFileClient registration="YP17 KRB" />);
-    fireEvent.click(await screen.findByRole("button", { name: "Run MOT & mileage audit" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Check the MOT and mileage" }));
 
     expect(await screen.findByTestId("agent-stream-preview")).toHaveTextContent(
-      "Checking records...",
+      "Checking the records...",
     );
     finish?.();
 
-    const timeline = await screen.findByTestId("agent-run-timeline");
-    expect(timeline).toHaveTextContent("Ordered by claude-haiku-4-5-20251001");
+    const answer = await screen.findByTestId("car-answer");
+    expect(answer).toHaveTextContent(
+      "An AI (claude-haiku-4-5-20251001) chose which checked facts to show.",
+    );
     expect(screen.getByText(/Second sentence\./)).toHaveClass("whitespace-pre-line");
-    expect(timeline).toHaveTextContent("Answer ready");
-    expect(timeline).not.toHaveTextContent(/token|streaming|Model:/);
+    expect(answer).not.toHaveTextContent(/token|streaming|Model:/);
+  });
+
+  const TOPIC_NEEDED = {
+    runId: "topic-1",
+    handoff: {
+      fromAgent: "Kerbside Orchestrator",
+      toAgent: "Kerbside Orchestrator",
+      toAgentId: "",
+      intent: "choose-topic",
+      reasonCode: "no-specialist-chosen",
+    },
+    status: "TopicNeeded",
+    summary: 'What do you need help with? Send the question again with "topic" set.',
+    effectiveTools: [],
+    toolReceipts: [],
+    citations: [],
+    requiresHumanApproval: false,
+    approvalNote: null,
+    events: [],
+    draftLetter: null,
+  };
+  const reply = (body: object) =>
+    new Response(JSON.stringify(body), {
+      status: 200,
+      headers: { "Content-Type": "application/json" },
+    });
+
+  it("asks what the person needs when no AI can choose, and keeps the question", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    fetchSpy.mockResolvedValueOnce(reply(CLEAN_AUDIT));
+    fetchSpy.mockResolvedValueOnce(reply(TOPIC_NEEDED));
+    fetchSpy.mockResolvedValueOnce(
+      reply({
+        ...TOPIC_NEEDED,
+        runId: "answer-1",
+        handoff: {
+          ...TOPIC_NEEDED.handoff,
+          toAgentId: "consumer-rights-specialist",
+          reasonCode: "topic-chosen",
+        },
+        status: "Completed",
+        summary: "Checked sentence.",
+      }),
+    );
+    render(<VehicleCaseFileClient registration="YP17 KRB" />);
+    fireEvent.change(await screen.findByLabelText(/Your question about/), {
+      target: { value: "Is this fair?" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Ask" }));
+
+    const choices = await screen.findByRole("group", { name: "What do you need help with?" });
+    expect(choices).toHaveFocus();
+    expect(choices).toHaveAccessibleDescription(/Is this fair\?/);
+    // The text for people who call the API directly is not for this page.
+    expect(document.body.textContent).not.toContain("Send the question again");
+    expect(
+      within(choices)
+        .getAllByRole("button")
+        .map((button) => button.textContent),
+    ).toEqual(["Car history and MOT", "A garage quote", "My rights", "Write a letter"]);
+
+    // Half-filled purchase details must be finished first, and the choice stays on the page.
+    fireEvent.change(screen.getByLabelText("Seller type"), { target: { value: "Dealer" } });
+    fireEvent.click(within(choices).getByRole("button", { name: "My rights" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("Kerbside still needs");
+    expect(choices).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Seller type"), { target: { value: "" } });
+
+    fireEvent.click(within(choices).getByRole("button", { name: "My rights" }));
+    expect(screen.getByRole("region", { name: "Ask about this car" })).toHaveFocus();
+    expect(await screen.findByText("Checked sentence.")).toBeInTheDocument();
+    expect(screen.queryByTestId("topic-choices")).toBeNull();
+    expect(JSON.parse(String(fetchSpy.mock.calls[2]?.[1]?.body))).toEqual({
+      message: "Is this fair?",
+      registrationNumber: "YP17KRB",
+      topic: "Rights",
+    });
+  });
+
+  it("does not take the keyboard from someone who is typing the next question", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    fetchSpy.mockResolvedValueOnce(reply(CLEAN_AUDIT));
+    let answer = () => {};
+    fetchSpy.mockReturnValueOnce(
+      new Promise((resolve) => {
+        answer = () => resolve(reply(TOPIC_NEEDED));
+      }),
+    );
+    render(<VehicleCaseFileClient registration="YP17 KRB" />);
+    const box = await screen.findByLabelText(/Your question about/);
+    fireEvent.change(box, { target: { value: "Is this fair?" } });
+    fireEvent.click(screen.getByRole("button", { name: "Ask" }));
+    box.focus();
+    fireEvent.change(box, { target: { value: "And the tax" } });
+    answer();
+
+    expect(await screen.findByTestId("topic-choices")).toBeInTheDocument();
+    expect(box).toHaveFocus();
+  });
+
+  it("puts a typed question back in the box when the answer fails", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    fetchSpy.mockResolvedValueOnce(reply(CLEAN_AUDIT));
+    fetchSpy.mockRejectedValueOnce(new TypeError("offline"));
+    render(<VehicleCaseFileClient registration="YP17 KRB" />);
+    const box = await screen.findByLabelText(/Your question about/);
+    fireEvent.change(box, { target: { value: "Is this fair?" } });
+    fireEvent.click(screen.getByRole("button", { name: "Ask" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("We could not answer just now.");
+    expect(box).toHaveValue("Is this fair?");
   });
 });
