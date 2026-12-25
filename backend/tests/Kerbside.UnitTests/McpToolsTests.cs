@@ -28,6 +28,14 @@ public sealed class McpToolsTests
     }
 
     [Fact]
+    public void EveryAllowedTool_IsOfferedToOtherAiApps()
+    {
+        var offered = McpServerToolRegistry.BuildAllowedTools(new McpOptions()).Select(t => t.ProtocolTool.Name);
+
+        Assert.Equal(McpOptions.DefaultAllowedTools.Order(), offered.Order());
+    }
+
+    [Fact]
     public async Task DvlaVesLookup_ReturnsVehicleWithOglLicenceAndSerializesNullError()
     {
         var (dataTools, _) = CreateMockTools();
@@ -168,13 +176,15 @@ public sealed class McpToolsTests
     [Fact]
     public async Task VerifyQuoteMath_CalculatesTwentyPercentVatAndRejectsNegativeAmounts()
     {
+        var (_, verifierTools) = CreateMockTools();
+
         var items = new List<QuoteLineItem>
         {
             new("Front brake discs and pads", 220m, true),
             new("Unmatched coolant flush", 145m, false)
         };
 
-        var result = await CarVerifierMcpTools.VerifyQuoteMathAsync(items);
+        var result = await verifierTools.VerifyQuoteMathAsync(items);
         Assert.Null(result.Error);
         Assert.NotNull(result.Report);
         Assert.Equal(365m, result.Report.SubtotalExVatGbp);
@@ -182,7 +192,7 @@ public sealed class McpToolsTests
         Assert.Equal(438m, result.Report.TotalIncVatGbp);
         Assert.Equal(174m, result.Report.PotentialSavingsIncVatGbp);
 
-        var invalid = await CarVerifierMcpTools.VerifyQuoteMathAsync([new("Bad item", -10m, true)]);
+        var invalid = await verifierTools.VerifyQuoteMathAsync([new("Bad item", -10m, true)]);
         Assert.Null(invalid.Report);
         Assert.NotNull(invalid.Error);
     }

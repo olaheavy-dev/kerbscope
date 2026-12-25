@@ -108,22 +108,36 @@ public sealed class FactAnswerHarnessTests
         Assert.DoesNotContain(events, e => e.Type == AgentRunEventTypes.TextDelta);
     }
 
-    [Fact]
-    public async Task LetterDates_StayTheSame_WhateverTheComputersLanguage()
+    [Theory]
+    [InlineData("th-TH")] // Counts years from the Buddhist calendar, 543 ahead.
+    [InlineData("de-DE")] // Writes 1.234,50 for 1,234.50.
+    public async Task Answers_StayTheSame_WhateverTheComputersLanguage(string language)
     {
-        var (expected, _) = await RunAsync(null, LetterRequest(SellerType.Dealer));
+        AgentRunRequest[] requests =
+        [
+            LetterRequest(SellerType.Dealer),
+            new("Check this garage quote", QuoteItems: [new QuoteLineItem("Front brake discs", 1220.5m, true)]),
+            new("Check MOT history", RegistrationNumber: "MK15 CLI", Topic: HelpTopic.History)
+        ];
         var before = CultureInfo.CurrentCulture;
-        try
+        foreach (var request in requests)
         {
-            // Thai settings count years from the Buddhist calendar, 543 ahead.
-            CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("th-TH");
-            var (actual, _) = await RunAsync(null, LetterRequest(SellerType.Dealer));
-            Assert.Equal(expected.DraftLetter, actual.DraftLetter);
-            Assert.Equal(expected.Summary, actual.Summary);
+            var expected = await AnswerIn(CultureInfo.InvariantCulture, request);
+            Assert.Equal(expected, await AnswerIn(CultureInfo.GetCultureInfo(language), request));
         }
-        finally
+
+        async Task<string> AnswerIn(CultureInfo culture, AgentRunRequest request)
         {
-            CultureInfo.CurrentCulture = before;
+            try
+            {
+                CultureInfo.CurrentCulture = culture;
+                var (result, _) = await RunAsync(null, request);
+                return string.Join('\n', [result.Summary, result.DraftLetter, .. result.ToolReceipts.Select(r => r.Summary)]);
+            }
+            finally
+            {
+                CultureInfo.CurrentCulture = before;
+            }
         }
     }
 

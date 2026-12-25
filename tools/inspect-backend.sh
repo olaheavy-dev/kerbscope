@@ -21,10 +21,12 @@ import json, os, sys
 results = json.load(open(sys.argv[1]))["runs"][0]["results"]
 for result in results:
     place = result["locations"][0]["physicalLocation"]
-    file, line = place["artifactLocation"]["uri"], place["region"]["startLine"]
+    # Paths in the report start from the folder of the solution.
+    file, line = "backend/" + place["artifactLocation"]["uri"], place["region"]["startLine"]
     text = f"{result['ruleId']}: {result['message']['text']}"
     # On GitHub this puts the finding next to the line in the pull request.
-    print(f"::error file={file},line={line}::{text}" if os.getenv("GITHUB_ACTIONS") else f"{file}:{line} {text}")
+    escaped = text.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+    print(f"::error file={file},line={line}::{escaped}" if os.getenv("GITHUB_ACTIONS") else f"{file}:{line} {text}")
 print(f"ReSharper: {len(results)} warnings")
 sys.exit(1 if results else 0)
 PY

@@ -269,7 +269,7 @@ public sealed partial class KerbsideAgentHarness(
                 return await FailClosedAsync(runId, handoff, effectiveTools, receipts, citations, events, EmitAsync, reason!);
             }
 
-            var quoteResult = await CarVerifierMcpTools.VerifyQuoteMathAsync(request.QuoteItems);
+            var quoteResult = await verifierTools.VerifyQuoteMathAsync(request.QuoteItems);
             var ok = quoteResult.Report is not null && quoteResult.Error is null;
             var summary = ok
                 ? Invariant($"Subtotal £{quoteResult.Report!.SubtotalExVatGbp:F2} ex-VAT, VAT £{quoteResult.Report.VatAmountGbp:F2}, Total £{quoteResult.Report.TotalIncVatGbp:F2} inc-VAT (potential savings £{quoteResult.Report.PotentialSavingsIncVatGbp:F2} inc-VAT on unmatched items).")

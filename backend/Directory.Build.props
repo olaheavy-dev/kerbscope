@@ -5,7 +5,8 @@
     <Nullable>enable</Nullable>
     <AnalysisLevel>latest-recommended</AnalysisLevel>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
-    <!-- A high or critical package security warning (NU1903, NU1904) fails the build. Low and moderate ones only show. -->
-    <WarningsNotAsErrors>NU1901;NU1902</WarningsNotAsErrors>
+    <!-- A high or critical package security warning (NU1903, NU1904) fails the build. Low and moderate ones only
+         show, and so does a failed look-up (NU1900), so a nuget.org outage does not stop work. -->
+    <WarningsNotAsErrors>NU1900;NU1901;NU1902</WarningsNotAsErrors>
   </PropertyGroup>
 </Project>
