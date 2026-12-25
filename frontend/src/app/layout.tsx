@@ -17,9 +17,9 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Kerbside | UK Car Buyer and Owner Advocate",
+  title: "Kerbside: check a used car before you buy it",
   description:
-    "Check UK vehicle MOT history, DVLA records, mechanic quotes, PCP deals, and Consumer Rights Act 2015 protections.",
+    "Enter a UK number plate. Kerbside reads the MOT history and mileage, shows each fault on the car, and tells you what to ask the seller.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

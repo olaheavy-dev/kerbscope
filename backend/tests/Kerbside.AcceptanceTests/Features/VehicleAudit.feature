@@ -21,6 +21,7 @@ Feature: UK Vehicle Registration Audit
   Scenario: Unknown registration returns HTTP 404
     When I audit vehicle registration "ZZ99 ZZZ"
     Then the API responds with HTTP 404
+    And the error says "This copy of Kerbside has only a few sample cars"
 
   Scenario: Blank registration is rejected with HTTP 400
     When I audit vehicle registration "   "

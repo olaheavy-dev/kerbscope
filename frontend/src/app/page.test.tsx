@@ -1,3 +1,4 @@
+import { Activity } from "react";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { vi } from "vitest";
 import Home from "./page";
@@ -166,8 +167,8 @@ describe("Home (Page 1 v5.1 Idle & Active 40/60 Split Workspace)", () => {
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
       "What car are we checking today?",
     );
-    expect(screen.getByLabelText("UK vehicle registration")).toBeInTheDocument();
-    expect(screen.getByLabelText("Ask Kerbside a question")).toBeInTheDocument();
+    expect(screen.getByLabelText("Number plate")).toBeInTheDocument();
+    expect(screen.getByLabelText("Your question (optional)")).toBeInTheDocument();
   });
 
   it("calls /api/v1/vehicles/audit, /v1/verifiers/quote-math, and /v1/knowledge/search cleanly and exposes all MOT defects", async () => {
@@ -175,10 +176,10 @@ describe("Home (Page 1 v5.1 Idle & Active 40/60 Split Workspace)", () => {
 
     render(<Home />);
 
-    fireEvent.change(screen.getByLabelText("UK vehicle registration"), {
+    fireEvent.change(screen.getByLabelText("Number plate"), {
       target: { value: "yp17 krb" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Start vehicle check" }));
+    fireEvent.click(screen.getByRole("button", { name: "Check this car" }));
 
     await waitFor(() => {
       expect(screen.getByRole("region", { name: "3D vehicle showroom stage" })).toBeInTheDocument();
@@ -256,10 +257,10 @@ describe("Home (Page 1 v5.1 Idle & Active 40/60 Split Workspace)", () => {
     mockApiFetch(suvAudit);
 
     render(<Home />);
-    fireEvent.change(screen.getByLabelText("UK vehicle registration"), {
+    fireEvent.change(screen.getByLabelText("Number plate"), {
       target: { value: "YD25 GRV" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Start vehicle check" }));
+    fireEvent.click(screen.getByRole("button", { name: "Check this car" }));
 
     await waitFor(() => {
       expect(screen.getByTestId("page1-vehicle-cutout")).toHaveAttribute("data-archetype", "SUV");
@@ -295,10 +296,10 @@ describe("Home (Page 1 v5.1 Idle & Active 40/60 Split Workspace)", () => {
     });
 
     render(<Home />);
-    fireEvent.change(screen.getByLabelText("UK vehicle registration"), {
+    fireEvent.change(screen.getByLabelText("Number plate"), {
       target: { value: "YP17 KRB" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Start vehicle check" }));
+    fireEvent.click(screen.getByRole("button", { name: "Check this car" }));
     fireEvent.click(await screen.findByRole("button", { name: "Ask Kerbside" }));
 
     const pending = await screen.findByTestId("page1-assistant-streaming");
@@ -386,10 +387,10 @@ describe("Home (Page 1 v5.1 Idle & Active 40/60 Split Workspace)", () => {
     });
 
     render(<Home />);
-    fireEvent.change(screen.getByLabelText("UK vehicle registration"), {
+    fireEvent.change(screen.getByLabelText("Number plate"), {
       target: { value: "YP17 KRB" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Start vehicle check" }));
+    fireEvent.click(screen.getByRole("button", { name: "Check this car" }));
     await waitFor(() => {
       expect(screen.getByLabelText("Ask a follow-up question")).toBeInTheDocument();
     });
@@ -420,10 +421,10 @@ describe("Home (Page 1 v5.1 Idle & Active 40/60 Split Workspace)", () => {
   async function startCheck(audit: VehicleAuditResponse) {
     mockApiFetch(audit);
     render(<Home />);
-    fireEvent.change(screen.getByLabelText("UK vehicle registration"), {
+    fireEvent.change(screen.getByLabelText("Number plate"), {
       target: { value: "YP17 KRB" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Start vehicle check" }));
+    fireEvent.click(screen.getByRole("button", { name: "Check this car" }));
     await screen.findByRole("region", { name: "3D vehicle showroom stage" });
   }
 
@@ -591,10 +592,10 @@ describe("Home (Page 1 v5.1 Idle & Active 40/60 Split Workspace)", () => {
     mockApiFetch(expiredMotAudit);
 
     render(<Home />);
-    fireEvent.change(screen.getByLabelText("UK vehicle registration"), {
+    fireEvent.change(screen.getByLabelText("Number plate"), {
       target: { value: "YP17 KRB" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Start vehicle check" }));
+    fireEvent.click(screen.getByRole("button", { name: "Check this car" }));
 
     await waitFor(() => {
       expect(screen.getByText(/Not valid · 14 March 2024/)).toBeInTheDocument();
@@ -604,13 +605,13 @@ describe("Home (Page 1 v5.1 Idle & Active 40/60 Split Workspace)", () => {
   describe("the first question from the home page", () => {
     const ask = async (question: string) => {
       render(<Home />);
-      fireEvent.change(screen.getByLabelText("UK vehicle registration"), {
+      fireEvent.change(screen.getByLabelText("Number plate"), {
         target: { value: "YP17 KRB" },
       });
-      fireEvent.change(screen.getByLabelText("Ask Kerbside a question"), {
+      fireEvent.change(screen.getByLabelText("Your question (optional)"), {
         target: { value: question },
       });
-      fireEvent.click(screen.getByRole("button", { name: "Start vehicle check" }));
+      fireEvent.click(screen.getByRole("button", { name: "Check this car" }));
       await screen.findByText("Vehicle check summary");
     };
     const runs = (api: ReturnType<typeof mockApiFetch>) =>
@@ -689,10 +690,10 @@ describe("Home (Page 1 v5.1 Idle & Active 40/60 Split Workspace)", () => {
       });
     });
     render(<Home />);
-    fireEvent.change(screen.getByLabelText("UK vehicle registration"), {
+    fireEvent.change(screen.getByLabelText("Number plate"), {
       target: { value: "YP17 KRB" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Start vehicle check" }));
+    fireEvent.click(screen.getByRole("button", { name: "Check this car" }));
     fireEvent.click(await screen.findByRole("button", { name: "Ask Kerbside" }));
 
     const retry = await screen.findByRole("button", { name: "Try again" });
@@ -734,13 +735,13 @@ describe("Home (Page 1 v5.1 Idle & Active 40/60 Split Workspace)", () => {
       );
     });
     render(<Home />);
-    fireEvent.change(screen.getByLabelText("UK vehicle registration"), {
+    fireEvent.change(screen.getByLabelText("Number plate"), {
       target: { value: "YP17 KRB" },
     });
-    fireEvent.change(screen.getByLabelText("Ask Kerbside a question"), {
+    fireEvent.change(screen.getByLabelText("Your question (optional)"), {
       target: { value: "Is this fair?" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Start vehicle check" }));
+    fireEvent.click(screen.getByRole("button", { name: "Check this car" }));
 
     const choices = await screen.findByRole("group", { name: "What do you need help with?" });
     expect(screen.queryByText(/For the API/)).toBeNull();
@@ -771,10 +772,10 @@ describe("Home (Page 1 v5.1 Idle & Active 40/60 Split Workspace)", () => {
       );
     });
     render(<Home />);
-    fireEvent.change(screen.getByLabelText("UK vehicle registration"), {
+    fireEvent.change(screen.getByLabelText("Number plate"), {
       target: { value: "YP17 KRB" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Start vehicle check" }));
+    fireEvent.click(screen.getByRole("button", { name: "Check this car" }));
     fireEvent.click(await screen.findByRole("button", { name: "Ask Kerbside" }));
 
     expect(await screen.findByText("How Kerbside worked this out")).toBeInTheDocument();
@@ -784,7 +785,7 @@ describe("Home (Page 1 v5.1 Idle & Active 40/60 Split Workspace)", () => {
   it("shows an accessible alert with retry when the backend returns 404", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
       new Response(
-        JSON.stringify({ error: "Vehicle registration not found in current provider." }),
+        JSON.stringify({ error: "We could not find that number plate. Check it and try again." }),
         {
           status: 404,
           headers: { "Content-Type": "application/json" },
@@ -794,38 +795,100 @@ describe("Home (Page 1 v5.1 Idle & Active 40/60 Split Workspace)", () => {
 
     render(<Home />);
 
-    fireEvent.change(screen.getByLabelText("UK vehicle registration"), {
+    fireEvent.change(screen.getByLabelText("Number plate"), {
       target: { value: "ZZ99 ZZZ" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Start vehicle check" }));
+    fireEvent.click(screen.getByRole("button", { name: "Check this car" }));
 
     await waitFor(() => {
       expect(screen.getByRole("alert")).toHaveTextContent(
-        "Vehicle registration not found in current provider.",
+        "We could not find that number plate. Check it and try again.",
       );
     });
     expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
   });
 
-  it("shows guidance when submitted empty", () => {
+  it("asks for a number plate, and puts the person in that box, when there is none", () => {
+    const api = mockApiFetch();
     render(<Home />);
-    fireEvent.click(screen.getByRole("button", { name: "Start vehicle check" }));
+    fireEvent.change(screen.getByLabelText("Your question (optional)"), {
+      target: { value: "Is this a good buy?" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Check this car" }));
 
-    expect(screen.getByRole("status")).toHaveTextContent(
-      "Enter a UK registration plate or a question to start a check.",
+    expect(screen.getByRole("alert")).toHaveTextContent("Enter a number plate");
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+    const plate = screen.getByLabelText("Number plate");
+    expect(plate).toHaveFocus();
+    expect(plate).toBeInvalid();
+    expect(screen.getByLabelText("Your question (optional)")).toHaveValue("Is this a good buy?");
+    expect(api).not.toHaveBeenCalled();
+  });
+
+  it("fills in an example question and goes to the number plate", () => {
+    render(<Home />);
+    fireEvent.click(screen.getByRole("button", { name: "Has the mileage ever gone down?" }));
+
+    expect(screen.getByLabelText("Your question (optional)")).toHaveValue(
+      "Has the mileage ever gone down?",
+    );
+    expect(screen.getByLabelText("Number plate")).toHaveFocus();
+  });
+
+  it("shows a sample result, marked as a sample, whose pins open its fault cards", () => {
+    render(<Home />);
+    const sample = screen.getByRole("region", { name: /^Sample result: worth a look/ });
+    expect(sample).toHaveTextContent("not a real car.");
+
+    const tyre = within(sample).getByRole("button", {
+      name: /rear tyre.*Advisory/is,
+      expanded: false,
+    });
+    fireEvent.click(within(sample).getByRole("button", { name: /Inspect MOT defect 2/ }));
+    expect(tyre).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("uses no internal names or shortened law names", () => {
+    const { container } = render(<Home />);
+    expect(container.textContent).not.toMatch(
+      /JEV|AG-UI|\bAPIs?\b|\bagents?\b|deterministic|copilot|CRA|\bs\.\d|verif/i,
     );
   });
 
-  it("switches workspace modes from the bottom pill dock", () => {
-    render(<Home />);
+  it("lists the cars checked since the page opened", async () => {
+    await startCheck(SAMPLE_AUDIT);
+    fireEvent.click(screen.getByRole("button", { name: /back|home/i }));
 
-    const quotesPill = screen.getByRole("button", { name: "Quotes" });
-    fireEvent.click(quotesPill);
+    expect(screen.getByRole("heading", { name: "Cars you checked" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "YP17KRB" }));
+    expect(screen.getByRole("button", { name: "Check this car" })).toBeDisabled();
+    expect(screen.getByRole("status")).toHaveTextContent("Checking the records for YP17KRB...");
+    expect(await screen.findByText("Vehicle check summary")).toBeInTheDocument();
+  });
 
-    expect(quotesPill).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByLabelText("Ask Kerbside a question")).toHaveAttribute(
-      "placeholder",
-      expect.stringContaining("20% VAT"),
+  it("can check again after someone leaves the page during a check and comes back", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(
+      (_url, init) =>
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () =>
+            reject(new DOMException("Aborted", "AbortError")),
+          );
+        }),
+    );
+    const page = (mode: "visible" | "hidden") => (
+      <Activity mode={mode}>
+        <Home />
+      </Activity>
+    );
+    const { rerender } = render(page("visible"));
+    fireEvent.change(screen.getByLabelText("Number plate"), { target: { value: "YP17 KRB" } });
+    fireEvent.click(screen.getByRole("button", { name: "Check this car" }));
+    expect(screen.getByRole("button", { name: "Check this car" })).toBeDisabled();
+
+    rerender(page("hidden"));
+    rerender(page("visible"));
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Check this car" })).toBeEnabled(),
     );
   });
 
@@ -838,29 +901,5 @@ describe("Home (Page 1 v5.1 Idle & Active 40/60 Split Workspace)", () => {
 
     expect(document.documentElement.dataset.theme).toBe("light");
     expect(window.localStorage.getItem("kerbside-theme")).toBe("light");
-  });
-
-  it("moves focus into the mobile navigation drawer and closes on Escape", () => {
-    render(<Home />);
-
-    const menuButton = screen.getByRole("button", { name: "Open navigation menu" });
-    fireEvent.click(menuButton);
-
-    const dialog = screen.getByRole("dialog", { name: "Mobile workspace navigation" });
-    expect(dialog).toBeInTheDocument();
-    expect(dialog.contains(document.activeElement)).toBe(true);
-
-    fireEvent.keyDown(window, { key: "Escape" });
-    expect(screen.queryByRole("dialog", { name: "Mobile workspace navigation" })).toBeNull();
-  });
-
-  it("collapses and expands the desktop navigation sidebar", () => {
-    render(<Home />);
-
-    fireEvent.click(screen.getByRole("button", { name: "Collapse navigation sidebar" }));
-    expect(screen.queryByRole("complementary", { name: "Workspace navigation" })).toBeNull();
-
-    fireEvent.click(screen.getByRole("button", { name: "Expand navigation sidebar" }));
-    expect(screen.getByRole("complementary", { name: "Workspace navigation" })).toBeInTheDocument();
   });
 });

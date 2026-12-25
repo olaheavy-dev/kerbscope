@@ -551,7 +551,7 @@ describe("VehicleCaseFileClient (Page 2)", () => {
   it("renders honest 404 recovery UI when registration is not found", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
       new Response(
-        JSON.stringify({ error: "Vehicle registration not found in current provider." }),
+        JSON.stringify({ error: "We could not find that number plate. Check it and try again." }),
         {
           status: 404,
           headers: { "Content-Type": "application/json" },

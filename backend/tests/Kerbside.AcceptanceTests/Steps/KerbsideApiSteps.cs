@@ -277,6 +277,10 @@ public sealed class KerbsideApiSteps : IDisposable
         await ParseBodyAsync();
     }
 
+    [Then("the error says {string}")]
+    public async Task ThenTheErrorSays(string text) =>
+        Assert.Contains(text, await _response!.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+
     [When("I send the assistant the unknown topic {string}")]
     public async Task WhenISendAnUnknownTopic(string topic) =>
         _response = await _client.PostAsJsonAsync("/v1/assistant/run", new { message = "Hello", topic });

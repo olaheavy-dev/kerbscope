@@ -14,7 +14,7 @@ This document accumulates every locked-in visual rule as pages pass `/product-de
 
 ## Locked Spatial & Shell Rules (From Page 1 v5.1)
 * **Default Theme:** Matte Obsidian Dark (`#111215`) with equally finished Cool Chalk Light (`#F6F7F9`) toggle.
-* **Idle vs. Active Shell:** Collapsible left rail + floating automotive collage + full-pill composer + bottom pill dock on Idle; auto-collapses into an asymmetric 40/60 spatial split on active chat.
+* **Home page (#124, 25 December 2026):** The number plate, one optional question and "Check this car" on the left, and a sample result made by the same code as a real one on the right. On a phone the sample is below. It replaces the left rail, the tilted cards and the bottom bar: their buttons only changed the hint in the question box. An active check still uses the 40/60 split.
 * **3D Showroom & Detail Tray:** Full-height rounded inset stage on the right; inspection details dock cleanly **below** the 3D car (never overlapping the car).
 * **Chat Widgets:** Every AI response renders structured widgets (`Used N tools` accordion, Verdict stat strip, hairline interactive diff rows, and full-width pill CTA Action Draft Cards).
 * **Vehicle Case File (From Page 2 v1.0):** Full-width rounded 6-archetype 3D showroom with zero-overlap docked 3-column inspection tray, asymmetric 60/40 below-stage ledger (JEV odometer sparkline + expandable DVSA MOT history on left, DVLA official record + grounded actions on right), and, first on the page, one plain answer to "Should I buy it?" with every finding under it. The answer replaced the walk-away banner on 24 December 2026 (#111).

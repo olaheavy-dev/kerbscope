@@ -88,32 +88,57 @@ const ANSWER = {
   draftLetter: null,
 };
 
-test("Idle Home has no horizontal overflow and 44px minimum interactive targets", async ({
-  page,
-}) => {
-  await page.goto("/");
-  await page.waitForLoadState("networkidle");
-
-  const hasOverflow = await page.evaluate(
-    () => document.documentElement.scrollWidth > window.innerWidth,
-  );
-  expect(hasOverflow).toBe(false);
-
-  const smallTargets = await page.evaluate(() => {
-    const interactive = Array.from(document.querySelectorAll("button, a, input"));
-    return interactive
-      .filter((el) => {
-        const rect = el.getBoundingClientRect();
-        return rect.width > 0 && rect.height > 0 && rect.height < 44;
-      })
-      .map((el) => ({
-        tag: el.tagName,
-        label: el.getAttribute("aria-label") ?? el.textContent?.trim() ?? "",
-        height: Math.round(el.getBoundingClientRect().height),
-      }));
+for (const [width, height] of [
+  [360, 740],
+  [390, 844],
+  [768, 1024],
+  [820, 1180],
+  [844, 390],
+  [1024, 768],
+  [1440, 900],
+  [1920, 1080],
+] as const) {
+  test(`the home page fits at ${width} x ${height}, with nothing too small to press`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto("/");
+    await page.waitForLoadState("networkidle");
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+    ).toBe(true);
+    const smallTargets = await page.evaluate(() =>
+      Array.from(document.querySelectorAll("button, a, input"))
+        .map((el) => {
+          const { width, height } = el.getBoundingClientRect();
+          return [el.textContent || el.id, Math.min(width, height)] as const;
+        })
+        .filter(([, size]) => size > 0 && size < 44),
+    );
+    expect(smallTargets).toEqual([]);
+    if (height >= 700) {
+      await expect(page.getByRole("button", { name: "Check this car" })).toBeInViewport({
+        ratio: 1,
+      });
+    }
   });
+}
 
-  expect(smallTargets).toEqual([]);
+test("the reason a check failed is on the screen", async ({ page }) => {
+  await page.route("**/api/v1/vehicles/audit", (route) => route.fulfill({ status: 503 }));
+  for (const [width, height] of [
+    [1024, 768],
+    [360, 740],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await page.goto("/");
+    await page.waitForLoadState("networkidle");
+    await page.getByLabel("Number plate").fill("AB12");
+    await page.getByRole("button", { name: "Check this car" }).click();
+    await expect(page.getByRole("alert").filter({ hasText: "We could not check" })).toBeInViewport({
+      ratio: 1,
+    });
+  }
 });
 
 test("Active 40/60 Split stage renders cleanly with WCAG 2.2 AA in Dark and Light modes", async ({
@@ -145,8 +170,8 @@ test("Active 40/60 Split stage renders cleanly with WCAG 2.2 AA in Dark and Ligh
   await page.waitForLoadState("networkidle");
   await page.emulateMedia({ reducedMotion: "reduce" });
 
-  await page.getByLabel("UK vehicle registration").fill("YP17 KRB");
-  await page.getByRole("button", { name: "Start vehicle check" }).click();
+  await page.getByLabel("Number plate").fill("YP17 KRB");
+  await page.getByRole("button", { name: "Check this car" }).click();
 
   await expect(page.getByRole("region", { name: "3D vehicle showroom stage" })).toBeVisible();
   await expect(page.getByText("Vehicle check summary")).toBeVisible();
@@ -199,8 +224,8 @@ test("Active 40/60 Split shows side by side at 768px and 3D showroom first at 39
   await page.setViewportSize({ width: 768, height: 600 });
   await page.goto("/");
   await page.waitForLoadState("networkidle");
-  await page.getByLabel("UK vehicle registration").fill("YP17 KRB");
-  await page.getByRole("button", { name: "Start vehicle check" }).click();
+  await page.getByLabel("Number plate").fill("YP17 KRB");
+  await page.getByRole("button", { name: "Check this car" }).click();
 
   const chat = page.getByRole("region", { name: "Questions about this car" });
   const stage = page.getByRole("region", { name: "3D vehicle showroom stage" });
@@ -246,9 +271,9 @@ test("the first question from the home page gets one answer", async ({ page }) =
 
   await page.goto("/");
   await page.waitForLoadState("networkidle");
-  await page.getByLabel("UK vehicle registration").fill("YP17 KRB");
-  await page.getByLabel("Ask Kerbside a question").fill("Is this a good buy?");
-  await page.getByRole("button", { name: "Start vehicle check" }).click();
+  await page.getByLabel("Number plate").fill("YP17 KRB");
+  await page.getByLabel("Your question (optional)").fill("Is this a good buy?");
+  await page.getByRole("button", { name: "Check this car" }).click();
 
   const turn = page.getByTestId("page1-assistant-turn");
   await expect(turn.getByRole("alert")).toBeVisible();
@@ -278,9 +303,9 @@ test("leaving for the case file and coming back never asks twice or locks the pa
 
   await page.goto("/");
   await page.waitForLoadState("networkidle");
-  await page.getByLabel("UK vehicle registration").fill("YP17 KRB");
-  await page.getByLabel("Ask Kerbside a question").fill("Is this a good buy?");
-  await page.getByRole("button", { name: "Start vehicle check" }).click();
+  await page.getByLabel("Number plate").fill("YP17 KRB");
+  await page.getByLabel("Your question (optional)").fill("Is this a good buy?");
+  await page.getByRole("button", { name: "Check this car" }).click();
   await expect.poll(() => runs).toBe(1);
 
   const visit = async () => {
@@ -316,8 +341,8 @@ test("a follow-up that needs a choice brings the four buttons into view", async 
   );
   await page.goto("/");
   await page.waitForLoadState("networkidle");
-  await page.getByLabel("UK vehicle registration").fill("YP17 KRB");
-  await page.getByRole("button", { name: "Start vehicle check" }).click();
+  await page.getByLabel("Number plate").fill("YP17 KRB");
+  await page.getByRole("button", { name: "Check this car" }).click();
   await expect(page.getByText("We could not add the VAT just now.")).toBeAttached();
   await page.getByLabel("Ask a follow-up question").fill("Is this fair?");
   await page.keyboard.press("Enter");
