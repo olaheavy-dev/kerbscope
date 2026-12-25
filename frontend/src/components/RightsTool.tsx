@@ -271,7 +271,7 @@ export function RightsTool({
                 <Choices
                   id={idOf(FIELD.payment)}
                   legend="How did you pay?"
-                  hint="If you paid in more than one way, choose the credit card or the finance."
+                  hint="If any part was on HP or PCP, choose that. If not, and any part was by credit card, choose credit card."
                   options={PAYMENTS}
                   value={form.payment}
                   problem={problems.get(FIELD.payment)}

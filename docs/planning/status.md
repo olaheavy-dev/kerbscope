@@ -30,9 +30,10 @@
 - **Shared look (#206, #197, PR #220):** every page has the approved logo, header and footer. The colours follow the device until the person chooses. A picture for shared links waits for the site's address (#219).
 - **Your rights (#146, #147, PR #222):** `/rights` asks who sold the car, two dates and how the person paid. It shows which of the three time limits applies, in words, with a link to the law for each statement. A private sale never shows dealer rights.
 - **Letter to the dealer (#148, PR #223):** the rights page fills in a letter from the answers and the car's record. Copy works only after the person confirms the words. Kerbscope never sends it.
+- **Paying by card or finance (#149, PR #228):** the rights answer says when a credit card company may be responsible too, when that rule does not apply, and what the dealer's words mean on finance. Each statement links to the law.
 - **Chat home page, step 1 (#193, #194, PR #225):** the home page is one chat with the car result, the MOT items explained, and answers. The split screen and its example VAT calculator are gone.
-- **Chat home page, step 2 (#191, #194):** the quote form, its MOT match and the message to the garage open in the chat. The full quote page uses the same code.
-- **Chat home page, step 3 (#194):** the rights check and the letter open in the chat too. The full rights page uses the same code.
+- **Chat home page, step 2 (#191, #194, PR #226):** the quote form, its MOT match and the message to the garage open in the chat. The full quote page uses the same code.
+- **Chat home page, step 3 (#194, PR #227):** the rights check and the letter open in the chat too. The full rights page uses the same code.
 - **Garage quote look (#191):** the answer about the last MOT is under each line, the car shows under the number plate, and the page has its picture.
 - **Epics:** each feature is an epic with its steps as sub-issues. The list is in [product-direction.md](product-direction.md). The first plan's issues (#1, #2, #4, #7, #8) are closed, and each names where its unfinished parts went.
 - **Real data check:** 8 real cars with 88 MOT tests, on 25 December 2026. It led to #127, #128, #129 and #130. No plates are in the project. All four are fixed (PR #133): worn pads are on the brakes, tester notes are apart from faults, a fail and a pass on the same day are both named, and ULEZ says "probably" from the car's age when DVLA gives no Euro status (not for vans).
@@ -57,12 +58,11 @@ The same day the owner approved the whole batch below, with these choices: pushe
 
 Later that day the owner chose "Chat first, keep pages". The home page becomes one chat, and the car results, quote form, rights check and letter open in it as widgets. The full pages stay. This replaces the earlier choice that a plate check opens the car page. The owner approved the mock-up the same evening ("Yes, build it"): the old split screen goes, and the chat comes in small steps.
 
-1. Paying by card or finance on the rights page (#149).
-2. The car page (#192), the garage quote page (#191), then the recovery pages (#196), and Pricing, About and Privacy (#200, #199, #201).
-3. The quote matching is right on 59 of 120 unseen lines, up from 41, and never claimed too much (#216). Longer word lists add less each time, so a better score needs AI, which costs money and waits for the owner.
-4. Reading a photo or PDF of a quote (#145) needs paid AI calls, so it waits for the owner.
-5. Test the answers on Claude Haiku 5.5, which costs a tenth as much per token as the Haiku 4.5 they use now, though the same text makes about 30% more tokens.
-6. The other features in [product-direction.md](product-direction.md): comparing two cars (#151). New free data comes after the home page: safety recalls (#131), then what similar cars often fail on (#132).
+1. The car page (#192), the garage quote page (#191), then the recovery pages (#196), and Pricing, About and Privacy (#200, #199, #201).
+2. The quote matching is right on 61 of 120 unseen lines, up from 49, and claimed too much on none of them (#216). Longer word lists add less each time, so a better score needs AI, which costs money and waits for the owner.
+3. Reading a photo or PDF of a quote (#145) needs paid AI calls, so it waits for the owner.
+4. Test the answers on Claude Haiku 5.5, which costs a tenth as much per token as the Haiku 4.5 they use now, though the same text makes about 30% more tokens.
+5. The other features in [product-direction.md](product-direction.md): comparing two cars (#151). New free data comes after the home page: safety recalls (#131), then what similar cars often fail on (#132).
 
 ## Blockers
 

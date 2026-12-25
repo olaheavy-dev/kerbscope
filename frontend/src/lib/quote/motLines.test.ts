@@ -40,7 +40,6 @@ describe("one line against one fault", () => {
     ["ABS light diagnostic", "ABS warning lamp indicates a fault"],
     ["Front tyres", "Front tyre worn"],
     ["Nearside front wishbone", "Nearside front suspension arm ball joint worn"],
-    ["Rear suspension arm nearside", "Nearside rear trailing arm bush worn"],
     ["Offside headlight bulb", "Offside headlamp aim too low"],
     ["Windscreen wiper blades", "Windscreen wiper blade defective"],
     ["Replace N/S/F suspension arm", ARM],
@@ -181,6 +180,88 @@ describe("one line against one fault", () => {
     (line) => expect(kindOf(line, DISCS)).toBe("unread"),
   );
 });
+
+// Found by attacking the word lists. These must never say that the MOT recorded the line.
+it.each([
+  ["N/S handbrake cable", "Offside Rear Parking brake cable frayed (1.1.11)"],
+  ["O/S/R handbrake cable", "Nearside Rear Parking brake cable corroded"],
+  ["N/S number plate bulb", "Offside Registration plate lamp not working"],
+  ["Front discs driver side", "Nearside Front Brake disc worn"],
+  ["Front pads passenger side", "Offside Front Brake pad(s) wearing thin"],
+  ["Rear springs passenger side", "Offside Rear Coil spring fractured"],
+  ["Front tyres left", "Offside Front Tyre worn"],
+  ["Front shocks (left)", "Offside Front Shock absorber leaking"],
+  ["Exhaust heat shield", "Exhaust leaking near heat shield"],
+  ["N/S/F brake pipe bracket", "Nearside Front Brake pipe corroded near bracket"],
+  ["N/S/F brake hose bracket", "Nearside Front Brake hose chafed on bracket"],
+  ["N/S/F tyre", "Nearside Front Brake hose twisted near tyre"],
+  ["N/S/F brake disc", "Nearside Front Driveshaft gaiter split covered brake disc"],
+  ["Brake light bulbs x2", "High level stop lamp inoperative"],
+  ["Wheel trim n/s/f", "Nearside Front Wheel damaged"],
+  ["Wheel balance n/s/f", "Nearside Front Wheel distorted"],
+  ["Tyre balance n/s/f", "Nearside Front Tyre worn"],
+  ["N/S mirror trim", "Nearside Mirror insecure"],
+  ["Seat belt trim n/s/f", "Nearside Front Seat belt webbing frayed"],
+  ["Bonnet paint", "Bonnet insecure"],
+  ["Bonnet respray", "Bonnet insecure"],
+  ["N/S/F disc clean", "Nearside Front Brake disc worn"],
+  ["Airbag light reset", "Airbag missing"],
+  ["2 x Hankook Ventus Prime 4 tyres", "Nearside front tyre worn"],
+  ["Bonnet struts", "Bonnet insecure"],
+  ["Boot struts", "Tailgate insecure"],
+  ["Wiper arm", "Windscreen wiper blade deteriorated"],
+  ["O/S/R trailing arm", "Offside Rear Track control arm bush worn"],
+  ["Headlight bulbs", "Main beam warning lamp inoperative"],
+  ["Front subframe bush", "Front Subframe corroded"],
+  ["N/S/F shock", "Nearside Front Strut top mount worn"],
+  ["N/S/F shock absorber", "Nearside Front Shock absorber top mount worn"],
+  ["Thermostat", "Radiator leaking"],
+  ["Coolant flush", "Radiator leaking"],
+  ["Carbon clean", "Fuel injector leaking"],
+  ["Wheel valve & balance n/s/f", "Nearside Front Wheel damaged"],
+  ["Front discs and pads nearside", "Offside Front Brake disc worn"],
+  ["Front discs & pads O/S", "Nearside Front Brake disc worn"],
+  ["Front discs and pads driver side", "Nearside Front Brake disc worn"],
+  ["Rear springs and shocks o/s", "Nearside Rear Coil spring fractured"],
+  ["Front tyres and discs o/s", "Nearside Front Tyre worn"],
+  ["Pair of Ventus Prime 4 tyres", "Nearside front tyre worn"],
+  ["O/S/F caliper", "Offside Front Brake pipe holed at caliper"],
+  ["N/S/R wheel cylinder", "Nearside Rear Brake pipe holed at wheel cylinder"],
+  ["N/S/F tyre", "Nearside Front Wheel bent inside tyre"],
+  ["F/R/H discs", "Nearside Front Brake disc worn"],
+  ["N/S handbrake cable", "Parking brake cable frayed"],
+])("does not claim that %s is recorded: %s", (line, fault) =>
+  expect(["unclear", "none", "unread"]).toContain(kindOf(line, fault)),
+);
+
+it("still matches when the side at the end is the recorded one", () => {
+  expect(kindOf("Front disc and pad nearside", "Nearside Front Brake disc worn")).toBe("partly");
+  expect(kindOf("Front discs and pads nearside", "Nearside Rear Brake disc worn")).toBe("none");
+});
+
+// The MOT did record these, or may have, so "No match found" would be wrong.
+it.each([
+  ["N/S/R wheel slave cylinder", "Nearside Rear Wheel cylinder leaking"],
+  ["Rear n/s slave cylinder", "Nearside Rear Brake cylinder leaking"],
+  ["N/S/F alloy", "Nearside Front Wheel rim damaged"],
+  ["Alloy repair o/s/r", "Offside Rear Road wheel cracked"],
+  ["N/S/F door lock", "Nearside Front Door does not latch securely"],
+  ["O/S/F door lock actuator", "Offside Front Door will not open from inside"],
+  ["Oil filter", "Oil leak from filter"],
+  ["Radiator", "Engine leaking coolant"],
+  ["Water pump", "Engine leaking coolant"],
+  ["Fuel filter", "Fuel leak"],
+  ["O/S track rod end", "Offside Rear Track rod end ball joint worn"],
+  ["F/R/pads", "Front Brake pad(s) wearing thin"],
+  ["N/S/F/R tyres", "Nearside Rear Tyre worn"],
+  ["OSF/R shocks", "Offside Rear Shock absorber leaking"],
+  ["NSR/F tyres", "Nearside Front Tyre worn"],
+  ["Brake light bulb", "High level stop lamp not working"],
+  ["High level brake light", "Stop lamp not working"],
+  ["ABS sensor o/s/f", "Electronic stability control warning lamp indicates a system malfunction"],
+])("does not say no match for %s: %s", (line, fault) =>
+  expect(kindOf(line, fault)).not.toBe("none"),
+);
 
 it("lists what is recorded but is not linked to a line", () => {
   const faults = latestFaults([test({ defects: [defect(DISCS), defect(ARM), defect(TYRE)] })]);

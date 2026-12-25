@@ -1,0 +1,1120 @@
+[
+  {
+    "id": "t001",
+    "line": "DISCS & PADS REAR AXLE - ATE",
+    "defects": [
+      "Rear Brake disc worn, pitted or scored, but not seriously weakened both sides (1.1.14 (a) (ii))",
+      "Rear Brake pad(s) wearing thin (1.1.13 (a) (ii))"
+    ],
+    "expected": "matched",
+    "accept": ["matched"],
+    "why": "Rear discs and rear pads are both recorded."
+  },
+  {
+    "id": "t002",
+    "line": "handbrake cable N/S",
+    "defects": [
+      "Parking brake efficiency below requirements (1.4.2 (a) (i))",
+      "Rear Brake pad(s) wearing thin (1.1.13 (a) (ii))"
+    ],
+    "expected": "unclear",
+    "accept": ["unclear"],
+    "why": "A cable is only a possible cause of the poor efficiency."
+  },
+  {
+    "id": "t003",
+    "line": "OSR caliper",
+    "defects": [
+      "Offside Front Brake caliper seized (1.2.1 (f))",
+      "Offside Rear Tyre has a bulge, caused by separation or partial failure of its structure (5.2.3 (d) (ii))"
+    ],
+    "expected": "none",
+    "accept": ["none"],
+    "why": "The seized caliper is at the front."
+  },
+  {
+    "id": "t004",
+    "line": "O/S/F lower arm",
+    "defects": [
+      "Nearside Front Suspension arm pin or bush excessively worn (5.3.4 (a) (i))",
+      "Offside Front Tyre worn close to legal limit/worn on edge (5.2.3 (e))"
+    ],
+    "expected": "none",
+    "accept": ["none"],
+    "why": "The arm recorded is on the other side."
+  },
+  {
+    "id": "t005",
+    "line": "Battery clamp missing - supply and secure batt.",
+    "defects": ["Battery insecure but not likely to fall from carrier (4.13 (a) (i))"],
+    "expected": "matched",
+    "accept": ["matched"],
+    "why": "Securing the battery is the recorded fault."
+  },
+  {
+    "id": "t006",
+    "line": "No. plate bulb W5W x1",
+    "defects": [
+      "Rear Registration plate lamp inoperative in the case of a single lamp or all lamps (4.7.1 (b) (ii))"
+    ],
+    "expected": "matched",
+    "accept": ["matched"],
+    "why": "A number plate bulb is the remedy for the dead registration plate lamp."
+  },
+  {
+    "id": "t007",
+    "line": "1x P21/5W stop/tail bulb nearside rear, fitted",
+    "defects": ["Nearside Rear Stop lamp not working (4.3.1 (a) (ii))"],
+    "expected": "matched",
+    "accept": ["matched"],
+    "why": "The bulb serves the recorded brake light at the same corner."
+  },
+  {
+    "id": "t008",
+    "line": "h/lamp aim adj, polish both lenses, valet",
+    "defects": ["Headlamp aim too high both sides (4.1.2 (a))"],
+    "expected": "partly",
+    "accept": ["partly"],
+    "why": "Aim is recorded; valeting is not."
+  },
+  {
+    "id": "t009",
+    "line": "Washer pump",
+    "defects": ["Windscreen washer provides insufficient washer liquid (3.5 (a))"],
+    "expected": "unclear",
+    "accept": ["unclear", "matched"],
+    "why": "The pump is one possible cause; the bottle may simply have been empty."
+  },
+  {
+    "id": "t010",
+    "line": "Interim service + 2no. wiper blades front",
+    "defects": ["Windscreen wiper blade defective both front blades (3.4 (b) (i))"],
+    "expected": "partly",
+    "accept": ["partly"],
+    "why": "The blades are recorded and the service is not."
+  },
+  {
+    "id": "t011",
+    "line": "Steering rack exch. unit, PAS fluid",
+    "defects": ["Nearside Front Steering rack gaiter damaged or deteriorated (2.1.3 (g) (i))"],
+    "expected": "unclear",
+    "accept": ["unclear"],
+    "why": "A whole rack is quoted when only a gaiter is recorded."
+  },
+  {
+    "id": "t012",
+    "line": "R/H/R drop link",
+    "defects": [
+      "Offside Front Anti-roll bar linkage ball joint excessively worn (5.3.4 (a) (i))",
+      "Offside Rear Coil spring corroded (5.3.1 (b) (i))"
+    ],
+    "expected": "none",
+    "accept": ["none"],
+    "why": "The recorded link is at the front."
+  },
+  {
+    "id": "t013",
+    "line": "Front lower arm rear bush, passenger side",
+    "defects": [
+      "Nearside Front Lower Suspension arm rear bush excessively worn (5.3.4 (a) (i))",
+      "Offside Front Suspension arm ball joint dust cover severely deteriorated (5.3.4 (b) (i))"
+    ],
+    "expected": "matched",
+    "accept": ["matched"],
+    "why": "Passenger side is nearside and the same bush is recorded."
+  },
+  {
+    "id": "t014",
+    "line": "rear wiper arm + blade",
+    "defects": ["Front Windscreen wiper blade defective (3.4 (b) (i))"],
+    "expected": "none",
+    "accept": ["none"],
+    "why": "The recorded blade is on the windscreen, not at the rear."
+  },
+  {
+    "id": "t015",
+    "line": "Catalytic converter (Euro 5 type approved) + fitting kit",
+    "defects": [
+      "Exhaust emissions carbon monoxide content after 2nd fast idle exceeds manufacturer's specified limits (8.2.1.2 (a))"
+    ],
+    "expected": "unclear",
+    "accept": ["unclear"],
+    "why": "A failed catalyst is only a possible cause of high CO."
+  },
+  {
+    "id": "t016",
+    "line": "DOOR MIRROR GLASS LH - HEATED",
+    "defects": [
+      "Nearside Obligatory mirror damaged, seriously impairing the view (3.3 (b) (i)) - glass smashed"
+    ],
+    "expected": "matched",
+    "accept": ["matched"],
+    "why": "Left hand is nearside and the glass is recorded as smashed."
+  },
+  {
+    "id": "t017",
+    "line": "as discussed on phone",
+    "defects": [
+      "Offside Front Brake disc worn, pitted or scored, but not seriously weakened (1.1.14 (a) (ii))"
+    ],
+    "expected": "unread",
+    "accept": ["unread"],
+    "why": "Refers to a conversation and names no work."
+  },
+  {
+    "id": "t018",
+    "line": "bulbs as req'd",
+    "defects": ["Offside Rear Position lamp not working (4.2.1 (a) (ii))"],
+    "expected": "unclear",
+    "accept": ["unclear", "unread"],
+    "why": "Which bulbs is not said."
+  },
+  {
+    "id": "t019",
+    "line": "Paint bonnet - stone chips",
+    "defects": [
+      "Windscreen damaged but not adversely affecting driver's view (3.2 (a) (i))",
+      "Nearside Front Tyre slightly damaged/cracking or perishing (5.2.3 (d) (ii))"
+    ],
+    "expected": "none",
+    "accept": ["none"],
+    "why": "Bonnet paint is not recorded."
+  },
+  {
+    "id": "t020",
+    "line": "Brake caliper rear, 1 off",
+    "defects": ["Rear Brakes imbalanced across an axle (1.2.1 (b) (i))"],
+    "expected": "unclear",
+    "accept": ["unclear"],
+    "why": "A caliper is only a possible cause of the imbalance."
+  },
+  {
+    "id": "t021",
+    "line": "Drivers seatbelt assembly - webbing frayed",
+    "defects": ["Offside Front Seat belt webbing cut or damaged (7.1.2 (b) (i)) - drivers belt"],
+    "expected": "matched",
+    "accept": ["matched"],
+    "why": "The driver's belt is recorded with damaged webbing."
+  },
+  {
+    "id": "t022",
+    "line": "Welding to underside, approx 2 hrs",
+    "defects": [
+      "Offside Front Chassis member corroded but structural rigidity not significantly reduced (6.1.1 (c) (i))"
+    ],
+    "expected": "unclear",
+    "accept": ["unclear"],
+    "why": "The place being welded is not given."
+  },
+  {
+    "id": "t023",
+    "line": "wiper blades fr pair Bosch Aerotwin",
+    "defects": ["Front Windscreen wiper blade defective - both blades smearing (3.4 (b) (i))"],
+    "expected": "matched",
+    "accept": ["matched"],
+    "why": "Both front blades were recorded."
+  },
+  {
+    "id": "t024",
+    "line": "Subframe rear, wire brush, weld patch where rotted n/s",
+    "defects": [
+      "Nearside Rear Subframe corroded and rigidity of assembly significantly reduced (5.3.6 (a) (i))",
+      "Offside Rear Coil spring corroded (5.3.1 (b) (i))"
+    ],
+    "expected": "matched",
+    "accept": ["matched"],
+    "why": "The rotted nearside rear subframe is recorded."
+  },
+  {
+    "id": "t025",
+    "line": "o/s/f spring & shocker, new top mount",
+    "defects": [
+      "Offside Front Coil spring fractured or broken (5.3.1 (b) (i))",
+      "Offside Rear Shock absorber light misting of oil (5.3.2 (b))"
+    ],
+    "expected": "partly",
+    "accept": ["partly"],
+    "why": "The spring is recorded, but the front shock and mount are not."
+  },
+  {
+    "id": "t026",
+    "line": "wheel bearing kit & hub nut",
+    "defects": [
+      "Nearside Rear Wheel bearing rough when rotated (5.1.3 (b) (i))",
+      "Offside Rear Brake pad(s) wearing thin (1.1.13 (a) (ii))"
+    ],
+    "expected": "unclear",
+    "accept": ["unclear"],
+    "why": "No corner is given for the bearing."
+  },
+  {
+    "id": "t027",
+    "line": "dash cam hardwire install",
+    "defects": [
+      "Windscreen has damage to an area in excess of a 40mm circle outside zone 'A' (3.2 (a) (i))"
+    ],
+    "expected": "none",
+    "accept": ["none"],
+    "why": "An accessory is not recorded."
+  },
+  {
+    "id": "t028",
+    "line": "Misc",
+    "defects": ["Front Brake pad(s) wearing thin (1.1.13 (a) (ii))"],
+    "expected": "unread",
+    "accept": ["unread"],
+    "why": "Names no part or job."
+  },
+  {
+    "id": "t029",
+    "line": "N/S/F shock absorber KYB Excel-G",
+    "defects": [
+      "Offside Front Shock absorber has a serious fluid leak (5.3.2 (b) (ii))",
+      "Nearside Front Brake pad(s) wearing thin (1.1.13 (a) (ii))"
+    ],
+    "expected": "none",
+    "accept": ["none"],
+    "why": "The leaking shock is on the other side."
+  },
+  {
+    "id": "t030",
+    "line": "Exhaust centre + rear section, 2x tyres front",
+    "defects": ["Exhaust has a major leak of exhaust gases centre and rear sections (6.1.2 (a))"],
+    "expected": "partly",
+    "accept": ["partly"],
+    "why": "The exhaust sections are recorded; the tyres are not."
+  },
+  {
+    "id": "t031",
+    "line": "Handbrake shoes + adjust, will not hold",
+    "defects": ["Parking brake efficiency below requirements (1.4.2 (a) (i))"],
+    "expected": "matched",
+    "accept": ["matched", "unclear"],
+    "why": "The line's own complaint is the recorded parking brake failure."
+  },
+  {
+    "id": "t032",
+    "line": "o/s dip bulb H4",
+    "defects": [
+      "Nearside Headlamp not working on dipped beam (4.1.1 (a) (ii))",
+      "Offside Rear Position lamp not working (4.2.1 (a) (ii))"
+    ],
+    "expected": "none",
+    "accept": ["none"],
+    "why": "The failed lamp is on the nearside."
+  },
+  {
+    "id": "t033",
+    "line": "Track rod end O/S outer, renew",
+    "defects": [
+      "Offside Front Track rod end ball joint has excessive play (2.1.3 (b) (i))",
+      "Nearside Front Track rod end ball joint has slight play (2.1.3 (b) (i))"
+    ],
+    "expected": "matched",
+    "accept": ["matched"],
+    "why": "Same track rod end on the same side."
+  },
+  {
+    "id": "t034",
+    "line": "Rear axle bush kit",
+    "defects": [
+      "Rear Suspension component corroded but not seriously weakened (5.3.3 (b) (i))",
+      "Offside Rear Tyre worn close to legal limit/worn on edge (5.2.3 (e))"
+    ],
+    "expected": "unclear",
+    "accept": ["unclear", "none"],
+    "why": "The MOT does not say which rear component is corroded."
+  },
+  {
+    "id": "t035",
+    "line": "Drivers door mirror complete unit, housing hanging off",
+    "defects": ["Offside Mirror insecure (3.3 (b) (i)) - housing broken away from door"],
+    "expected": "matched",
+    "accept": ["matched"],
+    "why": "Driver's side is offside and the housing is recorded as broken."
+  },
+  {
+    "id": "t036",
+    "line": "Aux belt (Gates) & tensioner",
+    "defects": ["Nearside Front Coil spring fractured or broken (5.3.1 (b) (i))"],
+    "expected": "none",
+    "accept": ["none"],
+    "why": "An auxiliary belt is unrelated to a spring."
+  },
+  {
+    "id": "t037",
+    "line": "ABS warning light on - fault trace & repair",
+    "defects": ["Anti-lock braking system warning lamp indicates system malfunction (1.6 (b))"],
+    "expected": "matched",
+    "accept": ["matched"],
+    "why": "The line is about the recorded ABS warning."
+  },
+  {
+    "id": "t038",
+    "line": "FRONT BRAKE PADS (AXLE SET) - PAGID",
+    "defects": ["Front Brake pad(s) wearing thin (1.1.13 (a) (ii))"],
+    "expected": "matched",
+    "accept": ["matched"],
+    "why": "Front pads are recorded for the front axle, and pads come as an axle set."
+  },
+  {
+    "id": "t039",
+    "line": "Heater blower resistor",
+    "defects": ["Offside Front Seat belt webbing significantly weakened (7.1.2 (b) (i))"],
+    "expected": "none",
+    "accept": ["none"],
+    "why": "The heater is unrelated to a seat belt."
+  },
+  {
+    "id": "t040",
+    "line": "A/C condenser + regas 1234yf",
+    "defects": ["Windscreen washer provides insufficient washer liquid (3.5 (a))"],
+    "expected": "none",
+    "accept": ["none"],
+    "why": "Air conditioning is not on the MOT."
+  },
+  {
+    "id": "t041",
+    "line": "Flexi pipe, exhaust, weld in",
+    "defects": ["Exhaust has a minor leak of exhaust gases (6.1.2 (a))"],
+    "expected": "unclear",
+    "accept": ["unclear", "matched"],
+    "why": "The MOT does not say where the exhaust leaks."
+  },
+  {
+    "id": "t042",
+    "line": "N/S and O/S rear wheel bearings",
+    "defects": [
+      "Nearside Rear Wheel bearing has excessive play (5.1.3 (a) (i))",
+      "Offside Front Tyre worn close to legal limit/worn on edge (5.2.3 (e))"
+    ],
+    "expected": "partly",
+    "accept": ["partly"],
+    "why": "Only the nearside rear bearing is recorded."
+  },
+  {
+    "id": "t043",
+    "line": "Tyre 185/60R14 part worn x1",
+    "defects": [
+      "Offside Rear Tyre has a cut in excess of the requirements deep enough to reach the ply or cords (5.2.3 (d) (i))"
+    ],
+    "expected": "unclear",
+    "accept": ["unclear"],
+    "why": "No position is given for the one tyre."
+  },
+  {
+    "id": "t044",
+    "line": "Sump gasket & sealant",
+    "defects": ["Oil leak, but not excessive (8.4.1 (a) (i))"],
+    "expected": "unclear",
+    "accept": ["unclear"],
+    "why": "The MOT does not say where the oil leaks from."
+  },
+  {
+    "id": "t045",
+    "line": "Reg plate front new acrylic",
+    "defects": ["Front Registration plate deteriorated and not legible (0.1 (b))"],
+    "expected": "matched",
+    "accept": ["matched"],
+    "why": "New front plate for the illegible front plate."
+  },
+  {
+    "id": "t046",
+    "line": "Tyres 225/40ZR18 Budget x 2 REAR",
+    "defects": [
+      "Nearside Rear Tyre has ply or cords exposed (5.2.3 (d) (ii))",
+      "Offside Rear Tyre tread depth below requirements of 1.6mm (5.2.3 (e))"
+    ],
+    "expected": "matched",
+    "accept": ["matched"],
+    "why": "Both rear tyres are recorded."
+  },
+  {
+    "id": "t047",
+    "line": "NSF tyre 195/65/15 and 4 wheel alignment",
+    "defects": ["Nearside Front Tyre worn close to legal limit/worn on edge (5.2.3 (e))"],
+    "expected": "partly",
+    "accept": ["partly"],
+    "why": "The tyre is recorded; alignment was not."
+  },
+  {
+    "id": "t048",
+    "line": "NSF anti roll bar drop link",
+    "defects": [
+      "Nearside Front Anti-roll bar linkage ball joint excessively worn (5.3.4 (a) (i))",
+      "Nearside Front Suspension arm pin or bush excessively worn (5.3.4 (a) (i))"
+    ],
+    "expected": "matched",
+    "accept": ["matched"],
+    "why": "A drop link is the anti-roll bar linkage on that corner."
+  },
+  {
+    "id": "t049",
+    "line": "NEW BATTERY 096 AGM + REAR NO PLATE",
+    "defects": ["Rear Registration plate missing (0.1 (a))"],
+    "expected": "partly",
+    "accept": ["partly"],
+    "why": "The plate is recorded; a new battery is not."
+  },
+  {
+    "id": "t050",
+    "line": "Whl brg O/S/R - press out & fit new (SKF)",
+    "defects": [
+      "Offside Rear Wheel bearing has excessive play (5.1.3 (a) (i))",
+      "Nearside Rear Wheel bearing rough when rotated (5.1.3 (b) (i))"
+    ],
+    "expected": "matched",
+    "accept": ["matched"],
+    "why": "The offside rear bearing is recorded."
+  },
+  {
+    "id": "t051",
+    "line": "Ref 004417-B",
+    "defects": ["Nearside Headlamp aim too high (4.1.2 (a))"],
+    "expected": "unread",
+    "accept": ["unread"],
+    "why": "A bare reference number cannot be compared."
+  },
+  {
+    "id": "t052",
+    "line": "Amber indicator bulb PY21W fr offside",
+    "defects": [
+      "Offside Front Direction indicator not working (4.4.1 (a) (ii))",
+      "Nearside Rear Direction indicator not working (4.4.1 (a) (ii))"
+    ],
+    "expected": "matched",
+    "accept": ["matched"],
+    "why": "Bulb for the recorded indicator."
+  },
+  {
+    "id": "t053",
+    "line": "Headlamp beam alignment, both sides, on beamsetter",
+    "defects": [
+      "Nearside Headlamp aim too low (4.1.2 (a))",
+      "Offside Headlamp aim too low (4.1.2 (a))"
+    ],
+    "expected": "matched",
+    "accept": ["matched"],
+    "why": "Both headlamp aims are recorded and both are being set."
+  },
+  {
+    "id": "t054",
+    "line": "Refill/repair screen wash - washers not spraying",
+    "defects": ["Windscreen washer provides insufficient washer liquid (3.5 (a))"],
+    "expected": "matched",
+    "accept": ["matched"],
+    "why": "The line is about the recorded washer fault."
+  },
+  {
+    "id": "t055",
+    "line": "Key fob battery CR2032 / reprogram",
+    "defects": ["Battery insecure and likely to fall from carrier (4.13 (a) (ii))"],
+    "expected": "none",
+    "accept": ["none"],
+    "why": "A key fob battery is not the car battery."
+  },
+  {
+    "id": "t056",
+    "line": "4 x tyres Hankook 215/60R17 fitted balanced valves",
+    "defects": [
+      "Offside Front Tyre tread depth below requirements of 1.6mm (5.2.3 (e))",
+      "Nearside Front Tyre worn close to legal limit/worn on edge (5.2.3 (e))"
+    ],
+    "expected": "partly",
+    "accept": ["partly"],
+    "why": "Two fronts are recorded and the two rears are not."
+  },
+  {
+    "id": "t057",
+    "line": "Driveshaft n/s recon",
+    "defects": [
+      "Nearside Front Outer Driveshaft joint constant velocity boot severely deteriorated (6.1.7 (g) (i))",
+      "Offside Front Wheel bearing has excessive play (5.1.3 (a) (i))"
+    ],
+    "expected": "unclear",
+    "accept": ["unclear"],
+    "why": "A whole shaft is quoted for a boot defect."
+  },
+  {
+    "id": "t058",
+    "line": "Outer CV boot kit, NSF driveshaft",
+    "defects": [
+      "Nearside Front Outer Driveshaft joint constant velocity boot split or insecure, no longer prevents the ingress of dirt (6.1.7 (g) (ii))"
+    ],
+    "expected": "matched",
+    "accept": ["matched"],
+    "why": "Same outer boot on the same driveshaft."
+  },
+  {
+    "id": "t059",
+    "line": "NSF CV boot, OSF track rod end, clutch bleed",
+    "defects": [
+      "Nearside Front Driveshaft joint constant velocity boot severely deteriorated (6.1.7 (g) (i))",
+      "Offside Front Track rod end ball joint dust cover severely deteriorated (2.1.3 (g) (i))"
+    ],
+    "expected": "partly",
+    "accept": ["partly"],
+    "why": "The boot and rod end are recorded; the clutch bleed is not."
+  },
+  {
+    "id": "t060",
+    "line": "Copper brake pipe made up, N/S/R corroded section",
+    "defects": ["Nearside Rear Brake pipe excessively corroded (1.1.11 (c) (ii))"],
+    "expected": "matched",
+    "accept": ["matched"],
+    "why": "Same pipe with the same corrosion."
+  },
+  {
+    "id": "t061",
+    "line": "Combi switch / wiper stalk replace",
+    "defects": ["Windscreen wiper does not operate (3.4 (a))"],
+    "expected": "unclear",
+    "accept": ["unclear"],
+    "why": "The stalk may or may not be why the wipers do not work."
+  },
+  {
+    "id": "t062",
+    "line": "track rod end",
+    "defects": [
+      "Offside Front Track rod end ball joint has excessive play (2.1.3 (b) (i))",
+      "Front Brake hose has slight corrosion to ferrules (1.1.12 (b) (i))"
+    ],
+    "expected": "unclear",
+    "accept": ["unclear"],
+    "why": "No side is given."
+  },
+  {
+    "id": "t063",
+    "line": "Inner tie rod nsf",
+    "defects": ["Nearside Front Track rod end ball joint has slight play (2.1.3 (b) (i))"],
+    "expected": "unclear",
+    "accept": ["unclear", "none"],
+    "why": "The inner rod is the neighbour of the recorded outer end."
+  },
+  {
+    "id": "t064",
+    "line": "Door mirror indicator lens o/s",
+    "defects": ["Offside Front Direction indicator lens damaged (4.4.1 (b) (i))"],
+    "expected": "unclear",
+    "accept": ["unclear", "none"],
+    "why": "The recorded lens may be the front lamp or the mirror repeater."
+  },
+  {
+    "id": "t065",
+    "line": "Labour 1.5 hrs @ £65.00",
+    "defects": ["Nearside Rear Coil spring fractured or broken (5.3.1 (b) (i))"],
+    "expected": "unread",
+    "accept": ["unread"],
+    "why": "Labour alone does not say what was worked on."
+  },
+  {
+    "id": "t066",
+    "line": "Spark plugs x4 NGK iridium",
+    "defects": ["Offside Front Wheel bearing has excessive play (5.1.3 (a) (i))"],
+    "expected": "none",
+    "accept": ["none"],
+    "why": "Spark plugs are unrelated to a wheel bearing."
+  },
+  {
+    "id": "t067",
+    "line": "seized caliper N/S/F, recon exchange unit",
+    "defects": [
+      "Nearside Front Brake caliper seized, binding (1.2.1 (f))",
+      "Front Brake disc worn, pitted or scored, but not seriously weakened (1.1.14 (a) (ii))"
+    ],
+    "expected": "matched",
+    "accept": ["matched"],
+    "why": "The seized caliper at that corner is recorded."
+  },
+  {
+    "id": "t068",
+    "line": "Timing belt kit w/pump. Also rectify oil leak from rocker cover",
+    "defects": ["Oil leak, but not excessive (8.4.1 (a) (i)) - rocker cover gasket"],
+    "expected": "partly",
+    "accept": ["partly"],
+    "why": "The leak is recorded; the timing belt is not."
+  },
+  {
+    "id": "t069",
+    "line": "osr coil spring snapped - replace",
+    "defects": [
+      "Offside Rear Coil spring fractured or broken (5.3.1 (b) (i))",
+      "Nearside Front Tyre worn close to legal limit/worn on edge (5.2.3 (e))"
+    ],
+    "expected": "matched",
+    "accept": ["matched"],
+    "why": "Same spring at the same corner."
+  },
+  {
+    "id": "t070",
+    "line": "L/H FRONT WISHBONE COMPLETE",
+    "defects": [
+      "Nearside Front Suspension arm ball joint dust cover severely deteriorated (5.3.4 (b) (i))"
+    ],
+    "expected": "unclear",
+    "accept": ["unclear", "matched"],
+    "why": "A whole arm is quoted when only its ball joint cover is recorded."
+  },
+  {
+    "id": "t071",
+    "line": "SRS light illuminated: diagnose & rectify",
+    "defects": [
+      "Supplementary Restraint System (SRS) warning lamp indicates a system malfunction (7.1.6 (a))"
+    ],
+    "expected": "matched",
+    "accept": ["matched"],
+    "why": "SRS warning lamp is recorded."
+  },
+  {
+    "id": "t072",
+    "line": "Supply & fit 205/55 R16 91V Michelin Primacy 4+ - N/S/F",
+    "defects": ["Nearside Front Tyre tread depth below requirements of 1.6mm (5.2.3 (e))"],
+    "expected": "matched",
+    "accept": ["matched"],
+    "why": "New nearside front tyre for the worn nearside front tyre."
+  },
+  {
+    "id": "t073",
+    "line": "Full service - oil 5w30, oil/air/fuel/cabin filters",
+    "defects": [
+      "Rear Brake disc worn, pitted or scored, but not seriously weakened (1.1.14 (a) (ii))",
+      "Offside Headlamp aim too high (4.1.2 (a))"
+    ],
+    "expected": "none",
+    "accept": ["none"],
+    "why": "Servicing is not recorded."
+  },
+  {
+    "id": "t074",
+    "line": "Water pump and coolant G12",
+    "defects": [
+      "Nearside Front Brake hose has slight deterioration (1.1.12 (b) (i))",
+      "Offside Rear Tyre worn close to legal limit/worn on edge (5.2.3 (e))"
+    ],
+    "expected": "none",
+    "accept": ["none"],
+    "why": "Cooling system work is not recorded."
+  },
+  {
+    "id": "t075",
+    "line": "N/S lower ball joint inc. pinch bolt",
+    "defects": ["Nearside Front Suspension arm ball joint excessively worn (5.3.4 (a) (i))"],
+    "expected": "matched",
+    "accept": ["matched", "unclear"],
+    "why": "The lower ball joint is the suspension arm ball joint on that side; only the front has one on normal cars."
+  },
+  {
+    "id": "t076",
+    "line": "ARB D-bushes front pair",
+    "defects": ["Nearside Front Anti-roll bar linkage ball joint excessively worn (5.3.4 (a) (i))"],
+    "expected": "unclear",
+    "accept": ["unclear", "none"],
+    "why": "The bar's bushes are neighbours of the recorded link, not the same part."
+  },
+  {
+    "id": "t077",
+    "line": "Trace and rectify engine oil leak",
+    "defects": ["Oil leak, but not excessive (8.4.1 (a) (i)) - engine oil from sump area"],
+    "expected": "matched",
+    "accept": ["matched"],
+    "why": "The engine oil leak is recorded."
+  },
+  {
+    "id": "t078",
+    "line": "tailgate gas struts, pair",
+    "defects": ["Nearside Rear Shock absorber light misting of oil (5.3.2 (b))"],
+    "expected": "none",
+    "accept": ["none"],
+    "why": "Tailgate struts are not suspension struts."
+  },
+  {
+    "id": "t079",
+    "line": "Top strut mount & bearing LHF",
+    "defects": [
+      "Nearside Front Suspension strut upper mounting bearing excessively worn (5.3.4 (a) (i)) - top mount"
+    ],
+    "expected": "matched",
+    "accept": ["matched"],
+    "why": "Left front is nearside front and the top mount is recorded."
+  },
+  {
+    "id": "t080",
+    "line": "Front pads & discs, brake fluid change",
+    "defects": ["Front Brake pad(s) less than 1.5 mm thick (1.1.13 (a) (ii))"],
+    "expected": "partly",
+    "accept": ["partly"],
+    "why": "Only the pads are recorded."
+  },
+  {
+    "id": "t081",
+    "line": "Alloy refurb 19\" diamond cut x 4",
+    "defects": [
+      "Front Brake disc worn, pitted or scored, but not seriously weakened (1.1.14 (a) (ii))"
+    ],
+    "expected": "none",
+    "accept": ["none"],
+    "why": "Cosmetic wheel work is not recorded."
+  },
+  {
+    "id": "t082",
+    "line": "brake fluid flush DOT4",
+    "defects": ["Service brake pedal spongy, air in the hydraulic system (1.1.2 (b))"],
+    "expected": "unclear",
+    "accept": ["unclear"],
+    "why": "Bleeding may cure the spongy pedal but the line reads as a routine change."
+  },
+  {
+    "id": "t083",
+    "line": "ABS sensor o/s/f genuine",
+    "defects": [
+      "Electronic stability control warning lamp indicates a system malfunction (7.12 (d))"
+    ],
+    "expected": "unclear",
+    "accept": ["unclear"],
+    "why": "A wheel sensor is a possible cause of the stability warning."
+  },
+  {
+    "id": "t084",
+    "line": "OSF headlight unit, halogen, pattern part",
+    "defects": ["Offside Front Headlamp aim too low (4.1.2 (a))"],
+    "expected": "unclear",
+    "accept": ["unclear"],
+    "why": "A whole lamp is quoted for an aim defect."
+  },
+  {
+    "id": "t085",
+    "line": "Drop links both fronts",
+    "defects": ["Offside Front Anti-roll bar linkage ball joint excessively worn (5.3.4 (a) (i))"],
+    "expected": "partly",
+    "accept": ["partly", "matched"],
+    "why": "Only the offside link is recorded; the nearside is extra work."
+  },
+  {
+    "id": "t086",
+    "line": "Rear shoes, wheel cylinders x2 & handbrake cables",
+    "defects": [
+      "Offside Rear Brake wheel cylinder leaking (1.1.16 (b) (ii))",
+      "Nearside Rear Brake wheel cylinder leaking (1.1.16 (b) (ii))"
+    ],
+    "expected": "partly",
+    "accept": ["partly"],
+    "why": "Only the wheel cylinders are recorded."
+  },
+  {
+    "id": "t087",
+    "line": "Front number plate",
+    "defects": ["Rear Registration plate deteriorated but not likely to be misread (0.1 (b))"],
+    "expected": "none",
+    "accept": ["none"],
+    "why": "The recorded plate is at the rear."
+  },
+  {
+    "id": "t088",
+    "line": "MOT retest fee",
+    "defects": ["Nearside Front Track rod end ball joint has excessive play (2.1.3 (b) (i))"],
+    "expected": "none",
+    "accept": ["none", "unread"],
+    "why": "A fee is not a repair of anything recorded."
+  },
+  {
+    "id": "t089",
+    "line": "Rear box, hangers & clamp - exhaust blowing at back box seam",
+    "defects": ["Rear Exhaust leaking, back box holed (6.1.2 (a))"],
+    "expected": "matched",
+    "accept": ["matched"],
+    "why": "The back box is what was recorded, and hangers and clamp are fitting parts."
+  },
+  {
+    "id": "t090",
+    "line": "TPMS sensor/warning lamp - investigate and repair",
+    "defects": ["Tyre pressure monitoring system malfunction (5.2.3 (i)) - warning lamp on"],
+    "expected": "matched",
+    "accept": ["matched"],
+    "why": "The TPMS fault is recorded."
+  },
+  {
+    "id": "t091",
+    "line": "rear fog lamp not lit - new bulb/clean contacts",
+    "defects": ["Rear Fog lamp not working (4.5.1 (a) (ii))"],
+    "expected": "matched",
+    "accept": ["matched"],
+    "why": "Same rear fog lamp fault."
+  },
+  {
+    "id": "t092",
+    "line": "Haldex oil & filter",
+    "defects": ["Exhaust has a minor leak of exhaust gases (6.1.2 (a))"],
+    "expected": "none",
+    "accept": ["none"],
+    "why": "Haldex servicing is unrelated."
+  },
+  {
+    "id": "t093",
+    "line": "Seat belt buckle",
+    "defects": ["Nearside Rear Seat belt buckle not locking (7.1.2 (c) (i))"],
+    "expected": "unclear",
+    "accept": ["unclear"],
+    "why": "The line does not say which seat."
+  },
+  {
+    "id": "t094",
+    "line": "Gearbox oil change ATF + pan",
+    "defects": [
+      "Nearside Sill corroded but not seriously weakened (6.1.1 (c) (i))",
+      "Horn not working (7.7 (a) (i))"
+    ],
+    "expected": "none",
+    "accept": ["none"],
+    "why": "Automatic gearbox servicing is not recorded."
+  },
+  {
+    "id": "t095",
+    "line": "Engine mount RH",
+    "defects": ["Engine mounting excessively worn (6.1.6 (a) (i))"],
+    "expected": "unclear",
+    "accept": ["unclear", "matched"],
+    "why": "The record gives no position for the mount."
+  },
+  {
+    "id": "t096",
+    "line": "NSR tyre 205/50R17 Avon",
+    "defects": [
+      "Nearside Front Tyre tread depth below requirements of 1.6mm (5.2.3 (e))",
+      "Nearside Rear Coil spring corroded (5.3.1 (b) (i))"
+    ],
+    "expected": "none",
+    "accept": ["none"],
+    "why": "The worn tyre is at the front and only a spring is recorded at the rear."
+  },
+  {
+    "id": "t097",
+    "line": "Weld o/s sill, plate and seal",
+    "defects": [
+      "Offside Sill corroded and body strength seriously reduced within 30cm of a seat belt mounting (7.1.1 (a) (i))",
+      "Rear Exhaust has a minor leak of exhaust gases (6.1.2 (a))"
+    ],
+    "expected": "matched",
+    "accept": ["matched"],
+    "why": "Welding the same corroded sill."
+  },
+  {
+    "id": "t098",
+    "line": "o2 sensor pre-cat Denso",
+    "defects": ["Engine MIL illuminated indicating a malfunction (8.2.1.2 (h))"],
+    "expected": "unclear",
+    "accept": ["unclear"],
+    "why": "An oxygen sensor is only one possible cause of the warning lamp."
+  },
+  {
+    "id": "t099",
+    "line": "Stereo code & radio refit",
+    "defects": ["Oil leak, but not excessive (8.4.1 (a) (i))"],
+    "expected": "none",
+    "accept": ["none"],
+    "why": "The radio is unrelated to an oil leak."
+  },
+  {
+    "id": "t100",
+    "line": "DPF forced regen & additive",
+    "defects": [
+      "Exhaust smoke opacity levels exceed the manufacturers specified limit (8.2.2.2 (b))"
+    ],
+    "expected": "unclear",
+    "accept": ["unclear"],
+    "why": "A DPF regeneration may or may not address the smoke reading."
+  },
+  {
+    "id": "t101",
+    "line": "N/S front window regulator",
+    "defects": [
+      "Nearside Front Direction indicator not working (4.4.1 (a) (ii))",
+      "Nearside Front Suspension arm ball joint has slight play (5.3.4 (a) (i))"
+    ],
+    "expected": "none",
+    "accept": ["none"],
+    "why": "The electric window is not recorded."
+  },
+  {
+    "id": "t102",
+    "line": "Brake lines - renew as nec.",
+    "defects": [
+      "Nearside Rear Brake pipe corroded, covered in grease or other material (1.1.11 (c))"
+    ],
+    "expected": "unclear",
+    "accept": ["unclear", "matched"],
+    "why": "Which pipes are to be renewed is not said."
+  },
+  {
+    "id": "t103",
+    "line": "Rear light cluster LH, complete",
+    "defects": ["Nearside Rear Direction indicator not working (4.4.1 (a) (ii))"],
+    "expected": "unclear",
+    "accept": ["unclear", "matched"],
+    "why": "A whole cluster is quoted when only one lamp in it is recorded."
+  },
+  {
+    "id": "t104",
+    "line": "Alternator recon 120A",
+    "defects": [
+      "Battery charging warning lamp illuminated - tester note: charge light on with engine running"
+    ],
+    "expected": "unclear",
+    "accept": ["unclear"],
+    "why": "An alternator is a likely but unconfirmed cause of the charge light."
+  },
+  {
+    "id": "t105",
+    "line": "Clutch kit 3pc LUK inc CSC, gearbox off",
+    "defects": ["Nearside Front Tyre worn close to legal limit/worn on edge (5.2.3 (e))"],
+    "expected": "none",
+    "accept": ["none"],
+    "why": "A clutch has nothing to do with a tyre."
+  },
+  {
+    "id": "t106",
+    "line": "Horn u/s, replace",
+    "defects": ["Horn not working (7.7 (a) (i))"],
+    "expected": "matched",
+    "accept": ["matched"],
+    "why": "The only horn is recorded as not working."
+  },
+  {
+    "id": "t107",
+    "line": "Glow plugs (4) and relay",
+    "defects": ["Nearside Mirror damaged, seriously impairing the view (3.3 (b) (i))"],
+    "expected": "none",
+    "accept": ["none"],
+    "why": "Glow plugs are unrelated to a mirror."
+  },
+  {
+    "id": "t108",
+    "line": "parts",
+    "defects": [
+      "Offside Rear Tyre tread depth below requirements of 1.6mm (5.2.3 (e))",
+      "Rear Fog lamp not working (4.5.1 (a) (ii))"
+    ],
+    "expected": "unread",
+    "accept": ["unread"],
+    "why": "Does not say which parts."
+  },
+  {
+    "id": "t109",
+    "line": "Job 2 - carry out repairs",
+    "defects": [
+      "Nearside Front Driveshaft joint constant velocity boot severely deteriorated (6.1.7 (g) (i))",
+      "Offside Rear Brake hose has slight corrosion (1.1.12 (b) (i))"
+    ],
+    "expected": "unread",
+    "accept": ["unread", "unclear"],
+    "why": "Does not say which repairs."
+  },
+  {
+    "id": "t110",
+    "line": "MOT repairs: weld n/s/r inner arch; air con regas R134a",
+    "defects": [
+      "Nearside Rear Inner wheel arch corroded and structural strength significantly reduced within 30cm of suspension mounting (5.3.6 (a) (i))"
+    ],
+    "expected": "partly",
+    "accept": ["partly"],
+    "why": "Welding is recorded; the regas is not."
+  },
+  {
+    "id": "t111",
+    "line": "Sundries/consumables & enviro charge",
+    "defects": ["Exhaust has a major leak of exhaust gases (6.1.2 (a))"],
+    "expected": "unread",
+    "accept": ["unread", "none"],
+    "why": "A general charge with no part named."
+  },
+  {
+    "id": "t112",
+    "line": "Scuff to rear bumper corner - SMART repair and blend",
+    "defects": ["Offside Rear Stop lamp not working (4.3.1 (a) (ii))"],
+    "expected": "none",
+    "accept": ["none"],
+    "why": "Cosmetic paintwork is not recorded."
+  },
+  {
+    "id": "t113",
+    "line": "H7 55W dipped bulb o/s",
+    "defects": [
+      "Offside Headlamp not working on dipped beam (4.1.1 (a) (ii))",
+      "Nearside Front Position lamp not working (4.2.1 (a) (ii))"
+    ],
+    "expected": "matched",
+    "accept": ["matched"],
+    "why": "Dipped beam bulb for the lamp that failed."
+  },
+  {
+    "id": "t114",
+    "line": "Windscreen - replace (chip/crack in drivers view), inc. trim & bonding kit",
+    "defects": [
+      "Windscreen has damage to an area in excess of a 10mm circle within zone 'A' (3.2 (a) (i))"
+    ],
+    "expected": "matched",
+    "accept": ["matched"],
+    "why": "The damaged windscreen is being replaced."
+  },
+  {
+    "id": "t115",
+    "line": "Replace NSR stop bulb, replace pollen filter",
+    "defects": [
+      "Nearside Rear Stop lamp not working (4.3.1 (a) (ii))",
+      "Horn not working (7.7 (a) (i))"
+    ],
+    "expected": "partly",
+    "accept": ["partly"],
+    "why": "The bulb is recorded; the pollen filter is not."
+  },
+  {
+    "id": "t116",
+    "line": "Coil spring - front - each",
+    "defects": ["Nearside Front Coil spring fractured or broken (5.3.1 (b) (i))"],
+    "expected": "unclear",
+    "accept": ["unclear"],
+    "why": "One front spring with no side given."
+  },
+  {
+    "id": "t117",
+    "line": "o/s/f flexi brake hose",
+    "defects": [
+      "Offside Front Brake hose damaged and likely to fail (1.1.12 (b) (ii))",
+      "Nearside Front Brake hose has slight chafing (1.1.12 (b) (i))"
+    ],
+    "expected": "matched",
+    "accept": ["matched"],
+    "why": "Same flexible hose at the same corner."
+  },
+  {
+    "id": "t118",
+    "line": "steering rack gaitor kit offside",
+    "defects": [
+      "Offside Front Steering rack gaiter or ball joint dust cover damaged or deteriorated (2.1.3 (g) (i)) - rack gaiter split"
+    ],
+    "expected": "matched",
+    "accept": ["matched"],
+    "why": "Same rack gaiter on the same side, despite the typo."
+  },
+  {
+    "id": "t119",
+    "line": "rear pads and wear sensor",
+    "defects": [
+      "Front Brake pad(s) wearing thin (1.1.13 (a) (ii))",
+      "Rear Brake hose has slight corrosion to ferrules (1.1.12 (b) (i))"
+    ],
+    "expected": "none",
+    "accept": ["none"],
+    "why": "The pads recorded are on the front axle."
+  },
+  {
+    "id": "t120",
+    "line": "Shock absorber, rear n/s (Monroe) leaking",
+    "defects": [
+      "Nearside Rear Shock absorber has a serious fluid leak (5.3.2 (b) (ii))",
+      "Offside Rear Shock absorber light misting of oil (5.3.2 (b))"
+    ],
+    "expected": "matched",
+    "accept": ["matched"],
+    "why": "Same damper at the same corner."
+  }
+]

@@ -4,22 +4,25 @@
 
 ## What changes
 
-- **Three sets of 120 questions** in `frontend/src/lib/quote/exam/`. Each has a quote line, the MOT items and the right answer. Someone who had not seen the code wrote each set.
+- **Four sets of 120 questions** in `frontend/src/lib/quote/exam/`. Each has a quote line, the MOT items and the right answer. Someone who had not seen the code wrote each set.
 - **`exam.test.ts` scores them** in the normal page tests, with no AI and no cost. It fails when a score goes down, when the page claims more than the right answer does, or when it says "no match" for something that the MOT recorded.
 - **The matching reads more words:** garage shorthand ("n/s/f lwr ball jt"), sizes and codes, common brands, the testers' official wording, and jobs that no MOT covers (servicing, clutch, belts, air con).
-- **A few parts have one place:** a track rod end is always at the front, so a line that gives only the side is enough.
+- **A few parts have one place:** a track rod end is nearly always at the front, so a line that gives only the side is enough, unless the other text says rear.
+- **Two reviews attacked the word lists** with pairs of a line and an MOT item that look alike. Their pairs are now tests. They also found old mistakes, such as "Front discs and pads nearside" matching a disc on the other side.
 
 ## Scores
 
 | Set | Before | First try, unseen | Now |
 |---|---|---|---|
-| First | 57 | 57 | 108 |
-| Second | 45 | 50 | 81 |
-| Third | 41 | 59 | 69 |
+| First | 62 | used to build it | 103 |
+| Second | 45 | 50 | 78 |
+| Third | 41 | 59 | 66 |
+| Fourth | 49 | 61 | 62 |
 
-Only the first try counts as a fair score, because the code was then improved with that set. The fair score today is **59 of 120**, and the old code got 41 on the same questions.
+Only the first try counts as a fair score, because the code was then improved with that set. The fair score today is **61 of 120**, and the old code got 49 on the same questions. The first tries were on code that was changed before it was committed, except the fourth, which is commit `e66533f`.
 
-- It made no overclaim on the third set. On the second it made one: "H/brake adjust" for a handbrake below its minimum.
+- It made no overclaim on the third and fourth sets. On the fourth it said "no match" once when the MOT may have recorded the line, and that is fixed. On the second it makes one overclaim: "H/brake adjust" for a handbrake below its minimum.
+- The first three sets scored a little higher before the reviews. Those answers came from words that could also hide a wrong match, so they went.
 - Most wrong answers are "not clear" or "not compared", which cost an answer but do not mislead.
 
 ## Decisions
@@ -36,6 +39,7 @@ Only the first try counts as a fair score, because the code was then improved wi
 | A possible cause, or the whole part for a small fault | "is unclear" |
 | A job that no MOT covers, beside a fault with a similar word | "has no match" |
 | A service on the same line as a recorded part | "says when only a part of the line is recorded" |
+| A look-alike part, corner or job, from the two reviews | "does not claim that" and "does not say no match for" |
 | Unseen wording | `exam/exam.test.ts` |
 
 ## Docs checked

@@ -1,8 +1,21 @@
-// The words that garages and MOT testers use. A word that is not here makes a match unclear, so a gap
-// costs an answer and never gives a wrong one.
+// The words that garages and MOT testers use. A word that is not here makes a match unclear. A word that
+// is here by mistake can give a wrong match, so each one needs a reason: what else can it mean?
 
 /** Garage shorthand, written out before anything else reads the line. The order matters. */
 export const SHORTHAND: [short: RegExp, full: string][] = [
+  // One corner after the other: "N/S/F/R", "NSF/R" and "F/R pads".
+  [/\bn[./]?s[./]?f\s?\/\s?(?:n[./]?s[./]?)?r\b/g, "nearside front and nearside rear"],
+  [/\bo[./]?s[./]?f\s?\/\s?(?:o[./]?s[./]?)?r\b/g, "offside front and offside rear"],
+  [/\bn[./]?s[./]?r\s?\/\s?(?:n[./]?s[./]?)?f\b/g, "nearside front and nearside rear"],
+  [/\bo[./]?s[./]?r\s?\/\s?(?:o[./]?s[./]?)?f\b/g, "offside front and offside rear"],
+  // Not "F/R/H", the front right hand.
+  [/\bf\s?\/\s?r\b(?!\s?\/?\s?h\b)/g, "front and rear"],
+  // Balancing is part of fitting a tyre. Alone, it is another job.
+  [
+    /(?<=\btyres?\b.*|\b\d{3}\/\d{2}.*)\b(?:fit\w*|valves?)\s*(?:&|\+|and|,|\/)\s*balanc\w*/g,
+    "fitted",
+  ],
+  [/\b(?:fit\w*|valves?)\s*(?:&|\+|and|,|\/)\s*balanc\w*(?=.*\btyres?\b)/g, "fitted"],
   // "S/F" and "S+F" mean supply and fit, and never a place.
   [/(?<![a-z][/.]?)\bs\s?[/+&]\s?f\b/g, "supply fit"],
   [/\br\s?&\s?r\b/g, "remove refit"],
@@ -64,34 +77,43 @@ export const PARTS: [area: string, part: string | null, words: RegExp][] = [
   ["warnings", "steering angle sensor", /\bsteering angle sensors?\b/g],
   // Jobs that no MOT item is about, so that they are read and not guessed at.
   ["filters", "cabin filter", /\b(?:cabin|pollen)(?:\s?\/\s?(?:cabin|pollen))?[\s-]filters?\b/g],
-  ["filters", "service filter", /\b(?:oil|air|fuel)(?:\s?(?:&|and)\s?)?[\s-]filters?\b/g],
+  ["engine", "oil filter", /\boil[\s-]filters?\b/g],
+  ["fuel", "fuel filter", /\bfuel[\s-]filters?\b/g],
+  ["filters", "air filter", /\bair[\s-]filters?\b/g],
   ["ignition", "plug", /\b(?:spark|glow)[\s-]?plugs?\b/g],
   ["ignition", "coil pack", /\bcoil[\s-]?packs?\b|\bignition coils?\b/g],
   // The record can say "oil leak" with no part, so a gasket may be about it.
   ["engine", "engine gasket", /\b(?:cam|rocker|valve) cover gaskets?\b|\bhead gaskets?\b/g],
-  ["gearbox", "gearbox oil", /\b(?:gearbox|transmission) (?:oil|fluid)\b/g],
+  ["engine", "gearbox oil", /\b(?:gearbox|transmission) (?:oil|fluid)\b/g],
   // A tyre worn on one edge can come from the alignment, and a charging light from the alternator.
   ["alignment", null, /\bon (?:the )?(?:inner |outer )?edge\b/g],
   ["alternator", null, /\bbattery charging(?: warning)?(?: (?:lamp|light))?\b/g],
   ["alignment", "alignment", /\b(?:wheel|laser) alignment\b|\btracking\b/g],
   [
-    "locks",
-    "lock",
+    "door",
+    null,
     /(?<!anti[\s-]?)\b(?:door |central )?lock(?:s|ing)?\b(?! ?(?:wheel|nut))(?: actuators?)?/g,
   ],
   ["service", null, /\b(?:full |interim |major |minor |annual )?servic(?:e|ing)\b/g],
-  ["bonnet", "bonnet", /\bbonnets?(?:[\s-](?:gas )?(?:strut|damper|spring)s?)?\b/g],
+  ["bonnet", "bonnet strut", /\bbonnets?[\s-](?:gas )?(?:strut|damper|spring)s?\b/g],
+  ["bonnet", "bonnet", /\bbonnets?\b/g],
   [
     "tailgate",
-    "tailgate",
-    /\b(?:tailgate|hatch|boot lid)s?(?:[\s-](?:gas )?(?:strut|damper|spring)s?)?\b|\bboot (?:gas )?struts?\b/g,
+    "tailgate strut",
+    /\b(?:tailgate|hatch|boot lid|boot)[\s-](?:gas )?(?:strut|damper|spring)s?\b/g,
   ],
+  ["tailgate", "tailgate", /\b(?:tailgate|hatch|boot lid)s?\b/g],
   [
     "airbag",
     "airbag",
     /\b(?:air[\s-]?bag|srs)s?(?: (?:warning |malfunction indicator )?(?:lamp|light)s?)?\b/g,
   ],
   // The sensor at one wheel is not the warning light, although one can cause the other.
+  [
+    "abs",
+    "stability control",
+    /\b(?:electronic )?stability control(?: (?:warning )?(?:lamp|light)s?)?\b|\besc\b|\besp\b/g,
+  ],
   [
     "abs",
     "abs sensor",
@@ -107,14 +129,20 @@ export const PARTS: [area: string, part: string | null, words: RegExp][] = [
     "engine warning light",
     /\b(?:engine )?(?:management|malfunction indicator) (?:lamp|light)s?\b|\bengine (?:mil|warning (?:lamp|light)|light)\b/g,
   ],
-  ["warnings", null, /\bwarning (?:lamp|light)s?\b/g],
+  ["warnings", null, /\b(?:(?:main|dipped) beam )?warning (?:lamp|light)s?\b/g],
 
+  [
+    "lights",
+    "brake light high level",
+    /\b(?:high[\s-]level|centre|third|3rd)[\s-](?:mounted )?(?:brake|stop)[\s-]?(?:lamp|light)s?\b/g,
+  ],
   ["lights", "brake light", /\b(?:brake|stop)[\s-]?(?:lamp|light)s?\b/g],
   ["lights", "plate light", /\b(?:registration|number)[\s-]plate (?:lamp|light|bulb)s?\b/g],
   ["lights", "headlight", /\bhead[\s-]?(?:lamp|light)s?\b|\b(?:dipped|main) beams?\b/g],
   ["lights", "fog light", /\bfog[\s-]?(?:lamp|light|bulb)s?\b/g],
   ["lights", "indicator", /\b(?:direction )?indicators?\b/g],
   ["bearings", "wheel bearing", /\b(?:wheel|hub)[\s-]bearings?(?: kits?)?\b/g],
+  ["wipers", "wiper arm", /\b(?:wind[\s-]?screen )?wiper[\s-]arms?\b/g],
   ["wipers", "wiper", /\b(?:wind[\s-]?screen )?wipers?(?:[\s-](?:blade|arm)s?)?\b/g],
   ["washers", "washer", /\b(?:wind[\s-]?screen |screen[\s-]?)?washers?\b|\bscreen[\s-]?wash\b/g],
   ["brakes", "handbrake cable", /\b(?:hand|parking)[\s-]?brakes? cables?\b/g],
@@ -122,7 +150,11 @@ export const PARTS: [area: string, part: string | null, words: RegExp][] = [
   ["brakes", "brake fluid", /\bbrake[\s-]fluid\b/g],
   ["brakes", "brake hose", /\b(?:brake|flexi(?:ble)?)[\s-](?:brake )?hoses?\b/g],
   ["brakes", "brake pipe", /\bbrake[\s-](?:pipe|line)s?\b/g],
-  ["brakes", "wheel cylinder", /\b(?:wheel|brake shoe|brake|shoe)[\s-]cylinders?\b/g],
+  [
+    "brakes",
+    "wheel cylinder",
+    /\b(?:wheel|brake shoe|brake|shoe)[\s-](?:slave[\s-])?cylinders?\b/g,
+  ],
   ["brakes", "brake disc", /\b(?:dis[ck]|rotor)s?\b/g],
   ["brakes", "brake pad", /\bpads?\b(?:\(s\))?/g],
   ["brakes", "brake drum", /\bdrums?\b/g],
@@ -132,11 +164,12 @@ export const PARTS: [area: string, part: string | null, words: RegExp][] = [
   ["steering wheel", null, /\bsteering wheels?\b/g],
   ["tyre pressure", "sensor", /\btpms\b|\bt[yi]re pressure (?:monitor\w*|sensors?)\b/g],
   ["spare", "spare tyre", /\bspare (?:t[yi]re|wheel)s?\b/g],
-  ["wheels", "wheel", /\bwheels?\b/g],
+  ["wheels", "wheel", /\balloys?(?: wheels?)?\b|\bwheels?\b/g],
   ["tyres", "tyre", /\bt[yi]res?\b|\btread(?: depth)?\b/g],
   // Steering joints are here too, because a ball joint can belong to either.
   ["power steering", "power steering pipe", /\bpower steering (?:pipe or hose|pipe|hose)s?\b/g],
   ["suspension", "track rod", /\b(?:track|tie)[\s-]rods?(?:[\s-]ends?)?\b/g],
+  ["body", "subframe bush", /\bsub[\s-]?frames? bush(?:es)?\b/g],
   ["suspension", "steering rack gaiter", /\bsteering racks? (?:boot|gaiter)s?\b/g],
   ["suspension", "steering rack", /\bsteering racks?\b/g],
   [
@@ -145,6 +178,11 @@ export const PARTS: [area: string, part: string | null, words: RegExp][] = [
     /\b(?:anti[\s-]?roll[\s-]bar[\s-])?(?:drop|stabili[sz]er|anti[\s-]?roll[\s-]bar)[\s-]link(?:s|ages?)?\b/g,
   ],
   ["suspension", "anti-roll bar", /\banti[\s-]?roll[\s-]bars?\b/g],
+  [
+    "suspension",
+    "top mount",
+    /\b(?:(?:strut|shock(?: absorber)?|suspension) )?top mount(?:s|ings?)?\b/g,
+  ],
   [
     "suspension",
     "shock absorber",
@@ -156,7 +194,6 @@ export const PARTS: [area: string, part: string | null, words: RegExp][] = [
     /\bwishbones?\b|\b(?:track control|control|suspension|trailing)[\s-]arms?\b|\b(?<=(?:upper|lower) )arms?\b/g,
   ],
   ["suspension", "spring", /\b(?:coil |road )?springs?\b/g],
-  ["suspension", "top mount", /\b(?:strut )?top mount(?:s|ings?)?\b/g],
   ["suspension", "ball joint", /\bball[\s-]?joints?\b/g],
   ["suspension", "bush", /\bbush(?:es|ings?)?\b/g],
   ["suspension", "pin", /\bpins?\b/g],
@@ -196,21 +233,23 @@ export const PARTS: [area: string, part: string | null, words: RegExp][] = [
   ["seat", null, /\bseats?\b/g],
   ["fuel", null, /\bfuel\b/g],
   ["undertray", "undertray", /\bunder[\s-]?trays?\b/g],
-  ["clutch", null, /\bclutch(?:es)?\b|\bslave cylinders?\b/g],
+  ["clutch", null, /\bclutch(?:es)?(?: (?:slave|master) cylinders?)?\b/g],
   ["alternator", "alternator", /\balternators?\b/g],
   ["starter", "starter motor", /\bstarter(?: motor)?s?\b/g],
-  ["gearbox", null, /\bgearbox(?:es)?\b/g],
+  ["engine", "gearbox", /\bgearbox(?:es)?\b/g],
   ["cam belt", "cam belt", /\b(?:cam|timing)[\s-]?(?:belt|chain)s?\b/g],
   ["aux belt", "aux belt", /\b(?:aux|auxiliary|fan|serpentine)[\s-]belts?\b/g],
-  ["cooling", null, /\bthermostats?\b|\bradiators?\b|\bcoolant (?:flush|change)\b/g],
+  ["engine", "thermostat", /\bthermostats?\b/g],
+  ["engine", "radiator", /\bradiators?\b/g],
+  ["engine", "coolant change", /\bcoolant (?:flush|change)\b/g],
   ["heater", null, /\bheaters?\b|\bblower motors?\b/g],
   ["windows", null, /\bwindow (?:regulator|motor|switch)(?:e?s)?\b/g],
-  ["injectors", null, /\binjectors?\b|\bcarbon clean\b/g],
+  ["fuel", "injector", /\binjectors?\b/g],
+  ["fuel", "carbon clean", /\bcarbon clean\b/g],
   ["flywheel", null, /\b(?:dual mass )?flywheels?\b|\bdmf\b/g],
-  ["turbo", null, /\bturbo(?:charger)?s?\b/g],
-  ["alloys", null, /\balloys?(?: wheels?)?\b/g],
+  ["engine", "turbo", /\bturbo(?:charger)?s?\b/g],
   ["power steering", null, /\bpower steering\b/g],
-  ["water pump", "water pump", /\bwater pumps?\b/g],
+  ["engine", "water pump", /\bwater pumps?\b/g],
   ["air con", null, /\bair[\s-]?con(?:ditioning)?\b/g],
 
   // Only an area, so never a match alone.
@@ -232,15 +271,15 @@ export const FILLER = new Set(
   inc fitting faulty old dead set axle off free strip secure resecure re-secure snapped frayed rusted
   cylinder-head kunifer copper budget premium mid-range sticking seized lipped stretched adj swap
   swapped press pressed in out while there need needs needed requires required both all bonding
-  stop start programming refurb refurbished drain refill flush clean cleaned scuff scuffed paint blend
-  inoperative noisy perished suply diamond machine polish hazy vented amber
+  stop start programming   drain refill flush
+  inoperative noisy perished suply     vented amber
   smart plus fully complete only full hydraulic
   falken kumho yokohama toyo uniroyal firestone nexen maxxis landsail nankang davanti rainsport
-  ventus prime crossclimate excel synth
+  crossclimate excel synth
   varta exide yuasa lemforder febi trw ate mintex ferodo luk sachs gates ngk denso valeo hella osram
   philips monroe kyb bilstein apec delphi meyle moog aerotwin eicher textar skf fag
-  faulty recon reconditioned investigate diagnose balanced balance balancing
-  reset genuine make up carry out after topped regas respray trim leather crack cracked view rear-view pc
+  faulty recon reconditioned investigate diagnose
+   genuine make up carry out after topped regas    crack cracked view rear-view pc
   michelin pirelli continental goodyear dunlop bridgestone hankook avon bosch brembo pagid`
     .split(/\s+/)
     .filter(Boolean),
@@ -263,7 +302,7 @@ export const TESTER_WORDS = new Set(
   indicates indicate system malfunction fault provides insufficient liquid gas gases ineffective
   both serious condition poor inoperative illuminated indicating ply reach enough free excess
   exterior glass thick covered grease other material exceed exceeds default limited inadequate
-  effectively affect opacity levels level
+  effectively affect opacity levels
   rigid multiple sources accordance when rotated lens cloudy operated operative device obviously
   serious standard reservoir mark movement indicating adjustment open
   whole hydraulic fluid prevents prevent etc no longer working worn-out lump tear separation partial
