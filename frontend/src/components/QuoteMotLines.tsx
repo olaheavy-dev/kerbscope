@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { useId } from "react";
 
 import { placeOf } from "@/components/car3d/place";
 import { CAR_ID } from "@/components/FaultCards";
@@ -159,14 +160,15 @@ function Compared({ audit, texts }: { audit: VehicleAuditResponse; texts: string
 
 /** Which lines of the quote are about something on the last MOT. */
 export function QuoteMotLines({ comparison }: { comparison: MotComparison }) {
+  const id = useId();
   const audit = comparison.status === "done" ? comparison.audit : null;
   return (
     <section
-      aria-labelledby="quote-mot"
+      aria-labelledby={`${id}-title`}
       className="border-border-secondary bg-bg-secondary flex flex-col gap-4 rounded-lg border p-5 sm:p-6"
     >
       <div>
-        <h2 id="quote-mot" className="text-text-primary text-xl font-bold">
+        <h2 id={`${id}-title`} className="text-text-primary text-xl font-bold">
           Your quote and the last MOT
         </h2>
         {audit ? (

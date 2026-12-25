@@ -10,8 +10,9 @@ import {
   CHIP_CLASS,
   FailedAnswer,
   FaultAnswer,
-  PageAnswer,
-  type PageTopic,
+  LetterAnswer,
+  QuoteCard,
+  RightsAnswer,
 } from "@/components/chat/ChatCards";
 import { PlateForm } from "@/components/chat/PlateForm";
 import { SiteFooter } from "@/components/SiteFooter";
@@ -36,8 +37,17 @@ const WHICH_CAR =
   "Which car is it? Enter its number plate, and we read its records. We found no general answer to this.";
 const CHECK_FAILED = "We could not check this car just now. Try again in a few minutes.";
 
+type ToolTopic = Exclude<HelpTopic, "History">;
+
+/** What a screen reader calls each card. */
+const TOOL_NAMES: Record<ToolTopic, string> = {
+  Quote: "Quote form",
+  Rights: "Rights card",
+  Letter: "Letter card",
+};
+
 /** What the bottom buttons ask, in the person's words. */
-const SHORTCUTS: readonly { topic: PageTopic; label: string; says: string }[] = [
+const SHORTCUTS: readonly { topic: ToolTopic; label: string; says: string }[] = [
   { topic: "Quote", label: "Garage quote", says: "My garage gave me a quote" },
   { topic: "Rights", label: "My rights", says: "I bought a car and it has a fault" },
   { topic: "Letter", label: "Write a letter", says: "I need to write a letter" },
@@ -55,7 +65,8 @@ interface Question {
 type Reply =
   | { kind: "car"; audit: VehicleAuditResponse }
   | { kind: "fault"; fault: Fault }
-  | { kind: "page"; topic: PageTopic }
+  /** The plate is the car that the chat was about when it opened. */
+  | { kind: "tool"; topic: ToolTopic; plate?: string }
   | { kind: "which-car" }
   | {
       kind: "ask";
@@ -77,8 +88,17 @@ interface Turn {
 
 const isWaiting = ({ reply }: Turn) => reply.kind === "ask" && !reply.result && !reply.error;
 
+/** How many cards of this kind the conversation has, up to this one. */
+const numberOf = (turns: readonly Turn[], { id, reply }: Turn) =>
+  reply.kind === "tool"
+    ? turns.filter(
+        (turn) => turn.id <= id && turn.reply.kind === "tool" && turn.reply.topic === reply.topic,
+      ).length
+    : 1;
+
 /** What a screen reader says about the newest turn. Errors are alerts already. */
-function announce(turn: Turn | undefined, checking: string | null): string {
+function announce(turns: readonly Turn[], checking: string | null): string {
+  const turn = turns.at(-1);
   if (checking) return `Checking the records for ${checking}...`;
   if (!turn) return "";
   if (isWaiting(turn)) return "Working on your answer.";
@@ -88,7 +108,10 @@ function announce(turn: Turn | undefined, checking: string | null): string {
   if (reply.kind === "which-car") return WHICH_CAR;
   // The words must differ each time, or a screen reader stays silent.
   if (reply.kind === "fault") return `${reply.fault.text}: ${reply.fault.meaning}`;
-  if (reply.kind === "page") return `Answer ready: ${turn.says}.`;
+  if (reply.kind === "tool") {
+    const number = numberOf(turns, turn);
+    return `${TOOL_NAMES[reply.topic]}${number > 1 ? ` ${number}` : ""} is open, above the question box.`;
+  }
   if (!reply.result) return "";
   return isTopicNeeded(reply.result)
     ? "Choose what you need help with."
@@ -113,6 +136,7 @@ export function ChatPage() {
   const plateRef = useRef<HTMLInputElement>(null);
   const plateFormRef = useRef<HTMLDivElement>(null);
   const newestRef = useRef<HTMLElement>(null);
+  const mainRef = useRef<HTMLElement>(null);
   const shownRef = useRef<string | null>(null);
   const shownFormRef = useRef<string | null>(null);
   const restartedRef = useRef(false);
@@ -134,12 +158,25 @@ export function ChatPage() {
     return () => controller.abort();
   }, []);
 
+  /** True when the person is filling in an older card, so the page must stay where it is. */
+  const isFillingInCard = () => {
+    const field = document.activeElement;
+    return (
+      field !== null &&
+      field.matches("input, textarea") &&
+      Boolean(mainRef.current?.contains(field)) &&
+      !newestRef.current?.contains(field) &&
+      !plateFormRef.current?.contains(field)
+    );
+  };
+
   // Each new turn comes into view twice: while the person waits, and from its start once answered.
   const shown = newest ? `${newest.id}.${newest.tries}.${isWaiting(newest)}` : null;
   useEffect(() => {
     // Coming back to this page runs this again, and must not move it.
     if (!shown || shownRef.current === shown) return;
     shownRef.current = shown;
+    if (isFillingInCard()) return;
     newestRef.current?.scrollIntoView?.({ block: "start" });
     // The button that was pressed can be gone, so keyboard users go on from the new turn.
     if (document.activeElement === document.body) {
@@ -153,7 +190,7 @@ export function ChatPage() {
   useEffect(() => {
     if (shownFormRef.current === formShown) return;
     shownFormRef.current = formShown;
-    if (formShown === null) return;
+    if (formShown === null || isFillingInCard()) return;
     plateFormRef.current?.scrollIntoView?.({ block: "center" });
     const field = document.activeElement;
     const isTyping = field instanceof HTMLInputElement && field.value !== "";
@@ -171,6 +208,9 @@ export function ChatPage() {
     setTurns((before) => [...before, { id, says, reply, tries: 0 }]);
     return id;
   }
+
+  const openQuote = (quotePlate?: string) =>
+    addTurn("My garage gave me a quote", { kind: "tool", topic: "Quote", plate: quotePlate });
 
   function newRequest(): AbortController {
     abortRef.current?.abort();
@@ -238,7 +278,7 @@ export function ChatPage() {
     if (turn.reply.kind !== "ask") return;
     const question = { ...turn.reply.question, ...(topic ? { topic } : {}) };
     if (topic && topic !== "History") {
-      replaceReply(turn.id, { kind: "page", topic });
+      replaceReply(turn.id, { kind: "tool", topic, plate: question.plate ?? carPlate });
       return;
     }
     if (topic === "History" && !question.plate) {
@@ -380,12 +420,16 @@ export function ChatPage() {
             onAskFault={(fault) =>
               addTurn(`What does this mean? ${fault.text}`, { kind: "fault", fault })
             }
+            onQuote={() => openQuote(plainPlate(reply.audit.vehicle.registrationNumber))}
           />
         );
       case "fault":
         return <FaultAnswer fault={reply.fault} />;
-      case "page":
-        return <PageAnswer topic={reply.topic} />;
+      case "tool":
+        if (reply.topic === "Quote")
+          return <QuoteCard plate={reply.plate} number={numberOf(turns, turn)} />;
+        if (reply.topic === "Rights") return <RightsAnswer />;
+        return <LetterAnswer busy={busy} onQuote={() => openQuote(reply.plate ?? carPlate)} />;
       case "which-car":
         return (
           <article aria-label="Answer" className={CARD_CLASS}>
@@ -471,10 +515,17 @@ export function ChatPage() {
       ) : null}
 
       <main
-        className={`mx-auto flex w-full flex-1 flex-col gap-6 px-4 pt-6 pb-10 sm:px-5 [&_a]:scroll-mt-16 [&_a]:scroll-mb-40 [&_button]:scroll-mt-16 [&_button]:scroll-mb-40 [&_input]:scroll-mb-40 ${started ? "max-w-[820px]" : "max-w-[1080px]"}`}
+        ref={mainRef}
+        onFocus={({ target }) => {
+          // Safari shows a field's text cursor, but can leave the field under a bar. It scrolls on the
+          // next frame, so this waits for it. A field that is clear already does not move.
+          if (!target.matches("input, textarea")) return;
+          requestAnimationFrame(() => target.scrollIntoView?.({ block: "nearest" }));
+        }}
+        className={`mx-auto flex w-full flex-1 flex-col gap-6 px-4 pt-6 pb-10 sm:px-5 [&_a]:scroll-mt-16 [&_a]:scroll-mb-40 [&_button]:scroll-mt-16 [&_button]:scroll-mb-40 [&_input]:scroll-mt-32 [&_input]:scroll-mb-40 [&_textarea]:scroll-mt-32 [&_textarea]:scroll-mb-40 ${started ? "max-w-[820px]" : "max-w-[1080px]"}`}
       >
         <p role="status" className="sr-only">
-          {announce(newest, checking)}
+          {announce(turns, checking)}
         </p>
         {started ? (
           <h1 className="sr-only">Your conversation</h1>
@@ -540,7 +591,7 @@ export function ChatPage() {
                 key={topic}
                 type="button"
                 disabled={busy}
-                onClick={() => addTurn(says, { kind: "page", topic })}
+                onClick={() => addTurn(says, { kind: "tool", topic, plate: carPlate })}
                 className={`${CHIP_CLASS} max-sm:px-3`}
               >
                 {label}
@@ -582,9 +633,9 @@ const BAR_BUTTON_CLASS =
 /** What to show for a result. Some results only say that details are missing, in words for the API. */
 function replyFor(question: Question, result: AgentRunResult): Reply {
   if (result.verificationReasonCode === "missing-quote-items")
-    return { kind: "page", topic: "Quote" };
+    return { kind: "tool", topic: "Quote", plate: question.plate };
   if (result.verificationReasonCode === "missing-cra-input")
-    return { kind: "page", topic: "Rights" };
+    return { kind: "tool", topic: "Rights", plate: question.plate };
   const needsCar =
     !question.plate &&
     result.status === "EvidenceUnavailable" &&

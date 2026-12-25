@@ -1,4 +1,4 @@
-import type { Ref } from "react";
+import { type Ref, useId } from "react";
 
 import { ShieldAlertIcon, ShieldCheckIcon } from "@/components/Icons";
 import type { components } from "@/lib/api/schema";
@@ -76,6 +76,7 @@ export function QuoteResult({
   quote: CheckedQuote;
   headingRef: Ref<HTMLHeadingElement>;
 }) {
+  const id = useId();
   const { request, report } = quote;
   const { heading, advice, question } = describeQuote(quote);
   const isWrong = report.result === "WrongVat" || report.result === "WrongTotal";
@@ -89,8 +90,8 @@ export function QuoteResult({
 
   return (
     <section
-      aria-labelledby="quote-result"
-      className={`bg-bg-secondary flex flex-col gap-5 rounded-lg border-2 p-5 sm:p-6 ${isWrong ? "border-status-warning" : "border-status-success"}`}
+      aria-labelledby={`${id}-title`}
+      className={`bg-bg-secondary flex scroll-mt-16 flex-col gap-5 rounded-lg border-2 p-5 sm:p-6 ${isWrong ? "border-status-warning" : "border-status-success"}`}
     >
       <div className="flex items-start gap-3">
         <Icon
@@ -98,45 +99,48 @@ export function QuoteResult({
         />
         <h2
           ref={headingRef}
-          id="quote-result"
+          id={`${id}-title`}
           tabIndex={-1}
-          className="text-text-primary text-2xl leading-tight font-bold text-balance outline-none"
+          className="text-text-primary min-w-0 text-2xl leading-tight font-bold text-balance break-words outline-none"
         >
           {heading}
         </h2>
       </div>
 
-      <table className="text-text-primary w-full text-base tabular-nums">
-        <caption className="sr-only">Our sums, next to the quote</caption>
-        <thead>
-          <tr className="text-text-secondary text-sm">
-            <td />
-            <th scope="col" className="pb-2 text-right font-medium">
-              Our sums
-            </th>
-            <th scope="col" className="pb-2 pl-3 text-right font-medium">
-              The quote
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map(({ name, ours, theirs }) => (
-            <tr key={name} className="border-border-primary border-t last:font-bold">
-              <th scope="row" className="py-2.5 text-left font-[inherit]">
-                {name}
+      {/* With very large text, the sums are wider than a phone, so they scroll in their own box. */}
+      <div role="group" aria-label="Sums" tabIndex={0} className="relative overflow-x-auto">
+        <table className="text-text-primary w-full text-base tabular-nums">
+          <caption className="sr-only">Our sums, next to the quote</caption>
+          <thead>
+            <tr className="text-text-secondary text-sm">
+              <td />
+              <th scope="col" className="pb-2 text-right font-medium">
+                Our sums
               </th>
-              <td className="py-2.5 text-right">{formatMoney(Number(ours))}</td>
-              <td className="py-2.5 pl-3 text-right">
-                {theirs === undefined ? null : theirs === null ? (
-                  <span className="text-text-secondary text-sm font-normal">Not entered</span>
-                ) : (
-                  formatMoney(Number(theirs))
-                )}
-              </td>
+              <th scope="col" className="pb-2 pl-3 text-right font-medium">
+                The quote
+              </th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {rows.map(({ name, ours, theirs }) => (
+              <tr key={name} className="border-border-primary border-t last:font-bold">
+                <th scope="row" className="py-2.5 text-left font-[inherit]">
+                  {name}
+                </th>
+                <td className="py-2.5 text-right">{formatMoney(Number(ours))}</td>
+                <td className="py-2.5 pl-3 text-right">
+                  {theirs === undefined ? null : theirs === null ? (
+                    <span className="text-text-secondary text-sm font-normal">Not entered</span>
+                  ) : (
+                    formatMoney(Number(theirs))
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
 
       {advice || question ? (
         <div className="border-border-primary flex flex-col gap-2 border-t pt-4">
