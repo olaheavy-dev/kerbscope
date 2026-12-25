@@ -483,3 +483,146 @@ it("shows the rest of the record: partly, may also be, other items and a same-da
   const others = within(region).getByText("Also on the last MOT. We did not link these to a line");
   expect(others.parentElement).toHaveTextContent("Horn not working");
 });
+
+it("writes a message to change, confirm and copy, and never copies unread words", async () => {
+  const writeText = vi.fn().mockResolvedValue(undefined);
+  vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
+  answer({ totalDifferenceGbp: 94.8, result: "WrongTotal" });
+  vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json(audit()));
+  render(<QuotePage />);
+  type(PLATE, "YP17KRI");
+  type("What is it for? (optional)", "Front brake discs");
+  type(PRICE, "321");
+  press("Add a line");
+  type("What is it for? (optional)", "Rear tyre", 1);
+  type(PRICE, "60", 1);
+  type(TOTAL, "480");
+  press("Check the sums and the MOT");
+
+  // What the MOT recorded is not ticked: it needs no question unless the driver wants one.
+  expect(await screen.findByRole("checkbox", { name: "Front brake discs" })).not.toBeChecked();
+  expect(screen.getByRole("checkbox", { name: "Rear tyre" })).toBeChecked();
+  expect(screen.getByRole("checkbox", { name: "The sums" })).toBeChecked();
+  fireEvent.click(screen.getByRole("checkbox", { name: "Front brake discs" }));
+  press("Write the message");
+
+  const box = screen.getByLabelText<HTMLTextAreaElement>("Your message");
+  expect(box).toHaveFocus();
+  expect(box.value).toBe(
+    [
+      "Hello,",
+      "Thank you for the quote for YP17 KRI. Before I decide, can you help me with these questions?",
+      [
+        "- I make the total £385.20, but the quote says £480.00. Can you explain the difference?",
+        "- Front brake discs: The MOT on 14 March 2026 recorded “Nearside front brake disc worn”. Is this work for that?",
+        "- Rear tyre: Can you tell me exactly which part this is for, and why it is needed?",
+      ].join("\n"),
+      "Please wait for my answer before you start any work on the quote.",
+      "Thank you.",
+    ].join("\n\n"),
+  );
+
+  const confirm = () => screen.getByRole("checkbox", { name: /^I have read this message/ });
+  const copy = () => screen.getByRole("button", { name: /Copy the message|Message copied/ });
+  expect(copy()).toBeDisabled();
+  fireEvent.click(confirm());
+  expect(copy()).toBeEnabled();
+
+  // A change to the words, or to what to ask, needs a new yes.
+  fireEvent.change(box, { target: { value: "Hi, one question." } });
+  expect(confirm()).not.toBeChecked();
+  expect(copy()).toBeDisabled();
+  fireEvent.click(confirm());
+  fireEvent.click(screen.getByRole("checkbox", { name: "The sums" }));
+  expect(copy()).toBeDisabled();
+  expect(box).toHaveValue("Hi, one question.");
+
+  fireEvent.click(confirm());
+  await act(async () => fireEvent.click(copy()));
+  expect(writeText).toHaveBeenCalledExactlyOnceWith("Hi, one question.");
+  expect(copy()).toHaveTextContent("Message copied");
+  expect(post).toHaveBeenCalledTimes(1);
+
+  press("Write it again, without my changes");
+  expect(box.value).toMatch(/^Hello,/);
+  expect(copy()).toBeDisabled();
+  vi.unstubAllGlobals();
+});
+
+it("asks about any line when there is no plate, and says when the copy fails", async () => {
+  vi.stubGlobal("navigator", { ...navigator, clipboard: undefined });
+  render(<QuotePage />);
+  type(PRICE, "321");
+  press("Check the sums");
+  const line = await screen.findByRole("checkbox", { name: "The line for £321.00" });
+  expect(line).not.toBeChecked();
+  expect(screen.getByRole("button", { name: "Write the message" })).toBeDisabled();
+  fireEvent.click(line);
+  press("Write the message");
+  const box = screen.getByLabelText<HTMLTextAreaElement>("Your message");
+  expect(box.value).toContain(
+    "Thank you for the quote. Before I decide, can you help me with this question?",
+  );
+  expect(box.value).toContain(
+    "\n\nThe line for £321.00: What does this cover, and why is it needed?\n\n",
+  );
+  fireEvent.click(screen.getByRole("checkbox", { name: /^I have read this message/ }));
+  await act(async () => press("Copy the message"));
+  expect(
+    screen.getByRole("button", { name: "Could not copy. Select the text instead." }),
+  ).toBeVisible();
+  vi.unstubAllGlobals();
+});
+
+it("keeps the person's own words when the quote changes, and asks for a new yes", async () => {
+  render(<QuotePage />);
+  type(PRICE, "321");
+  press("Check the sums");
+  fireEvent.click(await screen.findByRole("checkbox", { name: "The line for £321.00" }));
+  press("Write the message");
+  type("Your message", "My own words.");
+  fireEvent.click(screen.getByRole("checkbox", { name: /^I have read this message/ }));
+
+  type(PRICE, "300");
+  expect(screen.queryByLabelText("Your message")).toBeNull();
+  press("Check the sums");
+  expect(await screen.findByLabelText("Your message")).toHaveValue("My own words.");
+  expect(screen.getByText(/You wrote this before the quote was last checked/)).toBeVisible();
+  expect(screen.getByRole("button", { name: "Copy the message" })).toBeDisabled();
+
+  // An empty message has nothing to confirm.
+  type("Your message", " ");
+  expect(screen.getByRole("checkbox", { name: /^I have read this message/ })).toBeDisabled();
+});
+
+it("does not say that new words are copied when an old copy finishes late", async () => {
+  let finish: () => void = () => {};
+  const writeText = () => new Promise<void>((resolve) => (finish = resolve));
+  vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
+  render(<QuotePage />);
+  type(PRICE, "321");
+  press("Check the sums");
+  fireEvent.click(await screen.findByRole("checkbox", { name: "The line for £321.00" }));
+  press("Write the message");
+  fireEvent.click(screen.getByRole("checkbox", { name: /^I have read this message/ }));
+  press("Copy the message");
+  type("Your message", "New words.");
+  await act(async () => finish());
+  expect(screen.getByRole("button", { name: "Copy the message" })).toBeDisabled();
+  expect(screen.queryByText("Message copied")).toBeNull();
+  vi.unstubAllGlobals();
+});
+
+it("waits for the MOT before it offers a message", async () => {
+  let reply: (response: Response) => void = () => {};
+  vi.spyOn(globalThis, "fetch").mockReturnValue(new Promise((resolve) => (reply = resolve)));
+  render(<QuotePage />);
+  type(PLATE, "YP17KRI");
+  type("What is it for? (optional)", "Rear tyre");
+  type(PRICE, "60");
+  press("Check the sums and the MOT");
+  await screen.findByRole("heading", { name: "The sums add up" });
+  expect(screen.queryByRole("region", { name: "Ask the garage" })).toBeNull();
+  await act(async () => reply(Response.json(audit())));
+  expect(await screen.findByRole("checkbox", { name: "Rear tyre" })).toBeChecked();
+});

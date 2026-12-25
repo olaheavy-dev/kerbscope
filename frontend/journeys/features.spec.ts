@@ -118,7 +118,9 @@ test("garage quote: a quote that the API refuses says why", async ({ page }) => 
   await expect(page.getByText("The discounts are more than the prices.")).toBeVisible();
 });
 
-test("garage quote: each line is compared with the last MOT", async ({ page }) => {
+test("garage quote: each line is compared with the last MOT, and becomes a message", async ({
+  page,
+}) => {
   await page.goto("/quote");
   await page.getByLabel("Number plate (optional)").fill("yp17 kri");
   const lines = ["Front brake discs", "Suspension arm", "New battery"];
@@ -137,6 +139,19 @@ test("garage quote: each line is compared with the last MOT", async ({ page }) =
   await expect(line("Suspension arm")).toContainText("Not clear");
   await expect(line("New battery")).toContainText("No match found");
   await expect(page.getByRole("heading", { name: "The total should be £360.00" })).toBeVisible();
+
+  // The message asks about the unclear and unmatched lines, and is copied only after a yes.
+  await page.getByRole("button", { name: "Write the message" }).click();
+  const message = page.getByLabel("Your message");
+  await expect(message).toHaveValue(/Suspension arm: Can you tell me exactly which part/);
+  await expect(message).toHaveValue(/New battery: Why is this needed/);
+  const copy = page.getByRole("button", { name: "Copy the message" });
+  await expect(copy).toBeDisabled();
+  await page.getByLabel(/^I have read this message/).check();
+  await expect(copy).toBeEnabled();
+  await message.press("End");
+  await message.pressSequentially("!");
+  await expect(copy).toBeDisabled();
 
   await mot.getByRole("link", { name: "See the MOT items on the car" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Ford Fiesta/);

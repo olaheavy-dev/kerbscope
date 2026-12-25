@@ -3,9 +3,12 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import { type MotComparison, QuoteMotLines } from "@/components/QuoteMotLines";
-import { type CheckedQuote, QuoteResult } from "@/components/QuoteResult";
+import { QuoteMessage } from "@/components/QuoteMessage";
+import { type CheckedQuote, QuoteResult, describeQuote } from "@/components/QuoteResult";
 import { SiteHeader } from "@/components/SiteHeader";
 import { api } from "@/lib/api/browser";
+import { thingsToAsk } from "@/lib/quote/garageMessage";
+import { parseMoney } from "@/lib/quote/money";
 import {
   MAX_DESCRIPTION,
   MAX_LINES,
@@ -141,6 +144,8 @@ export function QuoteChecker() {
   });
   const [plate, setPlate] = useState("");
   const [mot, setMot] = useState<MotComparison | null>(null);
+  // A result goes when the figures change, but words that a person wrote do not.
+  const [ownWords, setOwnWords] = useState<string | null>(null);
   const [nextId, setNextId] = useState(2);
   const [problems, setProblems] = useState(new Map<string, string>());
   const [checked, setChecked] = useState<CheckedQuote | null>(null);
@@ -199,15 +204,31 @@ export function QuoteChecker() {
 
   const registration = plate.replace(/[^a-z0-9]/gi, "").toUpperCase();
 
+  // A discount is not work, so there is nothing to compare or to ask.
+  const workLines = form.lines
+    .filter(({ kind }) => kind === "work")
+    .map(({ description, amount }) => ({
+      text: description.trim(),
+      amount: parseMoney(amount) ?? 0,
+    }));
+
+  /** What there is to ask, from the result on the page. */
+  function toAsk(quote: CheckedQuote) {
+    const { question, mayBeRounding = false } = describeQuote(quote);
+    return thingsToAsk({
+      lines: workLines,
+      history: mot?.status === "done" ? mot.audit.motHistory : [],
+      sums: question ? { question, mayBeRounding } : null,
+    });
+  }
+
   async function compareLines(run: AbortController) {
-    // A discount is not work, so there is nothing to compare.
-    const texts = form.lines
-      .filter(({ kind }) => kind === "work")
-      .map(({ description }) => description.trim());
     setMot({ status: "loading" });
     try {
       const audit = await fetchVehicleAudit(registration, run.signal);
-      if (running.current === run) setMot({ status: "done", audit, texts });
+      if (running.current === run) {
+        setMot({ status: "done", audit, texts: workLines.map(({ text }) => text) });
+      }
     } catch (error) {
       if (running.current !== run) return;
       const message = error instanceof VehicleAuditError ? error.message : MOT_FAILED;
@@ -262,8 +283,8 @@ export function QuoteChecker() {
             </h1>
             <p className="text-text-secondary mt-3 max-w-[56ch] text-base leading-relaxed sm:text-lg">
               Type in the lines from your quote. We check that the sums and the VAT add up. With the
-              number plate, we also show which lines the last MOT recorded. We cannot tell you if a
-              price is fair, because we have no trusted source for repair prices.
+              number plate, we also show which lines look like items on the last MOT. We cannot tell
+              you if a price is fair, because we have no trusted source for repair prices.
             </p>
           </div>
 
@@ -455,6 +476,14 @@ export function QuoteChecker() {
         <div className="flex min-w-0 flex-col gap-10 lg:sticky lg:top-8">
           {checked ? <QuoteResult quote={checked} headingRef={resultHeading} /> : null}
           {mot ? <QuoteMotLines comparison={mot} /> : null}
+          {checked && mot?.status !== "loading" ? (
+            <QuoteMessage
+              things={toAsk(checked)}
+              ownWords={ownWords}
+              onOwnWords={setOwnWords}
+              plate={mot?.status === "done" ? mot.audit.vehicle.registrationNumber : ""}
+            />
+          ) : null}
           <VatHelp />
         </div>
       </main>
