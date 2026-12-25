@@ -206,8 +206,11 @@ it("removes an answer from yesterday when the person comes back", async () => {
   fireEvent(document, new Event("visibilitychange"));
   expect(screen.getByRole("heading", { name: RETURN })).toBeInTheDocument();
   today("2026-03-21");
-  fireEvent(document, new Event("visibilitychange"));
-  expect(screen.queryByRole("heading", { name: RETURN })).toBeNull();
+  // The page starts to listen for a return just after the answer appears, so try until it does.
+  await waitFor(() => {
+    fireEvent(document, new Event("visibilitychange"));
+    expect(screen.queryByRole("heading", { name: RETURN })).toBeNull();
+  });
 });
 
 it("removes an answer from yesterday when the person returns from another page", async () => {

@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 
 import { Choices, FieldProblem, describedBy } from "@/components/FormFields";
 import { type LetterWords, NO_WORDS, RightsLetter } from "@/components/RightsLetter";
@@ -119,7 +119,9 @@ export function RightsTool({
     focusNext.current = null;
   });
 
-  useEffect(() => {
+  // A layout effect runs as the answer appears. With a later one, a quick press on "Write the letter"
+  // could move the focus first, and the answer would then take it back.
+  useLayoutEffect(() => {
     // Next.js runs this again when a person comes back to the page, so each result moves the focus once.
     if (!checked || shown.current === checked) return;
     shown.current = checked;
