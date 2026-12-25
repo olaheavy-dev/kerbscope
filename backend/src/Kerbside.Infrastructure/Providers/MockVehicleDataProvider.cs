@@ -64,7 +64,7 @@ public sealed class MockVehicleDataProvider(TimeProvider? clock = null) : IDvlaV
         var vehicle = Vehicles.GetValueOrDefault(key);
         return Task.FromResult(vehicle is null
             ? null
-            : vehicle with { MotExpiryDate = CurrentHistory(key).LastOrDefault()?.ExpiryDate });
+            : vehicle with { MotExpiryDate = CurrentHistory(key) is [.., var latest] ? latest.ExpiryDate : null });
     }
 
     public Task<IReadOnlyList<MotTestRecord>> GetMotHistoryAsync(string registrationNumber, CancellationToken ct = default)

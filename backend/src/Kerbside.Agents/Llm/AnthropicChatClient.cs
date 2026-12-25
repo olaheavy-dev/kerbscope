@@ -10,7 +10,7 @@ namespace Kerbside.Agents.Llm;
 /// Lightweight <see cref="IChatClient"/> implementation targeting the Anthropic Messages API
 /// (<c>POST /v1/messages</c>) with native SSE token streaming for Claude models such as Haiku.
 /// </summary>
-public sealed class AnthropicChatClient(HttpClient httpClient, LlmOptions options) : IChatClient
+public sealed class AnthropicChatClient(HttpClient httpClient, LlmOptions llmOptions) : IChatClient
 {
     /// <summary>Set in <see cref="ChatOptions.AdditionalProperties"/>: how much the model thinks.</summary>
     public const string EffortProperty = "effort";
@@ -19,18 +19,18 @@ public sealed class AnthropicChatClient(HttpClient httpClient, LlmOptions option
 
     private readonly ChatClientMetadata _metadata = new(
         providerName: "Anthropic",
-        providerUri: Uri.TryCreate(options.BaseUrl, UriKind.Absolute, out var uri) ? uri : null,
-        defaultModelId: options.Model);
+        providerUri: Uri.TryCreate(llmOptions.BaseUrl, UriKind.Absolute, out var uri) ? uri : null,
+        defaultModelId: llmOptions.Model);
 
     public async Task<ChatResponse> GetResponseAsync(
         IEnumerable<ChatMessage> messages,
-        ChatOptions? chatOptions = null,
+        ChatOptions? options = null,
         CancellationToken cancellationToken = default)
     {
         var sb = new StringBuilder();
-        string? modelId = chatOptions?.ModelId ?? options.Model;
+        string? modelId = options?.ModelId ?? llmOptions.Model;
 
-        await foreach (var update in GetStreamingResponseAsync(messages, chatOptions, cancellationToken))
+        await foreach (var update in GetStreamingResponseAsync(messages, options, cancellationToken))
         {
             if (!string.IsNullOrEmpty(update.Text))
             {
@@ -51,15 +51,15 @@ public sealed class AnthropicChatClient(HttpClient httpClient, LlmOptions option
 
     public async IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(
         IEnumerable<ChatMessage> messages,
-        ChatOptions? chatOptions = null,
+        ChatOptions? options = null,
         [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(messages);
 
-        var modelId = string.IsNullOrWhiteSpace(chatOptions?.ModelId) ? options.Model : chatOptions.ModelId!;
-        var maxTokens = chatOptions?.MaxOutputTokens ?? options.MaxOutputTokens;
+        var modelId = string.IsNullOrWhiteSpace(options?.ModelId) ? llmOptions.Model : options.ModelId!;
+        var maxTokens = options?.MaxOutputTokens ?? llmOptions.MaxOutputTokens;
         // Newer models reject a temperature, so a caller that passes options without one sends none.
-        var temperature = chatOptions is null ? options.Temperature : chatOptions.Temperature;
+        var temperature = options is null ? llmOptions.Temperature : options.Temperature;
 
         var systemParts = new List<string>();
         var wireMessages = new List<object>();
@@ -111,12 +111,12 @@ public sealed class AnthropicChatClient(HttpClient httpClient, LlmOptions option
 
         // Structured outputs: https://platform.claude.com/docs/en/build-with-claude/structured-outputs
         var outputConfig = new Dictionary<string, object?>();
-        if (chatOptions?.ResponseFormat is ChatResponseFormatJson { Schema: { } schema })
+        if (options?.ResponseFormat is ChatResponseFormatJson { Schema: { } schema })
         {
             outputConfig["format"] = new { type = "json_schema", schema };
         }
 
-        if (chatOptions?.AdditionalProperties?.TryGetValue(EffortProperty, out var effort) == true)
+        if (options?.AdditionalProperties?.TryGetValue(EffortProperty, out var effort) == true)
         {
             outputConfig["effort"] = effort;
         }
@@ -126,9 +126,9 @@ public sealed class AnthropicChatClient(HttpClient httpClient, LlmOptions option
             payload["output_config"] = outputConfig;
         }
 
-        using var request = new HttpRequestMessage(HttpMethod.Post, BuildMessagesUri(options.BaseUrl));
-        request.Headers.Add("x-api-key", options.ApiKey);
-        request.Headers.Add("anthropic-version", options.AnthropicVersion);
+        using var request = new HttpRequestMessage(HttpMethod.Post, BuildMessagesUri(llmOptions.BaseUrl));
+        request.Headers.Add("x-api-key", llmOptions.ApiKey);
+        request.Headers.Add("anthropic-version", llmOptions.AnthropicVersion);
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("text/event-stream"));
         request.Content = new StringContent(
             JsonSerializer.Serialize(payload, JsonOptions),

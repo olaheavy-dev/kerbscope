@@ -8,7 +8,7 @@ namespace Kerbside.Infrastructure.Rag;
 /// </summary>
 public sealed class SeedCorpusKnowledgeStore : IRagKnowledgeStore
 {
-    private readonly IReadOnlyList<RagDocumentChunk> _chunks;
+    private readonly List<RagDocumentChunk> _chunks;
 
     public SeedCorpusKnowledgeStore(string seedDirectoryPath)
     {

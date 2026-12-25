@@ -1,5 +1,6 @@
 using System.Globalization;
 using Kerbside.Core.Models;
+using static System.FormattableString;
 
 namespace Kerbside.Core.Verifiers;
 
@@ -111,7 +112,7 @@ public static class JevVerifiers
             if (curr.OdometerMiles < prev.OdometerMiles)
             {
                 flags.Add(
-                    $"Odometer dropped from {prev.OdometerMiles:N0} mi ({prev.CompletedDate:yyyy-MM-dd}) to {curr.OdometerMiles:N0} mi ({curr.CompletedDate:yyyy-MM-dd}).");
+                    Invariant($"Odometer dropped from {prev.OdometerMiles:N0} mi ({prev.CompletedDate:yyyy-MM-dd}) to {curr.OdometerMiles:N0} mi ({curr.CompletedDate:yyyy-MM-dd})."));
             }
         }
 
@@ -269,8 +270,8 @@ public static class JevVerifiers
         {
             var remainingDays = 30 - daysSincePurchase;
             var remainingNote = remainingDays == 0
-                ? $"0 days remaining; window ends today, {thirtyDayBoundary:yyyy-MM-dd}"
-                : $"{FormatDays(remainingDays)} remaining until {thirtyDayBoundary:yyyy-MM-dd}";
+                ? Invariant($"0 days remaining; window ends today, {thirtyDayBoundary:yyyy-MM-dd}")
+                : Invariant($"{FormatDays(remainingDays)} remaining until {thirtyDayBoundary:yyyy-MM-dd}");
             return new CraEligibilityReport(
                 CraTier.ShortTermRightToReject,
                 daysSincePurchase,
@@ -285,17 +286,17 @@ public static class JevVerifiers
         {
             var daysRemaining = Math.Max(0, sixMonthBoundary.DayNumber - asOfDate.DayNumber);
             var windowNote = daysRemaining > 0
-                ? $"ends {sixMonthBoundary:yyyy-MM-dd}, {FormatDays(daysRemaining)} remaining"
+                ? Invariant($"ends {sixMonthBoundary:yyyy-MM-dd}, {FormatDays(daysRemaining)} remaining")
                 : asOfDate == sixMonthBoundary
-                ? $"ends today, {sixMonthBoundary:yyyy-MM-dd}"
-                : $"6-month presumption period ended {sixMonthBoundary:yyyy-MM-dd}, but applies because the fault was reported on day {daysToFault}";
+                ? Invariant($"ends today, {sixMonthBoundary:yyyy-MM-dd}")
+                : Invariant($"6-month presumption period ended {sixMonthBoundary:yyyy-MM-dd}, but applies because the fault was reported on day {daysToFault}");
             return new CraEligibilityReport(
                 CraTier.SixMonthRepairOrReplace,
                 daysSincePurchase,
                 daysRemaining,
                 cardLiability,
                 "Consumer Rights Act 2015 s.19 & s.23",
-                $"The 30-day short-term right to reject window ended on {thirtyDayBoundary:yyyy-MM-dd} unless you already rejected the vehicle in time (the 30-day period also pauses during a repair under CRA 2015 s.22). Fault reported within 6 calendar months ({windowNote}): fault is presumed present at sale and the dealer must repair or replace at their expense.");
+                Invariant($"The 30-day short-term right to reject window ended on {thirtyDayBoundary:yyyy-MM-dd} unless you already rejected the vehicle in time (the 30-day period also pauses during a repair under CRA 2015 s.22). Fault reported within 6 calendar months ({windowNote}): fault is presumed present at sale and the dealer must repair or replace at their expense."));
         }
 
         return new CraEligibilityReport(
@@ -304,7 +305,7 @@ public static class JevVerifiers
             0,
             cardLiability,
             "Consumer Rights Act 2015 s.19(14)",
-            $"The 30-day short-term right to reject window ended on {thirtyDayBoundary:yyyy-MM-dd} unless you already rejected the vehicle in time (the 30-day period also pauses during a repair under CRA 2015 s.22). Fault reported over 6 calendar months since purchase (day {daysToFault}): statutory rights still apply up to 6 years, but the buyer bears the burden of proof.");
+            Invariant($"The 30-day short-term right to reject window ended on {thirtyDayBoundary:yyyy-MM-dd} unless you already rejected the vehicle in time (the 30-day period also pauses during a repair under CRA 2015 s.22). Fault reported over 6 calendar months since purchase (day {daysToFault}): statutory rights still apply up to 6 years, but the buyer bears the burden of proof."));
     }
 
     public static PcpCostReport VerifyPcpDeal(

@@ -372,8 +372,8 @@ public sealed class JevVerifiersTests
     [InlineData("2025-08-31", "2026-02-28")]
     public void CraEligibilitySixMonthsCountsPurchaseDayAsDayOne(string purchase, string lastDay)
     {
-        var purchaseDate = DateOnly.Parse(purchase, System.Globalization.CultureInfo.InvariantCulture);
-        var last = DateOnly.Parse(lastDay, System.Globalization.CultureInfo.InvariantCulture);
+        var purchaseDate = DateOnly.Parse(purchase, CultureInfo.InvariantCulture);
+        var last = DateOnly.Parse(lastDay, CultureInfo.InvariantCulture);
 
         var onLastDay = JevVerifiers.VerifyCraEligibility(
             purchaseDate, last, SellerType.Dealer, PaymentMethod.Cash, today: last);

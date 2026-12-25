@@ -10,6 +10,14 @@ namespace Kerbside.MCP;
 [McpServerResourceType]
 public sealed class KerbsideMcpResources(McpOptions options)
 {
+    private static readonly string[] Boundaries =
+    [
+        "read-only tools only; no external email sending or dealer contact without HITL approval",
+        "no arbitrary SQL or filesystem access",
+        "UK registration numbers are redacted from telemetry and HTTP logs",
+        "deterministic JEV verifiers own all mileage, VAT, and CRA 2015 date math"
+    ];
+
     [McpServerResource(
         UriTemplate = "kerbside://capabilities",
         Name = "kerbside-capabilities",
@@ -29,12 +37,6 @@ public sealed class KerbsideMcpResources(McpOptions options)
             citations = true,
             insufficientEvidenceRefusal = true
         },
-        boundaries = new[]
-        {
-            "read-only tools only; no external email sending or dealer contact without HITL approval",
-            "no arbitrary SQL or filesystem access",
-            "UK registration numbers are redacted from telemetry and HTTP logs",
-            "deterministic JEV verifiers own all mileage, VAT, and CRA 2015 date math"
-        }
+        boundaries = Boundaries
     });
 }
