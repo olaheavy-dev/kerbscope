@@ -7,6 +7,10 @@ import { api } from "@/lib/api/browser";
 
 import QuotePage from "./page";
 
+// Vitest gives a picture only an address, and Next.js needs its size too.
+vi.mock("@/assets/quote-hero.webp", () => ({
+  default: { src: "/quote-hero.webp", width: 1280, height: 720 },
+}));
 vi.mock("@/lib/api/browser", () => ({ api: { GET: vi.fn(), POST: vi.fn() } }));
 
 const post = vi.mocked(api.POST);
@@ -328,6 +332,7 @@ const audit = (over: object = {}) => ({
     make: "FORD",
     model: "FIESTA",
     yearOfManufacture: 2017,
+    bodyArchetype: "Hatchback",
   },
   motHistory: [MOT_TEST],
   motHistoryRead: true,
@@ -336,6 +341,11 @@ const audit = (over: object = {}) => ({
   ...over,
 });
 const PLATE = "Number plate (optional)";
+/** The answer about the last MOT under each line, or null when a line has none. */
+const answers = () =>
+  screen
+    .getAllByRole("group", { name: /^Line \d+$/ })
+    .map((line) => within(line).queryByTestId("line-match"));
 const mot = () => screen.findByRole("region", { name: "Your quote and the last MOT" });
 
 it("shows which lines the last MOT recorded, with the date and the place", async () => {
@@ -357,10 +367,9 @@ it("shows which lines the last MOT recorded, with the date and the place", async
   const region = await mot();
   await within(region).findByText(/The last MOT was on 14 March 2026 \(a pass\)/);
   expect(lookup.mock.calls[0]![1]!.body).toBe('{"registrationNumber":"YP17KRI"}');
-  const [discs, tyre, screenLine, labour, ...rest] = within(region)
-    .getAllByRole("listitem")
-    .filter((item) => within(item).queryByRole("heading"));
-  expect(rest).toEqual([]);
+  const [discs, tyre, screenLine, labour, discount] = answers();
+  // A discount is not work, so nothing is said about it.
+  expect(discount).toBeNull();
   expect(discs).toHaveTextContent("Looks like this MOT item");
   expect(discs).toHaveTextContent(
     "Nearside front brake disc wornAdvisory, 14 March 2026. Front left, as you sit in the car",
@@ -374,7 +383,19 @@ it("shows which lines the last MOT recorded, with the date and the place", async
   expect(
     within(region).queryByText("Also on the last MOT. We did not link these to a line"),
   ).toBeNull();
-  expect(within(region).getByText(/Sample data, not a real car/)).toBeVisible();
+  expect(
+    within(region)
+      .getAllByRole("listitem")
+      .map(({ textContent }) => textContent),
+  ).toEqual([
+    "Looks like this MOT item1 line",
+    "Not clear1 line",
+    "No match found1 line",
+    "Not compared1 line",
+  ]);
+  expect(screen.getByTestId("quote-car")).toHaveTextContent(/Sample data, not a real car/);
+  fireEvent.click(within(region).getByRole("button", { name: "See the answer under each line" }));
+  expect(screen.getByRole("heading", { name: "Lines on your quote" })).toHaveFocus();
   expect(within(region).getByRole("link", { name: /on the car/ })).toHaveAttribute(
     "href",
     "/cases/YP17KRI#the-car",
@@ -446,7 +467,8 @@ it("still compares the lines when the sums are refused, and shows the tester's n
   press("Check the sums and the MOT");
   expect(await screen.findByText("The discounts are more than the prices.")).toBeVisible();
   const region = await mot();
-  expect(await within(region).findByText("Nothing recorded")).toBeVisible();
+  expect(await within(region).findByText(/The last MOT recorded no faults/)).toBeVisible();
+  expect(answers()[0]).toHaveTextContent("Nothing recorded");
   expect(within(region).getByRole("heading", { name: "The tester also wrote" })).toBeVisible();
   expect(within(region).getByText("Child seat fitted")).toBeVisible();
 });
@@ -473,9 +495,7 @@ it("shows the rest of the record: partly, may also be, other items and a same-da
   press("Check the sums and the MOT");
   const region = await mot();
   await within(region).findByText(/then passed a retest that day\. We compared both tests\./);
-  const [line] = within(region)
-    .getAllByRole("listitem")
-    .filter((item) => within(item).queryByRole("heading"));
+  const [line] = answers();
   expect(line).toHaveTextContent("Partly looks like this MOT item");
   expect(line).toHaveTextContent("We cannot say that the rest does");
   expect(line).toHaveTextContent(/It was put right at the test station\./);

@@ -33,6 +33,7 @@
 - **Chat home page, step 1 (#193, #194, PR #225):** the home page is one chat with the car result, the MOT items explained, and answers. The split screen and its example VAT calculator are gone.
 - **Chat home page, step 2 (#191, #194):** the quote form, its MOT match and the message to the garage open in the chat. The full quote page uses the same code.
 - **Chat home page, step 3 (#194):** the rights check and the letter open in the chat too. The full rights page uses the same code.
+- **Garage quote look (#191):** the answer about the last MOT is under each line, the car shows under the number plate, and the page has its picture.
 - **Epics:** each feature is an epic with its steps as sub-issues. The list is in [product-direction.md](product-direction.md). The first plan's issues (#1, #2, #4, #7, #8) are closed, and each names where its unfinished parts went.
 - **Real data check:** 8 real cars with 88 MOT tests, on 25 December 2026. It led to #127, #128, #129 and #130. No plates are in the project. All four are fixed (PR #133): worn pads are on the brakes, tester notes are apart from faults, a fail and a pass on the same day are both named, and ULEZ says "probably" from the car's age when DVLA gives no Euro status (not for vans).
 

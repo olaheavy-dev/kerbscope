@@ -2,7 +2,13 @@
 
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 
-import { type MotComparison, QuoteMotLines } from "@/components/QuoteMotLines";
+import {
+  LineMatch,
+  type MotComparison,
+  QuoteMotLines,
+  compareQuote,
+} from "@/components/QuoteMotLines";
+import { QuoteCar } from "@/components/QuoteCar";
 import { QuoteMessage } from "@/components/QuoteMessage";
 import { type CheckedQuote, QuoteResult, describeQuote } from "@/components/QuoteResult";
 import { api } from "@/lib/api/browser";
@@ -105,12 +111,15 @@ function AmountField({
 export function QuoteTool({
   firstPlate = "",
   intro,
+  picture,
   help,
   inChat = false,
 }: {
   firstPlate?: string;
   /** Above the form. */
   intro?: ReactNode;
+  /** Beside the introduction, and small above it on a phone. */
+  picture?: ReactNode;
   /** After the results. */
   help?: ReactNode;
   inChat?: boolean;
@@ -137,6 +146,7 @@ export function QuoteTool({
   const waitsForSums = useRef(false);
   const focusNext = useRef<string | null>(null);
   const resultHeading = useRef<HTMLHeadingElement>(null);
+  const linesHeading = useRef<HTMLHeadingElement>(null);
   const shown = useRef<CheckedQuote | null>(null);
 
   useEffect(() => {
@@ -277,8 +287,16 @@ export function QuoteTool({
 
   const { lines, vatMode, vat, total } = form;
   const isFull = lines.length >= MAX_LINES;
+  const comparison = mot?.status === "done" ? compareQuote(mot) : null;
+  // A discount is not compared, so the answers are in the order of the other lines.
+  const workIds = lines.filter(({ kind }) => kind === "work").map(({ id }) => id);
 
-  return (
+  function seeLines() {
+    linesHeading.current?.focus({ preventScroll: true });
+    linesHeading.current?.scrollIntoView?.({ block: "start" });
+  }
+
+  const tool = (
     <div
       ref={root}
       className={
@@ -288,7 +306,6 @@ export function QuoteTool({
       }
     >
       <div className="flex min-w-0 flex-col gap-6">
-        {intro}
         <form
           noValidate
           onSubmit={(event) => {
@@ -319,6 +336,7 @@ export function QuoteTool({
               }}
               className="bg-plate-bg text-plate-ink border-border-secondary min-h-12 w-full max-w-56 rounded-md border px-4 font-mono text-xl font-bold tracking-wider uppercase"
             />
+            {mot?.status === "done" ? <QuoteCar audit={mot.audit} /> : null}
           </div>
 
           <fieldset>
@@ -344,9 +362,16 @@ export function QuoteTool({
             </div>
           </fieldset>
 
-          <div className="flex flex-col">
+          <div className="flex flex-col gap-4">
+            <h2
+              ref={linesHeading}
+              tabIndex={-1}
+              className="text-text-primary scroll-mt-16 text-lg font-bold outline-none"
+            >
+              Lines on your quote
+            </h2>
             {lines.map(({ id, kind, description, amount, noVat }, index) => (
-              <fieldset key={id} className="border-border-primary border-t py-5">
+              <fieldset key={id} className="border-border-primary min-w-0 rounded-md border p-4">
                 <legend className="sr-only">Line {index + 1}</legend>
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-[minmax(0,1fr)_11rem] sm:items-end">
                   <div className="flex flex-col gap-1.5">
@@ -403,9 +428,15 @@ export function QuoteTool({
                     ) : null}
                   </div>
                 ) : null}
+                {comparison?.lines[workIds.indexOf(id)] ? (
+                  <LineMatch
+                    line={comparison.lines[workIds.indexOf(id)]!}
+                    hasRecorded={comparison.hasRecorded}
+                  />
+                ) : null}
               </fieldset>
             ))}
-            <div className="border-border-primary flex flex-wrap gap-3 border-t pt-5">
+            <div className="flex flex-wrap gap-3">
               <button
                 id={idOf("add-line")}
                 type="button"
@@ -478,7 +509,7 @@ export function QuoteTool({
         className={`flex min-w-0 flex-col empty:hidden ${inChat ? "gap-5" : "gap-10 lg:sticky lg:top-8"}`}
       >
         {checked ? <QuoteResult quote={checked} headingRef={resultHeading} /> : null}
-        {mot ? <QuoteMotLines comparison={mot} /> : null}
+        {mot ? <QuoteMotLines state={mot} comparison={comparison} onSeeLines={seeLines} /> : null}
         {checked && mot?.status !== "loading" ? (
           <QuoteMessage
             things={toAsk(checked)}
@@ -489,6 +520,17 @@ export function QuoteTool({
         ) : null}
         {help}
       </div>
+    </div>
+  );
+
+  if (!intro) return tool;
+  return (
+    <div className="flex flex-col gap-8 lg:gap-10">
+      <div className="grid items-center gap-x-16 gap-y-4 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+        {intro}
+        {picture}
+      </div>
+      {tool}
     </div>
   );
 }

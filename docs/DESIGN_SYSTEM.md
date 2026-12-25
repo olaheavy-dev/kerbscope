@@ -25,7 +25,7 @@ The owner chose "New look, keep features" on 25 December 2026. So each page:
 
 - **Home:** one chat. It starts with the number plate box and a car picture, side by side from 1024 px. Once it starts, each answer is a card in one 820 px column, under a strip with the chosen car. A bar at the bottom always has the question box and three buttons, so nobody has to type. The strip and the bar stay on the screen when it is at least 512 px high.
 - **Car page:** the answer first, then each MOT fault beside the car, then the questions for the seller, the other checks and the records.
-- **Garage quote:** the lines on the left and the results on the right from 1024 px. In the chat, one column inside a card, with the VAT help closed.
+- **Garage quote:** the lines on the left and the results on the right from 1024 px. The answer about the last MOT is under each line, with a coloured edge, an icon and words. The car shows under the number plate. In the chat, one column inside a card, with the VAT help closed.
 - **Your rights:** the four questions beside a picture, then the answer, then the three time limits in a row from 768 px. The picture is small and above the heading below 1024 px. In the chat, one column with no picture, and the notes appear after the answer.
 - No side menu (#124).
 

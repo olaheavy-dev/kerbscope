@@ -201,7 +201,8 @@ test("garage quote: each line is compared with the last MOT, and becomes a messa
 
   const mot = page.getByRole("region", { name: "Your quote and the last MOT" });
   const line = (name: string) =>
-    mot.getByRole("listitem").filter({ has: page.getByRole("heading", { name, exact: true }) });
+    page.getByRole("group", { name: `Line ${lines.indexOf(name) + 1}`, exact: true });
+  await expect(page.getByTestId("quote-car")).toContainText("Ford Fiesta");
   await expect(line("Front brake discs")).toContainText("Looks like this MOT item");
   await expect(line("Front brake discs")).toContainText("At the front, on both sides.");
   await expect(line("Suspension arm")).toContainText("Not clear");

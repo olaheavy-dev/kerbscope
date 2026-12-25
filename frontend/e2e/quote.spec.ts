@@ -84,6 +84,7 @@ test("the last MOT comparison and the message fit every screen size", async ({ p
           make: "FORD",
           model: "FIESTA",
           yearOfManufacture: 2017,
+          bodyArchetype: "Hatchback",
         },
         motHistory: [
           {
@@ -121,6 +122,10 @@ test("the last MOT comparison and the message fit every screen size", async ({ p
   await page.getByRole("button", { name: "Check the sums and the MOT" }).click();
   const mot = page.getByRole("region", { name: "Your quote and the last MOT" });
   await expect(mot.getByText("Looks like this MOT item")).toBeVisible();
+  const lines = page.getByRole("group", { name: /^Line \d$/ });
+  await expect(lines.first().getByText("Looks like this MOT item")).toBeVisible();
+  await mot.getByRole("button", { name: "See the answer under each line" }).click();
+  await expect(page.getByRole("heading", { name: "Lines on your quote" })).toBeInViewport();
   await page.getByRole("button", { name: "Write the message" }).click();
   await expect(page.getByLabel("Your message")).toBeVisible();
 
