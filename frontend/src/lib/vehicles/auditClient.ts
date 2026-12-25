@@ -1,3 +1,4 @@
+import { api } from "@/lib/api/browser";
 import type { HelpTopic } from "@/lib/assistant/topics";
 
 export interface DvlaVehicleRecord {
@@ -433,10 +434,8 @@ export async function runAssistantStream(
 /** The made-up cars to offer: an empty list when real records are used, and null when we cannot tell. */
 export async function fetchSamplePlates(signal?: AbortSignal): Promise<string[] | null> {
   try {
-    const response = await fetch("/api/v1/vehicles/sample-cars", { signal });
-    const body: unknown = response.ok ? await response.json() : null;
-    const plates = (body as { plates?: unknown } | null)?.plates;
-    return Array.isArray(plates) ? plates.filter((plate) => typeof plate === "string") : null;
+    const { data } = await api.GET("/v1/vehicles/sample-cars", { signal });
+    return data?.plates ?? null;
   } catch {
     return null;
   }

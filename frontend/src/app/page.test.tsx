@@ -1,6 +1,7 @@
 import { Activity } from "react";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { vi } from "vitest";
+import { api } from "@/lib/api/browser";
 import Home from "./page";
 import type { VehicleAuditResponse } from "@/lib/vehicles/auditClient";
 
@@ -871,18 +872,17 @@ describe("Home (Page 1 v5.1 Idle & Active 40/60 Split Workspace)", () => {
     sample: /The cars and their records are made up\./,
   };
 
-  /** Answers the question about made-up cars, and everything else as usual. */
-  function answerSampleCars(answer: () => Promise<Response>) {
-    const usual = mockApiFetch().getMockImplementation()!;
-    return vi
-      .spyOn(globalThis, "fetch")
-      .mockImplementation((input, init) =>
-        String(input).endsWith("/sample-cars") ? answer() : usual(input, init),
-      );
+  /** The answer to "which cars are made up?": a list, or null for a failed request. */
+  function answerSampleCars(answer: () => Promise<string[] | null>) {
+    mockApiFetch();
+    return vi.spyOn(api, "GET").mockImplementation(async () => {
+      const plates = await answer();
+      return { data: plates ? { plates } : undefined } as never;
+    });
   }
 
   it("says when only made-up cars are available, and checks one with a single press", async () => {
-    answerSampleCars(() => Promise.resolve(Response.json({ plates: ["YP17 KRI", "MK15 CLI"] })));
+    answerSampleCars(() => Promise.resolve(["YP17 KRI", "MK15 CLI"]));
     render(<Home />);
     expect(await screen.findByText("This demo has made-up cars only.")).toBeInTheDocument();
     expect(screen.getByText(SOURCE.sample)).toBeInTheDocument();
@@ -892,12 +892,12 @@ describe("Home (Page 1 v5.1 Idle & Active 40/60 Split Workspace)", () => {
   });
 
   it("names DVLA and DVSA only once it knows that real records are used", async () => {
-    let answer: (response: Response) => void = () => {};
+    let answer: (plates: string[]) => void = () => {};
     answerSampleCars(() => new Promise((resolve) => (answer = resolve)));
     render(<Home />);
     expect(screen.getByText(SOURCE.unknown)).toBeInTheDocument();
     expect(screen.queryByText(SOURCE.real)).not.toBeInTheDocument();
-    answer(Response.json({ plates: [] }));
+    answer([]);
     expect(await screen.findByText(SOURCE.real)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^Try / })).not.toBeInTheDocument();
   });
@@ -906,9 +906,9 @@ describe("Home (Page 1 v5.1 Idle & Active 40/60 Split Workspace)", () => {
     let asked = 0;
     let failed = false;
     answerSampleCars(async () => {
-      if (++asked === 1) return Response.json({ plates: ["YP17 KRI"] });
+      if (++asked === 1) return ["YP17 KRI"];
       failed = true;
-      return new Response("Bad gateway", { status: 502 });
+      return null;
     });
     const page = (mode: "visible" | "hidden") => (
       <Activity mode={mode}>
