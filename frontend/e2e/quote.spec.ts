@@ -66,7 +66,7 @@ test("the home page leads to the quote page, and back", async ({ page }) => {
   await expect(page.getByLabel("Number plate", { exact: true })).toBeVisible();
 });
 
-test("the last MOT comparison fits every screen size", async ({ page }) => {
+test("the last MOT comparison and the message fit every screen size", async ({ page }) => {
   await page.route("**/api/v1/vehicles/audit", (route) =>
     route.fulfill({
       status: 200,
@@ -113,6 +113,8 @@ test("the last MOT comparison fits every screen size", async ({ page }) => {
   await page.getByRole("button", { name: "Check the sums and the MOT" }).click();
   const mot = page.getByRole("region", { name: "Your quote and the last MOT" });
   await expect(mot.getByText("Looks like this MOT item")).toBeVisible();
+  await page.getByRole("button", { name: "Write the message" }).click();
+  await expect(page.getByLabel("Your message")).toBeVisible();
 
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
