@@ -1011,7 +1011,7 @@
           document.getElementById("metricSavings").style.color = "var(--status-advisory)";
           stream.innerHTML = `
             <div class="msg-user">
-              <span class="mini-plate"><span>UK</span><span>${plate}</span></span>
+              <span class="mini-plate"><span>UK</span><span id="chatPlate"></span></span>
               <span>Check MOT history and audit this £840 garage quote.</span>
             </div>
             <div class="msg-ai">
@@ -1046,6 +1046,8 @@
               </div>
             </div>
           `;
+          // Typed text goes in as text, never as HTML.
+          document.getElementById("chatPlate").textContent = plate;
         }
       }
 
@@ -1092,7 +1094,7 @@
         input.value = "";
         const stream = document.getElementById("chatStream");
         stream.innerHTML += `
-          <div class="msg-user">${text}</div>
+          <div class="msg-user"></div>
           <div class="msg-ai">
             <div class="telemetry-rail">
               <span class="pill verified">✓ pgvector RAG: CRA 2015 s.22</span>
@@ -1103,6 +1105,8 @@
             </div>
           </div>
         `;
+        // Typed text goes in as text, never as HTML.
+        [...stream.querySelectorAll(".msg-user")].at(-1).textContent = text;
         stream.scrollTop = stream.scrollHeight;
       }
     </script>
