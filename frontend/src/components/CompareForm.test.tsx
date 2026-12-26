@@ -1,17 +1,14 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { Activity } from "react";
+import { Activity, StrictMode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { CompareForm } from "@/components/CompareForm";
-import { setCarPair, useCarPair } from "@/lib/compare/pair";
 import {
   fetchVehicleAudit,
   VehicleAuditError,
   type VehicleAuditResponse,
 } from "@/lib/vehicles/auditClient";
 
-const push = vi.hoisted(() => vi.fn());
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
 vi.mock("@/lib/vehicles/auditClient", async (original) => ({
   ...(await original<object>()),
   fetchVehicleAudit: vi.fn(),
@@ -28,21 +25,16 @@ const CARS: Record<string, VehicleAuditResponse> = {
 const FIESTA = CARS.YP17KRI!;
 const fetchCar = vi.mocked(fetchVehicleAudit);
 
-const Pair = () => (
-  <output>
-    {useCarPair()
-      ?.map(({ vehicle }) => vehicle.model)
-      .join(" and ") ?? "none"}
-  </output>
-);
+const onCompared = vi.fn();
+const models = () =>
+  onCompared.mock.lastCall?.[0].map(({ vehicle }: VehicleAuditResponse) => vehicle.model);
 const other = () => screen.getByLabelText("The other car's number plate");
 const type = (label: string, value: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
 const compare = () => fireEvent.click(screen.getByRole("button", { name: "Compare" }));
 
 beforeEach(() => {
-  setCarPair(null);
-  push.mockReset();
+  onCompared.mockReset();
   fetchCar.mockReset().mockImplementation(async (plate) => {
     const found = CARS[plate];
     if (!found) throw new VehicleAuditError("We could not find this car.", 404);
@@ -51,31 +43,26 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-test("puts the other car beside the first, and sends no plate in the address", async () => {
-  render(
-    <>
-      <CompareForm first={FIESTA} samplePlates={[]} />
-      <Pair />
-    </>,
-  );
+test("puts the other car beside the first", async () => {
+  render(<CompareForm onCompared={onCompared} first={FIESTA} samplePlates={[]} />);
   type("The other car's number plate", "ld21 vwi");
   compare();
-  await waitFor(() => expect(push).toHaveBeenCalledWith("/compare"));
-  expect(screen.getAllByRole("status").at(-1)!.textContent).toBe("FIESTA and FOCUS");
+  await waitFor(() => expect(onCompared).toHaveBeenCalledTimes(1));
+  expect(models()).toEqual(["FIESTA", "FOCUS"]);
   expect(fetchCar.mock.calls.map(([plate]) => plate)).toEqual(["LD21VWI"]);
 });
 
 test("a plate that fails keeps the first car, and another plate then works", async () => {
-  render(<CompareForm first={FIESTA} samplePlates={[]} />);
+  render(<CompareForm onCompared={onCompared} first={FIESTA} samplePlates={[]} />);
   type("The other car's number plate", "AB12 CDE");
   compare();
   expect((await screen.findByRole("alert")).textContent).toBe("We could not find this car.");
   expect(document.activeElement).toBe(other());
-  expect(push).not.toHaveBeenCalled();
+  expect(onCompared).not.toHaveBeenCalled();
   type("The other car's number plate", "LD21 VWI");
   expect(screen.queryByRole("alert")).toBeNull();
   compare();
-  await waitFor(() => expect(push).toHaveBeenCalledTimes(1));
+  await waitFor(() => expect(onCompared).toHaveBeenCalledTimes(1));
   expect(fetchCar.mock.calls.map(([plate]) => plate)).toEqual(["AB12CDE", "LD21VWI"]);
 });
 
@@ -83,7 +70,7 @@ test.each([
   ["", "Enter a number plate."],
   ["yp17-kri", "Both plates are the same car. Enter another plate."],
 ])("asks for another plate for %j", (value, problem) => {
-  render(<CompareForm first={FIESTA} samplePlates={[]} />);
+  render(<CompareForm onCompared={onCompared} first={FIESTA} samplePlates={[]} />);
   type("The other car's number plate", value);
   compare();
   expect(screen.getByRole("alert").textContent).toBe(problem);
@@ -92,7 +79,7 @@ test.each([
 });
 
 test("of two plates, the one that was found stays and is not asked for again", async () => {
-  render(<CompareForm samplePlates={[]} />);
+  render(<CompareForm onCompared={onCompared} samplePlates={[]} />);
   type("First car's number plate", "AB12 CDE");
   type("Second car's number plate", "LD21 VWI");
   compare();
@@ -101,14 +88,16 @@ test("of two plates, the one that was found stays and is not asked for again", a
   expect(screen.getByText("2017 Ford Focus")).toBeTruthy();
   type("First car's number plate", "YP17 KRI");
   compare();
-  await waitFor(() => expect(push).toHaveBeenCalled());
+  await waitFor(() => expect(onCompared).toHaveBeenCalled());
   expect(fetchCar.mock.calls.map(([plate]) => plate)).toEqual(["AB12CDE", "LD21VWI", "YP17KRI"]);
 });
 
 test("an answer that comes after the person left changes nothing", async () => {
   let answer: (audit: VehicleAuditResponse) => void = () => {};
   fetchCar.mockReturnValue(new Promise((resolve) => (answer = resolve)));
-  const { unmount } = render(<CompareForm first={FIESTA} samplePlates={[]} />);
+  const { unmount } = render(
+    <CompareForm onCompared={onCompared} first={FIESTA} samplePlates={[]} />,
+  );
   type("The other car's number plate", "LD21 VWI");
   compare();
   expect(screen.getByRole("status").textContent).toBe("Checking the records for LD21VWI...");
@@ -116,7 +105,7 @@ test("an answer that comes after the person left changes nothing", async () => {
   expect(fetchCar).toHaveBeenCalledTimes(1);
   unmount();
   await act(async () => answer(CARS.LD21VWI!));
-  expect(push).not.toHaveBeenCalled();
+  expect(onCompared).not.toHaveBeenCalled();
 });
 
 test("a plate that changes during a check is the one that counts", async () => {
@@ -128,7 +117,7 @@ test("a plate that changes during a check is the one that counts", async () => {
           found ? resolve(CARS.LD21VWI!) : reject(new VehicleAuditError("Not found.", 404));
       }),
   );
-  render(<CompareForm first={FIESTA} samplePlates={[]} />);
+  render(<CompareForm onCompared={onCompared} first={FIESTA} samplePlates={[]} />);
   type("The other car's number plate", "AB12 CDE");
   compare();
   type("The other car's number plate", "LD21 VWI");
@@ -137,7 +126,7 @@ test("a plate that changes during a check is the one that counts", async () => {
   compare();
   expect(fetchCar).toHaveBeenCalledTimes(2);
   await act(async () => answers.LD21VWI!(true));
-  expect(push).toHaveBeenCalledTimes(1);
+  expect(onCompared).toHaveBeenCalledTimes(1);
 });
 
 test("a check that stopped on another page can start again", async () => {
@@ -145,7 +134,12 @@ test("a check that stopped on another page can start again", async () => {
   const onChecking = vi.fn();
   const page = (mode: "visible" | "hidden") => (
     <Activity mode={mode}>
-      <CompareForm first={FIESTA} samplePlates={[]} onChecking={onChecking} />
+      <CompareForm
+        onCompared={onCompared}
+        first={FIESTA}
+        samplePlates={[]}
+        onChecking={onChecking}
+      />
     </Activity>
   );
   const { rerender } = render(page("visible"));
@@ -157,11 +151,11 @@ test("a check that stopped on another page can start again", async () => {
   expect(onChecking).toHaveBeenLastCalledWith(false);
   expect(screen.getByRole("status").textContent).not.toContain("Checking");
   compare();
-  await waitFor(() => expect(push).toHaveBeenCalledWith("/compare"));
+  await waitFor(() => expect(onCompared).toHaveBeenCalledTimes(1));
 });
 
 test("with two boxes, a made-up car fills one and the focus goes to the next", () => {
-  render(<CompareForm samplePlates={["YP17 KRI", "LD21 VWI"]} />);
+  render(<CompareForm onCompared={onCompared} samplePlates={["YP17 KRI", "LD21 VWI"]} />);
   const [first, second] = screen.getAllByRole<HTMLInputElement>("textbox");
   fireEvent.click(screen.getByRole("button", { name: "Use YP17 KRI" }));
   expect(first!.value).toBe("YP17 KRI");
@@ -172,8 +166,58 @@ test("with two boxes, a made-up car fills one and the focus goes to the next", (
 });
 
 test("offers the made-up cars that are not chosen yet", async () => {
-  render(<CompareForm first={FIESTA} samplePlates={["YP17 KRI", "LD21 VWI"]} />);
+  render(
+    <CompareForm onCompared={onCompared} first={FIESTA} samplePlates={["YP17 KRI", "LD21 VWI"]} />,
+  );
   expect(screen.queryByRole("button", { name: "Compare with YP17 KRI" })).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Compare with LD21 VWI" }));
-  await waitFor(() => expect(push).toHaveBeenCalledWith("/compare"));
+  await waitFor(() => expect(onCompared).toHaveBeenCalledTimes(1));
+});
+
+test("two typed plates start at once, and a car that is here already is not read again", async () => {
+  render(
+    <StrictMode>
+      <CompareForm
+        typed={["YP17KRI", "LD21VWI"]}
+        known={[FIESTA]}
+        samplePlates={[]}
+        onCompared={onCompared}
+      />
+    </StrictMode>,
+  );
+  await waitFor(() => expect(onCompared).toHaveBeenCalledTimes(1));
+  expect(models()).toEqual(["FIESTA", "FOCUS"]);
+  expect(fetchCar.mock.calls.map(([plate]) => plate)).toEqual(["LD21VWI"]);
+});
+
+test("of two typed plates, the good one stays when the other fails", async () => {
+  render(<CompareForm typed={["AB12CDE", "LD21VWI"]} samplePlates={[]} onCompared={onCompared} />);
+  expect((await screen.findByRole("alert")).textContent).toBe("We could not find this car.");
+  expect(screen.getByText("2017 Ford Focus")).toBeTruthy();
+  expect(document.activeElement).toBe(screen.getByLabelText("First car's number plate"));
+  type("First car's number plate", "YP17 KRI");
+  compare();
+  await waitFor(() => expect(models()).toEqual(["FIESTA", "FOCUS"]));
+});
+
+test("a typed plate that fails does not take the focus while the person types elsewhere", async () => {
+  render(
+    <>
+      <input aria-label="Ask a question" />
+      <CompareForm typed={["YP17KRI", "AB12CDE"]} samplePlates={[]} onCompared={onCompared} />
+    </>,
+  );
+  const question = screen.getByLabelText("Ask a question");
+  question.focus();
+  await screen.findByRole("alert");
+  expect(question).toHaveFocus();
+});
+
+test("one typed plate waits for the other, and the focus is in the empty box", () => {
+  render(
+    <CompareForm typed={["LD21VWI"]} startsFocused samplePlates={[]} onCompared={onCompared} />,
+  );
+  expect(screen.getByLabelText("First car's number plate")).toHaveValue("LD21VWI");
+  expect(screen.getByLabelText("Second car's number plate")).toHaveFocus();
+  expect(fetchCar).not.toHaveBeenCalled();
 });

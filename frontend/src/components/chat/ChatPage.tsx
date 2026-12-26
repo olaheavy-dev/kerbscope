@@ -1,8 +1,16 @@
 "use client";
 
 import Image from "next/image";
-import { type FormEvent, useEffect, useEffectEvent, useRef, useState } from "react";
+import {
+  type ComponentProps,
+  type FormEvent,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+} from "react";
 
+import { CompareCard } from "@/components/chat/CompareCard";
 import {
   AssistantAnswer,
   CARD_CLASS,
@@ -28,6 +36,9 @@ import {
   VehicleAuditError,
 } from "@/lib/vehicles/auditClient";
 import { carName } from "@/lib/vehicles/carName";
+import { shortNames } from "@/lib/compare/checks";
+import type { CarPair } from "@/lib/compare/pair";
+import { findComparison } from "@/lib/compare/request";
 import { takeChatRequest, type ToolTopic } from "@/lib/chat/handoff";
 import type { Fault } from "@/lib/vehicles/faults";
 import { findPlate, plainPlate } from "@/lib/vehicles/plate";
@@ -68,13 +79,19 @@ interface Question {
   topic?: HelpTopic;
 }
 
+type CompareStart = Pick<
+  ComponentProps<typeof CompareForm>,
+  "first" | "typed" | "known" | "current" | "startsFocused"
+>;
+
 type Reply =
   | { kind: "car"; audit: VehicleAuditResponse }
   | { kind: "fault"; fault: Fault }
   /** The plate is the car that the chat was about when it opened. */
   | { kind: "tool"; topic: ToolTopic; plate?: string }
-  /** Asks for the car to compare with this one. */
-  | { kind: "compare"; audit: VehicleAuditResponse }
+  /** Asks for the cars to compare, or reads the plates that the person typed. */
+  | { kind: "compare"; form: CompareStart }
+  | { kind: "compared"; pair: CarPair }
   | { kind: "which-car" }
   | {
       kind: "ask";
@@ -122,6 +139,10 @@ function announce(turns: readonly Turn[], checking: string | null): string {
     const name = reply.kind === "tool" ? TOOL_NAMES[reply.topic] : "Compare form";
     return `${name}${number > 1 ? ` ${number}` : ""} is open, above the question box.`;
   }
+  if (reply.kind === "compared") {
+    const number = numberOf(turns, turn);
+    return `Comparison${number > 1 ? ` ${number}` : ""} of ${shortNames(reply.pair).join(" and ")} is ready, above the question box.`;
+  }
   if (!reply.result) return "";
   return isTopicNeeded(reply.result)
     ? "Choose what you need help with."
@@ -139,7 +160,7 @@ export function ChatPage() {
   const [held, setHeld] = useState<Omit<Question, "plate"> | null>(null);
   const [checking, setChecking] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
-  /** A comparison opens its own page, so nothing else may start until it is there. */
+  /** Nothing else may start while a comparison reads its records. */
   const [isComparing, setIsComparing] = useState(false);
   // Null until we know whether this copy uses real records or made-up cars.
   const [samplePlates, setSamplePlates] = useState<string[] | null>(null);
@@ -160,8 +181,18 @@ export function ChatPage() {
   const showRequest = useEffectEvent(() => {
     const request = takeChatRequest();
     if (!request) return;
-    const { audit, question, topic } = request;
     openedByOtherPageRef.current = true;
+    if (request.pair) {
+      const [first, second] = shortNames(request.pair);
+      addTurn(`Compare the ${first} with the ${second}`, { kind: "compared", pair: request.pair });
+      setCar(request.pair[0]);
+      setPlate("");
+      setPlateOpen(false);
+      setHeld(null);
+      setProblem(null);
+      return;
+    }
+    const { audit, question, topic } = request;
     const wanted = plainPlate(audit.vehicle.registrationNumber);
     if (wanted !== carPlate) {
       addTurn(`Check ${audit.vehicle.registrationNumber}`, { kind: "car", audit });
@@ -392,7 +423,23 @@ export function ChatPage() {
   function askAbout(text: string, about: VehicleAuditResponse | null, waiting: typeof held) {
     const aboutPlate = about ? plainPlate(about.vehicle.registrationNumber) : undefined;
     const found = findPlate(text);
-    if (found && found.plate !== aboutPlate) {
+    const isOther = found !== null && found.plate !== aboutPlate;
+    const comparison = findComparison(text, aboutPlate);
+    if (comparison) {
+      setPlateOpen(false);
+      setHeld(null);
+      setProblem(null);
+      const known = about ? [about] : [];
+      const form: CompareStart =
+        "plates" in comparison
+          ? { typed: comparison.plates, known }
+          : comparison.plate
+            ? { typed: [comparison.plate], known, startsFocused: true }
+            : { first: about ?? undefined, startsFocused: true };
+      addTurn(text, { kind: "compare", form });
+      return;
+    }
+    if (found && isOther) {
       setPlate(found.plate);
       void checkCar(found.plate, found.question ? { text: found.question } : waiting);
       return;
@@ -472,7 +519,9 @@ export function ChatPage() {
             onAskFault={(fault) =>
               addTurn(`What does this mean? ${fault.text}`, { kind: "fault", fault })
             }
-            onCompare={() => addTurn(COMPARE_SAYS, { kind: "compare", audit: reply.audit })}
+            onCompare={() =>
+              addTurn(COMPARE_SAYS, { kind: "compare", form: { first: reply.audit } })
+            }
             onQuote={() => openTool("Quote", plainPlate(reply.audit.vehicle.registrationNumber))}
             onRights={() => openTool("Rights", plainPlate(reply.audit.vehicle.registrationNumber))}
           />
@@ -498,12 +547,38 @@ export function ChatPage() {
             className={CARD_CLASS}
           >
             <CompareForm
-              first={reply.audit}
+              {...reply.form}
+              onCompared={(pair) => {
+                replaceReply(turn.id, { kind: "compared", pair });
+                // The next question is about the open car when it is one of the two, or about the first.
+                setCar((open) => {
+                  const plateOf = (audit: VehicleAuditResponse) =>
+                    plainPlate(audit.vehicle.registrationNumber);
+                  return pair.find((audit) => open && plateOf(audit) === plateOf(open)) ?? pair[0];
+                });
+              }}
               samplePlates={samplePlates ?? []}
               busy={busy}
               onChecking={setIsComparing}
             />
           </article>
+        );
+      case "compared":
+        return (
+          <CompareCard
+            pair={reply.pair}
+            busy={busy}
+            onOpen={(audit) => {
+              setCar(audit);
+              addTurn(`Check ${audit.vehicle.registrationNumber}`, { kind: "car", audit });
+            }}
+            onChange={() =>
+              addTurn("Compare other cars", {
+                kind: "compare",
+                form: { current: reply.pair, startsFocused: true },
+              })
+            }
+          />
         );
       case "which-car":
         return (

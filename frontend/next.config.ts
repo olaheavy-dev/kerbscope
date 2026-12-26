@@ -34,6 +34,10 @@ const nextConfig: NextConfig = {
   async headers() {
     return [{ source: "/:path*", headers: SECURITY_HEADERS }];
   },
+  // The comparison now opens in the chat. Old addresses go there too.
+  async redirects() {
+    return [{ source: "/compare", destination: "/", permanent: false }];
+  },
   // Tailwind v4 through Turbopack's loader, as create-next-app 16.4 sets it up.
   turbopack: {
     rules: {

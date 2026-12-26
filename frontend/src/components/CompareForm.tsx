@@ -1,12 +1,11 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { type FormEvent, useEffect, useId, useRef, useState } from "react";
+import { type FormEvent, useEffect, useEffectEvent, useId, useRef, useState } from "react";
 
 import { CHIP_CLASS } from "@/components/chat/ChatCards";
 import { PlateInput } from "@/components/PlateInput";
 import { MAIN_ACTION_CLASS } from "@/components/Recovery";
-import { type CarPair, setCarPair } from "@/lib/compare/pair";
+import type { CarPair } from "@/lib/compare/pair";
 import {
   fetchVehicleAudit,
   VehicleAuditError,
@@ -25,6 +24,8 @@ const plateOf = (audit: VehicleAuditResponse) => plainPlate(audit.vehicle.regist
 export function CompareForm({
   first,
   current,
+  typed,
+  known = [],
   samplePlates,
   busy = false,
   startsFocused = false,
@@ -34,28 +35,34 @@ export function CompareForm({
   first?: VehicleAuditResponse;
   /** The two cars on the page now, to change one of them. */
   current?: CarPair | null;
+  /** Plates that the person typed. With two, the comparison starts without a press on the button. */
+  typed?: readonly string[];
+  /** Cars whose records are here already. */
+  known?: readonly VehicleAuditResponse[];
   samplePlates: readonly string[];
   busy?: boolean;
   startsFocused?: boolean;
   /** Tells the page while the records are on their way. Must stay the same function. */
   onChecking?: (isChecking: boolean) => void;
-  onCompared?: () => void;
+  onCompared: (pair: CarPair) => void;
 }) {
   const id = useId();
-  const router = useRouter();
   const labels = first
     ? ["The other car's number plate"]
     : ["First car's number plate", "Second car's number plate"];
   const [plates, setPlates] = useState<string[]>(() =>
-    first ? [""] : [0, 1].map((index) => current?.[index]?.vehicle.registrationNumber ?? ""),
+    first
+      ? [""]
+      : [0, 1].map((index) => typed?.[index] ?? current?.[index]?.vehicle.registrationNumber ?? ""),
   );
   const [problems, setProblems] = useState<(string | null)[]>([]);
   const [found, setFound] = useState<readonly VehicleAuditResponse[]>(
-    first ? [first] : (current ?? []),
+    first ? [first] : (current ?? known),
   );
   const [checking, setChecking] = useState<string[]>([]);
   const isChecking = checking.length > 0;
   const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
+  const formRef = useRef<HTMLFormElement>(null);
   const focusedRef = useRef(false);
   const abortRef = useRef<AbortController | null>(null);
 
@@ -75,8 +82,26 @@ export function CompareForm({
     // Once only: this runs again each time the person comes back to the page.
     if (!startsFocused || focusedRef.current) return;
     focusedRef.current = true;
-    inputRefs.current[0]?.focus();
+    // The first empty box, or the first box when both have a plate.
+    (inputRefs.current.find((input) => input && !input.value) ?? inputRefs.current[0])?.focus();
   }, [startsFocused]);
+
+  const compareTyped = useEffectEvent(() => {
+    if (typed?.length === 2) void compare(typed);
+  });
+  const startedRef = useRef(false);
+  useEffect(() => {
+    // Once only, also when React runs this twice in development or the person comes back to the page.
+    let isShown = true;
+    void Promise.resolve().then(() => {
+      if (!isShown || startedRef.current) return;
+      startedRef.current = true;
+      compareTyped();
+    });
+    return () => {
+      isShown = false;
+    };
+  }, []);
 
   const foundFor = (text: string) => found.find((audit) => plateOf(audit) === plainPlate(text));
 
@@ -90,6 +115,10 @@ export function CompareForm({
 
   function showProblems(next: (string | null)[]) {
     setProblems(next);
+    // The person can be typing somewhere else by now, and the alert says what is wrong.
+    const active = document.activeElement;
+    const isTyping = active?.matches("input, textarea") && !formRef.current?.contains(active);
+    if (isTyping) return;
     inputRefs.current[next.findIndex(Boolean)]?.focus();
   }
 
@@ -127,9 +156,7 @@ export function CompareForm({
       showProblems(results.slice(-wanted.length).map(({ problem }) => problem ?? null));
       return;
     }
-    setCarPair([audits[0]!, audits[1]!]);
-    if (onCompared) onCompared();
-    else router.push("/compare");
+    onCompared([audits[0]!, audits[1]!]);
   }
 
   function trySample(sample: string) {
@@ -150,6 +177,7 @@ export function CompareForm({
 
   return (
     <form
+      ref={formRef}
       noValidate
       aria-label="Compare two cars"
       onSubmit={(event: FormEvent) => {
@@ -200,7 +228,7 @@ export function CompareForm({
           ? `Checking the records for ${checking.join(" and ")}...`
           : first
             ? "The first car stays as it is. If we cannot find the other car, you can try another plate."
-            : "This page does not remember the cars, so a reload clears it."}
+            : "The cars are not saved, so a reload clears them."}
       </p>
       {samples.length > 0 ? (
         <div className="flex flex-col gap-2">
