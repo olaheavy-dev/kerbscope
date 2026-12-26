@@ -108,7 +108,8 @@ public sealed partial record CarModelFamily(string Key, string Name)
             }
 
             // The MOT records write most of them as only "C" or "E".
-            if (words[0] is [>= 'A' and <= 'Z' and var letter]) return new CarModelFamily($"{letter}CLASS", $"{letter} CLASS");
+            if (makeWords[0] == "MERCEDES" && words[0] is [>= 'A' and <= 'Z' and var letter]
+                && words is not [_, "SPRINTER" or "VITO" or "CITAN", ..]) return new CarModelFamily($"{letter}CLASS", $"{letter} CLASS");
         }
 
         var used = NameLength(makeWords, words);
@@ -145,9 +146,10 @@ public sealed partial record CarModelFamily(string Key, string Name)
         (["MG", ..], [['M', 'G', var digit, 'E', 'V'], ..]) => [digit.ToString(), .. words[1..]],
         (["MAZDA" or "MG", ..], [var first, ..]) when BrandThenName().Match(first) is { Success: true } name =>
             [name.Groups[1].Value, .. words[1..]],
-        // The MOT records shorten long names: "R ROVER SPRT HSE", "RROVER EVOQUE" and "R R EVOQUE".
-        (["LAND", ..], ["RROVER", .. var rest]) => RangeRover(rest),
-        (["LAND", ..], ["R" or "RANGE", "ROVER" or "R", .. var rest]) => RangeRover(rest),
+        // The MOT records shorten long names: "R ROVER SPRT HSE", "RROVER EVOQUE", "R R EVOQUE" and "DISCOVRY SPT".
+        (["LAND", ..], ["RROVER" or "RR", .. var rest]) => ["RANGE", "ROVER", .. WithSport(rest)],
+        (["LAND", ..], ["R" or "RANGE", "ROVER" or "R", .. var rest]) => ["RANGE", "ROVER", .. WithSport(rest)],
+        (["LAND", ..], ["DISCOVERY" or "DISCOVRY", .. var rest]) => ["DISCOVERY", .. WithSport(rest)],
         (["SEAT", ..], ["CUPRA", var next, ..]) when SeatNames.Contains(next) => words[1..],
         (["MERCEDES", ..], ["AMG", not "GT", ..]) => words[1..],
         (["FORD", ..], ["MUSTANG", "MACH", "E", ..]) => words[1..],
@@ -174,8 +176,7 @@ public sealed partial record CarModelFamily(string Key, string Name)
         _ => words,
     };
 
-    private static string[] RangeRover(string[] rest) =>
-        rest is ["SPRT", .. var trim] ? ["RANGE", "ROVER", "SPORT", .. trim] : ["RANGE", "ROVER", .. rest];
+    private static string[] WithSport(string[] rest) => rest is ["SPRT" or "SPT", .. var trim] ? ["SPORT", .. trim] : rest;
 
     private static IEnumerable<string> Wider(string[] makeWords, string[] words, string key)
     {
@@ -212,7 +213,7 @@ public sealed partial record CarModelFamily(string Key, string Name)
             if (at == key.Length && char.IsLetterOrDigit(model[start])) return model[start..end];
         }
 
-        return key;
+        return key == "RANGEROVER" ? "RANGE ROVER" : key;
     }
 
     private static int NameLength(string[] makeWords, string[] words)

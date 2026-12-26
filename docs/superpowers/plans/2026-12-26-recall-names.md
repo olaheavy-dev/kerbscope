@@ -4,24 +4,26 @@
 
 ## How we found it
 
-For similar cars (#132) we counted DVSA's open MOT results for 2025 and looked up every popular model in DVSA's recall file. The lookup missed these, with the number of first MOT tests in 2025:
+For similar cars (#132) we counted DVSA's open MOT results for 2025 and looked up every popular model in DVSA's recall file. The lookup missed these. The numbers are MOT tests in 2025, without retests:
 
-| The MOT record says | First tests | The recall file says |
+| The MOT record says | Tests | The recall file says |
 |---|---|---|
-| "C", "E", "A", "V" (Mercedes-Benz) | "C" 344,539 and "E" 216,428 | "C-CLASS", "E CLASS" |
-| "R ROVER EVOQUE", "RROVER SPORT", "R R EVOQUE", "R ROVER SPRT" | about 36,000 | "RANGE ROVER EVOQUE" |
-| "TUCSON SE CONNECT", "I10 SE CONNECT" (a trim, not a van) | about 34,000 | "TUCSON", "I10" |
+| "C" and "E" (Mercedes-Benz), and "A" and "V" in the same way | "C" 344,539 and "E" 216,428 | "C-CLASS", "E CLASS" |
+| "R ROVER EVOQUE", "RROVER SPORT", "R R EVOQUE", "R ROVER VELAR" | about 41,000 | "RANGE ROVER EVOQUE", "RANGE ROVER SPORT", "RANGE ROVER VELAR", "RANGE ROVER" |
+| "TUCSON SE CONNECT", "I10 SE CONNECT" (a trim, not a van) | about 39,000 of Hyundai | "TUCSON", "I10" |
+
+One thing was worse than a miss: "DISCOVERY SPT" and "DISCOVERY SPRT" (about 8,800 tests) got the recalls of the Discovery, which is another car than the Discovery Sport. The fresh review found it.
 
 ## Rules
 
-1. One letter of Mercedes-Benz is that class.
-2. A shortened "Range Rover" is a Range Rover, and "SPRT" is "Sport".
+1. One letter of Mercedes-Benz is that class. This is not so for Lexus, or for an "E SPRINTER".
+2. A shortened "Range Rover" or "Discovery" is that car, and "SPRT" or "SPT" after it is "Sport". The card writes the name in full.
 3. "Connect" is another car only after "Transit" and "Tourneo".
 4. A model that the file does not have, such as the Kia Venga, still says so.
 
 ## Tests
 
-`RecallCatalogueTests`, "Knows the same car under two names": each name above against the name in the recall file. After the change, models with 98.2% of the first tests are in the file. The rest are mostly old or imported cars.
+`RecallCatalogueTests`, "Knows the same car under two names": each name above against the name in the recall file, and pairs that must stay apart, such as "DISCOVERY SPT" and "DISCOVERY". After the change, models with about 98% of the tests are in the file. The rest are mostly old or imported cars.
 
 ## Docs checked
 
