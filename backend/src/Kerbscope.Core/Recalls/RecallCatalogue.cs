@@ -30,10 +30,12 @@ public sealed partial class RecallCatalogue
         ["LEXUS"] = ["TOYOTA"],
         ["ABARTH"] = ["FIAT"],
         ["MINI"] = ["BMW"],
+        ["JEEP"] = ["CHRYSLER"],
+        ["DODGE"] = ["CHRYSLER"],
     };
 
-    /// <summary>Makes in the file that are not cars or vans.</summary>
-    private static readonly string[] NotCars = ["TRUCK", "BUS", "MOTORCYCLE", "MOTORRAD"];
+    /// <summary>Makes in the file with no car or van. The trucks stay, because the file has vans such as the Master there.</summary>
+    private static readonly string[] NotCars = ["MOTORCYCLE", "MOTORRAD"];
 
     private readonly Dictionary<string, List<Row>> _byMake;
 
@@ -52,7 +54,6 @@ public sealed partial class RecallCatalogue
     private sealed record Row(
         string Number,
         DateOnly LaunchedOn,
-        string Make,
         string Model,
         string Concern,
         string Defect,
@@ -101,7 +102,6 @@ public sealed partial class RecallCatalogue
             rows.Add(new Row(
                 Once(number),
                 launchedOn,
-                Once(make),
                 Once(Field(7)),
                 Once(Field(3)),
                 Once(Field(4)),
@@ -132,8 +132,9 @@ public sealed partial class RecallCatalogue
             if (!_byMake.TryGetValue(key, out var rows)) continue;
             sameFamily.AddRange(rows.Where(row =>
                 // Under another make, the line must name this one: a BMW 3 Series is not a Mini.
-                (key == makeKey || key is "VW" or "SEAT" or "CITROEN" || FirstWord(row.Model.ToUpperInvariant()) == makeKey)
-                && row.Model.Split('/').Any(name => CarModelFamily.Of(vehicle.Make, name)?.Key == family.Key)));
+                (key == makeKey || key is "VW" or "SEAT" or "CITROEN" || row.Model.Contains(makeKey, StringComparison.OrdinalIgnoreCase))
+                && NamesOf(row, vehicle.Make).Any(name => CarModelFamily.Of(vehicle.Make, name) is { } line
+                    && (line.Key == family.Key || family.AlsoUnder.Contains(line.Key)))));
         }
 
         if (sameFamily.Count == 0)
@@ -155,6 +156,19 @@ public sealed partial class RecallCatalogue
         return new ModelRecalls(ModelRecallsStatus.Ready, family.Name, ReadOn, items);
     }
 
+    /// <summary>
+    /// "FIESTA/FOCUS" is two cars, and "X82 (NV300)" has its name in brackets. A few lines name the car only in
+    /// their text: "Citroen C3 C3 Aircross Risk of Brake Bar Welding Breakage".
+    /// </summary>
+    private static IEnumerable<string> NamesOf(Row row, string make)
+    {
+        if (row.Model.Length > 0) return row.Model.Split('/', '(', ')').Where(name => name.Any(char.IsLetterOrDigit));
+        var words = row.Concern.Split(' ', 8, StringSplitOptions.RemoveEmptyEntries);
+        return words.Length > 2 && make.StartsWith(words[0], StringComparison.OrdinalIgnoreCase)
+            ? words[1..^1].Concat(words[1..^1].Zip(words[2..], (first, second) => $"{first} {second}"))
+            : [];
+    }
+
     private static ModelRecall ToRecall(IGrouping<string, Row> lines)
     {
         var first = lines.OrderBy(row => row.BuiltFrom is null).First();
@@ -162,7 +176,7 @@ public sealed partial class RecallCatalogue
         return new ModelRecall(
             first.Number,
             lines.Min(row => row.LaunchedOn),
-            [.. lines.Select(row => row.Model.ToUpperInvariant()).Distinct().Order(StringComparer.Ordinal)],
+            [.. lines.Select(row => row.Model.ToUpperInvariant()).Where(model => model.Length > 0).Distinct().Order(StringComparer.Ordinal)],
             Tidy(first.Defect.Length > 0 ? first.Defect : first.Concern),
             Tidy(first.Remedy),
             counts.Length == 1 ? counts[0] : null,
@@ -214,7 +228,8 @@ public sealed partial class RecallCatalogue
     /// <summary>Initials that stay in capitals when a whole text is in capitals.</summary>
     private static readonly HashSet<string> Initials = new(StringComparer.Ordinal)
     {
-        "ABS", "AC", "CO2", "DC", "DPF", "DSG", "ECU", "EGR", "ESP", "HV", "ISOFIX", "LED", "LPG", "PCM", "SRS", "UK", "USB", "VIN",
+        "ABS", "AC", "AEB", "CO2", "DC", "DPF", "DSG", "ECE", "ECU", "EGR", "EPB", "ESC", "ESP", "EV", "HV", "ISOFIX", "LED", "LPG",
+        "PCM", "PHEV", "SRS", "TAKATA", "UK", "USB", "VIN",
     };
 
     private static string FirstWord(string text)
@@ -270,7 +285,7 @@ public sealed partial class RecallCatalogue
 
     /// <summary>The ways in which the file tells people to leave the car. "Not used in production" is not one.</summary>
     [GeneratedRegex(
-        @"\b(?:do|to|must|should)\s+not\s+drive\b|\bnot\s+(?:to\s+)?be\s+driven\b|\bnot\s+driven\s+until\b|\bstop\s*-?\s*driv(?:e|ing)\b|\bstop\s+using\s+(?:the|their|your)\s+(?:vehicle|car)\b|\bdo\s+not\s+use\s+(?:the|their|your)\s+(?:vehicle|car)\b",
+        @"\b(?:do|to|must|should)\s+not\s+drive\b|\bnot\s+(?:to\s+)?be\s+driven\b|\bnot\s+driven\s+until\b|\bstop\s*-?\s*driv(?:e|ing)\b|\bnot\s+to\s+drive\b|\b(?:(?:stop|cease)\s+using|(?:do|to|must|should)\s+not\s+use|not\s+to\s+use)\s+(?:the|their|your)\s+(?:vehicle|car)s?\b(?!\s+with\b)",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex DoNotDrive();
 

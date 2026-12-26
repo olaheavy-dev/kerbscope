@@ -11,6 +11,13 @@ it.each([
   "Recall?",
   "Can I ask for the recall letter",
   "What recalls does this car have?",
+  "What are the recalls?",
+  "What is the recall?",
+  "Is there an airbag recall?",
+  "Any Takata recall?",
+  "Is it under recall?",
+  "Has it had its recall done?",
+  "How much does a recall repair cost?",
 ])("answers %s from the records", (text) => expect(isRecallQuestion(text)).toBe(true));
 
 it.each([
@@ -20,6 +27,11 @@ it.each([
   "I can't recall the mileage",
   "I recall that the seller said it was new",
   "Is the brake disc serious?",
+  "Can I reject the car because of a recall?",
+  "The dealer refused to do the recall repair, what are my rights?",
+  "Write a letter about the recall repair",
+  "The seller recalled that the clutch was new. Is that likely?",
+  "Was the car recalled and is the MOT valid?",
 ])("leaves %s to the assistant", (text) => expect(isRecallQuestion(text)).toBe(false));
 
 it.each([

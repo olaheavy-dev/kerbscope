@@ -3,7 +3,6 @@ using Kerbscope.Core.Models;
 using Kerbscope.Core.Recalls;
 using Kerbscope.Infrastructure.GovUk;
 using Microsoft.Extensions.Logging.Abstractions;
-using Xunit;
 
 namespace Kerbscope.UnitTests;
 
@@ -38,6 +37,25 @@ public sealed class RecallCatalogueTests
     [InlineData("SMART", "FORTWO", "SMART FORTWO")]
     [InlineData("CITROEN", "GRAND C4 PICASSO", "C4 PICASSO")]
     [InlineData("LAND ROVER", "RANGE ROVER SPORT HSE", "RANGE ROVER SPORT")]
+    [InlineData("MAZDA", "3 SPORT NAV", "Mazda3")]
+    [InlineData("MAZDA", "MAZDA 6", "MAZDA6")]
+    [InlineData("VOLKSWAGEN", "TRANSPORTER T32", "T6 - (GOODS)")]
+    [InlineData("VOLKSWAGEN", "CARAVELLE", "T6")]
+    [InlineData("TOYOTA", "GR YARIS", "YARIS GR")]
+    [InlineData("TOYOTA", "GR SUPRA", "SUPRA")]
+    [InlineData("SEAT", "CUPRA ATECA", "ATECA")]
+    [InlineData("ABARTH", "595 COMPETIZIONE", "500 ABARTH")]
+    [InlineData("ABARTH", "500", "ABARTH")]
+    [InlineData("VOLKSWAGEN", "GOLF MATCH PLUS", "GOLF")]
+    [InlineData("FORD", "MUSTANG MACH-E", "MACH-E")]
+    [InlineData("FORD", "GRAND C-MAX", "C-MAX")]
+    [InlineData("MERCEDES-BENZ", "ML 350", "M CLASS")]
+    [InlineData("MERCEDES-BENZ", "AMG A 45", "A-CLASS")]
+    [InlineData("MG", "ZS", "MGZS")]
+    [InlineData("MG", "MG5 EV", "MG 5")]
+    [InlineData("VOLVO", "V60 CROSS COUNTRY", "V60CC")]
+    [InlineData("ALFA ROMEO", "GIULIETTA", "GUILIETTA")]
+    [InlineData("HONDA", "E ADVANCE", "E")]
     public void Knows_the_same_car_under_two_names(string make, string record, string file) =>
         Assert.Equal(CarModelFamily.Of(make, record)?.Key, CarModelFamily.Of(make, file)!.Key);
 
@@ -55,6 +73,12 @@ public sealed class RecallCatalogueTests
     [InlineData("BMW", "320D", "MINI")]
     [InlineData("MINI", "COOPER", "MINI COUNTRYMAN")]
     [InlineData("JEEP", "GRAND CHEROKEE", "CHEROKEE")]
+    [InlineData("TOYOTA", "GR YARIS", "GR SUPRA")]
+    [InlineData("TOYOTA", "GR YARIS", "YARIS")]
+    [InlineData("VOLKSWAGEN", "GOLF", "GOLF PLUS")]
+    [InlineData("FORD", "MUSTANG MACH-E", "MUSTANG")]
+    [InlineData("HYUNDAI", "IONIQ 5", "IONIQ")]
+    [InlineData("PEUGEOT", "208", "E-208")]
     public void Keeps_other_cars_apart(string make, string record, string file) =>
         Assert.NotEqual(CarModelFamily.Of(make, record)?.Key, CarModelFamily.Of(make, file)!.Key);
 
@@ -67,6 +91,40 @@ public sealed class RecallCatalogueTests
     [InlineData("LAND ROVER", "RANGE ROVER EVOQUE", "RANGE ROVER EVOQUE")]
     public void Names_the_family_as_the_record_does(string make, string model, string name) =>
         Assert.Equal(name, CarModelFamily.Of(make, model)!.Name);
+
+    [Theory]
+    [InlineData("PEUGEOT", "E-208", "PEUGEOT", "208")]
+    [InlineData("KIA", "E-NIRO", "KIA", "NIRO")]
+    [InlineData("AUDI", "RS3 SPORTBACK", "AUDI", "A3")]
+    [InlineData("AUDI", "SQ5", "AUDI", "Q5")]
+    [InlineData("VOLKSWAGEN", "CC GT", "VOLKSWAGEN", "PASSAT CC")]
+    [InlineData("NISSAN", "NV300", "NISSAN", "X82 (NV300)")]
+    [InlineData("ABARTH", "500", "FIAT CHRYSLER AUTOMOBILES  UK LTD", "500 ABARTH")]
+    [InlineData("RENAULT", "MASTER", "RENAULT TRUCK UK LTD", "MASTER")]
+    [InlineData("JEEP", "COMPASS", "CHRYSLER UK LTD", "JEEP COMPASS")]
+    public void Finds_a_car_on_the_lines_of_a_wider_name(string make, string model, string fileMake, string fileModel) =>
+        Assert.Single(Find(Line(make: fileMake, model: fileModel), Car(make, model)).Items!);
+
+    [Theory]
+    [InlineData("C3", 1)]
+    [InlineData("C3 AIRCROSS", 1)]
+    [InlineData("C5", 0)]
+    public void Reads_the_car_from_the_text_when_the_line_has_no_model(string model, int count)
+    {
+        var found = Find(Line(make: "CITROEN", model: "", concern: "Citroen C3 C3 Aircross Risk of Brake Bar Welding Breakage."), Car("CITROEN", model));
+
+        Assert.Equal(count, found.Items?.Count ?? 0);
+        Assert.All(found.Items ?? [], item => Assert.Empty(item.ListedFor));
+    }
+
+    [Fact]
+    public void Knows_the_model_but_no_recall_that_fits_its_age()
+    {
+        var found = Find(Line(from: "01/01/2010", to: "31/12/2010"), Car());
+
+        Assert.Equal(ModelRecallsStatus.Ready, found.Status);
+        Assert.Empty(found.Items!);
+    }
 
     [Theory]
     [InlineData("01/01/2016", "28/02/2017", "2017-03", true)]
@@ -109,6 +167,12 @@ public sealed class RecallCatalogueTests
     [InlineData("Customers are requested to immediately stop driving their vehicles", true)]
     [InlineData("Owners instructed to not drive their vehicle", true)]
     [InlineData("DO NOT USE THE VEHICLE UNTIL FURTHER NOTICE", true)]
+    [InlineData("You are advised not to drive the vehicle", true)]
+    [InlineData("The manufacturer will contact keepers and advise not to use the vehicle", true)]
+    [InlineData("Owners of affected vehicles should immediately cease using their vehicle", true)]
+    [InlineData("BMW recommends to not use the vehicles until the repair is performed", true)]
+    [InlineData("Do not use your vehicle with the front seats in a seat position that is far back", false)]
+    [InlineData("Owners are instructed not to use the ISOFIX attachment points", false)]
     [InlineData("Certain software parameters were not used in production", false)]
     [InlineData("Bring the car to a safe stop using the engine", false)]
     [InlineData("It is recommended that the seat belt is not used", false)]
@@ -159,6 +223,7 @@ public sealed class RecallCatalogueTests
     [InlineData("VOLKSWAGEN", "GOLF", 2017)]
     [InlineData("FORD", "CAPRI", 2017)]
     [InlineData("FORD", "Unknown", 2017)]
+    [InlineData("MINI", "Unknown", 2017)]
     [InlineData("FORD", "", 2017)]
     [InlineData("", "", 2017)]
     [InlineData("FORD", "FIESTA", null)]
@@ -171,9 +236,9 @@ public sealed class RecallCatalogueTests
     }
 
     [Fact]
-    public void Leaves_out_trucks_and_parts()
+    public void Leaves_out_motorcycles_and_parts()
     {
-        var file = string.Join('\n', Line(), Line(number: "RCT/1"), Line(number: "R/9", make: "FORD TRUCKS"));
+        var file = string.Join('\n', Line(), Line(number: "RCT/1"), Line(number: "R/9", make: "FORD MOTORCYCLES"));
 
         Assert.Equal("R/2018/001", Assert.Single(Find(file, Car()).Items!).Number);
     }
@@ -199,8 +264,10 @@ public sealed class RecallCatalogueTests
             // Cut off on its way here.
             () => Answer($"{Header}\n{Line()}"),
             () => throw new TaskCanceledException("Too slow"),
+            // The time limit of the server's own HTTP clients is a kind of error that .NET does not know.
+            () => throw new NotSupportedException("Something new"),
         ]);
-        var file = new DvsaRecallFile(() => new HttpClient(new Answers(answers)), TimeProvider.System, NullLogger<DvsaRecallFile>.Instance);
+        var file = new DvsaRecallFile(() => new HttpClient(new Answers(answers)), TimeProvider.System, NullLogger<DvsaRecallFile>.Instance, leastLines: 1);
 
         Assert.False(await file.RefreshAsync(CancellationToken.None));
         Assert.Equal(ModelRecallsStatus.Unavailable, file.Find(Car()).Status);
@@ -210,6 +277,16 @@ public sealed class RecallCatalogueTests
             Assert.False(await file.RefreshAsync(CancellationToken.None));
             Assert.Equal(20, file.Find(Car()).Items!.Count);
         }
+    }
+
+    [Fact]
+    public async Task Refuses_a_first_file_that_is_far_too_short()
+    {
+        var answers = new Queue<Func<HttpResponseMessage>>([() => Answer($"{Header}\n{Line()}")]);
+        var file = new DvsaRecallFile(() => new HttpClient(new Answers(answers)), TimeProvider.System, NullLogger<DvsaRecallFile>.Instance);
+
+        Assert.False(await file.RefreshAsync(CancellationToken.None));
+        Assert.Equal(ModelRecallsStatus.Unavailable, file.Find(Car()).Status);
     }
 
     [Theory]
@@ -242,8 +319,9 @@ public sealed class RecallCatalogueTests
         string from = "01/01/2017",
         string to = "31/12/2017",
         string remedy = "Replace, \"the\" part.\nThen test it.",
-        string vehicles = "100") =>
-        $"{launched},{number},{make},,Concern,Defect,\"{remedy.Replace("\"", "\"\"", StringComparison.Ordinal)}\",\"{vehicles}\",,{model},,,{from},{to}";
+        string vehicles = "100",
+        string concern = "Concern") =>
+        $"{launched},{number},{make},,{concern},Defect,\"{remedy.Replace("\"", "\"\"", StringComparison.Ordinal)}\",\"{vehicles}\",,{model},,,{from},{to}";
 
     private static HttpResponseMessage Answer(string text) => new(HttpStatusCode.OK) { Content = new StringContent(text) };
 

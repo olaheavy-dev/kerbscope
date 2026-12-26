@@ -1,6 +1,15 @@
 import { CARD_CLASS, MAIN_CHIP_CLASS } from "@/components/chat/ChatCards";
 import { DetailsDialog } from "@/components/DetailsDialog";
-import { ShieldAlertIcon, ShieldCheckIcon } from "@/components/Icons";
+import {
+  CalendarCheckIcon,
+  CarIcon,
+  LinkOutIcon,
+  ShieldAlertIcon,
+  ShieldCheckIcon,
+  SpeechIcon,
+  StopIcon,
+  WrenchIcon,
+} from "@/components/Icons";
 import { sourceNote } from "@/components/OtherChecks";
 import type { ModelRecall, VehicleAuditResponse } from "@/lib/vehicles/auditClient";
 import { ANSWER_ICON_CLASS } from "@/lib/vehicles/buyerAnswer";
@@ -14,6 +23,15 @@ import {
   shortened,
 } from "@/lib/vehicles/recalls";
 
+const PANEL_CLASS = {
+  clear: "bg-accent-soft",
+  warning: "bg-status-danger/10",
+  neutral: "bg-bg-tertiary",
+};
+const UNDER_HEADING_CLASS = "text-text-secondary mt-0.5 pl-7 text-base";
+const HEADING_CLASS =
+  "text-text-primary grid grid-cols-[auto_minmax(0,1fr)] gap-2 text-lg leading-snug font-bold";
+const NOTE_CLASS = "text-text-secondary grid grid-cols-[auto_minmax(0,1fr)] gap-1.5";
 /** The large window has the rest. */
 const MOST_RECALLS = 2;
 /** The card gives its room to the fault, because the danger often stands at the end of DVSA's words. */
@@ -31,11 +49,7 @@ export function RecallCard({ audit, number }: { audit: VehicleAuditResponse; num
 
   const details =
     items.length > 0 ? (
-      <DetailsDialog
-        title={title}
-        label={items.length === 1 ? "View details" : `View details: all ${items.length}`}
-        isQuiet
-      >
+      <DetailsDialog title={title} count={items.length} isQuiet>
         <p className="text-text-secondary text-base leading-relaxed">
           {isToFix ? "The recall on this car may be one of these. " : ""}
           Each one covers only some cars.
@@ -52,41 +66,60 @@ export function RecallCard({ audit, number }: { audit: VehicleAuditResponse; num
   return (
     <article
       aria-label={`Recalls for ${vehicle.registrationNumber}${number > 1 ? ` ${number}` : ""}`}
-      className={CARD_CLASS}
+      className={`${CARD_CLASS} sm:gap-6`}
     >
-      <div>
-        <p className="text-text-secondary text-sm">
-          {carName(vehicle)}, {vehicle.registrationNumber}. {sourceNote(audit)}
-        </p>
-        <h2 className="text-text-primary mt-1 grid grid-cols-[auto_minmax(0,1fr)] gap-2.5 text-xl leading-tight font-bold tracking-tight text-balance sm:text-2xl">
-          <Icon className={`mt-0.5 h-6 w-6 ${ANSWER_ICON_CLASS[tone]}`} />
-          {RECALL_HEADLINES[state]}
-        </h2>
-        <p className="text-text-secondary mt-1.5 pl-8.5 text-base">
-          {isToFix
-            ? "DVSA's record for this number plate says so."
-            : "Check it on GOV.UK with the number plate. It is free."}
-        </p>
-      </div>
-      <div className="flex flex-wrap gap-2.5">
-        <a
-          href={RECALL_CHECK_URL}
-          target="_blank"
-          rel="noopener noreferrer"
-          className={MAIN_CHIP_CLASS}
-        >
-          {isToFix ? "See which recall, on GOV.UK" : "Check this car on GOV.UK"}
-        </a>
-        {isToFix ? details : null}
+      <div className={`flex flex-col gap-4 rounded-md p-4 sm:p-5 ${PANEL_CLASS[tone]}`}>
+        <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3.5 gap-y-1.5">
+          <span className="bg-bg-secondary row-span-3 grid h-12 w-12 place-items-center rounded-full">
+            <Icon className={`h-6 w-6 ${ANSWER_ICON_CLASS[tone]}`} />
+          </span>
+          <p className="text-text-secondary text-sm">
+            {carName(vehicle)}, {vehicle.registrationNumber}. {sourceNote(audit)}
+          </p>
+          <h2 className="text-text-primary text-xl leading-tight font-bold tracking-tight text-balance sm:text-2xl">
+            {RECALL_HEADLINES[state]}
+          </h2>
+          <p className="text-text-primary mt-1 text-base">
+            {isToFix
+              ? "DVSA's record for this number plate says so."
+              : "Check it on GOV.UK with the number plate. It is free."}
+          </p>
+        </div>
+        {isToFix && items.some((item) => item.saysDoNotDrive) ? (
+          <p className="text-status-danger grid grid-cols-[auto_minmax(0,1fr)] gap-2 text-base leading-snug font-bold">
+            <StopIcon className="mt-0.5 h-5 w-5" />
+            For some cars like this one, DVSA&apos;s record says: do not drive. Find out which
+            recall it is before you drive this car.
+          </p>
+        ) : null}
+        <div className="flex flex-wrap gap-2.5 sm:pl-15.5">
+          <a
+            href={RECALL_CHECK_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={MAIN_CHIP_CLASS}
+          >
+            {isToFix ? "See which recall, on GOV.UK" : "Check this car on GOV.UK"}
+            <LinkOutIcon />
+          </a>
+          {isToFix ? details : null}
+        </div>
       </div>
       {isToFix ? null : (
         <section aria-label="Cars like this one" className="flex flex-col gap-3">
           <div>
-            <h3 className="text-text-primary text-lg leading-snug font-bold">{title}</h3>
+            <h3 className={HEADING_CLASS}>
+              <CarIcon className="mt-0.5 h-5 w-5" />
+              {title}
+            </h3>
             {items.length > 0 ? (
-              <p className="text-text-secondary text-base">
+              <p className={UNDER_HEADING_CLASS}>
                 Each one covers only some cars
                 {state === "none" ? ", and may have been fixed already" : ""}.
+              </p>
+            ) : modelRecalls?.status === "Ready" ? (
+              <p className={UNDER_HEADING_CLASS}>
+                There may still be one, under another name or for other build dates.
               </p>
             ) : null}
           </div>
@@ -100,20 +133,27 @@ export function RecallCard({ audit, number }: { audit: VehicleAuditResponse; num
           {details ? <div>{details}</div> : null}
         </section>
       )}
-      <section className="border-border-primary border-t pt-4">
-        <h3 className="text-text-primary text-lg font-bold">
+      <section>
+        <h3 className={HEADING_CLASS}>
+          <SpeechIcon className="mt-0.5 h-5 w-5" />
           {isToFix ? "Before you buy" : "Ask the seller"}
         </h3>
-        <p className="text-text-primary mt-1 text-base leading-relaxed">
+        <p
+          className={
+            isToFix
+              ? "text-text-primary mt-1 pl-7 text-base leading-relaxed"
+              : "bg-bg-tertiary text-text-primary mt-2.5 rounded-2xl rounded-tl-sm px-4 py-3 text-base leading-relaxed font-semibold sm:ml-7 sm:w-fit"
+          }
+        >
           {isToFix
             ? "Ask the seller to have it fixed first, at a dealer for this make."
             : "“Has every safety recall on this car been fixed, and can you show me the paper from the dealer?”"}
         </p>
-        <p className="text-text-secondary mt-1 text-base">
+        <p className="text-text-secondary mt-2 pl-7 text-base">
           You do not usually have to pay for a recall repair.
         </p>
       </section>
-      {isToFix ? null : <SourceLine readOn={modelRecalls?.readOn} />}
+      {isToFix || items.length === 0 ? null : <SourceLine readOn={modelRecalls?.readOn} />}
     </article>
   );
 }
@@ -121,9 +161,10 @@ export function RecallCard({ audit, number }: { audit: VehicleAuditResponse; num
 function Recall({ item, isWhole = false }: { item: ModelRecall; isWhole?: boolean }) {
   const count = item.vehicleCount;
   return (
-    <li className="bg-bg-tertiary flex min-w-0 flex-col gap-1.5 rounded-md p-3.5 break-words">
+    <li className="border-border-primary flex min-w-0 flex-col gap-2.5 rounded-md border p-4 break-words">
       {item.saysDoNotDrive ? (
-        <p className="text-status-danger text-sm font-bold">
+        <p className="text-status-danger bg-status-danger/10 flex items-center gap-1.5 self-start rounded-full px-2.5 py-1 text-sm font-bold">
+          <StopIcon />
           DVSA&apos;s record says: do not drive
         </p>
       ) : null}
@@ -131,17 +172,31 @@ function Recall({ item, isWhole = false }: { item: ModelRecall; isWhole?: boolea
         {isWhole ? item.defect : shortened(item.defect)}
       </p>
       {item.remedy && (isWhole || item.remedy.length <= SHORT_FIX) ? (
-        <p className="text-text-secondary text-base leading-snug">
-          <span className="font-bold">The fix:</span> {item.remedy}
+        <p className={`${NOTE_CLASS} text-base leading-snug`}>
+          <WrenchIcon className="mt-0.5 h-4 w-4" />
+          <span>
+            <span className="font-bold">The fix:</span> {item.remedy}
+          </span>
         </p>
       ) : null}
-      <p className="text-text-secondary text-sm">
-        Recalled on {formatDate(item.launchedOn)}.
-        {count ? ` ${count.toLocaleString("en-GB")} ${count === 1 ? "vehicle" : "vehicles"}.` : ""}
+      <p className="text-text-secondary mt-auto flex flex-wrap gap-x-4 gap-y-1 pt-0.5 text-sm">
+        <span className="inline-flex items-center gap-1.5">
+          <CalendarCheckIcon />
+          Recalled {formatDate(item.launchedOn)}
+        </span>
+        {count ? (
+          <span className="inline-flex items-center gap-1.5">
+            <CarIcon />
+            {count.toLocaleString("en-GB")} {count === 1 ? "vehicle" : "vehicles"}
+          </span>
+        ) : null}
       </p>
       {isWhole ? (
         <p className="text-text-secondary text-sm">
-          DVSA lists it for: {item.listedFor.map(plainName).join(", ")}. Number {item.number}.
+          {item.listedFor.length > 0
+            ? `DVSA lists it for: ${item.listedFor.map(plainName).join(", ")}. `
+            : ""}
+          Number {item.number}.
         </p>
       ) : null}
       {item.hasBuildDates ? null : (

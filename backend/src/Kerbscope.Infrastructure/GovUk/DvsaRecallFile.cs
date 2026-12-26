@@ -36,12 +36,16 @@ public sealed class SampleModelRecalls : IModelRecalls
 public sealed partial class DvsaRecallFile(
     Func<HttpClient> connect,
     TimeProvider clock,
-    ILogger<DvsaRecallFile> logger) : IModelRecalls
+    ILogger<DvsaRecallFile> logger,
+    int leastLines = DvsaRecallFile.LeastLines) : IModelRecalls
 {
     public static readonly Uri Address = new("https://www.check-vehicle-recalls.service.gov.uk/documents/RecallsFile.csv");
 
     /// <summary>About four times today's size, so a wrong answer cannot fill the memory.</summary>
     public const int MostBytes = 32 * 1024 * 1024;
+
+    /// <summary>The file had more than 13,000 lines in December 2026, and it grows.</summary>
+    public const int LeastLines = 10_000;
 
     private volatile RecallCatalogue? _latest;
 
@@ -57,6 +61,8 @@ public sealed partial class DvsaRecallFile(
             var bytes = await client.GetByteArrayAsync(Address, ct);
             using var text = new StreamReader(new MemoryStream(bytes));
             var fresh = RecallCatalogue.Read(text, JevVerifiers.GetUkToday(clock));
+            // After a restart there is no last copy to compare with.
+            if (fresh.Count < leastLines) throw new InvalidDataException($"The recall file has only {fresh.Count} recalls.");
             // The file only grows, so a much shorter one was cut off on its way here.
             if (_latest is { } last && fresh.Count < last.Count * 0.9)
             {
@@ -67,8 +73,8 @@ public sealed partial class DvsaRecallFile(
             LogRead(logger, fresh.Count);
             return true;
         }
-        catch (Exception error) when (error is HttpRequestException or InvalidDataException or IOException
-            || (error is OperationCanceledException && !ct.IsCancellationRequested))
+        // Any fault: this runs in a hosted service, where one that gets out stops the whole server.
+        catch (Exception error) when (!ct.IsCancellationRequested)
         {
             LogNotRead(logger, error, _latest?.ReadOn);
             return false;

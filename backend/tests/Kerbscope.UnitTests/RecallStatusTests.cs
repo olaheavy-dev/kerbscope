@@ -1,7 +1,6 @@
 using System.Text.Json;
 using Kerbscope.Core.Models;
 using Kerbscope.Infrastructure.GovUk;
-using Xunit;
 
 namespace Kerbscope.UnitTests;
 

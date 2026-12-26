@@ -611,10 +611,10 @@ describe("safety recalls", () => {
     const shown = within(recalls).getByRole("list", { name: "Recalls" });
     expect(shown.children).toHaveLength(2);
     expect(shown.children[0]).toHaveTextContent(/^DVSA's record says: do not drive/);
-    expect(shown.children[0]).toHaveTextContent(/\.\.\..*1 vehicle\./);
+    expect(shown.children[0]).toHaveTextContent(/\.\.\..*1 vehicle/);
     expect(shown.children[1]).not.toHaveTextContent("do not drive");
 
-    fireEvent.click(within(recalls).getByRole("button", { name: "View details: all 3" }));
+    fireEvent.click(within(recalls).getByRole("button", { name: "View details (3)" }));
     const all = within(screen.getByRole("dialog")).getByRole("list", { name: "All recalls" });
     expect(all.children).toHaveLength(3);
     expect(all).not.toHaveTextContent("...");
@@ -635,10 +635,12 @@ describe("safety recalls", () => {
     const recalls = await recallCard();
     expect(recalls).toHaveTextContent("This car has a safety recall that still needs fixing");
     expect(recalls).toHaveTextContent("Ask the seller to have it fixed first");
+    // The list is in the window, so the card itself has to carry the worst of it.
+    expect(recalls).toHaveTextContent(
+      "For some cars like this one, DVSA's record says: do not drive",
+    );
     expect(within(recalls).queryByRole("list", { name: "Recalls" })).toBeNull();
-    expect(
-      within(recalls).getByRole("button", { name: "View details: all 3" }),
-    ).toBeInTheDocument();
+    expect(within(recalls).getByRole("button", { name: "View details (3)" })).toBeInTheDocument();
   });
 
   it.each<[string, Partial<VehicleAuditResponse>, RegExp, RegExp]>([
@@ -652,7 +654,7 @@ describe("safety recalls", () => {
       "no recall for the model",
       { recall: "Unknown", modelRecalls: { ...RECALLS, items: [] } },
       /DVSA does not say/,
-      /We found no recall in DVSA's list for a Fiesta of this age/,
+      /We could not match a recall in DVSA's list to a Fiesta of this age.*There may still be one/,
     ],
     [
       "a model that is not in the list",
@@ -686,7 +688,7 @@ describe("safety recalls", () => {
     render(<Home />);
     say("Does it have any recalls?");
     expect(await screen.findByRole("article", { name: "Answer" })).toHaveTextContent(
-      "Which car is it?",
+      "Which car is it? Enter its number plate, and we read what DVSA says about its recalls.",
     );
     checkPlate();
     expect(await recallCard()).toHaveTextContent("3 recalls may apply");

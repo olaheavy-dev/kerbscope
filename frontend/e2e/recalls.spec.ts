@@ -97,12 +97,12 @@ for (const theme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme: theme });
     const card = await openCard(page);
     await expectNoAccessProblems(page);
-    await card.getByRole("button", { name: "View details: all 9" }).click();
+    await card.getByRole("button", { name: "View details (9)" }).click();
     await expect(page.getByRole("dialog").getByRole("listitem")).toHaveCount(9);
     await expectNoAccessProblems(page);
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog")).toBeHidden();
-    await expect(card.getByRole("button", { name: "View details: all 9" })).toBeFocused();
+    await expect(card.getByRole("button", { name: "View details (9)" })).toBeFocused();
   });
 }
 
@@ -111,7 +111,7 @@ test("nothing is wider than a small phone", async ({ page }) => {
   const card = await openCard(page);
   const width = () => page.evaluate(() => document.documentElement.scrollWidth);
   expect(await width()).toBeLessThanOrEqual(320);
-  await card.getByRole("button", { name: "View details: all 9" }).click();
+  await card.getByRole("button", { name: "View details (9)" }).click();
   const region = page.getByRole("region", { name: "Details" });
   expect(await region.evaluate((box) => box.scrollWidth - box.clientWidth)).toBeLessThanOrEqual(0);
 });

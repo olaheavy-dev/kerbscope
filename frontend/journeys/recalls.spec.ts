@@ -17,7 +17,7 @@ test("recalls for a sample car, from a question to every recall in DVSA's words"
     "DVSA's record says: do not drive",
   );
   await recalls(page)
-    .getByRole("button", { name: /^View details: all/ })
+    .getByRole("button", { name: /^View details/ })
     .click();
   const all = page.getByRole("dialog").getByRole("listitem");
   expect(await all.count()).toBeGreaterThan(2);

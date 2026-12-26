@@ -110,13 +110,15 @@ else
     builder.Services.AddSingleton<IDvsaMotClient>(sp => sp.GetRequiredService<MockVehicleDataProvider>());
 }
 
-if (dvsaOptions.IsConfigured)
+// The file needs no key, and a real car must never be looked up in the sample.
+if (anyLiveConfigured)
 {
     builder.Services.AddHttpClient(nameof(DvsaRecallFile), client =>
     {
         client.Timeout = TimeSpan.FromMinutes(2);
         client.MaxResponseContentBufferSize = DvsaRecallFile.MostBytes;
-    });
+    })
+    .UseProviderRetry();
     builder.Services.AddSingleton(sp => new DvsaRecallFile(
         () => sp.GetRequiredService<IHttpClientFactory>().CreateClient(nameof(DvsaRecallFile)),
         sp.GetRequiredService<TimeProvider>(),

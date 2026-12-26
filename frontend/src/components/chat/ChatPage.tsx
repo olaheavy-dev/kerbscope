@@ -39,6 +39,7 @@ import {
 import { carName } from "@/lib/vehicles/carName";
 import { shortNames } from "@/lib/compare/checks";
 import type { CarPair } from "@/lib/compare/pair";
+import { LetterIcon, ScalesIcon, WrenchIcon } from "@/components/Icons";
 import { findComparison } from "@/lib/compare/request";
 import { takeChatRequest, type ToolTopic } from "@/lib/chat/handoff";
 import type { Fault } from "@/lib/vehicles/faults";
@@ -50,6 +51,8 @@ const LEFT_PAGE = "left-page";
 const PLATE_NEEDED = "Enter a number plate, so we know which car to check.";
 const WHICH_CAR =
   "Which car is it? Enter its number plate, and we read its records. We found no general answer to this.";
+const WHICH_CAR_FOR_RECALLS =
+  "Which car is it? Enter its number plate, and we read what DVSA says about its recalls. You do not usually have to pay for a recall repair.";
 const RECALLS_SAYS = "Does this car have any safety recalls?";
 const COMPARE_SAYS = "Compare it with another car";
 const CHECK_FAILED = "We could not check this car just now. Try again in a few minutes.";
@@ -67,10 +70,16 @@ const SAYS: Record<ToolTopic, string> = {
   Rights: "I bought a car and it has a fault",
   Letter: "I need to write a letter",
 };
-const SHORTCUTS: readonly { topic: ToolTopic; label: string }[] = [
-  { topic: "Quote", label: "Garage quote" },
-  { topic: "Rights", label: "My rights" },
-  { topic: "Letter", label: "Write a letter" },
+/** The short words leave room for the icon on a phone. */
+const SHORTCUTS: readonly {
+  topic: ToolTopic;
+  label: string;
+  short: string;
+  Icon: typeof WrenchIcon;
+}[] = [
+  { topic: "Quote", label: "Garage quote", short: "Quote", Icon: WrenchIcon },
+  { topic: "Rights", label: "My rights", short: "Rights", Icon: ScalesIcon },
+  { topic: "Letter", label: "Write a letter", short: "Letter", Icon: LetterIcon },
 ];
 
 const START_CAR = resolveVehicleVisual("FORD", "FIESTA", "hatchback");
@@ -96,7 +105,7 @@ type Reply =
   /** Asks for the cars to compare, or reads the plates that the person typed. */
   | { kind: "compare"; form: CompareStart }
   | { kind: "compared"; pair: CarPair }
-  | { kind: "which-car" }
+  | { kind: "which-car"; isRecall?: boolean }
   | {
       kind: "ask";
       question: Question;
@@ -135,7 +144,7 @@ function announce(turns: readonly Turn[], checking: string | null): string {
   const { reply } = turn;
   if (reply.kind === "car")
     return `The result for ${reply.audit.vehicle.registrationNumber} is ready.`;
-  if (reply.kind === "which-car") return WHICH_CAR;
+  if (reply.kind === "which-car") return reply.isRecall ? WHICH_CAR_FOR_RECALLS : WHICH_CAR;
   // The words must differ each time, or a screen reader stays silent.
   if (reply.kind === "fault") return `${reply.fault.text}: ${reply.fault.meaning}`;
   if (reply.kind === "tool" || reply.kind === "compare") {
@@ -472,7 +481,7 @@ export function ChatPage() {
       addTurn(question.text, { kind: "recalls", audit: about });
       return;
     }
-    addTurn(question.text, { kind: "which-car" });
+    addTurn(question.text, { kind: "which-car", isRecall: true });
     setHeld(question);
     setProblem(null);
     setPlateOpen(true);
@@ -613,7 +622,9 @@ export function ChatPage() {
       case "which-car":
         return (
           <article aria-label="Answer" className={CARD_CLASS}>
-            <p className="text-text-primary text-base">{WHICH_CAR}</p>
+            <p className="text-text-primary text-base">
+              {reply.isRecall ? WHICH_CAR_FOR_RECALLS : WHICH_CAR}
+            </p>
           </article>
         );
       case "ask":
@@ -777,15 +788,18 @@ export function ChatPage() {
       <div className="border-border-primary bg-bg-primary z-20 border-t [@media(min-height:32rem)]:sticky [@media(min-height:32rem)]:bottom-0">
         <div className="mx-auto flex max-w-[820px] flex-col gap-2.5 px-4 py-3 sm:px-5">
           <div className="flex flex-wrap gap-2">
-            {SHORTCUTS.map(({ topic, label }) => (
+            {SHORTCUTS.map(({ topic, label, short, Icon }) => (
               <button
                 key={topic}
                 type="button"
                 disabled={busy}
                 onClick={() => openTool(topic, carPlate)}
-                className={`${CHIP_CLASS} max-sm:px-3`}
+                aria-label={label}
+                className={CHIP_CLASS}
               >
-                {label}
+                <Icon />
+                <span className="sm:hidden">{short}</span>
+                <span className="max-sm:hidden">{label}</span>
               </button>
             ))}
           </div>

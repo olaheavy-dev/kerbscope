@@ -2,6 +2,7 @@
 
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 
+import { ExpandIcon } from "@/components/Icons";
 import { CHIP_CLASS, MAIN_CHIP_CLASS } from "@/components/chat/ChatCards";
 
 /**
@@ -14,12 +15,13 @@ import { CHIP_CLASS, MAIN_CHIP_CLASS } from "@/components/chat/ChatCards";
  */
 export function DetailsDialog({
   title,
-  label = "View details",
+  count,
   isQuiet = false,
   children,
 }: {
   title: string;
-  label?: string;
+  /** How many things the window lists. The button says it: "View details (5)". */
+  count?: number;
   /** For a card whose main button is another one. */
   isQuiet?: boolean;
   children: ReactNode;
@@ -63,7 +65,8 @@ export function DetailsDialog({
         onClick={open}
         className={isQuiet ? CHIP_CLASS : MAIN_CHIP_CLASS}
       >
-        {label}
+        <ExpandIcon />
+        View details{count ? ` (${count})` : ""}
       </button>
       <dialog
         ref={dialogRef}

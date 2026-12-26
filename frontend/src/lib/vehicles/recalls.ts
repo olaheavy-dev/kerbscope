@@ -53,7 +53,7 @@ export function modelRecallsTitle(recalls: ModelRecalls | null | undefined): str
   }
   const count = recalls.items?.length ?? 0;
   const car = `${oneOf(recalls.model)} of this age`;
-  if (count === 0) return `We found no recall in DVSA's list for ${car}`;
+  if (count === 0) return `We could not match a recall in DVSA's list to ${car}`;
   return `${count} ${count === 1 ? "recall" : "recalls"} may apply to ${car}`;
 }
 
@@ -66,18 +66,17 @@ export function shortened(text: string, most = 320): string {
     .replace(/[\s.,;:]+$/, "")}...`;
 }
 
-/** A question about recalls on a car, which needs no AI. "What is a recall?" and "I can't recall" are not. */
+/**
+ * A question about recalls on a car, which needs no AI. "What is a recall?" and "I can't recall" are not.
+ * A question about rights, money back or the MOT needs more than this card, so it goes to the assistant.
+ */
 export function isRecallQuestion(text: string): boolean {
-  if (
-    /\bwhat(?:'s|’s| is| are| does)\s+(?:an?\s+|the\s+)?(?:safety\s+|car\s+|vehicle\s+)*recalls?(?:\s+mean)?\s*\??\s*$/i.test(
-      text,
-    )
-  )
-    return false;
-  return (
-    /\brecalls\b|\brecalled\b/i.test(text) ||
-    /\b(?:an?|any|the|this|that|safety|open|outstanding|vehicle|car|dvsa)\s+recall\b/i.test(text) ||
-    /\brecall\s+(?:check|notice|letter|repair|work|status|history)\b/i.test(text) ||
-    /^\s*recall\s*\??\s*$/i.test(text)
-  );
+  const isMeaning =
+    /\bwhat(?:'s|’s| is| are| does)\s+(?:an?\s+)?(?:safety\s+|car\s+|vehicle\s+)*recalls?(?:\s+mean)?\s*\??\s*$/i;
+  const isMemory =
+    /\b(?:I|we|you|he|she|they|to|don['’]?t|do not|can['’]?t|cannot|couldn['’]?t|could not)\s+recall\b|\brecalled\s+(?:that|how|when|why)\b/i;
+  const isMore = /\b(?:rights?|reject\w*|refund\w*|money back|letter|refus\w*|MOT)\b/i;
+  if (isMeaning.test(text) || isMemory.test(text)) return false;
+  if (isMore.test(text) && !/\brecall\s+letter\b/i.test(text)) return false;
+  return /\brecall(?:s|ed)?\b/i.test(text);
 }
