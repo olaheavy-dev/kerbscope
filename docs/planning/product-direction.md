@@ -63,6 +63,7 @@ An epic is a parent issue, and its steps are the sub-issues under it. GitHub sho
 | Compare two cars | #151 |
 | Every feature in the chat | #258 |
 | Know when something breaks | #263 |
+| Production-grade chat | #287 |
 | Is this finance deal fair? | #155 |
 | Recalls and common faults | #159 |
 | Sign in and saved cars | #160, with its design in #211 |
