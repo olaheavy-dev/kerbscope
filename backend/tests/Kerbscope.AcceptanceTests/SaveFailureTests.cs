@@ -1,6 +1,8 @@
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.Net;
 using System.Text.Json;
+using Kerbscope.Api;
 using Kerbscope.Core.Interfaces;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
@@ -74,32 +76,56 @@ public sealed class SaveFailureTests
         return (response.StatusCode, await response.Content.ReadAsStringAsync(), logs);
     }
 
-    private static void AssertLoggedWithoutPrivateData(LogLines logs)
+    private static void AssertLoggedWithoutPrivateData(LogLines logs, string? answer = null)
     {
         Assert.Contains(logs.Lines, line => line.StartsWith("Error:", StringComparison.Ordinal)
-            && line.Contains("could not be saved", StringComparison.Ordinal));
+            && line.Contains("may not have been saved", StringComparison.Ordinal));
         Assert.DoesNotContain(logs.Lines, line => line.Contains(Plate, StringComparison.OrdinalIgnoreCase)
             || line.Contains(Question, StringComparison.Ordinal)
-            || line.Contains(Secret, StringComparison.Ordinal));
+            || line.Contains(Secret, StringComparison.Ordinal)
+            || (answer is not null && line.Contains(answer, StringComparison.Ordinal)));
     }
 
     private static Task Refuse(CancellationToken _) => throw new InvalidOperationException(Secret);
 
-    /// <summary>A database that never answers.</summary>
-    private static Task Hang(CancellationToken ct) => Task.Delay(Timeout.Infinite, ct);
-
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task CarCheck_IsShown_WhenItCannotBeSaved(bool hangs)
+    [Fact]
+    public async Task CarCheck_IsShown_WhenItCannotBeSaved()
     {
-        var (status, body, logs) = await PostAsync(
-            "/v1/vehicles/audit", new { registrationNumber = Plate }, hangs ? Hang : Refuse);
+        var (status, body, logs) = await PostAsync("/v1/vehicles/audit", new { registrationNumber = Plate }, Refuse);
 
         Assert.Equal(HttpStatusCode.OK, status);
         using var json = JsonDocument.Parse(body);
         Assert.Equal("FORD", json.RootElement.GetProperty("vehicle").GetProperty("make").GetString());
         AssertLoggedWithoutPrivateData(logs);
+    }
+
+    /// <summary>A frozen database does not react to the token either, so this save does not.</summary>
+    [Fact]
+    public async Task EveryResult_IsShownInTime_WhenTheDatabaseFreezes()
+    {
+        var question = new { message = Question, registrationNumber = Plate, topic = "History" };
+        await Task.WhenAll(
+            ShowsInTimeAsync("/v1/vehicles/audit", new { registrationNumber = Plate }, "FORD"),
+            ShowsInTimeAsync("/v1/assistant/run", question, "summary"),
+            ShowsInTimeAsync("/v1/assistant/stream", question, "event: final-result"));
+
+        static async Task ShowsInTimeAsync(string path, object request, string expected)
+        {
+            var toldToStop = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var waited = new Stopwatch();
+            var (status, body, logs) = await PostAsync(path, request, async token =>
+            {
+                waited.Start();
+                await using var stop = token.Register(() => toldToStop.TrySetResult());
+                await Task.Delay(TimeSpan.FromSeconds(40), CancellationToken.None);
+            });
+
+            Assert.InRange(waited.Elapsed, TimeSpan.FromSeconds(4), TimeSpan.FromSeconds(20));
+            Assert.Equal(HttpStatusCode.OK, status);
+            Assert.Contains(expected, body, StringComparison.Ordinal);
+            AssertLoggedWithoutPrivateData(logs);
+            await toldToStop.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        }
     }
 
     [Fact]
@@ -110,8 +136,9 @@ public sealed class SaveFailureTests
 
         Assert.Equal(HttpStatusCode.OK, status);
         using var json = JsonDocument.Parse(body);
-        Assert.False(string.IsNullOrWhiteSpace(json.RootElement.GetProperty("summary").GetString()));
-        AssertLoggedWithoutPrivateData(logs);
+        var answer = json.RootElement.GetProperty("summary").GetString();
+        Assert.False(string.IsNullOrWhiteSpace(answer));
+        AssertLoggedWithoutPrivateData(logs, answer);
     }
 
     [Fact]
@@ -125,16 +152,33 @@ public sealed class SaveFailureTests
         AssertLoggedWithoutPrivateData(logs);
     }
 
-    [Fact]
-    public async Task Save_StillStops_WhenThePersonCancels()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Save_StillStops_WhenThePersonCancels(bool failsAfterwards)
     {
         using var cancelled = new CancellationTokenSource();
         var logs = new LogLines();
-        var saving = Kerbscope.Api.CaseSaving.TrySaveAsync(Hang, logs, cancelled.Token);
+        var saving = CaseSaving.TrySaveAsync(
+            async token =>
+            {
+                if (!failsAfterwards)
+                {
+                    await Task.Delay(TimeSpan.FromSeconds(40), CancellationToken.None);
+                }
+
+                await Task.Delay(Timeout.Infinite, token).ContinueWith(
+                    _ => { }, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+                throw new InvalidOperationException(Secret);
+            },
+            logs,
+            cancelled.Token);
 
         await cancelled.CancelAsync();
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => saving);
+        var stopped = await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => saving.WaitAsync(TimeSpan.FromSeconds(3), CancellationToken.None));
+        Assert.DoesNotContain(Secret, stopped.ToString(), StringComparison.Ordinal);
         Assert.Empty(logs.Lines);
     }
 }
