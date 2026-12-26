@@ -35,7 +35,9 @@ All three sources below list [CC0](https://creativecommons.org/publicdomain/zero
 
 The owner chose B as the shape reference. To check what can come apart, group triangles that share vertex positions in the original Mint file. Rendering each group separately shows a body and four wheels. There is no independent brake disc. On A, the front left disc and calliper can each be shown alone. The original [Luxury SUV](https://models.vinish.dev/realistic-cars/luxury-suv.glb) also has a front left wheel with separately selectable tyre and disc.
 
-The standalone preview keeps B’s body and replaces all four wheels. Scale the Luxury SUV wheel assemblies to B’s tyre diameter and move the pads and callipers with their matching discs. A clearance check against the body triangles found room at all four arches with the wheels straight. The preview lets the owner compare the models at the same angle and hide the front left wheel to see its brake. The lights and glass still share the body mesh. The preview has no MOT pins or UK changes and awaits owner feedback.
+The standalone preview keeps B’s body and replaces all four wheels. Scale the Luxury SUV wheel assemblies to B’s tyre diameter and move the pads and callipers with their matching discs. A clearance check against the body triangles found room at all four arches with the wheels straight. The preview lets the owner compare the models at the same angle and hide the front left wheel to see its brake. The owner chose to keep these wheels and brakes.
+
+The next standalone preview adds separate lamp housings and lenses, grille trim and tinted window surfaces over B’s original body. Compare the previous paint with lighter blue and silver at the same angle. The glass is opaque and reflective. This preview has no MOT pins or UK changes. Get feedback on the look before integrating it.
 
 | Other source | Result |
 | --- | --- |
