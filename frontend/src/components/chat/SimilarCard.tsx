@@ -14,6 +14,7 @@ import {
   CarBodyIcon,
   CarsIcon,
   ChecklistIcon,
+  DriveShaftIcon,
   ExhaustIcon,
   GaugeIcon,
   GlassIcon,
@@ -31,7 +32,7 @@ import {
 } from "@/components/Icons";
 import type { FailedPartName, VehicleAuditResponse } from "@/lib/vehicles/auditClient";
 import { hasUnreadNewerMot } from "@/lib/vehicles/buyerAnswer";
-import { carName, plainName } from "@/lib/vehicles/carName";
+import { carName } from "@/lib/vehicles/carName";
 import {
   failedHeadline,
   mileageForAge,
@@ -44,6 +45,7 @@ import {
   readySimilarCars,
   type ReadySimilarCars,
   share,
+  wholeName,
   whyNoComparison,
   yearsOld,
 } from "@/lib/vehicles/similarCars";
@@ -57,6 +59,7 @@ const PART_ICONS: Record<FailedPartName, Icon> = {
   brakes: BrakeDiscIcon,
   view: GlassIcon,
   leaks: ExhaustIcon,
+  shafts: DriveShaftIcon,
   steering: SteeringIcon,
   body: CarBodyIcon,
   belts: SeatBeltIcon,
@@ -108,7 +111,7 @@ export function SimilarCard({ audit, number }: { audit: VehicleAuditResponse; nu
               <p className={`${NOTE_CLASS} mt-1`}>
                 {capital(yearsOld(similar.age))}, as this car was at{" "}
                 {hasUnreadNewerMot(audit) ? "the last MOT we could read" : "its last MOT"}. From{" "}
-                {count(similar.tests)} full MOT tests in {similar.year}.
+                {count(similar.tests)} of DVSA&apos;s full MOT tests in {similar.year}.
               </p>
             </div>
           </header>
@@ -349,14 +352,21 @@ function Details({ audit, similar }: { audit: VehicleAuditResponse; similar: Rea
         <Panel Icon={RecordIcon} title="How we count">
           <div className="text-text-primary flex flex-col gap-3 text-base leading-relaxed">
             <p>
-              We count the full MOT tests of cars with the same make, model and age as this{" "}
-              {plainName(vehicle.make)} {modelName(similar)}, with every engine and trim. The tests
-              are from England, Scotland and Wales.
+              We count the full MOT tests of cars and small vans (class 4) with the same make, model
+              and age as this {wholeName(vehicle.make, similar)}, with every engine and trim. The
+              tests are from England, Scotland and Wales.
             </p>
             <p>
               A car that was repaired within an hour counts as failed at first. We leave out
-              retests. “All cars” are cars and small vans.
+              retests. The parts are DVSA&apos;s own groups, but we count exhausts and drive shafts
+              apart from the body.
             </p>
+            {similar.model === "TRANSIT" ? (
+              <p>
+                Some Transit Customs may be in these figures, because older records may call them
+                only “Transit”.
+              </p>
+            ) : null}
             <p>We show nothing when there were fewer than 500 tests.</p>
             <p className="text-text-secondary">
               Source: DVSA, anonymised MOT results {similar.year}, under the Open Government Licence
@@ -399,8 +409,14 @@ function ByAge({ similar }: { similar: ReadySimilarCars }) {
   const top = Math.ceil(Math.max(...points.map(({ own, all }) => Math.max(own, all))) / 20) * 20;
   const x = (at: number) => LEFT + ((at - first) / (last - first)) * (RIGHT - LEFT);
   const y = (value: number) => BOTTOM - (value / top) * (BOTTOM - TOP);
+  /** The line breaks where an age has too few tests, so it never shows what nobody counted. */
   const line = (key: "own" | "all") =>
-    points.map((point) => `${x(point.age).toFixed(1)},${y(point[key]).toFixed(1)}`).join(" ");
+    points
+      .map(
+        (point, index) =>
+          `${points[index - 1]?.age === point.age - 1 ? "L" : "M"}${x(point.age).toFixed(1)} ${y(point[key]).toFixed(1)}`,
+      )
+      .join("");
   const step = Math.max(1, Math.ceil((last - first) / 5));
   const now = points.find((point) => point.age === age);
   const next = points.find((point) => point.age === age + 1);
@@ -440,21 +456,18 @@ function ByAge({ similar }: { similar: ReadySimilarCars }) {
         <text x={(LEFT + RIGHT) / 2} y={BOTTOM + 37} textAnchor="middle">
           Age in years
         </text>
-        <polyline
-          points={line("all")}
-          fill="none"
-          stroke="var(--color-border-secondary)"
-          strokeWidth={3}
-          strokeDasharray="6 5"
-          strokeLinejoin="round"
-        />
-        <polyline
-          points={line("own")}
-          fill="none"
-          stroke="var(--color-accent-primary)"
-          strokeWidth={3}
-          strokeLinejoin="round"
-        />
+        {(["all", "own"] as const).map((key) => (
+          <path
+            key={key}
+            d={line(key)}
+            fill="none"
+            stroke={`var(--color-${key === "all" ? "border-secondary" : "accent-primary"})`}
+            strokeWidth={3}
+            strokeDasharray={key === "all" ? "6 5" : undefined}
+            strokeLinejoin="round"
+            strokeLinecap={key === "all" ? "butt" : "round"}
+          />
+        ))}
         {now ? (
           <>
             <circle cx={nowX} cy={y(now.own)} r={6} fill="var(--color-accent-primary)" />

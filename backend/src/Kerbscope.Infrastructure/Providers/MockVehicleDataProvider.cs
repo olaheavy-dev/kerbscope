@@ -52,15 +52,19 @@ public sealed class MockVehicleDataProvider(TimeProvider? clock = null) : IDvlaV
             null, 0, "Unknown", "Taxed", "Valid", "hatchback")
     };
 
-    private static readonly Dictionary<string, DateOnly> FirstUsed = new(StringComparer.OrdinalIgnoreCase)
+    /// <summary>
+    /// Whole years at the last MOT. The tests move with today's date, so an age stays the same every year and a day of
+    /// first use would not.
+    /// </summary>
+    private static readonly Dictionary<string, int> AgesAtLastMot = new(StringComparer.OrdinalIgnoreCase)
     {
-        ["YP17KRI"] = new DateOnly(2017, 3, 9),
-        ["LD21VWI"] = new DateOnly(2021, 4, 1),
-        ["MK15CLI"] = new DateOnly(2015, 6, 10),
-        ["BD18KMI"] = new DateOnly(2018, 4, 20),
-        [ExpiredMotKey] = new DateOnly(2014, 5, 12),
-        [RecallKey] = new DateOnly(2016, 3, 1),
-        [NoRecallKey] = new DateOnly(2020, 8, 28),
+        ["YP17KRI"] = 9,
+        ["LD21VWI"] = 5,
+        ["MK15CLI"] = 11,
+        ["BD18KMI"] = 8,
+        [ExpiredMotKey] = 11,
+        [RecallKey] = 9,
+        [NoRecallKey] = 6,
     };
 
     /// <summary>The plates a person can try when no DVLA or DVSA key is set.</summary>
@@ -145,9 +149,10 @@ public sealed class MockVehicleDataProvider(TimeProvider? clock = null) : IDvlaV
     public Task<DvsaMotProfile?> GetVehicleMotProfileAsync(string registrationNumber, CancellationToken ct = default)
     {
         var key = JevVerifiers.NormaliseRegistration(registrationNumber);
+        var history = CurrentHistory(key);
         return Task.FromResult(Vehicles.TryGetValue(key, out var vehicle)
-            ? new DvsaMotProfile(vehicle.RegistrationNumber, vehicle.Make, vehicle.Model, CurrentHistory(key), Recall: RecallOf(key),
-                FirstUsed: FirstUsed.TryGetValue(key, out var firstUsed) ? firstUsed : null)
+            ? new DvsaMotProfile(vehicle.RegistrationNumber, vehicle.Make, vehicle.Model, history, Recall: RecallOf(key),
+                FirstUsed: AgesAtLastMot.TryGetValue(key, out var age) ? history[^1].CompletedDate.AddYears(-age).AddDays(-5) : null)
             : null);
     }
 

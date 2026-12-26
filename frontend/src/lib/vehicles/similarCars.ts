@@ -25,6 +25,7 @@ export const PART_NAMES: Record<FailedPartName, string> = {
   brakes: "Brakes",
   view: "Windscreen, wipers and mirrors",
   leaks: "Exhaust, emissions and leaks",
+  shafts: "Drive shafts",
   steering: "Steering",
   body: "Body and structure",
   belts: "Seat belts and airbags",
@@ -63,13 +64,21 @@ export function yearsOld(age: number): string {
   return `${age} ${age === 1 ? "year" : "years"} old`;
 }
 
+/**
+ * Our pins show where a fault is, and DVSA counts what kind it is, so the words go first: a track rod is pinned to the
+ * suspension and counted as steering. A drive shaft is pinned there too.
+ */
 const TEXT_PARTS: ReadonlyArray<readonly [RegExp, FailedPartName]> = [
-  [/\bsteering\b|\btrack rod\b/i, "steering"],
   [/\bseat ?belts?\b|\bair ?bags?\b|\bSRS\b/i, "belts"],
+  [/\bconstant velocity\b|\bCV\b|\b(?:drive|prop|propeller|half) ?shafts?\b/i, "shafts"],
+  [/\bsteering\b|\btrack ?rods?\b/i, "steering"],
+  [/\bengine\b.*\b(?:malfunction|MIL|management)\b|\boil leak/i, "leaks"],
 ];
 
 /** Only a part that the words name. An item that we cannot place gets no label. */
 function partOfFault({ part, text }: Fault): FailedPartName | null {
+  const named = TEXT_PARTS.find(([words]) => words.test(text))?.[1];
+  if (named) return named;
   switch (part) {
     case "glass":
     case "mirrors":
@@ -81,17 +90,24 @@ function partOfFault({ part, text }: Fault): FailedPartName | null {
       return /\btyres?\b/i.test(text) ? "tyres" : null;
     case "engine":
     case "other":
-      return TEXT_PARTS.find(([words]) => words.test(text))?.[1] ?? null;
+      return null;
     default:
       return part;
   }
 }
 
-/** The parts that this car's own last MOT names. None when a newer MOT is out that we could not read. */
+/**
+ * The parts that this car's own last MOT names. A fail and a pass on one day are one visit, so the parts that were
+ * repaired that day count too. None when a newer MOT is out that we could not read.
+ */
 export function partsOnLastMot(audit: VehicleAuditResponse): ReadonlySet<FailedPartName> {
-  if (hasUnreadNewerMot(audit)) return new Set();
+  const latest = audit.motHistory.at(-1);
+  if (!latest || hasUnreadNewerMot(audit)) return new Set();
+  const defects = audit.motHistory
+    .filter(({ completedDate }) => completedDate === latest.completedDate)
+    .flatMap((test) => test.defects);
   return new Set(
-    latestFaults(audit.motHistory)
+    latestFaults([{ ...latest, defects }])
       .map(partOfFault)
       .filter((part) => part !== null),
   );
@@ -125,7 +141,8 @@ export function mileageForAge(
       own: null,
     };
   }
-  if (!latest?.odometerAvailable) {
+  // DVSA writes 0 for a mileage that was not read.
+  if (!latest?.odometerAvailable || latest.odometerMiles === 0) {
     return {
       heading: "Mileage of these cars",
       sentence: `${half} This car's last MOT has no mileage that we can read.`,
@@ -169,6 +186,11 @@ export function whyNoComparison(similar: SimilarCars | null | undefined): [strin
         "We do not know how old this car is",
         "The records do not give the day it was first used, so we cannot find cars of the same age.",
       ];
+    case "ModelNotKnown":
+      return [
+        "We do not know which model this car is",
+        "The records do not name it, so we cannot find cars like it.",
+      ];
     case "TooFewTests":
       return [
         "We found too few cars like this one",
@@ -191,14 +213,26 @@ export function whyNoComparison(similar: SimilarCars | null | undefined): [strin
 export const modelName = (similar: SimilarCars) =>
   similar.model ? plainName(similar.model) : "car";
 
+/** "Ford Fiesta", and "Mazda 3" or "Mini" when the model's name already has the make in it. */
+export function wholeName(make: string, similar: SimilarCars): string {
+  const [maker, model] = [plainName(make), modelName(similar)];
+  return model.toLowerCase().startsWith(maker.toLowerCase()) ? model : `${maker} ${model}`;
+}
+
 /**
  * A question about cars like this one, which needs no AI. It must name such cars, or ask what is common for "this
- * car". A question about a price, or about somebody's rights, needs more than this card.
+ * car". The assistant is the safe choice, so a question with anything else in it goes there: rights, a price, one
+ * repair, or a mileage that went down.
  */
 export function isSimilarQuestion(text: string): boolean {
-  const isMore =
-    /\brights\b|\breject\w*|\brefund\w*|\bmoney back\b|\b(?:write|draft|letter)\b|\bquote\b|\b(?:cost|costs|price|prices|pay|worth|cheap\w*|expensive|insur\w*|tax|for sale|buy|sell)\b/i;
-  if (isMore.test(text)) return false;
+  const isMore = [
+    /\brights?\b|\breject\w*|\brefund\w*|\bmoney back\b|\breturn\w*|\bcompensat\w*|\bwarrant\w*|\bguarantee\w*|\bcan I\b/i,
+    /\b(?:write|draft|letter|quote|dealer|seller|garage|finance)\b|\binsur\w*/i,
+    /\b(?:cost|costs|price|prices|pay|worth|cheap\w*|expensive|tax|for sale|buy|sell)\b/i,
+    /\b(?:fix\w*|repair\w*|safe|safely|mpg|per gallon|servic\w*|belts?|cambelt|chains?|clutch|gearbox|turbo)\b/i,
+    /\bclock(?:ed|ing)\b|\b(?:go|goes|going|gone|went) (?:down|back)\b|\bdrop(?:s|ped)?\b/i,
+  ];
+  if (isMore.some((words) => words.test(text))) return false;
   if (/^\W*(?:(?:show|see|find)(?: me)? )?similar (?:cars|ones|vehicles)\W*$/i.test(text)) {
     return true;
   }
@@ -207,15 +241,10 @@ export function isSimilarQuestion(text: string): boolean {
   const isThisCar = /\b(?:this|the|my)\s+(?:car|van|vehicle|one)\b|\bit\b|\bits\b/i;
   const isFault =
     /\bfail(?:s|ed|ing|ures?)?\b|\bfaults?\b|\bproblems?\b|\bissues?\b|\bgo(?:es)? wrong\b|\bweak (?:spots?|points?)\b|\bbreak(?:s|ing)?(?: down)?\b/i;
-  const isUsual = /\b(?:common|commonly|typical|typically|usual|usually|normally|often|known)\b/i;
-  const isMileage = /\b(?:mileage|miles)\b/i;
-  if (isLikeIt.test(text)) return isFault.test(text) || isMileage.test(text);
-  if (isMileage.test(text)) {
-    return (
-      /\bfor (?:its|the|this|a car (?:of )?(?:its|this)|a car this) ?(?:age|old|year)?\b/i.test(
-        text,
-      ) && /\b(?:normal|high|low|average|usual|typical|ok|okay|right|much|many)\b/i.test(text)
-    );
-  }
+  const isUsual = /\b(?:common|commonly|typical|typically|usual|usually|normally|known)\b/i;
+  const isForAge =
+    /\bfor (?:its|this|that) age\b|\bfor an? (?:car|van) (?:of )?(?:this|that|its) (?:age|old)\b|\bfor an? \w+[- ]years?[- ]old\b/i;
+  if (/\b(?:mileage|miles)\b/i.test(text)) return isLikeIt.test(text) || isForAge.test(text);
+  if (isLikeIt.test(text)) return isFault.test(text);
   return isUsual.test(text) && isFault.test(text) && isThisCar.test(text);
 }

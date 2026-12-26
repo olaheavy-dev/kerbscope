@@ -19,7 +19,6 @@ using Kerbscope.Core.Recalls;
 using Kerbscope.Core.SimilarCars;
 
 const string Cars = "4";
-const string UnknownDay = "1971-01-01"; // DVLA gives it to a car whose age it does not know.
 const int MostMiles = 400_000;
 
 if (args.Length != 2) return Stop("Give the folder with DVSA's files, and the file to write.");
@@ -42,12 +41,26 @@ var partOfGroup = new Dictionary<string, string>(StringComparer.Ordinal)
     ["Seat belts and supplementary restraint systems"] = "belts",
     ["Road Wheels"] = "wheels",
 };
-var groupNames = Rows(File.OpenRead(FileOf("dft_item_group_extract", ".csv")), "test_item_id", "test_class_id", "item_name")
-    .Where(row => row[1] == Cars).ToDictionary(row => row[0], row => row[2]);
-var partOfFault = Rows(File.OpenRead(FileOf("dft_item_detail_extract", ".csv")), "rfr_id", "test_class_id", "test_item_set_section_id")
+// DVSA puts these two under "Body, chassis, structure", and people do not: an exhaust that leaks is not rust.
+var partOfItem = new Dictionary<string, string>(StringComparer.Ordinal) { ["Exhaust system"] = "leaks", ["Transmission"] = "shafts" };
+var items = Rows(File.OpenRead(FileOf("dft_item_group_extract", ".csv")), "test_item_id", "test_class_id", "item_name", "parent_id")
+    .Where(row => row[1] == Cars).ToDictionary(row => row[0], row => (Name: row[2], Parent: row[3]));
+string? PartOf(string item)
+{
+    while (items.TryGetValue(item, out var found) && found.Parent != item)
+    {
+        if (partOfItem.TryGetValue(found.Name, out var part)) return part;
+        // Item 0 is the whole vehicle, so what stands right under it is a group.
+        if (found.Parent == "0") return partOfGroup.GetValueOrDefault(found.Name);
+        item = found.Parent;
+    }
+
+    return null;
+}
+
+var partOfFault = Rows(File.OpenRead(FileOf("dft_item_detail_extract", ".csv")), "rfr_id", "test_class_id", "test_item_id")
     .Where(row => row[1] == Cars)
-    .ToDictionary(row => row[0], row => partOfGroup.GetValueOrDefault(groupNames.GetValueOrDefault(row[2], "")) is { } part
-        ? Array.IndexOf(SimilarCarsTable.Parts, part) : -1);
+    .ToDictionary(row => row[0], row => Array.IndexOf(SimilarCarsTable.Parts, PartOf(row[2])));
 
 var months = Months(resultsZip);
 if (months.Count != 12 || !months.Keys.SequenceEqual(Months(itemsZip).Keys)) return Stop("Both files must have the same 12 months.");
@@ -63,7 +76,7 @@ Parallel.ForEach(months.Keys, new ParallelOptions { MaxDegreeOfParallelism = 6 }
         "test_date", "first_use_date", "test_mileage", "make", "model"))
     {
         if (row[1] != Cars || row[2] != "NT" || row[3] is not ("P" or "F" or "PRS")) continue;
-        if (row[5] == UnknownDay || !Day(row[5], out var first) || !Day(row[4], out var tested) || first > tested)
+        if (!Day(row[5], out var first) || first == SimilarCarsTable.UnknownDay || !Day(row[4], out var tested) || first > tested)
         {
             Interlocked.Increment(ref noAge);
             continue;

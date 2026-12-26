@@ -716,3 +716,20 @@ export function TrendIcon({ className = DEFAULT_CLASS }: IconProps) {
     </svg>
   );
 }
+
+export function DriveShaftIcon({ className = DEFAULT_CLASS }: IconProps) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.75}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M3 7v10 M3 9h3l2 1.5v3L6 15H3 M8 12h8 M21 7v10 M21 9h-3l-2 1.5v3l2 1.5h3" />
+    </svg>
+  );
+}

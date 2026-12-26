@@ -84,7 +84,7 @@ export interface ModelRecalls {
   items: ModelRecall[] | null;
 }
 
-/** DVSA's groups of faults. SimilarCarsTable.cs has the same list: change both together. */
+/** The parts that the API counts. SimilarCarsTable.cs has the same list: change both together. */
 export type FailedPartName =
   | "brakes"
   | "tyres"
@@ -92,6 +92,7 @@ export type FailedPartName =
   | "lights"
   | "view"
   | "leaks"
+  | "shafts"
   | "body"
   | "steering"
   | "belts"
@@ -99,7 +100,7 @@ export type FailedPartName =
 
 /** What DVSA's open MOT results say about cars of the same make, model and age. Never about this car. */
 export interface SimilarCars {
-  status: "NotRead" | "NoMot" | "AgeNotKnown" | "TooFewTests" | "Ready";
+  status: "NotRead" | "NoMot" | "AgeNotKnown" | "ModelNotKnown" | "TooFewTests" | "Ready";
   model: string | null;
   age: number | null;
   year: number | null;

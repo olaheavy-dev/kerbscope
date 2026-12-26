@@ -14,7 +14,10 @@ public enum SimilarCarsStatus
     /// <summary>The records do not give the day of its first use.</summary>
     AgeNotKnown,
 
-    /// <summary>There are too few tests of cars like it, or we do not know its model.</summary>
+    /// <summary>The records do not name its model.</summary>
+    ModelNotKnown,
+
+    /// <summary>There are too few tests of cars like it.</summary>
     TooFewTests,
 
     Ready,

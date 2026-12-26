@@ -19,14 +19,23 @@ public sealed class SimilarCarsTable
     /// <summary>The make and the family of the rows for all cars of one age.</summary>
     public const string AllCars = "*";
 
-    /// <summary>The youngest age in the chart by age: most cars have their first MOT at three.</summary>
-    private const int YoungestInChart = 3;
+    /// <summary>
+    /// The youngest age in the chart by age. The first MOT is due at three, and many people have it done in the weeks
+    /// before, when the car is still two.
+    /// </summary>
+    private const int YoungestInChart = 2;
 
     private const int OldestInChart = 20;
 
-    /// <summary>DVSA's groups of faults, in short words. The page has the words for people.</summary>
+    /// <summary>DVLA gives this day to a car whose first use it does not know.</summary>
+    public static readonly DateOnly UnknownDay = new(1971, 1, 1);
+
+    /// <summary>
+    /// The parts, in short words. The page has the words for people. They are DVSA's groups of faults, but the exhaust
+    /// system and the drive shafts are apart from "body", where DVSA puts them.
+    /// </summary>
     public static readonly string[] Parts =
-        ["brakes", "tyres", "suspension", "lights", "view", "leaks", "body", "steering", "belts", "wheels"];
+        ["brakes", "tyres", "suspension", "lights", "view", "leaks", "shafts", "body", "steering", "belts", "wheels"];
 
     public static readonly string[] Columns = ["make", "family", "age", "tests", "failed", "milesLow", "milesHigh", .. Parts];
 
@@ -80,21 +89,29 @@ public sealed class SimilarCarsTable
     {
         if (profile is null) return new SimilarCarsResult(SimilarCarsStatus.NotRead);
         if (profile.Tests is not [.., var latest]) return new SimilarCarsResult(SimilarCarsStatus.NoMot);
-        if (profile.FirstUsed is not { } firstUsed || firstUsed > latest.CompletedDate)
+        if (profile.FirstUsed is not { } firstUsed || firstUsed == UnknownDay || firstUsed > latest.CompletedDate)
         {
             return new SimilarCarsResult(SimilarCarsStatus.AgeNotKnown);
         }
 
         var age = AgeOn(latest.CompletedDate, firstUsed);
-        if (KeyOf(vehicle.Make, vehicle.Model) is not var (make, family)
-            || !_rows.TryGetValue((make, family, age), out var own)
+        // The figures use DVSA's names, so DVSA's own record of this car fits them best.
+        var (makeName, modelName) = profile is { Make.Length: > 0, Model.Length: > 0 }
+            ? (profile.Make, profile.Model)
+            : (vehicle.Make, vehicle.Model);
+        if (KeyOf(makeName, modelName) is not var (make, family))
+        {
+            return new SimilarCarsResult(SimilarCarsStatus.ModelNotKnown, Age: age, Year: Year);
+        }
+
+        if (!_rows.TryGetValue((make, family, age), out var own)
             || !_rows.TryGetValue((AllCars, AllCars, age), out var all))
         {
             return new SimilarCarsResult(SimilarCarsStatus.TooFewTests, Age: age, Year: Year);
         }
 
         var byAge = new List<FailedAtAge>();
-        for (var one = YoungestInChart; one <= Math.Max(OldestInChart, age); one++)
+        for (var one = Math.Min(YoungestInChart, age); one <= Math.Max(OldestInChart, age); one++)
         {
             if (_rows.TryGetValue((make, family, one), out var like) && _rows.TryGetValue((AllCars, AllCars, one), out var every))
             {
@@ -104,7 +121,8 @@ public sealed class SimilarCarsTable
 
         return new SimilarCarsResult(
             SimilarCarsStatus.Ready,
-            CarModelFamily.Of(vehicle.Make, vehicle.Model)!.Name,
+            // The records write some names in small letters, and the page expects capitals.
+            CarModelFamily.Of(makeName, modelName)!.Name.ToUpperInvariant(),
             age,
             Year,
             own.Tests,

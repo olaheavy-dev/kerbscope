@@ -112,12 +112,15 @@ else
 }
 
 // Real counts of DVSA's open results, with no car in them, so the made-up cars use them too. The newest year counts.
-builder.Services.AddSingleton(_ =>
+// They are read now, so a missing or broken file stops a new release at once and not at the first car check.
+builder.Services.AddSingleton(ReadSimilarCars());
+
+static SimilarCarsTable ReadSimilarCars()
 {
     var newest = Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "data", "similar-cars"), "*.csv").Max(StringComparer.Ordinal)!;
     using var text = File.OpenText(newest);
     return SimilarCarsTable.Read(text, int.Parse(Path.GetFileNameWithoutExtension(newest), CultureInfo.InvariantCulture));
-});
+}
 
 // The file needs no key, and a real car must never be looked up in the sample.
 if (anyLiveConfigured)

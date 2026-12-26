@@ -795,7 +795,7 @@ describe("similar cars", () => {
       "Cars like this Fiesta",
     );
     expect(similar).toHaveTextContent(
-      "9 years old, as this car was at its last MOT. From 116,198 full MOT tests in 2025.",
+      "9 years old, as this car was at its last MOT. From 116,198 of DVSA's full MOT tests in 2025.",
     );
     expect(similar).toHaveTextContent("About 1 in 3 failed at first");
     expect(within(similar).getByRole("list", { name: "Failed at first" })).toHaveTextContent(
@@ -829,6 +829,7 @@ describe("similar cars", () => {
   it.each<[string, SimilarCars["status"] | undefined, string]>([
     ["no MOT", "NoMot", "This car has no MOT on record yet"],
     ["no age", "AgeNotKnown", "We do not know how old this car is"],
+    ["no model name", "ModelNotKnown", "We do not know which model this car is"],
     ["too few tests", "TooFewTests", "We found too few cars like this one"],
     ["no MOT history", "NotRead", "We could not read this car's MOT history"],
     ["an older API", undefined, "We cannot compare this car just now"],

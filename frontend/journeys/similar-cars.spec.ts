@@ -9,7 +9,7 @@ test("similar cars for a sample car, from a question to the way we count", async
 
   // DVSA's own open results for 2025, so these figures change only with a new year's file.
   await expect(similar(page)).toContainText("Cars like this Fiesta");
-  await expect(similar(page)).toContainText("From 116,198 full MOT tests in 2025.");
+  await expect(similar(page)).toContainText("From 116,198 of DVSA's full MOT tests in 2025.");
   await expect(similar(page)).toContainText("About 1 in 3 failed at first");
   await expect(similar(page).getByRole("list", { name: "Failed at first" })).toContainText("34%");
   await expect(similar(page)).toContainText("Mileage: normal for its age");

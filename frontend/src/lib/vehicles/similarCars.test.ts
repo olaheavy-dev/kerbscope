@@ -8,6 +8,7 @@ import {
   partsOnLastMot,
   percent,
   readySimilarCars,
+  wholeName,
   yearsOld,
 } from "@/lib/vehicles/similarCars";
 
@@ -82,6 +83,22 @@ it.each([
   "What is the mileage?",
   "Has the mileage gone down?",
   "Is my quote normal for this car?",
+  "Is it normal for the mileage to go down?",
+  "Is the mileage too high for the warranty?",
+  "Is the mileage too high for this finance deal?",
+  "What mileage is right for the cambelt change for this car?",
+  "The dealer knew about a known fault with my car, can I return it?",
+  "Can I return it? It has a common fault",
+  "Can I get compensation, it has a known fault",
+  "The dealer hid a known fault on this car. What can I do?",
+  "Is a known issue covered by the warranty on this car?",
+  "Is the timing belt a common problem on this car?",
+  "Does this model have a timing chain problem?",
+  "Is it safe to drive with this common fault?",
+  "How do I fix a common fault on this car?",
+  "How often has this car failed?",
+  "I have a problem with the seller of this model",
+  "How many miles do cars like this do per gallon?",
 ])("leaves %s to the assistant", (text) => expect(isSimilarQuestion(text)).toBe(false));
 
 it.each([
@@ -140,22 +157,46 @@ it("does not compare a mileage that goes down, or that is missing", () => {
   };
   expect(mileageForAge(flagged, similar)).toMatchObject({ own: null });
   expect(mileageForAge(flagged, similar).sentence).toContain("its own readings go down");
-  expect(mileageForAge(withLast({ odometerAvailable: false }), similar)).toMatchObject({
-    own: null,
-  });
+  for (const change of [{ odometerAvailable: false }, { odometerMiles: 0 }]) {
+    expect(mileageForAge(withLast(change), similar)).toMatchObject({ own: null });
+  }
 });
 
-it("labels only the parts that this car's last MOT names", () => {
-  const defect = (text: string, zone: string) => ({ text, zone, severity: "ADVISORY", note: null });
-  const parts = partsOnLastMot(
-    withLast({
-      defects: [
-        defect("Brake disc worn", "front_brakes"),
-        defect("Road wheel slightly distorted", "tyres"),
-        defect("Steering rack gaiter damaged", "general"),
-        defect("Oil leak, not excessive", "engine_bay"),
-      ],
-    }),
-  );
-  expect([...parts].sort()).toEqual(["brakes", "steering"]);
+// The words and the zones are as the API sends them: DvsaMotContracts.cs chooses the zone.
+it.each([
+  ["Nearside front brake disc worn", "front_left_brake", "brakes"],
+  ["Nearside front track rod end ball joint has slight play", "front_left_suspension", "steering"],
+  ["Steering rack gaiter damaged", "suspension", "steering"],
+  ["Offside front constant velocity boot split", "front_right_suspension", "shafts"],
+  ["Offside front coil spring broken", "front_right_suspension", "suspension"],
+  ["Exhaust has a major leak of exhaust gases", "exhaust_emissions", "leaks"],
+  ["Engine MIL illuminated indicating a malfunction", "engine_bay", "leaks"],
+  ["Driver's seat belt frayed", "general", "belts"],
+  ["Nearside rear tyre worn close to legal limit", "rear_left_tyre", "tyres"],
+  ["Offside front wheel slightly distorted", "front_right_tyre", null],
+  ["Windscreen has damage", "windscreen", "view"],
+  ["Child seat fitted", "general", null],
+])("puts %s under the part that DVSA counts it in", (text, zone, part) => {
+  const defects = [{ text, zone, severity: "ADVISORY", note: null }];
+  expect([...partsOnLastMot(withLast({ defects }))]).toEqual(part ? [part] : []);
+});
+
+it("counts a fail and a pass on one day as one MOT", () => {
+  const latest = SAMPLE_AUDIT.motHistory.at(-1)!;
+  const fail = {
+    ...latest,
+    result: "FAILED",
+    defects: [
+      { text: "Brake pads below limit", zone: "front_brakes", severity: "MAJOR", note: null },
+    ],
+  };
+  const audit = { ...SAMPLE_AUDIT, motHistory: [fail, latest] };
+  expect([...partsOnLastMot(audit)]).toEqual(["brakes"]);
+});
+
+it("writes the make once", () => {
+  const named = (make: string, model: string) => wholeName(make, { model } as SimilarCars);
+  expect(named("FORD", "FIESTA")).toBe("Ford Fiesta");
+  expect(named("MINI", "MINI")).toBe("Mini");
+  expect(named("MAZDA", "MAZDA 3")).toBe("Mazda 3");
 });

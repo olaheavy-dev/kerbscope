@@ -12,23 +12,25 @@ Two things differ from the mock-up. "Cars like this Fiesta" replaces "Fiestas li
 
 ## Where the figures come from
 
-DVSA puts every MOT test of a year on its website, with no number plates, under the Open Government Licence v3.0. For 2025 that is 9.2 GB, which never goes into the repository. `tools/similar-cars.cs` reads it in about 20 seconds and writes `backend/data/similar-cars/2025.csv` (about 370 KB). It has whole counts for each make, model and age with 500 tests or more. The API reads it once and keeps it in memory. The yearly update is #315.
+DVSA puts every MOT test of a year on its website, with no number plates, under the Open Government Licence v3.0. For 2025 that is 9.2 GB, which never goes into the repository. `tools/similar-cars.cs` reads it in about 20 seconds and writes `backend/data/similar-cars/2025.csv` (about 380 KB). It has whole counts for each make, model and age with 500 tests or more. The API reads it once and keeps it in memory. The yearly update is #315.
 
 - 33,210,774 full tests of cars and small vans (class 4), 27.7% failed at first. The groups in the file cover 96.8% of them.
 - "Failed at first" is DVSA's results F and PRS. PRS means repaired within the hour. Retests are left out.
 - A test counts once for each part, however many faults the part had.
-- The parts are DVSA's own groups. The file and the page must have the same list.
+- The parts are DVSA's own groups, with two changes: the exhaust system and the drive shafts are apart from "Body, chassis, structure", where DVSA puts them. They were about two thirds of the faults in that group, and people would read them as rust.
 
 ## Rules
 
 1. The age is the car's whole years at its last MOT, from DVSA's first used date. The script and the API share this code, and the code that finds the model name.
-2. With no MOT, no age, no history or too few tests, the card says which, and shows no figure.
+2. With no MOT, no age, no model, no history or too few tests, the card says which, and shows no figure.
 3. The API sends counts. One file on the page (`similarCars.ts`) makes every percentage and sentence, so two places cannot differ.
 4. A car whose mileage goes down is not compared, and the card says why.
 5. "Also on this car's last MOT" shows only for a part that the tester's words name.
 6. The card always says that it is about similar cars, not this one.
 
-**Limit:** older MOT records list many Transit Customs as "Transit", so a Transit Custom of nine years has too few tests, and the figures for a Transit of that age include some Customs.
+**After the fresh review:** the label for this car's own MOT goes by the tester's words, so a track rod is steering. More questions go to the assistant, such as those about rights, a warranty or one repair. The name rules keep the Aygo X, Shogun Sport, Megane Scenic, Focus C-Max and DS3 Crossback apart from the cars they share a name with, for recalls too.
+
+**Limit:** a nine year old Transit Custom has too few tests under its own name, and a Transit has many. Older records probably call many Customs only "Transit". The window says so for a Transit.
 
 ## Tests
 
