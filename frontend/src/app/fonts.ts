@@ -1,15 +1,18 @@
-import { JetBrains_Mono, Onest } from "next/font/google";
+import localFont from "next/font/local";
 
-const onest = Onest({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+// Our own copies, so a build never depends on what Google sends that day (#308). Each file holds every weight.
+// Both have the SIL Open Font License, which stands beside them in src/fonts.
+
+const onest = localFont({
+  src: "../fonts/onest.woff2",
+  weight: "400 700",
   display: "swap",
   variable: "--font-onest",
 });
 
-const jetbrainsMono = JetBrains_Mono({
-  subsets: ["latin"],
-  weight: ["500", "600", "700"],
+const jetbrainsMono = localFont({
+  src: "../fonts/jetbrains-mono.woff2",
+  weight: "500 700",
   display: "swap",
   variable: "--font-jetbrains-mono",
 });
