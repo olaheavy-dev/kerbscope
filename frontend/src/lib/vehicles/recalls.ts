@@ -58,7 +58,7 @@ export function modelRecallsTitle(recalls: ModelRecalls | null | undefined): str
 }
 
 /** Cuts at a word. The whole text stands in the large window. */
-export function shortened(text: string, most = 170): string {
+export function shortened(text: string, most = 320): string {
   if (text.length <= most) return text;
   return `${text
     .slice(0, most)

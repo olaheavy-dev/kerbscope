@@ -16,6 +16,8 @@ import {
 
 /** The large window has the rest. */
 const MOST_RECALLS = 2;
+/** The card gives its room to the fault, because the danger often stands at the end of DVSA's words. */
+const SHORT_FIX = 90;
 
 /** Safety recalls: first this car, then cars like it, then what to ask the seller. */
 export function RecallCard({ audit, number }: { audit: VehicleAuditResponse; number: number }) {
@@ -117,7 +119,6 @@ export function RecallCard({ audit, number }: { audit: VehicleAuditResponse; num
 }
 
 function Recall({ item, isWhole = false }: { item: ModelRecall; isWhole?: boolean }) {
-  const words = (text: string) => (isWhole ? text : shortened(text));
   const count = item.vehicleCount;
   return (
     <li className="bg-bg-tertiary flex min-w-0 flex-col gap-1.5 rounded-md p-3.5 break-words">
@@ -126,10 +127,12 @@ function Recall({ item, isWhole = false }: { item: ModelRecall; isWhole?: boolea
           DVSA&apos;s record says: do not drive
         </p>
       ) : null}
-      <p className="text-text-primary text-base leading-snug font-semibold">{words(item.defect)}</p>
-      {item.remedy ? (
+      <p className="text-text-primary text-base leading-snug font-semibold">
+        {isWhole ? item.defect : shortened(item.defect)}
+      </p>
+      {item.remedy && (isWhole || item.remedy.length <= SHORT_FIX) ? (
         <p className="text-text-secondary text-base leading-snug">
-          <span className="font-bold">The fix:</span> {words(item.remedy)}
+          <span className="font-bold">The fix:</span> {item.remedy}
         </p>
       ) : null}
       <p className="text-text-secondary text-sm">

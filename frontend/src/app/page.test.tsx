@@ -579,7 +579,7 @@ const RECALLS: VehicleAuditResponse["modelRecalls"] = {
     number: `R/2020/00${number}`,
     launchedOn: "2020-01-08",
     listedFor: ["FIESTA", "FIESTA ST"],
-    defect: `Fault ${number}. ${"The steering may get hard to turn. ".repeat(8)}`.trim(),
+    defect: `Fault ${number}. ${"The steering may get hard to turn. ".repeat(12)}`.trim(),
     remedy: "Replace the steering column.",
     vehicleCount: number === 1 ? 1 : null,
     saysDoNotDrive: number === 1,
