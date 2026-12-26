@@ -1,6 +1,10 @@
 using System.Diagnostics;
+using System.Text;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
+using ModelContextProtocol;
+using ModelContextProtocol.Protocol;
+using ModelContextProtocol.Server;
 
 namespace Kerbscope.Api;
 
@@ -11,6 +15,8 @@ namespace Kerbscope.Api;
 /// </summary>
 public sealed class UnexpectedErrors(ILogger<UnexpectedErrors> logger) : IExceptionHandler
 {
+    private const string Advice = "Kerbscope could not do that just now. Try again in a few minutes.";
+
     public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
     {
         // A request that the server could not read is not our fault, so it keeps its own status.
@@ -22,42 +28,96 @@ public sealed class UnexpectedErrors(ILogger<UnexpectedErrors> logger) : IExcept
 
         var reference = Log(logger, httpContext, exception);
         httpContext.Response.StatusCode = StatusCodes.Status500InternalServerError;
+        if (httpContext.RequestAborted.IsCancellationRequested)
+        {
+            return true;
+        }
+
         httpContext.Response.Headers.CacheControl = "no-store";
         // Written here, because the built-in writer sends nothing to a request that asks for a stream.
+        // No token: when the person leaves during this, a cancelled write would throw, and the framework
+        // would then log the first error with its text.
         await httpContext.Response.WriteAsJsonAsync(
             new ProblemDetails
             {
                 Title = "Something went wrong",
                 Status = StatusCodes.Status500InternalServerError,
-                Detail = "Kerbscope could not do that just now. Try again in a few minutes.",
+                Detail = Advice,
                 Extensions = { ["traceId"] = reference }
             },
             options: null,
             "application/problem+json",
-            cancellationToken);
+            CancellationToken.None);
         return true;
     }
 
-    /// <returns>The reference that finds this error in the log.</returns>
-    public static string Log(ILogger logger, HttpContext httpContext, Exception error)
+    /// <summary>For a reply that has already started. A person who leaves is not an error.</summary>
+    public static void LogAfterStart(ILogger logger, HttpContext httpContext, Exception error)
     {
-        var reference = Activity.Current?.TraceId.ToString() ?? httpContext.TraceIdentifier;
+        if (!httpContext.RequestAborted.IsCancellationRequested || error is not (OperationCanceledException or IOException))
+        {
+            Log(logger, httpContext, error);
+        }
+    }
+
+    /// <summary>The MCP library catches a tool's error itself and logs its text, so this comes before it.</summary>
+    public static McpRequestHandler<CallToolRequestParams, CallToolResult> InMcpTools(
+        McpRequestHandler<CallToolRequestParams, CallToolResult> next) =>
+        async (request, cancellationToken) =>
+        {
+            try
+            {
+                return await next(request, cancellationToken);
+            }
+            catch (Exception error) when (error is not (OperationCanceledException or McpException))
+            {
+                var logger = request.Services!.GetRequiredService<ILogger<UnexpectedErrors>>();
+                var reference = Log(logger, $"MCP tool {request.Params?.Name}", Guid.NewGuid().ToString("N"), error);
+                return new CallToolResult
+                {
+                    IsError = true,
+                    Content = [new TextContentBlock { Text = $"{Advice} Reference: {reference}" }]
+                };
+            }
+        };
+
+    private static string Log(ILogger logger, HttpContext httpContext, Exception error)
+    {
         // The error handler clears the endpoint, and keeps it here.
         var endpoint = httpContext.Features.Get<IExceptionHandlerFeature>()?.Endpoint ?? httpContext.GetEndpoint();
-        logger.LogError(
-            "Unexpected error {TraceId} at {Endpoint}: {ExceptionTypes}\n{StackTrace}",
-            reference,
-            endpoint?.DisplayName ?? "no endpoint",
-            string.Join(" from ", TypesOf(error)),
-            error.StackTrace);
+        return Log(logger, endpoint?.DisplayName ?? "no endpoint", httpContext.TraceIdentifier, error);
+    }
+
+    /// <returns>The reference that finds this error in the log.</returns>
+    private static string Log(ILogger logger, string place, string otherReference, Exception error)
+    {
+        // A stream that breaks has already sent "200", so without this its trace looks healthy.
+        Activity.Current?.SetStatus(ActivityStatusCode.Error);
+        var reference = Activity.Current?.TraceId.ToString() ?? otherReference;
+        logger.LogError("Unexpected error {TraceId} at {Place}:\n{Errors}", reference, place, Describe(error));
         return reference;
     }
 
-    private static IEnumerable<string> TypesOf(Exception? error)
+    /// <summary>The type and the place of an error, then of each error inside it.</summary>
+    private static string Describe(Exception error)
     {
-        for (; error is not null; error = error.InnerException)
+        var text = new StringBuilder();
+        var toDescribe = new Queue<Exception>([error]);
+        while (toDescribe.TryDequeue(out var next))
         {
-            yield return error.GetType().Name;
+            text.AppendLine(next.GetType().Name).AppendLine(next.StackTrace);
+            IEnumerable<Exception> inside = next switch
+            {
+                AggregateException several => several.InnerExceptions,
+                { InnerException: { } one } => [one],
+                _ => []
+            };
+            foreach (var inner in inside)
+            {
+                toDescribe.Enqueue(inner);
+            }
         }
+
+        return text.ToString();
     }
 }

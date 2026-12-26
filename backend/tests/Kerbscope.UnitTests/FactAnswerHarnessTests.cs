@@ -250,7 +250,7 @@ public sealed class FactAnswerHarnessTests
             [
                 new("1", new DateOnly(2025, 3, 14), "PASSED", 40_000,
                 [
-                    new("Rear plate reads LD21 VWI, front plate reads a123 bcd", "ADVISORY", "general"),
+                    new("Rear plate reads LD21 VWI, front plate reads a123.bcd, trailer MK15/CLI or ABZ 1234", "ADVISORY", "general"),
                     new("Front brake disc worn, 320mm", "ADVISORY", "general")
                 ])
             ]
@@ -262,9 +262,9 @@ public sealed class FactAnswerHarnessTests
             dvsa: provider);
 
         Assert.Equal(1, ai.CallCount);
-        Assert.Contains("Rear plate reads [registration], front plate reads [registration]", ai.Prompt, StringComparison.Ordinal);
+        Assert.Contains("Rear plate reads [registration], front plate reads [registration], trailer [registration] or [registration]", ai.Prompt, StringComparison.Ordinal);
         Assert.Contains("Front brake disc worn, 320mm", ai.Prompt, StringComparison.Ordinal);
-        Assert.Contains("front plate reads a123 bcd", result.Summary, StringComparison.Ordinal);
+        Assert.Contains("front plate reads a123.bcd, trailer MK15/CLI or ABZ 1234", result.Summary, StringComparison.Ordinal);
     }
 
     [Fact]

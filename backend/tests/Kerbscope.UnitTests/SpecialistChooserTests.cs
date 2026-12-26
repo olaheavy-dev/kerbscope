@@ -208,6 +208,28 @@ public sealed class SpecialistChooserTests
     [InlineData("is ab 12 cde ok", "is [registration] ok")]
     [InlineData("is my 12 bcd ok", "is [registration] ok")]
     [InlineData("yp17 kri or a123 bcd?", "[registration] or [registration]?")]
+    [InlineData("is a 123 bci ok", "is [registration] ok")]
+    [InlineData("Is A-123-BCI ok", "Is [registration] ok")]
+    [InlineData("is LD21.VWI ok", "is [registration] ok")]
+    [InlineData("is ld21/vwi ok", "is [registration] ok")]
+    [InlineData("is LD21_VWI ok", "is [registration] ok")]
+    [InlineData("is LD21\u2013VWI ok", "is [registration] ok")]
+    [InlineData("is a123.bci ok", "is [registration] ok")]
+    [InlineData("is _ld21vwi_ ok", "is _[registration]_ ok")]
+    [InlineData("is a123car ok", "is [registration] ok")]
+    [InlineData("an x5 abz 1234 ok", "an [registration] ok")]
+    [InlineData("use e10 abc 123d ok", "use [registration] ok")]
+    [InlineData("USE E10 ABC 123D OK", "USE [registration] OK")]
+    [InlineData("garage wants a dpf 1k is that fair", "garage wants a dpf 1k is that fair")]
+    [InlineData("abs 2k repair fair, turbo and EGR 2K", "abs 2k repair fair, turbo and EGR 2K")]
+    [InlineData("pcp 9k balloon or PCP 48M deal", "pcp 9k balloon or PCP 48M deal")]
+    [InlineData("vat 20p and a cra 30d reject", "vat 20p and a cra 30d reject")]
+    [InlineData("hpi 2 markers found, HPI 2", "hpi 2 markers found, HPI 2")]
+    [InlineData("is a hyundai ix35 or an id3 or ID.4 good", "is a hyundai ix35 or an id3 or ID.4 good")]
+    [InlineData("mg zs 2019 or corsa sri 2015 or 1.4 fsi 90", "mg zs 2019 or corsa sri 2015 or 1.4 fsi 90")]
+    [InlineData("my ev 40 kwh battery, uk 30 day rule", "my ev 40 kwh battery, uk 30 day rule")]
+    [InlineData("is 95 ron ok, is 12 mth warranty ok", "is 95 ron ok, is 12 mth warranty ok")]
+    [InlineData("Audi A3 TDI or Mercedes C220 CDI", "Audi A3 TDI or Mercedes C220 CDI")]
     [InlineData("does an e10 car like the m25 and the a1", "does an e10 car like the m25 and the a1")]
     [InlineData("Is 45 mpg good at 70 mph?", "Is 45 mpg good at 70 mph?")]
     [InlineData("is a bmw 320d with 100k miles ok", "is a bmw 320d with 100k miles ok")]
@@ -222,6 +244,18 @@ public sealed class SpecialistChooserTests
         var ai = new Ai(Choice(History));
 
         await Chooser(ai).ChooseAsync(new AgentRunRequest(question, RegistrationNumber: "YP17 KRI"));
+
+        Assert.Contains(sent, ai.Prompt, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("S1", "is s 1 ok with brake pads 1.5mm", "is [registration] ok with brake pads 1.5mm")]
+    [InlineData("1 BE", "is 1be ok with a tyre 1 below", "is [registration] ok with a tyre 1 below")]
+    public async Task AVeryShortPlateIsHiddenOnlyOnItsOwn(string plate, string question, string sent)
+    {
+        var ai = new Ai(Choice(History));
+
+        await Chooser(ai).ChooseAsync(new AgentRunRequest(question, RegistrationNumber: plate));
 
         Assert.Contains(sent, ai.Prompt, StringComparison.Ordinal);
     }

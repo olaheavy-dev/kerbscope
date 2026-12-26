@@ -163,7 +163,10 @@ if (mcpOptions.Enabled)
     builder.Services.AddMcpServer()
         .WithHttpTransport()
         .WithTools(McpServerToolRegistry.BuildAllowedTools(mcpOptions))
-        .WithResources<KerbscopeMcpResources>();
+        .WithResources<KerbscopeMcpResources>()
+        .WithRequestFilters(filters => filters.AddCallToolFilter(UnexpectedErrors.InMcpTools));
+    // The library logs what a caller sent, such as an unknown tool's name, and that can hold a plate.
+    builder.Logging.AddFilter("ModelContextProtocol", LogLevel.None);
 }
 
 var app = builder.Build();
@@ -535,9 +538,9 @@ app.MapPost("/v1/assistant/stream", async (
         await WriteSseAsync("final-result", result, ct);
     }
     // Too late for an error reply once the stream has started. It ends without a result, and the page says so.
-    catch (Exception error) when (httpContext.Response.HasStarted && !ct.IsCancellationRequested)
+    catch (Exception error) when (httpContext.Response.HasStarted)
     {
-        UnexpectedErrors.Log(app.Logger, httpContext, error);
+        UnexpectedErrors.LogAfterStart(app.Logger, httpContext, error);
     }
 
     return Results.Empty;

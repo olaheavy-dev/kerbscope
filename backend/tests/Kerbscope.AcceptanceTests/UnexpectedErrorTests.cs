@@ -1,5 +1,7 @@
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.Net;
+using System.Net.Sockets;
 using System.Text;
 using System.Text.Json;
 using Kerbscope.Agents.Harness;
@@ -10,6 +12,9 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
+using ModelContextProtocol;
+using ModelContextProtocol.Client;
+using ModelContextProtocol.Protocol;
 
 namespace Kerbscope.AcceptanceTests;
 
@@ -21,7 +26,23 @@ public sealed class UnexpectedErrorTests
     private sealed class BrokenDvla : IDvlaVesClient
     {
         public Task<DvlaVehicleRecord?> LookupVehicleAsync(string registrationNumber, CancellationToken ct = default) =>
-            throw new InvalidOperationException(Secret, new FormatException(Secret));
+            throw new InvalidOperationException(Secret, Inner());
+
+        private static FormatException Inner()
+        {
+            try
+            {
+                ThrowInside();
+            }
+            catch (FormatException error)
+            {
+                return error;
+            }
+
+            throw new UnreachableException();
+        }
+
+        private static void ThrowInside() => throw new FormatException(Secret);
     }
 
     private sealed class LogLines : ILoggerProvider, ILogger
@@ -50,6 +71,129 @@ public sealed class UnexpectedErrorTests
                 services.AddSingleton<IDvlaVesClient, BrokenDvla>();
                 services.AddSingleton<ILoggerProvider>(logs);
             }));
+
+    /// <summary>Breaks as soon as the person has left.</summary>
+    private sealed class BreaksWhenThePersonLeaves(Exception error, int fromEvent = 1) : IDvlaVesClient, IAgentRunObserver
+    {
+        private int _events;
+
+        public TaskCompletionSource Reached { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public async Task<DvlaVehicleRecord?> LookupVehicleAsync(string registrationNumber, CancellationToken ct = default)
+        {
+            await WaitAsync(ct);
+            throw error;
+        }
+
+        public async ValueTask OnEventAsync(AgentRunEvent runEvent, CancellationToken cancellationToken = default)
+        {
+            if (Interlocked.Increment(ref _events) >= fromEvent)
+            {
+                await WaitAsync(cancellationToken);
+                throw error;
+            }
+        }
+
+        private async Task WaitAsync(CancellationToken ct)
+        {
+            Reached.TrySetResult();
+            try
+            {
+                await Task.Delay(TimeSpan.FromSeconds(20), ct);
+            }
+            catch (OperationCanceledException)
+            {
+                // The person has left.
+            }
+        }
+    }
+
+    /// <summary>
+    /// Sends a request over a real connection and drops it when the code is about to break. The test server
+    /// has no connection to drop. Stopping the app waits for the request, so every log line is there.
+    /// </summary>
+    private static async Task<string[]> LogAfterThePersonLeftAsync(
+        string environment, string path, string json, BreaksWhenThePersonLeaves breaking)
+    {
+        var logs = new LogLines();
+        await using (var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder => builder
+            .UseEnvironment(environment)
+            .ConfigureServices(services =>
+            {
+                services.RemoveAll<IDvlaVesClient>();
+                services.AddSingleton<IDvlaVesClient>(breaking);
+                services.AddSingleton<IAgentRunObserver>(breaking);
+                services.AddSingleton<ILoggerProvider>(logs);
+            })))
+        {
+            factory.UseKestrel(0);
+            using var address = factory.CreateClient();
+            using var person = new TcpClient();
+            await person.ConnectAsync(IPAddress.Loopback, address.BaseAddress!.Port);
+            var request = $"POST {path} HTTP/1.1\r\nHost: localhost\r\nContent-Type: application/json\r\nContent-Length: {json.Length}\r\n\r\n{json}";
+            await person.GetStream().WriteAsync(Encoding.ASCII.GetBytes(request));
+            await breaking.Reached.Task.WaitAsync(TimeSpan.FromSeconds(10));
+
+            person.LingerState = new LingerOption(true, 0);
+            person.Close();
+        }
+
+        return [.. logs.Lines];
+    }
+
+    private const string Check = """{"registrationNumber":"YP17KRI"}""";
+    private const string Ask = """{"message":"Is this car safe?","registrationNumber":"YP17KRI","topic":"History"}""";
+
+    [Theory]
+    [InlineData("Production", "/v1/vehicles/audit", Check, 99)]
+    [InlineData("Development", "/v1/vehicles/audit", Check, 99)]
+    [InlineData("Production", "/v1/assistant/stream", Ask, 1)]
+    [InlineData("Production", "/v1/assistant/stream", Ask, 2)]
+    [InlineData("Development", "/v1/assistant/stream", Ask, 2)]
+    public async Task ErrorAfterThePersonLeft_IsLoggedOnce_WithNothingPrivate(
+        string environment, string path, string json, int fromEvent)
+    {
+        var lines = await LogAfterThePersonLeftAsync(
+            environment, path, json, new BreaksWhenThePersonLeaves(new InvalidOperationException(Secret), fromEvent));
+
+        var line = Assert.Single(lines, line => line.StartsWith("Error:", StringComparison.Ordinal));
+        Assert.Contains("InvalidOperationException", line, StringComparison.Ordinal);
+        Assert.DoesNotContain(lines, each => each.Contains("YP17KRI", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Theory]
+    [InlineData("/v1/vehicles/audit", Check, 99)]
+    [InlineData("/v1/assistant/stream", Ask, 2)]
+    public async Task ThePersonLeaving_IsNoError(string path, string json, int fromEvent)
+    {
+        var lines = await LogAfterThePersonLeftAsync(
+            "Production", path, json, new BreaksWhenThePersonLeaves(new OperationCanceledException(Secret), fromEvent));
+
+        Assert.DoesNotContain(lines, line => line.StartsWith("Error:", StringComparison.Ordinal));
+        Assert.DoesNotContain(lines, each => each.Contains("YP17KRI", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public async Task McpTool_ThatBreaks_GivesAReference_AndNothingPrivateIsLogged()
+    {
+        var logs = new LogLines();
+        await using var factory = Broken(logs, "Development");
+        using var http = factory.CreateClient();
+        await using var mcp = await McpClient.CreateAsync(new HttpClientTransport(
+            new HttpClientTransportOptions { Endpoint = new Uri(http.BaseAddress!, "/mcp") }, http));
+
+        var result = await mcp.CallToolAsync(
+            "dvla_ves_lookup", new Dictionary<string, object?> { ["registrationNumber"] = "YP17 KRI" });
+        await Assert.ThrowsAnyAsync<McpException>(async () => await mcp.CallToolAsync("YP17KRI"));
+
+        Assert.True(result.IsError);
+        var words = Assert.IsType<TextContentBlock>(Assert.Single(result.Content)).Text;
+        Assert.StartsWith("Kerbscope could not do that just now.", words, StringComparison.Ordinal);
+        var line = Assert.Single(logs.Lines, line => line.StartsWith("Error:", StringComparison.Ordinal));
+        Assert.Contains(words.Split("Reference: ")[1], line, StringComparison.Ordinal);
+        Assert.Contains("MCP tool dvla_ves_lookup", line, StringComparison.Ordinal);
+        Assert.DoesNotContain(logs.Lines, each => each.Contains("YP17KRI", StringComparison.OrdinalIgnoreCase));
+    }
 
     [Theory]
     [InlineData("Development", "application/json")]
@@ -84,6 +228,7 @@ public sealed class UnexpectedErrorTests
         Assert.Contains(reference, line, StringComparison.Ordinal);
         Assert.Contains("InvalidOperationException", line, StringComparison.Ordinal);
         Assert.Contains("FormatException", line, StringComparison.Ordinal);
+        Assert.Contains("ThrowInside", line, StringComparison.Ordinal);
         Assert.Contains("/v1/vehicles/audit", line, StringComparison.Ordinal);
         Assert.Contains(nameof(BrokenDvla), line, StringComparison.Ordinal);
         Assert.DoesNotContain(logs.Lines, each => each.Contains("YP17KRI", StringComparison.OrdinalIgnoreCase));
