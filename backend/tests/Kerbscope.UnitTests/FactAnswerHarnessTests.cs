@@ -241,6 +241,33 @@ public sealed class FactAnswerHarnessTests
     }
 
     [Fact]
+    public async Task APlateInAnMotItemIsNotSentToTheAi_AndThePersonStillSeesTheItem()
+    {
+        var ai = StubChatClient.Returning("""{"facts":["mot.defects"]}""");
+        var provider = new AlteredProvider
+        {
+            MotTests =
+            [
+                new("1", new DateOnly(2025, 3, 14), "PASSED", 40_000,
+                [
+                    new("Rear plate reads LD21 VWI, front plate reads a123 bcd", "ADVISORY", "general"),
+                    new("Front brake disc worn, 320mm", "ADVISORY", "general")
+                ])
+            ]
+        };
+
+        var (result, _) = await RunAsync(
+            ai,
+            new AgentRunRequest("Any faults?", RegistrationNumber: "LD21 VWI", Topic: HelpTopic.History),
+            dvsa: provider);
+
+        Assert.Equal(1, ai.CallCount);
+        Assert.Contains("Rear plate reads [registration], front plate reads [registration]", ai.Prompt, StringComparison.Ordinal);
+        Assert.Contains("Front brake disc worn, 320mm", ai.Prompt, StringComparison.Ordinal);
+        Assert.Contains("front plate reads a123 bcd", result.Summary, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task UnclearSellerStillGetsTheExplanation()
     {
         var ai = StubChatClient.Returning("""{"facts":["vehicle.identity"]}""");
