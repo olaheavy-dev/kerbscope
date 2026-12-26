@@ -59,7 +59,7 @@
 - **Compare two cars in the chat (#259):** the comparison is a card in the chat, with "View details" for every check. Two plates in one message start it, with no AI call. The page `/compare` is gone and its address leads to the chat. Plan: `docs/superpowers/plans/2026-12-26-compare-in-chat.md`.
 - **Epics:** each feature is an epic with its steps as sub-issues. The list is in [product-direction.md](product-direction.md). The first plan's issues (#1, #2, #4, #7, #8) are closed, and each names where its unfinished parts went.
 - **Real data check:** 8 real cars with 88 MOT tests, on 25 December 2026. It led to #127, #128, #129 and #130. No plates are in the project. All four are fixed (PR #133): worn pads are on the brakes, tester notes are apart from faults, a fail and a pass on the same day are both named, and ULEZ says "probably" from the car's age when DVLA gives no Euro status (not for vans).
-- **Better 3D ([#300](https://github.com/olaheavy-dev/kerbscope/issues/300), [#301](https://github.com/olaheavy-dev/kerbscope/issues/301)):** The owner accepted the saloon and coupe but rejected the latest SUV with a rounded roof and boot ("looks worse"). The SUV is an experiment on the branch and is not approved to ship. The three prototypes use the hatchback viewer with right-hand drive, blank UK plates and MOT highlights. The [plan](../superpowers/plans/2026-12-26-realistic-cars.md) covers the tests and [the model credits](../../frontend/src/assets/vehicles/3d/LICENCE.md) explain how to rebuild the files. The next steps are 3D in the chat (#302, after #260), fault examples (#303) and a realistic estate and van (#304).
+- **Better 3D ([#300](https://github.com/olaheavy-dev/kerbscope/issues/300), [#301](https://github.com/olaheavy-dev/kerbscope/issues/301)):** The owner accepted the saloon and coupe but rejected the latest SUV with a rounded roof and boot ("looks worse"). The owner chose the Mint Compact SUV (B) as the shape reference. The SUV is an experiment on the branch and is not approved to ship. The three prototypes use the hatchback viewer with right-hand drive, blank UK plates and MOT highlights. The [plan](../superpowers/plans/2026-12-26-realistic-cars.md) covers the tests and [the model credits](../../frontend/src/assets/vehicles/3d/LICENCE.md) explain how to rebuild the files. The next steps are 3D in the chat (#302, after #260), fault examples (#303) and a realistic estate and van (#304).
 
 ## Open pull requests
 
@@ -94,11 +94,11 @@ The same day the owner chose a large window over the chat for the detail ("View 
 
 ## Blockers
 
-The SUV for #301 needs a new source and owner approval. The existing branch passed make check on an isolated browser port and all 80 sample journeys. No physical phone or Firefox test yet. Chat integration (#302) waits for #260. A public demo waits for a host (#166), and About and Privacy wait for the owner's words.
+The SUV for #301 needs a model with B’s shape and individually selectable parts, then owner approval. The existing branch passed make check on an isolated browser port and all 80 sample journeys. No physical phone or Firefox test yet. Chat integration (#302) waits for #260. A public demo waits for a host (#166), and About and Privacy wait for the owner's words.
 
 ## Owner to-dos
 
-- Choose a reference for the replacement SUV in #301. The [plan](../superpowers/plans/2026-12-26-realistic-cars.md#replacement-search) lists the three candidates shown. None is in the viewer. The estate and van follow separately in #304.
+- Decide whether to preview B with the existing SUV’s wheels and brakes or continue the [search for a complete model](../superpowers/plans/2026-12-26-realistic-cars.md#replacement-search) for #301. No replacement has been added to the viewer. The estate and van follow separately in #304.
 - The owner bought kerbscope.com and kerbscope.co.uk on 25 December 2026. Still to do: check the name on the [trade mark register](https://www.gov.uk/search-for-trademark).
 - If your local settings name the database, `ConnectionStrings:kerbside` is now `ConnectionStrings:kerbscope`.
 - For the new pages: write a few sentences about yourself for About, give a name and contact address for Privacy, say how a person can complain to you, and choose a data supplier before any check is sold. The pricing page (#200) is designed in full with £9.99 for one check and £14.99 for three, and stays behind a feature flag until the owner turns it on.

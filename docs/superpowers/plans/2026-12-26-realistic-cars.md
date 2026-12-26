@@ -28,8 +28,18 @@ All three sources below list [CC0](https://creativecommons.org/publicdomain/zero
 | Source | Fit for the viewer |
 | --- | --- |
 | A. [Tevy Mid-Size SUV](https://tevy.dev/models/suv) | Separate wheels, brake discs, callipers, windscreen and steering wheel. The roof is long and the rear is upright. The file is left-hand drive and uses compressed geometry and textures. |
-| B. [Mint Compact SUV](https://mint.gg/free-3d-models/compact-suv) | Compact profile. A single mesh and material with no separate brake or steering parts. Uneven headlamps and a mark on the bonnet. |
+| B. [Mint Compact SUV](https://mint.gg/free-3d-models/compact-suv) | Compact profile. One mesh with four detachable wheels. No separate brake or steering parts. Uneven headlamps and a mark on the bonnet. |
 | C. [Mint Silver Crossover](https://mint.gg/free-3d-models/silver-crossover-suv) | Longer side glass. A single mesh and material, a badge-like grille detail and indistinct rear lights. |
+
+### Checking parts against B
+
+The owner chose B as the shape reference. To check what can come apart, group triangles that share vertex positions in the original Mint file. Rendering each group separately shows a body and four wheels. There is no independent brake disc. On A, the front left disc and calliper can each be shown alone. The original [Luxury SUV](https://models.vinish.dev/realistic-cars/luxury-suv.glb) also has a front left wheel with separately selectable tyre and disc. Fitting parts from it to B would need a separate preview and has not been tested.
+
+| Other source | Result |
+| --- | --- |
+| [Miami Everyday Traffic](https://willitblender.dev/assets/27ca406a-2af4-41b8-bfdd-f48db4186a80) | The compact SUV has separate wheels, lights and glass. The roof looks squarer than B’s. No individually named brake discs in the file. |
+| [3Dassets vehicle fleet](https://3dassets.dev/packs/car-park-and-road-vehicle-fleet) and [showroom crossover](https://3dassets.dev/assets/road-car-showroom-lineup-compact-crossover-2cce77af) | The fleet’s compact crossover has separate doors, bonnet, steering and wheels. The five renders look too angular beside B. |
+| [MMC Generic Small SUV Car by MMC Works](https://sketchfab.com/3d-models/mmc-generic-small-suv-car-5db696c6ed5d4bdc87905c1040fa072a) | The public preview shows a more upright boot and basic axles. Download requires sign-in. Separate brakes are unverified. |
 
 ## Measurements
 
