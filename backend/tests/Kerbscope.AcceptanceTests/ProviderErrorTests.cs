@@ -152,7 +152,58 @@ public sealed class ProviderErrorTests
             client.PostAsJsonAsync("/v1/vehicles/audit", new { registrationNumber = "YP17KRI" })));
 
         Assert.All(answers, answer => Assert.Equal(HttpStatusCode.ServiceUnavailable, answer.StatusCode));
-        Assert.Equal(240, stub.Requests);
+        // Everyone asked for the same car, so they share one request and its one retry.
+        Assert.Equal(2, stub.Requests);
+    }
+
+    [Fact]
+    public async Task ManyDifferentCarsAtOnce_NeverPassTheDvlaLimit_AndTheRestAreToldItIsBusy()
+    {
+        var sent = new System.Collections.Concurrent.ConcurrentQueue<long>();
+        var stub = new Stub((_, _) =>
+        {
+            sent.Enqueue(System.Diagnostics.Stopwatch.GetTimestamp());
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.ServiceUnavailable));
+        });
+        await using var factory = WithLiveDvla(stub);
+        using var client = factory.CreateClient();
+
+        var answers = await Task.WhenAll(Enumerable.Range(10, 30).Select(number =>
+            client.PostAsJsonAsync("/v1/vehicles/audit", new { registrationNumber = $"YP{number}KRI" })));
+
+        var times = sent.Order().ToList();
+        Assert.InRange(times.Count, 4, 29); // Fewer than the 30 cars, although each one sent may retry once.
+        for (var i = 2; i < times.Count; i++)
+        {
+            Assert.True(
+                System.Diagnostics.Stopwatch.GetElapsedTime(times[i - 2], times[i]) > TimeSpan.FromSeconds(1),
+                "Three requests went out within one second.");
+        }
+
+        Assert.All(answers, answer => Assert.Equal(HttpStatusCode.ServiceUnavailable, answer.StatusCode));
+        var texts = await Task.WhenAll(answers.Select(answer => answer.Content.ReadAsStringAsync()));
+        Assert.Contains(texts, text => text.Contains("Many people are checking cars right now.", StringComparison.Ordinal));
+        Assert.DoesNotContain(texts, text => text.Contains("could not find", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task AfterSlowDown_NoOtherCarIsSentEither()
+    {
+        var stub = new Stub((_, _) =>
+        {
+            var response = new HttpResponseMessage(HttpStatusCode.TooManyRequests);
+            response.Headers.RetryAfter = new(TimeSpan.FromSeconds(90));
+            return Task.FromResult(response);
+        });
+        await using var factory = WithLiveDvla(stub);
+        using var client = factory.CreateClient();
+
+        await client.PostAsJsonAsync("/v1/vehicles/audit", new { registrationNumber = "YP17KRI" });
+        var next = await client.PostAsJsonAsync("/v1/vehicles/audit", new { registrationNumber = "LD21VWI" });
+
+        Assert.Equal(1, stub.Requests);
+        Assert.Contains("too many requests", await next.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+        Assert.InRange(next.Headers.RetryAfter!.Delta!.Value.TotalSeconds, 60, 90);
     }
 
     [Fact]
@@ -205,6 +256,10 @@ public sealed class ProviderErrorTests
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
         Assert.Contains("We could not find that number plate.", await response.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+
+        var again = await client.PostAsJsonAsync("/v1/vehicles/audit", new { registrationNumber = "YP17 KRI" });
+        Assert.Equal(HttpStatusCode.NotFound, again.StatusCode);
+        Assert.Equal(1, stub.Requests);
     }
 
     [Theory]

@@ -8,10 +8,12 @@ namespace Kerbscope.Infrastructure.GovUk;
 public interface IVehicleResponseCache
 {
     bool TryGetDvla(string normalisedReg, out DvlaVehicleRecord? record);
-    void SetDvla(string normalisedReg, DvlaVehicleRecord record);
+    /// <param name="record">Null when DVLA does not know the plate.</param>
+    void SetDvla(string normalisedReg, DvlaVehicleRecord? record);
 
     bool TryGetMotProfile(string normalisedReg, out DvsaMotProfile? profile);
-    void SetMotProfile(string normalisedReg, DvsaMotProfile profile);
+    /// <param name="profile">Null when DVSA does not know the plate.</param>
+    void SetMotProfile(string normalisedReg, DvsaMotProfile? profile);
 }
 
 /// <summary>
@@ -23,14 +25,17 @@ public interface IVehicleResponseCache
 public sealed class InMemoryVehicleResponseCache : IVehicleResponseCache, IDisposable
 {
     public static readonly TimeSpan DefaultTtl = TimeSpan.FromHours(24);
+
+    /// <summary>Short, because a new car or a new plate can appear in the records at any time.</summary>
+    public static readonly TimeSpan UnknownTtl = TimeSpan.FromMinutes(10);
     public const int DefaultMaxEntriesPerStore = 4_096;
     private static readonly TimeSpan SweepInterval = TimeSpan.FromMinutes(1);
 
     private readonly TimeSpan _ttl;
     private readonly int _maxEntriesPerStore;
     private readonly TimeProvider _timeProvider;
-    private readonly ConcurrentDictionary<string, CacheEntry<DvlaVehicleRecord>> _dvla = new(StringComparer.Ordinal);
-    private readonly ConcurrentDictionary<string, CacheEntry<DvsaMotProfile>> _mot = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, CacheEntry<DvlaVehicleRecord?>> _dvla = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, CacheEntry<DvsaMotProfile?>> _mot = new(StringComparer.Ordinal);
     private readonly ITimer _sweepTimer;
     private long _nextSweepTicksUtc;
 
@@ -72,12 +77,12 @@ public sealed class InMemoryVehicleResponseCache : IVehicleResponseCache, IDispo
         return false;
     }
 
-    public void SetDvla(string normalisedReg, DvlaVehicleRecord record)
+    public void SetDvla(string normalisedReg, DvlaVehicleRecord? record)
     {
         var now = _timeProvider.GetUtcNow();
         SweepExpiredIfDue(now);
         EnforceCapacity(_dvla, normalisedReg, now);
-        _dvla[normalisedReg] = new CacheEntry<DvlaVehicleRecord>(record, now.Add(_ttl));
+        _dvla[normalisedReg] = new CacheEntry<DvlaVehicleRecord?>(record, now.Add(record is null ? UnknownTtl : _ttl));
     }
 
     public bool TryGetMotProfile(string normalisedReg, out DvsaMotProfile? profile)
@@ -96,12 +101,12 @@ public sealed class InMemoryVehicleResponseCache : IVehicleResponseCache, IDispo
         return false;
     }
 
-    public void SetMotProfile(string normalisedReg, DvsaMotProfile profile)
+    public void SetMotProfile(string normalisedReg, DvsaMotProfile? profile)
     {
         var now = _timeProvider.GetUtcNow();
         SweepExpiredIfDue(now);
         EnforceCapacity(_mot, normalisedReg, now);
-        _mot[normalisedReg] = new CacheEntry<DvsaMotProfile>(profile, now.Add(_ttl));
+        _mot[normalisedReg] = new CacheEntry<DvsaMotProfile?>(profile, now.Add(profile is null ? UnknownTtl : _ttl));
     }
 
     private void SweepExpiredIfDue(DateTimeOffset now)
@@ -162,8 +167,37 @@ public sealed class InMemoryVehicleResponseCache : IVehicleResponseCache, IDispo
     private sealed record CacheEntry<T>(T Value, DateTimeOffset ExpiresAtUtc);
 }
 
+/// <summary>
+/// Joins checks of the same plate at the same moment, so that they make one request. One person who leaves
+/// does not stop it for the others: it runs to its end, inside the time limit of the live client.
+/// </summary>
+public sealed class SharedLookups<T>
+    where T : class
+{
+    private readonly ConcurrentDictionary<string, Lazy<Task<T?>>> _running = new(StringComparer.Ordinal);
+
+    public Task<T?> GetAsync(string key, Func<Task<T?>> read, CancellationToken ct) =>
+        _running.GetOrAdd(key, _ => new Lazy<Task<T?>>(() => RunAsync(key, read))).Value.WaitAsync(ct);
+
+    private async Task<T?> RunAsync(string key, Func<Task<T?>> read)
+    {
+        try
+        {
+            return await read();
+        }
+        finally
+        {
+            _running.TryRemove(key, out _);
+        }
+    }
+}
+
 /// <summary>Marks each new answer with the time it came, so the page can say how old a kept one is.</summary>
-public sealed class CachingDvlaVesClient(IDvlaVesClient inner, IVehicleResponseCache cache, TimeProvider? timeProvider = null) : IDvlaVesClient
+public sealed class CachingDvlaVesClient(
+    IDvlaVesClient inner,
+    IVehicleResponseCache cache,
+    TimeProvider? timeProvider = null,
+    SharedLookups<DvlaVehicleRecord>? shared = null) : IDvlaVesClient
 {
     public async Task<DvlaVehicleRecord?> LookupVehicleAsync(string registrationNumber, CancellationToken ct = default)
     {
@@ -178,19 +212,32 @@ public sealed class CachingDvlaVesClient(IDvlaVesClient inner, IVehicleResponseC
             return cached;
         }
 
-        var live = await inner.LookupVehicleAsync(key, ct);
-        if (live is not null)
+        return await _shared.GetAsync(key, () => ReadAsync(key), ct);
+    }
+
+    private readonly SharedLookups<DvlaVehicleRecord> _shared = shared ?? new();
+
+    private async Task<DvlaVehicleRecord?> ReadAsync(string key)
+    {
+        // Another check of this plate may have finished a moment ago.
+        if (cache.TryGetDvla(key, out var cached))
         {
-            live = live with { FetchedAtUtc = (timeProvider ?? TimeProvider.System).GetUtcNow() };
-            cache.SetDvla(key, live);
+            return cached;
         }
 
+        var live = await inner.LookupVehicleAsync(key, CancellationToken.None);
+        live = live is null ? null : live with { FetchedAtUtc = (timeProvider ?? TimeProvider.System).GetUtcNow() };
+        cache.SetDvla(key, live);
         return live;
     }
 }
 
 /// <inheritdoc cref="CachingDvlaVesClient"/>
-public sealed class CachingDvsaMotClient(IDvsaMotClient inner, IVehicleResponseCache cache, TimeProvider? timeProvider = null) : IDvsaMotClient
+public sealed class CachingDvsaMotClient(
+    IDvsaMotClient inner,
+    IVehicleResponseCache cache,
+    TimeProvider? timeProvider = null,
+    SharedLookups<DvsaMotProfile>? shared = null) : IDvsaMotClient
 {
     public async Task<IReadOnlyList<MotTestRecord>> GetMotHistoryAsync(string registrationNumber, CancellationToken ct = default)
     {
@@ -211,13 +258,21 @@ public sealed class CachingDvsaMotClient(IDvsaMotClient inner, IVehicleResponseC
             return cached;
         }
 
-        var live = await inner.GetVehicleMotProfileAsync(key, ct);
-        if (live is not null)
+        return await _shared.GetAsync(key, () => ReadAsync(key), ct);
+    }
+
+    private readonly SharedLookups<DvsaMotProfile> _shared = shared ?? new();
+
+    private async Task<DvsaMotProfile?> ReadAsync(string key)
+    {
+        if (cache.TryGetMotProfile(key, out var cached))
         {
-            live = live with { FetchedAtUtc = (timeProvider ?? TimeProvider.System).GetUtcNow() };
-            cache.SetMotProfile(key, live);
+            return cached;
         }
 
+        var live = await inner.GetVehicleMotProfileAsync(key, CancellationToken.None);
+        live = live is null ? null : live with { FetchedAtUtc = (timeProvider ?? TimeProvider.System).GetUtcNow() };
+        cache.SetMotProfile(key, live);
         return live;
     }
 }

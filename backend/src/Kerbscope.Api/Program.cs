@@ -46,6 +46,7 @@ builder.Services.AddSingleton(dvlaOptions);
 builder.Services.AddSingleton(dvsaOptions);
 builder.Services.AddSingleton<MockVehicleDataProvider>();
 builder.Services.AddSingleton<IVehicleResponseCache, InMemoryVehicleResponseCache>();
+builder.Services.AddSingleton(typeof(SharedLookups<>));
 
 // Use mock fixtures only when neither live provider is configured; never silently mix live and mock data.
 var anyLiveConfigured = dvlaOptions.IsConfigured || dvsaOptions.IsConfigured;
@@ -55,12 +56,16 @@ if (dvlaOptions.IsConfigured)
     builder.Services.AddHttpClient<LiveDvlaVesClient>(client =>
     {
         client.BaseAddress = new Uri(dvlaOptions.EffectiveBaseUrl);
-    }).UseProviderRetry();
+    })
+    .UseProviderRetry()
+    // DVLA allows 2 requests a second for all our visitors together (issue #256).
+    .UseProviderTurns("DVLA", perSecond: 2);
     builder.Services.AddTransient<IDvlaVesClient>(sp =>
         new CachingDvlaVesClient(
             sp.GetRequiredService<LiveDvlaVesClient>(),
             sp.GetRequiredService<IVehicleResponseCache>(),
-            sp.GetRequiredService<TimeProvider>()));
+            sp.GetRequiredService<TimeProvider>(),
+            sp.GetRequiredService<SharedLookups<DvlaVehicleRecord>>()));
 }
 else if (anyLiveConfigured)
 {
@@ -85,13 +90,16 @@ if (dvsaOptions.IsConfigured)
         client.BaseAddress = new Uri(dvsaOptions.BaseUrl);
     })
     .UseProviderRetry()
+    // DVSA allows 15 a second on average but bursts of only 10, so 10 a second keeps both rules.
+    .UseProviderTurns("DVSA", perSecond: 10)
     // Remove default HttpClientFactory loggers so DVSA v6 registration path segments are never written to HTTP logs or OpenTelemetry log scopes.
     .RemoveAllLoggers();
     builder.Services.AddTransient<IDvsaMotClient>(sp =>
         new CachingDvsaMotClient(
             sp.GetRequiredService<LiveDvsaMotClient>(),
             sp.GetRequiredService<IVehicleResponseCache>(),
-            sp.GetRequiredService<TimeProvider>()));
+            sp.GetRequiredService<TimeProvider>(),
+            sp.GetRequiredService<SharedLookups<DvsaMotProfile>>()));
 }
 else if (anyLiveConfigured)
 {
