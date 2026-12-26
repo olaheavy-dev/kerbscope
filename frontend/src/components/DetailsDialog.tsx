@@ -1,9 +1,40 @@
 "use client";
 
-import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import Link from "next/link";
+import {
+  createContext,
+  type ReactNode,
+  useContext,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from "react";
 
 import { ExpandIcon } from "@/components/Icons";
 import { CHIP_CLASS, MAIN_CHIP_CLASS } from "@/components/chat/ChatCards";
+
+/** Closes the window for a new page, and leaves its step in the history for that page to take. */
+const LeaveContext = createContext(() => {});
+
+/** A link inside the window to another page of this site. One press of Back then returns to the chat. */
+export function LeaveLink({
+  href,
+  className,
+  children,
+}: {
+  href: string;
+  className: string;
+  children: ReactNode;
+}) {
+  const leave = useContext(LeaveContext);
+  return (
+    // "replace" takes the window's own step.
+    <Link href={href} replace className={className} onNavigate={leave}>
+      {children}
+    </Link>
+  );
+}
 
 /**
  * "View details" on a chat card: a large window over the chat, which stays where it was. The close button,
@@ -57,6 +88,11 @@ export function DetailsDialog({
     setIsOpen(true);
   }
 
+  function leave() {
+    stepRef.current = "none";
+    dialogRef.current?.close();
+  }
+
   return (
     <>
       <button
@@ -108,7 +144,7 @@ export function DetailsDialog({
             className="min-h-0 flex-1 overflow-y-auto overscroll-contain -outline-offset-2"
           >
             <div className="mx-auto flex max-w-5xl flex-col gap-6 p-4 sm:p-7">
-              {isOpen ? children : null}
+              <LeaveContext value={leave}>{isOpen ? children : null}</LeaveContext>
             </div>
           </div>
         </div>

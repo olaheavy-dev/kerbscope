@@ -519,6 +519,10 @@ public sealed class JevVerifiersTests
         var expired = (await provider.GetMotHistoryAsync("SF14 HTI"))[^1];
         Assert.InRange(expired.ExpiryDate!.Value, today.AddYears(-1).AddDays(-1), today.AddDays(-1));
 
+        // The sample car for a logbook that is always new.
+        Assert.Equal(today.AddDays(-21), (await provider.LookupVehicleAsync("SF14 HTI"))!.DateOfLastV5CIssued);
+        Assert.Null((await provider.LookupVehicleAsync("YP17 KRI"))!.DateOfLastV5CIssued);
+
         var failed = (await provider.GetMotHistoryAsync("BD18 KMI"))[^1];
         Assert.Equal("FAILED", failed.Result);
 

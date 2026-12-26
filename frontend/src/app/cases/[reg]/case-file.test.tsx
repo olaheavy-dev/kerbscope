@@ -237,16 +237,20 @@ describe("VehicleCaseFileClient (Page 2)", () => {
       fireEvent.click(screen.getByRole("button", { name }));
       await screen.findByRole("button", { name: done });
       const isOurs = (call: unknown[]) => [2000, 4000].includes(call[1] as number);
+      await waitFor(() => expect(started.mock.calls.some(isOurs)).toBe(true));
       const goBack = started.mock.calls.find(isOurs)?.[0] as () => void;
       act(() => goBack());
       expect(screen.getByRole("button", { name })).toBeInTheDocument();
 
       fireEvent.click(screen.getByRole("button", { name }));
       await screen.findByRole("button", { name: done });
-      const timers = started.mock.results.filter((_, i) => isOurs(started.mock.calls[i] ?? []));
-      expect(timers).toHaveLength(2);
+      const timers = () =>
+        started.mock.results.filter((_, i) => isOurs(started.mock.calls[i] ?? []));
+      // React starts the timer a moment after it shows the words.
+      await waitFor(() => expect(timers()).toHaveLength(2));
+      const last = timers()[1]?.value;
       cleanup();
-      expect(stopped).toHaveBeenCalledWith(timers[1]?.value);
+      expect(stopped).toHaveBeenCalledWith(last);
     },
   );
 

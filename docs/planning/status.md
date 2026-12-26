@@ -2,7 +2,7 @@
 
 **Last updated:** 2026-12-26
 **Repository:** https://github.com/olaheavy-dev/kerbscope (public)
-**Current `main`:** `4aa8ad4`
+**Current `main`:** `9fa8ebd`
 
 ## Where we are
 
@@ -59,14 +59,14 @@
 - **Compare two cars in the chat (#259):** the comparison is a card in the chat, with "View details" for every check. Two plates in one message start it, with no AI call. The page `/compare` is gone and its address leads to the chat. Plan: `docs/superpowers/plans/2026-12-26-compare-in-chat.md`.
 - **Safety recalls (#131):** the chat answers "any recalls on this car?" with a card, with no AI: what DVSA says about this car, which recalls may apply to its model and age, and what to ask the seller. DVSA's file is fetched once a day and kept in memory (about 7 MB, for #256). DVSA said "unknown" for all 8 real cars that we could read, so the list of the model matters. A recall that is not fixed changes the main answer. Plan: `docs/superpowers/plans/2026-12-26-recalls.md`. Next: similar cars (#132).
 - **Our own font files (#308):** Onest and JetBrains Mono are files in `frontend/src/fonts`, so a build no longer fetches them from Google.
+- **Car card (#260):** the car result is a short card: the answer, the last MOT in short plain names, a new logbook, and four facts. "View details" opens everything over the chat, with each MOT item in full, the mileage, questions for the seller and a list to tick when viewing the car. The car page stays for links until the window also has "Copy summary". The owner still has to check the words of the viewing list and the short explanations. Next: similar cars (#132), then the report card (#261).
+- **One waiting state in the chat (#260, follow-up):** a check, a question and a comparison all show the same small moving car, with words for what we are doing. The owner asked for it.
 - **Epics:** each feature is an epic with its steps as sub-issues. The list is in [product-direction.md](product-direction.md). The first plan's issues (#1, #2, #4, #7, #8) are closed, and each names where its unfinished parts went.
 - **Real data check:** 8 real cars with 88 MOT tests, on 25 December 2026. It led to #127, #128, #129 and #130. No plates are in the project. All four are fixed (PR #133): worn pads are on the brakes, tester notes are apart from faults, a fail and a pass on the same day are both named, and ULEZ says "probably" from the car's age when DVLA gives no Euro status (not for vans).
 - **Better 3D ([#300](https://github.com/olaheavy-dev/kerbscope/issues/300), [#301](https://github.com/olaheavy-dev/kerbscope/issues/301)):** The owner chose the saloon, coupe and smoothed Mint Compact SUV. The SUV combines Mint’s body with the Luxury SUV cabin, wheels and brakes. All three models use the hatchback viewer with right-hand drive, blank UK plates and MOT highlights. The [plan](../superpowers/plans/2026-12-26-realistic-cars.md) covers the tests and [the model credits](../../frontend/src/assets/vehicles/3d/LICENCE.md) explain how to rebuild the files. [PR #312](https://github.com/olaheavy-dev/kerbscope/pull/312) merged. 3D in the chat (#302, after #260) and fault examples (#303) are separate steps.
-- **[Estate and van (#304)](https://github.com/olaheavy-dev/kerbscope/issues/304#issuecomment-8104239674)** has a shortlist with licences, pictures, measured sizes and separate parts. The comparison shows a Sport Sedan estate concept beside the Tevy Family Estate Car and High-Roof Delivery Van. The owner preferred the look of the Mint White Delivery Van. The owner accepted the Tevy wheels, brake discs and callipers on the Mint body. The owner also accepted the new twin projector headlights and transparent windows. The cab has wipers and a right-hand-drive layout adapted from Tevy. All four tyres cleared the body with the wheels straight before the panel changes. The owner accepted the smoother sides, wider sliding door and grille without a badge. The owner also accepted the smoother rear doors and front bumper. The owner accepted the wraparound rear lights. The van design is chosen. It still needs preparation and MOT pin checks. The owner chose the Sport Sedan conversion (A) for the estate. The latest preview compares the trial shape with a revised roof, rear windows and tailgate. Both drawings remain in the viewer. No supplier contact, purchases or new packages.
+- **[Estate and van (#304)](https://github.com/olaheavy-dev/kerbscope/issues/304#issuecomment-8104239674)** now has two approved designs. The [estate](../assets/304/estate-a.png) uses the Sport Sedan with the revised roof, rear windows and tailgate. The [van](../assets/304/tail.png) uses the Mint body with Tevy wheels, discs, callipers and cab. The owner chose the revised glass, lights, panels, sliding door, grille, rear doors and bumper. Both drawings remain in the app until the files are prepared, the UK driving position and plates checked and MOT pins tested.
 
 ## Open pull requests
-
-- **[Car result card (#313)](https://github.com/olaheavy-dev/kerbscope/pull/313)** for #260. The 3D chat work depends on this.
 
 - **Held back ([#187](https://github.com/olaheavy-dev/kerbscope/pull/187), [#188](https://github.com/olaheavy-dev/kerbscope/pull/188)):** ESLint 10, TypeScript 7 and the OpenTelemetry updates. The packages that use them do not support them yet (`@vercel/otel`, the ESLint plugins, `eslint-config-next` and `openapi-typescript`). #186 lists what each waits for.
 
@@ -86,7 +86,7 @@ The same day the owner approved the whole redesign batch, and all of it is merge
 
 Later that day the owner chose "Chat first, keep pages". The home page becomes one chat, and the car results, quote form, rights check and letter open in it as widgets. The full pages stay. This replaces the earlier choice that a plate check opens the car page. The owner approved the mock-up the same evening ("Yes, build it"): the old split screen goes, and the chat comes in small steps.
 
-On 26 December 2026 the owner went further: every feature is chat first, as a short card with an expand button (#258). Next: the comparison (#259), the full car details (#260) and the report card (#261) inside the chat. Later features start as chat cards.
+On 26 December 2026 the owner went further: every feature is chat first, as a short card with an expand button (#258). Next: the report card (#261) inside the chat. The comparison (#259) and full car details (#260) are in the chat. Later features start as chat cards.
 
 The same day the owner chose a large window over the chat for the detail ("View details"), and "Remove tool pages in steps". `/compare` went first (#259). The car, report card, quote and rights pages each go when their window does everything the page does (#260, #261, then #299). The owner added: "we should apply this if needed to old , existing and future features". Epic #258 lists which cards need the window. Home, About, Pricing, Privacy and the guides stay. This replaces "The full pages stay" above.
 
@@ -99,11 +99,11 @@ The same day the owner chose a large window over the chat for the detail ("View 
 
 ## Blockers
 
-No physical phone or Firefox test yet. Chat integration (#302) waits for #260. A public demo waits for a host (#166), and About and Privacy wait for the owner's words.
+No physical phone or Firefox test yet. A public demo waits for a host (#166), and About and Privacy wait for the owner's words.
 
 ## Owner to-dos
 
-- Review the revised estate roof, rear windows and tailgate for #304 and confirm whether the model exception for #301 carries over before implementation.
+- Confirm whether the model exception for #301 carries over to #304. Both vehicle designs are approved.
 - The owner bought kerbscope.com and kerbscope.co.uk on 25 December 2026. Still to do: check the name on the [trade mark register](https://www.gov.uk/search-for-trademark).
 - If your local settings name the database, `ConnectionStrings:kerbside` is now `ConnectionStrings:kerbscope`.
 - For the new pages: write a few sentences about yourself for About, give a name and contact address for Privacy, say how a person can complain to you, and choose a data supplier before any check is sold. The pricing page (#200) is designed in full with £9.99 for one check and £14.99 for three, and stays behind a feature flag until the owner turns it on.

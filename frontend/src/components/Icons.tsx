@@ -580,3 +580,54 @@ export function StopIcon({ className = DEFAULT_CLASS }: IconProps) {
     </svg>
   );
 }
+
+export function GaugeIcon({ className = DEFAULT_CLASS }: IconProps) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.75}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M4 18a9 9 0 1 1 16 0 M12 14l4-5 M12 14h.01" />
+    </svg>
+  );
+}
+
+export function LogbookIcon({ className = DEFAULT_CLASS }: IconProps) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.75}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M7 2h12v16H7a2 2 0 0 0-2 2V4a2 2 0 0 1 2-2Z M5 20a2 2 0 0 0 2 2h12v-4 M9 7h6" />
+    </svg>
+  );
+}
+
+export function ChecklistIcon({ className = DEFAULT_CLASS }: IconProps) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.75}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M10 6h10 M10 12h10 M10 18h10 M4 6l1 1 2-2 M4 12l1 1 2-2 M4 18l1 1 2-2" />
+    </svg>
+  );
+}
