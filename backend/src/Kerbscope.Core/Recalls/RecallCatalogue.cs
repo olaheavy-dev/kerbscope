@@ -163,8 +163,8 @@ public sealed partial class RecallCatalogue
     private static IEnumerable<string> NamesOf(Row row, string make)
     {
         if (row.Model.Length > 0) return row.Model.Split('/', '(', ')').Where(name => name.Any(char.IsLetterOrDigit));
-        var words = row.Concern.Split(' ', 8, StringSplitOptions.RemoveEmptyEntries);
-        return words.Length > 2 && make.StartsWith(words[0], StringComparison.OrdinalIgnoreCase)
+        var words = Version().Replace(row.Concern, string.Empty).Split(' ', 8, StringSplitOptions.RemoveEmptyEntries);
+        return words.Length > 2 && FirstWord(make).Equals(words[0], StringComparison.OrdinalIgnoreCase)
             ? words[1..^1].Concat(words[1..^1].Zip(words[2..], (first, second) => $"{first} {second}"))
             : [];
     }
@@ -285,9 +285,13 @@ public sealed partial class RecallCatalogue
 
     /// <summary>The ways in which the file tells people to leave the car. "Not used in production" is not one.</summary>
     [GeneratedRegex(
-        @"\b(?:do|to|must|should)\s+not\s+drive\b|\bnot\s+(?:to\s+)?be\s+driven\b|\bnot\s+driven\s+until\b|\bstop\s*-?\s*driv(?:e|ing)\b|\bnot\s+to\s+drive\b|\b(?:(?:stop|cease)\s+using|(?:do|to|must|should)\s+not\s+use|not\s+to\s+use)\s+(?:the|their|your)\s+(?:vehicle|car)s?\b(?!\s+with\b)",
+        @"\b(?:do|to|must|should)\s+not\s+drive\b|\bnot\s+(?:to\s+)?be\s+driven\b|\bnot\s+driven\s+until\b|\bstop\s*-?\s*driv(?:e|ing)\b|\bnot\s+to\s+drive\b|\b(?:(?:stop|cease)\s+using|(?:do|to|must|should)\s+not\s+(?:use|operate)|not\s+to\s+use)\s+(?:the|their|your)\s+(?:vehicle|car)s?\b(?!\s+with\b)",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex DoNotDrive();
+
+    /// <summary>The "v2" of "2008v2".</summary>
+    [GeneratedRegex(@"(?<=[0-9])v[0-9]\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex Version();
 
     [GeneratedRegex(@"\s+")]
     private static partial Regex Spaces();

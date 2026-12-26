@@ -133,13 +133,21 @@ public sealed class ProviderErrorTests
         }
     }
 
+    /// <summary>A server with a key fetches DVSA's recall file. A test must not load the real site.</summary>
+    private static void WithoutRecallFile(IServiceCollection services) =>
+        services.AddHttpClient(nameof(DvsaRecallFile)).ConfigurePrimaryHttpMessageHandler(() =>
+            new Stub((_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound))));
+
     /// <summary>The app's own DVLA client, with its real retry rules, talking to a stand-in for DVLA.</summary>
     private static WebApplicationFactory<Program> WithLiveDvla(Stub stub) =>
         new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
         {
             builder.UseSetting("DvlaVes:ProductionApiKey", "test-key");
             builder.ConfigureServices(services =>
-                services.AddHttpClient<LiveDvlaVesClient>().ConfigurePrimaryHttpMessageHandler(() => stub));
+            {
+                services.AddHttpClient<LiveDvlaVesClient>().ConfigurePrimaryHttpMessageHandler(() => stub);
+                WithoutRecallFile(services);
+            });
         });
 
     [Fact]
@@ -197,6 +205,7 @@ public sealed class ProviderErrorTests
             builder.UseSetting("DvsaMot:TokenUrl", "https://login.example.test/token");
             builder.ConfigureServices(services =>
             {
+                WithoutRecallFile(services);
                 services.AddHttpClient<LiveDvsaMotClient>().ConfigurePrimaryHttpMessageHandler(() => stub);
                 services.AddHttpClient(nameof(DvsaOAuthTokenProvider)).ConfigurePrimaryHttpMessageHandler(() =>
                     new Stub((_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
@@ -299,6 +308,7 @@ public sealed class ProviderErrorTests
             builder.UseSetting("DvsaMot:ClientId", "test-client");
             builder.UseSetting("DvsaMot:ClientSecret", "test-value");
             builder.UseSetting("DvsaMot:TokenUrl", "https://login.example.test/token");
+            builder.ConfigureServices(WithoutRecallFile);
         });
         using var client = factory.CreateClient();
 

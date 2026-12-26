@@ -562,6 +562,7 @@ export function RetryIcon({ className = DEFAULT_CLASS }: IconProps) {
   );
 }
 
+/** For danger. Its shape is a stop sign, so nobody takes it for the round "not known". */
 export function StopIcon({ className = DEFAULT_CLASS }: IconProps) {
   return (
     <svg
@@ -574,8 +575,8 @@ export function StopIcon({ className = DEFAULT_CLASS }: IconProps) {
       strokeLinejoin="round"
       aria-hidden="true"
     >
-      <circle cx="12" cy="12" r="9" />
-      <path d="M7 12h10" />
+      <path d="M8 3h8l5 5v8l-5 5H8l-5-5V8Z" />
+      <path d="M12 7.5v5.5 M12 16.5h.01" />
     </svg>
   );
 }

@@ -72,11 +72,15 @@ export function shortened(text: string, most = 320): string {
  */
 export function isRecallQuestion(text: string): boolean {
   const isMeaning =
-    /\bwhat(?:'s|’s| is| are| does)\s+(?:an?\s+)?(?:safety\s+|car\s+|vehicle\s+)*recalls?(?:\s+mean)?\s*\??\s*$/i;
+    /\bwhat(?:['’]s| is| are| does)\s+(?:an?\s+)?(?!the\b)(?:\w+\s+){0,2}recalls?(?:\s+mean)?\s*\??\s*$|\bhow (?:do|does)\b.*\brecalls?\s+work/i;
+  const isAboutThisCar = /\bdoes\s+(?:this|the|my|it)\b|\bthe\s+(?:\w+\s+)?recalls?\s*\??\s*$/i;
   const isMemory =
     /\b(?:I|we|you|he|she|they|to|don['’]?t|do not|can['’]?t|cannot|couldn['’]?t|could not)\s+recall\b|\brecalled\s+(?:that|how|when|why)\b/i;
-  const isMore = /\b(?:rights?|reject\w*|refund\w*|money back|letter|refus\w*|MOT)\b/i;
-  if (isMeaning.test(text) || isMemory.test(text)) return false;
-  if (isMore.test(text) && !/\brecall\s+letter\b/i.test(text)) return false;
+  // "Can I ask for the recall letter?" is about the recall. "Write a recall letter" is not.
+  const isMore =
+    /\brights\b|\breject\w*|\brefund\w*|\bmoney back\b|\brefus\w*|\bMOT\b|\b(?:write|draft)\b|(?<!\brecall\s)\bletter\b/i;
+  if (/\bwhat does it mean\b/i.test(text)) return false;
+  if (isMeaning.test(text) && !isAboutThisCar.test(text)) return false;
+  if (isMemory.test(text) || isMore.test(text)) return false;
   return /\brecall(?:s|ed)?\b/i.test(text);
 }

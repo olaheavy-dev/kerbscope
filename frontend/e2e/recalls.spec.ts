@@ -106,6 +106,19 @@ for (const theme of ["light", "dark"] as const) {
   });
 }
 
+for (const theme of ["light", "dark"] as const) {
+  for (const recall of ["Outstanding", "NoneOutstanding"] as const) {
+    test(`the card can be read when DVSA says ${recall} (${theme})`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: theme });
+      const card = await openCard(page, { recall });
+      await expect(card).toContainText(
+        recall === "Outstanding" ? "Find out which recall it is" : "shows no recall",
+      );
+      await expectNoAccessProblems(page);
+    });
+  }
+}
+
 test("nothing is wider than a small phone", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   const card = await openCard(page);

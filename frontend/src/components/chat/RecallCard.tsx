@@ -119,7 +119,7 @@ export function RecallCard({ audit, number }: { audit: VehicleAuditResponse; num
               </p>
             ) : modelRecalls?.status === "Ready" ? (
               <p className={UNDER_HEADING_CLASS}>
-                There may still be one, under another name or for other build dates.
+                There may still be one, because DVSA can write the name or the dates in another way.
               </p>
             ) : null}
           </div>

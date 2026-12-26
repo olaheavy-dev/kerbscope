@@ -18,6 +18,8 @@ it.each([
   "Is it under recall?",
   "Has it had its recall done?",
   "How much does a recall repair cost?",
+  "Is the right airbag under recall?",
+  "What recalls does it have?",
 ])("answers %s from the records", (text) => expect(isRecallQuestion(text)).toBe(true));
 
 it.each([
@@ -27,6 +29,12 @@ it.each([
   "I can't recall the mileage",
   "I recall that the seller said it was new",
   "Is the brake disc serious?",
+  "What does an outstanding recall mean?",
+  "What is a manufacturer recall?",
+  "What does it mean if a car is recalled?",
+  "How do recalls work?",
+  "Can I reject it? I got a recall letter last week",
+  "Write a recall letter to the dealer",
   "Can I reject the car because of a recall?",
   "The dealer refused to do the recall repair, what are my rights?",
   "Write a letter about the recall repair",
@@ -49,6 +57,8 @@ it.each([
   ["MOKKA", "a Mokka"],
   ["XC60", "an XC60"],
   ["LEAF", "a Leaf"],
+  ["MAZDA 3", "a Mazda 3"],
+  ["MG 4", "an MG 4"],
   ["FIESTA", "a Fiesta"],
 ])("writes %s as %s", (model, text) => expect(oneOf(model)).toBe(text));
 

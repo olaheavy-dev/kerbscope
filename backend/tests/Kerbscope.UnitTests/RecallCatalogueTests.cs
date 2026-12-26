@@ -52,7 +52,25 @@ public sealed class RecallCatalogueTests
     [InlineData("MERCEDES-BENZ", "ML 350", "M CLASS")]
     [InlineData("MERCEDES-BENZ", "AMG A 45", "A-CLASS")]
     [InlineData("MG", "ZS", "MGZS")]
-    [InlineData("MG", "MG5 EV", "MG 5")]
+    [InlineData("MG", "MG5 EV", "MG5EV EXCLUSIVE")]
+    [InlineData("MG", "MG4 EV", "MG4")]
+    [InlineData("MAZDA", "CX-30 SPORT", "CX30")]
+    [InlineData("HONDA", "E:NY1", "eNY 1")]
+    [InlineData("MITSUBISHI", "ASX 4", "ASX")]
+    [InlineData("AUDI", "TT RS", "TTRS")]
+    [InlineData("AUDI", "TTS", "TT")]
+    [InlineData("AUDI", "RS E-TRON GT", "E-TRON GT")]
+    [InlineData("AUDI", "SQ8 E-TRON", "SQ8 E-TRON")]
+    [InlineData("PORSCHE", "TAYCAN 4 CROSS TURISMO", "TAYCAN")]
+    [InlineData("CITROEN", "C5 X", "C5X")]
+    [InlineData("CITROEN", "E-C4 X", "C4X ELECTRIC")]
+    [InlineData("BMW", "I7", "i7xDrive")]
+    [InlineData("BMW", "420D", "4 SEPIES")]
+    [InlineData("POLESTAR", "3", "PS3")]
+    [InlineData("VOLKSWAGEN", "MOVE UP", "UP!")]
+    [InlineData("VOLKSWAGEN", "MULTIVAN", "T7 MULTIVAN")]
+    [InlineData("FIAT", "PANDA CROSS", "PANDA")]
+    [InlineData("SUZUKI", "S-CROSS", "SX4 S-CROSS 2WD")]
     [InlineData("VOLVO", "V60 CROSS COUNTRY", "V60CC")]
     [InlineData("ALFA ROMEO", "GIULIETTA", "GUILIETTA")]
     [InlineData("HONDA", "E ADVANCE", "E")]
@@ -74,6 +92,14 @@ public sealed class RecallCatalogueTests
     [InlineData("MINI", "COOPER", "MINI COUNTRYMAN")]
     [InlineData("JEEP", "GRAND CHEROKEE", "CHEROKEE")]
     [InlineData("TOYOTA", "GR YARIS", "GR SUPRA")]
+    [InlineData("MAZDA", "CX-30", "CX-60")]
+    [InlineData("MAZDA", "MX-30", "MX-5")]
+    [InlineData("HONDA", "E", "e:Ny1")]
+    [InlineData("VOLKSWAGEN", "TRANSPORTER", "T7 MULTIVAN")]
+    [InlineData("AUDI", "E-TRON", "E-TRON GT")]
+    [InlineData("AUDI", "Q8", "Q8 E-TRON")]
+    [InlineData("AUDI", "A6", "A6 E-TRON")]
+    [InlineData("CITROEN", "C5 X", "C5 AIRCROSS")]
     [InlineData("TOYOTA", "GR YARIS", "YARIS")]
     [InlineData("VOLKSWAGEN", "GOLF", "GOLF PLUS")]
     [InlineData("FORD", "MUSTANG MACH-E", "MUSTANG")]
@@ -89,6 +115,13 @@ public sealed class RecallCatalogueTests
     [InlineData("BMW", "320D", "3 SERIES")]
     [InlineData("FORD", "TRANSIT CUSTOM 290", "TRANSIT CUSTOM")]
     [InlineData("LAND ROVER", "RANGE ROVER EVOQUE", "RANGE ROVER EVOQUE")]
+    [InlineData("MAZDA", "MAZDA3 SPORT", "MAZDA 3")]
+    [InlineData("MAZDA", "CX-30 SE-L", "CX-30")]
+    [InlineData("MG", "MG4 EV", "MG 4")]
+    [InlineData("MG MOTOR UK", "MG4 EV", "MG 4")]
+    [InlineData("AUDI", "Q8 E-TRON", "Q8 E-TRON")]
+    [InlineData("MITSUBISHI", "I-MIEV", "I-MIEV")]
+    [InlineData("SUZUKI", "SX4 S-CROSS SZ4", "S-CROSS")]
     public void Names_the_family_as_the_record_does(string make, string model, string name) =>
         Assert.Equal(name, CarModelFamily.Of(make, model)!.Name);
 
@@ -99,6 +132,13 @@ public sealed class RecallCatalogueTests
     [InlineData("AUDI", "SQ5", "AUDI", "Q5")]
     [InlineData("VOLKSWAGEN", "CC GT", "VOLKSWAGEN", "PASSAT CC")]
     [InlineData("NISSAN", "NV300", "NISSAN", "X82 (NV300)")]
+    [InlineData("KIA", "PRO CEED", "KIA", "CEED PHEV")]
+    [InlineData("FIAT", "600E", "FIAT CHRYSLER AUTOMOBILES  UK LTD", "600 BEV")]
+    [InlineData("AUDI", "SQ8 E-TRON", "AUDI", "Q8 E-TRON")]
+    [InlineData("VOLKSWAGEN", "GOLF SV", "VW", "SPORTSVAN")]
+    [InlineData("VOLKSWAGEN", "MULTIVAN", "VW", "T5")]
+    [InlineData("CITROEN", "C4 X", "CITROEN", "C4")]
+    [InlineData("MITSUBISHI", "I-MIEV", "MITSUBISHI", "I-CAR")]
     [InlineData("ABARTH", "500", "FIAT CHRYSLER AUTOMOBILES  UK LTD", "500 ABARTH")]
     [InlineData("RENAULT", "MASTER", "RENAULT TRUCK UK LTD", "MASTER")]
     [InlineData("JEEP", "COMPASS", "CHRYSLER UK LTD", "JEEP COMPASS")]
@@ -116,6 +156,10 @@ public sealed class RecallCatalogueTests
         Assert.Equal(count, found.Items?.Count ?? 0);
         Assert.All(found.Items ?? [], item => Assert.Empty(item.ListedFor));
     }
+
+    [Fact]
+    public void Reads_a_model_with_its_version_from_the_text() =>
+        Assert.Single(Find(Line(make: "PEUGEOT", model: "", concern: "Peugeot 2008v2 Partner ESC software."), Car("PEUGEOT", "2008 GT")).Items!);
 
     [Fact]
     public void Knows_the_model_but_no_recall_that_fits_its_age()
@@ -171,6 +215,7 @@ public sealed class RecallCatalogueTests
     [InlineData("The manufacturer will contact keepers and advise not to use the vehicle", true)]
     [InlineData("Owners of affected vehicles should immediately cease using their vehicle", true)]
     [InlineData("BMW recommends to not use the vehicles until the repair is performed", true)]
+    [InlineData("Do not operate the vehicle in any powertrain mode including the electric mode", true)]
     [InlineData("Do not use your vehicle with the front seats in a seat position that is far back", false)]
     [InlineData("Owners are instructed not to use the ISOFIX attachment points", false)]
     [InlineData("Certain software parameters were not used in production", false)]

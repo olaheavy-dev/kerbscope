@@ -44,7 +44,7 @@ public sealed partial class DvsaRecallFile(
     /// <summary>About four times today's size, so a wrong answer cannot fill the memory.</summary>
     public const int MostBytes = 32 * 1024 * 1024;
 
-    /// <summary>The file had more than 13,000 lines in December 2026, and it grows.</summary>
+    /// <summary>We kept 14,957 lines of the file in December 2026, and it grows.</summary>
     public const int LeastLines = 10_000;
 
     private volatile RecallCatalogue? _latest;
