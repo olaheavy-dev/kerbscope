@@ -202,6 +202,12 @@ it.each([
   ["Number plate - bulb", "Registration plate deteriorated"],
   ["New rear tyres, valves & balance front tyres", "Front Tyre worn, both"],
   ["New O/S/R tyre, new valve & balance N/S/F tyre", "Nearside Front Tyre worn"],
+  // Work that renews nothing
+  ["Swap front tyres side to side", "Nearside Front Tyre worn"],
+  ["Tyres swapped front to rear", "Front Tyre worn, both"],
+  ["Check n/s/f caliper", "Nearside Front Brake caliper leaking"],
+  ["Inspect front brake discs", "Front Brake disc worn, both"],
+  ["Investigate exhaust", "Exhaust has a major leak"],
   // Another lamp, or a lamp that works
   ["Headlight bulb n/s", "Nearside Headlamp aim too low, offside not working"],
   ["Headlight bulbs", "Both headlamps are out of adjustment"],
@@ -257,5 +263,7 @@ it.each([
   ["New N/S/F tyre, valve & balance", "Nearside Front Tyre worn", "matched"],
   ["N/S/F tyre supplied and fitted, valve & balance", "Nearside Front Tyre worn", "matched"],
   ["Front brake pads and sundry widgets", "Front Brake pad(s) wearing thin, both", "partly"],
+  ["Check and replace n/s/f caliper", "Nearside Front Brake caliper leaking", "matched"],
+  ["Swap front brake pads (pair)", "Front Brake pad(s) wearing thin, both", "matched"],
   ["Tyres, front and rear", "Rear Tyre worn, both", "partly"],
 ])("still links %s: %s", (line, fault, kind) => expect(kindOf(line, fault)).toBe(kind));
