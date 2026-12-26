@@ -22,10 +22,10 @@ import {
   RightsCard,
 } from "@/components/chat/ChatCards";
 import { CarResult } from "@/components/chat/CarResult";
-import { CarWaiting } from "@/components/chat/CarWaiting";
 import { CompareForm } from "@/components/CompareForm";
 import { PlateForm } from "@/components/chat/PlateForm";
 import { RecallCard } from "@/components/chat/RecallCard";
+import { CarWaiting, Waiting } from "@/components/chat/Waiting";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { isTopicNeeded, type HelpTopic } from "@/lib/assistant/topics";
@@ -633,19 +633,28 @@ export function ChatPage() {
           );
         }
         if (!reply.result) {
+          if (!reply.early) {
+            return (
+              <Waiting
+                testId="chat-waiting"
+                title="Working on your answer"
+                text={
+                  reply.question.plate
+                    ? "Looking in this car's records and our guides."
+                    : "Looking in our guides."
+                }
+              />
+            );
+          }
           return (
             <div
               data-testid="chat-waiting"
               className="border-border-primary bg-bg-secondary flex flex-col gap-2 rounded-lg border p-4 sm:p-5"
             >
-              <p className="text-text-secondary text-base font-semibold">
-                {reply.early ? "Answer ready" : "Checking the records..."}
+              <p className="text-text-secondary text-base font-semibold">Answer ready</p>
+              <p className="text-text-primary text-base leading-relaxed whitespace-pre-line">
+                {reply.early}
               </p>
-              {reply.early ? (
-                <p className="text-text-primary text-base leading-relaxed whitespace-pre-line">
-                  {reply.early}
-                </p>
-              ) : null}
             </div>
           );
         }

@@ -3,6 +3,7 @@
 import { type FormEvent, useEffect, useEffectEvent, useId, useRef, useState } from "react";
 
 import { CHIP_CLASS } from "@/components/chat/ChatCards";
+import { Waiting } from "@/components/chat/Waiting";
 import { PlateInput } from "@/components/PlateInput";
 import { MAIN_ACTION_CLASS } from "@/components/Recovery";
 import type { CarPair } from "@/lib/compare/pair";
@@ -223,7 +224,15 @@ export function CompareForm({
         })}
       </div>
       {first ? null : <CompareButton isBusy={busy || isChecking} />}
-      <p role="status" className="text-text-secondary text-base">
+      {isChecking ? (
+        <Waiting
+          testId="compare-waiting"
+          title={checking.length > 1 ? "Checking both cars" : "Checking the other car"}
+          text="MOT history, mileage, tax and recalls."
+        />
+      ) : null}
+      {/* The car above says it to people who can see, so while we check this is for a screen reader. */}
+      <p role="status" className={isChecking ? "sr-only" : "text-text-secondary text-base"}>
         {isChecking
           ? `Checking the records for ${checking.join(" and ")}...`
           : first

@@ -1561,6 +1561,25 @@ describe("questions", () => {
     expect(screen.getByRole("button", { name: "Try again" })).toBeEnabled();
   });
 
+  it("says what it looks in while it works, with and without a car", async () => {
+    const never = () => new Response(new ReadableStream({}), { status: 200 });
+    mockAnswers([never, never]);
+    const { unmount } = render(<Home />);
+    say("What does P2002 mean?");
+    expect(await screen.findByTestId("chat-waiting")).toHaveTextContent(
+      /^Working on your answerLooking in our guides\.$/,
+    );
+    unmount();
+
+    render(<Home />);
+    checkPlate();
+    await screen.findByRole("article", { name: "Result for YP17KRI" });
+    say("Has it failed?");
+    expect(await screen.findByTestId("chat-waiting")).toHaveTextContent(
+      "Looking in this car's records and our guides.",
+    );
+  });
+
   it("shows the checked text early, and does not say that an AI is typing", async () => {
     const frame = `event: text-delta\ndata: ${JSON.stringify({ data: { delta: "Checked sentence." } })}\n\n`;
     mockAnswers([
@@ -1574,8 +1593,10 @@ describe("questions", () => {
     ]);
     render(<Home />);
     say("Is this a good buy?");
-    const waiting = await screen.findByTestId("chat-waiting");
-    await waitFor(() => expect(waiting).toHaveTextContent("Checked sentence."));
+    await waitFor(() =>
+      expect(screen.getByTestId("chat-waiting")).toHaveTextContent("Checked sentence."),
+    );
+    const waiting = screen.getByTestId("chat-waiting");
     expect(waiting).toHaveTextContent("Answer ready");
     expect(waiting).not.toHaveTextContent(/streaming|haiku/i);
     expect(screen.getByRole("button", { name: "Ask" })).toBeDisabled();
