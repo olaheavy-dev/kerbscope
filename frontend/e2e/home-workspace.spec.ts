@@ -559,6 +559,74 @@ test("a check typed in the question box shows its progress and its problem", asy
   await expect(page.getByRole("main").getByRole("alert")).toBeInViewport({ ratio: 1 });
 });
 
+test("a slow press on a choice at the bottom of a short screen still chooses it", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await checkedCar(page);
+  await page.getByRole("button", { name: "My rights" }).click();
+  const choice = page.getByLabel("Hire purchase (HP)");
+  // As low as it can be: where the page would scroll to keep a text field clear of the bottom bar.
+  await choice.evaluate((input) => {
+    const { bottom } = input.getBoundingClientRect();
+    window.scrollBy({ top: bottom - window.innerHeight + 4, behavior: "instant" });
+  });
+  const box = (await choice.boundingBox())!;
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+  expect(
+    await choice.evaluate((input, at) => document.elementFromPoint(at.x, at.y) === input, { x, y }),
+    "nothing covers the choice",
+  ).toBe(true);
+
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  // A person holds the button for longer than a frame. The page must not move under the pointer.
+  await page.waitForTimeout(150);
+  expect((await choice.boundingBox())!.y).toBeCloseTo(box.y, 0);
+  await page.mouse.up();
+  await expect(choice).toBeChecked();
+});
+
+for (const [width, height] of [
+  [360, 740],
+  [844, 600],
+] as const) {
+  test(`going back up to a date keeps it clear of the top bar at ${width} x ${height}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await checkedCar(page);
+    await page.getByRole("button", { name: "My rights" }).click();
+    for (const [name, next] of [
+      [
+        "When did you first notice the fault?",
+        page.getByLabel("Debit card, bank transfer, cash or a bank loan"),
+      ],
+      ["When did you get the car?", page.getByLabel("When did you first notice the fault?")],
+    ] as const) {
+      const date = page.getByLabel(name);
+      await next.focus();
+      // The date starts at the top of the window, under the bar.
+      await date.evaluate((input) =>
+        window.scrollBy({ top: input.getBoundingClientRect().top - 4, behavior: "instant" }),
+      );
+      // A date has a stop for its day, month and year, so the first press can stay inside the next one.
+      await expect(async () => {
+        await page.keyboard.press("Shift+Tab");
+        await expect(date).toBeFocused({ timeout: 100 });
+      }).toPass();
+      await expect
+        .poll(() =>
+          date.evaluate((input) => {
+            const { left, top, width } = input.getBoundingClientRect();
+            return document.elementFromPoint(left + width / 2, top + 3) === input;
+          }),
+        )
+        .toBe(true);
+    }
+  });
+}
+
 test("going back up a quote with the keyboard keeps each field clear of the bars", async ({
   page,
 }) => {
