@@ -28,6 +28,7 @@ export function CompareForm({
   samplePlates,
   busy = false,
   startsFocused = false,
+  onChecking,
   onCompared,
 }: {
   first?: VehicleAuditResponse;
@@ -36,6 +37,8 @@ export function CompareForm({
   samplePlates: readonly string[];
   busy?: boolean;
   startsFocused?: boolean;
+  /** Tells the page while the records are on their way. Must stay the same function. */
+  onChecking?: (isChecking: boolean) => void;
   onCompared?: () => void;
 }) {
   const id = useId();
@@ -65,6 +68,10 @@ export function CompareForm({
     [],
   );
   useEffect(() => {
+    onChecking?.(isChecking);
+    return () => onChecking?.(false);
+  }, [isChecking, onChecking]);
+  useEffect(() => {
     // Once only: this runs again each time the person comes back to the page.
     if (!startsFocused || focusedRef.current) return;
     focusedRef.current = true;
@@ -74,6 +81,9 @@ export function CompareForm({
   const foundFor = (text: string) => found.find((audit) => plateOf(audit) === plainPlate(text));
 
   function setPlate(index: number, value: string) {
+    // A check that runs is about the old words, so its answer must not come under the new ones.
+    abortRef.current?.abort();
+    setChecking([]);
     setPlates((before) => before.map((plate, at) => (at === index ? value : plate)));
     setProblems([]);
   }
@@ -126,7 +136,13 @@ export function CompareForm({
     const empty = plates.findIndex((plate) => !plainPlate(plate));
     const index = empty === -1 ? plates.length - 1 : empty;
     setPlate(index, sample);
-    if (plates.length === 1) void compare([sample]);
+    if (plates.length === 1) {
+      void compare([sample]);
+      return;
+    }
+    // The pressed button goes away, so the focus moves to the next box to fill.
+    const next = plates.findIndex((plate, at) => at !== index && !plainPlate(plate));
+    inputRefs.current[next === -1 ? index : next]?.focus();
   }
 
   const used = [...plates.map(plainPlate), first ? plateOf(first) : ""];
@@ -184,7 +200,7 @@ export function CompareForm({
           ? `Checking the records for ${checking.join(" and ")}...`
           : first
             ? "The first car stays as it is. If we cannot find the other car, you can try another plate."
-            : "We do not save the number plates, so a reload clears this page."}
+            : "This page does not remember the cars, so a reload clears it."}
       </p>
       {samples.length > 0 ? (
         <div className="flex flex-col gap-2">
@@ -195,7 +211,7 @@ export function CompareForm({
                 key={sample}
                 type="button"
                 disabled={busy || isChecking}
-                aria-label={`Compare with ${sample}`}
+                aria-label={`${first ? "Compare with" : "Use"} ${sample}`}
                 onClick={() => trySample(sample)}
                 className={`${CHIP_CLASS} font-mono`}
               >

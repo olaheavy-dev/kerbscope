@@ -1,4 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { Activity } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { CompareForm } from "@/components/CompareForm";
@@ -116,6 +117,58 @@ test("an answer that comes after the person left changes nothing", async () => {
   unmount();
   await act(async () => answer(CARS.LD21VWI!));
   expect(push).not.toHaveBeenCalled();
+});
+
+test("a plate that changes during a check is the one that counts", async () => {
+  const answers: Record<string, (found: boolean) => void> = {};
+  fetchCar.mockImplementation(
+    (plate) =>
+      new Promise((resolve, reject) => {
+        answers[plate] = (found) =>
+          found ? resolve(CARS.LD21VWI!) : reject(new VehicleAuditError("Not found.", 404));
+      }),
+  );
+  render(<CompareForm first={FIESTA} samplePlates={[]} />);
+  type("The other car's number plate", "AB12 CDE");
+  compare();
+  type("The other car's number plate", "LD21 VWI");
+  await act(async () => answers.AB12CDE!(false));
+  expect(screen.queryByRole("alert")).toBeNull();
+  compare();
+  expect(fetchCar).toHaveBeenCalledTimes(2);
+  await act(async () => answers.LD21VWI!(true));
+  expect(push).toHaveBeenCalledTimes(1);
+});
+
+test("a check that stopped on another page can start again", async () => {
+  fetchCar.mockReturnValueOnce(new Promise(() => {}));
+  const onChecking = vi.fn();
+  const page = (mode: "visible" | "hidden") => (
+    <Activity mode={mode}>
+      <CompareForm first={FIESTA} samplePlates={[]} onChecking={onChecking} />
+    </Activity>
+  );
+  const { rerender } = render(page("visible"));
+  type("The other car's number plate", "LD21 VWI");
+  compare();
+  expect(onChecking).toHaveBeenLastCalledWith(true);
+  rerender(page("hidden"));
+  rerender(page("visible"));
+  expect(onChecking).toHaveBeenLastCalledWith(false);
+  expect(screen.getByRole("status").textContent).not.toContain("Checking");
+  compare();
+  await waitFor(() => expect(push).toHaveBeenCalledWith("/compare"));
+});
+
+test("with two boxes, a made-up car fills one and the focus goes to the next", () => {
+  render(<CompareForm samplePlates={["YP17 KRI", "LD21 VWI"]} />);
+  const [first, second] = screen.getAllByRole<HTMLInputElement>("textbox");
+  fireEvent.click(screen.getByRole("button", { name: "Use YP17 KRI" }));
+  expect(first!.value).toBe("YP17 KRI");
+  expect(document.activeElement).toBe(second);
+  fireEvent.click(screen.getByRole("button", { name: "Use LD21 VWI" }));
+  expect(second!.value).toBe("LD21 VWI");
+  expect(document.activeElement).toBe(second);
 });
 
 test("offers the made-up cars that are not chosen yet", async () => {

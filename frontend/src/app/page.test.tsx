@@ -7,6 +7,12 @@ import { todayInUk } from "@/lib/vehicles/checks";
 import Home from "./page";
 import type { VehicleAuditResponse } from "@/lib/vehicles/auditClient";
 
+const push = vi.hoisted(() => vi.fn());
+vi.mock("next/navigation", async (original) => ({
+  ...(await original<object>()),
+  useRouter: () => ({ push }),
+}));
+
 const SAMPLE_AUDIT: VehicleAuditResponse = {
   vehicle: {
     registrationNumber: "YP17KRI",
@@ -1534,5 +1540,38 @@ describe("the conversation", () => {
     } finally {
       Element.prototype.scrollIntoView = original;
     }
+  });
+});
+
+describe("comparing with another car", () => {
+  const openForm = () =>
+    fireEvent.click(screen.getByRole("button", { name: "Compare with another car" }));
+  const status = () => screen.getAllByRole("status")[0]!.textContent;
+
+  it("names a second form, so a screen reader says something new", async () => {
+    await startCheck();
+    openForm();
+    const first = status();
+    expect(first).toBe("Compare form is open, above the question box.");
+    openForm();
+    expect(status()).toBe("Compare form 2 is open, above the question box.");
+    expect(screen.getByRole("article", { name: "Compare form" })).toBeTruthy();
+    expect(screen.getByRole("article", { name: "Compare form 2" })).toBeTruthy();
+  });
+
+  it("lets no question start while the other car is on its way", async () => {
+    await startCheck();
+    openForm();
+    vi.spyOn(globalThis, "fetch").mockReturnValue(new Promise(() => {}));
+    const form = within(screen.getByRole("article", { name: "Compare form" }));
+    const plate = form.getByLabelText("The other car's number plate");
+    fireEvent.change(plate, { target: { value: "LD21 VWI" } });
+    const ask = screen.getByRole<HTMLButtonElement>("button", { name: "Ask" });
+    expect(ask.disabled).toBe(false);
+    fireEvent.click(form.getByRole("button", { name: "Compare" }));
+    expect(ask.disabled).toBe(true);
+    // A new plate stops that check, so the chat is free again.
+    fireEvent.change(plate, { target: { value: "LD21" } });
+    expect(ask.disabled).toBe(false);
   });
 });

@@ -51,6 +51,7 @@ const CARS: Record<string, object> = {
       zone: "front_left_brake",
     },
   ]),
+  BD18KMI: audit("BD18 KMI", "VAUXHALL", "ASTRA", 2018, []),
   LD21VWI: audit("LD21 VWI", "VOLKSWAGEN", "GOLF LIFE", 2021, []),
 };
 
@@ -92,7 +93,7 @@ test("from the car page to two cars, with no plate in the address", async ({ pag
   await expect(cars(page)).toContainText("2021 Volkswagen Golf Life");
   expect(new URL(page.url()).pathname + new URL(page.url()).search).toBe("/compare");
   const stored = await page.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }));
-  expect(stored).not.toContain("LD21");
+  expect(stored).not.toMatch(/ld21|yp17/i);
 
   const { violations } = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
@@ -117,7 +118,7 @@ test("from the chat, and back to the same conversation", async ({ page }) => {
   await form.getByLabel("The other car's number plate").fill("LD21 VWI");
   await form.getByRole("button", { name: "Compare" }).click();
   await expect(cars(page)).toBeVisible();
-  await page.getByRole("link", { name: "Back to the chat" }).click();
+  await page.getByRole("link", { name: "Back to chat" }).click();
   await expect(page.getByRole("article", { name: "Result for YP17 KRI" })).toBeVisible();
 });
 
@@ -136,6 +137,26 @@ test("one of the two cars can be changed", async ({ page }) => {
   await expect(page.getByLabel("First car's number plate")).toHaveAttribute("aria-invalid", "true");
   // Both cars stay on the page until there is a new pair.
   await expect(cars(page)).toContainText("Fiesta");
+
+  await page.getByLabel("First car's number plate").fill("BD18 KMI");
+  await page.getByRole("button", { name: "Compare", exact: true }).click();
+  await expect(cars(page)).toContainText("2018 Vauxhall Astra");
+  await expect(cars(page)).toContainText("Golf Life");
+  await expect(cars(page)).not.toContainText("Fiesta");
+  await expect(page.getByLabel("First car's number plate")).toHaveCount(0);
+  await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+});
+
+test("a number plate stays on one line at 360 px", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await compareFromCarPage(page, "LD21 VWI");
+  const plate = cars(page).getByText("LD21 VWI");
+  expect((await plate.boundingBox())!.height).toBeLessThan(40);
+  const [box, column] = [
+    (await plate.boundingBox())!,
+    (await cars(page).getByRole("region", { name: "2021 Volkswagen Golf Life" }).boundingBox())!,
+  ];
+  expect(box.x + box.width).toBeLessThanOrEqual(column.x + column.width);
 });
 
 test("stays on a narrow screen with very large text", async ({ page }) => {
