@@ -2,7 +2,7 @@
 
 **Last updated:** 2026-12-26
 **Repository:** https://github.com/olaheavy-dev/kerbscope (public)
-**Current `main`:** `c76c73d`
+**Current `main`:** `57b3df4`
 
 ## Where we are
 
@@ -58,10 +58,11 @@
 - **DVLA and DVSA limits (#277):** every request, retries included, now takes a turn: 2 a second for DVLA and 10 for DVSA. Too long a line gives a clear "wait a few seconds", and "slow down" stops everyone for the time it gives. The limit per visitor is still open, in #62. Next: the comparison card (#259).
 - **Epics:** each feature is an epic with its steps as sub-issues. The list is in [product-direction.md](product-direction.md). The first plan's issues (#1, #2, #4, #7, #8) are closed, and each names where its unfinished parts went.
 - **Real data check:** 8 real cars with 88 MOT tests, on 25 December 2026. It led to #127, #128, #129 and #130. No plates are in the project. All four are fixed (PR #133): worn pads are on the brakes, tester notes are apart from faults, a fail and a pass on the same day are both named, and ULEZ says "probably" from the car's age when DVLA gives no Euro status (not for vans).
+- **Better 3D ([#300](https://github.com/olaheavy-dev/kerbscope/issues/300), [#301](https://github.com/olaheavy-dev/kerbscope/issues/301)):** The owner has pictures of all six [vinish.dev candidates](https://vinish.dev/free-3d-models/realistic-cars). All six files contain separate brake discs, pads, springs and dampers. Material names vary. On the Boxy Off-Roader, `Caliper_Red` is on the bumpers and `Caliper_Grey` is at the wheels. The viewer still uses the original shapes.
 
 ## Open pull requests
 
-- **Held back:** ESLint 10, TypeScript 7 and the OpenTelemetry updates. The packages that use them do not support them yet (`@vercel/otel`, the ESLint plugins, `eslint-config-next` and `openapi-typescript`). #186 lists what each waits for.
+- **Held back ([#187](https://github.com/olaheavy-dev/kerbscope/pull/187), [#188](https://github.com/olaheavy-dev/kerbscope/pull/188)):** ESLint 10, TypeScript 7 and the OpenTelemetry updates. The packages that use them do not support them yet (`@vercel/otel`, the ESLint plugins, `eslint-config-next` and `openapi-typescript`). #186 lists what each waits for.
 
 ## Next, in order
 
@@ -90,10 +91,11 @@ On 26 December 2026 the owner went further: every feature is chat first, as a sh
 
 ## Blockers
 
-None for the code. A public demo waits for a host (#166), and About and Privacy wait for the owner's words.
+The #301 build waits for the owner to choose the three cars and confirm who will plan and build it. A public demo waits for a host (#166), and About and Privacy wait for the owner's words.
 
 ## Owner to-dos
 
+- Choose a saloon, SUV and coupe from the six previews for #301. Next, record the choices and write the plan before adding tests.
 - The owner bought kerbscope.com and kerbscope.co.uk on 25 December 2026. Still to do: check the name on the [trade mark register](https://www.gov.uk/search-for-trademark).
 - If your local settings name the database, `ConnectionStrings:kerbside` is now `ConnectionStrings:kerbscope`.
 - For the new pages: write a few sentences about yourself for About, give a name and contact address for Privacy, say how a person can complain to you, and choose a data supplier before any check is sold. The pricing page (#200) is designed in full with £9.99 for one check and £14.99 for three, and stays behind a feature flag until the owner turns it on.
