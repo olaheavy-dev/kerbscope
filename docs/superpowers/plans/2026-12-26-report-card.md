@@ -11,7 +11,7 @@
 
 ## Rules
 
-- "Good" needs a check that ran and found nothing. Anything unread, missing or estimated is "Not known". So are mileage readings from less than 330 days, such as a test and its retest. There is no score.
+- "Good" needs a check that ran and found nothing. Anything unread, missing or estimated is "Not known". The mileage follows the shared rule in `checks.ts` (#246). The green main answer is never above a row that is not "Good", except when ULEZ is an estimate from the car's age, which the row says. There is no score.
 - Problems come first. A recent fail is never beside a plain "Good" for the MOT.
 - If a tester typed the plate in a fault, the card hides it there too.
 - The plate is hidden until the person shows it. It is never in the file's name or its title.

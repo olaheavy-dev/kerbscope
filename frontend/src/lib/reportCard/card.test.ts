@@ -255,7 +255,9 @@ describe("reportCard", () => {
       });
       expect(row(rows, "Mileage")).toMatchObject({
         status: "unknown",
-        text: "40,000 miles at the last reading. The readings are too close together to show a pattern.",
+        text: expect.stringMatching(
+          /^40,000 miles on .* The mileage readings are too close together to show a pattern\.$/,
+        ),
       });
     },
   );
@@ -269,8 +271,8 @@ describe("reportCard", () => {
       ],
     });
     expect(row(rows, "Mileage")).toMatchObject({
-      status: "ask",
-      text: "39,000 miles on 14 March 2024, with no drop before that. The newest test has no mileage reading.",
+      status: "unknown",
+      text: "39,000 miles on 14 March 2024. The newest MOT has no mileage reading.",
     });
   });
 
@@ -287,7 +289,7 @@ describe("reportCard", () => {
       ],
     });
     expect(row(rows, "Last MOT")).toMatchObject({
-      status: "ask",
+      status: "good",
       items: [{ number: null, text: "Child seat fitted. The tester could not see this part." }],
     });
   });
@@ -307,6 +309,74 @@ describe("reportCard", () => {
     expect(plate).toBe("YP17 KRI");
     expect(JSON.stringify(rest)).not.toMatch(/yp17/i);
     expect(rest.questions.join(" ")).toContain("Rear plate (number plate) deteriorated");
+  });
+
+  it.each([
+    ["YP17 KRI", "YP17.KRI"],
+    ["YP17 KRI", "YP17_KRI"],
+    ["YP17 KRI", "Y P 1 7 – k r i"],
+    ["YP17 KRI", "REGYP17KRIREAR"],
+    ["A123 BCD", "a123bcd"],
+    ["AIZ 7", "AIZ7"],
+    ["NO 1", "NO 1"],
+  ])("hides the plate %s typed as %s", (registrationNumber, typed) => {
+    const { rows } = cardOf({
+      vehicle: { registrationNumber },
+      motHistory: [test("2026-03-14", { defects: [{ ...BRAKE, text: `Plate ${typed} faded` }] })],
+    });
+    const { text } = row(rows, "Last MOT")!.items![0]!;
+    expect(text).toContain("(number plate)");
+    expect(text).not.toContain(typed);
+  });
+
+  it("leaves normal words alone when the plate is very short", () => {
+    const { rows } = cardOf({
+      vehicle: { registrationNumber: "NO 1" },
+      motHistory: [
+        test("2026-03-14", { defects: [{ ...BRAKE, text: "Exhaust leak at No 1 cylinder" }] }),
+      ],
+    });
+    expect(row(rows, "Last MOT")!.items![0]!.text).toBe("Exhaust leak at No 1 cylinder. Advisory.");
+  });
+
+  it("never puts the green answer above a check that is not good", () => {
+    const pass = { expiryDate: "2027-03-13" };
+    const note: MotDefect = { ...BRAKE, note: "PartNotSeen" };
+    const histories = [
+      [],
+      [test("2026-03-14", pass)],
+      [test("2026-03-14"), test("2026-03-14", pass)],
+      [test("2025-03-14"), test("2026-03-14", pass)],
+      [test("2025-03-14"), test("2026-03-14", { ...pass, odometerAvailable: false })],
+      [test("2025-03-14"), test("2026-03-14", { ...pass, defects: [note] })],
+      [test("2025-03-14"), test("2026-03-14", { ...pass, defects: [BRAKE] })],
+      [
+        test("2025-03-14"),
+        test("2026-03-14", { ...pass, defects: [{ ...HOSE, severity: "PRS" }] }),
+      ],
+      [test("2025-03-14"), test("2026-03-12", { result: "FAILED" }), test("2026-03-14", pass)],
+      [test("2025-03-14"), test("2026-03-14", { result: "FAILED" })],
+      [test("2025-03-14"), test("2026-03-14", { result: "ABANDONED" })],
+    ];
+    let green = 0;
+    for (const motHistory of histories)
+      for (const motHistoryRead of [true, false])
+        for (const motStatus of ["Valid", "Not valid", "No details held by DVLA"])
+          for (const motExpiryDate of [null, "2026-12-01", "2027-03-13", "2027-12-01"])
+            for (const taxStatus of ["Taxed", "Untaxed", "SORN", "Unknown"])
+              for (const ulezStatus of ["Compliant", "NotCompliant", "Unknown"] as const) {
+                if (!motHistoryRead && motHistory.length > 0) continue;
+                const card = cardOf({
+                  motHistory,
+                  motHistoryRead,
+                  vehicle: { motStatus, motExpiryDate, taxStatus },
+                  verification: { ulezStatus },
+                });
+                if (card.tone !== "clear") continue;
+                green++;
+                expect(card.rows.map(({ status }) => status)).toEqual(card.rows.map(() => "good"));
+              }
+    expect(green).toBeGreaterThan(0);
   });
 
   it("shows the car as marked for export", () => {

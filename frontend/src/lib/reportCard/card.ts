@@ -9,6 +9,8 @@ import {
 } from "@/lib/vehicles/buyerAnswer";
 import { carName, sentenceCase } from "@/lib/vehicles/carName";
 import {
+  mileageGap,
+  MILEAGE_GAP_SENTENCES,
   MOT_NOT_CHECKED_SENTENCE,
   resolveMileageStatus,
   resolveUlezStatus,
@@ -80,9 +82,6 @@ export const NOT_CHECKED_TEXT =
 
 /** More pins than this cover each other. The list still has every item. */
 const MAX_PINS = 6;
-/** The API gives a yearly figure from the same number of days (JevVerifiers.cs). */
-const MIN_DAYS_TO_COMPARE = 330;
-const DAY_MS = 86_400_000;
 const UNKNOWN = /^(?:unknown|)$/i;
 
 /** Two readings can be days apart. The dot for a drop then goes on top, so it is never hidden. */
@@ -94,11 +93,22 @@ export const dropsLast = <T extends { isDrop: boolean }>(dots: readonly T[]): T[
 const withStop = (text: string) => (/[.!?]$/.test(text) ? text : `${text}.`);
 const miles = (value: number) => value.toLocaleString("en-GB");
 
-/** What a person types about a car can hold its plate, and the card promises to hide it. */
+/**
+ * The plate as a tester could type it: with any space or mark between the letters, or joined to a
+ * word. A very short plate, such as "NO 1", is also part of normal words, so it counts only in capitals.
+ */
+function plateIn(registration: string): RegExp | null {
+  const letters = plainPlate(registration);
+  if (letters.length < 2) return null;
+  return letters.length > 3
+    ? new RegExp([...letters].join("[^a-z0-9]*"), "gi")
+    : new RegExp(`(?<![A-Za-z0-9])${[...letters].join(" ?")}(?![A-Za-z0-9])`, "g");
+}
+
+/** What a tester types about a car can hold its plate, and the card promises to hide it. */
 function withoutPlate(audit: VehicleAuditResponse): VehicleAuditResponse {
-  const letters = plainPlate(audit.vehicle.registrationNumber);
-  if (letters.length < 2) return audit;
-  const plate = new RegExp(`(?<![a-z0-9])${[...letters].join("[\\s-]*")}(?![a-z0-9])`, "gi");
+  const plate = plateIn(audit.vehicle.registrationNumber);
+  if (!plate) return audit;
   return {
     ...audit,
     motHistory: audit.motHistory.map((test) => ({
@@ -184,7 +194,7 @@ function lastMotRow(audit: VehicleAuditResponse): CardRow | null {
       ? "problem"
       : result === "unknown" || (open.length === 0 && hasUnreadNewerMot(audit))
         ? "unknown"
-        : open.length > 0 || notSeen.length > 0
+        : open.length > 0
           ? "ask"
           : "good";
   // The MOT row tells of the fail, and "Good" beside them would sound wrong.
@@ -260,27 +270,11 @@ function mileageRow(audit: VehicleAuditResponse): CardRow {
         title,
         status: "unknown",
         text: last
-          ? `${miles(last.odometerMiles)} miles at the last reading. There is no other reading to compare it with.`
+          ? `${miles(last.odometerMiles)} miles on ${formatDate(last.completedDate)}. ${MILEAGE_GAP_SENTENCES[mileageGap(audit) ?? "too_few"]}`
           : "There are no mileage readings on record.",
+        readings,
       };
     default:
-      if (!audit.motHistory.at(-1)!.odometerAvailable) {
-        return {
-          title,
-          status: "ask",
-          text: `${miles(last!.odometerMiles)} miles on ${formatDate(last!.completedDate)}, with no drop before that. The newest test has no mileage reading.`,
-          readings,
-        };
-      }
-      // A test and its retest are one visit, so they say little about the mileage.
-      if (Math.max(...days) - Math.min(...days) < MIN_DAYS_TO_COMPARE * DAY_MS) {
-        return {
-          title,
-          status: "unknown",
-          text: `${miles(last!.odometerMiles)} miles at the last reading. The readings are too close together to show a pattern.`,
-          readings,
-        };
-      }
       return {
         title,
         status: "good",
