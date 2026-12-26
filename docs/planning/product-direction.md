@@ -73,6 +73,7 @@ An epic is a parent issue, and its steps are the sub-issues under it. GitHub sho
 | Public demo | #165 |
 | Videos and ads | #171 |
 | Page design review | #198 |
+| Guides | #297 |
 
 ### How each feature compares with what exists
 

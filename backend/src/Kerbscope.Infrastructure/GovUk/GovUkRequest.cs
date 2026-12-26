@@ -11,7 +11,7 @@ internal static class GovUkRequest
     public static readonly TimeSpan Timeout = TimeSpan.FromSeconds(15);
 
     /// <summary>The header gives either a number of seconds or a date. A date in the past says nothing useful.</summary>
-    private static TimeSpan? WaitAskedFor(HttpResponseMessage response)
+    public static TimeSpan? WaitAskedFor(HttpResponseMessage response)
     {
         var header = response.Headers.RetryAfter;
         var wait = header?.Delta ?? header?.Date - DateTimeOffset.UtcNow;
