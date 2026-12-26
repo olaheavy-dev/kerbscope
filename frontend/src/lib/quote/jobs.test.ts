@@ -205,9 +205,16 @@ it.each([
   // Work that renews nothing
   ["Swap front tyres side to side", "Nearside Front Tyre worn"],
   ["Tyres swapped front to rear", "Front Tyre worn, both"],
+  ["Fix n/s/f tyre", "Nearside Front Tyre worn"],
   ["Check n/s/f caliper", "Nearside Front Brake caliper leaking"],
   ["Inspect front brake discs", "Front Brake disc worn, both"],
   ["Investigate exhaust", "Exhaust has a major leak"],
+  ["Exhaust diagnostic", "Exhaust has a major leak"],
+  ["Radiator flush", "Radiator leaking"],
+  ["Drain and refill radiator", "Radiator leaking"],
+  ["Radiator - drain and refill", "Radiator leaking"],
+  ["Radiator topped up", "Radiator leaking"],
+  ["ABS module programming", "ABS module faulty"],
   // Another lamp, or a lamp that works
   ["Headlight bulb n/s", "Nearside Headlamp aim too low, offside not working"],
   ["Headlight bulbs", "Both headlamps are out of adjustment"],
@@ -265,5 +272,10 @@ it.each([
   ["Front brake pads and sundry widgets", "Front Brake pad(s) wearing thin, both", "partly"],
   ["Check and replace n/s/f caliper", "Nearside Front Brake caliper leaking", "matched"],
   ["Swap front brake pads (pair)", "Front Brake pad(s) wearing thin, both", "matched"],
+  ["Drain and replace radiator", "Radiator leaking", "matched"],
+  ["Brake fluid drain and refill", "Brake fluid contaminated", "matched"],
+  // Both jobs stay on the line, so one of them is only a part of it
+  ["Front discs - new pads", "Front Brake pad(s) worn, both", "partly"],
+  ["Front discs: new pads", "Front Brake pad(s) worn, both", "partly"],
   ["Tyres, front and rear", "Rear Tyre worn, both", "partly"],
 ])("still links %s: %s", (line, fault, kind) => expect(kindOf(line, fault)).toBe(kind));

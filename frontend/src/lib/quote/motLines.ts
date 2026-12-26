@@ -78,6 +78,8 @@ interface Job {
   isFine: boolean;
   /** Parts that a fault names but is not about: "caliper leaking brake fluid". */
   onlyMentioned: Set<string>;
+  /** In "headlight - bulb", the headlight may be only where the work is. */
+  isPartUnsure: boolean;
   unknown: string[];
   /** The words that say which part it is. For a fault, those before what is wrong with it. */
   words: Set<string>;
@@ -177,6 +179,7 @@ function readJob(text: string): Job {
   const place = isPlaceMixed ? { end: null, side: null } : placeOf("", withPlaces);
   if (isCounted && all.length === 1) all[0]!.area.plurals.add(all[0]!.part);
 
+  const isRenewed = /\b(?:new|replac\w*|renew\w*|fit\w*|suppl\w*)\b/.test(rest);
   const namesBothEnds =
     !isPlaceMixed && /\bfront\b/.test(text) && /\brear\b/.test(text) && place.end === null;
   const isAllTyres = isFour && place.end === null && place.side === null && areas.has("tyres");
@@ -199,16 +202,25 @@ function readJob(text: string): Job {
     levels,
     isFine,
     onlyMentioned: new Set(),
+    isPartUnsure: false,
     words: wordsIn(text),
     unknown: [
       // A repaired tyre, or one that moves to another wheel, is still a worn one.
       ...(areas.has("tyres")
-        ? (rest.match(/\b(?:repair\w*|punctures?|swap(?:s|ped|ping)?)\b/g) ?? [])
+        ? (rest.match(/\b(?:repair\w*|fix|punctures?|swap(?:s|ped|ping)?)\b/g) ?? [])
         : []),
       // A look at a part does not renew it.
-      ...(/\b(?:new|replac\w*|renew\w*|fit\w*|suppl\w*)\b/.test(rest)
+      ...(isRenewed
         ? []
-        : (rest.match(/\b(?:check|inspect|investigate)\b/g) ?? [])),
+        : (rest.match(/\b(?:check|inspect|investigate|programming|topped)\b/g) ?? [])),
+      // New fluid does not mend what holds it.
+      ...(isRenewed || areas.get("brakes")?.parts.has("brake fluid")
+        ? []
+        : (rest.match(/\b(?:drain|refill|flush)\b/g) ?? [])),
+      // A diagnosis is for a warning light.
+      ...(isRenewed || areas.has("engine") || areas.has("abs")
+        ? []
+        : (rest.match(/\bdiagnos\w*/g) ?? [])),
       ...(
         rest
           .replace(PLACE_WORDS, " ")
@@ -289,7 +301,7 @@ const isNewTyre = ({ areas, text }: Job) =>
 
 /** Work on the part that is there already. In a list, only these words go back to the part before them. */
 const IS_NOT_RENEWED =
-  /^(?:repair\w*|puncture\w*|patch|plug|balanc\w*|pressures?|rotat\w*|swap\w*|strip|clean\w*|free|(?:re)?secure|adjust\w*|gaskets?|glass|aim|chip|brackets?|refurb\w*|reseal\w*|grease|lubricat\w*)$/;
+  /^(?:repair\w*|puncture\w*|patch|plug|balanc\w*|pressures?|rotat\w*|swap\w*|strip|clean\w*|free|(?:re)?secure|adjust\w*|gaskets?|glass|aim|chip|brackets?|refurb\w*|reseal\w*|grease|drain|refill|flush|topped|programming|lubricat\w*)$/;
 /** What was wrong with it, or a small word: "both rear springs - nearside broken". */
 const IS_CONDITION =
   /^(?:incl?|inc|do|as|was|been|found|brok\w*|bulg\w*|lump|seized|inoperative|advis\w*|rott\w*|noisy|snapped|bald|low|blow\w*)$/;
@@ -322,8 +334,12 @@ function keepWithPart(jobs: readonly Job[], joins: readonly string[]): Job[] {
       }
     } else isAttached = false;
     if (part && job.areas.size > 0 && isClose && hasNoPlace(job) && !job.isSideUnread) {
-      const parts = [...part.areas.values()].flatMap((area) => [...area.parts]);
-      kept[kept.length - 1] = { ...part, onlyMentioned: new Set(parts) };
+      const partsOf = ({ areas }: Job) => [...areas.values()].flatMap((area) => [...area.parts]);
+      // "Wheel cylinder leaking - new wheel cylinder" names one part twice.
+      const isSamePart = partsOf(part).some((name) => partsOf(job).includes(name));
+      kept[kept.length - 1] = isSamePart
+        ? { ...part, onlyMentioned: new Set(partsOf(part)) }
+        : { ...part, isPartUnsure: true };
     }
     kept.push(job);
   });
@@ -374,7 +390,9 @@ function readJobs(text: string, isQuote = false): Job[] {
     }
     // Places and small words, such as "nearside and", go with the next piece.
     const isAboutNext = read.unknown.every((word) =>
-      /^(?:strip|free|remove|refit|check|inspect|investigate)$/.test(word),
+      /^(?:strip|free|remove|refit|check|inspect|investigate|drain|refill|flush|diagnos\w*)$/.test(
+        word,
+      ),
     );
     if (read.areas.size === 0 && isAboutNext) return;
     lastText = waiting;
@@ -571,6 +589,7 @@ function compareArea(area: string, line: Job, fault: Job): Agreement {
     !isBulbDoubt &&
     !isAimDoubt &&
     !isLeakDoubt &&
+    !line.isPartUnsure &&
     !isJointDoubt &&
     byPart === "same" &&
     byPlace === "same" &&
@@ -676,7 +695,8 @@ function compareLine(text: string, recorded: readonly Recorded[]): MotLine {
   let isAllRead = jobs.length > 0;
 
   for (const [index, job] of jobs.entries()) {
-    if (job.areas.size === 0 || job.unknown.length > 0) isAllRead = false;
+    if (job.areas.size === 0 || !job.unknown.every((word) => IS_UPKEEP.test(word)))
+      isAllRead = false;
     if (job.areas.size === 0) isAllRecorded = false;
     // Each part must be recorded in each place that the job names: "front and rear discs/pads" is
     // only partly about front discs and rear pads.
@@ -747,6 +767,10 @@ function compareLine(text: string, recorded: readonly Recorded[]): MotLine {
           : "unread";
   return { text, kind, faults: [...same], maybe: [...maybe] };
 }
+
+/** We know these words, but they do not renew a part. */
+const IS_UPKEEP =
+  /^(?:check|inspect|investigate|diagnos\w*|programming|topped|drain|refill|flush|swap\w*)$/;
 
 /** Words that count only when the fault says the same: "secure battery" for an insecure one. */
 const PUTS_RIGHT: [work: RegExp, wrong: RegExp][] = [
