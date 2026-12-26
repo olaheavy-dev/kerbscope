@@ -39,7 +39,9 @@ The standalone preview keeps B’s body and replaces all four wheels. Scale the 
 
 The standalone lighting preview adds separate lamp housings and lenses, grille trim and tinted window surfaces over B’s original body. After comparing the previous paint, lighter blue and silver, the owner chose the preview’s lighter blue (`#679bc0`). The first version used opaque, reflective windows.
 
-The owner requested another preview. Keep both versions in lighter blue for comparison. The revised headlights use three recessed units per side. The windows combine reflections with a separate view of the adapted Luxury SUV cabin, including right-hand steering. A second render adds work for the device. Measure performance and file size before using this approach in the viewer. The standalone preview omits MOT pins and UK plates. Get feedback on the lights and windows before integration.
+The owner requested another preview. Keep both versions in lighter blue for comparison. The revised headlights use three recessed units per side. The windows combine reflections with a separate view of the adapted Luxury SUV cabin, including right-hand steering. A second render adds work for the device. Measure performance and file size before using this approach in the viewer. The standalone preview omits MOT pins and UK plates. The owner accepted the revised headlights and windows.
+
+The standalone bodywork comparison keeps the approved parts and lighter blue paint in both views. The smoothed version changes the door and bonnet surfaces, replaces the distorted handles, defines the panel gaps and evens out the lower bumper colours. A geometry check found clearance at all four tyres with the wheels straight. Review the bodywork before integrating the replacement SUV.
 
 | Other source | Result |
 | --- | --- |
