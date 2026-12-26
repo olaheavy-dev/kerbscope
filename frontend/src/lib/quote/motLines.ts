@@ -60,6 +60,8 @@ interface Job {
   isBothEnds: boolean;
   /** "Upper", "lower", "inner" and "outer" tell apart parts that share a name. */
   levels: string[];
+  /** "Not working", which a new bulb can put right. A loose or damaged lamp needs something else. */
+  isLampOut: boolean;
   /** "Discs ok" is a note from the tester, not a fault. */
   isFine: boolean;
   /** Parts that a fault names but is not about: "caliper leaking brake fluid". */
@@ -118,6 +120,7 @@ function readJob(text: string): Job {
     place,
     isPlaceBorrowed: false,
     isSideBorrowed: false,
+    isLampOut: false,
     isSideAfter: isSideAfterPart(text),
     isSideUnread:
       place.side === null &&
@@ -319,7 +322,10 @@ function compareArea(area: string, line: Job, fault: Job): Agreement {
       ? "unclear"
       : "same";
   if (byPlace === "different") return "different";
+  const isBulbDoubt =
+    area === "lights" && /\bbulbs?\b/.test([...line.words].join(" ")) && !fault.isLampOut;
   const isCertain =
+    !isBulbDoubt &&
     byPart === "same" &&
     byPlace === "same" &&
     isLevelSame &&
@@ -463,6 +469,9 @@ function compareLine(text: string, recorded: readonly Recorded[]): MotLine {
 const WHAT_IS_WRONG =
   /\b(?:leak\w*|does|not|has|have|is|are|foul\w*|contaminat\w*|worn|wear\w*|damag\w*|insecure|missing|corroded|near|close|at|inside|holed|bent|disconnect\w*|stretch\w*|against|twist\w*|chaf\w*|split|cover\w*|fractur\w*|detach\w*|deteriorat\w*|perish\w*|crack\w*|fray\w*|loose|excessiv\w*|serious\w*|slight\w*|touch\w*|rub\w*|contact\w*|caus\w*|allow\w*|affect\w*|obscur\w*|due|by|on|in|to|from|with)\b/;
 
+const LAMP_OUT =
+  /\binoperative\b|\bnot (?:work|operat|function|illuminat|light)\w*|\b(?:lamps?|lights?|bulbs?|both|one|is|are) out\b|\bblown\b/;
+
 function readFault(fault: Fault): Recorded {
   const pieces = readJobs(fault.text);
   // "Discs worn, pitted or scored, but not weakened both sides": the last words are about the discs.
@@ -491,6 +500,7 @@ function readFault(fault: Fault): Recorded {
     const mentioned = subject.length > 0 ? named.filter((name) => !isSubject(...name)) : [];
     return {
       ...job,
+      isLampOut: LAMP_OUT.test(lower),
       // Its own words only: a "buckle" on the other side is not for this part.
       words: new Set([...job.words].filter((word) => subjectWords.has(word))),
       onlyMentioned: new Set(mentioned.map(([, part]) => part)),

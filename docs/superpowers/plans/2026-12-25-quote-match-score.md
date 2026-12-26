@@ -21,14 +21,15 @@
 
 Only the first try counts as a fair score, because the code was then improved with that set. The fair score today is **61 of 120**, and the old code got 49 on the same questions. The first tries were on code that was changed before it was committed, except the fourth, which is commit `e66533f`.
 
-- It made no overclaim on the third and fourth sets. On the fourth it said "no match" once when the MOT may have recorded the line, and that is fixed. On the second it makes one overclaim: "H/brake adjust" for a handbrake below its minimum.
+- It made no overclaim on the third and fourth sets. On the fourth it said "no match" once when the MOT may have recorded the line, and that is fixed. On the second it made one, "H/brake adjust" for a handbrake below its minimum, and that is fixed too.
 - The first three sets scored a little higher before the reviews. Those answers came from words that could also hide a wrong match, so they went.
 - Most wrong answers are "not clear" or "not compared", which cost an answer but do not mislead.
 
 ## Decisions
 
 - **Stop adding words here.** Each round added less for unseen lines. A much better score needs an AI to read the line, which costs money, so it waits for the owner.
-- **A set's answers stay as they were written,** also when we disagree with one. The test names the disagreement.
+- **A set's answers stay as they were written,** also when we disagree with one.
+- **A bulb matches only a lamp that does not work,** and an adjustment is not a new part.
 - "Driver side" stays unclear, because a car from another country can have its wheel on the left.
 
 ## Cases and tests

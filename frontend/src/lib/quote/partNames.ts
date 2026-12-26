@@ -18,6 +18,8 @@ export const SHORTHAND: [short: RegExp, full: string][] = [
     /(?<=\b\d{3}\/\d{2}.*|\bnew\b.*\btyres?\b.*)\bvalves?\s*(?:&|\+|and|,|\/)\s*balanc\w*/g,
     "fitted",
   ],
+  // Setting the aim is one job. An adjustment of anything else does not renew a part.
+  [/\badj(?:ust\w*)?\b(?=.*\baim\b)|(?<=\baim\b.*)\badj(?:ust\w*)?\b/g, " "],
   // Official MOT wording, and not the case of a lamp.
   [/\bin the case of\b/g, " "],
   // "S/F" and "S+F" mean supply and fit, and never a place.
@@ -269,12 +271,12 @@ export const PARTS: [area: string, part: string | null, words: RegExp][] = [
 export const FILLER = new Set(
   `a an the of for to on in at by with your car vehicle new replace replaced replacing replacement
   renew renewed renewal repair repaired repairs fix fit fitted fitting supply supplied remove refit
-  install installed diagnostic diagnostics diagnosis check inspect change adjust adjustment labour parts part cost price each per inc including vat
+  install installed diagnostic diagnostics diagnosis check inspect change labour parts part cost price each per inc including vat
   genuine oem standard axle corner corners assembly kit quantity qty only and or
   one two three four worn damaged leaking corroded broken split perished defective
   blown blowing worn-out upper lower inner outer advisory mot
   inc fitting faulty old dead set axle off free strip secure resecure re-secure snapped frayed rusted
-  cylinder-head kunifer copper budget premium mid-range sticking seized lipped stretched adj swap
+  cylinder-head kunifer copper budget premium mid-range sticking seized lipped stretched swap
   swapped press pressed in out while there need needs needed requires required both all bonding
   stop start programming   drain refill flush
   inoperative noisy perished suply     vented amber
@@ -311,7 +313,7 @@ export const TESTER_WORDS = new Set(
   rigid multiple sources accordance when rotated cloudy operated operative obviously
   serious standard mark movement indicating adjustment open
   whole hydraulic fluid prevents prevent etc no longer working worn-out lump tear separation partial
-  caused causing cause fall falling circuit short vehicle webbing frayed stretched
+  caused causing cause fall falling vehicle webbing frayed stretched
   rough excessively rotation play lost missing-part sharp function functions operate operates
   inappropriate incorrect colour emitted intensity obscured reduced illuminate illuminates lamp
   lamps flash flashing rate discoloured rough roughness detached disconnected damaged weakened weak
