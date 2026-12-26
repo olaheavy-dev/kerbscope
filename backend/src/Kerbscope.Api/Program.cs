@@ -31,6 +31,9 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.AddServiceDefaults();
 builder.Services.AddOpenApi();
+builder.Services.AddExceptionHandler<UnexpectedErrors>();
+// In development too, a request that cannot be read gets the plain 400 that production gives.
+builder.Services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = false);
 builder.Services.ConfigureHttpJsonOptions(o =>
     o.SerializerOptions.Converters.Add(new JsonStringEnumConverter(allowIntegerValues: false)));
 
@@ -160,10 +163,19 @@ if (mcpOptions.Enabled)
     builder.Services.AddMcpServer()
         .WithHttpTransport()
         .WithTools(McpServerToolRegistry.BuildAllowedTools(mcpOptions))
-        .WithResources<KerbscopeMcpResources>();
+        .WithResources<KerbscopeMcpResources>()
+        .WithRequestFilters(filters => filters
+            .AddCallToolFilter(UnexpectedErrors.InMcpTools)
+            .AddReadResourceFilter(UnexpectedErrors.InMcpResources));
+    // The library logs what a caller sent, such as an unknown tool's name, and that can hold a plate.
+    builder.Logging.AddFilter("ModelContextProtocol", LogLevel.None);
 }
 
 var app = builder.Build();
+
+// UnexpectedErrors handles every error, so the fallback that this needs does nothing. AddProblemDetails would
+// also work, but it adds the JSON reader's own text to a 400, and the page would show that to people.
+app.UseExceptionHandler(new ExceptionHandlerOptions { ExceptionHandler = _ => Task.CompletedTask });
 
 app.MapDefaultEndpoints();
 
@@ -493,37 +505,46 @@ app.MapPost("/v1/assistant/stream", async (
         await httpContext.Response.Body.FlushAsync(token);
     }
 
-    var result = await orchestrator.RunAsync(
-        req,
-        (evt, token) => WriteSseAsync(evt.Type, evt, token),
-        ct);
-
-    var ownerId = ResolveAuthenticatedOwnerId(httpContext, env);
-    // A question about the topic is not an answer, so it is not saved to the case.
-    if (ownerId is not null && result.Status != AgentRunStatuses.TopicNeeded)
+    try
     {
-        await CaseSaving.TrySaveAsync(
-            limit => caseStore.AppendAgentRunAsync(
-                new VehicleCaseRunRecord(
-                    result.RunId,
-                    ownerId,
-                    req.RegistrationNumber ?? string.Empty,
-                    result.Handoff.ToAgentId,
-                    result.Handoff.ToAgent,
-                    result.Handoff.Intent,
-                    result.Handoff.ReasonCode,
-                    result.Status,
-                    req.Message.Trim(),
-                    result.Summary,
-                    result.RequiresHumanApproval,
-                    result.DraftLetter,
-                    DateTimeOffset.UtcNow),
-                limit),
-            app.Logger,
+        var result = await orchestrator.RunAsync(
+            req,
+            (evt, token) => WriteSseAsync(evt.Type, evt, token),
             ct);
+
+        var ownerId = ResolveAuthenticatedOwnerId(httpContext, env);
+        // A question about the topic is not an answer, so it is not saved to the case.
+        if (ownerId is not null && result.Status != AgentRunStatuses.TopicNeeded)
+        {
+            await CaseSaving.TrySaveAsync(
+                limit => caseStore.AppendAgentRunAsync(
+                    new VehicleCaseRunRecord(
+                        result.RunId,
+                        ownerId,
+                        req.RegistrationNumber ?? string.Empty,
+                        result.Handoff.ToAgentId,
+                        result.Handoff.ToAgent,
+                        result.Handoff.Intent,
+                        result.Handoff.ReasonCode,
+                        result.Status,
+                        req.Message.Trim(),
+                        result.Summary,
+                        result.RequiresHumanApproval,
+                        result.DraftLetter,
+                        DateTimeOffset.UtcNow),
+                    limit),
+                app.Logger,
+                ct);
+        }
+
+        await WriteSseAsync("final-result", result, ct);
+    }
+    // Too late for an error reply once the stream has started. It ends without a result, and the page says so.
+    catch (Exception error) when (httpContext.Response.HasStarted)
+    {
+        UnexpectedErrors.LogAfterStart(app.Logger, httpContext, error);
     }
 
-    await WriteSseAsync("final-result", result, ct);
     return Results.Empty;
 }).WithName("StreamAssistant");
 
