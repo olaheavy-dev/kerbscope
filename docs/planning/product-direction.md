@@ -5,6 +5,12 @@
 
 The owner asked for "features that will be useful to everyday car users, easily relatable and would impress recruiters", and for a way to take the 3D car further. This page records that discussion. The [product blueprint](../PRODUCT_BLUEPRINT.md) stays the long list of ideas; this page says what comes first.
 
+## The goal
+
+On 26 December 2026 the owner said: "this should be a chatgpt or claude of cars", and "needs to be chat first all features we can add a expand button or design it that way".
+
+So the product is one conversation about cars. Each feature opens in it as a short card, and an expand button shows the detail in place (#258). Follow-up questions build on what was said before (#63). The facts still come only from checked records, and code still writes the figures and the legal words.
+
 ## The journey we are building
 
 ```mermaid
@@ -55,6 +61,8 @@ An epic is a parent issue, and its steps are the sub-issues under it. GitHub sho
 | Check my garage quote | #27 |
 | My rights, and a letter to send | #29 |
 | Compare two cars | #151 |
+| Every feature in the chat | #258 |
+| Know when something breaks | #263 |
 | Is this finance deal fair? | #155 |
 | Recalls and common faults | #159 |
 | Sign in and saved cars | #160, with its design in #211 |
