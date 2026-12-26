@@ -14,6 +14,7 @@ import { OtherMotItems, PART_ICON, SEVERITY_TEXT_CLASS } from "@/components/Faul
 import {
   CalendarCheckIcon,
   CardIcon,
+  CarsIcon,
   CheckIcon,
   CompareIcon,
   GaugeIcon,
@@ -58,12 +59,14 @@ export function CarResult({
   onAskFault,
   onCompare,
   onRecalls,
+  onSimilar,
 }: {
   audit: VehicleAuditResponse;
   busy: boolean;
   onAskFault: (fault: Fault) => void;
   onCompare: () => void;
   onRecalls: () => void;
+  onSimilar: () => void;
 }) {
   const { vehicle, verification } = audit;
   const { tone, headline, reasons, itemCount } = buyerAnswer(audit);
@@ -203,7 +206,7 @@ export function CarResult({
         </p>
       </section>
 
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(5.5rem,100%),1fr))] gap-2.5 *:first:col-span-full *:first:justify-center sm:flex sm:flex-wrap">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(max(4.2rem,40%),1fr))] gap-2.5 *:first:col-span-full *:first:justify-center min-[380px]:grid-cols-[repeat(auto-fit,minmax(4.2rem,1fr))] sm:flex sm:flex-wrap">
         <CarDetails audit={audit} count={more > 0 ? faults.length : undefined} />
         <button
           type="button"
@@ -224,6 +227,18 @@ export function CarResult({
             </span>
           </span>
         </button>
+        <button
+          type="button"
+          disabled={busy}
+          onClick={onSimilar}
+          aria-label="Similar cars"
+          className={ACTION_CLASS}
+        >
+          <CarsIcon className={ACTION_ICON_CLASS} />
+          <span>
+            Similar<span className="max-sm:sr-only"> cars</span>
+          </span>
+        </button>
         <Link
           href={`/cases/${plainPlate(vehicle.registrationNumber)}/card`}
           className={ACTION_CLASS}
@@ -237,7 +252,7 @@ export function CarResult({
 }
 
 /** A square with its icon on top on a phone, and a normal button on a wider screen. */
-const ACTION_CLASS = `${CHIP_CLASS} max-sm:border-border-primary max-sm:min-h-17 max-sm:flex-col max-sm:justify-center max-sm:gap-1.5 max-sm:rounded-md max-sm:px-1 max-sm:text-center max-sm:leading-tight`;
+const ACTION_CLASS = `${CHIP_CLASS} max-sm:border-border-primary max-sm:min-h-17 max-sm:flex-col max-sm:justify-center max-sm:gap-1.5 max-sm:rounded-md max-sm:px-1 max-sm:text-center max-sm:leading-tight sm:px-3.5`;
 const ACTION_ICON_CLASS = "h-5 w-5 sm:h-4 sm:w-4";
 
 function MotItem({ fault, busy, onAsk }: { fault: Fault; busy: boolean; onAsk: () => void }) {

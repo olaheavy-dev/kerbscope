@@ -4,6 +4,9 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+# This script is in no project, so nothing else would notice that it no longer compiles.
+dotnet build tools/similar-cars.cs --verbosity quiet --nologo
+
 out=.artifacts/resharper
 mkdir -p "$out"
 rm -f "$out/report.sarif"

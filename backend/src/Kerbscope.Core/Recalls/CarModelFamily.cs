@@ -60,10 +60,19 @@ public sealed partial record CarModelFamily(string Key, string Name)
         // "DS 3" is a whole name, so its make stays.
         if (makeWords is [not "DS", ..] && words.Length > 0 && words[0] == makeWords[0]) words = words[1..];
 
+        if (makeWords is ["DS" or "CITROEN", ..])
+        {
+            // "DS3 C-BACK" and "DS3 CBK" of the MOT records.
+            words = Words(string.Join(' ', words).Replace("C BACK", "CROSSBACK", StringComparison.Ordinal)
+                .Replace("CBK", "CROSSBACK", StringComparison.Ordinal));
+        }
+
         if (makeWords is ["MINI", ..])
         {
             // The file calls the hatchback "Mini Hatchback", "3 Door Hatch" and "Cooper"; the MOT record "COOPER".
-            var body = MiniBodies.FirstOrDefault(words.Contains);
+            // R60 is the maker's code for the first Countryman, and F60 for the second. R61 is the Paceman.
+            var body = MiniBodies.FirstOrDefault(words.Contains)
+                ?? (words.Contains("R60") || words.Contains("F60") ? "COUNTRYMAN" : words.Contains("R61") ? "PACEMAN" : null);
             return new CarModelFamily(body ?? "HATCH", body is null ? "MINI" : $"MINI {body}");
         }
 
@@ -122,7 +131,7 @@ public sealed partial record CarModelFamily(string Key, string Name)
             || (word == "PLUS" && at == 0 && key == "GOLF")
             || (word == "GR" && key == "YARIS" && !words.Contains("SPORT"))
             // "Sport" is a trim of most cars, and another car only here.
-            || (word == "SPORT" && (key is "RANGEROVER" or "DISCOVERY"))).ToArray();
+            || (word == "SPORT" && (key is "RANGEROVER" or "DISCOVERY" or "SHOGUN"))).ToArray();
         var name = string.Join(' ', [AsWritten(model, key), .. other.Select(word => word == "TRON" ? "E-TRON" : word)]);
         return new CarModelFamily(
             string.Join('+', [key, .. other]),
@@ -155,6 +164,13 @@ public sealed partial record CarModelFamily(string Key, string Name)
         (["FORD", ..], ["MUSTANG", "MACH", "E", ..]) => words[1..],
         (["TOYOTA", ..], ["GR", "YARIS", ..]) => ["YARIS", "GR", .. words[2..]],
         (["TOYOTA", ..], ["GR", "SUPRA" or "COROLLA", ..]) => words[1..],
+        // "X-PRESSION" and the like were trims of the Aygo, years before the Aygo X.
+        (["TOYOTA", ..], ["AYGO", "X", "PLAY" or "PRESSION" or "PRESS" or "CITE" or "CLUSIV" or "CLUSIVE" or "TREND" or "WAVE" or "STYLE", ..]) => words,
+        (["TOYOTA", ..], ["AYGO", "X", .. var rest]) => ["AYGOX", .. rest],
+        // These two are cars of their own, with the name of a bigger one in front.
+        (["RENAULT", ..], ["MEGANE", "SCENIC", ..]) => words[1..],
+        (["FORD", ..], ["FOCUS", "C", "MAX", ..] or ["FOCUS", "CMAX", ..]) => words[1..],
+        (["MITSUBISHI", ..], ["SHOGUN" or "PAJERO", "PININ", ..]) => words[1..],
         (["TOYOTA", ..], ["GR", "86", ..]) => ["GR86", .. words[2..]],
         // "V60 CROSS COUNTRY" and "V60CC" are V60s.
         (["VOLVO", ..], [var first, ..]) when VolvoCrossCountry().Match(first) is { Success: true } volvo =>

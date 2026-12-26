@@ -52,6 +52,21 @@ public sealed class MockVehicleDataProvider(TimeProvider? clock = null) : IDvlaV
             null, 0, "Unknown", "Taxed", "Valid", "hatchback")
     };
 
+    /// <summary>
+    /// Whole years at the last MOT. The tests move with today's date, so an age stays the same every year and a day of
+    /// first use would not.
+    /// </summary>
+    private static readonly Dictionary<string, int> AgesAtLastMot = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["YP17KRI"] = 9,
+        ["LD21VWI"] = 5,
+        ["MK15CLI"] = 11,
+        ["BD18KMI"] = 8,
+        [ExpiredMotKey] = 11,
+        [RecallKey] = 9,
+        [NoRecallKey] = 6,
+    };
+
     /// <summary>The plates a person can try when no DVLA or DVSA key is set.</summary>
     public static IReadOnlyList<string> SamplePlates { get; } = [.. Vehicles.Values.Select(v => v.RegistrationNumber)];
 
@@ -134,8 +149,10 @@ public sealed class MockVehicleDataProvider(TimeProvider? clock = null) : IDvlaV
     public Task<DvsaMotProfile?> GetVehicleMotProfileAsync(string registrationNumber, CancellationToken ct = default)
     {
         var key = JevVerifiers.NormaliseRegistration(registrationNumber);
+        var history = CurrentHistory(key);
         return Task.FromResult(Vehicles.TryGetValue(key, out var vehicle)
-            ? new DvsaMotProfile(vehicle.RegistrationNumber, vehicle.Make, vehicle.Model, CurrentHistory(key), Recall: RecallOf(key))
+            ? new DvsaMotProfile(vehicle.RegistrationNumber, vehicle.Make, vehicle.Model, history, Recall: RecallOf(key),
+                FirstUsed: AgesAtLastMot.TryGetValue(key, out var age) ? history[^1].CompletedDate.AddYears(-age).AddDays(-5) : null)
             : null);
     }
 

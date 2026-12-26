@@ -5,7 +5,7 @@ import { api } from "@/lib/api/browser";
 import { sendToChat } from "@/lib/chat/handoff";
 import { todayInUk } from "@/lib/vehicles/checks";
 import Home from "./page";
-import type { VehicleAuditResponse } from "@/lib/vehicles/auditClient";
+import type { SimilarCars, VehicleAuditResponse } from "@/lib/vehicles/auditClient";
 
 const push = vi.hoisted(() => vi.fn());
 vi.mock("next/navigation", async (original) => ({
@@ -758,6 +758,116 @@ describe("safety recalls", () => {
     expect(sent(fetchMock, "/stream")).toEqual([]);
     say("Any recalls?");
     expect(await screen.findByRole("article", { name: /^Recalls for .* 2$/ })).toBeInTheDocument();
+  });
+});
+
+const SIMILAR: SimilarCars = {
+  status: "Ready",
+  model: "FIESTA",
+  age: 9,
+  year: 2025,
+  tests: 116_198,
+  failed: 39_495,
+  allTests: 2_607_001,
+  allFailed: 700_215,
+  milesLow: 44_000,
+  milesHigh: 79_900,
+  parts: [
+    { part: "lights", failed: 18_818 },
+    { part: "suspension", failed: 13_284 },
+    { part: "tyres", failed: 11_131 },
+    { part: "brakes", failed: 3_864 },
+  ],
+  byAge: [
+    { age: 8, tests: 1000, failed: 310, allTests: 1000, allFailed: 240 },
+    { age: 9, tests: 116_198, failed: 39_495, allTests: 2_607_001, allFailed: 700_215 },
+    { age: 10, tests: 1000, failed: 370, allTests: 1000, allFailed: 300 },
+  ],
+};
+const similarCard = () => screen.findByRole("article", { name: /^Similar cars for/ });
+
+describe("similar cars", () => {
+  it("opens from the car's result, with every part and the way we count in the window", async () => {
+    const { fetchMock, card } = await startCheck({ ...SAMPLE_AUDIT, similarCars: SIMILAR });
+    fireEvent.click(within(card).getByRole("button", { name: "Similar cars" }));
+    const similar = await similarCard();
+    expect(within(similar).getByRole("heading", { level: 2 })).toHaveTextContent(
+      "Cars like this Fiesta",
+    );
+    expect(similar).toHaveTextContent(
+      "9 years old, as this car was at its last MOT. From 116,198 of DVSA's full MOT tests in 2025.",
+    );
+    expect(similar).toHaveTextContent("About 1 in 3 failed at first");
+    expect(within(similar).getByRole("list", { name: "Failed at first" })).toHaveTextContent(
+      "Fiesta, 9 years old34%All cars, 9 years old27%",
+    );
+    expect(similar).toHaveTextContent("It does not say that this car has these faults.");
+    expect(
+      within(similar).getByRole("list", { name: "Parts they failed on" }).children,
+    ).toHaveLength(3);
+
+    fireEvent.click(within(similar).getByRole("button", { name: "View details" }));
+    const details = screen.getByRole("dialog");
+    expect(
+      within(details).getByRole("list", { name: "Parts they failed on" }).children,
+    ).toHaveLength(4);
+    expect(
+      within(details).getByRole("img", { name: /At 10: Fiesta 37%, all cars 30%/ }),
+    ).toBeInTheDocument();
+    expect(details).toHaveTextContent("At 10 years old, 37% of these cars failed at first.");
+    expect(details).toHaveTextContent("Open Government Licence v3.0");
+    fireEvent.click(within(details).getByRole("button", { name: "Close" }));
+
+    fireEvent.click(within(similar).getByRole("button", { name: "What to check" }));
+    expect(
+      within(screen.getByRole("dialog", { name: "When you go to see it" })).getAllByRole("checkbox")
+        .length,
+    ).toBeGreaterThan(3);
+    expect(sent(fetchMock, "/stream")).toEqual([]);
+  });
+
+  it.each<[string, SimilarCars["status"] | undefined, string]>([
+    ["no MOT", "NoMot", "This car has no MOT on record yet"],
+    ["no age", "AgeNotKnown", "We do not know how old this car is"],
+    ["no model name", "ModelNotKnown", "We do not know which model this car is"],
+    ["too few tests", "TooFewTests", "We found too few cars like this one"],
+    ["no MOT history", "NotRead", "We could not read this car's MOT history"],
+    ["an older API", undefined, "We cannot compare this car just now"],
+  ])("shows no figures with %s", async (_, status, heading) => {
+    const { card } = await startCheck({
+      ...SAMPLE_AUDIT,
+      similarCars: status && {
+        status,
+        model: null,
+        age: null,
+        year: null,
+        tests: null,
+        failed: null,
+        allTests: null,
+        allFailed: null,
+        milesLow: null,
+        milesHigh: null,
+        parts: null,
+        byAge: null,
+      },
+    });
+    fireEvent.click(within(card).getByRole("button", { name: "Similar cars" }));
+    const similar = await similarCard();
+    expect(within(similar).getByRole("heading", { level: 2 })).toHaveTextContent(heading);
+    expect(similar).not.toHaveTextContent("%");
+    expect(within(similar).getByRole("button", { name: "What to check" })).toBeInTheDocument();
+  });
+
+  it("asks which car, then answers without an AI", async () => {
+    const fetchMock = mockApiFetch({ ...SAMPLE_AUDIT, similarCars: SIMILAR });
+    render(<Home />);
+    say("What do cars like this fail on?");
+    expect(await screen.findByRole("article", { name: "Answer" })).toHaveTextContent(
+      "Which car is it? Enter its number plate, and we show what cars of the same model and age fail their MOT on.",
+    );
+    checkPlate();
+    expect(await similarCard()).toHaveTextContent("About 1 in 3 failed at first");
+    expect(sent(fetchMock, "/stream")).toEqual([]);
   });
 });
 

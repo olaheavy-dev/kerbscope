@@ -59,7 +59,9 @@ public sealed record DvsaMotProfile(
     IReadOnlyList<MotTestRecord> Tests,
     DateTimeOffset? FetchedAtUtc = null,
     /// <summary>Null when DVSA's answer says nothing about recalls.</summary>
-    RecallStatus? Recall = null)
+    RecallStatus? Recall = null,
+    /// <summary>The day of the car's first use, which gives its age at a test.</summary>
+    DateOnly? FirstUsed = null)
 {
     /// <summary>
     /// When the older of the two records was fetched, so the page never says that a kept answer is newer
