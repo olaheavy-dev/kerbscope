@@ -1,4 +1,5 @@
 using System.Net;
+using Kerbscope.Infrastructure.GovUk;
 using Microsoft.Extensions.Http.Resilience;
 using Polly;
 
@@ -25,5 +26,21 @@ internal static class ProviderHttpClientExtensions
                 attempt.Outcome.Result?.StatusCode >= HttpStatusCode.InternalServerError)
         }));
         return client;
+    }
+
+    /// <summary>
+    /// Keeps every request to this provider, retries included, inside its limit. Call it after
+    /// <see cref="UseProviderRetry"/>, because a handler that is added later sits closer to the network.
+    /// </summary>
+    public static IHttpClientBuilder UseProviderTurns(this IHttpClientBuilder client, string provider, int perSecond)
+    {
+        // The factory replaces its handlers every few minutes, so the turns have to live outside them.
+        client.Services.AddKeyedSingleton(provider, (services, _) => new ProviderTurns(
+            provider,
+            perSecond,
+            services.GetRequiredService<TimeProvider>(),
+            services.GetRequiredService<ILogger<ProviderTurns>>()));
+        return client.AddHttpMessageHandler(services =>
+            new ProviderTurnsHandler(services.GetRequiredKeyedService<ProviderTurns>(provider)));
     }
 }
