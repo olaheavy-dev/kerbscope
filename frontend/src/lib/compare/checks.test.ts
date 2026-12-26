@@ -130,10 +130,13 @@ describe("compareChecks", () => {
   it("shows a failed test beside the other car's true state", () => {
     const failed = { motHistory: [FIRST, FAIL, LAST] };
     expect(titles({})).not.toContain("Failed test");
-    expect(row("Last MOT", failed).cells?.[0]).toEqual({
+    expect(row("Last MOT", failed).cells?.[0]).toMatchObject({
       status: "ask",
-      text: "It passed on 14 March 2026, after a failed test.",
+      text: "It passed on 14 March 2026. The tester listed no faults. It failed a test before that.",
     });
+    const twice = { motHistory: [FIRST, FAIL, { ...FAIL, testNumber: "2" }, LAST] };
+    expect(row("Last MOT", twice).cells?.[0].text).toMatch(/It failed 2 tests before that\.$/);
+    expect(titles(failed, twice)).toContain("Failed tests");
     const beside = (other: Changes) => row("Failed test", failed, other).cells![1];
     expect(row("Failed test", failed).cells?.[0]?.items?.[0]?.text).toContain("Rear sill corroded");
     expect(beside({})).toEqual({
@@ -151,12 +154,55 @@ describe("compareChecks", () => {
     );
   });
 
+  it("never says that a car did not fail when the record does not show it", () => {
+    const beside = (other: Changes) =>
+      row("Failed test", { motHistory: [FIRST, FAIL, LAST] }, other).cells![1];
+    // DVLA has a later date than any test that we read.
+    expect(beside({ vehicle: { motExpiryDate: "2027-12-01" } })).toEqual({
+      status: "unknown",
+      text: "DVLA shows a newer MOT that we could not read.",
+    });
+    const abandoned = { ...FAIL, result: "ABANDONED" };
+    expect(beside({ motHistory: [FIRST, abandoned, LAST] }).status).toBe("unknown");
+    // A failed test with no faults on record, or only ones fixed during the test.
+    for (const defects of [[], [{ ...SILL, severity: "PRS" }]]) {
+      expect(beside({ motHistory: [FIRST, { ...FAIL, defects }, LAST] })).toEqual({
+        status: "ask",
+        text: "It failed too. The record lists no other faults from that test.",
+      });
+    }
+  });
+
+  it("keeps the items of a pass that came after a fail", () => {
+    const fixed = { ...LAST, defects: [{ ...BRAKE, severity: "PRS" }] };
+    const [cell] = row("Last MOT", { motHistory: [FIRST, FAIL, fixed] }).cells!;
+    expect(cell.status).toBe("ask");
+    expect(cell.items?.[0]?.text).toContain("Front brake disc worn");
+  });
+
+  it("keeps an estimated ULEZ result as not known, for each car", () => {
+    const maybe: Changes = { verification: { ulezStatus: "ProbablyCompliant" } };
+    expect(statuses("ULEZ", maybe, maybe)).toEqual(["unknown", "unknown"]);
+  });
+
+  it("writes fuels with more than one word well", () => {
+    const fuel = (fuelType: string) =>
+      row("Age and fuel", { vehicle: { fuelType } }).cells![0].text;
+    expect(fuel("GAS BI-FUEL")).toBe("Made in 2017. Gas bi-fuel.");
+    expect(fuel("HYBRID ELECTRIC")).toBe("Made in 2017. Hybrid electric.");
+  });
+
   it("shows export only when a car is marked for it", () => {
     expect(titles({})).not.toContain("Export");
     const marked = row("Export", { vehicle: { markedForExport: true } });
     expect(marked.cells?.map(({ status, text }) => [status, text])).toEqual([
       ["ask", "DVLA has it marked for export."],
       [null, "Not marked for export."],
+    ]);
+    const unknown = { vehicle: { markedForExport: null } };
+    expect(statuses("Export", { vehicle: { markedForExport: true } }, unknown)).toEqual([
+      "ask",
+      "unknown",
     ]);
   });
 });

@@ -99,14 +99,14 @@ function Comparison({ pair }: { pair: CarPair }) {
           </div>
         </div>
         {compareChecks(pair).map((row) => (
-          <section
+          <div
             key={row.title}
-            aria-label={row.title}
+            data-check={row.title}
             className="border-border-primary text-text-secondary border-t py-4 text-base leading-normal min-[900px]:flex"
           >
-            <h3 className={`${HEADING_CLASS} mb-1.5 min-[900px]:w-48 min-[900px]:shrink-0`}>
+            <h2 className={`${HEADING_CLASS} mb-1.5 min-[900px]:w-48 min-[900px]:shrink-0`}>
               {row.title}
-            </h3>
+            </h2>
             <div className="@container min-w-0 flex-1">
               {row.both ? (
                 <Cell cell={row.both} />
@@ -124,13 +124,13 @@ function Comparison({ pair }: { pair: CarPair }) {
                 </div>
               )}
             </div>
-          </section>
+          </div>
         ))}
       </div>
       <div className="grid gap-x-8 gap-y-6 sm:grid-cols-2">
         {pair.map((audit, index) => (
           <section key={audit.vehicle.registrationNumber} className="min-w-0">
-            <h3 className={HEADING_CLASS}>Ask the seller of the {names[index]}</h3>
+            <h2 className={HEADING_CLASS}>Ask the seller of the {names[index]}</h2>
             <ul className="text-text-primary mt-2 flex list-disc flex-col gap-2 pl-5 break-words">
               {sellerQuestions(audit).map((question) => (
                 <li key={question}>{question}</li>
@@ -140,10 +140,10 @@ function Comparison({ pair }: { pair: CarPair }) {
         ))}
       </div>
       <section className="bg-bg-tertiary rounded-lg px-4.5 py-4 text-base">
-        <h3 className={`${HEADING_CLASS} flex items-center gap-2`}>
+        <h2 className={`${HEADING_CLASS} flex items-center gap-2`}>
           <NotKnownIcon className="text-text-secondary h-5 w-5 shrink-0" />
           Not checked
-        </h3>
+        </h2>
         <p className="text-text-secondary mt-1.5">
           Money owed, theft and write-offs, for both cars. See and drive a car, and get a full
           history check, before you pay.

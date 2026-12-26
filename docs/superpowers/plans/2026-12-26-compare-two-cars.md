@@ -16,7 +16,7 @@ The owner approved the mock-up on 26 December 2026. Three steps, one pull reques
 
 - **The words come from the report card** (`carRows` in `lib/reportCard/card.ts`), so the two pages never disagree about a car. The faults keep the tester's words. The mock-up had shorter ones, written by hand, and code cannot shorten them safely.
 - **Order:** a problem first, then something to ask or pay for, then not known, then good. The usual order stays inside each group.
-- **One line for both cars** only for tax and ULEZ, and only when both cars have the same known result.
+- **One line for both cars** only for tax and ULEZ, and only when both cars have the same known result. The tax line leaves out each car's date, because the tax does not pass to the buyer.
 - **A failed test has its own row** when either car has one. The other car then says why it has none, or that we could not read its tests.
 
 ## Cases and tests
