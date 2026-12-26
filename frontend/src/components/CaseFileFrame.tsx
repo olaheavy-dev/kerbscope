@@ -1,13 +1,22 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
+import { NumberPlate } from "@/components/NumberPlate";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 
 export const CASE_MAIN_ID = "case-main";
 
 /** The parts of the car page that never wait for the records. */
-export function CaseFileFrame({ plate, children }: { plate?: string; children: ReactNode }) {
+export function CaseFileFrame({
+  plate,
+  back = { href: "/", label: "Back to chat" },
+  children,
+}: {
+  plate?: string;
+  back?: { href: string; label: string };
+  children: ReactNode;
+}) {
   return (
     <div className="bg-bg-primary text-text-primary flex min-h-dvh flex-col overflow-x-clip">
       <SiteHeader page="other" />
@@ -19,24 +28,12 @@ export function CaseFileFrame({ plate, children }: { plate?: string; children: R
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Link
-            href="/"
+            href={back.href}
             className="text-text-primary inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4"
           >
-            Back to chat
+            {back.label}
           </Link>
-          {plate ? (
-            <span className="bg-plate-bg inline-flex shrink-0 items-stretch overflow-hidden rounded-sm">
-              <span
-                aria-hidden="true"
-                className="bg-plate-blue flex items-center px-2 text-xs font-bold text-white"
-              >
-                UK
-              </span>
-              <span className="text-plate-ink px-3 py-1.5 font-mono text-base font-bold tracking-wider">
-                {plate}
-              </span>
-            </span>
-          ) : null}
+          {plate ? <NumberPlate plate={plate} /> : null}
         </div>
         {children}
       </main>
