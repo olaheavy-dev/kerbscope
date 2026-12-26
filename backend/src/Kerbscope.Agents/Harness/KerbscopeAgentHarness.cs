@@ -724,7 +724,9 @@ public sealed partial class KerbscopeAgentHarness(
         prompt.AppendLine("Facts:");
         foreach (var fact in facts)
         {
-            prompt.AppendLine(CultureInfo.InvariantCulture, $"{fact.Id}: {fact.Text}");
+            // A tester can type a plate into an MOT item. The person still sees the item as it was recorded.
+            var text = PromptPrivacy.RedactRegistration(fact.Text, request.RegistrationNumber);
+            prompt.AppendLine(CultureInfo.InvariantCulture, $"{fact.Id}: {text}");
         }
 
         List<ChatMessage> messages =

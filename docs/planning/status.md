@@ -2,7 +2,7 @@
 
 **Last updated:** 2026-12-26
 **Repository:** https://github.com/olaheavy-dev/kerbscope (public)
-**Current `main`:** `9271aa3`
+**Current `main`:** `d772481`
 
 ## Where we are
 
@@ -50,8 +50,10 @@
 - **Compare two cars (#151: #152, #153, #154):** the chat and the car page can put a second car beside the first at `/compare`. It shows each car's picture, plate, name and main answer, then the same checks in the same order, with the most serious first. The words come from the report card's rules, so the two pages agree. The plates stay in the tab's memory, so they are not in the address (#61) and a reload clears them. At the top, a short text says how the cars differ. Code writes it, and it never says which car to buy. Plan: `docs/superpowers/plans/2026-12-26-compare-two-cars.md`.
 - **A failed save (#264):** when the database is down, a signed-in person still gets the car check or the answer. First step of "Know when something breaks" (#263).
 - **Unexpected errors (#265):** one handler gives a plain reply with a reference that is also in the log. The log has the kind of error and the place, not its text. MCP tools use it too.
-- **Public site (#256, 26 December 2026):** the owner chose the London server that already runs another project's website, real number plates, and sign-in and saved cars before launch. The points without an issue now have one (#270 to #275, #277), under #165. Before launch, and before the chat cards: #275 and #277.
+- **Number plates and the AI (#275):** most older plates typed in small letters, plates split by dots or slashes, and a plate that a tester typed into an MOT item no longer reach the AI. The plan lists what can still get through.
+- **Public site (#256, 26 December 2026):** the owner chose the London server that already runs another project's website, real number plates, and sign-in and saved cars before launch. The points without an issue now have one (#270 to #275, #277), under #165. Before launch, and before the chat cards: #277.
 - **Production-grade chat (#287, 26 December 2026):** the owner agreed its steps. Before launch: the chat answers only questions about buying and owning a used car (#288), a daily limit for the AI bill (#280) and "Was this helpful?" (#281). After the chat cards: conversation memory (#63) with a trial of two ways for the AI to write answers (#278): the course's way, where the AI writes everything, and a safer way, where code fills in the facts. The trial can change decision 0005, so the owner decides from its results.
+- **Rivals (26 December 2026):** the owner found Car-Report, the closest rival so far. What it offers, what we take and what we leave is in [product-direction.md](product-direction.md), "Rivals seen on 26 December 2026". The new order after the DVLA and DVSA limits (#277): the comparison card (#259), recalls (#131), similar cars (#132), then the car card (#260) with a logbook warning and a viewing checklist.
 - **Epics:** each feature is an epic with its steps as sub-issues. The list is in [product-direction.md](product-direction.md). The first plan's issues (#1, #2, #4, #7, #8) are closed, and each names where its unfinished parts went.
 - **Real data check:** 8 real cars with 88 MOT tests, on 25 December 2026. It led to #127, #128, #129 and #130. No plates are in the project. All four are fixed (PR #133): worn pads are on the brakes, tester notes are apart from faults, a fail and a pass on the same day are both named, and ULEZ says "probably" from the car's age when DVLA gives no Euro status (not for vans).
 
