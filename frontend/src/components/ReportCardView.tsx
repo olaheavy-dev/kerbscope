@@ -88,9 +88,51 @@ function MileageLine({ readings }: { readings: NonNullable<CardRow["readings"]> 
   );
 }
 
+export function StatusLabel({ status }: { status: CardStatus }) {
+  const Icon = STATUS_ICON[status];
+  return (
+    <p className={`flex items-center gap-1.5 text-[0.9375rem] font-bold ${STATUS_CLASS[status]}`}>
+      <Icon className="h-5 w-5 shrink-0" />
+      {STATUS_WORDS[status]}
+    </p>
+  );
+}
+
+export function ItemList({
+  items,
+  showNumbers = true,
+}: {
+  items: CardRow["items"];
+  /** The numbers are the pins on the car, so a page with no pins leaves them out. */
+  showNumbers?: boolean;
+}) {
+  if (!items || items.length === 0) return null;
+  return (
+    <ul className="mt-2 flex flex-col gap-2.5">
+      {items.map(({ number, text: words, seenBefore }, index) => (
+        <li key={index} className="flex gap-2.5">
+          {number === null || !showNumbers ? (
+            <span
+              aria-hidden="true"
+              className={`bg-text-secondary mt-2.5 h-1.5 w-1.5 shrink-0 rounded-full ${showNumbers ? "mx-2" : ""}`}
+            />
+          ) : (
+            <span className={BADGE_CLASS}>{number}</span>
+          )}
+          <span className="min-w-0 break-words">
+            {words}
+            {seenBefore ? (
+              <strong className="text-text-primary font-semibold"> {seenBefore}</strong>
+            ) : null}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function Row({ row }: { row: CardRow }) {
   const { title, status, text, items, readings } = row;
-  const Icon = STATUS_ICON[status];
   return (
     <section
       data-status={status}
@@ -98,36 +140,10 @@ function Row({ row }: { row: CardRow }) {
     >
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <h3 className={HEADING_CLASS}>{title}</h3>
-        <p
-          className={`flex items-center gap-1.5 text-[0.9375rem] font-bold ${STATUS_CLASS[status]}`}
-        >
-          <Icon className="h-5 w-5 shrink-0" />
-          {STATUS_WORDS[status]}
-        </p>
+        <StatusLabel status={status} />
       </div>
       <p className="mt-1">{text}</p>
-      {items && items.length > 0 ? (
-        <ul className="mt-2 flex flex-col gap-2.5">
-          {items.map(({ number, text: words, seenBefore }, index) => (
-            <li key={index} className="flex gap-2.5">
-              {number === null ? (
-                <span
-                  aria-hidden="true"
-                  className="bg-text-secondary mx-2 mt-2.5 h-1.5 w-1.5 shrink-0 rounded-full"
-                />
-              ) : (
-                <span className={BADGE_CLASS}>{number}</span>
-              )}
-              <span className="min-w-0 break-words">
-                {words}
-                {seenBefore ? (
-                  <strong className="text-text-primary font-semibold"> {seenBefore}</strong>
-                ) : null}
-              </span>
-            </li>
-          ))}
-        </ul>
-      ) : null}
+      <ItemList items={items} />
       {readings ? <MileageLine readings={readings} /> : null}
     </section>
   );

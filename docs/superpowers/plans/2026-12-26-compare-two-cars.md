@@ -12,6 +12,13 @@ The owner approved the mock-up on 26 December 2026. Three steps, one pull reques
 - **Each car can fail on its own.** A car that was found stays, and is not asked for again.
 - **"Compare" on the car page is short**, because a longer button pushed the main answer off a short screen. A screen reader hears "Compare with another car".
 
+## Decisions in step 2
+
+- **The words come from the report card** (`carRows` in `lib/reportCard/card.ts`), so the two pages never disagree about a car. The faults keep the tester's words. The mock-up had shorter ones, written by hand, and code cannot shorten them safely.
+- **Order:** a problem first, then something to ask or pay for, then not known, then good. The usual order stays inside each group.
+- **One line for both cars** only for tax and ULEZ, and only when both cars have the same known result. The tax line leaves out each car's date, because the tax does not pass to the buyer.
+- **A failed test has its own row** when either car has one. The other car then says why it has none, or that we could not read its tests.
+
 ## Cases and tests
 
 | Case | Test |
@@ -19,11 +26,13 @@ The owner approved the mock-up on 26 December 2026. Three steps, one pull reques
 | Empty, the same car twice, not found, one of two found, leaving the page, made-up cars | `CompareForm.test.tsx` |
 | Car page and chat to two cars, nothing in the address or storage, reload, changing a car, accessibility, very large text at 360 px | `e2e/compare.spec.ts` (Chromium and Safari) |
 | From the browser to the API | `journeys/compare.spec.ts` |
+| Order, shared lines, not known, no tests, failed tests, export, names | `lib/compare/checks.test.ts` |
 | The page with no cars, light, dark and phone | `e2e/pages.spec.ts` |
 
 ## Docs checked
 
 - React, [useSyncExternalStore](https://react.dev/reference/react/useSyncExternalStore): the snapshot must stay the same object until the data changes, and the server snapshot is used for the first load.
+- MDN, [container queries](https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_containment/Container_queries): supported from Safari 16.0 and Chrome 105, below our oldest browsers. The columns follow the width and the letter size of the page.
 - Next.js, [cacheComponents](https://nextjs.org/docs/app/api-reference/config/next-config-js/cacheComponents): a page that the person leaves can be kept hidden with its state, and its effects are cleaned up. So the form stops its check then.
 
 ## Checks

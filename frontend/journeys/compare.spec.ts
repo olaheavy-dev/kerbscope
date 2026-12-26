@@ -11,6 +11,12 @@ test("two sample cars, from the chat to the page with both", async ({ page }) =>
     "Worth a look, but ask about 2 things from the last MOT",
   );
   await expect(cars.getByRole("region", { name: /Vauxhall Corsa/ })).toContainText("mileage");
+  // The drop in the mileage is the most serious thing, so it comes before the MOT.
+  await expect(cars.locator("[data-check]").first()).toContainText("Mileage");
+  await expect(cars.locator('[data-check="Mileage"]')).toContainText("Problem found");
+  await expect(cars.locator('[data-check="Failed test"]')).toContainText("sill corroded");
+  await expect(cars).toContainText("Both are taxed.");
+  await expect(cars).toContainText("Why did the mileage go down between two MOT tests?");
   await expect(cars).toContainText("Money owed, theft and write-offs, for both cars.");
   expect(page.url()).not.toMatch(/YP17|MK15/i);
 });

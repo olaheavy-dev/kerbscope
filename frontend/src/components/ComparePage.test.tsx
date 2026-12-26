@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
 import { ComparePage } from "@/components/ComparePage";
@@ -26,6 +26,27 @@ const car = (registrationNumber: string, provenance: object) =>
   }) as unknown as VehicleAuditResponse;
 const MOCK = { vehicleSource: "mock", motSource: "mock" };
 const LIVE = { vehicleSource: "live-production", motSource: "live" };
+
+test("each car's name goes with its own check and its own questions", () => {
+  const golf = car("LD21 VWI", MOCK);
+  Object.assign(golf.vehicle, {
+    model: "GOLF",
+    yearOfManufacture: 2021,
+    markedForExport: true,
+  });
+  setCarPair([car("YP17 KRI", MOCK), golf]);
+  const { container } = render(<ComparePage />);
+  const cells = [...container.querySelectorAll('[data-check="Age and fuel"] .grid > div')].map(
+    ({ textContent }) => textContent,
+  );
+  expect(cells).toEqual(["FiestaMade in 2017. Petrol.", "GolfMade in 2021. Petrol."]);
+  const asks = (name: string) =>
+    within(screen.getByRole("heading", { name: `Ask the seller of the ${name}` }).parentElement!)
+      .getAllByRole("listitem")
+      .map(({ textContent }) => textContent);
+  expect(asks("Golf")).toContain("Why is the car marked for export?");
+  expect(asks("Fiesta")).not.toContain("Why is the car marked for export?");
+});
 
 afterEach(() => {
   cleanup();
