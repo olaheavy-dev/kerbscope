@@ -1,5 +1,7 @@
 "use client";
 
+import { MAIN_ACTION_CLASS, OTHER_ACTION_CLASS, Recovery } from "@/components/Recovery";
+
 /**
  * What error.tsx and global-error.tsx show. Never the error's message: from a Server Component it
  * is a generic one anyway, and from a Client Component it may hold anything. The digest is the id
@@ -11,26 +13,33 @@ export function ErrorMessage({ error, retry }: { error: unknown; retry: () => vo
       ? error.digest
       : undefined;
   return (
-    <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col justify-center gap-4 px-6 py-16">
-      <h1 className="text-3xl font-semibold tracking-tight">Something went wrong</h1>
-      <p className="text-text-secondary">
-        This page couldn&apos;t be shown. Try again; if it keeps happening, tell us what you were
-        doing{digest ? " and quote the reference below" : ""}.
-      </p>
-      {digest ? (
-        <p className="text-text-secondary">
-          Reference: <code className="font-mono">{digest}</code>
+    <main className="mx-auto flex w-full max-w-[1320px] flex-1 flex-col justify-center px-4 sm:px-8">
+      <Recovery
+        title="Something went wrong"
+        isAlert
+        actions={
+          <>
+            <button type="button" onClick={() => retry()} className={MAIN_ACTION_CLASS}>
+              Try again
+            </button>
+            {/* A plain link loads the whole page again, which also clears what went wrong. */}
+            {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+            <a href="/" className={OTHER_ACTION_CLASS}>
+              Go to the home page
+            </a>
+          </>
+        }
+      >
+        <p>
+          We could not show this page just now. Try again
+          {digest ? ", and quote the reference below if you ask us for help" : ""}.
         </p>
-      ) : null}
-      <p>
-        <button
-          type="button"
-          onClick={() => retry()}
-          className="bg-accent-primary text-text-inverse hover:bg-accent-primary-hover min-h-11 cursor-pointer rounded-md px-4 font-medium"
-        >
-          Try again
-        </button>
-      </p>
+        {digest ? (
+          <p className="bg-bg-tertiary rounded-md px-3 py-1 text-sm">
+            Reference: <code className="font-mono">{digest}</code>
+          </p>
+        ) : null}
+      </Recovery>
     </main>
   );
 }

@@ -1,21 +1,7 @@
 import type { Metadata } from "next";
-import { JetBrains_Mono, Onest } from "next/font/google";
 import { THEME_SCRIPT } from "@/lib/theme";
+import { FONT_CLASS } from "./fonts";
 import "./globals.css";
-
-const onest = Onest({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-  display: "swap",
-  variable: "--font-onest",
-});
-
-const jetbrainsMono = JetBrains_Mono({
-  subsets: ["latin"],
-  weight: ["500", "600", "700"],
-  display: "swap",
-  variable: "--font-jetbrains-mono",
-});
 
 export const metadata: Metadata = {
   title: "Kerbscope: check a used car before you buy it",
@@ -26,11 +12,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     // The script sets data-theme before React starts, so the server's html differs on purpose.
-    <html
-      lang="en"
-      className={`${onest.variable} ${jetbrainsMono.variable}`}
-      suppressHydrationWarning
-    >
+    <html lang="en" className={FONT_CLASS} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>

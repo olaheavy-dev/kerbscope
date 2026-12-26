@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { CaseFileFrame, CaseFileLoading } from "@/components/CaseFileFrame";
 import { VehicleCaseFileClient } from "@/components/VehicleCaseFileClient";
 
 interface CaseFilePageProps {
@@ -22,9 +23,9 @@ export default function VehicleCaseFilePage({ params }: CaseFilePageProps) {
   return (
     <Suspense
       fallback={
-        <div className="bg-bg-primary text-text-secondary flex min-h-screen items-center justify-center p-6 text-sm">
-          Loading car check...
-        </div>
+        <CaseFileFrame>
+          <CaseFileLoading />
+        </CaseFileFrame>
       }
     >
       <CaseFileContent params={params} />
