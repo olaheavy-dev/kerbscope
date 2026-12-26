@@ -21,6 +21,12 @@ public sealed class RecallCatalogueTests
     [InlineData("BMW", "3 SERIES", "3 SERIES GRAN TOURISMO")]
     [InlineData("MERCEDES-BENZ", "C 220 D AMG LINE", "C-CLASS")]
     [InlineData("MERCEDES-BENZ", "C220", "C CLASS")]
+    // DVSA's MOT records write most of these cars with one letter.
+    [InlineData("MERCEDES-BENZ", "C", "C-CLASS")]
+    [InlineData("MERCEDES-BENZ", "E", "E CLASS")]
+    [InlineData("MERCEDES-BENZ", "A", "A-CLASS")]
+    [InlineData("MERCEDES-BENZ", "V", "V CLASS")]
+    [InlineData("MERCEDES-BENZ", "C AMG LINE", "C-CLASS")]
     [InlineData("MERCEDES-BENZ", "A 180 SPORT", "A CLASS (177)")]
     [InlineData("MERCEDES-BENZ", "SLK200", "SLK-CLASS")]
     [InlineData("LEXUS", "NX 300H", "LEXUS NX")]
@@ -37,6 +43,18 @@ public sealed class RecallCatalogueTests
     [InlineData("SMART", "FORTWO", "SMART FORTWO")]
     [InlineData("CITROEN", "GRAND C4 PICASSO", "C4 PICASSO")]
     [InlineData("LAND ROVER", "RANGE ROVER SPORT HSE", "RANGE ROVER SPORT")]
+    // As the MOT records shorten long names.
+    [InlineData("LAND ROVER", "R ROVER EVOQUE R-DYN HSE D A", "RANGE ROVER EVOQUE")]
+    [InlineData("LAND ROVER", "RROVER EVOQUE R-DYN SE P300E A", "RANGE ROVER EVOQUE")]
+    [InlineData("LAND ROVER", "R R EVOQUE R-DYN HSE D MHEV A", "RANGE ROVER EVOQUE")]
+    [InlineData("LAND ROVER", "R ROVER SPRT HSE SLVR D MHEV A", "RANGE ROVER SPORT")]
+    [InlineData("LAND ROVER", "R ROVER WSTMNSTR BLCK D MHEV A", "RANGE ROVER")]
+    [InlineData("LAND ROVER", "RANGE ROVER SPT AUTOBIO PHEV A", "RANGE ROVER SPORT")]
+    [InlineData("LAND ROVER", "RR SPORT HSE DYN BLACK P400E A", "RANGE ROVER SPORT")]
+    [InlineData("LAND ROVER", "DISCOVERY SPT RDYN S+ D MHEV A", "DISCOVERY SPORT")]
+    [InlineData("LAND ROVER", "DISCOVRY SPRT RDYN HSE P300E A", "DISCOVERY SPORT")]
+    [InlineData("HYUNDAI", "TUCSON SE CONNECT T-GDI", "TUCSON")]
+    [InlineData("KIA", "XCEED CONNECT ISG", "XCEED")]
     [InlineData("MAZDA", "3 SPORT NAV", "Mazda3")]
     [InlineData("MAZDA", "MAZDA 6", "MAZDA6")]
     [InlineData("VOLKSWAGEN", "TRANSPORTER T32", "T6 - (GOODS)")]
@@ -104,6 +122,11 @@ public sealed class RecallCatalogueTests
     [InlineData("VOLKSWAGEN", "GOLF", "GOLF PLUS")]
     [InlineData("FORD", "MUSTANG MACH-E", "MUSTANG")]
     [InlineData("HYUNDAI", "IONIQ 5", "IONIQ")]
+    [InlineData("LAND ROVER", "DISCOVERY SPT RDYN S+ D MHEV A", "DISCOVERY")]
+    [InlineData("LAND ROVER", "R ROVER SPRT HSE SLVR D MHEV A", "RANGE ROVER")]
+    [InlineData("LAND ROVER", "R ROVER WSTMNSTR BLCK D MHEV A", "RANGE ROVER SPORT")]
+    [InlineData("MERCEDES-BENZ", "E", "E SPRINTER")]
+    [InlineData("LEXUS", "V300", "V")]
     [InlineData("PEUGEOT", "208", "E-208")]
     public void Keeps_other_cars_apart(string make, string record, string file) =>
         Assert.NotEqual(CarModelFamily.Of(make, record)?.Key, CarModelFamily.Of(make, file)!.Key);
@@ -121,6 +144,7 @@ public sealed class RecallCatalogueTests
     [InlineData("MG MOTOR UK", "MG4 EV", "MG 4")]
     [InlineData("AUDI", "Q8 E-TRON", "Q8 E-TRON")]
     [InlineData("MITSUBISHI", "I-MIEV", "I-MIEV")]
+    [InlineData("LAND ROVER", "R ROVER EVOQUE R-DYN HSE D A", "RANGE ROVER EVOQUE")]
     [InlineData("SUZUKI", "SX4 S-CROSS SZ4", "S-CROSS")]
     public void Names_the_family_as_the_record_does(string make, string model, string name) =>
         Assert.Equal(name, CarModelFamily.Of(make, model)!.Name);
