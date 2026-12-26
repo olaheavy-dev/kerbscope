@@ -42,7 +42,10 @@ const CARS = [
     plate: "NK25ZTI",
     name: /Kia Picanto/,
     answer: "Nothing worrying found, but we could not check everything",
-    also: ["There are no MOT tests on record for this car."],
+    also: [
+      "There are no MOT tests on record for this car.",
+      /The first MOT is due in June 20\d\d in England, Scotland and Wales\./,
+    ],
   },
   {
     plate: "WN16VDI",
@@ -79,5 +82,12 @@ for (const { plate, name, answer, also } of CARS) {
     await expect(page.getByRole("heading", { name: answer })).toBeVisible();
     await expect(page.getByText("Sample data, not a real car.")).toBeVisible();
     for (const text of also) await expect(page.getByText(text).first()).toBeVisible();
+
+    // The rule for a first MOT is only for a car that has had none.
+    await page.getByRole("heading", { name: "Before the next MOT" }).click();
+    await expect(page.getByRole("link", { name: "What an MOT checks, on GOV.UK" })).toBeVisible();
+    await expect(
+      page.getByRole("link", { name: "When a car needs its first MOT, on GOV.UK" }),
+    ).toHaveCount(plate === "NK25ZTI" ? 1 : 0);
   });
 }
