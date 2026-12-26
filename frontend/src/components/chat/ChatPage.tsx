@@ -572,8 +572,14 @@ export function ChatPage() {
           // Safari shows a field's text cursor, but can leave the field under a bar. It scrolls on the
           // next frame, so this waits for it. A field that is clear already does not move.
           // A mouse press on a choice also gives it the focus. Moving the page then would take the choice
-          // away before the button comes up. :focus-visible is true for text fields and the keyboard.
-          if (!target.matches("input:focus-visible, textarea")) return;
+          // away before the button comes up, so a choice counts only when the keyboard reached it.
+          // Browsers do not agree on :focus-visible for a date, so only the choices use it.
+          if (
+            !target.matches(
+              "input:not([type=radio], [type=checkbox]), input:focus-visible, textarea",
+            )
+          )
+            return;
           requestAnimationFrame(() => {
             // The person can have moved on within the frame.
             if (document.activeElement === target) target.scrollIntoView?.({ block: "nearest" });
