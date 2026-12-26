@@ -101,6 +101,7 @@ test("an answer that comes after the person left changes nothing", async () => {
   type("The other car's number plate", "LD21 VWI");
   compare();
   expect(screen.getByRole("status").textContent).toBe("Checking the records for LD21VWI...");
+  expect(screen.getByTestId("compare-waiting")).toHaveTextContent(/^Checking /);
   compare();
   expect(fetchCar).toHaveBeenCalledTimes(1);
   unmount();

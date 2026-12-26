@@ -82,7 +82,7 @@ test("chat: a garage quote is checked in the conversation", async ({ page }) => 
 
 test("chat: rights and the letter, in the conversation", async ({ page }) => {
   await checkCar(page, "BD18 KMI");
-  await page.getByRole("button", { name: "I bought it and it has a fault" }).click();
+  await page.getByRole("button", { name: "My rights" }).click();
   const rights = page.getByRole("article", { name: "Your rights" });
   await rights.getByLabel("A dealer", { exact: true }).check();
   await rights.getByLabel("When did you get the car?").fill(daysAgo(10));
@@ -316,7 +316,7 @@ test("the pricing, about and privacy pages open, and lead back to a car check", 
 });
 
 // The privacy page says this. It holds for as long as this test passes.
-test("privacy: only the theme is stored, and the names in a letter stay in the browser", async ({
+test("privacy: with no list ticked only the theme is stored, and the names in a letter stay in the browser", async ({
   page,
   context,
 }) => {
@@ -326,7 +326,7 @@ test("privacy: only the theme is stored, and the names in a letter stay in the b
   await ask(page, "Is it allowed in the ULEZ?");
   await page.getByRole("button", { name: "Car history and MOT" }).click();
   await page.getByRole("button", { name: /^Switch to (?:light|dark) theme$/ }).click();
-  await page.getByRole("button", { name: "I bought it and it has a fault" }).click();
+  await page.getByRole("button", { name: "My rights" }).click();
   const rights = page.getByRole("article", { name: "Your rights" });
   await rights.getByLabel("A dealer", { exact: true }).check();
   await rights.getByLabel("When did you get the car?").fill(daysAgo(10));
