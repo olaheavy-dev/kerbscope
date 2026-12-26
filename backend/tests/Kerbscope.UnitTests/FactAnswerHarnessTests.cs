@@ -330,6 +330,25 @@ public sealed class FactAnswerHarnessTests
     }
 
     [Fact]
+    public async Task ATestAndItsRetestAreNotEnoughToSayTheMileageDidNotGoDown()
+    {
+        var day = new DateOnly(2025, 4, 5);
+        var provider = new AlteredProvider
+        {
+            MotTests = [new("1", day, "FAILED", 26_890, []), new("2", day, "PASSED", 26_890, [])]
+        };
+
+        var (result, _) = await RunAsync(
+            null, new AgentRunRequest("Check MOT history", RegistrationNumber: "LD21 VWI", Topic: HelpTopic.History), dvsa: provider);
+
+        Assert.Contains(
+            "mileage check: the mileage readings are too close together to show a pattern (2 readings).",
+            result.Summary,
+            StringComparison.Ordinal);
+        Assert.DoesNotContain("did not go down", result.Summary, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task MotReceiptLeavesOutAMissingNameAndUsesFixedDatesInAnyServerFormat()
     {
         var original = CultureInfo.CurrentCulture;
@@ -719,6 +738,8 @@ public sealed class FactAnswerHarnessTests
 
         public bool HasMotProfile { get; init; } = true;
 
+        public IReadOnlyList<MotTestRecord>? MotTests { get; init; }
+
         public string MotMake { get; init; } = "VOLKSWAGEN";
 
         public string MotModel { get; init; } = "GOLF FROM DVSA";
@@ -730,7 +751,7 @@ public sealed class FactAnswerHarnessTests
         }
 
         public Task<IReadOnlyList<MotTestRecord>> GetMotHistoryAsync(string registrationNumber, CancellationToken ct = default) =>
-            _mock.GetMotHistoryAsync(registrationNumber, ct);
+            MotTests is null ? _mock.GetMotHistoryAsync(registrationNumber, ct) : Task.FromResult(MotTests);
 
         public async Task<DvsaMotProfile?> GetVehicleMotProfileAsync(string registrationNumber, CancellationToken ct = default) =>
             HasMotProfile

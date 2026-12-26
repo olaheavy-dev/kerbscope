@@ -10,7 +10,7 @@ Model Context Protocol (MCP) tool servers and capability resources for Kerbscope
 | `UkVehicleDataMcpTools` | `dvsa_mot_history` | Live/cached DVSA MOT History v6 lookup with OAuth 2.0 token caching |
 | `UkVehicleDataMcpTools` | `lookup_obd_code` | Seeded SAE J2012 / ISO 15031-6 OBD-II code lookup with grounded DVSA MOT manual evidence where available |
 | `UkVehicleDataMcpTools` | `search_uk_knowledge` | Grounded hybrid RRF search across Kerbscope's 9 OGL 3.0 UK primary-source docs |
-| `CarVerifierMcpTools` | `verify_mileage_and_ulez` | Deterministic JEV odometer clocking detection (`ClockingFlagged`, `NoDropFound`, `InsufficientHistory`, `NotChecked`) and ULEZ check (`Compliant`, `NotCompliant`, `Unknown`) |
+| `CarVerifierMcpTools` | `verify_mileage_and_ulez` | Deterministic JEV odometer clocking detection (`ClockingFlagged`, `NoDropFound`, `InsufficientHistory`, `NotChecked`) and ULEZ check (`Compliant`, `NotCompliant`, `Unknown`). `NoDropFound` needs readings at least 330 days apart and one from the newest test day; with `InsufficientHistory`, `mileageGap` says why |
 | `CarVerifierMcpTools` | `verify_quote_math` | Deterministic JEV 20% UK VAT subtotal, VAT, total, and unmatched savings calculation |
 | `CarVerifierMcpTools` | `verify_cra_eligibility` | Deterministic Consumer Rights Act 2015 `s.2`, `s.9`, `s.19`, `s.20`, `s.22`, `s.23` remedy tier, and credit card liability under Consumer Credit Act 1974 `s.75`, which takes an optional cash price |
 
