@@ -99,13 +99,14 @@ public sealed class AnswerFactsTests
     }
 
     [Theory]
-    [InlineData(3, "DVSA (sample data) mileage check: the mileage did not go down between tests (3 readings).", false)]
-    [InlineData(2, "DVSA (sample data) mileage check: the mileage did not go down between tests (2 readings).", false)]
-    [InlineData(1, "DVSA (sample data) mileage check: there are not enough mileage readings to compare (1 reading).", true)]
-    [InlineData(0, "DVSA (sample data) mileage check: there are not enough mileage readings to compare (0 readings).", true)]
-    public void Mileage_SaysWhatTheReadingsShow(int readings, string text, bool alwaysShow)
+    [InlineData(3, null, "DVSA (sample data) mileage check: the mileage did not go down between tests (3 readings).", false)]
+    [InlineData(2, null, "DVSA (sample data) mileage check: the mileage did not go down between tests (2 readings).", false)]
+    [InlineData(2, "the newest MOT has no mileage reading", "DVSA (sample data) mileage check: the newest MOT has no mileage reading (2 readings).", true)]
+    [InlineData(1, "there are not enough mileage readings to compare", "DVSA (sample data) mileage check: there are not enough mileage readings to compare (1 reading).", true)]
+    [InlineData(0, "there are not enough mileage readings to compare", "DVSA (sample data) mileage check: there are not enough mileage readings to compare (0 readings).", true)]
+    public void Mileage_SaysWhatTheReadingsShow(int readings, string? gap, string text, bool alwaysShow)
     {
-        var fact = AnswerFacts.FromMileage(Mileage(), readings, "mock", "mock")[0];
+        var fact = AnswerFacts.FromMileage(Mileage(), readings, gap, "mock", "mock")[0];
 
         Assert.Equal("vehicle.mileage", fact.Id);
         Assert.Equal(text, fact.Text);
@@ -115,7 +116,7 @@ public sealed class AnswerFactsTests
     [Fact]
     public void Mileage_SaysWhenNoHistoryWasRead()
     {
-        var fact = AnswerFacts.FromMileage(Mileage(), null, "mock", "mock")[0];
+        var fact = AnswerFacts.FromMileage(Mileage(), null, null, "mock", "mock")[0];
 
         Assert.Equal("Mileage could not be checked because no MOT history was available.", fact.Text);
         Assert.True(fact.AlwaysShow);
@@ -130,7 +131,7 @@ public sealed class AnswerFactsTests
             ClockingFlags = ["Odometer dropped from 82,400 mi (2023-06-12) to 58,900 mi (2024-06-18)."]
         };
 
-        var fact = AnswerFacts.FromMileage(report, 2, "mock", "live")[0];
+        var fact = AnswerFacts.FromMileage(report, 2, null, "mock", "live")[0];
 
         Assert.Equal(
             "DVSA mileage check: the mileage went down between tests (2 readings). Odometer dropped from 82,400 mi (2023-06-12) to 58,900 mi (2024-06-18).",
@@ -146,7 +147,7 @@ public sealed class AnswerFactsTests
     {
         var report = Mileage() with { UlezStatus = status, UlezReason = "The reason from the report." };
 
-        var facts = AnswerFacts.FromMileage(report, 3, "live-uat", "mock");
+        var facts = AnswerFacts.FromMileage(report, 3, null, "live-uat", "mock");
 
         Assert.Equal(["vehicle.mileage", "vehicle.ulez"], facts.Select(f => f.Id));
         Assert.Equal("DVLA (test data) ULEZ check: The reason from the report.", facts[1].Text);
@@ -335,7 +336,7 @@ public sealed class AnswerFactsTests
     {
         var report = new MileageAndUlezReport(UlezStatus.ProbablyCompliant, "Probably meets it.", false, [], 0);
 
-        var fact = AnswerFacts.FromMileage(report, 2, "live", "live").Single(f => f.Id == "vehicle.ulez");
+        var fact = AnswerFacts.FromMileage(report, 2, null, "live", "live").Single(f => f.Id == "vehicle.ulez");
 
         Assert.Equal("ULEZ estimate, because DVLA gives no emissions standard: Probably meets it.", fact.Text);
         Assert.True(fact.AlwaysShow);

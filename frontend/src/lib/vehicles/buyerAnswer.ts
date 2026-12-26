@@ -1,6 +1,8 @@
 import type { MileageAndUlezReport } from "@/lib/vehicles/auditClient";
 import {
   currentPass,
+  mileageGap,
+  MILEAGE_GAP_SENTENCES,
   motProblem,
   resolveMileageStatus,
   resolveUlezStatus,
@@ -156,7 +158,7 @@ export function buyerAnswer(audit: AnswerAudit, today = todayInUk()): BuyerAnswe
   } else if (audit.motHistory.length === 0) {
     add("unknown", "There are no MOT tests on record for this car.");
   } else if (mileage === "not_enough") {
-    add("unknown", "There are not enough mileage readings to compare.");
+    add("unknown", MILEAGE_GAP_SENTENCES[mileageGap(audit) ?? "too_few"]);
   }
 
   const latest = audit.motHistory.at(-1);
