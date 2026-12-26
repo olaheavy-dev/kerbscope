@@ -280,16 +280,19 @@ app.MapPost("/v1/vehicles/audit", async (
     var ownerId = ResolveAuthenticatedOwnerId(httpContext, env);
     if (ownerId is not null)
     {
-        await caseStore.UpsertAuditSnapshotAsync(
-            ownerId,
-            vehicle.RegistrationNumber,
-            vehicleSource,
-            motSource,
-            JsonSerializer.Serialize(vehicle),
-            JsonSerializer.Serialize(verification),
-            // An outage must not replace a full check that was saved earlier.
-            keepSavedCheck: motUnavailable,
-            cancellationToken: ct);
+        await CaseSaving.TrySaveAsync(
+            limit => caseStore.UpsertAuditSnapshotAsync(
+                ownerId,
+                vehicle.RegistrationNumber,
+                vehicleSource,
+                motSource,
+                JsonSerializer.Serialize(vehicle),
+                JsonSerializer.Serialize(verification),
+                // An outage must not replace a full check that was saved earlier.
+                keepSavedCheck: motUnavailable,
+                cancellationToken: limit),
+            app.Logger,
+            ct);
     }
 
     // An empty history can mean no tests or that nothing was read, so the page is told which.
@@ -428,21 +431,24 @@ app.MapPost("/v1/assistant/run", async (
     // A question about the topic is not an answer, so it is not saved to the case.
     if (ownerId is not null && result.Status != AgentRunStatuses.TopicNeeded)
     {
-        await caseStore.AppendAgentRunAsync(
-            new VehicleCaseRunRecord(
-                result.RunId,
-                ownerId,
-                req.RegistrationNumber ?? string.Empty,
-                result.Handoff.ToAgentId,
-                result.Handoff.ToAgent,
-                result.Handoff.Intent,
-                result.Handoff.ReasonCode,
-                result.Status,
-                req.Message.Trim(),
-                result.Summary,
-                result.RequiresHumanApproval,
-                result.DraftLetter,
-                DateTimeOffset.UtcNow),
+        await CaseSaving.TrySaveAsync(
+            limit => caseStore.AppendAgentRunAsync(
+                new VehicleCaseRunRecord(
+                    result.RunId,
+                    ownerId,
+                    req.RegistrationNumber ?? string.Empty,
+                    result.Handoff.ToAgentId,
+                    result.Handoff.ToAgent,
+                    result.Handoff.Intent,
+                    result.Handoff.ReasonCode,
+                    result.Status,
+                    req.Message.Trim(),
+                    result.Summary,
+                    result.RequiresHumanApproval,
+                    result.DraftLetter,
+                    DateTimeOffset.UtcNow),
+                limit),
+            app.Logger,
             ct);
     }
 
@@ -496,21 +502,24 @@ app.MapPost("/v1/assistant/stream", async (
     // A question about the topic is not an answer, so it is not saved to the case.
     if (ownerId is not null && result.Status != AgentRunStatuses.TopicNeeded)
     {
-        await caseStore.AppendAgentRunAsync(
-            new VehicleCaseRunRecord(
-                result.RunId,
-                ownerId,
-                req.RegistrationNumber ?? string.Empty,
-                result.Handoff.ToAgentId,
-                result.Handoff.ToAgent,
-                result.Handoff.Intent,
-                result.Handoff.ReasonCode,
-                result.Status,
-                req.Message.Trim(),
-                result.Summary,
-                result.RequiresHumanApproval,
-                result.DraftLetter,
-                DateTimeOffset.UtcNow),
+        await CaseSaving.TrySaveAsync(
+            limit => caseStore.AppendAgentRunAsync(
+                new VehicleCaseRunRecord(
+                    result.RunId,
+                    ownerId,
+                    req.RegistrationNumber ?? string.Empty,
+                    result.Handoff.ToAgentId,
+                    result.Handoff.ToAgent,
+                    result.Handoff.Intent,
+                    result.Handoff.ReasonCode,
+                    result.Status,
+                    req.Message.Trim(),
+                    result.Summary,
+                    result.RequiresHumanApproval,
+                    result.DraftLetter,
+                    DateTimeOffset.UtcNow),
+                limit),
+            app.Logger,
             ct);
     }
 
