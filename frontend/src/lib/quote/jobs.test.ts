@@ -32,6 +32,32 @@ const FAULTS = ["Nearside Front", "Offside Front", "Nearside Rear", "Offside Rea
       .map((what) => `${place} ${what}`),
 );
 
+describe("a word after a part that says what the job is", () => {
+  const cut: [part: string, jobs: string[], fault: string][] = [
+    [
+      "N/S/F tyre",
+      ["puncture repair", "balance", "check pressure", "rotate"],
+      "Nearside Front Tyre worn close to legal limit",
+    ],
+    ["N/S/F caliper", ["strip and clean"], "Nearside Front Brake caliper leaking"],
+    ["Exhaust", ["resecure", "new gasket"], "Exhaust has a major leak"],
+    ["Handbrake", ["adjust"], "Parking brake efficiency below requirements"],
+    ["Rear shoes", ["adjust"], "Rear Brake shoes wearing thin, both"],
+    ["N/S headlight", ["aim"], "Nearside Headlamp not working"],
+    ["N/S mirror", ["glass"], "Nearside Mirror insecure"],
+    ["Windscreen", ["chip repair"], "Windscreen damaged"],
+    ["N/S/F brake pipe", ["bracket"], "Nearside Front Brake pipe corroded"],
+  ];
+  it.each([" - ", " – ", ": ", ", ", " (", ". "])("still counts after %j", (separator) => {
+    const wrong = cut.flatMap(([part, words, fault]) =>
+      words
+        .map((word) => part + separator + word + (separator === " (" ? ")" : ""))
+        .filter((line) => isClaim(line, fault)),
+    );
+    expect(wrong).toEqual([]);
+  });
+});
+
 describe("a place or a number between two jobs", () => {
   const loose = ["pair", "x2", "both sides", "n/s", "nearside and offside"];
   it.each(loose)("%s, is lent to neither", (word) => {
@@ -164,6 +190,18 @@ it.each([
   ["N/S/F wheel off to fit caliper", "Nearside Front Wheel damaged"],
   ["Wiper blades for windscreen", "Windscreen damaged"],
   ["Track rod end n/s to steering rack", "Steering rack leaking"],
+  ["N/S/F brake hose off caliper", "Nearside Front Brake caliper leaking"],
+  ["N/S/F brake pipe at caliper", "Nearside Front Brake caliper leaking"],
+  ["N/S/F brake hose - fit to caliper", "Nearside Front Brake caliper leaking"],
+  // The smaller part after the bigger one
+  ["N/S headlight - bulb", "Nearside Headlamp insecure"],
+  ["Seat belt n/s/f - buckle", "Nearside Front Seat belt webbing frayed"],
+  ["N/S/F shock absorber - top mount", "Nearside Front Shock absorber leaking"],
+  ["N/S/F suspension arm - bush", "Nearside Front Suspension arm ball joint worn"],
+  ["Bonnet - struts", "Bonnet insecure"],
+  ["Number plate - bulb", "Registration plate deteriorated"],
+  ["New rear tyres, valves & balance front tyres", "Front Tyre worn, both"],
+  ["New O/S/R tyre, new valve & balance N/S/F tyre", "Nearside Front Tyre worn"],
   // Another lamp, or a lamp that works
   ["Headlight bulb n/s", "Nearside Headlamp aim too low, offside not working"],
   ["Headlight bulbs", "Both headlamps are out of adjustment"],
@@ -217,5 +255,7 @@ it.each([
   ["N/S/F wheel off to fit caliper", "Nearside Front Brake caliper leaking", "matched"],
   ["Bulb for n/s headlight", "Nearside Headlamp not working", "matched"],
   ["New N/S/F tyre, valve & balance", "Nearside Front Tyre worn", "matched"],
+  ["N/S/F tyre supplied and fitted, valve & balance", "Nearside Front Tyre worn", "matched"],
+  ["Front brake pads and sundry widgets", "Front Brake pad(s) wearing thin, both", "partly"],
   ["Tyres, front and rear", "Rear Tyre worn, both", "partly"],
 ])("still links %s: %s", (line, fault, kind) => expect(kindOf(line, fault)).toBe(kind));

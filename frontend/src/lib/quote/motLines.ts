@@ -250,7 +250,7 @@ function writeOutFitting(text: string): string {
       // In "tyre, new valve", only the valve is new.
       const isNew = /\bnew\b.*\btyres?\b/.test(beside) || TYRE_SIZE.test(beside);
       const isFitted = word.startsWith("valve")
-        ? isTyre(beside) && isNew
+        ? isTyre(beside) && isNew && !IS_PLACE.test(after) && !readJob(after).areas.has("tyres")
         : isTyre(beside) || isTyre(after);
       return isFitted ? "fitted" : found;
     },
@@ -264,7 +264,9 @@ const RULE_NUMBER = /\(\d+(?:\.\d+)+[a-z]?(?:\s*\([a-z]+\))*\)/g;
 const writeOut = (text: string) =>
   SHORTHAND.reduce(
     (written, [short, full]) => written.replace(short, full),
-    writeOutFitting(text.toLowerCase().replace(/’/g, "'").replace(RULE_NUMBER, " ; ")),
+    writeOutFitting(
+      text.toLowerCase().replace(/’/g, "'").replace(/[–—]/g, "-").replace(RULE_NUMBER, " ; "),
+    ),
   );
 
 /** "Both front springs and drop link" does not say that both links are done. */
@@ -276,8 +278,54 @@ const isOnlyPlace = (piece: string) => {
   return areas.size === 0 && unknown.length === 0 && IS_PLACE.test(piece);
 };
 
+const isNewTyre = ({ areas, text }: Job) =>
+  areas.has("tyres") && (/\b(?:new|suppl\w+)\b/.test(text) || TYRE_SIZE.test(text));
+
+/** Work on the part that is there already. In a list, only these words go back to the part before them. */
+const IS_NOT_RENEWED =
+  /^(?:repair\w*|puncture\w*|patch|plug|balanc\w*|pressures?|rotat\w*|swap\w*|strip|clean\w*|free|(?:re)?secure|adjust\w*|gaskets?|glass|aim|chip|brackets?|refurb\w*|reseal\w*|grease|lubricat\w*)$/;
+/** What was wrong with it, or a small word: "both rear springs - nearside broken". */
+const IS_CONDITION =
+  /^(?:incl?|inc|do|as|was|been|found|brok\w*|bulg\w*|lump|seized|inoperative|advis\w*|rott\w*|noisy|snapped|bald|low|blow\w*)$/;
+
+/**
+ * "N/S/F tyre - puncture repair" is one job, and so is "headlight: bulb". Without this, the first piece
+ * would look like a new part.
+ */
+function keepWithPart(jobs: readonly Job[], joins: readonly string[]): Job[] {
+  const kept: Job[] = [];
+  let isAttached = false;
+  jobs.forEach((job, index) => {
+    const join = joins[index]!;
+    const isClose = ["-", ":", "("].includes(join);
+    const isAdded = ["and", "&", "+", "plus"].includes(join);
+    const part = kept.at(-1);
+    // Balancing and a valve come with a new tyre.
+    const own =
+      part && isNewTyre(part)
+        ? job.unknown.filter((word) => !/^(?:valves?|balanc\w*)$/.test(word))
+        : job.unknown;
+    if (job.areas.size === 0 && part && (!isAdded || isAttached || own.length === 0)) {
+      const words = own.filter((word) =>
+        isClose ? !IS_CONDITION.test(word) && !WHAT_IS_WRONG.test(word) : IS_NOT_RENEWED.test(word),
+      );
+      isAttached = words.length > 0 || own.length === 0;
+      if (isAttached) {
+        kept[kept.length - 1] = { ...part, unknown: [...part.unknown, ...words] };
+        return;
+      }
+    } else isAttached = false;
+    if (part && job.areas.size > 0 && isClose && hasNoPlace(job) && !job.isSideUnread) {
+      const parts = [...part.areas.values()].flatMap((area) => [...area.parts]);
+      kept[kept.length - 1] = { ...part, onlyMentioned: new Set(parts) };
+    }
+    kept.push(job);
+  });
+  return kept;
+}
+
 /** "Front discs and pads, nearside rear tyre" is three jobs, and the pads are at the front too. */
-function readJobs(text: string): Job[] {
+function readJobs(text: string, isQuote = false): Job[] {
   const pieces = writeOut(text)
     .replace(/\b([lr])\/?h\b/g, (_, side) => (side === "l" ? "left hand" : "right hand"))
     // "(N/S & O/S)" stays whole.
@@ -288,6 +336,8 @@ function readJobs(text: string): Job[] {
     )
     .split(SEPARATOR);
   const jobs: Job[] = [];
+  /** What stands before each job. */
+  const joins: string[] = [];
   let waiting = "";
   let lastText = "";
   let isAfterLoosePlace = false;
@@ -320,6 +370,7 @@ function readJobs(text: string): Job[] {
     const isAboutNext = read.unknown.every((word) => /^(?:strip|free|remove|refit)$/.test(word));
     if (read.areas.size === 0 && isAboutNext) return;
     lastText = waiting;
+    joins.push(waiting.trim().match(/^(?:and\b|plus\b|[^a-z\d])/)?.[0] ?? "");
     const job = readJob(waiting);
     jobs.push(isAfterLoosePlace ? { ...job, isSideUnread: true } : job);
     isAfterLoosePlace = false;
@@ -327,10 +378,11 @@ function readJobs(text: string): Job[] {
   });
   if (waiting.trim() && jobs.length > 0) jobs[jobs.length - 1] = readJob(lastText + waiting);
 
-  const sided = jobs.map((job, index): Job => {
+  const own = isQuote ? keepWithPart(jobs, joins) : jobs;
+  const sided = own.map((job, index): Job => {
     if (job.place.end || job.isBothEnds) {
       // "Front discs, pads and calipers o/s": look past the parts that have no place.
-      const next = jobs.slice(index + 1).find((other) => other.place.end || isSideNamed(other));
+      const next = own.slice(index + 1).find((other) => other.place.end || isSideNamed(other));
       if (isSideNamed(job) || !next || next.place.end || !next.isSideAfter) return job;
       // The side of another kind of part, such as a mirror, may not be for this one.
       if (![...job.areas.keys()].some((area) => next.areas.has(area))) {
@@ -563,7 +615,11 @@ export function lastMotFaults(history: readonly MotTestRecord[]): Fault[] {
 
 /** Parts that a quote names but does not renew: "brake pipe to caliper", "blades for windscreen". */
 function mentionedIn({ text, areas }: Job): Set<string> {
-  const end = text.search(/\b(?:to|for|on|from)\b/);
+  const end = text.search(/\b(?:to|for|on|from|off|at|between)\b/);
+  // "Brake hose - fit to caliper".
+  if (/^[^a-z]*(?:fit )?(?:to|on|from|off|at|between)\b/.test(text)) {
+    return new Set([...areas.values()].flatMap(({ parts }) => [...parts]));
+  }
   const own = readJob(text.slice(0, Math.max(end, 0))).areas;
   if (![...own.values()].some(({ parts }) => parts.size > 0)) return new Set();
   return new Set(
@@ -592,13 +648,17 @@ const isPlaceWrong = (line: Job, fault: Job) =>
       compareSides(line, fault, true, false) === "different"));
 
 function compareLine(text: string, recorded: readonly Recorded[]): MotLine {
-  const jobs = readJobs(text).map((job) => ({ ...job, onlyMentioned: mentionedIn(job) }));
+  const jobs = readJobs(text, true).map((job) => ({
+    ...job,
+    onlyMentioned: new Set([...job.onlyMentioned, ...mentionedIn(job)]),
+  }));
   const isNegative = NEGATIVE.test(text.toLowerCase());
   // A valve and balancing with no new tyre: the tyre beside them stays the old one.
   const isValveOnly = (index: number) => {
     const next = jobs[index + 1];
     const isValve = (job?: Job) => /\bvalves?\b/.test(job?.text ?? "");
-    return isValve(jobs[index]) || (isValve(next) && !next!.areas.has("tyres"));
+    const isForNext = isValve(next) && !next!.areas.has("tyres") && !isNewTyre(jobs[index]!);
+    return isValve(jobs[index]) || isForNext;
   };
   const same = new Set<Fault>();
   const maybe = new Set<Fault>();
