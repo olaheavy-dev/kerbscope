@@ -41,6 +41,7 @@
 - **Fewer questions (PR #207):** agents push branches and merge clean pull requests without a prompt. The owner still merges changes to permission settings.
 - **Footer links with very large text (#234):** the footer links stay on the screen with very large text.
 - **Keyboard focus after "Try again" (#231):** after "Try again" works, the focus goes to the new page's heading. While the page loads, its main part has the focus.
+- **Enough mileage readings (#246):** the pages and the AI answers say that no mileage drop was found only when the readings are at least 330 days apart and the newest MOT has one. Otherwise they say why, and the main answer is never "Nothing worrying on its records".
 - **Scotland's time limit in the chat answer (#221):** the rights answer in the chat says that the court time limit is usually six years, or five in Scotland, and names the law for each.
 - **When a new car's first MOT is due (#203):** a car that is too new for an MOT shows the month its first one is due, and says that we worked it out.
 - **Epics:** each feature is an epic with its steps as sub-issues. The list is in [product-direction.md](product-direction.md). The first plan's issues (#1, #2, #4, #7, #8) are closed, and each names where its unfinished parts went.

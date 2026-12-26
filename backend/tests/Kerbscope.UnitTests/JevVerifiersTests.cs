@@ -528,4 +528,29 @@ public sealed class JevVerifiersTests
         var profile = await provider.GetVehicleMotProfileAsync("NK25 ZTI");
         Assert.Empty(profile!.Tests);
     }
+
+    [Theory]
+    [InlineData("2025-03-14 2026-02-07", null)]
+    [InlineData("2025-03-14 2026-02-06", "the mileage readings are too close together to show a pattern")]
+    [InlineData("2026-03-14 2026-03-14", "the mileage readings are too close together to show a pattern")]
+    [InlineData("2023-03-14 2024-03-14 2026-03-14x", "the newest MOT has no mileage reading")]
+    [InlineData("2025-03-14 2026-03-14x 2026-03-14", null)]
+    [InlineData("2026-03-14", "there are not enough mileage readings to compare")]
+    [InlineData("2026-03-14x", "there are not enough mileage readings to compare")]
+    [InlineData("", "there are not enough mileage readings to compare")]
+    public void MileageGap_SaysWhyReadingsCannotBeCompared(string days, string? expected)
+    {
+        // An "x" marks a test with no reading.
+        var tests = days.Split(' ', StringSplitOptions.RemoveEmptyEntries)
+            .Select(day => new MotTestRecord(
+                day,
+                DateOnly.Parse(day.TrimEnd('x'), CultureInfo.InvariantCulture),
+                "PASSED",
+                40_000,
+                [],
+                OdometerAvailable: !day.EndsWith('x')))
+            .ToArray();
+
+        Assert.Equal(expected, JevVerifiers.MileageGap(tests));
+    }
 }

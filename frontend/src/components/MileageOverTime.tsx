@@ -1,6 +1,8 @@
 import { ChevronDownIcon } from "@/components/Icons";
 import type { VehicleAuditResponse } from "@/lib/vehicles/auditClient";
 import {
+  mileageGap,
+  MILEAGE_GAP_SENTENCES,
   MILEAGE_LABELS,
   MILEAGE_NOT_CHECKED_SENTENCE,
   resolveMileageStatus,
@@ -17,8 +19,13 @@ const miles = (value: number) => value.toLocaleString("en-GB");
 function summary(audit: VehicleAuditResponse, dates: string[]): string {
   if (!wasMotHistoryRead(audit)) return MILEAGE_NOT_CHECKED_SENTENCE;
   if (dates.length === 0) return "No mileage readings recorded yet.";
-  if (dates.length === 1) return "We need at least 2 readings to compare mileage.";
   const status = resolveMileageStatus(audit);
+  const gap = mileageGap(audit);
+  if (status === "not_enough" && gap) {
+    return gap === "too_few"
+      ? "We need at least 2 readings to compare mileage."
+      : MILEAGE_GAP_SENTENCES[gap];
+  }
   const yearly = audit.verification.averageAnnualMiles;
   return status === "no_drop" && yearly > 0
     ? `${MILEAGE_LABELS.no_drop}. About ${miles(yearly)} miles a year.`
