@@ -161,8 +161,13 @@ export function QuoteTool({
     if (!keepPlace.current) return;
     const { field, top } = keepPlace.current;
     keepPlace.current = null;
-    const moved = field.getBoundingClientRect().top - top;
-    if (field.isConnected && moved !== 0) window.scrollBy(0, moved);
+    const stay = () => {
+      const moved = field.getBoundingClientRect().top - top;
+      if (field.isConnected && moved !== 0) window.scrollBy(0, moved);
+    };
+    stay();
+    // Safari puts the old scroll position back after a key press, so once more after that.
+    requestAnimationFrame(stay);
   });
 
   useEffect(() => {
