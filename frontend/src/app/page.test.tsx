@@ -1575,4 +1575,121 @@ describe("comparing with another car", () => {
     fireEvent.change(plate, { target: { value: "LD21" } });
     expect(ask.disabled).toBe(false);
   });
+
+  /** Answers each plate with its own car, or 404 for a plate it does not know. */
+  function answerPlates() {
+    const fetchMock = mockApiFetch();
+    const respond = fetchMock.getMockImplementation()!;
+    const models: Record<string, string> = { YP17KRI: "FIESTA", LD21VWI: "FOCUS" };
+    fetchMock.mockImplementation(async (input, init) => {
+      if (!String(input).endsWith("/vehicles/audit")) return respond(input, init);
+      const plate = (JSON.parse(String(init?.body)) as { registrationNumber: string })
+        .registrationNumber;
+      const model = models[plate];
+      if (!model) return Response.json({ error: "We could not find that plate." }, { status: 404 });
+      return Response.json({
+        ...SAMPLE_AUDIT,
+        vehicle: { ...SAMPLE_AUDIT.vehicle, registrationNumber: plate, model },
+      });
+    });
+    return fetchMock;
+  }
+  const comparison = () => screen.findByRole("article", { name: "Fiesta and Focus compared" });
+
+  it("turns the form into a card, which opens every check in a large window", async () => {
+    answerPlates();
+    render(<Home />);
+    checkPlate();
+    await screen.findByRole("article", { name: /^Result for/ });
+    openForm();
+    fireEvent.change(screen.getByLabelText("The other car's number plate"), {
+      target: { value: "LD21 VWI" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Compare" }));
+    const card = within(await comparison());
+    expect(screen.queryByRole("article", { name: "Compare form" })).toBeNull();
+    expect(status()).toMatch(/^The comparison is ready\. \S/);
+    expect(card.queryByRole("heading", { name: "Ask the seller of the Focus" })).toBeNull();
+    expect(card.getByRole("heading", { name: "Not checked" })).toBeTruthy();
+
+    const steps = window.history.length;
+    fireEvent.click(card.getByRole("button", { name: "View details" }));
+    const details = within(screen.getByRole("dialog", { name: "Fiesta and Focus" }));
+    expect(details.getByRole("heading", { name: "Ask the seller of the Focus" })).toBeTruthy();
+    expect(window.history.length).toBe(steps + 1);
+    fireEvent.click(details.getByRole("button", { name: /Close/ }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    // The step for the Back button goes too, so the next Back leaves the chat as usual.
+    await waitFor(() => expect(screen.queryByText("Ask the seller of the Focus")).toBeNull());
+  });
+
+  it("closes the details with the Back button", async () => {
+    answerPlates();
+    render(<Home />);
+    say("YP17 KRI and LD21 VWI");
+    const card = within(await comparison());
+    fireEvent.click(card.getByRole("button", { name: "View details" }));
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    act(() => window.history.back());
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(screen.getByRole("article", { name: "Fiesta and Focus compared" })).toBeTruthy();
+  });
+
+  it("changes one of the two cars in a new turn", async () => {
+    answerPlates();
+    render(<Home />);
+    say("YP17 KRI and LD21 VWI");
+    fireEvent.click(within(await comparison()).getByRole("button", { name: "Change a car" }));
+    const box = screen.getByLabelText("First car's number plate");
+    expect(box).toHaveValue("YP17KRI");
+    expect(box).toHaveFocus();
+    expect(turnNames()).toEqual(["YP17 KRI and LD21 VWI", "Compare other cars"]);
+  });
+
+  it.each(["Compare two cars", "compare with another car?"])(
+    "opens the form for %j, with no AI call",
+    async (words) => {
+      const fetchMock = answerPlates();
+      render(<Home />);
+      say(words);
+      expect(screen.getByRole("article", { name: "Compare form" })).toBeTruthy();
+      expect(sent(fetchMock, "/stream")).toHaveLength(0);
+    },
+  );
+
+  it("compares two typed plates with no AI call, and opens one of the cars", async () => {
+    const fetchMock = answerPlates();
+    render(<Home />);
+    say("Which is better, YP17 KRI or LD21 VWI?");
+    const card = within(await comparison());
+    expect(sent(fetchMock, "/audit")).toHaveLength(2);
+    expect(sent(fetchMock, "/stream")).toHaveLength(0);
+    fireEvent.click(card.getByRole("button", { name: /Focus/ }));
+    expect(screen.getByRole("article", { name: "Result for LD21VWI" })).toBeTruthy();
+    expect(box()).toHaveAttribute("placeholder", "Ask about this car");
+  });
+
+  it("compares the car in the chat with one typed plate, and reads only the new one", async () => {
+    const fetchMock = answerPlates();
+    render(<Home />);
+    checkPlate();
+    await screen.findByRole("article", { name: /^Result for/ });
+    say("compare it with ld21 vwi");
+    await comparison();
+    expect(sent(fetchMock, "/audit")).toHaveLength(2);
+    expect(sent(fetchMock, "/stream")).toHaveLength(0);
+  });
+
+  it("keeps the good plate when the other one fails", async () => {
+    answerPlates();
+    render(<Home />);
+    say("YP17 KRI or AB12 CDE");
+    expect(await screen.findByRole("alert")).toHaveTextContent("We could not find that plate.");
+    expect(screen.getByLabelText("First car's number plate")).toHaveValue("YP17KRI");
+    fireEvent.change(screen.getByLabelText("Second car's number plate"), {
+      target: { value: "LD21 VWI" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Compare" }));
+    await comparison();
+  });
 });

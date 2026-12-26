@@ -1,11 +1,9 @@
-import { act, cleanup, render, screen, within } from "@testing-library/react";
-import { afterEach, expect, test, vi } from "vitest";
+import { cleanup, render, screen, within } from "@testing-library/react";
+import { afterEach, expect, test } from "vitest";
 
-import { ComparePage } from "@/components/ComparePage";
-import { setCarPair } from "@/lib/compare/pair";
+import { CompareLimits, CompareQuestions, CompareRows } from "@/components/CompareView";
+import type { CarPair } from "@/lib/compare/pair";
 import type { VehicleAuditResponse } from "@/lib/vehicles/auditClient";
-
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 
 const car = (registrationNumber: string, provenance: object) =>
   ({
@@ -34,8 +32,13 @@ test("each car's name goes with its own check and its own questions", () => {
     yearOfManufacture: 2021,
     markedForExport: true,
   });
-  setCarPair([car("YP17 KRI", MOCK), golf]);
-  const { container } = render(<ComparePage />);
+  const pair: CarPair = [car("YP17 KRI", MOCK), golf];
+  const { container } = render(
+    <>
+      <CompareRows pair={pair} />
+      <CompareQuestions pair={pair} />
+    </>,
+  );
   const cells = [...container.querySelectorAll('[data-check="Age and fuel"] .grid > div')].map(
     ({ textContent }) => textContent,
   );
@@ -48,16 +51,14 @@ test("each car's name goes with its own check and its own questions", () => {
   expect(asks("Fiesta")).not.toContain("Why is the car marked for export?");
 });
 
-afterEach(() => {
-  cleanup();
-  act(() => setCarPair(null));
-});
+afterEach(cleanup);
 
 test("one source line when both cars have the same one, and one for each car when not", () => {
-  setCarPair([car("YP17 KRI", MOCK), car("LD21 VWI", MOCK)]);
-  render(<ComparePage />);
+  const { rerender } = render(
+    <CompareLimits pair={[car("YP17 KRI", MOCK), car("LD21 VWI", MOCK)]} />,
+  );
   expect(screen.getByText(/^Sample data, not a real car\. The pictures/)).toBeTruthy();
-  act(() => setCarPair([car("YP17 KRI", MOCK), car("LD21 VWI", LIVE)]));
+  rerender(<CompareLimits pair={[car("YP17 KRI", MOCK), car("LD21 VWI", LIVE)]} />);
   expect(
     screen.getByText(/^YP17 KRI: Sample data, not a real car\. LD21 VWI: .*live/),
   ).toBeTruthy();

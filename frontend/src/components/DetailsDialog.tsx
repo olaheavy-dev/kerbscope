@@ -1,0 +1,101 @@
+"use client";
+
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+
+import { MAIN_CHIP_CLASS } from "@/components/chat/ChatCards";
+
+/**
+ * "View details" on a chat card: a large window over the chat, which stays where it was. The close button,
+ * Esc, a press beside the window and the Back button all close it. The browser's own dialog keeps the focus
+ * inside, and gives it back to the button.
+ */
+export function DetailsDialog({ title, children }: { title: string; children: ReactNode }) {
+  const id = useId();
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  /** True while the window has its own step in the browser's history, for the Back button. */
+  const hasStepRef = useRef(false);
+  const [isOpen, setIsOpen] = useState(false);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onBack = () => {
+      hasStepRef.current = false;
+      dialogRef.current?.close();
+    };
+    window.addEventListener("popstate", onBack);
+    return () => window.removeEventListener("popstate", onBack);
+  }, [isOpen]);
+
+  function open() {
+    if (isOpen) return;
+    dialogRef.current?.showModal();
+    // The address stays the same, so no number plate goes into it.
+    window.history.pushState(null, "");
+    hasStepRef.current = true;
+    setIsOpen(true);
+  }
+
+  return (
+    <>
+      <button type="button" aria-haspopup="dialog" onClick={open} className={MAIN_CHIP_CLASS}>
+        View details
+      </button>
+      <dialog
+        ref={dialogRef}
+        aria-labelledby={`${id}-title`}
+        onClose={() => {
+          setIsOpen(false);
+          if (!hasStepRef.current) return;
+          hasStepRef.current = false;
+          window.history.back();
+        }}
+        onClick={({ target, currentTarget }) => {
+          // The content covers the whole window, so only a press beside it lands on the dialog itself.
+          if (target === currentTarget) currentTarget.close();
+        }}
+        className="bg-bg-primary text-text-primary border-border-primary m-0 h-dvh max-h-none w-full max-w-none overflow-hidden p-0 backdrop:bg-black/60 sm:m-auto sm:h-[calc(100dvh-3rem)] sm:w-[calc(100%-3rem)] sm:max-w-6xl sm:rounded-lg sm:border"
+      >
+        <div className="flex h-full flex-col">
+          <div className="border-border-primary bg-bg-tertiary flex items-center justify-between gap-4 border-b py-1.5 pr-2 pl-4 sm:pl-7">
+            <h2 id={`${id}-title`} className="min-w-0 text-lg leading-tight font-bold break-words">
+              {title}
+            </h2>
+            <button
+              type="button"
+              onClick={() => dialogRef.current?.close()}
+              className="hover:bg-surface-hover inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2 rounded-md px-3 text-base font-semibold"
+            >
+              Close
+              <CloseIcon className="h-5 w-5" />
+            </button>
+          </div>
+          {/* A keyboard has to reach this to scroll it. */}
+          <div
+            tabIndex={0}
+            role="region"
+            aria-label="Details"
+            className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
+          >
+            <div className="mx-auto flex max-w-5xl flex-col gap-6 p-4 sm:p-7">
+              {isOpen ? children : null}
+            </div>
+          </div>
+        </div>
+      </dialog>
+    </>
+  );
+}
+
+const CloseIcon = ({ className }: { className: string }) => (
+  <svg
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth={2}
+    strokeLinecap="round"
+    aria-hidden="true"
+    className={className}
+  >
+    <path d="M6 6l12 12M18 6L6 18" />
+  </svg>
+);

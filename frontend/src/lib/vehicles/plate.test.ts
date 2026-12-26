@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 
-import { findPlate } from "./plate";
+import { findPlate, findTwoPlates } from "./plate";
 
 it.each([
   ["yp17 kri", "YP17KRI"],
@@ -62,3 +62,24 @@ it.each([
   "it did 2000 miles",
   "",
 ])("finds no plate in %j", (text) => expect(findPlate(text)).toBeNull());
+
+it.each([
+  ["YP17 KRI LD21 VWI", ["YP17KRI", "LD21VWI"]],
+  ["yp17kri vs ld21vwi", ["YP17KRI", "LD21VWI"]],
+  ["Which is better, YP17 KRI or A123 BCD?", ["YP17KRI", "A123BCD"]],
+  ["Is A123 BCD better than YP17 KRI?", ["A123BCD", "YP17KRI"]],
+  ["YP17 KRI, yp17kri and ABZ 1234", ["YP17KRI", "ABZ1234"]],
+])("finds two plates in %j, in the order they were typed", (text, plates) => {
+  expect(findTwoPlates(text)).toEqual(plates);
+});
+
+it.each([
+  "YP17 KRI",
+  "YP17 KRI or yp17kri?",
+  // The last letters and the year look like a plate from Northern Ireland.
+  "YP17 KRI 2017",
+  "Is YP17 KRI a good buy at 3500 with 45 mpg?",
+  "Compare two cars",
+])("finds no second car in %j", (text) => {
+  expect(findTwoPlates(text)).toBeNull();
+});
