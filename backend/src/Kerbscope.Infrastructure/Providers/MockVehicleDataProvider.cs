@@ -16,6 +16,8 @@ public sealed class MockVehicleDataProvider(TimeProvider? clock = null) : IDvlaV
 {
     private const string ExpiredMotKey = "SF14HTI";
     private const string NewCarKey = "NK25ZTI";
+    private const string RecallKey = "WN16VDI";
+    private const string NoRecallKey = "LB20EVI";
 
     private readonly TimeProvider _clock = clock ?? TimeProvider.System;
 
@@ -41,10 +43,10 @@ public sealed class MockVehicleDataProvider(TimeProvider? clock = null) : IDvlaV
         [NewCarKey] = new DvlaVehicleRecord(
             "NK25 ZTI", "KIA", "PICANTO", null, "RED", "PETROL",
             998, 110, "EURO 6", "Taxed", "No details held by DVLA", "hatchback", TypeApproval: "M1"),
-        ["WN16VDI"] = new DvlaVehicleRecord(
+        [RecallKey] = new DvlaVehicleRecord(
             "WN16 VDI", "FORD", "TRANSIT CUSTOM", 2016, "WHITE", "DIESEL",
             1995, 157, "EURO 6", "Taxed", "Valid", "van"),
-        ["LB20EVI"] = new DvlaVehicleRecord(
+        [NoRecallKey] = new DvlaVehicleRecord(
             "LB20 EVI", "NISSAN", "LEAF", 2020, "GREY", "ELECTRICITY",
             null, 0, "Unknown", "Taxed", "Valid", "hatchback")
     };
@@ -92,13 +94,13 @@ public sealed class MockVehicleDataProvider(TimeProvider? clock = null) : IDvlaV
             new MotTestRecord("MOT-2023-401", new DateOnly(2023, 5, 17), "PASSED", 61040, []),
             new MotTestRecord("MOT-2024-402", new DateOnly(2024, 5, 20), "PASSED", 66480, [])
         ],
-        ["WN16VDI"] =
+        [RecallKey] =
         [
             new MotTestRecord("MOT-2023-501", new DateOnly(2023, 2, 8), "PASSED", 88200, []),
             new MotTestRecord("MOT-2024-502", new DateOnly(2024, 2, 12), "PASSED", 101750,
                 [new MotDefect("Offside rear tyre worn close to legal limit", "ADVISORY", "rear_right_tyre")])
         ],
-        ["LB20EVI"] =
+        [NoRecallKey] =
         [
             new MotTestRecord("MOT-2023-601", new DateOnly(2023, 9, 14), "PASSED", 24600, []),
             new MotTestRecord("MOT-2024-602", new DateOnly(2024, 9, 16), "PASSED", 32150, [])
@@ -131,9 +133,17 @@ public sealed class MockVehicleDataProvider(TimeProvider? clock = null) : IDvlaV
     {
         var key = JevVerifiers.NormaliseRegistration(registrationNumber);
         return Task.FromResult(Vehicles.TryGetValue(key, out var vehicle)
-            ? new DvsaMotProfile(vehicle.RegistrationNumber, vehicle.Make, vehicle.Model, CurrentHistory(key))
+            ? new DvsaMotProfile(vehicle.RegistrationNumber, vehicle.Make, vehicle.Model, CurrentHistory(key), Recall: RecallOf(key))
             : null);
     }
+
+    /// <summary>One car for each answer. "Unknown" is the usual one in real records.</summary>
+    private static RecallStatus RecallOf(string key) => key switch
+    {
+        RecallKey => RecallStatus.Outstanding,
+        NoRecallKey => RecallStatus.NoneOutstanding,
+        _ => RecallStatus.Unknown,
+    };
 
     private IReadOnlyList<MotTestRecord> CurrentHistory(string key)
     {

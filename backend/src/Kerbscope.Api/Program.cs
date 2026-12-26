@@ -110,6 +110,26 @@ else
     builder.Services.AddSingleton<IDvsaMotClient>(sp => sp.GetRequiredService<MockVehicleDataProvider>());
 }
 
+if (dvsaOptions.IsConfigured)
+{
+    builder.Services.AddHttpClient(nameof(DvsaRecallFile), client =>
+    {
+        client.Timeout = TimeSpan.FromMinutes(2);
+        client.MaxResponseContentBufferSize = DvsaRecallFile.MostBytes;
+    });
+    builder.Services.AddSingleton(sp => new DvsaRecallFile(
+        () => sp.GetRequiredService<IHttpClientFactory>().CreateClient(nameof(DvsaRecallFile)),
+        sp.GetRequiredService<TimeProvider>(),
+        sp.GetRequiredService<ILogger<DvsaRecallFile>>()));
+    builder.Services.AddSingleton<IModelRecalls>(sp => sp.GetRequiredService<DvsaRecallFile>());
+    builder.Services.AddHostedService<RecallFileUpdates>();
+}
+else
+{
+    builder.Services.AddSingleton<IModelRecalls>(_ =>
+        new SampleModelRecalls(Path.Combine(AppContext.BaseDirectory, "data", "recalls", "sample.csv")));
+}
+
 builder.Services.AddSingleton<IRagKnowledgeStore>(_ =>
     new SeedCorpusKnowledgeStore(Path.Combine(AppContext.BaseDirectory, "data", "rag-seed")));
 
@@ -220,6 +240,7 @@ app.MapPost("/v1/vehicles/audit", async (
     IDvsaMotClient dvsa,
     DvlaVesOptions dvlaOpts,
     DvsaMotOptions dvsaOpts,
+    IModelRecalls recalls,
     IVehicleCaseMemoryStore caseStore,
     IHostEnvironment env,
     CancellationToken ct) =>
@@ -316,7 +337,7 @@ app.MapPost("/v1/vehicles/audit", async (
     }
 
     // An empty history can mean no tests or that nothing was read, so the page is told which.
-    return Results.Ok(new { vehicle, motHistory, motHistoryRead = motProfile is not null, recall = motProfile?.Recall?.ToString(), verification, provenance });
+    return Results.Ok(new { vehicle, motHistory, motHistoryRead = motProfile is not null, recall = motProfile?.Recall, modelRecalls = recalls.Find(vehicle), verification, provenance });
 }).WithName("AuditVehicle");
 
 app.MapPost("/v1/verifiers/quote-math", (IReadOnlyList<QuoteLineItem> items) =>
