@@ -35,6 +35,8 @@ export const CARD_CLASS =
   "border-border-primary bg-bg-secondary flex min-w-0 flex-col gap-4 rounded-lg border p-4 sm:p-5";
 export const CHIP_CLASS =
   "border-border-secondary bg-bg-secondary text-text-primary hover:bg-surface-hover inline-flex min-h-11 cursor-pointer items-center rounded-full border px-4 text-sm font-semibold disabled:cursor-default disabled:opacity-60";
+const MAIN_CHIP_CLASS =
+  "bg-cta-bg text-cta-ink hover:bg-cta-hover inline-flex min-h-11 cursor-pointer items-center rounded-full px-4 text-sm font-bold disabled:cursor-default disabled:opacity-60";
 const LINK_CLASS = "text-text-link inline-flex min-h-11 items-center underline underline-offset-4";
 
 /** The car page lists the rest. */
@@ -45,12 +47,14 @@ export function CarResult({
   audit,
   busy,
   onAskFault,
+  onCompare,
   onQuote,
   onRights,
 }: {
   audit: VehicleAuditResponse;
   busy: boolean;
   onAskFault: (fault: Fault) => void;
+  onCompare: () => void;
   onQuote: () => void;
   onRights: () => void;
 }) {
@@ -164,6 +168,9 @@ export function CarResult({
         <Link href={`${carPage}/card`} className={CHIP_CLASS}>
           Report card
         </Link>
+        <button type="button" disabled={busy} onClick={onCompare} className={MAIN_CHIP_CLASS}>
+          Compare with another car
+        </button>
         <button type="button" disabled={busy} onClick={onQuote} className={CHIP_CLASS}>
           Check a garage quote
         </button>

@@ -2,7 +2,7 @@
 
 **Last updated:** 2026-12-26
 **Repository:** https://github.com/olaheavy-dev/kerbscope (public)
-**Current `main`:** `59c0509`
+**Current `main`:** `17932a6`
 
 ## Where we are
 
@@ -47,6 +47,7 @@
 - **When a new car's first MOT is due (#203):** a car that is too new for an MOT shows the month its first one is due, and says that we worked it out.
 - **A press on a choice near the bottom bar (#250):** the chat page no longer moves while a mouse button is down on a choice, so the press always counts.
 - **Car tax on the car page (#247):** a taxed car says that the tax does not come with the car, as the report card does.
+- **Compare two cars (#151), step 1 of 3 (#152):** the chat and the car page can put a second car beside the first at `/compare`. It shows each car's picture, plate, name and main answer. The plates stay in the tab's memory, so they are not in the address (#61) and a reload clears them. Next: the checks lined up (#153), then one sentence on how the cars differ (#154). Plan: `docs/superpowers/plans/2026-12-26-compare-two-cars.md`.
 - **Epics:** each feature is an epic with its steps as sub-issues. The list is in [product-direction.md](product-direction.md). The first plan's issues (#1, #2, #4, #7, #8) are closed, and each names where its unfinished parts went.
 - **Real data check:** 8 real cars with 88 MOT tests, on 25 December 2026. It led to #127, #128, #129 and #130. No plates are in the project. All four are fixed (PR #133): worn pads are on the brakes, tester notes are apart from faults, a fail and a pass on the same day are both named, and ULEZ says "probably" from the car's age when DVLA gives no Euro status (not for vans).
 
@@ -75,7 +76,7 @@ Later that day the owner chose "Chat first, keep pages". The home page becomes o
 3. Reading a photo or PDF of a quote (#145) needs paid AI calls, so it waits for the owner.
 4. Test the answers on Claude Haiku 5.5, which costs a tenth as much per token as the Haiku 4.5 they use now, though the same text makes about 30% more tokens.
 5. Small fixes with an issue: the general hatchback picture in dark mode (#240), the first MOT date from DVSA (#241) and the two browser tests that failed once on CI (#237). For #237, CI must keep the pictures of a failed run, which changes a workflow, so it waits for the owner.
-6. The other features in [product-direction.md](product-direction.md): comparing two cars (#151). New free data comes after the home page: safety recalls (#131), then what similar cars often fail on (#132).
+6. The other features in [product-direction.md](product-direction.md): comparing two cars (#151, started). New free data comes after the home page: safety recalls (#131), then what similar cars often fail on (#132).
 
 ## Blockers
 
