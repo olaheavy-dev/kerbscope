@@ -2,7 +2,7 @@
 
 **Last updated:** 2026-12-26
 **Repository:** https://github.com/olaheavy-dev/kerbscope (public)
-**Current `main`:** `d72a629`
+**Current `main`:** `a29214b`
 
 ## Where we are
 
@@ -57,6 +57,8 @@
 - **Guides (#297, 26 December 2026):** the owner agreed five guides, to write after the chat cards and before launch. The first explains what each MOT result means (#292).
 - **DVLA and DVSA limits (#277):** every request, retries included, now takes a turn: 2 a second for DVLA and 10 for DVSA. Too long a line gives a clear "wait a few seconds", and "slow down" stops everyone for the time it gives. The limit per visitor is still open, in #62. Next: the comparison card (#259).
 - **Compare two cars in the chat (#259):** the comparison is a card in the chat, with "View details" for every check. Two plates in one message start it, with no AI call. The page `/compare` is gone and its address leads to the chat. Plan: `docs/superpowers/plans/2026-12-26-compare-in-chat.md`.
+- **Safety recalls (#131):** the chat answers "any recalls on this car?" with a card, with no AI: what DVSA says about this car, which recalls may apply to its model and age, and what to ask the seller. DVSA's file is fetched once a day and kept in memory (about 7 MB, for #256). DVSA said "unknown" for all 8 real cars that we could read, so the list of the model matters. A recall that is not fixed changes the main answer. Plan: `docs/superpowers/plans/2026-12-26-recalls.md`. Next: similar cars (#132).
+- **Our own font files (#308):** Onest and JetBrains Mono are files in `frontend/src/fonts`, so a build no longer fetches them from Google.
 - **Epics:** each feature is an epic with its steps as sub-issues. The list is in [product-direction.md](product-direction.md). The first plan's issues (#1, #2, #4, #7, #8) are closed, and each names where its unfinished parts went.
 - **Real data check:** 8 real cars with 88 MOT tests, on 25 December 2026. It led to #127, #128, #129 and #130. No plates are in the project. All four are fixed (PR #133): worn pads are on the brakes, tester notes are apart from faults, a fail and a pass on the same day are both named, and ULEZ says "probably" from the car's age when DVLA gives no Euro status (not for vans).
 - **Better 3D ([#300](https://github.com/olaheavy-dev/kerbscope/issues/300), [#301](https://github.com/olaheavy-dev/kerbscope/issues/301)):** The owner accepted the saloon and coupe but rejected the latest SUV with a rounded roof and boot ("looks worse"). The owner chose the Mint Compact SUV (B) as the shape reference. The SUV is an experiment on the branch and is not approved to ship. The three prototypes use the hatchback viewer with right-hand drive, blank UK plates and MOT highlights. The [plan](../superpowers/plans/2026-12-26-realistic-cars.md) covers the tests and [the model credits](../../frontend/src/assets/vehicles/3d/LICENCE.md) explain how to rebuild the files. The next steps are 3D in the chat (#302, after #260), fault examples (#303) and a realistic estate and van (#304).
@@ -90,7 +92,7 @@ The same day the owner chose a large window over the chat for the detail ("View 
 3. Reading a photo or PDF of a quote (#145) needs paid AI calls, so it waits for the owner.
 4. Test the answers on Claude Haiku 5.5, which costs a tenth as much per token as the Haiku 4.5 they use now, though the same text makes about 30% more tokens.
 5. Small fixes with an issue: the general hatchback picture in dark mode (#240), the first MOT date from DVSA (#241) and the two browser tests that failed once on CI (#237). For #237, CI must keep the pictures of a failed run, which changes a workflow, so it waits for the owner.
-6. The other features in [product-direction.md](product-direction.md): comparing two cars (#151) is done. New free data comes after the home page: safety recalls (#131), then what similar cars often fail on (#132).
+6. The other features in [product-direction.md](product-direction.md): comparing two cars (#151) is done. Safety recalls (#131) are done. Next is what similar cars often fail on (#132).
 
 ## Blockers
 

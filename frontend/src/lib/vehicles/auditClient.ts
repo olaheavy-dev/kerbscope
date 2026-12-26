@@ -61,11 +61,38 @@ export interface AuditProvenance {
   fetchedAtUtc?: string | null;
 }
 
+/** What DVSA says about this car. "Unknown" is the usual answer, and never a clean one. */
+export type RecallStatus = "Unknown" | "Outstanding" | "NoneOutstanding";
+
+/** One recall from DVSA's file, in DVSA's own words. */
+export interface ModelRecall {
+  number: string;
+  launchedOn: string;
+  listedFor: string[];
+  defect: string;
+  remedy: string;
+  vehicleCount: number | null;
+  saysDoNotDrive: boolean;
+  hasBuildDates: boolean;
+}
+
+/** The recalls that may apply to a car of this model and age. */
+export interface ModelRecalls {
+  status: "Ready" | "ModelNotFound" | "Unavailable";
+  model: string | null;
+  readOn: string | null;
+  items: ModelRecall[] | null;
+}
+
 export interface VehicleAuditResponse {
   vehicle: DvlaVehicleRecord;
   motHistory: MotTestRecord[];
   /** False when no history was read, so an empty list does not mean there are no tests. */
   motHistoryRead?: boolean;
+  /** Null when DVSA said nothing, and absent from an older API. */
+  recall?: RecallStatus | null;
+  /** Absent from an older API. */
+  modelRecalls?: ModelRecalls | null;
   verification: MileageAndUlezReport;
   provenance: AuditProvenance;
 }

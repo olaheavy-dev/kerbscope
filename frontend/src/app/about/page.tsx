@@ -80,7 +80,12 @@ const SOURCES = [
   {
     name: "DVSA MOT History API",
     href: "https://documentation.history.mot.api.gov.uk/",
-    text: "Each test's date, result, mileage and faults",
+    text: "Each test's date, result, mileage and faults, and whether DVSA knows of a recall to fix",
+  },
+  {
+    name: "DVSA vehicle recalls",
+    href: "https://www.gov.uk/check-vehicle-recall",
+    text: "The safety recalls that may apply to a model and its age",
   },
   {
     name: "Consumer Rights Act 2015",

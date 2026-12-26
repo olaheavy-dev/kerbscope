@@ -2,7 +2,8 @@
 
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 
-import { MAIN_CHIP_CLASS } from "@/components/chat/ChatCards";
+import { ExpandIcon } from "@/components/Icons";
+import { CHIP_CLASS, MAIN_CHIP_CLASS } from "@/components/chat/ChatCards";
 
 /**
  * "View details" on a chat card: a large window over the chat, which stays where it was. The close button,
@@ -12,7 +13,19 @@ import { MAIN_CHIP_CLASS } from "@/components/chat/ChatCards";
  * Do not take this away from the page while it is open: its step in the history would stay, and one press of
  * Back would do nothing.
  */
-export function DetailsDialog({ title, children }: { title: string; children: ReactNode }) {
+export function DetailsDialog({
+  title,
+  count,
+  isQuiet = false,
+  children,
+}: {
+  title: string;
+  /** How many things the window lists. The button says it: "View details (5)". */
+  count?: number;
+  /** For a card whose main button is another one. */
+  isQuiet?: boolean;
+  children: ReactNode;
+}) {
   const id = useId();
   const dialogRef = useRef<HTMLDialogElement>(null);
   /**
@@ -46,8 +59,14 @@ export function DetailsDialog({ title, children }: { title: string; children: Re
 
   return (
     <>
-      <button type="button" aria-haspopup="dialog" onClick={open} className={MAIN_CHIP_CLASS}>
-        View details
+      <button
+        type="button"
+        aria-haspopup="dialog"
+        onClick={open}
+        className={isQuiet ? CHIP_CLASS : MAIN_CHIP_CLASS}
+      >
+        <ExpandIcon />
+        View details{count ? ` (${count})` : ""}
       </button>
       <dialog
         ref={dialogRef}

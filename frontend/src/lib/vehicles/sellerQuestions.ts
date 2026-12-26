@@ -54,6 +54,9 @@ export function sellerQuestions(audit: VehicleAuditResponse, today = todayInUk()
     }
   }
 
+  if (audit.recall === "Outstanding") {
+    questions.push("Will you have the safety recall fixed before I buy it?");
+  }
   if (!wasMotHistoryRead(audit)) {
     questions.push("Can I see the MOT certificates?");
   } else if (

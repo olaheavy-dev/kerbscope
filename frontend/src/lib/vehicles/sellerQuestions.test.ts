@@ -74,6 +74,11 @@ const ask = (motHistory: MotTestRecord[], clockingDetected = false) => {
 
 // Whatever the main answer tells people to ask about is on the list.
 it.each([
+  [
+    "a recall that is not fixed",
+    car([mot([])], {}, { recall: "Outstanding" }),
+    "Will you have the safety recall fixed before I buy it?",
+  ],
   ["export", car([mot([])], { markedForExport: true }), "Why is the car marked for export?"],
   [
     "an expired MOT",

@@ -100,6 +100,14 @@ describe("reportCard", () => {
     expect(card.source).toMatch(/^Sample data, not a real car\./);
   });
 
+  it("shows a recall that is not fixed, and says nothing when DVSA does not know", () => {
+    expect(row(cardOf({ recall: "Outstanding" }).rows, "Recall")).toMatchObject({
+      status: "problem",
+      text: "DVSA's record shows a safety recall that still needs fixing.",
+    });
+    expect(row(cardOf({ recall: "Unknown" }).rows, "Recall")).toBeUndefined();
+  });
+
   it("numbers the faults as on the car, and says when one came up before", () => {
     const card = cardOf({
       motHistory: [

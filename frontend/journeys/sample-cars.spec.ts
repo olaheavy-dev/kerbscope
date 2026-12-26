@@ -54,8 +54,12 @@ const CARS = [
   {
     plate: "WN16VDI",
     name: /Ford Transit Custom/,
-    answer: "Worth a look, but ask about 1 thing from the last MOT",
-    also: ["Shown as: Van", "Offside rear tyre worn close to legal limit"],
+    answer: "Ask for the safety recall to be fixed before you buy",
+    also: [
+      "Shown as: Van",
+      "Offside rear tyre worn close to legal limit",
+      "DVSA's record shows a safety recall that still needs fixing.",
+    ],
   },
   {
     plate: "LB20EVI",
