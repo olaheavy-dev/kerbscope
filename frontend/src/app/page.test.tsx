@@ -571,6 +571,142 @@ describe("the car result", () => {
   });
 });
 
+const RECALLS: VehicleAuditResponse["modelRecalls"] = {
+  status: "Ready",
+  model: "FIESTA",
+  readOn: "2026-12-26",
+  items: [1, 2, 3].map((number) => ({
+    number: `R/2020/00${number}`,
+    launchedOn: "2020-01-08",
+    listedFor: ["FIESTA", "FIESTA ST"],
+    defect: `Fault ${number}. ${"The steering may get hard to turn. ".repeat(12)}`.trim(),
+    remedy: "Replace the steering column.",
+    vehicleCount: number === 1 ? 1 : null,
+    saysDoNotDrive: number === 1,
+    hasBuildDates: number !== 3,
+  })),
+};
+const recallCard = () => screen.findByRole("article", { name: /^Recalls for/ });
+
+describe("safety recalls", () => {
+  it("opens from the car's result, with this car first and every recall in the window", async () => {
+    const { fetchMock, card } = await startCheck({
+      ...SAMPLE_AUDIT,
+      recall: "Unknown",
+      modelRecalls: RECALLS,
+    });
+    expect(card).toHaveTextContent(
+      "DVSA does not say if it has a safety recall that still needs fixing.",
+    );
+    fireEvent.click(within(card).getByRole("button", { name: "Safety recalls" }));
+    const recalls = await recallCard();
+    expect(within(recalls).getByRole("heading", { level: 2 })).toHaveTextContent(
+      "DVSA does not say if this car has a recall that still needs fixing",
+    );
+    expect(within(recalls).getByRole("link")).toHaveAttribute(
+      "href",
+      "https://www.gov.uk/check-vehicle-recall",
+    );
+    expect(recalls).toHaveTextContent("3 recalls may apply to a Fiesta of this age");
+    const shown = within(recalls).getByRole("list", { name: "Recalls" });
+    expect(shown.children).toHaveLength(2);
+    expect(shown.children[0]).toHaveTextContent(/^DVSA's record says: do not drive/);
+    expect(shown.children[0]).toHaveTextContent(/\.\.\..*1 vehicle/);
+    expect(shown.children[1]).not.toHaveTextContent("do not drive");
+
+    fireEvent.click(within(recalls).getByRole("button", { name: "View details (3)" }));
+    const all = within(screen.getByRole("dialog")).getByRole("list", { name: "All recalls" });
+    expect(all.children).toHaveLength(3);
+    expect(all).not.toHaveTextContent("...");
+    expect(all.children[2]).toHaveTextContent("DVSA lists it for: Fiesta, Fiesta ST.");
+    expect(all.children[2]).toHaveTextContent("DVSA gives no build dates");
+    expect(sent(fetchMock, "/stream")).toEqual([]);
+  });
+
+  it("puts a recall on this car first, in the result and on the card", async () => {
+    const { card } = await startCheck({
+      ...SAMPLE_AUDIT,
+      motHistory: SAMPLE_AUDIT.motHistory.map((test) => ({ ...test, defects: [] })),
+      recall: "Outstanding",
+      modelRecalls: RECALLS,
+    });
+    expect(card).toHaveTextContent("Ask for the safety recall to be fixed before you buy");
+    say("Any recalls on this car?");
+    const recalls = await recallCard();
+    expect(recalls).toHaveTextContent("This car has a safety recall that still needs fixing");
+    expect(recalls).toHaveTextContent("Ask the seller to have it fixed first");
+    // The list is in the window, so the card itself has to carry the worst of it.
+    expect(recalls).toHaveTextContent(
+      "For some cars like this one, DVSA's record says: do not drive",
+    );
+    expect(within(recalls).queryByRole("list", { name: "Recalls" })).toBeNull();
+    expect(within(recalls).getByRole("button", { name: "View details (3)" })).toBeInTheDocument();
+  });
+
+  it.each<[string, Partial<VehicleAuditResponse>, RegExp, RegExp]>([
+    [
+      "DVSA's plain no",
+      { recall: "NoneOutstanding", modelRecalls: RECALLS },
+      /DVSA's record shows no recall that still needs fixing/,
+      /may have been fixed already/,
+    ],
+    [
+      "no recall for the model",
+      { recall: "Unknown", modelRecalls: { ...RECALLS, items: [] } },
+      /DVSA does not say/,
+      /We could not match a recall in DVSA's list to a Fiesta of this age.*There may still be one/,
+    ],
+    [
+      "a model that is not in the list",
+      { modelRecalls: { status: "ModelNotFound", model: null, readOn: "2026-12-26", items: null } },
+      /DVSA does not say/,
+      /We could not match this car to a model/,
+    ],
+    [
+      "no copy of the list",
+      { modelRecalls: { status: "Unavailable", model: null, readOn: null, items: null } },
+      /DVSA does not say/,
+      /We could not read DVSA's list of recalls just now/,
+    ],
+    ["an older API", {}, /DVSA does not say/, /We could not read DVSA's list of recalls just now/],
+    [
+      "records that could not be read",
+      { motHistory: [], motHistoryRead: false, modelRecalls: RECALLS },
+      /We could not read what DVSA says about recalls on this car/,
+      /3 recalls may apply/,
+    ],
+  ])("says what is known with %s", async (_, change, about, model) => {
+    const { card } = await startCheck({ ...SAMPLE_AUDIT, ...change });
+    fireEvent.click(within(card).getByRole("button", { name: "Safety recalls" }));
+    const recalls = await recallCard();
+    expect(recalls).toHaveTextContent(about);
+    expect(recalls).toHaveTextContent(model);
+  });
+
+  it("asks which car, then answers without an AI", async () => {
+    const fetchMock = mockApiFetch({ ...SAMPLE_AUDIT, modelRecalls: RECALLS });
+    render(<Home />);
+    say("Does it have any recalls?");
+    expect(await screen.findByRole("article", { name: "Answer" })).toHaveTextContent(
+      "Which car is it? Enter its number plate, and we read what DVSA says about its recalls.",
+    );
+    checkPlate();
+    expect(await recallCard()).toHaveTextContent("3 recalls may apply");
+    expect(sent(fetchMock, "/stream")).toEqual([]);
+  });
+
+  it("checks another car that the question names", async () => {
+    const fetchMock = mockApiFetch({ ...SAMPLE_AUDIT, modelRecalls: RECALLS });
+    render(<Home />);
+    say("Has YP17 KRI been recalled?");
+    expect(await recallCard()).toBeInTheDocument();
+    expect(sent(fetchMock, "/audit")).toEqual([{ registrationNumber: "YP17KRI" }]);
+    expect(sent(fetchMock, "/stream")).toEqual([]);
+    say("Any recalls?");
+    expect(await screen.findByRole("article", { name: /^Recalls for .* 2$/ })).toBeInTheDocument();
+  });
+});
+
 describe("questions", () => {
   it("sends a question about the chosen car once, and shows the answer and its source", async () => {
     const { fetchMock } = await startCheck();

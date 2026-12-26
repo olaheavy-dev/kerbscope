@@ -5,6 +5,7 @@ import type { VehicleAuditResponse } from "@/lib/vehicles/auditClient";
 import { hasUnreadNewerMot } from "@/lib/vehicles/buyerAnswer";
 import { currentPass, saysNotValid, todayInUk, wasMotHistoryRead } from "@/lib/vehicles/checks";
 import { failsBeforePass, isFixedDuringTest, latestFaults } from "@/lib/vehicles/faults";
+import { carRecall } from "@/lib/vehicles/recalls";
 import { motResultTone, severityTone } from "@/lib/vehicles/severity";
 
 interface Car {
@@ -79,6 +80,15 @@ function concernsOf({ audit, rows, name, open }: Car, other: Car, today: string)
       );
     }
     if (isInvalid) add("serious", `${name} has no valid MOT.`, "Neither car has a valid MOT.");
+  }
+  if (audit.recall === "Outstanding") {
+    add(
+      "serious",
+      `${name} has a safety recall that still needs fixing.`,
+      "Both cars have a safety recall that still needs fixing.",
+    );
+  } else if (other.audit.recall === "Outstanding" && carRecall(audit) !== "none") {
+    add("unsure", `We do not know if ${name} has a recall to fix.`, "");
   }
 
   if (!wasMotHistoryRead(audit)) {

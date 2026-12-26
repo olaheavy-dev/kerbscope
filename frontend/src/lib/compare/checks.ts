@@ -5,6 +5,7 @@ import { hasUnreadNewerMot } from "@/lib/vehicles/buyerAnswer";
 import { plainName, sentenceCase } from "@/lib/vehicles/carName";
 import { todayInUk, wasMotHistoryRead } from "@/lib/vehicles/checks";
 import { failsBeforePass } from "@/lib/vehicles/faults";
+import { carRecall, RECALL_LINES } from "@/lib/vehicles/recalls";
 import { motResultTone } from "@/lib/vehicles/severity";
 
 // The page with two cars says the same about each car as its report card does, from the same rules.
@@ -88,6 +89,12 @@ function failedCell(audit: VehicleAuditResponse, row: CompareCell | null): Compa
   return { status: null, text: "It did not fail a test just before its last MOT." };
 }
 
+function recallCell(audit: VehicleAuditResponse, row: CompareCell | null): CompareCell {
+  if (row) return row;
+  const state = carRecall(audit);
+  return { status: state === "none" ? "good" : "unknown", text: RECALL_LINES[state] };
+}
+
 function exportCell({ vehicle }: VehicleAuditResponse, row: CompareCell | null): CompareCell {
   if (row) return row;
   return vehicle.markedForExport === false
@@ -118,6 +125,17 @@ export function compareChecks(pair: CarPair, today = todayInUk()): CompareRow[] 
               ? "Failed tests"
               : "Failed test",
             cells: [failedCell(pair[0], one.failed), failedCell(pair[1], two.failed)] as [
+              CompareCell,
+              CompareCell,
+            ],
+          },
+        ]
+      : []),
+    ...(one.recall || two.recall
+      ? [
+          {
+            title: "Recall",
+            cells: [recallCell(pair[0], one.recall), recallCell(pair[1], two.recall)] as [
               CompareCell,
               CompareCell,
             ],

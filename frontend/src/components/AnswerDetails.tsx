@@ -1,9 +1,23 @@
 "use client";
 
 import { useEffect, useId, useRef } from "react";
-import { ChevronDownIcon } from "@/components/Icons";
+import {
+  CarIcon,
+  ChevronDownIcon,
+  LetterIcon,
+  LinkOutIcon,
+  ScalesIcon,
+  WrenchIcon,
+} from "@/components/Icons";
 import { howItWasMade, TOPICS, type HelpTopic } from "@/lib/assistant/topics";
 import type { AgentRunResult } from "@/lib/vehicles/auditClient";
+
+const TOPIC_ICON: Record<HelpTopic, typeof CarIcon> = {
+  History: CarIcon,
+  Quote: WrenchIcon,
+  Rights: ScalesIcon,
+  Letter: LetterIcon,
+};
 
 /** Shown when no AI could choose a topic. The question is kept, so nobody types it twice. */
 export function TopicChoices({
@@ -49,17 +63,21 @@ export function TopicChoices({
         </p>
       </div>
       <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,11rem),1fr))] gap-2">
-        {TOPICS.map(({ topic, label }) => (
-          <button
-            key={topic}
-            type="button"
-            disabled={disabled}
-            onClick={() => onChoose(topic)}
-            className="border-border-secondary bg-bg-tertiary text-text-primary hover:bg-surface-hover min-h-11 cursor-pointer rounded-md border px-4 py-2 text-left text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            {label}
-          </button>
-        ))}
+        {TOPICS.map(({ topic, label }) => {
+          const Icon = TOPIC_ICON[topic];
+          return (
+            <button
+              key={topic}
+              type="button"
+              disabled={disabled}
+              onClick={() => onChoose(topic)}
+              className="border-border-secondary bg-bg-tertiary text-text-primary hover:bg-surface-hover inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-md border px-4 py-2 text-left text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              <Icon />
+              {label}
+            </button>
+          );
+        })}
       </div>
     </div>
   );
@@ -83,6 +101,7 @@ export function AnswerDetails({ result }: { result: AgentRunResult }) {
                     className="text-text-link inline-flex min-h-11 items-center underline underline-offset-2"
                   >
                     {citation.title} ({citation.sectionRef})
+                    <LinkOutIcon className="ml-1.5 inline h-4 w-4" />
                   </a>
                 ) : (
                   <span className="text-text-secondary">

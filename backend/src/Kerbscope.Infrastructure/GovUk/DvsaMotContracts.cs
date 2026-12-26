@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using Kerbscope.Core.Models;
@@ -16,7 +17,9 @@ public sealed partial record DvsaMotVehicleDto(
     [property: JsonPropertyName("firstUsedDate")] string? FirstUsedDate,
     [property: JsonPropertyName("fuelType")] string? FuelType,
     [property: JsonPropertyName("primaryColour")] string? PrimaryColour,
-    [property: JsonPropertyName("motTests")] IReadOnlyList<DvsaMotTestDto>? MotTests)
+    [property: JsonPropertyName("motTests")] IReadOnlyList<DvsaMotTestDto>? MotTests,
+    // DVSA's own pages do not describe this field, so any kind of value must not break the answer.
+    [property: JsonPropertyName("hasOutstandingRecall")] JsonElement? HasOutstandingRecall = null)
 {
     private const double KmToMilesFactor = 0.621371;
 
@@ -74,8 +77,21 @@ public sealed partial record DvsaMotVehicleDto(
             RegistrationNumber: Registration,
             Make: Make?.Trim() ?? string.Empty,
             Model: Model?.Trim() ?? string.Empty,
-            Tests: tests);
+            Tests: tests,
+            Recall: ReadRecall(HasOutstandingRecall));
     }
+
+    private static RecallStatus? ReadRecall(JsonElement? value) => value switch
+    {
+        null or { ValueKind: JsonValueKind.Null or JsonValueKind.Undefined } => null,
+        { ValueKind: JsonValueKind.String } text => text.GetString()!.Trim().ToUpperInvariant() switch
+        {
+            "YES" => RecallStatus.Outstanding,
+            "NO" => RecallStatus.NoneOutstanding,
+            _ => RecallStatus.Unknown,
+        },
+        _ => RecallStatus.Unknown,
+    };
 
     private static bool TryParseCompletedTimestamp(string? raw, out DateOnly date, out DateTimeOffset? completedAtUtc)
     {

@@ -158,9 +158,12 @@ public static partial class AnswerFacts
             : profile.Model;
         var name = JoinRecorded(" ", profile.Make, model);
         var car = name.Length == 0 ? $"{Record("DVSA", source)}: " : $"{Record("DVSA", source)}: {name}, ";
+        // "Unknown" is the usual answer, so only a recall that is known goes into the answer.
+        var hasRecall = profile.Recall is RecallStatus.Outstanding;
+        var recall = hasRecall ? " It also shows a safety recall on this car that still needs fixing." : string.Empty;
         if (profile.Tests.Count == 0)
         {
-            return [new AnswerFact(MotLatest, $"{car}no MOT tests recorded.", AlwaysShow: true)];
+            return [new AnswerFact(MotLatest, $"{car}no MOT tests recorded.{recall}", AlwaysShow: true)];
         }
 
         var oldestFirst = profile.Tests
@@ -184,8 +187,8 @@ public static partial class AnswerFacts
         {
             new(
                 MotLatest,
-                Invariant($"{car}{tests}. Latest test: {latest.CompletedDate:yyyy-MM-dd}, {ResultInWords(latest.Result)}{odometer}{expiry}.{failed}"),
-                AlwaysShow: !passed || failedOn.Length > 0)
+                Invariant($"{car}{tests}. Latest test: {latest.CompletedDate:yyyy-MM-dd}, {ResultInWords(latest.Result)}{odometer}{expiry}.{failed}{recall}"),
+                AlwaysShow: !passed || failedOn.Length > 0 || hasRecall)
         };
 
         var readings = oldestFirst.Where(t => t.OdometerAvailable).ToArray();
