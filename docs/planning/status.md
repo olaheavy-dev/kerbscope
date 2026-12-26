@@ -35,6 +35,7 @@
 - **Chat home page, step 2 (#191, #194, PR #226):** the quote form, its MOT match and the message to the garage open in the chat. The full quote page uses the same code.
 - **Chat home page, step 3 (#194, PR #227):** the rights check and the letter open in the chat too. The full rights page uses the same code.
 - **Car page look (#192, PR #229):** four checks sit under the car, the chosen marker shows its part's name, and the mileage shows as a line. The question box, the quote, the rights and the letter go on in the chat with the same car, so the page has no second assistant and no purchase form.
+- **Garage quote look (#191):** the answer about the last MOT is under each line, the car shows under the number plate, and the page has its picture.
 - **Not found, error and loading pages (#196):** each says what happened and gives one next step. The car page can try again, and keeps places for the answer and the car while it loads.
 - **Pricing, About and Privacy pages (#200, #199, #201):** built, with no links to them. `/pricing` says that Kerbscope is free: the version with prices is switched off in the code, and the steps for buying are #233. About and Privacy have marked boxes for the owner's words.
 - **Epics:** each feature is an epic with its steps as sub-issues. The list is in [product-direction.md](product-direction.md). The first plan's issues (#1, #2, #4, #7, #8) are closed, and each names where its unfinished parts went.
@@ -60,7 +61,7 @@ The same day the owner approved the whole batch below, with these choices: pushe
 
 Later that day the owner chose "Chat first, keep pages". The home page becomes one chat, and the car results, quote form, rights check and letter open in it as widgets. The full pages stay. This replaces the earlier choice that a plate check opens the car page. The owner approved the mock-up the same evening ("Yes, build it"): the old split screen goes, and the chat comes in small steps.
 
-1. The garage quote page (#191). When the owner sends the words for About and Privacy: fill the marked boxes, link the pages in the footer, and take away `robots` so that search engines can find them.
+1. When the owner sends the words for About and Privacy: fill the marked boxes, link the pages in the footer, and take away `robots` so that search engines can find them.
 2. The quote matching is right on 61 of 120 unseen lines, up from 49, and claimed too much on none of them (#216). Longer word lists add less each time, so a better score needs AI, which costs money and waits for the owner.
 3. Reading a photo or PDF of a quote (#145) needs paid AI calls, so it waits for the owner.
 4. Test the answers on Claude Haiku 5.5, which costs a tenth as much per token as the Haiku 4.5 they use now, though the same text makes about 30% more tokens.

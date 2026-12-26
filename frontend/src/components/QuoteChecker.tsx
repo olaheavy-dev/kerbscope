@@ -1,3 +1,6 @@
+import Image from "next/image";
+
+import quotePicture from "@/assets/quote-hero.webp";
 import { QuoteTool } from "@/components/QuoteTool";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
@@ -22,6 +25,15 @@ export function QuoteChecker() {
                 prices.
               </p>
             </div>
+          }
+          picture={
+            <Image
+              src={quotePicture}
+              alt=""
+              sizes="(min-width: 1024px) 400px, 160px"
+              className="order-first h-auto w-40 lg:order-none lg:w-full lg:max-w-100 lg:justify-self-end"
+              preload
+            />
           }
           help={<VatHelp />}
         />

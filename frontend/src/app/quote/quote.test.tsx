@@ -7,6 +7,10 @@ import { api } from "@/lib/api/browser";
 
 import QuotePage from "./page";
 
+// Vitest gives a picture only an address, and Next.js needs its size too.
+vi.mock("@/assets/quote-hero.webp", () => ({
+  default: { src: "/quote-hero.webp", width: 1280, height: 720 },
+}));
 vi.mock("@/lib/api/browser", () => ({ api: { GET: vi.fn(), POST: vi.fn() } }));
 
 const post = vi.mocked(api.POST);
@@ -328,6 +332,7 @@ const audit = (over: object = {}) => ({
     make: "FORD",
     model: "FIESTA",
     yearOfManufacture: 2017,
+    bodyArchetype: "Hatchback",
   },
   motHistory: [MOT_TEST],
   motHistoryRead: true,
@@ -336,6 +341,11 @@ const audit = (over: object = {}) => ({
   ...over,
 });
 const PLATE = "Number plate (optional)";
+/** The answer about the last MOT under each line, or null when a line has none. */
+const answers = () =>
+  screen
+    .getAllByRole("group", { name: /^Line \d+$/ })
+    .map((line) => within(line).queryByTestId("line-match"));
 const mot = () => screen.findByRole("region", { name: "Your quote and the last MOT" });
 
 it("shows which lines the last MOT recorded, with the date and the place", async () => {
@@ -344,23 +354,24 @@ it("shows which lines the last MOT recorded, with the date and the place", async
   type(PLATE, "yp17 kri");
   type("What is it for? (optional)", "Front brake discs");
   type(PRICE, "321");
+  // Between two lines of work, so that an answer under the wrong line shows.
+  press("Add a discount");
+  type("Discount, in pounds", "5");
   for (const text of ["Rear tyre", "New windscreen", "Labour"]) {
     press("Add a line");
     const index = screen.getAllByLabelText(PRICE).length - 1;
-    type("What is it for? (optional)", text, index);
+    // The discount has a description too, but no price.
+    type("What is it for? (optional)", text, index + 1);
     type(PRICE, "10", index);
   }
-  press("Add a discount");
-  type("Discount, in pounds", "5");
   press("Check the sums and the MOT");
 
   const region = await mot();
   await within(region).findByText(/The last MOT was on 14 March 2026 \(a pass\)/);
   expect(lookup.mock.calls[0]![1]!.body).toBe('{"registrationNumber":"YP17KRI"}');
-  const [discs, tyre, screenLine, labour, ...rest] = within(region)
-    .getAllByRole("listitem")
-    .filter((item) => within(item).queryByRole("heading"));
-  expect(rest).toEqual([]);
+  const [discs, discount, tyre, screenLine, labour] = answers();
+  // A discount is not work, so nothing is said about it.
+  expect(discount).toBeNull();
   expect(discs).toHaveTextContent("Looks like this MOT item");
   expect(discs).toHaveTextContent(
     "Nearside front brake disc wornAdvisory, 14 March 2026. Front left, as you sit in the car",
@@ -374,7 +385,19 @@ it("shows which lines the last MOT recorded, with the date and the place", async
   expect(
     within(region).queryByText("Also on the last MOT. We did not link these to a line"),
   ).toBeNull();
-  expect(within(region).getByText(/Sample data, not a real car/)).toBeVisible();
+  expect(
+    within(region)
+      .getAllByRole("listitem")
+      .map(({ textContent }) => textContent),
+  ).toEqual([
+    "Looks like an MOT item1 line",
+    "Not clear1 line",
+    "No match found1 line",
+    "Not compared1 line",
+  ]);
+  expect(screen.getByTestId("quote-car")).toHaveTextContent(/Sample data, not a real car/);
+  fireEvent.click(within(region).getByRole("button", { name: "See the answer under each line" }));
+  expect(screen.getByRole("heading", { name: "Lines on your quote" })).toHaveFocus();
   expect(within(region).getByRole("link", { name: /on the car/ })).toHaveAttribute(
     "href",
     "/cases/YP17KRI#the-car",
@@ -402,6 +425,7 @@ it("still checks the sums when the plate is not found, and drops the answer on a
   type(PRICE, "321");
   press("Check the sums and the MOT");
   expect(await screen.findByText("We could not find that number plate.")).toBeVisible();
+  expect(screen.queryByTestId("quote-car")).toBeNull();
   expect(await screen.findByRole("heading", { name: "The sums add up" })).toBeVisible();
 
   type(PLATE, "");
@@ -409,6 +433,30 @@ it("still checks the sums when the plate is not found, and drops the answer on a
   press("Check the sums");
   await screen.findByRole("heading", { name: "The sums add up" });
   expect(screen.queryByRole("region", { name: "Your quote and the last MOT" })).toBeNull();
+});
+
+it.each([
+  ["another word", () => type("What is it for? (optional)", "Rear tyre"), true],
+  ["another price", () => type(PRICE, "5"), true],
+  ["one more line", () => press("Add a line"), true],
+  ["a line less", () => fireEvent.click(screen.getByLabelText("Remove line 1")), true],
+  ["another plate", () => type(PLATE, "LD21 VWI"), false],
+])("takes the answers away after %s, and the car only with its plate", async (_, edit, hasCar) => {
+  vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json(audit()));
+  render(<QuotePage />);
+  type(PLATE, "YP17KRI");
+  type("What is it for? (optional)", "Front brake discs");
+  type(PRICE, "321");
+  press("Add a line");
+  type(PRICE, "10", 1);
+  press("Check the sums and the MOT");
+  expect(screen.queryByTestId("quote-car")).toBeNull();
+  expect(await screen.findAllByTestId("line-match")).toHaveLength(2);
+  expect(screen.getByTestId("quote-car")).toBeVisible();
+
+  edit();
+  expect(screen.queryAllByTestId("line-match")).toEqual([]);
+  expect(screen.queryAllByTestId("quote-car")).toHaveLength(hasCar ? 1 : 0);
 });
 
 it("ignores a late MOT answer to lines that have changed since", async () => {
@@ -446,7 +494,8 @@ it("still compares the lines when the sums are refused, and shows the tester's n
   press("Check the sums and the MOT");
   expect(await screen.findByText("The discounts are more than the prices.")).toBeVisible();
   const region = await mot();
-  expect(await within(region).findByText("Nothing recorded")).toBeVisible();
+  expect(await within(region).findByText(/The last MOT recorded no faults/)).toBeVisible();
+  expect(answers()[0]).toHaveTextContent("Nothing recorded");
   expect(within(region).getByRole("heading", { name: "The tester also wrote" })).toBeVisible();
   expect(within(region).getByText("Child seat fitted")).toBeVisible();
 });
@@ -473,9 +522,7 @@ it("shows the rest of the record: partly, may also be, other items and a same-da
   press("Check the sums and the MOT");
   const region = await mot();
   await within(region).findByText(/then passed a retest that day\. We compared both tests\./);
-  const [line] = within(region)
-    .getAllByRole("listitem")
-    .filter((item) => within(item).queryByRole("heading"));
+  const [line] = answers();
   expect(line).toHaveTextContent("Partly looks like this MOT item");
   expect(line).toHaveTextContent("We cannot say that the rest does");
   expect(line).toHaveTextContent(/It was put right at the test station\./);

@@ -837,7 +837,7 @@ describe("questions", () => {
     ).toBeInTheDocument();
     expect(
       await quote.findByRole("region", { name: "Your quote and the last MOT" }),
-    ).toHaveTextContent("Looks like this MOT item");
+    ).toHaveTextContent("Looks like an MOT item");
     expect(await quote.findByRole("button", { name: "Write the message" })).toBeInTheDocument();
     expect(sent(fetchMock, "/stream")).toEqual([]);
   });

@@ -154,6 +154,26 @@ export function WrenchIcon({ className = DEFAULT_CLASS }: IconProps) {
   );
 }
 
+/** A page with writing on it: something that a record says. */
+export function RecordIcon({ className = DEFAULT_CLASS }: IconProps) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      className={className}
+    >
+      <path d="M6 3h8l5 5v13H6z" />
+      <path d="M14 3v5h5" />
+      <path d="M9 13h7M9 17h5" />
+    </svg>
+  );
+}
+
 export function CopyIcon({ className = DEFAULT_CLASS }: IconProps) {
   return (
     <svg
