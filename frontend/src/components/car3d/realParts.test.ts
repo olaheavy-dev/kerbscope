@@ -1,30 +1,184 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { Box3, Mesh, type BufferGeometry, type Object3D } from "three";
+import {
+  Box3,
+  Vector3,
+  Group,
+  Mesh,
+  MeshStandardMaterial,
+  type BufferGeometry,
+  type Object3D,
+} from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { beforeAll, describe, expect, it } from "vitest";
+import { anchorFor } from "./anchors";
 import { placeOf } from "./place";
-import { MODEL_TO_CAR, partGeometry } from "./realParts";
-import { measuresOf } from "./shapes";
+import { MODEL_TO_CAR, partGeometry, highlightAnchors, pinAnchor } from "./realParts";
+import { MODELS, measuresOf, cameraDistance, roofHeight } from "./shapes";
 
-const shape = measuresOf("Hatchback");
-let model: Object3D;
+describe.each([
+  ["Hatchback", -0.08, 0.86, 0.69],
+  ["Saloon", 0.038, 0.836, 0.696],
+  ["SUV", 0.41, 1.07, 0.728],
+  ["Coupe", -0.037, 0.768, 0.676],
+] as const)("the realistic %s", (name, top, bottom, width) => {
+  const shape = measuresOf(name);
+  let model: Object3D;
 
-beforeAll(async () => {
-  const file = readFileSync(join(process.cwd(), "src/assets/vehicles/3d/hatchback.glb"));
-  const bytes = new Uint8Array(file).buffer;
-  model = (await new GLTFLoader().parseAsync(bytes, "")).scene;
-});
+  beforeAll(async () => {
+    const file = readFileSync(
+      join(process.cwd(), "src/assets/vehicles/3d", name.toLowerCase() + ".glb"),
+    );
+    expect(file.length).toBeLessThanOrEqual(1024 * 1024);
+    const bytes = new Uint8Array(file).buffer;
+    const gltf = await new GLTFLoader().parseAsync(bytes, "");
+    if (name === "SUV") {
+      expect(gltf.asset.extras).toMatchObject({
+        sources: [
+          { author: "Mint", license: "CC0", source: MODELS.SUV.bodySource },
+          { author: "vinish.dev", license: "CC BY 4.0", title: MODELS.SUV.title },
+        ],
+      });
+    }
+    model = gltf.scene;
+  });
 
-const partFor = (zone: string, label: string) =>
-  partGeometry(model, zone, label, placeOf(zone, label));
-const boxOf = (geometry: BufferGeometry | null) => {
-  expect(geometry).not.toBeNull();
-  geometry!.computeBoundingBox();
-  return geometry!.boundingBox!;
-};
+  const partFor = (zone: string, label: string) =>
+    partGeometry(model, zone, label, placeOf(zone, label), MODELS[name]);
+  const boxOf = (geometry: BufferGeometry | null) => {
+    expect(geometry).not.toBeNull();
+    geometry!.computeBoundingBox();
+    return geometry!.boundingBox!;
+  };
 
-describe("the realistic hatchback", () => {
+  it("keeps both bumpers in frame through a full turn at 600 by 400", () => {
+    // Each point follows a circle during a horizontal turn. The camera must see
+    // the tangent to the largest circle, even at the wide layout's lower limit.
+    model.updateMatrixWorld(true);
+    const v = new Vector3();
+    let radius = 0;
+    model.traverse((o) => {
+      if (!(o instanceof Mesh)) return;
+      const vertices = o.geometry.getAttribute("position");
+      for (let i = 0; i < vertices.count; i++) {
+        v.fromBufferAttribute(vertices, i).applyMatrix4(o.matrixWorld).applyMatrix4(MODEL_TO_CAR);
+        radius = Math.max(radius, Math.hypot(v.x, v.z));
+      }
+    });
+    const halfAngle = Math.atan(Math.tan((16 * Math.PI) / 180) * 1.5);
+    expect(cameraDistance(shape, 1.5) * Math.sin(halfAngle)).toBeGreaterThan(radius);
+  });
+
+  it.each([0.75, 1.15, 1.5])("keeps the car inside the top and bottom at tilt %s", (angle) => {
+    const up = Math.cos(angle);
+    const along = Math.sin(angle);
+    const distance = cameraDistance(shape, 1.5, up);
+    const centre = roofHeight(shape) * 0.45;
+    const v = new Vector3();
+    let limit = 0;
+    model.updateMatrixWorld(true);
+    model.traverse((o) => {
+      if (!(o instanceof Mesh)) return;
+      const vertices = o.geometry.getAttribute("position");
+      for (let i = 0; i < vertices.count; i++) {
+        v.fromBufferAttribute(vertices, i).applyMatrix4(o.matrixWorld).applyMatrix4(MODEL_TO_CAR);
+        // During a turn the point comes nearest and goes furthest at opposite ends of its circle.
+        const radius = Math.hypot(v.x, v.z);
+        const y = v.y - centre;
+        for (const x of [radius, -radius]) {
+          const depth = distance - x * along - y * up;
+          limit = Math.max(limit, Math.abs(y * along - x * up) / depth);
+        }
+      }
+    });
+    expect(limit).toBeLessThan(Math.tan((16 * Math.PI) / 180));
+  });
+
+  if (name === "SUV") {
+    it("has four separate pulls, recessed lamp units and transparent windows", () => {
+      let pulls = 0;
+      const panes = new Set<string>();
+      model.traverse((o) => {
+        if (!(o instanceof Mesh)) return;
+        if (o.material.name.startsWith("Handle_")) pulls++;
+        if (["Glass", "Windscreen"].includes(o.material.name)) {
+          expect(o.material.transparent).toBe(true);
+          panes.add(o.material.name);
+        }
+      });
+      expect(pulls).toBe(4);
+      expect(panes.size).toBe(2);
+      const headlamp = boxOf(partFor("front_lights", "Nearside headlamp damaged"));
+      expect(headlamp.min.x).toBeGreaterThan(1.65);
+      expect(headlamp.max.z).toBeLessThan(-0.4);
+    });
+
+    it("faces both halves of the grille and light strip outwards", () => {
+      const found = new Set<string>();
+      model.traverse((o) => {
+        if (!(o instanceof Mesh) || !["Pattern", "TailLight"].includes(o.material.name)) return;
+        found.add(o.material.name);
+        const points = o.geometry.getAttribute("position");
+        const ids = o.geometry.getIndex()!;
+        const vertex = (i: number) => new Vector3().fromBufferAttribute(points, ids.getX(i));
+        for (let i = 0; i < ids.count; i += 3) {
+          const a = vertex(i);
+          const face = vertex(i + 1)
+            .sub(a)
+            .cross(vertex(i + 2).sub(a));
+          expect(face.z * (o.material.name === "Pattern" ? 1 : -1)).toBeGreaterThan(0);
+        }
+      });
+      expect(found.size).toBe(2);
+    });
+
+    it("has a compact crossover profile and a sloping tailgate", () => {
+      // The approved Mint body is scaled uniformly from its wheelbase.
+      const car = new Box3().setFromObject(model, true).applyMatrix4(MODEL_TO_CAR);
+      expect(car.max.x - car.min.x).toBeCloseTo(4.4, 1);
+      expect(car.max.y - car.min.y).toBeCloseTo(1.76, 1);
+      expect(shape.frontAxle - shape.rearAxle).toBeCloseTo(2.662, 2);
+      let rearAtRoof = 0;
+      const quarterWindow = new Box3();
+      model.traverse((o) => {
+        if (!(o instanceof Mesh)) return;
+        const vertices = o.geometry.getAttribute("position");
+        const v = new Vector3();
+        for (let i = 0; i < vertices.count; i++) {
+          v.fromBufferAttribute(vertices, i).applyMatrix4(o.matrixWorld).applyMatrix4(MODEL_TO_CAR);
+          // Sample the side glass above the rear axle, away from the tailgate.
+          if (o.material.name === "Glass" && Math.abs(v.x - shape.rearAxle) < 0.12 && v.z > 0.5)
+            quarterWindow.expandByPoint(v);
+          if (v.y > 1.59) rearAtRoof = Math.min(rearAtRoof, v.x);
+        }
+      });
+      expect(rearAtRoof - car.min.x).toBeCloseTo(0.38, 2);
+      expect(rearAtRoof).toBeLessThan(-1);
+      expect(quarterWindow.isEmpty()).toBe(false);
+      expect(quarterWindow.min.y).toBeGreaterThan(1.3);
+      expect(quarterWindow.max.y - quarterWindow.min.y).toBeLessThan(0.3);
+    });
+  }
+
+  it("keeps the rear glass pin on the sloping window", () => {
+    const glass = new Box3();
+    model.updateMatrixWorld(true);
+    model.traverse((o) => {
+      if (!(o instanceof Mesh) || o.material.name !== "Glass") return;
+      const vertices = o.geometry.getAttribute("position");
+      const v = new Vector3();
+      for (let i = 0; i < vertices.count; i++) {
+        v.fromBufferAttribute(vertices, i).applyMatrix4(o.matrixWorld).applyMatrix4(MODEL_TO_CAR);
+        if (v.x < 0 && Math.abs(v.z) < 0.15) glass.expandByPoint(v);
+      }
+    });
+    expect(glass.isEmpty()).toBe(false);
+    const pin = anchorFor("rear_glass", placeOf("rear_glass", "Rear window"), name);
+    expect(new Vector3(...pin.position).distanceTo(glass.getCenter(new Vector3()))).toBeLessThan(
+      0.04,
+    );
+  });
+
   it("is right-hand drive, and its measurements match the file", () => {
     model.updateMatrixWorld(true);
     const wheel = new Box3()
@@ -32,8 +186,79 @@ describe("the realistic hatchback", () => {
       .applyMatrix4(MODEL_TO_CAR);
     expect(wheel.min.z).toBeGreaterThan(0);
     const car = new Box3().setFromObject(model).applyMatrix4(MODEL_TO_CAR);
-    expect(car.max.x).toBeCloseTo(shape.halfLength, 1);
+    expect(Math.max(car.max.x, -car.min.x)).toBeCloseTo(shape.halfLength, 1);
+    const front = boxOf(partFor("front_left_tyre", "Nearside front tyre worn"));
+    const rear = boxOf(partFor("rear_right_tyre", "Offside rear tyre worn"));
+    expect((front.max.x + front.min.x) / 2).toBeCloseTo(shape.frontAxle, 2);
+    expect((rear.max.x + rear.min.x) / 2).toBeCloseTo(shape.rearAxle, 2);
+    expect(front.max.y / 2).toBeCloseTo(shape.wheelRadius, 2);
+    expect(rear.max.y / 2).toBeCloseTo(shape.rearWheelRadius ?? shape.wheelRadius, 2);
     expect(car.min.x).toBeCloseTo(-shape.halfLength, 1);
+    expect(car.max.y).toBeCloseTo(shape.cabin.base + shape.cabin.height + 0.035, 1);
+  });
+
+  it.each([
+    ["front_left_brake", "Nearside front brake disc worn"],
+    ["front_right_brake", "Offside front brake pad worn"],
+    ["rear_left_brake", "Nearside rear brake pad worn"],
+    ["front_left_brake", "Nearside front calliper sticking"],
+    ["rear_right_brake", "Offside rear caliper seized"],
+    ["exhaust_emissions", "Exhaust has a minor leak"],
+    ["rear_right_tyre", "Offside rear tyre worn"],
+    ["front_lights", "Offside headlamp aim too low"],
+    ["mirrors", "Nearside mirror glass cracked"],
+    ["rear_left_suspension", "Nearside rear coil spring corroded"],
+    ["front_right_suspension", "Offside front shock absorber leaking"],
+    ["windscreen", "Windscreen damaged"],
+  ])("places the pin inside the bounds of %s for %s", (zone, label) => {
+    const anchor = pinAnchor(name, { zone, label, place: placeOf(zone, label) });
+    expect(boxOf(partFor(zone, label)).containsPoint(new Vector3(...anchor.position))).toBe(true);
+  });
+
+  it("has blank plates and the materials used to paint this body", () => {
+    const meshes = new Map<string, Mesh>();
+    model.traverse((o) => {
+      if (o instanceof Mesh) meshes.set(o.material.name, o);
+    });
+    expect(meshes.has(MODELS[name].paint)).toBe(true);
+    for (const [plate, sign] of [
+      ["Plate_Front", 1],
+      ["Plate_Rear", -1],
+    ] as const) {
+      const mesh = meshes.get(plate)!;
+      if (!(mesh.material instanceof MeshStandardMaterial)) throw new Error(plate);
+      expect(mesh.material.map).toBeNull();
+      expect(mesh.material.color.toArray()).toEqual(
+        sign === 1 ? [0.9, 0.91, 0.88] : [0.89, 0.54, 0.03],
+      );
+      const box = new Box3().setFromObject(mesh).applyMatrix4(MODEL_TO_CAR);
+      expect(box.max.z - box.min.z).toBeGreaterThan(3 * (box.max.y - box.min.y));
+      expect(sign === 1 ? box.min.x : -box.max.x).toBeGreaterThan(1.8);
+    }
+  });
+
+  it("keeps room for a mirror without an axle and for both named discs", () => {
+    const anchors = (zone: string, label: string) =>
+      highlightAnchors(name, { zone, label, place: placeOf(zone, label) });
+    const mirror = anchors("mirrors", "Offside mirror glass cracked");
+    expect(mirror).toHaveLength(1);
+    expect(mirror[0]?.position[2]).toBeGreaterThan(0);
+    const discs = anchors("front_brakes", "Nearside and offside front brake disc worn");
+    expect(discs.map((point) => Math.sign(point.position[2]))).toEqual([-1, 1]);
+    expect(anchors("front_brakes", "Front brake disc worn")).toEqual([]);
+    expect(anchors("front_brakes", "Offside front brake hose damaged")).toEqual([]);
+  });
+
+  it("keeps a missing part unlit", () => {
+    expect(
+      partGeometry(
+        new Group(),
+        "front_left_brake",
+        "Nearside front brake disc worn",
+        { side: "nearside", end: "front" },
+        MODELS[name],
+      ),
+    ).toBeNull();
   });
 
   it("lights up one brake disc, on the wheel the MOT text names", () => {
@@ -79,6 +304,15 @@ describe("the realistic hatchback", () => {
     ["front_lights", "Offside headlamp levelling device not working"],
     ["exhaust_emissions", "Exhaust emissions carbon monoxide content exceeds limit"],
     ["exhaust_emissions", "Exhaust mounting insecure"],
+    ["exhaust_emissions", "Exhaust gas reading exceeds limit"],
+    ["exhaust_emissions", "Exhaust gas analysis failed"],
+    ["exhaust_emissions", "Exhaust gas opacity too high"],
+    ["exhaust_emissions", "Exhaust joint spring missing"],
+    ["exhaust_emissions", "Exhaust heat shield insecure"],
+    ["exhaust_emissions", "Exhaust hanger broken"],
+    ["exhaust_emissions", "Exhaust rubber missing"],
+    ["exhaust_emissions", "Exhaust mount cracked"],
+    ["exhaust_emissions", "Exhaust gas recirculation valve leaking"],
   ])("lights up nothing for %s: %s", (zone, label) => {
     expect(partFor(zone, label)).toBeNull();
   });
@@ -86,11 +320,10 @@ describe("the realistic hatchback", () => {
   it("lights up the whole windscreen and none of the side windows", () => {
     const lit = partFor("windscreen", "Windscreen has damage to an area less than a 40mm circle");
     const box = boxOf(lit);
-    expect(box.min.x).toBeCloseTo(-0.08, 1);
-    expect(box.max.x).toBeCloseTo(0.86, 1);
-    // The side windows reach 0.78 from the middle of the car, the windscreen only 0.69.
-    expect(box.max.z).toBeLessThan(0.72);
-    expect(box.min.z).toBeGreaterThan(-0.72);
+    expect(box.min.x).toBeCloseTo(top, 2);
+    expect(box.max.x).toBeCloseTo(bottom, 2);
+    expect(box.max.z).toBeCloseTo(width, 2);
+    expect(box.min.z).toBeCloseTo(-width, 2);
     let triangles = 0;
     model.traverse((object) => {
       if (object instanceof Mesh && object.material.name === "Windscreen") {

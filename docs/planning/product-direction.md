@@ -153,10 +153,10 @@ The car page shows a flat WebP picture first. The colour in the picture does not
 
 "View in 3D" opens a 3D car of the same body shape, in the DVLA colour. It turns, and each MOT item is a button on the part it names. When the MOT text gives no side, the button sits in the middle and the page says so. The picture still comes first.
 
-- **Hatchback:** a realistic model file, "Hot Hatchback" by [vinish.dev](https://vinish.dev/free-3d-models/realistic-cars), licensed CC BY 4.0. The page credits the author, and `frontend/src/assets/vehicles/3d/LICENCE.md` lists our changes. When the MOT text says where a fault is, the real part lights up, such as one brake disc. It is a general design, not a real make or model.
-- **The other five shapes:** drawn by our own code (`frontend/src/components/car3d/`), so they have no model file or licence. They look simpler.
+- **Hatchback, saloon, SUV and coupe:** realistic models using the collection ("Hot Hatchback", "Sport Sedan", "Luxury SUV" and "Grand Tourer") by [vinish.dev](https://vinish.dev/free-3d-models/realistic-cars), licensed CC BY 4.0. The crossover pairs a smoothed [Mint Compact SUV](https://mint.gg/free-3d-models/compact-suv) body (CC0) with the Luxury SUV cabin and running gear. The page credits the sources, and `frontend/src/assets/vehicles/3d/LICENCE.md` lists our changes. When the MOT text says where a fault is, the real part lights up, such as one brake disc. Each car shows a general body shape.
+- **Estate and van:** drawn by our own code (`frontend/src/components/car3d/`), so they have no model file or licence. They look simpler.
 
-The owner compared both hatchbacks side by side on 24 December 2026 and chose the realistic one (#102). Opening 3D downloads 846 KB for it, against 277 KB for the simple one.
+The owner compared both hatchbacks side by side on 24 December 2026 and chose the realistic one (#102). In that comparison, opening 3D downloaded 846 KB for it, against 277 KB for the simple one.
 
 The pictures come in two kinds:
 
@@ -189,7 +189,7 @@ All ten now have a picture. One gap is left. Each specific picture also shows on
 1. **All six 3D shapes: built.** The owner tried the prototype and chose the picture first, with a "View in 3D" button. A device that cannot draw 3D keeps the picture.
 2. **More specific cars: done.** PR #98 added the seven missing best sellers and labels every car picture as an illustration.
 
-3. **Better 3D: planned (epic #300).** On 26 December 2026 the owner asked for an epic with four steps: realistic files for the saloon, SUV and coupe (#301), the 3D car in the chat (#302), a good part beside a worn one (#303), and a van and an estate (#304).
+3. **Better 3D (epic #300).** The saloon, SUV and coupe now use realistic files on the #301 branch. Three steps remain. Show the 3D car in the chat (#302), compare a good part with a worn one (#303) and add realistic models for the van and estate (#304).
 
 Exact 3D for every make and model is not planned: it would need licensed model files.
 
@@ -200,7 +200,8 @@ Exact 3D for every make and model is not planned: it would need licensed model f
 | `three`, `@react-three/fiber`, `@react-three/drei` | Free, MIT. They accept our React 19.3.1 | Approved on 24 December 2026 for the prototype |
 | [Kenney Car Kit](https://kenney.nl/assets/car-kit) | Free, CC0 | Good for a first test, but game style cars may look like toys |
 | [RG Poly car pack](https://rg-poly.itch.io/cars-low-poly-massive-car-pack) | 26 cars free, CC0 | Same concern |
-| [vinish.dev](https://vinish.dev/free-3d-models/realistic-cars) | 12 free cars, CC BY 4.0 (credit needed). No van or estate | Used for the hatchback. The saloon, SUV and coupe could follow |
+| [vinish.dev](https://vinish.dev/free-3d-models/realistic-cars) | 12 free cars, CC BY 4.0 (credit needed). No van or estate | Used for the hatchback, saloon, SUV parts and coupe |
+| [Mint Compact SUV](https://mint.gg/free-3d-models/compact-suv) | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) | Body for the SUV |
 | [IMAGIN.studio](https://docs.imagin.studio/api-integration/manuals/getting-started) | Pictures by make, model and colour. No public price found, and the pictures stay its property | Later, if exact models matter enough to pay |
 
 ## Still to decide

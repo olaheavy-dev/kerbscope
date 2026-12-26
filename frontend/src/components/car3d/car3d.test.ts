@@ -26,6 +26,10 @@ const ZONES = [
 
 describe("3D cars", () => {
   it("uses the DVLA colour and never guesses an unknown one", () => {
+    expect(paintFor(" blue ", "SUV")).toBe("#679bc0");
+    expect(paintFor("BLUE", "Coupe")).toBe(paintFor("BLUE"));
+    expect(paintFor("RED", "SUV")).toBe(paintFor("RED"));
+    expect(paintFor(null, "SUV")).toBeNull();
     expect(paintFor("blue ")).toBe(paintFor("BLUE"));
     expect(paintFor("BLUE")).not.toBeNull();
     expect(paintFor("UNKNOWN")).toBeNull();
@@ -136,6 +140,7 @@ describe("3D cars", () => {
     expect(hidden("windscreen", front)).toBe(false);
     expect(hidden("front_brakes", front)).toBe(false);
     expect(hidden("front_brakes", rear)).toBe(true);
+    expect(hidden("front_left_brake", rear, "Nearside front brake disc worn")).toBe(true);
     expect(hidden("rear_brakes", rear)).toBe(false);
     expect(hidden("general", rear, "Rear bumper insecure")).toBe(false);
     expect(hidden("chassis_underbody", front)).toBe(true);
@@ -174,6 +179,26 @@ describe("3D cars", () => {
     ]);
   });
 
+  it("keeps every button clear of the selected part on a phone", () => {
+    const part = { left: 140, top: 174 };
+    const pins = layoutPins([part, part], { width: 324, height: 260 }, [part]);
+    expect(pins).toHaveLength(2);
+    for (const pin of pins)
+      expect(Math.hypot(pin.left - part.left, pin.top - part.top)).toBeGreaterThanOrEqual(PIN_GAP);
+  });
+
+  it("keeps a central both-sides pin clear of both discs on a phone", () => {
+    const discs = [
+      { left: 153, top: 168 },
+      { left: 87, top: 155 },
+    ];
+    const [pin] = layoutPins([{ left: 117, top: 161 }], { width: 324, height: 260 }, discs);
+    for (const disc of discs)
+      expect(Math.hypot(pin!.left - disc.left, pin!.top - disc.top)).toBeGreaterThanOrEqual(
+        PIN_GAP,
+      );
+  });
+
   it("keeps six pins apart and on the stage on a phone, from every direction", () => {
     const stage = { width: 308, height: 260 };
     for (let start = 0; start < ZONES.length; start += 1) {
@@ -205,14 +230,14 @@ describe("3D cars", () => {
   });
 
   it("keeps the shapes in proportion to each other", () => {
-    expect(roofHeight(CAR_SHAPES.Van)).toBeGreaterThan(roofHeight(CAR_SHAPES.SUV));
-    expect(roofHeight(CAR_SHAPES.SUV)).toBeGreaterThan(roofHeight(measuresOf("Hatchback")));
-    expect(roofHeight(CAR_SHAPES.Coupe)).toBeLessThan(roofHeight(CAR_SHAPES.Saloon));
+    expect(roofHeight(CAR_SHAPES.Van)).toBeGreaterThan(roofHeight(measuresOf("SUV")));
+    expect(roofHeight(measuresOf("SUV"))).toBeGreaterThan(roofHeight(measuresOf("Hatchback")));
+    expect(roofHeight(measuresOf("Coupe"))).toBeLessThan(roofHeight(measuresOf("Saloon")));
     expect(CAR_SHAPES.Estate.halfLength).toBeGreaterThan(measuresOf("Hatchback").halfLength);
   });
 
-  it("gives every car a white front plate and a yellow rear plate", () => {
-    const parts = buildCar("Saloon");
+  it.each(DRAWN)("gives the %s a white front plate and a yellow rear plate", (name) => {
+    const parts = buildCar(name);
     const plates = (material: string) => parts.filter((part) => part.material === material);
     expect(plates("plate-white").map((part) => part.key)).toEqual([
       "front-plate-nearside",
