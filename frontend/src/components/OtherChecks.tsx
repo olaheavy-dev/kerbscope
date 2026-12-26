@@ -74,7 +74,7 @@ export function motCheck(
  * https://www.gov.uk/sold-bought-vehicle
  */
 const TAX_STAYS_SENTENCE =
-  "The tax does not come with the car, so you must tax it when you buy it.";
+  "The tax does not come with the car, so you must tax it before you drive it.";
 
 export function taxCheck(
   { taxStatus, taxDueDate }: VehicleAuditResponse["vehicle"],
