@@ -2,7 +2,9 @@
 
 **What changes:** when the code itself goes wrong, the API replied with an empty 500 in production, and in development with a page that shows the error's text and the code. The framework also logged the error's full text, which can hold a number plate.
 
-Now `UnexpectedErrors` handles them all. The reply is problem details (RFC 9457) with plain words and a `traceId`. The log has the same id, the kind of error, the route and where in the code it happened. It never has the error's own text.
+Now `UnexpectedErrors` handles them all. The reply is problem details (RFC 9457) with plain words and a `traceId`. The log has the same id, the kind of error, the route and where in the code it happened. It never has the error's own text, also when the person leaves just before or during the reply.
+
+MCP tools go through the same code, because the MCP library catches a tool's error itself and logs its text. Its own log lines are switched off: they repeat what a caller sent.
 
 A streamed answer that breaks halfway cannot turn into an error reply, because the stream has started. It ends without a result, the page says that it could not answer, and the log has the error.
 
@@ -10,7 +12,9 @@ Replies that we write ourselves (400, 404 and 503) stay the same. A request that
 
 ## Cases and tests
 
-`UnexpectedErrorTests.cs`: production and development, callers that ask for JSON, a stream or HTML, an unreadable request, a stream that breaks halfway, and nothing private in the reply or the log.
+`UnexpectedErrorTests.cs`: production and development, callers that ask for JSON, a stream or HTML, an unreadable request, a stream that breaks halfway, an MCP tool that breaks, a person who drops the connection before or during the reply (over a real connection), and nothing private in the reply or the log.
+
+**Not covered:** the .NET HTTP client and its retry library still log the text of a failed call to another service. A fresh review tried a dropped connection, a 500 and broken JSON, and found no plate in it. #268 tests all logs and traces.
 
 ## Docs checked
 
