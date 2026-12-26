@@ -62,7 +62,7 @@
 - **Epics:** each feature is an epic with its steps as sub-issues. The list is in [product-direction.md](product-direction.md). The first plan's issues (#1, #2, #4, #7, #8) are closed, and each names where its unfinished parts went.
 - **Real data check:** 8 real cars with 88 MOT tests, on 25 December 2026. It led to #127, #128, #129 and #130. No plates are in the project. All four are fixed (PR #133): worn pads are on the brakes, tester notes are apart from faults, a fail and a pass on the same day are both named, and ULEZ says "probably" from the car's age when DVLA gives no Euro status (not for vans).
 - **Better 3D ([#300](https://github.com/olaheavy-dev/kerbscope/issues/300), [#301](https://github.com/olaheavy-dev/kerbscope/issues/301)):** The owner chose the saloon, coupe and smoothed Mint Compact SUV. The SUV combines Mint’s body with the Luxury SUV cabin, wheels and brakes. All three models use the hatchback viewer with right-hand drive, blank UK plates and MOT highlights. The [plan](../superpowers/plans/2026-12-26-realistic-cars.md) covers the tests and [the model credits](../../frontend/src/assets/vehicles/3d/LICENCE.md) explain how to rebuild the files. [PR #312](https://github.com/olaheavy-dev/kerbscope/pull/312) merged. 3D in the chat (#302, after #260) and fault examples (#303) are separate steps.
-- **[Estate and van (#304)](https://github.com/olaheavy-dev/kerbscope/issues/304#issuecomment-8104239674)** has a shortlist with licences, pictures, measured sizes and separate parts. The comparison shows a Sport Sedan estate concept beside the Tevy Family Estate Car and High-Roof Delivery Van. The drawings remain in the viewer pending a choice. No supplier contact, purchases or new packages.
+- **[Estate and van (#304)](https://github.com/olaheavy-dev/kerbscope/issues/304#issuecomment-8104239674)** has a shortlist with licences, pictures, measured sizes and separate parts. The comparison shows a Sport Sedan estate concept beside the Tevy Family Estate Car and High-Roof Delivery Van. The owner preferred the look of the Mint White Delivery Van. A separate preview fits Tevy wheels, brake discs and callipers to the Mint body. All four tyres clear the body with the wheels straight. The drawings remain in the viewer pending a choice. No supplier contact, purchases or new packages.
 
 ## Open pull requests
 
@@ -103,7 +103,7 @@ No physical phone or Firefox test yet. Chat integration (#302) waits for #260. A
 
 ## Owner to-dos
 
-- Choose the estate and van for #304 and confirm whether the model exception for #301 carries over.
+- Review the Mint van wheel swap and choose the estate and van for #304 and confirm whether the model exception for #301 carries over.
 - The owner bought kerbscope.com and kerbscope.co.uk on 25 December 2026. Still to do: check the name on the [trade mark register](https://www.gov.uk/search-for-trademark).
 - If your local settings name the database, `ConnectionStrings:kerbside` is now `ConnectionStrings:kerbscope`.
 - For the new pages: write a few sentences about yourself for About, give a name and contact address for Privacy, say how a person can complain to you, and choose a data supplier before any check is sold. The pricing page (#200) is designed in full with £9.99 for one check and £14.99 for three, and stays behind a feature flag until the owner turns it on.
