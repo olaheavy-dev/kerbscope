@@ -83,7 +83,8 @@ function Comparison({ pair }: { pair: CarPair }) {
       aria-label="Two cars side by side"
       className="border-border-primary bg-bg-secondary flex flex-col gap-6 rounded-lg border p-3.5 sm:p-7"
     >
-      <div className="grid grid-cols-2 gap-x-3.5 sm:gap-x-8">
+      {/* Two columns on every phone, and one when the letters are very large. */}
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,8rem),1fr))] gap-x-3.5 gap-y-2.5 sm:gap-x-8">
         {pair.map((audit) => (
           <CarColumn key={audit.vehicle.registrationNumber} audit={audit} />
         ))}

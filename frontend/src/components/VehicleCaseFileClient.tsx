@@ -155,10 +155,11 @@ export function VehicleCaseFileClient({ registration }: VehicleCaseFileClientPro
               <button
                 type="button"
                 aria-expanded={isComparing}
+                aria-label="Compare with another car"
                 onClick={() => setIsComparing((open) => !open)}
                 className={TOP_ACTION_CLASS}
               >
-                Compare with another car
+                Compare
               </button>
               <button type="button" onClick={handleCopySummary} className={TOP_ACTION_CLASS}>
                 {copiedSummary ? (

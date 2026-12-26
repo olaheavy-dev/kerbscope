@@ -53,6 +53,7 @@ export function CompareForm({
   const [checking, setChecking] = useState<string[]>([]);
   const isChecking = checking.length > 0;
   const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
+  const focusedRef = useRef(false);
   const abortRef = useRef<AbortController | null>(null);
 
   // Next.js hides a page when the person leaves it and keeps its state, so this also runs then.
@@ -64,7 +65,10 @@ export function CompareForm({
     [],
   );
   useEffect(() => {
-    if (startsFocused) inputRefs.current[0]?.focus();
+    // Once only: this runs again each time the person comes back to the page.
+    if (!startsFocused || focusedRef.current) return;
+    focusedRef.current = true;
+    inputRefs.current[0]?.focus();
   }, [startsFocused]);
 
   const foundFor = (text: string) => found.find((audit) => plateOf(audit) === plainPlate(text));
@@ -138,7 +142,7 @@ export function CompareForm({
       }}
       className="flex flex-col gap-4"
     >
-      <div className={`grid gap-4 ${first ? "" : "sm:grid-cols-2"}`}>
+      <div className={`grid gap-4 ${first ? "max-w-xl" : "sm:grid-cols-2"}`}>
         {labels.map((label, index) => {
           const problem = problems[index];
           const audit = foundFor(plates[index]!);
@@ -179,7 +183,7 @@ export function CompareForm({
         {isChecking
           ? `Checking the records for ${checking.join(" and ")}...`
           : first
-            ? `${carName(first.vehicle)} stays as it is. If we cannot find the other car, you can try another plate.`
+            ? "The first car stays as it is. If we cannot find the other car, you can try another plate."
             : "We do not save the number plates, so a reload clears this page."}
       </p>
       {samples.length > 0 ? (
