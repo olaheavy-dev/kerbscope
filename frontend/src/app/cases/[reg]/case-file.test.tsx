@@ -223,6 +223,26 @@ describe("VehicleCaseFileClient (Page 2)", () => {
     return writeText.mock.calls[0]?.[0] as string;
   }
 
+  it.each([
+    ["Copy summary", "Summary copied"],
+    ["Copy the questions", "Questions copied"],
+  ])("leaves no timer behind when the page closes after %s", async (name, done) => {
+    await renderCase(CLEAN_AUDIT);
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    const started = vi.spyOn(window, "setTimeout");
+    const stopped = vi.spyOn(window, "clearTimeout");
+    fireEvent.click(screen.getByRole("button", { name }));
+    await screen.findByRole("button", { name: done });
+    const ours = started.mock.results.filter((_, i) =>
+      [2000, 4000].includes(started.mock.calls[i]?.[1] as number),
+    );
+    expect(ours).toHaveLength(1);
+
+    cleanup();
+    expect(stopped).toHaveBeenCalledWith(ours[0]?.value);
+  });
+
   it.each(["Unknown", undefined] as const)(
     "shows an unknown ULEZ status neutrally (API status %s)",
     async (ulezStatus) => {

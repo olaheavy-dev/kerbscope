@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { CheckIcon, CopyIcon } from "@/components/Icons";
 import type { VehicleAuditResponse } from "@/lib/vehicles/auditClient";
 import { sellerQuestions } from "@/lib/vehicles/sellerQuestions";
@@ -13,6 +13,12 @@ export function SellerQuestions({ audit }: { audit: VehicleAuditResponse }) {
   const [state, setState] = useState<"ready" | "copied" | "failed">("ready");
   const questions = sellerQuestions(audit);
 
+  useEffect(() => {
+    if (state === "ready") return;
+    const timer = window.setTimeout(() => setState("ready"), 4000);
+    return () => window.clearTimeout(timer);
+  }, [state]);
+
   async function copy() {
     try {
       await navigator.clipboard.writeText(questions.map((question) => `- ${question}`).join("\n"));
@@ -21,7 +27,6 @@ export function SellerQuestions({ audit }: { audit: VehicleAuditResponse }) {
       // The browser can refuse, or have no clipboard on a page that is not secure.
       setState("failed");
     }
-    window.setTimeout(() => setState("ready"), 4000);
   }
 
   return (
