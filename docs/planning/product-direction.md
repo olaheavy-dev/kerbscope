@@ -9,9 +9,9 @@ The owner asked for "features that will be useful to everyday car users, easily 
 
 On 26 December 2026 the owner said: "this should be a chatgpt or claude of cars", and "needs to be chat first all features we can add a expand button or design it that way".
 
-So the product is one conversation about cars. Each feature opens in it as a short card, and an expand button shows the detail in place (#258). Follow-up questions build on what was said before (#63). The facts still come only from checked records, and code still writes the figures and the legal words.
+So the product is one conversation about cars. Each feature opens in it as a short card, and an expand button shows the detail in place (#258). Follow-up questions build on what was said before (#63). The facts still come only from checked records, and code still writes the figures and the legal words. A trial (#278) tests whether the AI can safely write more.
 
-On the same day the owner set its limit: "answer only relatable questions abour buying cars". For anything else the chat says what it can help with (#288).
+On the same day the owner set its limit: "answer only relatable questions abour buying cars". Asked about people who already own the car, the owner chose "Buying and owning": garage quotes, the next MOT and returning a faulty car stay in. For anything else the chat says what it can help with (#288).
 
 ## The journey we are building
 
