@@ -52,12 +52,25 @@ public sealed record MotTestRecord(
     bool OdometerAvailable = true,
     DateTimeOffset? CompletedAtUtc = null);
 
+/// <summary>
+/// What DVSA says about a safety recall that nobody has fixed yet. "Unknown" also covers "Unavailable" and any
+/// value that we do not know: it is never a clean result.
+/// </summary>
+public enum RecallStatus
+{
+    Unknown,
+    Outstanding,
+    NoneOutstanding,
+}
+
 public sealed record DvsaMotProfile(
     string RegistrationNumber,
     string Make,
     string Model,
     IReadOnlyList<MotTestRecord> Tests,
-    DateTimeOffset? FetchedAtUtc = null)
+    DateTimeOffset? FetchedAtUtc = null,
+    /// <summary>Null when DVSA's answer says nothing about recalls.</summary>
+    RecallStatus? Recall = null)
 {
     /// <summary>
     /// When the older of the two records was fetched, so the page never says that a kept answer is newer

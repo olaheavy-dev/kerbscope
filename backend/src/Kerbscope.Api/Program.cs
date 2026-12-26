@@ -316,7 +316,7 @@ app.MapPost("/v1/vehicles/audit", async (
     }
 
     // An empty history can mean no tests or that nothing was read, so the page is told which.
-    return Results.Ok(new { vehicle, motHistory, motHistoryRead = motProfile is not null, verification, provenance });
+    return Results.Ok(new { vehicle, motHistory, motHistoryRead = motProfile is not null, recall = motProfile?.Recall?.ToString(), verification, provenance });
 }).WithName("AuditVehicle");
 
 app.MapPost("/v1/verifiers/quote-math", (IReadOnlyList<QuoteLineItem> items) =>
