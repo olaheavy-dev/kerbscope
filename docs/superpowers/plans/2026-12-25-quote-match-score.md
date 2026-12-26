@@ -30,7 +30,9 @@ Only the first try counts as a fair score, because the code was then improved wi
 - **Stop adding words here.** Each round added less for unseen lines. A much better score needs an AI to read the line, which costs money, so it waits for the owner.
 - **A set's answers stay as they were written,** also when we disagree with one.
 - **A bulb matches only a lamp that does not work,** and an adjustment is not a new part.
-- **A word about one job says nothing about the job beside it.** So "not working", "both sides", a new tyre and an aim count only for their own job.
+- **A word counts only for its own job.** Two jobs side by side never lend each other a place, "both", a plural, "new" or "not working". Two places in one job ("front discs/rear pads") make its place unclear. `jobs.test.ts` joins jobs in twelve ways, on a quote and in one MOT item, and checks that two together never claim more than each alone.
+- **A word about the work goes back to its part.** "N/S/F tyre - puncture repair" and "headlight: bulb" are one job, so neither looks like a new tyre or a new headlight.
+- **A part that a line only mentions is not renewed:** "brake pipe to caliper", "wheel off to fit caliper".
 - "Driver side" stays unclear, because a car from another country can have its wheel on the left.
 
 ## Cases and tests
@@ -42,6 +44,7 @@ Only the first try counts as a fair score, because the code was then improved wi
 | A job that no MOT covers, beside a fault with a similar word | "has no match" |
 | A service on the same line as a recorded part | "says when only a part of the line is recorded" |
 | A look-alike part, corner or job, from the reviews | "does not claim that" and "does not say no match for" |
+| Two jobs, a loose place or a job word, joined in every way | `jobs.test.ts` |
 | Unseen wording | `exam/exam.test.ts` |
 
 ## Docs checked

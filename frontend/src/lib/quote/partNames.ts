@@ -1,47 +1,39 @@
 // The words that garages and MOT testers use. A word that is not here makes a match unclear. A word that
 // is here by mistake can give a wrong match, so each one needs a reason: what else can it mean?
 
-const VALVE_AND_BALANCE = /\bvalves?\s*(?:&|\+|and|,|\/)\s*balanc\w*/g;
-const NEW_TYRE = /\b\d{3}\/\d{2}|\bnew\b(?=.*\btyres?\b)/;
-const ONE_PLACE =
-  /(?:\b(?:[no][./]?s(?:[./]?[fr])?|(?:near|off)[\s-]?side|left|right|hand|front|rear)\b[\s./]*)+/g;
-
-/**
- * With a tyre size, or a new tyre, the valve comes with it. Not when a second tyre or a second place
- * stands between them: "new O/S/R tyre and N/S/F tyre valve & balance".
- */
-export function writeOutValves(text: string): string {
-  return text.replace(VALVE_AND_BALANCE, (found, index: number) => {
-    const before = text.slice(0, index);
-    const isOneTyre =
-      (before.match(/\btyres?\b/g) ?? []).length <= 1 &&
-      (before.match(ONE_PLACE) ?? []).length <= 1;
-    return NEW_TYRE.test(before) && isOneTyre ? "fitted" : found;
-  });
-}
-
 /** Garage shorthand, written out before anything else reads the line. The order matters. */
 export const SHORTHAND: [short: RegExp, full: string][] = [
-  // One corner after the other: "N/S/F/R", "NSF/R" and "F/R pads".
-  [/\bn[./]?s[./]?f\s?\/\s?(?:n[./]?s[./]?)?r\b/g, "nearside front and nearside rear"],
-  [/\bo[./]?s[./]?f\s?\/\s?(?:o[./]?s[./]?)?r\b/g, "offside front and offside rear"],
-  [/\bn[./]?s[./]?r\s?\/\s?(?:n[./]?s[./]?)?f\b/g, "nearside front and nearside rear"],
-  [/\bo[./]?s[./]?r\s?\/\s?(?:o[./]?s[./]?)?f\b/g, "offside front and offside rear"],
+  // One corner after the other: "N/S/F/R", "NSF & R" and "N/S/F/N/S/R". "N/S/F & N/S/R" needs no rule,
+  // and can be the end of one job and the start of the next.
+  [
+    /\bn[./]?s[./]?f\s?(?:(?:&|\+|and\b)\s?|\/\s?(?:n[./]?s[./]?)?)r\b(?!\s?&\s?r\b|\/[a-z])/g,
+    "nearside front/nearside rear",
+  ],
+  [
+    /\bn[./]?s[./]?r\s?(?:(?:&|\+|and\b)\s?|\/\s?(?:n[./]?s[./]?)?)f\b(?!\s?&\s?r\b|\/[a-z])/g,
+    "nearside rear/nearside front",
+  ],
+  [
+    /\bo[./]?s[./]?f\s?(?:(?:&|\+|and\b)\s?|\/\s?(?:o[./]?s[./]?)?)r\b(?!\s?&\s?r\b|\/[a-z])/g,
+    "offside front/offside rear",
+  ],
+  [
+    /\bo[./]?s[./]?r\s?(?:(?:&|\+|and\b)\s?|\/\s?(?:o[./]?s[./]?)?)f\b(?!\s?&\s?r\b|\/[a-z])/g,
+    "offside rear/offside front",
+  ],
   // Not "F/R/H", the front right hand.
   [/\bf\s?\/\s?r\b(?!\s?\/?\s?h\b)/g, "front and rear"],
-  // Balancing is part of fitting a tyre. Alone, or with only a valve, it is another job.
-  [/(?<=\btyres?\b.*|\b\d{3}\/\d{2}.*)\bfit\w*\s*(?:&|\+|and|,|\/)\s*balanc\w*/g, "fitted"],
-  [/\bfit\w*\s*(?:&|\+|and|,|\/)\s*balanc\w*(?=.*\btyres?\b)/g, "fitted"],
-  // Setting the aim is one job. An adjustment of anything else does not renew a part.
-  [
-    /\badj(?:ust\w*)?\b(?=(?:(?!\b(?:and|plus)\b)[^,;&+()])*\baim\b)|(?<=\baim\b(?:(?!\b(?:and|plus)\b)[^,;&+()])*)\badj(?:ust\w*)?\b/g,
-    " ",
-  ],
+  [/\bn(?:\/side\b|\.s\b\.?)/g, "nearside"],
+  [/\bo(?:\/side\b|\.s\b\.?)/g, "offside"],
+  // The wheel comes off to reach another part.
+  [/\bwheels? off\b(?: to\b)?/g, " "],
   // Official MOT wording, and not the case of a lamp.
   [/\bin the case of\b/g, " "],
   // "S/F" and "S+F" mean supply and fit, and never a place.
   [/(?<![a-z][/.]?)\bs\s?[/+&]\s?f\b/g, "supply fit"],
   [/\br\s?&\s?r\b/g, "remove refit"],
+  [/\bre-secure\b/g, "resecure"],
+  [/\bremove\s*(?:&|\+|and|\/)\s*(?:replace|renew|fit)\b/g, "replace"],
   [/\bu\/s\b/g, "faulty"],
   [/\b(?:n[./]?s[./]?|l\/h\/)f\b/g, "nearside front"],
   [/\b(?:n[./]?s[./]?|l\/h\/)r\b/g, "nearside rear"],
@@ -64,7 +56,8 @@ export const SHORTHAND: [short: RegExp, full: string][] = [
   [/\bdrop ?links?\b/g, "drop link"],
   [/\bdrive ?shafts? (?=constant velocity)/g, ""],
   [/\brigid brake/g, "brake"],
-  [/\bback ?box\b/g, "back box"],
+  // The back box is the rear silencer.
+  [/\b(?:rear )?(?:back ?box(?:es)?|(?<=rear )silencers?)\b/g, "rear back box"],
   [/\bfully synth(?:etic)?\b/g, ""],
   [/\binop\b/g, "inoperative"],
   [/\bfilt\b/g, "filter"],
@@ -154,6 +147,11 @@ export const PARTS: [area: string, part: string | null, words: RegExp][] = [
   ],
   ["warnings", null, /\b(?:(?:main|dipped) beam )?warning (?:lamp|light)s?\b/g],
 
+  // A name inside a name: "headlight washer" is not a headlight.
+  ["washers", "headlight washer", /\bhead[\s-]?(?:lamp|light) wash(?:er)?s?(?: jets?)?\b/g],
+  ["alternator", null, /\bbattery (?:warning )?(?:lamp|light)s?\b/g],
+  ["brakes", "handbrake shoe", /\b(?:hand|parking)[\s-]?brake shoes?\b/g],
+  ["brakes", "brake caliper pin", /\bcall?iper (?:slid(?:er|ing) )?(?:pin|slider)s?\b/g],
   ["lights", "mirror indicator", /\bmirror (?:indicator|repeater)s?\b/g],
   [
     "lights",
@@ -241,11 +239,13 @@ export const PARTS: [area: string, part: string | null, words: RegExp][] = [
     null,
     /\b(?:exhaust )?(?:carbon monoxide|hydrocarbons?|lambda readings?|smoke|emissions?|emits)\b/g,
   ],
+  ["exhaust", "silencer", /\b(?:exhaust )?silencers?\b/g],
+  ["exhaust", "back box", /\b(?:exhaust )?back[\s-]?box(?:es)?\b/g],
+  ["exhaust", "mid pipe", /\b(?:exhaust )?mid[\s-]?pipes?\b/g],
   ["exhaust", "exhaust", /\bexhausts?\b(?: gas(?:es)?)?/g],
-  ["exhaust", null, /\b(?:silencer|back[\s-]?box|mid[\s-]?pipe)(?:s|es)?\b/g],
   ["windscreen", "windscreen", /\bwind[\s-]?screens?\b/g],
   ["interior mirror", "interior mirror", /\b(?:interior|inside)\s+mirrors?\b/g],
-  ["mirrors", "mirror", /\b(?:door |wing )?mirrors?(?: glass)?\b/g],
+  ["mirrors", "mirror", /\b(?:door |wing )?mirrors?\b/g],
   ["seat-belts", "seat belt", /\bseat[\s-]?belts?\b/g],
   ["number plates", "number plate", /\b(?:number|registration)[\s-]plates?\b/g],
   ["battery", "battery", /\bbatter(?:y|ies)\b/g],
@@ -287,12 +287,12 @@ export const PARTS: [area: string, part: string | null, words: RegExp][] = [
 /** Words on a quote that do not change which part it is. */
 export const FILLER = new Set(
   `a an the of for to on in at by with your car vehicle new replace replaced replacing replacement
-  renew renewed renewal repair repaired repairs fix fit fitted fitting supply supplied remove refit
+  renew renewed renewal repair repaired repairs fix fit fitted fitting supply supplied
   install installed diagnostic diagnostics diagnosis check inspect change labour parts part cost price each per inc including vat
   genuine oem standard axle corner corners assembly kit quantity qty only and or
   one two three four worn damaged leaking corroded broken split perished defective
   blown blowing worn-out upper lower inner outer advisory mot
-  inc fitting faulty old dead set axle off free strip secure resecure re-secure snapped frayed rusted
+  inc fitting faulty old dead set axle off      snapped frayed rusted
   cylinder-head kunifer copper budget premium mid-range sticking seized lipped stretched swap
   swapped press pressed in out while there need needs needed requires required both all bonding
   stop start programming   drain refill flush
