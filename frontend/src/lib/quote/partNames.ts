@@ -53,6 +53,7 @@ export const SHORTHAND: [short: RegExp, full: string][] = [
   [/\bjts?\b/g, "joint"],
   [/\bblbs?\b/g, "bulb"],
   [/\bfog ?lamp bulbs?\b/g, "fog bulb"],
+  [/\bshoe cylinder/g, "wheel cylinder"],
   [/\bdrop ?links?\b/g, "drop link"],
   [/\bdrive ?shafts? (?=constant velocity)/g, ""],
   [/\brigid brake/g, "brake"],

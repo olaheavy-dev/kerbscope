@@ -1,11 +1,20 @@
 import { describe, expect, it } from "vitest";
 
-import { answerTo } from "./exam/score";
+import { answerTo, compareAll } from "./exam/score";
 
 const kindOf = (line: string, ...defects: string[]) =>
   answerTo({ id: "", line, defects, expected: "", accept: [], why: "" });
 const isClaim = (line: string, ...defects: string[]) =>
   ["matched", "partly"].includes(kindOf(line, ...defects));
+
+/** The faults that each line claims, all read in one go: one pair at a time is too slow for CI. */
+const claimsOf = (lines: readonly string[], faults: readonly string[]) =>
+  new Map(
+    compareAll([...new Set(lines)], faults).map((line) => [
+      line.text,
+      new Set(line.faults.map(({ text }) => text)),
+    ]),
+  );
 
 // Two jobs written side by side. Joined in any way, they must not say that more was recorded than one
 // of them says alone. Each job names its own place, so neither needs the other's.
@@ -77,47 +86,45 @@ describe("two jobs side by side", () => {
   const jobs = PLACES.flatMap((place) => JOBS.map((job) => [`${place} ${job}`, `${job} ${place}`]));
 
   it.each(SEPARATORS)("joined by %j on a quote, claim no more than each alone", (separator) => {
-    const wrong: string[] = [];
-    const alone = new Map(
-      jobs.flat().flatMap((job) => FAULTS.map((fault) => [job + fault, isClaim(job, fault)])),
+    const pairs = jobs.flatMap(([before, after]) =>
+      jobs.flatMap(([otherBefore, otherAfter]) => [
+        [before!, otherBefore!],
+        [after!, otherAfter!],
+        // "Tyre front/rear pads": two places touch, and each is for its own part.
+        [after!, otherBefore!],
+      ]),
     );
-    jobs.forEach(([before, after], index) => {
-      // Every seventh partner is enough to meet each other job and each other place.
-      for (let other = index % 7; other < jobs.length; other += 7) {
-        const [otherBefore, otherAfter] = jobs[other]!;
-        for (const [x, y] of [
-          [before!, otherBefore!],
-          [after!, otherAfter!],
-          // "Tyre front/rear pads": two places touch, and each is for its own part.
-          [after!, otherBefore!],
-        ] as const) {
-          for (const fault of FAULTS) {
-            if (alone.get(x + fault) || alone.get(y + fault)) continue;
-            if (isClaim(x + separator + y, fault)) wrong.push(`${x}${separator}${y} | ${fault}`);
-          }
-        }
-      }
-    });
+    const alone = claimsOf(jobs.flat(), FAULTS);
+    const joined = claimsOf(
+      pairs.map((pair) => pair.join(separator)),
+      FAULTS,
+    );
+    const wrong = pairs.flatMap(([x, y]) =>
+      [...joined.get(x! + separator + y!)!]
+        .filter((fault) => !alone.get(x!)!.has(fault) && !alone.get(y!)!.has(fault))
+        .map((fault) => `${x}${separator}${y} | ${fault}`),
+    );
     expect(wrong).toEqual([]);
+    // Without this, a test that reads nothing would pass too.
+    expect(alone.get("N/S/F tyre")).toContain("Nearside Front Tyre worn");
   });
 
   it.each(SEPARATORS)(
     "joined by %j in one MOT item, claim no more than each alone",
     (separator) => {
-      const lines = ["N/S/F", "O/S/R"].flatMap((place) =>
-        ["tyre", "brake pads", "brake caliper", "coil spring", "drop link"].map(
-          (job) => `${place} ${job}`,
-        ),
+      const lines = PLACES.flatMap((place) => JOBS.map((job) => `${place} ${job}`));
+      const pairs = FAULTS.flatMap((x) => FAULTS.map((y) => [x, y] as const));
+      const alone = claimsOf(lines, FAULTS);
+      const joined = claimsOf(
+        lines,
+        pairs.map((pair) => pair.join(separator)),
       );
-      const wrong: string[] = [];
-      for (const x of FAULTS) {
-        for (const y of FAULTS) {
-          for (const line of lines) {
-            if (isClaim(line, x) || isClaim(line, y)) continue;
-            if (isClaim(line, x + separator + y)) wrong.push(`${line} | ${x}${separator}${y}`);
-          }
-        }
-      }
+      const wrong = lines.flatMap((line) =>
+        pairs
+          .filter(([x, y]) => joined.get(line)!.has(x + separator + y))
+          .filter(([x, y]) => !alone.get(line)!.has(x) && !alone.get(line)!.has(y))
+          .map(([x, y]) => `${line} | ${x}${separator}${y}`),
+      );
       expect(wrong).toEqual([]);
     },
   );
@@ -205,9 +212,16 @@ it.each([
   // Work that renews nothing
   ["Swap front tyres side to side", "Nearside Front Tyre worn"],
   ["Tyres swapped front to rear", "Front Tyre worn, both"],
+  ["Fix n/s/f tyre", "Nearside Front Tyre worn"],
   ["Check n/s/f caliper", "Nearside Front Brake caliper leaking"],
   ["Inspect front brake discs", "Front Brake disc worn, both"],
   ["Investigate exhaust", "Exhaust has a major leak"],
+  ["Exhaust diagnostic", "Exhaust has a major leak"],
+  ["Radiator flush", "Radiator leaking"],
+  ["Drain and refill radiator", "Radiator leaking"],
+  ["Radiator - drain and refill", "Radiator leaking"],
+  ["Radiator topped up", "Radiator leaking"],
+  ["ABS module programming", "ABS module faulty"],
   // Another lamp, or a lamp that works
   ["Headlight bulb n/s", "Nearside Headlamp aim too low, offside not working"],
   ["Headlight bulbs", "Both headlamps are out of adjustment"],
@@ -265,5 +279,13 @@ it.each([
   ["Front brake pads and sundry widgets", "Front Brake pad(s) wearing thin, both", "partly"],
   ["Check and replace n/s/f caliper", "Nearside Front Brake caliper leaking", "matched"],
   ["Swap front brake pads (pair)", "Front Brake pad(s) wearing thin, both", "matched"],
+  ["Drain and replace radiator", "Radiator leaking", "matched"],
+  ["Brake fluid drain and refill", "Brake fluid contaminated", "matched"],
+  // Both jobs stay on the line, so one of them is only a part of it
+  ["Front discs - new pads", "Front Brake pad(s) worn, both", "partly"],
+  ["Front discs/pads - new pads", "Front Brake pad(s) worn, both", "partly"],
+  ["Front discs/pads: new pads", "Front Brake pad(s) worn, both", "partly"],
+  ["Rear pads worn - new rear pads", "Rear Brake pad(s) worn, both", "matched"],
+  ["Front discs: new pads", "Front Brake pad(s) worn, both", "partly"],
   ["Tyres, front and rear", "Rear Tyre worn, both", "partly"],
 ])("still links %s: %s", (line, fault, kind) => expect(kindOf(line, fault)).toBe(kind));
