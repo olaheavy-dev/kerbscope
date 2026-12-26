@@ -33,7 +33,9 @@ All three sources below list [CC0](https://creativecommons.org/publicdomain/zero
 
 ### Checking parts against B
 
-The owner chose B as the shape reference. To check what can come apart, group triangles that share vertex positions in the original Mint file. Rendering each group separately shows a body and four wheels. There is no independent brake disc. On A, the front left disc and calliper can each be shown alone. The original [Luxury SUV](https://models.vinish.dev/realistic-cars/luxury-suv.glb) also has a front left wheel with separately selectable tyre and disc. Fitting parts from it to B would need a separate preview and has not been tested.
+The owner chose B as the shape reference. To check what can come apart, group triangles that share vertex positions in the original Mint file. Rendering each group separately shows a body and four wheels. There is no independent brake disc. On A, the front left disc and calliper can each be shown alone. The original [Luxury SUV](https://models.vinish.dev/realistic-cars/luxury-suv.glb) also has a front left wheel with separately selectable tyre and disc.
+
+The standalone preview keeps B’s body and replaces all four wheels. Scale the Luxury SUV wheel assemblies to B’s tyre diameter and move the pads and callipers with their matching discs. A clearance check against the body triangles found room at all four arches with the wheels straight. The preview lets the owner compare the models at the same angle and hide the front left wheel to see its brake. The lights and glass still share the body mesh. The preview has no MOT pins or UK changes and awaits owner feedback.
 
 | Other source | Result |
 | --- | --- |
