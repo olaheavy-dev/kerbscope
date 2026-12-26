@@ -46,27 +46,27 @@ test("every control is big enough to tap, and mistakes are named", async ({ page
   await expect(page.getByText("Enter the discount.")).toBeVisible();
   await expect(page.getByLabel("Price, in pounds")).toBeFocused();
 
-  const small = await page
-    .locator("a, button, input[type=text], label:has(input)")
-    .evaluateAll((all) =>
-      all
-        .filter((element) => element.getBoundingClientRect().height < 44)
-        .map((element) => element.textContent),
-    );
-  expect(small).toEqual([]);
+  expect(await smallControls(page)).toEqual([]);
   const { violations } = await new AxeBuilder({ page }).analyze();
   expect(violations.map(({ id, nodes }) => ({ id, nodes: nodes.length }))).toEqual([]);
 });
 
 test("the home page leads to the quote page, and back", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("link", { name: "Garage quote" }).click();
+  await page
+    .getByRole("navigation", { name: "Main" })
+    .getByRole("link", { name: "Garage quote" })
+    .click();
   await expect(page.getByRole("heading", { name: "Check a garage quote" })).toBeVisible();
-  await page.getByRole("link", { name: "Car check" }).click();
+  await page
+    .getByRole("navigation", { name: "Main" })
+    .getByRole("link", { name: "Check a car" })
+    .click();
   await expect(page.getByLabel("Number plate", { exact: true })).toBeVisible();
 });
 
-test("the last MOT comparison and the message fit every screen size", async ({ page }) => {
+/** Four lines, compared with a made-up last MOT. */
+async function compareLines(page: Page) {
   await page.route("**/api/v1/vehicles/audit", (route) =>
     route.fulfill({
       status: 200,
@@ -76,6 +76,7 @@ test("the last MOT comparison and the message fit every screen size", async ({ p
           make: "FORD",
           model: "FIESTA",
           yearOfManufacture: 2017,
+          bodyArchetype: "Hatchback",
         },
         motHistory: [
           {
@@ -111,8 +112,29 @@ test("the last MOT comparison and the message fit every screen size", async ({ p
     await page.getByLabel("Price, in pounds").nth(index).fill("80.25");
   }
   await page.getByRole("button", { name: "Check the sums and the MOT" }).click();
+  await expect(page.getByTestId("line-match")).toHaveCount(4);
+}
+
+const smallControls = (page: Page) =>
+  page.locator("a, button, input[type=text], label:has(input)").evaluateAll((all) =>
+    all
+      // A link that this screen size hides has no size, and one in a sentence can be small.
+      .filter((element) => element.getClientRects().length > 0 && !element.closest("p"))
+      .filter((element) => element.getBoundingClientRect().height < 44)
+      .map((element) => element.textContent),
+  );
+
+test("the last MOT comparison and the message fit every screen size", async ({ page }) => {
+  await compareLines(page);
   const mot = page.getByRole("region", { name: "Your quote and the last MOT" });
-  await expect(mot.getByText("Looks like this MOT item")).toBeVisible();
+  await expect(mot.getByText("Looks like an MOT item")).toBeVisible();
+  const lines = page.getByRole("group", { name: /^Line \d$/ });
+  await expect(lines.first().getByText("Looks like this MOT item")).toBeVisible();
+  await mot.getByRole("button", { name: "See the answer under each line" }).click();
+  const heading = page.getByRole("heading", { name: "Lines on your quote" });
+  await expect(heading).toBeFocused();
+  await expect(heading).toBeInViewport();
+  expect(await smallControls(page)).toEqual([]);
   await page.getByRole("button", { name: "Write the message" }).click();
   await expect(page.getByLabel("Your message")).toBeVisible();
 
@@ -122,4 +144,39 @@ test("the last MOT comparison and the message fit every screen size", async ({ p
   expect(overflow).toBe(0);
   const { violations } = await new AxeBuilder({ page }).analyze();
   expect(violations.map(({ id, nodes }) => ({ id, nodes: nodes.length }))).toEqual([]);
+});
+
+for (const width of [360, 768, 1024, 1440]) {
+  test(`every answer can be read at ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await compareLines(page);
+    // A device with large text also gets the narrow layout, so only the narrow one needs both sizes.
+    for (const size of width === 360 ? ["100%", "200%"] : ["100%"]) {
+      await page.evaluate((fontSize) => {
+        document.documentElement.style.fontSize = fontSize;
+      }, size);
+      const tooWide = await page.evaluate(() => {
+        const boxes = [
+          document.documentElement,
+          ...document.querySelectorAll("fieldset, [data-testid]"),
+        ];
+        return boxes
+          .filter((box) => box.scrollWidth > box.clientWidth)
+          .map((box) => `${box.tagName} ${box.scrollWidth} in ${box.clientWidth}`);
+      });
+      expect(tooWide, `at ${size}`).toEqual([]);
+    }
+  });
+}
+
+test("the field that a person types in stays where it is when the answers go", async ({ page }) => {
+  await compareLines(page);
+  const field = page.getByLabel("What is it for? (optional)").nth(3);
+  await field.scrollIntoViewIfNeeded();
+  await field.focus();
+  const before = (await field.boundingBox())!.y;
+  await page.keyboard.type("s");
+  await expect(page.getByTestId("line-match")).toHaveCount(0);
+  await expect(page.getByTestId("quote-car")).toBeVisible();
+  expect(Math.abs((await field.boundingBox())!.y - before)).toBeLessThanOrEqual(2);
 });

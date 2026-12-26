@@ -1,10 +1,15 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "@/lib/api/browser";
+import { takeChatRequest } from "@/lib/chat/handoff";
 import { VehicleCaseFileClient } from "@/components/VehicleCaseFileClient";
 import type { VehicleAuditResponse } from "@/lib/vehicles/auditClient";
 
 const pushMock = vi.fn();
+
+vi.mock("@/assets/recovery-car.webp", () => ({
+  default: { src: "/recovery-car.webp", width: 1280, height: 720 },
+}));
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: pushMock }),
@@ -175,7 +180,9 @@ describe("VehicleCaseFileClient (Page 2)", () => {
     expect(screen.getByTestId("stage-visual-schematic")).toHaveAttribute("data-view", "underbody");
 
     expect(screen.getByText(/Shown as: SUV/)).toBeInTheDocument();
-    expect(screen.getByText("Open Government Licence v3.0")).toBeInTheDocument();
+    expect(
+      within(screen.getByRole("main")).getByText("Open Government Licence v3.0"),
+    ).toBeInTheDocument();
 
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, "clipboard", {
@@ -252,7 +259,7 @@ describe("VehicleCaseFileClient (Page 2)", () => {
       "data-tone",
       "neutral",
     );
-    expect(screen.getByRole("region", { name: "Mileage" })).toHaveTextContent(
+    expect(screen.getByRole("region", { name: "Mileage over time" })).toHaveTextContent(
       "Mileage could not be checked because no MOT history was available.",
     );
     expect(screen.getByRole("region", { name: "MOT history" })).toHaveTextContent(
@@ -293,9 +300,10 @@ describe("VehicleCaseFileClient (Page 2)", () => {
       "warning",
     );
     expect(warning).toHaveTextContent("EURO 5 diesel does not meet UK ULEZ standard");
-    expect(screen.getByRole("region", { name: "Mileage" })).toHaveTextContent(
-      "The mileage went down",
-    );
+    const mileage = screen.getByRole("region", { name: "Mileage over time" });
+    expect(mileage).toHaveTextContent("The mileage went down.");
+    expect(mileage).toHaveTextContent("23,500 fewer than the reading before");
+    expect(mileage.querySelectorAll("line[stroke*='danger']")).toHaveLength(1);
   });
 
   it("shows a pass as a pass and a fail as a fail, and keeps a chosen pin red", async () => {
@@ -374,7 +382,7 @@ describe("VehicleCaseFileClient (Page 2)", () => {
   it.each([
     [
       "nothing on the latest test",
-      withFaults([defect("Old", "MAJOR", "general")], []),
+      withFaults([], []),
       /passed on 14 March 2026, with no faults and nothing to watch/,
     ],
     [
@@ -444,6 +452,51 @@ describe("VehicleCaseFileClient (Page 2)", () => {
     expect(within(list).queryByRole("button", { name: /Undertray|stop lamp/ })).toBeNull();
   });
 
+  it("shows a fail from a few days before the pass, with both dates", async () => {
+    const [, latest] = CLEAN_AUDIT.motHistory;
+    await renderCase({
+      ...CLEAN_AUDIT,
+      motHistory: [
+        {
+          ...latest!,
+          testNumber: "am",
+          completedDate: "2026-03-12",
+          result: "FAILED",
+          defects: [defect("Nearside rear sill corroded", "MAJOR", "chassis_underbody")],
+        },
+        { ...latest!, defects: [] },
+      ],
+    });
+    const list = screen.getByRole("region", { name: "The last MOT" });
+    expect(list).toHaveTextContent("The pass on 14 March 2026 lists no faults.");
+    expect(list).toHaveTextContent("On the failed test on 12 March 2026");
+    expect(list).toHaveTextContent("Nearside rear sill corrodedMajor");
+    expect(list).not.toHaveTextContent("nothing to watch");
+  });
+
+  it("says which failed test each fault came from when there were two", async () => {
+    const [, latest] = CLEAN_AUDIT.motHistory;
+    const failed = (completedDate: string, text: string) => ({
+      ...latest!,
+      testNumber: completedDate,
+      completedDate,
+      result: "FAILED",
+      defects: [defect(text, "MAJOR", "front_brakes")],
+    });
+    await renderCase({
+      ...CLEAN_AUDIT,
+      motHistory: [
+        failed("2026-03-02", "Front brake disc worn"),
+        failed("2026-03-12", "Front brake pads worn"),
+        { ...latest!, defects: [] },
+      ],
+    });
+    const list = screen.getByRole("region", { name: "The last MOT" });
+    expect(list).toHaveTextContent("On the failed tests on 2 March 2026 and 12 March 2026");
+    expect(list).toHaveTextContent("Front brake pads wornMajor, 12 March 2026");
+    expect(list).toHaveTextContent("Front brake disc wornMajor, 2 March 2026");
+  });
+
   it("links an estimated ULEZ status to TfL's checker, and shows no warning colour", async () => {
     const ulezReason = "Probably meets the ULEZ standard, based on its age. Check with TfL.";
     await renderCase({
@@ -478,7 +531,7 @@ describe("VehicleCaseFileClient (Page 2)", () => {
     expect(
       screen.getByText("From live DVLA and DVSA records, fetched 20 March 2026, 9:15am."),
     ).toBeInTheDocument();
-    for (const name of ["MOT history", "Mileage", "Car details"]) {
+    for (const name of ["MOT history", "Mileage over time", "Car details"]) {
       expect(screen.getByRole("region", { name }).querySelector("details")).not.toHaveAttribute(
         "open",
       );
@@ -643,644 +696,100 @@ describe("VehicleCaseFileClient (Page 2)", () => {
     await waitFor(() => {
       expect(screen.getByRole("alert")).toHaveTextContent("We could not check ZZ99ZZZ");
     });
-    expect(screen.getByRole("link", { name: "Return home" })).toHaveAttribute("href", "/");
+    expect(screen.getByRole("link", { name: "Check another car" })).toHaveAttribute("href", "/");
+    // The same wrong plate would give the same answer.
+    expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /YP17 KRI/ })).not.toBeInTheDocument();
   });
 
-  it("answers a question in plain words, with the letter, its sources and how it was made", async () => {
-    const fetchSpy = vi.spyOn(globalThis, "fetch");
-    fetchSpy.mockResolvedValueOnce(
-      new Response(JSON.stringify(CLEAN_AUDIT), {
-        status: 200,
-        headers: { "Content-Type": "application/json" },
-      }),
-    );
-    fetchSpy.mockResolvedValueOnce(
-      new Response(
-        JSON.stringify({
-          runId: "12345678-aaaa-bbbb-cccc-1234567890ab",
-          handoff: {
-            fromAgent: "Kerbscope Orchestrator",
-            toAgent: "Kerbscope Advocate & Letter Drafter",
-            toAgentId: "advocate-letter-drafter",
-            intent: "letter-drafting-and-advocacy",
-            reasonCode: "advocacy-intent-detected",
-          },
-          status: "Completed",
-          summary:
-            "A draft letter is ready for you to review.\nYou paid by credit card. The card provider can be jointly liable with the dealer.",
-          effectiveTools: ["dvla_ves_lookup", "search_uk_knowledge", "verify_cra_eligibility"],
-          toolReceipts: [
-            {
-              toolName: "dvla_ves_lookup",
-              succeeded: true,
-              summary: "DVLA (mock): 2017 FORD FIESTA.",
-              executedAt: "2026-12-22T15:00:00Z",
-            },
-          ],
-          citations: [
-            {
-              sectionRef: "CRA 2015 s.22",
-              title: "Short-term right to reject",
-              canonicalUrl: "https://www.legislation.gov.uk/ukpga/2015/15/section/22",
-              licence: "OGL-3.0",
-            },
-          ],
-          requiresHumanApproval: true,
-          approvalNote: "Verify dates and dealer details before sending.",
-          events: [
-            {
-              runId: "12345678-aaaa-bbbb-cccc-1234567890ab",
-              agentName: "Kerbscope Advocate & Letter Drafter",
-              type: "handoff-published",
-              occurredAt: "2026-12-22T15:00:00Z",
-              data: {},
-            },
-            {
-              runId: "12345678-aaaa-bbbb-cccc-1234567890ab",
-              agentName: "Kerbscope Advocate & Letter Drafter",
-              type: "run-completed",
-              occurredAt: "2026-12-22T15:00:01Z",
-              data: {},
-            },
-          ],
-          draftLetter: "DRAFT LETTER FOR HUMAN REVIEW\nTo: [Dealer Name]",
-        }),
-        { status: 200, headers: { "Content-Type": "application/json" } },
-      ),
-    );
+  it("gets the records again when they could not be read, and keeps the focus", async () => {
+    vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(Response.json({ title: "Bad Gateway" }, { status: 502 }))
+      .mockResolvedValueOnce(Response.json(CLEAN_AUDIT));
+    render(<VehicleCaseFileClient registration="YP17KRI" />);
+    fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
+    expect(screen.getByRole("region", { name: "Loading car check" })).toBeInTheDocument();
+    expect(screen.getByRole("main")).toHaveFocus();
+    expect(screen.getByRole("status")).toHaveTextContent(/^Getting the DVLA and MOT records/);
+    expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent(/Ford Fiesta/i);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
 
-    render(<VehicleCaseFileClient registration="YP17 KRI" />);
+  it("sends a question to the chat with this car, and nothing in the address", async () => {
+    await renderCase(CLEAN_AUDIT);
+    const ask = screen.getByRole("region", { name: "Ask about this car" });
+    fireEvent.click(within(ask).getByRole("button", { name: "Ask" }));
+    expect(pushMock).not.toHaveBeenCalled();
+    expect(within(ask).getByRole("alert")).toHaveTextContent("Type your question first.");
+    expect(within(ask).getByLabelText("Your question about this car")).toHaveFocus();
 
-    await waitFor(() => {
-      expect(screen.getByRole("heading", { name: "2017 Ford Fiesta" })).toBeInTheDocument();
+    fireEvent.change(within(ask).getByLabelText("Your question about this car"), {
+      target: { value: " Is the brake disc serious? " },
     });
-
-    fireEvent.change(screen.getByLabelText("Purchase date"), {
-      target: { value: "2026-12-01" },
+    fireEvent.click(within(ask).getByRole("button", { name: "Ask" }));
+    expect(pushMock.mock.calls).toEqual([["/"]]);
+    expect(takeChatRequest()).toEqual({
+      audit: CLEAN_AUDIT,
+      question: "Is the brake disc serious?",
     });
-    fireEvent.change(screen.getByLabelText("Fault reported date"), {
-      target: { value: "2026-12-15" },
-    });
-    // Dates without a seller type are never sent as a dealer sale: the page says what is missing.
-    fireEvent.click(screen.getByRole("button", { name: "Draft complaint letter" }));
-    expect(screen.getByRole("alert")).toHaveTextContent(
-      "Kerbscope still needs the seller type and how you paid.",
-    );
-    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    expect(takeChatRequest()).toBeNull();
+  });
 
-    // The same holds for a typed question that names no remedy or seller, and the text is kept.
-    const question = screen.getByLabelText(/Your question about/);
-    fireEvent.change(question, { target: { value: "What are my rights?" } });
-    fireEvent.click(screen.getByRole("button", { name: "Ask" }));
-    expect(screen.getByRole("alert")).toHaveTextContent(
-      "Kerbscope still needs the seller type and how you paid.",
-    );
-    expect(question).toHaveValue("What are my rights?");
-    expect(fetchSpy).toHaveBeenCalledTimes(1);
+  it.each([
+    ["Check a garage quote", "Quote"],
+    ["I bought it and it has a fault", "Rights"],
+    ["Write a letter", "Letter"],
+  ])("opens the chat for: %s", async (name, topic) => {
+    await renderCase(CLEAN_AUDIT);
+    fireEvent.click(screen.getByRole("button", { name }));
+    expect(pushMock.mock.calls).toEqual([["/"]]);
+    expect(takeChatRequest()).toEqual({ audit: CLEAN_AUDIT, topic });
+  });
 
-    fireEvent.change(screen.getByLabelText("Seller type"), { target: { value: "Dealer" } });
-    expect(screen.queryByRole("alert")).toBeNull();
+  it("puts the next MOT beside a car with no faults, and under one with faults", async () => {
+    const isBesideTheCar = (text: string) =>
+      screen
+        .getByRole("region", { name: /\d things? on the last MOT$|^The last MOT/ })
+        .parentElement!.contains(screen.getByRole("heading", { name: text }));
+    await renderCase(CLEAN_AUDIT);
+    expect(isBesideTheCar("Before you pay, ask the seller")).toBe(true);
+    expect(isBesideTheCar("Before the next MOT")).toBe(false);
+    cleanup();
+    await renderCase({ ...CLEAN_AUDIT, motHistory: CLEAN_AUDIT.motHistory.slice(0, 1) });
+    expect(isBesideTheCar("Before the next MOT")).toBe(true);
+  });
 
-    // Nor is a payment method guessed: a finance or card buyer needs to know about the lender.
-    fireEvent.click(screen.getByRole("button", { name: "Draft complaint letter" }));
-    expect(screen.getByRole("alert")).toHaveTextContent("Kerbscope still needs how you paid.");
-    expect(fetchSpy).toHaveBeenCalledTimes(1);
-    fireEvent.change(screen.getByLabelText("Payment method"), { target: { value: "Cash" } });
-    expect(screen.queryByRole("alert")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Draft complaint letter" }));
+  it("names the chosen part on the car", async () => {
+    await renderCase(CLEAN_AUDIT);
+    // The tests give the photo no size, so this uses a drawing.
+    fireEvent.click(screen.getByRole("button", { name: "Front wheels" }));
+    expect(screen.getByTestId("chosen-part")).toHaveTextContent("Front brake");
+    fireEvent.click(screen.getByRole("button", { name: /^1\. Nearside front brake disc/ }));
+    expect(screen.queryByTestId("chosen-part")).toBeNull();
+  });
 
-    await waitFor(() => {
-      expect(screen.getByTestId("car-answer")).toBeInTheDocument();
-    });
-
-    const assistantCallBody = JSON.parse(String(fetchSpy.mock.calls[1]?.[1]?.body)) as {
-      craInput?: { purchaseDate: string; faultReportedDate: string; sellerType: string };
-      dealerLetter?: boolean;
-    };
-    expect(assistantCallBody.dealerLetter).toBe(true);
-    expect(assistantCallBody.craInput?.purchaseDate).toBe("2026-12-01");
-    expect(assistantCallBody.craInput?.faultReportedDate).toBe("2026-12-15");
-    expect(assistantCallBody.craInput?.sellerType).toBe("Dealer");
-    expect(screen.getByRole("heading", { name: "Letter" })).toBeInTheDocument();
-    expect(screen.getByText("Check this letter before you send it")).toBeInTheDocument();
-    // The lender advice is only in the summary, so it must stay visible next to a letter.
+  it("shows the mileage without opening anything, and each reading behind it", async () => {
+    await renderCase(CLEAN_AUDIT);
+    const mileage = screen.getByRole("region", { name: "Mileage over time" });
+    expect(mileage).toHaveTextContent("No mileage drop found. About 9,150 miles a year.");
     expect(
-      screen.getByText(
-        /^A draft letter is ready[^]*The card provider can be jointly liable with the dealer/,
-      ),
+      within(mileage).getByRole("img", {
+        name: "Mileage from 42,100 to 51,250 miles across 2 readings",
+      }),
     ).toBeInTheDocument();
-    const how = screen.getByText("How Kerbscope worked this out").closest("details")!;
-    expect(how).not.toHaveAttribute("open");
-    expect(how).toHaveTextContent("DVLA vehicle record: done.");
-    expect(document.body.textContent).not.toMatch(/verified|JEV|AG-UI|\bagents?\b|dvla_ves/i);
-    expect(screen.getByRole("link", { name: /CRA 2015 s\.22/i })).toBeInTheDocument();
-
-    // Regression test: running MOT & mileage audit after CRA dates are populated must NOT attach craInput.
-    fetchSpy.mockResolvedValueOnce(
-      new Response(
-        JSON.stringify({
-          runId: "87654321-aaaa-bbbb-cccc-1234567890ab",
-          handoff: {
-            fromAgent: "Kerbscope Orchestrator",
-            toAgent: "Kerbscope MOT & History Analyst",
-            toAgentId: "mot-history-analyst",
-            intent: "vehicle-mot-and-history",
-            reasonCode: "registration-audit-requested",
-          },
-          status: "Completed",
-          summary: "DVLA (mock): 2017 FORD FIESTA.",
-          effectiveTools: ["dvla_ves_lookup", "verify_mileage_and_ulez"],
-          toolReceipts: [],
-          citations: [],
-          requiresHumanApproval: false,
-          approvalNote: null,
-          events: [],
-          draftLetter: null,
-        }),
-        { status: 200, headers: { "Content-Type": "application/json" } },
-      ),
+    expect(within(mileage).getAllByRole("listitem", { hidden: true })[1]).toHaveTextContent(
+      "14 March 202651,250 miles9,150 more than the reading before",
     );
-
-    fireEvent.click(screen.getByRole("button", { name: "Check the MOT and mileage" }));
-
-    await waitFor(() => {
-      expect(fetchSpy).toHaveBeenCalledTimes(3);
-    });
-    const motCallBody = JSON.parse(String(fetchSpy.mock.calls[2]?.[1]?.body)) as {
-      craInput?: unknown;
-    };
-    expect(motCallBody).toMatchObject({ topic: "History" });
-    expect(motCallBody.craInput).toBeUndefined();
-
-    // A letter request that gets a question instead of a letter shows the reply and nothing to copy.
-    fetchSpy.mockResolvedValueOnce(
-      new Response(
-        JSON.stringify({
-          runId: "77777777-aaaa-bbbb-cccc-1234567890ab",
-          handoff: {
-            fromAgent: "Kerbscope Orchestrator",
-            toAgent: "Kerbscope Advocate & Letter Drafter",
-            toAgentId: "advocate-letter-drafter",
-            intent: "letter-drafting-and-advocacy",
-            reasonCode: "advocacy-intent-detected",
-          },
-          status: "Completed",
-          summary: "Kerbscope needs to know who sold the vehicle.",
-          effectiveTools: [],
-          toolReceipts: [],
-          citations: [],
-          requiresHumanApproval: false,
-          approvalNote: null,
-          events: [],
-          draftLetter: null,
-        }),
-        { status: 200, headers: { "Content-Type": "application/json" } },
-      ),
-    );
-    fireEvent.click(screen.getByRole("button", { name: "Draft complaint letter" }));
-    await waitFor(() => {
-      expect(screen.getByText("Kerbscope needs to know who sold the vehicle.")).toBeInTheDocument();
-    });
-    expect(screen.queryByText("Check this letter before you send it")).toBeNull();
-    expect(screen.queryByRole("button", { name: "Copy draft letter" })).toBeNull();
-
-    // Regression test: custom consumer-rights prompts like "section 75" retain craInput.
-    fetchSpy.mockResolvedValueOnce(
-      new Response(
-        JSON.stringify({
-          runId: "99999999-aaaa-bbbb-cccc-1234567890ab",
-          handoff: {
-            fromAgent: "Kerbscope Orchestrator",
-            toAgent: "Kerbscope UK Consumer Rights Specialist",
-            toAgentId: "consumer-rights-specialist",
-            intent: "uk-consumer-rights",
-            reasonCode: "structured-cra-input-provided",
-          },
-          status: "Completed",
-          summary: "ShortTermRightToReject verified.",
-          effectiveTools: ["verify_cra_eligibility", "search_uk_knowledge"],
-          toolReceipts: [],
-          citations: [],
-          requiresHumanApproval: false,
-          approvalNote: null,
-          events: [],
-          draftLetter: null,
-        }),
-        { status: 200, headers: { "Content-Type": "application/json" } },
-      ),
-    );
-
-    fireEvent.change(screen.getByLabelText(/Your question about/), {
-      target: { value: "Can I make a section 75 claim?" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Ask" }));
-
-    await waitFor(() => {
-      expect(fetchSpy).toHaveBeenCalledTimes(5);
-    });
-    const s75CallBody = JSON.parse(String(fetchSpy.mock.calls[4]?.[1]?.body)) as {
-      craInput?: { purchaseDate: string; faultReportedDate: string };
-    };
-    expect(s75CallBody.craInput?.purchaseDate).toBe("2026-12-01");
-    expect(s75CallBody.craInput?.faultReportedDate).toBe("2026-12-15");
-
-    // Someone who chose Private does not repeat it in the question: the choice must still be sent.
-    fetchSpy.mockResolvedValueOnce(new Response("{}", { status: 500 }));
-    fireEvent.change(screen.getByLabelText("Seller type"), { target: { value: "Private" } });
-    fireEvent.change(screen.getByLabelText(/Your question about/), {
-      target: { value: "What are my rights?" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Ask" }));
-    await waitFor(() => {
-      expect(fetchSpy).toHaveBeenCalledTimes(6);
-    });
-    const privateCallBody = JSON.parse(String(fetchSpy.mock.calls[5]?.[1]?.body)) as {
-      craInput?: { sellerType: string };
-    };
-    expect(privateCallBody.craInput?.sellerType).toBe("Private");
   });
 
-  it("sends completed purchase details with any typed question, and half-filled ones with none", async () => {
-    const fetchSpy = vi.spyOn(globalThis, "fetch");
-    fetchSpy.mockImplementation(() => Promise.resolve(new Response("{}", { status: 500 })));
-    fetchSpy.mockResolvedValueOnce(
-      new Response(JSON.stringify(CLEAN_AUDIT), {
-        status: 200,
-        headers: { "Content-Type": "application/json" },
-      }),
-    );
-    render(<VehicleCaseFileClient registration="YP17 KRI" />);
-    await waitFor(() => {
-      expect(screen.getByRole("heading", { name: "2017 Ford Fiesta" })).toBeInTheDocument();
-    });
-    const ask = async (question: string) => {
-      const call = fetchSpy.mock.calls.length;
-      fireEvent.change(screen.getByLabelText(/Your question about/), {
-        target: { value: question },
-      });
-      const run = await screen.findByRole("button", { name: "Ask" });
-      fireEvent.click(run);
-      await waitFor(() => expect(fetchSpy).toHaveBeenCalledTimes(call + 1));
-      return JSON.parse(String(fetchSpy.mock.calls[call]?.[1]?.body)) as {
-        craInput?: object;
-        dealerLetter?: boolean;
-      };
-    };
-    const question =
-      "The car failed its MOT a week after I bought it. Does the dealer have to fix it?";
-
-    fireEvent.change(screen.getByLabelText("Seller type"), { target: { value: "Dealer" } });
-    expect((await ask(question)).craInput).toBeUndefined();
-
-    await screen.findByRole("button", { name: "Ask" });
-    fireEvent.change(screen.getByLabelText("Purchase date"), { target: { value: "2026-12-01" } });
-    fireEvent.change(screen.getByLabelText("Fault reported date"), {
-      target: { value: "2026-12-15" },
-    });
-    fireEvent.change(screen.getByLabelText("Payment method"), { target: { value: "Cash" } });
-    expect((await ask(question)).craInput).toMatchObject({ sellerType: "Dealer" });
-
-    // Only the button asks for the legal letter: typed words do not reliably say who it is for.
-    await screen.findByRole("button", { name: "Ask" });
-    const typedLetter = await ask("Draft a rejection letter to the dealer");
-    expect(typedLetter.craInput).toMatchObject({ sellerType: "Dealer" });
-    expect(typedLetter.dealerLetter).toBeUndefined();
-  });
-
-  it("asks a credit card buyer for the price and sends only a real one", async () => {
-    const fetchSpy = vi.spyOn(globalThis, "fetch");
-    fetchSpy.mockResolvedValueOnce(
-      new Response(JSON.stringify(CLEAN_AUDIT), {
-        status: 200,
-        headers: { "Content-Type": "application/json" },
-      }),
-    );
-    render(<VehicleCaseFileClient registration="YP17 KRI" />);
-    await waitFor(() => {
-      expect(screen.getByRole("heading", { name: "2017 Ford Fiesta" })).toBeInTheDocument();
-    });
-
-    const payment = screen.getByLabelText("Payment method");
-    expect(payment).toHaveAccessibleDescription(/PCP or HP, choose that/);
-    expect([...payment.querySelectorAll("option")].map((option) => option.textContent)).toEqual([
-      "Choose how you paid",
-      "Cash, debit card or bank transfer",
-      "Credit card (even a deposit)",
-      "PCP finance",
-      "Hire purchase (HP)",
-    ]);
-    expect(screen.queryByLabelText(/Full price/)).toBeNull();
-
-    fireEvent.change(screen.getByLabelText("Purchase date"), { target: { value: "2026-12-01" } });
-    fireEvent.change(screen.getByLabelText("Fault reported date"), {
-      target: { value: "2026-12-15" },
-    });
-    fireEvent.change(screen.getByLabelText("Seller type"), { target: { value: "Dealer" } });
-    fireEvent.change(payment, { target: { value: "CreditCard" } });
-    const draft = screen.getByRole("button", { name: "Draft complaint letter" });
-
-    expect(
-      screen.getByRole("link", { name: "Consumer Credit Act 1974, section 75(3)(b)" }),
-    ).toHaveAttribute("href", "https://www.legislation.gov.uk/ukpga/1974/39/section/75");
-
-    for (const wrong of ["0", "-5", "cheap", "8,50", "1e4", "£"]) {
-      fireEvent.change(screen.getByLabelText(/Full price/), { target: { value: wrong } });
-      fireEvent.click(draft);
-      expect(screen.getByRole("alert"), wrong).toHaveTextContent(
-        "Enter the car's full price in pounds",
-      );
-    }
-    expect(fetchSpy).toHaveBeenCalledTimes(1);
-    const price = screen.getByLabelText("Full price of the car in £ (optional)");
-    expect(price).toHaveAttribute("aria-invalid", "true");
-    expect(price).toHaveAccessibleDescription(/not just the amount on the card.*Enter the car's/);
-
-    // The price changes nothing for a private sale, so a bad one neither shows nor blocks.
-    fetchSpy.mockResolvedValueOnce(new Response("{}", { status: 500 }));
-    fireEvent.change(screen.getByLabelText("Seller type"), { target: { value: "Private" } });
-    expect(screen.queryByLabelText(/Full price/)).toBeNull();
-    fireEvent.click(draft);
-    await waitFor(() => expect(fetchSpy).toHaveBeenCalledTimes(2));
-    expect(String(fetchSpy.mock.calls[1]?.[1]?.body)).not.toContain("cashPriceGbp");
-    await waitFor(() => expect(draft).toBeEnabled());
-    fireEvent.change(screen.getByLabelText("Seller type"), { target: { value: "Dealer" } });
-
-    const sends = async (typed: string, method: string, expected: number | undefined) => {
-      const call = fetchSpy.mock.calls.length;
-      fetchSpy.mockResolvedValueOnce(new Response("{}", { status: 500 }));
-      fireEvent.change(payment, { target: { value: "CreditCard" } });
-      fireEvent.change(screen.getByLabelText(/Full price/), { target: { value: typed } });
-      fireEvent.change(payment, { target: { value: method } });
-      await waitFor(() => expect(draft).toBeEnabled());
-      fireEvent.click(draft);
-      await waitFor(() => expect(fetchSpy).toHaveBeenCalledTimes(call + 1));
-      const sent = JSON.parse(String(fetchSpy.mock.calls[call]?.[1]?.body)) as {
-        craInput: { paymentMethod: string; cashPriceGbp?: number };
-      };
-      expect(sent.craInput.paymentMethod).toBe(method);
-      expect(sent.craInput.cashPriceGbp).toBe(expected);
-    };
-    await sends("£8,500", "CreditCard", 8500);
-    await sends("30000.01", "CreditCard", 30000.01);
-    await sends("", "CreditCard", undefined);
-    // A price typed before switching away from a card is not sent.
-    await sends("8500", "PcpFinance", undefined);
-  });
-
-  it("says that an AI ordered the answer, with no streaming claims", async () => {
-    let finish: (() => void) | undefined;
-    const encoder = new TextEncoder();
-    const event = (type: string, data: object) => ({
-      runId: "12345678-aaaa-bbbb-cccc-1234567890ab",
-      agentName: "Kerbscope MOT & History Analyst",
-      type,
-      occurredAt: "2026-12-24T10:00:00Z",
-      data,
-    });
-    const delta = event("text-delta", { delta: "Checked sentence." });
-    const body = new ReadableStream({
-      start(controller) {
-        finish = () => {
-          const result = {
-            runId: "12345678-aaaa-bbbb-cccc-1234567890ab",
-            handoff: {
-              fromAgent: "Kerbscope Orchestrator",
-              toAgent: "Kerbscope MOT & History Analyst",
-              toAgentId: "mot-history-analyst",
-              intent: "vehicle-mot-and-history",
-              reasonCode: "registration-audit-requested",
-            },
-            status: "Completed",
-            summary: "Checked sentence.\nSecond sentence.",
-            effectiveTools: [],
-            toolReceipts: [],
-            citations: [],
-            requiresHumanApproval: false,
-            approvalNote: null,
-            events: [delta],
-            draftLetter: null,
-            synthesisMode: "llm-anthropic",
-            modelId: "claude-haiku-4-5-20251001",
-          };
-          controller.enqueue(
-            encoder.encode(
-              `event: text-delta\ndata: ${JSON.stringify(delta)}\n\nevent: final-result\ndata: ${JSON.stringify(result)}\n\n`,
-            ),
-          );
-          controller.close();
-        };
-      },
-    });
-    const fetchSpy = vi.spyOn(globalThis, "fetch");
-    fetchSpy.mockResolvedValueOnce(
-      new Response(JSON.stringify(CLEAN_AUDIT), {
-        status: 200,
-        headers: { "Content-Type": "application/json" },
-      }),
-    );
-    fetchSpy.mockResolvedValueOnce(
-      new Response(body, { status: 200, headers: { "Content-Type": "text/event-stream" } }),
-    );
-
-    render(<VehicleCaseFileClient registration="YP17 KRI" />);
-    fireEvent.click(await screen.findByRole("button", { name: "Check the MOT and mileage" }));
-
-    expect(await screen.findByTestId("agent-stream-preview")).toHaveTextContent(
-      "Checking the records...",
-    );
-    finish?.();
-
-    const answer = await screen.findByTestId("car-answer");
-    expect(answer).toHaveTextContent("An AI (claude-haiku-4-5-20251001) chose what to show.");
-    expect(screen.getByText(/^Checked sentence\.\s+Second sentence\./)).toHaveClass(
-      "whitespace-pre-line",
-    );
-    expect(answer).not.toHaveTextContent(/token|streaming|Model:/);
-  });
-
-  const TOPIC_NEEDED = {
-    runId: "topic-1",
-    handoff: {
-      fromAgent: "Kerbscope Orchestrator",
-      toAgent: "Kerbscope Orchestrator",
-      toAgentId: "",
-      intent: "choose-topic",
-      reasonCode: "no-specialist-chosen",
-    },
-    status: "TopicNeeded",
-    summary: 'What do you need help with? Send the question again with "topic" set.',
-    effectiveTools: [],
-    toolReceipts: [],
-    citations: [],
-    requiresHumanApproval: false,
-    approvalNote: null,
-    events: [],
-    draftLetter: null,
-  };
-  const reply = (body: object) =>
-    new Response(JSON.stringify(body), {
-      status: 200,
-      headers: { "Content-Type": "application/json" },
-    });
-
-  it("asks what the person needs when no AI can choose, and keeps the question", async () => {
-    const fetchSpy = vi.spyOn(globalThis, "fetch");
-    fetchSpy.mockResolvedValueOnce(reply(CLEAN_AUDIT));
-    fetchSpy.mockResolvedValueOnce(reply(TOPIC_NEEDED));
-    fetchSpy.mockResolvedValueOnce(
-      reply({
-        ...TOPIC_NEEDED,
-        runId: "answer-1",
-        handoff: {
-          ...TOPIC_NEEDED.handoff,
-          toAgentId: "consumer-rights-specialist",
-          reasonCode: "topic-chosen",
-        },
-        status: "Completed",
-        summary: "Checked sentence.",
-      }),
-    );
-    render(<VehicleCaseFileClient registration="YP17 KRI" />);
-    fireEvent.change(await screen.findByLabelText(/Your question about/), {
-      target: { value: "Is this fair?" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Ask" }));
-
-    const choices = await screen.findByRole("group", { name: "What do you need help with?" });
-    expect(choices).toHaveFocus();
-    expect(choices).toHaveAccessibleDescription(/Is this fair\?/);
-    // The text for people who call the API directly is not for this page.
-    expect(document.body.textContent).not.toContain("Send the question again");
-    expect(
-      within(choices)
-        .getAllByRole("button")
-        .map((button) => button.textContent),
-    ).toEqual(["Car history and MOT", "A garage quote", "My rights", "Write a letter"]);
-
-    // Half-filled purchase details must be finished first, and the choice stays on the page.
-    fireEvent.change(screen.getByLabelText("Seller type"), { target: { value: "Dealer" } });
-    fireEvent.click(within(choices).getByRole("button", { name: "My rights" }));
-    expect(screen.getByRole("alert")).toHaveTextContent("Kerbscope still needs");
-    expect(choices).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText("Seller type"), { target: { value: "" } });
-
-    fireEvent.click(within(choices).getByRole("button", { name: "My rights" }));
-    expect(screen.getByRole("region", { name: "Ask about this car" })).toHaveFocus();
-    expect(await screen.findByText("Checked sentence.")).toBeInTheDocument();
-    expect(screen.queryByTestId("topic-choices")).toBeNull();
-    expect(JSON.parse(String(fetchSpy.mock.calls[2]?.[1]?.body))).toEqual({
-      message: "Is this fair?",
-      registrationNumber: "YP17KRI",
-      topic: "Rights",
-    });
-  });
-
-  it("keeps the question while the person adds the purchase details it needs", async () => {
-    const details = {
-      ...TOPIC_NEEDED,
-      runId: "details-1",
-      handoff: {
-        ...TOPIC_NEEDED.handoff,
-        toAgentId: "consumer-rights-specialist",
-        reasonCode: "topic-chosen",
-      },
-      status: "EvidenceUnavailable",
-      verificationReasonCode: "missing-cra-input",
-      summary: "To check your rights, Kerbscope needs the purchase date.",
-    };
-    const fetchSpy = vi.spyOn(globalThis, "fetch");
-    for (const body of [CLEAN_AUDIT, TOPIC_NEEDED, details]) {
-      fetchSpy.mockResolvedValueOnce(reply(body));
-    }
-    fetchSpy.mockResolvedValueOnce(
-      reply({
-        ...details,
-        runId: "3",
-        status: "Completed",
-        verificationReasonCode: null,
-        summary: "Your window.",
-      }),
-    );
-    render(<VehicleCaseFileClient registration="YP17 KRI" />);
-    fireEvent.change(await screen.findByLabelText(/Your question about/), {
-      target: { value: "Can I give it back?" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Ask" }));
-    fireEvent.click(await screen.findByRole("button", { name: "My rights" }));
-
-    const again = await screen.findByRole("button", { name: "Ask again with my purchase details" });
-    expect(screen.getByTestId("car-answer")).toHaveTextContent("You asked: “Can I give it back?”");
-    expect(screen.getByLabelText("Purchase date").closest("details")).toHaveAttribute("open");
-    fireEvent.click(again);
-    expect(screen.getByRole("alert")).toHaveTextContent("Kerbscope still needs the seller type");
-    expect(fetchSpy).toHaveBeenCalledTimes(3);
-
-    for (const [label, value] of [
-      ["Purchase date", "2026-12-01"],
-      ["Fault reported date", "2026-12-15"],
-      ["Seller type", "Dealer"],
-      ["Payment method", "Cash"],
-    ] as const) {
-      fireEvent.change(screen.getByLabelText(label), { target: { value } });
-    }
-    fireEvent.click(again);
-    await waitFor(() => expect(screen.getByText("Answer: Your window.")).toHaveRole("status"));
-    expect(JSON.parse(String(fetchSpy.mock.calls[3]?.[1]?.body))).toMatchObject({
-      message: "Can I give it back?",
-      topic: "Rights",
-      craInput: { sellerType: "Dealer", paymentMethod: "Cash" },
-    });
-  });
-
-  it("does not take the keyboard from someone who is filling in the purchase details", async () => {
-    const fetchSpy = vi.spyOn(globalThis, "fetch");
-    fetchSpy.mockResolvedValueOnce(reply(CLEAN_AUDIT));
-    fetchSpy.mockResolvedValueOnce(reply(TOPIC_NEEDED));
-    render(<VehicleCaseFileClient registration="YP17 KRI" />);
-    fireEvent.change(await screen.findByLabelText(/Your question about/), {
-      target: { value: "Is this fair?" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Ask" }));
-    const seller = screen.getByLabelText("Seller type");
-    seller.closest("details")!.open = true;
-    seller.focus();
-
-    expect(await screen.findByTestId("topic-choices")).toBeInTheDocument();
-    expect(seller).toHaveFocus();
-  });
-
-  it("does not take the keyboard from someone who is typing the next question", async () => {
-    const fetchSpy = vi.spyOn(globalThis, "fetch");
-    fetchSpy.mockResolvedValueOnce(reply(CLEAN_AUDIT));
-    let answer = () => {};
-    fetchSpy.mockReturnValueOnce(
-      new Promise((resolve) => {
-        answer = () => resolve(reply(TOPIC_NEEDED));
-      }),
-    );
-    render(<VehicleCaseFileClient registration="YP17 KRI" />);
-    const box = await screen.findByLabelText(/Your question about/);
-    fireEvent.change(box, { target: { value: "Is this fair?" } });
-    fireEvent.click(screen.getByRole("button", { name: "Ask" }));
-    box.focus();
-    fireEvent.change(box, { target: { value: "And the tax" } });
-    answer();
-
-    expect(await screen.findByTestId("topic-choices")).toBeInTheDocument();
-    expect(box).toHaveFocus();
-  });
-
-  it("puts a typed question back in the box when the answer fails", async () => {
-    const fetchSpy = vi.spyOn(globalThis, "fetch");
-    fetchSpy.mockResolvedValueOnce(reply(CLEAN_AUDIT));
-    fetchSpy.mockRejectedValueOnce(new TypeError("offline"));
-    render(<VehicleCaseFileClient registration="YP17 KRI" />);
-    const box = await screen.findByLabelText(/Your question about/);
-    fireEvent.change(box, { target: { value: "Is this fair?" } });
-    fireEvent.click(screen.getByRole("button", { name: "Ask" }));
-
-    expect(await screen.findByRole("alert")).toHaveTextContent("We could not answer just now.");
-    expect(box).toHaveValue("Is this fair?");
+  it.each([
+    [0, "No mileage readings recorded yet."],
+    [1, "We need at least 2 readings to compare mileage."],
+  ])("says why there is no line with %i readings", async (count, sentence) => {
+    const motHistory = CLEAN_AUDIT.motHistory.slice(0, count);
+    await renderCase({ ...CLEAN_AUDIT, motHistory, motHistoryRead: true });
+    const mileage = screen.getByRole("region", { name: "Mileage over time" });
+    expect(mileage).toHaveTextContent(sentence);
+    expect(within(mileage).queryByRole("img")).toBeNull();
   });
 });

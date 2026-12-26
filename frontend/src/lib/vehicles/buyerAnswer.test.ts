@@ -86,15 +86,20 @@ describe("buyerAnswer", () => {
     expect(answer({ motHistory: [older, noted] }).headline).toBe("Nothing worrying on its records");
   });
 
-  it("says once that the car failed and passed on the same day", () => {
-    const sentence = "It failed earlier on 14 March 2026, then passed a retest that day.";
-    expect(answer({ motHistory: [older, test("FAILED", ["MAJOR"]), test()] }).reasons).toEqual([
-      "It passed its latest MOT on 14 March 2026.",
+  it.each([
+    ["2026-03-12", "It failed its MOT on 12 March 2026, then passed on 14 March 2026."],
+    ["2026-03-14", "It failed its MOT on 14 March 2026, then passed a retest that day."],
+  ])("never calls a car clear when it failed on %s and then passed", (completedDate, sentence) => {
+    const failed = { ...test("FAILED", ["MAJOR"]), completedDate };
+    expect(answer({ motHistory: [older, failed, test()] })).toEqual({
+      tone: "attention",
+      headline: "Worth a look, but ask why it failed its MOT before it passed",
+      reasons: [sentence],
+    });
+    expect(answer({ motHistory: [older, failed, test("PASSED", ["ADVISORY"])] }).reasons).toEqual([
       sentence,
+      "The latest MOT (14 March 2026) recorded 1 item.",
     ]);
-    const items = answer({ motHistory: [older, test("FAILED"), test("PASSED", ["ADVISORY"])] });
-    expect(items.headline).toBe("Worth a look, but ask about 1 thing from the last MOT");
-    expect(items.reasons.at(-1)).toBe(sentence);
   });
 
   it.each([
@@ -244,7 +249,11 @@ describe("buyerAnswer", () => {
   });
 
   it("does not count items from an older test, or items fixed at the test station", () => {
-    const history = [test("FAILED", ["MAJOR"], "2025-03-14"), test("PASSED", ["PRS"])];
+    const history = [
+      test("FAILED", ["MAJOR"], "2025-03-14"),
+      test("PASSED", [], "2025-03-20"),
+      test("PASSED", ["PRS"]),
+    ];
     expect(answer({ motHistory: history }).tone).toBe("clear");
   });
 
@@ -311,14 +320,18 @@ describe("buyerAnswer", () => {
     expect(answer({ motExpiryDate: "2027-03-14" }).tone).toBe("clear");
   });
 
-  it("mentions a failed test that the car has passed since", () => {
-    const history = [test("FAILED", ["DANGEROUS"], "2026-03-02"), test()];
+  it("mentions a fail from before an earlier pass", () => {
+    const history = [
+      test("FAILED", ["DANGEROUS"], "2025-03-02"),
+      test("PASSED", [], "2025-03-09"),
+      test(),
+    ];
     expect(answer({ motHistory: history })).toEqual({
       tone: "clear",
       headline: "Nothing worrying on its records",
       reasons: [
         "It passed its latest MOT on 14 March 2026.",
-        "It failed an earlier test on 2 March 2026, and has passed since.",
+        "It failed an earlier test on 2 March 2025, and has passed since.",
       ],
     });
   });
@@ -338,6 +351,7 @@ describe("buyerAnswer", () => {
       mot: { motStatus: "Not valid", motHistory: [older, older] },
       unread: { motHistory: [], motHistoryRead: false },
       incomplete: { motExpiryDate: "2028-03-13" },
+      failed: { motHistory: [older, test("FAILED"), test()] },
       items: { motHistory: [older, test("PASSED", ["ADVISORY"])] },
       export: { markedForExport: true },
       record: { motStatus: "Not valid" },
@@ -353,13 +367,15 @@ describe("buyerAnswer", () => {
       expect(answer(only[rule]).headline).toBe(headlineOf(rule));
       const next = RULES[index + 1];
       if (!next) return;
-      // "mot" and "unread" both set the history, so the pair is written out.
+      // Two rules that both set the history need the pair written out.
       const pair =
         rule === "mot"
           ? { ...only.unread, motStatus: "Not valid" }
           : rule === "unread"
             ? { ...only.unread, taxStatus: "SORN" }
-            : { ...only[next], ...only[rule] };
+            : rule === "failed"
+              ? { motHistory: [older, test("FAILED"), test("PASSED", ["ADVISORY"])] }
+              : { ...only[next], ...only[rule] };
       expect(answer(pair).headline, `${rule} before ${next}`).toBe(headlineOf(rule));
     });
   });

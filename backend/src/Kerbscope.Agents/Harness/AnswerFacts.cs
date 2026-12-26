@@ -79,7 +79,7 @@ public static partial class AnswerFacts
             (CreditCardLiability.DependsOnPrice, _) =>
                 "You paid by credit card. The card provider can be jointly liable with the dealer, but only if the cash price was over £100 and not more than £30,000 (Consumer Credit Act 1974 s.75).",
             (CreditCardLiability.OutsideLimits, _) =>
-                "Section 75 of the Consumer Credit Act 1974 does not cover this purchase, because the cash price was not over £100 or was more than £30,000.",
+                "Section 75 of the Consumer Credit Act 1974 does not cover this purchase, because the cash price was not over £100 or was more than £30,000. The card provider may still be responsible for what the dealer told you before you bought the car (s.56), and you can ask it about a chargeback.",
             (_, PaymentMethod.HpFinance or PaymentMethod.PcpFinance) =>
                 "On HP or PCP finance, what the dealer told you before you signed can count as said on the finance provider's behalf (Consumer Credit Act 1974 s.56). Check your agreement to see who supplied the vehicle.",
             _ => null
@@ -167,19 +167,22 @@ public static partial class AnswerFacts
         var passed = latest.Result.ToUpperInvariant() is "PASS" or "PASSED";
         var odometer = latest.OdometerAvailable ? Invariant($", {latest.OdometerMiles:N0} mi") : string.Empty;
         var expiry = latest.ExpiryDate is { } date ? Invariant($", expires {date:yyyy-MM-dd}") : string.Empty;
-        var failedThatDay = passed && oldestFirst.Any(t =>
-            t.CompletedDate == latest.CompletedDate && (t.Result.ToUpperInvariant() is "FAIL" or "FAILED"));
-        var retest = failedThatDay
-            ? Invariant($" It failed earlier on {latest.CompletedDate:yyyy-MM-dd}, then passed a retest that day.")
-            : string.Empty;
+        var failedOn = passed ? FailsSinceEarlierPass(oldestFirst) : [];
+        var failed = failedOn switch
+        {
+            [] => string.Empty,
+            [var day] when day == latest.CompletedDate =>
+                Invariant($" It failed its MOT on {day:yyyy-MM-dd}, then passed a retest that day."),
+            _ => Invariant($" It failed its MOT on {ListDates(failedOn)}, then passed on {latest.CompletedDate:yyyy-MM-dd}.")
+        };
         var tests = Count(oldestFirst.Length, "MOT test", "MOT tests");
 
         var facts = new List<AnswerFact>
         {
             new(
                 MotLatest,
-                Invariant($"{car}{tests}. Latest test: {latest.CompletedDate:yyyy-MM-dd}, {ResultInWords(latest.Result)}{odometer}{expiry}.{retest}"),
-                AlwaysShow: !passed || failedThatDay)
+                Invariant($"{car}{tests}. Latest test: {latest.CompletedDate:yyyy-MM-dd}, {ResultInWords(latest.Result)}{odometer}{expiry}.{failed}"),
+                AlwaysShow: !passed || failedOn.Length > 0)
         };
 
         var readings = oldestFirst.Where(t => t.OdometerAvailable).ToArray();
@@ -195,6 +198,27 @@ public static partial class AnswerFacts
 
         facts.Add(DefectFact(oldestFirst.Reverse(), source));
         return facts;
+    }
+
+    /// <summary>
+    /// The days of the fails since the last pass on an earlier day than the latest test. failsBeforePass
+    /// in faults.ts does the same for the car page: change both together.
+    /// </summary>
+    private static DateOnly[] FailsSinceEarlierPass(MotTestRecord[] oldestFirst) =>
+    [
+        .. oldestFirst
+            .Reverse()
+            .TakeWhile(t => t.CompletedDate == oldestFirst[^1].CompletedDate || t.Result.ToUpperInvariant() is not ("PASS" or "PASSED"))
+            .Where(t => t.Result.ToUpperInvariant() is "FAIL" or "FAILED")
+            .Select(t => t.CompletedDate)
+            .Distinct()
+            .Order()
+    ];
+
+    private static string ListDates(DateOnly[] dates)
+    {
+        var days = dates.Select(d => Invariant($"{d:yyyy-MM-dd}")).ToArray();
+        return days.Length == 1 ? days[0] : $"{string.Join(", ", days[..^1])} and {days[^1]}";
     }
 
     /// <summary>The lookup of one fault code, if it ran, then each code in the question that was not looked up.</summary>

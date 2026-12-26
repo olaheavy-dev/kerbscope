@@ -85,6 +85,31 @@ function explain(severity: string): { label: string; meaning: string } {
   }
 }
 
+const SEVERITY_ORDER = ["DANGEROUS", "MAJOR", "FAIL", "MINOR", "ADVISORY"];
+
+/** The most serious first. Items of one kind stay in the tester's order. */
+export function worstFirst(faults: readonly Fault[]): Fault[] {
+  const rank = (fault: Fault) => {
+    if (isFixedDuringTest(fault)) return SEVERITY_ORDER.length + 1;
+    const place = SEVERITY_ORDER.indexOf(fault.severity.toUpperCase());
+    return place === -1 ? SEVERITY_ORDER.length : place;
+  };
+  return [...faults].sort((a, b) => rank(a) - rank(b));
+}
+
+/** What to tell a buyer about one item, as a heading and a sentence for each point. */
+export function faultDetails(fault: Fault): [title: string, text: string][] {
+  const { meaning, where, seenBefore, question } = fault;
+  return [
+    ["What it means", meaning],
+    ...(where ? [["Where it is", where] as [string, string]] : []),
+    ...(seenBefore.length > 0
+      ? [["Seen before", `Also recorded on ${listDates(seenBefore)}.`] as [string, string]]
+      : []),
+    ...(question ? [["Ask the seller", question] as [string, string]] : []),
+  ];
+}
+
 export const severityLabel = (severity: string) => explain(severity).label;
 
 function partOf(zone: string): FaultPart {
@@ -142,32 +167,61 @@ const sameWords = (text: string) =>
 /** A note from the tester, such as "under trays fitted", is on the record but is not a fault. */
 export const isFault = ({ note }: Pick<MotDefect, "note">) => !note;
 
-export interface SameDayRetest<T> {
+type ItemWords = Pick<MotDefect, "severity" | "text" | "note">;
+
+export interface FailsBeforePass<T> {
   sentence: string;
-  /** What the failed test lists and the later pass does not. The record does not say why. */
-  items: T[];
+  /** The days of the failed tests, oldest first. */
+  dates: string[];
+  /** How many tests it failed. Two can be on one day. */
+  tests: number;
+  /** The car failed and passed on one day, and on no other day in between. */
+  isSameDay: boolean;
+  /** What the failed tests list and the later pass does not. The record does not say why. */
+  items: (T & { completedDate: string })[];
 }
 
-/** When the latest test is a pass that followed a fail on the same day. */
-export function sameDayRetest<T extends Pick<MotDefect, "severity" | "text" | "note">>(
+const listOf = new Intl.ListFormat("en-GB");
+export const listDates = (dates: readonly string[]) => listOf.format(dates.map(formatDate));
+
+/**
+ * When the latest test is a pass, every fail since the last pass on an earlier day. There is no limit
+ * in days: each fail has its date, and the reader can judge it. AnswerFacts.cs does the same for the
+ * AI answers: change both together.
+ */
+export function failsBeforePass<T extends ItemWords>(
   motHistory: ReadonlyArray<{ completedDate: string; result: string; defects: readonly T[] }>,
-): SameDayRetest<T> | null {
+): FailsBeforePass<T> | null {
   const latest = motHistory.at(-1);
   if (!latest || motResultTone(latest.result) !== "pass") return null;
-  const failed = motHistory.filter(
+  const lastPass = motHistory.findLastIndex(
     ({ completedDate, result }) =>
-      completedDate === latest.completedDate && motResultTone(result) === "fail",
+      completedDate !== latest.completedDate && motResultTone(result) === "pass",
   );
+  const failed = motHistory
+    .slice(lastPass + 1)
+    .filter(({ result }) => motResultTone(result) === "fail");
   if (failed.length === 0) return null;
+
   const listed = new Set(latest.defects.map(({ text }) => sameWords(text)));
-  const items: T[] = [];
-  for (const item of failed.flatMap(({ defects }) => defects)) {
-    if (!isFault(item) || isFixedDuringTest(item) || listed.has(sameWords(item.text))) continue;
-    listed.add(sameWords(item.text));
-    items.push(item);
+  const items: (T & { completedDate: string })[] = [];
+  for (const { completedDate, defects } of [...failed].reverse()) {
+    for (const item of defects) {
+      if (!isFault(item) || isFixedDuringTest(item) || listed.has(sameWords(item.text))) continue;
+      listed.add(sameWords(item.text));
+      items.push({ ...item, completedDate });
+    }
   }
+  const dates = [...new Set(failed.map(({ completedDate }) => completedDate))];
+  const passedOn = formatDate(latest.completedDate);
+  const isSameDay = dates.length === 1 && dates[0] === latest.completedDate;
   return {
-    sentence: `It failed earlier on ${formatDate(latest.completedDate)}, then passed a retest that day.`,
+    sentence: isSameDay
+      ? `It failed its MOT on ${passedOn}, then passed a retest that day.`
+      : `It failed its MOT on ${listDates(dates)}, then passed on ${passedOn}.`,
+    dates,
+    tests: failed.length,
+    isSameDay,
     items,
   };
 }

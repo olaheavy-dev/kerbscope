@@ -374,7 +374,8 @@ public sealed class GovUkClientsTests
     {
         var clock = new MutableTimeProvider(new DateTimeOffset(2026, 12, 20, 12, 0, 0, TimeSpan.Zero));
         var fetched = clock.GetUtcNow();
-        var client = new CachingDvsaMotClient(new MockVehicleDataProvider(clock), new InMemoryVehicleResponseCache(TimeSpan.FromHours(24), clock), clock);
+        using var cache = new InMemoryVehicleResponseCache(TimeSpan.FromHours(24), clock);
+        var client = new CachingDvsaMotClient(new MockVehicleDataProvider(clock), cache, clock);
 
         Assert.Equal(fetched, (await client.GetVehicleMotProfileAsync("YP17KRI"))!.FetchedAtUtc);
         clock.Advance(TimeSpan.FromHours(3));
@@ -400,7 +401,7 @@ public sealed class GovUkClientsTests
     public async Task VehicleResponseCache_CachesDvlaAndDvsaFor24HoursAndExpiresAfterTtl()
     {
         var clock = new MutableTimeProvider(new DateTimeOffset(2026, 12, 20, 12, 0, 0, TimeSpan.Zero));
-        var cache = new InMemoryVehicleResponseCache(TimeSpan.FromHours(24), clock);
+        using var cache = new InMemoryVehicleResponseCache(TimeSpan.FromHours(24), clock);
 
         var dvlaCalls = 0;
         using var dvlaHandler = new StubHttpMessageHandler((_, _) =>
@@ -436,7 +437,7 @@ public sealed class GovUkClientsTests
     public void VehicleResponseCache_EvictsExpiredEntriesAutomaticallyAndRespectsCapacityBound()
     {
         var clock = new MutableTimeProvider(new DateTimeOffset(2026, 12, 20, 12, 0, 0, TimeSpan.Zero));
-        var cache = new InMemoryVehicleResponseCache(TimeSpan.FromHours(24), clock, maxEntriesPerStore: 2);
+        using var cache = new InMemoryVehicleResponseCache(TimeSpan.FromHours(24), clock, maxEntriesPerStore: 2);
 
         var rec1 = new DvlaVehicleRecord("AA11AAA", "FORD", "FIESTA", 2020, "BLUE", "PETROL", 999, 100, "EURO 6", "Taxed", "Valid", "hatchback");
         var rec2 = rec1 with { RegistrationNumber = "BB22BBB" };
@@ -457,6 +458,23 @@ public sealed class GovUkClientsTests
         clock.Advance(TimeSpan.FromHours(24) + TimeSpan.FromMinutes(1));
         Assert.False(cache.TryGetDvla("ZZ99ZZZ", out _));
         Assert.Equal(0, cache.DvlaEntryCount);
+    }
+
+    [Fact]
+    public void VehicleResponseCache_ForgetsAfter24Hours_WhenNobodyChecksAnotherCar()
+    {
+        var clock = new MutableTimeProvider(new DateTimeOffset(2026, 12, 20, 12, 0, 0, TimeSpan.Zero));
+        using var cache = new InMemoryVehicleResponseCache(TimeSpan.FromHours(24), clock);
+        cache.SetDvla("AA11AAA", new DvlaVehicleRecord("AA11AAA", "FORD", "FIESTA", 2020, "BLUE", "PETROL", 999, 100, "EURO 6", "Taxed", "Valid", "hatchback"));
+
+        clock.Advance(TimeSpan.FromHours(23));
+        clock.FireTimers();
+        Assert.Equal(1, cache.DvlaEntryCount);
+
+        clock.Advance(TimeSpan.FromHours(1));
+        clock.FireTimers();
+        Assert.Equal(0, cache.DvlaEntryCount);
+        Assert.Equal(TimeSpan.FromMinutes(1), clock.ShortestPeriod);
     }
 
     [Fact]
@@ -525,5 +543,22 @@ public sealed class GovUkClientsTests
         private DateTimeOffset _now = startUtc;
         public override DateTimeOffset GetUtcNow() => _now;
         public void Advance(TimeSpan delta) => _now = _now.Add(delta);
+
+        private readonly List<(Action Fire, TimeSpan Period)> _timers = [];
+        public TimeSpan ShortestPeriod => _timers.Min(timer => timer.Period);
+        public void FireTimers() => _timers.ForEach(timer => timer.Fire());
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            _timers.Add((() => callback(state), period));
+            return new StoppedTimer();
+        }
+
+        private sealed class StoppedTimer : ITimer
+        {
+            public bool Change(TimeSpan dueTime, TimeSpan period) => true;
+            public void Dispose() { }
+            public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+        }
     }
 }

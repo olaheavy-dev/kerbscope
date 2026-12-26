@@ -23,7 +23,16 @@ const SAMPLE_PLATES = [
   "LB20 EVI",
 ];
 
-const PAGES = ["/", "/quote", "/cases/YP17KRI", "/a-page-that-does-not-exist"];
+const PAGES = [
+  "/",
+  "/quote",
+  "/rights",
+  "/cases/YP17KRI",
+  "/pricing",
+  "/about",
+  "/privacy",
+  "/a-page-that-does-not-exist",
+];
 
 // WCAG 2.2 A and AA, as axe tags them.
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
@@ -130,11 +139,7 @@ for (const path of PAGES) {
 
     await page.goto(path);
     await page.waitForLoadState("networkidle");
-    // The site starts dark whatever the system prefers, so the light project has to ask for light.
-    if (testInfo.project.name === "light") {
-      await page.evaluate(() => {
-        document.documentElement.dataset.theme = "light";
-      });
+    if (testInfo.project.name !== "dark") {
       await expect(page.locator("html")).toHaveCSS("background-color", "rgb(246, 247, 249)");
     }
 

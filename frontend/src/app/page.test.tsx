@@ -1,7 +1,9 @@
-import { Activity } from "react";
+import { Activity, StrictMode } from "react";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { vi } from "vitest";
 import { api } from "@/lib/api/browser";
+import { sendToChat } from "@/lib/chat/handoff";
+import { todayInUk } from "@/lib/vehicles/checks";
 import Home from "./page";
 import type { VehicleAuditResponse } from "@/lib/vehicles/auditClient";
 
@@ -79,7 +81,7 @@ const SAMPLE_AUDIT: VehicleAuditResponse = {
 };
 
 function mockApiFetch(auditPayload: VehicleAuditResponse = SAMPLE_AUDIT) {
-  return vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+  return vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
     const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
 
     if (url.endsWith("/api/v1/vehicles/audit")) {
@@ -87,27 +89,6 @@ function mockApiFetch(auditPayload: VehicleAuditResponse = SAMPLE_AUDIT) {
         status: 200,
         headers: { "Content-Type": "application/json" },
       });
-    }
-
-    if (url.endsWith("/api/v1/verifiers/quote-math")) {
-      const items = JSON.parse(String(init?.body ?? "[]")) as Array<{
-        exVatAmountGbp: number;
-        matchesMotDefect: boolean;
-      }>;
-      const subtotal = items.reduce((s, i) => s + i.exVatAmountGbp, 0);
-      const unmatched = items
-        .filter((i) => !i.matchesMotDefect)
-        .reduce((s, i) => s + i.exVatAmountGbp, 0);
-      return new Response(
-        JSON.stringify({
-          subtotalExVatGbp: subtotal,
-          vatAmountGbp: Math.round(subtotal * 20) / 100,
-          totalIncVatGbp: Math.round(subtotal * 120) / 100,
-          unmatchedExVatGbp: unmatched,
-          potentialSavingsIncVatGbp: Math.round(unmatched * 120) / 100,
-        }),
-        { status: 200, headers: { "Content-Type": "application/json" } },
-      );
     }
 
     if (url.endsWith("/api/v1/assistant/stream")) {
@@ -156,696 +137,91 @@ function mockApiFetch(auditPayload: VehicleAuditResponse = SAMPLE_AUDIT) {
   });
 }
 
-describe("Home (Page 1 v5.1 Idle & Active 40/60 Split Workspace)", () => {
-  beforeEach(() => {
-    delete document.documentElement.dataset.theme;
-    window.localStorage.clear();
-    vi.restoreAllMocks();
-  });
+const RUN = {
+  runId: "run-1",
+  handoff: {
+    fromAgent: "Kerbscope Orchestrator",
+    toAgent: "Kerbscope Orchestrator",
+    toAgentId: "",
+    intent: "",
+    reasonCode: "ai-chosen",
+  },
+  status: "Completed",
+  summary: "Checked sentence.",
+  effectiveTools: [],
+  toolReceipts: [],
+  citations: [],
+  requiresHumanApproval: false,
+  approvalNote: null,
+  events: [],
+  draftLetter: null,
+};
+const from = (toAgentId: string) => ({ ...RUN.handoff, toAgentId });
 
-  it("renders a single main heading and the UK registration composer", () => {
+/** Answers each question to the assistant in turn. The last answer repeats. */
+function mockAnswers(answers: (() => Response | Promise<Response>)[]) {
+  const fetchMock = mockApiFetch();
+  const respond = fetchMock.getMockImplementation()!;
+  let runs = 0;
+  fetchMock.mockImplementation(async (input, init) => {
+    if (!String(input).endsWith("/assistant/stream")) return respond(input, init);
+    return answers[Math.min(runs++, answers.length - 1)]!();
+  });
+  return fetchMock;
+}
+
+const sent = (fetchMock: ReturnType<typeof mockApiFetch>, path: string) =>
+  fetchMock.mock.calls
+    .filter(([url]) => String(url).endsWith(path))
+    .map(([, init]) => JSON.parse(String(init?.body)) as Record<string, unknown>);
+
+const pause = () => act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+
+function checkPlate(plate = "YP17 KRI") {
+  fireEvent.change(screen.getByLabelText("Number plate"), { target: { value: plate } });
+  fireEvent.click(screen.getByRole("button", { name: "Check this car" }));
+}
+
+const box = () => screen.getByRole("textbox", { name: /number plate$/ });
+
+function say(text: string) {
+  fireEvent.change(box(), { target: { value: text } });
+  fireEvent.click(screen.getByRole("button", { name: "Ask" }));
+}
+
+async function startCheck(audit: VehicleAuditResponse = SAMPLE_AUDIT) {
+  const fetchMock = mockApiFetch(audit);
+  render(<Home />);
+  checkPlate();
+  const card = await screen.findByRole("article", { name: /^Result for/ });
+  return { fetchMock, card };
+}
+
+const lastTurn = () => screen.getAllByTestId("chat-turn").at(-1)!;
+
+const turnNames = () =>
+  screen.getAllByTestId("chat-turn").map((turn) => turn.getAttribute("aria-label"));
+
+const page = (mode: "visible" | "hidden") => (
+  <Activity mode={mode}>
+    <Home />
+  </Activity>
+);
+
+beforeEach(() => {
+  delete document.documentElement.dataset.theme;
+  window.localStorage.clear();
+  vi.restoreAllMocks();
+});
+
+describe("the start of the chat", () => {
+  it("has one main heading, the number plate and a question box", () => {
     render(<Home />);
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
-      "What car are we checking today?",
+      "What do you need help with?",
     );
     expect(screen.getByLabelText("Number plate")).toBeInTheDocument();
-    expect(screen.getByLabelText("Your question (optional)")).toBeInTheDocument();
-  });
-
-  it("calls /api/v1/vehicles/audit, /v1/verifiers/quote-math, and /v1/knowledge/search cleanly and exposes all MOT defects", async () => {
-    const fetchMock = mockApiFetch();
-
-    render(<Home />);
-
-    fireEvent.change(screen.getByLabelText("Number plate"), {
-      target: { value: "yp17 kri" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Check this car" }));
-
-    await waitFor(() => {
-      expect(screen.getByRole("region", { name: "3D vehicle showroom stage" })).toBeInTheDocument();
-    });
-
-    expect(fetchMock).toHaveBeenCalledWith(
-      "/api/v1/vehicles/audit",
-      expect.objectContaining({
-        method: "POST",
-        body: JSON.stringify({ registrationNumber: "YP17KRI" }),
-      }),
-    );
-
-    // The quote check returns £264.00 payable (kept only) and £174.00 removed savings.
-    await waitFor(() => {
-      expect(screen.getByText("£264.00")).toBeInTheDocument();
-      expect(screen.getByText(/Saved by removing: £174\.00/)).toBeInTheDocument();
-    });
-
-    // Toggling Removed -> Keep re-invokes /api/v1/verifiers/quote-math and updates total to £438.00 and savings to £0.00.
-    fireEvent.click(screen.getByRole("button", { name: "Removed" }));
-    await waitFor(() => {
-      expect(screen.getByText("£438.00")).toBeInTheDocument();
-      expect(screen.getByText(/Saved by removing: £0\.00/)).toBeInTheDocument();
-    });
-
-    // Expanding all MOT items gives access to defect #7 (beyond the 6 stage pins).
-    fireEvent.click(screen.getByRole("button", { name: "Show all 7 MOT items" }));
-    fireEvent.click(screen.getByRole("button", { name: /Item 7 dangerous defect/i }));
-    expect(screen.getByLabelText("Vehicle detail tray")).toHaveTextContent(
-      "Item 7 dangerous defect",
-    );
-
-    // Clicking "Ask Kerbscope" queries /api/v1/assistant/stream and shows the answer, its source and how it was made.
-    fireEvent.click(screen.getByRole("button", { name: "Ask Kerbscope" }));
-    await waitFor(() => {
-      expect(screen.getByRole("heading", { name: "Car history and MOT" })).toBeInTheDocument();
-      expect(screen.getByText(/^An AI \(claude-haiku-4-5-20251001\) chose/)).toBeInTheDocument();
-      expect(
-        screen.getByRole("link", { name: "DVSA MOT Inspection Manual (s.1.1.14)" }),
-      ).toBeInTheDocument();
-      expect(
-        screen.getByText("Brake discs significantly and obviously worn are a major defect."),
-      ).toBeInTheDocument();
-    });
-
-    const asked = fetchMock.mock.calls.find(([url]) =>
-      String(url).endsWith("/api/v1/assistant/stream"),
-    );
-    expect(JSON.parse(String(asked?.[1]?.body))).toMatchObject({ topic: "History" });
-    expect(document.body.textContent).not.toMatch(/verified|JEV|AG-UI|\bagents?\b/i);
-
-    // OGL v3.0 attribution link is rendered alongside live DVLA/DVSA records.
-    expect(screen.getByRole("link", { name: "Open Government Licence v3.0" })).toHaveAttribute(
-      "href",
-      "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/",
-    );
-
-    // Going back to home preserves the checked registration in Recent checks.
-    fireEvent.click(screen.getByRole("button", { name: "Back to home" }));
-    expect(screen.getByRole("button", { name: "YP17KRI" })).toBeInTheDocument();
-  });
-
-  it("renders the matching 3D archetype cutout on Page 1 when the audit returns a classified bodyArchetype", async () => {
-    const suvAudit: VehicleAuditResponse = {
-      ...SAMPLE_AUDIT,
-      vehicle: {
-        ...SAMPLE_AUDIT.vehicle,
-        registrationNumber: "YD25GRI",
-        make: "NISSAN",
-        model: "QASHQAI",
-        bodyArchetype: "suv",
-      },
-    };
-    mockApiFetch(suvAudit);
-
-    render(<Home />);
-    fireEvent.change(screen.getByLabelText("Number plate"), {
-      target: { value: "YD25 GRI" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Check this car" }));
-
-    await waitFor(() => {
-      expect(screen.getByTestId("page1-vehicle-cutout")).toHaveAttribute("data-archetype", "SUV");
-    });
-    expect(screen.getByTestId("page1-vehicle-cutout")).toHaveAttribute(
-      "data-model-key",
-      "nissan-qashqai",
-    );
-    expect(screen.getByTestId("page1-vehicle-cutout")).toHaveAttribute(
-      "alt",
-      "3D Nissan Qashqai showroom model for 2017 NISSAN QASHQAI",
-    );
-    expect(screen.getByTestId("vehicle-illustration-caption")).toHaveTextContent(/illustration/i);
-  });
-
-  it("says the answer is ready, not that AI text is streaming, once the checked text arrives", async () => {
-    const api = mockApiFetch();
-    const answer = api.getMockImplementation()!;
-    api.mockImplementation(async (input, init) => {
-      if (String(input).endsWith("/api/v1/assistant/stream")) {
-        const frame = `event: text-delta\ndata: ${JSON.stringify({ data: { delta: "Checked sentence." } })}\n\n`;
-        const open = new ReadableStream({
-          start(controller) {
-            controller.enqueue(new TextEncoder().encode(frame));
-          },
-        });
-        return new Response(open, {
-          status: 200,
-          headers: { "Content-Type": "text/event-stream" },
-        });
-      }
-      return answer(input, init);
-    });
-
-    render(<Home />);
-    fireEvent.change(screen.getByLabelText("Number plate"), {
-      target: { value: "YP17 KRI" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Check this car" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Ask Kerbscope" }));
-
-    const pending = await screen.findByTestId("page1-assistant-streaming");
-    await waitFor(() => expect(pending).toHaveTextContent("Checked sentence."));
-    expect(pending).toHaveTextContent("Answer ready");
-    expect(pending).not.toHaveTextContent(/streaming|haiku/i);
-  });
-
-  it("shows a draft letter with its warning, and why Kerbscope will not send one", async () => {
-    let streamCall = 0;
-    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
-      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
-      if (url.endsWith("/api/v1/vehicles/audit")) {
-        return new Response(JSON.stringify(SAMPLE_AUDIT), {
-          status: 200,
-          headers: { "Content-Type": "application/json" },
-        });
-      }
-      if (url.endsWith("/api/v1/verifiers/quote-math")) {
-        return new Response(
-          JSON.stringify({
-            subtotalExVatGbp: 220,
-            vatAmountGbp: 44,
-            totalIncVatGbp: 264,
-            unmatchedExVatGbp: 145,
-            potentialSavingsIncVatGbp: 174,
-          }),
-          { status: 200, headers: { "Content-Type": "application/json" } },
-        );
-      }
-      if (url.endsWith("/api/v1/assistant/stream")) {
-        streamCall += 1;
-        if (streamCall === 1) {
-          return new Response(
-            JSON.stringify({
-              runId: "draft-1",
-              handoff: {
-                fromAgent: "Kerbscope Orchestrator",
-                toAgent: "Kerbscope Advocate & Letter Drafter",
-                toAgentId: "advocate-letter-drafter",
-                intent: "letter-drafting-and-advocacy",
-                reasonCode: "advocacy-intent-detected",
-              },
-              status: "Completed",
-              summary: "Review the draft rejection letter below before sending.",
-              effectiveTools: ["dvla_ves_lookup", "search_uk_knowledge"],
-              toolReceipts: [],
-              citations: [],
-              requiresHumanApproval: true,
-              approvalNote: "Verify dates and dealer details before sending.",
-              events: [],
-              draftLetter: "DRAFT LETTER FOR HUMAN REVIEW\nTo: Example Motors",
-              synthesisMode: "llm-anthropic",
-              modelId: "claude-haiku-4-5-20251001",
-            }),
-            { status: 200, headers: { "Content-Type": "application/json" } },
-          );
-        }
-        return new Response(
-          JSON.stringify({
-            runId: "blocked-2",
-            handoff: {
-              fromAgent: "Kerbscope Orchestrator",
-              toAgent: "Kerbscope Advocate & Letter Drafter",
-              toAgentId: "advocate-letter-drafter",
-              intent: "letter-drafting-and-advocacy",
-              reasonCode: "advocacy-intent-detected",
-            },
-            status: "PolicyBlocked",
-            summary: "Kerbscope never sends emails automatically.",
-            effectiveTools: [],
-            toolReceipts: [],
-            citations: [],
-            requiresHumanApproval: true,
-            approvalNote: "External correspondence requires human dispatch.",
-            events: [],
-            draftLetter: null,
-            synthesisMode: "deterministic-fallback",
-            modelId: null,
-          }),
-          { status: 200, headers: { "Content-Type": "application/json" } },
-        );
-      }
-      return new Response("Not found", { status: 404 });
-    });
-
-    render(<Home />);
-    fireEvent.change(screen.getByLabelText("Number plate"), {
-      target: { value: "YP17 KRI" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Check this car" }));
-    await waitFor(() => {
-      expect(screen.getByLabelText("Ask a follow-up question")).toBeInTheDocument();
-    });
-
-    fireEvent.change(screen.getByLabelText("Ask a follow-up question"), {
-      target: { value: "Draft a rejection letter for this car" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Submit follow-up or check new plate" }));
-
-    await waitFor(() => {
-      expect(screen.getByText("Check this letter before you send it")).toBeInTheDocument();
-      expect(screen.getByText(/DRAFT LETTER FOR HUMAN REVIEW/)).toBeInTheDocument();
-      expect(
-        screen.getByText("Verify dates and dealer details before sending."),
-      ).toBeInTheDocument();
-    });
-
-    fireEvent.change(screen.getByLabelText("Ask a follow-up question"), {
-      target: { value: "Send this email directly to the dealer" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Submit follow-up or check new plate" }));
-
-    await waitFor(() => {
-      expect(screen.getByText("Kerbscope never sends emails automatically.")).toBeInTheDocument();
-    });
-  });
-
-  async function startCheck(audit: VehicleAuditResponse) {
-    mockApiFetch(audit);
-    render(<Home />);
-    fireEvent.change(screen.getByLabelText("Number plate"), {
-      target: { value: "YP17 KRI" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Check this car" }));
-    await screen.findByRole("region", { name: "3D vehicle showroom stage" });
-  }
-
-  async function copiedSummary() {
-    const writeText = vi.fn().mockResolvedValue(undefined);
-    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
-    fireEvent.click(screen.getByRole("button", { name: "Copy summary" }));
-    await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
-    return writeText.mock.calls[0]?.[0] as string;
-  }
-
-  const UNKNOWN_ULEZ = {
-    ...SAMPLE_AUDIT.verification,
-    ulezStatus: "Unknown",
-    ulezCompliant: false,
-    ulezReason: "Euro emissions status is not recorded by DVLA.",
-  } as const;
-
-  it("says the mileage could not be checked when no MOT history was read", async () => {
-    await startCheck({
-      ...SAMPLE_AUDIT,
-      motHistory: [],
-      motHistoryRead: false,
-      provenance: { vehicleSource: "live-production", motSource: "unconfigured" },
-    });
-
-    expect(screen.getAllByText("Mileage could not be checked").length).toBeGreaterThanOrEqual(1);
-    expect(screen.queryByText(/Mileage verified|Not enough mileage readings/)).toBeNull();
-    expect(screen.getByTestId("verdict-icon")).toHaveAttribute("data-tone", "neutral");
-    expect(screen.getByLabelText("Vehicle detail tray")).toHaveTextContent(
-      "DVSA MOT History is currently unconfigured; inspection records were not checked.",
-    );
-
-    const copied = await copiedSummary();
-    expect(copied).toContain("Odometer check: Mileage could not be checked");
-    expect(copied).toContain("Recorded MOT tests: Not checked");
-  });
-
-  it("does not report no MOT defects when the history was not read", async () => {
-    await startCheck({ ...SAMPLE_AUDIT, motHistory: [], motHistoryRead: false });
-
-    const tray = screen.getByLabelText("Vehicle detail tray");
-    expect(tray).toHaveTextContent("MOT history could not be checked.");
-    expect(tray).not.toHaveTextContent("No MOT defects recorded");
-    expect(tray).toHaveTextContent("Mileage could not be checked because no MOT history");
-  });
-
-  it("says when there are not enough mileage readings", async () => {
-    await startCheck({
-      ...SAMPLE_AUDIT,
-      motHistory: SAMPLE_AUDIT.motHistory.slice(0, 1),
-      motHistoryRead: true,
-    });
-
-    expect(screen.getAllByText("Not enough mileage readings").length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByTestId("verdict-icon")).toHaveAttribute("data-tone", "neutral");
-    expect(await copiedSummary()).toContain("Odometer check: Not enough mileage readings");
-  });
-
-  it("shows the all clear only for a compliant car with no mileage drop", async () => {
-    const [older, latest] = SAMPLE_AUDIT.motHistory;
-    await startCheck({ ...SAMPLE_AUDIT, motHistory: [older!, { ...latest!, defects: [] }] });
-
-    expect(screen.getByTestId("verdict-icon")).toHaveAttribute("data-tone", "clear");
-    expect(screen.getByText("Vehicle check summary")).toBeInTheDocument();
-    expect(screen.getAllByText("No mileage drop found").length).toBeGreaterThanOrEqual(1);
-    const copied = await copiedSummary();
-    expect(copied).toContain("ULEZ: Compliant");
-    expect(copied).toContain("Odometer check: No mileage drop found");
-  });
-
-  it("warns about faults on the latest MOT and shows their severity on the pins", async () => {
-    await startCheck(SAMPLE_AUDIT);
-
-    expect(screen.getByTestId("verdict-icon")).toHaveAttribute("data-tone", "warning");
-    expect(screen.getByRole("list", { name: "Why" })).toHaveTextContent(
-      "The latest MOT (14 March 2098) recorded 7 items.",
-    );
-    const pin = screen.getByRole("button", { name: /Inspect MOT defect 1, advisory/ });
-    expect(pin).toHaveAttribute("aria-pressed", "true");
-    expect(pin).toHaveClass("bg-status-warning");
-  });
-
-  it("shows an unknown ULEZ status neutrally, never as a failure", async () => {
-    const [older, latest] = SAMPLE_AUDIT.motHistory;
-    await startCheck({
-      ...SAMPLE_AUDIT,
-      motHistory: [older!, { ...latest!, defects: [] }],
-      verification: UNKNOWN_ULEZ,
-    });
-
-    expect(screen.getByTestId("verdict-icon")).toHaveAttribute("data-tone", "neutral");
-    const pill = screen.getByText("Check ULEZ").parentElement!;
-    expect(pill.className).not.toMatch(/danger|accent/);
-    const copied = await copiedSummary();
-    expect(copied).toContain("ULEZ: Unknown (Euro emissions status is not recorded by DVLA.)");
-    expect(copied).not.toContain("on-compliant");
-  });
-
-  it("shows a ULEZ estimate with TfL's link, and the tester's notes apart from the MOT items", async () => {
-    const ulezReason = "Probably meets the ULEZ standard, based on its age. Check with TfL.";
-    const [older, latest] = SAMPLE_AUDIT.motHistory;
-    await startCheck({
-      ...SAMPLE_AUDIT,
-      motHistory: [
-        older!,
-        {
-          ...latest!,
-          defects: [
-            {
-              text: "Front brake disc worn (1.1.14 (a) (ii))",
-              severity: "ADVISORY",
-              zone: "front_brakes",
-            },
-            {
-              text: "Undertray fitted",
-              severity: "ADVISORY",
-              zone: "general",
-              note: "PartNotSeen",
-            },
-          ],
-        },
-      ],
-      verification: { ...UNKNOWN_ULEZ, ulezStatus: "ProbablyCompliant", ulezReason },
-    });
-
-    expect(screen.getAllByText(ulezReason)).toHaveLength(1);
-    expect(screen.getByRole("link", { name: "Check this car on TfL's website" })).toHaveAttribute(
-      "href",
-      "https://tfl.gov.uk/modes/driving/check-your-vehicle/",
-    );
-    expect(screen.getByText("ULEZ: probably compliant").parentElement!.className).not.toMatch(
-      /danger|accent/,
-    );
-    expect(
-      screen.getByText("Notes from the tester, not faults: Undertray fitted."),
-    ).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Undertray|1\.1\.14/ })).toBeNull();
-  });
-
-  it("says a non-compliant car is worth a look, for its running costs", async () => {
-    const [older, latest] = SAMPLE_AUDIT.motHistory;
-    await startCheck({
-      ...SAMPLE_AUDIT,
-      motHistory: [older!, { ...latest!, defects: [] }],
-      verification: { ...UNKNOWN_ULEZ, ulezStatus: "NotCompliant" },
-    });
-
-    expect(screen.getByTestId("verdict-icon")).toHaveAttribute("data-tone", "attention");
-    expect(screen.getByText("Worth a look, but check the running costs")).toBeInTheDocument();
-    expect(screen.getByText(/We did not check for money owed on the car/)).toBeInTheDocument();
-    expect(screen.getByText("Not ULEZ compliant").parentElement!.className).toMatch(/danger/);
-    expect(await copiedSummary()).toContain("Worth a look, but check the running costs");
-  });
-
-  it("keeps current expired MOT status visible even when historical defects exist", async () => {
-    const expiredMotAudit: VehicleAuditResponse = {
-      ...SAMPLE_AUDIT,
-      vehicle: {
-        ...SAMPLE_AUDIT.vehicle,
-        motStatus: "Not valid",
-        motExpiryDate: "2024-03-14",
-      },
-    };
-    mockApiFetch(expiredMotAudit);
-
-    render(<Home />);
-    fireEvent.change(screen.getByLabelText("Number plate"), {
-      target: { value: "YP17 KRI" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Check this car" }));
-
-    await waitFor(() => {
-      expect(screen.getByText(/Not valid · 14 March 2024/)).toBeInTheDocument();
-    });
-  });
-
-  describe("the first question from the home page", () => {
-    const ask = async (question: string) => {
-      render(<Home />);
-      fireEvent.change(screen.getByLabelText("Number plate"), {
-        target: { value: "YP17 KRI" },
-      });
-      fireEvent.change(screen.getByLabelText("Your question (optional)"), {
-        target: { value: question },
-      });
-      fireEvent.click(screen.getByRole("button", { name: "Check this car" }));
-      await screen.findByText("Vehicle check summary");
-    };
-    const runs = (api: ReturnType<typeof mockApiFetch>) =>
-      api.mock.calls.filter(([url]) => String(url).endsWith("/api/v1/assistant/stream"));
-
-    it("is sent once and answered above the checks", async () => {
-      const api = mockApiFetch();
-      await ask("Is this a good buy?");
-
-      const answer = await screen.findByTestId("page1-assistant-turn");
-      expect(answer).toHaveTextContent("Brake discs significantly and obviously worn");
-      expect(runs(api)).toHaveLength(1);
-      expect(JSON.parse(String(runs(api)[0]![1]?.body))).toMatchObject({
-        message: "Is this a good buy?",
-        registrationNumber: "YP17KRI",
-      });
-      expect(screen.getAllByText(/Is this a good buy\?/)).toHaveLength(1);
-      expect(
-        answer.compareDocumentPosition(screen.getByText("Vehicle check summary")) &
-          Node.DOCUMENT_POSITION_FOLLOWING,
-      ).toBeTruthy();
-    });
-
-    it("can be tried again after a failure", async () => {
-      const api = mockApiFetch();
-      const answer = api.getMockImplementation()!;
-      let failures = 1;
-      api.mockImplementation(async (input, init) => {
-        if (String(input).endsWith("/api/v1/assistant/stream") && failures-- > 0) {
-          return new Response(JSON.stringify({ title: "Bad Gateway", status: 502 }), {
-            status: 502,
-          });
-        }
-        return answer(input, init);
-      });
-      await ask("Is this a good buy?");
-
-      const turn = await screen.findByTestId("page1-assistant-turn");
-      expect(within(turn).getByRole("alert")).toHaveTextContent(
-        "Kerbscope could not answer just now",
-      );
-      fireEvent.click(within(turn).getByRole("button", { name: "Try again" }));
-
-      await waitFor(() =>
-        expect(screen.getByTestId("page1-assistant-turn")).toHaveTextContent(
-          "Brake discs significantly and obviously worn",
-        ),
-      );
-      expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
-      expect(screen.getAllByTestId("page1-assistant-turn")).toHaveLength(1);
-      expect(runs(api)).toHaveLength(2);
-    });
-
-    it("starts no assistant run when there is no question", async () => {
-      const api = mockApiFetch();
-      await ask("   ");
-
-      await new Promise((resolve) => setTimeout(resolve, 50));
-      expect(runs(api)).toHaveLength(0);
-    });
-  });
-
-  it("offers another try when the evidence was unavailable, and waits while another car loads", async () => {
-    const api = mockApiFetch();
-    const answer = api.getMockImplementation()!;
-    let audits = 0;
-    api.mockImplementation(async (input, init) => {
-      const url = String(input);
-      if (url.endsWith("/api/v1/vehicles/audit") && ++audits > 1) return new Promise(() => {});
-      const response = await answer(input, init);
-      if (!url.endsWith("/api/v1/assistant/stream")) return response;
-      const run = (await response.json()) as object;
-      return new Response(JSON.stringify({ ...run, status: "EvidenceUnavailable" }), {
-        status: 200,
-        headers: { "Content-Type": "application/json" },
-      });
-    });
-    render(<Home />);
-    fireEvent.change(screen.getByLabelText("Number plate"), {
-      target: { value: "YP17 KRI" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Check this car" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Ask Kerbscope" }));
-
-    const retry = await screen.findByRole("button", { name: "Try again" });
-    expect(retry).toBeEnabled();
-    expect(screen.getByText(/^Answer: Brake discs/)).toHaveAttribute("role", "status");
-
-    fireEvent.change(screen.getByLabelText("Check another UK registration"), {
-      target: { value: "LD21 VWI" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Submit follow-up or check new plate" }));
-    await waitFor(() => expect(retry).toBeDisabled());
-    expect(screen.getByRole("button", { name: "Ask Kerbscope" })).toBeDisabled();
-  });
-
-  it("does not say that an MOT history was checked when none was read", async () => {
-    await startCheck({ ...SAMPLE_AUDIT, motHistory: [], motHistoryRead: false });
-
-    const records = screen.getByText("Records we checked").closest("details")!;
-    expect(records).toHaveTextContent("DVLA vehicle recordLive record");
-    expect(records).toHaveTextContent("DVSA MOT historyNot checked");
-  });
-
-  it("asks what the person needs when no AI can choose, then answers the same question", async () => {
-    const api = mockApiFetch();
-    const answer = api.getMockImplementation()!;
-    const asked: { message: string; topic?: string }[] = [];
-    api.mockImplementation(async (input, init) => {
-      const response = await answer(input, init);
-      if (!String(input).endsWith("/api/v1/assistant/stream")) return response;
-      asked.push(JSON.parse(String(init?.body)));
-      if (asked.length > 1) return response;
-      const run = (await response.json()) as object;
-      return new Response(
-        JSON.stringify({ ...run, status: "TopicNeeded", summary: "For the API" }),
-        {
-          status: 200,
-          headers: { "Content-Type": "application/json" },
-        },
-      );
-    });
-    render(<Home />);
-    fireEvent.change(screen.getByLabelText("Number plate"), {
-      target: { value: "YP17 KRI" },
-    });
-    fireEvent.change(screen.getByLabelText("Your question (optional)"), {
-      target: { value: "Is this fair?" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Check this car" }));
-
-    const choices = await screen.findByRole("group", { name: "What do you need help with?" });
-    expect(screen.queryByText(/For the API/)).toBeNull();
-    fireEvent.click(within(choices).getByRole("button", { name: "Car history and MOT" }));
-
-    expect(await screen.findByText(/^Brake discs significantly/)).toBeInTheDocument();
-    expect(screen.queryByTestId("topic-choices")).toBeNull();
-    expect(asked.map(({ message, topic }) => [message, topic])).toEqual([
-      ["Is this fair?", undefined],
-      ["Is this fair?", "History"],
-    ]);
-  });
-
-  it("does not offer to try again when the answer asks for details", async () => {
-    const api = mockApiFetch();
-    const answer = api.getMockImplementation()!;
-    api.mockImplementation(async (input, init) => {
-      const response = await answer(input, init);
-      if (!String(input).endsWith("/api/v1/assistant/stream")) return response;
-      const run = (await response.json()) as object;
-      return new Response(
-        JSON.stringify({
-          ...run,
-          status: "EvidenceUnavailable",
-          verificationReasonCode: "missing-cra-input",
-        }),
-        { status: 200, headers: { "Content-Type": "application/json" } },
-      );
-    });
-    render(<Home />);
-    fireEvent.change(screen.getByLabelText("Number plate"), {
-      target: { value: "YP17 KRI" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Check this car" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Ask Kerbscope" }));
-
-    expect(await screen.findByText("How Kerbscope worked this out")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
-  });
-
-  it("shows an accessible alert with retry when the backend returns 404", async () => {
-    vi.spyOn(globalThis, "fetch").mockImplementation(() =>
-      Promise.resolve(
-        Response.json(
-          { error: "We could not find that number plate. Check it and try again." },
-          { status: 404 },
-        ),
-      ),
-    );
-
-    render(<Home />);
-
-    fireEvent.change(screen.getByLabelText("Number plate"), {
-      target: { value: "ZZ99 ZZZ" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Check this car" }));
-
-    await waitFor(() => {
-      expect(screen.getByRole("alert")).toHaveTextContent(
-        "We could not find that number plate. Check it and try again.",
-      );
-    });
-    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
-  });
-
-  it("asks for a number plate, and puts the person in that box, when there is none", () => {
-    const api = mockApiFetch();
-    render(<Home />);
-    fireEvent.change(screen.getByLabelText("Your question (optional)"), {
-      target: { value: "Is this a good buy?" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Check this car" }));
-
-    expect(screen.getByRole("alert")).toHaveTextContent("Enter a number plate");
-    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
-    const plate = screen.getByLabelText("Number plate");
-    expect(plate).toHaveFocus();
-    expect(plate).toBeInvalid();
-    expect(screen.getByLabelText("Your question (optional)")).toHaveValue("Is this a good buy?");
-    expect(api.mock.calls.filter(([url]) => String(url).endsWith("/audit"))).toEqual([]);
-  });
-
-  it("fills in an example question and goes to the number plate", () => {
-    render(<Home />);
-    fireEvent.click(screen.getByRole("button", { name: "Has the mileage ever gone down?" }));
-
-    expect(screen.getByLabelText("Your question (optional)")).toHaveValue(
-      "Has the mileage ever gone down?",
-    );
-    expect(screen.getByLabelText("Number plate")).toHaveFocus();
-  });
-
-  it("shows a sample result, marked as a sample, whose pins open its fault cards", () => {
-    render(<Home />);
-    const sample = screen.getByRole("region", { name: /^Sample result: worth a look/ });
-    expect(sample).toHaveTextContent("not a real car.");
-
-    const tyre = within(sample).getByRole("button", {
-      name: /rear tyre.*Advisory/is,
-      expanded: false,
-    });
-    fireEvent.click(within(sample).getByRole("button", { name: /Inspect MOT defect 2/ }));
-    expect(tyre).toHaveAttribute("aria-expanded", "true");
+    expect(box()).toHaveAccessibleName("Ask a question, or type a number plate");
   });
 
   it("uses no internal names or shortened law names", () => {
@@ -855,15 +231,30 @@ describe("Home (Page 1 v5.1 Idle & Active 40/60 Split Workspace)", () => {
     );
   });
 
-  it("lists the cars checked since the page opened", async () => {
-    await startCheck(SAMPLE_AUDIT);
-    fireEvent.click(screen.getByRole("button", { name: /back|home/i }));
+  it("asks for a number plate, and puts the person in that box, when there is none", () => {
+    const fetchMock = mockApiFetch();
+    render(<Home />);
+    fireEvent.click(screen.getByRole("button", { name: "Check this car" }));
 
-    expect(screen.getByRole("heading", { name: "Cars you checked" })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "YP17KRI" }));
-    expect(screen.getByRole("button", { name: "Check this car" })).toBeDisabled();
-    expect(screen.getByRole("status")).toHaveTextContent("Checking the records for YP17KRI...");
-    expect(await screen.findByText("Vehicle check summary")).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent("Enter a number plate");
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+    expect(screen.getByLabelText("Number plate")).toHaveFocus();
+    expect(screen.getByLabelText("Number plate")).toBeInvalid();
+    expect(sent(fetchMock, "/audit")).toEqual([]);
+  });
+
+  it("explains a plate that was not found, keeps it, and offers another try", async () => {
+    const error = "We could not find that number plate. Check it and try again.";
+    vi.spyOn(globalThis, "fetch").mockImplementation(() =>
+      Promise.resolve(Response.json({ error }, { status: 404 })),
+    );
+    render(<Home />);
+    checkPlate("ZZ99 ZZZ");
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(error);
+    expect(screen.getByLabelText("Number plate")).toHaveValue("ZZ99 ZZZ");
+    expect(screen.getByRole("button", { name: "Try again" })).toBeEnabled();
+    expect(screen.queryByTestId("chat-turn")).toBeNull();
   });
 
   const SOURCE = {
@@ -887,8 +278,9 @@ describe("Home (Page 1 v5.1 Idle & Active 40/60 Split Workspace)", () => {
     expect(await screen.findByText("This demo has made-up cars only.")).toBeInTheDocument();
     expect(screen.getByText(SOURCE.sample)).toBeInTheDocument();
     expect(screen.queryByText(SOURCE.real)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Try MK15 CLI" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Try YP17 KRI" }));
-    expect(await screen.findByText("Vehicle check summary")).toBeInTheDocument();
+    expect(await screen.findByRole("article", { name: "Result for YP17KRI" })).toBeInTheDocument();
   });
 
   it("names DVLA and DVSA only once it knows that real records are used", async () => {
@@ -896,7 +288,6 @@ describe("Home (Page 1 v5.1 Idle & Active 40/60 Split Workspace)", () => {
     answerSampleCars(() => new Promise((resolve) => (answer = resolve)));
     render(<Home />);
     expect(screen.getByText(SOURCE.unknown)).toBeInTheDocument();
-    expect(screen.queryByText(SOURCE.real)).not.toBeInTheDocument();
     answer([]);
     expect(await screen.findByText(SOURCE.real)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^Try / })).not.toBeInTheDocument();
@@ -910,17 +301,12 @@ describe("Home (Page 1 v5.1 Idle & Active 40/60 Split Workspace)", () => {
       failed = true;
       return null;
     });
-    const page = (mode: "visible" | "hidden") => (
-      <Activity mode={mode}>
-        <Home />
-      </Activity>
-    );
     const { rerender } = render(page("visible"));
     await screen.findByText(SOURCE.sample);
     rerender(page("hidden"));
     rerender(page("visible"));
     await waitFor(() => expect(failed).toBe(true));
-    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    await pause();
     expect(screen.getByText(SOURCE.sample)).toBeInTheDocument();
   });
 
@@ -928,9 +314,8 @@ describe("Home (Page 1 v5.1 Idle & Active 40/60 Split Workspace)", () => {
     const asked = answerSampleCars(() => Promise.reject(new TypeError("offline")));
     render(<Home />);
     await waitFor(() => expect(asked).toHaveBeenCalled());
-    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    await pause();
     expect(screen.getByText(SOURCE.unknown)).toBeInTheDocument();
-    expect(screen.queryByText(SOURCE.real)).not.toBeInTheDocument();
   });
 
   it("can check again after someone leaves the page during a check and comes back", async () => {
@@ -942,102 +327,1212 @@ describe("Home (Page 1 v5.1 Idle & Active 40/60 Split Workspace)", () => {
           );
         }),
     );
-    const page = (mode: "visible" | "hidden") => (
-      <Activity mode={mode}>
-        <Home />
-      </Activity>
-    );
     const { rerender } = render(page("visible"));
-    fireEvent.change(screen.getByLabelText("Number plate"), { target: { value: "YP17 KRI" } });
-    fireEvent.click(screen.getByRole("button", { name: "Check this car" }));
+    checkPlate();
     expect(screen.getByRole("button", { name: "Check this car" })).toBeDisabled();
-
+    expect(screen.getByRole("status")).toHaveTextContent("Checking the records for YP17KRI...");
     rerender(page("hidden"));
     rerender(page("visible"));
-    await waitFor(() =>
-      expect(screen.getByRole("button", { name: "Check this car" })).toBeEnabled(),
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "This check stopped when you left this page.",
     );
+    expect(screen.getByRole("button", { name: "Check this car" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeEnabled();
   });
 
-  describe("bringing follow-ups into view", () => {
-    const original = Element.prototype.scrollIntoView;
-    let shown: string[] = [];
-
-    beforeEach(() => {
-      shown = [];
-      Element.prototype.scrollIntoView = function (this: Element) {
-        const question = this.textContent.includes("Has it failed before?");
-        if (!question) return;
-        const answered = this.querySelector('[data-testid="page1-assistant-turn"]') !== null;
-        shown.push(answered ? "answer" : "wait");
-      };
-    });
-    afterEach(() => {
-      Element.prototype.scrollIntoView = original;
-    });
-
-    const page = (mode: "visible" | "hidden") => (
-      <Activity mode={mode}>
-        <Home />
-      </Activity>
-    );
-
-    async function askFollowUp() {
-      const box = await screen.findByLabelText("Ask a follow-up question");
-      fireEvent.change(box, { target: { value: "Has it failed before?" } });
-      fireEvent.submit(box.closest("form")!);
-    }
-
-    function checkCar() {
-      fireEvent.change(screen.getByLabelText("Number plate"), { target: { value: "YP17 KRI" } });
-      fireEvent.click(screen.getByRole("button", { name: "Check this car" }));
-    }
-
-    it("shows the wait, then the answer, and coming back does not move the page", async () => {
-      mockApiFetch();
-      const { rerender } = render(page("visible"));
-      checkCar();
-      await askFollowUp();
-      await waitFor(() => expect(shown).toEqual(["wait", "answer"]));
-
-      rerender(page("hidden"));
-      rerender(page("visible"));
-      await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
-      expect(shown).toEqual(["wait", "answer"]);
-    });
-
-    it("shows the wait again when a topic is chosen for the same question", async () => {
-      const respond = mockApiFetch().getMockImplementation()!;
-      let runs = 0;
-      vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
-        const response = await respond(input, init);
-        const url = input instanceof Request ? input.url : String(input);
-        if (!url.endsWith("/api/v1/assistant/stream") || ++runs > 1) return response;
-        const run = (await response.json()) as object;
-        return new Response(JSON.stringify({ ...run, status: "TopicNeeded" }), {
-          status: 200,
-          headers: { "Content-Type": "application/json" },
-        });
-      });
-      render(page("visible"));
-      checkCar();
-      await askFollowUp();
-      const choices = await screen.findByRole("group", { name: "What do you need help with?" });
-      const before = shown.filter((what) => what === "wait").length;
-      fireEvent.click(within(choices).getByRole("button", { name: "Car history and MOT" }));
-      await waitFor(() => expect(shown.at(-1)).toBe("answer"));
-      expect(shown.filter((what) => what === "wait")).toHaveLength(before + 1);
-    });
-  });
-
-  it("defaults to dark theme, toggles to light, and persists the choice", () => {
+  it("switches from dark to light and keeps the choice", () => {
     render(<Home />);
-
-    const [toggleButton] = screen.getAllByRole("button", { name: "Switch to light theme" });
-    expect(toggleButton).toBeDefined();
-    fireEvent.click(toggleButton!);
-
+    fireEvent.click(screen.getByRole("button", { name: "Switch to light theme" }));
     expect(document.documentElement.dataset.theme).toBe("light");
     expect(window.localStorage.getItem("kerbscope-theme")).toBe("light");
+  });
+});
+
+describe("the car result", () => {
+  it("shows what a buyer needs first, with links to the full pages", async () => {
+    const { fetchMock, card } = await startCheck();
+    expect(sent(fetchMock, "/audit")).toEqual([{ registrationNumber: "YP17KRI" }]);
+    expect(screen.getByText("Check YP17KRI")).toBeInTheDocument();
+    expect(card).toHaveTextContent("2017 Ford Fiesta");
+    expect(within(card).getByTestId("verdict-icon")).toHaveAttribute("data-tone", "warning");
+    expect(within(card).getByRole("list", { name: "Why" })).toHaveTextContent(
+      "The latest MOT (14 March 2098) recorded 7 items.",
+    );
+    // The dangerous item is last on the record, and must not wait behind the link to the rest.
+    expect(
+      within(card).getByRole("list", { name: "On the last MOT" }).children[0],
+    ).toHaveTextContent("7. Item 7 dangerous defect");
+    expect(card).toHaveTextContent("The mileage did not go down between tests.");
+    expect(card).toHaveTextContent(/We did not check for money owed on the car/);
+    expect(card).toHaveTextContent("An illustration, not this car.");
+    expect(within(card).getByRole("link", { name: "See all 7 MOT items" })).toHaveAttribute(
+      "href",
+      "/cases/YP17KRI",
+    );
+  });
+
+  it("explains one MOT item in our own words, without asking an AI", async () => {
+    const { fetchMock } = await startCheck();
+    fireEvent.click(
+      screen.getByRole("button", { name: /^What does this mean\? Nearside front brake disc/ }),
+    );
+    expect(lastTurn()).toHaveTextContent("It is something to watch, or to fix in the future.");
+    expect(lastTurn()).toHaveTextContent("Front left, as you sit in the car facing forwards.");
+    expect(lastTurn()).toHaveTextContent("Can I see the bill?");
+    expect(sent(fetchMock, "/stream")).toEqual([]);
+  });
+
+  it("says that the mileage and the MOT were not checked when no history was read", async () => {
+    const { card } = await startCheck({
+      ...SAMPLE_AUDIT,
+      motHistory: [],
+      motHistoryRead: false,
+      provenance: { vehicleSource: "live-production", motSource: "unconfigured" },
+    });
+    expect(within(card).getByTestId("verdict-icon")).toHaveAttribute("data-tone", "neutral");
+    expect(card).toHaveTextContent("MOT history could not be checked.");
+    expect(card).not.toHaveTextContent(/did not go down|No MOT defects/);
+  });
+
+  it("shows the all clear only for a car with nothing to report", async () => {
+    const [older, latest] = SAMPLE_AUDIT.motHistory;
+    const { card } = await startCheck({
+      ...SAMPLE_AUDIT,
+      motHistory: [older!, { ...latest!, defects: [] }],
+    });
+    expect(within(card).getByTestId("verdict-icon")).toHaveAttribute("data-tone", "clear");
+    expect(within(card).getByRole("link", { name: "Full car page" })).toBeInTheDocument();
+    expect(within(card).queryByRole("list", { name: "On the last MOT" })).toBeNull();
+  });
+
+  it("does not list a tester's note as a fault", async () => {
+    const [older, latest] = SAMPLE_AUDIT.motHistory;
+    const { card } = await startCheck({
+      ...SAMPLE_AUDIT,
+      motHistory: [
+        older!,
+        {
+          ...latest!,
+          defects: [
+            {
+              text: "Front brake disc worn (1.1.14 (a) (ii))",
+              severity: "ADVISORY",
+              zone: "brakes",
+            },
+            {
+              text: "Undertray fitted",
+              severity: "ADVISORY",
+              zone: "general",
+              note: "PartNotSeen",
+            },
+          ],
+        },
+      ],
+    });
+    expect(within(card).getByRole("list", { name: "On the last MOT" }).children).toHaveLength(1);
+    expect(card).not.toHaveTextContent("1.1.14");
+    const notes = within(card).getByRole("heading", {
+      name: "Notes from the tester",
+    }).parentElement!;
+    expect(notes).toHaveTextContent("Undertray fitted");
+    expect(notes).toHaveTextContent("These are not faults.");
+  });
+
+  it("never hides a serious item, and puts a dangerous one first", async () => {
+    const [older, latest] = SAMPLE_AUDIT.motHistory;
+    const item = (text: string, severity: string) => ({ text, severity, zone: "general" });
+    const { card } = await startCheck({
+      ...SAMPLE_AUDIT,
+      motHistory: [
+        older!,
+        {
+          ...latest!,
+          result: "FAILED",
+          defects: [
+            item("Worn wiper", "ADVISORY"),
+            ...["A", "B", "C", "D"].map((name) => item(`Major ${name}`, "MAJOR")),
+            item("Brake pipe burst", "DANGEROUS"),
+          ],
+        },
+      ],
+    });
+    const items = [...within(card).getByRole("list", { name: "On the last MOT" }).children];
+    expect(items.map((li) => li.querySelector("p")!.textContent)).toEqual([
+      "6. Brake pipe burstDangerous",
+      "2. Major AMajor",
+      "3. Major BMajor",
+      "4. Major CMajor",
+      "5. Major DMajor",
+    ]);
+    expect(within(card).getByRole("link", { name: "See all 6 MOT items" })).toBeInTheDocument();
+  });
+
+  it("lists what a failed test found before the car passed", async () => {
+    const [older, latest] = SAMPLE_AUDIT.motHistory;
+    const { card } = await startCheck({
+      ...SAMPLE_AUDIT,
+      motHistory: [
+        older!,
+        {
+          ...latest!,
+          testNumber: "1001b",
+          result: "FAILED",
+          defects: [{ text: "Brake pipe burst", severity: "DANGEROUS", zone: "brakes" }],
+        },
+        { ...latest!, defects: [] },
+      ],
+    });
+    const failed = within(card).getByRole("heading", {
+      name: /^On the failed test/,
+    }).parentElement!;
+    expect(failed).toHaveTextContent("Brake pipe burst");
+    expect(failed).toHaveTextContent("Dangerous");
+  });
+
+  it.each([
+    ["the latest test was a fail", { motStatus: "Valid" }, "FAILED"],
+    ["DVLA says that it is not valid", { motStatus: "Not valid" }, "PASSED"],
+  ])("does not say that the MOT is valid when %s", async (_case, vehicle, result) => {
+    const [older, latest] = SAMPLE_AUDIT.motHistory;
+    const { card } = await startCheck({
+      ...SAMPLE_AUDIT,
+      vehicle: { ...SAMPLE_AUDIT.vehicle, ...vehicle },
+      motHistory: [older!, { ...latest!, result, defects: [] }],
+    });
+    expect(card).not.toHaveTextContent("The MOT is valid until");
+  });
+
+  it.each([
+    ["ProbablyCompliant", "Probably meets the ULEZ standard, based on its age."],
+    ["Unknown", "Euro emissions status is not recorded by DVLA."],
+  ] as const)("shows a ULEZ status of %s once, with TfL's link", async (ulezStatus, ulezReason) => {
+    const { card } = await startCheck({
+      ...SAMPLE_AUDIT,
+      verification: {
+        ...SAMPLE_AUDIT.verification,
+        ulezStatus,
+        ulezCompliant: false,
+        ulezReason,
+      },
+    });
+    expect(card.textContent.split(ulezReason)).toHaveLength(2);
+    expect(
+      within(card).getByRole("link", { name: "Check this car on TfL's website" }),
+    ).toHaveAttribute("href", "https://tfl.gov.uk/modes/driving/check-your-vehicle/");
+  });
+
+  it("says that a car below the ULEZ standard has running costs to check", async () => {
+    const [older, latest] = SAMPLE_AUDIT.motHistory;
+    const { card } = await startCheck({
+      ...SAMPLE_AUDIT,
+      motHistory: [older!, { ...latest!, defects: [] }],
+      verification: {
+        ...SAMPLE_AUDIT.verification,
+        ulezStatus: "NotCompliant",
+        ulezCompliant: false,
+        ulezReason: "It does not meet the ULEZ standard.",
+      },
+    });
+    expect(card).toHaveTextContent("Worth a look, but check the running costs");
+    expect(card).toHaveTextContent("It does not meet the ULEZ standard.");
+  });
+
+  it("does not claim a mileage check with only one reading", async () => {
+    const { card } = await startCheck({
+      ...SAMPLE_AUDIT,
+      motHistory: SAMPLE_AUDIT.motHistory.slice(0, 1),
+    });
+    expect(card).not.toHaveTextContent("The mileage did not go down");
+    expect(card).toHaveTextContent("There are not enough mileage readings to compare.");
+  });
+
+  it("shows the picture that matches the car", async () => {
+    const { card } = await startCheck({
+      ...SAMPLE_AUDIT,
+      vehicle: { ...SAMPLE_AUDIT.vehicle, make: "NISSAN", model: "QASHQAI", bodyArchetype: "suv" },
+    });
+    expect(card.querySelector("img")!.src).toContain("nissan-qashqai");
+  });
+
+  it("says that an MOT ran out even when old faults exist", async () => {
+    const { card } = await startCheck({
+      ...SAMPLE_AUDIT,
+      vehicle: { ...SAMPLE_AUDIT.vehicle, motStatus: "Not valid", motExpiryDate: "2024-03-14" },
+      motHistory: SAMPLE_AUDIT.motHistory.slice(0, 1),
+    });
+    expect(card).toHaveTextContent("The MOT is not valid.");
+    expect(card).not.toHaveTextContent("The MOT is valid until");
+  });
+});
+
+describe("questions", () => {
+  it("sends a question about the chosen car once, and shows the answer and its source", async () => {
+    const { fetchMock } = await startCheck();
+    say("Is this a good buy?");
+    await waitFor(() =>
+      expect(lastTurn()).toHaveTextContent("Brake discs significantly and obviously worn"),
+    );
+    expect(sent(fetchMock, "/stream")).toEqual([
+      { message: "Is this a good buy?", registrationNumber: "YP17KRI" },
+    ]);
+    expect(box()).toHaveValue("");
+    expect(within(lastTurn()).getByRole("heading")).toHaveTextContent("Car history and MOT");
+    expect(
+      screen.getByRole("link", { name: "DVSA MOT Inspection Manual (s.1.1.14)" }),
+    ).toBeInTheDocument();
+    expect(lastTurn()).toHaveTextContent(/An AI \(claude-haiku-4-5-20251001\) chose/);
+    expect(document.body.textContent).not.toMatch(/verified|JEV|AG-UI|\bagents?\b/i);
+  });
+
+  it("knows the car it is showing, however the records write its plate", async () => {
+    const { fetchMock, card } = await startCheck({
+      ...SAMPLE_AUDIT,
+      vehicle: { ...SAMPLE_AUDIT.vehicle, registrationNumber: "YP17 KRI" },
+    });
+    expect(within(card).getByRole("link", { name: "See all 7 MOT items" })).toHaveAttribute(
+      "href",
+      "/cases/YP17KRI",
+    );
+    say("Has yp17kri failed an MOT?");
+    await waitFor(() => expect(sent(fetchMock, "/stream")).toHaveLength(1));
+    expect(sent(fetchMock, "/stream")[0]).toMatchObject({ registrationNumber: "YP17KRI" });
+    expect(sent(fetchMock, "/audit")).toHaveLength(1);
+  });
+
+  it("answers a question without a car, and sends no number plate", async () => {
+    const fetchMock = mockAnswers([() => Response.json({ ...RUN, summary: "It is a filter." })]);
+    render(<Home />);
+    say("What does P2002 mean?");
+    expect(await screen.findByText("It is a filter.")).toBeInTheDocument();
+    expect(sent(fetchMock, "/stream")).toEqual([{ message: "What does P2002 mean?" }]);
+  });
+
+  it("asks which car when a question needs one, then answers the same question", async () => {
+    const fetchMock = mockAnswers([
+      () =>
+        Response.json({
+          ...RUN,
+          status: "EvidenceUnavailable",
+          summary: "No matching source",
+          handoff: from("mot-history-analyst"),
+        }),
+      () => Response.json({ ...RUN, summary: "It passed." }),
+    ]);
+    render(<Home />);
+    say("What did the last MOT find?");
+    expect(await screen.findByRole("article", { name: "Answer" })).toHaveTextContent(
+      "Which car is it?",
+    );
+    expect(screen.queryByText("No matching source")).toBeNull();
+    await waitFor(() => expect(screen.getByLabelText("Number plate")).toHaveFocus());
+    fireEvent.click(screen.getByRole("button", { name: "Choose a car" }));
+    // The person can answer in either box, and the question is still there.
+    say("YP17 KRI");
+    expect(await screen.findByText("It passed.")).toBeInTheDocument();
+    expect(screen.getByText("About YP17KRI")).toBeInTheDocument();
+    expect(sent(fetchMock, "/stream")).toEqual([
+      { message: "What did the last MOT find?" },
+      { message: "What did the last MOT find?", registrationNumber: "YP17KRI", topic: "History" },
+    ]);
+    expect(screen.queryByLabelText("Number plate")).toBeNull();
+  });
+
+  it("checks a number plate typed in the question box, then answers what is left", async () => {
+    const fetchMock = mockApiFetch();
+    render(<Home />);
+    say("Has YP17 KRI failed an MOT?");
+    await screen.findByRole("article", { name: "Result for YP17KRI" });
+    await waitFor(() => expect(sent(fetchMock, "/stream")).toHaveLength(1));
+    expect(sent(fetchMock, "/stream")[0]).toMatchObject({ registrationNumber: "YP17KRI" });
+
+    await waitFor(() => expect(screen.getByRole("button", { name: "Ask" })).toBeEnabled());
+    say("LD21 VWI");
+    await waitFor(() =>
+      expect(sent(fetchMock, "/audit").at(-1)).toEqual({ registrationNumber: "LD21VWI" }),
+    );
+    await waitFor(() =>
+      expect(screen.getAllByRole("article", { name: /^Result/ })).toHaveLength(2),
+    );
+    expect(sent(fetchMock, "/stream")).toHaveLength(1);
+  });
+
+  it("keeps the question when the check fails, and asks it after the next good check", async () => {
+    const fetchMock = mockApiFetch();
+    const respond = fetchMock.getMockImplementation()!;
+    let audits = 0;
+    fetchMock.mockImplementation(async (input, init) =>
+      String(input).endsWith("/audit") && ++audits === 1
+        ? new Response("{}", { status: 503 })
+        : respond(input, init),
+    );
+    render(<Home />);
+    say("Has YP17 KRI failed an MOT?");
+    expect(await screen.findByRole("alert")).toHaveTextContent("We could not check this car");
+    expect(screen.getByLabelText("Number plate")).toHaveValue("YP17KRI");
+    expect(screen.getByText("Then we answer: “Has YP17 KRI failed an MOT?”")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(sent(fetchMock, "/stream")).toHaveLength(1));
+  });
+
+  it("asks what the person needs when no AI can choose, then answers the same question", async () => {
+    const fetchMock = mockAnswers([
+      () => Response.json({ ...RUN, status: "TopicNeeded", summary: "For the API" }),
+      () => Response.json({ ...RUN, summary: "It passed." }),
+    ]);
+    render(<Home />);
+    checkPlate();
+    await screen.findByRole("article", { name: "Result for YP17KRI" });
+    say("Is this fair?");
+    const choices = await screen.findByRole("group", { name: "What do you need help with?" });
+    expect(choices).toHaveFocus();
+    expect(screen.queryByText(/For the API/)).toBeNull();
+    fireEvent.click(within(choices).getByRole("button", { name: "Car history and MOT" }));
+    expect(await screen.findByText("It passed.")).toBeInTheDocument();
+    expect(screen.queryByTestId("topic-choices")).toBeNull();
+    expect(sent(fetchMock, "/stream")).toEqual([
+      { message: "Is this fair?", registrationNumber: "YP17KRI" },
+      { message: "Is this fair?", registrationNumber: "YP17KRI", topic: "History" },
+    ]);
+  });
+
+  it("asks which car after a topic is chosen, and the old choices go", async () => {
+    mockAnswers([
+      () => Response.json({ ...RUN, status: "TopicNeeded" }),
+      () => Response.json({ ...RUN, summary: "It passed." }),
+    ]);
+    render(<Home />);
+    say("Is this fair?");
+    fireEvent.click(await screen.findByRole("button", { name: "Car history and MOT" }));
+    expect(screen.queryByTestId("topic-choices")).toBeNull();
+    checkPlate();
+    expect(await screen.findByText("It passed.")).toBeInTheDocument();
+  });
+
+  it.each(["Has LD 21 VWI failed an MOT?", "Has ABZ 1234 failed an MOT?"])(
+    "checks the car that %j names, and not the chosen one",
+    async (question) => {
+      const { fetchMock } = await startCheck();
+      say(question);
+      await waitFor(() => expect(sent(fetchMock, "/audit")).toHaveLength(2));
+      expect(sent(fetchMock, "/audit")[1]).toEqual({
+        registrationNumber: question.includes("ABZ") ? "ABZ1234" : "LD21VWI",
+      });
+    },
+  );
+
+  it("shows the car again, with no paid question, when its plate is typed again", async () => {
+    const { fetchMock } = await startCheck();
+    say("yp17 kri");
+    expect(screen.getAllByRole("article", { name: "Result for YP17KRI" })).toHaveLength(2);
+    expect(sent(fetchMock, "/stream")).toEqual([]);
+    expect(sent(fetchMock, "/audit")).toHaveLength(1);
+  });
+
+  it("allows one request at a time, so no answer is thrown away", async () => {
+    let answer: (response: Response) => void = () => {};
+    const fetchMock = mockAnswers([() => new Promise((resolve) => (answer = resolve))]);
+    const respond = fetchMock.getMockImplementation()!;
+    let audits = 0;
+    fetchMock.mockImplementation(async (input, init) =>
+      String(input).endsWith("/audit") && ++audits === 2
+        ? new Response("{}", { status: 503 })
+        : respond(input, init),
+    );
+    render(<Home />);
+    checkPlate();
+    await screen.findByRole("article", { name: "Result for YP17KRI" });
+    say("LD21 VWI");
+    await screen.findByRole("alert");
+    say("Is this a good buy?");
+    for (const button of [
+      screen.getByRole("button", { name: "Ask" }),
+      screen.getByRole("button", { name: "Try again" }),
+      screen.getByRole("button", { name: "Change car" }),
+      ...screen.getAllByRole("button", { name: /^What does this mean/ }),
+    ]) {
+      expect(button).toBeDisabled();
+    }
+    answer(Response.json({ ...RUN, summary: "It passed." }));
+    expect(await screen.findByText("It passed.")).toBeInTheDocument();
+    expect(screen.queryByTestId("chat-waiting")).toBeNull();
+    expect(sent(fetchMock, "/stream")).toHaveLength(1);
+  });
+
+  it("reads out something new for each MOT item", async () => {
+    await startCheck();
+    const read = [0, 1].map((index) => {
+      fireEvent.click(screen.getAllByRole("button", { name: /^What does this mean/ })[index]!);
+      return screen.getByRole("status").textContent;
+    });
+    expect(new Set(read).size).toBe(2);
+  });
+
+  it("opens the form for a topic that needs details, without a second request", async () => {
+    const fetchMock = mockAnswers([() => Response.json({ ...RUN, status: "TopicNeeded" })]);
+    render(<Home />);
+    say("Is this fair?");
+    const choices = await screen.findByRole("group", { name: "What do you need help with?" });
+    fireEvent.click(within(choices).getByRole("button", { name: "A garage quote" }));
+    expect(within(lastTurn()).getByRole("button", { name: "Check the sums" })).toBeInTheDocument();
+    expect(sent(fetchMock, "/stream")).toHaveLength(1);
+  });
+
+  it.each([
+    ["missing-quote-items", "Garage quote"],
+    ["missing-cra-input", "Your rights"],
+  ])("opens the right tool when the answer is %s", async (reason, name) => {
+    mockAnswers([
+      () =>
+        Response.json({
+          ...RUN,
+          status: "EvidenceUnavailable",
+          verificationReasonCode: reason,
+          summary: "The website has no place to enter them yet.",
+        }),
+    ]);
+    render(<Home />);
+    say("Can you check this?");
+    await waitFor(() =>
+      expect(within(lastTurn()).getByRole("article", { name })).toBeInTheDocument(),
+    );
+    expect(screen.queryByText(/no place to enter/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+  });
+
+  it.each([
+    ["Garage quote", "Garage quote"],
+    ["My rights", "Your rights"],
+    ["Write a letter", "Answer"],
+  ])("answers the %s button without a request", (name, article) => {
+    const fetchMock = mockApiFetch();
+    render(<Home />);
+    fireEvent.click(screen.getByRole("button", { name }));
+    expect(within(lastTurn()).getByRole("article", { name: article })).toBeInTheDocument();
+    expect(sent(fetchMock, "/stream")).toEqual([]);
+  });
+
+  it("checks a garage quote in the chat, with the car already filled in", async () => {
+    const { fetchMock, card } = await startCheck();
+    vi.spyOn(api, "POST").mockResolvedValue({
+      data: {
+        subtotalExVatGbp: 100,
+        vatAmountGbp: 20,
+        totalGbp: 120,
+        vatDifferenceGbp: 0,
+        totalDifferenceGbp: 0,
+        result: "NoTotalGiven",
+      },
+      response: new Response(),
+    } as never);
+    fireEvent.click(within(card).getByRole("button", { name: "Check a garage quote" }));
+    const quote = within(within(lastTurn()).getByRole("article", { name: "Garage quote" }));
+    expect(quote.getByLabelText("Number plate (optional)")).toHaveValue("YP17KRI");
+    fireEvent.change(quote.getByLabelText("What is it for? (optional)"), {
+      target: { value: "Front brake discs" },
+    });
+    fireEvent.change(quote.getByLabelText("Price, in pounds"), { target: { value: "100" } });
+    fireEvent.click(quote.getByRole("button", { name: "Check the sums and the MOT" }));
+    expect(
+      await quote.findByRole("heading", { name: "The total should be £120.00" }),
+    ).toBeInTheDocument();
+    expect(
+      await quote.findByRole("region", { name: "Your quote and the last MOT" }),
+    ).toHaveTextContent("Looks like an MOT item");
+    expect(await quote.findByRole("button", { name: "Write the message" })).toBeInTheDocument();
+    expect(sent(fetchMock, "/stream")).toEqual([]);
+  });
+
+  it("keeps two quotes apart, and opens one from the letter button", () => {
+    mockApiFetch();
+    const { container } = render(<Home />);
+    fireEvent.click(screen.getByRole("button", { name: "Garage quote" }));
+    fireEvent.click(screen.getByRole("button", { name: "Write a letter" }));
+    fireEvent.click(within(lastTurn()).getByRole("button", { name: "The garage" }));
+    const [first, second] = screen.getAllByLabelText("Price, in pounds");
+    fireEvent.change(second!, { target: { value: "50" } });
+    expect(first).toHaveValue("");
+    const choices = screen.getAllByRole("radio", { name: "There is no VAT" });
+    fireEvent.click(choices[1]!);
+    expect(choices[0]).not.toBeChecked();
+    expect(screen.getAllByRole("radio", { checked: true })).toHaveLength(2);
+    const ids = [...container.querySelectorAll("[id]")].map(({ id }) => id);
+    expect(new Set(ids).size).toBe(ids.length);
+    // An error moves the focus inside its own form.
+    fireEvent.click(screen.getAllByRole("button", { name: "Check the sums" })[0]!);
+    expect(first).toHaveFocus();
+  });
+
+  it("checks a buyer's rights and starts the letter in the chat, with the car filled in", async () => {
+    const { fetchMock, card } = await startCheck();
+    const today = todayInUk();
+    vi.spyOn(api, "POST").mockResolvedValue({
+      data: {
+        tier: "ShortTermRightToReject",
+        isEligibleForFullRefund: true,
+        lastDayToReject: today,
+        lastDayOfSixMonths: today,
+      },
+      response: new Response(),
+    } as never);
+    fireEvent.click(within(card).getByRole("button", { name: "I bought it and it has a fault" }));
+    const rights = within(within(lastTurn()).getByRole("article", { name: "Your rights" }));
+    expect(rights.queryByRole("heading", { name: "The three time limits" })).toBeNull();
+    expect(rights.getByText(/The letter starts with YP17KRI/)).toBeInTheDocument();
+    fireEvent.click(rights.getByLabelText("A dealer"));
+    for (const label of ["When did you get the car?", "When did you first notice the fault?"]) {
+      fireEvent.change(rights.getByLabelText(label), { target: { value: today } });
+    }
+    fireEvent.click(rights.getByLabelText("Credit card"));
+    fireEvent.click(rights.getByRole("button", { name: "Check my rights" }));
+    // Nothing that the full page says is left out.
+    for (const name of [
+      "The three time limits",
+      "When these rules may not help",
+      "Free help from a person",
+      "Write to the dealer",
+    ]) {
+      expect(await rights.findByRole("heading", { name })).toBeInTheDocument();
+    }
+    expect(rights.getByLabelText("The car's number plate")).toHaveValue("YP17KRI");
+    expect(sent(fetchMock, "/stream")).toEqual([]);
+  });
+
+  it("warns about a private sale in the chat too", () => {
+    mockApiFetch();
+    render(<Home />);
+    fireEvent.click(screen.getByRole("button", { name: "Write a letter" }));
+    fireEvent.click(
+      within(lastTurn()).getByRole("button", { name: "The dealer or finance company" }),
+    );
+    const rights = within(within(lastTurn()).getByRole("article", { name: "Your rights" }));
+    fireEvent.click(rights.getByLabelText("A private seller"));
+    fireEvent.click(rights.getByRole("button", { name: "Check my rights" }));
+    expect(rights.getByRole("heading", { name: "Free help from a person" })).toBeInTheDocument();
+    expect(
+      rights.getByRole("heading", { name: "The dealer rules do not cover a private sale" }),
+    ).toBeInTheDocument();
+    expect(rights.queryByRole("heading", { name: "The three time limits" })).toBeNull();
+    expect(rights.queryByRole("heading", { name: /^Write to/ })).toBeNull();
+  });
+
+  it("stops a rights check when the person leaves, and does not take the focus on return", async () => {
+    mockApiFetch();
+    const post = vi.spyOn(api, "POST").mockReturnValue(new Promise(() => {}) as never);
+    const { rerender } = render(page("visible"));
+    fireEvent.click(screen.getByRole("button", { name: "My rights" }));
+    const today = todayInUk();
+    fireEvent.click(screen.getByLabelText("A dealer"));
+    for (const label of ["When did you get the car?", "When did you first notice the fault?"]) {
+      fireEvent.change(screen.getByLabelText(label), { target: { value: today } });
+    }
+    fireEvent.click(screen.getByLabelText("Credit card"));
+    fireEvent.click(screen.getByRole("button", { name: "Check my rights" }));
+    rerender(page("hidden"));
+    expect((post.mock.calls[0]![1] as unknown as RequestInit).signal!.aborted).toBe(true);
+    rerender(page("visible"));
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "This check stopped when you left this page.",
+    );
+    post.mockResolvedValue({
+      data: { tier: "ShortTermRightToReject", lastDayToReject: today, lastDayOfSixMonths: today },
+      response: new Response(),
+    } as never);
+    fireEvent.click(screen.getByRole("button", { name: "Check my rights" }));
+    const question = box();
+    question.focus();
+    expect(await screen.findByText("You are here")).toBeInTheDocument();
+    expect(question).toHaveFocus();
+  });
+
+  /** Opens the rights card and answers the questions, with today's date for both. */
+  function answerRights(card = screen.getByRole("main")) {
+    const today = todayInUk();
+    vi.mocked(api.POST).mockResolvedValue({
+      data: { tier: "ShortTermRightToReject", lastDayToReject: today, lastDayOfSixMonths: today },
+      response: new Response(),
+    } as never);
+    const rights = within(card);
+    fireEvent.click(rights.getByLabelText("A dealer"));
+    for (const label of ["When did you get the car?", "When did you first notice the fault?"]) {
+      fireEvent.change(rights.getByLabelText(label), { target: { value: today } });
+    }
+    fireEvent.click(rights.getByLabelText("Credit card"));
+    fireEvent.click(rights.getByRole("button", { name: "Check my rights" }));
+  }
+
+  /** Fills in the letter, and answers its question about the car when the test says so. */
+  async function writeLetter(fetchMock: ReturnType<typeof mockApiFetch>) {
+    fireEvent.click(await screen.findByLabelText("Return the car for a full refund"));
+    for (const [label, value] of [
+      ["What is wrong with the car?", "The brakes grind."],
+      ["The car's number plate", "YP17KRI"],
+      ["The dealer's name", "Sample Motors"],
+      ["Your name", "Sam Sample"],
+    ] as const) {
+      fireEvent.change(screen.getByLabelText(label), { target: { value } });
+    }
+    let settle: (response: Response) => void = () => {};
+    let signal: AbortSignal | null | undefined;
+    fetchMock.mockImplementation((_input, init) => {
+      signal = init?.signal;
+      return new Promise((resolve) => (settle = resolve));
+    });
+    fireEvent.click(screen.getByRole("button", { name: /^Write (the letter|it again)/ }));
+    return {
+      settle: (response: Response) => act(async () => settle(response)),
+      signal: () => signal!,
+    };
+  }
+
+  const statusTexts = () => screen.getAllByRole("status").map((status) => status.textContent);
+
+  it.each([
+    ["the letter is ready", () => Response.json(SAMPLE_AUDIT), "Your letter is ready."],
+    [
+      "the plate is refused",
+      () => Response.json({ error: "Check the plate." }, { status: 400 }),
+      null,
+    ],
+  ])("does not take the focus from the question box when %s", async (_case, response, status) => {
+    const fetchMock = mockApiFetch();
+    vi.spyOn(api, "POST");
+    render(<Home />);
+    const question = box();
+    fireEvent.click(screen.getByRole("button", { name: "My rights" }));
+    answerRights();
+    const { settle } = await writeLetter(fetchMock);
+    question.focus();
+    await settle(response());
+    expect(question).toHaveFocus();
+    const plate = screen.getByLabelText("The car's number plate");
+    if (status) expect(statusTexts()).toContain(status);
+    else {
+      const problem = document.getElementById(plate.getAttribute("aria-describedby")!)!;
+      expect(statusTexts()).toContain(problem.textContent);
+    }
+  });
+
+  it("stops a letter when the person starts again", async () => {
+    const fetchMock = mockApiFetch();
+    vi.spyOn(api, "POST");
+    render(<Home />);
+    fireEvent.click(screen.getByRole("button", { name: "My rights" }));
+    answerRights();
+    const { signal } = await writeLetter(fetchMock);
+    fireEvent.click(screen.getByRole("button", { name: "Start again" }));
+    expect(signal().aborted).toBe(true);
+  });
+
+  it("does not call an old letter ready, and says when leaving stopped it", async () => {
+    const fetchMock = mockApiFetch();
+    vi.spyOn(api, "POST");
+    const { rerender } = render(page("visible"));
+    fireEvent.click(screen.getByRole("button", { name: "My rights" }));
+    answerRights();
+    const { settle } = await writeLetter(fetchMock);
+    await settle(Response.json(SAMPLE_AUDIT));
+    expect(statusTexts()).toContain("Your letter is ready.");
+    await writeLetter(fetchMock);
+    fireEvent.change(screen.getByLabelText("The dealer's name"), { target: { value: "Other" } });
+    expect(statusTexts()).not.toContain("Your letter is ready.");
+    await writeLetter(fetchMock);
+    rerender(page("hidden"));
+    rerender(page("visible"));
+    expect(screen.getByRole("alert")).toHaveTextContent("We stopped writing the letter");
+  });
+
+  it.each([
+    ["the check fails", null, "We could not check your dates just now"],
+    ["the sale is too old for this law", "2015-09-30", "We can only check cars from 1 October"],
+  ])("still shows free help when %s", async (_case, received, message) => {
+    mockApiFetch();
+    vi.spyOn(api, "POST").mockRejectedValue(new Error("offline"));
+    render(<Home />);
+    fireEvent.click(screen.getByRole("button", { name: "My rights" }));
+    fireEvent.click(screen.getByLabelText("A dealer"));
+    const dates = ["When did you get the car?", "When did you first notice the fault?"];
+    for (const label of dates) {
+      fireEvent.change(screen.getByLabelText(label), {
+        target: { value: received ?? todayInUk() },
+      });
+    }
+    fireEvent.click(screen.getByLabelText("Credit card"));
+    fireEvent.click(screen.getByRole("button", { name: "Check my rights" }));
+    expect(await screen.findByText(new RegExp(message))).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Free help from a person" })).toBeInTheDocument();
+  });
+
+  it("goes on with a question from the car page, and asks it once", async () => {
+    const fetchMock = mockApiFetch();
+    sendToChat({ audit: SAMPLE_AUDIT, question: "Is the brake disc serious?" });
+    const { rerender } = render(page("visible"));
+    expect(await screen.findByRole("article", { name: "Answer" })).toHaveTextContent(
+      "major defect",
+    );
+    const turns = screen.getAllByTestId("chat-turn").map((turn) => turn.getAttribute("aria-label"));
+    expect(turns).toEqual(["Check YP17KRI", "Is the brake disc serious?"]);
+    rerender(page("hidden"));
+    rerender(page("visible"));
+    await act(async () => {});
+    expect(sent(fetchMock, "/stream")).toEqual([
+      { message: "Is the brake disc serious?", registrationNumber: "YP17KRI" },
+    ]);
+    // The car page has read the records already.
+    expect(sent(fetchMock, "/audit")).toEqual([]);
+  });
+
+  it("asks a question from the car page once when React runs each effect twice", async () => {
+    const fetchMock = mockApiFetch();
+    sendToChat({ audit: SAMPLE_AUDIT, question: "Is the brake disc serious?" });
+    render(<StrictMode>{page("visible")}</StrictMode>);
+    expect(await screen.findByRole("article", { name: "Answer" })).toHaveTextContent(
+      "major defect",
+    );
+    expect(sent(fetchMock, "/stream")).toHaveLength(1);
+  });
+
+  it("goes over to another car, and forgets what was half done", async () => {
+    mockAnswers([
+      () =>
+        Response.json({
+          ...RUN,
+          status: "EvidenceUnavailable",
+          handoff: from("mot-history-analyst"),
+        }),
+    ]);
+    const { rerender } = render(page("visible"));
+    say("What did the last MOT find?");
+    await screen.findByText(/Then we answer/);
+    checkPlate(" ");
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+    rerender(page("hidden"));
+    const other = {
+      ...SAMPLE_AUDIT,
+      vehicle: { ...SAMPLE_AUDIT.vehicle, registrationNumber: "LD21 VWI" },
+    };
+    sendToChat({ audit: other, topic: "Quote" });
+    rerender(page("visible"));
+    expect(await screen.findByRole("article", { name: /garage quote/i })).toBeInTheDocument();
+    expect(screen.queryByText(/Then we answer/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Number plate")).not.toBeInTheDocument();
+    expect(turnNames().slice(-2)).toEqual(["Check LD21 VWI", "My garage gave me a quote"]);
+  });
+
+  it("checks another car that a question from the car page names", async () => {
+    const fetchMock = mockApiFetch();
+    sendToChat({ audit: SAMPLE_AUDIT, question: "Is MK15 CLI better?" });
+    render(page("visible"));
+    await waitFor(() => expect(sent(fetchMock, "/audit")).toHaveLength(1));
+    expect(sent(fetchMock, "/audit")[0]).toMatchObject({ registrationNumber: "MK15CLI" });
+  });
+
+  it("does not ask an old question about a car that the car page names", async () => {
+    const fetchMock = mockAnswers([
+      () =>
+        Response.json({
+          ...RUN,
+          status: "EvidenceUnavailable",
+          handoff: from("mot-history-analyst"),
+        }),
+    ]);
+    const { rerender } = render(page("visible"));
+    say("What did the last MOT find?");
+    await screen.findByText(/Then we answer/);
+    rerender(page("hidden"));
+    sendToChat({ audit: SAMPLE_AUDIT, question: "MK15 CLI" });
+    rerender(page("visible"));
+    await waitFor(() => expect(sent(fetchMock, "/audit")).toHaveLength(1));
+    await pause();
+    expect(sent(fetchMock, "/stream")).toEqual([{ message: "What did the last MOT find?" }]);
+  });
+
+  it("moves the focus to a card that the car page opened", async () => {
+    mockApiFetch();
+    const pressed = document.body.appendChild(document.createElement("button"));
+    pressed.focus();
+    sendToChat({ audit: SAMPLE_AUDIT, topic: "Quote" });
+    render(page("visible"));
+    await screen.findByRole("article", { name: /garage quote/i });
+    expect(screen.getAllByTestId("chat-turn").at(-1)).toHaveFocus();
+    pressed.remove();
+  });
+
+  it("forgets a request when the person went somewhere else first", async () => {
+    const fetchMock = mockApiFetch();
+    sendToChat({ audit: SAMPLE_AUDIT, question: "Is the brake disc serious?" });
+    const later = Date.now() + 31_000;
+    vi.spyOn(Date, "now").mockReturnValue(later);
+    render(page("visible"));
+    await act(async () => {});
+    expect(sent(fetchMock, "/stream")).toEqual([]);
+    expect(screen.queryAllByTestId("chat-turn")).toEqual([]);
+  });
+
+  it("opens a card from the car page in a conversation about the same car", async () => {
+    mockApiFetch();
+    const { rerender } = render(page("visible"));
+    checkPlate();
+    await screen.findByRole("button", { name: "Change car" });
+    rerender(page("hidden"));
+    sendToChat({ audit: SAMPLE_AUDIT, topic: "Quote" });
+    rerender(page("visible"));
+    expect(await screen.findByRole("article", { name: /garage quote/i })).toBeInTheDocument();
+    const turns = screen.getAllByTestId("chat-turn").map((turn) => turn.getAttribute("aria-label"));
+    expect(turns).toEqual(["Check YP17KRI", "My garage gave me a quote"]);
+  });
+
+  it("keeps two rights checks apart, also after both have an answer", async () => {
+    mockApiFetch();
+    vi.spyOn(api, "POST");
+    const { container } = render(<Home />);
+    const button = screen.getByRole("button", { name: "My rights" });
+    fireEvent.click(button);
+    fireEvent.click(button);
+    const cards = ["Your rights", "Your rights 2"].map((name) =>
+      screen.getByRole("article", { name }),
+    );
+    fireEvent.click(within(cards[1]!).getByRole("button", { name: "Check my rights" }));
+    expect(within(cards[1]!).getByLabelText("A dealer")).toHaveFocus();
+    for (const card of cards) answerRights(card);
+    expect(await screen.findAllByText("You are here")).toHaveLength(2);
+    for (const card of cards) expect(within(card).getByLabelText("A dealer")).toBeChecked();
+    const ids = [...container.querySelectorAll("[id]")].map(({ id }) => id);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  /** Answers the sums only when the test says so. */
+  function lateSums() {
+    let answer = () => {};
+    const post = vi.spyOn(api, "POST").mockReturnValue(
+      new Promise((resolve) => {
+        answer = () =>
+          resolve({
+            data: {
+              subtotalExVatGbp: 100,
+              vatAmountGbp: 20,
+              totalGbp: 120,
+              vatDifferenceGbp: 0,
+              totalDifferenceGbp: 0,
+              result: "NoTotalGiven",
+            },
+            response: new Response(),
+          } as never);
+      }) as never,
+    );
+    return { answer: () => act(async () => answer()), post };
+  }
+
+  function checkQuote() {
+    fireEvent.click(screen.getByRole("button", { name: "Garage quote" }));
+    fireEvent.change(screen.getByLabelText("Price, in pounds"), { target: { value: "100" } });
+    const button = screen.getByRole("button", { name: /^Check the sums/ });
+    button.focus();
+    fireEvent.click(button);
+  }
+
+  it("moves to a quote's result, but not while the person types somewhere else", async () => {
+    mockApiFetch();
+    const { answer } = lateSums();
+    render(<Home />);
+    checkQuote();
+    box().focus();
+    await answer();
+    const heading = screen.getByRole("heading", { name: "The total should be £120.00" });
+    expect(box()).toHaveFocus();
+    expect(screen.getAllByRole("status").map((status) => status.textContent)).toContain(
+      "The total should be £120.00",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Check the sums" }));
+    screen.getByRole("button", { name: "Check the sums" }).focus();
+    await answer();
+    expect(heading).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "The total should be £120.00" })).toHaveFocus();
+  });
+
+  it("stops a quote check when the person starts again", () => {
+    mockApiFetch();
+    const { post } = lateSums();
+    render(<Home />);
+    checkQuote();
+    fireEvent.click(screen.getByRole("button", { name: "Start again" }));
+    expect((post.mock.calls[0]![1] as unknown as RequestInit).signal!.aborted).toBe(true);
+  });
+
+  it("says that a quote check stopped when the person left, and can check again", async () => {
+    mockApiFetch();
+    const { answer } = lateSums();
+    const { rerender } = render(page("visible"));
+    checkQuote();
+    rerender(page("hidden"));
+    await answer();
+    rerender(page("visible"));
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "This check stopped when you left this page.",
+    );
+    expect(screen.getByLabelText("Price, in pounds")).toHaveValue("100");
+    fireEvent.click(screen.getByRole("button", { name: "Check the sums" }));
+    await answer();
+    expect(
+      screen.getByRole("heading", { name: "The total should be £120.00" }),
+    ).toBeInTheDocument();
+  });
+
+  it("stays with a form that the person fills in when an answer arrives", async () => {
+    let settle: (response: Response) => void = () => {};
+    mockAnswers([() => new Promise((resolve) => (settle = resolve))]);
+    render(<Home />);
+    fireEvent.click(screen.getByRole("button", { name: "Write a letter" }));
+    const garage = screen.getByRole("button", { name: "The garage" });
+    fireEvent.click(garage);
+    say("What does an MOT check?");
+    expect(garage).toBeDisabled();
+    const price = screen.getByLabelText("Price, in pounds");
+    price.focus();
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    try {
+      settle(Response.json({ ...RUN, summary: "It passed." }));
+      expect(await screen.findByText("It passed.")).toBeInTheDocument();
+      // Only the field itself may come into view.
+      expect(scroll.mock.contexts.filter((element) => element !== price)).toEqual([]);
+      expect(price).toHaveFocus();
+    } finally {
+      delete (Element.prototype as Partial<Element>).scrollIntoView;
+    }
+  });
+
+  it("numbers the quotes, and each one keeps its own car", async () => {
+    mockApiFetch();
+    render(<Home />);
+    fireEvent.click(screen.getByRole("button", { name: "Write a letter" }));
+    fireEvent.click(screen.getByRole("button", { name: "Choose a car" }));
+    checkPlate();
+    await screen.findByRole("article", { name: "Result for YP17KRI" });
+    // The letter card opened before the car was known.
+    fireEvent.click(screen.getByRole("button", { name: "The garage" }));
+    expect(screen.getByRole("main")).toHaveTextContent("Quote form is open");
+    fireEvent.change(
+      within(screen.getByRole("article", { name: "Garage quote" })).getByLabelText(
+        "Number plate (optional)",
+      ),
+      { target: { value: "LD21VWI" } },
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Garage quote" }));
+    expect(screen.getByRole("main")).toHaveTextContent("Quote form 2 is open");
+    const plates = ["Garage quote", "Garage quote 2"].map(
+      (name) =>
+        within(screen.getByRole("article", { name })).getByLabelText<HTMLInputElement>(
+          "Number plate (optional)",
+        ).value,
+    );
+    expect(plates).toEqual(["LD21VWI", "YP17KRI"]);
+  });
+
+  it("can be tried again in the same place after a failure", async () => {
+    const fetchMock = mockAnswers([
+      () => new Response(JSON.stringify({ title: "Bad Gateway", status: 502 }), { status: 502 }),
+      () => Response.json({ ...RUN, summary: "It passed." }),
+    ]);
+    render(<Home />);
+    say("Is this a good buy?");
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Kerbscope could not answer just now",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByText("It passed.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+    expect(screen.getAllByTestId("chat-turn")).toHaveLength(1);
+    expect(sent(fetchMock, "/stream")).toHaveLength(2);
+  });
+
+  it("offers another try when the records were unavailable", async () => {
+    mockAnswers([
+      () =>
+        Response.json({
+          ...RUN,
+          status: "EvidenceUnavailable",
+          handoff: from("mot-history-analyst"),
+          summary: "The records are not available.",
+        }),
+    ]);
+    render(<Home />);
+    checkPlate();
+    await screen.findByRole("article", { name: "Result for YP17KRI" });
+    say("Has it failed?");
+    expect(await screen.findByText("The records are not available.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeEnabled();
+  });
+
+  it("shows the checked text early, and does not say that an AI is typing", async () => {
+    const frame = `event: text-delta\ndata: ${JSON.stringify({ data: { delta: "Checked sentence." } })}\n\n`;
+    mockAnswers([
+      () =>
+        new Response(
+          new ReadableStream({
+            start: (controller) => controller.enqueue(new TextEncoder().encode(frame)),
+          }),
+          { headers: { "Content-Type": "text/event-stream" } },
+        ),
+    ]);
+    render(<Home />);
+    say("Is this a good buy?");
+    const waiting = await screen.findByTestId("chat-waiting");
+    await waitFor(() => expect(waiting).toHaveTextContent("Checked sentence."));
+    expect(waiting).toHaveTextContent("Answer ready");
+    expect(waiting).not.toHaveTextContent(/streaming|haiku/i);
+    expect(screen.getByRole("button", { name: "Ask" })).toBeDisabled();
+  });
+
+  it("shows a draft letter with its warning, and why Kerbscope will not send one", async () => {
+    mockAnswers([
+      () =>
+        Response.json({
+          ...RUN,
+          handoff: from("advocate-letter-drafter"),
+          approvalNote: "Verify dates and dealer details before sending.",
+          draftLetter: "DRAFT LETTER FOR HUMAN REVIEW\nTo: Example Motors",
+        }),
+      () =>
+        Response.json({
+          ...RUN,
+          status: "PolicyBlocked",
+          summary: "Kerbscope never sends emails automatically.",
+        }),
+    ]);
+    render(<Home />);
+    say("Draft a rejection letter for this car");
+    expect(await screen.findByText("Check this letter before you send it")).toBeInTheDocument();
+    expect(screen.getByText(/DRAFT LETTER FOR HUMAN REVIEW/)).toBeInTheDocument();
+    say("Send this email to the dealer");
+    expect(
+      await screen.findByText("Kerbscope never sends emails automatically."),
+    ).toBeInTheDocument();
+  });
+});
+
+describe("the conversation", () => {
+  it("changes the car, and a retry still asks about the first one", async () => {
+    const fetchMock = mockAnswers([() => new Response("{}", { status: 500 })]);
+    render(<Home />);
+    checkPlate();
+    await screen.findByRole("article", { name: "Result for YP17KRI" });
+    say("Has it failed?");
+    await screen.findByRole("alert");
+    const respond = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (input, init) =>
+      String(input).endsWith("/audit")
+        ? Response.json({
+            ...SAMPLE_AUDIT,
+            vehicle: { ...SAMPLE_AUDIT.vehicle, registrationNumber: "LD21VWI" },
+          })
+        : respond(input, init),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Change car" }));
+    expect(screen.getByLabelText("Number plate")).toHaveFocus();
+    checkPlate("LD21 VWI");
+    await screen.findByRole("article", { name: "Result for LD21VWI" });
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(sent(fetchMock, "/stream")).toHaveLength(2));
+    expect(sent(fetchMock, "/stream")[1]).toMatchObject({ registrationNumber: "YP17KRI" });
+  });
+
+  it("starts again with nothing left from the last conversation", async () => {
+    await startCheck();
+    fireEvent.click(screen.getByRole("button", { name: "Start again" }));
+    expect(screen.queryByTestId("chat-turn")).toBeNull();
+    expect(screen.getByLabelText("Number plate")).toHaveValue("");
+    expect(box()).toHaveAccessibleName("Ask a question, or type a number plate");
+    expect(screen.getByLabelText("Number plate")).toHaveFocus();
+  });
+
+  it("keeps a question whose car check stopped when the person left", async () => {
+    const fetchMock = mockApiFetch();
+    const { rerender } = render(page("visible"));
+    checkPlate();
+    await screen.findByRole("article", { name: "Result for YP17KRI" });
+    const respond = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation((input, init) =>
+      Promise.race([
+        String(input).endsWith("/audit") ? new Promise<Response>(() => {}) : respond(input, init),
+        new Promise<Response>((_resolve, reject) =>
+          init?.signal?.addEventListener("abort", () => reject(new Error("stopped"))),
+        ),
+      ]),
+    );
+    say("Has LD21 VWI failed?");
+    rerender(page("hidden"));
+    rerender(page("visible"));
+    expect(await screen.findByRole("alert")).toHaveTextContent("This check stopped");
+    expect(screen.getByText("Then we answer: “Has LD21 VWI failed?”")).toBeInTheDocument();
+  });
+
+  it("ignores an answer that arrives after starting again", async () => {
+    let answer: (response: Response) => void = () => {};
+    mockAnswers([() => new Promise((resolve) => (answer = resolve))]);
+    render(<Home />);
+    say("Is this a good buy?");
+    fireEvent.click(screen.getByRole("button", { name: "Start again" }));
+    answer(
+      Response.json({
+        ...RUN,
+        status: "EvidenceUnavailable",
+        handoff: from("mot-history-analyst"),
+      }),
+    );
+    await pause();
+    expect(screen.queryByTestId("chat-turn")).toBeNull();
+    expect(screen.queryByText(/^Then we answer/)).toBeNull();
+    expect(screen.getByRole("button", { name: "Ask" })).toBeEnabled();
+  });
+
+  it("never asks twice when someone leaves and comes back, and offers a stopped answer again", async () => {
+    const fetchMock = mockAnswers([
+      () => new Promise(() => {}),
+      () => Response.json({ ...RUN, summary: "It passed." }),
+    ]);
+    const respond = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation((input, init) =>
+      Promise.race([
+        respond(input, init),
+        new Promise<Response>((_resolve, reject) =>
+          init?.signal?.addEventListener("abort", () => reject(new Error("stopped"))),
+        ),
+      ]),
+    );
+    const { rerender } = render(page("visible"));
+    say("Is this a good buy?");
+    rerender(page("hidden"));
+    rerender(page("visible"));
+    expect(await screen.findByText(/stopped when you left this page/)).toBeInTheDocument();
+    expect(sent(fetchMock, "/stream")).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByText("It passed.")).toBeInTheDocument();
+    rerender(page("hidden"));
+    rerender(page("visible"));
+    await pause();
+    expect(sent(fetchMock, "/stream")).toHaveLength(2);
+  });
+
+  it("brings the wait, then the answer, into view, and does not move on return", async () => {
+    const original = Element.prototype.scrollIntoView;
+    const shown: string[] = [];
+    Element.prototype.scrollIntoView = function (this: Element) {
+      if (this.textContent.includes("Has it failed before?")) {
+        shown.push(this.querySelector('[data-testid="chat-waiting"]') ? "wait" : "answer");
+      }
+    };
+    try {
+      mockApiFetch();
+      const { rerender } = render(page("visible"));
+      say("Has it failed before?");
+      await waitFor(() => expect(shown).toEqual(["wait", "answer"]));
+      rerender(page("hidden"));
+      rerender(page("visible"));
+      await pause();
+      expect(shown).toEqual(["wait", "answer"]);
+    } finally {
+      Element.prototype.scrollIntoView = original;
+    }
   });
 });

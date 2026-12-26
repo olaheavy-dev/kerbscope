@@ -9,7 +9,7 @@ import {
   type DatedAudit,
 } from "@/lib/vehicles/checks";
 import { formatDate, withPlainDates } from "@/lib/vehicles/dates";
-import { isFault, sameDayRetest, withoutRuleNumber } from "@/lib/vehicles/faults";
+import { failsBeforePass, isFault, withoutRuleNumber } from "@/lib/vehicles/faults";
 import { motResultTone, severityTone } from "@/lib/vehicles/severity";
 
 // The one place that answers "should I buy it?". Code picks the answer, so the same records always
@@ -32,6 +32,7 @@ export const RULES = [
   "mot",
   "unread",
   "incomplete",
+  "failed",
   "items",
   "export",
   "record",
@@ -54,6 +55,10 @@ export const HEADLINES: Record<Exclude<Rule, "items">, { tone: AnswerTone; headl
   incomplete: {
     tone: "neutral",
     headline: "We cannot answer yet, because the MOT record is not complete",
+  },
+  failed: {
+    tone: "attention",
+    headline: "Worth a look, but ask why it failed its MOT before it passed",
   },
   export: { tone: "attention", headline: "Worth a look, but ask why it is marked for export" },
   record: { tone: "attention", headline: "Worth a look, but check the MOT record first" },
@@ -95,12 +100,11 @@ export function hasUnreadNewerMot(audit: DatedAudit): boolean {
   return Boolean(newestRead && dvla && Date.parse(dvla) - Date.parse(newestRead) > 31 * DAY_MS);
 }
 
-function passedReasons(audit: AnswerAudit, latestDate: string, retest?: string): string[] {
+function passedReasons(audit: AnswerAudit, latestDate: string): string[] {
   const fail = audit.motHistory.filter(({ result }) => motResultTone(result) === "fail").at(-1);
   return [
     `It passed its latest MOT on ${formatDate(latestDate)}.`,
-    ...(retest ? [retest] : []),
-    ...(fail && fail.completedDate !== latestDate
+    ...(fail
       ? [`It failed an earlier test on ${formatDate(fail.completedDate)}, and has passed since.`]
       : []),
   ];
@@ -171,6 +175,9 @@ export function buyerAnswer(audit: AnswerAudit, today = todayInUk()): BuyerAnswe
     }
   }
 
+  const failed = failsBeforePass(audit.motHistory);
+  if (failed) add("failed", failed.sentence);
+
   const problem = motProblem(audit, today);
   const pass = currentPass(audit, today);
   if (problem) {
@@ -211,18 +218,16 @@ export function buyerAnswer(audit: AnswerAudit, today = todayInUk()): BuyerAnswe
   findings.sort((a, b) => RULES.indexOf(a.rule) - RULES.indexOf(b.rule));
   const reasons = findings.map(({ reason }) => reason);
   const rule = findings[0]?.rule;
-  const retest = sameDayRetest(audit.motHistory)?.sentence;
   if (!rule) {
     return {
       tone: "clear",
       headline: "Nothing worrying on its records",
       reasons: [
-        ...(latest ? passedReasons(audit, latest.completedDate, retest) : []),
+        ...(latest ? passedReasons(audit, latest.completedDate) : []),
         ...(ulez === "probably_compliant" ? [verification.ulezReason] : []),
       ],
     };
   }
-  if (retest) reasons.push(retest);
   if (rule === "items") {
     return {
       tone: "attention",

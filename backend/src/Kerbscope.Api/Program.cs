@@ -317,7 +317,9 @@ app.MapPost("/v1/verifiers/cra-window", (CraCheckRequest req, TimeProvider timeP
 
     return Results.Ok(JevVerifiers.VerifyCraEligibility(
         req.PurchaseDate, req.FaultReportedDate, req.SellerType, req.PaymentMethod, today, req.CashPriceGbp));
-}).WithName("VerifyCraEligibility");
+}).WithName("VerifyCraEligibility")
+    .Produces<CraEligibilityReport>()
+    .ProducesValidationProblem();
 
 app.MapPost("/v1/knowledge/search", async (
     RagSearchRequest req,

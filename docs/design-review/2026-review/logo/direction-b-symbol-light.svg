@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 38 36" width="38" height="36" role="img" aria-label="Kerbscope Direction B symbol (light)">
+  <g>
+    <!-- Circular spotlight pool behind the car (flat soft tint or none in mono) -->
+    <circle cx="19" cy="18" r="15.5" fill="#E6F4EC"/>
+    <!-- Precision spotlight aperture ring with crisp optical notch at top-right -->
+    <path d="M27.8 5.2A15.5 15.5 0 1 0 33.5 12.8L30.2 14.3A12 12 0 1 1 25.8 8.3Z" fill="#0F5132"/>
+    <!-- Sculpted side-profile hatchback parked inside the spotlight pool -->
+    <path fill-rule="evenodd" d="M8.8 20.5L11.8 16.5C12.5 15.6 13.5 15.1 14.7 15.1H22.1C23.2 15.1 24.3 15.6 25 16.4L27.4 19.1H29.4C30.4 19.1 31.2 19.9 31.2 20.9V23C31.2 23.6 30.7 24.1 30.1 24.1H28.8C28.4 22.3 26.9 21 25 21C23.1 21 21.6 22.3 21.2 24.1H16.8C16.4 22.3 14.9 21 13 21C11.1 21 9.6 22.3 9.2 24.1H8.2C7.6 24.1 7.1 23.6 7.1 23V21.5C7.1 21 7.4 20.6 7.9 20.5H8.8ZM14.5 17.2L12.7 19.4H22.8L21.1 17.2H14.5Z" fill="#0F5132"/>
+    <!-- Wheels -->
+    <circle cx="13" cy="24.2" r="2" fill="#0F5132"/>
+    <circle cx="25" cy="24.2" r="2" fill="#0F5132"/>
+    <!-- Kerb line inside the lower chord -->
+    <rect x="10.5" y="27.2" width="17" height="2" rx="1" fill="#0F5132"/>
+  </g>
+</svg>

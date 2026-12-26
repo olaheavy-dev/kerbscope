@@ -44,7 +44,7 @@ public sealed class AnswerFactsTests
     [InlineData(PaymentMethod.CreditCard, CreditCardLiability.DependsOnPrice,
         "You paid by credit card. The card provider can be jointly liable with the dealer, but only if the cash price was over £100 and not more than £30,000 (Consumer Credit Act 1974 s.75).")]
     [InlineData(PaymentMethod.CreditCard, CreditCardLiability.OutsideLimits,
-        "Section 75 of the Consumer Credit Act 1974 does not cover this purchase, because the cash price was not over £100 or was more than £30,000.")]
+        "Section 75 of the Consumer Credit Act 1974 does not cover this purchase, because the cash price was not over £100 or was more than £30,000. The card provider may still be responsible for what the dealer told you before you bought the car (s.56), and you can ask it about a chargeback.")]
     [InlineData(PaymentMethod.HpFinance, CreditCardLiability.NotCreditCard,
         "On HP or PCP finance, what the dealer told you before you signed can count as said on the finance provider's behalf (Consumer Credit Act 1974 s.56). Check your agreement to see who supplied the vehicle.")]
     [InlineData(PaymentMethod.PcpFinance, CreditCardLiability.NotCreditCard,
@@ -307,9 +307,27 @@ public sealed class AnswerFactsTests
     {
         var latest = AnswerFacts.FromMot(Profile(Test(2025, "FAILED", 1), Test(2025, "PASSED", 1)), "mock")[0];
 
-        Assert.EndsWith(" It failed earlier on 2025-03-14, then passed a retest that day.", latest.Text, StringComparison.Ordinal);
+        Assert.EndsWith(" It failed its MOT on 2025-03-14, then passed a retest that day.", latest.Text, StringComparison.Ordinal);
         Assert.True(latest.AlwaysShow);
-        Assert.DoesNotContain("retest", AnswerFacts.FromMot(Profile(Test(2024, "FAILED", 1), Test(2025, "PASSED", 1)), "mock")[0].Text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void EveryFailSinceTheLastPassIsNamedWithItsDate()
+    {
+        var latest = AnswerFacts.FromMot(Profile(Test(2022, "FAILED", 1), Test(2023, "PASSED", 1), Test(2024, "FAILED", 1), Test(2025, "PASSED", 1)), "mock")[0];
+
+        Assert.EndsWith(" It failed its MOT on 2024-03-14, then passed on 2025-03-14.", latest.Text, StringComparison.Ordinal);
+        Assert.True(latest.AlwaysShow);
+        Assert.DoesNotContain("failed", AnswerFacts.FromMot(Profile(Test(2023, "FAILED", 1), Test(2024, "PASSED", 1), Test(2025, "PASSED", 1)), "mock")[0].Text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void SeveralFailsAreListedInOrder()
+    {
+        var latest = AnswerFacts.FromMot(
+            Profile(Test(2022, "FAILED", 1), Test(2023, "FAILED", 1), Test(2025, "FAILED", 1), Test(2025, "PASSED", 1)), "mock")[0];
+
+        Assert.EndsWith(" It failed its MOT on 2022-03-14, 2023-03-14 and 2025-03-14, then passed on 2025-03-14.", latest.Text, StringComparison.Ordinal);
     }
 
     [Fact]

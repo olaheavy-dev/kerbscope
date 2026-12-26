@@ -266,8 +266,37 @@ export interface components {
             /** Format: double */
             cashPriceGbp?: null | number | string;
         };
+        CraEligibilityReport: {
+            tier: components["schemas"]["CraTier"];
+            /** Format: int32 */
+            daysSincePurchase: number | string;
+            /** Format: int32 */
+            daysRemainingInCurrentWindow: number | string;
+            creditCardLiability: null | components["schemas"]["CreditCardLiability"];
+            statutoryCitation: string;
+            summary: string;
+            /** Format: date */
+            lastDayToReject?: null | string;
+            /** Format: date */
+            lastDayOfSixMonths?: null | string;
+        };
+        /** @enum {unknown} */
+        CraTier: "PrivateSaleExcluded" | "ShortTermRightToReject" | "SixMonthRepairOrReplace" | "BeyondSixMonths";
+        /** @enum {unknown} */
+        CreditCardLiability: "NotCreditCard" | "DependsOnPrice" | "Applies" | "OutsideLimits" | null;
         /** @enum {unknown} */
         HelpTopic: "History" | "Quote" | "Rights" | "Letter" | null;
+        HttpValidationProblemDetails: {
+            type?: null | string;
+            title?: null | string;
+            /** Format: int32 */
+            status?: null | number | string;
+            detail?: null | string;
+            instance?: null | string;
+            errors?: {
+                [key: string]: string[];
+            };
+        };
         /** @enum {unknown} */
         PaymentMethod: "Cash" | "CreditCard" | "PcpFinance" | "HpFinance";
         QuoteCheckLine: {
@@ -459,7 +488,18 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["CraEligibilityReport"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
             };
         };
     };
