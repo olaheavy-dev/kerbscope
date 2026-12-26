@@ -631,3 +631,105 @@ export function ChecklistIcon({ className = DEFAULT_CLASS }: IconProps) {
     </svg>
   );
 }
+
+export function CarsIcon({ className = DEFAULT_CLASS }: IconProps) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.75}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M3 19v-4l2-1 2-4h6l2 4 2 1v4Z M6 19v1.5 M14 19v1.5 M5.5 16h1 M13.5 16h1 M9 6.5L10 4h6l2.5 4 2.5 1.5V15h-1" />
+    </svg>
+  );
+}
+
+export function SteeringIcon({ className = DEFAULT_CLASS }: IconProps) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.75}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z M12 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z M12 14v7 M3.3 10.5 10 11.5 M20.7 10.5 14 11.5" />
+    </svg>
+  );
+}
+
+export function SeatBeltIcon({ className = DEFAULT_CLASS }: IconProps) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.75}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M8 3v18 M16 3 8 14 M8 14h3 M11 11.5h6v5h-6Z M14 16.5V21" />
+    </svg>
+  );
+}
+
+export function WheelIcon({ className = DEFAULT_CLASS }: IconProps) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.75}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z M12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5Z M12 3v6.5 M12 14.5V21 M3 12h6.5 M14.5 12H21" />
+    </svg>
+  );
+}
+
+export function TrendIcon({ className = DEFAULT_CLASS }: IconProps) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.75}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M4 4v16h16 M7.5 15l4-4.5 3 2.5L20 7" />
+    </svg>
+  );
+}
+
+export function DriveShaftIcon({ className = DEFAULT_CLASS }: IconProps) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.75}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M3 7v10 M3 9h3l2 1.5v3L6 15H3 M8 12h8 M21 7v10 M21 9h-3l-2 1.5v3l2 1.5h3" />
+    </svg>
+  );
+}

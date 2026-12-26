@@ -29,6 +29,7 @@
   <ItemGroup>
     <Content Include="..\..\data\rag-seed\**\*.md" Link="data\rag-seed\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\data\recalls\sample.csv" Link="data\recalls\sample.csv" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\data\similar-cars\*.csv" Link="data\similar-cars\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

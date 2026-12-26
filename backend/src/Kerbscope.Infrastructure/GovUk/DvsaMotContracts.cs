@@ -78,7 +78,11 @@ public sealed partial record DvsaMotVehicleDto(
             Make: Make?.Trim() ?? string.Empty,
             Model: Model?.Trim() ?? string.Empty,
             Tests: tests,
-            Recall: ReadRecall(HasOutstandingRecall));
+            Recall: ReadRecall(HasOutstandingRecall),
+            FirstUsed: DateOnly.TryParseExact(
+                FirstUsedDate?.Trim(), ["yyyy-MM-dd", "yyyy.MM.dd"], CultureInfo.InvariantCulture, DateTimeStyles.None, out var firstUsed)
+                ? firstUsed
+                : null);
     }
 
     private static RecallStatus? ReadRecall(JsonElement? value) => value switch
