@@ -260,6 +260,32 @@ it.each([
   expect(["unclear", "none", "unread"]).toContain(kindOf(line, fault)),
 );
 
+// A word about one job says nothing about the job beside it.
+it.each([
+  [
+    "N/S/F headlight bulb",
+    "Nearside Front Headlamp colour incorrect, Offside Front Headlamp not working",
+  ],
+  ["N/S headlight bulb", "Nearside Headlamp lens damaged, washer not working"],
+  [
+    "N/S/F tyre",
+    "Front tyre worn, rear brake discs worn, pitted or scored, but not weakened both sides",
+  ],
+  ["Handbrake adjust, headlamp aim", "Handbrake efficiency below requirements"],
+  ["New O/S/R tyre and N/S/F tyre valve & balance", "Nearside Front Tyre worn"],
+  ["New O/S/R tyre, N/S/F valve & balance", "Nearside Front Tyre worn"],
+])("does not carry a word over to another job: %s", (line, fault) =>
+  expect(kindOf(line, fault)).not.toMatch(/matched|partly/),
+);
+
+it("keeps a word for the job that it belongs to", () => {
+  const lamps = "Nearside Front Headlamp colour incorrect, Offside Front Headlamp not working";
+  expect(kindOf("O/S/F headlight bulb", lamps)).toBe("matched");
+  expect(kindOf("New N/S/F tyre, valve & balance", "Nearside Front Tyre worn")).toBe("matched");
+  const tyres = "Nearside Front Tyre worn and Offside Rear Tyre worn";
+  expect(kindOf("New O/S/R tyre and N/S/F tyre valve & balance", tyres)).toBe("partly");
+});
+
 it("still matches when the side at the end is the recorded one", () => {
   expect(kindOf("Front disc and pad nearside", "Nearside Front Brake disc worn")).toBe("partly");
   expect(kindOf("Front discs and pads nearside", "Nearside Rear Brake disc worn")).toBe("none");

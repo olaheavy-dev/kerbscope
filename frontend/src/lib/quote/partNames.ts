@@ -1,6 +1,25 @@
 // The words that garages and MOT testers use. A word that is not here makes a match unclear. A word that
 // is here by mistake can give a wrong match, so each one needs a reason: what else can it mean?
 
+const VALVE_AND_BALANCE = /\bvalves?\s*(?:&|\+|and|,|\/)\s*balanc\w*/g;
+const NEW_TYRE = /\b\d{3}\/\d{2}|\bnew\b(?=.*\btyres?\b)/;
+const ONE_PLACE =
+  /(?:\b(?:[no][./]?s(?:[./]?[fr])?|(?:near|off)[\s-]?side|left|right|hand|front|rear)\b[\s./]*)+/g;
+
+/**
+ * With a tyre size, or a new tyre, the valve comes with it. Not when a second tyre or a second place
+ * stands between them: "new O/S/R tyre and N/S/F tyre valve & balance".
+ */
+export function writeOutValves(text: string): string {
+  return text.replace(VALVE_AND_BALANCE, (found, index: number) => {
+    const before = text.slice(0, index);
+    const isOneTyre =
+      (before.match(/\btyres?\b/g) ?? []).length <= 1 &&
+      (before.match(ONE_PLACE) ?? []).length <= 1;
+    return NEW_TYRE.test(before) && isOneTyre ? "fitted" : found;
+  });
+}
+
 /** Garage shorthand, written out before anything else reads the line. The order matters. */
 export const SHORTHAND: [short: RegExp, full: string][] = [
   // One corner after the other: "N/S/F/R", "NSF/R" and "F/R pads".
@@ -13,13 +32,11 @@ export const SHORTHAND: [short: RegExp, full: string][] = [
   // Balancing is part of fitting a tyre. Alone, or with only a valve, it is another job.
   [/(?<=\btyres?\b.*|\b\d{3}\/\d{2}.*)\bfit\w*\s*(?:&|\+|and|,|\/)\s*balanc\w*/g, "fitted"],
   [/\bfit\w*\s*(?:&|\+|and|,|\/)\s*balanc\w*(?=.*\btyres?\b)/g, "fitted"],
-  // With a tyre size, or a new tyre, the valve comes with it.
-  [
-    /(?<=\b\d{3}\/\d{2}.*|\bnew\b.*\btyres?\b.*)\bvalves?\s*(?:&|\+|and|,|\/)\s*balanc\w*/g,
-    "fitted",
-  ],
   // Setting the aim is one job. An adjustment of anything else does not renew a part.
-  [/\badj(?:ust\w*)?\b(?=.*\baim\b)|(?<=\baim\b.*)\badj(?:ust\w*)?\b/g, " "],
+  [
+    /\badj(?:ust\w*)?\b(?=(?:(?!\b(?:and|plus)\b)[^,;&+()])*\baim\b)|(?<=\baim\b(?:(?!\b(?:and|plus)\b)[^,;&+()])*)\badj(?:ust\w*)?\b/g,
+    " ",
+  ],
   // Official MOT wording, and not the case of a lamp.
   [/\bin the case of\b/g, " "],
   // "S/F" and "S+F" mean supply and fit, and never a place.
