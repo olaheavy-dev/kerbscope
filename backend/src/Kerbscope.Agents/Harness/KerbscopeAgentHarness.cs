@@ -446,6 +446,7 @@ public sealed partial class KerbscopeAgentHarness(
                 facts.AddRange(AnswerFacts.FromMileage(
                     verifyResult.Report!,
                     verifyResult.MotHistoryRead ? verifyResult.UsableOdometerReadings : null,
+                    verifyResult.MileageGap,
                     verifyResult.VehicleSource,
                     verifyResult.MotSource));
 

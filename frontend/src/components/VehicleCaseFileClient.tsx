@@ -5,8 +5,9 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { AskAboutCar } from "@/components/AskAboutCar";
 import { BuyerAnswer, NotChecked } from "@/components/BuyerAnswer";
+import { CarNotFound } from "@/components/CarNotFound";
 import { CarRecords } from "@/components/CarRecords";
-import { CASE_MAIN_ID, CaseFileFrame, CaseFileLoading } from "@/components/CaseFileFrame";
+import { CaseFileFrame, CaseFileLoading } from "@/components/CaseFileFrame";
 import { CaseFileShowroomStage } from "@/components/CaseFileShowroomStage";
 import { MileageOverTime } from "@/components/MileageOverTime";
 import { NextMot } from "@/components/NextMot";
@@ -14,14 +15,8 @@ import { OtherChecks, sourceNote } from "@/components/OtherChecks";
 import { PricePoints } from "@/components/PricePoints";
 import { SellerQuestions } from "@/components/SellerQuestions";
 import { CAR_ID, FaultCards, faultCardId } from "@/components/FaultCards";
-import { CheckIcon, CopyIcon } from "@/components/Icons";
-import { MAIN_ACTION_CLASS, OTHER_ACTION_CLASS, Recovery } from "@/components/Recovery";
-import {
-  VehicleAuditError,
-  fetchSamplePlates,
-  fetchVehicleAudit,
-  type VehicleAuditResponse,
-} from "@/lib/vehicles/auditClient";
+import { CardIcon, CheckIcon, CopyIcon } from "@/components/Icons";
+import { fetchSamplePlates } from "@/lib/vehicles/auditClient";
 import { carName } from "@/lib/vehicles/carName";
 import { answerLines, buyerAnswer } from "@/lib/vehicles/buyerAnswer";
 import {
@@ -32,9 +27,13 @@ import {
   wasMotHistoryRead,
 } from "@/lib/vehicles/checks";
 import { isFixedDuringTest, latestFaults } from "@/lib/vehicles/faults";
+import { useCarAudit } from "@/lib/vehicles/useCarAudit";
 
 /** More pins than this cover each other on a phone. The list still shows every item. */
 const MAX_PINS = 6;
+
+const TOP_ACTION_CLASS =
+  "border-border-primary bg-bg-tertiary text-text-primary hover:border-border-secondary hover:bg-surface-hover inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border px-4 text-sm font-semibold";
 
 function normaliseReg(raw: string): string {
   return raw.replace(/[^a-zA-Z0-9]/g, "").toUpperCase();
@@ -48,55 +47,13 @@ export function VehicleCaseFileClient({ registration }: VehicleCaseFileClientPro
   const router = useRouter();
   const normalised = normaliseReg(registration);
 
-  const [audit, setAudit] = useState<VehicleAuditResponse | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [canRetry, setCanRetry] = useState(false);
-  const [attempt, setAttempt] = useState(0);
-  const [selectedDefectId, setSelectedDefectId] = useState<string | null>(null);
+  const { audit, isLoading, errorMessage, canRetry, attempt, tryAgain } = useCarAudit(normalised);
+  // Undefined until the person chooses: the page then opens the first item that still needs work.
+  const [chosenDefectId, setChosenDefectId] = useState<string | null>();
   const [openedFromCar, setOpenedFromCar] = useState<string | null>(null);
   const [switchPlate, setSwitchPlate] = useState(normalised);
   const [copiedSummary, setCopiedSummary] = useState(false);
   const [samplePlates, setSamplePlates] = useState<string[]>([]);
-
-  useEffect(() => {
-    const controller = new AbortController();
-
-    fetchVehicleAudit(normalised, controller.signal)
-      .then((result) => {
-        setAudit(result);
-        setErrorMessage(null);
-        const found = latestFaults(result.motHistory);
-        setSelectedDefectId((found.find((f) => !isFixedDuringTest(f)) ?? found[0])?.id ?? null);
-        setOpenedFromCar(null);
-        setIsLoading(false);
-      })
-      .catch((error: unknown) => {
-        if (controller.signal.aborted) {
-          return;
-        }
-        setAudit(null);
-        // The same wrong plate gives the same answer, so only other problems get "Try again".
-        const isPlateWrong =
-          error instanceof VehicleAuditError && [400, 404].includes(error.status);
-        setCanRetry(!isPlateWrong);
-        if (error instanceof VehicleAuditError) {
-          setErrorMessage(error.message);
-        } else {
-          setErrorMessage("We could not check this car just now. Try again in a few minutes.");
-        }
-        setIsLoading(false);
-      });
-
-    return () => controller.abort();
-  }, [normalised, attempt]);
-
-  function tryAgain() {
-    // The button goes away, so the focus needs a place that stays.
-    document.getElementById(CASE_MAIN_ID)?.focus();
-    setIsLoading(true);
-    setAttempt((count) => count + 1);
-  }
 
   // Asked for only beside made-up records: no real service knows these plates.
   const isSample = audit?.provenance.vehicleSource === "mock";
@@ -111,12 +68,16 @@ export function VehicleCaseFileClient({ registration }: VehicleCaseFileClientPro
 
   const faults = useMemo(() => latestFaults(audit?.motHistory ?? []), [audit]);
   const hasFaults = faults.length > 0;
+  const selectedDefectId =
+    chosenDefectId === undefined
+      ? ((faults.find((fault) => !isFixedDuringTest(fault)) ?? faults[0])?.id ?? null)
+      : chosenDefectId;
   const openedItem = faults.find(({ id }) => id === openedFromCar);
   const pinnedFaults = useMemo(() => faults.slice(0, MAX_PINS), [faults]);
 
   /** A tapped pin opens its card, and brings it into view if it is off the screen. */
   function selectFromCar(faultId: string) {
-    setSelectedDefectId(faultId);
+    setChosenDefectId(faultId);
     setOpenedFromCar(faultId);
     window.requestAnimationFrame(() =>
       document.getElementById(faultCardId(faultId))?.scrollIntoView?.({ block: "nearest" }),
@@ -167,28 +128,11 @@ export function VehicleCaseFileClient({ registration }: VehicleCaseFileClientPro
       {isLoading ? (
         <CaseFileLoading plate={normalised} />
       ) : errorMessage || !audit ? (
-        <Recovery
-          title={`We could not check ${normalised || "this car"}`}
-          isAlert
-          actions={
-            canRetry ? (
-              <>
-                <button type="button" onClick={tryAgain} className={MAIN_ACTION_CLASS}>
-                  Try again
-                </button>
-                <Link href="/" className={OTHER_ACTION_CLASS}>
-                  Check another car
-                </Link>
-              </>
-            ) : (
-              <Link href="/" className={MAIN_ACTION_CLASS}>
-                Check another car
-              </Link>
-            )
-          }
-        >
-          <p>{errorMessage ?? "We could not find this number plate."}</p>
-        </Recovery>
+        <CarNotFound
+          plate={normalised}
+          message={errorMessage}
+          onRetry={canRetry ? tryAgain : null}
+        />
       ) : (
         <>
           <div className="flex flex-wrap items-end justify-between gap-4">
@@ -198,23 +142,28 @@ export function VehicleCaseFileClient({ registration }: VehicleCaseFileClientPro
               </h1>
               <p className="text-text-secondary mt-1 text-sm">{sourceNote(audit)}</p>
             </div>
-            <button
-              type="button"
-              onClick={handleCopySummary}
-              className="border-border-primary bg-bg-tertiary text-text-primary hover:border-border-secondary hover:bg-surface-hover inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border px-4 text-sm font-semibold"
-            >
-              {copiedSummary ? (
-                <>
-                  <CheckIcon className="text-accent-primary h-4 w-4 shrink-0" />
-                  <span>Summary copied</span>
-                </>
-              ) : (
-                <>
-                  <CopyIcon className="h-4 w-4 shrink-0" />
-                  <span>Copy summary</span>
-                </>
-              )}
-            </button>
+            <div className="flex flex-wrap gap-2.5">
+              <Link
+                href={`/cases/${encodeURIComponent(normalised)}/card`}
+                className={TOP_ACTION_CLASS}
+              >
+                <CardIcon className="h-4 w-4 shrink-0" />
+                Report card
+              </Link>
+              <button type="button" onClick={handleCopySummary} className={TOP_ACTION_CLASS}>
+                {copiedSummary ? (
+                  <>
+                    <CheckIcon className="text-accent-primary h-4 w-4 shrink-0" />
+                    <span>Summary copied</span>
+                  </>
+                ) : (
+                  <>
+                    <CopyIcon className="h-4 w-4 shrink-0" />
+                    <span>Copy summary</span>
+                  </>
+                )}
+              </button>
+            </div>
           </div>
 
           <BuyerAnswer audit={audit} />
@@ -238,7 +187,7 @@ export function VehicleCaseFileClient({ registration }: VehicleCaseFileClientPro
                 pinned={pinnedFaults.length}
                 selectedId={selectedDefectId}
                 onSelect={(faultId) => {
-                  setSelectedDefectId(faultId);
+                  setChosenDefectId(faultId);
                   setOpenedFromCar(null);
                 }}
               />

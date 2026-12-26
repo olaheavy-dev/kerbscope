@@ -159,7 +159,35 @@ public sealed class McpToolsTests
         Assert.Equal(expected, result.Report!.UlezStatus);
     }
 
-    private sealed class NoEuroStatusProvider(string motModel) : IDvlaVesClient, IDvsaMotClient
+    [Theory]
+    [InlineData("2026-03-14 2026-03-14", "InsufficientHistory", "the mileage readings are too close together to show a pattern")]
+    [InlineData("2024-03-14 2025-03-14 2026-03-14x", "InsufficientHistory", "the newest MOT has no mileage reading")]
+    [InlineData("2025-03-14 2026-03-14", "NoDropFound", null)]
+    [InlineData("2026-03-14 2026-03-14-", "ClockingFlagged", null)]
+    [InlineData(null, "NotChecked", null)]
+    public async Task TheMileageStatusGivesAReasonOnlyWhenReadingsCannotBeCompared(string? days, string status, string? gap)
+    {
+        // An "x" marks a test with no reading, and a last "-" a lower one. Null means no MOT history.
+        var tests = days?.Split(' ')
+            .Select(day => new MotTestRecord(
+                day,
+                DateOnly.Parse(day[..10], System.Globalization.CultureInfo.InvariantCulture),
+                "PASSED",
+                day.Length > 10 && day[10] == '-' ? 30_000 : 40_000,
+                [],
+                OdometerAvailable: !day.EndsWith('x')))
+            .ToArray();
+        var provider = new NoEuroStatusProvider("FOCUS", tests, hasProfile: tests is not null);
+        var tools = new CarVerifierMcpTools(provider, provider, new DvlaVesOptions(), new DvsaMotOptions());
+
+        var result = await tools.VerifyMileageAndUlezAsync("AB12 CDE");
+
+        Assert.Equal(status, result.MileageVerificationStatus);
+        Assert.Equal(gap, result.MileageGap);
+    }
+
+    private sealed class NoEuroStatusProvider(
+        string motModel, IReadOnlyList<MotTestRecord>? tests = null, bool hasProfile = true) : IDvlaVesClient, IDvsaMotClient
     {
         public Task<DvlaVehicleRecord?> LookupVehicleAsync(string registrationNumber, CancellationToken ct = default) =>
             Task.FromResult<DvlaVehicleRecord?>(new(
@@ -167,10 +195,10 @@ public sealed class McpToolsTests
                 MonthOfFirstRegistration: "2013-09"));
 
         public Task<IReadOnlyList<MotTestRecord>> GetMotHistoryAsync(string registrationNumber, CancellationToken ct = default) =>
-            Task.FromResult<IReadOnlyList<MotTestRecord>>([]);
+            Task.FromResult(tests ?? []);
 
         public Task<DvsaMotProfile?> GetVehicleMotProfileAsync(string registrationNumber, CancellationToken ct = default) =>
-            Task.FromResult<DvsaMotProfile?>(new(registrationNumber, "FORD", motModel, []));
+            Task.FromResult<DvsaMotProfile?>(hasProfile ? new(registrationNumber, "FORD", motModel, tests ?? []) : null);
     }
 
     [Fact]

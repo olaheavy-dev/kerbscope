@@ -1,6 +1,8 @@
 import type { MileageAndUlezReport } from "@/lib/vehicles/auditClient";
 import {
   currentPass,
+  mileageGap,
+  MILEAGE_GAP_SENTENCES,
   motProblem,
   resolveMileageStatus,
   resolveUlezStatus,
@@ -131,6 +133,14 @@ export function answerLines(audit: AnswerAudit): string[] {
   ];
 }
 
+/** What the mileage check found, and the innocent reasons for it. */
+export function mileageProblem({
+  clockingFlags,
+}: Pick<MileageAndUlezReport, "clockingFlags">): string {
+  const flags = clockingFlags.map(withPlainDates).join(" ");
+  return `${flags || "The mileage went down between two tests."} That can mean clocking, a changed dial or a typing mistake.`;
+}
+
 /** "Nothing worrying" needs every check to have run and found nothing. */
 export function buyerAnswer(audit: AnswerAudit, today = todayInUk()): BuyerAnswer {
   const { vehicle, verification } = audit;
@@ -139,11 +149,7 @@ export function buyerAnswer(audit: AnswerAudit, today = todayInUk()): BuyerAnswe
 
   const mileage = resolveMileageStatus(audit);
   if (mileage === "flagged") {
-    const flags = verification.clockingFlags.map(withPlainDates).join(" ");
-    add(
-      "mileage",
-      `${flags || "The mileage went down between two tests."} That can mean clocking, a changed dial or a typing mistake.`,
-    );
+    add("mileage", mileageProblem(verification));
   } else if (mileage === "not_checked") {
     add(
       "unread",
@@ -152,7 +158,7 @@ export function buyerAnswer(audit: AnswerAudit, today = todayInUk()): BuyerAnswe
   } else if (audit.motHistory.length === 0) {
     add("unknown", "There are no MOT tests on record for this car.");
   } else if (mileage === "not_enough") {
-    add("unknown", "There are not enough mileage readings to compare.");
+    add("unknown", MILEAGE_GAP_SENTENCES[mileageGap(audit) ?? "too_few"]);
   }
 
   const latest = audit.motHistory.at(-1);

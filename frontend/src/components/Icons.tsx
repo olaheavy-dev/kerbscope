@@ -41,6 +41,42 @@ export function ShieldAlertIcon({ className = DEFAULT_CLASS }: IconProps) {
   );
 }
 
+export function CardIcon({ className = DEFAULT_CLASS }: IconProps) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.75}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <rect x="5" y="3" width="14" height="18" rx="2" />
+      <path d="M9 8h6 M9 12h6 M9 16h3" />
+    </svg>
+  );
+}
+
+export function NotKnownIcon({ className = DEFAULT_CLASS }: IconProps) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.75}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <circle cx="12" cy="12" r="9" />
+      <path d="M8 12h8" />
+    </svg>
+  );
+}
+
 export function BoltIcon({ className = DEFAULT_CLASS }: IconProps) {
   return (
     <svg

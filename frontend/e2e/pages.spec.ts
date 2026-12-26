@@ -28,6 +28,7 @@ const PAGES = [
   "/quote",
   "/rights",
   "/cases/YP17KRI",
+  "/cases/YP17KRI/card",
   "/pricing",
   "/about",
   "/privacy",
