@@ -373,7 +373,9 @@ function readJobs(text: string, isQuote = false): Job[] {
       }
     }
     // Places and small words, such as "nearside and", go with the next piece.
-    const isAboutNext = read.unknown.every((word) => /^(?:strip|free|remove|refit|check|inspect|investigate)$/.test(word));
+    const isAboutNext = read.unknown.every((word) =>
+      /^(?:strip|free|remove|refit|check|inspect|investigate)$/.test(word),
+    );
     if (read.areas.size === 0 && isAboutNext) return;
     lastText = waiting;
     joins.push(waiting.trim().match(/^(?:and\b|plus\b|[^a-z\d])/)?.[0] ?? "");
