@@ -10,12 +10,14 @@ import { NotKnownIcon, ShieldAlertIcon, ShieldCheckIcon } from "@/components/Ico
 import { NumberPlate } from "@/components/NumberPlate";
 import { sourceNote } from "@/components/OtherChecks";
 import { OTHER_ACTION_CLASS } from "@/components/Recovery";
-import { ANSWER_CLASS } from "@/components/ReportCardView";
+import { ANSWER_CLASS, ItemList, StatusLabel } from "@/components/ReportCardView";
+import { type CompareCell, compareChecks, shortNames } from "@/lib/compare/checks";
 import { type CarPair, useCarPair } from "@/lib/compare/pair";
 import { fetchSamplePlates, type VehicleAuditResponse } from "@/lib/vehicles/auditClient";
 import { ANSWER_ICON_CLASS, buyerAnswer } from "@/lib/vehicles/buyerAnswer";
 import { carName } from "@/lib/vehicles/carName";
 import { plainPlate } from "@/lib/vehicles/plate";
+import { sellerQuestions } from "@/lib/vehicles/sellerQuestions";
 import { resolveVehicleVisual } from "@/lib/vehicles/vehicleAssets";
 
 /** Two cars side by side. Both come from this tab's memory, never from the address. */
@@ -77,23 +79,71 @@ export function ComparePage() {
   );
 }
 
+/** Two columns on every phone, and one when the letters are very large. */
+const COLUMNS_CLASS = "grid gap-x-3.5 gap-y-3 @min-[17rem]:grid-cols-2 sm:gap-x-8";
+const HEADING_CLASS = "text-text-primary text-[1.0625rem] leading-snug font-bold";
+
 function Comparison({ pair }: { pair: CarPair }) {
+  const names = shortNames(pair);
   return (
     <article
       aria-label="Two cars side by side"
       className="border-border-primary bg-bg-secondary flex flex-col gap-6 rounded-lg border p-3.5 sm:p-7"
     >
-      {/* Two columns on every phone, and one when the letters are very large. */}
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,8rem),1fr))] gap-x-3.5 gap-y-2.5 sm:gap-x-8">
-        {pair.map((audit) => (
-          <CarColumn key={audit.vehicle.registrationNumber} audit={audit} />
+      <div>
+        <div className="@container pb-5 min-[900px]:pl-48">
+          <div className={COLUMNS_CLASS}>
+            {pair.map((audit) => (
+              <CarColumn key={audit.vehicle.registrationNumber} audit={audit} />
+            ))}
+          </div>
+        </div>
+        {compareChecks(pair).map((row) => (
+          <section
+            key={row.title}
+            aria-label={row.title}
+            className="border-border-primary text-text-secondary border-t py-4 text-base leading-normal min-[900px]:flex"
+          >
+            <h3 className={`${HEADING_CLASS} mb-1.5 min-[900px]:w-48 min-[900px]:shrink-0`}>
+              {row.title}
+            </h3>
+            <div className="@container min-w-0 flex-1">
+              {row.both ? (
+                <Cell cell={row.both} />
+              ) : (
+                <div className={COLUMNS_CLASS}>
+                  {row.cells.map((cell, index) => (
+                    <div key={index} className="min-w-0">
+                      {/* The eye has the column. A screen reader, or one long column, needs the name. */}
+                      <p className="text-text-primary font-semibold @min-[17rem]:sr-only">
+                        {names[index]}
+                      </p>
+                      <Cell cell={cell} />
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </section>
+        ))}
+      </div>
+      <div className="grid gap-x-8 gap-y-6 sm:grid-cols-2">
+        {pair.map((audit, index) => (
+          <section key={audit.vehicle.registrationNumber} className="min-w-0">
+            <h3 className={HEADING_CLASS}>Ask the seller of the {names[index]}</h3>
+            <ul className="text-text-primary mt-2 flex list-disc flex-col gap-2 pl-5 break-words">
+              {sellerQuestions(audit).map((question) => (
+                <li key={question}>{question}</li>
+              ))}
+            </ul>
+          </section>
         ))}
       </div>
       <section className="bg-bg-tertiary rounded-lg px-4.5 py-4 text-base">
-        <h2 className="text-text-primary flex items-center gap-2 text-[1.0625rem] font-bold">
+        <h3 className={`${HEADING_CLASS} flex items-center gap-2`}>
           <NotKnownIcon className="text-text-secondary h-5 w-5 shrink-0" />
           Not checked
-        </h2>
+        </h3>
         <p className="text-text-secondary mt-1.5">
           Money owed, theft and write-offs, for both cars. See and drive a car, and get a full
           history check, before you pay.
@@ -105,6 +155,16 @@ function Comparison({ pair }: { pair: CarPair }) {
         v3.0.
       </p>
     </article>
+  );
+}
+
+function Cell({ cell: { status, text, items } }: { cell: CompareCell }) {
+  return (
+    <>
+      {status ? <StatusLabel status={status} /> : null}
+      <p className={`break-words ${status ? "mt-1" : ""}`}>{text}</p>
+      <ItemList items={items} showNumbers={false} />
+    </>
   );
 }
 

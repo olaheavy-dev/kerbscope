@@ -284,7 +284,7 @@ function mileageRow(audit: VehicleAuditResponse): CardRow {
   }
 }
 
-function costRows(audit: VehicleAuditResponse, today: string): CardRow[] {
+function costRows(audit: VehicleAuditResponse, today: string): { tax: CardRow; ulez: CardRow } {
   const { vehicle, verification } = audit;
   const tax = taxCheck(vehicle, today);
   const isSorn = vehicle.taxStatus.toLowerCase() === "sorn";
@@ -321,10 +321,22 @@ function costRows(audit: VehicleAuditResponse, today: string): CardRow[] {
       ulezRow.text = reason || `We do not know if it meets the standard for ${zone}.`;
   }
 
-  if (taxRow.status === "good" && ulezRow.status === "good") {
-    return [{ title: "Tax and ULEZ", status: "good", text: `${taxRow.text} ${ulezRow.text}` }];
-  }
-  return [ulezRow, taxRow];
+  return { tax: taxRow, ulez: ulezRow };
+}
+
+/** Each check on its own. The report card and the page with two cars both use these. */
+export function carRows(records: VehicleAuditResponse, today = todayInUk()) {
+  const audit = withoutPlate(records);
+  return {
+    mot: motRow(audit, today),
+    lastMot: lastMotRow(audit),
+    failed: failedTestRow(audit),
+    mileage: mileageRow(audit),
+    ...costRows(audit, today),
+    marked: audit.vehicle.markedForExport
+      ? ({ title: "Export", status: "ask", text: "DVLA has it marked for export." } as CardRow)
+      : null,
+  };
 }
 
 export function reportCard(records: VehicleAuditResponse, today = todayInUk()): ReportCard {
@@ -355,16 +367,12 @@ export function reportCard(records: VehicleAuditResponse, today = todayInUk()): 
     "Those pins are on the side, or at the end, that you can see best.",
   );
 
-  const rows = [
-    motRow(audit, today),
-    lastMotRow(audit),
-    failedTestRow(audit),
-    mileageRow(audit),
-    ...costRows(audit, today),
-    vehicle.markedForExport
-      ? ({ title: "Export", status: "ask", text: "DVLA has it marked for export." } as const)
-      : null,
-  ].filter((row) => row !== null);
+  const { mot, lastMot, failed, mileage, tax, ulez, marked } = carRows(records, today);
+  const costs: CardRow[] =
+    tax.status === "good" && ulez.status === "good"
+      ? [{ title: "Tax and ULEZ", status: "good", text: `${tax.text} ${ulez.text}` }]
+      : [ulez, tax];
+  const rows = [mot, lastMot, failed, mileage, ...costs, marked].filter((row) => row !== null);
   const isProblem = ({ status }: CardRow) => status === "problem";
 
   const fetched = provenance.fetchedAtUtc ? new Date(provenance.fetchedAtUtc) : null;
