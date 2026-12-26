@@ -1,6 +1,7 @@
 import { motCheck, taxCheck } from "@/components/OtherChecks";
 import type { VehicleAuditResponse } from "@/lib/vehicles/auditClient";
-import { todayInUk } from "@/lib/vehicles/checks";
+import { hasUnreadNewerMot } from "@/lib/vehicles/buyerAnswer";
+import { todayInUk, wasMotHistoryRead } from "@/lib/vehicles/checks";
 import { isFixedDuringTest, latestFaults } from "@/lib/vehicles/faults";
 import { carRecall } from "@/lib/vehicles/recalls";
 import { motResultTone, severityTone } from "@/lib/vehicles/severity";
@@ -16,7 +17,12 @@ export function noDriveReason(audit: VehicleAuditResponse, today = todayInUk()):
   if (carRecall(audit) === "to-fix") return "recall";
   const mot = motCheck(audit, today).tone;
   if (mot === "warning" || (latest && motResultTone(latest.result) === "fail")) return "no-mot";
-  if (mot !== "clear") return "mot-unclear";
+  // DVLA can say "Valid" while the newest test, which may list a serious fault, is one that we cannot read.
+  const isUnread =
+    !wasMotHistoryRead(audit) ||
+    hasUnreadNewerMot(audit) ||
+    (latest !== undefined && motResultTone(latest.result) === "unknown");
+  if (mot !== "clear" || isUnread) return "mot-unclear";
   const tax = taxCheck(audit.vehicle, today).tone;
   if (tax === "attention") return "not-taxed";
   return tax === "clear" ? null : "tax-unclear";
