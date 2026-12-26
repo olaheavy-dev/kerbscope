@@ -472,9 +472,10 @@ function ByAge({ similar }: { similar: ReadySimilarCars }) {
           <>
             <circle cx={nowX} cy={y(now.own)} r={6} fill="var(--color-accent-primary)" />
             <text
-              x={nowX}
+              // The line climbs to the right, so there is more room above on the left.
+              x={nowX + (nowX < 140 ? -6 : 8)}
               y={y(Math.max(now.own, now.all)) - 18}
-              textAnchor={nowX < 100 ? "start" : nowX > 270 ? "end" : "middle"}
+              textAnchor={nowX < 140 ? "start" : "end"}
               className="fill-text-primary text-[16px] font-bold"
               stroke="var(--color-bg-secondary)"
               strokeWidth={5}
