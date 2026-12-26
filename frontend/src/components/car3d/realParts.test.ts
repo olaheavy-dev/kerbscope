@@ -3,6 +3,7 @@ import { join } from "node:path";
 import {
   Box3,
   Vector3,
+  Triangle,
   Group,
   Mesh,
   MeshStandardMaterial,
@@ -18,6 +19,8 @@ import { MODELS, measuresOf, cameraDistance, roofHeight } from "./shapes";
 
 describe.each([
   ["Hatchback", -0.08, 0.86, 0.69],
+  ["Estate", 0.038, 0.836, 0.696],
+  ["Van", 1.451, 2.122, 0.895],
   ["Saloon", 0.038, 0.836, 0.696],
   ["SUV", 0.41, 1.07, 0.728],
   ["Coupe", -0.037, 0.768, 0.676],
@@ -40,6 +43,19 @@ describe.each([
         ],
       });
     }
+    if (name === "Van")
+      expect(gltf.asset.extras).toMatchObject({
+        sources: [
+          { author: "Mint", license: "CC0", source: MODELS.Van.bodySource },
+          { author: "Tevy", license: "CC0", source: MODELS.Van.partsSource },
+        ],
+      });
+    if (name === "Estate")
+      expect(gltf.asset.extras).toMatchObject({
+        author: "vinish.dev",
+        license: "CC BY 4.0",
+        title: MODELS.Estate.title,
+      });
     model = gltf.scene;
   });
 
@@ -160,7 +176,7 @@ describe.each([
     });
   }
 
-  it("keeps the rear glass pin on the sloping window", () => {
+  it("keeps the rear glass pin on the window or solid rear doors", () => {
     const glass = new Box3();
     model.updateMatrixWorld(true);
     model.traverse((o) => {
@@ -172,6 +188,14 @@ describe.each([
         if (v.x < 0 && Math.abs(v.z) < 0.15) glass.expandByPoint(v);
       }
     });
+    if (name === "Van") {
+      // Both rear doors are solid. Keep the item at the doors without inventing glass.
+      expect(glass.isEmpty()).toBe(true);
+      expect(
+        anchorFor("rear_glass", placeOf("rear_glass", "Rear window"), name).position[0],
+      ).toBeCloseTo(-shape.halfLength, 1);
+      return;
+    }
     expect(glass.isEmpty()).toBe(false);
     const pin = anchorFor("rear_glass", placeOf("rear_glass", "Rear window"), name);
     expect(new Vector3(...pin.position).distanceTo(glass.getCenter(new Vector3()))).toBeLessThan(
@@ -212,6 +236,12 @@ describe.each([
     ["windscreen", "Windscreen damaged"],
   ])("places the pin inside the bounds of %s for %s", (zone, label) => {
     const anchor = pinAnchor(name, { zone, label, place: placeOf(zone, label) });
+    if (name === "Van" && /pad|exhaust|spring|shock absorber/i.test(label)) {
+      expect(partFor(zone, label)).toBeNull();
+      expect(anchor.position.every(Number.isFinite)).toBe(true);
+      expect(Math.sign(anchor.position[0])).toBe(zone.startsWith("front") ? 1 : -1);
+      return;
+    }
     expect(boxOf(partFor(zone, label)).containsPoint(new Vector3(...anchor.position))).toBe(true);
   });
 
@@ -281,7 +311,14 @@ describe.each([
   });
 
   it("lights up both sides when the text says both", () => {
-    const box = boxOf(partFor("front_brakes", "Front brake pads wearing thin both (1.1.13)"));
+    const box = boxOf(
+      partFor(
+        "front_brakes",
+        name === "Van"
+          ? "Front brake discs worn both"
+          : "Front brake pads wearing thin both (1.1.13)",
+      ),
+    );
     expect(box.min.z).toBeLessThan(0);
     expect(box.max.z).toBeGreaterThan(0);
   });
@@ -317,6 +354,26 @@ describe.each([
     expect(partFor(zone, label)).toBeNull();
   });
 
+  it("puts the windscreen pin on the sloping glass itself", () => {
+    const label = "Windscreen damaged";
+    const coords = partFor("windscreen", label)!.getAttribute("position");
+    const point = new Vector3(
+      ...pinAnchor(name, { zone: "windscreen", label, place: placeOf("windscreen", label) })
+        .position,
+    );
+    const triangle = new Triangle();
+    const closest = new Vector3();
+    let distance = Infinity;
+    for (let i = 0; i < coords.count; i += 3) {
+      triangle.a.fromBufferAttribute(coords, i);
+      triangle.b.fromBufferAttribute(coords, i + 1);
+      triangle.c.fromBufferAttribute(coords, i + 2);
+      triangle.closestPointToPoint(point, closest);
+      distance = Math.min(distance, point.distanceTo(closest));
+    }
+    expect(distance).toBeLessThan(0.005);
+  });
+
   it("lights up the whole windscreen and none of the side windows", () => {
     const lit = partFor("windscreen", "Windscreen has damage to an area less than a 40mm circle");
     const box = boxOf(lit);
@@ -340,6 +397,10 @@ describe.each([
     ["rear_left_suspension", "Nearside rear coil spring corroded", "rear"],
     ["mirrors", "Offside mirror glass cracked", "front"],
   ])("finds the part for %s: %s", (zone, label, end) => {
+    if (name === "Van" && /exhaust|spring/i.test(label)) {
+      expect(partFor(zone, label)).toBeNull();
+      return;
+    }
     const box = boxOf(partFor(zone, label));
     if (end === "front") expect(box.min.x).toBeGreaterThan(-0.05);
     if (end === "rear") expect(box.max.x).toBeLessThan(0);
