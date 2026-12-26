@@ -12,7 +12,11 @@ const CARS = [
     plate: "LD21VWI",
     name: /Volkswagen Golf/,
     answer: "Nothing worrying on its records",
-    also: ["No mileage drop found", /^The next MOT is due by /],
+    also: [
+      "No mileage drop found",
+      /^The tax does not come with the car/,
+      /^The next MOT is due by /,
+    ],
   },
   {
     plate: "MK15CLI",

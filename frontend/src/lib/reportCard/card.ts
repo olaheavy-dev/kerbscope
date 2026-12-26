@@ -298,17 +298,7 @@ function costRows(audit: VehicleAuditResponse, today: string): CardRow[] {
           : isSorn || tax.text
             ? "ask"
             : "cost",
-    text: [
-      withStop(tax.title),
-      tax.text,
-      // "The tax is not transferred to you when you buy the vehicle."
-      // https://www.gov.uk/sold-bought-vehicle
-      vehicle.taxStatus.toLowerCase() === "taxed"
-        ? "The tax does not come with the car, so you must tax it when you buy it."
-        : null,
-    ]
-      .filter(Boolean)
-      .join(" "),
+    text: [withStop(tax.title), tax.text, tax.note].filter(Boolean).join(" "),
   };
 
   const zone = "London's Ultra Low Emission Zone";
