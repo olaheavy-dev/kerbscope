@@ -71,7 +71,7 @@ describe("the viewing checklist", () => {
     "says first why the car must not be driven yet: %s",
     (reason) => {
       const { own, any } = viewingChecks(audit(BOTH), reason);
-      expect(own[0]!.text).toMatch(/^Do not drive it|before you drive it\.$/);
+      expect(own[0]!.text).toMatch(/^(?:Do not drive it .*|Check that .* before you drive it\.)$/);
       expect(JSON.stringify([own, any])).not.toMatch(/quiet road|rough road|test drive/);
       // A tick for "brake firmly" must never sit beside other advice later.
       const driven = viewingChecks(audit(BOTH), null);

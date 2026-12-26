@@ -418,13 +418,15 @@ describe("the car result", () => {
     window.localStorage.removeItem("kerbscope-viewing");
   });
 
-  it("shows the shape of the card while it gets the records", async () => {
+  it("shows a car and the shape of the card while it gets the records", async () => {
     mockApiFetch();
     render(<Home />);
     checkPlate();
-    expect(await screen.findByTestId("car-waiting")).toHaveTextContent(
-      /^Checking the records for YP17.?KRI/,
-    );
+    const waiting = screen.getByTestId("car-waiting");
+    expect(waiting).toHaveTextContent("Checking this car's records");
+    // The box above has the plate. Only the words for a screen reader say it again.
+    expect(waiting).not.toHaveTextContent(/YP17/);
+    expect(screen.getByText(/^Checking the records for YP17.?KRI/)).toHaveClass("sr-only");
     await screen.findByRole("article", { name: /^Result for/ });
     expect(screen.queryByTestId("car-waiting")).toBeNull();
   });

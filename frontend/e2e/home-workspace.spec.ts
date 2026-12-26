@@ -557,7 +557,9 @@ test("a check typed in the question box shows its progress and its problem", asy
   await page.evaluate(() => window.scrollTo(0, 0));
   await askBox(page).fill("LD21 VWI");
   await page.keyboard.press("Enter");
-  const progress = page.getByText("Checking the records for LD21VWI...").last();
+  // The plate shows in its box, and once only.
+  await expect(page.getByLabel("Number plate", { exact: true })).toHaveValue(/^LD21 ?VWI$/);
+  const progress = page.getByText("Checking this car's records");
   await expect(progress).toBeInViewport({ ratio: 1 });
   await page.evaluate(() => window.scrollTo(0, 0));
   answer();

@@ -514,7 +514,7 @@ export function ChatPage() {
       busy={busy}
       inputRef={plateRef}
     >
-      {checking ? <CarWaiting plate={checking} /> : null}
+      {checking ? <CarWaiting /> : null}
       {held && !checking ? (
         <p className="text-text-secondary text-base break-words">Then we answer: “{held.text}”</p>
       ) : null}
