@@ -25,11 +25,11 @@ const SUMMARY = [
   },
   {
     title: "Your question",
-    text: "Can go to Anthropic, an AI company, which chooses the topic and which facts to show. We take out the car's number plate first.",
+    text: "Can go to Anthropic, an AI company, which chooses the topic and which facts to show. We take out the number plate of the car you checked.",
   },
   {
     title: "Your browser",
-    text: "Remembers only whether you chose light or dark. We set no cookies.",
+    text: "We store one thing in it: whether you chose light or dark. We set no cookies.",
   },
   {
     title: "Saved checks",
@@ -88,29 +88,31 @@ export default function PrivacyPage() {
               </p>
               <p>
                 We keep their answers in our server&apos;s memory for up to 24 hours, so that we do
-                not ask twice. We do not ask for your name, so we do not know whose car it is.
+                not ask twice. You do not need to give your name to check a car.
               </p>
               <p>
                 The address of a car&apos;s page has its number plate in it. So your browser history
                 shows it, and anyone with the link can see it.
               </p>
             </MoreRow>
-            <MoreRow title="Asking a question" note="Number plate taken out first">
+            <MoreRow title="Asking a question" note="Can go to an AI company">
               <p>
                 Anthropic can get your question and the facts that we checked for it. These are, for
-                example, MOT dates and mileage, or the dates that you gave for a faulty car. Its AI
-                chooses the topic and which facts to show. It does not write the answer.
+                example, the car&apos;s make and model, its MOT dates, mileage and faults, and parts
+                of our guides. Its AI chooses the topic and which facts to show. It does not write
+                the answer.
               </p>
               <p>
-                Before that, we take out the car&apos;s number plate, and other text that looks like
-                one. We cannot find every personal detail, so please do not type your name, address
-                or phone number.
+                Before that, we take out the number plate of the car you checked, and most other
+                text that looks like one. We can miss some, and we cannot find every personal
+                detail. So please do not type your name, address or phone number.
               </p>
             </MoreRow>
             <MoreRow title="Quotes, rights and letters" note="Not saved">
               <p>
                 The lines of a quote and the dates for your rights go to our server to be checked.
-                We do not save them.
+                We do not save them, and the AI does not get them. A number plate that you type
+                there goes to DVLA and DVSA, as above.
               </p>
               <p>
                 The names and addresses in a letter to a dealer stay in your browser, which writes
@@ -129,7 +131,11 @@ export default function PrivacyPage() {
                 the company that hosts Kerbscope, where its servers are, and what its logs keep.
               </ToWrite>
               <ToWrite>how long saved checks are kept, once people can sign in.</ToWrite>
-              <ToWrite>the lawful reason for each use of your data.</ToWrite>
+              <ToWrite>how long Anthropic keeps a question.</ToWrite>
+              <ToWrite>
+                the lawful reason for each use of your data, and the rights that depend on it, such
+                as taking your data to another service.
+              </ToWrite>
               <ToWrite>which data leaves the UK, and what protects it.</ToWrite>
             </MoreRow>
           </div>
@@ -144,13 +150,16 @@ export default function PrivacyPage() {
           </section>
           <section className="text-text-secondary flex flex-col gap-3 text-base leading-relaxed">
             <h2 className={SECTION_TITLE_CLASS}>Your rights</h2>
-            <p>
-              You can ask us for a copy of your data. You can ask us to correct it, delete it or
-              limit how we use it, and you can object to how we use it. Some of these rights depend
-              on the reason for the use.
+            <p className="text-text-primary font-semibold">
+              You can object to how we use your data.
             </p>
             <p>
-              If you are not happy with what we do, you can{" "}
+              You can also ask us for a copy of it, and ask us to correct it, delete it or limit how
+              we use it. Some of these rights depend on the reason for the use.
+            </p>
+            <ToWrite>how to complain to us, and how soon we answer.</ToWrite>
+            <p>
+              You can also{" "}
               <a
                 href="https://ico.org.uk/make-a-complaint/"
                 target="_blank"

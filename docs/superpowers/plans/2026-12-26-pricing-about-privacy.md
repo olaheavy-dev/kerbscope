@@ -19,7 +19,9 @@ The owner approved Direction A for each: [pricing](../../design-review/2026-revi
 
 ## Different from the mock-ups
 
-- **Added to Privacy:** a car page's address has the number plate in it, so browser history shows it (#61). The AI also gets the facts we checked, not only the question. A letter's names and addresses stay in the browser.
+- **Added to Privacy:** a car page's address has the number plate in it, so browser history shows it (#61). The AI also gets the facts we checked, not only the question, and we can miss a number plate that is not the checked car's. A letter's names and addresses stay in the browser.
+- **Kept for 24 hours is now true.** Old answers were removed only when somebody checked another car. A timer now removes them each minute.
+- **A box for complaints to us.** Since June 2026 a person can complain to the organisation first, and it must make that easy. The owner decides how.
 - **Left out of Pricing:** the button to buy, and the screens before and after paying. There is no data supplier and no payment company yet, so they would be code that nobody can use (#233).
 - **Words that we could not support:** "unlimited", "any UK car" (the demo has made-up cars), "top UK models", "every MOT fault on the car" (a tester's words do not always give a place).
 - The Consumer Rights Act is a third source on About.
@@ -31,6 +33,8 @@ The owner approved Direction A for each: [pricing](../../design-review/2026-revi
 | Switched off: no price but £0. Switched on: both prices, marked as an example, nothing to press to buy | `info-pages.test.tsx` |
 | Marked boxes, not in search engines, no links to the pages | the same file |
 | "Your browser remembers only light or dark" and "We set no cookies" stay true | the same file reads all of the site's code |
+| The privacy promises, in the real app: one stored setting, no cookies, and no name from a letter in any request | "privacy:" in `journeys/features.spec.ts` |
+| Records are gone after 24 hours, also when nobody checks another car | `GovUkClientsTests.cs` |
 | axe, page rules (CSP) and a picture, in light, dark and on a phone | `e2e/pages.spec.ts` |
 | A small phone with large text, with every row open; the keyboard | `e2e/info-pages.spec.ts` |
 | From the browser to the API | "the pricing, about and privacy pages" in `journeys/features.spec.ts` |
@@ -40,6 +44,8 @@ The version with prices is not in the browser tests, because it is switched off.
 ## Docs checked
 
 - [What privacy information to give](https://ico.org.uk/for-organisations/uk-gdpr-guidance-and-resources/individual-rights/the-right-to-be-informed/what-privacy-information-should-we-provide/), ICO. Name and contact, purpose, lawful reason, how long, rights and complaints are always needed. The marked boxes cover what we do not have yet.
+- [Complaints about data](https://ico.org.uk/for-organisations/how-to-deal-with-data-protection-complaints/how-do-we-prepare-to-handle-data-protection-complaints/), ICO, and [section 103](https://www.legislation.gov.uk/ukpga/2025/18/section/103) of the Data (Use and Access) Act 2025
+- [`TimeProvider.CreateTimer`](https://learn.microsoft.com/dotnet/api/system.timeprovider.createtimer), .NET
 - [Remembering a choice in the browser](https://ico.org.uk/for-organisations/direct-marketing-and-privacy-and-electronic-communications/guidance-on-the-use-of-storage-and-access-technologies/what-are-the-exceptions/), ICO. A theme needs clear information and an easy way out, so the page says how to remove it.
 - [Online selling](https://www.gov.uk/online-and-distance-selling-for-businesses/online-selling), GOV.UK. A buyer must agree to lose the 14 days before the result is shown.
 - [`robots` in metadata](https://nextjs.org/docs/app/api-reference/functions/generate-metadata), Next.js 16

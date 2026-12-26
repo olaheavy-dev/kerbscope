@@ -94,8 +94,8 @@
 }
 
 /*
- * A panel that stays dark in both themes, with the dark theme's colours for everything on it, focus
- * ring included. `brand-band` is the same in the logo's green.
+ * A panel that stays dark in both themes, focus ring included. It sets the colours that such a panel
+ * uses today: add one here before a panel uses it. `brand-band` is the same in the logo's green.
  */
 .dark-panel {
   --color-bg-primary: #111215;

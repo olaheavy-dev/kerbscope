@@ -25,7 +25,7 @@ import { PRICES } from "@/lib/pricing";
 
 export const metadata: Metadata = {
   title: "About | Kerbscope",
-  description: "Why Kerbscope exists, how it makes each answer, and what it does not check.",
+  description: "Why Kerbscope exists, how it makes its answers, and what it does not check.",
   // Not ready to be found until the owner's words are in (#199).
   robots: { index: false },
 };
@@ -50,8 +50,8 @@ const STEPS = [
   },
   {
     Icon: CheckIcon,
-    title: "3. AI only to choose",
-    text: "AI can choose the topic of your question and which checked facts to show. It does not write the answer.",
+    title: "3. AI only helps to choose",
+    text: "If you type a question, AI can choose the topic and which checked facts to show. It does not write the answer.",
   },
 ];
 
@@ -162,10 +162,10 @@ export default function AboutPage() {
 
       <section className={`${PAGE_WIDTH_CLASS} grid gap-6 py-12 lg:grid-cols-2 lg:gap-10 lg:py-16`}>
         <div>
-          <h2 className={SECTION_TITLE_CLASS}>How each answer is made</h2>
+          <h2 className={SECTION_TITLE_CLASS}>How answers are made</h2>
           <p className="text-text-secondary mt-3 max-w-[48ch] text-base leading-relaxed">
-            There is no secret score and no made-up repair price. Every answer goes through the same
-            three steps.
+            There is no secret score and no made-up repair price. A check of a car starts with its
+            official records. A quote or a rights check starts with what you type.
           </p>
         </div>
         <ol className="border-border-primary border-b">
@@ -174,10 +174,10 @@ export default function AboutPage() {
               <span className="border-border-primary bg-bg-secondary text-accent-primary flex h-11 w-11 shrink-0 items-center justify-center rounded-md border">
                 <Icon className="h-5 w-5" />
               </span>
-              <span className="flex flex-col gap-1">
+              <div className="flex flex-col gap-1">
                 <h3 className="text-text-primary text-lg font-semibold">{title}</h3>
                 <p className="text-text-secondary text-base leading-relaxed">{text}</p>
-              </span>
+              </div>
             </li>
           ))}
         </ol>
@@ -187,8 +187,8 @@ export default function AboutPage() {
         <div className={`${PAGE_WIDTH_CLASS} py-12 lg:py-16`}>
           <h2 className={SECTION_TITLE_CLASS}>See the fault on the part it names</h2>
           <p className="text-text-secondary mt-3 max-w-[56ch] text-base leading-relaxed">
-            Kerbscope marks the faults from the last MOT on a picture of the car. If a tester&apos;s
-            words do not say where a fault is, we say so.
+            Kerbscope marks up to six items from the last MOT on a picture of the car, and lists
+            them all. If a tester&apos;s words do not say where a fault is, we say so.
           </p>
           <ul className="mt-8 grid gap-8 md:grid-cols-3">
             {CARS.map(({ image, title, text }) => (
@@ -209,7 +209,7 @@ export default function AboutPage() {
 
       <div className={`${PAGE_WIDTH_CLASS} grid gap-10 py-12 lg:grid-cols-2 lg:py-16`}>
         <section>
-          <h2 className={`${SECTION_TITLE_CLASS} mb-5`}>Where the facts come from</h2>
+          <h2 className={`${SECTION_TITLE_CLASS} mb-5`}>The main sources</h2>
           <ul>
             {SOURCES.map(({ name, href, text }) => (
               <Entry

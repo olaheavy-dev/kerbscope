@@ -35,7 +35,7 @@ The owner chose "New look, keep features" on 25 December 2026. So each page:
 ## Parts
 
 - **Number plate:** yellow (`#F5B800`) with black letters and a blue band. Yellow is for plates only.
-- **Dark panels:** `dark-panel` in `tokens.css` stays dark in both themes, and gives everything on it the dark colours, focus ring included. `brand-band` makes it green, for the top of About.
+- **Dark panels:** `dark-panel` in `tokens.css` stays dark in both themes, focus ring included. It sets only the colours that a panel uses today. `brand-band` makes it green, for the top of About.
 - **How Kerbscope worked this out:** closed under each answer. Opened, it lists in plain words who chose the topic, which records and rules were checked, and what the AI did. No "verified", "JEV", "AG-UI" or "agent" on any page (#123, #125).
 - **Four choices:** when the AI cannot choose, "What do you need help with?" with "Car history and MOT", "A garage quote", "My rights" and "Write a letter". The question is kept.
 - **Letters and messages:** a person can edit them, and must confirm them before "Copy" works. Kerbscope never sends them.

@@ -63,7 +63,7 @@ describe("about and privacy, before the owner's words", () => {
     expect(screen.getByText(/who made Kerbscope, why/)).toHaveTextContent("To write before launch");
     about.unmount();
     render(<PrivacyPage />);
-    expect(screen.getAllByText("To write before launch:")).toHaveLength(5);
+    expect(screen.getAllByText("To write before launch:")).toHaveLength(7);
     for (const { robots } of [aboutMetadata, privacyMetadata]) {
       expect(robots).toEqual({ index: false });
     }
