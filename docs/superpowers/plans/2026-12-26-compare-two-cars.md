@@ -21,8 +21,8 @@ The owner approved the mock-up on 26 December 2026. Three steps, one pull reques
 
 ## Decisions in step 3
 
-- **A serious problem takes the place of good and neutral facts**, so "4 years newer" never softens it. Serious is a drop in the mileage, a failed or expired MOT, or a serious fault. Costs (tax and ULEZ) then stay in the checks below.
-- **No problem and nothing unknown is left out quietly**, for either car. So the text can be more than one line, although the issue asked for one.
+- **A serious problem takes the place of good and neutral facts**, so "4 years newer" never softens it. Serious is a drop in the mileage, a failed or expired MOT, or a serious fault. Costs (tax and ULEZ) and a year that is not known then stay in the checks below.
+- **Every other problem and unknown is said**, for either car. So the text can be more than one line, although the issue asked for one.
 - **Otherwise:** age and miles, then the last MOT, then what is not known, failed tests, export, tax and ULEZ.
 - **Miles are compared only when both cars' mileage could be checked** and no newer MOT is unread. Readings more than 3 months apart say so (our default, easy to change).
 - **One year apart gives the two years**, because "1 year newer" can be one month.

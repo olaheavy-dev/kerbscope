@@ -115,7 +115,7 @@ it.each<[string, Changes, Changes, string]>([
       vehicle: { motExpiryDate: "2027-09-13" },
     },
     { last: { odometerMiles: 50_000 } },
-    `${SAME_AGE} The Golf has 4,120 fewer miles on record, but the readings are 6 months apart. ${NOTHING}`,
+    `${SAME_AGE} The Golf has 4,120 fewer miles on record, but the readings are about 6 months apart. ${NOTHING}`,
   ],
   // The last MOT.
   [
@@ -156,13 +156,13 @@ it.each<[string, Changes, Changes, string]>([
     "a serious fault on one of two expired MOTs",
     { ...EXPIRED, motHistory: [test("2024-03-14"), { ...FIRST, defects: [HOSE] }] },
     EXPIRED,
-    "Neither car has a valid MOT. The Fiesta has a serious fault on its last MOT.",
+    "Neither car has a valid MOT. The Fiesta has a serious fault on its last MOT. The last MOT noted 1 thing to ask about on the Fiesta.",
   ],
   [
     "a serious fault on both",
     { last: { defects: [HOSE] } },
     { last: { defects: [HOSE] } },
-    "Both cars have a serious fault on their last MOT.",
+    "Both cars have a serious fault on their last MOT. The last MOT noted 1 thing to ask about on the Fiesta. The last MOT noted 1 thing to ask about on the Golf.",
   ],
   [
     "a fail that a newer MOT may have put right",
@@ -194,6 +194,36 @@ it.each<[string, Changes, Changes, string]>([
     FAILED,
     { ...PAYS, vehicle: { taxStatus: "SORN" } },
     "The Fiesta failed its last MOT. We found nothing that serious on the Golf.",
+  ],
+  [
+    "the car with a serious problem first, also when it is the second car",
+    FAILED_BEFORE,
+    FAILED,
+    "The Golf failed its last MOT. The Fiesta failed a test before it passed.",
+  ],
+  [
+    "a drop beside a fault with no grade",
+    DROP,
+    { last: { defects: [item("Brake pipe", "UNKNOWN")] } },
+    "The mileage of the Fiesta went down between two MOTs. The record does not say how serious a fault on the Golf is. The last MOT noted 1 thing to ask about on the Golf.",
+  ],
+  [
+    "a drop beside things to ask about",
+    DROP,
+    { last: TWO },
+    "The mileage of the Fiesta went down between two MOTs. The last MOT noted 2 things to ask about on the Golf. We found nothing that serious on the Golf.",
+  ],
+  [
+    "a serious fault on the last MOT that we could read",
+    { ...NEWER, last: { defects: [HOSE] } },
+    {},
+    "The Fiesta has a serious fault on its last MOT that we could read. DVLA shows a newer MOT for the Fiesta that we could not read. The last MOT that we could read noted 1 thing to ask about on the Fiesta. We found nothing that serious on the Golf.",
+  ],
+  [
+    "a fail, and an MOT status that is not known",
+    { ...FAILED, vehicle: { motStatus: "Unknown", motExpiryDate: null } },
+    FAILED,
+    "Both cars failed their last MOT. We do not know if the MOT of the Fiesta is valid.",
   ],
   // Not known, which is never good.
   [
@@ -246,7 +276,7 @@ it.each<[string, Changes, Changes, string]>([
   ],
   // Failed tests, export, tax and ULEZ.
   [
-    "a failed test before the pass, on one car and on both",
+    "a failed test before the pass, on one car",
     FAILED_BEFORE,
     {},
     `${SAME_AGE} ${NOTHING} The Fiesta failed a test before it passed.`,
@@ -287,13 +317,31 @@ it.each<[string, Changes, Changes, string]>([
     { vehicle: { taxStatus: "Untaxed" } },
     `${SAME_AGE} ${NOTHING} Neither car is taxed.`,
   ],
+  [
+    "readings a little more than 3 months apart",
+    { motHistory: [FIRST, { ...LAST, completedDate: "2026-06-28" }] },
+    { last: { odometerMiles: 50_000 } },
+    `${SAME_AGE} The Golf has 4,120 fewer miles on record, but the readings are about 3 months apart. ${NOTHING}`,
+  ],
+  [
+    "tax and ULEZ that are not known",
+    { vehicle: { taxStatus: "Unknown" }, verification: { ulezStatus: "Unknown" } },
+    {},
+    `${SAME_AGE} ${NOTHING} We are not sure if the Fiesta is taxed. We are not sure if you pay to drive the Fiesta ${zone}`,
+  ],
+  [
+    "ULEZ, with the car that is not known first",
+    { verification: { ulezStatus: "Unknown" } },
+    PAYS,
+    `${SAME_AGE} ${NOTHING} We are not sure if you pay to drive the Fiesta ${zone} You pay to drive the Golf ${zone}`,
+  ],
   ["ULEZ on one car", {}, PAYS, `${SAME_AGE} ${NOTHING} You pay to drive the Golf ${zone}`],
   ...(["ProbablyNotCompliant", "ProbablyCompliant", "Unknown"] as const).map(
     (ulezStatus): [string, Changes, Changes, string] => [
       `ULEZ beside ${ulezStatus}`,
       PAYS,
       { verification: { ulezStatus } },
-      `${SAME_AGE} ${NOTHING} You pay to drive the Fiesta ${zone} We are not sure if you pay to drive the Golf there.`,
+      `${SAME_AGE} ${NOTHING} You pay to drive the Fiesta ${zone} We are not sure if you pay to drive the Golf ${zone}`,
     ],
   ),
 ])("%s", (_, one, two, words) => {
@@ -320,4 +368,32 @@ it("names two cars of the same model by their plates", () => {
   expect(howTheyDiffer([car("FIESTA"), other], TODAY)).toBe(
     "The mileage of BD18 KMI went down between two MOTs. We found nothing that serious on YP17 KRI.",
   );
+});
+
+// What both cars share is said once, for both.
+it.each<[string, Changes]>([
+  ["The last MOT that we could read for each car was a fail.", { ...FAILED, ...NEWER }],
+  ["We could not read the MOT tests of either car.", UNREAD],
+  ["There are no MOT tests on record for either car.", NO_TESTS],
+  ["DVLA shows a newer MOT for each car that we could not read.", NEWER],
+  ["The result of the last MOT is not recorded for either car.", NOT_RECORDED],
+  ["DVLA and DVSA disagree about the MOT of each car.", { vehicle: { motStatus: "Not valid" } }],
+  [
+    "We do not know if the MOT of either car is valid.",
+    { ...FAILED, vehicle: { motStatus: "Unknown", motExpiryDate: null } },
+  ],
+  ["We could not check the mileage of either car.", { motHistory: [LAST] }],
+  ["Both cars are marked for export.", { vehicle: { markedForExport: true } }],
+  ["We do not know what year either car was made.", { vehicle: { yearOfManufacture: null } }],
+  ["We are not sure if either car is taxed.", { vehicle: { taxStatus: "Unknown" } }],
+  [
+    "The record does not say how serious a fault on each car is.",
+    { last: { defects: [item("Brake pipe", "UNKNOWN")] } },
+  ],
+  [
+    "We are not sure if you pay to drive either car in London's Ultra Low Emission Zone.",
+    { verification: { ulezStatus: "Unknown" } },
+  ],
+])("for both cars: %s", (words, both) => {
+  expect(howTheyDiffer([car("FIESTA", both), car("GOLF", both)], TODAY)).toContain(words);
 });

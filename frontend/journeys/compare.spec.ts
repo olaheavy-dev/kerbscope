@@ -12,7 +12,7 @@ test("two sample cars, from the chat to the page with both", async ({ page }) =>
   );
   await expect(cars.getByRole("region", { name: /Vauxhall Corsa/ })).toContainText("mileage");
   await expect(page.getByRole("region", { name: "How they differ" })).toContainText(
-    "The mileage of the Corsa went down between two MOTs. The Corsa failed a test before it passed. We found nothing that serious on the Fiesta Zetec.",
+    "The mileage of the Corsa went down between two MOTs. The Corsa failed a test before it passed. The last MOT noted 2 things to ask about on the Fiesta Zetec. We found nothing that serious on the Fiesta Zetec.",
   );
   // The drop in the mileage is the most serious thing, so it comes before the MOT.
   await expect(cars.locator("[data-check]").first()).toContainText("Mileage");

@@ -28,7 +28,7 @@ interface Concern {
 const start = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 const ZONE = "London's Ultra Low Emission Zone";
 
-/** Everything bad or not known about one car, most serious first. Nothing here may be left out quietly. */
+/** Everything bad or not known about one car, most serious first. The text says each one, or the plan names why not. */
 function concernsOf({ audit, rows, name, open }: Car, other: Car, today: string): Concern[] {
   const { vehicle, motHistory } = audit;
   const list: Concern[] = [];
@@ -101,6 +101,13 @@ function concernsOf({ audit, rows, name, open }: Car, other: Car, today: string)
       "The result of the last MOT is not recorded for either car.",
     );
   }
+  if (open.some(({ severity }) => severityTone(severity) === "neutral")) {
+    add(
+      "unsure",
+      `The record does not say how serious a fault on ${name} is.`,
+      "The record does not say how serious a fault on each car is.",
+    );
+  }
   const failed = failsBeforePass(motHistory);
   if (failed) {
     const tests = failed.tests === 1 ? "a test" : `${failed.tests} tests`;
@@ -116,7 +123,7 @@ function concernsOf({ audit, rows, name, open }: Car, other: Car, today: string)
       `DVLA and DVSA disagree about the MOT of ${name}.`,
       "DVLA and DVSA disagree about the MOT of each car.",
     );
-  } else if (latest && !isFail && !isNewerUnread && rows.mot.status === "unknown") {
+  } else if (latest && !isNewerUnread && rows.mot.status === "unknown") {
     add(
       "unsure",
       `We do not know if the MOT of ${name} is valid.`,
@@ -146,10 +153,16 @@ function concernsOf({ audit, rows, name, open }: Car, other: Car, today: string)
     );
   else if (rows.tax.status === "cost")
     add("minor", `${name} is not taxed.`, "Neither car is taxed.");
+  else if (rows.tax.status !== "good")
+    add("minor", `We are not sure if ${name} is taxed.`, "We are not sure if either car is taxed.");
   if (rows.ulez.status === "cost")
     add("minor", `You pay to drive ${name} in ${ZONE}.`, `You pay to drive either car in ${ZONE}.`);
-  else if (rows.ulez.status === "unknown" && other.rows.ulez.status === "cost") {
-    add("minor", `We are not sure if you pay to drive ${name} there.`, "");
+  else if (rows.ulez.status === "unknown") {
+    add(
+      "minor",
+      `We are not sure if you pay to drive ${name} in ${ZONE}.`,
+      `We are not sure if you pay to drive either car in ${ZONE}.`,
+    );
   }
   return list;
 }
@@ -202,19 +215,23 @@ function ageAndMiles([one, two]: readonly [Car, Car]): string[] {
   const age = newer ? `is ${Math.abs(yearOne! - yearTwo!)} years newer` : "";
   if (!fewer) return newer ? [...said, `${start(newer.name)} ${age}.`] : said;
 
-  const months = Math.round(
-    Math.abs(Date.parse(first!.completedDate) - Date.parse(second!.completedDate)) / MONTH_MS,
-  );
+  const months =
+    Math.abs(Date.parse(first!.completedDate) - Date.parse(second!.completedDate)) / MONTH_MS;
   const miles = `has ${Math.abs(gap).toLocaleString("en-GB")} fewer miles on record${
-    months > MAX_MONTHS_APART ? `, but the readings are ${months} months apart` : ""
+    months > MAX_MONTHS_APART
+      ? `, but the readings are about ${Math.round(months)} months apart`
+      : ""
   }`;
   if (newer === fewer) return [...said, `${start(fewer.name)} ${age} and ${miles}.`];
   if (newer) said.push(`${start(newer.name)} ${age}.`);
   return [...said, `${start(fewer.name)} ${miles}.`];
 }
 
+const things = (count: number) => (count === 1 ? "1 thing" : `${count} things`);
+const lastMotNoted = ({ audit, open, name }: Car) =>
+  `The last MOT${hasUnreadNewerMot(audit) ? " that we could read" : ""} noted ${open.length === 0 ? "nothing" : things(open.length)} to ask about on ${name}.`;
+
 function thingsToAsk(cars: readonly [Car, Car]): string[] {
-  const things = (count: number) => (count === 1 ? "1 thing" : `${count} things`);
   // "None" is said only for a clear pass with nothing newer.
   const isClear = ({ audit }: Car) =>
     motResultTone(audit.motHistory.at(-1)?.result ?? "") === "pass" && !hasUnreadNewerMot(audit);
@@ -232,18 +249,13 @@ function thingsToAsk(cars: readonly [Car, Car]): string[] {
       `The last MOT noted ${things(more.open.length)} to ask about on ${more.name}, and ${less.open.length === 0 ? "none" : things(less.open.length)} on ${less.name}.`,
     ];
   }
-  return cars
-    .filter((car) => isClear(car) || car.open.length > 0)
-    .map(
-      (car) =>
-        `The last MOT${hasUnreadNewerMot(car.audit) ? " that we could read" : ""} noted ${car.open.length === 0 ? "nothing" : things(car.open.length)} to ask about on ${car.name}.`,
-    );
+  return cars.filter((car) => isClear(car) || car.open.length > 0).map(lastMotNoted);
 }
 
 /**
  * How the cars differ, in plain words. When one has a serious problem, the good and the neutral
- * facts go, so nothing softens it, but no problem and nothing that we do not know is left out. It
- * never says which car to buy.
+ * facts go, so nothing softens it. Costs and the year then stay in the checks on the page. It never
+ * says which car to buy.
  */
 export function howTheyDiffer(pair: CarPair, today = todayInUk()): string {
   const names = shortNames(pair);
@@ -266,6 +278,7 @@ export function howTheyDiffer(pair: CarPair, today = todayInUk()): string {
   const clean = cars.filter((_, index) => major[index]!.length === 0);
   return [
     ...sayConcerns(...major),
+    ...cars.filter(({ open }) => open.length > 0).map(lastMotNoted),
     ...clean.map(({ name }) => `We found nothing that serious on ${name}.`),
   ].join(" ");
 }
