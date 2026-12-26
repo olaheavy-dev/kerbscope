@@ -733,3 +733,20 @@ export function DriveShaftIcon({ className = DEFAULT_CLASS }: IconProps) {
     </svg>
   );
 }
+
+export function DownloadIcon({ className = DEFAULT_CLASS }: IconProps) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.75}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M12 4v11 M7.5 11l4.5 4.5 4.5-4.5 M4 20h16" />
+    </svg>
+  );
+}

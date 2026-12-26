@@ -26,6 +26,7 @@ import { CompareForm } from "@/components/CompareForm";
 import { PlateForm } from "@/components/chat/PlateForm";
 import { RecallCard } from "@/components/chat/RecallCard";
 import { CarWaiting, Waiting } from "@/components/chat/Waiting";
+import { ReportCardAnswer } from "@/components/chat/ReportCardAnswer";
 import { SimilarCard } from "@/components/chat/SimilarCard";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
@@ -46,6 +47,7 @@ import { findComparison } from "@/lib/compare/request";
 import { takeChatRequest, type ToolTopic } from "@/lib/chat/handoff";
 import type { Fault } from "@/lib/vehicles/faults";
 import { findPlate, plainPlate } from "@/lib/vehicles/plate";
+import { isReportCardQuestion } from "@/lib/reportCard/question";
 import { isRecallQuestion } from "@/lib/vehicles/recalls";
 import { isSimilarQuestion } from "@/lib/vehicles/similarCars";
 import { resolveVehicleVisual, VEHICLE_CUTOUT_IMAGE_CLASS } from "@/lib/vehicles/vehicleAssets";
@@ -55,13 +57,16 @@ const PLATE_NEEDED = "Enter a number plate, so we know which car to check.";
 const WHICH_CAR =
   "Which car is it? Enter its number plate, and we read its records. We found no general answer to this.";
 /** The cards that our own code fills. Each one is about a car, so a question without one asks for its plate. */
-type RecordCard = "recalls" | "similar";
+type RecordCard = "recalls" | "similar" | "report-card";
 const WHICH_CAR_FOR: Record<RecordCard, string> = {
   recalls:
     "Which car is it? Enter its number plate, and we read what DVSA says about its recalls. You do not usually have to pay for a recall repair.",
   similar:
     "Which car is it? Enter its number plate, and we show what cars of the same model and age fail their MOT on.",
+  "report-card":
+    "Which car is it? Enter its number plate, and we make a report card that you can save.",
 };
+const REPORT_CARD_SAYS = "Make a report card for this car";
 const SIMILAR_SAYS = "What do cars like this fail on?";
 const RECALLS_SAYS = "Does this car have any safety recalls?";
 const COMPARE_SAYS = "Compare it with another car";
@@ -111,6 +116,7 @@ type Reply =
   | { kind: "fault"; fault: Fault }
   | { kind: "recalls"; audit: VehicleAuditResponse }
   | { kind: "similar"; audit: VehicleAuditResponse }
+  | { kind: "report-card"; audit: VehicleAuditResponse }
   /** The plate is the car that the chat was about when it opened. */
   | { kind: "tool"; topic: ToolTopic; plate?: string }
   /** Asks for the cars to compare, or reads the plates that the person typed. */
@@ -166,6 +172,10 @@ function announce(turns: readonly Turn[], checking: string | null): string {
   if (reply.kind === "compared") {
     const number = numberOf(turns, turn);
     return `Comparison${number > 1 ? ` ${number}` : ""} of ${shortNames(reply.pair).join(" and ")} is ready, above the question box.`;
+  }
+  if (reply.kind === "report-card") {
+    const number = numberOf(turns, turn);
+    return `The report card for ${reply.audit.vehicle.registrationNumber}${number > 1 ? `, card ${number},` : ""} is ready, above the question box.`;
   }
   if (reply.kind === "recalls" || reply.kind === "similar") {
     const number = numberOf(turns, turn);
@@ -480,13 +490,13 @@ export function ChatPage() {
     answerAbout({ text }, about);
   }
 
-  /** Our code answers a question about recalls or similar cars. The rest goes to the assistant. */
+  /** Our code answers a question about recalls, similar cars or a report card. The rest goes to the assistant. */
   function answerAbout(question: Omit<Question, "plate">, about: VehicleAuditResponse | null) {
-    const card: RecordCard | null = isRecallQuestion(question.text)
-      ? "recalls"
-      : isSimilarQuestion(question.text)
-        ? "similar"
-        : null;
+    const { text } = question;
+    let card: RecordCard | null = null;
+    if (isReportCardQuestion(text)) card = "report-card";
+    else if (isRecallQuestion(text)) card = "recalls";
+    else if (isSimilarQuestion(text)) card = "similar";
     if (!card) {
       askQuestion({
         ...question,
@@ -575,6 +585,9 @@ export function ChatPage() {
             }
             onRecalls={() => addTurn(RECALLS_SAYS, { kind: "recalls", audit: reply.audit })}
             onSimilar={() => addTurn(SIMILAR_SAYS, { kind: "similar", audit: reply.audit })}
+            onReportCard={() =>
+              addTurn(REPORT_CARD_SAYS, { kind: "report-card", audit: reply.audit })
+            }
           />
         );
       case "fault":
@@ -583,6 +596,8 @@ export function ChatPage() {
         return <RecallCard audit={reply.audit} number={numberOf(turns, turn)} />;
       case "similar":
         return <SimilarCard audit={reply.audit} number={numberOf(turns, turn)} />;
+      case "report-card":
+        return <ReportCardAnswer audit={reply.audit} number={numberOf(turns, turn)} />;
       case "tool":
         if (reply.topic === "Quote")
           return <QuoteCard plate={reply.plate} number={numberOf(turns, turn)} />;

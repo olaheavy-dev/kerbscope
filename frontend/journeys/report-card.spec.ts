@@ -87,3 +87,30 @@ test("the chat opens the card for its car", async ({ page }) => {
   await page.getByRole("link", { name: "Report card" }).click();
   await expect(page.getByRole("article")).toContainText("Nothing worrying on its records");
 });
+
+test("the report card in the chat: look at it, save it, and stay in the chat", async ({ page }) => {
+  await page.goto("/");
+  await page.getByLabel(/^Ask a question/).fill("Make a report card for YP17 KRI");
+  await page.getByRole("button", { name: "Ask", exact: true }).click();
+  const card = page.getByRole("article", { name: "Report card for YP17 KRI" });
+  await expect(card).toContainText("Worth a look, but ask about 2 things from the last MOT");
+  await expect(card).not.toContainText("YP17");
+
+  const picture = await save(page, "Save as a picture");
+  expect(picture.name).toBe("report-card-2017-ford-fiesta-zetec.png");
+  expect(picture.bytes.subarray(1, 4).toString()).toBe("PNG");
+  await expect(card).toContainText("Your card is ready.");
+
+  await card.getByRole("button", { name: "View details" }).click();
+  const whole = page.getByRole("dialog");
+  await expect(whole.getByTestId("card-pin")).toHaveText(["1", "2"]);
+  await whole.getByRole("checkbox", { name: "Show the number plate on the card" }).check();
+  const pdf = await save(page, "Save as a PDF");
+  expect(pdf.name).not.toMatch(/yp17/i);
+  expect(pdf.bytes.toString("latin1")).toContain("(YP17 KRI) Tj");
+
+  await page.goBack();
+  await expect(whole).toBeHidden();
+  await expect(card).toContainText("YP17 KRI");
+  expect(page.url()).not.toMatch(/YP17|card/i);
+});

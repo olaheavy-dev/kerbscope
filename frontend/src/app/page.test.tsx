@@ -3,11 +3,13 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { vi } from "vitest";
 import { api } from "@/lib/api/browser";
 import { sendToChat } from "@/lib/chat/handoff";
+import { saveCard } from "@/lib/reportCard/save";
 import { todayInUk } from "@/lib/vehicles/checks";
 import Home from "./page";
 import type { SimilarCars, VehicleAuditResponse } from "@/lib/vehicles/auditClient";
 
 const push = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/reportCard/save", () => ({ saveCard: vi.fn() }));
 vi.mock("next/navigation", async (original) => ({
   ...(await original<object>()),
   useRouter: () => ({ push }),
@@ -786,6 +788,43 @@ const SIMILAR: SimilarCars = {
 };
 const similarCard = () => screen.findByRole("article", { name: /^Similar cars for/ });
 
+describe("report card", () => {
+  const reportCard = () => screen.findByRole("article", { name: /^Report card for/ });
+
+  it("opens in the chat with the plate off, and saves what the person chose", async () => {
+    const { fetchMock, card } = await startCheck();
+    fireEvent.click(within(card).getByRole("button", { name: "Report card" }));
+    const report = await reportCard();
+    expect(within(report).getByRole("list", { name: "On the card" })).toHaveTextContent(/MOT/);
+    expect(report).not.toHaveTextContent("YP17");
+
+    fireEvent.click(within(report).getByRole("button", { name: "Save as a picture" }));
+    await within(report).findByText(/^Your card is ready/);
+    expect(saveCard).toHaveBeenLastCalledWith(expect.anything(), "png", false);
+
+    fireEvent.click(within(report).getByRole("button", { name: "View details" }));
+    const whole = within(screen.getByRole("dialog"));
+    expect(whole.getByRole("article", { name: "Report card" })).toHaveTextContent("Ask the seller");
+    fireEvent.click(whole.getByRole("checkbox", { name: "Show the number plate on the card" }));
+    expect(whole.getByRole("article", { name: "Report card" })).toHaveTextContent("YP17");
+    fireEvent.click(whole.getByRole("button", { name: "Save as a PDF" }));
+    await waitFor(() => expect(saveCard).toHaveBeenLastCalledWith(expect.anything(), "pdf", true));
+    expect(sent(fetchMock, "/stream")).toEqual([]);
+  });
+
+  it("asks which car, then makes the card without an AI", async () => {
+    const fetchMock = mockApiFetch();
+    render(<Home />);
+    say("Make me a report card");
+    expect(await screen.findByRole("article", { name: "Answer" })).toHaveTextContent(
+      "we make a report card that you can save",
+    );
+    checkPlate();
+    expect(await reportCard()).toBeInTheDocument();
+    expect(sent(fetchMock, "/stream")).toEqual([]);
+  });
+});
+
 describe("similar cars", () => {
   it("opens from the car's result, with every part and the way we count in the window", async () => {
     const { fetchMock, card } = await startCheck({ ...SAMPLE_AUDIT, similarCars: SIMILAR });
@@ -895,10 +934,7 @@ describe("questions", () => {
       ...SAMPLE_AUDIT,
       vehicle: { ...SAMPLE_AUDIT.vehicle, registrationNumber: "YP17 KRI" },
     });
-    expect(within(card).getByRole("link", { name: "Report card" })).toHaveAttribute(
-      "href",
-      "/cases/YP17KRI/card",
-    );
+    expect(within(card).getByRole("button", { name: "Report card" })).toBeInTheDocument();
     say("Has yp17kri failed an MOT?");
     await waitFor(() => expect(sent(fetchMock, "/stream")).toHaveLength(1));
     expect(sent(fetchMock, "/stream")[0]).toMatchObject({ registrationNumber: "YP17KRI" });

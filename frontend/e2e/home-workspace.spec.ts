@@ -473,8 +473,9 @@ test("leaving for the report card and coming back never asks twice or locks the 
   await expect.poll(() => runs).toBe(1);
 
   const visit = async () => {
-    await page.getByRole("link", { name: "Report card" }).click();
-    await expect(page).toHaveURL(/\/cases\/YP17KRI\/card/);
+    await page.getByRole("button", { name: /^View details/ }).click();
+    await page.getByRole("link", { name: "Open this car as a page" }).click();
+    await expect(page).toHaveURL(/\/cases\/YP17KRI$/);
     await page.goBack();
     await expect(page.getByRole("article", { name: "Result for YP17KRI" })).toBeVisible();
   };
