@@ -7,6 +7,11 @@ import {
   type Object3D,
 } from "three";
 import type { Place } from "./place";
+import type { VehicleArchetype } from "@/lib/vehicles/vehicleAssets";
+import { anchorFor, type Anchor } from "./anchors";
+import { MODELS, hasModel, type Model } from "./shapes";
+
+type PartNames = Pick<Model, "caliper" | "tread">;
 
 /** Turns the model to face our way, and mirrors it so the steering wheel is on the right. */
 export const MODEL_TO_CAR = new Matrix4().set(0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1);
@@ -29,14 +34,15 @@ const OTHER_PART: Record<"brake" | "tyre" | "suspension" | "headlamp" | "exhaust
   suspension:
     /\b(?:mountings?|seats?|prescribed|bush(?:es)?|pins?|shackles?|brackets?|links?|arms?)\b/,
   headlamp: /\b(?:washers?|wipers?|cleaning|level(?:l?ing|l?er)|switch(?:es)?|wiring)\b/,
-  exhaust: /\b(?:emissions?|monoxide|hydrocarbons?|lambda|smoke|mountings?|brackets?|sensors?)\b/,
+  exhaust:
+    /\b(?:emissions?|heat[ -]?shields?|shields?|mounts?|hangers?|rubbers?|clamps?|catalysts?|catalytic|dpf|filters?|springs?|recirculation|valves?|opacity|readings?|analysis|levels?|test|content|concentrations?|limits?|co|hc|monoxide|hydrocarbons?|lambda|smoke|mountings?|brackets?|sensors?)\b/,
 };
 
 /**
  * The part of the model an MOT item names, or null. It reads the tester's words, not only the zone:
  * a brake hose is in the brake zone, and lighting up the disc for it would be wrong.
  */
-export function realPartFor(zone: string, label: string): RealPart | null {
+export function realPartFor(zone: string, label: string, parts: PartNames): RealPart | null {
   const text = label.toLowerCase();
   const names = (pattern: RegExp) => pattern.test(text);
   if (/brakes?$/.test(zone)) {
@@ -44,12 +50,12 @@ export function realPartFor(zone: string, label: string): RealPart | null {
     const materials = [
       ...(names(/\bdis[ck]s?\b/) ? ["Disc", "Disc_Hat"] : []),
       ...(names(/\bpads?\b/) ? ["Pad"] : []),
-      ...(names(/\bcallipers?\b|\bcalipers?\b/) ? ["Caliper_Red"] : []),
+      ...(names(/\bcallipers?\b|\bcalipers?\b/) ? [parts.caliper] : []),
     ];
     return materials.length > 0 ? { materials, atEachCorner: true } : null;
   }
   if (/tyres?$/.test(zone) && names(/\btyres?\b/) && !names(OTHER_PART.tyre)) {
-    return { materials: ["Tyre", "Tread_Sport", "Sidewall"], atEachCorner: true };
+    return { materials: ["Tyre", parts.tread, "Sidewall"], atEachCorner: true };
   }
   if (/suspension$/.test(zone)) {
     if (names(OTHER_PART.suspension)) return null;
@@ -64,7 +70,14 @@ export function realPartFor(zone: string, label: string): RealPart | null {
   ) {
     return { materials: ["Lens", "LED", "Projector", "Lamp_Wall"], atEachCorner: true };
   }
-  if (zone === "exhaust_emissions" && names(/\bexhaust\b/) && !names(OTHER_PART.exhaust)) {
+  if (
+    zone === "exhaust_emissions" &&
+    names(/\bexhaust\b/) &&
+    names(
+      /\b(?:leak(?:s|ing|age)?|corro(?:ded|sion)|damaged|fractured|insecure|broken|perforated|missing|detached|cracked)\b/,
+    ) &&
+    !names(OTHER_PART.exhaust)
+  ) {
     return { materials: ["Exhaust"] };
   }
   if (zone === "windscreen" && names(/\bwindscreen\b/) && !names(/\bwipers?\b|\bwashers?\b/)) {
@@ -72,6 +85,22 @@ export function realPartFor(zone: string, label: string): RealPart | null {
   }
   if (zone === "mirrors") return { materials: ["Mirror"], onEachSide: true };
   return null;
+}
+
+/** Keep the button clear of the lit parts. For both sides the line still points to the middle. */
+export function highlightAnchors(
+  archetype: VehicleArchetype,
+  item: { zone: string; label: string; place: Place } | null,
+): Anchor[] {
+  if (!item || !hasModel(archetype)) return [];
+  const { zone, label, place } = item;
+  const part = realPartFor(zone, label, MODELS[archetype]);
+  if (!place.side || !(part?.onEachSide || (part?.atEachCorner && place.end))) return [];
+  if (place.side !== "both") return [anchorFor(zone, place, archetype)];
+  return [
+    anchorFor(zone, { ...place, side: "nearside" }, archetype),
+    anchorFor(zone, { ...place, side: "offside" }, archetype),
+  ];
 }
 
 /**
@@ -83,8 +112,9 @@ export function partGeometry(
   zone: string,
   label: string,
   place: Place,
+  parts: PartNames,
 ): BufferGeometry | null {
-  const part = realPartFor(zone, label);
+  const part = realPartFor(zone, label, parts);
   if (!part) return null;
   if (part.atEachCorner && (place.side === null || place.end === null)) return null;
   if (part.onEachSide && place.side === null) return null;

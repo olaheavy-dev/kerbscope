@@ -81,7 +81,7 @@ erDiagram
 ### 3D Engine & Asset Plan (Locked: Live Three.js from Day 1 with All 6 Body Archetypes)
 > [Product direction](planning/product-direction.md) replaces the order here. All six shapes are built, and the picture shows first.
 
-* **Stack:** `three`, `@react-three/fiber` and `@react-three/drei`. Our own code draws five shapes (`frontend/src/components/car3d/`). The hatchback is a model file, `frontend/src/assets/vehicles/3d/hatchback.glb`.
+* **Stack:** `three`, `@react-three/fiber` and `@react-three/drei`. Our code draws the estate and van (`frontend/src/components/car3d/`). The hatchback, saloon, SUV and coupe use model files in `frontend/src/assets/vehicles/3d/`.
 * **6 Stylised Unbranded Shapes:** hatchback, SUV, saloon, estate, coupe and van.
 * **DVLA Paint:** The body takes the car's DVLA colour. A colour we do not recognise is shown in silver, and the page says so.
 * **MOT Item Positions (`anchors.ts`):** Each MOT zone has a position worked out from the shape's measurements. When the MOT text gives no side or axle, the pin sits in the middle and the page says so.

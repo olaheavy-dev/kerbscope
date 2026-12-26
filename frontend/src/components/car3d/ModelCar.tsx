@@ -5,8 +5,7 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { severityTone } from "@/lib/vehicles/severity";
 import type { CarPin } from "./Car3dCanvas";
 import { MODEL_TO_CAR, partGeometry } from "./realParts";
-
-const HATCHBACK = new URL("../../assets/vehicles/3d/hatchback.glb", import.meta.url).href;
+import { MODELS, type ModelArchetype } from "./shapes";
 
 const watchTheme = (notify: () => void) => {
   const observer = new MutationObserver(notify);
@@ -23,7 +22,7 @@ function useToken(name: `--color-${string}`): string {
 
 /** Tells the page when the file does not load, and forgets the failed try so the next one can work. */
 class ModelGuard extends Component<
-  { children: ReactNode; onFailure: () => void },
+  { file: string; children: ReactNode; onFailure: () => void },
   { failed: boolean }
 > {
   override state = { failed: false };
@@ -33,7 +32,7 @@ class ModelGuard extends Component<
   }
 
   override componentDidCatch() {
-    useLoader.clear(GLTFLoader, HATCHBACK);
+    useLoader.clear(GLTFLoader, this.props.file);
     this.props.onFailure();
   }
 
@@ -43,27 +42,29 @@ class ModelGuard extends Component<
 }
 
 interface ModelCarProps {
+  archetype: ModelArchetype;
   paint: string;
   selected: CarPin | null;
   onReady: () => void;
 }
 
-/** The realistic hatchback. The part named by the chosen MOT item glows through the bodywork. */
+/** The part named by the chosen MOT item glows through the bodywork. */
 export function ModelCar({ onFailure, ...props }: ModelCarProps & { onFailure: () => void }) {
   return (
-    <ModelGuard onFailure={onFailure}>
+    <ModelGuard file={MODELS[props.archetype].file} onFailure={onFailure}>
       <LoadedCar {...props} />
     </ModelGuard>
   );
 }
 
-function LoadedCar({ paint, selected, onReady }: ModelCarProps) {
+function LoadedCar({ archetype, paint, selected, onReady }: ModelCarProps) {
+  const model = MODELS[archetype];
   const glowColour = useToken(
     selected && severityTone(selected.severity) === "danger"
       ? "--color-status-danger"
       : "--color-status-warning",
   );
-  const { scene } = useLoader(GLTFLoader, HATCHBACK);
+  const { scene } = useLoader(GLTFLoader, model.file);
   const car = useMemo(() => {
     const bodywork = new MeshPhysicalMaterial({
       color: paint,
@@ -85,15 +86,25 @@ function LoadedCar({ paint, selected, onReady }: ModelCarProps) {
     const copy = scene.clone(true);
     copy.traverse((object) => {
       if (!(object instanceof Mesh)) return;
-      if (object.material.name === "Paint_Red") object.material = bodywork;
-      if (object.material.name === "Caliper_Red") object.material = caliper;
+      if (object.material.name === model.paint) object.material = bodywork;
+      if (object.material.name === model.caliper) object.material = caliper;
       if (object.material.name === "Gap") object.material = gap;
     });
-    return copy;
-  }, [paint, scene]);
+    return { copy, bodywork, caliper, gap };
+  }, [model, paint, scene]);
+  // The cached model owns its geometry. Only the three replacement materials belong to this view.
+  useEffect(
+    () => () => {
+      car.bodywork.dispose();
+      car.caliper.dispose();
+      car.gap.dispose();
+    },
+    [car],
+  );
   const glow = useMemo(
-    () => (selected ? partGeometry(scene, selected.zone, selected.label, selected.place) : null),
-    [scene, selected],
+    () =>
+      selected ? partGeometry(scene, selected.zone, selected.label, selected.place, model) : null,
+    [model, scene, selected],
   );
   useEffect(() => onReady(), [onReady]);
   useEffect(() => () => glow?.dispose(), [glow]);
@@ -101,7 +112,7 @@ function LoadedCar({ paint, selected, onReady }: ModelCarProps) {
   return (
     <>
       <group matrix={MODEL_TO_CAR} matrixAutoUpdate={false}>
-        <primitive object={car} />
+        <primitive object={car.copy} />
       </group>
       {glow ? (
         // Drawn last, over everything, so a disc behind a wheel can still be seen.

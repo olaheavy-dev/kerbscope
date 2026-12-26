@@ -1,30 +1,76 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { Box3, Mesh, type BufferGeometry, type Object3D } from "three";
+import {
+  Box3,
+  Vector3,
+  Group,
+  Mesh,
+  MeshStandardMaterial,
+  type BufferGeometry,
+  type Object3D,
+} from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { beforeAll, describe, expect, it } from "vitest";
+import { anchorFor } from "./anchors";
 import { placeOf } from "./place";
-import { MODEL_TO_CAR, partGeometry } from "./realParts";
-import { measuresOf } from "./shapes";
+import { MODEL_TO_CAR, partGeometry, highlightAnchors } from "./realParts";
+import { MODELS, measuresOf } from "./shapes";
 
-const shape = measuresOf("Hatchback");
-let model: Object3D;
+describe.each([
+  ["Hatchback", -0.08, 0.86, 0.69],
+  ["Saloon", 0.038, 0.836, 0.696],
+  ["SUV", -0.01, 1, 0.73],
+  ["Coupe", -0.037, 0.768, 0.676],
+] as const)("the realistic %s", (name, top, bottom, width) => {
+  const shape = measuresOf(name);
+  let model: Object3D;
 
-beforeAll(async () => {
-  const file = readFileSync(join(process.cwd(), "src/assets/vehicles/3d/hatchback.glb"));
-  const bytes = new Uint8Array(file).buffer;
-  model = (await new GLTFLoader().parseAsync(bytes, "")).scene;
-});
+  beforeAll(async () => {
+    const file = readFileSync(
+      join(process.cwd(), "src/assets/vehicles/3d", name.toLowerCase() + ".glb"),
+    );
+    expect(file.length).toBeLessThanOrEqual(1024 * 1024);
+    const bytes = new Uint8Array(file).buffer;
+    model = (await new GLTFLoader().parseAsync(bytes, "")).scene;
+  });
 
-const partFor = (zone: string, label: string) =>
-  partGeometry(model, zone, label, placeOf(zone, label));
-const boxOf = (geometry: BufferGeometry | null) => {
-  expect(geometry).not.toBeNull();
-  geometry!.computeBoundingBox();
-  return geometry!.boundingBox!;
-};
+  const partFor = (zone: string, label: string) =>
+    partGeometry(model, zone, label, placeOf(zone, label), MODELS[name]);
+  const boxOf = (geometry: BufferGeometry | null) => {
+    expect(geometry).not.toBeNull();
+    geometry!.computeBoundingBox();
+    return geometry!.boundingBox!;
+  };
 
-describe("the realistic hatchback", () => {
+  if (name === "SUV") {
+    it("has a compact crossover profile and a sloping tailgate", () => {
+      // Compare the finished shape with the UK dimensions linked in LICENCE.md.
+      const car = new Box3().setFromObject(model, true).applyMatrix4(MODEL_TO_CAR);
+      expect(car.max.x - car.min.x).toBeCloseTo(4.425, 1);
+      expect(car.max.y - car.min.y).toBeCloseTo(1.625, 1);
+      expect(shape.frontAxle - shape.rearAxle).toBeCloseTo(2.665, 2);
+      let rearAtRoof = 0;
+      const quarterWindow = new Box3();
+      model.traverse((o) => {
+        if (!(o instanceof Mesh)) return;
+        const vertices = o.geometry.getAttribute("position");
+        const v = new Vector3();
+        for (let i = 0; i < vertices.count; i++) {
+          v.fromBufferAttribute(vertices, i).applyMatrix4(o.matrixWorld).applyMatrix4(MODEL_TO_CAR);
+          // Sample the side glass above the rear axle, away from the tailgate.
+          if (o.material.name === "Glass" && Math.abs(v.x - shape.rearAxle) < 0.12 && v.z > 0.5)
+            quarterWindow.expandByPoint(v);
+          if (v.y > 1.47) rearAtRoof = Math.min(rearAtRoof, v.x);
+        }
+      });
+      expect(rearAtRoof - car.min.x).toBeGreaterThan(0.38);
+      expect(rearAtRoof).toBeLessThan(-1);
+      expect(quarterWindow.isEmpty()).toBe(false);
+      expect(quarterWindow.min.y).toBeGreaterThan(1.18);
+      expect(quarterWindow.max.y - quarterWindow.min.y).toBeLessThan(0.3);
+    });
+  }
+
   it("is right-hand drive, and its measurements match the file", () => {
     model.updateMatrixWorld(true);
     const wheel = new Box3()
@@ -32,8 +78,74 @@ describe("the realistic hatchback", () => {
       .applyMatrix4(MODEL_TO_CAR);
     expect(wheel.min.z).toBeGreaterThan(0);
     const car = new Box3().setFromObject(model).applyMatrix4(MODEL_TO_CAR);
-    expect(car.max.x).toBeCloseTo(shape.halfLength, 1);
+    expect(Math.max(car.max.x, -car.min.x)).toBeCloseTo(shape.halfLength, 1);
+    const front = boxOf(partFor("front_left_tyre", "Nearside front tyre worn"));
+    const rear = boxOf(partFor("rear_right_tyre", "Offside rear tyre worn"));
+    expect((front.max.x + front.min.x) / 2).toBeCloseTo(shape.frontAxle, 2);
+    expect((rear.max.x + rear.min.x) / 2).toBeCloseTo(shape.rearAxle, 2);
+    expect(front.max.y / 2).toBeCloseTo(shape.wheelRadius, 2);
+    expect(rear.max.y / 2).toBeCloseTo(shape.rearWheelRadius ?? shape.wheelRadius, 2);
     expect(car.min.x).toBeCloseTo(-shape.halfLength, 1);
+    expect(car.max.y).toBeCloseTo(shape.cabin.base + shape.cabin.height + 0.035, 1);
+  });
+
+  it.each([
+    ["front_left_brake", "Nearside front brake disc worn"],
+    ["rear_right_tyre", "Offside rear tyre worn"],
+    ["front_lights", "Offside headlamp aim too low"],
+    ["mirrors", "Nearside mirror glass cracked"],
+    ["rear_left_suspension", "Nearside rear coil spring corroded"],
+    ["front_right_suspension", "Offside front shock absorber leaking"],
+    ["windscreen", "Windscreen damaged"],
+  ])("places the pin inside the bounds of %s", (zone, label) => {
+    const anchor = anchorFor(zone, placeOf(zone, label), name);
+    expect(boxOf(partFor(zone, label)).containsPoint(new Vector3(...anchor.position))).toBe(true);
+  });
+
+  it("has blank plates and the materials used to paint this body", () => {
+    const meshes = new Map<string, Mesh>();
+    model.traverse((o) => {
+      if (o instanceof Mesh) meshes.set(o.material.name, o);
+    });
+    expect(meshes.has(MODELS[name].paint)).toBe(true);
+    for (const [plate, sign] of [
+      ["Plate_Front", 1],
+      ["Plate_Rear", -1],
+    ] as const) {
+      const mesh = meshes.get(plate)!;
+      if (!(mesh.material instanceof MeshStandardMaterial)) throw new Error(plate);
+      expect(mesh.material.map).toBeNull();
+      expect(mesh.material.color.toArray()).toEqual(
+        sign === 1 ? [0.9, 0.91, 0.88] : [0.89, 0.54, 0.03],
+      );
+      const box = new Box3().setFromObject(mesh).applyMatrix4(MODEL_TO_CAR);
+      expect(box.max.z - box.min.z).toBeGreaterThan(3 * (box.max.y - box.min.y));
+      expect(sign === 1 ? box.min.x : -box.max.x).toBeGreaterThan(1.8);
+    }
+  });
+
+  it("keeps room for a mirror without an axle and for both named discs", () => {
+    const anchors = (zone: string, label: string) =>
+      highlightAnchors(name, { zone, label, place: placeOf(zone, label) });
+    const mirror = anchors("mirrors", "Offside mirror glass cracked");
+    expect(mirror).toHaveLength(1);
+    expect(mirror[0]?.position[2]).toBeGreaterThan(0);
+    const discs = anchors("front_brakes", "Nearside and offside front brake disc worn");
+    expect(discs.map((point) => Math.sign(point.position[2]))).toEqual([-1, 1]);
+    expect(anchors("front_brakes", "Front brake disc worn")).toEqual([]);
+    expect(anchors("front_brakes", "Offside front brake hose damaged")).toEqual([]);
+  });
+
+  it("keeps a missing part unlit", () => {
+    expect(
+      partGeometry(
+        new Group(),
+        "front_left_brake",
+        "Nearside front brake disc worn",
+        { side: "nearside", end: "front" },
+        MODELS[name],
+      ),
+    ).toBeNull();
   });
 
   it("lights up one brake disc, on the wheel the MOT text names", () => {
@@ -79,6 +191,15 @@ describe("the realistic hatchback", () => {
     ["front_lights", "Offside headlamp levelling device not working"],
     ["exhaust_emissions", "Exhaust emissions carbon monoxide content exceeds limit"],
     ["exhaust_emissions", "Exhaust mounting insecure"],
+    ["exhaust_emissions", "Exhaust gas reading exceeds limit"],
+    ["exhaust_emissions", "Exhaust gas analysis failed"],
+    ["exhaust_emissions", "Exhaust gas opacity too high"],
+    ["exhaust_emissions", "Exhaust joint spring missing"],
+    ["exhaust_emissions", "Exhaust heat shield insecure"],
+    ["exhaust_emissions", "Exhaust hanger broken"],
+    ["exhaust_emissions", "Exhaust rubber missing"],
+    ["exhaust_emissions", "Exhaust mount cracked"],
+    ["exhaust_emissions", "Exhaust gas recirculation valve leaking"],
   ])("lights up nothing for %s: %s", (zone, label) => {
     expect(partFor(zone, label)).toBeNull();
   });
@@ -86,11 +207,10 @@ describe("the realistic hatchback", () => {
   it("lights up the whole windscreen and none of the side windows", () => {
     const lit = partFor("windscreen", "Windscreen has damage to an area less than a 40mm circle");
     const box = boxOf(lit);
-    expect(box.min.x).toBeCloseTo(-0.08, 1);
-    expect(box.max.x).toBeCloseTo(0.86, 1);
-    // The side windows reach 0.78 from the middle of the car, the windscreen only 0.69.
-    expect(box.max.z).toBeLessThan(0.72);
-    expect(box.min.z).toBeGreaterThan(-0.72);
+    expect(box.min.x).toBeCloseTo(top, 2);
+    expect(box.max.x).toBeCloseTo(bottom, 2);
+    expect(box.max.z).toBeCloseTo(width, 2);
+    expect(box.min.z).toBeCloseTo(-width, 2);
     let triangles = 0;
     model.traverse((object) => {
       if (object instanceof Mesh && object.material.name === "Windscreen") {

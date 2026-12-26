@@ -12,6 +12,7 @@ import {
 import { UnplacedPins } from "@/components/UnplacedPins";
 import type { VehicleArchetype } from "@/lib/vehicles/vehicleAssets";
 import type { CarPin } from "./Car3dCanvas";
+import { hasModel, MODELS } from "./shapes";
 import { paintFor } from "./paint";
 import { placeNotes, placeOf } from "./place";
 
@@ -102,7 +103,7 @@ export function Car3dView({
   picture: ReactNode;
 }) {
   const [canDraw] = useState(supportsWebGl);
-  // Kept with its body shape: if the hatchback file fails, the other shapes still open.
+  // Kept with its body shape: if one file fails, the other shapes still open.
   const [problem, setProblem] = useState<{ archetype: VehicleArchetype; text: string } | null>(
     null,
   );
@@ -205,14 +206,20 @@ export function Car3dView({
           : ""}
         {notes.map((note) => ` ${note}`)}
       </p>
-      {archetype === "Hatchback" ? (
+      {hasModel(archetype) ? (
         <p className="text-text-secondary mt-1 text-center text-xs">
-          3D car: &quot;Hot Hatchback&quot; by{" "}
-          <a className="underline" href="https://vinish.dev/free-3d-models/realistic-cars">
+          3D car: &quot;{MODELS[archetype].title}&quot; by{" "}
+          <a
+            className="inline-flex min-h-11 min-w-11 cursor-pointer items-center underline hover:no-underline focus-visible:outline-2 active:no-underline"
+            href="https://vinish.dev/free-3d-models/realistic-cars"
+          >
             vinish.dev
           </a>
           ,{" "}
-          <a className="underline" href="https://creativecommons.org/licenses/by/4.0/">
+          <a
+            className="inline-flex min-h-11 min-w-11 cursor-pointer items-center underline hover:no-underline focus-visible:outline-2 active:no-underline"
+            href="https://creativecommons.org/licenses/by/4.0/"
+          >
             CC BY 4.0
           </a>
           , changed by us.

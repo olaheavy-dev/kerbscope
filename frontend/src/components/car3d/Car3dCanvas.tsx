@@ -25,7 +25,8 @@ import { buildCar, type PartMaterial } from "./carShape";
 import { ModelCar } from "./ModelCar";
 import { layoutPins } from "./pinLayout";
 import type { Place } from "./place";
-import { CAR_SHAPES, measuresOf, roofHeight, type DrawnArchetype } from "./shapes";
+import { highlightAnchors } from "./realParts";
+import { CAR_SHAPES, hasModel, measuresOf, roofHeight, type DrawnArchetype } from "./shapes";
 
 export interface CarPin {
   id: string;
@@ -201,33 +202,37 @@ function Car({ archetype, paint }: { archetype: DrawnArchetype; paint: string })
  */
 function PinTracker({
   archetype,
+  selected,
   pins,
   buttons,
   threads,
 }: {
   archetype: VehicleArchetype;
+  selected: CarPin | null;
   pins: readonly CarPin[];
   buttons: RefObject<(HTMLButtonElement | null)[]>;
   /** A line from each pin back to its part, for pins that had to move. */
   threads: RefObject<(HTMLSpanElement | null)[]>;
 }) {
   const point = useMemo(() => new Vector3(), []);
+  const highlights = useMemo(() => highlightAnchors(archetype, selected), [archetype, selected]);
   const anchors = useMemo(
     () => pins.map((pin) => anchorFor(pin.zone, pin.place, archetype)),
     [archetype, pins],
   );
   const invalidate = useThree((state) => state.invalidate);
-  useEffect(() => invalidate(), [anchors, invalidate]);
+  useEffect(() => invalidate(), [anchors, highlights, invalidate]);
 
   useFrame(({ camera, size }) => {
-    const wanted = anchors.map(({ position }) => {
+    const project = ({ position }: (typeof anchors)[number]) => {
       point.set(...position).project(camera);
       return {
         left: ((point.x + 1) / 2) * size.width,
         top: ((1 - point.y) / 2) * size.height,
       };
-    });
-    layoutPins(wanted, size).forEach(({ left, top }, index) => {
+    };
+    const wanted = anchors.map(project);
+    layoutPins(wanted, size, highlights.map(project)).forEach(({ left, top }, index) => {
       const button = buttons.current[index];
       if (!button) return;
       button.style.transform = `translate(${left}px, ${top}px) translate(-50%, -50%)`;
@@ -358,7 +363,7 @@ export default function Car3dCanvas({
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
   const threads = useRef<(HTMLSpanElement | null)[]>([]);
   const [taps, setTaps] = useState(0);
-  const [ready, setReady] = useState(archetype !== "Hatchback");
+  const [ready, setReady] = useState(!hasModel(archetype));
   const onReady = useCallback(() => setReady(true), []);
   return (
     // A sideways swipe turns the car. An up or down swipe still scrolls the page.
@@ -401,11 +406,12 @@ export default function Car3dCanvas({
             intensity={1.6}
           />
         </Environment>
-        {/* Outside Suspense, so it also listens while the hatchback downloads. */}
+        {/* Outside Suspense, so it also listens while a model downloads. */}
         <ContextGuard onLost={onLost} />
         <Suspense fallback={null}>
-          {archetype === "Hatchback" ? (
+          {hasModel(archetype) ? (
             <ModelCar
+              archetype={archetype}
               paint={paint}
               selected={selected}
               onReady={onReady}
@@ -426,7 +432,13 @@ export default function Car3dCanvas({
             far={1.4}
             frames={1}
           />
-          <PinTracker archetype={archetype} pins={pins} buttons={buttons} threads={threads} />
+          <PinTracker
+            selected={selected}
+            archetype={archetype}
+            pins={pins}
+            buttons={buttons}
+            threads={threads}
+          />
           <CameraDirector
             archetype={archetype}
             selected={selected}
