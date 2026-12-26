@@ -1,12 +1,15 @@
 import type { HelpTopic } from "@/lib/assistant/topics";
+import type { CarPair } from "@/lib/compare/pair";
 import type { VehicleAuditResponse } from "@/lib/vehicles/auditClient";
 
 export type ToolTopic = Exclude<HelpTopic, "History">;
 
-/** What another page asks the chat to do: a question, or a card to open, about one car. */
-export type ChatRequest = { audit: VehicleAuditResponse } & (
-  { question: string; topic?: undefined } | { topic: ToolTopic; question?: undefined }
-);
+/** What another page asks the chat to do about one car: a question, or a card to open. Or two cars to compare. */
+export type ChatRequest =
+  | ({ audit: VehicleAuditResponse; pair?: undefined } & (
+      { question: string; topic?: undefined } | { topic: ToolTopic; question?: undefined }
+    ))
+  | { pair: CarPair };
 
 // It stays in this tab's memory, so a question or a plate never goes into an address or into storage.
 let waiting: { request: ChatRequest; sentAt: number } | null = null;

@@ -2,6 +2,10 @@
 @import "../styles/tokens.css";
 
 @layer base {
+  /* The page behind a large window stays still. */
+  html:has(dialog:modal) {
+    overflow: hidden;
+  }
   html {
     color-scheme: dark;
     background-color: var(--color-bg-primary);

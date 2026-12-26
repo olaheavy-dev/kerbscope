@@ -9,7 +9,7 @@ The owner asked for "features that will be useful to everyday car users, easily 
 
 On 26 December 2026 the owner said: "this should be a chatgpt or claude of cars", and "needs to be chat first all features we can add a expand button or design it that way".
 
-So the product is one conversation about cars. Each feature opens in it as a short card, and an expand button shows the detail in place (#258). Follow-up questions build on what was said before (#63). The facts still come only from checked records, and code still writes the figures and the legal words. A trial (#278) tests whether the AI can safely write more.
+So the product is one conversation about cars. Each feature opens in it as a short card, and "View details" shows the rest in a large window over the chat (#258). Follow-up questions build on what was said before (#63). The facts still come only from checked records, and code still writes the figures and the legal words. A trial (#278) tests whether the AI can safely write more.
 
 On the same day the owner set its limit: "answer only relatable questions abour buying cars". Asked about people who already own the car, the owner chose "Buying and owning": garage quotes, the next MOT and returning a faulty car stay in. For anything else the chat says what it can help with (#288).
 
@@ -188,6 +188,8 @@ All ten now have a picture. One gap is left. Each specific picture also shows on
 
 1. **All six 3D shapes: built.** The owner tried the prototype and chose the picture first, with a "View in 3D" button. A device that cannot draw 3D keeps the picture.
 2. **More specific cars: done.** PR #98 added the seven missing best sellers and labels every car picture as an illustration.
+
+3. **Better 3D: planned (epic #300).** On 26 December 2026 the owner asked for an epic with four steps: realistic files for the saloon, SUV and coupe (#301), the 3D car in the chat (#302), a good part beside a worn one (#303), and a van and an estate (#304).
 
 Exact 3D for every make and model is not planned: it would need licensed model files.
 
