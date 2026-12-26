@@ -1,5 +1,7 @@
 import { type FormEvent, type ReactNode, type Ref, useId } from "react";
 
+import { PlateInput } from "@/components/PlateInput";
+
 /** A number plate and its button. What was typed stays when the check fails. */
 export function PlateForm({
   value,
@@ -35,29 +37,13 @@ export function PlateForm({
         Number plate
       </label>
       <div className="flex flex-wrap gap-3">
-        <div className="focus-within:outline-focus-ring bg-plate-bg flex min-h-15 min-w-0 flex-[1_1_13rem] items-stretch overflow-hidden rounded-md outline-2 outline-offset-2 outline-transparent">
-          <span
-            aria-hidden="true"
-            className="bg-plate-blue flex items-center px-3 text-sm font-bold text-white"
-          >
-            UK
-          </span>
-          <input
-            ref={inputRef}
-            id={`${id}-plate`}
-            type="text"
-            value={value}
-            onChange={(event) => onChange(event.target.value)}
-            aria-invalid={problem ? true : undefined}
-            aria-describedby={problem ? `${id}-problem` : undefined}
-            autoCapitalize="characters"
-            autoComplete="off"
-            spellCheck={false}
-            maxLength={10}
-            placeholder="Enter reg"
-            className="text-plate-ink placeholder:text-plate-placeholder min-w-0 flex-1 bg-transparent px-3 font-mono text-2xl font-bold tracking-wider uppercase placeholder:font-medium placeholder:tracking-normal placeholder:normal-case focus:outline-none sm:text-3xl"
-          />
-        </div>
+        <PlateInput
+          id={`${id}-plate`}
+          value={value}
+          onChange={onChange}
+          problemId={problem ? `${id}-problem` : undefined}
+          inputRef={inputRef}
+        />
         <button
           type="submit"
           disabled={busy}

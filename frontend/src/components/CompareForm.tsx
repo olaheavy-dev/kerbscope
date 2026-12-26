@@ -1,0 +1,217 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { type FormEvent, useEffect, useId, useRef, useState } from "react";
+
+import { CHIP_CLASS } from "@/components/chat/ChatCards";
+import { PlateInput } from "@/components/PlateInput";
+import { MAIN_ACTION_CLASS } from "@/components/Recovery";
+import { type CarPair, setCarPair } from "@/lib/compare/pair";
+import {
+  fetchVehicleAudit,
+  VehicleAuditError,
+  type VehicleAuditResponse,
+} from "@/lib/vehicles/auditClient";
+import { carName } from "@/lib/vehicles/carName";
+import { plainPlate } from "@/lib/vehicles/plate";
+
+const EMPTY = "Enter a number plate.";
+const SAME = "Both plates are the same car. Enter another plate.";
+const FAILED = "We could not check this car just now. Try again in a few minutes.";
+
+const plateOf = (audit: VehicleAuditResponse) => plainPlate(audit.vehicle.registrationNumber);
+
+/** Asks for one car to put beside `first`, or for both cars. A car that was found stays when the other one fails. */
+export function CompareForm({
+  first,
+  current,
+  samplePlates,
+  busy = false,
+  startsFocused = false,
+  onCompared,
+}: {
+  first?: VehicleAuditResponse;
+  /** The two cars on the page now, to change one of them. */
+  current?: CarPair | null;
+  samplePlates: readonly string[];
+  busy?: boolean;
+  startsFocused?: boolean;
+  onCompared?: () => void;
+}) {
+  const id = useId();
+  const router = useRouter();
+  const labels = first
+    ? ["The other car's number plate"]
+    : ["First car's number plate", "Second car's number plate"];
+  const [plates, setPlates] = useState<string[]>(() =>
+    first ? [""] : [0, 1].map((index) => current?.[index]?.vehicle.registrationNumber ?? ""),
+  );
+  const [problems, setProblems] = useState<(string | null)[]>([]);
+  const [found, setFound] = useState<readonly VehicleAuditResponse[]>(
+    first ? [first] : (current ?? []),
+  );
+  const [checking, setChecking] = useState<string[]>([]);
+  const isChecking = checking.length > 0;
+  const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
+  const abortRef = useRef<AbortController | null>(null);
+
+  // Next.js hides a page when the person leaves it and keeps its state, so this also runs then.
+  useEffect(
+    () => () => {
+      abortRef.current?.abort();
+      setChecking([]);
+    },
+    [],
+  );
+  useEffect(() => {
+    if (startsFocused) inputRefs.current[0]?.focus();
+  }, [startsFocused]);
+
+  const foundFor = (text: string) => found.find((audit) => plateOf(audit) === plainPlate(text));
+
+  function setPlate(index: number, value: string) {
+    setPlates((before) => before.map((plate, at) => (at === index ? value : plate)));
+    setProblems([]);
+  }
+
+  function showProblems(next: (string | null)[]) {
+    setProblems(next);
+    inputRefs.current[next.findIndex(Boolean)]?.focus();
+  }
+
+  async function compare(typed: readonly string[]) {
+    if (busy || isChecking) return;
+    const wanted = typed.map(plainPlate);
+    const all = first ? [plateOf(first), ...wanted] : wanted;
+    if (wanted.some((plate) => !plate)) {
+      showProblems(wanted.map((plate) => (plate ? null : EMPTY)));
+      return;
+    }
+    if (all[0] === all[1]) {
+      showProblems(wanted.map((_, index) => (index === wanted.length - 1 ? SAME : null)));
+      return;
+    }
+
+    const controller = new AbortController();
+    abortRef.current = controller;
+    setProblems([]);
+    setChecking(wanted.filter((plate) => !foundFor(plate)));
+    const results = await Promise.all(
+      all.map(async (plate) => {
+        try {
+          return { audit: foundFor(plate) ?? (await fetchVehicleAudit(plate, controller.signal)) };
+        } catch (error) {
+          return { problem: error instanceof VehicleAuditError ? error.message : FAILED };
+        }
+      }),
+    );
+    if (controller.signal.aborted) return;
+    setChecking([]);
+    const audits = results.flatMap(({ audit }) => (audit ? [audit] : []));
+    setFound(audits);
+    if (audits.length < 2) {
+      showProblems(results.slice(-wanted.length).map(({ problem }) => problem ?? null));
+      return;
+    }
+    setCarPair([audits[0]!, audits[1]!]);
+    if (onCompared) onCompared();
+    else router.push("/compare");
+  }
+
+  function trySample(sample: string) {
+    const empty = plates.findIndex((plate) => !plainPlate(plate));
+    const index = empty === -1 ? plates.length - 1 : empty;
+    setPlate(index, sample);
+    if (plates.length === 1) void compare([sample]);
+  }
+
+  const used = [...plates.map(plainPlate), first ? plateOf(first) : ""];
+  const samples = samplePlates.filter((sample) => !used.includes(plainPlate(sample)));
+
+  return (
+    <form
+      noValidate
+      aria-label="Compare two cars"
+      onSubmit={(event: FormEvent) => {
+        event.preventDefault();
+        void compare(plates);
+      }}
+      className="flex flex-col gap-4"
+    >
+      <div className={`grid gap-4 ${first ? "" : "sm:grid-cols-2"}`}>
+        {labels.map((label, index) => {
+          const problem = problems[index];
+          const audit = foundFor(plates[index]!);
+          return (
+            <div key={label} className="flex min-w-0 flex-col gap-2">
+              <label htmlFor={`${id}-${index}`} className="text-text-primary text-base font-bold">
+                {label}
+              </label>
+              <div className="flex flex-wrap gap-3">
+                <PlateInput
+                  id={`${id}-${index}`}
+                  value={plates[index]!}
+                  onChange={(value) => setPlate(index, value)}
+                  problemId={problem ? `${id}-${index}-problem` : undefined}
+                  inputRef={(input) => {
+                    inputRefs.current[index] = input;
+                  }}
+                />
+                {first ? <CompareButton isBusy={busy || isChecking} /> : null}
+              </div>
+              {problem ? (
+                <p
+                  id={`${id}-${index}-problem`}
+                  role="alert"
+                  className="text-status-danger text-base"
+                >
+                  {problem}
+                </p>
+              ) : audit && !first ? (
+                <p className="text-text-secondary text-base">{carName(audit.vehicle)}</p>
+              ) : null}
+            </div>
+          );
+        })}
+      </div>
+      {first ? null : <CompareButton isBusy={busy || isChecking} />}
+      <p role="status" className="text-text-secondary text-base">
+        {isChecking
+          ? `Checking the records for ${checking.join(" and ")}...`
+          : first
+            ? `${carName(first.vehicle)} stays as it is. If we cannot find the other car, you can try another plate.`
+            : "We do not save the number plates, so a reload clears this page."}
+      </p>
+      {samples.length > 0 ? (
+        <div className="flex flex-col gap-2">
+          <p className="text-text-secondary text-sm">Made-up cars you can try:</p>
+          <div className="flex flex-wrap gap-2">
+            {samples.map((sample) => (
+              <button
+                key={sample}
+                type="button"
+                disabled={busy || isChecking}
+                aria-label={`Compare with ${sample}`}
+                onClick={() => trySample(sample)}
+                className={`${CHIP_CLASS} font-mono`}
+              >
+                {sample}
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : null}
+    </form>
+  );
+}
+
+const CompareButton = ({ isBusy }: { isBusy: boolean }) => (
+  // Not "disabled" while it works: that would take the keyboard focus away.
+  <button
+    type="submit"
+    aria-disabled={isBusy}
+    className={`${MAIN_ACTION_CLASS} min-h-15! justify-center self-start max-sm:w-full`}
+  >
+    Compare
+  </button>
+);

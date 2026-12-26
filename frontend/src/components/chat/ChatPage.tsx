@@ -14,6 +14,7 @@ import {
   QuoteCard,
   RightsCard,
 } from "@/components/chat/ChatCards";
+import { CompareForm } from "@/components/CompareForm";
 import { PlateForm } from "@/components/chat/PlateForm";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
@@ -36,6 +37,7 @@ const LEFT_PAGE = "left-page";
 const PLATE_NEEDED = "Enter a number plate, so we know which car to check.";
 const WHICH_CAR =
   "Which car is it? Enter its number plate, and we read its records. We found no general answer to this.";
+const COMPARE_SAYS = "Compare it with another car";
 const CHECK_FAILED = "We could not check this car just now. Try again in a few minutes.";
 
 /** What a screen reader calls each card. */
@@ -71,6 +73,8 @@ type Reply =
   | { kind: "fault"; fault: Fault }
   /** The plate is the car that the chat was about when it opened. */
   | { kind: "tool"; topic: ToolTopic; plate?: string }
+  /** Asks for the car to compare with this one. */
+  | { kind: "compare"; audit: VehicleAuditResponse }
   | { kind: "which-car" }
   | {
       kind: "ask";
@@ -94,11 +98,12 @@ const isWaiting = ({ reply }: Turn) => reply.kind === "ask" && !reply.result && 
 
 /** How many cards of this kind the conversation has, up to this one. */
 const numberOf = (turns: readonly Turn[], { id, reply }: Turn) =>
-  reply.kind === "tool"
-    ? turns.filter(
-        (turn) => turn.id <= id && turn.reply.kind === "tool" && turn.reply.topic === reply.topic,
-      ).length
-    : 1;
+  turns.filter(
+    (turn) =>
+      turn.id <= id &&
+      turn.reply.kind === reply.kind &&
+      (turn.reply.kind !== "tool" || reply.kind !== "tool" || turn.reply.topic === reply.topic),
+  ).length;
 
 /** What a screen reader says about the newest turn. Errors are alerts already. */
 function announce(turns: readonly Turn[], checking: string | null): string {
@@ -112,9 +117,10 @@ function announce(turns: readonly Turn[], checking: string | null): string {
   if (reply.kind === "which-car") return WHICH_CAR;
   // The words must differ each time, or a screen reader stays silent.
   if (reply.kind === "fault") return `${reply.fault.text}: ${reply.fault.meaning}`;
-  if (reply.kind === "tool") {
+  if (reply.kind === "tool" || reply.kind === "compare") {
     const number = numberOf(turns, turn);
-    return `${TOOL_NAMES[reply.topic]}${number > 1 ? ` ${number}` : ""} is open, above the question box.`;
+    const name = reply.kind === "tool" ? TOOL_NAMES[reply.topic] : "Compare form";
+    return `${name}${number > 1 ? ` ${number}` : ""} is open, above the question box.`;
   }
   if (!reply.result) return "";
   return isTopicNeeded(reply.result)
@@ -464,6 +470,7 @@ export function ChatPage() {
             onAskFault={(fault) =>
               addTurn(`What does this mean? ${fault.text}`, { kind: "fault", fault })
             }
+            onCompare={() => addTurn(COMPARE_SAYS, { kind: "compare", audit: reply.audit })}
             onQuote={() => openTool("Quote", plainPlate(reply.audit.vehicle.registrationNumber))}
             onRights={() => openTool("Rights", plainPlate(reply.audit.vehicle.registrationNumber))}
           />
@@ -481,6 +488,15 @@ export function ChatPage() {
             onQuote={() => openTool("Quote", reply.plate ?? carPlate)}
             onRights={() => openTool("Rights", reply.plate ?? carPlate)}
           />
+        );
+      case "compare":
+        return (
+          <article
+            aria-label={`Compare form${numberOf(turns, turn) > 1 ? ` ${numberOf(turns, turn)}` : ""}`}
+            className={CARD_CLASS}
+          >
+            <CompareForm first={reply.audit} samplePlates={samplePlates ?? []} busy={busy} />
+          </article>
         );
       case "which-car":
         return (
