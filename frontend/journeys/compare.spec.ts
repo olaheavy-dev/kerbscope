@@ -7,9 +7,11 @@ test("two sample cars, compared in the chat", async ({ page }) => {
   await page.getByRole("button", { name: "Compare with MK15 CLI" }).click();
 
   const cars = page.getByRole("article", { name: "Fiesta Zetec and Corsa compared" });
-  await expect(cars).toContainText(
-    "The mileage of the Corsa went down between two MOTs. The Corsa failed a test before it passed. The last MOT noted 2 things to ask about on the Fiesta Zetec. We found nothing that serious on the Fiesta Zetec.",
-  );
+  // One line for each car, with the most serious first.
+  await expect(cars.getByRole("listitem")).toHaveText([
+    "The mileage of the Corsa went down between two MOTs. The Corsa failed a test before it passed.",
+    "The last MOT noted 2 things to ask about on the Fiesta Zetec. We found nothing that serious on the Fiesta Zetec.",
+  ]);
   await cars.getByRole("button", { name: "View details" }).click();
   const details = page.getByRole("dialog", { name: "Fiesta Zetec and Corsa" });
   await expect(details.getByRole("region", { name: "2017 Ford Fiesta Zetec" })).toContainText(

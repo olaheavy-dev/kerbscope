@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 
-import { howTheyDiffer } from "@/lib/compare/difference";
+import { differenceLines, howTheyDiffer } from "@/lib/compare/difference";
 import type { MotTestRecord, VehicleAuditResponse } from "@/lib/vehicles/auditClient";
 
 const TODAY = "2026-12-26";
@@ -396,4 +396,31 @@ it.each<[string, Changes]>([
   ],
 ])("for both cars: %s", (words, both) => {
   expect(howTheyDiffer([car("FIESTA", both), car("GOLF", both)], TODAY)).toContain(words);
+});
+
+it("gives one line for what is about both cars, and one for each car, the worst first", () => {
+  const golf = car("GOLF", { ...DROP, last: TWO });
+  expect(differenceLines([car("FIESTA", FAILED_BEFORE), golf], TODAY)).toEqual({
+    both: "",
+    each: [
+      "The mileage of the Golf went down between two MOTs. The last MOT noted 2 things to ask about on the Golf.",
+      "The Fiesta failed a test before it passed.",
+    ],
+  });
+  expect(differenceLines([car("FIESTA", { last: TWO }), car("GOLF")], TODAY)).toEqual({
+    both: `${SAME_AGE} The last MOT noted 2 things to ask about on the Fiesta, and none on the Golf.`,
+    each: [],
+  });
+});
+
+it("says how many faults each car has when both failed", () => {
+  const one = car("FIESTA", { last: { ...TWO, result: "FAILED" } });
+  const two = car("GOLF", { last: { defects: [HOSE], result: "FAILED" } });
+  expect(differenceLines([one, two], TODAY)).toEqual({
+    both: "Both cars failed their last MOT.",
+    each: [
+      "The last MOT noted 2 things to ask about on the Fiesta.",
+      "The last MOT noted 1 thing to ask about on the Golf.",
+    ],
+  });
 });

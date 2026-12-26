@@ -8,30 +8,39 @@ import { MAIN_CHIP_CLASS } from "@/components/chat/ChatCards";
  * "View details" on a chat card: a large window over the chat, which stays where it was. The close button,
  * Esc, a press beside the window and the Back button all close it. The browser's own dialog keeps the focus
  * inside, and gives it back to the button.
+ *
+ * Do not take this away from the page while it is open: its step in the history would stay, and one press of
+ * Back would do nothing.
  */
 export function DetailsDialog({ title, children }: { title: string; children: ReactNode }) {
   const id = useId();
   const dialogRef = useRef<HTMLDialogElement>(null);
-  /** True while the window has its own step in the browser's history, for the Back button. */
-  const hasStepRef = useRef(false);
+  /**
+   * The window has its own step in the browser's history, for the Back button. "leaving" means that we asked
+   * the browser to take the step away, which it does a moment later.
+   */
+  const stepRef = useRef<"none" | "open" | "leaving">("none");
+  /** Where the press began: a selection that ends beside the window must not close it. */
+  const beganBesideRef = useRef(false);
   const [isOpen, setIsOpen] = useState(false);
 
   useEffect(() => {
-    if (!isOpen) return;
+    if (stepRef.current === "leaving") stepRef.current = "none";
     const onBack = () => {
-      hasStepRef.current = false;
-      dialogRef.current?.close();
+      const wasOpen = stepRef.current === "open";
+      stepRef.current = "none";
+      if (wasOpen) dialogRef.current?.close();
     };
     window.addEventListener("popstate", onBack);
     return () => window.removeEventListener("popstate", onBack);
-  }, [isOpen]);
+  }, []);
 
   function open() {
-    if (isOpen) return;
+    if (stepRef.current !== "none") return;
     dialogRef.current?.showModal();
     // The address stays the same, so no number plate goes into it.
     window.history.pushState(null, "");
-    hasStepRef.current = true;
+    stepRef.current = "open";
     setIsOpen(true);
   }
 
@@ -45,13 +54,16 @@ export function DetailsDialog({ title, children }: { title: string; children: Re
         aria-labelledby={`${id}-title`}
         onClose={() => {
           setIsOpen(false);
-          if (!hasStepRef.current) return;
-          hasStepRef.current = false;
+          if (stepRef.current !== "open") return;
+          stepRef.current = "leaving";
           window.history.back();
+        }}
+        onPointerDown={({ target, currentTarget }) => {
+          beganBesideRef.current = target === currentTarget;
         }}
         onClick={({ target, currentTarget }) => {
           // The content covers the whole window, so only a press beside it lands on the dialog itself.
-          if (target === currentTarget) currentTarget.close();
+          if (beganBesideRef.current && target === currentTarget) currentTarget.close();
         }}
         className="bg-bg-primary text-text-primary border-border-primary m-0 h-dvh max-h-none w-full max-w-none overflow-hidden p-0 backdrop:bg-black/60 sm:m-auto sm:h-[calc(100dvh-3rem)] sm:w-[calc(100%-3rem)] sm:max-w-6xl sm:rounded-lg sm:border"
       >
@@ -74,7 +86,7 @@ export function DetailsDialog({ title, children }: { title: string; children: Re
             tabIndex={0}
             role="region"
             aria-label="Details"
-            className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
+            className="min-h-0 flex-1 overflow-y-auto overscroll-contain -outline-offset-2"
           >
             <div className="mx-auto flex max-w-5xl flex-col gap-6 p-4 sm:p-7">
               {isOpen ? children : null}

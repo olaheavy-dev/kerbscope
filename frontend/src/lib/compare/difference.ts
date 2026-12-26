@@ -25,6 +25,13 @@ interface Concern {
   both: string;
 }
 
+/** One sentence, about both cars (null), or about the first (0) or the second (1). */
+interface Said {
+  about: 0 | 1 | null;
+  text: string;
+}
+const ofBoth = (text: string): Said => ({ about: null, text });
+
 const start = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 const ZONE = "London's Ultra Low Emission Zone";
 
@@ -168,40 +175,48 @@ function concernsOf({ audit, rows, name, open }: Car, other: Car, today: string)
 }
 
 /** What both cars share once, then each car's own, with the worst car first. */
-function sayConcerns(one: readonly Concern[], two: readonly Concern[]): string[] {
+function sayConcerns(one: readonly Concern[], two: readonly Concern[]): Said[] {
   const inBoth = new Set(
     one
       .filter(({ both }) => both && two.some((other) => other.both === both))
       .map(({ both }) => both),
   );
-  const own = (list: readonly Concern[]) =>
-    list.filter(({ both }) => !inBoth.has(both)).map((concern) => concern.one);
+  const own = (list: readonly Concern[], about: 0 | 1): Said[] =>
+    list.filter(({ both }) => !inBoth.has(both)).map((concern) => ({ about, text: concern.one }));
   const isTwoWorse =
     !one.some(({ level }) => level === "serious") && two.some(({ level }) => level === "serious");
-  return [...inBoth, ...(isTwoWorse ? [...own(two), ...own(one)] : [...own(one), ...own(two)])];
+  return [
+    ...[...inBoth].map(ofBoth),
+    ...(isTwoWorse ? [...own(two, 1), ...own(one, 0)] : [...own(one, 0), ...own(two, 1)]),
+  ];
 }
 
 const MONTH_MS = 30.4 * 86_400_000;
 /** Two readings further apart than this can turn round which car has fewer miles today. */
 const MAX_MONTHS_APART = 3;
 
-function ageAndMiles([one, two]: readonly [Car, Car]): string[] {
-  const said: string[] = [];
+function ageAndMiles([one, two]: readonly [Car, Car]): Said[] {
+  const said: Said[] = [];
   const [yearOne, yearTwo] = [one, two].map(({ audit }) => audit.vehicle.yearOfManufacture);
   let newer: Car | null = null;
   if (yearOne && yearTwo) {
     const years = Math.abs(yearOne - yearTwo);
     newer = years === 0 ? null : yearOne > yearTwo ? one : two;
-    if (years === 0) said.push(`Both cars are from ${yearOne}.`);
+    if (years === 0) said.push(ofBoth(`Both cars are from ${yearOne}.`));
     // "1 year newer" could be one month, so the two years stand there instead.
     if (years === 1) {
-      said.push(`${start(one.name)} was made in ${yearOne}, and ${two.name} in ${yearTwo}.`);
+      said.push(
+        ofBoth(`${start(one.name)} was made in ${yearOne}, and ${two.name} in ${yearTwo}.`),
+      );
       newer = null;
     }
   } else if (!yearOne && !yearTwo) {
-    said.push("We do not know what year either car was made.");
+    said.push(ofBoth("We do not know what year either car was made."));
   } else {
-    said.push(`We do not know what year ${(yearOne ? two : one).name} was made.`);
+    said.push({
+      about: yearOne ? 1 : 0,
+      text: `We do not know what year ${(yearOne ? two : one).name} was made.`,
+    });
   }
 
   const last = [one, two].map(({ audit }) => audit.motHistory.findLast((t) => t.odometerAvailable));
@@ -213,7 +228,7 @@ function ageAndMiles([one, two]: readonly [Car, Car]): string[] {
   const gap = first && second ? first.odometerMiles - second.odometerMiles : 0;
   const fewer = canCompare && gap !== 0 ? (gap < 0 ? one : two) : null;
   const age = newer ? `is ${Math.abs(yearOne! - yearTwo!)} years newer` : "";
-  if (!fewer) return newer ? [...said, `${start(newer.name)} ${age}.`] : said;
+  if (!fewer) return newer ? [...said, ofBoth(`${start(newer.name)} ${age}.`)] : said;
 
   const months =
     Math.abs(Date.parse(first!.completedDate) - Date.parse(second!.completedDate)) / MONTH_MS;
@@ -222,16 +237,26 @@ function ageAndMiles([one, two]: readonly [Car, Car]): string[] {
       ? `, but the readings are about ${Math.round(months)} months apart`
       : ""
   }`;
-  if (newer === fewer) return [...said, `${start(fewer.name)} ${age} and ${miles}.`];
-  if (newer) said.push(`${start(newer.name)} ${age}.`);
-  return [...said, `${start(fewer.name)} ${miles}.`];
+  if (newer === fewer) return [...said, ofBoth(`${start(fewer.name)} ${age} and ${miles}.`)];
+  if (newer) said.push(ofBoth(`${start(newer.name)} ${age}.`));
+  return [...said, ofBoth(`${start(fewer.name)} ${miles}.`)];
 }
 
 const things = (count: number) => (count === 1 ? "1 thing" : `${count} things`);
-const lastMotNoted = ({ audit, open, name }: Car) =>
+const lastMotNoted = ({ audit, open, name }: Car): string =>
   `The last MOT${hasUnreadNewerMot(audit) ? " that we could read" : ""} noted ${open.length === 0 ? "nothing" : things(open.length)} to ask about on ${name}.`;
 
-function thingsToAsk(cars: readonly [Car, Car]): string[] {
+/** A sentence for each car that has one. */
+const aboutEach = (
+  cars: readonly [Car, Car],
+  say: (car: Car, index: 0 | 1) => string | null,
+): Said[] =>
+  ([0, 1] as const).flatMap((about) => {
+    const text = say(cars[about], about);
+    return text ? [{ about, text }] : [];
+  });
+
+function thingsToAsk(cars: readonly [Car, Car]): Said[] {
   // "None" is said only for a clear pass with nothing newer.
   const isClear = ({ audit }: Car) =>
     motResultTone(audit.motHistory.at(-1)?.result ?? "") === "pass" && !hasUnreadNewerMot(audit);
@@ -239,17 +264,21 @@ function thingsToAsk(cars: readonly [Car, Car]): string[] {
   if (cars.every(isClear)) {
     if (one.open.length === two.open.length) {
       return [
-        one.open.length === 0
-          ? "The last MOT noted nothing to ask about on either car."
-          : `The last MOT noted ${things(one.open.length)} to ask about on each car.`,
+        ofBoth(
+          one.open.length === 0
+            ? "The last MOT noted nothing to ask about on either car."
+            : `The last MOT noted ${things(one.open.length)} to ask about on each car.`,
+        ),
       ];
     }
     const [more, less] = one.open.length > two.open.length ? [one, two] : [two, one];
     return [
-      `The last MOT noted ${things(more.open.length)} to ask about on ${more.name}, and ${less.open.length === 0 ? "none" : things(less.open.length)} on ${less.name}.`,
+      ofBoth(
+        `The last MOT noted ${things(more.open.length)} to ask about on ${more.name}, and ${less.open.length === 0 ? "none" : things(less.open.length)} on ${less.name}.`,
+      ),
     ];
   }
-  return cars.filter((car) => isClear(car) || car.open.length > 0).map(lastMotNoted);
+  return aboutEach(cars, (car) => (isClear(car) || car.open.length > 0 ? lastMotNoted(car) : null));
 }
 
 /**
@@ -257,7 +286,7 @@ function thingsToAsk(cars: readonly [Car, Car]): string[] {
  * facts go, so nothing softens it. Costs and the year then stay in the checks on the page. It never
  * says which car to buy.
  */
-export function howTheyDiffer(pair: CarPair, today = todayInUk()): string {
+function sentences(pair: CarPair, today: string): Said[] {
   const names = shortNames(pair);
   const cars = pair.map((audit, index) => ({
     audit,
@@ -269,16 +298,38 @@ export function howTheyDiffer(pair: CarPair, today = todayInUk()): string {
   const two = concernsOf(cars[1], cars[0], today);
 
   if (![...one, ...two].some(({ level }) => level === "serious")) {
-    return [...ageAndMiles(cars), ...thingsToAsk(cars), ...sayConcerns(one, two)].join(" ");
+    return [...ageAndMiles(cars), ...thingsToAsk(cars), ...sayConcerns(one, two)];
   }
   const major = [one, two].map((list) => list.filter(({ level }) => level !== "minor")) as [
     Concern[],
     Concern[],
   ];
-  const clean = cars.filter((_, index) => major[index]!.length === 0);
   return [
     ...sayConcerns(...major),
-    ...cars.filter(({ open }) => open.length > 0).map(lastMotNoted),
-    ...clean.map(({ name }) => `We found nothing that serious on ${name}.`),
-  ].join(" ");
+    ...aboutEach(cars, (car) => (car.open.length > 0 ? lastMotNoted(car) : null)),
+    ...aboutEach(cars, ({ name }, index) =>
+      major[index].length === 0 ? `We found nothing that serious on ${name}.` : null,
+    ),
+  ];
+}
+
+/** All of it as one text. */
+export const howTheyDiffer = (pair: CarPair, today = todayInUk()): string =>
+  sentences(pair, today)
+    .map(({ text }) => text)
+    .join(" ");
+
+/** The same words in short lines: what is about both cars, then one line for each car, the worst first. */
+export function differenceLines(
+  pair: CarPair,
+  today = todayInUk(),
+): { both: string; each: string[] } {
+  const said = sentences(pair, today);
+  const about = (which: Said["about"]) =>
+    said
+      .filter((one) => one.about === which)
+      .map(({ text }) => text)
+      .join(" ");
+  const order = new Set(said.flatMap((one) => (one.about === null ? [] : [one.about])));
+  return { both: about(null), each: [...order].map(about) };
 }

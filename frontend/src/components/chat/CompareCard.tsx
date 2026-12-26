@@ -28,10 +28,14 @@ export function CompareCard({
   onChange: () => void;
 }) {
   const cardRef = useRef<HTMLElement>(null);
+  const shownRef = useRef(false);
   const [first, second] = shortNames(pair);
 
   useEffect(() => {
-    // This takes the place of the form, so the button that was pressed is gone.
+    // This takes the place of the form, so the button that was pressed is gone. Once only: this runs again
+    // each time the person comes back to the page.
+    if (shownRef.current) return;
+    shownRef.current = true;
     if (document.activeElement === document.body) cardRef.current?.focus();
   }, []);
 

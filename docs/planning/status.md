@@ -2,7 +2,7 @@
 
 **Last updated:** 2026-12-26
 **Repository:** https://github.com/olaheavy-dev/kerbscope (public)
-**Current `main`:** `c76c73d`
+**Current `main`:** `57b3df4`
 
 ## Where we are
 
@@ -57,6 +57,7 @@
 - **Guides (#297, 26 December 2026):** the owner agreed five guides, to write after the chat cards and before launch. The first explains what each MOT result means (#292).
 - **DVLA and DVSA limits (#277):** every request, retries included, now takes a turn: 2 a second for DVLA and 10 for DVSA. Too long a line gives a clear "wait a few seconds", and "slow down" stops everyone for the time it gives. The limit per visitor is still open, in #62. Next: the comparison card (#259).
 - **Compare two cars in the chat (#259):** the comparison is a card in the chat, with "View details" for every check. Two plates in one message start it, with no AI call. The page `/compare` is gone and its address leads to the chat. Plan: `docs/superpowers/plans/2026-12-26-compare-in-chat.md`.
+- **Better 3D (epic #300), for another agent:** realistic saloon, SUV and coupe (#301), the 3D car in the chat after #260 (#302), a good part beside a worn one (#303), then a van and an estate (#304). The epic has the background, the files and the rules.
 - **Epics:** each feature is an epic with its steps as sub-issues. The list is in [product-direction.md](product-direction.md). The first plan's issues (#1, #2, #4, #7, #8) are closed, and each names where its unfinished parts went.
 - **Real data check:** 8 real cars with 88 MOT tests, on 25 December 2026. It led to #127, #128, #129 and #130. No plates are in the project. All four are fixed (PR #133): worn pads are on the brakes, tester notes are apart from faults, a fail and a pass on the same day are both named, and ULEZ says "probably" from the car's age when DVLA gives no Euro status (not for vans).
 
@@ -82,7 +83,7 @@ Later that day the owner chose "Chat first, keep pages". The home page becomes o
 
 On 26 December 2026 the owner went further: every feature is chat first, as a short card with an expand button (#258). Next: the comparison (#259), the full car details (#260) and the report card (#261) inside the chat. Later features start as chat cards.
 
-The same day the owner chose a large window over the chat for the detail ("View details"), and "Remove tool pages in steps". `/compare` went first (#259). The car, report card, quote and rights pages each go when their window does everything the page does (#260, #261, then the rest of #258). Home, About, Pricing, Privacy and the guides stay. This replaces "The full pages stay" above.
+The same day the owner chose a large window over the chat for the detail ("View details"), and "Remove tool pages in steps". `/compare` went first (#259). The car, report card, quote and rights pages each go when their window does everything the page does (#260, #261, then #299). The owner added: "we should apply this if needed to old , existing and future features". Epic #258 lists which cards need the window. Home, About, Pricing, Privacy and the guides stay. This replaces "The full pages stay" above.
 
 1. When the owner sends the words for About and Privacy: fill the marked boxes, link the pages in the footer, and take away `robots` so that search engines can find them.
 2. The quote matching is right on 61 of 120 unseen lines, up from 49, and claimed too much on none of them (#216). Longer word lists add less each time, so a better score needs AI, which costs money and waits for the owner.

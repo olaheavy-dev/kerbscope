@@ -189,6 +189,8 @@ All ten now have a picture. One gap is left. Each specific picture also shows on
 1. **All six 3D shapes: built.** The owner tried the prototype and chose the picture first, with a "View in 3D" button. A device that cannot draw 3D keeps the picture.
 2. **More specific cars: done.** PR #98 added the seven missing best sellers and labels every car picture as an illustration.
 
+3. **Better 3D: planned (epic #300).** On 26 December 2026 the owner asked for an epic with four steps: realistic files for the saloon, SUV and coupe (#301), the 3D car in the chat (#302), a good part beside a worn one (#303), and a van and an estate (#304).
+
 Exact 3D for every make and model is not planned: it would need licensed model files.
 
 ### Sources considered

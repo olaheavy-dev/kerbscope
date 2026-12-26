@@ -57,25 +57,24 @@ export function findPlate(text: string): { plate: string; question: string } | n
   return plate ? { plate: plate.plain, question: typed } : null;
 }
 
+export interface FoundPlate {
+  plain: string;
+  at: number;
+  end: number;
+  /** "AB12 CDE". An older style can also be a model name. */
+  isCurrentStyle: boolean;
+}
+
 /** Every plate in a sentence, the clearest style first. No plate starts inside another one. */
-function platesInASentence(text: string): { plain: string; at: number }[] {
-  const found: { plain: string; at: number; end: number }[] = [];
+export function platesInASentence(text: string): FoundPlate[] {
+  const found: FoundPlate[] = [];
   for (const style of [IN_A_SENTENCE, OLDER_IN_A_SENTENCE, NORTHERN_IRELAND_IN_A_SENTENCE]) {
     for (const { 0: match, index: at } of text.matchAll(style)) {
       const end = at + match.length;
       if (isPlate(match) && !found.some((other) => at < other.end && end > other.at)) {
-        found.push({ plain: plainPlate(match), at, end });
+        found.push({ plain: plainPlate(match), at, end, isCurrentStyle: style === IN_A_SENTENCE });
       }
     }
   }
   return found;
-}
-
-/** The first two different number plates that a person typed, in their order, or null. */
-export function findTwoPlates(text: string): [string, string] | null {
-  const plates = platesInASentence(text)
-    .sort((one, other) => one.at - other.at)
-    .map(({ plain }) => plain);
-  const second = plates.find((plate) => plate !== plates[0]);
-  return second ? [plates[0]!, second] : null;
 }

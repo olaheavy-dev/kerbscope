@@ -199,3 +199,25 @@ test("of two typed plates, the good one stays when the other fails", async () =>
   compare();
   await waitFor(() => expect(models()).toEqual(["FIESTA", "FOCUS"]));
 });
+
+test("a typed plate that fails does not take the focus while the person types elsewhere", async () => {
+  render(
+    <>
+      <input aria-label="Ask a question" />
+      <CompareForm typed={["YP17KRI", "AB12CDE"]} samplePlates={[]} onCompared={onCompared} />
+    </>,
+  );
+  const question = screen.getByLabelText("Ask a question");
+  question.focus();
+  await screen.findByRole("alert");
+  expect(question).toHaveFocus();
+});
+
+test("one typed plate waits for the other, and the focus is in the empty box", () => {
+  render(
+    <CompareForm typed={["LD21VWI"]} startsFocused samplePlates={[]} onCompared={onCompared} />,
+  );
+  expect(screen.getByLabelText("First car's number plate")).toHaveValue("LD21VWI");
+  expect(screen.getByLabelText("Second car's number plate")).toHaveFocus();
+  expect(fetchCar).not.toHaveBeenCalled();
+});

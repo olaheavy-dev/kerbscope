@@ -35,8 +35,8 @@ export function CompareForm({
   first?: VehicleAuditResponse;
   /** The two cars on the page now, to change one of them. */
   current?: CarPair | null;
-  /** Two plates to compare at once, without a press on the button. */
-  typed?: readonly [string, string];
+  /** Plates that the person typed. With two, the comparison starts without a press on the button. */
+  typed?: readonly string[];
   /** Cars whose records are here already. */
   known?: readonly VehicleAuditResponse[];
   samplePlates: readonly string[];
@@ -62,6 +62,7 @@ export function CompareForm({
   const [checking, setChecking] = useState<string[]>([]);
   const isChecking = checking.length > 0;
   const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
+  const formRef = useRef<HTMLFormElement>(null);
   const focusedRef = useRef(false);
   const abortRef = useRef<AbortController | null>(null);
 
@@ -81,11 +82,12 @@ export function CompareForm({
     // Once only: this runs again each time the person comes back to the page.
     if (!startsFocused || focusedRef.current) return;
     focusedRef.current = true;
-    inputRefs.current[0]?.focus();
+    // The first empty box, or the first box when both have a plate.
+    (inputRefs.current.find((input) => input && !input.value) ?? inputRefs.current[0])?.focus();
   }, [startsFocused]);
 
   const compareTyped = useEffectEvent(() => {
-    if (typed) void compare(typed);
+    if (typed?.length === 2) void compare(typed);
   });
   const startedRef = useRef(false);
   useEffect(() => {
@@ -113,6 +115,9 @@ export function CompareForm({
 
   function showProblems(next: (string | null)[]) {
     setProblems(next);
+    // The person can be typing somewhere else by now, and the alert says what is wrong.
+    const active = document.activeElement;
+    if (active !== document.body && !formRef.current?.contains(active)) return;
     inputRefs.current[next.findIndex(Boolean)]?.focus();
   }
 
@@ -171,6 +176,7 @@ export function CompareForm({
 
   return (
     <form
+      ref={formRef}
       noValidate
       aria-label="Compare two cars"
       onSubmit={(event: FormEvent) => {

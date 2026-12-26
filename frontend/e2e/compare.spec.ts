@@ -131,6 +131,12 @@ test("the details open over the chat, and every way to close them leads back", a
   await expect(details(page)).toBeHidden();
   await expect(card(page)).toBeVisible();
 
+  // Forward goes to the old step, where nothing opens. Back leaves it again.
+  await page.goForward();
+  await expect(details(page)).toBeHidden();
+  await page.goBack();
+  await expect(card(page)).toBeVisible();
+
   await opener.click();
   await details(page).getByRole("button", { name: "Close" }).click();
   await expect(details(page)).toBeHidden();
@@ -138,6 +144,29 @@ test("the details open over the chat, and every way to close them leads back", a
   // Each window took its own step with it, so one Back now leaves the chat.
   await page.goBack();
   await expect(page).toHaveURL(/\/cases\/YP17KRI$/);
+});
+
+test("a press beside the details closes them, but a selection that ends there does not", async ({
+  page,
+}, { project }) => {
+  test.skip(project.name === "mobile", "The details fill a phone, so nothing is beside them.");
+  await openDetails(page);
+  const line = (await details(page).getByText("Not checked").boundingBox())!;
+  await page.mouse.move(line.x + 40, line.y + 5);
+  await page.mouse.down();
+  await page.mouse.move(5, line.y + 5, { steps: 4 });
+  await page.mouse.up();
+  await expect(details(page)).toBeVisible();
+  await page.mouse.click(5, 300);
+  await expect(details(page)).toBeHidden();
+});
+
+test("the keyboard focus shows on the part that scrolls", async ({ page }) => {
+  await openDetails(page);
+  await page.keyboard.press("Tab");
+  const area = details(page).getByRole("region", { name: "Details" });
+  await expect(area).toBeFocused();
+  await expect(area).toHaveCSS("outline-offset", "-2px");
 });
 
 test("the details stay in place while the person reads them", async ({ page }) => {

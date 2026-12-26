@@ -1608,7 +1608,7 @@ describe("comparing with another car", () => {
     fireEvent.click(screen.getByRole("button", { name: "Compare" }));
     const card = within(await comparison());
     expect(screen.queryByRole("article", { name: "Compare form" })).toBeNull();
-    expect(status()).toMatch(/^The comparison is ready\. \S/);
+    expect(status()).toMatch(/^Comparison of Fiesta and Focus is ready/);
     expect(card.queryByRole("heading", { name: "Ask the seller of the Focus" })).toBeNull();
     expect(card.getByRole("heading", { name: "Not checked" })).toBeTruthy();
 
@@ -1619,7 +1619,6 @@ describe("comparing with another car", () => {
     expect(window.history.length).toBe(steps + 1);
     fireEvent.click(details.getByRole("button", { name: /Close/ }));
     expect(screen.queryByRole("dialog")).toBeNull();
-    // The step for the Back button goes too, so the next Back leaves the chat as usual.
     await waitFor(() => expect(screen.queryByText("Ask the seller of the Focus")).toBeNull());
   });
 
@@ -1656,6 +1655,25 @@ describe("comparing with another car", () => {
       expect(sent(fetchMock, "/stream")).toHaveLength(0);
     },
   );
+
+  it("sends a question about a model name to the assistant, not to a comparison", async () => {
+    const fetchMock = answerPlates();
+    render(<Home />);
+    checkPlate();
+    await screen.findByRole("article", { name: /^Result for/ });
+    say("Is YP17 KRI an A4 TDI?");
+    expect(screen.queryByRole("article", { name: "Compare form" })).toBeNull();
+    await waitFor(() => expect(sent(fetchMock, "/stream")).toHaveLength(1));
+  });
+
+  it("asks the next question about the first of two typed cars", async () => {
+    answerPlates();
+    render(<Home />);
+    say("YP17 KRI or LD21 VWI?");
+    await comparison();
+    expect(box()).toHaveAttribute("placeholder", "Ask about this car");
+    expect(screen.getByRole("button", { name: "Change car" })).toBeTruthy();
+  });
 
   it("compares two typed plates with no AI call, and opens one of the cars", async () => {
     const fetchMock = answerPlates();

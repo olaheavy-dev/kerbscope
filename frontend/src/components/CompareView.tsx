@@ -5,7 +5,7 @@ import { NumberPlate } from "@/components/NumberPlate";
 import { sourceNote } from "@/components/OtherChecks";
 import { ANSWER_CLASS, ItemList, StatusLabel } from "@/components/ReportCardView";
 import { type CompareCell, compareChecks, shortNames } from "@/lib/compare/checks";
-import { howTheyDiffer } from "@/lib/compare/difference";
+import { differenceLines } from "@/lib/compare/difference";
 import type { CarPair } from "@/lib/compare/pair";
 import type { VehicleAuditResponse } from "@/lib/vehicles/auditClient";
 import { ANSWER_ICON_CLASS, buyerAnswer } from "@/lib/vehicles/buyerAnswer";
@@ -21,12 +21,20 @@ const HEADING_CLASS = "text-text-primary text-[1.0625rem] leading-snug font-bold
 
 /** The answer in a few words, before any detail. */
 export function HowTheyDiffer({ pair }: { pair: CarPair }) {
+  const { both, each } = differenceLines(pair);
   return (
     <div>
       <h3 className="text-accent-primary text-base font-bold">How they differ</h3>
-      <p className="text-text-primary mt-1 text-lg leading-snug font-semibold break-words">
-        {howTheyDiffer(pair)}
-      </p>
+      <div className="text-text-primary mt-1 flex flex-col gap-1.5 text-lg leading-snug font-semibold break-words">
+        {both ? <p>{both}</p> : null}
+        {each.length > 0 ? (
+          <ul className="flex list-disc flex-col gap-1.5 pl-5">
+            {each.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+        ) : null}
+      </div>
     </div>
   );
 }
