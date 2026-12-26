@@ -84,6 +84,42 @@ export interface ModelRecalls {
   items: ModelRecall[] | null;
 }
 
+/** DVSA's groups of faults. SimilarCarsTable.cs has the same list: change both together. */
+export type FailedPartName =
+  | "brakes"
+  | "tyres"
+  | "suspension"
+  | "lights"
+  | "view"
+  | "leaks"
+  | "body"
+  | "steering"
+  | "belts"
+  | "wheels";
+
+/** What DVSA's open MOT results say about cars of the same make, model and age. Never about this car. */
+export interface SimilarCars {
+  status: "NotRead" | "NoMot" | "AgeNotKnown" | "TooFewTests" | "Ready";
+  model: string | null;
+  age: number | null;
+  year: number | null;
+  tests: number | null;
+  failed: number | null;
+  allTests: number | null;
+  allFailed: number | null;
+  milesLow: number | null;
+  milesHigh: number | null;
+  /** Most failures first. */
+  parts: Array<{ part: FailedPartName; failed: number }> | null;
+  byAge: Array<{
+    age: number;
+    tests: number;
+    failed: number;
+    allTests: number;
+    allFailed: number;
+  }> | null;
+}
+
 export interface VehicleAuditResponse {
   vehicle: DvlaVehicleRecord;
   motHistory: MotTestRecord[];
@@ -93,6 +129,8 @@ export interface VehicleAuditResponse {
   recall?: RecallStatus | null;
   /** Absent from an older API. */
   modelRecalls?: ModelRecalls | null;
+  /** Absent from an older API. */
+  similarCars?: SimilarCars | null;
   verification: MileageAndUlezReport;
   provenance: AuditProvenance;
 }
