@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "@/lib/api/browser";
 import { takeChatRequest } from "@/lib/chat/handoff";
@@ -226,22 +226,29 @@ describe("VehicleCaseFileClient (Page 2)", () => {
   it.each([
     ["Copy summary", "Summary copied"],
     ["Copy the questions", "Questions copied"],
-  ])("leaves no timer behind when the page closes after %s", async (name, done) => {
-    await renderCase(CLEAN_AUDIT);
-    const writeText = vi.fn().mockResolvedValue(undefined);
-    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
-    const started = vi.spyOn(window, "setTimeout");
-    const stopped = vi.spyOn(window, "clearTimeout");
-    fireEvent.click(screen.getByRole("button", { name }));
-    await screen.findByRole("button", { name: done });
-    const ours = started.mock.results.filter((_, i) =>
-      [2000, 4000].includes(started.mock.calls[i]?.[1] as number),
-    );
-    expect(ours).toHaveLength(1);
+  ])(
+    "puts %s back after a moment, and leaves no timer when the page closes",
+    async (name, done) => {
+      await renderCase(CLEAN_AUDIT);
+      const writeText = vi.fn().mockResolvedValue(undefined);
+      Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+      const started = vi.spyOn(window, "setTimeout");
+      const stopped = vi.spyOn(window, "clearTimeout");
+      fireEvent.click(screen.getByRole("button", { name }));
+      await screen.findByRole("button", { name: done });
+      const isOurs = (call: unknown[]) => [2000, 4000].includes(call[1] as number);
+      const goBack = started.mock.calls.find(isOurs)?.[0] as () => void;
+      act(() => goBack());
+      expect(screen.getByRole("button", { name })).toBeInTheDocument();
 
-    cleanup();
-    expect(stopped).toHaveBeenCalledWith(ours[0]?.value);
-  });
+      fireEvent.click(screen.getByRole("button", { name }));
+      await screen.findByRole("button", { name: done });
+      const timers = started.mock.results.filter((_, i) => isOurs(started.mock.calls[i] ?? []));
+      expect(timers).toHaveLength(2);
+      cleanup();
+      expect(stopped).toHaveBeenCalledWith(timers[1]?.value);
+    },
+  );
 
   it.each(["Unknown", undefined] as const)(
     "shows an unknown ULEZ status neutrally (API status %s)",
