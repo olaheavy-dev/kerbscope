@@ -69,7 +69,7 @@ export function motCheck(
     : { tone: "clear", title: "MOT is valid", until };
 }
 
-function taxCheck(
+export function taxCheck(
   { taxStatus, taxDueDate }: VehicleAuditResponse["vehicle"],
   today: string,
 ): { tone: AnswerTone; title: string; text?: string | null } {

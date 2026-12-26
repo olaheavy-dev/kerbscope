@@ -1,0 +1,355 @@
+import { placeNotes, placeOf } from "@/components/car3d/place";
+import { motCheck, sourceNote, taxCheck } from "@/components/OtherChecks";
+import type { VehicleAuditResponse } from "@/lib/vehicles/auditClient";
+import {
+  type AnswerTone,
+  buyerAnswer,
+  hasUnreadNewerMot,
+  mileageProblem,
+} from "@/lib/vehicles/buyerAnswer";
+import { carName, sentenceCase } from "@/lib/vehicles/carName";
+import {
+  MOT_NOT_CHECKED_SENTENCE,
+  resolveMileageStatus,
+  resolveUlezStatus,
+  todayInUk,
+  wasMotHistoryRead,
+} from "@/lib/vehicles/checks";
+import { formatDate } from "@/lib/vehicles/dates";
+import { layOutPins, partSpotFor } from "@/lib/vehicles/defectZones";
+import {
+  failsBeforePass,
+  isFixedDuringTest,
+  latestFaults,
+  listDates,
+  severityLabel,
+  withoutRuleNumber,
+} from "@/lib/vehicles/faults";
+import { PICTURE_POINTS } from "@/lib/vehicles/picturePoints";
+import { sellerQuestions } from "@/lib/vehicles/sellerQuestions";
+import { motResultTone, severityTone } from "@/lib/vehicles/severity";
+import { resolveVehicleVisual } from "@/lib/vehicles/vehicleAssets";
+
+// What the report card says. The page, the picture and the PDF all read this, so they always agree.
+
+export type CardStatus = "good" | "ask" | "cost" | "problem" | "unknown";
+
+export const STATUS_WORDS: Record<CardStatus, string> = {
+  good: "Good",
+  ask: "Ask about this",
+  cost: "Extra cost",
+  problem: "Problem found",
+  unknown: "Not known",
+};
+
+export interface CardItem {
+  /** The number on the car. Items from an older test have none. */
+  number: number | null;
+  text: string;
+  seenBefore: string | null;
+}
+
+export interface CardRow {
+  title: string;
+  status: CardStatus;
+  text: string;
+  items?: CardItem[];
+  /** Mileage only: each reading, placed from 0 to 1 across and up. */
+  readings?: { date: string; miles: string; x: number; y: number; isDrop: boolean }[];
+}
+
+export interface ReportCard {
+  checkedOn: string;
+  name: string;
+  details: string;
+  plate: string;
+  tone: AnswerTone;
+  headline: string;
+  picture: { src: string; width: number; height: number };
+  /** Per cent of the picture: the part, and the pin that stands on it or near it. */
+  pins: { number: number; x: number; y: number; partX: number; partY: number }[];
+  caption: string;
+  rows: CardRow[];
+  questions: string[];
+  source: string;
+}
+
+export const NOT_CHECKED_TEXT =
+  "Money owed on the car, theft and write-offs. See and drive the car, and get a full history check, before you pay.";
+
+/** More pins than this cover each other. The list still has every item. */
+const MAX_PINS = 6;
+const NEWER_MOT = "DVLA shows a newer MOT that we could not read.";
+const UNKNOWN = /^(?:unknown|)$/i;
+
+/** Two readings can be days apart. The dot for a drop then goes on top, so it is never hidden. */
+export const dropsLast = <T extends { isDrop: boolean }>(dots: readonly T[]): T[] => [
+  ...dots.filter(({ isDrop }) => !isDrop),
+  ...dots.filter(({ isDrop }) => isDrop),
+];
+
+const withStop = (text: string) => (/[.!?]$/.test(text) ? text : `${text}.`);
+const miles = (value: number) => value.toLocaleString("en-GB");
+
+function motRow(audit: VehicleAuditResponse, today: string): CardRow {
+  const { motHistory } = audit;
+  const mot = motCheck(audit, today);
+  const failed = failsBeforePass(motHistory);
+  const isNoTest = wasMotHistoryRead(audit) && motHistory.length === 0;
+  const until = mot.until ? formatDate(mot.until) : null;
+  const main = mot.lead
+    ? `${mot.title}. ${mot.lead}${until ? `, until ${until}` : ""}.`
+    : until
+      ? `Valid until ${until}.`
+      : withStop(mot.title);
+
+  if (mot.tone === "warning") return { title: "MOT", status: "problem", text: main };
+  if (hasUnreadNewerMot(audit)) {
+    return { title: "MOT", status: "unknown", text: `${main} ${NEWER_MOT}` };
+  }
+  if (mot.tone === "attention") return { title: "MOT", status: "ask", text: main };
+  if (mot.tone !== "clear") {
+    const none = isNoTest ? " There are no MOT tests on record for this car." : "";
+    return { title: "MOT", status: "unknown", text: `${main}${none}` };
+  }
+  if (failed) return { title: "MOT", status: "ask", text: `${main} ${failed.sentence}` };
+  const passedAll =
+    motHistory.length > 1 && motHistory.every(({ result }) => motResultTone(result) === "pass");
+  return {
+    title: "MOT",
+    status: "good",
+    text: passedAll ? `${main} It passed all ${motHistory.length} tests on record.` : main,
+  };
+}
+
+function lastMotRow(audit: VehicleAuditResponse): CardRow | null {
+  const title = "Last MOT";
+  if (!wasMotHistoryRead(audit)) {
+    return { title, status: "unknown", text: `${MOT_NOT_CHECKED_SENTENCE} It may list faults.` };
+  }
+  const latest = audit.motHistory.at(-1);
+  if (!latest) return null;
+
+  const date = formatDate(latest.completedDate);
+  const result = motResultTone(latest.result);
+  const faults = latestFaults(audit.motHistory);
+  const open = faults.filter((fault) => !isFixedDuringTest(fault));
+  const tones = open.map(({ severity }) => severityTone(severity));
+  const start =
+    result === "pass"
+      ? `It passed on ${date}.`
+      : result === "fail"
+        ? `It failed on ${date}.`
+        : `The result of the test on ${date} is not recorded.`;
+  const count = `${open.length} ${open.length === 1 ? "thing" : "things"}`;
+  const found =
+    open.length === 0
+      ? "The tester listed no faults that were still there."
+      : tones.every((tone) => tone === "warning")
+        ? `The tester noted ${count} to watch.`
+        : `The tester recorded ${count}.`;
+
+  const status: CardStatus =
+    result === "fail" || tones.includes("danger")
+      ? "problem"
+      : result === "unknown" || (open.length === 0 && hasUnreadNewerMot(audit))
+        ? "unknown"
+        : open.length > 0
+          ? "ask"
+          : "good";
+  // The rows about the failed test say more, and "Good" beside them would sound wrong.
+  if (status === "good" && failsBeforePass(audit.motHistory)) return null;
+  return {
+    title,
+    status,
+    text: `${start} ${faults.length === 0 ? "The tester listed no faults." : found}`,
+    items: faults.map(({ number, text, label, seenBefore }) => ({
+      number,
+      text: `${withStop(text)} ${label}.`,
+      seenBefore: seenBefore.length > 0 ? `This also came up on ${listDates(seenBefore)}.` : null,
+    })),
+  };
+}
+
+function failedTestRow(audit: VehicleAuditResponse): CardRow | null {
+  const failed = failsBeforePass(audit.motHistory);
+  if (!failed || failed.items.length === 0) return null;
+  return {
+    title: failed.tests === 1 ? "Failed test" : "Failed tests",
+    status: "ask",
+    text: "These are not on the MOT that it passed:",
+    items: failed.items.map(({ text, severity }) => ({
+      number: null,
+      text: `${withStop(withoutRuleNumber(text))} ${severityLabel(severity)}.`,
+      seenBefore: null,
+    })),
+  };
+}
+
+function mileageRow(audit: VehicleAuditResponse): CardRow {
+  const title = "Mileage";
+  const points = audit.motHistory.filter((test) => test.odometerAvailable);
+  const last = points.at(-1);
+  const status = resolveMileageStatus(audit);
+  const yearly = audit.verification.averageAnnualMiles;
+
+  const days = points.map(({ completedDate }) => Date.parse(completedDate));
+  const values = points.map(({ odometerMiles }) => odometerMiles);
+  const place = (value: number, all: number[]) =>
+    (value - Math.min(...all)) / Math.max(1, Math.max(...all) - Math.min(...all));
+  // Readings from one day have no line to draw.
+  const readings =
+    new Set(days).size >= 2
+      ? points.map(({ completedDate, odometerMiles }, index) => ({
+          date: formatDate(completedDate),
+          miles: miles(odometerMiles),
+          x: place(days[index]!, days),
+          y: place(odometerMiles, values),
+          isDrop: index > 0 && odometerMiles < values[index - 1]!,
+        }))
+      : undefined;
+
+  switch (status) {
+    case "flagged":
+      return { title, status: "problem", text: mileageProblem(audit.verification), readings };
+    case "not_checked":
+      return {
+        title,
+        status: "unknown",
+        text: "It could not be checked, because the MOT history could not be read.",
+      };
+    case "not_enough":
+      return {
+        title,
+        status: "unknown",
+        text: last
+          ? `${miles(last.odometerMiles)} miles at the last reading. There is no other reading to compare it with.`
+          : "There are no mileage readings on record.",
+      };
+    default:
+      return {
+        title,
+        status: "good",
+        text: `${miles(last!.odometerMiles)} miles at the last reading.${yearly > 0 ? ` About ${miles(yearly)} miles a year, with no drop.` : " No drop found."}`,
+        readings,
+      };
+  }
+}
+
+function costRows(audit: VehicleAuditResponse, today: string): CardRow[] {
+  const { vehicle, verification } = audit;
+  const tax = taxCheck(vehicle, today);
+  const isSorn = vehicle.taxStatus.toLowerCase() === "sorn";
+  const taxRow: CardRow = {
+    title: "Tax",
+    status:
+      tax.tone === "clear"
+        ? "good"
+        : tax.tone === "neutral"
+          ? "unknown"
+          : isSorn || tax.text
+            ? "ask"
+            : "cost",
+    text: [withStop(tax.title), tax.text].filter(Boolean).join(" "),
+  };
+
+  const zone = "London's Ultra Low Emission Zone";
+  const reason = verification.ulezReason;
+  const ulezRow: CardRow = { title: "ULEZ", status: "unknown", text: "" };
+  switch (resolveUlezStatus(verification)) {
+    case "compliant":
+      ulezRow.status = "good";
+      ulezRow.text = `It meets the standard for ${zone}.`;
+      break;
+    case "non_compliant":
+      ulezRow.status = "cost";
+      ulezRow.text = `It does not meet the standard for ${zone}, so you pay to drive it there.`;
+      break;
+    case "unknown":
+      // An older API sends no status, and its reason can then say more than we know.
+      ulezRow.text = `We do not know if it meets the standard for ${zone}.${verification.ulezStatus && reason ? ` ${reason}` : ""}`;
+      break;
+    default:
+      ulezRow.text = reason || `We do not know if it meets the standard for ${zone}.`;
+  }
+
+  if (taxRow.status === "good" && ulezRow.status === "good") {
+    return [{ title: "Tax and ULEZ", status: "good", text: `${taxRow.text} ${ulezRow.text}` }];
+  }
+  return [ulezRow, taxRow];
+}
+
+export function reportCard(audit: VehicleAuditResponse, today = todayInUk()): ReportCard {
+  const { vehicle, provenance } = audit;
+  const { tone, headline } = buyerAnswer(audit, today);
+  const visual = resolveVehicleVisual(vehicle.make, vehicle.model, vehicle.bodyArchetype);
+  const { src, width, height } = visual.image;
+
+  const points = PICTURE_POINTS[visual.modelKey ?? visual.archetype] ?? PICTURE_POINTS.Hatchback!;
+  const placed = latestFaults(audit.motHistory)
+    .slice(0, MAX_PINS)
+    .flatMap(({ number, zone, text }) => {
+      const part = partSpotFor("hero", points, zone, text);
+      return part ? [{ number, zone, text, part }] : [];
+    });
+  const spots = layOutPins(
+    placed.map(({ part }) => part),
+    height / width,
+  );
+  const notes = placeNotes(
+    placed.map(({ number, zone, text }) => ({
+      number,
+      zone,
+      label: text,
+      place: placeOf(zone, text),
+    })),
+    "Those pins are on the side, or at the end, that you can see best.",
+  );
+
+  const rows = [
+    motRow(audit, today),
+    lastMotRow(audit),
+    failedTestRow(audit),
+    mileageRow(audit),
+    ...costRows(audit, today),
+    vehicle.markedForExport
+      ? ({ title: "Export", status: "ask", text: "DVLA has it marked for export." } as const)
+      : null,
+  ].filter((row) => row !== null);
+  const isProblem = ({ status }: CardRow) => status === "problem";
+
+  const fetched = provenance.fetchedAtUtc ? new Date(provenance.fetchedAtUtc) : null;
+  const checked = fetched && !Number.isNaN(fetched.getTime()) ? todayInUk(fetched) : today;
+
+  return {
+    checkedOn: formatDate(checked),
+    name: carName(vehicle),
+    details: sentenceCase(
+      [vehicle.fuelType, vehicle.colour].filter((word) => !UNKNOWN.test(word.trim())).join(", "),
+    ),
+    plate: vehicle.registrationNumber,
+    tone,
+    headline,
+    picture: { src, width, height },
+    pins: placed.map(({ number, part }, index) => ({
+      number,
+      ...spots[index]!,
+      partX: part.x,
+      partY: part.y,
+    })),
+    caption: ["An illustration, not this car.", ...notes].join(" "),
+    rows: [...rows.filter(isProblem), ...rows.filter((row) => !isProblem(row))],
+    questions: sellerQuestions(audit, today),
+    // A saved card is read later, so it never says "today": the old date makes it write the day.
+    source: `${sourceNote(audit, new Date(0))} Records can change after the date on this card. Contains public sector information licensed under the Open Government Licence v3.0.`,
+  };
+}
+
+/** Never has the number plate in it. */
+export function cardFileName({ name }: Pick<ReportCard, "name">, type: "png" | "pdf"): string {
+  const car = name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+  return `report-card-${car}.${type}`;
+}
