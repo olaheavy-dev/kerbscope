@@ -27,21 +27,21 @@ internal static partial class PromptPrivacy
         "am", "an", "as", "at", "be", "by", "do", "ev", "go", "he", "hi", "if", "ii", "in", "is", "it", "me", "mi",
         "my", "no", "of", "on", "or", "so", "to", "uk", "up", "us", "we",
         "add", "age", "ago", "all", "and", "any", "are", "ask", "bad", "big", "bit", "but", "buy", "cam", "can",
-        "car", "did", "due", "end", "eng", "far", "fee", "few", "fit", "fix", "for", "fun", "gas", "get", "got",
+        "car", "cyl", "did", "diy", "due", "end", "eng", "far", "fee", "few", "fit", "fix", "for", "fun", "gap", "gas", "get", "got",
         "had", "has", "her", "him", "his", "hit", "hot", "how", "ice", "its", "job", "key", "law", "led", "let",
         "log", "lot", "low", "man", "max", "may", "met", "mid", "nav", "new", "nor", "not", "now", "off", "oil",
-        "old", "one", "our", "out", "own", "pay", "per", "put", "ran", "red", "reg", "rev", "run", "saw", "say",
+        "old", "one", "our", "out", "own", "pad", "pay", "per", "put", "ran", "red", "reg", "rev", "run", "saw", "say",
         "see", "set", "she", "six", "tax", "ten", "the", "too", "top", "try", "two", "use", "van", "via", "was",
         "way", "who", "why", "win", "yes", "yet", "you",
         "jan", "feb", "mar", "apr", "jun", "jul", "aug", "sep", "oct", "nov", "dec",
-        "day", "ltr", "mil", "min", "mls", "mth", "pct", "ron", "sec"
+        "day", "ltr", "mil", "min", "mls", "mth", "pct", "ron", "sec", "spd", "str", "yrs"
     };
 
     /// <summary>Makes, engines, car parts and money terms. People write these in capitals and without a gap too.</summary>
     private static readonly HashSet<string> CarTerms = new(StringComparer.OrdinalIgnoreCase)
     {
-        "abs", "amg", "awd", "bhp", "bmw", "cdi", "cra", "dci", "dct", "dpf", "dsg", "ecu", "egr", "fsi", "gsi", "gti",
-        "hdi", "hpi", "kia", "kwh", "mot", "mpg", "mph", "pcp", "psi", "rio", "rpm", "rwd", "sri", "suv", "sxi", "tdi",
+        "abs", "amg", "awd", "bhp", "bmw", "cca", "cdi", "cgi", "cra", "dci", "dct", "dpf", "dsg", "ecu", "egr", "fca", "fsi", "gsi", "gti",
+        "hdi", "hpi", "kia", "kwh", "mot", "mpg", "mph", "pcp", "psi", "rac", "rio", "rpm", "rwd", "sri", "suv", "sxi", "tdi",
         "tsi", "vat", "vin", "vti", "vtr", "vxi", "zoe"
     };
 
@@ -122,7 +122,7 @@ internal static partial class PromptPrivacy
     private static partial Regex PrefixPlate();
 
     /// <summary>"ABC 123D", from 1963 to 1983.</summary>
-    [GeneratedRegex(Start + "(?<word>[A-Z]{3})" + Gap + "[0-9]{1,3}[A-Z]" + End, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(Start + "(?<word>[A-Z]{3})" + Gap + "[0-9]{1,3}" + Gap + "[A-Z]" + End, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex SuffixPlate();
 
     /// <summary>"ABZ 1234". These have an I or a Z.</summary>

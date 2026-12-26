@@ -9,10 +9,10 @@
 
 **What can still get through:**
 
-- An older plate with an ordinary word as its letters, in small or mixed letters and with a gap ("a123 car"). In capitals it is hidden.
+- An older plate, or a current one split as "my 12 car", with only ordinary words as its letters, in small or mixed letters and with a gap ("a123 car"). In capitals it is hidden.
 - An older plate with a car term as its letters, in any case ("BMW 123D", "A123 TDI").
 - A plate with only figures and one to three letters ("1 AB", "123 BCD"), unless it has an I or a Z before the figures.
-- A plate that looks like a model name ("IX35"), an odd split ("LD2 1VWI") and an I typed for a 1.
+- A plate that looks like a model name ("IX35"), an odd split ("LD2 1VWI"), other punctuation between the parts, such as a comma or a colon, and an I typed for a 1.
 
 The car being checked is always found by its own plate, whatever its shape. The privacy page says "most other text that looks like one. We can miss some", which stays true.
 
