@@ -38,7 +38,7 @@ export function ComparePage() {
   }, [needsForm]);
 
   return (
-    <CaseFileFrame back={{ href: "/", label: "Back to the chat" }}>
+    <CaseFileFrame back={{ href: "/", label: "Back to chat" }}>
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
         <h1
           ref={titleRef}
@@ -100,12 +100,19 @@ function Comparison({ pair }: { pair: CarPair }) {
         </p>
       </section>
       <p className="text-text-secondary text-[0.8125rem] leading-normal">
-        {[...new Set(pair.map((audit) => sourceNote(audit)))].join(" ")} The pictures are
-        illustrations. Contains public sector information licensed under the Open Government Licence
-        v3.0.
+        {sources(pair)} The pictures are illustrations. Contains public sector information licensed
+        under the Open Government Licence v3.0.
       </p>
     </article>
   );
+}
+
+/** Two real cars are often read at different times, so each note then says which car it is about. */
+function sources(pair: CarPair): string {
+  const [first, second] = pair.map((audit) => sourceNote(audit));
+  return first === second
+    ? first!
+    : pair.map((audit) => `${audit.vehicle.registrationNumber}: ${sourceNote(audit)}`).join(" ");
 }
 
 function CarColumn({ audit }: { audit: VehicleAuditResponse }) {
@@ -135,7 +142,7 @@ function CarColumn({ audit }: { audit: VehicleAuditResponse }) {
         />
       </div>
       <div>
-        <NumberPlate plate={vehicle.registrationNumber} />
+        <NumberPlate plate={vehicle.registrationNumber} isCompact />
       </div>
       <h2 className="min-w-0 text-lg leading-tight font-bold break-words sm:text-2xl">
         <Link

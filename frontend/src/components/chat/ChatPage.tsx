@@ -139,6 +139,8 @@ export function ChatPage() {
   const [held, setHeld] = useState<Omit<Question, "plate"> | null>(null);
   const [checking, setChecking] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  /** A comparison opens its own page, so nothing else may start until it is there. */
+  const [isComparing, setIsComparing] = useState(false);
   // Null until we know whether this copy uses real records or made-up cars.
   const [samplePlates, setSamplePlates] = useState<string[] | null>(null);
   const abortRef = useRef<AbortController | null>(null);
@@ -185,7 +187,7 @@ export function ChatPage() {
   // The records can write the plate with a space, so it is always compared and sent without one.
   const carPlate = car ? plainPlate(car.vehicle.registrationNumber) : undefined;
   const newest = turns.at(-1);
-  const busy = checking !== null || turns.some(isWaiting);
+  const busy = isComparing || checking !== null || turns.some(isWaiting);
   const started = turns.length > 0;
 
   // Next.js hides this page when the person leaves and keeps its state, so this also runs then.
@@ -495,7 +497,12 @@ export function ChatPage() {
             aria-label={`Compare form${numberOf(turns, turn) > 1 ? ` ${numberOf(turns, turn)}` : ""}`}
             className={CARD_CLASS}
           >
-            <CompareForm first={reply.audit} samplePlates={samplePlates ?? []} busy={busy} />
+            <CompareForm
+              first={reply.audit}
+              samplePlates={samplePlates ?? []}
+              busy={busy}
+              onChecking={setIsComparing}
+            />
           </article>
         );
       case "which-car":
