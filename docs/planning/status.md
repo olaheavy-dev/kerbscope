@@ -43,6 +43,7 @@
 - **Keyboard focus after "Try again" (#231):** after "Try again" works, the focus goes to the new page's heading. While the page loads, its main part has the focus.
 - **Enough mileage readings (#246):** the pages and the AI answers say that no mileage drop was found only when the readings are at least 330 days apart and the newest MOT has one. Otherwise they say why, and the main answer is never "Nothing worrying on its records".
 - **Scotland's time limit in the chat answer (#221):** the rights answer in the chat says that the court time limit is usually six years, or five in Scotland, and names the law for each.
+- **When a new car's first MOT is due (#203):** a car that is too new for an MOT shows the month its first one is due, and says that we worked it out.
 - **Epics:** each feature is an epic with its steps as sub-issues. The list is in [product-direction.md](product-direction.md). The first plan's issues (#1, #2, #4, #7, #8) are closed, and each names where its unfinished parts went.
 - **Real data check:** 8 real cars with 88 MOT tests, on 25 December 2026. It led to #127, #128, #129 and #130. No plates are in the project. All four are fixed (PR #133): worn pads are on the brakes, tester notes are apart from faults, a fail and a pass on the same day are both named, and ULEZ says "probably" from the car's age when DVLA gives no Euro status (not for vans).
 
@@ -70,7 +71,7 @@ Later that day the owner chose "Chat first, keep pages". The home page becomes o
 2. The quote matching is right on 61 of 120 unseen lines, up from 49, and claimed too much on none of them (#216). Longer word lists add less each time, so a better score needs AI, which costs money and waits for the owner.
 3. Reading a photo or PDF of a quote (#145) needs paid AI calls, so it waits for the owner.
 4. Test the answers on Claude Haiku 5.5, which costs a tenth as much per token as the Haiku 4.5 they use now, though the same text makes about 30% more tokens.
-5. Small fixes with an issue: #203 and the two browser tests that failed once on CI (#237).
+5. Small fixes with an issue: the general hatchback picture in dark mode (#240), the first MOT date from DVSA (#241) and the two browser tests that failed once on CI (#237). For #237, CI must keep the pictures of a failed run, which changes a workflow, so it waits for the owner.
 6. The other features in [product-direction.md](product-direction.md): comparing two cars (#151). New free data comes after the home page: safety recalls (#131), then what similar cars often fail on (#132).
 
 ## Blockers
