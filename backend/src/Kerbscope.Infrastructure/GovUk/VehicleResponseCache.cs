@@ -16,19 +16,22 @@ public interface IVehicleResponseCache
 
 /// <summary>
 /// Bounded 24-hour TTL cache for live DVLA VES and DVSA MOT History responses to honour
-/// GOV.UK rate limits and avoid redundant upstream calls within a 24-hour window.
+/// GOV.UK rate limits and avoid redundant upstream calls within a 24-hour window. A timer removes old
+/// answers, so that they are gone after 24 hours even when nobody checks another car: the privacy page
+/// promises it.
 /// </summary>
-public sealed class InMemoryVehicleResponseCache : IVehicleResponseCache
+public sealed class InMemoryVehicleResponseCache : IVehicleResponseCache, IDisposable
 {
     public static readonly TimeSpan DefaultTtl = TimeSpan.FromHours(24);
     public const int DefaultMaxEntriesPerStore = 4_096;
-    private static readonly TimeSpan SweepInterval = TimeSpan.FromMinutes(15);
+    private static readonly TimeSpan SweepInterval = TimeSpan.FromMinutes(1);
 
     private readonly TimeSpan _ttl;
     private readonly int _maxEntriesPerStore;
     private readonly TimeProvider _timeProvider;
     private readonly ConcurrentDictionary<string, CacheEntry<DvlaVehicleRecord>> _dvla = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, CacheEntry<DvsaMotProfile>> _mot = new(StringComparer.Ordinal);
+    private readonly ITimer _sweepTimer;
     private long _nextSweepTicksUtc;
 
     public InMemoryVehicleResponseCache(
@@ -45,7 +48,10 @@ public sealed class InMemoryVehicleResponseCache : IVehicleResponseCache
         _maxEntriesPerStore = maxEntriesPerStore;
         _timeProvider = timeProvider ?? TimeProvider.System;
         _nextSweepTicksUtc = _timeProvider.GetUtcNow().Add(SweepInterval).UtcTicks;
+        _sweepTimer = _timeProvider.CreateTimer(_ => RemoveAllExpired(), null, SweepInterval, SweepInterval);
     }
+
+    public void Dispose() => _sweepTimer.Dispose();
 
     public int DvlaEntryCount => _dvla.Count;
     public int MotEntryCount => _mot.Count;
@@ -112,6 +118,12 @@ public sealed class InMemoryVehicleResponseCache : IVehicleResponseCache
             return;
         }
 
+        RemoveAllExpired();
+    }
+
+    private void RemoveAllExpired()
+    {
+        var now = _timeProvider.GetUtcNow();
         RemoveExpired(_dvla, now);
         RemoveExpired(_mot, now);
     }
