@@ -68,7 +68,7 @@ test("chat: a garage quote is checked in the conversation", async ({ page }) => 
     quote.getByRole("heading", { name: "The total is £10.00 more than it should be" }),
   ).toBeInViewport();
   await expect(quote.getByRole("region", { name: "Your quote and the last MOT" })).toContainText(
-    "Looks like this MOT item",
+    "Looks like an MOT item",
   );
   await quote.getByRole("button", { name: "Write the message" }).click();
   await expect(quote.getByLabel("Your message")).toHaveValue(/Can you explain the difference/);
@@ -208,7 +208,8 @@ test("garage quote: each line is compared with the last MOT, and becomes a messa
 
   const mot = page.getByRole("region", { name: "Your quote and the last MOT" });
   const line = (name: string) =>
-    mot.getByRole("listitem").filter({ has: page.getByRole("heading", { name, exact: true }) });
+    page.getByRole("group", { name: `Line ${lines.indexOf(name) + 1}`, exact: true });
+  await expect(page.getByTestId("quote-car")).toContainText("Ford Fiesta");
   await expect(line("Front brake discs")).toContainText("Looks like this MOT item");
   await expect(line("Front brake discs")).toContainText("At the front, on both sides.");
   await expect(line("Suspension arm")).toContainText("Not clear");

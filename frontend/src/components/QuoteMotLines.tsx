@@ -3,10 +3,9 @@ import { useId } from "react";
 
 import { placeOf } from "@/components/car3d/place";
 import { CAR_ID } from "@/components/FaultCards";
-import { sourceNote } from "@/components/OtherChecks";
+import { RecordIcon, ShieldAlertIcon, WrenchIcon } from "@/components/Icons";
 import { type MotLine, compareWithMot, lastMotFaults } from "@/lib/quote/motLines";
 import type { VehicleAuditResponse } from "@/lib/vehicles/auditClient";
-import { carName } from "@/lib/vehicles/carName";
 import { wasMotHistoryRead } from "@/lib/vehicles/checks";
 import { formatDate } from "@/lib/vehicles/dates";
 import {
@@ -23,14 +22,19 @@ export type MotComparison =
   | { status: "failed"; message: string }
   | { status: "done"; audit: VehicleAuditResponse; texts: string[] };
 
-const KINDS: Record<MotLine["kind"], { label: string; tone: string; note?: string }> = {
+const KINDS: Record<
+  MotLine["kind"],
+  { label: string; summary?: string; tone: string; note?: string }
+> = {
   matched: {
     label: "Looks like this MOT item",
+    summary: "Looks like an MOT item",
     tone: "text-text-primary",
     note: "The words match. Ask the garage if it is the same part.",
   },
   partly: {
     label: "Partly looks like this MOT item",
+    summary: "Partly looks like an MOT item",
     tone: "text-text-primary",
     note: "Some of this line matches what is below. We cannot say that the rest does, so ask the garage.",
   },
@@ -85,25 +89,72 @@ function RecordedFaults({ faults }: { faults: readonly Fault[] }) {
   );
 }
 
-function Compared({ audit, texts }: { audit: VehicleAuditResponse; texts: string[] }) {
+/** What the last MOT says about each line, or null when there is no test to compare with. */
+export function compareQuote({ audit, texts }: { audit: VehicleAuditResponse; texts: string[] }) {
   const latest = audit.motHistory.at(-1);
-  if (!latest) {
-    return (
-      <p className="text-text-secondary text-base leading-relaxed">
-        {wasMotHistoryRead(audit)
-          ? "There are no MOT tests on record for this car, so there is nothing to compare."
-          : "The MOT history could not be checked, so we could not compare your lines."}
-      </p>
-    );
-  }
-
+  if (!latest) return null;
   const recorded = lastMotFaults(audit.motHistory);
-  const { lines, notLinked } = compareWithMot(texts, recorded);
+  return {
+    latest,
+    hasRecorded: recorded.length > 0,
+    ...compareWithMot(texts, recorded),
+    // Such as a child seat that hid a belt: not a fault, but the part was not seen.
+    notes: latest.defects.filter((item) => !isFault(item)),
+    fails: failsBeforePass(audit.motHistory),
+  };
+}
+type Comparison = NonNullable<ReturnType<typeof compareQuote>>;
+
+// No green tick: a match of words does not say that the work or its price is right.
+const LOOK: Record<MotLine["kind"], { Icon: typeof ShieldAlertIcon; icon: string }> = {
+  matched: { Icon: RecordIcon, icon: "text-text-link" },
+  partly: { Icon: RecordIcon, icon: "text-text-link" },
+  unclear: { Icon: ShieldAlertIcon, icon: "text-status-warning" },
+  none: { Icon: WrenchIcon, icon: "text-text-secondary" },
+  unread: { Icon: WrenchIcon, icon: "text-text-secondary" },
+};
+
+/** Under a line of the quote: what the last MOT recorded about it. */
+export function LineMatch({ line, hasRecorded }: { line: MotLine; hasRecorded: boolean }) {
+  const { kind, faults, maybe } = line;
+  const { label, tone, note } = hasRecorded ? KINDS[kind] : NOTHING;
+  const { Icon, icon } = LOOK[hasRecorded ? kind : "none"];
+  return (
+    <div
+      data-testid="line-match"
+      className="bg-bg-primary mt-3 flex flex-col gap-3 rounded-md px-[min(1rem,4vw)] py-3"
+    >
+      {/* With very large text, the words go under the icon. */}
+      <div className="flex flex-wrap items-start gap-x-2.5 gap-y-1">
+        <Icon className={`mt-0.5 h-5 w-5 shrink-0 ${icon}`} />
+        <div className="min-w-0 flex-[1_1_11rem]">
+          <p className={`text-base font-bold ${tone}`}>{label}</p>
+          {note ? (
+            <p className="text-text-secondary mt-0.5 text-sm leading-relaxed">{note}</p>
+          ) : null}
+        </div>
+      </div>
+      {faults.length > 0 ? <RecordedFaults faults={faults} /> : null}
+      {maybe.length > 0 && faults.length > 0 ? (
+        <p className="text-text-secondary text-sm">It may also be about this:</p>
+      ) : null}
+      {maybe.length > 0 ? <RecordedFaults faults={maybe} /> : null}
+    </div>
+  );
+}
+
+function Compared({
+  comparison: { latest, hasRecorded, lines, notLinked, notes, fails },
+  onSeeLines,
+}: {
+  comparison: Comparison;
+  onSeeLines: () => void;
+}) {
   const tone = motResultTone(latest.result);
   const result = tone === "pass" ? "a pass" : tone === "fail" ? "a fail" : "result not recorded";
-  // Such as a child seat that hid a belt: not a fault, but the part was not seen.
-  const notes = latest.defects.filter((item) => !isFault(item));
-  const fails = failsBeforePass(audit.motHistory);
+  const counts = (Object.keys(KINDS) as MotLine["kind"][])
+    .map((kind) => ({ kind, count: lines.filter((line) => line.kind === kind).length }))
+    .filter(({ count }) => count > 0);
   return (
     <>
       <p className="text-text-secondary text-base leading-relaxed">
@@ -112,27 +163,32 @@ function Compared({ audit, texts }: { audit: VehicleAuditResponse; texts: string
           ? `${fails.sentence} We compared ${fails.tests === 1 ? "both" : "all of these"} tests.`
           : ""}
       </p>
-      <ol className="flex flex-col">
-        {lines.map(({ text, kind, faults, maybe }, index) => {
-          const { label, tone: colour, note } = recorded.length > 0 ? KINDS[kind] : NOTHING;
-          return (
-            <li key={index} className="border-border-primary flex flex-col gap-2 border-t py-4">
-              <h3 className="text-text-primary text-base font-bold break-words">
-                {text || `Line ${index + 1}, with no description`}
-              </h3>
-              <p className={`text-sm font-semibold ${colour}`}>{label}</p>
-              {note ? <p className="text-text-secondary text-sm leading-relaxed">{note}</p> : null}
-              {faults.length > 0 ? <RecordedFaults faults={faults} /> : null}
-              {maybe.length > 0 && faults.length > 0 ? (
-                <p className="text-text-secondary text-sm">It may also be about this:</p>
-              ) : null}
-              {maybe.length > 0 ? <RecordedFaults faults={maybe} /> : null}
+      {hasRecorded ? (
+        <ul className="border-border-primary divide-border-primary divide-y border-y">
+          {counts.map(({ kind, count }) => (
+            <li
+              key={kind}
+              className="text-text-primary flex justify-between gap-4 py-2.5 text-base"
+            >
+              <span>{KINDS[kind].summary ?? KINDS[kind].label}</span>
+              <span className="font-semibold tabular-nums">
+                {count} {count === 1 ? "line" : "lines"}
+              </span>
             </li>
-          );
-        })}
-      </ol>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-text-primary text-base leading-relaxed">{NOTHING.note}</p>
+      )}
+      <button
+        type="button"
+        onClick={onSeeLines}
+        className="text-text-link min-h-11 cursor-pointer self-start text-base underline underline-offset-4"
+      >
+        See the answer under each line
+      </button>
       {notLinked.length > 0 ? (
-        <div className="border-border-primary flex flex-col gap-3 border-t pt-4">
+        <div className="flex flex-col gap-3">
           <h3 className="text-text-primary text-base font-bold">
             {fails && !fails.isSameDay ? "Also on these MOTs" : "Also on the last MOT"}. We did not
             link these to a line
@@ -158,10 +214,18 @@ function Compared({ audit, texts }: { audit: VehicleAuditResponse; texts: string
   );
 }
 
-/** Which lines of the quote are about something on the last MOT. */
-export function QuoteMotLines({ comparison }: { comparison: MotComparison }) {
+/** The last MOT beside the sums: how many lines it is about, and what no line is about. */
+export function QuoteMotLines({
+  state,
+  comparison,
+  onSeeLines,
+}: {
+  state: MotComparison;
+  /** Null while there is nothing to compare. */
+  comparison: Comparison | null;
+  onSeeLines: () => void;
+}) {
   const id = useId();
-  const audit = comparison.status === "done" ? comparison.audit : null;
   return (
     <section
       aria-labelledby={`${id}-title`}
@@ -171,32 +235,32 @@ export function QuoteMotLines({ comparison }: { comparison: MotComparison }) {
         <h2 id={`${id}-title`} className="text-text-primary text-xl font-bold">
           Your quote and the last MOT
         </h2>
-        {audit ? (
-          <p className="text-text-secondary mt-1 text-sm">
-            {carName(audit.vehicle)}. {sourceNote(audit)}
-          </p>
-        ) : null}
       </div>
-      <p
-        role="status"
-        className={comparison.status === "loading" ? "text-text-secondary" : "sr-only"}
-      >
-        {comparison.status === "loading"
+      <p role="status" className={state.status === "loading" ? "text-text-secondary" : "sr-only"}>
+        {state.status === "loading"
           ? "Reading the last MOT..."
-          : comparison.status === "done"
+          : state.status === "done"
             ? "Compared with the last MOT."
             : ""}
       </p>
-      {comparison.status === "failed" ? (
+      {state.status === "failed" ? (
         <p role="alert" className="text-status-danger text-base">
-          {comparison.message}
+          {state.message}
         </p>
       ) : null}
-      {comparison.status === "done" ? (
+      {state.status === "done" ? (
         <>
-          <Compared audit={comparison.audit} texts={comparison.texts} />
+          {comparison ? (
+            <Compared comparison={comparison} onSeeLines={onSeeLines} />
+          ) : (
+            <p className="text-text-secondary text-base leading-relaxed">
+              {wasMotHistoryRead(state.audit)
+                ? "There are no MOT tests on record for this car, so there is nothing to compare."
+                : "The MOT history could not be checked, so we could not compare your lines."}
+            </p>
+          )}
           <Link
-            href={`/cases/${comparison.audit.vehicle.registrationNumber.replace(/\s/g, "")}#${CAR_ID}`}
+            href={`/cases/${state.audit.vehicle.registrationNumber.replace(/\s/g, "")}#${CAR_ID}`}
             // The address holds the plate, so it is asked for only on a press.
             prefetch={false}
             className="text-text-link inline-flex min-h-11 items-center self-start text-base underline underline-offset-4"
