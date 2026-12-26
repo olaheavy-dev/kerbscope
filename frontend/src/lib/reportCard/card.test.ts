@@ -93,7 +93,7 @@ describe("reportCard", () => {
       [
         "Tax and ULEZ",
         "good",
-        "Taxed. Tax is due on 1 March 2027. The tax does not come with the car, so you must tax it when you buy it. It meets the standard for London's Ultra Low Emission Zone.",
+        "Taxed. Tax is due on 1 March 2027. The tax does not come with the car, so you must tax it when you buy it. The car meets the standard for London's Ultra Low Emission Zone.",
       ],
     ]);
     expect(card.questions).toContain("Is any finance still owed on the car?");

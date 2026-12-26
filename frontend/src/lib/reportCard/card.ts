@@ -323,7 +323,7 @@ function costRows(audit: VehicleAuditResponse, today: string): CardRow[] {
   switch (resolveUlezStatus(verification)) {
     case "compliant":
       ulezRow.status = "good";
-      ulezRow.text = `It meets the standard for ${zone}.`;
+      ulezRow.text = `The car meets the standard for ${zone}.`;
       break;
     case "non_compliant":
       ulezRow.status = "cost";
