@@ -2,7 +2,7 @@
 
 **Last updated:** 2026-12-26
 **Repository:** https://github.com/olaheavy-dev/kerbscope (public)
-**Current `main`:** `b8fe27f`
+**Current `main`:** `a29214b`
 
 ## Where we are
 
@@ -60,6 +60,7 @@
 - **Better 3D (epic #300), for another agent:** realistic saloon, SUV and coupe (#301), the 3D car in the chat after #260 (#302), a good part beside a worn one (#303), then a van and an estate (#304). The epic has the background, the files and the rules.
 - **Safety recalls (#131):** the chat answers "any recalls on this car?" with a card, with no AI: what DVSA says about this car, which recalls may apply to its model and age, and what to ask the seller. DVSA's file is fetched once a day and kept in memory (about 7 MB, for #256). DVSA said "unknown" for all 8 real cars that we could read, so the list of the model matters. A recall that is not fixed changes the main answer. Plan: `docs/superpowers/plans/2026-12-26-recalls.md`. Next: similar cars (#132).
 - **Our own font files (#308):** Onest and JetBrains Mono are files in `frontend/src/fonts`, so a build no longer fetches them from Google.
+- **Car card (#260):** the car result is a short card: the answer, the last MOT in short plain names, a new logbook, and four facts. "View details" opens everything over the chat, with each MOT item in full, the mileage, questions for the seller and a list to tick when viewing the car. The car page stays for links until the window also has "Copy summary". The owner still has to check the words of the viewing list and the short explanations. Next: similar cars (#132), then the report card (#261).
 - **Epics:** each feature is an epic with its steps as sub-issues. The list is in [product-direction.md](product-direction.md). The first plan's issues (#1, #2, #4, #7, #8) are closed, and each names where its unfinished parts went.
 - **Real data check:** 8 real cars with 88 MOT tests, on 25 December 2026. It led to #127, #128, #129 and #130. No plates are in the project. All four are fixed (PR #133): worn pads are on the brakes, tester notes are apart from faults, a fail and a pass on the same day are both named, and ULEZ says "probably" from the car's age when DVLA gives no Euro status (not for vans).
 

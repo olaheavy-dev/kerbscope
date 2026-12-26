@@ -339,6 +339,11 @@ for (const colorScheme of ["light", "dark"] as const) {
     await page.route("**/api/v1/assistant/stream", (route) => route.fulfill({ json: ANSWER }));
     await checkedCar(page);
     await noViolations(page);
+    await page.getByRole("button", { name: "View details" }).click();
+    await expect(page.getByRole("heading", { name: "When you go to see it" })).toBeVisible();
+    await noViolations(page);
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toBeHidden();
     await page.getByRole("button", { name: /^What does this mean/ }).click();
     await askBox(page).fill("What did the last MOT find?");
     await page.getByRole("button", { name: "Ask" }).click();
@@ -452,7 +457,7 @@ test("the first question gets one answer, and a failed one can be tried again", 
   expect(new URL(page.url()).search).toBe("");
 });
 
-test("leaving for the car page and coming back never asks twice or locks the page", async ({
+test("leaving for the report card and coming back never asks twice or locks the page", async ({
   page,
 }) => {
   let runs = 0;
@@ -468,8 +473,8 @@ test("leaving for the car page and coming back never asks twice or locks the pag
   await expect.poll(() => runs).toBe(1);
 
   const visit = async () => {
-    await page.getByRole("link", { name: "Full car page" }).click();
-    await expect(page).toHaveURL(/\/cases\/YP17KRI/);
+    await page.getByRole("link", { name: "Report card" }).click();
+    await expect(page).toHaveURL(/\/cases\/YP17KRI\/card/);
     await page.goBack();
     await expect(page.getByRole("article", { name: "Result for YP17KRI" })).toBeVisible();
   };
@@ -663,3 +668,32 @@ test("going back up a quote with the keyboard keeps each field clear of the bars
   expect(reached).toBe(true);
   expect(covered).toEqual([]);
 });
+
+for (const size of ["100%", "200%"]) {
+  test(`a new logbook and the car's window fit a narrow phone at ${size}`, async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 740 });
+    const issued = new Date().toISOString().slice(0, 10);
+    await page.route("**/api/v1/vehicles/audit", (route) =>
+      route.fulfill({
+        json: {
+          ...MOCK_AUDIT_PAYLOAD,
+          vehicle: { ...MOCK_AUDIT_PAYLOAD.vehicle, dateOfLastV5CIssued: issued },
+        },
+      }),
+    );
+    await page.goto("/");
+    await page.waitForLoadState("networkidle");
+    await page.getByLabel("Number plate", { exact: true }).fill("YP17 KRI");
+    await page.getByRole("button", { name: "Check this car" }).click();
+    await expect(page.getByRole("region", { name: "New logbook" })).toBeVisible();
+    await page.evaluate((fontSize) => {
+      document.documentElement.style.fontSize = fontSize;
+    }, size);
+    const tooWide = (selector: string) =>
+      page.locator(selector).evaluate((el) => el.scrollWidth - el.clientWidth);
+    expect(await tooWide("html")).toBe(0);
+    await page.getByRole("button", { name: "View details" }).click();
+    await expect(page.getByRole("heading", { name: "When you go to see it" })).toBeVisible();
+    expect(await tooWide("dialog [role=region][tabindex]")).toBe(0);
+  });
+}

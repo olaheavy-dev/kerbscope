@@ -9,6 +9,7 @@ import {
 } from "@/lib/vehicles/checks";
 import { formatDate } from "@/lib/vehicles/dates";
 import { failsBeforePass, isFixedDuringTest, latestFaults, listDates } from "@/lib/vehicles/faults";
+import { logbookQuestion, newLogbook } from "@/lib/vehicles/viewing";
 import { motResultTone, severityTone } from "@/lib/vehicles/severity";
 
 const list = (items: readonly { text: string }[]) =>
@@ -68,6 +69,8 @@ export function sellerQuestions(audit: VehicleAuditResponse, today = todayInUk()
   if (motProblem(audit, today)) {
     questions.push("Will you get a new MOT before I buy it?");
   }
+  const logbook = newLogbook(vehicle, today);
+  if (logbook) questions.push(logbookQuestion(logbook));
   if (vehicle.markedForExport) questions.push("Why is the car marked for export?");
   if (vehicle.taxStatus.toLowerCase() === "sorn") {
     questions.push("Why is the car declared off the road (SORN)?");

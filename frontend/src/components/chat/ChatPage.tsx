@@ -14,7 +14,6 @@ import { CompareCard } from "@/components/chat/CompareCard";
 import {
   AssistantAnswer,
   CARD_CLASS,
-  CarResult,
   CHIP_CLASS,
   FailedAnswer,
   FaultAnswer,
@@ -22,6 +21,7 @@ import {
   QuoteCard,
   RightsCard,
 } from "@/components/chat/ChatCards";
+import { CarResult } from "@/components/chat/CarResult";
 import { CompareForm } from "@/components/CompareForm";
 import { PlateForm } from "@/components/chat/PlateForm";
 import { RecallCard } from "@/components/chat/RecallCard";
@@ -553,14 +553,12 @@ export function ChatPage() {
             audit={reply.audit}
             busy={busy}
             onAskFault={(fault) =>
-              addTurn(`What does this mean? ${fault.text}`, { kind: "fault", fault })
+              addTurn(`What does this mean? ${fault.name}`, { kind: "fault", fault })
             }
             onCompare={() =>
               addTurn(COMPARE_SAYS, { kind: "compare", form: { first: reply.audit } })
             }
             onRecalls={() => addTurn(RECALLS_SAYS, { kind: "recalls", audit: reply.audit })}
-            onQuote={() => openTool("Quote", plainPlate(reply.audit.vehicle.registrationNumber))}
-            onRights={() => openTool("Rights", plainPlate(reply.audit.vehicle.registrationNumber))}
           />
         );
       case "fault":

@@ -355,26 +355,67 @@ describe("the start of the chat", () => {
 });
 
 describe("the car result", () => {
-  it("shows what a buyer needs first, with links to the full pages", async () => {
+  it("shows what a buyer needs first", async () => {
     const { fetchMock, card } = await startCheck();
     expect(sent(fetchMock, "/audit")).toEqual([{ registrationNumber: "YP17KRI" }]);
     expect(screen.getByText("Check YP17KRI")).toBeInTheDocument();
     expect(card).toHaveTextContent("2017 Ford Fiesta");
     expect(within(card).getByTestId("verdict-icon")).toHaveAttribute("data-tone", "warning");
-    expect(within(card).getByRole("list", { name: "Why" })).toHaveTextContent(
-      "The latest MOT (14 March 2098) recorded 7 items.",
-    );
-    // The dangerous item is last on the record, and must not wait behind the link to the rest.
+    // The list of items says it, so a sentence that only counts them is left out.
+    expect(card).not.toHaveTextContent("recorded 7 items");
+    // The dangerous item is last on the record, and must not wait in the window.
     expect(
       within(card).getByRole("list", { name: "On the last MOT" }).children[0],
-    ).toHaveTextContent("7. Item 7 dangerous defect");
-    expect(card).toHaveTextContent("The mileage did not go down between tests.");
+    ).toHaveTextContent("Item 7 dangerous defect");
+    expect(within(card).getByRole("list", { name: "At a glance" })).toHaveTextContent(
+      "Mileage, no drop found",
+    );
     expect(card).toHaveTextContent(/We did not check for money owed on the car/);
     expect(card).toHaveTextContent("An illustration, not this car.");
-    expect(within(card).getByRole("link", { name: "See all 7 MOT items" })).toHaveAttribute(
-      "href",
-      "/cases/YP17KRI",
+    expect(card).toHaveTextContent("3 more items are in the details.");
+    expect(within(card).getByRole("button", { name: "View details (7)" })).toBeInTheDocument();
+    expect(within(card).queryByRole("button", { name: /quote|bought/i })).toBeNull();
+  });
+
+  it("opens every item, the seller's questions and the checklist in the window", async () => {
+    const { fetchMock, card } = await startCheck({
+      ...SAMPLE_AUDIT,
+      vehicle: { ...SAMPLE_AUDIT.vehicle, dateOfLastV5CIssued: todayInUk() },
+    });
+    expect(within(card).getByRole("region", { name: "New logbook" })).toHaveTextContent(
+      /Its record does not say which\..*Why did DVLA issue a new logbook on/,
     );
+    fireEvent.click(within(card).getByRole("button", { name: "View details (7)" }));
+    const details = within(screen.getByRole("dialog"));
+    expect(details.getByRole("list", { name: "MOT items in full" }).children).toHaveLength(7);
+    for (const name of [
+      "Mileage over time",
+      "Before you pay, ask the seller",
+      "The records behind this",
+    ])
+      expect(details.getByRole("heading", { name })).toBeInTheDocument();
+    expect(details.getByText(/^Why did DVLA issue a new logbook on/)).toBeInTheDocument();
+
+    fireEvent.click(details.getByRole("button", { name: "Viewing" }));
+    const vin = details.getByRole("checkbox", { name: "The VIN on the car matches the logbook." });
+    fireEvent.click(vin);
+    expect(vin).toBeChecked();
+    // Closing takes a step out of the browser's history, a moment later.
+    const close = async () => {
+      const wentBack = new Promise((resolve) =>
+        window.addEventListener("popstate", resolve, { once: true }),
+      );
+      fireEvent.click(details.getByRole("button", { name: "Close" }));
+      await act(() => wentBack);
+    };
+    await close();
+    fireEvent.click(within(card).getByRole("button", { name: "View details (7)" }));
+    expect(
+      details.getByRole("checkbox", { name: "The VIN on the car matches the logbook." }),
+    ).toBeChecked();
+    await close();
+    expect(fetchMock.mock.calls.flat().join()).not.toContain("viewing");
+    window.localStorage.removeItem("kerbscope-viewing");
   });
 
   it("explains one MOT item in our own words, without asking an AI", async () => {
@@ -407,7 +448,7 @@ describe("the car result", () => {
       motHistory: [older!, { ...latest!, defects: [] }],
     });
     expect(within(card).getByTestId("verdict-icon")).toHaveAttribute("data-tone", "clear");
-    expect(within(card).getByRole("link", { name: "Full car page" })).toBeInTheDocument();
+    expect(within(card).getByRole("button", { name: "View details" })).toBeInTheDocument();
     expect(within(card).queryByRole("list", { name: "On the last MOT" })).toBeNull();
   });
 
@@ -464,13 +505,13 @@ describe("the car result", () => {
     });
     const items = [...within(card).getByRole("list", { name: "On the last MOT" }).children];
     expect(items.map((li) => li.querySelector("p")!.textContent)).toEqual([
-      "6. Brake pipe burstDangerous",
-      "2. Major AMajor",
-      "3. Major BMajor",
-      "4. Major CMajor",
-      "5. Major DMajor",
+      "Brake pipe burst",
+      "Major A",
+      "Major B",
+      "Major C",
+      "Major D",
     ]);
-    expect(within(card).getByRole("link", { name: "See all 6 MOT items" })).toBeInTheDocument();
+    expect(within(card).getByRole("button", { name: "View details (6)" })).toBeInTheDocument();
   });
 
   it("lists what a failed test found before the car passed", async () => {
@@ -595,8 +636,8 @@ describe("safety recalls", () => {
       recall: "Unknown",
       modelRecalls: RECALLS,
     });
-    expect(card).toHaveTextContent(
-      "DVSA does not say if it has a safety recall that still needs fixing.",
+    expect(within(card).getByRole("list", { name: "At a glance" })).toHaveTextContent(
+      "Safety recall to fixDVSA does not say",
     );
     fireEvent.click(within(card).getByRole("button", { name: "Safety recalls" }));
     const recalls = await recallCard();
@@ -731,9 +772,9 @@ describe("questions", () => {
       ...SAMPLE_AUDIT,
       vehicle: { ...SAMPLE_AUDIT.vehicle, registrationNumber: "YP17 KRI" },
     });
-    expect(within(card).getByRole("link", { name: "See all 7 MOT items" })).toHaveAttribute(
+    expect(within(card).getByRole("link", { name: "Report card" })).toHaveAttribute(
       "href",
-      "/cases/YP17KRI",
+      "/cases/YP17KRI/card",
     );
     say("Has yp17kri failed an MOT?");
     await waitFor(() => expect(sent(fetchMock, "/stream")).toHaveLength(1));
@@ -954,7 +995,7 @@ describe("questions", () => {
   });
 
   it("checks a garage quote in the chat, with the car already filled in", async () => {
-    const { fetchMock, card } = await startCheck();
+    const { fetchMock } = await startCheck();
     vi.spyOn(api, "POST").mockResolvedValue({
       data: {
         subtotalExVatGbp: 100,
@@ -966,7 +1007,7 @@ describe("questions", () => {
       },
       response: new Response(),
     } as never);
-    fireEvent.click(within(card).getByRole("button", { name: "Check a garage quote" }));
+    fireEvent.click(screen.getByRole("button", { name: "Garage quote" }));
     const quote = within(within(lastTurn()).getByRole("article", { name: "Garage quote" }));
     expect(quote.getByLabelText("Number plate (optional)")).toHaveValue("YP17KRI");
     fireEvent.change(quote.getByLabelText("What is it for? (optional)"), {
@@ -1005,7 +1046,7 @@ describe("questions", () => {
   });
 
   it("checks a buyer's rights and starts the letter in the chat, with the car filled in", async () => {
-    const { fetchMock, card } = await startCheck();
+    const { fetchMock } = await startCheck();
     const today = todayInUk();
     vi.spyOn(api, "POST").mockResolvedValue({
       data: {
@@ -1016,7 +1057,7 @@ describe("questions", () => {
       },
       response: new Response(),
     } as never);
-    fireEvent.click(within(card).getByRole("button", { name: "I bought it and it has a fault" }));
+    fireEvent.click(screen.getByRole("button", { name: "My rights" }));
     const rights = within(within(lastTurn()).getByRole("article", { name: "Your rights" }));
     expect(rights.queryByRole("heading", { name: "The three time limits" })).toBeNull();
     expect(rights.getByText(/The letter starts with YP17KRI/)).toBeInTheDocument();

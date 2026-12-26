@@ -60,7 +60,7 @@ const OPEN_CLASS: Record<SeverityTone, string> = {
 export const CAR_ID = "the-car";
 export const faultCardId = (faultId: string) => `fault-${faultId}`;
 
-function emptyMessage(audit: VehicleAuditResponse): string {
+export function emptyMessage(audit: VehicleAuditResponse): string {
   if (audit.provenance.motSource === "unconfigured") return "MOT history is not set up here.";
   if (!wasMotHistoryRead(audit)) return MOT_NOT_CHECKED_SENTENCE;
   const latest = audit.motHistory.at(-1);

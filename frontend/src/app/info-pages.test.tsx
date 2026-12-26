@@ -88,8 +88,8 @@ describe("what the privacy page says about the browser", () => {
       .filter(([path, code]) => !path.includes(".test.") && pattern.test(code))
       .map(([path]) => path);
 
-  it("is true: only the theme is stored, and there are no cookies", () => {
-    expect(using(/localStorage/)).toEqual(["/src/lib/theme.ts"]);
+  it("is true: only the theme and the checklist's ticks are stored, and there are no cookies", () => {
+    expect(using(/localStorage/)).toEqual(["/src/lib/theme.ts", "/src/lib/vehicles/viewing.ts"]);
     expect(THEME_SCRIPT).toContain("localStorage");
     expect(using(/sessionStorage|indexedDB|document\.cookie|\bcookies\(\)/)).toEqual([]);
   });

@@ -1,4 +1,4 @@
-import { CARD_CLASS, MAIN_CHIP_CLASS } from "@/components/chat/ChatCards";
+import { CARD_CLASS, MAIN_CHIP_CLASS, PANEL_CLASS } from "@/components/chat/ChatCards";
 import { DetailsDialog } from "@/components/DetailsDialog";
 import {
   CalendarCheckIcon,
@@ -23,11 +23,6 @@ import {
   shortened,
 } from "@/lib/vehicles/recalls";
 
-const PANEL_CLASS = {
-  clear: "bg-accent-soft",
-  warning: "bg-status-danger/10",
-  neutral: "bg-bg-tertiary",
-};
 const UNDER_HEADING_CLASS = "text-text-secondary mt-0.5 pl-7 text-base";
 const HEADING_CLASS =
   "text-text-primary grid grid-cols-[auto_minmax(0,1fr)] gap-2 text-lg leading-snug font-bold";

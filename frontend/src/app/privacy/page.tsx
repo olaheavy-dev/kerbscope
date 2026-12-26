@@ -120,10 +120,15 @@ export default function PrivacyPage() {
                 message for you.
               </p>
             </MoreRow>
-            <MoreRow title="Your browser" note="Light or dark only">
+            <MoreRow title="Your browser" note="Light or dark, and your ticks">
               <p>
                 If you press the light or dark button, your browser keeps that choice, so that the
                 next page looks the same. To remove it, clear this site&apos;s data in your browser.
+              </p>
+              <p>
+                If you tick the list for viewing a car, your browser keeps the ticks with the
+                car&apos;s number plate, for the last 10 cars. We do not get them. To remove them,
+                take the ticks away or clear this site&apos;s data.
               </p>
             </MoreRow>
             <MoreRow title="Not settled yet" note="To write before launch">

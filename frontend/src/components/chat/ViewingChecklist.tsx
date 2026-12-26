@@ -1,0 +1,97 @@
+import { useState } from "react";
+
+import { LINK_CLASS } from "@/components/chat/ChatCards";
+import { LinkOutIcon } from "@/components/Icons";
+import { motCheck } from "@/components/OtherChecks";
+import type { VehicleAuditResponse } from "@/lib/vehicles/auditClient";
+import { todayInUk } from "@/lib/vehicles/checks";
+import {
+  BUYING_CHECKS_URL,
+  readTicks,
+  saveTicks,
+  type ViewingCheck,
+  viewingChecks,
+} from "@/lib/vehicles/viewing";
+
+/** What to look at when the buyer goes to see the car. The ticks stay in this browser. */
+export function ViewingChecklist({ audit }: { audit: VehicleAuditResponse }) {
+  const { registrationNumber } = audit.vehicle;
+  const { own, any } = viewingChecks(audit, motCheck(audit, todayInUk()).tone === "clear");
+  // The window makes this only when it opens, so there is no server page that could differ from it.
+  const [ticked, setTicked] = useState(() => readTicks(registrationNumber));
+  const [isKept, setIsKept] = useState(true);
+  const all = [...own, ...any];
+  const done = all.filter(({ id }) => ticked.includes(id)).length;
+
+  function toggle(id: string) {
+    const known = ticked.filter((one) => all.some((check) => check.id === one));
+    const next = known.includes(id) ? known.filter((one) => one !== id) : [...known, id];
+    setTicked(next);
+    setIsKept(saveTicks(registrationNumber, next));
+  }
+  const list = (label: string, checks: ViewingCheck[]) =>
+    checks.length > 0 ? (
+      <div>
+        <h4 className="text-text-primary text-base font-bold">{label}</h4>
+        <ul aria-label={label} className="mt-1 flex flex-col">
+          {checks.map(({ id, text, why }) => (
+            <li key={id}>
+              <label className="hover:bg-surface-hover -mx-2 flex min-h-11 cursor-pointer gap-3 rounded-md px-2 py-2">
+                <input
+                  type="checkbox"
+                  checked={ticked.includes(id)}
+                  onChange={() => toggle(id)}
+                  aria-describedby={`why-${id}`}
+                  aria-label={text}
+                  className="accent-accent-primary mt-0.5 h-5 w-5 shrink-0 cursor-pointer"
+                />
+                <span className="min-w-0">
+                  <span className="text-text-primary block text-base leading-snug font-semibold">
+                    {text}
+                  </span>
+                  <span
+                    id={`why-${id}`}
+                    className="text-text-secondary mt-0.5 block text-sm leading-relaxed break-words"
+                  >
+                    {why}
+                  </span>
+                </span>
+              </label>
+            </li>
+          ))}
+        </ul>
+      </div>
+    ) : null;
+
+  return (
+    <section
+      aria-labelledby="viewing"
+      className="border-border-primary bg-bg-secondary flex flex-col gap-4 rounded-lg border p-5"
+    >
+      <div>
+        <h3 id="viewing" className="text-text-primary text-xl font-bold">
+          When you go to see it
+        </h3>
+        <p role="status" className="text-text-secondary mt-0.5 text-base">
+          {done} of {all.length} done.
+        </p>
+      </div>
+      {list("For this car", own)}
+      {list("For any car", any)}
+      <p className="text-text-secondary text-sm leading-relaxed">
+        {isKept
+          ? "Your ticks stay on this device. We do not get them."
+          : "This browser cannot keep your ticks, so they go when you close the page."}{" "}
+        <a
+          href={BUYING_CHECKS_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={LINK_CLASS}
+        >
+          GOV.UK&apos;s checks for a used car
+          <LinkOutIcon />
+        </a>
+      </p>
+    </section>
+  );
+}

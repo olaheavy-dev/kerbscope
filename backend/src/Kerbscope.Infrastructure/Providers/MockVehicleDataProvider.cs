@@ -16,6 +16,7 @@ public sealed class MockVehicleDataProvider(TimeProvider? clock = null) : IDvlaV
 {
     private const string ExpiredMotKey = "SF14HTI";
     private const string NewCarKey = "NK25ZTI";
+    private const string NewLogbookKey = ExpiredMotKey;
     private const string RecallKey = "WN16VDI";
     private const string NoRecallKey = "LB20EVI";
 
@@ -118,6 +119,7 @@ public sealed class MockVehicleDataProvider(TimeProvider? clock = null) : IDvlaV
             {
                 YearOfManufacture = key == NewCarKey ? newCarYear : vehicle.YearOfManufacture,
                 MonthOfFirstRegistration = key == NewCarKey ? Invariant($"{newCarYear}-06") : null,
+                DateOfLastV5CIssued = key == NewLogbookKey ? JevVerifiers.GetUkToday(_clock).AddDays(-21) : null,
                 MotExpiryDate = CurrentHistory(key) is [.., var latest] ? latest.ExpiryDate : null
             });
     }

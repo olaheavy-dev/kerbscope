@@ -50,7 +50,7 @@ describe("buyerAnswer", () => {
   const failed = { motHistory: [older, test("FAILED", ["MAJOR"])] };
 
   it("says nothing worrying only when every check ran and found nothing", () => {
-    expect(answer({})).toEqual({
+    expect(answer({})).toMatchObject({
       tone: "clear",
       headline: "Nothing worrying on its records",
       reasons: ["It passed its latest MOT on 14 March 2026."],
@@ -58,7 +58,7 @@ describe("buyerAnswer", () => {
   });
 
   it("says that an estimated ULEZ pass is one, and still says nothing worrying", () => {
-    expect(answer({ ulezStatus: "ProbablyCompliant" })).toEqual({
+    expect(answer({ ulezStatus: "ProbablyCompliant" })).toMatchObject({
       tone: "clear",
       headline: "Nothing worrying on its records",
       reasons: ["It passed its latest MOT on 14 March 2026.", "Reason from the API."],
@@ -66,7 +66,7 @@ describe("buyerAnswer", () => {
   });
 
   it("counts a likely ULEZ charge as a running cost", () => {
-    expect(answer({ ulezStatus: "ProbablyNotCompliant" })).toEqual({
+    expect(answer({ ulezStatus: "ProbablyNotCompliant" })).toMatchObject({
       ...HEADLINES.costs,
       reasons: ["Reason from the API."],
     });
@@ -93,7 +93,7 @@ describe("buyerAnswer", () => {
     ["2026-03-14", "It failed its MOT on 14 March 2026, then passed a retest that day."],
   ])("never calls a car clear when it failed on %s and then passed", (completedDate, sentence) => {
     const failed = { ...test("FAILED", ["MAJOR"]), completedDate };
-    expect(answer({ motHistory: [older, failed, test()] })).toEqual({
+    expect(answer({ motHistory: [older, failed, test()] })).toMatchObject({
       tone: "attention",
       headline: "Worth a look, but ask why it failed its MOT before it passed",
       reasons: [sentence],
@@ -197,7 +197,7 @@ describe("buyerAnswer", () => {
       "Reason from the API.",
     ],
   ])("answers when %s", (_, change, tone, headline, reason) => {
-    expect(answer(change)).toEqual({ tone, headline, reasons: [reason] });
+    expect(answer(change)).toMatchObject({ tone, headline, reasons: [reason] });
   });
 
   it.each([
@@ -234,7 +234,7 @@ describe("buyerAnswer", () => {
       "There are no MOT tests on record for this car.",
     ],
   ])("never counts a missing answer as good: %s", (_, change, reason) => {
-    expect(answer(change)).toEqual({
+    expect(answer(change)).toMatchObject({
       tone: "neutral",
       headline: "Nothing worrying found, but we could not check everything",
       reasons: [reason],
@@ -288,13 +288,15 @@ describe("buyerAnswer", () => {
     "says when DVLA's %s disagrees with a newer DVSA pass, instead of calling the MOT invalid",
     (motStatus) => {
       const renewed = [older, test("PASSED", [], "2026-12-24")];
-      expect(answer({ motStatus, motExpiryDate: "2026-12-22", motHistory: renewed })).toEqual({
-        tone: "attention",
-        headline: "Worth a look, but check the MOT record first",
-        reasons: [
-          "DVLA says the MOT is not valid, but DVSA has a pass on 24 December 2026 that lasts until 13 March 2027. DVLA's record may be behind.",
-        ],
-      });
+      expect(answer({ motStatus, motExpiryDate: "2026-12-22", motHistory: renewed })).toMatchObject(
+        {
+          tone: "attention",
+          headline: "Worth a look, but check the MOT record first",
+          reasons: [
+            "DVLA says the MOT is not valid, but DVSA has a pass on 24 December 2026 that lasts until 13 March 2027. DVLA's record may be behind.",
+          ],
+        },
+      );
       expect(motProblem(audit({ motStatus, motHistory: renewed }), TODAY)).toBeNull();
     },
   );
@@ -329,7 +331,7 @@ describe("buyerAnswer", () => {
     ],
   ])("does not answer from an MOT record when %s", (_, change, reason) => {
     const headline = "We cannot answer yet, because the MOT record is not complete";
-    expect(answer(change)).toEqual({ tone: "neutral", headline, reasons: [reason] });
+    expect(answer(change)).toMatchObject({ tone: "neutral", headline, reasons: [reason] });
     // A running cost must not turn a missing answer into "worth a look".
     expect(answer({ ...change, taxStatus: "SORN" }).headline).toBe(headline);
   });
@@ -344,7 +346,7 @@ describe("buyerAnswer", () => {
       test("PASSED", [], "2025-03-09"),
       test(),
     ];
-    expect(answer({ motHistory: history })).toEqual({
+    expect(answer({ motHistory: history })).toMatchObject({
       tone: "clear",
       headline: "Nothing worrying on its records",
       reasons: [

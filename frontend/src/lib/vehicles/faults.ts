@@ -2,6 +2,7 @@ import { isInteriorMirror, placeOf } from "@/components/car3d/place";
 import type { MotDefect, MotTestRecord } from "@/lib/vehicles/auditClient";
 import { formatDate } from "@/lib/vehicles/dates";
 import { motResultTone } from "@/lib/vehicles/severity";
+import { shortName } from "@/lib/vehicles/shortNames";
 
 // What each item on the latest MOT means, and what to ask the seller about it. Code writes every
 // sentence. The meanings follow GOV.UK, "Getting an MOT: after the test".
@@ -40,6 +41,10 @@ export interface Fault {
   number: number;
   /** The record's words, without the rule number. */
   text: string;
+  /** A short name for a common item, or the record's words. */
+  name: string;
+  /** What the part is, when few people know it. */
+  about: string | null;
   severity: string;
   /** The severity in plain case. */
   label: string;
@@ -107,6 +112,19 @@ export function faultDetails(fault: Fault): [title: string, text: string][] {
       ? [["Seen before", `Also recorded on ${listDates(seenBefore)}.`] as [string, string]]
       : []),
     ...(question ? [["Ask the seller", question] as [string, string]] : []),
+  ];
+}
+
+/** For a place that shows the short name: the tester's own words come first. */
+export function fullDetails(fault: Fault): [title: string, text: string][] {
+  const [[title, meaning], ...others] = faultDetails(fault) as [
+    [string, string],
+    ...[string, string][],
+  ];
+  return [
+    ...(fault.name === fault.text ? [] : [["The tester wrote", fault.text] as [string, string]]),
+    [title, fault.about ? `${fault.about} ${meaning}` : meaning],
+    ...others,
   ];
 }
 
@@ -238,10 +256,14 @@ export function latestFaults(motHistory: readonly MotTestRecord[]): Fault[] {
     const days = earlier
       .filter(({ defects }) => defects.some((old) => sameWords(old.text) === sameWords(text)))
       .map(({ completedDate }) => completedDate);
+    const words = withoutRuleNumber(text);
+    const short = shortName(words);
     return {
       id: `${latest.testNumber || latest.completedDate}-${index}`,
       number: index + 1,
-      text: withoutRuleNumber(text),
+      text: words,
+      name: short?.name ?? words,
+      about: short?.about ?? null,
       severity,
       ...explain(severity),
       zone,
