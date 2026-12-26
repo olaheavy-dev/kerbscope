@@ -14,7 +14,6 @@ import { CompareCard } from "@/components/chat/CompareCard";
 import {
   AssistantAnswer,
   CARD_CLASS,
-  CarResult,
   CHIP_CLASS,
   FailedAnswer,
   FaultAnswer,
@@ -22,9 +21,11 @@ import {
   QuoteCard,
   RightsCard,
 } from "@/components/chat/ChatCards";
+import { CarResult } from "@/components/chat/CarResult";
 import { CompareForm } from "@/components/CompareForm";
 import { PlateForm } from "@/components/chat/PlateForm";
 import { RecallCard } from "@/components/chat/RecallCard";
+import { CarWaiting, Waiting } from "@/components/chat/Waiting";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { isTopicNeeded, type HelpTopic } from "@/lib/assistant/topics";
@@ -513,13 +514,11 @@ export function ChatPage() {
       busy={busy}
       inputRef={plateRef}
     >
-      {checking ? (
-        <p className="text-text-secondary text-base">Checking the records for {checking}...</p>
-      ) : null}
+      {checking ? <CarWaiting /> : null}
       {held && !checking ? (
         <p className="text-text-secondary text-base break-words">Then we answer: “{held.text}”</p>
       ) : null}
-      {samplePlates?.length ? (
+      {samplePlates?.length && !checking ? (
         <div className="flex flex-col gap-2">
           <p className="text-text-secondary text-sm">This demo has made-up cars only.</p>
           <div className="flex flex-wrap gap-2">
@@ -553,14 +552,12 @@ export function ChatPage() {
             audit={reply.audit}
             busy={busy}
             onAskFault={(fault) =>
-              addTurn(`What does this mean? ${fault.text}`, { kind: "fault", fault })
+              addTurn(`What does this mean? ${fault.name}`, { kind: "fault", fault })
             }
             onCompare={() =>
               addTurn(COMPARE_SAYS, { kind: "compare", form: { first: reply.audit } })
             }
             onRecalls={() => addTurn(RECALLS_SAYS, { kind: "recalls", audit: reply.audit })}
-            onQuote={() => openTool("Quote", plainPlate(reply.audit.vehicle.registrationNumber))}
-            onRights={() => openTool("Rights", plainPlate(reply.audit.vehicle.registrationNumber))}
           />
         );
       case "fault":
@@ -636,19 +633,28 @@ export function ChatPage() {
           );
         }
         if (!reply.result) {
+          if (!reply.early) {
+            return (
+              <Waiting
+                testId="chat-waiting"
+                title="Working on your answer"
+                text={
+                  reply.question.plate
+                    ? "Looking in this car's records and our guides."
+                    : "Looking in our guides."
+                }
+              />
+            );
+          }
           return (
             <div
               data-testid="chat-waiting"
               className="border-border-primary bg-bg-secondary flex flex-col gap-2 rounded-lg border p-4 sm:p-5"
             >
-              <p className="text-text-secondary text-base font-semibold">
-                {reply.early ? "Answer ready" : "Checking the records..."}
+              <p className="text-text-secondary text-base font-semibold">Answer ready</p>
+              <p className="text-text-primary text-base leading-relaxed whitespace-pre-line">
+                {reply.early}
               </p>
-              {reply.early ? (
-                <p className="text-text-primary text-base leading-relaxed whitespace-pre-line">
-                  {reply.early}
-                </p>
-              ) : null}
             </div>
           );
         }

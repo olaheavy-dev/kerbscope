@@ -79,6 +79,8 @@ export interface BuyerAnswer {
   headline: string;
   /** Every finding, most important first. */
   reasons: string[];
+  /** The one that only counts the items on the latest MOT. A place that lists the items can leave it out. */
+  itemCount?: string;
 }
 
 export interface AnswerAudit extends DatedAudit {
@@ -167,6 +169,7 @@ export function buyerAnswer(audit: AnswerAudit, today = todayInUk()): BuyerAnswe
 
   const latest = audit.motHistory.at(-1);
   let openItems = 0;
+  let itemCount: string | undefined;
   if (latest) {
     const date = formatDate(latest.completedDate);
     const result = motResultTone(latest.result);
@@ -178,10 +181,8 @@ export function buyerAnswer(audit: AnswerAudit, today = todayInUk()): BuyerAnswe
     openItems = open.length;
     if (open.length > 0) {
       const serious = open.some(({ severity }) => severityTone(severity) === "danger");
-      add(
-        serious ? "faults" : "items",
-        `The latest MOT (${date}) recorded ${open.length} ${open.length === 1 ? "item" : "items"}.`,
-      );
+      itemCount = `The latest MOT (${date}) recorded ${open.length} ${open.length === 1 ? "item" : "items"}.`;
+      add(serious ? "faults" : "items", itemCount);
     }
   }
 
@@ -246,7 +247,8 @@ export function buyerAnswer(audit: AnswerAudit, today = todayInUk()): BuyerAnswe
       tone: "attention",
       headline: `Worth a look, but ask about ${openItems} ${openItems === 1 ? "thing" : "things"} from the last MOT`,
       reasons,
+      itemCount,
     };
   }
-  return { ...HEADLINES[rule], reasons };
+  return { ...HEADLINES[rule], reasons, itemCount };
 }

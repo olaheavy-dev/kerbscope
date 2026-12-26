@@ -1,0 +1,258 @@
+import { useId, useMemo, useState } from "react";
+
+import { NotChecked } from "@/components/BuyerAnswer";
+import { CarRecords } from "@/components/CarRecords";
+import { CaseFileShowroomStage } from "@/components/CaseFileShowroomStage";
+import { CHIP_CLASS, LINK_CLASS, SEVERITY_TILE_CLASS } from "@/components/chat/ChatCards";
+import { ViewingChecklist } from "@/components/chat/ViewingChecklist";
+import { DetailsDialog, LeaveLink } from "@/components/DetailsDialog";
+import {
+  emptyMessage,
+  OtherMotItems,
+  PART_ICON,
+  SEVERITY_TEXT_CLASS,
+} from "@/components/FaultCards";
+import {
+  ChecklistIcon,
+  GaugeIcon,
+  LinkOutIcon,
+  ShieldCheckIcon,
+  SpeechIcon,
+  WrenchIcon,
+} from "@/components/Icons";
+import { MileageOverTime } from "@/components/MileageOverTime";
+import { NextMot } from "@/components/NextMot";
+import { OtherChecks, sourceNote } from "@/components/OtherChecks";
+import { PricePoints } from "@/components/PricePoints";
+import { SellerQuestions } from "@/components/SellerQuestions";
+import type { VehicleAuditResponse } from "@/lib/vehicles/auditClient";
+import { hasUnreadNewerMot } from "@/lib/vehicles/buyerAnswer";
+import { carName } from "@/lib/vehicles/carName";
+import { formatDate } from "@/lib/vehicles/dates";
+import {
+  type Fault,
+  fullDetails,
+  latestFaults,
+  MOT_RESULTS_GUIDE_URL,
+  worstFirst,
+} from "@/lib/vehicles/faults";
+import { plainPlate } from "@/lib/vehicles/plate";
+import { carRecall, RECALL_CHECK_URL, RECALL_LINES } from "@/lib/vehicles/recalls";
+import { sellerQuestions } from "@/lib/vehicles/sellerQuestions";
+import { severityTone } from "@/lib/vehicles/severity";
+
+/** More pins than this cover each other on a phone. The list still shows every item. */
+const MAX_PINS = 6;
+
+type Part = "mot" | "mileage" | "ask" | "viewing" | "checks";
+
+/** Everything we know about the car, in the large window over the chat. */
+export function CarDetails({ audit, count }: { audit: VehicleAuditResponse; count?: number }) {
+  const { vehicle } = audit;
+  return (
+    <DetailsDialog title={`${carName(vehicle)}, ${vehicle.registrationNumber}`} count={count}>
+      <Details audit={audit} />
+    </DetailsDialog>
+  );
+}
+
+function Details({ audit }: { audit: VehicleAuditResponse }) {
+  const { registrationNumber } = audit.vehicle;
+  const id = useId();
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const faults = useMemo(() => worstFirst(latestFaults(audit.motHistory)), [audit]);
+  const pinned = useMemo(() => faults.slice(0, MAX_PINS), [faults]);
+
+  const links = [
+    { part: "mot", Icon: WrenchIcon, label: `MOT (${faults.length})` },
+    { part: "mileage", Icon: GaugeIcon, label: "Mileage" },
+    { part: "ask", Icon: SpeechIcon, label: `Ask (${sellerQuestions(audit).length})` },
+    { part: "viewing", Icon: ChecklistIcon, label: "Viewing" },
+    { part: "checks", Icon: ShieldCheckIcon, label: "Checks" },
+  ] as const;
+
+  // Not links with a "#": that would be a step in the history, and the window closes on such a step.
+  const goTo = (name: string) => {
+    const element = document.getElementById(`${id}-${name}`);
+    element?.focus({ preventScroll: true });
+    element?.scrollIntoView?.({ block: "start" });
+  };
+  const place = (part: Part) => ({
+    id: `${id}-${part}`,
+    tabIndex: -1,
+    className: "scroll-mt-4 rounded-lg",
+  });
+
+  return (
+    <>
+      <nav aria-label="Parts of this window">
+        <ul className="flex flex-wrap gap-2">
+          {links.map(({ part, Icon, label }) => (
+            <li key={part}>
+              <button type="button" onClick={() => goTo(part)} className={CHIP_CLASS}>
+                <Icon className="h-4 w-4" />
+                {label}
+              </button>
+            </li>
+          ))}
+        </ul>
+      </nav>
+
+      <div className="grid items-start gap-6 min-[900px]:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
+        <div className="min-w-0 min-[900px]:[@media(min-height:640px)]:sticky min-[900px]:[@media(min-height:640px)]:top-4">
+          <CaseFileShowroomStage
+            audit={audit}
+            faults={pinned}
+            selectedDefectId={selectedId}
+            onSelectDefect={(faultId) => {
+              setSelectedId(faultId);
+              goTo(faultId);
+            }}
+          />
+        </div>
+        <div {...place("mot")}>
+          <section aria-labelledby="window-mot" className="flex flex-col gap-3">
+            <div>
+              <h2 id="window-mot" className="text-text-primary text-xl font-bold">
+                On the last MOT{hasUnreadNewerMot(audit) ? " we could read" : ""}
+              </h2>
+              {faults[0] ? (
+                <p className="text-text-secondary mt-0.5 text-base">
+                  Tested on {formatDate(faults[0].completedDate)}.
+                </p>
+              ) : (
+                <p className="text-text-secondary mt-0.5 text-base">{emptyMessage(audit)}</p>
+              )}
+            </div>
+            {faults.length > 0 ? (
+              <ul aria-label="MOT items in full" className="flex flex-col gap-3">
+                {faults.map((fault, index) => (
+                  <WholeItem
+                    key={fault.id}
+                    fault={fault}
+                    number={index + 1}
+                    isSelected={fault.id === selectedId}
+                    id={`${id}-${fault.id}`}
+                  />
+                ))}
+              </ul>
+            ) : null}
+            {faults.length > 0 ? (
+              <p className="text-text-secondary text-base leading-relaxed">
+                {faults.length > MAX_PINS
+                  ? `Only the first ${MAX_PINS} have a number on or beside the car. `
+                  : ""}
+                <a
+                  href={MOT_RESULTS_GUIDE_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={LINK_CLASS}
+                >
+                  What MOT results mean, on GOV.UK
+                  <LinkOutIcon />
+                </a>
+              </p>
+            ) : null}
+            <OtherMotItems audit={audit} />
+          </section>
+        </div>
+      </div>
+
+      <div {...place("mileage")}>
+        <MileageOverTime audit={audit} />
+      </div>
+      <div className="grid items-start gap-6 min-[900px]:grid-cols-2">
+        <div {...place("ask")}>
+          <SellerQuestions audit={audit} />
+        </div>
+        <div {...place("viewing")}>
+          <ViewingChecklist audit={audit} />
+        </div>
+      </div>
+      <div {...place("checks")}>
+        <div className="flex flex-col gap-6">
+          <OtherChecks audit={audit} />
+          <section
+            aria-labelledby="window-recall"
+            className="border-border-primary bg-bg-secondary rounded-lg border p-5"
+          >
+            <h2 id="window-recall" className="text-text-primary text-xl font-bold">
+              Safety recalls
+            </h2>
+            <p className="text-text-secondary mt-1 text-base leading-relaxed">
+              {RECALL_LINES[carRecall(audit)]}{" "}
+              <a
+                href={RECALL_CHECK_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={LINK_CLASS}
+              >
+                Check this car on GOV.UK
+                <LinkOutIcon />
+              </a>
+            </p>
+          </section>
+          <div className="grid items-start gap-6 min-[900px]:grid-cols-2">
+            <PricePoints audit={audit} />
+            <div className={faults.length > 0 ? "flex flex-col gap-6" : "contents"}>
+              <NextMot audit={audit} />
+              <NotChecked />
+            </div>
+          </div>
+          <CarRecords audit={audit} />
+        </div>
+      </div>
+      <p className="text-text-secondary text-sm leading-relaxed">
+        {sourceNote(audit)}{" "}
+        <LeaveLink href={`/cases/${plainPlate(registrationNumber)}`} className={LINK_CLASS}>
+          Open this car as a page
+        </LeaveLink>
+      </p>
+    </>
+  );
+}
+
+function WholeItem({
+  fault,
+  number,
+  isSelected,
+  id,
+}: {
+  fault: Fault;
+  /** The same number as its pin on the car. */
+  number: number;
+  isSelected: boolean;
+  id: string;
+}) {
+  const Icon = PART_ICON[fault.part];
+  const tone = severityTone(fault.severity);
+  return (
+    <li
+      id={id}
+      tabIndex={-1}
+      className={`bg-bg-secondary flex scroll-mt-4 flex-col gap-3 rounded-lg border p-4 ${isSelected ? "border-accent-primary" : "border-border-primary"}`}
+    >
+      <div className="flex gap-3.5">
+        <span
+          className={`grid h-12 w-12 shrink-0 place-items-center rounded-md ${SEVERITY_TILE_CLASS[tone]} ${SEVERITY_TEXT_CLASS[tone]}`}
+        >
+          <Icon className="h-6 w-6" />
+        </span>
+        <div className="min-w-0">
+          <h3 className="text-text-primary text-base leading-snug font-bold break-words">
+            {number}. {fault.name}
+          </h3>
+          <p className={`text-sm font-bold ${SEVERITY_TEXT_CLASS[tone]}`}>{fault.label}</p>
+        </div>
+      </div>
+      <dl className="flex flex-col gap-2.5">
+        {fullDetails(fault).map(([title, text]) => (
+          <div key={title}>
+            <dt className="text-text-primary text-sm font-bold">{title}</dt>
+            <dd className="text-text-secondary text-base leading-relaxed break-words">{text}</dd>
+          </div>
+        ))}
+      </dl>
+    </li>
+  );
+}
