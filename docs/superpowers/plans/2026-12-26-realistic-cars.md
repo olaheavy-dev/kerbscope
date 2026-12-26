@@ -37,7 +37,9 @@ The owner chose B as the shape reference. To check what can come apart, group tr
 
 The standalone preview keeps B’s body and replaces all four wheels. Scale the Luxury SUV wheel assemblies to B’s tyre diameter and move the pads and callipers with their matching discs. A clearance check against the body triangles found room at all four arches with the wheels straight. The preview lets the owner compare the models at the same angle and hide the front left wheel to see its brake. The owner chose to keep these wheels and brakes.
 
-The standalone lighting preview adds separate lamp housings and lenses, grille trim and tinted window surfaces over B’s original body. After comparing the previous paint, lighter blue and silver, the owner chose the preview’s lighter blue (`#679bc0`). The glass is opaque and reflective. This preview has no MOT pins or UK changes. Get feedback on the headlights and windows before integrating the model.
+The standalone lighting preview adds separate lamp housings and lenses, grille trim and tinted window surfaces over B’s original body. After comparing the previous paint, lighter blue and silver, the owner chose the preview’s lighter blue (`#679bc0`). The first version used opaque, reflective windows.
+
+The owner requested another preview. Keep both versions in lighter blue for comparison. The revised headlights use three recessed units per side. The windows combine reflections with a separate view of the adapted Luxury SUV cabin, including right-hand steering. A second render adds work for the device. Measure performance and file size before using this approach in the viewer. The standalone preview omits MOT pins and UK plates. Get feedback on the lights and windows before integration.
 
 | Other source | Result |
 | --- | --- |

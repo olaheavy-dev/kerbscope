@@ -94,11 +94,11 @@ The same day the owner chose a large window over the chat for the detail ("View 
 
 ## Blockers
 
-The owner accepted B’s replacement wheels, brakes and lighter blue paint for #301. The new headlights and tinted windows await feedback. The existing branch passed make check on an isolated browser port and all 80 sample journeys. No physical phone or Firefox test yet. Chat integration (#302) waits for #260. A public demo waits for a host (#166), and About and Privacy wait for the owner's words.
+The owner accepted B’s replacement wheels, brakes and lighter blue paint for #301. The owner requested another pass on the headlights and windows. The new standalone preview shows recessed lamps and a visible cabin and awaits feedback. The existing branch passed make check on an isolated browser port and all 80 sample journeys. No physical phone or Firefox test yet. Chat integration (#302) waits for #260. A public demo waits for a host (#166), and About and Privacy wait for the owner's words.
 
 ## Owner to-dos
 
-- Review [B’s headlights and windows](../superpowers/plans/2026-12-26-realistic-cars.md#checking-parts-against-b) for #301. No replacement has been added to the viewer. The estate and van follow separately in #304.
+- Review [B’s revised headlights and windows](../superpowers/plans/2026-12-26-realistic-cars.md#checking-parts-against-b) for #301. No replacement has been added to the viewer. The estate and van follow separately in #304.
 - The owner bought kerbscope.com and kerbscope.co.uk on 25 December 2026. Still to do: check the name on the [trade mark register](https://www.gov.uk/search-for-trademark).
 - If your local settings name the database, `ConnectionStrings:kerbside` is now `ConnectionStrings:kerbscope`.
 - For the new pages: write a few sentences about yourself for About, give a name and contact address for Privacy, say how a person can complain to you, and choose a data supplier before any check is sold. The pricing page (#200) is designed in full with £9.99 for one check and £14.99 for three, and stays behind a feature flag until the owner turns it on.
