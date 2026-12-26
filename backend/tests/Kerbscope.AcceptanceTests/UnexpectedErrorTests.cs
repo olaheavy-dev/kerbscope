@@ -15,6 +15,7 @@ using Microsoft.Extensions.Logging;
 using ModelContextProtocol;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
+using ModelContextProtocol.Server;
 
 namespace Kerbscope.AcceptanceTests;
 
@@ -126,7 +127,7 @@ public sealed class UnexpectedErrorTests
                 services.AddSingleton<ILoggerProvider>(logs);
             })))
         {
-            factory.UseKestrel(0);
+            factory.UseKestrel(options => options.Listen(IPAddress.Loopback, 0));
             using var address = factory.CreateClient();
             using var person = new TcpClient();
             await person.ConnectAsync(IPAddress.Loopback, address.BaseAddress!.Port);
@@ -173,27 +174,72 @@ public sealed class UnexpectedErrorTests
         Assert.DoesNotContain(lines, each => each.Contains("YP17KRI", StringComparison.OrdinalIgnoreCase));
     }
 
-    [Fact]
-    public async Task McpTool_ThatBreaks_GivesAReference_AndNothingPrivateIsLogged()
+    private const string BrokenAddress = "kerbscope://broken";
+
+    /// <summary>Calls the app as ChatGPT or Claude would, with a tool and a resource that both throw this error.</summary>
+    private static async Task WithMcpAsync(Exception error, Func<McpClient, LogLines, Task> check)
     {
         var logs = new LogLines();
-        await using var factory = Broken(logs, "Development");
+        await using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder => builder
+            .UseEnvironment("Development")
+            .ConfigureServices(services =>
+            {
+                services.RemoveAll<IDvlaVesClient>();
+                services.AddSingleton<IDvlaVesClient>(new Throws(error));
+                services.AddSingleton(McpServerResource.Create(
+                    string () => throw error, new McpServerResourceCreateOptions { UriTemplate = BrokenAddress, Name = "broken" }));
+                services.AddSingleton<ILoggerProvider>(logs);
+            }));
         using var http = factory.CreateClient();
         await using var mcp = await McpClient.CreateAsync(new HttpClientTransport(
             new HttpClientTransportOptions { Endpoint = new Uri(http.BaseAddress!, "/mcp") }, http));
 
-        var result = await mcp.CallToolAsync(
-            "dvla_ves_lookup", new Dictionary<string, object?> { ["registrationNumber"] = "YP17 KRI" });
-        await Assert.ThrowsAnyAsync<McpException>(async () => await mcp.CallToolAsync("YP17KRI"));
+        await check(mcp, logs);
 
-        Assert.True(result.IsError);
-        var words = Assert.IsType<TextContentBlock>(Assert.Single(result.Content)).Text;
-        Assert.StartsWith("Kerbscope could not do that just now.", words, StringComparison.Ordinal);
-        var line = Assert.Single(logs.Lines, line => line.StartsWith("Error:", StringComparison.Ordinal));
-        Assert.Contains(words.Split("Reference: ")[1], line, StringComparison.Ordinal);
-        Assert.Contains("MCP tool dvla_ves_lookup", line, StringComparison.Ordinal);
         Assert.DoesNotContain(logs.Lines, each => each.Contains("YP17KRI", StringComparison.OrdinalIgnoreCase));
     }
+
+    private sealed class Throws(Exception error) : IDvlaVesClient
+    {
+        public Task<DvlaVehicleRecord?> LookupVehicleAsync(string registrationNumber, CancellationToken ct = default) =>
+            throw error;
+    }
+
+    private static void AssertReferenceIsLogged(string words, string place, LogLines logs)
+    {
+        Assert.Contains("Kerbscope could not do that.", words, StringComparison.Ordinal);
+        var line = Assert.Single(logs.Lines, line => line.StartsWith("Error:", StringComparison.Ordinal));
+        Assert.Contains(words.Split("Reference: ")[1], line, StringComparison.Ordinal);
+        Assert.Contains(place, line, StringComparison.Ordinal);
+    }
+
+    /// <summary>A timeout is an error too, when the caller is still waiting.</summary>
+    public static TheoryData<Exception> McpErrors => [new InvalidOperationException(Secret), new TaskCanceledException(Secret)];
+
+    [Theory]
+    [MemberData(nameof(McpErrors), DisableDiscoveryEnumeration = true)]
+    public Task McpTool_ThatBreaks_GivesAReference_AndNothingPrivateIsLogged(Exception error) =>
+        WithMcpAsync(error, async (mcp, logs) =>
+        {
+            var result = await mcp.CallToolAsync(
+                "dvla_ves_lookup", new Dictionary<string, object?> { ["registrationNumber"] = "YP17 KRI" });
+            await Assert.ThrowsAnyAsync<McpException>(async () => await mcp.CallToolAsync("YP17KRI"));
+
+            Assert.True(result.IsError);
+            var words = Assert.IsType<TextContentBlock>(Assert.Single(result.Content)).Text;
+            AssertReferenceIsLogged(words, "MCP tool dvla_ves_lookup", logs);
+        });
+
+    [Theory]
+    [MemberData(nameof(McpErrors), DisableDiscoveryEnumeration = true)]
+    public Task McpResource_ThatBreaks_GivesAReference_AndNothingPrivateIsLogged(Exception error) =>
+        WithMcpAsync(error, async (mcp, logs) =>
+        {
+            var refused = await Assert.ThrowsAnyAsync<McpException>(
+                async () => await mcp.ReadResourceAsync(BrokenAddress));
+
+            AssertReferenceIsLogged(refused.Message, "MCP resource", logs);
+        });
 
     [Theory]
     [InlineData("Development", "application/json")]

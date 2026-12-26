@@ -69,17 +69,43 @@ public sealed class UnexpectedErrors(ILogger<UnexpectedErrors> logger) : IExcept
             {
                 return await next(request, cancellationToken);
             }
-            catch (Exception error) when (error is not (OperationCanceledException or McpException))
+            catch (Exception error) when (IsUnexpected(error, cancellationToken))
             {
-                var logger = request.Services!.GetRequiredService<ILogger<UnexpectedErrors>>();
-                var reference = Log(logger, $"MCP tool {request.Params?.Name}", Guid.NewGuid().ToString("N"), error);
                 return new CallToolResult
                 {
                     IsError = true,
-                    Content = [new TextContentBlock { Text = $"{Advice} Reference: {reference}" }]
+                    Content = [new TextContentBlock { Text = LogInMcp(request.Services!, $"MCP tool {request.Params?.Name}", error) }]
                 };
             }
         };
+
+    /// <summary>The same for a resource. Its reply has no place for an error, so it has to be thrown.</summary>
+    public static McpRequestHandler<ReadResourceRequestParams, ReadResourceResult> InMcpResources(
+        McpRequestHandler<ReadResourceRequestParams, ReadResourceResult> next) =>
+        async (request, cancellationToken) =>
+        {
+            try
+            {
+                return await next(request, cancellationToken);
+            }
+            catch (Exception error) when (IsUnexpected(error, cancellationToken))
+            {
+                // The address can hold what the caller typed, so it is not logged.
+                throw new McpProtocolException(
+                    LogInMcp(request.Services!, "an MCP resource", error), McpErrorCode.InternalError);
+            }
+        };
+
+    private static bool IsUnexpected(Exception error, CancellationToken cancellationToken) =>
+        error is not McpException && !(error is OperationCanceledException && cancellationToken.IsCancellationRequested);
+
+    /// <returns>The words for the caller. Wrong inputs also end here, so the words name both.</returns>
+    private static string LogInMcp(IServiceProvider services, string place, Exception error)
+    {
+        var logger = services.GetRequiredService<ILogger<UnexpectedErrors>>();
+        var reference = Log(logger, place, Guid.NewGuid().ToString("N"), error);
+        return $"Kerbscope could not do that. Check the inputs, or try again in a few minutes. Reference: {reference}";
+    }
 
     private static string Log(ILogger logger, HttpContext httpContext, Exception error)
     {

@@ -164,7 +164,9 @@ if (mcpOptions.Enabled)
         .WithHttpTransport()
         .WithTools(McpServerToolRegistry.BuildAllowedTools(mcpOptions))
         .WithResources<KerbscopeMcpResources>()
-        .WithRequestFilters(filters => filters.AddCallToolFilter(UnexpectedErrors.InMcpTools));
+        .WithRequestFilters(filters => filters
+            .AddCallToolFilter(UnexpectedErrors.InMcpTools)
+            .AddReadResourceFilter(UnexpectedErrors.InMcpResources));
     // The library logs what a caller sent, such as an unknown tool's name, and that can hold a plate.
     builder.Logging.AddFilter("ModelContextProtocol", LogLevel.None);
 }
