@@ -418,12 +418,12 @@ describe("the car result", () => {
     window.localStorage.removeItem("kerbscope-viewing");
   });
 
-  it("shows the plate and the shape of the card while it gets the records", async () => {
+  it("shows the shape of the card while it gets the records", async () => {
     mockApiFetch();
     render(<Home />);
     checkPlate();
     expect(await screen.findByTestId("car-waiting")).toHaveTextContent(
-      /YP17.?KRI.*Checking the records for/,
+      /^Checking the records for YP17.?KRI/,
     );
     await screen.findByRole("article", { name: /^Result for/ });
     expect(screen.queryByTestId("car-waiting")).toBeNull();

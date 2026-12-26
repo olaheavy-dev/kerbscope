@@ -194,7 +194,7 @@ function Details({ audit }: { audit: VehicleAuditResponse }) {
           </section>
           <div className="grid items-start gap-6 min-[900px]:grid-cols-2">
             <PricePoints audit={audit} />
-            <div className="flex flex-col gap-6">
+            <div className={faults.length > 0 ? "flex flex-col gap-6" : "contents"}>
               <NextMot audit={audit} />
               <NotChecked />
             </div>
