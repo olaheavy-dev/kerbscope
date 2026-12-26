@@ -335,11 +335,9 @@ function keepWithPart(jobs: readonly Job[], joins: readonly string[]): Job[] {
     } else isAttached = false;
     if (part && job.areas.size > 0 && isClose && hasNoPlace(job) && !job.isSideUnread) {
       const partsOf = ({ areas }: Job) => [...areas.values()].flatMap((area) => [...area.parts]);
-      // "Wheel cylinder leaking - new wheel cylinder" names one part twice.
-      const isSamePart = partsOf(part).some((name) => partsOf(job).includes(name));
-      kept[kept.length - 1] = isSamePart
-        ? { ...part, onlyMentioned: new Set(partsOf(part)) }
-        : { ...part, isPartUnsure: true };
+      // "Pads worn - new pads" names one part twice. Any other part before it is still required.
+      const repeated = partsOf(part).filter((name) => partsOf(job).includes(name));
+      kept[kept.length - 1] = { ...part, isPartUnsure: true, onlyMentioned: new Set(repeated) };
     }
     kept.push(job);
   });

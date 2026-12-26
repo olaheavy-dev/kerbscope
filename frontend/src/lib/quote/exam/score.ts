@@ -14,7 +14,8 @@ export interface Question {
   why: string;
 }
 
-export function answerTo({ line, defects }: Question): MotLine["kind"] {
+/** What each line gets when the last MOT recorded these defects. */
+export function compareAll(lines: readonly string[], defects: readonly string[]): MotLine[] {
   const history = [
     {
       testNumber: "1",
@@ -24,8 +25,11 @@ export function answerTo({ line, defects }: Question): MotLine["kind"] {
       defects: defects.map((text) => ({ text, zone: "general", severity: "ADVISORY" })),
     } as unknown as MotTestRecord,
   ];
-  return compareWithMot([line], latestFaults(history)).lines[0]!.kind;
+  return compareWithMot(lines, latestFaults(history)).lines;
 }
+
+export const answerTo = ({ line, defects }: Question): MotLine["kind"] =>
+  compareAll([line], defects)[0]!.kind;
 
 /** How sure each answer is that the MOT recorded the line. */
 const CLAIM = { matched: 2, partly: 1 } as Record<string, number>;
