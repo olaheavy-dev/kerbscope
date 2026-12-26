@@ -35,7 +35,7 @@ public sealed class ProviderException(string provider, ProviderFailure failure, 
     {
         ProviderFailure.InvalidRegistration => $"{provider} did not accept that registration number. Check it and try again.",
         ProviderFailure.RateLimited => $"{provider} is getting too many requests. Wait a minute, then try again.",
-        ProviderFailure.Busy => "Many people are checking cars right now. Wait a few seconds, then try again.",
+        ProviderFailure.Busy => "We cannot check this car just yet. Wait a few seconds, then try again.",
         ProviderFailure.AccessRefused => $"Kerbscope cannot get records from {provider} at the moment. The fault is ours to fix. Try again later.",
         _ => $"{provider} is not answering at the moment. Try again in a few minutes."
     };

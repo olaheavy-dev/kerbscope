@@ -107,10 +107,10 @@ public sealed class ProviderTurns(
         var isInLine = false;
         try
         {
-            // More people than the turns of the next few seconds would only wait to hear "busy".
+            // A turn takes over a second with its answer, so a longer line would mostly wait to hear "busy".
             lock (_lock)
             {
-                isInLine = _waiting < perSecond * (int)LongestWait.TotalSeconds;
+                isInLine = _waiting < perSecond * 3;
                 if (isInLine)
                 {
                     _waiting++;
@@ -186,7 +186,7 @@ public sealed class ProviderTurns(
     }
 
     /// <summary>
-    /// Counts what people asked for, not what we let through, because only that shows how close we are to
+    /// Counts the requests that people needed, retries included, and not only those we let through, because only that shows how close we are to
     /// needing a higher limit. Writes the counts each hour that has requests, and when a new day starts.
     /// </summary>
     private void CountAsked()
