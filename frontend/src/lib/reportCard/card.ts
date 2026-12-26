@@ -197,8 +197,6 @@ function lastMotRow(audit: VehicleAuditResponse): CardRow | null {
         : open.length > 0
           ? "ask"
           : "good";
-  // The MOT row tells of the fail, and "Good" beside them would sound wrong.
-  if (status === "good" && failsBeforePass(audit.motHistory)) return null;
   return {
     title,
     status,
@@ -368,11 +366,15 @@ export function reportCard(records: VehicleAuditResponse, today = todayInUk()): 
   );
 
   const { mot, lastMot, failed, mileage, tax, ulez, marked } = carRows(records, today);
+  // The MOT row tells of the fail, and "Good" beside them would sound wrong.
+  const isAfterFail = lastMot?.status === "good" && failsBeforePass(audit.motHistory);
   const costs: CardRow[] =
     tax.status === "good" && ulez.status === "good"
       ? [{ title: "Tax and ULEZ", status: "good", text: `${tax.text} ${ulez.text}` }]
       : [ulez, tax];
-  const rows = [mot, lastMot, failed, mileage, ...costs, marked].filter((row) => row !== null);
+  const rows = [mot, isAfterFail ? null : lastMot, failed, mileage, ...costs, marked].filter(
+    (row) => row !== null,
+  );
   const isProblem = ({ status }: CardRow) => status === "problem";
 
   const fetched = provenance.fetchedAtUtc ? new Date(provenance.fetchedAtUtc) : null;

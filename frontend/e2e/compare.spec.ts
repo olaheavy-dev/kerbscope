@@ -147,6 +147,20 @@ test("one of the two cars can be changed", async ({ page }) => {
   await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
 });
 
+test("the checks stand side by side at 360 px", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await compareFromCarPage(page, "LD21 VWI");
+  const cells = cars(page).locator('[data-check="Last MOT"] .grid > div');
+  await expect(cells).toHaveCount(2);
+  const [first, second] = [
+    (await cells.nth(0).boundingBox())!,
+    (await cells.nth(1).boundingBox())!,
+  ];
+  expect(second.y).toBe(first.y);
+  expect(second.x).toBeGreaterThanOrEqual(first.x + first.width);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
+});
+
 test("a number plate stays on one line at 360 px", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 });
   await compareFromCarPage(page, "LD21 VWI");

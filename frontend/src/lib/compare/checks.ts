@@ -1,9 +1,9 @@
 import type { CarPair } from "@/lib/compare/pair";
 import { type CardItem, type CardStatus, carRows } from "@/lib/reportCard/card";
 import type { VehicleAuditResponse } from "@/lib/vehicles/auditClient";
-import { plainName } from "@/lib/vehicles/carName";
+import { hasUnreadNewerMot } from "@/lib/vehicles/buyerAnswer";
+import { plainName, sentenceCase } from "@/lib/vehicles/carName";
 import { todayInUk, wasMotHistoryRead } from "@/lib/vehicles/checks";
-import { formatDate } from "@/lib/vehicles/dates";
 import { failsBeforePass } from "@/lib/vehicles/faults";
 import { motResultTone } from "@/lib/vehicles/severity";
 
@@ -40,40 +40,59 @@ function ageAndFuel({ vehicle }: VehicleAuditResponse): CompareCell {
   return {
     status: null,
     text: `${year ? `Made in ${year}` : "Year not known"}. ${
-      known(vehicle.fuelType)
-        ? `${plainName(vehicle.fuelType.trim()).replace(/ \w/g, (letter) => letter.toLowerCase())}.`
-        : "Fuel not known."
+      known(vehicle.fuelType) ? `${sentenceCase(vehicle.fuelType.trim())}.` : "Fuel not known."
     }`,
   };
 }
 
-/** The report card leaves this row out for some cars. Beside another car it must say why. */
+const NO_TESTS: CompareCell = {
+  status: "unknown",
+  text: "There are no MOT tests on record for this car.",
+};
+
 function lastMotCell(audit: VehicleAuditResponse, row: CompareCell | null): CompareCell {
-  if (row) return row;
-  const latest = audit.motHistory.at(-1);
-  if (!latest) return { status: "unknown", text: "There are no MOT tests on record for this car." };
-  // It passed with nothing to watch, and the card tells of the failed test in its MOT row.
-  return {
-    status: "ask",
-    text: `It passed on ${formatDate(latest.completedDate)}, after a failed test.`,
-  };
+  if (!row) return NO_TESTS;
+  const failed = failsBeforePass(audit.motHistory);
+  if (!failed || row.status !== "good") return row;
+  // "Good" beside a failed test would sound wrong.
+  const tests = failed.tests === 1 ? "a test" : `${failed.tests} tests`;
+  return { ...row, status: "ask", text: `${row.text} It failed ${tests} before that.` };
 }
 
-/** What stands beside the other car's failed test. "None" must never hide what we could not read. */
+/** What stands beside the other car's failed test. It never says "did not fail" when we do not know. */
 function failedCell(audit: VehicleAuditResponse, row: CompareCell | null): CompareCell {
   if (row) return row;
   if (!wasMotHistoryRead(audit)) return { status: "unknown", text: "We could not read its tests." };
-  const latest = audit.motHistory.at(-1);
-  if (!latest) return { status: "unknown", text: "There are no MOT tests on record for this car." };
-  if (failsBeforePass(audit.motHistory)) {
-    return { status: "ask", text: "It failed too. Its last MOT still lists the same faults." };
+  const { motHistory } = audit;
+  const latest = motHistory.at(-1);
+  if (!latest) return NO_TESTS;
+  if (hasUnreadNewerMot(audit)) {
+    return { status: "unknown", text: "DVLA shows a newer MOT that we could not read." };
   }
-  const result = motResultTone(latest.result);
-  if (result === "fail")
+  if (motResultTone(latest.result) === "fail") {
     return { status: "problem", text: "Its last MOT is a fail. See Last MOT." };
-  if (result !== "pass")
-    return { status: "unknown", text: "The result of its last MOT is not recorded." };
+  }
+  if (failsBeforePass(motHistory)) {
+    return {
+      status: "ask",
+      text: "It failed too. The record lists no other faults from that test.",
+    };
+  }
+  const passBefore = motHistory.findLastIndex(
+    ({ completedDate, result }) =>
+      completedDate !== latest.completedDate && motResultTone(result) === "pass",
+  );
+  if (motHistory.slice(passBefore + 1).some(({ result }) => motResultTone(result) === "unknown")) {
+    return { status: "unknown", text: "The result of one of its last tests is not recorded." };
+  }
   return { status: null, text: "It did not fail a test just before its last MOT." };
+}
+
+function exportCell({ vehicle }: VehicleAuditResponse, row: CompareCell | null): CompareCell {
+  if (row) return row;
+  return vehicle.markedForExport === false
+    ? { status: null, text: "Not marked for export." }
+    : { status: "unknown", text: "DVLA does not say if it is marked for export." };
 }
 
 const RANK: Record<CardStatus, number> = { problem: 0, ask: 1, cost: 1, unknown: 2, good: 3 };
@@ -95,7 +114,9 @@ export function compareChecks(pair: CarPair, today = todayInUk()): CompareRow[] 
     ...(one.failed || two.failed
       ? [
           {
-            title: "Failed test",
+            title: [one, two].some(({ failed }) => failed?.title === "Failed tests")
+              ? "Failed tests"
+              : "Failed test",
             cells: [failedCell(pair[0], one.failed), failedCell(pair[1], two.failed)] as [
               CompareCell,
               CompareCell,
@@ -109,7 +130,7 @@ export function compareChecks(pair: CarPair, today = todayInUk()): CompareRow[] 
       ? [
           {
             title: "Export",
-            cells: [one.marked ?? NOT_MARKED, two.marked ?? NOT_MARKED] as [
+            cells: [exportCell(pair[0], one.marked), exportCell(pair[1], two.marked)] as [
               CompareCell,
               CompareCell,
             ],
@@ -140,5 +161,3 @@ export function compareChecks(pair: CarPair, today = todayInUk()): CompareRow[] 
   ];
   return rows.sort((a, b) => rankOf(a) - rankOf(b));
 }
-
-const NOT_MARKED: CompareCell = { status: null, text: "Not marked for export." };
