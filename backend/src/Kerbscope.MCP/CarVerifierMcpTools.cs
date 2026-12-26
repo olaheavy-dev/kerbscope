@@ -78,15 +78,16 @@ public sealed class CarVerifierMcpTools(
         var named = string.IsNullOrWhiteSpace(motProfile?.Model) ? vehicle : vehicle with { Model = motProfile.Model };
         var report = JevVerifiers.VerifyMileageAndUlez(tests, named);
 
+        var mileageGap = JevVerifiers.MileageGap(tests);
         var mileageStatus = motProfile is null
             ? "NotChecked"
             : report.ClockingDetected
                 ? "ClockingFlagged"
-                : usableReadings >= 2
+                : mileageGap is null
                     ? "NoDropFound"
                     : "InsufficientHistory";
 
-        return new MileageUlezToolResult(true, normalised, mileageStatus, usableReadings, report, vehicleSource, motSource, null, MotHistoryRead: motProfile is not null);
+        return new MileageUlezToolResult(true, normalised, mileageStatus, usableReadings, report, vehicleSource, motSource, null, MotHistoryRead: motProfile is not null, MileageGap: mileageGap);
     }
 
     [McpServerTool(

@@ -133,7 +133,7 @@ describe("buyerAnswer", () => {
     ],
     [
       "the MOT is not valid",
-      { motStatus: "Not valid", motHistory: [older, older] },
+      { motStatus: "Not valid", motHistory: [test("PASSED", [], "2024-03-14"), older] },
       "warning",
       "Ask for a new MOT before you buy",
       "The MOT is not valid.",
@@ -209,6 +209,22 @@ describe("buyerAnswer", () => {
       "a second mileage reading",
       { motHistory: [test()] },
       "There are not enough mileage readings to compare.",
+    ],
+    [
+      "mileage readings from more than one visit",
+      { motHistory: [test("PASSED", [], "2026-03-12"), test()] },
+      "The mileage readings are too close together to show a pattern.",
+    ],
+    [
+      "a mileage reading at the newest test",
+      {
+        motHistory: [
+          test("PASSED", [], "2024-03-14"),
+          older,
+          { ...test(), odometerAvailable: false },
+        ],
+      },
+      "The newest MOT has no mileage reading.",
     ],
     [
       "any test, on a new car",
@@ -348,7 +364,7 @@ describe("buyerAnswer", () => {
     const only: Record<Rule, Parameters<typeof audit>[0]> = {
       mileage: { clockingDetected: true },
       faults: { motHistory: [older, test("FAILED")] },
-      mot: { motStatus: "Not valid", motHistory: [older, older] },
+      mot: { motStatus: "Not valid", motHistory: [test("PASSED", [], "2024-03-14"), older] },
       unread: { motHistory: [], motHistoryRead: false },
       incomplete: { motExpiryDate: "2028-03-13" },
       failed: { motHistory: [older, test("FAILED"), test()] },

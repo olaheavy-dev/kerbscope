@@ -107,21 +107,24 @@ public static partial class AnswerFacts
             AlwaysShow: !taxedAndValid);
     }
 
-    /// <summary>A null <paramref name="readingsInHistory"/> means no MOT history was read.</summary>
+    /// <summary>
+    /// A null <paramref name="readingsInHistory"/> means no MOT history was read. <paramref name="gap"/> is
+    /// JevVerifiers.MileageGap: why the readings cannot be compared, or null when they can.
+    /// </summary>
     public static IReadOnlyList<AnswerFact> FromMileage(
         MileageAndUlezReport report,
         int? readingsInHistory,
+        string? gap,
         string vehicleSource,
         string motSource)
     {
         var usableReadings = readingsInHistory ?? 0;
         var readings = Count(usableReadings, "reading", "readings");
-        var enough = usableReadings >= 2;
         var mileage = report.ClockingDetected
             ? $"the mileage went down between tests ({readings}). {string.Join(" ", report.ClockingFlags)}".TrimEnd()
-            : enough
+            : gap is null
                 ? $"the mileage did not go down between tests ({readings})."
-                : $"there are not enough mileage readings to compare ({readings}).";
+                : $"{gap} ({readings}).";
         var sentence = readingsInHistory is null
             ? "Mileage could not be checked because no MOT history was available."
             : $"{Record("DVSA", motSource)} mileage check: {mileage}";
@@ -131,7 +134,7 @@ public static partial class AnswerFacts
             new AnswerFact(
                 VehicleMileage,
                 sentence,
-                AlwaysShow: report.ClockingDetected || !enough),
+                AlwaysShow: report.ClockingDetected || gap is not null || readingsInHistory is null),
             new AnswerFact(
                 VehicleUlez,
                 report.UlezStatus is UlezStatus.ProbablyCompliant or UlezStatus.ProbablyNotCompliant
