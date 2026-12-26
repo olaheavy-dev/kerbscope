@@ -106,6 +106,9 @@ public sealed partial record CarModelFamily(string Key, string Name)
                     ? new CarModelFamily($"{letters}CLASS", $"{letters} CLASS")
                     : new CarModelFamily(letters, letters);
             }
+
+            // The MOT records write most of them as only "C" or "E".
+            if (words[0] is [>= 'A' and <= 'Z' and var letter]) return new CarModelFamily($"{letter}CLASS", $"{letter} CLASS");
         }
 
         var used = NameLength(makeWords, words);
@@ -131,7 +134,9 @@ public sealed partial record CarModelFamily(string Key, string Name)
 
     /// <summary>Words that name another car after most names, but only a trim or a body here.</summary>
     private static bool IsTrimHere(string key, string word) =>
-        (key, word) is ("DS4", "CROSSBACK") or ("TAYCAN" or "PANDA", "CROSS");
+        (key, word) is ("DS4", "CROSSBACK") or ("TAYCAN" or "PANDA", "CROSS")
+        // Ford's vans are other cars. "SE CONNECT" of Hyundai is a trim.
+        || (word == "CONNECT" && key is not ("TRANSIT" or "TOURNEO"));
 
     /// <summary>Takes away what the record writes before or in the name, such as "MAZDA3" and "CUPRA ATECA".</summary>
     private static string[] WithoutBrandWords(string[] makeWords, string[] words) => (makeWords, words) switch
@@ -140,6 +145,9 @@ public sealed partial record CarModelFamily(string Key, string Name)
         (["MG", ..], [['M', 'G', var digit, 'E', 'V'], ..]) => [digit.ToString(), .. words[1..]],
         (["MAZDA" or "MG", ..], [var first, ..]) when BrandThenName().Match(first) is { Success: true } name =>
             [name.Groups[1].Value, .. words[1..]],
+        // The MOT records shorten long names: "R ROVER SPRT HSE", "RROVER EVOQUE" and "R R EVOQUE".
+        (["LAND", ..], ["RROVER", .. var rest]) => RangeRover(rest),
+        (["LAND", ..], ["R" or "RANGE", "ROVER" or "R", .. var rest]) => RangeRover(rest),
         (["SEAT", ..], ["CUPRA", var next, ..]) when SeatNames.Contains(next) => words[1..],
         (["MERCEDES", ..], ["AMG", not "GT", ..]) => words[1..],
         (["FORD", ..], ["MUSTANG", "MACH", "E", ..]) => words[1..],
@@ -165,6 +173,9 @@ public sealed partial record CarModelFamily(string Key, string Name)
         (["ALFA", ..], ["GUILIETTA", .. var rest]) => ["GIULIETTA", .. rest],
         _ => words,
     };
+
+    private static string[] RangeRover(string[] rest) =>
+        rest is ["SPRT", .. var trim] ? ["RANGE", "ROVER", "SPORT", .. trim] : ["RANGE", "ROVER", .. rest];
 
     private static IEnumerable<string> Wider(string[] makeWords, string[] words, string key)
     {
