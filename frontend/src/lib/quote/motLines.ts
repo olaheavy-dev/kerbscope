@@ -201,8 +201,14 @@ function readJob(text: string): Job {
     onlyMentioned: new Set(),
     words: wordsIn(text),
     unknown: [
-      // A repaired tyre is still a worn one.
-      ...(areas.has("tyres") ? (rest.match(/\b(?:repair\w*|punctures?)\b/g) ?? []) : []),
+      // A repaired tyre, or one that moves to another wheel, is still a worn one.
+      ...(areas.has("tyres")
+        ? (rest.match(/\b(?:repair\w*|punctures?|swap(?:s|ped|ping)?)\b/g) ?? [])
+        : []),
+      // A look at a part does not renew it.
+      ...(/\b(?:new|replac\w*|renew\w*|fit\w*|suppl\w*)\b/.test(rest)
+        ? []
+        : (rest.match(/\b(?:check|inspect|investigate)\b/g) ?? [])),
       ...(
         rest
           .replace(PLACE_WORDS, " ")
@@ -367,7 +373,7 @@ function readJobs(text: string, isQuote = false): Job[] {
       }
     }
     // Places and small words, such as "nearside and", go with the next piece.
-    const isAboutNext = read.unknown.every((word) => /^(?:strip|free|remove|refit)$/.test(word));
+    const isAboutNext = read.unknown.every((word) => /^(?:strip|free|remove|refit|check|inspect|investigate)$/.test(word));
     if (read.areas.size === 0 && isAboutNext) return;
     lastText = waiting;
     joins.push(waiting.trim().match(/^(?:and\b|plus\b|[^a-z\d])/)?.[0] ?? "");
@@ -548,6 +554,8 @@ function compareArea(area: string, line: Job, fault: Job): Agreement {
     ? found
     : found === "different" ||
         isOneSideNamed ||
+        line.isPlaceMixed ||
+        fault.isPlaceMixed ||
         line.isSideUnread ||
         fault.isSideUnread ||
         compareSides(line, fault, true, false) === "different"

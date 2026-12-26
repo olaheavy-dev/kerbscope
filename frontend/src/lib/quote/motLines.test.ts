@@ -278,6 +278,12 @@ it.each([
   expect(kindOf(line, fault)).not.toMatch(/matched|partly/),
 );
 
+it("does not take one handbrake cable for two that the line names", () => {
+  const line = "Front handbrake cable/rear handbrake cable";
+  expect(kindOf(line, "Rear Parking brake cable frayed")).toBe("unclear");
+  expect(kindOf("Handbrake cable", "Parking brake cable frayed")).toBe("matched");
+});
+
 it("keeps a word for the job that it belongs to", () => {
   const lamps = "Nearside Front Headlamp colour incorrect, Offside Front Headlamp not working";
   expect(kindOf("O/S/F headlight bulb", lamps)).toBe("matched");
