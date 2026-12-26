@@ -17,6 +17,30 @@ The owner picked Sport Sedan, Luxury SUV and Grand Tourer from six previews. Use
 
 The owner asked for a shorter crossover after seeing the first build. Use the [UK Qashqai dimensions](https://www.nissan.co.uk/vehicles/new/qashqai/dimensions.html) as a reference for length, height and wheelbase. Reshape the licensed SUV and measure the parts again. After the first revision the owner asked for a more realistic Kia or Toyota style. Change the front and back, roof and wheel arches, keeping a general shape. Test the rear slope, axle positions and pin locations against the finished file.
 
+After comparing the profiles, the owner asked for sculpted doors, smaller rear side windows and a rounded roof and boot like the [Toyota C-HR](https://www.toyota.co.uk/content/dam/toyota/nmsc/united-kingdom/brochure-downloads/Toyota-C-HR-Brochure-February-2024.pdf). Check the rear glass pin against each file. Check the grille for matching light on each side and that the bumpers stay in view through a turn at 600 × 400 pixels.
+
+## Replacement search
+
+The owner rejected the rounded SUV. The measurements and screenshots below cover that prototype. Keep it off the live site. Compare the next candidates in their original form before any changes.
+
+All three sources below list [CC0](https://creativecommons.org/publicdomain/zero/1.0/). The following observations come from inspecting the downloaded files and rendering them from five angles. No alternative has been added to the viewer.
+
+| Source | Fit for the viewer |
+| --- | --- |
+| A. [Tevy Mid-Size SUV](https://tevy.dev/models/suv) | Separate wheels, brake discs, callipers, windscreen and steering wheel. The roof is long and the rear is upright. The file is left-hand drive and uses compressed geometry and textures. |
+| B. [Mint Compact SUV](https://mint.gg/free-3d-models/compact-suv) | Compact profile. A single mesh and material with no separate brake or steering parts. Uneven headlamps and a mark on the bonnet. |
+| C. [Mint Silver Crossover](https://mint.gg/free-3d-models/silver-crossover-suv) | Longer side glass. A single mesh and material, a badge-like grille detail and indistinct rear lights. |
+
+## Measurements
+
+The file sizes come from the prepared files. The download column counts the compressed model alone in Chromium on a local production build. It excludes the viewer code. The first triangle count adds each mesh once. The second counts every use, including repeated wheels.
+
+| Shape | File (bytes) | Download (bytes) | Triangles stored | Triangles on the car |
+| --- | ---: | ---: | ---: | ---: |
+| Saloon | 939,936 | 513,931 | 48,121 | 63,784 |
+| SUV | 1,009,488 | 585,274 | 52,329 | 63,108 |
+| Coupe | 930,644 | 489,571 | 46,816 | 56,961 |
+
 ## Before and after
 
 [Phone](../../assets/301/301-phone.png), [tablet](../../assets/301/301-tablet.png) and [desktop](../../assets/301/301-desktop.png) show the same made-up MOT item in light and dark themes. The browser used Chromium with reduced motion and viewports of 390 × 844, 820 × 1120 and 1440 × 1000 pixels.

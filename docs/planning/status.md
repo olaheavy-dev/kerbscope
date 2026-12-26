@@ -6,7 +6,7 @@
 
 ## Where we are
 
-- **Pages:** Page 1 (the home page, which is now a chat, with Claude Haiku choosing the specialist and which checked facts an answer shows) and Page 2 (vehicle case file, 6 car shapes, each with "View in 3D" from PR #96, realistic models for the hatchback (PR #104), saloon, SUV and coupe (#301), and 15 specific UK models from PR #98) are built. Pages 3 to 5 have approved designs only.
+- **Pages:** Page 1 (the home page, which is now a chat, with Claude Haiku choosing the specialist and which checked facts an answer shows) and Page 2 (vehicle case file, 6 car shapes, each with "View in 3D" from PR #96, a realistic hatchback (PR #104) and three models under review on the #301 branch, and 15 specific UK models from PR #98) are built. Pages 3 to 5 have approved designs only.
 - **Backend:** .NET 11 API with live DVLA and DVSA clients, deterministic checks (`JevVerifiers`, `VehicleArchetypeClassifier`), MCP tool servers, a router with 4 specialist agents, and case files saved in Postgres.
 - **Reviews:** a full code review, a visual review and a comparison with the course repository were done in December. Their findings are issues #52 to #65.
 - **Trust fixes:** the plan is `docs/superpowers/plans/2026-12-24-trust-fixes.md`. #52 (PR #80, answers built from checked facts, which replaced PR #73), #53 with #70 (PR #76), #54 (PR #67), #55 (PR #68), #56 (PR #66), #57 with #77 (PR #88), #81 (PR #89), the small fixes #78, #79 and #82 (PR #90), the payment form #75 (PR #97), the YamlDotNet fix #71 (PR #83), 3D cars #3 (PR #96), and DVLA/DVSA errors #60 (PR #99) are merged, and so are the honest colours #58, #85 and #101 (PR #108), the first question #59 (PR #109) and the pins #94 (PR #110). Follow-up fixes from their review are merged too (PR #74).
@@ -59,7 +59,7 @@
 - **Compare two cars in the chat (#259):** the comparison is a card in the chat, with "View details" for every check. Two plates in one message start it, with no AI call. The page `/compare` is gone and its address leads to the chat. Plan: `docs/superpowers/plans/2026-12-26-compare-in-chat.md`.
 - **Epics:** each feature is an epic with its steps as sub-issues. The list is in [product-direction.md](product-direction.md). The first plan's issues (#1, #2, #4, #7, #8) are closed, and each names where its unfinished parts went.
 - **Real data check:** 8 real cars with 88 MOT tests, on 25 December 2026. It led to #127, #128, #129 and #130. No plates are in the project. All four are fixed (PR #133): worn pads are on the brakes, tester notes are apart from faults, a fail and a pass on the same day are both named, and ULEZ says "probably" from the car's age when DVLA gives no Euro status (not for vans).
-- **Better 3D ([#300](https://github.com/olaheavy-dev/kerbscope/issues/300), [#301](https://github.com/olaheavy-dev/kerbscope/issues/301)):** The owner accepted the saloon and coupe and asked for a shorter SUV. The model now has a shorter wheelbase, sculpted doors and smaller rear side windows. All three now use the hatchback viewer with right-hand drive, blank UK plates and MOT highlights. The [plan](../superpowers/plans/2026-12-26-realistic-cars.md) covers the tests and [the model credits](../../frontend/src/assets/vehicles/3d/LICENCE.md) explain how to rebuild the files.
+- **Better 3D ([#300](https://github.com/olaheavy-dev/kerbscope/issues/300), [#301](https://github.com/olaheavy-dev/kerbscope/issues/301)):** The owner accepted the saloon and coupe but rejected the latest SUV with a rounded roof and boot ("looks worse"). The SUV is an experiment on the branch and is not approved to ship. The three prototypes use the hatchback viewer with right-hand drive, blank UK plates and MOT highlights. The [plan](../superpowers/plans/2026-12-26-realistic-cars.md) covers the tests and [the model credits](../../frontend/src/assets/vehicles/3d/LICENCE.md) explain how to rebuild the files. The next steps are 3D in the chat (#302, after #260), fault examples (#303) and a realistic estate and van (#304).
 
 ## Open pull requests
 
@@ -94,11 +94,11 @@ The same day the owner chose a large window over the chat for the detail ("View 
 
 ## Blockers
 
-Chat integration (#302) waits for #260. A public demo waits for a host (#166), and About and Privacy wait for the owner's words.
+The SUV for #301 needs a new source and owner approval. The existing branch passed make check on an isolated browser port and all 80 sample journeys. No physical phone or Firefox test yet. Chat integration (#302) waits for #260. A public demo waits for a host (#166), and About and Privacy wait for the owner's words.
 
 ## Owner to-dos
 
-- Review the revised compact SUV for #301. The estate and van follow separately in #304.
+- Choose a reference for the replacement SUV in #301. The [plan](../superpowers/plans/2026-12-26-realistic-cars.md#replacement-search) lists the three candidates shown. None is in the viewer. The estate and van follow separately in #304.
 - The owner bought kerbscope.com and kerbscope.co.uk on 25 December 2026. Still to do: check the name on the [trade mark register](https://www.gov.uk/search-for-trademark).
 - If your local settings name the database, `ConnectionStrings:kerbside` is now `ConnectionStrings:kerbscope`.
 - For the new pages: write a few sentences about yourself for About, give a name and contact address for Privacy, say how a person can complain to you, and choose a data supplier before any check is sold. The pricing page (#200) is designed in full with £9.99 for one check and £14.99 for three, and stays behind a feature flag until the owner turns it on.

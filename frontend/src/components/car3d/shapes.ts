@@ -203,6 +203,7 @@ export interface Model {
   points: {
     frontLight: Point;
     rearLight: Point;
+    rearGlassHeight: number;
     mirror: Point;
     frontSpring: Point;
     rearSpring: Point;
@@ -223,6 +224,7 @@ export const MODELS: Record<ModelArchetype, Model> = {
   Hatchback: {
     points: {
       frontLight: [1.76, 0.68, 0.68],
+      rearGlassHeight: 1.18,
       rearLight: [-1.85, 0.86, 0.68],
       mirror: [0.51, 0.98, 0.95],
       frontSpring: [1.27, 0.49, 0.61],
@@ -240,6 +242,7 @@ export const MODELS: Record<ModelArchetype, Model> = {
   Saloon: {
     points: {
       frontLight: [1.97, 0.66, 0.68],
+      rearGlassHeight: 1.22,
       rearLight: [-2.22, 0.88, 0.61],
       mirror: [0.49, 1, 0.95],
       frontSpring: [1.38, 0.51, 0.63],
@@ -267,7 +270,8 @@ export const MODELS: Record<ModelArchetype, Model> = {
   SUV: {
     points: {
       frontLight: [1.9, 0.74, 0.68],
-      rearLight: [-1.99, 0.88, 0.78],
+      rearGlassHeight: 1.2,
+      rearLight: [-1.86, 0.93, 0.72],
       mirror: [0.67, 1.03, 0.95],
       frontSpring: [1.27, 0.49, 0.61],
       rearSpring: [-1.39, 0.49, 0.61],
@@ -280,7 +284,7 @@ export const MODELS: Record<ModelArchetype, Model> = {
     caliper: "Caliper_Black",
     tread: "Tread_Car",
     measures: {
-      halfLength: 2.239,
+      halfLength: 2.2,
       halfWidth: 0.91,
       frontAxle: 1.319,
       rearAxle: -1.346,
@@ -288,12 +292,13 @@ export const MODELS: Record<ModelArchetype, Model> = {
       archRadius: 0.404,
       sill: 0.284,
       belt: 0.99,
-      cabin: { base: 0.99, height: 0.594, front: [1, -0.01], rear: [-2.05, -1.6] },
+      cabin: { base: 0.99, height: 0.587, front: [1, -0.01], rear: [-1.95, -1.46] },
     },
   },
   Coupe: {
     points: {
       frontLight: [1.97, 0.66, 0.7],
+      rearGlassHeight: 1.16,
       rearLight: [-2.19, 0.8, 0.58],
       mirror: [0.38, 0.97, 0.94],
       frontSpring: [1.41, 0.52, 0.62],
@@ -323,4 +328,15 @@ export const MODELS: Record<ModelArchetype, Model> = {
 
 export function measuresOf(archetype: VehicleArchetype): Measures {
   return hasModel(archetype) ? MODELS[archetype].measures : CAR_SHAPES[archetype];
+}
+
+/** Frame the car from its length and height relative to the hatchback. */
+export function cameraDistance(shape: Measures, aspect: number, elevation = 0) {
+  const bulk = Math.max(shape.halfLength / 2.02, roofHeight(shape) / 1.47);
+  // Keep a margin for the bumper corners as the car turns side-on.
+  // Looking down brings the front bumper toward the bottom edge. Ease back
+  // with the vertical component of the unit viewing direction. The file tests
+  // check the margins at both tilt limits and partway between them.
+  const verticalFit = 4.05 + 5 * elevation;
+  return bulk * Math.max(aspect < 1.5 ? 7.4 : 5, 8.3 / aspect, verticalFit);
 }

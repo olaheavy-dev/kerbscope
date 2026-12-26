@@ -14,7 +14,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { anchorFor } from "./anchors";
 import { placeOf } from "./place";
 import { MODEL_TO_CAR, partGeometry, highlightAnchors } from "./realParts";
-import { MODELS, measuresOf } from "./shapes";
+import { MODELS, measuresOf, cameraDistance, roofHeight } from "./shapes";
 
 describe.each([
   ["Hatchback", -0.08, 0.86, 0.69],
@@ -42,7 +42,69 @@ describe.each([
     return geometry!.boundingBox!;
   };
 
+  it("keeps both bumpers in frame through a full turn at 600 by 400", () => {
+    // Each point follows a circle during a horizontal turn. The camera must see
+    // the tangent to the largest circle, even at the wide layout's lower limit.
+    model.updateMatrixWorld(true);
+    const v = new Vector3();
+    let radius = 0;
+    model.traverse((o) => {
+      if (!(o instanceof Mesh)) return;
+      const vertices = o.geometry.getAttribute("position");
+      for (let i = 0; i < vertices.count; i++) {
+        v.fromBufferAttribute(vertices, i).applyMatrix4(o.matrixWorld).applyMatrix4(MODEL_TO_CAR);
+        radius = Math.max(radius, Math.hypot(v.x, v.z));
+      }
+    });
+    const halfAngle = Math.atan(Math.tan((16 * Math.PI) / 180) * 1.5);
+    expect(cameraDistance(shape, 1.5) * Math.sin(halfAngle)).toBeGreaterThan(radius);
+  });
+
+  it.each([0.75, 1.15, 1.5])("keeps the car inside the top and bottom at tilt %s", (angle) => {
+    const up = Math.cos(angle);
+    const along = Math.sin(angle);
+    const distance = cameraDistance(shape, 1.5, up);
+    const centre = roofHeight(shape) * 0.45;
+    const v = new Vector3();
+    let limit = 0;
+    model.updateMatrixWorld(true);
+    model.traverse((o) => {
+      if (!(o instanceof Mesh)) return;
+      const vertices = o.geometry.getAttribute("position");
+      for (let i = 0; i < vertices.count; i++) {
+        v.fromBufferAttribute(vertices, i).applyMatrix4(o.matrixWorld).applyMatrix4(MODEL_TO_CAR);
+        // During a turn the point comes nearest and goes furthest at opposite ends of its circle.
+        const radius = Math.hypot(v.x, v.z);
+        const y = v.y - centre;
+        for (const x of [radius, -radius]) {
+          const depth = distance - x * along - y * up;
+          limit = Math.max(limit, Math.abs(y * along - x * up) / depth);
+        }
+      }
+    });
+    expect(limit).toBeLessThan(Math.tan((16 * Math.PI) / 180));
+  });
+
   if (name === "SUV") {
+    it("faces both halves of the grille and light strip outwards", () => {
+      const found = new Set<string>();
+      model.traverse((o) => {
+        if (!(o instanceof Mesh) || !["Pattern", "TailLight"].includes(o.material.name)) return;
+        found.add(o.material.name);
+        const points = o.geometry.getAttribute("position");
+        const ids = o.geometry.getIndex()!;
+        const vertex = (i: number) => new Vector3().fromBufferAttribute(points, ids.getX(i));
+        for (let i = 0; i < ids.count; i += 3) {
+          const a = vertex(i);
+          const face = vertex(i + 1)
+            .sub(a)
+            .cross(vertex(i + 2).sub(a));
+          expect(face.z * (o.material.name === "Pattern" ? 1 : -1)).toBeGreaterThan(0);
+        }
+      });
+      expect(found.size).toBe(2);
+    });
+
     it("has a compact crossover profile and a sloping tailgate", () => {
       // Compare the finished shape with the UK dimensions linked in LICENCE.md.
       const car = new Box3().setFromObject(model, true).applyMatrix4(MODEL_TO_CAR);
@@ -63,13 +125,32 @@ describe.each([
           if (v.y > 1.47) rearAtRoof = Math.min(rearAtRoof, v.x);
         }
       });
-      expect(rearAtRoof - car.min.x).toBeGreaterThan(0.38);
+      expect(rearAtRoof - car.min.x).toBeGreaterThan(0.8);
       expect(rearAtRoof).toBeLessThan(-1);
       expect(quarterWindow.isEmpty()).toBe(false);
       expect(quarterWindow.min.y).toBeGreaterThan(1.18);
       expect(quarterWindow.max.y - quarterWindow.min.y).toBeLessThan(0.3);
     });
   }
+
+  it("keeps the rear glass pin on the sloping window", () => {
+    const glass = new Box3();
+    model.updateMatrixWorld(true);
+    model.traverse((o) => {
+      if (!(o instanceof Mesh) || o.material.name !== "Glass") return;
+      const vertices = o.geometry.getAttribute("position");
+      const v = new Vector3();
+      for (let i = 0; i < vertices.count; i++) {
+        v.fromBufferAttribute(vertices, i).applyMatrix4(o.matrixWorld).applyMatrix4(MODEL_TO_CAR);
+        if (v.x < 0 && Math.abs(v.z) < 0.15) glass.expandByPoint(v);
+      }
+    });
+    expect(glass.isEmpty()).toBe(false);
+    const pin = anchorFor("rear_glass", placeOf("rear_glass", "Rear window"), name);
+    expect(new Vector3(...pin.position).distanceTo(glass.getCenter(new Vector3()))).toBeLessThan(
+      0.04,
+    );
+  });
 
   it("is right-hand drive, and its measurements match the file", () => {
     model.updateMatrixWorld(true);

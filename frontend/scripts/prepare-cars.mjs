@@ -90,14 +90,21 @@ function profile(y, z) {
   const bonnet = ramp((z - 0.9) / 1.55);
   // Bring the top of the tailgate forward and lower the roof over the boot.
   // Keep the lower edge of the side glass rising towards the back.
+  // Round the roof over the seats and lean the hatch forward. The top moves
+  // more than the base so the bumper, wheelbase and floor stay in place.
+  const slope = ramp((0.25 - z) / 2.35);
+  const upper = ramp((y - 1.03) / 0.8);
   const height =
     y * wheelScale -
+    0.104 * slope ** 2 * upper -
     cabin * (0.03 + 0.11 * rear * rear) +
     0.065 * rear * rear * ramp((y - 0.86) / 0.28) * (1 - cabin) -
     0.065 * bonnet * ramp((y - 0.48) / 0.6);
   const length =
     z * wheelScale +
     0.26 * cabin * rear * rear +
+    0.24 * upper * slope ** 2 +
+    0.077 * rear ** 3 * ramp((y - 0.5) / 0.68) +
     0.2 * ramp((y - 0.79) / 0.35) * ramp((z + 0.15) / 0.95) * ramp((1.8 - z) / 0.83) -
     0.08 * cabin * ramp(z + 0.45) +
     0.03 * ramp((-z - 1.96) / 0.54);
@@ -124,10 +131,16 @@ function panelPoint(x, y, z, plate) {
     door * (0.015 * bell((y - crease) / 0.12) - 0.026 * bell((y - crease + 0.15) / 0.15));
   const shoulder = 0.036 * bell((z + 1.44) / 0.55) * bell((y - 1.03) / 0.2);
   const inset = 0.014 * door * bell((y - 0.83) / 0.28);
+  // Taper the corners in plan view and soften the lower edge of the boot.
+  const tail = blend((-z - 1.65) / 0.9);
+  const corner = blend((Math.abs(x) - 0.3) / 0.7);
+  const taper = 0.085 * tail * corner + 0.047 * glass * blend((y - 1.1) / 0.58);
   return new Vector3(
-    x * (plate ? 1 : wheelScale) + Math.sign(x) * side * (waist + shoulder - inset),
-    height + lift,
-    length + glass * 0.06 * blend((y - 0.98) / 0.38),
+    x * (plate ? 1 : wheelScale) + Math.sign(x) * (side * (waist + shoulder - inset) - taper),
+    height + lift - 0.023 * glass * blend((y - 0.9) / 0.36),
+    length +
+      glass * 0.06 * blend((y - 0.98) / 0.38) +
+      tail * (0.11 * corner + 0.06 * blend((0.6 - y) / 0.4)),
   );
 }
 
@@ -303,6 +316,17 @@ function prepare(source, compact) {
         for (let i = 0; i < positions.length; i += 3) {
           if (name === "Cladding") normal[i] = Math.sign(positions[i]);
           else normal[i + 2] = name.startsWith("Tail") ? -1 : 1;
+        }
+        // Mirroring reverses triangle order. Face each strip towards its
+        // surface normal so both halves catch the same light.
+        const point = (i) => new Vector3().fromArray(positions, indices[i] * 3);
+        for (let i = 0; i < indices.length; i += 3) {
+          const a = point(i);
+          const face = point(i + 1)
+            .sub(a)
+            .cross(point(i + 2).sub(a));
+          if (face.dot(new Vector3().fromArray(normal, indices[i] * 3)) < 0)
+            [indices[i + 1], indices[i + 2]] = [indices[i + 2], indices[i + 1]];
         }
         crossover(positions, normal, true, false);
         const rgb = palette[name];

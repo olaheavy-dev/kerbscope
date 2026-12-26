@@ -26,7 +26,14 @@ import { ModelCar } from "./ModelCar";
 import { layoutPins } from "./pinLayout";
 import type { Place } from "./place";
 import { highlightAnchors } from "./realParts";
-import { CAR_SHAPES, hasModel, measuresOf, roofHeight, type DrawnArchetype } from "./shapes";
+import {
+  CAR_SHAPES,
+  cameraDistance,
+  hasModel,
+  measuresOf,
+  roofHeight,
+  type DrawnArchetype,
+} from "./shapes";
 
 export interface CarPin {
   id: string;
@@ -283,8 +290,8 @@ function CameraDirector({
   const { camera, invalidate, size } = useThree();
   const roof = roofHeight(measuresOf(archetype));
   const target = useMemo(() => new Vector3(0, roof * 0.45, 0), [roof]);
-  // How much bigger than the hatchback this car is, so every shape fills the same space.
-  const bulk = Math.max(measuresOf(archetype).halfLength / 2.02, roof / 1.47);
+  const aspect = size.width / size.height;
+  const offset = useMemo(() => new Vector3(), []);
 
   useEffect(() => {
     const change = turns - lastTurns.current;
@@ -294,17 +301,13 @@ function CameraDirector({
     invalidate();
   }, [turns, invalidate]);
 
-  useEffect(() => {
-    // A narrow screen needs more distance to fit the whole car.
-    const distance = size.width / size.height < 1.5 ? 7.4 : 5;
-    const offset = camera.position
-      .clone()
-      .sub(target)
-      .setLength(distance * bulk);
-    camera.position.copy(target).add(offset);
-    controls.current?.update();
-    invalidate();
-  }, [bulk, camera, invalidate, size.height, size.width, target]);
+  // After OrbitControls moves the camera, frame the car before projecting the pins.
+  useFrame(() => {
+    offset.copy(camera.position).sub(target).normalize();
+    const distance = cameraDistance(measuresOf(archetype), aspect, offset.y);
+    camera.position.copy(target).addScaledVector(offset, distance);
+    camera.updateMatrixWorld();
+  }, -0.5);
 
   useEffect(() => {
     if (!selected) return;
@@ -321,8 +324,8 @@ function CameraDirector({
     const gap = Math.atan2(Math.sin(goal.current - now), Math.cos(goal.current - now));
     // The view opens already facing the chosen item, then glides between items.
     const step = reducedMotion || first.current ? gap : gap * Math.min(1, delta * 5);
-    const offset = camera.position
-      .clone()
+    offset
+      .copy(camera.position)
       .sub(target)
       .applyAxisAngle(new Vector3(0, 1, 0), step);
     first.current = false;

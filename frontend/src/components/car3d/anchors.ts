@@ -30,6 +30,11 @@ export function anchorFor(zone: string, place: Place, archetype: VehicleArchetyp
 
   const points = hasModel(archetype) ? MODELS[archetype].points : null;
   if (points) {
+    if (zone === "rear_glass")
+      return {
+        position: [(cabin.rear[0] + cabin.rear[1]) / 2, points.rearGlassHeight, 0],
+        faces: "rear",
+      };
     const index = end === "rear" ? 1 : 0;
     if (/brakes?$/.test(zone))
       return { position: [axle, wheelRadius, outward * points.disc[index]], faces };

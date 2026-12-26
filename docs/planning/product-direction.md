@@ -156,7 +156,7 @@ The car page shows a flat WebP picture first. The colour in the picture does not
 - **Hatchback, saloon, SUV and coupe:** realistic models from the same collection ("Hot Hatchback", "Sport Sedan", "Luxury SUV" and "Grand Tourer") by [vinish.dev](https://vinish.dev/free-3d-models/realistic-cars), licensed CC BY 4.0. We shortened the SUV and gave it a sloping rear window to show a compact crossover. The page credits the author, and `frontend/src/assets/vehicles/3d/LICENCE.md` lists our changes. When the MOT text says where a fault is, the real part lights up, such as one brake disc. Each car shows a general body shape.
 - **Estate and van:** drawn by our own code (`frontend/src/components/car3d/`), so they have no model file or licence. They look simpler.
 
-The owner compared both hatchbacks side by side on 24 December 2026 and chose the realistic one (#102). Opening 3D downloads 846 KB for it, against 277 KB for the simple one.
+The owner compared both hatchbacks side by side on 24 December 2026 and chose the realistic one (#102). In that comparison, opening 3D downloaded 846 KB for it, against 277 KB for the simple one.
 
 The pictures come in two kinds:
 
