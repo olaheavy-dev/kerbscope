@@ -559,6 +559,34 @@ test("a check typed in the question box shows its progress and its problem", asy
   await expect(page.getByRole("main").getByRole("alert")).toBeInViewport({ ratio: 1 });
 });
 
+test("a slow press on a choice at the bottom of a short screen still chooses it", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await checkedCar(page);
+  await page.getByRole("button", { name: "My rights" }).click();
+  const choice = page.getByLabel("Hire purchase (HP)");
+  // As low as it can be: where the page would scroll to keep a text field clear of the bottom bar.
+  await choice.evaluate((input) => {
+    const { bottom } = input.getBoundingClientRect();
+    window.scrollBy({ top: bottom - window.innerHeight + 4, behavior: "instant" });
+  });
+  const box = (await choice.boundingBox())!;
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+  expect(
+    await choice.evaluate((input, at) => document.elementFromPoint(at.x, at.y) === input, { x, y }),
+    "nothing covers the choice",
+  ).toBe(true);
+
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  // A person holds the button for longer than a frame. The page must not move under the pointer.
+  await page.waitForTimeout(150);
+  expect((await choice.boundingBox())!.y).toBeCloseTo(box.y, 0);
+  await page.mouse.up();
+  await expect(choice).toBeChecked();
+});
+
 test("going back up a quote with the keyboard keeps each field clear of the bars", async ({
   page,
 }) => {
