@@ -1,10 +1,9 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 
 import { LINK_CLASS } from "@/components/chat/ChatCards";
+import { noDriveReason } from "@/components/chat/noDrive";
 import { LinkOutIcon } from "@/components/Icons";
-import { motCheck } from "@/components/OtherChecks";
 import type { VehicleAuditResponse } from "@/lib/vehicles/auditClient";
-import { todayInUk } from "@/lib/vehicles/checks";
 import {
   BUYING_CHECKS_URL,
   readTicks,
@@ -16,7 +15,8 @@ import {
 /** What to look at when the buyer goes to see the car. The ticks stay in this browser. */
 export function ViewingChecklist({ audit }: { audit: VehicleAuditResponse }) {
   const { registrationNumber } = audit.vehicle;
-  const { own, any } = viewingChecks(audit, motCheck(audit, todayInUk()).tone === "clear");
+  const domId = useId();
+  const { own, any } = viewingChecks(audit, noDriveReason(audit));
   // The window makes this only when it opens, so there is no server page that could differ from it.
   const [ticked, setTicked] = useState(() => readTicks(registrationNumber));
   const [isKept, setIsKept] = useState(true);
@@ -32,7 +32,7 @@ export function ViewingChecklist({ audit }: { audit: VehicleAuditResponse }) {
   const list = (label: string, checks: ViewingCheck[]) =>
     checks.length > 0 ? (
       <div>
-        <h4 className="text-text-primary text-base font-bold">{label}</h4>
+        <h3 className="text-text-primary text-base font-bold">{label}</h3>
         <ul aria-label={label} className="mt-1 flex flex-col">
           {checks.map(({ id, text, why }) => (
             <li key={id}>
@@ -41,7 +41,7 @@ export function ViewingChecklist({ audit }: { audit: VehicleAuditResponse }) {
                   type="checkbox"
                   checked={ticked.includes(id)}
                   onChange={() => toggle(id)}
-                  aria-describedby={`why-${id}`}
+                  aria-describedby={`${domId}-${all.findIndex((check) => check.id === id)}`}
                   aria-label={text}
                   className="accent-accent-primary mt-0.5 h-5 w-5 shrink-0 cursor-pointer"
                 />
@@ -50,7 +50,7 @@ export function ViewingChecklist({ audit }: { audit: VehicleAuditResponse }) {
                     {text}
                   </span>
                   <span
-                    id={`why-${id}`}
+                    id={`${domId}-${all.findIndex((check) => check.id === id)}`}
                     className="text-text-secondary mt-0.5 block text-sm leading-relaxed break-words"
                   >
                     {why}
@@ -69,9 +69,9 @@ export function ViewingChecklist({ audit }: { audit: VehicleAuditResponse }) {
       className="border-border-primary bg-bg-secondary flex flex-col gap-4 rounded-lg border p-5"
     >
       <div>
-        <h3 id="viewing" className="text-text-primary text-xl font-bold">
+        <h2 id="viewing" className="text-text-primary text-xl font-bold">
           When you go to see it
-        </h3>
+        </h2>
         <p role="status" className="text-text-secondary mt-0.5 text-base">
           {done} of {all.length} done.
         </p>

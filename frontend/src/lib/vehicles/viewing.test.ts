@@ -52,7 +52,7 @@ describe("the viewing checklist", () => {
         ["Offside front tyre replaced", "PRS", "front_right_tyre"],
         ["Seat belt slightly frayed", "ADVISORY", "interior"],
       ]),
-      true,
+      null,
     );
     expect(own.map(({ why }) => why)).toEqual([
       "On the last MOT: Rear left tyre close to the legal limit; Rear right tyre close to the legal limit.",
@@ -62,33 +62,41 @@ describe("the viewing checklist", () => {
     expect(own.at(-1)?.text).toBe("The dial shows 54,120 miles or more.");
   });
 
-  it.each([
-    [
-      "a dangerous item",
-      [["Offside front tyre has ply or cords exposed", "DANGEROUS", "front_right_tyre"]],
-      true,
-    ],
-    ["no valid MOT", [], false],
-  ] as [string, [string, string, string][], boolean][])(
-    "never says to drive a car with %s",
-    (_, more, isMotValid) => {
-      const { own } = viewingChecks(
-        audit([
-          ["Nearside front brake disc worn", "ADVISORY", "front_left_brake"],
-          ["Nearside front coil spring corroded", "ADVISORY", "front_left_suspension"],
-          ...more,
-        ]),
-        isMotValid,
-      );
-      expect(own.filter(({ text }) => text.startsWith("Do not drive it yet."))).toHaveLength(2);
-      expect(JSON.stringify(own)).not.toMatch(/quiet road|rough road/);
+  const BOTH: [string, string, string][] = [
+    ["Nearside front brake disc worn", "ADVISORY", "front_left_brake"],
+    ["Nearside front coil spring corroded", "ADVISORY", "front_left_suspension"],
+  ];
+
+  it.each(["faults", "recall", "no-mot", "mot-unclear", "not-taxed", "tax-unclear"] as const)(
+    "says first why the car must not be driven yet: %s",
+    (reason) => {
+      const { own, any } = viewingChecks(audit(BOTH), reason);
+      expect(own[0]!.text).toMatch(/^Do not drive it|before you drive it\.$/);
+      expect(JSON.stringify([own, any])).not.toMatch(/quiet road|rough road|test drive/);
+      // A tick for "brake firmly" must never sit beside other advice later.
+      const driven = viewingChecks(audit(BOTH), null);
+      const known = driven.own.filter(({ text }) => /road/.test(text)).map(({ id }) => id);
+      expect(known).toHaveLength(2);
+      expect(own.map(({ id }) => id)).not.toEqual(expect.arrayContaining([known[0]]));
     },
   );
 
+  it("asks for insurance before a test drive", () => {
+    expect(viewingChecks(audit(BOTH), null).any[0]!.text).toMatch(/^You are insured/);
+  });
+
+  it("names each item with no part, and keeps the record's words out of the ids", () => {
+    const belt: [string, string, string] = ["Seat belt slightly frayed", "ADVISORY", "interior"];
+    const { own } = viewingChecks(audit([belt, belt]), null);
+    expect(own[0]!.text).toBe("Ask to see this: Seat belt slightly frayed.");
+    expect(new Set(own.map(({ id }) => id)).size).toBe(own.length);
+    expect(own.map(({ id }) => id).join()).not.toMatch(/\s|frayed/i);
+  });
+
   it("has only the general checks when there is no record", () => {
-    const { own, any } = viewingChecks(audit([], false), true);
+    const { own, any } = viewingChecks(audit([], false), null);
     expect(own).toEqual([]);
-    expect(any).toHaveLength(4);
+    expect(any).toHaveLength(5);
   });
 });
 
@@ -119,6 +127,9 @@ describe("the ticks", () => {
       throw new Error("full");
     });
     expect(saveTicks("YP17KRI", ["vin"])).toBe(false);
+    // They outlive the window, but not the page.
+    expect(readTicks("YP17KRI")).toEqual(["vin"]);
     setItem.mockRestore();
+    saveTicks("YP17KRI", []);
   });
 });

@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { useId, useMemo, useState } from "react";
 
 import { NotChecked } from "@/components/BuyerAnswer";
@@ -6,7 +5,7 @@ import { CarRecords } from "@/components/CarRecords";
 import { CaseFileShowroomStage } from "@/components/CaseFileShowroomStage";
 import { CHIP_CLASS, LINK_CLASS, SEVERITY_TILE_CLASS } from "@/components/chat/ChatCards";
 import { ViewingChecklist } from "@/components/chat/ViewingChecklist";
-import { DetailsDialog } from "@/components/DetailsDialog";
+import { DetailsDialog, LeaveLink } from "@/components/DetailsDialog";
 import {
   emptyMessage,
   OtherMotItems,
@@ -16,6 +15,7 @@ import {
 import {
   ChecklistIcon,
   GaugeIcon,
+  LinkOutIcon,
   ShieldCheckIcon,
   SpeechIcon,
   WrenchIcon,
@@ -29,8 +29,15 @@ import type { VehicleAuditResponse } from "@/lib/vehicles/auditClient";
 import { hasUnreadNewerMot } from "@/lib/vehicles/buyerAnswer";
 import { carName } from "@/lib/vehicles/carName";
 import { formatDate } from "@/lib/vehicles/dates";
-import { type Fault, fullDetails, latestFaults } from "@/lib/vehicles/faults";
+import {
+  type Fault,
+  fullDetails,
+  latestFaults,
+  MOT_RESULTS_GUIDE_URL,
+  worstFirst,
+} from "@/lib/vehicles/faults";
 import { plainPlate } from "@/lib/vehicles/plate";
+import { carRecall, RECALL_CHECK_URL, RECALL_LINES } from "@/lib/vehicles/recalls";
 import { sellerQuestions } from "@/lib/vehicles/sellerQuestions";
 import { severityTone } from "@/lib/vehicles/severity";
 
@@ -53,7 +60,7 @@ function Details({ audit }: { audit: VehicleAuditResponse }) {
   const { registrationNumber } = audit.vehicle;
   const id = useId();
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const faults = useMemo(() => latestFaults(audit.motHistory), [audit]);
+  const faults = useMemo(() => worstFirst(latestFaults(audit.motHistory)), [audit]);
   const pinned = useMemo(() => faults.slice(0, MAX_PINS), [faults]);
 
   const links = [
@@ -106,9 +113,9 @@ function Details({ audit }: { audit: VehicleAuditResponse }) {
         <div {...place("mot")}>
           <section aria-labelledby="window-mot" className="flex flex-col gap-3">
             <div>
-              <h3 id="window-mot" className="text-text-primary text-xl font-bold">
+              <h2 id="window-mot" className="text-text-primary text-xl font-bold">
                 On the last MOT{hasUnreadNewerMot(audit) ? " we could read" : ""}
-              </h3>
+              </h2>
               {faults[0] ? (
                 <p className="text-text-secondary mt-0.5 text-base">
                   Tested on {formatDate(faults[0].completedDate)}.
@@ -119,15 +126,32 @@ function Details({ audit }: { audit: VehicleAuditResponse }) {
             </div>
             {faults.length > 0 ? (
               <ul aria-label="MOT items in full" className="flex flex-col gap-3">
-                {faults.map((fault) => (
+                {faults.map((fault, index) => (
                   <WholeItem
                     key={fault.id}
                     fault={fault}
+                    number={index + 1}
                     isSelected={fault.id === selectedId}
                     id={`${id}-${fault.id}`}
                   />
                 ))}
               </ul>
+            ) : null}
+            {faults.length > 0 ? (
+              <p className="text-text-secondary text-base leading-relaxed">
+                {faults.length > MAX_PINS
+                  ? `Only the first ${MAX_PINS} have a number on or beside the car. `
+                  : ""}
+                <a
+                  href={MOT_RESULTS_GUIDE_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={LINK_CLASS}
+                >
+                  What MOT results mean, on GOV.UK
+                  <LinkOutIcon />
+                </a>
+              </p>
             ) : null}
             <OtherMotItems audit={audit} />
           </section>
@@ -148,6 +172,26 @@ function Details({ audit }: { audit: VehicleAuditResponse }) {
       <div {...place("checks")}>
         <div className="flex flex-col gap-6">
           <OtherChecks audit={audit} />
+          <section
+            aria-labelledby="window-recall"
+            className="border-border-primary bg-bg-secondary rounded-lg border p-5"
+          >
+            <h2 id="window-recall" className="text-text-primary text-xl font-bold">
+              Safety recalls
+            </h2>
+            <p className="text-text-secondary mt-1 text-base leading-relaxed">
+              {RECALL_LINES[carRecall(audit)]}{" "}
+              <a
+                href={RECALL_CHECK_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={LINK_CLASS}
+              >
+                Check this car on GOV.UK
+                <LinkOutIcon />
+              </a>
+            </p>
+          </section>
           <div className="grid items-start gap-6 min-[900px]:grid-cols-2">
             <PricePoints audit={audit} />
             <div className="flex flex-col gap-6">
@@ -160,15 +204,26 @@ function Details({ audit }: { audit: VehicleAuditResponse }) {
       </div>
       <p className="text-text-secondary text-sm leading-relaxed">
         {sourceNote(audit)}{" "}
-        <Link href={`/cases/${plainPlate(registrationNumber)}`} className={LINK_CLASS}>
+        <LeaveLink href={`/cases/${plainPlate(registrationNumber)}`} className={LINK_CLASS}>
           Open this car as a page
-        </Link>
+        </LeaveLink>
       </p>
     </>
   );
 }
 
-function WholeItem({ fault, isSelected, id }: { fault: Fault; isSelected: boolean; id: string }) {
+function WholeItem({
+  fault,
+  number,
+  isSelected,
+  id,
+}: {
+  fault: Fault;
+  /** The same number as its pin on the car. */
+  number: number;
+  isSelected: boolean;
+  id: string;
+}) {
   const Icon = PART_ICON[fault.part];
   const tone = severityTone(fault.severity);
   return (
@@ -184,9 +239,9 @@ function WholeItem({ fault, isSelected, id }: { fault: Fault; isSelected: boolea
           <Icon className="h-6 w-6" />
         </span>
         <div className="min-w-0">
-          <h4 className="text-text-primary text-base leading-snug font-bold break-words">
-            {fault.number}. {fault.name}
-          </h4>
+          <h3 className="text-text-primary text-base leading-snug font-bold break-words">
+            {number}. {fault.name}
+          </h3>
           <p className={`text-sm font-bold ${SEVERITY_TEXT_CLASS[tone]}`}>{fault.label}</p>
         </div>
       </div>

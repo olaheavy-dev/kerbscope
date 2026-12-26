@@ -1,5 +1,5 @@
 // Short names for common MOT items, such as "Rear left tyre worn below the legal limit". Each wording is
-// DVSA's own standard line. A line that a tester changed or added to does not match, so it stays as written.
+// a standard line on real MOT records, or in DVSA's MOT inspection manual. A line that a tester changed or added to does not match, so it stays as written.
 
 interface ShortName {
   name: string;
@@ -108,7 +108,7 @@ const NAMES: readonly (readonly [words: RegExp, one: string, both?: string, abou
   ],
   [
     /^windscreen damaged but not adversely affecting driver's view$/,
-    "windscreen damaged, but not in the driver's view",
+    "windscreen damaged, but not affecting the driver's view",
   ],
   [
     /^windscreen wiper does not clear the windscreen effectively$/,
@@ -122,12 +122,6 @@ const NAMES: readonly (readonly [words: RegExp, one: string, both?: string, abou
   [
     /^registration plate deteriorated but not likely to be misread$/,
     "number plate worn, but readable",
-  ],
-  [
-    /^sill corroded within 30cm of suspension mounting$/,
-    "sill rusty near the suspension",
-    "sills rusty near the suspension",
-    "The sill is the strong strip of body under the doors.",
   ],
 ];
 
@@ -148,6 +142,9 @@ export function shortName(text: string): ShortName | null {
   const isBoth = side === "nearside and offside";
   if (isBoth && !both) return null;
   const hand = side === "nearside" ? "left" : side === "offside" ? "right" : "";
-  const name = [end, hand, isBoth ? both : one].filter(Boolean).join(" ");
+  const known = isBoth ? both! : one;
+  // At the back, people call it a tail light.
+  const plainName = end === "rear" ? known.replace(/^side light/, "tail light") : known;
+  const name = [end, hand, plainName].filter(Boolean).join(" ");
   return { name: name.charAt(0).toUpperCase() + name.slice(1), about: about ?? null };
 }

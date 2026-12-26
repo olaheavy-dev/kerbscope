@@ -316,7 +316,7 @@ test("the pricing, about and privacy pages open, and lead back to a car check", 
 });
 
 // The privacy page says this. It holds for as long as this test passes.
-test("privacy: only the theme is stored, and the names in a letter stay in the browser", async ({
+test("privacy: with no list ticked only the theme is stored, and the names in a letter stay in the browser", async ({
   page,
   context,
 }) => {

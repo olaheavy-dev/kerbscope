@@ -27,13 +27,15 @@ it.each([
   ["Oil leak, but not excessive", "Oil leak, not excessive"],
   [
     "Windscreen damaged but not adversely affecting driver’s view",
-    "Windscreen damaged, but not in the driver's view",
+    "Windscreen damaged, but not affecting the driver's view",
   ],
   ["Offside Rear Stop lamp(s) not working.", "Rear right brake light not working"],
   [
     "Nearside Front Windscreen wiper does not clear the  windscreen effectively",
     "Front left windscreen wiper not clearing the glass",
   ],
+  ["Offside Rear Position lamp not working", "Rear right tail light not working"],
+  ["Nearside Front Position lamp not working", "Front left side light not working"],
 ])("writes %s as %s", (text, name) => expect(shortName(text)?.name).toBe(name));
 
 it.each([
@@ -45,6 +47,7 @@ it.each([
   "Not a tyre worn close to legal limit",
   "Nearside and offside front windscreen damaged but not adversely affecting driver's view",
   "Coolant leak",
+  "Nearside rear sill corroded within 30cm of suspension mounting",
   "",
 ])("leaves %s as the tester wrote it", (text) => expect(shortName(text)).toBeNull());
 

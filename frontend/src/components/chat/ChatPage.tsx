@@ -22,6 +22,7 @@ import {
   RightsCard,
 } from "@/components/chat/ChatCards";
 import { CarResult } from "@/components/chat/CarResult";
+import { CarWaiting } from "@/components/chat/CarWaiting";
 import { CompareForm } from "@/components/CompareForm";
 import { PlateForm } from "@/components/chat/PlateForm";
 import { RecallCard } from "@/components/chat/RecallCard";
@@ -513,13 +514,11 @@ export function ChatPage() {
       busy={busy}
       inputRef={plateRef}
     >
-      {checking ? (
-        <p className="text-text-secondary text-base">Checking the records for {checking}...</p>
-      ) : null}
+      {checking ? <CarWaiting plate={checking} /> : null}
       {held && !checking ? (
         <p className="text-text-secondary text-base break-words">Then we answer: “{held.text}”</p>
       ) : null}
-      {samplePlates?.length ? (
+      {samplePlates?.length && !checking ? (
         <div className="flex flex-col gap-2">
           <p className="text-text-secondary text-sm">This demo has made-up cars only.</p>
           <div className="flex flex-wrap gap-2">

@@ -52,11 +52,16 @@ it.each([
 
 it("gives a drop, a recall and a charge the stop sign, and an estimate a dash", () => {
   const bad = glances(
-    car({ recall: "Outstanding" }, {}, { clockingDetected: true, ulezStatus: "NonCompliant" }),
+    car({ recall: "Outstanding" }, {}, { clockingDetected: true, ulezStatus: "NotCompliant" }),
     TODAY,
   );
   expect(bad.recall).toMatchObject({ value: "Yes, on DVSA's record", mark: "bad" });
   expect(bad.mileage).toMatchObject({ label: "Mileage, after a drop", mark: "bad" });
+  expect(bad.ulez).toMatchObject({
+    value: "You pay to drive there",
+    mark: "bad",
+    isSure: true,
+  });
   const guess = glances(car({}, {}, { ulezStatus: "ProbablyCompliant" }), TODAY);
   expect(guess.ulez).toMatchObject({ mark: "unsure", isSure: false });
 });
@@ -64,4 +69,20 @@ it("gives a drop, a recall and a charge the stop sign, and an estimate a dash", 
 it("does not call one reading a check of the mileage", () => {
   const { mileage } = glances(car({ motHistory: [test("2026-03-14", 50_000)] }), TODAY);
   expect(mileage).toMatchObject({ label: "Mileage at the last MOT", mark: "unsure" });
+});
+
+it("gives a fail the stop sign, even while DVLA still says that an MOT is valid", () => {
+  const failed = test("2026-10-09", 50_000, { result: "FAILED", expiryDate: null });
+  const { mot } = glances(car({ motHistory: [test("2026-03-14", 40_000), failed] }), TODAY);
+  expect(mot).toMatchObject({ label: "MOT", value: "The latest MOT was a fail", mark: "bad" });
+});
+
+it("never gives an older reading as the one from the last MOT", () => {
+  const unread = test("2026-03-14", 0, { odometerAvailable: false });
+  const { mileage } = glances(car({ motHistory: [test("2024-03-14", 40_000), unread] }), TODAY);
+  expect(mileage).toEqual({
+    label: "Last mileage on record",
+    value: "40,000 miles",
+    mark: "unsure",
+  });
 });

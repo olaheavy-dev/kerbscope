@@ -49,7 +49,7 @@ const NOT_CHECKED = [
   },
   {
     title: "How it drives today",
-    text: "An MOT shows the car on the day of the test. See it and drive it before you pay.",
+    text: "An MOT shows the car on the day of the test. See it before you pay. Drive it only when that is safe and legal.",
   },
 ];
 

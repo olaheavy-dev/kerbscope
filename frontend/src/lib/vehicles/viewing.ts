@@ -3,7 +3,6 @@ import { todayInUk } from "@/lib/vehicles/checks";
 import { formatDate } from "@/lib/vehicles/dates";
 import { type FaultPart, isFixedDuringTest, latestFaults } from "@/lib/vehicles/faults";
 import { plainPlate } from "@/lib/vehicles/plate";
-import { severityTone } from "@/lib/vehicles/severity";
 
 // What to look at when a buyer goes to see the car. Code writes every line. The checks of the logbook and
 // the VIN are GOV.UK's.
@@ -38,10 +37,16 @@ export interface ViewingCheck {
   why: string;
 }
 
+/** For a part that people try by driving, when the car must not be driven. */
+const ASK = {
+  brakes: "Ask what was done to the brakes, and see the bill.",
+  suspension: "Ask what was done to the suspension, and see the bill.",
+};
+
 const LOOK: Record<Exclude<FaultPart, "other">, string> = {
   brakes:
     "Brake firmly on a quiet road. The car should stop straight, with no grinding or shaking.",
-  tyres: "Look across the whole width of every tyre, inner edge too.",
+  tyres: "Look at each wheel, and across the whole width of its tyre, inner edge too.",
   suspension: "Drive over a rough road and listen for knocks.",
   lights: "Try every light, with someone outside to look.",
   glass: "Look at the windscreen for chips and cracks, and try the wipers and washers.",
@@ -51,39 +56,63 @@ const LOOK: Record<Exclude<FaultPart, "other">, string> = {
   body: "Look under the car and at the sills for rust. Take a torch.",
 };
 
-/** For a part that is only tried by driving, when the car must not be driven. */
-const NOT_DRIVEN = "Do not drive it yet. Ask for the bill for this repair, and a new MOT pass.";
+/** Why the car must not be driven yet. The first one that is true counts. */
+export type NoDrive = "faults" | "recall" | "no-mot" | "mot-unclear" | "not-taxed" | "tax-unclear";
 
-/** This car's own record first. "isMotValid" is false too when we cannot tell. */
+const NO_DRIVE: Record<NoDrive, readonly [text: string, why: string]> = {
+  faults: [
+    "Do not drive it until the serious faults are fixed and it has passed an MOT.",
+    "The last MOT found at least one.",
+  ],
+  recall: [
+    "Do not drive it until the safety recall is fixed.",
+    "DVSA's record shows one that still needs fixing.",
+  ],
+  "no-mot": [
+    "Do not drive it on the road until it has a valid MOT.",
+    "The records do not show one.",
+  ],
+  "mot-unclear": [
+    "Check that it has a valid MOT before you drive it.",
+    "We could not tell from the records.",
+  ],
+  "not-taxed": [
+    "Do not drive it on the road until it is taxed.",
+    "DVLA's record says that it is not taxed, or is off the road (SORN).",
+  ],
+  "tax-unclear": [
+    "Check that it is taxed before you drive it.",
+    "We could not tell from the records.",
+  ],
+};
+
+/** This car's own record first. With a reason in "noDrive", no line says to drive it. */
 export function viewingChecks(
   audit: VehicleAuditResponse,
-  isMotValid: boolean,
-): {
-  own: ViewingCheck[];
-  any: ViewingCheck[];
-} {
+  noDrive: NoDrive | null,
+): { own: ViewingCheck[]; any: ViewingCheck[] } {
   const latest = audit.motHistory.at(-1);
   const own: ViewingCheck[] = [];
-  const faults = latestFaults(audit.motHistory).filter((fault) => !isFixedDuringTest(fault));
-  const mayDrive =
-    isMotValid && faults.every(({ severity }) => severityTone(severity) !== "danger");
-  const look = (part: Exclude<FaultPart, "other">) =>
-    !mayDrive && (part === "brakes" || part === "suspension") ? NOT_DRIVEN : LOOK[part];
-  for (const { part, name } of faults) {
-    if (part === "other") {
-      own.push({
-        id: `${latest!.completedDate}-${name}`,
-        text: "Ask to see this item from the last MOT.",
-        why: name,
-      });
-      continue;
-    }
-    const id = `${latest!.completedDate}-${part}`;
-    const known = own.find((check) => check.id === id);
-    if (known) known.why += `; ${name}`;
-    else own.push({ id, text: look(part), why: name });
+  if (noDrive) {
+    const [text, why] = NO_DRIVE[noDrive];
+    own.push({ id: `drive-${noDrive}`, text, why });
   }
-  for (const check of own) check.why = `On the last MOT: ${check.why}.`;
+  latestFaults(audit.motHistory).forEach((fault, index) => {
+    if (isFixedDuringTest(fault)) return;
+    const { part, name } = fault;
+    const why = `On the last MOT: ${name}.`;
+    // The ticks stay in the browser, so an id has a place in the list and no words of the record.
+    const place = `${latest!.completedDate}-${part}`;
+    if (part === "other") {
+      own.push({ id: `${place}-${index}`, text: `Ask to see this: ${name}.`, why });
+      return;
+    }
+    const isAsked = noDrive !== null && (part === "brakes" || part === "suspension");
+    const id = isAsked ? `${place}-ask` : place;
+    const known = own.find((check) => check.id === id);
+    if (known) known.why = `${known.why.slice(0, -1)}; ${name}.`;
+    else own.push({ id, text: isAsked ? ASK[part] : LOOK[part], why });
+  });
 
   const read = audit.motHistory.findLast(({ odometerAvailable }) => odometerAvailable);
   if (read) {
@@ -96,6 +125,15 @@ export function viewingChecks(
   return {
     own,
     any: [
+      ...(noDrive
+        ? []
+        : [
+            {
+              id: "insured",
+              text: "You are insured to drive it, before a test drive.",
+              why: "You must have insurance to drive on a road.",
+            },
+          ]),
       {
         id: "logbook",
         text: "The logbook (V5C) has a “DVL” watermark, and its details match the car.",
@@ -126,6 +164,9 @@ const MOST_CARS = 10;
 
 type Ticks = Record<string, string[]>;
 
+/** For a browser that keeps nothing: the ticks last until the page closes. */
+const unkept = new Map<string, string[]>();
+
 function readAll(): Ticks {
   try {
     const saved: unknown = JSON.parse(window.localStorage.getItem(KEY) ?? "{}");
@@ -136,7 +177,8 @@ function readAll(): Ticks {
 }
 
 export function readTicks(registration: string): string[] {
-  const ticks = readAll()[plainPlate(registration)];
+  const plate = plainPlate(registration);
+  const ticks = unkept.get(plate) ?? readAll()[plate];
   return Array.isArray(ticks) ? ticks.filter((id) => typeof id === "string") : [];
 }
 
@@ -149,8 +191,10 @@ export function saveTicks(registration: string, ids: readonly string[]): boolean
     if (cars.length === 0) window.localStorage.removeItem(KEY);
     else
       window.localStorage.setItem(KEY, JSON.stringify(Object.fromEntries(cars.slice(-MOST_CARS))));
+    unkept.delete(plate);
     return true;
   } catch {
+    unkept.set(plate, [...ids]);
     return false;
   }
 }

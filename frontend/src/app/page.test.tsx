@@ -418,6 +418,17 @@ describe("the car result", () => {
     window.localStorage.removeItem("kerbscope-viewing");
   });
 
+  it("shows the plate and the shape of the card while it gets the records", async () => {
+    mockApiFetch();
+    render(<Home />);
+    checkPlate();
+    expect(await screen.findByTestId("car-waiting")).toHaveTextContent(
+      /YP17.?KRI.*Checking the records for/,
+    );
+    await screen.findByRole("article", { name: /^Result for/ });
+    expect(screen.queryByTestId("car-waiting")).toBeNull();
+  });
+
   it("explains one MOT item in our own words, without asking an AI", async () => {
     const { fetchMock } = await startCheck();
     fireEvent.click(

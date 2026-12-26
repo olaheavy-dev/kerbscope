@@ -41,7 +41,7 @@ test("car card: a short answer, with everything else in the window", async ({ pa
   await details.getByRole("button", { name: "Viewing" }).click();
   await expect(details.getByRole("heading", { name: "When you go to see it" })).toBeInViewport();
   await details.getByRole("checkbox", { name: /^Brake firmly/ }).check();
-  await expect(details).toContainText("1 of 7 done.");
+  await expect(details).toContainText("1 of 8 done.");
   expect(page.url()).not.toMatch(/YP17|#/i);
   await page.goBack();
   await expect(details).toBeHidden();
@@ -65,13 +65,30 @@ test("car card: a new logbook gets a question, and is never called a new owner",
   ]);
 });
 
-test("car card: a car with a dangerous fault is never one to drive", async ({ page }) => {
-  const card = await check(page, "BD18 KMI");
-  await expect(card.getByRole("list", { name: "On the last MOT" })).toContainText(
-    "Front right brake hose damaged and likely to fail",
-  );
+for (const plate of ["BD18 KMI", "SF14 HTI", "WN16 VDI"])
+  test(`car card: no line says to drive ${plate} yet`, async ({ page }) => {
+    const card = await check(page, plate);
+    await card.getByRole("button", { name: "View details" }).click();
+    const details = page.getByRole("dialog");
+    const own = details.getByRole("list", { name: "For this car" }).getByRole("listitem");
+    await expect(own.first()).toContainText("Do not drive it");
+    await expect(details).not.toContainText(/quiet road|rough road|test drive/);
+    await expect(details).toContainText("Drive it only when that is safe and legal.");
+  });
+
+test("car card: the link to the car's page takes one press of Back to undo", async ({ page }) => {
+  const card = await check(page, "YP17 KRI");
   await card.getByRole("button", { name: "View details" }).click();
-  const own = page.getByRole("dialog").getByRole("list", { name: "For this car" });
-  await expect(own).toContainText("Do not drive it yet.");
-  await expect(own).not.toContainText("quiet road");
+  await page.getByRole("dialog").getByRole("link", { name: "Open this car as a page" }).click();
+  await expect(page).toHaveURL(/\/cases\/YP17KRI$/);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(card).toBeVisible();
+  await expect(page.getByRole("dialog")).toBeHidden();
+  // Nothing blocks the chat, and the window still opens.
+  await card.getByRole("button", { name: "View details" }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await expect(card).toBeVisible();
 });

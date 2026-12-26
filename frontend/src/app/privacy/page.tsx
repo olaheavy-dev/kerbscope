@@ -29,7 +29,7 @@ const SUMMARY = [
   },
   {
     title: "Your browser",
-    text: "We store one thing in it: whether you chose light or dark. We set no cookies.",
+    text: "We store two things in it: whether you chose light or dark, and your ticks on the viewing list for the last 10 cars, with their number plates. We set no cookies.",
   },
   {
     title: "Saved checks",
@@ -127,8 +127,8 @@ export default function PrivacyPage() {
               </p>
               <p>
                 If you tick the list for viewing a car, your browser keeps the ticks with the
-                car&apos;s number plate, for the last 10 cars. We do not get them. To remove them,
-                take the ticks away or clear this site&apos;s data.
+                car&apos;s number plate and the date of its last MOT, for the last 10 cars. We do
+                not get them. To remove them, take the ticks away or clear this site&apos;s data.
               </p>
             </MoreRow>
             <MoreRow title="Not settled yet" note="To write before launch">
