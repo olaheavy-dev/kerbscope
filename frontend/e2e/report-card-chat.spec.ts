@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 
 const AUDIT = {
   vehicle: {
@@ -100,4 +100,19 @@ test("nothing is wider than a small phone", async ({ page }) => {
   await card.getByRole("button", { name: "View details" }).click();
   const region = page.getByRole("region", { name: "Details" });
   expect(await region.evaluate((box) => box.scrollWidth - box.clientWidth)).toBeLessThanOrEqual(0);
+});
+
+test("a card saves from the window as well as from the chat", async ({ page }) => {
+  const card = await openCard(page);
+  const saved = async (button: Locator) => {
+    const [download] = await Promise.all([page.waitForEvent("download"), button.click()]);
+    return download.suggestedFilename();
+  };
+  expect(await saved(card.getByRole("button", { name: "Save as a picture" }))).toMatch(/\.png$/);
+  await card.getByRole("button", { name: "View details" }).click();
+  const whole = page.getByRole("dialog");
+  const name = await saved(whole.getByRole("button", { name: "Save as a PDF" }));
+  expect(name).toMatch(/\.pdf$/);
+  expect(name).not.toMatch(/ld21/i);
+  await expect(whole).toContainText("Your card is ready, without the number plate.");
 });

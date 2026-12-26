@@ -457,7 +457,7 @@ test("the first question gets one answer, and a failed one can be tried again", 
   expect(new URL(page.url()).search).toBe("");
 });
 
-test("leaving for the report card and coming back never asks twice or locks the page", async ({
+test("leaving for the car page and coming back never asks twice or locks the page", async ({
   page,
 }) => {
   let runs = 0;

@@ -5,11 +5,14 @@ import { CARD_CLASS, CHIP_CLASS, MAIN_CHIP_CLASS } from "@/components/chat/ChatC
 import { DetailsDialog } from "@/components/DetailsDialog";
 import { DownloadIcon, NotKnownIcon, ShieldAlertIcon, ShieldCheckIcon } from "@/components/Icons";
 import { NumberPlate } from "@/components/NumberPlate";
+import { sourceNote } from "@/components/OtherChecks";
 import { ANSWER_CLASS, ReportCardView, StatusLabel } from "@/components/ReportCardView";
 import { reportCard } from "@/lib/reportCard/card";
 import { type CardSaver, useCardSaver } from "@/lib/reportCard/useCardSaver";
 import type { VehicleAuditResponse } from "@/lib/vehicles/auditClient";
 import { ANSWER_ICON_CLASS, NOT_CHECKED_SENTENCE } from "@/lib/vehicles/buyerAnswer";
+
+const BUSY_CLASS = "aria-disabled:cursor-wait aria-disabled:opacity-60";
 
 /** The report card in the chat: what is on it, and the buttons that save it. The window shows the whole card. */
 export function ReportCardAnswer({
@@ -67,13 +70,16 @@ export function ReportCardAnswer({
           </div>
         </div>
         <ul aria-label="On the card" className="grid px-4 sm:grid-cols-2 sm:gap-x-10 sm:px-5">
-          {card.rows.map(({ title, status }) => (
+          {card.rows.map(({ title, status, aside }) => (
             <li
               key={title}
               className="border-border-primary flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 border-t py-2.5"
             >
               <span className="text-text-primary text-base font-semibold">{title}</span>
               <StatusLabel status={status} />
+              {aside ? (
+                <p className="text-text-secondary basis-full text-sm leading-snug">{aside}</p>
+              ) : null}
             </li>
           ))}
         </ul>
@@ -81,6 +87,9 @@ export function ReportCardAnswer({
       <p className="text-text-secondary grid grid-cols-[auto_minmax(0,1fr)] gap-2 text-base leading-snug">
         <NotKnownIcon className="h-5 w-5" />
         {NOT_CHECKED_SENTENCE}
+      </p>
+      <p className="text-text-secondary text-sm">
+        Checked on {card.checkedOn}. {sourceNote(audit)}
       </p>
 
       <SaveControls saver={saver}>
@@ -113,7 +122,7 @@ function SaveControls({ saver, children }: { saver: CardSaver; children?: ReactN
           type="button"
           aria-disabled={isBusy}
           onClick={() => void save("png")}
-          className={MAIN_CHIP_CLASS}
+          className={`${MAIN_CHIP_CLASS} ${BUSY_CLASS}`}
         >
           <DownloadIcon />
           Save as a picture
@@ -122,7 +131,7 @@ function SaveControls({ saver, children }: { saver: CardSaver; children?: ReactN
           type="button"
           aria-disabled={isBusy}
           onClick={() => void save("pdf")}
-          className={CHIP_CLASS}
+          className={`${CHIP_CLASS} ${BUSY_CLASS}`}
         >
           <DownloadIcon />
           Save as a PDF

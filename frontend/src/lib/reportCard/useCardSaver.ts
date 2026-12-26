@@ -6,7 +6,9 @@ const MESSAGES = {
   ready: "",
   busy: "Making your card.",
   saved:
-    "Your card is ready. Your browser saves it with your downloads, or asks you where to put it.",
+    "Your card is ready, without the number plate. Your browser saves it with your downloads, or asks you where to put it.",
+  savedWithPlate:
+    "Your card is ready, with the number plate. Your browser saves it with your downloads, or asks you where to put it.",
   failed: "We could not make the card. Check your connection and try again.",
 };
 
@@ -25,7 +27,7 @@ export function useCardSaver(card: ReportCard | null) {
       // The code that draws comes only when somebody saves a card.
       const { saveCard } = await import("@/lib/reportCard/save");
       await saveCard(card, type, showPlate);
-      setState("saved");
+      setState(showPlate ? "savedWithPlate" : "saved");
     } catch {
       setState("failed");
     }

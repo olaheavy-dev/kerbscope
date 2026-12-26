@@ -34,7 +34,7 @@ import { sellerQuestions } from "@/lib/vehicles/sellerQuestions";
 import { motResultTone, severityTone } from "@/lib/vehicles/severity";
 import { resolveVehicleVisual } from "@/lib/vehicles/vehicleAssets";
 
-// What the report card says. The page, the picture and the PDF all read this, so they always agree.
+// What the report card says. The page, the chat, the picture and the PDF all read this, so they always agree.
 
 export type CardStatus = "good" | "ask" | "cost" | "problem" | "unknown";
 
@@ -57,6 +57,8 @@ export interface CardRow {
   title: string;
   status: CardStatus;
   text: string;
+  /** What a short copy of the row, with no items, must still say. */
+  aside?: string;
   items?: CardItem[];
   /** Mileage only: each reading, placed from 0 to 1 across and up. */
   readings?: { date: string; miles: string; x: number; y: number; isDrop: boolean }[];
@@ -190,6 +192,15 @@ function lastMotRow(audit: VehicleAuditResponse): CardRow | null {
         : `The tester recorded ${count}.`;
 
   const notSeen = latest.defects.filter(({ note }) => note === "PartNotSeen");
+  const fixed = faults.length - open.length;
+  const aside = [
+    fixed > 0 ? `${fixed} ${fixed === 1 ? "fault was" : "faults were"} fixed during the test.` : "",
+    notSeen.length > 0
+      ? `The tester could not see ${notSeen.length} ${notSeen.length === 1 ? "part" : "parts"}.`
+      : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
   const status: CardStatus =
     result === "fail" || tones.includes("danger")
       ? "problem"
@@ -202,6 +213,7 @@ function lastMotRow(audit: VehicleAuditResponse): CardRow | null {
     title,
     status,
     text: `${start} ${faults.length === 0 ? "The tester listed no faults." : found}`,
+    ...(aside ? { aside } : {}),
     items: [
       ...faults.map(({ number, text, label, seenBefore }) => ({
         number,

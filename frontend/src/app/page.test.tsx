@@ -812,6 +812,82 @@ describe("report card", () => {
     expect(sent(fetchMock, "/stream")).toEqual([]);
   });
 
+  it("shows a failed save in the card and the window, and makes one file at a time", async () => {
+    let fail = () => {};
+    vi.mocked(saveCard).mockClear();
+    vi.mocked(saveCard).mockReturnValueOnce(
+      new Promise((_, reject) => (fail = () => reject(new Error("no")))),
+    );
+    const { card } = await startCheck();
+    fireEvent.click(within(card).getByRole("button", { name: "Report card" }));
+    const report = await reportCard();
+    fireEvent.click(within(report).getByRole("button", { name: "View details" }));
+    const whole = screen.getByRole("dialog");
+    const button = within(whole).getByRole("button", { name: "Save as a PDF" });
+    fireEvent.click(button);
+    fireEvent.click(button);
+    await waitFor(() => expect(saveCard).toHaveBeenCalled());
+    expect(button).toHaveAttribute("aria-disabled", "true");
+    fail();
+    expect(await within(whole).findByText(/^We could not make the card/)).toBeInTheDocument();
+    expect(within(report).getAllByText(/^We could not make the card/)).toHaveLength(2);
+    expect(saveCard).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the plate off in a new card, whatever the last card showed", async () => {
+    const { card } = await startCheck();
+    const open = () => fireEvent.click(within(card).getByRole("button", { name: "Report card" }));
+    open();
+    const first = await reportCard();
+    fireEvent.click(within(first).getByRole("checkbox"));
+    expect(first).toHaveTextContent("YP17");
+    open();
+    const second = await screen.findByRole("article", { name: /^Report card for .* 2$/ });
+    expect(within(second).getByRole("checkbox")).not.toBeChecked();
+    expect(second).not.toHaveTextContent("YP17");
+    expect(first).toHaveTextContent("YP17");
+  });
+
+  it("says where the results come from, and what a good result leaves out", async () => {
+    const latest = SAMPLE_AUDIT.motHistory.at(-1)!;
+    const { card } = await startCheck({
+      ...SAMPLE_AUDIT,
+      motHistory: [
+        {
+          ...latest,
+          result: "PASSED",
+          defects: [
+            {
+              text: "Nearside front brake disc not visible, covers fitted",
+              severity: "ADVISORY",
+              zone: "none",
+              note: "PartNotSeen",
+            },
+            {
+              text: "Offside front tyre tread depth below requirements",
+              severity: "PRS",
+              zone: "none",
+              note: null,
+            },
+          ],
+        },
+      ],
+    });
+    fireEvent.click(within(card).getByRole("button", { name: "Report card" }));
+    const report = await reportCard();
+    expect(report).toHaveTextContent(
+      /Last MOT\s*Good\s*1 fault was fixed during the test\. The tester could not see 1 part\./,
+    );
+    expect(report).toHaveTextContent(/Checked on .*\d{4}\. From live DVLA and DVSA records\./);
+  });
+
+  it("sends a question about rights to the assistant, even when it names the card", async () => {
+    const { fetchMock } = await startCheck();
+    say("Can I reject the car because of the report card?");
+    await waitFor(() => expect(sent(fetchMock, "/stream")).toHaveLength(1));
+    expect(screen.queryByRole("article", { name: /^Report card for/ })).toBeNull();
+  });
+
   it("asks which car, then makes the card without an AI", async () => {
     const fetchMock = mockApiFetch();
     render(<Home />);
