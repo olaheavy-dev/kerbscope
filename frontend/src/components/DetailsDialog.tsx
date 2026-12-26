@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import {
+  type ComponentType,
   createContext,
   type ReactNode,
   useContext,
@@ -47,12 +48,17 @@ export function LeaveLink({
 export function DetailsDialog({
   title,
   count,
+  label = "View details",
+  Icon = ExpandIcon,
   isQuiet = false,
   children,
 }: {
   title: string;
   /** How many things the window lists. The button says it: "View details (5)". */
   count?: number;
+  /** For a card with a second window. */
+  label?: string;
+  Icon?: ComponentType;
   /** For a card whose main button is another one. */
   isQuiet?: boolean;
   children: ReactNode;
@@ -101,8 +107,9 @@ export function DetailsDialog({
         onClick={open}
         className={isQuiet ? CHIP_CLASS : MAIN_CHIP_CLASS}
       >
-        <ExpandIcon />
-        View details{count ? ` (${count})` : ""}
+        <Icon />
+        {label}
+        {count ? ` (${count})` : ""}
       </button>
       <dialog
         ref={dialogRef}
