@@ -43,7 +43,7 @@ export type MileageStatus = "flagged" | "no_drop" | "not_enough" | "not_checked"
 export const MILEAGE_LABELS: Record<MileageStatus, string> = {
   flagged: "The mileage went down",
   no_drop: "No mileage drop found",
-  not_enough: "Not enough mileage readings",
+  not_enough: "Not enough to check the mileage",
   not_checked: "Mileage could not be checked",
 };
 
@@ -53,7 +53,8 @@ export const MILEAGE_NOT_CHECKED_SENTENCE =
 export const MOT_NOT_CHECKED_SENTENCE = "MOT history could not be checked.";
 
 interface CheckedAudit {
-  motHistory: ReadonlyArray<{ odometerAvailable: boolean }>;
+  /** Oldest first, as the API sends it. */
+  motHistory: ReadonlyArray<{ completedDate: string; odometerAvailable: boolean }>;
   motHistoryRead?: boolean;
   verification: { clockingDetected: boolean };
 }
@@ -63,12 +64,42 @@ export function wasMotHistoryRead(audit: CheckedAudit): boolean {
   return audit.motHistoryRead ?? audit.motHistory.length > 0;
 }
 
+/** The API gives a yearly figure from the same number of days. */
+const MIN_DAYS_TO_COMPARE = 330;
+const DAY_MS = 86_400_000;
+
+export type MileageGap = "newest_missing" | "too_few" | "too_close";
+
+export const MILEAGE_GAP_SENTENCES: Record<MileageGap, string> = {
+  newest_missing: "The newest MOT has no mileage reading.",
+  too_few: "There are not enough mileage readings to compare.",
+  too_close: "The mileage readings are too close together to show a pattern.",
+};
+
+/**
+ * Why the readings cannot show that the mileage never went down, or null when they can. A test and its
+ * retest are one visit. MileageGap in JevVerifiers.cs does the same for the AI answers: change both
+ * together.
+ */
+export function mileageGap({ motHistory }: Pick<CheckedAudit, "motHistory">): MileageGap | null {
+  const days = motHistory
+    .filter(({ odometerAvailable }) => odometerAvailable)
+    .map(({ completedDate }) => completedDate)
+    .sort();
+  const newest = motHistory
+    .map(({ completedDate }) => completedDate)
+    .sort()
+    .at(-1);
+  if (days.length > 0 && days.at(-1) !== newest) return "newest_missing";
+  if (days.length < 2) return "too_few";
+  const span = Date.parse(days.at(-1)!) - Date.parse(days[0]!);
+  return span >= MIN_DAYS_TO_COMPARE * DAY_MS ? null : "too_close";
+}
+
 export function resolveMileageStatus(audit: CheckedAudit): MileageStatus {
   if (audit.verification.clockingDetected) return "flagged";
   if (!wasMotHistoryRead(audit)) return "not_checked";
-  return audit.motHistory.filter((test) => test.odometerAvailable).length >= 2
-    ? "no_drop"
-    : "not_enough";
+  return mileageGap(audit) ? "not_enough" : "no_drop";
 }
 
 export interface DatedAudit extends CheckedAudit {

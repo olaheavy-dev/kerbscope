@@ -792,4 +792,27 @@ describe("VehicleCaseFileClient (Page 2)", () => {
     expect(mileage).toHaveTextContent(sentence);
     expect(within(mileage).queryByRole("img")).toBeNull();
   });
+
+  it.each([
+    [
+      "The mileage readings are too close together to show a pattern.",
+      [{ ...CLEAN_AUDIT.motHistory[1]!, completedDate: "2026-03-12" }, CLEAN_AUDIT.motHistory[1]!],
+    ],
+    [
+      "The newest MOT has no mileage reading.",
+      [
+        ...CLEAN_AUDIT.motHistory,
+        {
+          ...CLEAN_AUDIT.motHistory[1]!,
+          completedDate: "2026-12-01",
+          odometerAvailable: false,
+        },
+      ],
+    ],
+  ])("says why the readings cannot be compared: %s", async (sentence, motHistory) => {
+    await renderCase({ ...CLEAN_AUDIT, motHistory, motHistoryRead: true });
+    const mileage = screen.getByRole("region", { name: "Mileage over time" });
+    expect(mileage).toHaveTextContent(sentence);
+    expect(mileage).not.toHaveTextContent(/No mileage drop found|at least 2 readings/);
+  });
 });

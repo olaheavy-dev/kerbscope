@@ -97,6 +97,29 @@ public static class JevVerifiers
     // A fail and a retest days apart say nothing about a year. Two yearly tests can be 11 months apart.
     private const int MinimumDaysForYearlyMileage = 330;
 
+    /// <summary>
+    /// Why the readings cannot show that the mileage never went down, or null when they can. A test and its
+    /// retest are one visit, so they need the same time between them as the yearly figure. mileageGap in
+    /// checks.ts does the same for the pages: change both together.
+    /// </summary>
+    public static string? MileageGap(IReadOnlyList<MotTestRecord> motTests)
+    {
+        var readings = motTests.Where(t => t.OdometerAvailable).Select(t => t.CompletedDate).ToArray();
+        if (readings.Length > 0 && readings.Max() < motTests.Max(t => t.CompletedDate))
+        {
+            return "the newest MOT has no mileage reading";
+        }
+
+        if (readings.Length < 2)
+        {
+            return "there are not enough mileage readings to compare";
+        }
+
+        return readings.Max().DayNumber - readings.Min().DayNumber < MinimumDaysForYearlyMileage
+            ? "the mileage readings are too close together to show a pattern"
+            : null;
+    }
+
     public static MileageAndUlezReport VerifyMileageAndUlez(
         IReadOnlyList<MotTestRecord> motTests,
         string fuelType,
