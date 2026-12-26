@@ -2,7 +2,7 @@ import { type Place, placeOf } from "@/components/car3d/place";
 import type { MotTestRecord } from "@/lib/vehicles/auditClient";
 import { type Fault, failsBeforePass, latestFaults } from "@/lib/vehicles/faults";
 
-import { FILLER, PARTS, SHORTHAND, TESTER_WORDS } from "./partNames";
+import { FILLER, PARTS, SHORTHAND, TESTER_WORDS, writeOutValves } from "./partNames";
 
 // Compares the lines of a garage quote with the faults on the last MOT. It reads only the words, so
 // the same quote always gives the same answer. A wrong answer could cost someone money, so:
@@ -45,6 +45,7 @@ const PLACE_WORDS =
 
 /** One job on a line, or one part of a fault. */
 interface Job {
+  text: string;
   /** Each area named, with its parts. No parts means that only the area is named. */
   areas: Map<string, { parts: Set<string>; isPlural: boolean }>;
   place: Place;
@@ -60,6 +61,8 @@ interface Job {
   isBothEnds: boolean;
   /** "Upper", "lower", "inner" and "outer" tell apart parts that share a name. */
   levels: string[];
+  /** "Not working", which a new bulb can put right. A loose or damaged lamp needs something else. */
+  isLampOut: boolean;
   /** "Discs ok" is a note from the tester, not a fault. */
   isFine: boolean;
   /** Parts that a fault names but is not about: "caliper leaking brake fluid". */
@@ -114,10 +117,12 @@ function readJob(text: string): Job {
   const namesBothEnds = /\bfront\b/.test(text) && /\brear\b/.test(text) && place.end === null;
   const isAllTyres = isFour && place.end === null && place.side === null && areas.has("tyres");
   return {
+    text,
     areas,
     place,
     isPlaceBorrowed: false,
     isSideBorrowed: false,
+    isLampOut: false,
     isSideAfter: isSideAfterPart(text),
     isSideUnread:
       place.side === null &&
@@ -147,7 +152,7 @@ const RULE_NUMBER = /\(\d+(?:\.\d+)+[a-z]?(?:\s*\([a-z]+\))*\)/g;
 const writeOut = (text: string) =>
   SHORTHAND.reduce(
     (written, [short, full]) => written.replace(short, full),
-    text.toLowerCase().replace(/’/g, "'").replace(RULE_NUMBER, " "),
+    writeOutValves(text.toLowerCase().replace(/’/g, "'").replace(RULE_NUMBER, " ")),
   );
 
 /** "Front discs and pads, nearside rear tyre" is three jobs, and the pads are at the front too. */
@@ -319,7 +324,10 @@ function compareArea(area: string, line: Job, fault: Job): Agreement {
       ? "unclear"
       : "same";
   if (byPlace === "different") return "different";
+  const isBulbDoubt =
+    area === "lights" && /\bbulbs?\b/.test([...line.words].join(" ")) && !fault.isLampOut;
   const isCertain =
+    !isBulbDoubt &&
     byPart === "same" &&
     byPlace === "same" &&
     isLevelSame &&
@@ -463,16 +471,24 @@ function compareLine(text: string, recorded: readonly Recorded[]): MotLine {
 const WHAT_IS_WRONG =
   /\b(?:leak\w*|does|not|has|have|is|are|foul\w*|contaminat\w*|worn|wear\w*|damag\w*|insecure|missing|corroded|near|close|at|inside|holed|bent|disconnect\w*|stretch\w*|against|twist\w*|chaf\w*|split|cover\w*|fractur\w*|detach\w*|deteriorat\w*|perish\w*|crack\w*|fray\w*|loose|excessiv\w*|serious\w*|slight\w*|touch\w*|rub\w*|contact\w*|caus\w*|allow\w*|affect\w*|obscur\w*|due|by|on|in|to|from|with)\b/;
 
+const LAMP_OUT =
+  /\binoperative\b|\bnot (?:work|operat|function|illuminat|light)\w*|\b(?:lamps?|lights?|bulbs?|both|one|is|are) out\b|\bblown\b/;
+
 function readFault(fault: Fault): Recorded {
   const pieces = readJobs(fault.text);
   // "Discs worn, pitted or scored, but not weakened both sides": the last words are about the discs.
   const isOnlyBoth = ({ areas, place, isBothEnds }: Job) =>
     areas.size === 0 && place.side === "both" && !place.end && !isBothEnds;
-  const all = pieces.some(isOnlyBoth)
-    ? pieces
-        .filter((job) => !isOnlyBoth(job))
-        .map((job) => ({ ...job, place: { ...job.place, side: job.place.side ?? "both" } }))
-    : pieces;
+  // They say nothing about a part that is named earlier.
+  const all: Job[] = [];
+  for (const job of pieces) {
+    const index = all.findLastIndex(({ areas }) => areas.size > 0);
+    const last = all[index];
+    if (!isOnlyBoth(job)) all.push(job);
+    else if (last) {
+      all[index] = { ...last, place: { ...last.place, side: last.place.side ?? "both" } };
+    }
+  }
   // Most pieces that name no part are the tester's prose, but one with a place may be another fault.
   const telling = all.filter((job) => job.areas.size > 0 || !hasNoPlace(job));
   // An unknown word in any piece can change the part, as in "brake disc (shield insecure)".
@@ -484,6 +500,7 @@ function readFault(fault: Fault): Recorded {
   const subject = readJobs(start > 0 ? lower.slice(0, start) : "");
   const isSubject = (area: string, part: string) =>
     subject.some(({ areas }) => areas.get(area)?.parts.has(part));
+  const isOneJob = telling.filter(({ areas }) => areas.size > 0).length === 1;
   const jobs = (telling.length > 0 ? telling : all.slice(0, 1)).map((job) => {
     const named = [...job.areas].flatMap(([area, { parts }]) =>
       [...parts].map((part) => [area, part] as const),
@@ -491,6 +508,8 @@ function readFault(fault: Fault): Recorded {
     const mentioned = subject.length > 0 ? named.filter((name) => !isSubject(...name)) : [];
     return {
       ...job,
+      // With more than one part, only the words beside the lamp are about the lamp.
+      isLampOut: LAMP_OUT.test(isOneJob ? lower : job.text),
       // Its own words only: a "buckle" on the other side is not for this part.
       words: new Set([...job.words].filter((word) => subjectWords.has(word))),
       onlyMentioned: new Set(mentioned.map(([, part]) => part)),

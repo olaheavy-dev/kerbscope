@@ -40,14 +40,12 @@ describe("one line against one fault", () => {
     ["ABS light diagnostic", "ABS warning lamp indicates a fault"],
     ["Front tyres", "Front tyre worn"],
     ["Nearside front wishbone", "Nearside front suspension arm ball joint worn"],
-    ["Offside headlight bulb", "Offside headlamp aim too low"],
     ["Windscreen wiper blades", "Windscreen wiper blade defective"],
     ["Replace N/S/F suspension arm", ARM],
     ["N/S/F lower suspension arm", "Nearside front lower suspension arm ball joint worn"],
     ["Front wishbones x2", ARM],
     ["Rear tyres", TYRE],
     ["Offside rear tyre", TYRE],
-    ["Handbrake adjustment", "Parking brake efficiency only just meets requirements"],
     ["Offside front strut", "Offside front shock absorber leaking"],
     ["New windscreen", "Windscreen damaged but not adversely affecting vision"],
     ["Brake light bulb, nearside", "Nearside stop lamp not working"],
@@ -231,6 +229,14 @@ it.each([
   ["F/R/H discs", "Nearside Front Brake disc worn"],
   ["N/S handbrake cable", "Parking brake cable frayed"],
   ["N/S/F headlight bulb", "Nearside Front Headlamp lens cloudy"],
+  ["N/S/F headlight bulb", "Nearside Front Headlamp circuit short"],
+  ["N/S/F headlight bulb", "Nearside Front Headlamp insecure"],
+  ["N/S/F headlight bulb", "Nearside Front Headlamp aim too high"],
+  ["Headlight adjustment", "Nearside Front Headlamp not working"],
+  ["Handbrake adjust", "Rear Brake shoes wearing thin"],
+  ["Handbrake adjustment", "Parking brake lever insecure"],
+  ["Offside headlight bulb", "Offside headlamp aim too low"],
+  ["Handbrake adjustment", "Parking brake efficiency only just meets requirements"],
   ["N/S/F headlight bulb", "Nearside Front Headlamp reflector lens damaged"],
   ["N/S mirror indicator", "Nearside Mirror glass cracked"],
   ["N/S/F tyre valve & balance", "Nearside Front Tyre worn"],
@@ -253,6 +259,32 @@ it.each([
 ])("does not claim that %s is recorded: %s", (line, fault) =>
   expect(["unclear", "none", "unread"]).toContain(kindOf(line, fault)),
 );
+
+// A word about one job says nothing about the job beside it.
+it.each([
+  [
+    "N/S/F headlight bulb",
+    "Nearside Front Headlamp colour incorrect, Offside Front Headlamp not working",
+  ],
+  ["N/S headlight bulb", "Nearside Headlamp lens damaged, washer not working"],
+  [
+    "N/S/F tyre",
+    "Front tyre worn, rear brake discs worn, pitted or scored, but not weakened both sides",
+  ],
+  ["Handbrake adjust, headlamp aim", "Handbrake efficiency below requirements"],
+  ["New O/S/R tyre and N/S/F tyre valve & balance", "Nearside Front Tyre worn"],
+  ["New O/S/R tyre, N/S/F valve & balance", "Nearside Front Tyre worn"],
+])("does not carry a word over to another job: %s", (line, fault) =>
+  expect(kindOf(line, fault)).not.toMatch(/matched|partly/),
+);
+
+it("keeps a word for the job that it belongs to", () => {
+  const lamps = "Nearside Front Headlamp colour incorrect, Offside Front Headlamp not working";
+  expect(kindOf("O/S/F headlight bulb", lamps)).toBe("matched");
+  expect(kindOf("New N/S/F tyre, valve & balance", "Nearside Front Tyre worn")).toBe("matched");
+  const tyres = "Nearside Front Tyre worn and Offside Rear Tyre worn";
+  expect(kindOf("New O/S/R tyre and N/S/F tyre valve & balance", tyres)).toBe("partly");
+});
 
 it("still matches when the side at the end is the recorded one", () => {
   expect(kindOf("Front disc and pad nearside", "Nearside Front Brake disc worn")).toBe("partly");

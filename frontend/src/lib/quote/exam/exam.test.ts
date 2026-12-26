@@ -11,8 +11,7 @@ import third from "./third.json";
 // Never change an answer in a set to make the code right.
 const SETS: [name: string, questions: Question[], right: number, overclaims: string[]][] = [
   ["first", first, 103, []],
-  // r089: "H/brake adjust" for a handbrake below its minimum. We say it matches, and the set says unclear.
-  ["second", second, 78, ["r089"]],
+  ["second", second, 78, []],
   ["third", third, 66, []],
   ["fourth", fourth, 62, []],
 ];
