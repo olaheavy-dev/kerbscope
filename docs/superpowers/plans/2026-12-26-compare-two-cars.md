@@ -4,7 +4,7 @@ The owner approved the mock-up on 26 December 2026. Three steps, one pull reques
 
 1. **Choose the two cars (#152).** "Compare with another car" in the chat and "Compare" on the car page open one small form (`CompareForm.tsx`). The new page `/compare` shows both cars: picture, plate, name and main answer. It can also ask for both plates, and change one of them.
 2. **Line up the checks (#153).** The same checks in the same order, with the most serious first. A check that is the same for both cars takes one line.
-3. **Say how they differ (#154).** One sentence that code writes. It never says which car to buy.
+3. **Say how they differ (#154).** A short text that code writes. It never says which car to buy.
 
 ## Decisions in step 1
 
@@ -21,9 +21,11 @@ The owner approved the mock-up on 26 December 2026. Three steps, one pull reques
 
 ## Decisions in step 3
 
-- **A problem comes alone.** A drop in the mileage, a failed or expired MOT or a serious fault takes the whole text, so "4 years newer" never softens it.
-- **Otherwise:** age and miles, then the last MOT, then a failed test before the pass, export and ULEZ.
-- **Not known is said**, and miles are compared only when both cars' mileage could be checked.
+- **A serious problem takes the place of good and neutral facts**, so "4 years newer" never softens it. Serious is a drop in the mileage, a failed or expired MOT, or a serious fault. Costs (tax and ULEZ) then stay in the checks below.
+- **No problem and nothing unknown is left out quietly**, for either car. So the text can be more than one line, although the issue asked for one.
+- **Otherwise:** age and miles, then the last MOT, then what is not known, failed tests, export, tax and ULEZ.
+- **Miles are compared only when both cars' mileage could be checked** and no newer MOT is unread. Readings more than 3 months apart say so (our default, easy to change).
+- **One year apart gives the two years**, because "1 year newer" can be one month.
 - **The cars are named by model**, or by plate when the models are the same or not known.
 
 ## Cases and tests

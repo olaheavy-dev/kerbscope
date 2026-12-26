@@ -63,16 +63,26 @@ const car = (model: string, { vehicle, verification, last, ...rest }: Changes = 
   }) as VehicleAuditResponse;
 
 const NOTHING = "The last MOT noted nothing to ask about on either car.";
+const SAME_AGE = "Both cars are from 2017.";
 const TWO = { defects: [item("Front brake disc worn"), item("Bush worn")] };
+const HOSE = item("Hose damaged", "DANGEROUS");
 const DROP: Changes = { verification: { clockingDetected: true, clockingFlags: ["Drop"] } };
 const NO_TESTS: Changes = { motHistory: [] };
 const UNREAD: Changes = { motHistory: [], motHistoryRead: false };
+const FAILED: Changes = { last: { result: "FAILED" } };
+const NOT_RECORDED: Changes = { last: { result: "ABANDONED" } };
+const FAILED_BEFORE: Changes = { motHistory: [FIRST, FAILED_FIRST, LAST] };
+/** DVLA has a later date than any test that we read. */
+const NEWER: Changes = { vehicle: { motExpiryDate: "2027-12-01" } };
 const EXPIRED: Changes = {
   vehicle: { motStatus: "Not valid", motExpiryDate: "2026-03-13" },
   motHistory: [test("2024-03-14"), FIRST],
 };
+const PAYS: Changes = { verification: { ulezStatus: "NotCompliant", ulezCompliant: false } };
+const zone = "in London's Ultra Low Emission Zone.";
 
 it.each<[string, Changes, Changes, string]>([
+  // Age and miles.
   [
     "newer, with fewer miles and a clean MOT",
     { last: TWO },
@@ -80,112 +90,234 @@ it.each<[string, Changes, Changes, string]>([
     "The Golf is 4 years newer and has 8,120 fewer miles on record. The last MOT noted 2 things to ask about on the Fiesta, and none on the Golf.",
   ],
   [
-    "newer, but the other has fewer miles",
-    { last: { odometerMiles: 46_000 } },
-    { vehicle: { yearOfManufacture: 2018 } },
-    `The Golf is 1 year newer. The Fiesta has 8,120 fewer miles on record. ${NOTHING}`,
+    "the first car is newer, and the second has fewer miles",
+    { vehicle: { yearOfManufacture: 2019 }, last: { defects: [item("Bush worn")] } },
+    { last: { ...TWO, odometerMiles: 46_000 } },
+    "The Fiesta is 2 years newer. The Golf has 8,120 fewer miles on record. The last MOT noted 2 things to ask about on the Golf, and 1 thing on the Fiesta.",
   ],
-  ["the same", {}, {}, `Both cars are from 2017. ${NOTHING}`],
-  ["a year that is not known", { vehicle: { yearOfManufacture: null } }, {}, NOTHING],
+  [
+    "one year apart, which can be one month",
+    {},
+    { vehicle: { yearOfManufacture: 2018 } },
+    `The Fiesta was made in 2017, and the Golf in 2018. ${NOTHING}`,
+  ],
+  ["the same", {}, {}, `${SAME_AGE} ${NOTHING}`],
+  [
+    "a year that is not known",
+    { vehicle: { yearOfManufacture: null } },
+    {},
+    `We do not know what year the Fiesta was made. ${NOTHING}`,
+  ],
+  [
+    "readings that are far apart",
+    {
+      motHistory: [FIRST, { ...LAST, completedDate: "2026-09-14", expiryDate: "2027-09-13" }],
+      vehicle: { motExpiryDate: "2027-09-13" },
+    },
+    { last: { odometerMiles: 50_000 } },
+    `${SAME_AGE} The Golf has 4,120 fewer miles on record, but the readings are 6 months apart. ${NOTHING}`,
+  ],
+  // The last MOT.
   [
     "the same number of things",
     { last: TWO },
     { last: TWO },
-    "Both cars are from 2017. The last MOT noted 2 things to ask about on each car.",
+    `${SAME_AGE} The last MOT noted 2 things to ask about on each car.`,
   ],
   [
-    "a drop in the mileage of one car, before all else",
-    { last: TWO },
+    "an item fixed during the test, which is not there any more",
+    { last: { defects: [item("Bulb not working", "PRS")] } },
+    {},
+    `${SAME_AGE} ${NOTHING}`,
+  ],
+  // A serious problem.
+  [
+    "a drop in the mileage takes the place of age and clean tests",
+    {},
     { ...DROP, vehicle: { yearOfManufacture: 2021 } },
-    "The mileage of the Golf went down between two MOTs. No drop was found on the Fiesta.",
+    "The mileage of the Golf went down between two MOTs. We found nothing that serious on the Fiesta.",
   ],
   ["a drop on both", DROP, DROP, "The mileage of both cars went down between two MOTs."],
   [
-    "a drop beside a car that was not checked",
-    DROP,
-    UNREAD,
-    "The mileage of the Fiesta went down between two MOTs. We could not check the mileage of the Golf.",
-  ],
-  [
-    "one car that failed",
-    { last: { result: "FAILED", defects: [item("Hose damaged", "DANGEROUS")] } },
+    "a fail",
+    FAILED,
     {},
-    "The Fiesta failed its last MOT. The Golf passed its last MOT.",
+    "The Fiesta failed its last MOT. We found nothing that serious on the Golf.",
   ],
+  ["two fails", FAILED, FAILED, "Both cars failed their last MOT."],
   [
-    "one car that failed beside a car with no tests",
-    { last: { result: "FAILED" } },
-    NO_TESTS,
-    "The Fiesta failed its last MOT. There are no MOT tests on record for the Golf.",
-  ],
-  [
-    "the second car failed, and still comes first",
-    {},
-    { last: { result: "FAILED" } },
-    "The Golf failed its last MOT. The Fiesta passed its last MOT.",
-  ],
-  [
-    "two cars that failed",
-    { last: { result: "FAILED" } },
-    { last: { result: "FAILED" } },
-    "Both cars failed their last MOT.",
-  ],
-  [
-    "one car with no valid MOT",
-    EXPIRED,
-    { last: { result: "FAILED" } },
-    "The Fiesta has no valid MOT. The Golf failed its last MOT.",
+    "a fail with no valid MOT, beside one with a valid MOT",
+    { ...FAILED, vehicle: { motStatus: "Not valid" } },
+    FAILED,
+    "The Fiesta failed its last MOT and has no valid MOT. The Golf failed its last MOT.",
   ],
   ["two cars with no valid MOT", EXPIRED, EXPIRED, "Neither car has a valid MOT."],
   [
-    "a serious fault on a pass",
-    { last: { defects: [item("Hose damaged", "DANGEROUS")] } },
-    {},
-    "The Fiesta has a serious fault on its last MOT. The Golf passed its last MOT.",
+    "a serious fault on one of two expired MOTs",
+    { ...EXPIRED, motHistory: [test("2024-03-14"), { ...FIRST, defects: [HOSE] }] },
+    EXPIRED,
+    "Neither car has a valid MOT. The Fiesta has a serious fault on its last MOT.",
   ],
   [
-    "no tests, which is never good",
+    "a serious fault on both",
+    { last: { defects: [HOSE] } },
+    { last: { defects: [HOSE] } },
+    "Both cars have a serious fault on their last MOT.",
+  ],
+  [
+    "a fail that a newer MOT may have put right",
+    { ...FAILED, ...NEWER },
+    {},
+    "The last MOT that we could read for the Fiesta was a fail. DVLA shows a newer MOT for the Fiesta that we could not read. We found nothing that serious on the Golf.",
+  ],
+  // The other car's problems and unknowns stay beside a serious one.
+  [
+    "a drop beside failed tests and an export marker",
+    DROP,
+    { ...FAILED_BEFORE, vehicle: { markedForExport: true } },
+    "The mileage of the Fiesta went down between two MOTs. The Golf failed a test before it passed. The Golf is marked for export.",
+  ],
+  [
+    "a drop beside a car that we could not read",
+    DROP,
+    UNREAD,
+    "The mileage of the Fiesta went down between two MOTs. We could not read the MOT tests of the Golf.",
+  ],
+  [
+    "a fail beside a car with one reading",
+    FAILED,
+    { motHistory: [LAST] },
+    "The Fiesta failed its last MOT. We could not check the mileage of the Golf.",
+  ],
+  [
+    "a fail beside costs, which are in the checks below",
+    FAILED,
+    { ...PAYS, vehicle: { taxStatus: "SORN" } },
+    "The Fiesta failed its last MOT. We found nothing that serious on the Golf.",
+  ],
+  // Not known, which is never good.
+  [
+    "no tests",
     {},
     NO_TESTS,
-    "Both cars are from 2017. The last MOT noted nothing to ask about on the Fiesta. There are no MOT tests on record for the Golf.",
+    `${SAME_AGE} The last MOT noted nothing to ask about on the Fiesta. There are no MOT tests on record for the Golf.`,
   ],
   [
     "tests that we could not read",
     UNREAD,
     { last: TWO },
-    "Both cars are from 2017. The last MOT noted 2 things to ask about on the Golf. We could not read the MOT tests of the Fiesta.",
+    `${SAME_AGE} The last MOT noted 2 things to ask about on the Golf. We could not read the MOT tests of the Fiesta.`,
   ],
   [
-    "a result that is not recorded",
-    { last: { result: "ABANDONED" } },
+    "a result that is not recorded, with things to ask about",
+    { last: { ...TWO, result: "ABANDONED" } },
     {},
-    "Both cars are from 2017. The last MOT noted nothing to ask about on the Golf. The result of the last MOT of the Fiesta is not recorded.",
+    `${SAME_AGE} The last MOT noted 2 things to ask about on the Fiesta. The last MOT noted nothing to ask about on the Golf. The result of the last MOT of the Fiesta is not recorded.`,
+  ],
+  [
+    "a newer MOT that we could not read, so the miles are not compared",
+    { ...NEWER, last: { odometerMiles: 46_000 } },
+    {},
+    `${SAME_AGE} The last MOT noted nothing to ask about on the Golf. DVLA shows a newer MOT for the Fiesta that we could not read.`,
   ],
   [
     "one reading, so the miles are not compared",
     { motHistory: [LAST] },
     { last: { odometerMiles: 90_000 } },
-    `Both cars are from 2017. We could not check the mileage of the Fiesta. ${NOTHING}`,
+    `${SAME_AGE} ${NOTHING} We could not check the mileage of the Fiesta.`,
   ],
   [
-    "a failed test before the pass",
-    { motHistory: [FIRST, FAILED_FIRST, LAST] },
+    "records that disagree",
+    { vehicle: { motStatus: "Not valid" } },
     {},
-    `Both cars are from 2017. ${NOTHING} The Fiesta failed a test before it passed.`,
+    `${SAME_AGE} ${NOTHING} DVLA and DVSA disagree about the MOT of the Fiesta.`,
   ],
   [
-    "export and ULEZ",
-    { vehicle: { markedForExport: true } },
-    { verification: { ulezStatus: "NotCompliant", ulezCompliant: false } },
-    `Both cars are from 2017. ${NOTHING} The Fiesta is marked for export. You pay to drive the Golf in London's Ultra Low Emission Zone.`,
+    "an MOT status that is not known",
+    {
+      vehicle: { motStatus: "Unknown", motExpiryDate: null },
+      motHistory: [FIRST, { ...LAST, expiryDate: null }].map((one) => ({
+        ...one,
+        expiryDate: null,
+      })),
+    },
+    {},
+    `${SAME_AGE} ${NOTHING} We do not know if the MOT of the Fiesta is valid.`,
   ],
+  // Failed tests, export, tax and ULEZ.
+  [
+    "a failed test before the pass, on one car and on both",
+    FAILED_BEFORE,
+    {},
+    `${SAME_AGE} ${NOTHING} The Fiesta failed a test before it passed.`,
+  ],
+  [
+    "failed tests on both cars",
+    FAILED_BEFORE,
+    FAILED_BEFORE,
+    `${SAME_AGE} ${NOTHING} Both cars failed a test before they passed.`,
+  ],
+  [
+    "more failed tests on one car",
+    { motHistory: [FIRST, FAILED_FIRST, FAILED_FIRST, FAILED_FIRST, LAST] },
+    FAILED_BEFORE,
+    `${SAME_AGE} ${NOTHING} The Fiesta failed 3 tests before it passed. The Golf failed a test before it passed.`,
+  ],
+  [
+    "export, and a car that DVLA does not say it for",
+    { vehicle: { markedForExport: true } },
+    { vehicle: { markedForExport: null } },
+    `${SAME_AGE} ${NOTHING} The Fiesta is marked for export. DVLA does not say if the Golf is marked for export.`,
+  ],
+  [
+    "SORN and not taxed",
+    { vehicle: { taxStatus: "SORN" } },
+    { vehicle: { taxStatus: "Untaxed" } },
+    `${SAME_AGE} ${NOTHING} The Fiesta is declared off the road (SORN). The Golf is not taxed.`,
+  ],
+  [
+    "the same costs on both cars",
+    { ...PAYS, vehicle: { taxStatus: "SORN" } },
+    { ...PAYS, vehicle: { taxStatus: "SORN" } },
+    `${SAME_AGE} ${NOTHING} Both cars are declared off the road (SORN). You pay to drive either car ${zone}`,
+  ],
+  [
+    "two cars that are not taxed",
+    { vehicle: { taxStatus: "Untaxed" } },
+    { vehicle: { taxStatus: "Untaxed" } },
+    `${SAME_AGE} ${NOTHING} Neither car is taxed.`,
+  ],
+  ["ULEZ on one car", {}, PAYS, `${SAME_AGE} ${NOTHING} You pay to drive the Golf ${zone}`],
+  ...(["ProbablyNotCompliant", "ProbablyCompliant", "Unknown"] as const).map(
+    (ulezStatus): [string, Changes, Changes, string] => [
+      `ULEZ beside ${ulezStatus}`,
+      PAYS,
+      { verification: { ulezStatus } },
+      `${SAME_AGE} ${NOTHING} You pay to drive the Fiesta ${zone} We are not sure if you pay to drive the Golf there.`,
+    ],
+  ),
 ])("%s", (_, one, two, words) => {
   expect(howTheyDiffer([car("FIESTA", one), car("GOLF", two)], TODAY)).toBe(words);
 });
 
+// Whatever the records are, what is not known about a car is said, also beside a serious problem.
+it.each([
+  ["could not read the MOT tests of the Golf", UNREAD],
+  ["no MOT tests on record for the Golf", NO_TESTS],
+  ["newer MOT for the Golf", NEWER],
+  ["last MOT of the Golf is not recorded", NOT_RECORDED],
+  ["disagree about the MOT of the Golf", { vehicle: { motStatus: "Not valid" } }],
+] as [string, Changes][])("always says: %s", (words, golf) => {
+  for (const fiesta of [{}, DROP, FAILED, EXPIRED]) {
+    const text = howTheyDiffer([car("FIESTA", fiesta), car("GOLF", golf)], TODAY);
+    expect(text).toContain(words);
+    expect(text).not.toContain("nothing that serious on the Golf");
+  }
+});
+
 it("names two cars of the same model by their plates", () => {
-  const other = car("FIESTA", { vehicle: { registrationNumber: "BD18 KMI" }, ...DROP });
+  const other = car("FIESTA", { ...DROP, vehicle: { registrationNumber: "BD18 KMI" } });
   expect(howTheyDiffer([car("FIESTA"), other], TODAY)).toBe(
-    "The mileage of BD18 KMI went down between two MOTs. No drop was found on YP17 KRI.",
+    "The mileage of BD18 KMI went down between two MOTs. We found nothing that serious on YP17 KRI.",
   );
 });
