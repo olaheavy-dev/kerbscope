@@ -117,7 +117,8 @@ export function CompareForm({
     setProblems(next);
     // The person can be typing somewhere else by now, and the alert says what is wrong.
     const active = document.activeElement;
-    if (active !== document.body && !formRef.current?.contains(active)) return;
+    const isTyping = active?.matches("input, textarea") && !formRef.current?.contains(active);
+    if (isTyping) return;
     inputRefs.current[next.findIndex(Boolean)]?.focus();
   }
 

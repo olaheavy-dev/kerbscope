@@ -1675,6 +1675,22 @@ describe("comparing with another car", () => {
     expect(screen.getByRole("button", { name: "Change car" })).toBeTruthy();
   });
 
+  it("keeps the open car when it is one of the two, also when it was read again", async () => {
+    answerPlates();
+    render(<Home />);
+    say("YP17 KRI or LD21 VWI?");
+    await comparison();
+    say("LD21 VWI");
+    await screen.findByRole("article", { name: "Result for LD21VWI" });
+    fireEvent.click(screen.getByRole("button", { name: "Change a car" }));
+    fireEvent.click(screen.getByRole("button", { name: "Compare" }));
+    await waitFor(() =>
+      expect(screen.getAllByRole("article", { name: "Fiesta and Focus compared" })).toHaveLength(2),
+    );
+    const strip = screen.getByRole("button", { name: "Change car" }).parentElement!.parentElement!;
+    expect(strip).toHaveTextContent("LD21VWI");
+  });
+
   it("compares two typed plates with no AI call, and opens one of the cars", async () => {
     const fetchMock = answerPlates();
     render(<Home />);

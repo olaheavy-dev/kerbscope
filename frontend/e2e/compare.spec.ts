@@ -148,8 +148,9 @@ test("the details open over the chat, and every way to close them leads back", a
 
 test("a press beside the details closes them, but a selection that ends there does not", async ({
   page,
-}, { project }) => {
-  test.skip(project.name === "mobile", "The details fill a phone, so nothing is beside them.");
+  viewport,
+}) => {
+  test.skip(viewport!.width < 640, "The details fill a phone, so nothing is beside them.");
   await openDetails(page);
   const line = (await details(page).getByText("Not checked").boundingBox())!;
   await page.mouse.move(line.x + 40, line.y + 5);

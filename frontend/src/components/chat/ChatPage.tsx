@@ -551,7 +551,11 @@ export function ChatPage() {
               onCompared={(pair) => {
                 replaceReply(turn.id, { kind: "compared", pair });
                 // The next question is about the open car when it is one of the two, or about the first.
-                setCar((open) => pair.find((audit) => audit === open) ?? pair[0]);
+                setCar((open) => {
+                  const plateOf = (audit: VehicleAuditResponse) =>
+                    plainPlate(audit.vehicle.registrationNumber);
+                  return pair.find((audit) => open && plateOf(audit) === plateOf(open)) ?? pair[0];
+                });
               }}
               samplePlates={samplePlates ?? []}
               busy={busy}
