@@ -23,7 +23,7 @@ The owner approved [Direction A](../../design-review/2026-review/recovery/NOTES.
 | Wrong address, wrong plate, records that do not arrive: words, axe, a small phone with large text | `e2e/recovery.spec.ts` |
 | Loading, with less motion | the same file |
 | Try again, and the focus | "gets the records again" in `case-file.test.tsx` |
-| A page that broke: reference, no technical message, both buttons | `error-message.test.tsx` |
+| A page that broke: reference, no technical message, both buttons, our fonts | `error-message.test.tsx` and `ThemeToggle.test.tsx`. No browser test can break the built app, so the reviewer broke a copy and looked at both pages |
 | From the browser to the API | "a plate that nobody has leads back" and "a wrong address" in `journeys/features.spec.ts` |
 
 ## Docs checked

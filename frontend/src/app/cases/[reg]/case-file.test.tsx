@@ -710,6 +710,7 @@ describe("VehicleCaseFileClient (Page 2)", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
     expect(screen.getByRole("region", { name: "Loading car check" })).toBeInTheDocument();
     expect(screen.getByRole("main")).toHaveFocus();
+    expect(screen.getByRole("status")).toHaveTextContent(/^Getting the DVLA and MOT records/);
     expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent(/Ford Fiesta/i);
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });

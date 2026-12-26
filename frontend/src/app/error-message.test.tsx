@@ -20,7 +20,7 @@ describe("the error page", () => {
     expect(screen.queryByText(/Reference/)).not.toBeInTheDocument();
   });
 
-  it("also offers the home page, with a full load", () => {
+  it("also offers the home page", () => {
     render(<ErrorMessage error={new Error("x")} retry={() => {}} />);
     expect(screen.getByRole("link", { name: "Go to the home page" })).toHaveAttribute("href", "/");
   });

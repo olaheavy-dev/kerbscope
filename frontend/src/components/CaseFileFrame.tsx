@@ -51,18 +51,21 @@ const SHAPE_CLASS = "bg-border-primary animate-pulse rounded-lg motion-reduce:an
 export function CaseFileLoading({ plate }: { plate?: string }) {
   return (
     <section aria-label="Loading car check" className="flex flex-col gap-6">
-      <div className="flex min-h-[3.75rem] flex-col justify-end gap-2">
-        <div className={`h-8 w-64 max-w-full ${SHAPE_CLASS}`} />
-        <p className="text-text-secondary text-sm">
-          Getting the DVLA and MOT records
-          {plate ? (
-            <>
-              {" "}
-              for <span className="font-mono font-semibold">{plate}</span>
-            </>
-          ) : null}
-          ...
-        </p>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <div className={`h-8 w-64 max-w-full sm:h-9 ${SHAPE_CLASS}`} />
+          <p className="text-text-secondary mt-1 text-sm">
+            Getting the DVLA and MOT records
+            {plate ? (
+              <>
+                {" "}
+                for <span className="font-mono font-semibold">{plate}</span>
+              </>
+            ) : null}
+            ...
+          </p>
+        </div>
+        <div className={`h-11 w-40 ${SHAPE_CLASS}`} />
       </div>
       <div className={`h-56 w-full sm:h-44 ${SHAPE_CLASS}`} />
       <div className="grid gap-6 min-[900px]:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">

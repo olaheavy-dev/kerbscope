@@ -156,11 +156,13 @@ export function VehicleCaseFileClient({ registration }: VehicleCaseFileClientPro
     <CaseFileFrame plate={normalised}>
       {/* Stays on the page while it loads, so a screen reader reads the answer when it arrives. */}
       <p role="status" className="sr-only">
-        {isLoading || !audit
-          ? ""
-          : openedItem
-            ? `Item ${openedItem.number} is open in the list: ${openedItem.text}`
-            : buyerAnswer(audit).headline}
+        {isLoading && attempt > 0
+          ? `Getting the DVLA and MOT records for ${normalised} again`
+          : isLoading || !audit
+            ? ""
+            : openedItem
+              ? `Item ${openedItem.number} is open in the list: ${openedItem.text}`
+              : buyerAnswer(audit).headline}
       </p>
       {isLoading ? (
         <CaseFileLoading plate={normalised} />

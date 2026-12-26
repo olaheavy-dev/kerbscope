@@ -40,8 +40,15 @@ for (const { name, path, prepare, title } of STATES) {
       await page.evaluate((fontSize) => {
         document.documentElement.style.fontSize = fontSize;
       }, size);
-      const width = await page.evaluate(() => document.documentElement.scrollWidth);
-      expect(width, `width at ${size}`).toBeLessThanOrEqual(360);
+      // The car page cuts off what is too wide, so the page's own width says nothing.
+      const tooWide = await page
+        .locator("main *")
+        .evaluateAll((all) =>
+          all
+            .filter((element) => element.getBoundingClientRect().right > window.innerWidth)
+            .map((element) => element.textContent),
+        );
+      expect(tooWide, `at ${size}`).toEqual([]);
     }
   });
 }
@@ -53,9 +60,11 @@ test("while a car loads, still shapes hold its place when less motion is on", as
   await page.goto("/cases/YP17KRI");
   const loading = page.getByRole("region", { name: "Loading car check" });
   await expect(loading).toContainText("Getting the DVLA and MOT records for YP17KRI");
-  const moving = await loading
-    .locator("div")
-    .evaluateAll((shapes) => shapes.filter((s) => getComputedStyle(s).animationName !== "none"));
+  const shapes = loading.locator(".animate-pulse");
+  await expect(shapes).toHaveCount(5);
+  const moving = await shapes.evaluateAll((all) =>
+    all.map((shape) => getComputedStyle(shape).animationName).filter((name) => name !== "none"),
+  );
   expect(moving).toEqual([]);
   const { violations } = await new AxeBuilder({ page }).withTags(WCAG).analyze();
   expect(violations.map(({ id }) => id)).toEqual([]);

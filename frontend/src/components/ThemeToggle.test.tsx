@@ -4,6 +4,7 @@ import GlobalError from "@/app/global-error";
 
 import { ThemeToggle } from "./ThemeToggle";
 
+vi.mock("@/app/fonts", () => ({ FONT_CLASS: "our-fonts" }));
 vi.mock("@/assets/recovery-car.webp", () => ({
   default: { src: "/recovery-car.webp", width: 1280, height: 720 },
 }));
@@ -33,10 +34,11 @@ afterEach(() => {
 });
 
 // This test is first, because a choice lasts as long as the page does.
-it("shows the last error page in the device's colours", () => {
+it("shows the last error page in the device's colours and our fonts", () => {
   fakeDevice(true);
   vi.spyOn(console, "error").mockImplementation(() => {}); // A page inside the test's own page.
   render(<GlobalError error={new Error("x")} retry={() => {}} />);
+  expect(document.documentElement).toHaveClass("our-fonts");
   expect(shown()).toBe("light");
 });
 
