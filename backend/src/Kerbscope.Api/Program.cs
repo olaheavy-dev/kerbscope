@@ -11,6 +11,7 @@ using Microsoft.Extensions.AI;
 using Kerbscope.Core.Interfaces;
 using Kerbscope.Core.Models;
 using Kerbscope.Core.Rag;
+using Kerbscope.Core.SimilarCars;
 using Kerbscope.Core.Verifiers;
 using Kerbscope.Infrastructure.GovUk;
 using Kerbscope.Infrastructure.Persistence;
@@ -109,6 +110,14 @@ else
 {
     builder.Services.AddSingleton<IDvsaMotClient>(sp => sp.GetRequiredService<MockVehicleDataProvider>());
 }
+
+// Real counts of DVSA's open results, with no car in them, so the made-up cars use them too. The newest year counts.
+builder.Services.AddSingleton(_ =>
+{
+    var newest = Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "data", "similar-cars"), "*.csv").Max(StringComparer.Ordinal)!;
+    using var text = File.OpenText(newest);
+    return SimilarCarsTable.Read(text, int.Parse(Path.GetFileNameWithoutExtension(newest), CultureInfo.InvariantCulture));
+});
 
 // The file needs no key, and a real car must never be looked up in the sample.
 if (anyLiveConfigured)
@@ -243,6 +252,7 @@ app.MapPost("/v1/vehicles/audit", async (
     DvlaVesOptions dvlaOpts,
     DvsaMotOptions dvsaOpts,
     IModelRecalls recalls,
+    SimilarCarsTable similarCars,
     IVehicleCaseMemoryStore caseStore,
     IHostEnvironment env,
     CancellationToken ct) =>
@@ -339,7 +349,7 @@ app.MapPost("/v1/vehicles/audit", async (
     }
 
     // An empty history can mean no tests or that nothing was read, so the page is told which.
-    return Results.Ok(new { vehicle, motHistory, motHistoryRead = motProfile is not null, recall = motProfile?.Recall, modelRecalls = recalls.Find(vehicle), verification, provenance });
+    return Results.Ok(new { vehicle, motHistory, motHistoryRead = motProfile is not null, recall = motProfile?.Recall, modelRecalls = recalls.Find(vehicle), similarCars = similarCars.Find(vehicle, motProfile), verification, provenance });
 }).WithName("AuditVehicle");
 
 app.MapPost("/v1/verifiers/quote-math", (IReadOnlyList<QuoteLineItem> items) =>

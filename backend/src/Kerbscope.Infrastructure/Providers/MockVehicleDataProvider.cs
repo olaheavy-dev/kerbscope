@@ -52,6 +52,17 @@ public sealed class MockVehicleDataProvider(TimeProvider? clock = null) : IDvlaV
             null, 0, "Unknown", "Taxed", "Valid", "hatchback")
     };
 
+    private static readonly Dictionary<string, DateOnly> FirstUsed = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["YP17KRI"] = new DateOnly(2017, 3, 9),
+        ["LD21VWI"] = new DateOnly(2021, 4, 1),
+        ["MK15CLI"] = new DateOnly(2015, 6, 10),
+        ["BD18KMI"] = new DateOnly(2018, 4, 20),
+        [ExpiredMotKey] = new DateOnly(2014, 5, 12),
+        [RecallKey] = new DateOnly(2016, 3, 1),
+        [NoRecallKey] = new DateOnly(2020, 8, 28),
+    };
+
     /// <summary>The plates a person can try when no DVLA or DVSA key is set.</summary>
     public static IReadOnlyList<string> SamplePlates { get; } = [.. Vehicles.Values.Select(v => v.RegistrationNumber)];
 
@@ -135,7 +146,8 @@ public sealed class MockVehicleDataProvider(TimeProvider? clock = null) : IDvlaV
     {
         var key = JevVerifiers.NormaliseRegistration(registrationNumber);
         return Task.FromResult(Vehicles.TryGetValue(key, out var vehicle)
-            ? new DvsaMotProfile(vehicle.RegistrationNumber, vehicle.Make, vehicle.Model, CurrentHistory(key), Recall: RecallOf(key))
+            ? new DvsaMotProfile(vehicle.RegistrationNumber, vehicle.Make, vehicle.Model, CurrentHistory(key), Recall: RecallOf(key),
+                FirstUsed: FirstUsed.TryGetValue(key, out var firstUsed) ? firstUsed : null)
             : null);
     }
 
