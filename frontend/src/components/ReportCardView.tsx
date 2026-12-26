@@ -27,7 +27,7 @@ const STATUS_ICON = {
   problem: ShieldAlertIcon,
   unknown: NotKnownIcon,
 };
-const ANSWER_CLASS: Record<AnswerTone, string> = {
+export const ANSWER_CLASS: Record<AnswerTone, string> = {
   clear: "bg-accent-soft",
   attention: "bg-status-warning/10",
   warning: "bg-status-danger/10",

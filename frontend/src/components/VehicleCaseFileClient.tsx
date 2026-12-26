@@ -9,6 +9,7 @@ import { CarNotFound } from "@/components/CarNotFound";
 import { CarRecords } from "@/components/CarRecords";
 import { CaseFileFrame, CaseFileLoading } from "@/components/CaseFileFrame";
 import { CaseFileShowroomStage } from "@/components/CaseFileShowroomStage";
+import { CompareForm } from "@/components/CompareForm";
 import { MileageOverTime } from "@/components/MileageOverTime";
 import { NextMot } from "@/components/NextMot";
 import { OtherChecks, sourceNote } from "@/components/OtherChecks";
@@ -52,6 +53,7 @@ export function VehicleCaseFileClient({ registration }: VehicleCaseFileClientPro
   const [chosenDefectId, setChosenDefectId] = useState<string | null>();
   const [openedFromCar, setOpenedFromCar] = useState<string | null>(null);
   const [switchPlate, setSwitchPlate] = useState(normalised);
+  const [isComparing, setIsComparing] = useState(false);
   const [copiedSummary, setCopiedSummary] = useState(false);
   const [samplePlates, setSamplePlates] = useState<string[]>([]);
 
@@ -150,6 +152,15 @@ export function VehicleCaseFileClient({ registration }: VehicleCaseFileClientPro
                 <CardIcon className="h-4 w-4 shrink-0" />
                 Report card
               </Link>
+              <button
+                type="button"
+                aria-expanded={isComparing}
+                aria-label="Compare with another car"
+                onClick={() => setIsComparing((open) => !open)}
+                className={TOP_ACTION_CLASS}
+              >
+                Compare
+              </button>
               <button type="button" onClick={handleCopySummary} className={TOP_ACTION_CLASS}>
                 {copiedSummary ? (
                   <>
@@ -166,6 +177,14 @@ export function VehicleCaseFileClient({ registration }: VehicleCaseFileClientPro
             </div>
           </div>
 
+          {isComparing ? (
+            <section
+              aria-label="Compare with another car"
+              className="border-border-primary bg-bg-secondary rounded-lg border p-5"
+            >
+              <CompareForm first={audit} samplePlates={samplePlates} startsFocused />
+            </section>
+          ) : null}
           <BuyerAnswer audit={audit} />
           <div className="grid gap-6 min-[900px]:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] min-[900px]:items-start">
             <div
