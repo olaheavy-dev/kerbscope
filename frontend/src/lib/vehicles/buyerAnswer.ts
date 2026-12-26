@@ -1,4 +1,4 @@
-import type { MileageAndUlezReport } from "@/lib/vehicles/auditClient";
+import type { MileageAndUlezReport, RecallStatus } from "@/lib/vehicles/auditClient";
 import {
   currentPass,
   mileageGap,
@@ -12,6 +12,7 @@ import {
 } from "@/lib/vehicles/checks";
 import { formatDate, withPlainDates } from "@/lib/vehicles/dates";
 import { failsBeforePass, isFault, withoutRuleNumber } from "@/lib/vehicles/faults";
+import { RECALL_LINES } from "@/lib/vehicles/recalls";
 import { motResultTone, severityTone } from "@/lib/vehicles/severity";
 
 // The one place that answers "should I buy it?". Code picks the answer, so the same records always
@@ -31,6 +32,7 @@ export const ANSWER_ICON_CLASS: Record<AnswerTone, string> = {
 export const RULES = [
   "mileage",
   "faults",
+  "recall",
   "mot",
   "unread",
   "incomplete",
@@ -49,6 +51,7 @@ export const HEADLINES: Record<Exclude<Rule, "items">, { tone: AnswerTone; headl
     headline: "Walk away unless the seller can explain the mileage",
   },
   faults: { tone: "warning", headline: "Do not buy it until the MOT faults are fixed" },
+  recall: { tone: "warning", headline: "Ask for the safety recall to be fixed before you buy" },
   mot: { tone: "warning", headline: "Ask for a new MOT before you buy" },
   unread: {
     tone: "neutral",
@@ -80,6 +83,7 @@ export interface BuyerAnswer {
 
 export interface AnswerAudit extends DatedAudit {
   vehicle: DatedAudit["vehicle"] & { markedForExport?: boolean | null };
+  recall?: RecallStatus | null;
   verification: Pick<
     MileageAndUlezReport,
     "ulezStatus" | "ulezCompliant" | "ulezReason" | "clockingDetected" | "clockingFlags"
@@ -180,6 +184,9 @@ export function buyerAnswer(audit: AnswerAudit, today = todayInUk()): BuyerAnswe
       );
     }
   }
+
+  // Only a recall that is known changes the answer. DVSA often says "unknown", and the card says so.
+  if (audit.recall === "Outstanding") add("recall", RECALL_LINES["to-fix"]);
 
   const failed = failsBeforePass(audit.motHistory);
   if (failed) add("failed", failed.sentence);

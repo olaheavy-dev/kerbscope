@@ -29,6 +29,7 @@ import {
 } from "@/lib/vehicles/faults";
 import { plainPlate } from "@/lib/vehicles/plate";
 import { PICTURE_POINTS } from "@/lib/vehicles/picturePoints";
+import { RECALL_LINES } from "@/lib/vehicles/recalls";
 import { sellerQuestions } from "@/lib/vehicles/sellerQuestions";
 import { motResultTone, severityTone } from "@/lib/vehicles/severity";
 import { resolveVehicleVisual } from "@/lib/vehicles/vehicleAssets";
@@ -331,6 +332,10 @@ export function carRows(records: VehicleAuditResponse, today = todayInUk()) {
     failed: failedTestRow(audit),
     mileage: mileageRow(audit),
     ...costRows(audit, today),
+    recall:
+      audit.recall === "Outstanding"
+        ? ({ title: "Recall", status: "problem", text: RECALL_LINES["to-fix"] } as CardRow)
+        : null,
     marked: audit.vehicle.markedForExport
       ? ({ title: "Export", status: "ask", text: "DVLA has it marked for export." } as CardRow)
       : null,
@@ -365,16 +370,22 @@ export function reportCard(records: VehicleAuditResponse, today = todayInUk()): 
     "Those pins are on the side, or at the end, that you can see best.",
   );
 
-  const { mot, lastMot, failed, mileage, tax, ulez, marked } = carRows(records, today);
+  const { mot, lastMot, failed, mileage, tax, ulez, marked, recall } = carRows(records, today);
   // The MOT row tells of the fail, and "Good" beside them would sound wrong.
   const isAfterFail = lastMot?.status === "good" && failsBeforePass(audit.motHistory);
   const costs: CardRow[] =
     tax.status === "good" && ulez.status === "good"
       ? [{ title: "Tax and ULEZ", status: "good", text: `${tax.text} ${ulez.text}` }]
       : [ulez, tax];
-  const rows = [mot, isAfterFail ? null : lastMot, failed, mileage, ...costs, marked].filter(
-    (row) => row !== null,
-  );
+  const rows = [
+    mot,
+    isAfterFail ? null : lastMot,
+    failed,
+    recall,
+    mileage,
+    ...costs,
+    marked,
+  ].filter((row) => row !== null);
   const isProblem = ({ status }: CardRow) => status === "problem";
 
   const fetched = provenance.fetchedAtUtc ? new Date(provenance.fetchedAtUtc) : null;

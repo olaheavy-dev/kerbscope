@@ -28,6 +28,7 @@ import {
   worstFirst,
 } from "@/lib/vehicles/faults";
 import { plainPlate } from "@/lib/vehicles/plate";
+import { carRecall, RECALL_LINES } from "@/lib/vehicles/recalls";
 import { severityTone } from "@/lib/vehicles/severity";
 import { resolveVehicleVisual, VEHICLE_CUTOUT_IMAGE_CLASS } from "@/lib/vehicles/vehicleAssets";
 
@@ -49,11 +50,13 @@ export function CarResult({
   onAskFault,
   onCompare,
   onQuote,
+  onRecalls,
   onRights,
 }: {
   audit: VehicleAuditResponse;
   busy: boolean;
   onAskFault: (fault: Fault) => void;
+  onRecalls: () => void;
   onCompare: () => void;
   onQuote: () => void;
   onRights: () => void;
@@ -69,10 +72,12 @@ export function CarResult({
   const mot = motCheck(audit, todayInUk());
   const ulez = resolveUlezStatus(audit.verification);
   const { ulezReason } = audit.verification;
+  const recall = carRecall(audit);
   const good = [
     resolveMileageStatus(audit) === "no_drop" ? "The mileage did not go down between tests." : null,
     // A fail, or records that disagree, must never sit beside a plain "valid until".
     mot.tone === "clear" && mot.until ? `The MOT is valid until ${formatDate(mot.until)}.` : null,
+    recall === "none" ? RECALL_LINES.none : null,
   ].filter(Boolean);
   const carPage = `/cases/${plainPlate(vehicle.registrationNumber)}`;
 
@@ -160,6 +165,9 @@ export function CarResult({
           </a>
         </p>
       )}
+      {recall === "not-said" || recall === "not-read" ? (
+        <p className="text-text-primary text-base">{RECALL_LINES[recall]}</p>
+      ) : null}
       <p className="text-text-secondary text-sm leading-relaxed">{NOT_CHECKED_SENTENCE}</p>
       <div className="flex flex-wrap gap-2.5">
         <Link href={carPage} className={CHIP_CLASS}>
@@ -170,6 +178,9 @@ export function CarResult({
         </Link>
         <button type="button" disabled={busy} onClick={onCompare} className={MAIN_CHIP_CLASS}>
           Compare with another car
+        </button>
+        <button type="button" disabled={busy} onClick={onRecalls} className={CHIP_CLASS}>
+          Safety recalls
         </button>
         <button type="button" disabled={busy} onClick={onQuote} className={CHIP_CLASS}>
           Check a garage quote

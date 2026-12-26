@@ -24,6 +24,7 @@ import {
 } from "@/components/chat/ChatCards";
 import { CompareForm } from "@/components/CompareForm";
 import { PlateForm } from "@/components/chat/PlateForm";
+import { RecallCard } from "@/components/chat/RecallCard";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { isTopicNeeded, type HelpTopic } from "@/lib/assistant/topics";
@@ -42,12 +43,14 @@ import { findComparison } from "@/lib/compare/request";
 import { takeChatRequest, type ToolTopic } from "@/lib/chat/handoff";
 import type { Fault } from "@/lib/vehicles/faults";
 import { findPlate, plainPlate } from "@/lib/vehicles/plate";
+import { isRecallQuestion } from "@/lib/vehicles/recalls";
 import { resolveVehicleVisual, VEHICLE_CUTOUT_IMAGE_CLASS } from "@/lib/vehicles/vehicleAssets";
 
 const LEFT_PAGE = "left-page";
 const PLATE_NEEDED = "Enter a number plate, so we know which car to check.";
 const WHICH_CAR =
   "Which car is it? Enter its number plate, and we read its records. We found no general answer to this.";
+const RECALLS_SAYS = "Does this car have any safety recalls?";
 const COMPARE_SAYS = "Compare it with another car";
 const CHECK_FAILED = "We could not check this car just now. Try again in a few minutes.";
 
@@ -87,6 +90,7 @@ type CompareStart = Pick<
 type Reply =
   | { kind: "car"; audit: VehicleAuditResponse }
   | { kind: "fault"; fault: Fault }
+  | { kind: "recalls"; audit: VehicleAuditResponse }
   /** The plate is the car that the chat was about when it opened. */
   | { kind: "tool"; topic: ToolTopic; plate?: string }
   /** Asks for the cars to compare, or reads the plates that the person typed. */
@@ -142,6 +146,10 @@ function announce(turns: readonly Turn[], checking: string | null): string {
   if (reply.kind === "compared") {
     const number = numberOf(turns, turn);
     return `Comparison${number > 1 ? ` ${number}` : ""} of ${shortNames(reply.pair).join(" and ")} is ready, above the question box.`;
+  }
+  if (reply.kind === "recalls") {
+    const number = numberOf(turns, turn);
+    return `The recalls for ${reply.audit.vehicle.registrationNumber}${number > 1 ? `, card ${number},` : ""} are ready, above the question box.`;
   }
   if (!reply.result) return "";
   return isTopicNeeded(reply.result)
@@ -394,7 +402,7 @@ export function ChatPage() {
       setHeld(null);
       setChecking(null);
       addTurn(`Check ${audit.vehicle.registrationNumber}`, { kind: "car", audit });
-      if (question) askQuestion({ ...question, plate: wanted });
+      if (question) answerAbout(question, audit);
     } catch (error) {
       if (signal.aborted) {
         if (signal.reason !== LEFT_PAGE) return;
@@ -448,7 +456,26 @@ export function ChatPage() {
       addTurn(`Check ${about.vehicle.registrationNumber}`, { kind: "car", audit: about });
       return;
     }
-    askQuestion({ text, plate: aboutPlate });
+    answerAbout({ text }, about);
+  }
+
+  /** Our code answers a question about recalls. The rest goes to the assistant. */
+  function answerAbout(question: Omit<Question, "plate">, about: VehicleAuditResponse | null) {
+    if (!isRecallQuestion(question.text)) {
+      askQuestion({
+        ...question,
+        plate: about ? plainPlate(about.vehicle.registrationNumber) : undefined,
+      });
+      return;
+    }
+    if (about) {
+      addTurn(question.text, { kind: "recalls", audit: about });
+      return;
+    }
+    addTurn(question.text, { kind: "which-car" });
+    setHeld(question);
+    setProblem(null);
+    setPlateOpen(true);
   }
 
   function startAgain() {
@@ -522,12 +549,15 @@ export function ChatPage() {
             onCompare={() =>
               addTurn(COMPARE_SAYS, { kind: "compare", form: { first: reply.audit } })
             }
+            onRecalls={() => addTurn(RECALLS_SAYS, { kind: "recalls", audit: reply.audit })}
             onQuote={() => openTool("Quote", plainPlate(reply.audit.vehicle.registrationNumber))}
             onRights={() => openTool("Rights", plainPlate(reply.audit.vehicle.registrationNumber))}
           />
         );
       case "fault":
         return <FaultAnswer fault={reply.fault} />;
+      case "recalls":
+        return <RecallCard audit={reply.audit} number={numberOf(turns, turn)} />;
       case "tool":
         if (reply.topic === "Quote")
           return <QuoteCard plate={reply.plate} number={numberOf(turns, turn)} />;

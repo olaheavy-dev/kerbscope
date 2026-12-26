@@ -117,6 +117,26 @@ it.each<[string, Changes, Changes, string]>([
     { last: { odometerMiles: 50_000 } },
     `${SAME_AGE} The Golf has 4,120 fewer miles on record, but the readings are about 6 months apart. ${NOTHING}`,
   ],
+  // Recalls.
+  [
+    "a recall to fix on one car, and nothing known about the other",
+    {},
+    { recall: "Outstanding" },
+    "The Golf has a safety recall that still needs fixing. We do not know if the Fiesta has a recall to fix.",
+  ],
+  [
+    "a recall to fix on one car, and none on the other",
+    { recall: "Outstanding" },
+    { recall: "NoneOutstanding" },
+    "The Fiesta has a safety recall that still needs fixing. We found nothing that serious on the Golf.",
+  ],
+  [
+    "a recall to fix on both",
+    { recall: "Outstanding" },
+    { recall: "Outstanding" },
+    "Both cars have a safety recall that still needs fixing.",
+  ],
+  ["nothing known about recalls", { recall: "Unknown" }, {}, `${SAME_AGE} ${NOTHING}`],
   // The last MOT.
   [
     "the same number of things",
