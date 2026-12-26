@@ -32,6 +32,21 @@ const FAULTS = ["Nearside Front", "Offside Front", "Nearside Rear", "Offside Rea
       .map((what) => `${place} ${what}`),
 );
 
+describe("a place or a number between two jobs", () => {
+  const loose = ["pair", "x2", "both sides", "n/s", "nearside and offside"];
+  it.each(loose)("%s, is lent to neither", (word) => {
+    const wrong: string[] = [];
+    for (const before of [", ", "; ", " / ", " ("]) {
+      const joins = before === " (" ? ["), ", ") and ", ") "] : [", ", " & ", " and ", " + ", "; "];
+      for (const after of joins) {
+        const line = `Front discs${before}${word}${after}front brake caliper`;
+        if (isClaim(line, "Nearside Front Brake caliper leaking")) wrong.push(line);
+      }
+    }
+    expect(wrong).toEqual([]);
+  });
+});
+
 describe("two jobs side by side", () => {
   const jobs = PLACES.flatMap((place) => JOBS.map((job) => [`${place} ${job}`, `${job} ${place}`]));
 
@@ -47,6 +62,8 @@ describe("two jobs side by side", () => {
         for (const [x, y] of [
           [before!, otherBefore!],
           [after!, otherAfter!],
+          // "Tyre front/rear pads": two places touch, and each is for its own part.
+          [after!, otherBefore!],
         ] as const) {
           for (const fault of FAULTS) {
             if (alone.get(x + fault) || alone.get(y + fault)) continue;
@@ -92,6 +109,18 @@ it.each([
     "Front track rod end o/s",
     "Nearside Track rod end ball joint worn - offside suspension arm bush worn",
   ],
+  ["Tyres front/rear pads", "Rear Tyre worn"],
+  ["Track rod end N/S - O/S drop link", "Offside Track rod end ball joint worn"],
+  ["Rear tyres", "Tyres worn front - rear brake pads low"],
+  ["O/S/F tyre", "Tyre worn nearside front - offside front brake hose corroded"],
+  ["N.S. front tyre - O.S. front drop link", "Offside Front Tyre worn"],
+  ["Tyre O/S/R & F/pads", "Offside Front Tyre worn"],
+  // One place and two parts that have nothing to do with each other
+  ["N/S/F tyre. Wheel bearing", "Nearside Front Wheel bearing noisy"],
+  ["O/S/F tyre - headlight bulb", "Offside Headlamp not working"],
+  ["Rear shoes - tyres", "Rear Tyre worn, both"],
+  ["N/S tyre - back box", "Nearside Rear Tyre worn"],
+  ["Front tyre (n/s & o/s), front wheel bearing", "Offside Front Wheel bearing noisy"],
   // A place or a number in brackets is for the part before it
   ["Coil spring (O/S/F), drop link (N/S/F)", "Offside Front Anti-roll bar linkage ball joint worn"],
   ["Wheel bearing (O/S/F), CV boot (N/S/F)", "Offside Front Constant velocity joint gaiter split"],
@@ -108,6 +137,9 @@ it.each([
   ["Full service, new air filter, n/s/r tyre valve & balance", "Nearside Rear Tyre worn"],
   ["New tyre, n/s/f wheel valve and balance", "Nearside Front Wheel damaged"],
   ["New N/S/F tyre, N/S/R fit & balance", "Nearside Rear Tyre worn"],
+  ["N/S/F tyre, new valve & balance", "Nearside Front Tyre worn"],
+  ["N/S/F tyre new valve & balance", "Nearside Front Tyre worn"],
+  ["N/S/F tyre - new valve and balancing", "Nearside Front Tyre worn"],
   // "Aim" and "adjust"
   ["Handbrake adjust / headlamp aim", "Handbrake efficiency below requirements"],
   ["Headlamp aim / handbrake adjust", "Handbrake efficiency below requirements"],
@@ -122,6 +154,16 @@ it.each([
   ["Front tyre inc set tracking", "Nearside Front Tyre worn"],
   ["Set up front brake caliper", "Nearside Front Brake caliper seized"],
   ["Door mirror glass", "Nearside Mirror glass cracked"],
+  ["Front ball joint", "Offside Front Ball joint excessively worn"],
+  ["Front suspension bush", "Nearside Front Suspension bush worn"],
+  ["Rear bush", "Offside Rear Suspension bush perished"],
+  ["Front caliper 2 x labour", "Nearside Front Brake caliper leaking"],
+  // A part that the quote only mentions
+  ["Brake pipe n/s/r to caliper", "Nearside Rear Brake caliper leaking"],
+  ["Fit new tyre to n/s/f wheel", "Nearside Front Wheel damaged"],
+  ["N/S/F wheel off to fit caliper", "Nearside Front Wheel damaged"],
+  ["Wiper blades for windscreen", "Windscreen damaged"],
+  ["Track rod end n/s to steering rack", "Steering rack leaking"],
   // Another lamp, or a lamp that works
   ["Headlight bulb n/s", "Nearside Headlamp aim too low, offside not working"],
   ["Headlight bulbs", "Both headlamps are out of adjustment"],
@@ -146,6 +188,14 @@ it.each([
   ["Handbrake shoes", "Parking brake efficiency below minimum requirement"],
   ["N/S/F caliper pins", "Nearside Front Brake caliper leaking brake fluid"],
   ["Battery light", "Battery insecure"],
+  ["Brake fluid change", "Offside Rear Brake fluid leaking from wheel cylinder"],
+  ["Secure n/s/f caliper", "Nearside Front Brake caliper leaking, brake hose insecure"],
+  ["Resecure exhaust", "Exhaust leaking, undertray insecure"],
+  ["N/S mirror glass", "Nearside Mirror insecure, headlamp glass cracked"],
+  ["Strip n/s/f caliper", "Nearside Front Brake caliper leaking"],
+  ["N/S/F caliper", "Nearside Front Brake pipe below caliper corroded"],
+  ["N/S/F disc", "Nearside Front Brake pads binding disc"],
+  ["N/S/F caliper bush", "Nearside Front Brake caliper leaking brake fluid"],
 ])("claims nothing for %s: %s", (line, fault) => expect(isClaim(line, fault)).toBe(false));
 
 it.each([
@@ -159,4 +209,13 @@ it.each([
   ["N/S/F & R tyres", "Nearside Front Tyre worn", "partly"],
   ["Headlight bulb n/s", "Nearside Headlamp not working", "matched"],
   ["Adjust n/s headlamp aim", "Nearside Headlamp aim too low", "matched"],
+  ["N/S headlight bulb", "Nearside Headlamp not working on dipped beam", "matched"],
+  ["N/S main beam bulb", "Nearside Headlamp not working on main beam", "matched"],
+  ["Brake fluid change", "Brake fluid contaminated", "matched"],
+  ["Secure exhaust", "Exhaust insecure", "matched"],
+  ["Brake pipe n/s/r to caliper", "Nearside Rear Brake pipe corroded", "matched"],
+  ["N/S/F wheel off to fit caliper", "Nearside Front Brake caliper leaking", "matched"],
+  ["Bulb for n/s headlight", "Nearside Headlamp not working", "matched"],
+  ["New N/S/F tyre, valve & balance", "Nearside Front Tyre worn", "matched"],
+  ["Tyres, front and rear", "Rear Tyre worn, both", "partly"],
 ])("still links %s: %s", (line, fault, kind) => expect(kindOf(line, fault)).toBe(kind));

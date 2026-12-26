@@ -68,6 +68,8 @@ interface Job {
   isBothEnds: boolean;
   /** "Upper", "lower", "inner" and "outer" tell apart parts that share a name. */
   levels: string[];
+  /** For a fault, its own words and those after it that name no other part. */
+  wrong: string;
   /** "Not working", which a new bulb can put right. A loose or damaged lamp needs something else. */
   isLampOut: boolean;
   /** A lamp that points the wrong way. Only a job about the aim puts that right. */
@@ -99,15 +101,22 @@ const BETWEEN_PLACES = /^(?:[\s\-/,&+()]|\b(?:and|or|both|hand|sides?|axle|the)\
 const isOther = (a: string, b: string) => Boolean(a && b && a !== b);
 
 function countPlaces(text: string): "one" | "narrower" | "apart" {
-  const runs: { end: string; side: string }[] = [];
+  const hasPart = (piece: string) => PARTS.some(([, , words]) => piece.search(words) >= 0);
+  const runs: { end: string; side: string; start: number; isJoined: boolean }[] = [];
   let last = -1;
   for (const { 0: found, 1: end = "", 2: side = "", index } of text.matchAll(PLACE)) {
     const run = runs.at(-1);
     if (run && BETWEEN_PLACES.test(text.slice(last, index))) {
+      // "N/S/F N/S/R" is two places, and "nearside front" is one.
+      run.isJoined ||= Boolean((run.end && end) || (run.side && side));
       run.end += end;
       run.side += side;
-    } else runs.push({ end, side });
+      run.isJoined ||= /[^\s]/.test(text.slice(last, index));
+    } else runs.push({ end, side, start: index, isJoined: false });
     last = index + found.length;
+    // "Tyres front/rear pads": each place is for the part on its own side.
+    const isBetweenParts = runs.at(-1)!.isJoined && hasPart(text.slice(0, runs.at(-1)!.start));
+    if (isBetweenParts && hasPart(text.slice(last))) return "apart";
   }
   const pairs = runs.flatMap((run, index) => runs.slice(0, index).map((other) => [run, other]));
   if (pairs.some(([a, b]) => isOther(a!.end, b!.end) || isOther(a!.side, b!.side))) return "apart";
@@ -126,17 +135,17 @@ function readJob(text: string): Job {
   // An aim is adjusted. An adjustment of anything else does not renew a part.
   if (/\baim\b/.test(rest)) rest = rest.replace(/\badj(?:ust\w*)?\b/g, " ");
   const withPlaces = rest;
-  const isCounted = /\b(?:pair|both|set of)\b|\bset\b(?=\W*$)|\bx\s?[2-4]\b|\b[2-4]\s?x\b/.test(
-    rest,
-  );
+  // "Caliper, 2 x labour" is one caliper.
+  const isCounted =
+    !/\blabour\b/.test(rest) &&
+    /\b(?:pair|both|set of)\b|\bset\b(?=\W*$)|\bx\s?[2-4]\b|\b[2-4]\s?x\b/.test(rest);
   // The 4 in "2 x Ventus Prime 4" is a name.
   const isFour =
     !/\b[1-3]\s?x\b|\bx\s?[1-3]\b/.test(rest) &&
     /\b(?:4|four)\s?(?:x|new|tyres?|off)\b|\bx\s?4\b|\ball (?:4|four)\b/.test(rest);
   const isCorroded = CORROSION.test(rest);
   const isStructure = STRUCTURE.test(rest);
-  const levels: string[] =
-    rest.match(/\b(?:upper|lower|inner|outer|trailing|main|dipped)\b/g) ?? [];
+  const levels: string[] = rest.match(/\b(?:upper|lower|inner|outer|trailing)\b/g) ?? [];
   const isFine = /\b(?:ok|okay|fine|good|satisfactory|not worn)\b/.test(rest);
 
   const areas: Job["areas"] = new Map();
@@ -179,6 +188,7 @@ function readJob(text: string): Job {
     isSideBorrowed: false,
     isPlaceMixed,
     isSideOwn: false,
+    wrong: text,
     isLampOut: false,
     isAim: false,
     isSideAfter: isSideAfterPart(text),
@@ -208,7 +218,7 @@ const isSideNamed = ({ place, isSideUnread }: Job) => Boolean(place.side) || isS
 
 const hasNoPlace = ({ place, isBothEnds }: Job) => !place.end && !place.side && !isBothEnds;
 
-const SEPARATOR = /([,;&+()]|\s\/\s|\band\b|\bplus\b)/;
+const SEPARATOR = /([,;&+()]|\s[/-]\s|[.:]\s|\band\b|\bplus\b)/;
 const IS_PLACE =
   /\b(?:front|rear|(?:near|off)[\s-]?side|[no]\/?s|left|right|both|pair|set)\b|\bx\s?\d|\d\s?x\b/;
 
@@ -237,7 +247,8 @@ function writeOutFitting(text: string): string {
         const isOnlyTyre = [...areas.keys()].every((area) => area === "tyres");
         return isOnlyTyre && !isPlaceMixed && (areas.size > 0 || TYRE_SIZE.test(piece));
       };
-      const isNew = /\bnew\b/.test(beside) || TYRE_SIZE.test(beside);
+      // In "tyre, new valve", only the valve is new.
+      const isNew = /\bnew\b.*\btyres?\b/.test(beside) || TYRE_SIZE.test(beside);
       const isFitted = word.startsWith("valve")
         ? isTyre(beside) && isNew
         : isTyre(beside) || isTyre(after);
@@ -260,10 +271,21 @@ const writeOut = (text: string) =>
 const lentSide = ({ place, isSideOwn }: Job) =>
   isSideOwn || place.side === "both" ? null : place.side;
 
+const isOnlyPlace = (piece: string) => {
+  const { areas, unknown } = readJob(piece);
+  return areas.size === 0 && unknown.length === 0 && IS_PLACE.test(piece);
+};
+
 /** "Front discs and pads, nearside rear tyre" is three jobs, and the pads are at the front too. */
 function readJobs(text: string): Job[] {
   const pieces = writeOut(text)
     .replace(/\b([lr])\/?h\b/g, (_, side) => (side === "l" ? "left hand" : "right hand"))
+    // "(N/S & O/S)" stays whole.
+    .replace(/\(([^()]*)\)/g, (all, inside: string) =>
+      isOnlyPlace(inside)
+        ? `(${inside.replace(/[,;&+]|\band\b/g, "-").replace(/\s-\s/g, " -")})`
+        : all,
+    )
     .split(SEPARATOR);
   const jobs: Job[] = [];
   let waiting = "";
@@ -274,13 +296,8 @@ function readJobs(text: string): Job[] {
     waiting += piece;
     if (index % 2 === 1) return;
     const read = readJob(piece);
-    if (
-      isRightAfterJob &&
-      read.areas.size === 0 &&
-      read.unknown.length === 0 &&
-      IS_PLACE.test(piece)
-    ) {
-      const [before, after] = [pieces[index - 1], pieces[index + 1]];
+    if (isRightAfterJob && isOnlyPlace(piece)) {
+      const before = pieces[index - 1]!;
       // "Coil spring (O/S/F), drop link": the brackets are about the part before them.
       if (before === "(") {
         lastText = `${lastText} ${piece}`;
@@ -289,7 +306,10 @@ function readJobs(text: string): Job[] {
         return;
       }
       // "Discs, nearside, caliper": it can be about either.
-      if (before === "," && (after === "," || after === ";")) {
+      const isJobAfter = pieces.slice(index + 1).some((other, i) => {
+        return i % 2 === 1 && readJob(other).areas.size > 0;
+      });
+      if (isJobAfter && !/&|\+|and|plus/.test(before)) {
         jobs[jobs.length - 1] = { ...jobs.at(-1)!, isSideUnread: true };
         isAfterLoosePlace = true;
         waiting = "";
@@ -297,7 +317,8 @@ function readJobs(text: string): Job[] {
       }
     }
     // Places and small words, such as "nearside and", go with the next piece.
-    if (read.areas.size === 0 && read.unknown.length === 0) return;
+    const isAboutNext = read.unknown.every((word) => /^(?:strip|free|remove|refit)$/.test(word));
+    if (read.areas.size === 0 && isAboutNext) return;
     lastText = waiting;
     const job = readJob(waiting);
     jobs.push(isAfterLoosePlace ? { ...job, isSideUnread: true } : job);
@@ -426,7 +447,12 @@ function compareArea(area: string, line: Job, fault: Job): Agreement {
   const byPart = compareParts(area, ours.parts, theirs.parts);
   if (byPart === "different") return "different";
   // "Upper arm" and "arm" may be two parts, so both must say the same.
+  const [ourBeam, theirBeam] = [line, fault].map(
+    ({ text }) => text.match(/\b(?:main|dipped)\b/)?.[0],
+  );
+  const isBeamSame = !ourBeam || !theirBeam || ourBeam === theirBeam;
   const isLevelSame =
+    isBeamSame &&
     line.levels.length === fault.levels.length &&
     line.levels.every((level) => fault.levels.includes(level));
   // A word such as "shield" can make it another part.
@@ -435,13 +461,22 @@ function compareArea(area: string, line: Job, fault: Job): Agreement {
     (word) => TESTER_WORDS.has(word) || line.words.has(word),
   );
   const shared = [...ours.parts].filter((part) => theirs.parts.has(part));
-  const isAboutPart = !shared.some((part) => fault.onlyMentioned.has(part));
+  const isAboutPart = !shared.some(
+    (part) => fault.onlyMentioned.has(part) || line.onlyMentioned.has(part),
+  );
+  // New fluid does not stop a leak.
+  const isLeakDoubt = shared.includes("brake fluid") && /\bleak/.test(fault.text);
+  // A "caliper bush" is not the caliper.
+  const isJointDoubt = [...line.areas].some(
+    ([other, { parts: names }]) =>
+      other !== area && [...names].some((part) => BELONGS_TO_ANOTHER.has(part)),
+  );
   const isOneOnly = shared.length > 0 && shared.every((part) => ONE_ONLY.has(part));
   // "Wishbone bushes" are the bushes of both wishbones, but "front brakes: new caliper" is one caliper.
   const main = shared.filter((part) => !BELONGS_TO_ANOTHER.has(part));
   const isSeveral =
     shared.length > 0 &&
-    (main.every((part) => ours.plurals.has(part)) ||
+    ((main.length > 0 ? main : shared).every((part) => ours.plurals.has(part)) ||
       (main.length === 1 && shared.some((p) => BELONGS_TO_ANOTHER.has(p) && ours.plurals.has(p))));
   // A few cars have track rods at the rear too.
   const isFrontOnly =
@@ -473,6 +508,8 @@ function compareArea(area: string, line: Job, fault: Job): Agreement {
   const isCertain =
     !isBulbDoubt &&
     !isAimDoubt &&
+    !isLeakDoubt &&
+    !isJointDoubt &&
     byPart === "same" &&
     byPlace === "same" &&
     isLevelSame &&
@@ -524,6 +561,18 @@ export function lastMotFaults(history: readonly MotTestRecord[]): Fault[] {
   }));
 }
 
+/** Parts that a quote names but does not renew: "brake pipe to caliper", "blades for windscreen". */
+function mentionedIn({ text, areas }: Job): Set<string> {
+  const end = text.search(/\b(?:to|for|on|from)\b/);
+  const own = readJob(text.slice(0, Math.max(end, 0))).areas;
+  if (![...own.values()].some(({ parts }) => parts.size > 0)) return new Set();
+  return new Set(
+    [...areas].flatMap(([area, { parts }]) =>
+      [...parts].filter((part) => !own.get(area)?.parts.has(part)),
+    ),
+  );
+}
+
 interface Recorded {
   fault: Fault;
   jobs: Job[];
@@ -543,14 +592,20 @@ const isPlaceWrong = (line: Job, fault: Job) =>
       compareSides(line, fault, true, false) === "different"));
 
 function compareLine(text: string, recorded: readonly Recorded[]): MotLine {
-  const jobs = readJobs(text);
+  const jobs = readJobs(text).map((job) => ({ ...job, onlyMentioned: mentionedIn(job) }));
   const isNegative = NEGATIVE.test(text.toLowerCase());
+  // A valve and balancing with no new tyre: the tyre beside them stays the old one.
+  const isValveOnly = (index: number) => {
+    const next = jobs[index + 1];
+    const isValve = (job?: Job) => /\bvalves?\b/.test(job?.text ?? "");
+    return isValve(jobs[index]) || (isValve(next) && !next!.areas.has("tyres"));
+  };
   const same = new Set<Fault>();
   const maybe = new Set<Fault>();
   let isAllRecorded = jobs.length > 0;
   let isAllRead = jobs.length > 0;
 
-  for (const job of jobs) {
+  for (const [index, job] of jobs.entries()) {
     if (job.areas.size === 0 || job.unknown.length > 0) isAllRead = false;
     if (job.areas.size === 0) isAllRecorded = false;
     // Each part must be recorded in each place that the job names: "front and rear discs/pads" is
@@ -559,7 +614,9 @@ function compareLine(text: string, recorded: readonly Recorded[]): MotLine {
     const sides = job.place.side === "both" ? ["nearside", "offside"] : ["any"];
     const wanted = new Set(
       [...job.areas].flatMap(([area, { parts }]) => {
-        const main = mainParts(parts);
+        const own = [...parts].filter((part) => !job.onlyMentioned.has(part));
+        if (parts.size > 0 && own.length === 0) return [];
+        const main = mainParts(new Set(own));
         return (main.length > 0 ? main : parts.size > 0 ? [...parts] : [ANY_PART]).flatMap((part) =>
           ends.flatMap((end) => sides.map((side) => placeKey(area, part, end, side))),
         );
@@ -573,10 +630,15 @@ function compareLine(text: string, recorded: readonly Recorded[]): MotLine {
           const isLineKnown = job.unknown.every(
             (word) =>
               faultJob.words.has(word) ||
-              PUTS_RIGHT.some(([work, wrong]) => work.test(word) && wrong.test(fault.text)),
+              PUTS_RIGHT.some(([work, wrong]) => work.test(word) && wrong.test(faultJob.wrong)),
           );
           if (agreement === "different") continue;
-          if (agreement === "unclear" || isNegative || !isLineKnown) {
+          if (
+            agreement === "unclear" ||
+            isNegative ||
+            (isValveOnly(index) && area === "tyres") ||
+            !isLineKnown
+          ) {
             maybe.add(fault);
             continue;
           }
@@ -620,12 +682,12 @@ function compareLine(text: string, recorded: readonly Recorded[]): MotLine {
 const PUTS_RIGHT: [work: RegExp, wrong: RegExp][] = [
   [/^(?:re)?secure$/, /\b(?:insecure|loose|not secure\w*|detached)\b/i],
   [/^glass$/, /\bglass\b/i],
-  [/^free$/, /\b(?:seized|sticking|binding)\b/i],
+  [/^(?:free|strip)$/, /\b(?:seized|sticking|binding)\b/i],
 ];
 
 /** After words like these, a part is what the fault touches: "caliper leaking brake fluid". */
 const WHAT_IS_WRONG =
-  /\b(?:leak\w*|does|not|has|have|is|are|foul\w*|contaminat\w*|worn|wear\w*|damag\w*|insecure|missing|corroded|near|close|at|inside|holed|bent|disconnect\w*|stretch\w*|against|twist\w*|chaf\w*|split|cover\w*|fractur\w*|detach\w*|deteriorat\w*|perish\w*|crack\w*|fray\w*|loose|excessiv\w*|serious\w*|slight\w*|touch\w*|rub\w*|contact\w*|caus\w*|allow\w*|affect\w*|obscur\w*|due|by|on|in|to|from|with)\b/;
+  /\b(?:leak\w*|does|not|has|have|is|are|foul\w*|contaminat\w*|worn|wear\w*|damag\w*|insecure|missing|corroded|near|close|at|inside|holed|bent|disconnect\w*|stretch\w*|against|below|above|behind|binding|twist\w*|chaf\w*|split|cover\w*|fractur\w*|detach\w*|deteriorat\w*|perish\w*|crack\w*|fray\w*|loose|excessiv\w*|serious\w*|slight\w*|touch\w*|rub\w*|contact\w*|caus\w*|allow\w*|affect\w*|obscur\w*|due|by|on|in|to|from|with)\b/;
 
 /** Words that can stand before the part that they are about: "worn nearside front tyre". */
 const WRONG_BEFORE_PART =
@@ -671,8 +733,13 @@ function readFault(fault: Fault): Recorded {
     );
     // With more than one part, only the words beside the lamp are about the lamp.
     const about = isOneJob ? whole : job.text;
+    // "Mirror damaged, glass missing": the glass is the mirror's.
+    const next = all.slice(all.indexOf(job) + 1);
+    const other = next.findIndex(({ areas: named }) => named.size > 0);
+    const tail = other >= 0 ? next.slice(0, other) : next;
     return {
       ...job,
+      wrong: [job, ...tail].map(({ text }) => text).join(" "),
       isLampOut: LAMP_OUT.test(about),
       isAim: /\baim\w*/.test(about),
       // Its own words only: a "buckle" on the other side is not for this part.

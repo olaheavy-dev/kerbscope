@@ -3,25 +3,30 @@
 
 /** Garage shorthand, written out before anything else reads the line. The order matters. */
 export const SHORTHAND: [short: RegExp, full: string][] = [
-  // One corner after the other: "N/S/F/R", "NSF & R" and "F/R pads".
+  // One corner after the other: "N/S/F/R", "NSF & R" and "N/S/F/N/S/R". "N/S/F & N/S/R" needs no rule,
+  // and can be the end of one job and the start of the next.
   [
-    /\bn[./]?s[./]?f\s?(?:\/|&|\+|and\b)\s?(?:n[./]?s[./]?)?r\b(?!\s?&\s?r\b)/g,
-    "nearside front and nearside rear",
+    /\bn[./]?s[./]?f\s?(?:(?:&|\+|and\b)\s?|\/\s?(?:n[./]?s[./]?)?)r\b(?!\s?&\s?r\b|\/[a-z])/g,
+    "nearside front/nearside rear",
   ],
   [
-    /\bo[./]?s[./]?f\s?(?:\/|&|\+|and\b)\s?(?:o[./]?s[./]?)?r\b(?!\s?&\s?r\b)/g,
-    "offside front and offside rear",
+    /\bn[./]?s[./]?r\s?(?:(?:&|\+|and\b)\s?|\/\s?(?:n[./]?s[./]?)?)f\b(?!\s?&\s?r\b|\/[a-z])/g,
+    "nearside rear/nearside front",
   ],
   [
-    /\bn[./]?s[./]?r\s?(?:\/|&|\+|and\b)\s?(?:n[./]?s[./]?)?f\b(?!\s?&\s?r\b)/g,
-    "nearside front and nearside rear",
+    /\bo[./]?s[./]?f\s?(?:(?:&|\+|and\b)\s?|\/\s?(?:o[./]?s[./]?)?)r\b(?!\s?&\s?r\b|\/[a-z])/g,
+    "offside front/offside rear",
   ],
   [
-    /\bo[./]?s[./]?r\s?(?:\/|&|\+|and\b)\s?(?:o[./]?s[./]?)?f\b(?!\s?&\s?r\b)/g,
-    "offside front and offside rear",
+    /\bo[./]?s[./]?r\s?(?:(?:&|\+|and\b)\s?|\/\s?(?:o[./]?s[./]?)?)f\b(?!\s?&\s?r\b|\/[a-z])/g,
+    "offside rear/offside front",
   ],
   // Not "F/R/H", the front right hand.
   [/\bf\s?\/\s?r\b(?!\s?\/?\s?h\b)/g, "front and rear"],
+  [/\bn(?:\/side\b|\.s\b\.?)/g, "nearside"],
+  [/\bo(?:\/side\b|\.s\b\.?)/g, "offside"],
+  // The wheel comes off to reach another part.
+  [/\bwheels? off\b(?: to\b)?/g, " "],
   // Official MOT wording, and not the case of a lamp.
   [/\bin the case of\b/g, " "],
   // "S/F" and "S+F" mean supply and fit, and never a place.
@@ -287,7 +292,7 @@ export const FILLER = new Set(
   genuine oem standard axle corner corners assembly kit quantity qty only and or
   one two three four worn damaged leaking corroded broken split perished defective
   blown blowing worn-out upper lower inner outer advisory mot
-  inc fitting faulty old dead set axle off  strip    snapped frayed rusted
+  inc fitting faulty old dead set axle off      snapped frayed rusted
   cylinder-head kunifer copper budget premium mid-range sticking seized lipped stretched swap
   swapped press pressed in out while there need needs needed requires required both all bonding
   stop start programming   drain refill flush
