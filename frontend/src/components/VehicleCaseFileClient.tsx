@@ -17,6 +17,7 @@ import { PricePoints } from "@/components/PricePoints";
 import { SellerQuestions } from "@/components/SellerQuestions";
 import { CAR_ID, FaultCards, faultCardId } from "@/components/FaultCards";
 import { CardIcon, CheckIcon, CopyIcon } from "@/components/Icons";
+import { sendToChat } from "@/lib/chat/handoff";
 import { fetchSamplePlates } from "@/lib/vehicles/auditClient";
 import { carName } from "@/lib/vehicles/carName";
 import { answerLines, buyerAnswer } from "@/lib/vehicles/buyerAnswer";
@@ -182,7 +183,15 @@ export function VehicleCaseFileClient({ registration }: VehicleCaseFileClientPro
               aria-label="Compare with another car"
               className="border-border-primary bg-bg-secondary rounded-lg border p-5"
             >
-              <CompareForm first={audit} samplePlates={samplePlates} startsFocused />
+              <CompareForm
+                first={audit}
+                samplePlates={samplePlates}
+                startsFocused
+                onCompared={(pair) => {
+                  sendToChat({ pair });
+                  router.push("/");
+                }}
+              />
             </section>
           ) : null}
           <BuyerAnswer audit={audit} />

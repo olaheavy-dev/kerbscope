@@ -53,11 +53,28 @@ export function findPlate(text: string): { plate: string; question: string } | n
   if (/^[a-z\d\s-]+$/i.test(alone) && WHOLE.some((style) => style.test(plain)) && isPlate(alone)) {
     return { plate: plain, question: "" };
   }
-  const found = [
-    ...(typed.match(IN_A_SENTENCE) ?? []),
-    ...(typed.match(OLDER_IN_A_SENTENCE) ?? []),
-    ...(typed.match(NORTHERN_IRELAND_IN_A_SENTENCE) ?? []),
-  ];
-  const plate = found.find(isPlate);
-  return plate ? { plate: plainPlate(plate), question: typed } : null;
+  const plate = platesInASentence(typed)[0];
+  return plate ? { plate: plate.plain, question: typed } : null;
+}
+
+export interface FoundPlate {
+  plain: string;
+  at: number;
+  end: number;
+  /** "AB12 CDE". An older style can also be a model name. */
+  isCurrentStyle: boolean;
+}
+
+/** Every plate in a sentence, the clearest style first. No plate starts inside another one. */
+export function platesInASentence(text: string): FoundPlate[] {
+  const found: FoundPlate[] = [];
+  for (const style of [IN_A_SENTENCE, OLDER_IN_A_SENTENCE, NORTHERN_IRELAND_IN_A_SENTENCE]) {
+    for (const { 0: match, index: at } of text.matchAll(style)) {
+      const end = at + match.length;
+      if (isPlate(match) && !found.some((other) => at < other.end && end > other.at)) {
+        found.push({ plain: plainPlate(match), at, end, isCurrentStyle: style === IN_A_SENTENCE });
+      }
+    }
+  }
+  return found;
 }
