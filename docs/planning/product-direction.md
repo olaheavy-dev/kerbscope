@@ -88,6 +88,39 @@ Checked on 24 December 2026, at phone size, using only free parts and no account
 
 We searched for a UK consumer product that shows a car's own MOT faults on a picture or 3D car and did not find one. That is not proof that none exists.
 
+### Rivals seen on 26 December 2026
+
+The owner found Car-Report and shared two of its pages and three pictures. Its site refuses automated readers, so the rest comes from a web search. CarGPT also refused, so what we know about it is only from a search.
+
+| Rival | What it offers |
+| --- | --- |
+| [Car-Report](https://car-report.co.uk/) | The closest so far, and free to use as far as we saw. A report by number plate, a chat, a comparison, saved cars, model research, an MOT forecast, guides, and a camera to read a plate |
+| [CarGPT](https://cargpt.uk/) | A chat about UK cars that uses DVLA and MOT records when a question has a plate. It says that it gives values from market listings |
+| [Folt](https://folt.co.uk/) | A free check, and an AI report with recalls, seller questions and running costs for £4.99. No conversation |
+
+**What we take from Car-Report**
+
+| What it does | What we do | Issue |
+| --- | --- | --- |
+| Lists safety recalls, and says whether DVSA has flagged one on the car | Do it next after the comparison card. Leave out a recall whose build dates do not fit | #131 |
+| Compares mileage and MOT failures with about 1,000 similar cars | Do it after recalls, with one figure and the number of tests | #132 |
+| Points out a logbook issued in the last 3 months | Add to the car card, without calling it a new owner | #260 |
+| Has a viewing checklist to tick | Add to the car card, with this car's own MOT items first | #260 |
+| Shows yearly running costs | After launch, with a source for each figure | #289 |
+| Asks whether the report was useful | Before launch, on each answer | #281 |
+| Gives an estimated value | No free source found yet. Buyers will ask for it | None yet |
+| Reads a plate with the camera | A later idea. The AI cost and privacy need checking first | None yet |
+
+**What we do not copy**
+
+- **A score out of 100.** It hides the reasons. Theirs gave 87 to a car without a check for finance, theft or a write-off, and said so elsewhere on the page.
+- **An MOT forecast as a percentage.** The owner entered 68,500 miles for a car whose last MOT, a month before, was at 15,430. It accepted 53,070 miles in a month and still said "low" risk. Its tyre risk was 21% here, while its report gave 2.9% for similar cars.
+- **A public page for each real number plate.** Search engines list them. We keep plates out of addresses (#61).
+
+**Mistakes that our rules prevent.** Its AI summary said that two MOTs were eleven days apart, when its own dates are 21 days apart. It named common faults and repair prices without a source. A chat answer in the owner's pictures, which do not name the site, gave a pass rate of 78.2% above a card that said 86%. The dates and the two pass rates are now test cases for the trial of AI-written answers (#278).
+
+**Where we are ahead:** faults shown on the car, a garage quote checked against the last MOT, and rights with a letter. We did not see these on Car-Report, but we have not read its whole site.
+
 ### Limits we state openly
 
 - **Finance, theft and write-offs are not checked.** "Should I buy it?" must say so. The checks need paid data.
