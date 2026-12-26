@@ -11,6 +11,8 @@ On 26 December 2026 the owner said: "this should be a chatgpt or claude of cars"
 
 So the product is one conversation about cars. Each feature opens in it as a short card, and an expand button shows the detail in place (#258). Follow-up questions build on what was said before (#63). The facts still come only from checked records, and code still writes the figures and the legal words.
 
+On the same day the owner set its limit: "answer only relatable questions abour buying cars". For anything else the chat says what it can help with (#288).
+
 ## The journey we are building
 
 ```mermaid
