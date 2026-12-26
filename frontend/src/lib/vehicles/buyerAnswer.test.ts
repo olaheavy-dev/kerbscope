@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { answerLines, buyerAnswer, HEADLINES, RULES, type Rule } from "./buyerAnswer";
-import type { MileageAndUlezReport } from "./auditClient";
+import type { MileageAndUlezReport, RecallStatus } from "./auditClient";
 import { motProblem } from "./checks";
 
 const TODAY = "2026-12-24";
@@ -24,7 +24,9 @@ describe("buyerAnswer", () => {
     ulezStatus?: MileageAndUlezReport["ulezStatus"];
     clockingDetected?: boolean;
     clockingFlags?: string[];
+    recall?: RecallStatus | null;
   }) => ({
+    recall: change.recall,
     vehicle: {
       motStatus: change.motStatus ?? "Valid",
       taxStatus: change.taxStatus ?? "Taxed",
@@ -360,10 +362,16 @@ describe("buyerAnswer", () => {
     ]);
   });
 
+  it.each(["Unknown", "NoneOutstanding", null, undefined] as const)(
+    "does not change the answer when DVSA says %s about recalls",
+    (recall) => expect(answer({ recall })).toEqual(answer({})),
+  );
+
   it("ranks each kind of finding above the next", () => {
     const only: Record<Rule, Parameters<typeof audit>[0]> = {
       mileage: { clockingDetected: true },
       faults: { motHistory: [older, test("FAILED")] },
+      recall: { recall: "Outstanding" },
       mot: { motStatus: "Not valid", motHistory: [test("PASSED", [], "2024-03-14"), older] },
       unread: { motHistory: [], motHistoryRead: false },
       incomplete: { motExpiryDate: "2028-03-13" },

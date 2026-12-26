@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 
+import { CompareIcon } from "@/components/Icons";
 import { CARD_CLASS, CHIP_CLASS } from "@/components/chat/ChatCards";
 import {
   CompareCars,
@@ -61,6 +62,7 @@ export function CompareCard({
           <CompareLimits pair={pair} />
         </DetailsDialog>
         <button type="button" disabled={busy} onClick={onChange} className={CHIP_CLASS}>
+          <CompareIcon />
           Change a car
         </button>
       </div>

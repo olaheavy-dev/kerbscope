@@ -57,7 +57,9 @@ public sealed record DvsaMotProfile(
     string Make,
     string Model,
     IReadOnlyList<MotTestRecord> Tests,
-    DateTimeOffset? FetchedAtUtc = null)
+    DateTimeOffset? FetchedAtUtc = null,
+    /// <summary>Null when DVSA's answer says nothing about recalls.</summary>
+    RecallStatus? Recall = null)
 {
     /// <summary>
     /// When the older of the two records was fetched, so the page never says that a kept answer is newer

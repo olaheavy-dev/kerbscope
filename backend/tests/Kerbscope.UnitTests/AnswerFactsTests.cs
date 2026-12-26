@@ -412,6 +412,23 @@ public sealed class AnswerFactsTests
     private static MotTestRecord Test(int year, string result, int miles, params MotDefect[] defects) => new(
         $"T{year}", new DateOnly(year, 3, 14), result, miles, defects, new DateOnly(year + 1, 3, 13));
 
+    [Theory]
+    [InlineData(RecallStatus.Outstanding, true)]
+    [InlineData(RecallStatus.NoneOutstanding, false)]
+    [InlineData(RecallStatus.Unknown, false)]
+    [InlineData(null, false)]
+    public void Mot_AlwaysTellsOfARecallThatStillNeedsFixing(RecallStatus? recall, bool isTold)
+    {
+        var tested = Profile(new MotTestRecord("1", new DateOnly(2026, 3, 1), "PASSED", 1000, []));
+        foreach (var profile in new[] { tested, Profile() })
+        {
+            var latest = AnswerFacts.FromMot(profile with { Recall = recall }, "live")[0];
+
+            Assert.Equal(isTold, latest.Text.EndsWith("It also shows a safety recall on this car that still needs fixing.", StringComparison.Ordinal));
+            Assert.Equal(isTold || profile.Tests.Count == 0, latest.AlwaysShow);
+        }
+    }
+
     private static DvsaMotProfile Profile(params MotTestRecord[] tests) => new("YP17KRI", "FORD", "FIESTA", tests);
 
     private static MotDefect[] Advisories(int count) =>

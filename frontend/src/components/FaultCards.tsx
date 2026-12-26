@@ -32,7 +32,7 @@ import {
 import { PICTURE_POINTS } from "@/lib/vehicles/picturePoints";
 import { motResultTone, severityTone, type SeverityTone } from "@/lib/vehicles/severity";
 
-const PART_ICON: Record<FaultPart, ComponentType<{ className?: string }>> = {
+export const PART_ICON: Record<FaultPart, ComponentType<{ className?: string }>> = {
   brakes: BrakeDiscIcon,
   tyres: TyreIcon,
   suspension: SpringIcon,

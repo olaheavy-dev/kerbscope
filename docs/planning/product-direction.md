@@ -103,7 +103,7 @@ The owner found Car-Report and shared two of its pages and three pictures. Its s
 
 | What it does | What we do | Issue |
 | --- | --- | --- |
-| Lists safety recalls, and says whether DVSA has flagged one on the car | Do it next after the comparison card. Leave out a recall whose build dates do not fit | #131 |
+| Lists safety recalls, and says whether DVSA has flagged one on the car | Done, as a card in the chat. It leaves out a recall whose build dates do not fit | #131 |
 | Compares mileage and MOT failures with about 1,000 similar cars | Do it after recalls, with one figure and the number of tests | #132 |
 | Points out a logbook issued in the last 3 months | Add to the car card, without calling it a new owner | #260 |
 | Has a viewing checklist to tick | Add to the car card, with this car's own MOT items first | #260 |

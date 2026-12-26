@@ -65,6 +65,17 @@ const statuses = (title: string, one: Changes, two?: Changes) =>
   row(title, one, two).cells?.map(({ status }) => status);
 
 describe("compareChecks", () => {
+  it.each<[Changes, string | null, string]>([
+    [{ recall: "Unknown" }, "unknown", "DVSA does not say"],
+    [{ recall: "NoneOutstanding" }, "good", "shows no safety recall"],
+    [{ motHistory: [], motHistoryRead: false }, "unknown", "could not check"],
+  ])("never calls the other car clear of recalls without a plain no: %o", (other, status, text) => {
+    const found = row("Recall", { recall: "Outstanding" }, other);
+    expect(found.cells?.map((cell) => cell.status)).toEqual(["problem", status]);
+    expect(found.cells?.[1].text).toContain(text);
+    expect(titles(other)).not.toContain("Recall");
+  });
+
   it("keeps one order, and puts the most serious check first whichever car has it", () => {
     const usual = ["Last MOT", "Mileage", "MOT", "Age and fuel", "Tax", "ULEZ"];
     expect(titles({})).toEqual(usual);

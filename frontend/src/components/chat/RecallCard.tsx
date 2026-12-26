@@ -1,0 +1,220 @@
+import { CARD_CLASS, MAIN_CHIP_CLASS } from "@/components/chat/ChatCards";
+import { DetailsDialog } from "@/components/DetailsDialog";
+import {
+  CalendarCheckIcon,
+  CarIcon,
+  LinkOutIcon,
+  ShieldAlertIcon,
+  ShieldCheckIcon,
+  SpeechIcon,
+  StopIcon,
+  WrenchIcon,
+} from "@/components/Icons";
+import { sourceNote } from "@/components/OtherChecks";
+import type { ModelRecall, VehicleAuditResponse } from "@/lib/vehicles/auditClient";
+import { ANSWER_ICON_CLASS } from "@/lib/vehicles/buyerAnswer";
+import { carName, plainName } from "@/lib/vehicles/carName";
+import { formatDate } from "@/lib/vehicles/dates";
+import {
+  carRecall,
+  modelRecallsTitle,
+  RECALL_CHECK_URL,
+  RECALL_HEADLINES,
+  shortened,
+} from "@/lib/vehicles/recalls";
+
+const PANEL_CLASS = {
+  clear: "bg-accent-soft",
+  warning: "bg-status-danger/10",
+  neutral: "bg-bg-tertiary",
+};
+const UNDER_HEADING_CLASS = "text-text-secondary mt-0.5 pl-7 text-base";
+const HEADING_CLASS =
+  "text-text-primary grid grid-cols-[auto_minmax(0,1fr)] gap-2 text-lg leading-snug font-bold";
+const NOTE_CLASS = "text-text-secondary grid grid-cols-[auto_minmax(0,1fr)] gap-1.5";
+/** The large window has the rest. */
+const MOST_RECALLS = 2;
+/** The card gives its room to the fault, because the danger often stands at the end of DVSA's words. */
+const SHORT_FIX = 90;
+
+/** Safety recalls: first this car, then cars like it, then what to ask the seller. */
+export function RecallCard({ audit, number }: { audit: VehicleAuditResponse; number: number }) {
+  const { vehicle, modelRecalls } = audit;
+  const state = carRecall(audit);
+  const items = modelRecalls?.items ?? [];
+  const title = modelRecallsTitle(modelRecalls);
+  const Icon = state === "none" ? ShieldCheckIcon : ShieldAlertIcon;
+  const tone = state === "to-fix" ? "warning" : state === "none" ? "clear" : "neutral";
+  const isToFix = state === "to-fix";
+
+  const details =
+    items.length > 0 ? (
+      <DetailsDialog title={title} count={items.length} isQuiet>
+        <p className="text-text-secondary text-base leading-relaxed">
+          {isToFix ? "The recall on this car may be one of these. " : ""}
+          Each one covers only some cars.
+        </p>
+        <ul aria-label="All recalls" className="grid gap-3 sm:grid-cols-2">
+          {items.map((item) => (
+            <Recall key={item.number} item={item} isWhole />
+          ))}
+        </ul>
+        <SourceLine readOn={modelRecalls?.readOn} />
+      </DetailsDialog>
+    ) : null;
+
+  return (
+    <article
+      aria-label={`Recalls for ${vehicle.registrationNumber}${number > 1 ? ` ${number}` : ""}`}
+      className={`${CARD_CLASS} sm:gap-6`}
+    >
+      <div className={`flex flex-col gap-4 rounded-md p-4 sm:p-5 ${PANEL_CLASS[tone]}`}>
+        <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3.5 gap-y-1.5">
+          <span className="bg-bg-secondary row-span-3 grid h-12 w-12 place-items-center rounded-full">
+            <Icon className={`h-6 w-6 ${ANSWER_ICON_CLASS[tone]}`} />
+          </span>
+          <p className="text-text-secondary text-sm">
+            {carName(vehicle)}, {vehicle.registrationNumber}. {sourceNote(audit)}
+          </p>
+          <h2 className="text-text-primary text-xl leading-tight font-bold tracking-tight text-balance sm:text-2xl">
+            {RECALL_HEADLINES[state]}
+          </h2>
+          <p className="text-text-primary mt-1 text-base">
+            {isToFix
+              ? "DVSA's record for this number plate says so."
+              : "Check it on GOV.UK with the number plate. It is free."}
+          </p>
+        </div>
+        {isToFix && items.some((item) => item.saysDoNotDrive) ? (
+          <p className="text-status-danger grid grid-cols-[auto_minmax(0,1fr)] gap-2 text-base leading-snug font-bold">
+            <StopIcon className="mt-0.5 h-5 w-5" />
+            For some cars like this one, DVSA&apos;s record says: do not drive. Find out which
+            recall it is before you drive this car.
+          </p>
+        ) : null}
+        <div className="flex flex-wrap gap-2.5 sm:pl-15.5">
+          <a
+            href={RECALL_CHECK_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={MAIN_CHIP_CLASS}
+          >
+            {isToFix ? "See which recall, on GOV.UK" : "Check this car on GOV.UK"}
+            <LinkOutIcon />
+          </a>
+          {isToFix ? details : null}
+        </div>
+      </div>
+      {isToFix ? null : (
+        <section aria-label="Cars like this one" className="flex flex-col gap-3">
+          <div>
+            <h3 className={HEADING_CLASS}>
+              <CarIcon className="mt-0.5 h-5 w-5" />
+              {title}
+            </h3>
+            {items.length > 0 ? (
+              <p className={UNDER_HEADING_CLASS}>
+                Each one covers only some cars
+                {state === "none" ? ", and may have been fixed already" : ""}.
+              </p>
+            ) : modelRecalls?.status === "Ready" ? (
+              <p className={UNDER_HEADING_CLASS}>
+                There may still be one, because DVSA can write the name or the dates in another way.
+              </p>
+            ) : null}
+          </div>
+          {items.length > 0 ? (
+            <ul aria-label="Recalls" className="grid gap-3 sm:grid-cols-2">
+              {items.slice(0, MOST_RECALLS).map((item) => (
+                <Recall key={item.number} item={item} />
+              ))}
+            </ul>
+          ) : null}
+          {details ? <div>{details}</div> : null}
+        </section>
+      )}
+      <section>
+        <h3 className={HEADING_CLASS}>
+          <SpeechIcon className="mt-0.5 h-5 w-5" />
+          {isToFix ? "Before you buy" : "Ask the seller"}
+        </h3>
+        <p
+          className={
+            isToFix
+              ? "text-text-primary mt-1 pl-7 text-base leading-relaxed"
+              : "bg-bg-tertiary text-text-primary mt-2.5 rounded-2xl rounded-tl-sm px-4 py-3 text-base leading-relaxed font-semibold sm:ml-7 sm:w-fit"
+          }
+        >
+          {isToFix
+            ? "Ask the seller to have it fixed first, at a dealer for this make."
+            : "“Has every safety recall on this car been fixed, and can you show me the paper from the dealer?”"}
+        </p>
+        <p className="text-text-secondary mt-2 pl-7 text-base">
+          You do not usually have to pay for a recall repair.
+        </p>
+      </section>
+      {isToFix || items.length === 0 ? null : <SourceLine readOn={modelRecalls?.readOn} />}
+    </article>
+  );
+}
+
+function Recall({ item, isWhole = false }: { item: ModelRecall; isWhole?: boolean }) {
+  const count = item.vehicleCount;
+  return (
+    <li className="border-border-primary flex min-w-0 flex-col gap-2.5 rounded-md border p-4 break-words">
+      {item.saysDoNotDrive ? (
+        <p className="text-status-danger bg-status-danger/10 flex items-center gap-1.5 self-start rounded-full px-2.5 py-1 text-sm font-bold">
+          <StopIcon />
+          DVSA&apos;s record says: do not drive
+        </p>
+      ) : null}
+      <p className="text-text-primary text-base leading-snug font-semibold">
+        {isWhole ? item.defect : shortened(item.defect)}
+      </p>
+      {item.remedy && (isWhole || item.remedy.length <= SHORT_FIX) ? (
+        <p className={`${NOTE_CLASS} text-base leading-snug`}>
+          <WrenchIcon className="mt-0.5 h-4 w-4" />
+          <span>
+            <span className="font-bold">The fix:</span> {item.remedy}
+          </span>
+        </p>
+      ) : null}
+      <p className="text-text-secondary mt-auto flex flex-wrap gap-x-4 gap-y-1 pt-0.5 text-sm">
+        <span className="inline-flex items-center gap-1.5">
+          <CalendarCheckIcon />
+          Recalled {formatDate(item.launchedOn)}
+        </span>
+        {count ? (
+          <span className="inline-flex items-center gap-1.5">
+            <CarIcon />
+            {count.toLocaleString("en-GB")} {count === 1 ? "vehicle" : "vehicles"}
+          </span>
+        ) : null}
+      </p>
+      {isWhole ? (
+        <p className="text-text-secondary text-sm">
+          {item.listedFor.length > 0
+            ? `DVSA lists it for: ${item.listedFor.map(plainName).join(", ")}. `
+            : ""}
+          Number {item.number}.
+        </p>
+      ) : null}
+      {item.hasBuildDates ? null : (
+        <p className="text-text-secondary text-sm">
+          DVSA gives no build dates, so it may be for other years.
+        </p>
+      )}
+    </li>
+  );
+}
+
+function SourceLine({ readOn }: { readOn?: string | null }) {
+  if (!readOn) return null;
+  return (
+    <p className="text-text-secondary text-sm leading-relaxed">
+      The faults and fixes are in DVSA&apos;s own words, from its recall file as we read it on{" "}
+      {formatDate(readOn)}, under the Open Government Licence v3.0. We match the model and the build
+      dates, so some may not fit this car, and one may be missing.
+    </p>
+  );
+}
