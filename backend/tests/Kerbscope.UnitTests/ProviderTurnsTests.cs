@@ -1,4 +1,6 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
+using System.Net;
 using Kerbscope.Core.Interfaces;
 using Kerbscope.Core.Models;
 using Kerbscope.Infrastructure.GovUk;
@@ -28,95 +30,127 @@ public sealed class ProviderTurnsTests
             Lines.Add(formatter(state, exception));
     }
 
+    private static Task<HttpResponseMessage> Ok() => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK));
+
+    private static Func<Task<HttpResponseMessage>> SlowDown(int? seconds) => () =>
+    {
+        var response = new HttpResponseMessage(HttpStatusCode.TooManyRequests);
+        response.Headers.RetryAfter = seconds is { } wait ? new(TimeSpan.FromSeconds(wait)) : null;
+        return Task.FromResult(response);
+    };
+
     [Fact]
-    public async Task AFullSecond_MakesTheNextOneWait()
+    public async Task ASlowConnection_NeverLetsMoreThanTheLimitArriveWithinASecond()
+    {
+        var arrived = new ConcurrentQueue<long>();
+        var requests = 0;
+        var turns = new ProviderTurns("DVLA", 2);
+
+        await Task.WhenAll(Enumerable.Range(0, 6).Select(_ => turns.SendAsync(
+            async () =>
+            {
+                // The first two also have to connect.
+                await Task.Delay(Interlocked.Increment(ref requests) <= 2 ? 400 : 0);
+                arrived.Enqueue(Stopwatch.GetTimestamp());
+                return new HttpResponseMessage(HttpStatusCode.OK);
+            },
+            CancellationToken.None)));
+
+        var times = arrived.Order().ToList();
+        Assert.Equal(6, times.Count);
+        for (var i = 2; i < times.Count; i++)
+        {
+            Assert.True(Stopwatch.GetElapsedTime(times[i - 2], times[i]) >= TimeSpan.FromSeconds(1));
+        }
+    }
+
+    [Fact]
+    public async Task ALongLine_IsRefusedAtOnce()
     {
         var turns = new ProviderTurns("DVLA", 2);
-        var watch = Stopwatch.StartNew();
-
-        await turns.WaitAsync(CancellationToken.None);
-        await turns.WaitAsync(CancellationToken.None);
-        Assert.True(watch.Elapsed < TimeSpan.FromMilliseconds(900));
-
-        await turns.WaitAsync(CancellationToken.None);
-        Assert.True(watch.Elapsed > TimeSpan.FromSeconds(1));
-    }
-
-    [Fact]
-    public async Task ALongLine_IsRefusedAtOnce_WithTheWait()
-    {
-        var turns = new ProviderTurns("DVLA", 2, new Clock());
+        var answer = new TaskCompletionSource<HttpResponseMessage>();
         using var leave = new CancellationTokenSource();
-        // Two go at once, and six fit into the four seconds that follow.
-        var waiting = Enumerable.Range(0, 8).Select(_ => turns.WaitAsync(leave.Token)).ToList();
+        var sent = Enumerable.Range(0, 2).Select(_ => turns.SendAsync(() => answer.Task, CancellationToken.None)).ToList();
+        var waiting = Enumerable.Range(0, 8).Select(_ => turns.SendAsync(Ok, leave.Token)).ToList();
 
-        var error = await Assert.ThrowsAsync<ProviderException>(() => turns.WaitAsync(CancellationToken.None));
+        var refused = turns.SendAsync(Ok, CancellationToken.None);
 
+        Assert.True(refused.IsCompleted);
+        var error = await Assert.ThrowsAsync<ProviderException>(() => refused);
         Assert.Equal(ProviderFailure.Busy, error.Failure);
-        Assert.InRange(error.RetryAfter!.Value, ProviderTurns.LongestWait, TimeSpan.FromSeconds(6));
+        Assert.Equal(ProviderTurns.LongestWait, error.RetryAfter);
         await leave.CancelAsync();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Task.WhenAll(waiting));
+
+        // The people who left freed their places.
+        var next = turns.SendAsync(Ok, CancellationToken.None);
+        Assert.False(next.IsCompleted);
+        answer.SetResult(new HttpResponseMessage(HttpStatusCode.OK));
+        await Task.WhenAll([.. sent, next]);
     }
 
-    [Fact]
-    public async Task SlowDown_StopsEveryoneForTheTimeItGives()
+    [Theory]
+    [InlineData(30, 30)]
+    [InlineData(null, 60)]
+    public async Task SlowDown_StopsEveryoneForTheTimeItGives_OrAMinute(int? asked, int expected)
     {
         var clock = new Clock();
-        var turns = new ProviderTurns("DVLA", 2, clock);
-        turns.Pause(TimeSpan.FromSeconds(30));
-        turns.Pause(TimeSpan.FromSeconds(5));
+        var turns = new ProviderTurns("DVLA", 3, clock);
+        await turns.SendAsync(SlowDown(asked), CancellationToken.None);
 
-        var error = await Assert.ThrowsAsync<ProviderException>(() => turns.WaitAsync(CancellationToken.None));
+        var error = await Assert.ThrowsAsync<ProviderException>(() => turns.SendAsync(Ok, CancellationToken.None));
         Assert.Equal(ProviderFailure.RateLimited, error.Failure);
-        Assert.Equal(TimeSpan.FromSeconds(30), error.RetryAfter);
+        Assert.Equal(TimeSpan.FromSeconds(expected), error.RetryAfter);
 
-        clock.Advance(TimeSpan.FromSeconds(30));
-        await turns.WaitAsync(CancellationToken.None);
+        clock.Advance(TimeSpan.FromSeconds(expected));
+        await turns.SendAsync(Ok, CancellationToken.None);
     }
 
     [Fact]
-    public async Task SlowDown_WithoutATime_StopsForAMinute()
+    public async Task SlowDown_ShorterThanTheLastOne_ChangesNothing_AndPeopleWhoWaitStopToo()
     {
-        var turns = new ProviderTurns("DVLA", 2, new Clock());
-        turns.Pause(null);
+        var turns = new ProviderTurns("DVLA", 2);
+        var first = new TaskCompletionSource<HttpResponseMessage>();
+        var second = new TaskCompletionSource<HttpResponseMessage>();
+        var sent = new[] { turns.SendAsync(() => first.Task, CancellationToken.None), turns.SendAsync(() => second.Task, CancellationToken.None) };
+        var waiting = turns.SendAsync(() => throw new InvalidOperationException("This must not be sent."), CancellationToken.None);
 
-        var error = await Assert.ThrowsAsync<ProviderException>(() => turns.WaitAsync(CancellationToken.None));
-        Assert.Equal(TimeSpan.FromMinutes(1), error.RetryAfter);
-    }
-
-    [Fact]
-    public async Task SomeoneAlreadyWaiting_StopsToo()
-    {
-        var turns = new ProviderTurns("DVLA", 1);
-        await turns.WaitAsync(CancellationToken.None);
-        var waiting = turns.WaitAsync(CancellationToken.None);
-        turns.Pause(TimeSpan.FromSeconds(30));
+        first.SetResult(await SlowDown(30)());
+        second.SetResult(await SlowDown(1)());
+        await Task.WhenAll(sent);
 
         var error = await Assert.ThrowsAsync<ProviderException>(() => waiting);
         Assert.Equal(ProviderFailure.RateLimited, error.Failure);
+        Assert.InRange(error.RetryAfter!.Value.TotalSeconds, 20, 30);
     }
 
     [Fact]
-    public async Task TheLog_SaysHowCloseWeAreToTheLimit()
+    public async Task TheLog_SaysWhatPeopleAskedFor_AndWhatWasSent()
     {
         var clock = new Clock();
         var log = new TurnLog();
-        var turns = new ProviderTurns("DVLA", 2, clock, log);
-        await turns.WaitAsync(CancellationToken.None);
-        await turns.WaitAsync(CancellationToken.None);
-        Assert.Empty(log.Lines);
+        var turns = new ProviderTurns("DVLA", 3, clock, log);
+        await turns.SendAsync(Ok, CancellationToken.None);
+        await turns.SendAsync(SlowDown(30), CancellationToken.None);
+        for (var i = 0; i < 4; i++)
+        {
+            await Assert.ThrowsAsync<ProviderException>(() => turns.SendAsync(Ok, CancellationToken.None));
+        }
 
         clock.Advance(TimeSpan.FromHours(1));
-        await turns.WaitAsync(CancellationToken.None);
-        Assert.Equal("DVLA requests on 2026-12-26: 2 sent, at most 2 in a second (our limit is 2), 0 waited, 0 refused.", Assert.Single(log.Lines));
+        await turns.SendAsync(Ok, CancellationToken.None);
+        Assert.Equal(
+            ["DVLA told us to slow down. No requests for 30 seconds.",
+             "DVLA requests on 2026-12-26: 2 sent, 6 asked for in the busiest second (the limit is 3), 0 waited, 4 refused."],
+            log.Lines);
 
         clock.Advance(TimeSpan.FromHours(24));
-        await turns.WaitAsync(CancellationToken.None);
-        Assert.StartsWith("DVLA requests on 2026-12-26: 3 sent", log.Lines[1], StringComparison.Ordinal);
+        await Task.Delay(ProviderTurns.Rest * 1.5);
+        await turns.SendAsync(Ok, CancellationToken.None);
+        Assert.StartsWith("DVLA requests on 2026-12-26: 3 sent", log.Lines[2], StringComparison.Ordinal);
 
-        clock.Advance(TimeSpan.FromHours(1));
-        await turns.WaitAsync(CancellationToken.None);
-        Assert.StartsWith("DVLA requests on 2026-12-27: 1 sent", log.Lines[2], StringComparison.Ordinal);
+        turns.Dispose();
+        Assert.StartsWith("DVLA requests on 2026-12-27: 1 sent, 1 asked for", log.Lines[3], StringComparison.Ordinal);
     }
 
     private sealed class SlowDvla : IDvlaVesClient

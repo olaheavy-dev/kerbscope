@@ -46,6 +46,7 @@ public sealed class ProviderErrorTests
     [Theory]
     [InlineData(ProviderFailure.InvalidRegistration, HttpStatusCode.BadRequest, "check it")]
     [InlineData(ProviderFailure.RateLimited, HttpStatusCode.ServiceUnavailable, "try again")]
+    [InlineData(ProviderFailure.Busy, HttpStatusCode.ServiceUnavailable, "wait a few seconds, then try again")]
     [InlineData(ProviderFailure.Unavailable, HttpStatusCode.ServiceUnavailable, "try again")]
     public async Task DvlaFailure_GivesAClearAnswer(ProviderFailure failure, HttpStatusCode status, string advice)
     {
@@ -184,6 +185,70 @@ public sealed class ProviderErrorTests
         var texts = await Task.WhenAll(answers.Select(answer => answer.Content.ReadAsStringAsync()));
         Assert.Contains(texts, text => text.Contains("Many people are checking cars right now.", StringComparison.Ordinal));
         Assert.DoesNotContain(texts, text => text.Contains("could not find", StringComparison.Ordinal));
+    }
+
+    /// <summary>The app's own DVSA client. Only the network is a stand-in.</summary>
+    private static WebApplicationFactory<Program> WithLiveDvsa(Stub stub) =>
+        new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+        {
+            builder.UseSetting("DvsaMot:ApiKey", "test-key");
+            builder.UseSetting("DvsaMot:ClientId", "test-client");
+            builder.UseSetting("DvsaMot:ClientSecret", "test-value");
+            builder.UseSetting("DvsaMot:TokenUrl", "https://login.example.test/token");
+            builder.ConfigureServices(services =>
+            {
+                services.AddHttpClient<LiveDvsaMotClient>().ConfigurePrimaryHttpMessageHandler(() => stub);
+                services.AddHttpClient(nameof(DvsaOAuthTokenProvider)).ConfigurePrimaryHttpMessageHandler(() =>
+                    new Stub((_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                    {
+                        Content = JsonContent.Create(new { access_token = "t", expires_in = 3600 })
+                    })));
+            });
+        });
+
+    [Fact]
+    public async Task ManyDifferentMotHistoriesAtOnce_NeverPassTheDvsaLimit()
+    {
+        var sent = new System.Collections.Concurrent.ConcurrentQueue<long>();
+        var stub = new Stub((_, _) =>
+        {
+            sent.Enqueue(System.Diagnostics.Stopwatch.GetTimestamp());
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));
+        });
+        await using var factory = WithLiveDvsa(stub);
+
+        await Task.WhenAll(Enumerable.Range(10, 25).SelectMany(number => new[] { number, number }).Select(async number =>
+        {
+            await using var scope = factory.Services.CreateAsyncScope();
+            await scope.ServiceProvider.GetRequiredService<IDvsaMotClient>().GetVehicleMotProfileAsync($"YP{number}KRI");
+        }));
+
+        // Each car was asked for twice at the same moment.
+        var times = sent.Order().ToList();
+        Assert.Equal(25, times.Count);
+        for (var i = 10; i < times.Count; i++)
+        {
+            Assert.True(
+                System.Diagnostics.Stopwatch.GetElapsedTime(times[i - 10], times[i]) >= TimeSpan.FromSeconds(1),
+                "Eleven requests went out within one second.");
+        }
+    }
+
+    [Fact]
+    public async Task AfterSlowDown_NoOtherMotHistoryIsAskedForEither()
+    {
+        var stub = new Stub((_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.TooManyRequests)));
+        await using var factory = WithLiveDvsa(stub);
+        await using var scope = factory.Services.CreateAsyncScope();
+        var dvsa = scope.ServiceProvider.GetRequiredService<IDvsaMotClient>();
+
+        foreach (var plate in new[] { "YP17KRI", "LD21VWI" })
+        {
+            var error = await Assert.ThrowsAsync<ProviderException>(() => dvsa.GetVehicleMotProfileAsync(plate));
+            Assert.Equal(ProviderFailure.RateLimited, error.Failure);
+        }
+
+        Assert.Equal(1, stub.Requests);
     }
 
     [Fact]
