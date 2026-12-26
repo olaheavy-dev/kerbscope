@@ -1,6 +1,6 @@
 import type { VehicleArchetype } from "@/lib/vehicles/vehicleAssets";
 import type { End, Place, Side } from "./place";
-import { measuresOf } from "./shapes";
+import { hasModel, MODELS, measuresOf } from "./shapes";
 
 export interface Anchor {
   position: readonly [x: number, y: number, z: number];
@@ -16,7 +16,9 @@ export function anchorFor(zone: string, place: Place, archetype: VehicleArchetyp
   const shape = measuresOf(archetype);
   const { end } = place;
   const side = place.side === "both" ? null : place.side;
-  const { belt, cabin, frontAxle, halfLength, halfWidth, rearAxle, sill, wheelRadius } = shape;
+  const { belt, cabin, frontAxle, halfLength, halfWidth, rearAxle, sill } = shape;
+  const wheelRadius =
+    end === "rear" ? (shape.rearWheelRadius ?? shape.wheelRadius) : shape.wheelRadius;
   const outward = side === null ? 0 : side === "offside" ? 1 : -1;
   const flank = outward * (halfWidth + 0.03);
   const lamp = outward * (halfWidth - 0.25);
@@ -25,6 +27,35 @@ export function anchorFor(zone: string, place: Place, archetype: VehicleArchetyp
   const faces = side ?? end;
   const glass = cabin.base + cabin.height * 0.55;
   const panel = sill + (belt - sill) * 0.56;
+
+  const points = hasModel(archetype) ? MODELS[archetype].points : null;
+  if (points) {
+    if (zone === "rear_glass")
+      return {
+        position: [(cabin.rear[0] + cabin.rear[1]) / 2, points.rearGlassHeight, 0],
+        faces: "rear",
+      };
+    const index = end === "rear" ? 1 : 0;
+    if (/brakes?$/.test(zone))
+      return { position: [axle, wheelRadius, outward * points.disc[index]], faces };
+    if (/tyres?$/.test(zone))
+      return {
+        position: [axle + Math.sign(axle) * 0.2, 0.12, outward * points.tyre[index]],
+        faces,
+      };
+    if (zone === "mirrors") {
+      const [x, y, z] = points.mirror;
+      return { position: [x, y, outward * z], faces: side };
+    }
+    if (end && /lights$/.test(zone)) {
+      const [x, y, z] = end === "front" ? points.frontLight : points.rearLight;
+      return { position: [x, y, outward * z], faces: end };
+    }
+    if (end && /suspension$/.test(zone)) {
+      const [x, y, z] = end === "front" ? points.frontSpring : points.rearSpring;
+      return { position: [x, y, outward * z], faces };
+    }
+  }
 
   if (/brakes?$/.test(zone)) return { position: [axle, wheelRadius, flank], faces };
   if (/tyres?$/.test(zone)) {
@@ -79,10 +110,13 @@ export function anchorFor(zone: string, place: Place, archetype: VehicleArchetyp
  * True when the reader cannot see the part from here: it is on the far side or end of the car, or
  * the MOT text does not place it on any one side or end.
  */
-export function isOutOfSight({ faces }: Anchor, camera: { x: number; z: number }): boolean {
+export function isOutOfSight(
+  { faces, position }: Anchor,
+  camera: { x: number; z: number },
+): boolean {
   if (faces === "front") return camera.x < -0.6;
   if (faces === "rear") return camera.x > 0.6;
-  if (faces === "offside") return camera.z < -0.4;
-  if (faces === "nearside") return camera.z > 0.4;
+  if (faces === "offside") return camera.z < position[2];
+  if (faces === "nearside") return camera.z > position[2];
   return true;
 }

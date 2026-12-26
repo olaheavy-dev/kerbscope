@@ -289,7 +289,7 @@ test("a 3D car that does not download shows the picture, and can be tried again"
   await expect3d(page.getByTestId("stage-visual-hero-cutout")).toBeVisible();
   await expect3d(page.getByText("The 3D car could not load")).toBeVisible();
 
-  // The other shapes need no file, so they still open.
+  // The drawn van needs no file, so it still opens.
   await page.getByText("Change the shape").click();
   await page.getByRole("button", { name: "Van", exact: true }).click();
   await expect3d(page.locator("canvas")).toBeVisible();
@@ -574,3 +574,56 @@ test("the next MOT list opens with a keyboard, and passes axe when open", async 
   const { violations } = await new AxeBuilder({ page }).analyze();
   expect(violations.map(({ id }) => id)).toEqual([]);
 });
+
+for (const [shape, title] of [
+  ["Saloon", "Sport Sedan"],
+  ["SUV", "Luxury SUV"],
+  ["Coupe", "Grand Tourer"],
+] as const) {
+  test(`the ${shape} loads only its own 3D file and retries a failed download`, async ({
+    page,
+  }) => {
+    test.slow();
+    await page.route("**/api/v1/vehicles/audit", (route) =>
+      route.fulfill({ json: MOCK_CLEAN_CASE }),
+    );
+    const files: string[] = [];
+    await page.route("**/*.glb", (route) => {
+      files.push(route.request().url());
+      return files.length === 1 ? route.abort() : route.continue();
+    });
+    await page.goto("/cases/YP17KRI");
+    await page.getByText("Change the shape").click();
+    await page.getByRole("button", { name: shape, exact: true }).click();
+    await expect(page.getByTestId("stage-visual-hero-cutout")).toBeVisible();
+    expect(files).toEqual([]);
+    await page.getByRole("button", { name: "View in 3D" }).click();
+    await expect3d(page.getByText("The 3D car could not load")).toBeVisible();
+    await expect(page.getByTestId("stage-visual-hero-cutout")).toBeVisible();
+    await page.getByRole("button", { name: "Try 3D again" }).click();
+    await expect3d(page.getByRole("button", { name: /^MOT item 1,/ })).toBeVisible();
+    await expect(page.getByText(title, { exact: false })).toBeVisible();
+    await expect(page.getByRole("link", { name: "CC BY 4.0" })).toHaveAttribute(
+      "href",
+      "https://creativecommons.org/licenses/by/4.0/",
+    );
+    if (shape === "SUV") {
+      await expect(page.getByRole("link", { name: "Mint" })).toHaveAttribute(
+        "href",
+        "https://mint.gg/free-3d-models/compact-suv",
+      );
+      await expect(page.getByRole("link", { name: "CC0" })).toHaveAttribute(
+        "href",
+        "https://creativecommons.org/publicdomain/zero/1.0/",
+      );
+    }
+    const credits = ["vinish.dev", "CC BY 4.0"];
+    if (shape === "SUV") credits.push("Mint", "CC0");
+    for (const name of credits) {
+      const rect = await page.getByRole("link", { name }).boundingBox();
+      expect(rect?.width).toBeGreaterThanOrEqual(44);
+      expect(rect?.height).toBeGreaterThanOrEqual(44);
+    }
+    expect(files).toEqual([expect.stringContaining("/" + shape.toLowerCase() + "."), files[0]]);
+  });
+}
