@@ -94,6 +94,12 @@ export function VehicleCaseFileClient({ registration }: VehicleCaseFileClientPro
     router.push(`/cases/${encodeURIComponent(target)}`);
   }
 
+  useEffect(() => {
+    if (!copiedSummary) return;
+    const timer = window.setTimeout(() => setCopiedSummary(false), 2000);
+    return () => window.clearTimeout(timer);
+  }, [copiedSummary]);
+
   async function handleCopySummary() {
     if (!audit || typeof navigator === "undefined" || !navigator.clipboard) return;
     const { vehicle, verification, motHistory } = audit;
@@ -113,7 +119,6 @@ export function VehicleCaseFileClient({ registration }: VehicleCaseFileClientPro
     ];
     await navigator.clipboard.writeText(summaryLines.join("\n"));
     setCopiedSummary(true);
-    window.setTimeout(() => setCopiedSummary(false), 2000);
   }
 
   return (
