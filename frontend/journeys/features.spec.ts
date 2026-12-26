@@ -296,3 +296,55 @@ test("your rights: the letter holds the car's own record", async ({ page }) => {
   await page.getByLabel(/^I have read this letter/).check();
   await expect(page.getByRole("button", { name: "Copy the letter" })).toBeEnabled();
 });
+
+test("the pricing, about and privacy pages open, and lead back to a car check", async ({
+  page,
+}) => {
+  await page.goto("/pricing");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Kerbscope is free");
+  await expect(page.getByText("£9.99")).toHaveCount(0);
+  await page.goto("/privacy");
+  await expect(page.getByRole("heading", { name: "In one minute" })).toBeVisible();
+  await page.goto("/about");
+  await page.getByRole("main").getByRole("link", { name: "Check a car", exact: true }).click();
+  await page.getByLabel("Number plate", { exact: true }).fill("LD21 VWI");
+  await page.getByRole("button", { name: "Check this car" }).click();
+  await expect(page.getByRole("article", { name: "Result for LD21 VWI" })).toContainText(
+    "Volkswagen Golf",
+  );
+});
+
+// The privacy page says this. It holds for as long as this test passes.
+test("privacy: only the theme is stored, and the names in a letter stay in the browser", async ({
+  page,
+  context,
+}) => {
+  const sent: string[] = [];
+  page.on("request", (request) => sent.push(`${request.url()} ${request.postData() ?? ""}`));
+  await checkCar(page, "BD18 KMI");
+  await ask(page, "Is it allowed in the ULEZ?");
+  await page.getByRole("button", { name: "Car history and MOT" }).click();
+  await page.getByRole("button", { name: /^Switch to (?:light|dark) theme$/ }).click();
+  await page.getByRole("button", { name: "I bought it and it has a fault" }).click();
+  const rights = page.getByRole("article", { name: "Your rights" });
+  await rights.getByLabel("A dealer", { exact: true }).check();
+  await rights.getByLabel("When did you get the car?").fill(daysAgo(10));
+  await rights.getByLabel("When did you first notice the fault?").fill(daysAgo(2));
+  await rights.getByLabel("Credit card").check();
+  await rights.getByRole("button", { name: "Check my rights" }).click();
+  await rights.getByLabel("Return the car for a full refund").check();
+  await rights.getByLabel("What is wrong with the car?").fill("The brakes grind.");
+  await rights.getByLabel("The dealer's name").fill("Sample Motors");
+  await rights.getByLabel("Your name").fill("Sam Sample");
+  await rights.getByRole("button", { name: "Write the letter" }).click();
+  await expect(rights.getByLabel("Your letter")).toHaveValue(/Sam Sample/);
+
+  expect(sent.some((request) => request.includes("ULEZ"))).toBe(true);
+  expect(sent.filter((request) => /Sam Sample|Sample Motors|grind/.test(request))).toEqual([]);
+  expect(await context.cookies()).toEqual([]);
+  const stored = await page.evaluate(() => [
+    Object.keys(localStorage),
+    Object.keys(sessionStorage),
+  ]);
+  expect(stored).toEqual([["kerbscope-theme"], []]);
+});
