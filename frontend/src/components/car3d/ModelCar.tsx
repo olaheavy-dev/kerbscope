@@ -86,7 +86,8 @@ function LoadedCar({ archetype, paint, selected, onReady }: ModelCarProps) {
     const copy = scene.clone(true);
     copy.traverse((object) => {
       if (!(object instanceof Mesh)) return;
-      if (object.material.name === model.paint) object.material = bodywork;
+      if (object.material.name === model.paint || object.material.name.startsWith("Handle_"))
+        object.material = bodywork;
       if (object.material.name === model.caliper) object.material = caliper;
       if (object.material.name === "Gap") object.material = gap;
     });

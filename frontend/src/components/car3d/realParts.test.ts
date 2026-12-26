@@ -13,13 +13,13 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { beforeAll, describe, expect, it } from "vitest";
 import { anchorFor } from "./anchors";
 import { placeOf } from "./place";
-import { MODEL_TO_CAR, partGeometry, highlightAnchors } from "./realParts";
+import { MODEL_TO_CAR, partGeometry, highlightAnchors, pinAnchor } from "./realParts";
 import { MODELS, measuresOf, cameraDistance, roofHeight } from "./shapes";
 
 describe.each([
   ["Hatchback", -0.08, 0.86, 0.69],
   ["Saloon", 0.038, 0.836, 0.696],
-  ["SUV", -0.01, 1, 0.73],
+  ["SUV", 0.41, 1.07, 0.728],
   ["Coupe", -0.037, 0.768, 0.676],
 ] as const)("the realistic %s", (name, top, bottom, width) => {
   const shape = measuresOf(name);
@@ -31,7 +31,16 @@ describe.each([
     );
     expect(file.length).toBeLessThanOrEqual(1024 * 1024);
     const bytes = new Uint8Array(file).buffer;
-    model = (await new GLTFLoader().parseAsync(bytes, "")).scene;
+    const gltf = await new GLTFLoader().parseAsync(bytes, "");
+    if (name === "SUV") {
+      expect(gltf.asset.extras).toMatchObject({
+        sources: [
+          { author: "Mint", license: "CC0", source: MODELS.SUV.bodySource },
+          { author: "vinish.dev", license: "CC BY 4.0", title: MODELS.SUV.title },
+        ],
+      });
+    }
+    model = gltf.scene;
   });
 
   const partFor = (zone: string, label: string) =>
@@ -86,6 +95,24 @@ describe.each([
   });
 
   if (name === "SUV") {
+    it("has four separate pulls, recessed lamp units and transparent windows", () => {
+      let pulls = 0;
+      const panes = new Set<string>();
+      model.traverse((o) => {
+        if (!(o instanceof Mesh)) return;
+        if (o.material.name.startsWith("Handle_")) pulls++;
+        if (["Glass", "Windscreen"].includes(o.material.name)) {
+          expect(o.material.transparent).toBe(true);
+          panes.add(o.material.name);
+        }
+      });
+      expect(pulls).toBe(4);
+      expect(panes.size).toBe(2);
+      const headlamp = boxOf(partFor("front_lights", "Nearside headlamp damaged"));
+      expect(headlamp.min.x).toBeGreaterThan(1.65);
+      expect(headlamp.max.z).toBeLessThan(-0.4);
+    });
+
     it("faces both halves of the grille and light strip outwards", () => {
       const found = new Set<string>();
       model.traverse((o) => {
@@ -106,11 +133,11 @@ describe.each([
     });
 
     it("has a compact crossover profile and a sloping tailgate", () => {
-      // Compare the finished shape with the UK dimensions linked in LICENCE.md.
+      // The approved Mint body is scaled uniformly from its wheelbase.
       const car = new Box3().setFromObject(model, true).applyMatrix4(MODEL_TO_CAR);
-      expect(car.max.x - car.min.x).toBeCloseTo(4.425, 1);
-      expect(car.max.y - car.min.y).toBeCloseTo(1.625, 1);
-      expect(shape.frontAxle - shape.rearAxle).toBeCloseTo(2.665, 2);
+      expect(car.max.x - car.min.x).toBeCloseTo(4.4, 1);
+      expect(car.max.y - car.min.y).toBeCloseTo(1.76, 1);
+      expect(shape.frontAxle - shape.rearAxle).toBeCloseTo(2.662, 2);
       let rearAtRoof = 0;
       const quarterWindow = new Box3();
       model.traverse((o) => {
@@ -122,13 +149,13 @@ describe.each([
           // Sample the side glass above the rear axle, away from the tailgate.
           if (o.material.name === "Glass" && Math.abs(v.x - shape.rearAxle) < 0.12 && v.z > 0.5)
             quarterWindow.expandByPoint(v);
-          if (v.y > 1.47) rearAtRoof = Math.min(rearAtRoof, v.x);
+          if (v.y > 1.59) rearAtRoof = Math.min(rearAtRoof, v.x);
         }
       });
-      expect(rearAtRoof - car.min.x).toBeGreaterThan(0.8);
+      expect(rearAtRoof - car.min.x).toBeCloseTo(0.38, 2);
       expect(rearAtRoof).toBeLessThan(-1);
       expect(quarterWindow.isEmpty()).toBe(false);
-      expect(quarterWindow.min.y).toBeGreaterThan(1.18);
+      expect(quarterWindow.min.y).toBeGreaterThan(1.3);
       expect(quarterWindow.max.y - quarterWindow.min.y).toBeLessThan(0.3);
     });
   }
@@ -172,14 +199,19 @@ describe.each([
 
   it.each([
     ["front_left_brake", "Nearside front brake disc worn"],
+    ["front_right_brake", "Offside front brake pad worn"],
+    ["rear_left_brake", "Nearside rear brake pad worn"],
+    ["front_left_brake", "Nearside front calliper sticking"],
+    ["rear_right_brake", "Offside rear caliper seized"],
+    ["exhaust_emissions", "Exhaust has a minor leak"],
     ["rear_right_tyre", "Offside rear tyre worn"],
     ["front_lights", "Offside headlamp aim too low"],
     ["mirrors", "Nearside mirror glass cracked"],
     ["rear_left_suspension", "Nearside rear coil spring corroded"],
     ["front_right_suspension", "Offside front shock absorber leaking"],
     ["windscreen", "Windscreen damaged"],
-  ])("places the pin inside the bounds of %s", (zone, label) => {
-    const anchor = anchorFor(zone, placeOf(zone, label), name);
+  ])("places the pin inside the bounds of %s for %s", (zone, label) => {
+    const anchor = pinAnchor(name, { zone, label, place: placeOf(zone, label) });
     expect(boxOf(partFor(zone, label)).containsPoint(new Vector3(...anchor.position))).toBe(true);
   });
 

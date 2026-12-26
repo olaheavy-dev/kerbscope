@@ -26,6 +26,10 @@ const ZONES = [
 
 describe("3D cars", () => {
   it("uses the DVLA colour and never guesses an unknown one", () => {
+    expect(paintFor(" blue ", "SUV")).toBe("#679bc0");
+    expect(paintFor("BLUE", "Coupe")).toBe(paintFor("BLUE"));
+    expect(paintFor("RED", "SUV")).toBe(paintFor("RED"));
+    expect(paintFor(null, "SUV")).toBeNull();
     expect(paintFor("blue ")).toBe(paintFor("BLUE"));
     expect(paintFor("BLUE")).not.toBeNull();
     expect(paintFor("UNKNOWN")).toBeNull();

@@ -26,6 +26,8 @@ const Car3dCanvas = dynamic(() => import("./Car3dCanvas"), {
   ),
 });
 
+const CREDIT_LINK =
+  "inline-flex min-h-11 min-w-11 cursor-pointer items-center underline hover:no-underline focus-visible:outline-2 active:no-underline";
 const NEUTRAL_PAINT = "#b9bfc4";
 const MOTION_QUERY = "(prefers-reduced-motion: reduce)";
 
@@ -118,7 +120,7 @@ export function Car3dView({
     [archetype],
   );
   const reducedMotion = useReducedMotion();
-  const paint = paintFor(dvlaColour);
+  const paint = paintFor(dvlaColour, archetype);
   const numbered = useMemo(
     () =>
       items.map((item, index) => ({
@@ -208,18 +210,26 @@ export function Car3dView({
       </p>
       {hasModel(archetype) ? (
         <p className="text-text-secondary mt-1 text-center text-xs">
-          3D car: &quot;{MODELS[archetype].title}&quot; by{" "}
-          <a
-            className="inline-flex min-h-11 min-w-11 cursor-pointer items-center underline hover:no-underline focus-visible:outline-2 active:no-underline"
-            href="https://vinish.dev/free-3d-models/realistic-cars"
-          >
+          3D car:{" "}
+          {MODELS[archetype].bodySource && (
+            <>
+              &quot;Compact SUV&quot; by{" "}
+              <a className={CREDIT_LINK} href={MODELS[archetype].bodySource}>
+                Mint
+              </a>
+              ,{" "}
+              <a className={CREDIT_LINK} href="https://creativecommons.org/publicdomain/zero/1.0/">
+                CC0
+              </a>
+              , with parts from{" "}
+            </>
+          )}
+          &quot;{MODELS[archetype].title}&quot; by{" "}
+          <a className={CREDIT_LINK} href="https://vinish.dev/free-3d-models/realistic-cars">
             vinish.dev
           </a>
           ,{" "}
-          <a
-            className="inline-flex min-h-11 min-w-11 cursor-pointer items-center underline hover:no-underline focus-visible:outline-2 active:no-underline"
-            href="https://creativecommons.org/licenses/by/4.0/"
-          >
+          <a className={CREDIT_LINK} href="https://creativecommons.org/licenses/by/4.0/">
             CC BY 4.0
           </a>
           , changed by us.

@@ -1,3 +1,5 @@
+import type { VehicleArchetype } from "@/lib/vehicles/vehicleAssets";
+
 /** Paint shades for the colour names DVLA records. They are close matches, not factory paint. */
 const PAINT: Record<string, string> = {
   BEIGE: "#c9b99a",
@@ -23,6 +25,11 @@ const PAINT: Record<string, string> = {
 export const PAINT_NAMES = Object.keys(PAINT);
 
 /** Returns null when DVLA has no colour we know, so the page can say so instead of guessing. */
-export function paintFor(dvlaColour: string | null | undefined): string | null {
-  return PAINT[(dvlaColour ?? "").trim().toUpperCase()] ?? null;
+export function paintFor(
+  dvlaColour: string | null | undefined,
+  archetype?: VehicleArchetype,
+): string | null {
+  const colour = (dvlaColour ?? "").trim().toUpperCase();
+  if (archetype === "SUV" && colour === "BLUE") return "#679bc0";
+  return PAINT[colour] ?? null;
 }

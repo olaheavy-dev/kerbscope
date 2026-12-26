@@ -207,11 +207,16 @@ export interface Model {
     mirror: Point;
     frontSpring: Point;
     rearSpring: Point;
+    // A pad and its calliper share a centre, offset from the hub.
+    frontPad: Point;
+    rearPad: Point;
+    exhaust: Point;
     disc: readonly [front: number, rear: number];
     tyre: readonly [front: number, rear: number];
   };
   file: string;
   title: string;
+  bodySource?: string;
   paint: string;
   caliper: string;
   tread: string;
@@ -229,6 +234,9 @@ export const MODELS: Record<ModelArchetype, Model> = {
       mirror: [0.51, 0.98, 0.95],
       frontSpring: [1.27, 0.49, 0.61],
       rearSpring: [-1.33, 0.49, 0.61],
+      frontPad: [1.47, 0.27, 0.755],
+      rearPad: [-1.42, 0.27, 0.755],
+      exhaust: [-1.92, 0.23, 0.33],
       disc: [0.76, 0.76],
       tyre: [0.78, 0.78],
     },
@@ -247,6 +255,9 @@ export const MODELS: Record<ModelArchetype, Model> = {
       mirror: [0.49, 1, 0.95],
       frontSpring: [1.38, 0.51, 0.63],
       rearSpring: [-1.48, 0.51, 0.63],
+      frontPad: [1.598, 0.284, 0.78],
+      rearPad: [-1.598, 0.284, 0.78],
+      exhaust: [-2.13, 0.2, 0.31],
       disc: [0.78, 0.78],
       tyre: [0.8, 0.8],
     },
@@ -269,30 +280,34 @@ export const MODELS: Record<ModelArchetype, Model> = {
   },
   SUV: {
     points: {
-      frontLight: [1.9, 0.74, 0.68],
-      rearGlassHeight: 1.2,
-      rearLight: [-1.86, 0.93, 0.72],
-      mirror: [0.67, 1.03, 0.95],
-      frontSpring: [1.27, 0.49, 0.61],
-      rearSpring: [-1.39, 0.49, 0.61],
-      disc: [0.74, 0.75],
-      tyre: [0.76, 0.76],
+      frontLight: [1.96, 0.92, 0.65],
+      rearGlassHeight: 1.42,
+      rearLight: [-2, 1.13, 0.72],
+      mirror: [0.59, 1.32, 0.93],
+      frontSpring: [1.26, 0.54, 0.62],
+      rearSpring: [-1.4, 0.54, 0.62],
+      frontPad: [1.48, 0.323, 0.761],
+      rearPad: [-1.518, 0.324, 0.761],
+      exhaust: [-1.78, 0.3, 0.25],
+      disc: [0.76, 0.76],
+      tyre: [0.78, 0.78],
     },
     file: new URL("../../assets/vehicles/3d/suv.glb", import.meta.url).href,
     title: "Luxury SUV",
+    bodySource: "https://mint.gg/free-3d-models/compact-suv",
     paint: "Paint_Pearl",
     caliper: "Caliper_Black",
     tread: "Tread_Car",
     measures: {
-      halfLength: 2.2,
-      halfWidth: 0.91,
-      frontAxle: 1.319,
-      rearAxle: -1.346,
-      wheelRadius: 0.35,
-      archRadius: 0.404,
-      sill: 0.284,
-      belt: 0.99,
-      cabin: { base: 0.99, height: 0.587, front: [1, -0.01], rear: [-1.95, -1.46] },
+      halfLength: 2.21,
+      halfWidth: 0.93,
+      frontAxle: 1.31,
+      rearAxle: -1.353,
+      wheelRadius: 0.385,
+      archRadius: 0.43,
+      sill: 0.33,
+      belt: 1.21,
+      cabin: { base: 1.21, height: 0.51, front: [1.07, 0.41], rear: [-2.04, -1.74] },
     },
   },
   Coupe: {
@@ -303,6 +318,9 @@ export const MODELS: Record<ModelArchetype, Model> = {
       mirror: [0.38, 0.97, 0.94],
       frontSpring: [1.41, 0.52, 0.62],
       rearSpring: [-1.39, 0.52, 0.63],
+      frontPad: [1.628, 0.294, 0.77],
+      rearPad: [-1.503, 0.3, 0.78],
+      exhaust: [-2.13, 0.21, 0.31],
       disc: [0.77, 0.78],
       tyre: [0.79, 0.8],
     },

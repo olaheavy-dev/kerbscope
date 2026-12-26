@@ -607,7 +607,19 @@ for (const [shape, title] of [
       "href",
       "https://creativecommons.org/licenses/by/4.0/",
     );
-    for (const name of ["vinish.dev", "CC BY 4.0"]) {
+    if (shape === "SUV") {
+      await expect(page.getByRole("link", { name: "Mint" })).toHaveAttribute(
+        "href",
+        "https://mint.gg/free-3d-models/compact-suv",
+      );
+      await expect(page.getByRole("link", { name: "CC0" })).toHaveAttribute(
+        "href",
+        "https://creativecommons.org/publicdomain/zero/1.0/",
+      );
+    }
+    const credits = ["vinish.dev", "CC BY 4.0"];
+    if (shape === "SUV") credits.push("Mint", "CC0");
+    for (const name of credits) {
       const rect = await page.getByRole("link", { name }).boundingBox();
       expect(rect?.width).toBeGreaterThanOrEqual(44);
       expect(rect?.height).toBeGreaterThanOrEqual(44);

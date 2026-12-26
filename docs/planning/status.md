@@ -61,9 +61,11 @@
 - **Our own font files (#308):** Onest and JetBrains Mono are files in `frontend/src/fonts`, so a build no longer fetches them from Google.
 - **Epics:** each feature is an epic with its steps as sub-issues. The list is in [product-direction.md](product-direction.md). The first plan's issues (#1, #2, #4, #7, #8) are closed, and each names where its unfinished parts went.
 - **Real data check:** 8 real cars with 88 MOT tests, on 25 December 2026. It led to #127, #128, #129 and #130. No plates are in the project. All four are fixed (PR #133): worn pads are on the brakes, tester notes are apart from faults, a fail and a pass on the same day are both named, and ULEZ says "probably" from the car's age when DVLA gives no Euro status (not for vans).
-- **Better 3D ([#300](https://github.com/olaheavy-dev/kerbscope/issues/300), [#301](https://github.com/olaheavy-dev/kerbscope/issues/301)):** The owner accepted the saloon and coupe but rejected the latest SUV with a rounded roof and boot ("looks worse"). The owner chose the Mint Compact SUV (B) as the shape reference. The SUV is an experiment on the branch and is not approved to ship. The three prototypes use the hatchback viewer with right-hand drive, blank UK plates and MOT highlights. The [plan](../superpowers/plans/2026-12-26-realistic-cars.md) covers the tests and [the model credits](../../frontend/src/assets/vehicles/3d/LICENCE.md) explain how to rebuild the files. The next steps are 3D in the chat (#302, after #260), fault examples (#303) and a realistic estate and van (#304).
+- **Better 3D ([#300](https://github.com/olaheavy-dev/kerbscope/issues/300), [#301](https://github.com/olaheavy-dev/kerbscope/issues/301)):** The owner chose the saloon, coupe and smoothed Mint Compact SUV. The SUV combines Mint’s body with the Luxury SUV cabin, wheels and brakes. All three models use the hatchback viewer with right-hand drive, blank UK plates and MOT highlights. The [plan](../superpowers/plans/2026-12-26-realistic-cars.md) covers the tests and [the model credits](../../frontend/src/assets/vehicles/3d/LICENCE.md) explain how to rebuild the files. The next steps are 3D in the chat (#302, after #260), fault examples (#303) and a realistic estate and van (#304).
 
 ## Open pull requests
+
+- **[Realistic cars for #301](https://github.com/olaheavy-dev/kerbscope/compare/main...feat/realistic-cars-301)** uses the approved smoothed SUV. The independent review found pin positions, credit links, file credits and the plan needed changes. The fixes passed re-review. Check the GitHub review and CI before merging.
 
 - **Held back ([#187](https://github.com/olaheavy-dev/kerbscope/pull/187), [#188](https://github.com/olaheavy-dev/kerbscope/pull/188)):** ESLint 10, TypeScript 7 and the OpenTelemetry updates. The packages that use them do not support them yet (`@vercel/otel`, the ESLint plugins, `eslint-config-next` and `openapi-typescript`). #186 lists what each waits for.
 
@@ -96,11 +98,10 @@ The same day the owner chose a large window over the chat for the detail ("View 
 
 ## Blockers
 
-The owner accepted B’s replacement wheels, brakes, lighter blue paint, revised headlights and windows for #301. The standalone bodywork comparison awaits feedback. The existing branch passed make check on an isolated browser port and all 80 sample journeys. No physical phone or Firefox test yet. Chat integration (#302) waits for #260. A public demo waits for a host (#166), and About and Privacy wait for the owner's words.
+No physical phone or Firefox test yet. Chat integration (#302) waits for #260. A public demo waits for a host (#166), and About and Privacy wait for the owner's words.
 
 ## Owner to-dos
 
-- Review [B’s smoothed bodywork](../superpowers/plans/2026-12-26-realistic-cars.md#checking-parts-against-b) for #301. No replacement has been added to the viewer. The estate and van follow separately in #304.
 - The owner bought kerbscope.com and kerbscope.co.uk on 25 December 2026. Still to do: check the name on the [trade mark register](https://www.gov.uk/search-for-trademark).
 - If your local settings name the database, `ConnectionStrings:kerbside` is now `ConnectionStrings:kerbscope`.
 - For the new pages: write a few sentences about yourself for About, give a name and contact address for Privacy, say how a person can complain to you, and choose a data supplier before any check is sold. The pricing page (#200) is designed in full with £9.99 for one check and £14.99 for three, and stays behind a feature flag until the owner turns it on.

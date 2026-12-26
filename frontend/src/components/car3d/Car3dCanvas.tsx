@@ -13,7 +13,7 @@ import {
   type RefObject,
 } from "react";
 import { DoubleSide, Vector3 } from "three";
-import { anchorFor, isOutOfSight } from "./anchors";
+import { isOutOfSight } from "./anchors";
 import {
   HIDDEN_PIN_CLASS,
   SELECTED_PIN_CLASS,
@@ -25,7 +25,7 @@ import { buildCar, type PartMaterial } from "./carShape";
 import { ModelCar } from "./ModelCar";
 import { layoutPins } from "./pinLayout";
 import type { Place } from "./place";
-import { highlightAnchors } from "./realParts";
+import { highlightAnchors, pinAnchor } from "./realParts";
 import {
   CAR_SHAPES,
   cameraDistance,
@@ -223,10 +223,7 @@ function PinTracker({
 }) {
   const point = useMemo(() => new Vector3(), []);
   const highlights = useMemo(() => highlightAnchors(archetype, selected), [archetype, selected]);
-  const anchors = useMemo(
-    () => pins.map((pin) => anchorFor(pin.zone, pin.place, archetype)),
-    [archetype, pins],
-  );
+  const anchors = useMemo(() => pins.map((pin) => pinAnchor(archetype, pin)), [archetype, pins]);
   const invalidate = useThree((state) => state.invalidate);
   useEffect(() => invalidate(), [anchors, highlights, invalidate]);
 
@@ -311,7 +308,7 @@ function CameraDirector({
 
   useEffect(() => {
     if (!selected) return;
-    const { position } = anchorFor(selected.zone, selected.place, archetype);
+    const { position } = pinAnchor(archetype, selected);
     const [x, , z] = position;
     goal.current = Math.atan2(x + Math.sign(x || 1) * 0.9, (z || -0.6) * 2.6);
     invalidate();
