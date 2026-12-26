@@ -183,7 +183,7 @@ public sealed class ProviderErrorTests
 
         Assert.All(answers, answer => Assert.Equal(HttpStatusCode.ServiceUnavailable, answer.StatusCode));
         var texts = await Task.WhenAll(answers.Select(answer => answer.Content.ReadAsStringAsync()));
-        Assert.Contains(texts, text => text.Contains("Many people are checking cars right now.", StringComparison.Ordinal));
+        Assert.Contains(texts, text => text.Contains("We cannot check this car just yet.", StringComparison.Ordinal));
         Assert.DoesNotContain(texts, text => text.Contains("could not find", StringComparison.Ordinal));
     }
 

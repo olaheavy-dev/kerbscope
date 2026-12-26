@@ -71,7 +71,7 @@ public sealed class ProviderTurnsTests
         var answer = new TaskCompletionSource<HttpResponseMessage>();
         using var leave = new CancellationTokenSource();
         var sent = Enumerable.Range(0, 2).Select(_ => turns.SendAsync(() => answer.Task, CancellationToken.None)).ToList();
-        var waiting = Enumerable.Range(0, 8).Select(_ => turns.SendAsync(Ok, leave.Token)).ToList();
+        var waiting = Enumerable.Range(0, 6).Select(_ => turns.SendAsync(Ok, leave.Token)).ToList();
 
         var refused = turns.SendAsync(Ok, CancellationToken.None);
 

@@ -5,11 +5,11 @@
 **What changes:**
 
 1. **Turns.** DVLA has 2 turns and DVSA has 10. Each request takes one, and the turn is free again a second after the answer came. So more than the limit can never arrive within one second, even when a new connection is slow. A retry takes a turn too. The cost: if DVLA answers slowly, fewer requests go out.
-2. **A short line.** Nobody waits more than 4 seconds for a turn, and when the line is already that long, a new person hears it at once. For a DVLA check they see "Many people are checking cars right now. Wait a few seconds, then try again." If only DVSA is busy, the car still shows and the page says that its MOT history was not checked, as today.
+2. **A short line.** Nobody waits more than 4 seconds for a turn, and when six people already wait for DVLA, a new person hears it at once. For a DVLA check they see "We cannot check this car just yet. Wait a few seconds, then try again." The words are also true when DVLA is slow and holds both turns. If only DVSA is busy, the car still shows and the page says that its MOT history was not checked, as today.
 3. **"Slow down" means stop.** After a 429 answer, no request goes to that provider for the time it gives, or for a minute if it gives none. People who already wait stop too. The time has no upper bound, because the provider decides. The log says how long it is, and a restart clears it.
 4. **One request for one plate.** Checks of the same plate at the same moment share a request. It runs to its end even when the first person leaves.
 5. **Unknown plates** are remembered for 10 minutes. The time is short because a new car can appear in the records at any time.
-6. **One log line an hour** with requests, and one when the app stops: how many were sent that day, how many people asked for in the busiest second, how many waited and how many were refused. It never holds a plate. DVLA needs these figures if we ask for a higher limit. A restart starts the count again. Answers from our own store are not counted yet.
+6. **One log line an hour** with requests, and one when the app stops: how many were sent that day, how many were asked for in the busiest second (retries count, and a burst across two seconds reads low), how many waited and how many were refused. It never holds a plate. DVLA needs these figures if we ask for a higher limit. A restart starts the count again. Answers from our own store are not counted yet. Someone who leaves the line counts as waited only.
 
 **What it does not do:**
 
