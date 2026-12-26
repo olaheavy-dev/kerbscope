@@ -8,7 +8,7 @@
 - The fewest tests that we show: "500 tests (Recommended)". With 500, the rate is off by up to about 4 points either way.
 - The data: "Yes, 2025 files (Recommended)", after asking "What are we not goi kg for 2025?".
 
-Two things differ from the mock-up. "Cars like this Fiesta" replaces "Fiestas like this one", because "Focuses" and "3 Seriess" do not work. The chart says "Age 9: 34%" and not "Now", because the age is from the last MOT.
+Two things differ from the mock-up. "Cars like this Fiesta" replaces "Fiestas like this one", because many names have no good plural, such as "3 Series". The chart says "Age 9: 34%" and not "Now", because the age is from the last MOT.
 
 ## Where the figures come from
 

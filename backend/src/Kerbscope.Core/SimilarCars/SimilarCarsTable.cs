@@ -38,7 +38,7 @@ public sealed class SimilarCarsTable
 
     public int Count => _rows.Count;
 
-    private sealed record Row(int Tests, int Failed, int MilesLow, int MilesHigh, int[] Parts);
+    private sealed record Row(int Tests, int Failed, int MilesLow, int MilesHigh, int[] ByPart);
 
     /// <exception cref="InvalidDataException">The file is not whole.</exception>
     public static SimilarCarsTable Read(TextReader text, int year)
@@ -113,7 +113,7 @@ public sealed class SimilarCarsTable
             all.Failed,
             own.MilesLow,
             own.MilesHigh,
-            [.. Parts.Select((part, at) => new FailedPart(part, own.Parts[at])).Where(part => part.Failed > 0).OrderByDescending(part => part.Failed)],
+            [.. Parts.Select((part, at) => new FailedPart(part, own.ByPart[at])).Where(part => part.Failed > 0).OrderByDescending(part => part.Failed)],
             byAge);
     }
 }
