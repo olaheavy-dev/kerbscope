@@ -70,7 +70,7 @@ for (const [button, start] of [
     await download.saveAs(file);
     const bytes = (await readFile(file)).toString("latin1");
     expect(bytes.slice(0, 4)).toBe(start);
-    // The car, its pins and all the words: an empty card is far smaller.
+    // An empty picture is far smaller. The journeys check the words.
     expect(bytes.length).toBeGreaterThan(100_000);
     await expect(page.getByRole("status")).toContainText("Your card is ready");
   });

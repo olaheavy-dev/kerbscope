@@ -6,13 +6,14 @@
 
 1. `/cases/<plate>/card` reads the same records as the car page. The car page and the chat link to it.
 2. `lib/reportCard/card.ts` turns the records into the card's words. The page, the picture and the PDF all read it, so they always agree. The answer, the faults and the questions come from the code that the car page uses.
-3. "Save as a picture" draws the card on a canvas in the browser. "Save as a PDF" puts that picture on one page, with the same words behind it as unseen text, so people can search it and a screen reader can read it.
+3. "Save as a picture" draws the card on a canvas in the browser. "Save as a PDF" puts that picture on one page, with the same words behind it as unseen text, so people can search it and copy from it. It has no headings for a screen reader. The page has them.
 4. No new package, no cost, and no car details leave the device to make the file.
 
 ## Rules
 
-- "Good" needs a check that ran and found nothing. Anything unread, missing or estimated is "Not known". There is no score.
+- "Good" needs a check that ran and found nothing. Anything unread, missing or estimated is "Not known". So are mileage readings from less than 330 days, such as a test and its retest. There is no score.
 - Problems come first. A recent fail is never beside a plain "Good" for the MOT.
+- If a tester typed the plate in a fault, the card hides it there too.
 - The plate is hidden until the person shows it. It is never in the file's name or its title.
 - A saved card is read later, so it gives dates and never says "today".
 - The saved card is always light, because people print it.
@@ -31,12 +32,13 @@
 | Plate hidden, one file at a time, a save that fails, a wrong plate | `components/ReportCardPage.test.tsx` |
 | Saves in Safari, very large text on a narrow phone | `e2e/report-card.spec.ts` |
 | Accessibility and pictures in light, dark and on a phone | `e2e/pages.spec.ts` |
-| Sample cars against the real API, from the car page and the chat | `journeys/report-card.spec.ts` |
+| Sample cars against the real API, from the car page and the chat. The PDF has every word on the page | `journeys/report-card.spec.ts` |
 
 ## Docs checked
 
 - [`ImageResponse`](https://nextjs.org/docs/app/api-reference/functions/image-response), Next.js 16
 - [`HTMLCanvasElement.toBlob`](https://developer.mozilla.org/en-US/docs/Web/API/HTMLCanvasElement/toBlob), [`FontFaceSet.load`](https://developer.mozilla.org/en-US/docs/Web/API/FontFaceSet/load) and [`roundRect`](https://developer.mozilla.org/en-US/docs/Web/API/CanvasRenderingContext2D/roundRect), which Firefox 111 does not have
+- GOV.UK, [buying a vehicle](https://www.gov.uk/sold-bought-vehicle): the tax does not pass to the buyer
 - PDF 1.7 (ISO 32000-1), for pictures, text and the file's table
 
 ## Checks

@@ -93,7 +93,7 @@ describe("reportCard", () => {
       [
         "Tax and ULEZ",
         "good",
-        "Taxed. Tax is due on 1 March 2027. It meets the standard for London's Ultra Low Emission Zone.",
+        "Taxed. Tax is due on 1 March 2027. The tax does not come with the car, so you must tax it when you buy it. It meets the standard for London's Ultra Low Emission Zone.",
       ],
     ]);
     expect(card.questions).toContain("Is any finance still owed on the car?");
@@ -206,8 +206,107 @@ describe("reportCard", () => {
     const { rows } = cardOf({ vehicle: { taxDueDate: "2026-12-01" } });
     expect(row(rows, "Tax")).toMatchObject({
       status: "ask",
-      text: "Taxed. Tax was due on 1 December 2026.",
+      text: "Taxed. Tax was due on 1 December 2026. The tax does not come with the car, so you must tax it when you buy it.",
     });
+  });
+
+  it.each([
+    [
+      "no tests on record",
+      true,
+      "DVLA says that it is valid until 13 March 2027. There are no MOT tests on record for this car.",
+    ],
+    [
+      "a history that could not be read",
+      false,
+      "DVLA says that it is valid until 13 March 2027. We could not read its tests.",
+    ],
+  ])("does not call the MOT good with %s, even when DVLA says Valid", (_, motHistoryRead, text) => {
+    const { rows } = cardOf({ motHistory: [], motHistoryRead });
+    expect(row(rows, "MOT")).toMatchObject({ status: "unknown", text });
+  });
+
+  it.each([
+    ["expired", { motStatus: "Not valid", motExpiryDate: "2026-03-13" }, "2026-03-13", "problem"],
+    ["DVLA disagrees", { motStatus: "Not valid" }, "2027-03-13", "ask"],
+  ] as const)(
+    "still tells of a recent fail when the MOT has %s",
+    (_, vehicle, expiryDate, status) => {
+      const { rows } = cardOf({
+        vehicle,
+        motHistory: [test("2025-03-12", { result: "FAILED" }), test("2025-03-14", { expiryDate })],
+      });
+      expect(row(rows, "MOT")?.status).toBe(status);
+      expect(row(rows, "MOT")?.text).toContain(
+        "It failed its MOT on 12 March 2025, then passed on 14 March 2025.",
+      );
+    },
+  );
+
+  it.each(["2026-03-14", "2026-03-16"])(
+    "does not call the mileage good from a test and its retest on %s",
+    (retest) => {
+      const { rows } = cardOf({
+        motHistory: [
+          test("2026-03-14", { result: "FAILED" }),
+          test(retest, { expiryDate: "2027-03-13" }),
+        ],
+        verification: { averageAnnualMiles: 0 },
+      });
+      expect(row(rows, "Mileage")).toMatchObject({
+        status: "unknown",
+        text: "40,000 miles at the last reading. The readings are too close together to show a pattern.",
+      });
+    },
+  );
+
+  it("says when the newest test has no mileage", () => {
+    const { rows } = cardOf({
+      motHistory: [
+        test("2023-03-14", { odometerMiles: 30_000 }),
+        test("2024-03-14", { odometerMiles: 39_000 }),
+        test("2026-03-14", { odometerAvailable: false, expiryDate: "2027-03-13" }),
+      ],
+    });
+    expect(row(rows, "Mileage")).toMatchObject({
+      status: "ask",
+      text: "39,000 miles on 14 March 2024, with no drop before that. The newest test has no mileage reading.",
+    });
+  });
+
+  it("shows a part that the tester could not see", () => {
+    const { rows } = cardOf({
+      motHistory: [
+        test("2026-03-14", {
+          expiryDate: "2027-03-13",
+          defects: [
+            { text: "Child seat fitted", severity: "ADVISORY", zone: "other", note: "PartNotSeen" },
+            { text: "Undertrays fitted", severity: "ADVISORY", zone: "other", note: "Information" },
+          ],
+        }),
+      ],
+    });
+    expect(row(rows, "Last MOT")).toMatchObject({
+      status: "ask",
+      items: [{ number: null, text: "Child seat fitted. The tester could not see this part." }],
+    });
+  });
+
+  it("hides a plate that the tester typed", () => {
+    const { plate, ...rest } = cardOf({
+      motHistory: [
+        test("2026-03-12", {
+          result: "FAILED",
+          defects: [{ ...HOSE, text: "Plate YP17KRI faded" }],
+        }),
+        test("2026-03-14", {
+          defects: [{ ...BRAKE, text: "Rear plate yp17 kri deteriorated" }],
+        }),
+      ],
+    });
+    expect(plate).toBe("YP17 KRI");
+    expect(JSON.stringify(rest)).not.toMatch(/yp17/i);
+    expect(rest.questions.join(" ")).toContain("Rear plate (number plate) deteriorated");
   });
 
   it("shows the car as marked for export", () => {

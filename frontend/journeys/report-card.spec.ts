@@ -14,6 +14,28 @@ async function save(page: Page, button: string) {
   return { name: download.suggestedFilename(), bytes: await readFile(file) };
 }
 
+/** The words in the PDF, line after line. The picture has the same lines, from the same code. */
+const wordsIn = (pdf: string) =>
+  [...pdf.matchAll(/\((.*)\) Tj/g)].map(([, line]) => line!.replace(/\\(.)/g, "$1")).join(" ");
+
+for (const plate of ["YP17KRI", "MK15CLI", "BD18KMI", "NK25ZTI"]) {
+  test(`${plate}: the saved card has every word that the page has`, async ({ page }) => {
+    await page.goto(`/cases/${plate}/card`);
+    const card = page.getByRole("article", { name: "Report card" });
+    await expect(card).toBeVisible();
+    const shown = await card.evaluate((article) => {
+      const walker = document.createTreeWalker(article, NodeFilter.SHOW_TEXT);
+      const words: string[] = [];
+      while (walker.nextNode()) words.push(walker.currentNode.textContent!.trim());
+      return words.filter(Boolean);
+    });
+    expect(shown.length).toBeGreaterThan(20);
+    const saved = wordsIn((await save(page, "Save as a PDF")).bytes.toString("latin1"));
+    expect(shown.filter((words) => !saved.includes(words))).toEqual([]);
+    expect(saved.replace(/\s/g, "")).not.toContain(plate);
+  });
+}
+
 test("a car with faults: from the car page to a saved picture and PDF", async ({ page }) => {
   await page.goto("/cases/YP17KRI");
   await page.getByRole("link", { name: "Report card" }).click();

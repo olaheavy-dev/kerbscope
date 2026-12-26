@@ -1,5 +1,5 @@
 // One picture on one page, with the same words behind it as text that nobody sees. So people can
-// search and copy the words, and a screen reader can read them. The format is ISO 32000-1 (PDF 1.7):
+// search and copy the words. It has no headings or lists for a screen reader: the page has those. The format is ISO 32000-1 (PDF 1.7):
 // a picture is 8.9.5 and "DCTDecode" (JPEG) is 7.4.8, and unseen text is "text rendering mode 3", 9.3.6.
 
 export interface TextLine {
