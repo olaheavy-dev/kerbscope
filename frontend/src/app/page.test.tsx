@@ -690,7 +690,7 @@ describe("questions", () => {
     await screen.findByRole("article", { name: "Result for YP17KRI" });
     say("Is this fair?");
     const choices = await screen.findByRole("group", { name: "What do you need help with?" });
-    expect(choices).toHaveFocus();
+    await waitFor(() => expect(choices).toHaveFocus());
     expect(screen.queryByText(/For the API/)).toBeNull();
     fireEvent.click(within(choices).getByRole("button", { name: "Car history and MOT" }));
     expect(await screen.findByText("It passed.")).toBeInTheDocument();
@@ -1160,7 +1160,8 @@ describe("questions", () => {
     sendToChat({ audit: SAMPLE_AUDIT, topic: "Quote" });
     render(page("visible"));
     await screen.findByRole("article", { name: /garage quote/i });
-    expect(screen.getAllByTestId("chat-turn").at(-1)).toHaveFocus();
+    // The page moves the focus just after it draws the card.
+    await waitFor(() => expect(screen.getAllByTestId("chat-turn").at(-1)).toHaveFocus());
     pressed.remove();
   });
 
