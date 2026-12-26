@@ -93,7 +93,7 @@ export function mileageGap({ motHistory }: Pick<CheckedAudit, "motHistory">): Mi
   if (days.length > 0 && days.at(-1) !== newest) return "newest_missing";
   if (days.length < 2) return "too_few";
   const span = Date.parse(days.at(-1)!) - Date.parse(days[0]!);
-  return span < MIN_DAYS_TO_COMPARE * DAY_MS ? "too_close" : null;
+  return span >= MIN_DAYS_TO_COMPARE * DAY_MS ? null : "too_close";
 }
 
 export function resolveMileageStatus(audit: CheckedAudit): MileageStatus {
