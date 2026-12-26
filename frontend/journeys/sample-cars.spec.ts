@@ -99,3 +99,13 @@ for (const { plate, name, answer, also } of CARS) {
     ).toHaveCount(plate === "NK25ZTI" ? 1 : 0);
   });
 }
+
+test("a buyer can switch to a realistic saloon and see the sample MOT items", async ({ page }) => {
+  test.slow();
+  await page.goto("/cases/YP17KRI");
+  await page.getByText("Change the shape").click();
+  await page.getByRole("button", { name: "Saloon", exact: true }).click();
+  await page.getByRole("button", { name: "View in 3D" }).click();
+  await expect(page.getByText(/Sport Sedan/)).toBeVisible();
+  await expect(page.getByRole("button", { name: /^MOT item 1,/ })).toBeVisible({ timeout: 20000 });
+});

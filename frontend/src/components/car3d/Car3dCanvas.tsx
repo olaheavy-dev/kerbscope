@@ -13,7 +13,7 @@ import {
   type RefObject,
 } from "react";
 import { DoubleSide, Vector3 } from "three";
-import { anchorFor, isOutOfSight } from "./anchors";
+import { isOutOfSight } from "./anchors";
 import {
   HIDDEN_PIN_CLASS,
   SELECTED_PIN_CLASS,
@@ -25,7 +25,15 @@ import { buildCar, type PartMaterial } from "./carShape";
 import { ModelCar } from "./ModelCar";
 import { layoutPins } from "./pinLayout";
 import type { Place } from "./place";
-import { CAR_SHAPES, measuresOf, roofHeight, type DrawnArchetype } from "./shapes";
+import { highlightAnchors, pinAnchor } from "./realParts";
+import {
+  CAR_SHAPES,
+  cameraDistance,
+  hasModel,
+  measuresOf,
+  roofHeight,
+  type DrawnArchetype,
+} from "./shapes";
 
 export interface CarPin {
   id: string;
@@ -201,33 +209,34 @@ function Car({ archetype, paint }: { archetype: DrawnArchetype; paint: string })
  */
 function PinTracker({
   archetype,
+  selected,
   pins,
   buttons,
   threads,
 }: {
   archetype: VehicleArchetype;
+  selected: CarPin | null;
   pins: readonly CarPin[];
   buttons: RefObject<(HTMLButtonElement | null)[]>;
   /** A line from each pin back to its part, for pins that had to move. */
   threads: RefObject<(HTMLSpanElement | null)[]>;
 }) {
   const point = useMemo(() => new Vector3(), []);
-  const anchors = useMemo(
-    () => pins.map((pin) => anchorFor(pin.zone, pin.place, archetype)),
-    [archetype, pins],
-  );
+  const highlights = useMemo(() => highlightAnchors(archetype, selected), [archetype, selected]);
+  const anchors = useMemo(() => pins.map((pin) => pinAnchor(archetype, pin)), [archetype, pins]);
   const invalidate = useThree((state) => state.invalidate);
-  useEffect(() => invalidate(), [anchors, invalidate]);
+  useEffect(() => invalidate(), [anchors, highlights, invalidate]);
 
   useFrame(({ camera, size }) => {
-    const wanted = anchors.map(({ position }) => {
+    const project = ({ position }: (typeof anchors)[number]) => {
       point.set(...position).project(camera);
       return {
         left: ((point.x + 1) / 2) * size.width,
         top: ((1 - point.y) / 2) * size.height,
       };
-    });
-    layoutPins(wanted, size).forEach(({ left, top }, index) => {
+    };
+    const wanted = anchors.map(project);
+    layoutPins(wanted, size, highlights.map(project)).forEach(({ left, top }, index) => {
       const button = buttons.current[index];
       if (!button) return;
       button.style.transform = `translate(${left}px, ${top}px) translate(-50%, -50%)`;
@@ -278,8 +287,8 @@ function CameraDirector({
   const { camera, invalidate, size } = useThree();
   const roof = roofHeight(measuresOf(archetype));
   const target = useMemo(() => new Vector3(0, roof * 0.45, 0), [roof]);
-  // How much bigger than the hatchback this car is, so every shape fills the same space.
-  const bulk = Math.max(measuresOf(archetype).halfLength / 2.02, roof / 1.47);
+  const aspect = size.width / size.height;
+  const offset = useMemo(() => new Vector3(), []);
 
   useEffect(() => {
     const change = turns - lastTurns.current;
@@ -289,21 +298,17 @@ function CameraDirector({
     invalidate();
   }, [turns, invalidate]);
 
-  useEffect(() => {
-    // A narrow screen needs more distance to fit the whole car.
-    const distance = size.width / size.height < 1.5 ? 7.4 : 5;
-    const offset = camera.position
-      .clone()
-      .sub(target)
-      .setLength(distance * bulk);
-    camera.position.copy(target).add(offset);
-    controls.current?.update();
-    invalidate();
-  }, [bulk, camera, invalidate, size.height, size.width, target]);
+  // After OrbitControls moves the camera, frame the car before projecting the pins.
+  useFrame(() => {
+    offset.copy(camera.position).sub(target).normalize();
+    const distance = cameraDistance(measuresOf(archetype), aspect, offset.y);
+    camera.position.copy(target).addScaledVector(offset, distance);
+    camera.updateMatrixWorld();
+  }, -0.5);
 
   useEffect(() => {
     if (!selected) return;
-    const { position } = anchorFor(selected.zone, selected.place, archetype);
+    const { position } = pinAnchor(archetype, selected);
     const [x, , z] = position;
     goal.current = Math.atan2(x + Math.sign(x || 1) * 0.9, (z || -0.6) * 2.6);
     invalidate();
@@ -316,8 +321,8 @@ function CameraDirector({
     const gap = Math.atan2(Math.sin(goal.current - now), Math.cos(goal.current - now));
     // The view opens already facing the chosen item, then glides between items.
     const step = reducedMotion || first.current ? gap : gap * Math.min(1, delta * 5);
-    const offset = camera.position
-      .clone()
+    offset
+      .copy(camera.position)
       .sub(target)
       .applyAxisAngle(new Vector3(0, 1, 0), step);
     first.current = false;
@@ -358,7 +363,7 @@ export default function Car3dCanvas({
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
   const threads = useRef<(HTMLSpanElement | null)[]>([]);
   const [taps, setTaps] = useState(0);
-  const [ready, setReady] = useState(archetype !== "Hatchback");
+  const [ready, setReady] = useState(!hasModel(archetype));
   const onReady = useCallback(() => setReady(true), []);
   return (
     // A sideways swipe turns the car. An up or down swipe still scrolls the page.
@@ -401,11 +406,12 @@ export default function Car3dCanvas({
             intensity={1.6}
           />
         </Environment>
-        {/* Outside Suspense, so it also listens while the hatchback downloads. */}
+        {/* Outside Suspense, so it also listens while a model downloads. */}
         <ContextGuard onLost={onLost} />
         <Suspense fallback={null}>
-          {archetype === "Hatchback" ? (
+          {hasModel(archetype) ? (
             <ModelCar
+              archetype={archetype}
               paint={paint}
               selected={selected}
               onReady={onReady}
@@ -426,7 +432,13 @@ export default function Car3dCanvas({
             far={1.4}
             frames={1}
           />
-          <PinTracker archetype={archetype} pins={pins} buttons={buttons} threads={threads} />
+          <PinTracker
+            selected={selected}
+            archetype={archetype}
+            pins={pins}
+            buttons={buttons}
+            threads={threads}
+          />
           <CameraDirector
             archetype={archetype}
             selected={selected}

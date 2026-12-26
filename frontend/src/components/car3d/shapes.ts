@@ -58,114 +58,14 @@ const REAR_SCREEN: Window = {
   high: [0.84, 0.87],
 };
 
-/** The hatchback is a model file (ModelCar.tsx). Our own code draws the others. */
-export type DrawnArchetype = Exclude<VehicleArchetype, "Hatchback">;
+export type DrawnArchetype = "Estate" | "Van";
+export type ModelArchetype = Exclude<VehicleArchetype, DrawnArchetype>;
+
+export function hasModel(shape: VehicleArchetype): shape is ModelArchetype {
+  return Object.hasOwn(MODELS, shape);
+}
 
 export const CAR_SHAPES: Record<DrawnArchetype, CarShape> = {
-  Saloon: {
-    halfLength: 2.34,
-    halfWidth: 0.9,
-    frontAxle: 1.5,
-    rearAxle: -1.33,
-    wheelRadius: 0.325,
-    archRadius: 0.385,
-    sill: 0.2,
-    belt: 0.96,
-    shoulder: [
-      [-2.34, 0.9],
-      [-2.2, 0.97],
-      [-1.6, 0.985],
-      [-0.8, 0.96],
-      [0.2, 0.925],
-      [1.1, 0.905],
-      [1.7, 0.855],
-      [2.1, 0.79],
-      [2.34, 0.71],
-    ],
-    cabin: {
-      base: 0.88,
-      height: 0.53,
-      front: [1.13, 0.2],
-      rear: [-1.72, -0.98],
-      rearCurve: 0.95,
-      halfWidth: [0.815, 0.62],
-      corner: 4.6,
-    },
-    windows: [
-      WINDSCREEN,
-      {
-        key: "front-window",
-        around: [0.222, 0.462],
-        low: [0.17, 0.17],
-        high: [0.8, 0.86],
-        upright: [false, true],
-      },
-      {
-        key: "rear-window",
-        around: [0.478, 0.735],
-        low: [0.17, 0.26],
-        high: [0.86, 0.74],
-        upright: [true, false],
-      },
-      { ...REAR_SCREEN, low: [0.2, 0.2] },
-    ],
-    doors: [0.92, -0.02, -0.92],
-  },
-  SUV: {
-    halfLength: 2.2,
-    halfWidth: 0.93,
-    frontAxle: 1.38,
-    rearAxle: -1.3,
-    wheelRadius: 0.37,
-    archRadius: 0.44,
-    sill: 0.31,
-    belt: 1.13,
-    shoulder: [
-      [-2.2, 1.06],
-      [-2.05, 1.12],
-      [-1.2, 1.13],
-      [0, 1.1],
-      [1.05, 1.09],
-      [1.6, 1.055],
-      [1.98, 0.99],
-      [2.2, 0.9],
-    ],
-    cabin: {
-      base: 1.04,
-      height: 0.59,
-      front: [1.14, 0.38],
-      rear: [-2.12, -1.86],
-      rearCurve: 1.6,
-      halfWidth: [0.855, 0.69],
-      corner: 5,
-    },
-    windows: [
-      WINDSCREEN,
-      {
-        key: "front-window",
-        around: [0.216, 0.41],
-        low: [0.17, 0.17],
-        high: [0.8, 0.86],
-        upright: [false, true],
-      },
-      {
-        key: "rear-window",
-        around: [0.424, 0.61],
-        low: [0.17, 0.17],
-        high: [0.86, 0.86],
-        upright: [true, true],
-      },
-      {
-        key: "side-window",
-        around: [0.626, 0.745],
-        low: [0.19, 0.3],
-        high: [0.85, 0.76],
-        upright: [true, false],
-      },
-      REAR_SCREEN,
-    ],
-    doors: [0.9, 0.02, -0.84],
-  },
   Estate: {
     halfLength: 2.34,
     halfWidth: 0.9,
@@ -221,55 +121,6 @@ export const CAR_SHAPES: Record<DrawnArchetype, CarShape> = {
     ],
     doors: [0.96, 0.06, -0.84],
   },
-  Coupe: {
-    halfLength: 2.2,
-    halfWidth: 0.91,
-    frontAxle: 1.4,
-    rearAxle: -1.27,
-    wheelRadius: 0.335,
-    archRadius: 0.39,
-    sill: 0.18,
-    belt: 0.89,
-    shoulder: [
-      [-2.2, 0.85],
-      [-2.05, 0.92],
-      [-1.4, 0.92],
-      [-0.4, 0.87],
-      [0.6, 0.85],
-      [1.2, 0.83],
-      [1.7, 0.77],
-      [2, 0.7],
-      [2.2, 0.62],
-    ],
-    cabin: {
-      base: 0.8,
-      height: 0.47,
-      front: [0.93, -0.12],
-      rear: [-1.98, -0.92],
-      rearCurve: 0.8,
-      halfWidth: [0.81, 0.58],
-      corner: 4.2,
-    },
-    windows: [
-      WINDSCREEN,
-      {
-        key: "front-window",
-        around: [0.23, 0.535],
-        low: [0.2, 0.2],
-        high: [0.78, 0.84],
-        upright: [false, true],
-      },
-      {
-        key: "side-window",
-        around: [0.551, 0.69],
-        low: [0.21, 0.34],
-        high: [0.83, 0.66],
-        upright: [true, false],
-      },
-      { ...REAR_SCREEN, low: [0.3, 0.3] },
-    ],
-    doors: [0.86, -0.5],
-  },
   Van: {
     halfLength: 2.5,
     halfWidth: 0.98,
@@ -322,7 +173,10 @@ export function roofHeight(shape: Measures): number {
 }
 
 /** What placing pins and the camera needs, for a drawn car or a model file. */
-export type Measures = Omit<CarShape, "shoulder" | "windows" | "doors" | "tallDoors">;
+export type Measures = Omit<CarShape, "shoulder" | "windows" | "doors" | "tallDoors" | "cabin"> & {
+  cabin: Pick<CarShape["cabin"], "base" | "height" | "front" | "rear">;
+  rearWheelRadius?: number;
+};
 
 /** Measured from hatchback.glb. */
 const HATCHBACK_MODEL: Measures = {
@@ -339,12 +193,168 @@ const HATCHBACK_MODEL: Measures = {
     height: 0.565,
     front: [0.86, 0.02],
     rear: [-1.98, -1.6],
-    rearCurve: 1.5,
-    halfWidth: [0.795, 0.61],
-    corner: 4.6,
+  },
+};
+
+type Point = readonly [length: number, height: number, distanceFromCentre: number];
+
+export interface Model {
+  // Use the positive side here. The MOT text decides which side to show.
+  points: {
+    frontLight: Point;
+    rearLight: Point;
+    rearGlassHeight: number;
+    mirror: Point;
+    frontSpring: Point;
+    rearSpring: Point;
+    // A pad and its calliper share a centre, offset from the hub.
+    frontPad: Point;
+    rearPad: Point;
+    exhaust: Point;
+    disc: readonly [front: number, rear: number];
+    tyre: readonly [front: number, rear: number];
+  };
+  file: string;
+  title: string;
+  bodySource?: string;
+  paint: string;
+  caliper: string;
+  tread: string;
+  measures: Measures;
+}
+
+// Extents, axle centres and glass edges measured from the prepared files, in metres.
+// The body width excludes the mirrors. Leave the URL literals visible to the bundler.
+export const MODELS: Record<ModelArchetype, Model> = {
+  Hatchback: {
+    points: {
+      frontLight: [1.76, 0.68, 0.68],
+      rearGlassHeight: 1.18,
+      rearLight: [-1.85, 0.86, 0.68],
+      mirror: [0.51, 0.98, 0.95],
+      frontSpring: [1.27, 0.49, 0.61],
+      rearSpring: [-1.33, 0.49, 0.61],
+      frontPad: [1.47, 0.27, 0.755],
+      rearPad: [-1.42, 0.27, 0.755],
+      exhaust: [-1.92, 0.23, 0.33],
+      disc: [0.76, 0.76],
+      tyre: [0.78, 0.78],
+    },
+    file: new URL("../../assets/vehicles/3d/hatchback.glb", import.meta.url).href,
+    title: "Hot Hatchback",
+    paint: "Paint_Red",
+    caliper: "Caliper_Red",
+    tread: "Tread_Sport",
+    measures: HATCHBACK_MODEL,
+  },
+  Saloon: {
+    points: {
+      frontLight: [1.97, 0.66, 0.68],
+      rearGlassHeight: 1.22,
+      rearLight: [-2.22, 0.88, 0.61],
+      mirror: [0.49, 1, 0.95],
+      frontSpring: [1.38, 0.51, 0.63],
+      rearSpring: [-1.48, 0.51, 0.63],
+      frontPad: [1.598, 0.284, 0.78],
+      rearPad: [-1.598, 0.284, 0.78],
+      exhaust: [-2.13, 0.2, 0.31],
+      disc: [0.78, 0.78],
+      tyre: [0.8, 0.8],
+    },
+    file: new URL("../../assets/vehicles/3d/saloon.glb", import.meta.url).href,
+    title: "Sport Sedan",
+    paint: "Paint_Grey",
+    caliper: "Caliper_Red",
+    tread: "Tread_Sport",
+    measures: {
+      halfLength: 2.479,
+      halfWidth: 0.96,
+      frontAxle: 1.43,
+      rearAxle: -1.43,
+      wheelRadius: 0.345,
+      archRadius: 0.4,
+      sill: 0.18,
+      belt: 0.969,
+      cabin: { base: 0.969, height: 0.449, front: [0.836, 0.038], rear: [-1.826, -0.929] },
+    },
+  },
+  SUV: {
+    points: {
+      frontLight: [1.96, 0.92, 0.65],
+      rearGlassHeight: 1.42,
+      rearLight: [-2, 1.13, 0.72],
+      mirror: [0.59, 1.32, 0.93],
+      frontSpring: [1.26, 0.54, 0.62],
+      rearSpring: [-1.4, 0.54, 0.62],
+      frontPad: [1.48, 0.323, 0.761],
+      rearPad: [-1.518, 0.324, 0.761],
+      exhaust: [-1.78, 0.3, 0.25],
+      disc: [0.76, 0.76],
+      tyre: [0.78, 0.78],
+    },
+    file: new URL("../../assets/vehicles/3d/suv.glb", import.meta.url).href,
+    title: "Luxury SUV",
+    bodySource: "https://mint.gg/free-3d-models/compact-suv",
+    paint: "Paint_Pearl",
+    caliper: "Caliper_Black",
+    tread: "Tread_Car",
+    measures: {
+      halfLength: 2.21,
+      halfWidth: 0.93,
+      frontAxle: 1.31,
+      rearAxle: -1.353,
+      wheelRadius: 0.385,
+      archRadius: 0.43,
+      sill: 0.33,
+      belt: 1.21,
+      cabin: { base: 1.21, height: 0.51, front: [1.07, 0.41], rear: [-2.04, -1.74] },
+    },
+  },
+  Coupe: {
+    points: {
+      frontLight: [1.97, 0.66, 0.7],
+      rearGlassHeight: 1.16,
+      rearLight: [-2.19, 0.8, 0.58],
+      mirror: [0.38, 0.97, 0.94],
+      frontSpring: [1.41, 0.52, 0.62],
+      rearSpring: [-1.39, 0.52, 0.63],
+      frontPad: [1.628, 0.294, 0.77],
+      rearPad: [-1.503, 0.3, 0.78],
+      exhaust: [-2.13, 0.21, 0.31],
+      disc: [0.77, 0.78],
+      tyre: [0.79, 0.8],
+    },
+    file: new URL("../../assets/vehicles/3d/coupe.glb", import.meta.url).href,
+    title: "Grand Tourer",
+    paint: "Paint_Maroon",
+    caliper: "Caliper_Black",
+    tread: "Tread_Sport",
+    measures: {
+      halfLength: 2.427,
+      halfWidth: 0.95,
+      frontAxle: 1.46,
+      rearAxle: -1.34,
+      wheelRadius: 0.355,
+      rearWheelRadius: 0.36,
+      archRadius: 0.41,
+      sill: 0.182,
+      belt: 0.898,
+      cabin: { base: 0.898, height: 0.394, front: [0.768, -0.037], rear: [-1.551, -0.703] },
+    },
   },
 };
 
 export function measuresOf(archetype: VehicleArchetype): Measures {
-  return archetype === "Hatchback" ? HATCHBACK_MODEL : CAR_SHAPES[archetype];
+  return hasModel(archetype) ? MODELS[archetype].measures : CAR_SHAPES[archetype];
+}
+
+/** Frame the car from its length and height relative to the hatchback. */
+export function cameraDistance(shape: Measures, aspect: number, elevation = 0) {
+  const bulk = Math.max(shape.halfLength / 2.02, roofHeight(shape) / 1.47);
+  // Keep a margin for the bumper corners as the car turns side-on.
+  // Looking down brings the front bumper toward the bottom edge. Ease back
+  // with the vertical component of the unit viewing direction. The file tests
+  // check the margins at both tilt limits and partway between them.
+  const verticalFit = 4.05 + 5 * elevation;
+  return bulk * Math.max(aspect < 1.5 ? 7.4 : 5, 8.3 / aspect, verticalFit);
 }

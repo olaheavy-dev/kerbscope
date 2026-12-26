@@ -14,6 +14,8 @@ const EDGE = 24;
 export function layoutPins(
   wanted: readonly Point[],
   stage: { width: number; height: number },
+  // A number can cover a whole brake disc on a phone. Keep its centre free for the highlight.
+  highlights: readonly Point[] = [],
 ): Point[] {
   const keepInside = ({ left, top }: Point): Point => ({
     left: Math.min(stage.width - EDGE, Math.max(EDGE, left)),
@@ -24,7 +26,7 @@ export function layoutPins(
     const start = keepInside(spot);
     const room = (point: Point) =>
       Math.min(
-        Number.POSITIVE_INFINITY,
+        ...highlights.map((part) => Math.hypot(part.left - point.left, part.top - point.top)),
         ...placed.map((other) => Math.hypot(other.left - point.left, other.top - point.top)),
       );
     let best = start;
