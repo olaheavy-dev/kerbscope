@@ -161,6 +161,9 @@ export function CarResult({
         <Link href={carPage} className={CHIP_CLASS}>
           {faults.length > listed.length ? `See all ${faults.length} MOT items` : "Full car page"}
         </Link>
+        <Link href={`${carPage}/card`} className={CHIP_CLASS}>
+          Report card
+        </Link>
         <button type="button" disabled={busy} onClick={onQuote} className={CHIP_CLASS}>
           Check a garage quote
         </button>
