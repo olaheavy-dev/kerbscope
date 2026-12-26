@@ -296,3 +296,20 @@ test("your rights: the letter holds the car's own record", async ({ page }) => {
   await page.getByLabel(/^I have read this letter/).check();
   await expect(page.getByRole("button", { name: "Copy the letter" })).toBeEnabled();
 });
+
+test("the pricing, about and privacy pages open, and lead back to a car check", async ({
+  page,
+}) => {
+  await page.goto("/pricing");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Kerbscope is free");
+  await expect(page.getByText("£9.99")).toHaveCount(0);
+  await page.goto("/privacy");
+  await expect(page.getByRole("heading", { name: "In one minute" })).toBeVisible();
+  await page.goto("/about");
+  await page.getByRole("main").getByRole("link", { name: "Check a car", exact: true }).click();
+  await page.getByLabel("Number plate", { exact: true }).fill("LD21 VWI");
+  await page.getByRole("button", { name: "Check this car" }).click();
+  await expect(page.getByRole("article", { name: "Result for LD21 VWI" })).toContainText(
+    "Volkswagen Golf",
+  );
+});

@@ -92,3 +92,32 @@
   --color-status-warning: #93530a;
   --color-status-danger: #b42318;
 }
+
+/*
+ * A panel that stays dark in both themes, with the dark theme's colours for everything on it, focus
+ * ring included. `brand-band` is the same in the logo's green.
+ */
+.dark-panel {
+  --color-bg-primary: #111215;
+  --color-bg-secondary: #1c1f25;
+  --color-surface-hover: #242830;
+  --color-text-primary: #f8fafc;
+  --color-text-secondary: #c7cdd8;
+  --color-text-link: #34d399;
+  --color-border-primary: #2a2f3a;
+  --color-border-secondary: #6b7689;
+  --color-focus-ring: #34d399;
+  --color-accent-primary: #34d399;
+  --color-accent-soft: #132a23;
+  --color-cta-bg: #34d399;
+  --color-cta-ink: #092218;
+  --color-cta-hover: #6ee7b7;
+}
+
+.dark-panel.brand-band {
+  --color-bg-primary: #0c3b26;
+  --color-bg-secondary: #0c3b26;
+  --color-surface-hover: #145236;
+  --color-text-secondary: #d5e6dc;
+  --color-border-secondary: #8fb8a2;
+}

@@ -1,0 +1,96 @@
+import { render, screen, within } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+
+import AboutPage, { metadata as aboutMetadata } from "@/app/about/page";
+import PricingPage from "@/app/pricing/page";
+import PrivacyPage, { metadata as privacyMetadata } from "@/app/privacy/page";
+import { Pricing } from "@/components/Pricing";
+import { THEME_SCRIPT } from "@/lib/theme";
+
+vi.mock("@/assets/pricing-hero.webp", () => ({
+  default: { src: "/p.webp", width: 1280, height: 720 },
+}));
+vi.mock("@/assets/vehicles/models/ford-fiesta.webp", () => ({
+  default: { src: "/f.webp", width: 1280, height: 720 },
+}));
+vi.mock("@/assets/vehicles/models/nissan-qashqai.webp", () => ({
+  default: { src: "/q.webp", width: 1280, height: 720 },
+}));
+vi.mock("@/assets/vehicles/models/volkswagen-golf.webp", () => ({
+  default: { src: "/g.webp", width: 1280, height: 720 },
+}));
+vi.mock("@/assets/vehicles/van.webp", () => ({
+  default: { src: "/van.webp", width: 1280, height: 720 },
+}));
+vi.mock("@/assets/privacy-hero.webp", () => ({
+  default: { src: "/v.webp", width: 1280, height: 720 },
+}));
+
+describe("pricing", () => {
+  it("shows no price but £0, and what is not checked, while paid checks are off", () => {
+    const { container } = render(<PricingPage />);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Kerbscope is free");
+    expect(container.textContent?.match(/£[\d.]+/g)).toEqual(["£0"]);
+    expect(screen.getByRole("heading", { name: "What we do not check" })).toBeVisible();
+  });
+
+  it("shows both prices as an example, with nothing to press to buy", () => {
+    render(<Pricing isPaidOn />);
+    expect(screen.getByText("Example only. You cannot buy this yet.")).toBeVisible();
+    expect(screen.getByText("£9.99")).toBeVisible();
+    expect(screen.getByText("£14.99")).toBeVisible();
+    const main = within(screen.getByRole("main"));
+    expect(main.queryAllByRole("button")).toEqual([]);
+    expect(main.getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual(["/"]);
+  });
+
+  it("says yes to the three paid records only in the full check", () => {
+    render(<Pricing isPaidOn />);
+    const answers = (name: string) =>
+      within(screen.getByRole("row", { name: new RegExp(`^${name}`) }))
+        .getAllByRole("cell")
+        .map((cell) => cell.textContent);
+    for (const paid of ["Money owed", "Recorded as stolen", "Written off"]) {
+      expect(answers(paid)).toEqual(["No", "Yes"]);
+    }
+    expect(answers("Garage quote check")).toEqual(["Yes", "Yes"]);
+  });
+});
+
+describe("about and privacy, before the owner's words", () => {
+  it("mark what is still to write, and stay out of search engines", () => {
+    const about = render(<AboutPage />);
+    expect(screen.getByText(/who made Kerbscope, why/)).toHaveTextContent("To write before launch");
+    about.unmount();
+    render(<PrivacyPage />);
+    expect(screen.getAllByText("To write before launch:")).toHaveLength(5);
+    for (const { robots } of [aboutMetadata, privacyMetadata]) {
+      expect(robots).toEqual({ index: false });
+    }
+  });
+
+  it("have no link from the header or the footer", () => {
+    render(<PricingPage />);
+    const paths = screen.getAllByRole("link").map((link) => link.getAttribute("href"));
+    for (const path of ["/about", "/privacy", "/pricing"]) expect(paths).not.toContain(path);
+  });
+});
+
+/** The page's claims about the browser, held against all the code that could break them. */
+describe("what the privacy page says about the browser", () => {
+  const sources = import.meta.glob<string>("/src/**/*.{ts,tsx}", {
+    query: "?raw",
+    import: "default",
+    eager: true,
+  });
+  const using = (pattern: RegExp) =>
+    Object.entries(sources)
+      .filter(([path, code]) => !path.includes(".test.") && pattern.test(code))
+      .map(([path]) => path);
+
+  it("is true: only the theme is stored, and there are no cookies", () => {
+    expect(using(/localStorage/)).toEqual(["/src/lib/theme.ts"]);
+    expect(THEME_SCRIPT).toContain("localStorage");
+    expect(using(/sessionStorage|indexedDB|document\.cookie|\bcookies\(\)/)).toEqual([]);
+  });
+});

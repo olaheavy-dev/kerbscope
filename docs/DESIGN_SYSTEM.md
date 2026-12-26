@@ -29,11 +29,13 @@ The owner chose "New look, keep features" on 25 December 2026. So each page:
 - **Your rights:** the four questions beside a picture, then the answer, then the three time limits in a row from 768 px. The picture is small and above the heading below 1024 px. In the chat, one column with no picture, and the notes appear after the answer.
 - **When something goes wrong:** the car on a kerb, what happened, and one main button. "Try again" shows only when a second try can help. No technical words, except the approved "404 ERR" number plate on the not found page. A server reference shows only when there is one.
 - **While a car loads:** shapes in the places that the name, the answer, the car and the faults will take. They do not move with less motion switched on.
+- **Pricing, About and Privacy:** a title beside a picture, then sections. Pricing shows the free version until `PAID_CHECKS_ON` in `lib/pricing.ts`. Rows that open hold the details on Privacy. A dashed box marks words that are still to write. No page links to them yet.
 - No side menu (#124).
 
 ## Parts
 
 - **Number plate:** yellow (`#F5B800`) with black letters and a blue band. Yellow is for plates only.
+- **Dark panels:** `dark-panel` in `tokens.css` stays dark in both themes, and gives everything on it the dark colours, focus ring included. `brand-band` makes it green, for the top of About.
 - **How Kerbscope worked this out:** closed under each answer. Opened, it lists in plain words who chose the topic, which records and rules were checked, and what the AI did. No "verified", "JEV", "AG-UI" or "agent" on any page (#123, #125).
 - **Four choices:** when the AI cannot choose, "What do you need help with?" with "Car history and MOT", "A garage quote", "My rights" and "Write a letter". The question is kept.
 - **Letters and messages:** a person can edit them, and must confirm them before "Copy" works. Kerbscope never sends them.
