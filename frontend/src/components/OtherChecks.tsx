@@ -69,10 +69,17 @@ export function motCheck(
     : { tone: "clear", title: "MOT is valid", until };
 }
 
+/**
+ * "The tax is not transferred to you when you buy the vehicle."
+ * https://www.gov.uk/sold-bought-vehicle
+ */
+const TAX_STAYS_SENTENCE =
+  "The tax does not come with the car, so you must tax it before you drive it.";
+
 export function taxCheck(
   { taxStatus, taxDueDate }: VehicleAuditResponse["vehicle"],
   today: string,
-): { tone: AnswerTone; title: string; text?: string | null } {
+): { tone: AnswerTone; title: string; text?: string | null; note?: string } {
   const status = taxStatus.toLowerCase();
   if (status === "sorn") return { tone: "attention", title: "Off the road (SORN)" };
   if (status === "untaxed" || status.startsWith("not taxed")) {
@@ -84,6 +91,7 @@ export function taxCheck(
     tone: isPast ? "attention" : "clear",
     title: "Taxed",
     text: taxDueDate ? `Tax ${isPast ? "was" : "is"} due on ${formatDate(taxDueDate)}.` : null,
+    note: TAX_STAYS_SENTENCE,
   };
 }
 
@@ -166,6 +174,7 @@ export function OtherChecks({
         </Check>
         <Check tone={tax.tone} title={tax.title}>
           {tax.text ? <p className={text}>{tax.text}</p> : null}
+          {tax.note ? <p className={text}>{tax.note}</p> : null}
         </Check>
         <Check tone={ULEZ_TONE[ulez]} title={ULEZ_TITLE[ulez]}>
           <p className={text}>{verification.ulezReason}</p>
