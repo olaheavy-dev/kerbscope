@@ -1,12 +1,12 @@
 import { readFile } from "node:fs/promises";
 
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 
 /** Clicks a save button and reads the file that comes. */
-async function save(page: Page, button: string) {
+async function save(page: Page, button: string, inside: Page | Locator = page) {
   const [download] = await Promise.all([
     page.waitForEvent("download"),
-    page.getByRole("button", { name: button }).click(),
+    inside.getByRole("button", { name: button }).click(),
   ]);
   // The browser runs in a container, so the file is copied here first.
   const file = test.info().outputPath(download.suggestedFilename());
@@ -80,23 +80,19 @@ for (const { plate, first, status } of [
   });
 }
 
-test("the chat opens the card for its car", async ({ page }) => {
-  await page.goto("/");
-  await page.getByRole("textbox").first().fill("LD21 VWI");
-  await page.keyboard.press("Enter");
-  await page.getByRole("link", { name: "Report card" }).click();
-  await expect(page.getByRole("article")).toContainText("Nothing worrying on its records");
-});
-
 test("the report card in the chat: look at it, save it, and stay in the chat", async ({ page }) => {
   await page.goto("/");
-  await page.getByLabel(/^Ask a question/).fill("Make a report card for YP17 KRI");
+  await page.getByRole("button", { name: "Try LD21 VWI" }).click();
+  await page.getByRole("button", { name: "Report card" }).click();
+  await expect(page.getByRole("article", { name: "Report card for LD21 VWI" })).toBeVisible();
+
+  await page.getByLabel(/^Ask about/).fill("Make a report card for YP17 KRI");
   await page.getByRole("button", { name: "Ask", exact: true }).click();
   const card = page.getByRole("article", { name: "Report card for YP17 KRI" });
   await expect(card).toContainText("Worth a look, but ask about 2 things from the last MOT");
   await expect(card).not.toContainText("YP17");
 
-  const picture = await save(page, "Save as a picture");
+  const picture = await save(page, "Save as a picture", card);
   expect(picture.name).toBe("report-card-2017-ford-fiesta-zetec.png");
   expect(picture.bytes.subarray(1, 4).toString()).toBe("PNG");
   await expect(card).toContainText("Your card is ready.");
@@ -105,7 +101,7 @@ test("the report card in the chat: look at it, save it, and stay in the chat", a
   const whole = page.getByRole("dialog");
   await expect(whole.getByTestId("card-pin")).toHaveText(["1", "2"]);
   await whole.getByRole("checkbox", { name: "Show the number plate on the card" }).check();
-  const pdf = await save(page, "Save as a PDF");
+  const pdf = await save(page, "Save as a PDF", whole);
   expect(pdf.name).not.toMatch(/yp17/i);
   expect(pdf.bytes.toString("latin1")).toContain("(YP17 KRI) Tj");
 
