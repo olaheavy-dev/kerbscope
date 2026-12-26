@@ -12,6 +12,7 @@ import { sourceNote } from "@/components/OtherChecks";
 import { OTHER_ACTION_CLASS } from "@/components/Recovery";
 import { ANSWER_CLASS, ItemList, StatusLabel } from "@/components/ReportCardView";
 import { type CompareCell, compareChecks, shortNames } from "@/lib/compare/checks";
+import { howTheyDiffer } from "@/lib/compare/difference";
 import { type CarPair, useCarPair } from "@/lib/compare/pair";
 import { fetchSamplePlates, type VehicleAuditResponse } from "@/lib/vehicles/auditClient";
 import { ANSWER_ICON_CLASS, buyerAnswer } from "@/lib/vehicles/buyerAnswer";
@@ -74,7 +75,19 @@ export function ComparePage() {
           />
         </section>
       ) : null}
-      {pair ? <Comparison pair={pair} /> : null}
+      {pair ? (
+        <>
+          <section aria-labelledby="how-they-differ" className="max-w-4xl">
+            <h2 id="how-they-differ" className="text-accent-primary text-base font-bold">
+              How they differ
+            </h2>
+            <p className="text-text-primary mt-1 text-lg leading-snug font-semibold break-words sm:text-[1.375rem]">
+              {howTheyDiffer(pair)}
+            </p>
+          </section>
+          <Comparison pair={pair} />
+        </>
+      ) : null}
     </CaseFileFrame>
   );
 }
