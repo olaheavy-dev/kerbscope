@@ -542,7 +542,7 @@ public sealed class JevVerifiersTests
         var tests = days.Split(' ', StringSplitOptions.RemoveEmptyEntries)
             .Select(day => new MotTestRecord(
                 day,
-                DateOnly.Parse(day.TrimEnd('x'), System.Globalization.CultureInfo.InvariantCulture),
+                DateOnly.Parse(day.TrimEnd('x'), CultureInfo.InvariantCulture),
                 "PASSED",
                 40_000,
                 [],
