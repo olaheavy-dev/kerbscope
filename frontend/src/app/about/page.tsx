@@ -11,6 +11,7 @@ import {
   SECTION_TITLE_CLASS,
   ToWrite,
 } from "@/components/PageParts";
+import { ToolLink } from "@/components/ToolLink";
 import { MAIN_ACTION_CLASS, OTHER_ACTION_CLASS } from "@/components/Recovery";
 import fiesta from "@/assets/vehicles/models/ford-fiesta.webp";
 import qashqai from "@/assets/vehicles/models/nissan-qashqai.webp";
@@ -142,9 +143,9 @@ export default function AboutPage() {
               <Link href="/" className={MAIN_ACTION_CLASS}>
                 Check a car
               </Link>
-              <Link href="/quote" className={OTHER_ACTION_CLASS}>
+              <ToolLink topic="Quote" className={OTHER_ACTION_CLASS}>
                 Check a garage quote
-              </Link>
+              </ToolLink>
             </div>
           </div>
         </div>

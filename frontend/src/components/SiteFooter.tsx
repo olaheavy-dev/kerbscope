@@ -1,5 +1,7 @@
 import Link from "next/link";
 
+import { ToolLink } from "@/components/ToolLink";
+
 const LINK_CLASS =
   "text-text-primary inline-flex min-h-11 items-center font-semibold underline-offset-4 hover:underline";
 
@@ -16,12 +18,12 @@ export function SiteFooter() {
           <Link href="/" className={LINK_CLASS}>
             Check a car
           </Link>
-          <Link href="/quote" className={LINK_CLASS}>
+          <ToolLink topic="Quote" className={LINK_CLASS}>
             Garage quote
-          </Link>
-          <Link href="/rights" className={LINK_CLASS}>
+          </ToolLink>
+          <ToolLink topic="Rights" className={LINK_CLASS}>
             Your rights
-          </Link>
+          </ToolLink>
           <a
             href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/"
             target="_blank"

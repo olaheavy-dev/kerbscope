@@ -1,9 +1,10 @@
 import Link from "next/link";
 
 import { LogoSymbol } from "@/components/Logo";
+import { ToolLink } from "@/components/ToolLink";
 import { ThemeToggle } from "@/components/ThemeToggle";
 
-export type SitePage = "home" | "quote" | "rights" | "other";
+export type SitePage = "home" | "other";
 
 const NAME_CLASS =
   "text-text-primary inline-flex min-h-11 items-center gap-2 text-lg font-bold tracking-[-0.022em] min-[360px]:text-xl";
@@ -37,26 +38,16 @@ export function SiteHeader({ page }: { page: SitePage }) {
           <nav aria-label="Main" className="flex items-center">
             {page !== "home" ? (
               // A phone has room for one link beside the name, and the name goes to the same place.
-              <Link
-                href="/"
-                className={`${LINK_CLASS} ${page === "quote" || page === "rights" ? "inline-flex" : "hidden sm:inline-flex"}`}
-              >
+              <Link href="/" className={`${LINK_CLASS} hidden sm:inline-flex`}>
                 Check a car
               </Link>
             ) : null}
-            {page !== "quote" ? (
-              <Link
-                href="/quote"
-                className={`${LINK_CLASS} ${page === "rights" ? "hidden sm:inline-flex" : "inline-flex"}`}
-              >
-                Garage quote
-              </Link>
-            ) : null}
-            {page !== "rights" ? (
-              <Link href="/rights" className={`${LINK_CLASS} hidden sm:inline-flex`}>
-                Your rights
-              </Link>
-            ) : null}
+            <ToolLink topic="Quote" className={`${LINK_CLASS} inline-flex`}>
+              Garage quote
+            </ToolLink>
+            <ToolLink topic="Rights" className={`${LINK_CLASS} hidden sm:inline-flex`}>
+              Your rights
+            </ToolLink>
           </nav>
           <ThemeToggle />
         </div>

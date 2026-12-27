@@ -238,7 +238,12 @@ export function RightsLetter({
       className="border-border-secondary bg-bg-secondary flex flex-col gap-6 rounded-lg border p-5 sm:p-6"
     >
       <div>
-        <h2 id={`${uid}-title`} className="text-text-primary text-2xl font-bold">
+        <h2
+          id={`${uid}-title`}
+          data-part="letter"
+          tabIndex={-1}
+          className="text-text-primary scroll-mt-5 text-2xl font-bold outline-none"
+        >
           Write to the {onFinance ? "finance company" : "dealer"}
         </h2>
         <p className="text-text-secondary mt-1 max-w-[68ch] text-base leading-relaxed">

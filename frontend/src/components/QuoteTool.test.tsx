@@ -5,12 +5,8 @@ import { beforeEach, expect, it, vi } from "vitest";
 
 import { api } from "@/lib/api/browser";
 
-import QuotePage from "./page";
+import { QuoteTool } from "./QuoteTool";
 
-// Vitest gives a picture only an address, and Next.js needs its size too.
-vi.mock("@/assets/quote-hero.webp", () => ({
-  default: { src: "/quote-hero.webp", width: 1280, height: 720 },
-}));
 vi.mock("@/lib/api/browser", () => ({ api: { GET: vi.fn(), POST: vi.fn() } }));
 
 const post = vi.mocked(api.POST);
@@ -45,7 +41,7 @@ beforeEach(() => {
 });
 
 it("says when the sums add up, and sends only what was typed", async () => {
-  render(<QuotePage />);
+  render(<QuoteTool />);
   type("What is it for? (optional)", "Front brake pads");
   type(PRICE, "£321");
   type(TOTAL, "385.20");
@@ -68,7 +64,7 @@ it("says when the sums add up, and sends only what was typed", async () => {
 
 it("leads with the difference, and gives a question to ask", async () => {
   answer({ totalDifferenceGbp: 94.8, result: "WrongTotal" });
-  render(<QuotePage />);
+  render(<QuoteTool />);
   type(PRICE, "321");
   type(TOTAL, "480");
   press("Check the sums");
@@ -85,7 +81,7 @@ it("leads with the difference, and gives a question to ask", async () => {
 
 it("says when the total is less than it should be", async () => {
   answer({ totalDifferenceGbp: -85.2, result: "WrongTotal" });
-  render(<QuotePage />);
+  render(<QuoteTool />);
   type(PRICE, "321");
   type(TOTAL, "300");
   press("Check the sums");
@@ -97,7 +93,7 @@ it("says when the total is less than it should be", async () => {
 
 it("names a wrong VAT amount, and says that the total is wrong too", async () => {
   answer({ vatDifferenceGbp: 10, totalDifferenceGbp: 10, result: "WrongVat" });
-  render(<QuotePage />);
+  render(<QuoteTool />);
   type(PRICE, "321");
   type(VAT, "74.20");
   type(TOTAL, "395.20");
@@ -116,7 +112,7 @@ it("names a wrong VAT amount, and says that the total is wrong too", async () =>
 
 it("calls a small difference rounding", async () => {
   answer({ totalDifferenceGbp: -0.01 });
-  render(<QuotePage />);
+  render(<QuoteTool />);
   type(PRICE, "321");
   type(TOTAL, "385.19");
   press("Check the sums");
@@ -127,7 +123,7 @@ it("calls a small difference rounding", async () => {
 
 it("says what the total should be when none was typed", async () => {
   answer({ totalDifferenceGbp: null, result: "NoTotalGiven" });
-  render(<QuotePage />);
+  render(<QuoteTool />);
   type(PRICE, "321");
   press("Check the sums");
 
@@ -137,7 +133,7 @@ it("says what the total should be when none was typed", async () => {
 });
 
 it("asks for no VAT when there is none", async () => {
-  render(<QuotePage />);
+  render(<QuoteTool />);
   fireEvent.click(screen.getByLabelText("No VAT on this line, such as an MOT fee"));
   type(VAT, "20");
   fireEvent.click(screen.getByLabelText("There is no VAT"));
@@ -153,7 +149,7 @@ it("asks for no VAT when there is none", async () => {
 });
 
 it("adds, changes and removes lines, and drops an old result", async () => {
-  render(<QuotePage />);
+  render(<QuoteTool />);
   type(PRICE, "100");
   press("Add a line");
   expect(screen.getAllByLabelText("What is it for? (optional)")[1]).toHaveFocus();
@@ -177,7 +173,7 @@ it("adds, changes and removes lines, and drops an old result", async () => {
 });
 
 it("says what is wrong with each field, and goes to the first one", () => {
-  render(<QuotePage />);
+  render(<QuoteTool />);
   press("Add a line");
   type(PRICE, "45.555", 1);
   type(TOTAL, "-5");
@@ -199,7 +195,7 @@ it.each([
   ["100000.01", "The most we can check is £100,000."],
   ["1,50", "Use pounds and pence, such as 45.50."],
 ])("refuses a price of %s", (price, problem) => {
-  render(<QuotePage />);
+  render(<QuoteTool />);
   type(PRICE, price);
   press("Check the sums");
   expect(screen.getByLabelText(PRICE)).toHaveAccessibleDescription(new RegExp(problem));
@@ -207,7 +203,7 @@ it.each([
 
 it("keeps the figures when the check fails, and can try again", async () => {
   post.mockRejectedValueOnce(new TypeError("Failed to fetch"));
-  render(<QuotePage />);
+  render(<QuoteTool />);
   type(PRICE, "321");
   press("Check the sums");
 
@@ -225,7 +221,7 @@ it("shows the reason when the figures are refused", async () => {
     error: { error: "The discounts are more than the prices." },
     response: new Response(null, { status: 400 }),
   } as never);
-  render(<QuotePage />);
+  render(<QuoteTool />);
   type(PRICE, "-5");
   press("Check the sums");
   expect(await screen.findByRole("alert")).toHaveTextContent(
@@ -236,7 +232,7 @@ it("shows the reason when the figures are refused", async () => {
 it("ignores an answer to figures that have changed since", async () => {
   let finish: (answer: unknown) => void = () => {};
   post.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)) as never);
-  render(<QuotePage />);
+  render(<QuoteTool />);
   type(PRICE, "321");
   press("Check the sums");
   type(PRICE, "400");
@@ -248,9 +244,8 @@ it("ignores an answer to figures that have changed since", async () => {
 });
 
 it("says what it cannot tell, and links to the official VAT pages", () => {
-  render(<QuotePage />);
-  expect(screen.getByText(/We cannot tell you if a price is fair/)).toBeInTheDocument();
-  const help = screen.getByRole("region", { name: "VAT on a garage quote" });
+  render(<QuoteTool />);
+  const help = screen.getByText("VAT on a garage quote").closest("details")!;
   expect(within(help).getByRole("link", { name: /Check a VAT number/ })).toHaveAttribute(
     "href",
     "https://www.gov.uk/check-uk-vat-number",
@@ -259,7 +254,7 @@ it("says what it cannot tell, and links to the official VAT pages", () => {
 
 it("asks about the VAT choice when the lines alone make the total", async () => {
   answer({ totalDifferenceGbp: -64.2, result: "WrongTotal" });
-  render(<QuotePage />);
+  render(<QuoteTool />);
   type(PRICE, "321");
   type(TOTAL, "321");
   press("Check the sums");
@@ -275,7 +270,7 @@ it.each([
   { stated: "64.20", mentions: false },
 ])("says a few pence may be rounding only when it can be: VAT $stated", async (example) => {
   answer({ totalDifferenceGbp: 0.05, result: "WrongTotal" });
-  render(<QuotePage />);
+  render(<QuoteTool />);
   type(PRICE, "321");
   type(VAT, example.stated);
   type(TOTAL, "385.25");
@@ -288,7 +283,7 @@ it.each([
 it("does not move the focus again when a person comes back to the page", async () => {
   const page = (mode: "visible" | "hidden") => (
     <Activity mode={mode}>
-      <QuotePage />
+      <QuoteTool />
     </Activity>
   );
   const { rerender } = render(page("visible"));
@@ -307,7 +302,7 @@ it("does not move the focus again when a person comes back to the page", async (
 
 it("sends one check at a time", () => {
   post.mockReturnValue(new Promise(() => {}) as never);
-  render(<QuotePage />);
+  render(<QuoteTool />);
   type(PRICE, "321");
   press("Check the sums");
   press("Check the sums");
@@ -352,7 +347,7 @@ const mot = () => screen.findByRole("region", { name: "Your quote and the last M
 
 it("shows which lines the last MOT recorded, with the date and the place", async () => {
   const lookup = vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json(audit()));
-  render(<QuotePage />);
+  render(<QuoteTool />);
   type(PLATE, "yp17 kri");
   type("What is it for? (optional)", "Front brake discs");
   type(PRICE, "321");
@@ -411,7 +406,7 @@ it.each([
   [{ motHistory: [], motHistoryRead: false }, /The MOT history could not be checked/],
 ])("says why there is nothing to compare (%j)", async (over, reason) => {
   vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json(audit(over)));
-  render(<QuotePage />);
+  render(<QuoteTool />);
   type(PLATE, "YP17KRI");
   type(PRICE, "321");
   press("Check the sums and the MOT");
@@ -422,7 +417,7 @@ it("still checks the sums when the plate is not found, and drops the answer on a
   vi.spyOn(globalThis, "fetch").mockResolvedValue(
     Response.json({ error: "We could not find that number plate." }, { status: 404 }),
   );
-  render(<QuotePage />);
+  render(<QuoteTool />);
   type(PLATE, "AB12CDI");
   type(PRICE, "321");
   press("Check the sums and the MOT");
@@ -445,7 +440,7 @@ it.each([
   ["another plate", () => type(PLATE, "LD21 VWI"), false],
 ])("takes the answers away after %s, and the car only with its plate", async (_, edit, hasCar) => {
   vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json(audit()));
-  render(<QuotePage />);
+  render(<QuoteTool />);
   type(PLATE, "YP17KRI");
   type("What is it for? (optional)", "Front brake discs");
   type(PRICE, "321");
@@ -464,7 +459,7 @@ it.each([
 it("ignores a late MOT answer to lines that have changed since", async () => {
   let reply: (response: Response) => void = () => {};
   vi.spyOn(globalThis, "fetch").mockReturnValue(new Promise((resolve) => (reply = resolve)));
-  render(<QuotePage />);
+  render(<QuoteTool />);
   type(PLATE, "YP17KRI");
   type(PRICE, "321");
   press("Check the sums and the MOT");
@@ -489,7 +484,7 @@ it("still compares the lines when the sums are refused, and shows the tester's n
   vi.spyOn(globalThis, "fetch").mockResolvedValue(
     Response.json(audit({ motHistory: [{ ...MOT_TEST, defects: [note] }] })),
   );
-  render(<QuotePage />);
+  render(<QuoteTool />);
   type(PLATE, "YP17KRI");
   type("What is it for? (optional)", "Seat belt");
   type(PRICE, "321");
@@ -517,7 +512,7 @@ it("shows the rest of the record: partly, may also be, other items and a same-da
   vi.spyOn(globalThis, "fetch").mockResolvedValue(
     Response.json(audit({ motHistory: [failed, passed] })),
   );
-  render(<QuotePage />);
+  render(<QuoteTool />);
   type(PLATE, "YP17KRI");
   type("What is it for? (optional)", "Front brake disc and tyre");
   type(PRICE, "321");
@@ -538,7 +533,7 @@ it("writes a message to change, confirm and copy, and never copies unread words"
   vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
   answer({ totalDifferenceGbp: 94.8, result: "WrongTotal" });
   vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json(audit()));
-  render(<QuotePage />);
+  render(<QuoteTool />);
   type(PLATE, "YP17KRI");
   type("What is it for? (optional)", "Front brake discs");
   type(PRICE, "321");
@@ -600,7 +595,7 @@ it("writes a message to change, confirm and copy, and never copies unread words"
 
 it("asks about any line when there is no plate, and says when the copy fails", async () => {
   vi.stubGlobal("navigator", { ...navigator, clipboard: undefined });
-  render(<QuotePage />);
+  render(<QuoteTool />);
   type(PRICE, "321");
   press("Check the sums");
   const line = await screen.findByRole("checkbox", { name: "The line for £321.00" });
@@ -624,7 +619,7 @@ it("asks about any line when there is no plate, and says when the copy fails", a
 });
 
 it("keeps the person's own words when the quote changes, and asks for a new yes", async () => {
-  render(<QuotePage />);
+  render(<QuoteTool />);
   type(PRICE, "321");
   press("Check the sums");
   fireEvent.click(await screen.findByRole("checkbox", { name: "The line for £321.00" }));
@@ -648,7 +643,7 @@ it("does not say that new words are copied when an old copy finishes late", asyn
   let finish: () => void = () => {};
   const writeText = () => new Promise<void>((resolve) => (finish = resolve));
   vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
-  render(<QuotePage />);
+  render(<QuoteTool />);
   type(PRICE, "321");
   press("Check the sums");
   fireEvent.click(await screen.findByRole("checkbox", { name: "The line for £321.00" }));
@@ -665,7 +660,7 @@ it("does not say that new words are copied when an old copy finishes late", asyn
 it("waits for the MOT before it offers a message", async () => {
   let reply: (response: Response) => void = () => {};
   vi.spyOn(globalThis, "fetch").mockReturnValue(new Promise((resolve) => (reply = resolve)));
-  render(<QuotePage />);
+  render(<QuoteTool />);
   type(PLATE, "YP17KRI");
   type("What is it for? (optional)", "Rear tyre");
   type(PRICE, "60");

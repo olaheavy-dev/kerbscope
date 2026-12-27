@@ -59,7 +59,12 @@ export function QuoteMessage({
       className="border-border-secondary bg-bg-secondary flex flex-col gap-4 rounded-lg border p-5 sm:p-6"
     >
       <div>
-        <h2 id={`${id}-title`} className="text-text-primary text-xl font-bold">
+        <h2
+          id={`${id}-title`}
+          data-part="message"
+          tabIndex={-1}
+          className="text-text-primary scroll-mt-5 text-xl font-bold outline-none"
+        >
           Ask the garage
         </h2>
         <p className="text-text-secondary mt-1 text-base leading-relaxed">

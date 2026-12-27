@@ -18,12 +18,11 @@ import {
   FailedAnswer,
   FaultAnswer,
   LetterAnswer,
-  QuoteCard,
-  RightsCard,
 } from "@/components/chat/ChatCards";
 import { CarDetails } from "@/components/chat/CarDetails";
 import { CarResult } from "@/components/chat/CarResult";
 import { CompareForm } from "@/components/CompareForm";
+import { QuoteCard, RightsCard } from "@/components/chat/ToolCards";
 import { AskBox } from "@/components/chat/AskBox";
 import { RecallCard } from "@/components/chat/RecallCard";
 import { CarWaiting, Waiting } from "@/components/chat/Waiting";
@@ -52,7 +51,12 @@ import {
   WrenchIcon,
 } from "@/components/Icons";
 import { findComparison } from "@/lib/compare/request";
-import { takeChatRequest, type ToolTopic } from "@/lib/chat/handoff";
+import {
+  takeAddressRequest,
+  takeChatRequest,
+  type ToolTopic,
+  watchChatRequests,
+} from "@/lib/chat/handoff";
 import type { Fault } from "@/lib/vehicles/faults";
 import { findPlate, plainPlate, readPlateBox } from "@/lib/vehicles/plate";
 import { isReportCardQuestion } from "@/lib/reportCard/question";
@@ -83,7 +87,7 @@ const CHECK_FAILED = "We could not check this car just now. Try again in a few m
 
 /** What a screen reader calls each card. */
 const TOOL_NAMES: Record<ToolTopic, string> = {
-  Quote: "Quote form",
+  Quote: "Quote card",
   Rights: "Rights card",
   Letter: "Letter card",
 };
@@ -176,7 +180,8 @@ function announce(turns: readonly Turn[], checking: string | null): string {
   if (reply.kind === "tool" || reply.kind === "compare") {
     const number = numberOf(turns, turn);
     const name = reply.kind === "tool" ? TOOL_NAMES[reply.topic] : "Compare form";
-    return `${name}${number > 1 ? ` ${number}` : ""} is open, above the question box.`;
+    const state = reply.kind === "tool" ? "ready" : "open";
+    return `${name}${number > 1 ? ` ${number}` : ""} is ${state}, above the question box.`;
   }
   if (reply.kind === "compared") {
     const number = numberOf(turns, turn);
@@ -233,7 +238,7 @@ export function ChatPage() {
   // the other one, so this runs each time that the chat shows. The wait lets React's checks in
   // development run it twice without losing the request.
   const showRequest = useEffectEvent(() => {
-    const request = takeChatRequest();
+    const request = takeChatRequest() ?? takeAddressRequest();
     if (!request) return;
     openedByOtherPageRef.current = true;
     if (request.pair) {
@@ -243,6 +248,10 @@ export function ChatPage() {
       setPlateOpen(false);
       setHeld(null);
       setProblem(null);
+      return;
+    }
+    if (!request.audit) {
+      openTool(request.topic, carPlate);
       return;
     }
     const { audit, question, topic } = request;
@@ -262,10 +271,20 @@ export function ChatPage() {
   useEffect(() => {
     let isShown = true;
     void Promise.resolve().then(() => {
-      if (isShown) showRequest();
+      if (!isShown) return;
+      // On a slow phone, somebody can type before React starts, and React does not hear of it.
+      const early = boxRef.current?.value;
+      if (early) setTyped((now) => now || early);
+      showRequest();
     });
+    const stopWatching = watchChatRequests(() => showRequest());
+    // Somebody can type or paste the address of a card while the chat is open.
+    const onAddress = () => showRequest();
+    window.addEventListener("hashchange", onAddress);
     return () => {
       isShown = false;
+      window.removeEventListener("hashchange", onAddress);
+      stopWatching();
     };
   }, []);
 
