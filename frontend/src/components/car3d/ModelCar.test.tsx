@@ -17,7 +17,7 @@ vi.mock("./realParts", async (original) => ({
   partGeometry: vi.fn(),
 }));
 
-describe.each(["Hatchback", "Saloon", "SUV", "Coupe"] as const)(
+describe.each(["Hatchback", "Saloon", "SUV", "Coupe", "Estate", "Van"] as const)(
   "the lit part on the %s",
   (archetype) => {
     const draw = (serious: boolean) => {

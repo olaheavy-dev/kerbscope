@@ -109,3 +109,18 @@ test("a buyer can switch to a realistic saloon and see the sample MOT items", as
   await expect(page.getByText(/Sport Sedan/)).toBeVisible();
   await expect(page.getByRole("button", { name: /^MOT item 1,/ })).toBeVisible({ timeout: 20000 });
 });
+
+test("a buyer can inspect the sample van’s rear tyre and switch to an estate", async ({ page }) => {
+  test.slow();
+  await page.goto("/cases/WN16VDI");
+  await page.getByRole("button", { name: "View in 3D" }).click();
+  const tyre = page.getByRole("button", { name: /^MOT item .*Offside rear tyre worn/ });
+  await expect(tyre).toBeVisible({ timeout: 20000 });
+  await expect(page.getByRole("link", { name: "Tevy" })).toBeVisible();
+  await tyre.click();
+  await page.getByText("Change the shape").click();
+  await page.getByRole("button", { name: "Estate", exact: true }).click();
+  await expect(page.getByText(/A general estate/)).toBeVisible();
+  await expect(page.getByText(/Sport Sedan/)).toBeVisible();
+  await expect(tyre).toBeVisible({ timeout: 20000 });
+});

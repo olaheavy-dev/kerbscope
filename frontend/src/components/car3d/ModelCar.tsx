@@ -5,7 +5,8 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { severityTone } from "@/lib/vehicles/severity";
 import type { CarPin } from "./Car3dCanvas";
 import { MODEL_TO_CAR, partGeometry } from "./realParts";
-import { MODELS, type ModelArchetype } from "./shapes";
+import type { VehicleArchetype } from "@/lib/vehicles/vehicleAssets";
+import { MODELS } from "./shapes";
 
 const watchTheme = (notify: () => void) => {
   const observer = new MutationObserver(notify);
@@ -42,7 +43,7 @@ class ModelGuard extends Component<
 }
 
 interface ModelCarProps {
-  archetype: ModelArchetype;
+  archetype: VehicleArchetype;
   paint: string;
   selected: CarPin | null;
   onReady: () => void;
