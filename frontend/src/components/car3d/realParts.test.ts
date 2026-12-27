@@ -12,10 +12,49 @@ import {
 } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { beforeAll, describe, expect, it } from "vitest";
+import { shortName } from "@/lib/vehicles/shortNames";
 import { anchorFor } from "./anchors";
-import { placeOf } from "./place";
-import { MODEL_TO_CAR, partGeometry, highlightAnchors, pinAnchor } from "./realParts";
+import { placeNotes, placeOf } from "./place";
+import { MODEL_TO_CAR, partGeometry, highlightAnchors, pinAnchor, realPartFor } from "./realParts";
 import { MODELS, measuresOf, cameraDistance, roofHeight } from "./shapes";
+
+type Example = {
+  text: string;
+  type: string;
+  zone: string;
+  side: string | null;
+  end: string | null;
+  highlight: string | null;
+};
+
+// The .NET response reader checks each zone against this same file.
+const examples: Example[] = JSON.parse(
+  readFileSync(
+    join(process.cwd(), "../backend/tests/Kerbscope.UnitTests/Data/mot-parts.json"),
+    "utf8",
+  ),
+);
+
+// Only complete standard lines, including three without short names. No appended comments.
+const extraLines = new Set([
+  "Engine MIL inoperative or indicates a malfunction",
+  "Nearside Front Nail in tyre",
+  "Nearside Headlamp aim too low",
+]);
+
+it("keeps the shared MOT examples anonymous and distinct", () => {
+  const lines = examples.map((row) => row.text);
+  // Removing a case must be a deliberate change to this reviewed set.
+  expect(lines).toHaveLength(41);
+  expect(lines).toEqual([...new Set(lines)].sort());
+  for (const row of examples) {
+    expect(Object.keys(row).sort()).toEqual(["end", "highlight", "side", "text", "type", "zone"]);
+    expect(["ADVISORY", "DANGEROUS", "MAJOR", "MINOR", "PRS"]).toContain(row.type);
+    expect(extraLines.has(row.text) || shortName(row.text.replace(/ both$/, "")) !== null).toBe(
+      true,
+    );
+  }
+});
 
 describe.each([
   ["Hatchback", -0.08, 0.86, 0.69],
@@ -66,6 +105,54 @@ describe.each([
     geometry!.computeBoundingBox();
     return geometry!.boundingBox!;
   };
+
+  it.each(examples)("reads $text ($type) in $zone", (example) => {
+    const { text, zone, side, end, highlight } = example;
+    const place = placeOf(zone, text);
+    expect(place).toEqual({ side, end });
+    const item = { zone, label: text, place, number: 1 };
+    const { position } = pinAnchor(name, item);
+    expect(position.every(Number.isFinite)).toBe(true);
+    if (end === "front") expect(position[0]).toBeGreaterThan(0);
+    if (end === "rear") expect(position[0]).toBeLessThan(0);
+    if (side === "nearside") expect(position[2]).toBeLessThan(0);
+    if (side === "offside") expect(position[2]).toBeGreaterThan(0);
+    if (side === "both" || !side) expect(position[2]).toBe(0);
+    if (!side && zone.endsWith("brakes")) {
+      expect(placeNotes([item]).join(" ")).toContain("does not give the side");
+    }
+    const geometry = partFor(zone, text);
+    // The van has no separate pads, springs or exhaust. Keep the pin without a glow.
+    if (
+      highlight === null ||
+      (name === "Van" && ["Pad", "Spring", "Exhaust"].includes(highlight))
+    ) {
+      expect(geometry).toBeNull();
+      return;
+    }
+    expect(realPartFor(zone, text, MODELS[name])?.materials).toContain(highlight);
+    const box = boxOf(geometry);
+    expect(box.isEmpty()).toBe(false);
+    if (side === "nearside" || side === "both") expect(box.min.z).toBeLessThan(0);
+    if (side === "offside" || side === "both") expect(box.max.z).toBeGreaterThan(0);
+    if (side === "nearside") expect(box.max.z).toBeLessThanOrEqual(0);
+    if (side === "offside") expect(box.min.z).toBeGreaterThanOrEqual(0);
+    if (side && end === "front") expect(box.min.x).toBeGreaterThan(0);
+    if (side && end === "rear") expect(box.max.x).toBeLessThan(0);
+    geometry?.dispose();
+  });
+
+  it("keeps a rear exhaust leak at the rear", () => {
+    const zone = "exhaust_emissions";
+    const label = "Rear exhaust leaking";
+    const anchor = pinAnchor(name, { zone, label, place: placeOf(zone, label) });
+    expect(anchor.position[0]).toBeLessThan(0);
+    expect(anchor.faces).toBe("rear");
+    const glow = partFor(zone, label);
+    if (name === "Van") expect(glow).toBeNull();
+    else expect(glow).not.toBeNull();
+    glow?.dispose();
+  });
 
   it("keeps both bumpers in frame through a full turn at 600 by 400", () => {
     // Each point follows a circle during a horizontal turn. The camera must see

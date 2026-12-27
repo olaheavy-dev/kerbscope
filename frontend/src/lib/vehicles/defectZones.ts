@@ -83,6 +83,12 @@ function heroSpot(car: PicturePoints, zone: string, text: string): PartSpot | nu
       return spot(car.sill, far, far ? [along[0] - 32, along[1] + 8] : along);
     }
     case "exhaust_emissions":
+      if (end === "front") {
+        // The front pipe is hidden underneath, between the front wheels.
+        const [x, y] = car.frontWheel;
+        const [farX, farY] = car.farFrontWheel;
+        return spot([(x + farX) / 2, (y + farY) / 2], true);
+      }
       return spot(car.rearWheel, true, far ? [-20, 14] : [4, 9]);
     default:
       return null;
@@ -114,7 +120,7 @@ function underbodySpot(zone: string, text: string): PartSpot | null {
     if (!/\bsills?\b/i.test(text)) return null;
     return spot([end === "front" ? 33 : end === "rear" ? 67 : 50, far ? 74.5 : 25.5]);
   }
-  return zone === "exhaust_emissions" ? spot([72, 50]) : null;
+  return zone === "exhaust_emissions" ? spot([end === "front" ? 28 : 72, 50]) : null;
 }
 
 /** The part an MOT item names, or null when it has no one place on this picture. */
