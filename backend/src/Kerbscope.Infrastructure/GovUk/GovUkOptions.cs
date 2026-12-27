@@ -1,5 +1,12 @@
 namespace Kerbscope.Infrastructure.GovUk;
 
+internal static class GovUkKey
+{
+    /// <summary>False for an empty setting, and for the words that <c>.env.example</c> has in its place.</summary>
+    public static bool IsReal(string? value) =>
+        !string.IsNullOrWhiteSpace(value) && !value.Contains("replace-with-", StringComparison.OrdinalIgnoreCase);
+}
+
 public sealed class DvlaVesOptions
 {
     public const string SectionName = "DvlaVes";
@@ -39,7 +46,7 @@ public sealed class DvlaVesOptions
             ? ApiKey.Trim()
             : (IsUat ? UatApiKey : ProductionApiKey)?.Trim();
 
-    public bool IsConfigured => !string.IsNullOrWhiteSpace(EffectiveApiKey);
+    public bool IsConfigured => GovUkKey.IsReal(EffectiveApiKey);
 }
 
 public sealed class DvsaMotOptions
@@ -59,9 +66,9 @@ public sealed class DvsaMotOptions
     public string? ApiKey { get; set; }
 
     public bool IsConfigured =>
-        !string.IsNullOrWhiteSpace(ApiKey) &&
-        !string.IsNullOrWhiteSpace(ClientId) &&
-        !string.IsNullOrWhiteSpace(ClientSecret) &&
-        !string.IsNullOrWhiteSpace(TokenUrl) &&
+        GovUkKey.IsReal(ApiKey) &&
+        GovUkKey.IsReal(ClientId) &&
+        GovUkKey.IsReal(ClientSecret) &&
+        GovUkKey.IsReal(TokenUrl) &&
         !string.IsNullOrWhiteSpace(ScopeUrl);
 }

@@ -70,7 +70,7 @@ An epic is a parent issue, and its steps are the sub-issues under it. GitHub sho
 | Recalls and common faults | #159 |
 | Sign in and saved cars | #160, with its design in #211 |
 | Clear error and loading pages | #31 |
-| Public demo | #165 |
+| Public website | #165 |
 | Videos and ads | #171 |
 | Page design review | #198 |
 | Guides | #297 |
@@ -209,7 +209,7 @@ Exact 3D for every make and model is not planned: it would need licensed model f
 
 | Question | Recommendation |
 | --- | --- |
-| Where to host the public demo, and what it may cost each month? | The owner chose "Decide later" on 24 December 2026. Ask again now that the misleading bugs are fixed (#166). The options were a server the owner already runs (recommended: no extra cost and always on), the Render free plan and Azure Container Apps |
+| Where to host the public website, and what it may cost each month? | The owner chose "Decide later" on 24 December 2026. Ask again now that the misleading bugs are fixed (#166). The options were a server the owner already runs (recommended: no extra cost and always on), the Render free plan and Azure Container Apps |
 | Cover car finance commission complaints? | Later. The [FCA dropped its compensation scheme](https://www.fca.org.uk/news/statements/fca-not-defend-motor-finance-scheme-legal-challenges-sets-out-no-scheme-plans) on 15 December 2026 and the position is still changing |
 
 Ideas left for later: EV checks, insurance renewal, lease return charges and a selling pack.

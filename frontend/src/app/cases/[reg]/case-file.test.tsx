@@ -562,6 +562,11 @@ describe("VehicleCaseFileClient (Page 2)", () => {
     expect(
       screen.getByText("From live DVLA and DVSA records, fetched 20 March 2026, 9:15am."),
     ).toBeInTheDocument();
+    expect(screen.getByLabelText("Another number plate")).toHaveAttribute(
+      "placeholder",
+      "Enter reg",
+    );
+    expect(screen.queryByText("Made-up cars you can try:")).toBeNull();
     for (const name of ["MOT history", "Mileage over time", "Car details"]) {
       expect(screen.getByRole("region", { name }).querySelector("details")).not.toHaveAttribute(
         "open",

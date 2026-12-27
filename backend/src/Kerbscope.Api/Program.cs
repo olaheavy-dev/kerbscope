@@ -53,19 +53,20 @@ builder.Services.AddSingleton(typeof(SharedLookups<>));
 var anyLiveConfigured = dvlaOptions.IsConfigured || dvsaOptions.IsConfigured;
 
 // Made-up cars are for our own testing. Any other server stops at once, so nobody takes one for a real car (#314).
-if (!builder.Environment.IsDevelopment() && !builder.Environment.IsEnvironment("Testing"))
+if (!IsOurTesting(builder.Environment))
 {
     if (!anyLiveConfigured)
     {
         throw new InvalidOperationException(
             "Kerbscope has no key for DVLA or DVSA, so it could show only made-up cars. Those are for testing. " +
-            "Set DvlaVes__ProductionApiKey, and DvsaMot__ApiKey, DvsaMot__ClientId, DvsaMot__ClientSecret and DvsaMot__TokenUrl.");
+            "Set DvlaVes__ProductionApiKey with DvlaVes__Environment as production, and " +
+            "DvsaMot__ApiKey, DvsaMot__ClientId, DvsaMot__ClientSecret and DvsaMot__TokenUrl.");
     }
 
     if (dvlaOptions is { IsConfigured: true, UsesTestCars: true })
     {
         throw new InvalidOperationException(
-            "Kerbscope is set to DVLA's test service, which has test cars only. Set DvlaVes__Environment to production, and check DvlaVes__BaseUrl.");
+            "Kerbscope is set to DVLA's test service, which has test cars only. Set DvlaVes__Environment to production, and check DvlaVes__BaseUrl and DvlaVes__ProductionBaseUrl.");
     }
 }
 
@@ -252,7 +253,7 @@ app.MapGet("/health/live", (DvlaVesOptions dvla, DvsaMotOptions dvsa) =>
         service = "kerbscope-api",
         providers = new
         {
-            dvla = dvla.IsConfigured ? (dvla.IsUat ? "live-uat" : "live-production") : (anyLive ? "unconfigured" : "mock"),
+            dvla = dvla.IsConfigured ? (dvla.UsesTestCars ? "live-uat" : "live-production") : (anyLive ? "unconfigured" : "mock"),
             dvsa = dvsa.IsConfigured ? "live" : (anyLive ? "unconfigured" : "mock")
         }
     });
@@ -345,7 +346,7 @@ app.MapPost("/v1/vehicles/audit", async (
     var motHistory = motProfile?.Tests ?? [];
     var verification = JevVerifiers.VerifyMileageAndUlez(motHistory, vehicle);
     var anyLive = dvlaOpts.IsConfigured || dvsaOpts.IsConfigured;
-    var vehicleSource = dvlaOpts.IsConfigured ? (dvlaOpts.IsUat ? "live-uat" : "live-production") : (anyLive ? "unconfigured" : "mock");
+    var vehicleSource = dvlaOpts.IsConfigured ? (dvlaOpts.UsesTestCars ? "live-uat" : "live-production") : (anyLive ? "unconfigured" : "mock");
     var motSource = motUnavailable ? "unavailable" : dvsaOpts.IsConfigured ? "live" : (anyLive ? "unconfigured" : "mock");
     var fetchedAtUtc = DvsaMotProfile.OlderFetch(vehicle, motProfile);
     var provenance = new { vehicleSource, motSource, fetchedAtUtc };
@@ -695,7 +696,10 @@ static IResult? ValidateCraInput(DateOnly purchaseDate, DateOnly faultReportedDa
         });
 }
 
-// Fails closed in Production unless an authenticated ClaimsPrincipal is present.
+// Every other environment is treated as the live website.
+static bool IsOurTesting(IHostEnvironment env) => env.IsDevelopment() || env.IsEnvironment("Testing");
+
+// Fails closed outside our own testing unless an authenticated ClaimsPrincipal is present.
 // In Development/Testing, accepts X-Dev-User set server-side by frontend/src/lib/auth.ts.
 static string? ResolveAuthenticatedOwnerId(HttpContext httpContext, IHostEnvironment env)
 {
@@ -709,7 +713,7 @@ static string? ResolveAuthenticatedOwnerId(HttpContext httpContext, IHostEnviron
         }
     }
 
-    if (!env.IsProduction() &&
+    if (IsOurTesting(env) &&
         httpContext.Request.Headers.TryGetValue("X-Dev-User", out var devUsers))
     {
         var devUser = devUsers.FirstOrDefault()?.Trim();

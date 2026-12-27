@@ -32,13 +32,13 @@ public sealed class UkVehicleDataMcpTools(
         UseStructuredContent = true)]
     [Description("Look up official UK DVLA Vehicle Enquiry Service (VES) v1 vehicle details (make, fuel type, Euro emissions status, CO2, engine capacity, tax and MOT status) by UK registration plate.")]
     public async Task<DvlaLookupToolResult> DvlaVesLookupAsync(
-        [Description("UK vehicle registration number, for example YD25 GRI or YP17 KRI.")] string registrationNumber,
+        [Description("UK vehicle registration number, with or without the space.")] string registrationNumber,
         CancellationToken cancellationToken = default)
     {
         var normalised = JevVerifiers.NormaliseRegistration(registrationNumber ?? string.Empty);
         var anyLive = dvlaOptions.IsConfigured || dvsaOptions.IsConfigured;
         var source = dvlaOptions.IsConfigured
-            ? (dvlaOptions.IsUat ? "live-uat" : "live-production")
+            ? (dvlaOptions.UsesTestCars ? "live-uat" : "live-production")
             : (anyLive ? "unconfigured" : "mock");
 
         if (string.IsNullOrWhiteSpace(normalised))
@@ -74,7 +74,7 @@ public sealed class UkVehicleDataMcpTools(
         UseStructuredContent = true)]
     [Description("Fetch official UK DVSA MOT History v6 test records, odometer readings, and defects by UK registration plate (24-hour cached with OAuth 2.0 token caching).")]
     public async Task<DvsaMotHistoryToolResult> DvsaMotHistoryAsync(
-        [Description("UK vehicle registration number, for example YD25 GRI or YP17 KRI.")] string registrationNumber,
+        [Description("UK vehicle registration number, with or without the space.")] string registrationNumber,
         CancellationToken cancellationToken = default)
     {
         var normalised = JevVerifiers.NormaliseRegistration(registrationNumber ?? string.Empty);

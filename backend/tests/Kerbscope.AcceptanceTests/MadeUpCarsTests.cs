@@ -1,10 +1,12 @@
+using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Kerbscope.Infrastructure.Providers;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
+using ModelContextProtocol.Client;
 
 namespace Kerbscope.AcceptanceTests;
 
@@ -21,12 +23,8 @@ public sealed class MadeUpCarsTests
         .ConfigureServices(services =>
         {
             // This one fetches DVSA's recall file.
-            foreach (var fetch in services
-                .Where(service => service.ServiceType == typeof(IHostedService) && service.ImplementationType?.Name == "RecallFileUpdates")
-                .ToList())
-            {
-                services.Remove(fetch);
-            }
+            services.Remove(Assert.Single(services, service =>
+                service.ServiceType == typeof(IHostedService) && service.ImplementationType?.Name == "RecallFileUpdates"));
         });
 
     private static async Task<int> CountSampleCarsAsync(Action<IWebHostBuilder> configure)
@@ -39,7 +37,15 @@ public sealed class MadeUpCarsTests
 
     private static async Task<string> WhyItStopsAsync(Action<IWebHostBuilder> configure)
     {
-        await using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(configure);
+        await using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+        {
+            // The keys of this computer must not change the answer.
+            foreach (var setting in (string[])["DvlaVes:ApiKey", "DvlaVes:ProductionApiKey", "DvlaVes:UatApiKey", "DvsaMot:ApiKey"])
+            {
+                builder.UseSetting(setting, "");
+            }
+            configure(builder);
+        });
         return Assert.Throws<InvalidOperationException>(() => factory.CreateClient()).Message;
     }
 
@@ -58,6 +64,7 @@ public sealed class MadeUpCarsTests
     [Theory]
     [InlineData("DvlaVes:Environment", "uat", "DvlaVes:UatApiKey")]
     [InlineData("DvlaVes:BaseUrl", "https://uat.driver-vehicle-licensing.api.gov.uk", "DvlaVes:ApiKey")]
+    [InlineData("DvlaVes:ProductionBaseUrl", "https://uat.driver-vehicle-licensing.api.gov.uk", "DvlaVes:ProductionApiKey")]
     public async Task WithDvlasTestService_TheLiveServerDoesNotStart_AndKeepsTheKeyOutOfTheReason(
         string setting, string value, string keyName)
     {
@@ -68,6 +75,43 @@ public sealed class MadeUpCarsTests
 
         Assert.Contains("test cars", reason, StringComparison.Ordinal);
         Assert.DoesNotContain(Key, reason, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("DvlaVes:ProductionApiKey", "replace-with-your-dvla-production-api-key")]
+    [InlineData("DvsaMot:ApiKey", Key)]
+    public async Task WithWordsInPlaceOfAKey_OrHalfOfTheDvsaSettings_TheLiveServerDoesNotStart(string setting, string value) =>
+        Assert.Contains("no key", await WhyItStopsAsync(builder => builder
+            .UseEnvironment("Production")
+            .UseSetting(setting, value)), StringComparison.Ordinal);
+
+    [Theory]
+    [InlineData("Production", HttpStatusCode.Unauthorized)]
+    [InlineData("Staging", HttpStatusCode.Unauthorized)]
+    [InlineData("Testing", HttpStatusCode.OK)]
+    public async Task OnlyOurOwnTesting_TrustsTheTestUserHeader(string environment, HttpStatusCode expected)
+    {
+        await using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder => AsLive(builder, environment));
+        using var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Add("X-Dev-User", "anyone");
+
+        Assert.Equal(expected, (await client.GetAsync("/v1/cases/status")).StatusCode);
+    }
+
+    [Fact]
+    public async Task TheToolsForOtherAssistants_NameNoMadeUpCar()
+    {
+        await using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder => AsLive(builder));
+        using var http = factory.CreateClient();
+        await using var mcp = await McpClient.CreateAsync(new HttpClientTransport(
+            new HttpClientTransportOptions { Endpoint = new Uri(http.BaseAddress!, "/mcp") }, http));
+
+        var tools = await mcp.ListToolsAsync();
+
+        Assert.NotEmpty(tools);
+        var words = string.Concat(tools.Select(tool => $"{tool.Description} {tool.JsonSchema}")).Replace(" ", "", StringComparison.Ordinal);
+        Assert.DoesNotContain(MockVehicleDataProvider.SamplePlates, plate =>
+            words.Contains(plate.Replace(" ", "", StringComparison.Ordinal), StringComparison.OrdinalIgnoreCase));
     }
 
     [Fact]
