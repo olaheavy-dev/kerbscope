@@ -86,7 +86,7 @@ const CHECK_FAILED = "We could not check this car just now. Try again in a few m
 
 /** What a screen reader calls each card. */
 const TOOL_NAMES: Record<ToolTopic, string> = {
-  Quote: "Quote form",
+  Quote: "Quote card",
   Rights: "Rights card",
   Letter: "Letter card",
 };
@@ -179,7 +179,8 @@ function announce(turns: readonly Turn[], checking: string | null): string {
   if (reply.kind === "tool" || reply.kind === "compare") {
     const number = numberOf(turns, turn);
     const name = reply.kind === "tool" ? TOOL_NAMES[reply.topic] : "Compare form";
-    return `${name}${number > 1 ? ` ${number}` : ""} is open, above the question box.`;
+    const state = reply.kind === "tool" ? "ready" : "open";
+    return `${name}${number > 1 ? ` ${number}` : ""} is ${state}, above the question box.`;
   }
   if (reply.kind === "compared") {
     const number = numberOf(turns, turn);
@@ -272,8 +273,12 @@ export function ChatPage() {
       if (isShown) showRequest();
     });
     const stopWatching = watchChatRequests(() => showRequest());
+    // Somebody can type or paste the address of a card while the chat is open.
+    const onAddress = () => showRequest();
+    window.addEventListener("hashchange", onAddress);
     return () => {
       isShown = false;
+      window.removeEventListener("hashchange", onAddress);
       stopWatching();
     };
   }, []);

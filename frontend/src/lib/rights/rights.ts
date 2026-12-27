@@ -176,6 +176,51 @@ export function rightsAnswer(
   }
 }
 
+/** What the short card says, with the exact sections. Everything else is in the window. */
+export interface RightsInShort {
+  /** Whom the person asks. On finance the window says why it is usually both. */
+  whoToAsk: string;
+  /** The end of the 30 days, or the last day of them. */
+  thirtyDays: { name: string; day: string };
+  /** What a person must not miss, when they read only the card. */
+  notes: readonly Statement[];
+  /** Where the headline and the facts come from, in the Consumer Rights Act 2015. */
+  sources: string;
+}
+
+export function rightsInShort(
+  { tier, lastDayToReject }: RightsReport,
+  received: string,
+  payment: PaymentMethod,
+  today: string,
+): RightsInShort | null {
+  if (!lastDayToReject) return null;
+  const onFinance = isFinance(payment);
+  const isFirst = tier === "ShortTermRightToReject";
+  const sections = [
+    ...(onFinance ? ["7"] : []),
+    ...(tier === "BeyondSixMonths" ? ["19(14)"] : []),
+    ...(isFirst ? ["20", "22"] : ["22", "23"]),
+  ];
+  const refund: Statement = {
+    text: "The refund is what you have paid so far.",
+    sources: [section(20, "(14)")],
+  };
+  const longer: Statement = {
+    text: "If you asked for a repair before the 30 days ended, you may have longer.",
+    sources: [section(22, "(6) and (7)")],
+  };
+  return {
+    whoToAsk: onFinance ? "The finance company and the dealer" : "The dealer",
+    thirtyDays: {
+      name: isFirst ? "Last day for a full refund" : "The 30 days ended on",
+      day: lastDayToReject,
+    },
+    notes: isFirst ? (onFinance ? [refund] : []) : [...courtLimit(received, today), longer],
+    sources: `sections ${sections.slice(0, -1).join(", ")} and ${sections.at(-1)}`,
+  };
+}
+
 export const PRIVATE_SALE: RightsAnswer = {
   headline: "The dealer rules do not cover a private sale",
   statements: [

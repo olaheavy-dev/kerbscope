@@ -23,7 +23,10 @@ export function ToolLink({
         // The chat is already on the screen, and must keep its conversation.
         if (window.location.pathname !== "/") return;
         event.preventDefault();
-        sendToChat({ topic });
+        if (sendToChat({ topic })) return;
+        // The error page can be here in place of the chat. A new load starts the chat again.
+        window.history.replaceState(null, "", `/${TOOL_ADDRESS[topic]}`);
+        window.location.reload();
       }}
     >
       {children}

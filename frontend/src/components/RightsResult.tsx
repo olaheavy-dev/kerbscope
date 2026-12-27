@@ -29,7 +29,7 @@ export type CheckedRights =
 const LINK_CLASS = "text-text-link inline-flex min-h-11 items-center underline underline-offset-4";
 const CARD_CLASS = "border-border-primary bg-bg-secondary rounded-lg border p-5 sm:p-6";
 
-function SourceLinks({ sources }: { sources: readonly Source[] }) {
+export function SourceLinks({ sources }: { sources: readonly Source[] }) {
   return (
     <span className="text-text-secondary flex flex-wrap items-center gap-x-4 text-sm">
       {sources.map(({ name, href }) => (

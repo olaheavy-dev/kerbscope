@@ -81,6 +81,9 @@ function DateField({
 export interface RightsSummary {
   /** The person answered something that is worth keeping. */
   isStarted: boolean;
+  checking: boolean;
+  /** Why the last check gave no answer. */
+  failure: string | null;
   checked: CheckedRights | null;
 }
 
@@ -147,8 +150,8 @@ export function RightsTool({
 
   const isStarted = Object.values(form).some(Boolean);
   useEffect(() => {
-    onSummary?.({ isStarted, checked });
-  }, [onSummary, isStarted, checked]);
+    onSummary?.({ isStarted, checking, failure, checked });
+  }, [onSummary, isStarted, checking, failure, checked]);
 
   // Runs when the person starts again, and when Next.js hides the page because they left it.
   useEffect(

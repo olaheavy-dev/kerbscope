@@ -113,24 +113,46 @@ function AmountField({
 export interface QuoteSummary {
   /** The person typed something that is worth keeping. */
   isStarted: boolean;
+  checking: boolean;
+  /** Why the last check gave no answer. */
+  failure: string | null;
   checked: CheckedQuote | null;
   /** The answer about the last MOT, or null when there was no number plate. */
-  mot: string | null;
+  mot: MotSummary | null;
+}
+
+interface MotSummary {
+  name: string;
+  value: string;
+  isReading?: boolean;
+  /** Why the MOT could not be compared. */
+  problem?: string;
 }
 
 /** The lines that look like something on the last MOT. The window says which, and how sure we are. */
-function motSummary(mot: MotComparison | null): string | null {
+function motSummary(mot: MotComparison | null): MotSummary | null {
   if (!mot) return null;
-  if (mot.status === "loading") return "Reading...";
-  if (mot.status === "failed") return "Could not be read";
+  const name = "Last MOT";
+  if (mot.status === "loading") return { name, value: "Reading...", isReading: true };
+  if (mot.status === "failed") return { name, value: "Not compared", problem: mot.message };
   const comparison = compareQuote(mot);
-  if (!comparison) return "Not compared";
-  if (!comparison.hasRecorded) return "No faults recorded";
-  const count = (...kinds: string[]) =>
-    comparison.lines.filter(({ kind }) => kinds.includes(kind)).length;
+  if (!comparison) return { name, value: "Not compared" };
+  if (!comparison.hasRecorded) return { name, value: "No faults recorded" };
+  const count = (kind: string) => comparison.lines.filter((line) => line.kind === kind).length;
   const all = comparison.lines.length;
-  const notClear = count("partly", "unclear", "unread");
-  return `${count("matched")} of ${all} ${all === 1 ? "line" : "lines"}${notClear ? `, ${notClear} not clear` : ""}`;
+  // The same words as the window has for each kind.
+  const others = [
+    { number: count("partly"), words: "partly" },
+    { number: count("unclear"), words: "not clear" },
+    { number: count("unread"), words: "not compared" },
+  ].filter(({ number }) => number > 0);
+  return {
+    name: "Looks like an MOT item",
+    value: [
+      `${count("matched")} of ${all} ${all === 1 ? "line" : "lines"}`,
+      ...others.map(({ number, words }) => `${number} ${words}`),
+    ].join(", "),
+  };
 }
 
 /**
@@ -206,12 +228,14 @@ export function QuoteTool({
   }, [checked]);
 
   const isStarted =
+    plate !== firstPlate ||
+    form.vatMode !== "Added" ||
     [form.vat, form.total].some(Boolean) ||
     form.lines.length > 1 ||
     form.lines.some(({ description, amount }) => description || amount);
   useEffect(() => {
-    onSummary?.({ isStarted, checked, mot: motSummary(mot) });
-  }, [onSummary, isStarted, checked, mot]);
+    onSummary?.({ isStarted, checking, failure, checked, mot: motSummary(mot) });
+  }, [onSummary, isStarted, checking, failure, checked, mot]);
 
   // Runs when the person starts again, and when Next.js hides the page because they left it.
   useEffect(

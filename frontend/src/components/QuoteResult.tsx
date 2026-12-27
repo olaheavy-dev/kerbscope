@@ -17,6 +17,8 @@ export function describeQuote({ request, report }: CheckedQuote): {
   heading: string;
   advice?: string;
   question?: string;
+  /** What the short card must say too, so that the heading does not mislead. */
+  note?: string;
   /** The difference is so small that it may only be rounding. */
   mayBeRounding?: boolean;
 } {
@@ -28,10 +30,10 @@ export function describeQuote({ request, report }: CheckedQuote): {
     return { heading: `The total should be ${formatMoney(total)}` };
   }
   if (report.result === "Matches") {
-    return {
-      heading: "The sums add up",
-      advice: gaps.some(Boolean) ? `${ROUNDING}, so a difference this small is normal.` : undefined,
-    };
+    const note = gaps.some(Boolean)
+      ? `${ROUNDING}, so a difference this small is normal.`
+      : undefined;
+    return { heading: "The sums add up", advice: note, note };
   }
 
   // The lines alone make the total, so the likely cause is the choice at the top of the form.
@@ -44,6 +46,7 @@ export function describeQuote({ request, report }: CheckedQuote): {
       heading: "Check how the quote shows VAT",
       advice:
         "Your lines add up to the total before any VAT is added. If the prices include VAT, or there is no VAT, change that choice at the top and check again.",
+      note: "Your lines add up to the total before any VAT is added. If the prices include VAT, or there is no VAT, change that choice.",
     };
   }
 
@@ -57,6 +60,7 @@ export function describeQuote({ request, report }: CheckedQuote): {
   const mayBeRounding = Math.abs(gap) < 1 && vat > 0 && (isVat || request.statedVatGbp === null);
   return {
     mayBeRounding,
+    note: mayBeRounding ? `${ROUNDING}, so this may only be rounding.` : undefined,
     heading: `The ${name} is ${compare(gap)} than it should be`,
     advice: [
       isVat && totalGap ? `The total is ${compare(totalGap)} than it should be too.` : "",

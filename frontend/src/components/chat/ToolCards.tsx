@@ -1,6 +1,7 @@
 import { type ComponentType, type ReactNode, useRef, useState } from "react";
 
 import { CARD_CLASS, CHIP_CLASS, MAIN_CHIP_CLASS, PANEL_CLASS } from "@/components/chat/ChatCards";
+import { Waiting } from "@/components/chat/Waiting";
 import { LargeWindow, type OpenWindow } from "@/components/DetailsDialog";
 import {
   CalendarCheckIcon,
@@ -16,9 +17,10 @@ import {
 } from "@/components/Icons";
 import { describeQuote } from "@/components/QuoteResult";
 import { type QuoteSummary, QuoteTool } from "@/components/QuoteTool";
+import { SourceLinks } from "@/components/RightsResult";
 import { type RightsSummary, RightsTool } from "@/components/RightsTool";
 import { formatMoney } from "@/lib/quote/money";
-import { PRIVATE_SALE, rightsAnswer, STAGES } from "@/lib/rights/rights";
+import { PRIVATE_SALE, rightsAnswer, rightsInShort, type Statement } from "@/lib/rights/rights";
 import type { AnswerTone } from "@/lib/vehicles/buyerAnswer";
 import { formatDate } from "@/lib/vehicles/dates";
 
@@ -123,6 +125,22 @@ function OpenButton({
   );
 }
 
+/** What happened to a check, for a person who closed the window before it ended. */
+function CheckState({
+  checking,
+  failure,
+  title,
+  text,
+}: {
+  checking: boolean;
+  failure: string | null;
+  title: string;
+  text: string;
+}) {
+  if (checking) return <Waiting title={title} text={text} />;
+  return failure ? <p className="text-status-danger text-base font-medium">{failure}</p> : null;
+}
+
 /** A card whose form is in the large window. What the person typed stays there when it closes. */
 function ToolCard({
   name,
@@ -179,38 +197,52 @@ function sumRows({ request, report }: NonNullable<QuoteSummary["checked"]>): Row
   ];
 }
 
+const CHECKING_SUMS = "Checking the sums";
+const CHECKING_RIGHTS = "Checking your rights";
+
 /** The quote check: a short card, and the form in the large window. It starts with the chat's car. */
 export function QuoteCard({ plate, number }: { plate?: string; number: number }) {
-  const [{ isStarted, checked, mot }, setSummary] = useState<QuoteSummary>({
+  const [{ isStarted, checking, failure, checked, mot }, setSummary] = useState<QuoteSummary>({
     isStarted: false,
+    checking: false,
+    failure: null,
     checked: null,
     mot: null,
   });
   const isWrong = checked?.report.result === "WrongVat" || checked?.report.result === "WrongTotal";
+  const words = checked ? describeQuote(checked) : null;
   return (
     <ToolCard
       name="Garage quote"
       number={number}
-      said={checked ? describeQuote(checked).heading : ""}
+      said={checking ? CHECKING_SUMS : (failure ?? words?.heading ?? "")}
       card={(open) =>
-        checked ? (
+        checked && words ? (
           <>
             <Answer
               Icon={isWrong ? ShieldAlertIcon : ShieldCheckIcon}
-              tone={isWrong ? "attention" : "clear"}
-              headline={describeQuote(checked).heading}
+              tone={!isWrong ? "clear" : words.mayBeRounding ? "neutral" : "attention"}
+              headline={words.heading}
               rows={[
                 ...sumRows(checked),
-                ...(mot ? [{ Icon: RecordIcon, name: "Looks like an MOT item", value: mot }] : []),
+                ...(mot ? [{ Icon: RecordIcon, name: mot.name, value: mot.value }] : []),
               ]}
             />
+            {[words.note, mot?.problem].filter(Boolean).map((note) => (
+              <p key={note} className="text-text-primary text-base leading-relaxed">
+                {note}
+              </p>
+            ))}
             <div className={BUTTONS_CLASS}>
               <OpenButton Icon={ExpandIcon} isMain onOpen={() => open("result")}>
                 View details
               </OpenButton>
-              <OpenButton Icon={LetterIcon} onOpen={() => open("message")}>
-                Message the garage
-              </OpenButton>
+              {/* What to ask depends on the last MOT, so the message comes after it. */}
+              {mot?.isReading ? null : (
+                <OpenButton Icon={LetterIcon} onOpen={() => open("message")}>
+                  Message the garage
+                </OpenButton>
+              )}
               <OpenButton Icon={PencilIcon} onOpen={() => open()}>
                 Change the quote
               </OpenButton>
@@ -231,13 +263,20 @@ export function QuoteCard({ plate, number }: { plate?: string; number: number })
                 { Icon: LetterIcon, text: "A message to the garage, if there is something to ask" },
               ]}
             />
+            <CheckState
+              checking={checking}
+              failure={failure}
+              title={CHECKING_SUMS}
+              text="The lines, the VAT and the total."
+            />
             <div className={BUTTONS_CLASS}>
               <OpenButton Icon={WrenchIcon} isMain onOpen={() => open()}>
                 {isStarted ? "Go on with the quote" : "Type in the quote"}
               </OpenButton>
             </div>
             <p className={NOTE_CLASS}>
-              We cannot tell you if a price is fair. We do not save your quote.
+              We cannot tell you if a price is fair, because we have no trusted source for repair
+              prices. We do not save your quote.
             </p>
           </>
         )
@@ -252,41 +291,41 @@ export function QuoteCard({ plate, number }: { plate?: string; number: number })
 function describeRights(checked: RightsSummary["checked"]) {
   if (!checked) return null;
   if (checked.seller === "Private") {
-    return { headline: PRIVATE_SALE.headline, rows: [], sections: "", tone: "neutral" as const };
+    return {
+      headline: PRIVATE_SALE.headline,
+      rows: [],
+      notes: [] as readonly Statement[],
+      sources: "",
+      tone: "neutral" as const,
+    };
   }
   const { report, received, payment, today } = checked;
   const answer = rightsAnswer(report, received, payment, today);
-  if (!answer || !report.lastDayToReject) return null;
-  const onFinance = payment === "HpFinance" || payment === "PcpFinance";
-  const sections = STAGES.find(({ tier }) => tier === report.tier)
-    ?.sources.map(({ name }) => name)
-    .filter((name) => name.startsWith("section"))
-    .join(" and ");
+  const short = rightsInShort(report, received, payment, today);
+  if (!answer || !short) return null;
   return {
     headline: answer.headline,
     tone: report.tier === "ShortTermRightToReject" ? ("clear" as const) : ("neutral" as const),
-    sections: sections ? `, ${sections}` : "",
+    notes: short.notes,
+    sources: `, ${short.sources}`,
     rows: [
       { Icon: CalendarCheckIcon, name: "You got the car", value: formatDate(received) },
       {
         Icon: CalendarCheckIcon,
-        name:
-          report.lastDayToReject < today ? "The 30 days ended on" : "Last day for a full refund",
-        value: formatDate(report.lastDayToReject),
+        name: short.thirtyDays.name,
+        value: formatDate(short.thirtyDays.day),
       },
-      {
-        Icon: ScalesIcon,
-        name: "Who must pay",
-        value: onFinance ? "The finance company" : "The dealer",
-      },
+      { Icon: ScalesIcon, name: "Who to ask", value: short.whoToAsk },
     ],
   };
 }
 
 /** The rights check and the letter: a short card, and the questions in the large window. */
 export function RightsCard({ plate, number }: { plate?: string; number: number }) {
-  const [{ isStarted, checked }, setSummary] = useState<RightsSummary>({
+  const [{ isStarted, checking, failure, checked }, setSummary] = useState<RightsSummary>({
     isStarted: false,
+    checking: false,
+    failure: null,
     checked: null,
   });
   const answer = describeRights(checked);
@@ -294,7 +333,7 @@ export function RightsCard({ plate, number }: { plate?: string; number: number }
     <ToolCard
       name="Your rights"
       number={number}
-      said={answer?.headline ?? ""}
+      said={checking ? CHECKING_RIGHTS : (failure ?? answer?.headline ?? "")}
       card={(open) =>
         answer ? (
           <>
@@ -304,6 +343,12 @@ export function RightsCard({ plate, number }: { plate?: string; number: number }
               headline={answer.headline}
               rows={answer.rows}
             />
+            {answer.notes.map(({ text, sources }) => (
+              <div key={text}>
+                <p className="text-text-primary text-base leading-relaxed">{text}</p>
+                <SourceLinks sources={sources} />
+              </div>
+            ))}
             <div className={BUTTONS_CLASS}>
               <OpenButton Icon={ExpandIcon} isMain onOpen={() => open("result")}>
                 View details
@@ -318,7 +363,7 @@ export function RightsCard({ plate, number }: { plate?: string; number: number }
               </OpenButton>
             </div>
             <p className={NOTE_CLASS}>
-              From the Consumer Rights Act 2015{answer.sections}. General information, not legal
+              From the Consumer Rights Act 2015{answer.sources}. General information, not legal
               advice.
             </p>
           </>
@@ -332,6 +377,12 @@ export function RightsCard({ plate, number }: { plate?: string; number: number }
                 { Icon: CalendarCheckIcon, text: "Your last day to do it" },
                 { Icon: LetterIcon, text: "A letter to the dealer, filled in for you" },
               ]}
+            />
+            <CheckState
+              checking={checking}
+              failure={failure}
+              title={CHECKING_RIGHTS}
+              text="The dates and the time limits."
             />
             <div className={BUTTONS_CLASS}>
               <OpenButton Icon={ScalesIcon} isMain onOpen={() => open()}>

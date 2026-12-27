@@ -22,9 +22,11 @@ let waiting: { request: ChatRequest; sentAt: number } | null = null;
 /** Older than this, the person went somewhere else first, and no longer expects the chat to ask it. */
 const EXPIRES_AFTER_MS = 30_000;
 
-export function sendToChat(request: ChatRequest): void {
+/** True when the chat is on the screen and has it now. */
+export function sendToChat(request: ChatRequest): boolean {
   waiting = { request, sentAt: Date.now() };
   onRequest?.();
+  return onRequest !== null;
 }
 
 let onRequest: (() => void) | null = null;

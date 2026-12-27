@@ -1473,6 +1473,16 @@ describe("questions", () => {
     expect(screen.getAllByTestId("chat-turn")).toHaveLength(1);
   });
 
+  it("opens a card when its address is typed while the chat is open", async () => {
+    mockApiFetch();
+    render(<Home />);
+    await pause();
+    window.history.replaceState(null, "", "/#rights");
+    act(() => void window.dispatchEvent(new HashChangeEvent("hashchange")));
+    expect(screen.getByRole("article", { name: "Your rights" })).toBeInTheDocument();
+    expect(window.location.hash).toBe("");
+  });
+
   it("opens a card from the menu, and keeps the conversation and its car", async () => {
     await startCheck();
     act(() => sendToChat({ topic: "Quote" }));
@@ -1535,7 +1545,7 @@ describe("questions", () => {
     await closeWindow();
     const card = within(screen.getByRole("article", { name: "Your rights" }));
     expect(card.getByRole("heading", { name: /^If the car is faulty, today/ })).toBeInTheDocument();
-    expect(card.getByText("Who must pay").closest("div")).toHaveTextContent("The dealer");
+    expect(card.getByText("Who to ask").closest("div")).toHaveTextContent("The dealer");
     fireEvent.click(card.getByRole("button", { name: "Write the letter" }));
     expect(card.getByRole("heading", { name: "Write to the dealer" })).toHaveFocus();
     expect(sent(fetchMock, "/stream")).toEqual([]);
@@ -1964,7 +1974,7 @@ describe("questions", () => {
     await screen.findByRole("article", { name: "Result for YP17KRI" });
     // The letter card opened before the car was known.
     fireEvent.click(screen.getByRole("button", { name: "The garage" }));
-    expect(screen.getByRole("main")).toHaveTextContent("Quote form is open");
+    expect(screen.getByRole("main")).toHaveTextContent("Quote card is ready");
     fireEvent.change(
       within(screen.getByRole("article", { name: "Garage quote" })).getByLabelText(
         "Number plate (optional)",
@@ -1972,7 +1982,7 @@ describe("questions", () => {
       { target: { value: "LD21VWI" } },
     );
     fireEvent.click(screen.getByRole("button", { name: "Garage quote" }));
-    expect(screen.getByRole("main")).toHaveTextContent("Quote form 2 is open");
+    expect(screen.getByRole("main")).toHaveTextContent("Quote card 2 is ready");
     const plates = ["Garage quote", "Garage quote 2"].map(
       (name) =>
         within(screen.getByRole("article", { name })).getByLabelText<HTMLInputElement>(
