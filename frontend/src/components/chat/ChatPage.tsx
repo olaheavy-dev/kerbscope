@@ -18,11 +18,10 @@ import {
   FailedAnswer,
   FaultAnswer,
   LetterAnswer,
-  QuoteCard,
-  RightsCard,
 } from "@/components/chat/ChatCards";
 import { CarResult } from "@/components/chat/CarResult";
 import { CompareForm } from "@/components/CompareForm";
+import { QuoteCard, RightsCard } from "@/components/chat/ToolCards";
 import { AskBox } from "@/components/chat/AskBox";
 import { RecallCard } from "@/components/chat/RecallCard";
 import { CarWaiting, Waiting } from "@/components/chat/Waiting";
@@ -51,7 +50,12 @@ import {
   WrenchIcon,
 } from "@/components/Icons";
 import { findComparison } from "@/lib/compare/request";
-import { takeChatRequest, type ToolTopic } from "@/lib/chat/handoff";
+import {
+  takeAddressRequest,
+  takeChatRequest,
+  type ToolTopic,
+  watchChatRequests,
+} from "@/lib/chat/handoff";
 import type { Fault } from "@/lib/vehicles/faults";
 import { findPlate, plainPlate, readPlateBox } from "@/lib/vehicles/plate";
 import { isReportCardQuestion } from "@/lib/reportCard/question";
@@ -232,7 +236,7 @@ export function ChatPage() {
   // the other one, so this runs each time that the chat shows. The wait lets React's checks in
   // development run it twice without losing the request.
   const showRequest = useEffectEvent(() => {
-    const request = takeChatRequest();
+    const request = takeChatRequest() ?? takeAddressRequest();
     if (!request) return;
     openedByOtherPageRef.current = true;
     if (request.pair) {
@@ -242,6 +246,10 @@ export function ChatPage() {
       setPlateOpen(false);
       setHeld(null);
       setProblem(null);
+      return;
+    }
+    if (!request.audit) {
+      openTool(request.topic, carPlate);
       return;
     }
     const { audit, question, topic } = request;
@@ -263,8 +271,10 @@ export function ChatPage() {
     void Promise.resolve().then(() => {
       if (isShown) showRequest();
     });
+    const stopWatching = watchChatRequests(() => showRequest());
     return () => {
       isShown = false;
+      stopWatching();
     };
   }, []);
 

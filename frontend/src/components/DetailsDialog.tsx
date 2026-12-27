@@ -22,29 +22,25 @@ const LeaveContext = createContext(() => {});
 export function LeaveLink({
   href,
   className,
+  prefetch,
   children,
 }: {
   href: string;
   className: string;
+  /** False for an address that holds a number plate, so it is asked for only on a press. */
+  prefetch?: false;
   children: ReactNode;
 }) {
   const leave = useContext(LeaveContext);
   return (
     // "replace" takes the window's own step.
-    <Link href={href} replace className={className} onNavigate={leave}>
+    <Link href={href} replace prefetch={prefetch} className={className} onNavigate={leave}>
       {children}
     </Link>
   );
 }
 
-/**
- * "View details" on a chat card: a large window over the chat, which stays where it was. The close button,
- * Esc, a press beside the window and the Back button all close it. The browser's own dialog keeps the focus
- * inside, and gives it back to the button.
- *
- * Do not take this away from the page while it is open: its step in the history would stay, and one press of
- * Back would do nothing.
- */
+/** "View details" on a chat card, with one button. */
 export function DetailsDialog({
   title,
   count,
@@ -63,8 +59,59 @@ export function DetailsDialog({
   isQuiet?: boolean;
   children: ReactNode;
 }) {
+  return (
+    <LargeWindow
+      title={title}
+      trigger={(open) => (
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          onClick={() => open()}
+          className={isQuiet ? CHIP_CLASS : MAIN_CHIP_CLASS}
+        >
+          <Icon />
+          {label}
+          {count ? ` (${count})` : ""}
+        </button>
+      )}
+    >
+      {children}
+    </LargeWindow>
+  );
+}
+
+/** Opens the window, at the heading with this `data-part` when one is given. */
+export type OpenWindow = (part?: string) => void;
+
+const Trigger = ({ render, open }: { render: (open: OpenWindow) => ReactNode; open: OpenWindow }) =>
+  render(open);
+
+/**
+ * A large window over the chat, which stays where it was. The close button,
+ * Esc, a press beside the window and the Back button all close it. The browser's own dialog keeps the focus
+ * inside, and gives it back to the button.
+ *
+ * Do not take this away from the page while it is open: its step in the history would stay, and one press of
+ * Back would do nothing.
+ */
+export function LargeWindow({
+  title,
+  trigger,
+  keepsContent = false,
+  onClosed,
+  children,
+}: {
+  title: string;
+  /** What the card shows, with a button or more that opens the window. */
+  trigger: (open: OpenWindow) => ReactNode;
+  /** For a form: what the person typed stays when the window closes. */
+  keepsContent?: boolean;
+  onClosed?: () => void;
+  children: ReactNode;
+}) {
   const id = useId();
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const scrollerRef = useRef<HTMLDivElement>(null);
   /**
    * The window has its own step in the browser's history, for the Back button. "leaving" means that we asked
    * the browser to take the step away, which it does a moment later.
@@ -85,9 +132,20 @@ export function DetailsDialog({
     return () => window.removeEventListener("popstate", onBack);
   }, []);
 
-  function open() {
+  function open(part?: string) {
     if (stepRef.current !== "none") return;
     dialogRef.current?.showModal();
+    if (keepsContent) {
+      const heading = part
+        ? dialogRef.current?.querySelector<HTMLElement>(`[data-part="${part}"]`)
+        : null;
+      if (heading) {
+        heading.focus({ preventScroll: true });
+        heading.scrollIntoView?.({ block: "start" });
+      } else if (scrollerRef.current) {
+        scrollerRef.current.scrollTop = 0;
+      }
+    }
     // The address stays the same, so no number plate goes into it.
     window.history.pushState(null, "");
     stepRef.current = "open";
@@ -101,21 +159,13 @@ export function DetailsDialog({
 
   return (
     <>
-      <button
-        type="button"
-        aria-haspopup="dialog"
-        onClick={open}
-        className={isQuiet ? CHIP_CLASS : MAIN_CHIP_CLASS}
-      >
-        <Icon />
-        {label}
-        {count ? ` (${count})` : ""}
-      </button>
+      <Trigger render={trigger} open={open} />
       <dialog
         ref={dialogRef}
         aria-labelledby={`${id}-title`}
         onClose={() => {
           setIsOpen(false);
+          onClosed?.();
           if (stepRef.current !== "open") return;
           stepRef.current = "leaving";
           window.history.back();
@@ -145,13 +195,15 @@ export function DetailsDialog({
           </div>
           {/* A keyboard has to reach this to scroll it. */}
           <div
+            ref={scrollerRef}
+            data-scroller
             tabIndex={0}
             role="region"
             aria-label="Details"
             className="min-h-0 flex-1 overflow-y-auto overscroll-contain -outline-offset-2"
           >
             <div className="mx-auto flex max-w-5xl flex-col gap-6 p-4 sm:p-7">
-              <LeaveContext value={leave}>{isOpen ? children : null}</LeaveContext>
+              <LeaveContext value={leave}>{keepsContent || isOpen ? children : null}</LeaveContext>
             </div>
           </div>
         </div>

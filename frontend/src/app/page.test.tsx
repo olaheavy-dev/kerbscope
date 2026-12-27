@@ -189,6 +189,23 @@ function checkPlate(plate = "YP17 KRI") {
   say(plate);
 }
 
+/** Opens the large window of a quote or a rights card, and gives what is in it. */
+function openWindow(name: string) {
+  const card = within(screen.getByRole("article", { name }));
+  fireEvent.click(
+    card.getByRole("button", { name: /^(?:Type in the quote|Answer four questions|Go on with)/ }),
+  );
+  return within(card.getByRole("dialog", { name }));
+}
+/** The browser takes the window's step out of its history a moment later. */
+async function closeWindow() {
+  const isBack = new Promise((resolve) =>
+    window.addEventListener("popstate", resolve, { once: true }),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Close" }));
+  await act(async () => void (await isBack));
+}
+
 /** Its words say what a press does. */
 const goButton = () => screen.getByRole("button", { name: /^(?:Go|Check|Ask|Reading)$/ });
 /** True when the box looks like a number plate. */
@@ -1345,7 +1362,9 @@ describe("questions", () => {
     say("Is this fair?");
     const choices = await screen.findByRole("group", { name: "What do you need help with?" });
     fireEvent.click(within(choices).getByRole("button", { name: "A garage quote" }));
-    expect(within(lastTurn()).getByRole("button", { name: "Check the sums" })).toBeInTheDocument();
+    expect(
+      within(lastTurn()).getByRole("button", { name: "Type in the quote" }),
+    ).toBeInTheDocument();
     expect(sent(fetchMock, "/stream")).toHaveLength(1);
   });
 
@@ -1397,7 +1416,7 @@ describe("questions", () => {
       response: new Response(),
     } as never);
     fireEvent.click(screen.getByRole("button", { name: "Garage quote" }));
-    const quote = within(within(lastTurn()).getByRole("article", { name: "Garage quote" }));
+    const quote = openWindow("Garage quote");
     expect(quote.getByLabelText("Number plate (optional)")).toHaveValue("YP17KRI");
     fireEvent.change(quote.getByLabelText("What is it for? (optional)"), {
       target: { value: "Front brake discs" },
@@ -1411,7 +1430,54 @@ describe("questions", () => {
       await quote.findByRole("region", { name: "Your quote and the last MOT" }),
     ).toHaveTextContent("Looks like an MOT item");
     expect(await quote.findByRole("button", { name: "Write the message" })).toBeInTheDocument();
+
+    await closeWindow();
+    const card = within(screen.getByRole("article", { name: "Garage quote" }));
+    expect(card.getByRole("heading", { name: "The total should be £120.00" })).toBeInTheDocument();
+    expect(card.getByText("Our total").closest("div")).toHaveTextContent("£120.00");
+    expect(
+      card.getByText("Looks like an MOT item", { selector: "dt" }).closest("div"),
+    ).toHaveTextContent("1 of 1 line");
+    fireEvent.click(card.getByRole("button", { name: "Message the garage" }));
+    expect(card.getByRole("heading", { name: "Ask the garage" })).toHaveFocus();
+    await closeWindow();
+    fireEvent.click(card.getByRole("button", { name: "Change the quote" }));
+    expect(card.getByLabelText("Price, in pounds")).toHaveValue("100");
     expect(sent(fetchMock, "/stream")).toEqual([]);
+  });
+
+  it("keeps what the person typed when the window closes, and says so on its button", async () => {
+    mockApiFetch();
+    render(<Home />);
+    fireEvent.click(screen.getByRole("button", { name: "Garage quote" }));
+    const quote = openWindow("Garage quote");
+    fireEvent.change(quote.getByLabelText("Price, in pounds"), { target: { value: "45.50" } });
+    await closeWindow();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByRole("button", { name: "Go on with the quote" })).toBeInTheDocument();
+    expect(openWindow("Garage quote").getByLabelText("Price, in pounds")).toHaveValue("45.50");
+  });
+
+  it.each([
+    ["#quote", "Garage quote"],
+    ["#rights", "Your rights"],
+  ])("opens the card that the address %s names, once", async (address, name) => {
+    mockApiFetch();
+    window.history.replaceState(null, "", `/${address}`);
+    const { rerender } = render(page("visible"));
+    expect(await screen.findByRole("article", { name })).toBeInTheDocument();
+    expect(window.location.hash).toBe("");
+    rerender(page("hidden"));
+    rerender(page("visible"));
+    await pause();
+    expect(screen.getAllByTestId("chat-turn")).toHaveLength(1);
+  });
+
+  it("opens a card from the menu, and keeps the conversation and its car", async () => {
+    await startCheck();
+    act(() => sendToChat({ topic: "Quote" }));
+    expect(screen.getAllByTestId("chat-turn")).toHaveLength(2);
+    expect(screen.getByLabelText("Number plate (optional)")).toHaveValue("YP17KRI");
   });
 
   it("keeps two quotes apart, and opens one from the letter button", () => {
@@ -1423,6 +1489,8 @@ describe("questions", () => {
     const [first, second] = screen.getAllByLabelText("Price, in pounds");
     fireEvent.change(second!, { target: { value: "50" } });
     expect(first).toHaveValue("");
+    openWindow("Garage quote");
+    openWindow("Garage quote 2");
     const choices = screen.getAllByRole("radio", { name: "There is no VAT" });
     fireEvent.click(choices[1]!);
     expect(choices[0]).not.toBeChecked();
@@ -1447,9 +1515,7 @@ describe("questions", () => {
       response: new Response(),
     } as never);
     fireEvent.click(screen.getByRole("button", { name: "My rights" }));
-    const rights = within(within(lastTurn()).getByRole("article", { name: "Your rights" }));
-    expect(rights.queryByRole("heading", { name: "The three time limits" })).toBeNull();
-    expect(rights.getByText(/The letter starts with YP17KRI/)).toBeInTheDocument();
+    const rights = openWindow("Your rights");
     fireEvent.click(rights.getByLabelText("A dealer"));
     for (const label of ["When did you get the car?", "When did you first notice the fault?"]) {
       fireEvent.change(rights.getByLabelText(label), { target: { value: today } });
@@ -1466,6 +1532,12 @@ describe("questions", () => {
       expect(await rights.findByRole("heading", { name })).toBeInTheDocument();
     }
     expect(rights.getByLabelText("The car's number plate")).toHaveValue("YP17KRI");
+    await closeWindow();
+    const card = within(screen.getByRole("article", { name: "Your rights" }));
+    expect(card.getByRole("heading", { name: /^If the car is faulty, today/ })).toBeInTheDocument();
+    expect(card.getByText("Who must pay").closest("div")).toHaveTextContent("The dealer");
+    fireEvent.click(card.getByRole("button", { name: "Write the letter" }));
+    expect(card.getByRole("heading", { name: "Write to the dealer" })).toHaveFocus();
     expect(sent(fetchMock, "/stream")).toEqual([]);
   });
 
@@ -1476,7 +1548,7 @@ describe("questions", () => {
     fireEvent.click(
       within(lastTurn()).getByRole("button", { name: "The dealer or finance company" }),
     );
-    const rights = within(within(lastTurn()).getByRole("article", { name: "Your rights" }));
+    const rights = openWindow("Your rights");
     fireEvent.click(rights.getByLabelText("A private seller"));
     fireEvent.click(rights.getByRole("button", { name: "Check my rights" }));
     expect(rights.getByRole("heading", { name: "Free help from a person" })).toBeInTheDocument();
@@ -1492,6 +1564,7 @@ describe("questions", () => {
     const post = vi.spyOn(api, "POST").mockReturnValue(new Promise(() => {}) as never);
     const { rerender } = render(page("visible"));
     fireEvent.click(screen.getByRole("button", { name: "My rights" }));
+    openWindow("Your rights");
     const today = todayInUk();
     fireEvent.click(screen.getByLabelText("A dealer"));
     for (const label of ["When did you get the car?", "When did you first notice the fault?"]) {
@@ -1517,13 +1590,13 @@ describe("questions", () => {
   });
 
   /** Opens the rights card and answers the questions, with today's date for both. */
-  function answerRights(card = screen.getByRole("main")) {
+  function answerRights(name = "Your rights") {
+    const rights = openWindow(name);
     const today = todayInUk();
     vi.mocked(api.POST).mockResolvedValue({
       data: { tier: "ShortTermRightToReject", lastDayToReject: today, lastDayOfSixMonths: today },
       response: new Response(),
     } as never);
-    const rights = within(card);
     fireEvent.click(rights.getByLabelText("A dealer"));
     for (const label of ["When did you get the car?", "When did you first notice the fault?"]) {
       fireEvent.change(rights.getByLabelText(label), { target: { value: today } });
@@ -1549,7 +1622,8 @@ describe("questions", () => {
       signal = init?.signal;
       return new Promise((resolve) => (settle = resolve));
     });
-    fireEvent.click(screen.getByRole("button", { name: /^Write (the letter|it again)/ }));
+    const dialog = within(screen.getByRole("dialog", { name: "Your rights" }));
+    fireEvent.click(dialog.getByRole("button", { name: /^Write (the letter|it again)/ }));
     return {
       settle: (response: Response) => act(async () => settle(response)),
       signal: () => signal!,
@@ -1621,6 +1695,7 @@ describe("questions", () => {
     vi.spyOn(api, "POST").mockRejectedValue(new Error("offline"));
     render(<Home />);
     fireEvent.click(screen.getByRole("button", { name: "My rights" }));
+    openWindow("Your rights");
     fireEvent.click(screen.getByLabelText("A dealer"));
     const dates = ["When did you get the car?", "When did you first notice the fault?"];
     for (const label of dates) {
@@ -1765,9 +1840,11 @@ describe("questions", () => {
     const cards = ["Your rights", "Your rights 2"].map((name) =>
       screen.getByRole("article", { name }),
     );
-    fireEvent.click(within(cards[1]!).getByRole("button", { name: "Check my rights" }));
-    expect(within(cards[1]!).getByLabelText("A dealer")).toHaveFocus();
-    for (const card of cards) answerRights(card);
+    const second = openWindow("Your rights 2");
+    fireEvent.click(second.getByRole("button", { name: "Check my rights" }));
+    expect(second.getByLabelText("A dealer")).toHaveFocus();
+    await closeWindow();
+    for (const name of ["Your rights", "Your rights 2"]) answerRights(name);
     expect(await screen.findAllByText("You are here")).toHaveLength(2);
     for (const card of cards) expect(within(card).getByLabelText("A dealer")).toBeChecked();
     const ids = [...container.querySelectorAll("[id]")].map(({ id }) => id);
@@ -1798,6 +1875,7 @@ describe("questions", () => {
 
   function checkQuote() {
     fireEvent.click(screen.getByRole("button", { name: "Garage quote" }));
+    openWindow("Garage quote");
     fireEvent.change(screen.getByLabelText("Price, in pounds"), { target: { value: "100" } });
     const button = screen.getByRole("button", { name: /^Check the sums/ });
     button.focus();
@@ -1811,7 +1889,8 @@ describe("questions", () => {
     checkQuote();
     box().focus();
     await answer();
-    const heading = screen.getByRole("heading", { name: "The total should be £120.00" });
+    const inWindow = within(screen.getByRole("dialog", { name: "Garage quote" }));
+    const heading = inWindow.getByRole("heading", { name: "The total should be £120.00" });
     expect(box()).toHaveFocus();
     expect(screen.getAllByRole("status").map((status) => status.textContent)).toContain(
       "The total should be £120.00",
@@ -1820,7 +1899,7 @@ describe("questions", () => {
     screen.getByRole("button", { name: "Check the sums" }).focus();
     await answer();
     expect(heading).not.toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "The total should be £120.00" })).toHaveFocus();
+    expect(inWindow.getByRole("heading", { name: "The total should be £120.00" })).toHaveFocus();
   });
 
   it("stops a quote check when the person starts again", () => {
@@ -1847,7 +1926,7 @@ describe("questions", () => {
     fireEvent.click(screen.getByRole("button", { name: "Check the sums" }));
     await answer();
     expect(
-      screen.getByRole("heading", { name: "The total should be £120.00" }),
+      screen.getAllByRole("heading", { name: "The total should be £120.00" })[0],
     ).toBeInTheDocument();
   });
 
@@ -1860,6 +1939,7 @@ describe("questions", () => {
     fireEvent.click(garage);
     say("What does an MOT check?");
     expect(garage).toBeDisabled();
+    openWindow("Garage quote");
     const price = screen.getByLabelText("Price, in pounds");
     price.focus();
     const scroll = vi.fn();

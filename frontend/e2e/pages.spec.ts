@@ -25,8 +25,9 @@ const SAMPLE_PLATES = [
 
 const PAGES = [
   "/",
-  "/quote",
-  "/rights",
+  // The two cards that an address can open in the chat.
+  "/#quote",
+  "/#rights",
   "/cases/YP17KRI",
   "/cases/YP17KRI/card",
   "/pricing",
@@ -130,7 +131,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 function screenshotName(path: string) {
-  return path === "/" ? "home" : path.slice(1).replaceAll("/", "-");
+  return path === "/" ? "home" : path.replace(/^\/#?/, "").replaceAll("/", "-");
 }
 
 for (const path of PAGES) {

@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 
 import {
   LineMatch,
@@ -11,6 +11,7 @@ import {
 import { QuoteCar } from "@/components/QuoteCar";
 import { QuoteMessage } from "@/components/QuoteMessage";
 import { type CheckedQuote, QuoteResult, describeQuote } from "@/components/QuoteResult";
+import { VatHelp } from "@/components/VatHelp";
 import { api } from "@/lib/api/browser";
 import { isBusyElsewhere } from "@/lib/focus";
 import { thingsToAsk } from "@/lib/quote/garageMessage";
@@ -108,25 +109,40 @@ function AmountField({
   );
 }
 
+/** What the card in the chat says about the quote. */
+export interface QuoteSummary {
+  /** The person typed something that is worth keeping. */
+  isStarted: boolean;
+  checked: CheckedQuote | null;
+  /** The answer about the last MOT, or null when there was no number plate. */
+  mot: string | null;
+}
+
+/** The lines that look like something on the last MOT. The window says which, and how sure we are. */
+function motSummary(mot: MotComparison | null): string | null {
+  if (!mot) return null;
+  if (mot.status === "loading") return "Reading...";
+  if (mot.status === "failed") return "Could not be read";
+  const comparison = compareQuote(mot);
+  if (!comparison) return "Not compared";
+  if (!comparison.hasRecorded) return "No faults recorded";
+  const count = (...kinds: string[]) =>
+    comparison.lines.filter(({ kind }) => kinds.includes(kind)).length;
+  const all = comparison.lines.length;
+  const notClear = count("partly", "unclear", "unread");
+  return `${count("matched")} of ${all} ${all === 1 ? "line" : "lines"}${notClear ? `, ${notClear} not clear` : ""}`;
+}
+
 /**
- * A driver types in a garage's quote, and the API checks its sums. Nothing is saved. The page and the
- * chat both use it, and more than one can be in the document, so every id and name is its own.
+ * A driver types in a garage's quote, and the API checks its sums. Nothing is saved. More than one can be in
+ * the document, so every id and name is its own.
  */
 export function QuoteTool({
   firstPlate = "",
-  intro,
-  picture,
-  help,
-  inChat = false,
+  onSummary,
 }: {
   firstPlate?: string;
-  /** Above the form. */
-  intro?: ReactNode;
-  /** Beside the introduction, and small above it on a phone. */
-  picture?: ReactNode;
-  /** After the results. */
-  help?: ReactNode;
-  inChat?: boolean;
+  onSummary?: (summary: QuoteSummary) => void;
 }) {
   const uid = useId();
   const idOf = (field: string) => `${uid}-${field}`;
@@ -163,7 +179,8 @@ export function QuoteTool({
     keepPlace.current = null;
     const stay = () => {
       const moved = field.getBoundingClientRect().top - top;
-      if (field.isConnected && moved !== 0) window.scrollBy(0, moved);
+      if (!field.isConnected || moved === 0) return;
+      (field.closest("[data-scroller]") ?? window).scrollBy(0, moved);
     };
     stay();
     // Safari puts the old scroll position back after a key press, so once more after that.
@@ -184,9 +201,17 @@ export function QuoteTool({
     if (isBusyElsewhere(root.current)) return;
     resultHeading.current?.focus({ preventScroll: true });
     resultHeading.current?.closest("section")?.scrollIntoView?.({
-      block: inChat ? "start" : "nearest",
+      block: "nearest",
     });
-  }, [checked, inChat]);
+  }, [checked]);
+
+  const isStarted =
+    [form.vat, form.total].some(Boolean) ||
+    form.lines.length > 1 ||
+    form.lines.some(({ description, amount }) => description || amount);
+  useEffect(() => {
+    onSummary?.({ isStarted, checked, mot: motSummary(mot) });
+  }, [onSummary, isStarted, checked, mot]);
 
   // Runs when the person starts again, and when Next.js hides the page because they left it.
   useEffect(
@@ -327,13 +352,10 @@ export function QuoteTool({
     linesHeading.current?.scrollIntoView?.({ block: "start" });
   }
 
-  const tool = (
+  return (
     <div
-      className={
-        inChat
-          ? "flex min-w-0 flex-col gap-5"
-          : "grid grid-cols-1 content-start gap-10 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:items-start lg:gap-16"
-      }
+      ref={root}
+      className="grid min-w-0 grid-cols-1 content-start gap-6 lg:grid-cols-[minmax(0,7fr)_minmax(0,6fr)] lg:items-start"
     >
       <div className="flex min-w-0 flex-col gap-6">
         <form
@@ -539,9 +561,7 @@ export function QuoteTool({
         </p>
       </div>
 
-      <div
-        className={`flex min-w-0 flex-col empty:hidden ${inChat ? "gap-5" : "gap-10 lg:sticky lg:top-8"}`}
-      >
+      <div className="flex min-w-0 flex-col gap-6">
         {checked ? <QuoteResult quote={checked} headingRef={resultHeading} /> : null}
         {mot ? <QuoteMotLines state={mot} comparison={comparison} onSeeLines={seeLines} /> : null}
         {checked && mot?.status !== "loading" ? (
@@ -552,22 +572,8 @@ export function QuoteTool({
             plate={mot?.status === "done" ? mot.audit.vehicle.registrationNumber : ""}
           />
         ) : null}
-        {help}
+        <VatHelp isOpen={!checked} />
       </div>
-    </div>
-  );
-
-  return (
-    <div ref={root} className={`flex min-w-0 flex-col ${inChat ? "gap-5" : "gap-8 lg:gap-10"}`}>
-      {picture ? (
-        <div className="grid items-center gap-x-16 gap-y-4 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
-          {intro}
-          {picture}
-        </div>
-      ) : (
-        intro
-      )}
-      {tool}
     </div>
   );
 }

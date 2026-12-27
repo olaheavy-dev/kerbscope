@@ -1,11 +1,7 @@
-import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { AnswerDetails, TopicChoices } from "@/components/AnswerDetails";
 import { LinkOutIcon, RetryIcon, ScalesIcon, WrenchIcon } from "@/components/Icons";
-import { QuoteTool } from "@/components/QuoteTool";
-import { RightsTool } from "@/components/RightsTool";
-import { VatHelp } from "@/components/VatHelp";
 import { answerTitle, isTopicNeeded, type HelpTopic } from "@/lib/assistant/topics";
 import type { AgentRunResult } from "@/lib/vehicles/auditClient";
 import type { AnswerTone } from "@/lib/vehicles/buyerAnswer";
@@ -58,61 +54,6 @@ export function FaultAnswer({ fault }: { fault: Fault }) {
           <LinkOutIcon />
         </a>
       </p>
-    </article>
-  );
-}
-
-/** The quote check, filled in with the car that the chat is about. */
-export function QuoteCard({ plate, number }: { plate?: string; number: number }) {
-  return (
-    <article aria-label={`Garage quote${number > 1 ? ` ${number}` : ""}`} className={CARD_CLASS}>
-      <QuoteTool
-        inChat
-        firstPlate={plate}
-        intro={
-          <div>
-            <h2 className="text-text-primary text-xl font-bold sm:text-2xl">
-              What did the garage quote?
-            </h2>
-            <p className="text-text-secondary mt-1 text-base leading-relaxed">
-              Type in the lines. We check the sums and the VAT. With the number plate, we also
-              compare each line with the last MOT. Then we can draft a message to the garage. We
-              cannot tell you if a price is fair.
-            </p>
-            <Link href="/quote" className={LINK_CLASS}>
-              Open an empty form on a full page
-            </Link>
-          </div>
-        }
-        help={<VatHelp inChat />}
-      />
-    </article>
-  );
-}
-
-/** The rights check and the letter. The letter starts with the car that the chat is about. */
-export function RightsCard({ plate, number }: { plate?: string; number: number }) {
-  return (
-    <article aria-label={`Your rights${number > 1 ? ` ${number}` : ""}`} className={CARD_CLASS}>
-      <RightsTool
-        inChat
-        plate={plate}
-        intro={
-          <div>
-            <h2 className="text-text-primary text-xl font-bold sm:text-2xl">
-              Bought a car with a fault?
-            </h2>
-            <p className="text-text-secondary mt-1 text-base leading-relaxed">
-              Answer four questions to see your rights under the Consumer Rights Act 2015. Then we
-              can fill in a letter for you.
-              {plate ? ` The letter starts with ${plate}. You can change it.` : ""}
-            </p>
-            <Link href="/rights" className={LINK_CLASS}>
-              Open an empty form on a full page
-            </Link>
-          </div>
-        }
-      />
     </article>
   );
 }

@@ -100,6 +100,7 @@ export function QuoteResult({
         <h2
           ref={headingRef}
           id={`${id}-title`}
+          data-part="result"
           tabIndex={-1}
           className="text-text-primary min-w-0 text-2xl leading-tight font-bold text-balance break-words outline-none"
         >

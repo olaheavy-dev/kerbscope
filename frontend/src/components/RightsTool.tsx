@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 
 import { Choices, FieldProblem, describedBy } from "@/components/FormFields";
 import { type LetterWords, NO_WORDS, RightsLetter } from "@/components/RightsLetter";
@@ -77,21 +77,24 @@ function DateField({
   );
 }
 
+/** What the card in the chat says about the person's rights. */
+export interface RightsSummary {
+  /** The person answered something that is worth keeping. */
+  isStarted: boolean;
+  checked: CheckedRights | null;
+}
+
 /**
- * Four questions, the person's rights and a letter. Nothing is saved. The page and the chat both use
- * it, and more than one can be in the document, so every id and name is its own.
+ * Four questions, the person's rights and a letter. Nothing is saved. More than one can be in the document,
+ * so every id and name is its own.
  */
 export function RightsTool({
   plate = "",
-  intro,
-  picture,
-  inChat = false,
+  onSummary,
 }: {
   /** The car that the letter is about, when it is known. */
   plate?: string;
-  intro: ReactNode;
-  picture?: ReactNode;
-  inChat?: boolean;
+  onSummary?: (summary: RightsSummary) => void;
 }) {
   const uid = useId();
   const idOf = (field: string) => `${uid}-${field}`;
@@ -105,8 +108,6 @@ export function RightsTool({
   const [checked, setChecked] = useState<CheckedRights | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
-  /** True once the person asked, whatever the answer was. */
-  const [asked, setAsked] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const running = useRef<AbortController | null>(null);
   const focusNext = useRef<string | null>(null);
@@ -144,6 +145,11 @@ export function RightsTool({
     return () => document.removeEventListener("visibilitychange", clearOldAnswer);
   }, [checked]);
 
+  const isStarted = Object.values(form).some(Boolean);
+  useEffect(() => {
+    onSummary?.({ isStarted, checked });
+  }, [onSummary, isStarted, checked]);
+
   // Runs when the person starts again, and when Next.js hides the page because they left it.
   useEffect(
     () => () => {
@@ -171,7 +177,6 @@ export function RightsTool({
   }
 
   async function check() {
-    setAsked(true);
     const today = todayInUk();
     const unfinished = [FIELD.received, FIELD.fault].filter((id) => {
       const field = document.getElementById(idOf(id));
@@ -221,16 +226,9 @@ export function RightsTool({
   const isPrivate = form.seller === "Private";
 
   return (
-    <div ref={root} className={`flex min-w-0 flex-col ${inChat ? "gap-5" : "gap-10 lg:gap-14"}`}>
-      <div
-        className={
-          picture
-            ? "grid items-start gap-8 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-16"
-            : undefined
-        }
-      >
+    <div ref={root} className="flex min-w-0 flex-col gap-6">
+      <div className="grid min-w-0 grid-cols-1 items-start gap-6 lg:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-6">
-          {intro}
           <form
             noValidate
             onSubmit={(event) => {
@@ -298,23 +296,20 @@ export function RightsTool({
             Free, with no account. We do not save your answers.
           </p>
         </div>
-        {picture}
+        <div className="flex min-w-0 flex-col gap-6">
+          {checked ? <RightsResult checked={checked} headingRef={resultHeading} /> : null}
+          {isPrivate ? null : (
+            <TimeLimits
+              report={checked?.seller === "Dealer" ? checked.report : null}
+              today={checked?.seller === "Dealer" ? checked.today : ""}
+            />
+          )}
+        </div>
       </div>
-
-      {checked ? (
-        <RightsResult checked={checked} headingRef={resultHeading} isWide={!inChat} />
-      ) : null}
       {checked?.seller === "Dealer" ? (
         <RightsLetter checked={checked} tool={root} words={letter} onWords={setLetter} />
       ) : null}
-      {isPrivate || (inChat && !checked) ? null : (
-        <TimeLimits
-          report={checked?.seller === "Dealer" ? checked.report : null}
-          today={checked?.seller === "Dealer" ? checked.today : ""}
-          isWide={!inChat}
-        />
-      )}
-      {inChat && !asked ? null : <RightsNotes isWide={!inChat} />}
+      <RightsNotes />
     </div>
   );
 }

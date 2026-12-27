@@ -5,13 +5,9 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { api } from "@/lib/api/browser";
 import type { RightsReport } from "@/lib/rights/rightsForm";
 
-import RightsPage from "./page";
+import { RightsTool } from "./RightsTool";
 
 vi.mock("@/lib/api/browser", () => ({ api: { GET: vi.fn(), POST: vi.fn() } }));
-// Vitest gives a picture's address only, and Next.js needs its size too.
-vi.mock("@/assets/rights-hero.webp", () => ({
-  default: { src: "/rights-hero.webp", width: 1280, height: 720 },
-}));
 
 const post = vi.mocked(api.POST);
 
@@ -63,7 +59,7 @@ afterEach(() => {
 const RETURN = "If the car is faulty, you can return it for a full refund until 9 April 2026";
 
 it("shows the person's place in words, with the dates from the API", async () => {
-  render(<RightsPage />);
+  render(<RightsTool />);
   fillIn();
   check();
 
@@ -89,7 +85,7 @@ it("shows the person's place in words, with the dates from the API", async () =>
 });
 
 it("does not say that the law assumes a fault for a return in the first 30 days", async () => {
-  render(<RightsPage />);
+  render(<RightsTool />);
   fillIn();
   check();
   await screen.findByRole("heading", { name: RETURN });
@@ -99,7 +95,7 @@ it("does not say that the law assumes a fault for a return in the first 30 days"
 
 it("says when today is the last day", async () => {
   today("2026-04-09");
-  render(<RightsPage />);
+  render(<RightsTool />);
   fillIn();
   check();
   expect(
@@ -110,7 +106,7 @@ it("says when today is the last day", async () => {
 it("still helps when the fault showed in the six months but they are over now", async () => {
   today("2026-10-01");
   answer({ tier: "SixMonthRepairOrReplace" });
-  render(<RightsPage />);
+  render(<RightsTool />);
   fillIn({ fault: "2026-08-01" });
   check();
   await screen.findByRole("heading", { name: /free repair or a replacement/ });
@@ -131,7 +127,7 @@ it.each([
   "%s from %s: warns when it may be too late for court",
   async (tier, received, fault, warning) => {
     answer({ tier });
-    render(<RightsPage />);
+    render(<RightsTool />);
     fillIn({ received, fault });
     check();
     await screen.findByRole("heading", { name: /^(You can still ask|If the car is faulty)/ });
@@ -141,7 +137,7 @@ it.each([
 );
 
 it("never shows dealer rights for a private sale, and does not ask the API", () => {
-  render(<RightsPage />);
+  render(<RightsTool />);
   fillIn();
   choose("A private seller");
   check();
@@ -166,7 +162,7 @@ it.each([
     "We can only check cars from 1 October 2015, when this law started.",
   ],
 ])("explains a date that cannot be right: %o", async (dates, message) => {
-  render(<RightsPage />);
+  render(<RightsTool />);
   fillIn(dates);
   check();
   const field = screen.getByLabelText("received" in dates ? GOT : FAULT);
@@ -177,7 +173,7 @@ it.each([
 });
 
 it("says that a date is not finished", async () => {
-  render(<RightsPage />);
+  render(<RightsTool />);
   fillIn({ received: "" });
   Object.defineProperty(screen.getByLabelText(GOT), "validity", { value: { badInput: true } });
   check();
@@ -187,7 +183,7 @@ it("says that a date is not finished", async () => {
 });
 
 it("tells a finance customer to deal with the finance company", async () => {
-  render(<RightsPage />);
+  render(<RightsTool />);
   fillIn({ payment: "PCP finance" });
   check();
   const result = (await screen.findByRole("heading", { name: RETURN })).closest("section")!;
@@ -199,7 +195,7 @@ it("tells a finance customer to deal with the finance company", async () => {
 });
 
 it("removes an answer from yesterday when the person comes back", async () => {
-  render(<RightsPage />);
+  render(<RightsTool />);
   fillIn();
   check();
   await screen.findByRole("heading", { name: RETURN });
@@ -217,7 +213,7 @@ it("removes an answer from yesterday when the person returns from another page",
   // Next.js hides a page that a person leaves in this way, and keeps what is on it.
   const page = (mode: "visible" | "hidden") => (
     <Activity mode={mode}>
-      <RightsPage />
+      <RightsTool />
     </Activity>
   );
   const { rerender } = render(page("visible"));
@@ -235,14 +231,14 @@ it("removes an answer from yesterday when the person returns from another page",
 
 it("asks about the dates when the API refuses them", async () => {
   post.mockResolvedValue({ error: {}, response: new Response(null, { status: 400 }) } as never);
-  render(<RightsPage />);
+  render(<RightsTool />);
   fillIn();
   check();
   expect(await screen.findByRole("alert")).toHaveTextContent("check the date on your device");
 });
 
 it("asks for everything that is missing", async () => {
-  render(<RightsPage />);
+  render(<RightsTool />);
   check();
   await waitFor(() => expect(screen.getByRole("radio", { name: "A dealer" })).toHaveFocus());
   for (const problem of [
@@ -256,7 +252,7 @@ it("asks for everything that is missing", async () => {
 });
 
 it("takes the answer away when a date changes", async () => {
-  render(<RightsPage />);
+  render(<RightsTool />);
   fillIn();
   check();
   await screen.findByRole("heading", { name: RETURN });
@@ -267,7 +263,7 @@ it("takes the answer away when a date changes", async () => {
 
 it("keeps the answers when the API cannot be reached", async () => {
   post.mockRejectedValue(new Error("offline"));
-  render(<RightsPage />);
+  render(<RightsTool />);
   fillIn();
   check();
   expect(await screen.findByRole("alert")).toHaveTextContent("They are still here. Try again.");
@@ -275,7 +271,7 @@ it("keeps the answers when the API cannot be reached", async () => {
 });
 
 it("keeps the law's own words closed, and links every statement to its source", async () => {
-  render(<RightsPage />);
+  render(<RightsTool />);
   fillIn();
   check();
   const result = (await screen.findByRole("heading", { name: RETURN })).closest("section")!;

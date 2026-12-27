@@ -41,16 +41,9 @@ function SourceLinks({ sources }: { sources: readonly Source[] }) {
   );
 }
 
-function Statements({
-  statements,
-  isWide = false,
-}: {
-  statements: readonly Statement[];
-  /** Two columns where there is room. */
-  isWide?: boolean;
-}) {
+function Statements({ statements }: { statements: readonly Statement[] }) {
   return (
-    <ul className={`grid ${isWide ? "lg:grid-cols-2 lg:gap-x-16" : ""}`}>
+    <ul className="grid">
       {statements.map(({ text, sources }) => (
         <li key={text} className="border-border-primary flex flex-col gap-1 border-t py-3">
           <span className="text-text-primary max-w-[68ch] text-base leading-relaxed">{text}</span>
@@ -62,15 +55,7 @@ function Statements({
 }
 
 /** The three time limits. After a check, the person's own place says so in words. */
-export function TimeLimits({
-  report,
-  today,
-  isWide,
-}: {
-  report: RightsReport | null;
-  today: string;
-  isWide: boolean;
-}) {
+export function TimeLimits({ report, today }: { report: RightsReport | null; today: string }) {
   const id = useId();
   const { lastDayToReject, lastDayOfSixMonths } = report ?? {};
   // The six month date is about when the fault shows, not about when the person asks.
@@ -87,7 +72,7 @@ export function TimeLimits({
       <h2 id={`${id}-title`} className="text-text-primary text-xl font-bold">
         The three time limits
       </h2>
-      <ol className={`mt-4 grid gap-4 ${isWide ? "md:grid-cols-3" : ""}`}>
+      <ol className="mt-4 grid gap-4">
         {STAGES.map(({ tier, name, text, sources }, index) => {
           const isHere = report?.tier === tier;
           return (
@@ -152,11 +137,9 @@ function LawWords({ tier }: { tier: keyof typeof LAW_WORDS }) {
 export function RightsResult({
   checked,
   headingRef,
-  isWide,
 }: {
   checked: CheckedRights;
   headingRef: Ref<HTMLHeadingElement>;
-  isWide: boolean;
 }) {
   const id = useId();
   const isDealer = checked.seller === "Dealer";
@@ -174,24 +157,23 @@ export function RightsResult({
       <h2
         id={`${id}-title`}
         ref={headingRef}
+        data-part="result"
         tabIndex={-1}
         className="text-text-primary max-w-[30ch] text-2xl leading-tight font-bold text-balance outline-none sm:text-3xl"
       >
         {answer.headline}
       </h2>
-      <Statements isWide={isWide} statements={answer.statements} />
+      <Statements statements={answer.statements} />
       {tier && tier !== "PrivateSaleExcluded" ? <LawWords tier={tier} /> : null}
     </section>
   );
 }
 
-/** When the dealer rules may not help, and who to ask. In the chat, shown once the person asked, also when we have no answer. */
-export function RightsNotes({ isWide }: { isWide: boolean }) {
+/** When the dealer rules may not help, and who to ask. Always there, also when we have no answer. */
+export function RightsNotes() {
   const id = useId();
   return (
-    <div
-      className={`grid items-start ${isWide ? "gap-10 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-16" : "gap-6"}`}
-    >
+    <div className="grid items-start gap-6 lg:grid-cols-2 lg:gap-10">
       <section aria-labelledby={`${id}-limits`}>
         <h2 id={`${id}-limits`} className="text-text-primary mb-3 text-xl font-bold">
           When these rules may not help
