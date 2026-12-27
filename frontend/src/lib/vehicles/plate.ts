@@ -35,7 +35,9 @@ const NAMES =
 function isPlate(text: string): boolean {
   const letters = text.replace(/[^a-z]/gi, "");
   // Someone who writes "SW19 for" or "BD18 van" writes a plate and a word, not one plate.
-  const isOneCase = letters === letters.toUpperCase() || letters === letters.toLowerCase();
+  // A phone starts with a capital: "Yp17 kri".
+  const isOneCase =
+    letters === letters.toUpperCase() || letters.slice(1) === letters.slice(1).toLowerCase();
   const isJoined = !/[\s-]/.test(text);
   const groups = text.toLowerCase().match(/[a-z]+/g) ?? [];
   const isWords =
@@ -48,7 +50,10 @@ function isPlate(text: string): boolean {
 /** The number plate in what a person typed, and their question, or "" when there is only a plate. */
 export function findPlate(text: string): { plate: string; question: string } | null {
   const typed = text.trim();
-  const alone = typed.replace(/^(?:(?:please|check|look up|my|the|this|car)\b\s*)+/i, "");
+  // "YP17 KRI." and "YP17 KRI?" ask for nothing more than the plate.
+  const alone = typed
+    .replace(/[\s.,!?]+$/, "")
+    .replace(/^(?:(?:please|check|look up|my|the|this|car)\b\s*)+/i, "");
   const plain = plainPlate(alone);
   if (/^[a-z\d\s-]+$/i.test(alone) && WHOLE.some((style) => style.test(plain)) && isPlate(alone)) {
     return { plate: plain, question: "" };
@@ -87,9 +92,8 @@ const PLATE_SO_FAR = [
   /^[a-z]\d{1,3}[a-z]{1,3}$/,
   /^[a-z]{3}\d{1,3}[a-z]$/,
 ];
-/** A fault code from the car's computer. */
-const FAULT_CODE = /^[pbcu]\d{4}$/;
-const FUEL = /^(?:e5|e10|b7)$/;
+/** A fault code from the car's computer, such as "P0420" or "P20EE". */
+const FAULT_CODE = /^[pbcu][0-3][\da-f]{3}$/;
 
 /** True while the words can still become a number plate, so the box can look like one. */
 export function canBecomePlate(text: string): boolean {
@@ -106,15 +110,20 @@ export function canBecomePlate(text: string): boolean {
   return !FAULT_CODE.test(plain) && PLATE_SO_FAR.some((style) => style.test(plain));
 }
 
+/** Today's style, with any ending: "YP17 CAR" is a plate. DVLA gives no I or Q at the start: "is 45 mpg". */
+const CURRENT = /^[a-hj-pr-y]{2}\d{2}[a-z]{3}$/i;
+/** Letters beside numbers: an older plate, one with a mistake, or a model, a form or a unit. */
+const LETTERS_AND_NUMBERS = /^(?:[a-z]{1,3}\d{1,4}[a-z]{0,4}|\d{1,4}[a-z]{1,3})$/i;
+
 /**
- * The number plate that a box for plates holds, also an unfinished one or an old style. The records then say
- * what is wrong with it. In the middle of a conversation, use findPlate: "E10 car" is a question there.
+ * What a box that waits for a number plate holds. "unclear" is for words such as "V5C", "A4" and "123 ABC",
+ * which can be a plate or a question. Only the person knows, so we ask them, and send it nowhere before that.
  */
-export function plateInBox(text: string): string | null {
+export function readPlateBox(text: string): { kind: "plate" | "unclear"; plate: string } | null {
   const found = findPlate(text);
-  if (found) return found.question ? null : found.plate;
-  const plain = plainPlate(text);
-  const isMixed = /\d/.test(plain) && /[A-Z]/.test(plain);
-  const isOther = FUEL.test(plain.toLowerCase()) || !isPlate(text.trim());
-  return isMixed && !isOther && canBecomePlate(text) ? plain : null;
+  if (found) return found.question ? null : { kind: "plate", plate: found.plate };
+  const plate = plainPlate(text);
+  if (/[£?%]/.test(text) || FAULT_CODE.test(plate.toLowerCase())) return null;
+  if (CURRENT.test(plate)) return { kind: "plate", plate };
+  return LETTERS_AND_NUMBERS.test(plate) ? { kind: "unclear", plate } : null;
 }

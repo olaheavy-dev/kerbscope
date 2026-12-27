@@ -19,8 +19,8 @@ export function Waiting({ title, text, testId }: { title: string; text: string; 
 }
 
 /**
- * While we get a car's records: grey shapes too, where its MOT items will be. The number plate is in the box
- * above, so the words here do not repeat it. A screen reader hears it from the chat's status.
+ * While we get a car's records: grey shapes too, where its MOT items will be. The number plate is in the
+ * box, so the words here do not repeat it. A screen reader hears it from the chat's status.
  */
 export function CarWaiting() {
   return (

@@ -2,7 +2,7 @@ import { type FormEvent, type Ref } from "react";
 
 import { AskCar } from "@/components/chat/AskCar";
 import { ChatIcon } from "@/components/Icons";
-import { canBecomePlate, findPlate, plateInBox } from "@/lib/vehicles/plate";
+import { canBecomePlate, findPlate, readPlateBox } from "@/lib/vehicles/plate";
 
 const PLATE_TEXT_CLASS =
   "text-plate-ink font-mono text-xl font-bold tracking-wider uppercase min-[390px]:text-2xl";
@@ -41,7 +41,9 @@ export function AskBox({
   inputRef?: Ref<HTMLInputElement>;
 }) {
   const isEmpty = value.trim() === "";
-  const isWhole = wantsPlate ? plateInBox(value) !== null : findPlate(value)?.question === "";
+  const isWhole = wantsPlate
+    ? readPlateBox(value)?.kind === "plate"
+    : findPlate(value)?.question === "";
   const isPlate = isWhole || (wantsPlate && (isEmpty || canBecomePlate(value)));
   const action = busy ? "Reading" : isWhole ? "Check" : isPlate ? "Go" : "Ask";
   const height = isLarge ? "min-h-15" : "min-h-13";

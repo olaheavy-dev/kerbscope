@@ -28,3 +28,21 @@ From `frontend`, with the locked dependencies installed, run the following comma
 node scripts/prepare-cars.mjs /path/to/originals
 pnpm test src/components/car3d
 ```
+
+# Estate and van
+
+- **estate.glb** adapts the [Sport Sedan](https://models.vinish.dev/realistic-cars/sport-sedan.glb) by [vinish.dev](https://vinish.dev/free-3d-models/realistic-cars) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Starting with our modified saloon above, we extended the roof, added rails and replaced the rear side windows, pillars and boot with estate bodywork, a glazed tailgate, wiper and spoiler. It retains the saloon’s wheels, brakes, suspension, lights, mirrors and blank plates.
+- **van.glb** combines [White Delivery Van by Mint](https://mint.gg/free-3d-models/white-delivery-van) and [High-Roof Delivery Van by Tevy](https://tevy.dev/models/delivery-van), both under [CC0](https://creativecommons.org/publicdomain/zero/1.0/). We removed Mint’s wheels and the textures, fitted Tevy’s wheels, discs, callipers and cab without the screens, smoothed the body and cut openings for the glass. We made new windows, lamps, sliding door, grille, bumpers, rear door panels and blank plates. The front plate is white and the rear one yellow.
+
+Both files use plain materials and the same compact coordinate format as the saloon. The viewer mirrors them for right-hand drive and changes the body and calliper colours.
+
+## Make the estate and van again
+
+Use the checked-in saloon or rebuild it above first. Check the two van source pages above and save their original GLBs outside the repository as `white-delivery-van.glb` (Mint) and `delivery-van.glb` (Tevy). From `frontend` with the locked dependencies installed, run
+
+```sh
+node scripts/prepare-estate-van.mjs /path/to/originals
+pnpm test src/components/car3d
+```
+
+The script checks all three input hashes. It decodes the Tevy geometry during preparation with the decoder bundled in Three.js. Only the selected finished file goes to the browser. The script prints each file’s byte count and the triangles drawn, counting shared wheels at each position.

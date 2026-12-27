@@ -42,11 +42,18 @@ import {
 import { carName } from "@/lib/vehicles/carName";
 import { shortNames } from "@/lib/compare/checks";
 import type { CarPair } from "@/lib/compare/pair";
-import { LetterIcon, RetryIcon, ScalesIcon, WrenchIcon } from "@/components/Icons";
+import {
+  CarIcon,
+  ChatIcon,
+  LetterIcon,
+  RetryIcon,
+  ScalesIcon,
+  WrenchIcon,
+} from "@/components/Icons";
 import { findComparison } from "@/lib/compare/request";
 import { takeChatRequest, type ToolTopic } from "@/lib/chat/handoff";
 import type { Fault } from "@/lib/vehicles/faults";
-import { findPlate, plainPlate, plateInBox } from "@/lib/vehicles/plate";
+import { findPlate, plainPlate, readPlateBox } from "@/lib/vehicles/plate";
 import { isReportCardQuestion } from "@/lib/reportCard/question";
 import { isRecallQuestion } from "@/lib/vehicles/recalls";
 import { isSimilarQuestion } from "@/lib/vehicles/similarCars";
@@ -206,6 +213,10 @@ export function ChatPage() {
   const [samplePlates, setSamplePlates] = useState<string[] | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const countRef = useRef(0);
+  /** The number plate whose check failed. The box can hold other words by the time of a second try. */
+  const [failedPlate, setFailedPlate] = useState<string | null>(null);
+  /** Words that can be a number plate or a question, until the person says which. */
+  const [unclear, setUnclear] = useState<string | null>(null);
   const boxRef = useRef<HTMLInputElement>(null);
   const plateNoteRef = useRef<HTMLDivElement>(null);
   /** The box moves to the bottom with the first question, and the person can go on typing. */
@@ -234,6 +245,8 @@ export function ChatPage() {
       return;
     }
     const { audit, question, topic } = request;
+    setTyped((now) => (failedPlate && plainPlate(now) === failedPlate ? "" : now));
+    setUnclear(null);
     const wanted = plainPlate(audit.vehicle.registrationNumber);
     if (wanted !== carPlate) {
       addTurn(`Check ${audit.vehicle.registrationNumber}`, { kind: "car", audit });
@@ -302,7 +315,7 @@ export function ChatPage() {
 
   // What we say about the plate is at the end of the conversation, so each change in it comes into view.
   const formShown =
-    started && (plateOpen || checking) ? [checking, problem, held?.text].join("|") : null;
+    started && (plateOpen || checking) ? [checking, problem, unclear, held?.text].join("|") : null;
   useEffect(() => {
     if (shownFormRef.current === formShown) return;
     shownFormRef.current = formShown;
@@ -424,18 +437,27 @@ export function ChatPage() {
     const wanted = plainPlate(text);
     if (!wanted) {
       setProblem(PLATE_NEEDED);
+      setFailedPlate(null);
       boxRef.current?.focus();
       return;
     }
     const { signal } = newRequest();
     setChecking(wanted);
     setProblem(null);
+    setUnclear(null);
+    setFailedPlate(null);
     setHeld(question);
     try {
       const audit = await fetchVehicleAudit(wanted, signal);
       if (signal.aborted) return;
       setCar(audit);
-      // The person can have started a question in the meantime.
+      // The person can have started a question in the meantime. It stays, and they can go on typing.
+      const box = boxRef.current;
+      keepsBoxRef.current =
+        !started &&
+        box !== null &&
+        document.activeElement === box &&
+        plainPlate(box.value) !== wanted;
       setTyped((now) => (plainPlate(now) === wanted ? "" : now));
       setPlateOpen(false);
       setHeld(null);
@@ -446,10 +468,12 @@ export function ChatPage() {
       if (signal.aborted) {
         if (signal.reason !== LEFT_PAGE) return;
         setProblem("This check stopped when you left this page.");
+        setFailedPlate(wanted);
         setPlateOpen(true);
         return;
       }
       setProblem(error instanceof VehicleAuditError ? error.message : CHECK_FAILED);
+      setFailedPlate(wanted);
       setPlateOpen(true);
     } finally {
       // Also after leaving the page, which cancels the check: Next.js can show this page again.
@@ -463,22 +487,40 @@ export function ChatPage() {
     if (!text) {
       if (!wantsPlate) return;
       setProblem(started ? PLATE_NEEDED : NOTHING_TYPED);
+      setFailedPlate(null);
       boxRef.current?.focus();
       return;
     }
-    const plate = wantsPlate ? plateInBox(text) : null;
-    if (plate && plate !== carPlate) {
-      void checkCar(plate, held);
+    const read = wantsPlate ? readPlateBox(text) : null;
+    if (read?.kind === "unclear") {
+      setProblem(null);
+      setUnclear(text);
       return;
     }
+    if (read) {
+      checkTyped(text, read.plate);
+      return;
+    }
+    askTyped(text);
+  }
+
+  /** Checks a plate from the box. The box keeps it, without other words, until the check is done. */
+  function checkTyped(text: string, plate: string) {
+    if (plainPlate(text) !== plate) setTyped(plate);
+    void checkCar(plate, held);
+  }
+
+  function askTyped(text: string, isQuestion = false) {
     setTyped("");
+    setUnclear(null);
     if (!held) {
       // The person went on with something else, so the box is for questions again.
       setPlateOpen(false);
       setProblem(null);
     }
     keepsBoxRef.current = !started && document.activeElement === boxRef.current;
-    askAbout(text, car, held);
+    if (isQuestion) answerAbout({ text }, car);
+    else askAbout(text, car, held);
   }
 
   /** Asks about this car, or first checks another car that the words name. A number plate alone answers the
@@ -505,7 +547,7 @@ export function ChatPage() {
     if (found && isOther) {
       // The plate stays in the box until its check is done.
       keepsBoxRef.current = false;
-      setTyped(found.question ? found.plate : text);
+      setTyped(plainPlate(text) === found.plate ? text : found.plate);
       void checkCar(found.plate, found.question ? { text: found.question } : waiting);
       return;
     }
@@ -546,6 +588,7 @@ export function ChatPage() {
     setTurns([]);
     setCar(null);
     setTyped("");
+    setUnclear(null);
     setPlateOpen(false);
     setHeld(null);
     setChecking(null);
@@ -559,6 +602,7 @@ export function ChatPage() {
       onChange={(value) => {
         setTyped(value);
         setProblem(null);
+        setUnclear(null);
       }}
       onSubmit={submitTyped}
       label={
@@ -578,7 +622,9 @@ export function ChatPage() {
       shortHint={started ? undefined : "Reg or question"}
       wantsPlate={wantsPlate}
       busy={busy}
-      problemId={problem ? "plate-problem" : undefined}
+      problemId={
+        problem && (!failedPlate || plainPlate(typed) === failedPlate) ? "plate-problem" : undefined
+      }
       isLarge={!started}
       inputRef={boxRef}
     />
@@ -617,7 +663,7 @@ export function ChatPage() {
           {problem === PLATE_NEEDED || problem === NOTHING_TYPED ? null : (
             <button
               type="button"
-              onClick={() => void checkCar(typed, held)}
+              onClick={() => void checkCar(failedPlate ?? typed, held)}
               disabled={busy}
               className={CHIP_CLASS}
             >
@@ -625,6 +671,40 @@ export function ChatPage() {
               Try again
             </button>
           )}
+        </div>
+      ) : null}
+      {unclear ? (
+        <div
+          role="alert"
+          className="border-border-secondary bg-bg-primary flex flex-col gap-3 rounded-md border p-4"
+        >
+          <p className="text-text-primary text-base font-bold break-words">
+            Is “{unclear}” a number plate or a question?
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                // This button goes, so the keyboard goes on from the box.
+                boxRef.current?.focus();
+                checkTyped(unclear, plainPlate(unclear));
+              }}
+              className={CHIP_CLASS}
+            >
+              <CarIcon />
+              Check the number plate
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => askTyped(unclear, true)}
+              className={CHIP_CLASS}
+            >
+              <ChatIcon />
+              Ask the question
+            </button>
+          </div>
         </div>
       ) : null}
       {checking ? <CarWaiting /> : null}
@@ -642,7 +722,8 @@ export function ChatPage() {
                 disabled={busy}
                 aria-label={`Try ${sample}`}
                 onClick={() => {
-                  setTyped(sample);
+                  // A question that the person began stays in the box.
+                  if (typed === "" || readPlateBox(typed)) setTyped(sample);
                   void checkCar(sample, held);
                 }}
                 className={`${CHIP_CLASS} font-mono`}
@@ -915,7 +996,7 @@ export function ChatPage() {
           <div ref={plateNoteRef} className={CARD_CLASS}>
             {checking ? null : (
               <p className="text-text-primary text-base font-bold">
-                Type the number plate in the yellow box below.
+                Type the number plate in the box below.
               </p>
             )}
             {plateNote}
