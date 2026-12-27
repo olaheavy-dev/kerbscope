@@ -4,6 +4,7 @@ import Link from "next/link";
 import {
   type ComponentType,
   createContext,
+  type MouseEvent,
   type ReactNode,
   useContext,
   useEffect,
@@ -66,7 +67,7 @@ export function DetailsDialog({
         <button
           type="button"
           aria-haspopup="dialog"
-          onClick={() => open()}
+          onClick={(event) => open(event)}
           className={isQuiet ? CHIP_CLASS : MAIN_CHIP_CLASS}
         >
           <Icon />
@@ -81,7 +82,7 @@ export function DetailsDialog({
 }
 
 /** Opens the window, at the heading with this `data-part` when one is given. */
-export type OpenWindow = (part?: string) => void;
+export type OpenWindow = (event: MouseEvent<HTMLButtonElement>, part?: string) => void;
 
 const Trigger = ({ render, open }: { render: (open: OpenWindow) => ReactNode; open: OpenWindow }) =>
   render(open);
@@ -132,8 +133,10 @@ export function LargeWindow({
     return () => window.removeEventListener("popstate", onBack);
   }, []);
 
-  function open(part?: string) {
+  function open(event: MouseEvent<HTMLButtonElement>, part?: string) {
     if (stepRef.current !== "none") return;
+    // Safari does not focus a clicked button. Give the dialog a return point.
+    event.currentTarget.focus({ preventScroll: true });
     dialogRef.current?.showModal();
     if (keepsContent) {
       const heading = part

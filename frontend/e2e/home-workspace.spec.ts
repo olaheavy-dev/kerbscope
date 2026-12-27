@@ -262,10 +262,8 @@ for (const width of [768, 1024, 1280]) {
 const askBox = (page: Page) => page.getByRole("textbox", { name: /number plate$/ });
 
 /** Opens the chat with a car already checked. */
-async function checkedCar(page: Page) {
-  await page.route("**/api/v1/vehicles/audit", (route) =>
-    route.fulfill({ json: MOCK_AUDIT_PAYLOAD }),
-  );
+async function checkedCar(page: Page, audit = MOCK_AUDIT_PAYLOAD) {
+  await page.route("**/api/v1/vehicles/audit", (route) => route.fulfill({ json: audit }));
   await page.goto("/");
   await page.waitForLoadState("networkidle");
   await page.getByLabel(/number plate$/).fill("YP17 KRI");
@@ -805,5 +803,117 @@ test("the box turns from a plate into a text box and back, and nothing moves", a
     expect(await size()).toEqual(before);
     const { violations } = await new AxeBuilder({ page }).include("form").analyze();
     expect(violations).toEqual([]);
+  }
+});
+
+test("a fault answer opens the selected 3D pin without moving the chat", async ({
+  page,
+  browserName,
+  isMobile,
+}) => {
+  test.slow();
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const files: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().endsWith(".glb")) files.push(request.url());
+  });
+  const latest = MOCK_AUDIT_PAYLOAD.motHistory[1]!;
+  await checkedCar(page, {
+    ...MOCK_AUDIT_PAYLOAD,
+    motHistory: [
+      {
+        ...latest,
+        defects: [
+          ...latest.defects,
+          { text: "Offside rear tyre worn", severity: "ADVISORY", zone: "rear_right_tyre" },
+          { text: "Front brake disc worn", severity: "ADVISORY", zone: "front_brakes" },
+        ],
+      },
+    ],
+  });
+  await page.getByRole("button", { name: /What does this mean.*rear tyre/i }).click();
+  const open = page.getByRole("button", { name: "See it on the car" });
+  await open.focus();
+  await expect(open).toBeInViewport();
+  const scroll = await page.evaluate(() => scrollY);
+  expect(files).toEqual([]);
+  await page.keyboard.press("Enter");
+  const dialog = page.getByRole("dialog");
+  const tyre = dialog.getByRole("button", { name: /^MOT item 2,/ });
+  await expect(tyre).toHaveAttribute("aria-pressed", "true", { timeout: 20000 });
+  await expect(tyre).toHaveAttribute("data-hidden", "false", { timeout: 20000 });
+  await expect(dialog).toContainText("The MOT text does not give the side for");
+  await expect(page.locator("canvas")).toHaveCount(1);
+  expect(await page.locator("canvas").evaluate((c) => getComputedStyle(c).touchAction)).toBe(
+    "none",
+  );
+  const disc = dialog.getByRole("button", { name: /^MOT item 1,/ });
+  await disc.click();
+  await expect(disc).toHaveAttribute("aria-pressed", "true");
+  await expect(disc).toHaveAttribute("data-hidden", "false");
+  await expect(disc).toBeInViewport();
+  await expect(tyre).toHaveAttribute("aria-pressed", "false");
+  await expect(dialog.getByRole("status").filter({ hasText: /MOT item 1\./ })).toBeVisible();
+
+  if (browserName === "chromium") await noViolations(page);
+
+  // Send a finger drag to the browser so its normal scrolling behaviour is exercised too.
+  if (browserName === "chromium" && isMobile) {
+    const region = dialog.getByRole("region", { name: "Details", exact: true });
+    const top = await region.evaluate((e) => e.scrollTop);
+    const before = await disc.evaluate((e) => e.getAttribute("style"));
+    const box = (await dialog.locator("canvas").boundingBox())!;
+    const x = box.x + 32;
+    const y = box.y + box.height - 30;
+    const client = await page.context().newCDPSession(page);
+    await client.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+    for (const shift of [25, 50, 75, 100]) {
+      await client.send("Input.dispatchTouchEvent", {
+        type: "touchMove",
+        touchPoints: [{ x: x + shift, y: y - shift }],
+      });
+    }
+    await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await client.detach();
+    await expect.poll(() => disc.evaluate((e) => e.getAttribute("style"))).not.toBe(before);
+    await expect(dialog).toBeVisible();
+    expect(await region.evaluate((e) => e.scrollTop)).toBe(top);
+  }
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(open).toBeFocused();
+  await expect(page.locator("canvas")).toHaveCount(0);
+  await expect(askBox(page)).toBeVisible();
+  expect(await page.evaluate(() => scrollY)).toBe(scroll);
+  expect(files).toHaveLength(1);
+});
+
+test("a fault without graphics keeps its picture and returns to its own answer on close", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    HTMLCanvasElement.prototype.getContext = () => null;
+  });
+  await checkedCar(page);
+  await page.getByRole("button", { name: /^What does this mean/ }).click();
+  const open = page.getByRole("button", { name: "See it on the car" });
+  const dialog = page.getByRole("dialog");
+  for (const how of ["button", "back", "outside"]) {
+    if (how === "outside" && page.viewportSize()!.width < 1200) continue;
+    await open.click();
+    await expect(dialog.getByText(/The 3D view could not open/)).toBeVisible();
+    await expect(
+      dialog.getByText("Illustration: representative image, not this specific car."),
+    ).toBeVisible();
+    await expect(dialog.getByRole("button", { name: /^Inspect MOT defect 1,/ })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    if (how === "button") await dialog.getByRole("button", { name: "Close", exact: true }).click();
+    else if (how === "back") await page.goBack();
+    else await page.mouse.click(4, 100);
+    await expect(dialog).toBeHidden();
+    await expect(open).toBeFocused();
+    await expect(askBox(page)).toBeVisible();
   }
 });

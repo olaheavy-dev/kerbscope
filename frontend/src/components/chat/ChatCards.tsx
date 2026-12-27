@@ -31,7 +31,7 @@ export const LINK_CLASS =
   "text-text-link inline-flex min-h-11 items-center gap-1.5 underline underline-offset-4";
 
 /** Our own words about one MOT item, so no AI is needed. */
-export function FaultAnswer({ fault }: { fault: Fault }) {
+export function FaultAnswer({ fault, children }: { fault: Fault; children: ReactNode }) {
   return (
     <article aria-label="Answer" className={CARD_CLASS}>
       <dl className="flex flex-col gap-3">
@@ -42,6 +42,7 @@ export function FaultAnswer({ fault }: { fault: Fault }) {
           </div>
         ))}
       </dl>
+      {children ? <div>{children}</div> : null}
       <p className="text-text-secondary text-sm">
         From the MOT on {formatDate(fault.completedDate)}.{" "}
         <a

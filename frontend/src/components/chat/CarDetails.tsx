@@ -13,6 +13,7 @@ import {
   SEVERITY_TEXT_CLASS,
 } from "@/components/FaultCards";
 import {
+  CarIcon,
   ChecklistIcon,
   GaugeIcon,
   LinkOutIcon,
@@ -47,21 +48,54 @@ const MAX_PINS = 6;
 type Part = "mot" | "mileage" | "ask" | "viewing" | "checks";
 
 /** Everything we know about the car, in the large window over the chat. */
-export function CarDetails({ audit, count }: { audit: VehicleAuditResponse; count?: number }) {
+export function CarDetails({
+  audit,
+  count,
+  initialFaultId,
+}: {
+  audit: VehicleAuditResponse;
+  count?: number;
+  initialFaultId?: string;
+}) {
   const { vehicle } = audit;
   return (
-    <DetailsDialog title={`${carName(vehicle)}, ${vehicle.registrationNumber}`} count={count}>
-      <Details audit={audit} />
+    <DetailsDialog
+      title={`${carName(vehicle)}, ${vehicle.registrationNumber}`}
+      count={count}
+      label={initialFaultId ? "See it on the car" : undefined}
+      Icon={initialFaultId ? CarIcon : undefined}
+    >
+      <Details audit={audit} initialFaultId={initialFaultId} />
     </DetailsDialog>
   );
 }
 
-function Details({ audit }: { audit: VehicleAuditResponse }) {
+function Details({
+  audit,
+  initialFaultId,
+}: {
+  audit: VehicleAuditResponse;
+  initialFaultId?: string;
+}) {
   const { registrationNumber } = audit.vehicle;
   const id = useId();
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const faults = useMemo(() => worstFirst(latestFaults(audit.motHistory)), [audit]);
-  const pinned = useMemo(() => faults.slice(0, MAX_PINS), [faults]);
+  const [selectedId, setSelectedId] = useState<string | null>(initialFaultId ?? null);
+  // The chat lists the worst items first. Use that order on the picture and in 3D too.
+  const faults = useMemo(
+    () =>
+      worstFirst(latestFaults(audit.motHistory)).map((fault, index) => ({
+        ...fault,
+        number: index + 1,
+      })),
+    [audit],
+  );
+  const initial = faults.find((fault) => fault.id === initialFaultId);
+  const pinned = useMemo(() => {
+    const pins = faults.slice(0, MAX_PINS);
+    // Keep the answer in view even when the list has more serious items than pins.
+    if (initial && initial.number > MAX_PINS) pins[MAX_PINS - 1] = initial;
+    return pins;
+  }, [faults, initial]);
 
   const links = [
     { part: "mot", Icon: WrenchIcon, label: `MOT (${faults.length})` },
@@ -103,6 +137,8 @@ function Details({ audit }: { audit: VehicleAuditResponse }) {
           <CaseFileShowroomStage
             audit={audit}
             faults={pinned}
+            initial3d={!!initial}
+            onSelectIn3d={setSelectedId}
             selectedDefectId={selectedId}
             onSelectDefect={(faultId) => {
               setSelectedId(faultId);
@@ -126,11 +162,10 @@ function Details({ audit }: { audit: VehicleAuditResponse }) {
             </div>
             {faults.length > 0 ? (
               <ul aria-label="MOT items in full" className="flex flex-col gap-3">
-                {faults.map((fault, index) => (
+                {faults.map((fault) => (
                   <WholeItem
                     key={fault.id}
                     fault={fault}
-                    number={index + 1}
                     isSelected={fault.id === selectedId}
                     id={`${id}-${fault.id}`}
                   />
@@ -139,9 +174,11 @@ function Details({ audit }: { audit: VehicleAuditResponse }) {
             ) : null}
             {faults.length > 0 ? (
               <p className="text-text-secondary text-base leading-relaxed">
-                {faults.length > MAX_PINS
-                  ? `Only the first ${MAX_PINS} have a number on or beside the car. `
-                  : ""}
+                {initial && initial.number > MAX_PINS
+                  ? `Items 1 to ${MAX_PINS - 1} and ${initial.number} have a number on or beside the car. `
+                  : faults.length > MAX_PINS
+                    ? `Only the first ${MAX_PINS} have a number on or beside the car. `
+                    : ""}
                 <a
                   href={MOT_RESULTS_GUIDE_URL}
                   target="_blank"
@@ -212,18 +249,7 @@ function Details({ audit }: { audit: VehicleAuditResponse }) {
   );
 }
 
-function WholeItem({
-  fault,
-  number,
-  isSelected,
-  id,
-}: {
-  fault: Fault;
-  /** The same number as its pin on the car. */
-  number: number;
-  isSelected: boolean;
-  id: string;
-}) {
+function WholeItem({ fault, isSelected, id }: { fault: Fault; isSelected: boolean; id: string }) {
   const Icon = PART_ICON[fault.part];
   const tone = severityTone(fault.severity);
   return (
@@ -240,7 +266,7 @@ function WholeItem({
         </span>
         <div className="min-w-0">
           <h3 className="text-text-primary text-base leading-snug font-bold break-words">
-            {number}. {fault.name}
+            {fault.number}. {fault.name}
           </h3>
           <p className={`text-sm font-bold ${SEVERITY_TEXT_CLASS[tone]}`}>{fault.label}</p>
         </div>

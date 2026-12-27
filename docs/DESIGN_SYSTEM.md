@@ -48,7 +48,7 @@ The owner chose "New look, keep features" on 25 December 2026. So each page:
 - **How Kerbscope worked this out:** closed under each answer. Opened, it lists in plain words who chose the topic, which records and rules were checked, and what the AI did. No "verified", "JEV", "AG-UI" or "agent" on any page (#123, #125).
 - **Four choices:** when the AI cannot choose, "What do you need help with?" with "Car history and MOT", "A garage quote", "My rights" and "Write a letter". The question is kept.
 - **Letters and messages:** a person can edit them, and must confirm them before "Copy" works. Kerbscope never sends them.
-- **The car:** a picture with numbered markers first. 3D opens on request.
+- **The car:** "View details" opens a picture with numbered markers first. "View in 3D" opens the model. When an MOT answer names a part we can place, "See it on the car" opens the same window in 3D with that item selected. Keep the selected number and name above the model in the window.
 
 ## Access for everyone
 

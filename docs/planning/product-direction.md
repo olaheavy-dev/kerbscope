@@ -34,7 +34,7 @@ flowchart LR
 | Saved cars | Stored by the API, with no sign in or list to come back to (#62, #63) |
 | "Should I buy it?" | Works on the car page and in the chat on the home page: one plain answer, each fault on the car, and questions for the seller. It also gives points for the price talk (#140), and a short list before the next MOT (#141) |
 | Notes for negotiating with the seller | Works: recorded faults with their dates, never an amount (#140) |
-| 3D car | A general car of the right body shape opens from "View in 3D" on the car page (see "The car in 3D") |
+| 3D car | A general car of the right body shape opens from the chat or the car page (see "The car in 3D") |
 
 Kerbscope is not deployed, so nobody outside the project can use it yet.
 
@@ -149,9 +149,11 @@ A public website that recruiters can try matters as much as any single feature. 
 
 ### What we have
 
-The car page shows a flat WebP picture first. The colour in the picture does not change to match the DVLA record.
+The car page and "View details" in the chat show a flat WebP picture first. The colour in the picture does not change to match the DVLA record.
 
-"View in 3D" opens a 3D car of the same body shape, in the DVLA colour. It turns, and each MOT item is a button on the part it names. When the MOT text gives no side, the button sits in the middle and the page says so. The picture still comes first.
+"View in 3D" opens a 3D car of the same body shape, in the DVLA colour. When a side matters and the MOT text gives none, the pin sits in the middle and the viewer says so.
+
+In the chat, ask "What does this mean?" about an MOT item. If we can place it, "See it on the car" opens the same window in 3D facing that item. The car turns when you choose a different pin. The number matches the full list, even if the item takes the last of the [six pin spaces](../../frontend/src/components/chat/CarDetails.tsx). Closing the window stops the drawing and returns you to your answer.
 
 - **Hatchback, saloon, SUV and coupe:** realistic models using the collection ("Hot Hatchback", "Sport Sedan", "Luxury SUV" and "Grand Tourer") by [vinish.dev](https://vinish.dev/free-3d-models/realistic-cars), licensed CC BY 4.0. The crossover pairs a smoothed [Mint Compact SUV](https://mint.gg/free-3d-models/compact-suv) body (CC0) with the Luxury SUV cabin and running gear. The page credits the sources, and `frontend/src/assets/vehicles/3d/LICENCE.md` lists our changes. When the MOT text says where a fault is, the real part lights up, such as one brake disc. Each car shows a general body shape.
 - **Estate:** our conversion of the Sport Sedan under the same licence, with a longer roof, rear side windows and a tailgate.
@@ -190,7 +192,7 @@ All ten now have a picture. One gap is left. Each specific picture also shows on
 1. **All six 3D shapes: built.** The owner tried the prototype and chose the picture first, with a "View in 3D" button. A device that cannot draw 3D keeps the picture.
 2. **More specific cars: done.** PR #98 added the seven missing best sellers and labels every car picture as an illustration.
 
-3. **Better 3D (epic #300).** All six shapes use realistic files (#301 and #304). Two steps remain. Show the 3D car in the chat (#302) and compare a good part with a worn one (#303).
+3. **Better 3D (epic #300).** All six shapes use realistic files (#301 and #304). The chat opens the car at the chosen fault (#302). Comparing a good part with a worn one (#303) remains.
 
 Exact 3D for every make and model is not planned: it would need licensed model files.
 

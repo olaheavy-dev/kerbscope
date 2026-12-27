@@ -1,4 +1,4 @@
-import { type ComponentType, type ReactNode, useRef, useState } from "react";
+import { type ComponentType, type MouseEvent, type ReactNode, useRef, useState } from "react";
 
 import { CARD_CLASS, CHIP_CLASS, MAIN_CHIP_CLASS, PANEL_CLASS } from "@/components/chat/ChatCards";
 import { Waiting } from "@/components/chat/Waiting";
@@ -109,7 +109,7 @@ function OpenButton({
 }: {
   Icon: Icon;
   isMain?: boolean;
-  onOpen: () => void;
+  onOpen: (event: MouseEvent<HTMLButtonElement>) => void;
   children: ReactNode;
 }) {
   return (
@@ -234,16 +234,16 @@ export function QuoteCard({ plate, number }: { plate?: string; number: number })
               </p>
             ))}
             <div className={BUTTONS_CLASS}>
-              <OpenButton Icon={ExpandIcon} isMain onOpen={() => open("result")}>
+              <OpenButton Icon={ExpandIcon} isMain onOpen={(event) => open(event, "result")}>
                 View details
               </OpenButton>
               {/* What to ask depends on the last MOT, so the message comes after it. */}
               {mot?.isReading ? null : (
-                <OpenButton Icon={LetterIcon} onOpen={() => open("message")}>
+                <OpenButton Icon={LetterIcon} onOpen={(event) => open(event, "message")}>
                   Message the garage
                 </OpenButton>
               )}
-              <OpenButton Icon={PencilIcon} onOpen={() => open()}>
+              <OpenButton Icon={PencilIcon} onOpen={(event) => open(event)}>
                 Change the quote
               </OpenButton>
             </div>
@@ -270,7 +270,7 @@ export function QuoteCard({ plate, number }: { plate?: string; number: number })
               text="The lines, the VAT and the total."
             />
             <div className={BUTTONS_CLASS}>
-              <OpenButton Icon={WrenchIcon} isMain onOpen={() => open()}>
+              <OpenButton Icon={WrenchIcon} isMain onOpen={(event) => open(event)}>
                 {isStarted ? "Go on with the quote" : "Type in the quote"}
               </OpenButton>
             </div>
@@ -350,15 +350,15 @@ export function RightsCard({ plate, number }: { plate?: string; number: number }
               </div>
             ))}
             <div className={BUTTONS_CLASS}>
-              <OpenButton Icon={ExpandIcon} isMain onOpen={() => open("result")}>
+              <OpenButton Icon={ExpandIcon} isMain onOpen={(event) => open(event, "result")}>
                 View details
               </OpenButton>
               {checked?.seller === "Dealer" ? (
-                <OpenButton Icon={LetterIcon} onOpen={() => open("letter")}>
+                <OpenButton Icon={LetterIcon} onOpen={(event) => open(event, "letter")}>
                   Write the letter
                 </OpenButton>
               ) : null}
-              <OpenButton Icon={PencilIcon} onOpen={() => open()}>
+              <OpenButton Icon={PencilIcon} onOpen={(event) => open(event)}>
                 Change my answers
               </OpenButton>
             </div>
@@ -385,7 +385,7 @@ export function RightsCard({ plate, number }: { plate?: string; number: number }
               text="The dates and the time limits."
             />
             <div className={BUTTONS_CLASS}>
-              <OpenButton Icon={ScalesIcon} isMain onOpen={() => open()}>
+              <OpenButton Icon={ScalesIcon} isMain onOpen={(event) => open(event)}>
                 {isStarted ? "Go on with the questions" : "Answer four questions"}
               </OpenButton>
             </div>

@@ -6,6 +6,7 @@ import { sendToChat } from "@/lib/chat/handoff";
 import { saveCard } from "@/lib/reportCard/save";
 import { todayInUk } from "@/lib/vehicles/checks";
 import Home from "./page";
+import * as viewer from "@/components/car3d/Car3dView";
 import type { SimilarCars, VehicleAuditResponse } from "@/lib/vehicles/auditClient";
 
 const push = vi.hoisted(() => vi.fn());
@@ -613,6 +614,78 @@ describe("the car result", () => {
     expect(lastTurn()).toHaveTextContent("Front left, as you sit in the car facing forwards.");
     expect(lastTurn()).toHaveTextContent("Can I see the bill?");
     expect(sent(fetchMock, "/stream")).toEqual([]);
+  });
+
+  it.each(["general", "unknown"])(
+    "offers no car shortcut for an unplaced %s item",
+    async (zone) => {
+      const { card } = await startCheck({
+        ...SAMPLE_AUDIT,
+        motHistory: [
+          {
+            ...SAMPLE_AUDIT.motHistory[1]!,
+            defects: [{ text: "Seat belt frayed", severity: "ADVISORY", zone }],
+          },
+        ],
+      });
+      fireEvent.click(within(card).getByRole("button", { name: /What does this mean/ }));
+      expect(within(lastTurn()).getByRole("article", { name: "Answer" })).toBeInTheDocument();
+      expect(within(lastTurn()).queryByRole("button", { name: "See it on the car" })).toBeNull();
+    },
+  );
+
+  it("opens the item from the answer using its ID after sorting by severity", async () => {
+    const view = vi.spyOn(viewer, "Car3dView").mockReturnValue(<div />);
+    const { card } = await startCheck();
+    fireEvent.click(
+      within(card).getByRole("button", { name: /What does this mean.*Nearside front brake/ }),
+    );
+    expect(view).not.toHaveBeenCalled();
+    fireEvent.click(within(lastTurn()).getByRole("button", { name: "See it on the car" }));
+    const { selectedId, items } = view.mock.calls[0]![0];
+    expect(selectedId).toBe("1002-0");
+    expect(items.find((i) => i.id === selectedId)?.label).toMatch(/Nearside front brake disc/);
+    expect(items[0]?.id).not.toBe(selectedId);
+  });
+
+  it("keeps the car that the fault answer came from after another check", async () => {
+    const view = vi.spyOn(viewer, "Car3dView").mockReturnValue(<div />);
+    const { card, fetchMock } = await startCheck();
+    fireEvent.click(within(card).getAllByRole("button", { name: /What does this mean/ })[0]!);
+    const open = within(lastTurn()).getByRole("button", { name: "See it on the car" });
+    fetchMock.mockImplementationOnce(async () =>
+      Response.json({
+        ...SAMPLE_AUDIT,
+        vehicle: { ...SAMPLE_AUDIT.vehicle, registrationNumber: "LD21VWI" },
+        motHistory: [],
+      }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Change car" }));
+    checkPlate("LD21 VWI");
+    await screen.findByRole("article", { name: "Result for LD21VWI" });
+    fireEvent.click(open);
+    expect(screen.getByRole("dialog", { name: /YP17KRI/ })).toBeInTheDocument();
+    expect(view.mock.calls[0]![0].items.length).toBeGreaterThan(0);
+  });
+
+  it("keeps a seventh serious item in the six pins with its full list number", async () => {
+    const view = vi.spyOn(viewer, "Car3dView").mockReturnValue(<div />);
+    const defects = Array.from({ length: 7 }, (_, i) => ({
+      text: "Offside front brake disc worn " + (i + 1),
+      severity: "MAJOR",
+      zone: "front_right_brake",
+    }));
+    const { card } = await startCheck({
+      ...SAMPLE_AUDIT,
+      motHistory: [{ ...SAMPLE_AUDIT.motHistory[1]!, defects }],
+    });
+    fireEvent.click(within(card).getAllByRole("button", { name: /What does this mean/ })[6]!);
+    fireEvent.click(within(lastTurn()).getByRole("button", { name: "See it on the car" }));
+    const { selectedId, items } = view.mock.calls[0]![0];
+    expect(items).toHaveLength(6);
+    expect(selectedId).toBe("1002-6");
+    expect(items.at(-1)).toMatchObject({ id: selectedId, number: 7 });
+    expect(screen.getByRole("list", { name: "MOT items in full" }).children).toHaveLength(7);
   });
 
   it("says that the mileage and the MOT were not checked when no history was read", async () => {

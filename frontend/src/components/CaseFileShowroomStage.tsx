@@ -308,9 +308,12 @@ function StageVisualCanvas({
 
 interface CaseFileShowroomStageProps {
   audit: VehicleAuditResponse;
-  /** The items to mark on the car, numbered in this order. */
+  /** Each pin keeps its number from the full list. */
   faults: readonly Fault[];
   selectedDefectId: string | null;
+  initial3d?: boolean;
+  /** In the chat window, keep the car in view when switching pins. */
+  onSelectIn3d?: (defectId: string) => void;
   onSelectDefect: (defectId: string) => void;
 }
 
@@ -319,17 +322,27 @@ export function CaseFileShowroomStage({
   faults,
   selectedDefectId,
   onSelectDefect,
+  initial3d = false,
+  onSelectIn3d,
 }: CaseFileShowroomStageProps) {
   const { vehicle, verification } = audit;
   const detectedVisual = resolveVehicleVisual(vehicle.make, vehicle.model, vehicle.bodyArchetype);
   const [archetype, setArchetype] = useState<VehicleArchetype>(detectedVisual.archetype);
   const [cameraAngle, setCameraAngle] = useState<CameraAngleId>("hero");
-  const [wants3d, setWants3d] = useState(false);
+  const [wants3d, setWants3d] = useState(initial3d);
   const has3d = cameraAngle === "hero";
   const shows3d = has3d && wants3d;
 
+  const selected = faults.find((fault) => fault.id === selectedDefectId);
   const items3d = useMemo(
-    () => faults.map(({ id, severity, text, zone }) => ({ id, zone, label: text, severity })),
+    () =>
+      faults.map(({ id, number, severity, text, zone, part }) => ({
+        id,
+        number,
+        zone: part === "other" ? "general" : zone,
+        label: text,
+        severity,
+      })),
     [faults],
   );
   const exactModelKey =
@@ -339,6 +352,15 @@ export function CaseFileShowroomStage({
   const shownImage = exactModelKey ? detectedVisual.image : VEHICLE_ARCHETYPE_IMAGES[archetype];
 
   const vehicleTitle = carName(vehicle);
+
+  const pictureCaption = (
+    <p
+      data-testid="vehicle-illustration-caption"
+      className="text-text-secondary relative z-10 text-center text-xs"
+    >
+      Illustration: representative image, not this specific car.
+    </p>
+  );
 
   const pictureWithPins = (
     <DefectPicture
@@ -368,33 +390,38 @@ export function CaseFileShowroomStage({
       <div className="relative flex min-h-[260px] flex-col items-center justify-center gap-4 px-4 py-6 sm:min-h-[320px]">
         <div className={`relative w-full ${shows3d ? "max-w-[860px]" : "max-w-[600px]"}`}>
           {shows3d ? (
-            <Car3dView
-              archetype={archetype}
-              shapeSource={
-                archetype !== detectedVisual.archetype
-                  ? "chosen"
-                  : ["", "unknown"].includes(vehicle.bodyArchetype.trim().toLowerCase())
-                    ? "unknown"
-                    : "record"
-              }
-              dvlaColour={vehicle.colour}
-              items={items3d}
-              selectedId={selectedDefectId}
-              onSelect={onSelectDefect}
-              picture={<div className="relative mx-auto max-w-[600px]">{pictureWithPins}</div>}
-            />
+            <>
+              {onSelectIn3d && selected ? (
+                <p role="status" className="text-text-primary text-center text-sm font-bold">
+                  MOT item {selected.number}. {selected.name}
+                </p>
+              ) : null}
+              <Car3dView
+                archetype={archetype}
+                shapeSource={
+                  archetype !== detectedVisual.archetype
+                    ? "chosen"
+                    : ["", "unknown"].includes(vehicle.bodyArchetype.trim().toLowerCase())
+                      ? "unknown"
+                      : "record"
+                }
+                dvlaColour={vehicle.colour}
+                items={items3d}
+                selectedId={selectedDefectId}
+                onSelect={onSelectIn3d ?? onSelectDefect}
+                picture={
+                  <div className="relative mx-auto flex max-w-[600px] flex-col gap-4">
+                    {pictureWithPins}
+                    {pictureCaption}
+                  </div>
+                }
+              />
+            </>
           ) : (
             pictureWithPins
           )}
         </div>
-        {!shows3d ? (
-          <p
-            data-testid="vehicle-illustration-caption"
-            className="text-text-secondary relative z-10 text-center text-xs"
-          >
-            Illustration: representative image, not this specific car.
-          </p>
-        ) : null}
+        {!shows3d ? pictureCaption : null}
         {has3d ? (
           <button
             type="button"
