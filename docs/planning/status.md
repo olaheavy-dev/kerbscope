@@ -2,7 +2,7 @@
 
 **Last updated:** 2026-12-27
 **Repository:** https://github.com/olaheavy-dev/kerbscope (public)
-**Current `main`:** `a7711b9`
+**Current `main`:** `3d7f881`
 
 ## Where we are
 
