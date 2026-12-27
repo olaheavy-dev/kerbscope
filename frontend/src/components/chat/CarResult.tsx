@@ -1,5 +1,4 @@
 import Image from "next/image";
-import Link from "next/link";
 import type { ComponentType } from "react";
 
 import { CarDetails } from "@/components/chat/CarDetails";
@@ -41,7 +40,6 @@ import { TFL_CHECKER_URL } from "@/lib/vehicles/checks";
 import { formatDate } from "@/lib/vehicles/dates";
 import { type Fault, latestFaults, listDates, worstFirst } from "@/lib/vehicles/faults";
 import { type Glance, glances } from "@/components/chat/glance";
-import { plainPlate } from "@/lib/vehicles/plate";
 import { severityTone } from "@/lib/vehicles/severity";
 import { resolveVehicleVisual, VEHICLE_CUTOUT_IMAGE_CLASS } from "@/lib/vehicles/vehicleAssets";
 import { logbookQuestion, newLogbook } from "@/lib/vehicles/viewing";
@@ -60,6 +58,7 @@ export function CarResult({
   onCompare,
   onRecalls,
   onSimilar,
+  onReportCard,
 }: {
   audit: VehicleAuditResponse;
   busy: boolean;
@@ -67,6 +66,7 @@ export function CarResult({
   onCompare: () => void;
   onRecalls: () => void;
   onSimilar: () => void;
+  onReportCard: () => void;
 }) {
   const { vehicle, verification } = audit;
   const { tone, headline, reasons, itemCount } = buyerAnswer(audit);
@@ -239,13 +239,10 @@ export function CarResult({
             Similar<span className="max-sm:sr-only"> cars</span>
           </span>
         </button>
-        <Link
-          href={`/cases/${plainPlate(vehicle.registrationNumber)}/card`}
-          className={ACTION_CLASS}
-        >
+        <button type="button" disabled={busy} onClick={onReportCard} className={ACTION_CLASS}>
           <CardIcon className={ACTION_ICON_CLASS} />
           Report card
-        </Link>
+        </button>
       </div>
     </article>
   );

@@ -2,7 +2,7 @@
 
 **Last updated:** 2026-12-26
 **Repository:** https://github.com/olaheavy-dev/kerbscope (public)
-**Current `main`:** `7e04828`
+**Current `main`:** `2df684d`
 
 ## Where we are
 
@@ -62,7 +62,8 @@
 - **Car card (#260):** the car result is a short card: the answer, the last MOT in short plain names, a new logbook, and four facts. "View details" opens everything over the chat, with each MOT item in full, the mileage, questions for the seller and a list to tick when viewing the car. The car page stays for links until the window also has "Copy summary". The owner still has to check the words of the viewing list and the short explanations.
 - **One waiting state in the chat (#260, follow-up):** a check, a question and a comparison all show the same small moving car, with words for what we are doing. The owner asked for it.
 - **Recalls of more cars (#131, follow-up):** the lookup now knows how the MOT records shorten names: "C" is a C-Class, and "R ROVER EVOQUE" a Range Rover Evoque, and "DISCOVERY SPT" a Discovery Sport. Found while counting DVSA's open MOT results for similar cars (#132).
-- **Similar cars (#132):** the chat answers "what do cars like this fail on?" with a card, with no AI, from DVSA's open MOT results for 2025. The figures are a 380 KB file that ships with the API and `tools/similar-cars.cs` makes. Plan: `docs/superpowers/plans/2026-12-26-similar-cars.md`. The yearly update is #315. Next: the report card (#261).
+- **Similar cars (#132):** the chat answers "what do cars like this fail on?" with a card, with no AI, from DVSA's open MOT results for 2025. The figures are a 380 KB file that ships with the API and `tools/similar-cars.cs` makes. Plan: `docs/superpowers/plans/2026-12-26-similar-cars.md`. The yearly update is #315.
+- **Report card in the chat (#261):** "Report card" on the car card, or a question such as "make a report card", opens it in the chat. It saves as a picture or a PDF from there, with the number plate off until the person turns it on, and "View details" shows the whole card. The page `/cases/<plate>/card` stays for links until the step that removes it. Plan: `docs/superpowers/plans/2026-12-26-report-card-in-chat.md`. Next: the quote and rights windows (#299).
 - **Epics:** each feature is an epic with its steps as sub-issues. The list is in [product-direction.md](product-direction.md). The first plan's issues (#1, #2, #4, #7, #8) are closed, and each names where its unfinished parts went.
 - **Real data check:** 8 real cars with 88 MOT tests, on 25 December 2026. It led to #127, #128, #129 and #130. No plates are in the project. All four are fixed (PR #133): worn pads are on the brakes, tester notes are apart from faults, a fail and a pass on the same day are both named, and ULEZ says "probably" from the car's age when DVLA gives no Euro status (not for vans).
 - **Better 3D ([#300](https://github.com/olaheavy-dev/kerbscope/issues/300), [#301](https://github.com/olaheavy-dev/kerbscope/issues/301)):** The owner chose the saloon, coupe and smoothed Mint Compact SUV. The SUV combines Mint’s body with the Luxury SUV cabin, wheels and brakes. All three models use the hatchback viewer with right-hand drive, blank UK plates and MOT highlights. The [plan](../superpowers/plans/2026-12-26-realistic-cars.md) covers the tests and [the model credits](../../frontend/src/assets/vehicles/3d/LICENCE.md) explain how to rebuild the files. [PR #312](https://github.com/olaheavy-dev/kerbscope/pull/312) merged. 3D in the chat (#302, after #260) and fault examples (#303) are separate steps.
@@ -98,7 +99,7 @@ The same day the owner chose a large window over the chat for the detail ("View 
 3. Reading a photo or PDF of a quote (#145) needs paid AI calls, so it waits for the owner.
 4. Test the answers on Claude Haiku 5.5, which costs a tenth as much per token as the Haiku 4.5 they use now, though the same text makes about 30% more tokens.
 5. Small fixes with an issue: the general hatchback picture in dark mode (#240), the first MOT date from DVSA (#241) and the two browser tests that failed once on CI (#237). For #237, CI must keep the pictures of a failed run, which changes a workflow, so it waits for the owner.
-6. The other features in [product-direction.md](product-direction.md): comparing two cars (#151) is done. Safety recalls (#131) and similar cars (#132) are done. Next is the report card in the chat (#261).
+6. The other features in [product-direction.md](product-direction.md): comparing two cars (#151) is done. Safety recalls (#131) and similar cars (#132) are done. The report card is in the chat (#261). Next are the quote and rights windows (#299).
 
 ## Blockers
 

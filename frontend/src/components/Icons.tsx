@@ -733,3 +733,45 @@ export function DriveShaftIcon({ className = DEFAULT_CLASS }: IconProps) {
     </svg>
   );
 }
+
+/** A framed picture: a sun over two hills. */
+export function PictureIcon({ className = DEFAULT_CLASS }: IconProps) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.75}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <rect x="3" y="4" width="18" height="16" rx="2.5" />
+      <circle cx="8.5" cy="9" r="1.75" />
+      <path d="m3.5 17.5 4.5-4 3 2.5 4.5-5 5 5.5" />
+    </svg>
+  );
+}
+
+/** A page with a folded corner and the letters PDF. */
+export function PdfIcon({ className = DEFAULT_CLASS }: IconProps) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.75}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M5 9.5V4.5A1.5 1.5 0 0 1 6.5 3H14l5 5v1.5 M14 3v5h5" />
+      <path
+        strokeWidth={1.6}
+        d="M3.5 20.5v-7h1.7a2.1 2.1 0 0 1 0 4.2H3.5 M10 13.5v7h1.3a2.7 2.7 0 0 0 2.7-2.7v-1.6a2.7 2.7 0 0 0-2.7-2.7Z M17.5 20.5v-7h3.5 M17.5 17h2.8"
+      />
+    </svg>
+  );
+}

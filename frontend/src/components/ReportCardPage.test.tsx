@@ -74,7 +74,7 @@ describe("ReportCardPage", () => {
     const button = await screen.findByRole("button", { name: "Save as a PDF" });
     fireEvent.click(button);
     fireEvent.click(button);
-    expect(save).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
     fail();
     expect(await screen.findByText(/^We could not make the card/)).toBeVisible();
   });

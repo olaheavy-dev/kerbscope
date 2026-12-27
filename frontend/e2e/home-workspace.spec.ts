@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 
 // The home page asks which made-up cars it may offer. No backend runs here, so answer for it.
 test.beforeEach(({ page }) =>
@@ -457,7 +457,7 @@ test("the first question gets one answer, and a failed one can be tried again", 
   expect(new URL(page.url()).search).toBe("");
 });
 
-test("leaving for the report card and coming back never asks twice or locks the page", async ({
+test("leaving for the car page and coming back never asks twice or locks the page", async ({
   page,
 }) => {
   let runs = 0;
@@ -473,8 +473,9 @@ test("leaving for the report card and coming back never asks twice or locks the 
   await expect.poll(() => runs).toBe(1);
 
   const visit = async () => {
-    await page.getByRole("link", { name: "Report card" }).click();
-    await expect(page).toHaveURL(/\/cases\/YP17KRI\/card/);
+    await page.getByRole("button", { name: /^View details/ }).click();
+    await page.getByRole("link", { name: "Open this car as a page" }).click();
+    await expect(page).toHaveURL(/\/cases\/YP17KRI$/);
     await page.goBack();
     await expect(page.getByRole("article", { name: "Result for YP17KRI" })).toBeVisible();
   };
@@ -697,5 +698,39 @@ for (const size of ["100%", "200%"]) {
     await page.getByRole("button", { name: "View details" }).click();
     await expect(page.getByRole("heading", { name: "When you go to see it" })).toBeVisible();
     expect(await tooWide("dialog [role=region][tabindex]")).toBe(0);
+  });
+}
+
+for (const width of [320, 390, 768, 1024, 1440, 1920]) {
+  test(`the Ask bar lines up with what is above it at ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/");
+    const sides = async (box: Locator) => {
+      const { x, width: wide } = (await box.boundingBox())!;
+      return [Math.round(x), Math.round(x + wide)];
+    };
+    const askBar = askBox(page).locator("xpath=ancestor::form");
+    const plateBox = page
+      .getByLabel("Number plate", { exact: true })
+      .locator("xpath=ancestor::form");
+    expect(await sides(askBar)).toEqual(await sides(plateBox));
+    expect((await sides(askBar))[0]).toBe((await sides(page.locator("header span").first()))[0]);
+
+    const isOneRow = async (names: string[]) => {
+      const tops = names.map(
+        async (name) => (await page.getByRole("button", { name, exact: true }).boundingBox())!.y,
+      );
+      expect(new Set((await Promise.all(tops)).map(Math.round)).size, names.join()).toBe(1);
+    };
+    await isOneRow(["Garage quote", "My rights", "Write a letter"]);
+
+    await checkedCar(page);
+    const card = page.getByRole("article", { name: "Result for YP17KRI" });
+    expect(await sides(askBar)).toEqual(await sides(card));
+    await isOneRow(["Change car", "Start again"]);
+    const plate = (await page.getByText("YP17KRI", { exact: true }).first().boundingBox())!;
+    const change = (await page.getByRole("button", { name: "Change car" }).boundingBox())!;
+    expect(plate.y).toBeGreaterThan(change.y);
+    expect(plate.y).toBeLessThan(change.y + change.height);
   });
 }

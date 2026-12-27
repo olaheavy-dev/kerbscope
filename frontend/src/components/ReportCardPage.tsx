@@ -1,36 +1,22 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { CarNotFound } from "@/components/CarNotFound";
 import { CaseFileFrame, CaseFileLoading } from "@/components/CaseFileFrame";
+import { PdfIcon, PictureIcon } from "@/components/Icons";
 import { MAIN_ACTION_CLASS, OTHER_ACTION_CLASS } from "@/components/Recovery";
 import { ReportCardView } from "@/components/ReportCardView";
 import { reportCard } from "@/lib/reportCard/card";
-import { saveCard } from "@/lib/reportCard/save";
+import { useCardSaver } from "@/lib/reportCard/useCardSaver";
 import { plainPlate } from "@/lib/vehicles/plate";
 import { useCarAudit } from "@/lib/vehicles/useCarAudit";
-
-type SaveState = "ready" | "png" | "pdf" | "saved" | "failed";
 
 /** One card about a car, to look at or to save. */
 export function ReportCardPage({ registration }: { registration: string }) {
   const plate = plainPlate(registration);
   const { audit, isLoading, errorMessage, canRetry, tryAgain } = useCarAudit(plate);
   const card = useMemo(() => (audit ? reportCard(audit) : null), [audit]);
-  const [showPlate, setShowPlate] = useState(false);
-  const [state, setState] = useState<SaveState>("ready");
-  const isBusy = state === "png" || state === "pdf";
-
-  async function save(type: "png" | "pdf") {
-    if (!card || isBusy) return;
-    setState(type);
-    try {
-      await saveCard(card, type, showPlate);
-      setState("saved");
-    } catch {
-      setState("failed");
-    }
-  }
+  const { showPlate, setShowPlate, isBusy, save, message, isFailed } = useCardSaver(card);
 
   return (
     <CaseFileFrame back={{ href: `/cases/${encodeURIComponent(plate)}`, label: "Back to the car" }}>
@@ -58,17 +44,19 @@ export function ReportCardPage({ registration }: { registration: string }) {
               <button
                 type="button"
                 aria-disabled={isBusy}
-                onClick={() => save("png")}
-                className={`${MAIN_ACTION_CLASS} grow justify-center px-4! sm:px-6!`}
+                onClick={() => void save("png")}
+                className={`${MAIN_ACTION_CLASS} grow justify-center gap-2 px-4! aria-disabled:cursor-wait aria-disabled:opacity-60 sm:px-6!`}
               >
+                <PictureIcon />
                 Save as a picture
               </button>
               <button
                 type="button"
                 aria-disabled={isBusy}
-                onClick={() => save("pdf")}
-                className={`${OTHER_ACTION_CLASS} grow cursor-pointer justify-center px-4! sm:px-6!`}
+                onClick={() => void save("pdf")}
+                className={`${OTHER_ACTION_CLASS} grow cursor-pointer justify-center gap-2 px-4! aria-disabled:cursor-wait aria-disabled:opacity-60 sm:px-6!`}
               >
+                <PdfIcon />
                 Save as a PDF
               </button>
             </div>
@@ -76,18 +64,12 @@ export function ReportCardPage({ registration }: { registration: string }) {
           <p
             role="status"
             className={
-              state === "ready"
-                ? "sr-only"
-                : `text-base ${state === "failed" ? "text-status-danger" : "text-text-primary"}`
+              message
+                ? `text-base ${isFailed ? "text-status-danger" : "text-text-primary"}`
+                : "sr-only"
             }
           >
-            {isBusy
-              ? "Making your card."
-              : state === "saved"
-                ? "Your card is ready. Your browser saves it with your downloads, or asks you where to put it."
-                : state === "failed"
-                  ? "We could not make the card. Check your connection and try again."
-                  : ""}
+            {message}
           </p>
           <ReportCardView card={card} showPlate={showPlate} />
         </>
