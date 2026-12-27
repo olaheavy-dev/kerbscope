@@ -17,7 +17,8 @@ async function checkCar(page: Page, plate: string) {
 
 const ask = async (page: Page, text: string) => {
   await page.getByRole("textbox", { name: /number plate$/ }).fill(text);
-  await page.getByRole("button", { name: "Ask" }).click();
+  // The button says "Check" when the words are a number plate.
+  await page.getByRole("button", { name: /^(?:Ask|Check)$/ }).click();
 };
 
 test("chat: check a car, open an MOT item, choose a topic and get an answer", async ({ page }) => {
