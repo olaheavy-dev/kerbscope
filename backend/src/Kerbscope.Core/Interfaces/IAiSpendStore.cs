@@ -8,7 +8,7 @@ public interface IAiSpendStore
 {
     /// <summary>
     /// Sets money aside in one step, only when it fits in the limit with all that is spent and set aside, so two
-    /// questions at once cannot both pass it.
+    /// questions at once cannot both pass it. When it is cancelled, nothing is set aside.
     /// </summary>
     Task<bool> TryHoldAsync(DateOnly day, decimal pounds, decimal limitPounds, CancellationToken ct = default);
 

@@ -27,6 +27,7 @@ public sealed class AiDailyLimit(
     private DateOnly _warnedOn;
     private DateOnly _busyOn;
     private DateOnly _stoppedOn;
+    private DateOnly _lateOn;
 
     /// <exception cref="AiLimitReachedException">There is no room for this call.</exception>
     public async Task<AiHold> HoldAsync(decimal pounds, CancellationToken ct)
@@ -57,7 +58,7 @@ public sealed class AiDailyLimit(
         }
         catch (Exception error)
         {
-            logger.LogWarning("The real cost of an AI call may not have been saved, so its highest cost counts ({ExceptionType}).", error.GetType().Name);
+            logger.LogWarning("The real cost of an AI call may not have been saved, so the most that it can cost stays set aside ({ExceptionType}).", error.GetType().Name);
         }
     }
 
@@ -66,14 +67,18 @@ public sealed class AiDailyLimit(
         var stop = CancellationTokenSource.CreateLinkedTokenSource(ct);
         stop.CancelAfter(LongestWait);
         var holding = store.TryHoldAsync(hold.Day, hold.Pounds, options.DailyLimitPounds, stop.Token);
+        var isAnswered = false;
         try
         {
             // A frozen database can ignore the token for a while, so the wait has its own limit.
-            return await holding.WaitAsync(LongestWait, ct);
+            var isHeld = await holding.WaitAsync(LongestWait, ct);
+            isAnswered = true;
+            return isHeld;
         }
         finally
         {
-            if (holding.IsCompleted)
+            // Not "is it completed": it can end well just after the wait gave up, and then nobody knows of the money.
+            if (isAnswered)
             {
                 stop.Dispose();
             }
@@ -94,9 +99,16 @@ public sealed class AiDailyLimit(
                 await store.SettleAsync(hold.Day, hold.Pounds, 0m, CancellationToken.None);
             }
         }
+        catch (OperationCanceledException)
+        {
+            // The database stopped before it set anything aside.
+        }
         catch (Exception error)
         {
-            logger.LogWarning("Money set aside for an AI call that was not made may still count today ({ExceptionType}).", error.GetType().Name);
+            if (IsFirst(ref _lateOn, hold.Day))
+            {
+                logger.LogWarning("Money set aside for an AI call that was not made may still count today ({ExceptionType}).", error.GetType().Name);
+            }
         }
         finally
         {

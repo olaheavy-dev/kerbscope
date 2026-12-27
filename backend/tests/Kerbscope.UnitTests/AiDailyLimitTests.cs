@@ -109,6 +109,37 @@ public sealed class AiDailyLimitTests
         public Task<AiSpend> ReadAsync(DateOnly day, CancellationToken ct = default) => inner.ReadAsync(day, ct);
     }
 
+    /// <summary>Sets the money aside at the moment that the person leaves.</summary>
+    private sealed class AnswersOnCancelStore(IAiSpendStore inner) : IAiSpendStore
+    {
+        public async Task<bool> TryHoldAsync(DateOnly day, decimal pounds, decimal limitPounds, CancellationToken ct = default)
+        {
+            var left = new TaskCompletionSource();
+            await using var _ = ct.Register(left.SetResult);
+            await left.Task;
+            return await inner.TryHoldAsync(day, pounds, limitPounds, CancellationToken.None);
+        }
+
+        public Task<AiSpend> SettleAsync(DateOnly day, decimal heldPounds, decimal costPounds, CancellationToken ct = default) =>
+            inner.SettleAsync(day, heldPounds, costPounds, ct);
+
+        public Task<AiSpend> ReadAsync(DateOnly day, CancellationToken ct = default) => inner.ReadAsync(day, ct);
+    }
+
+    private sealed class NeverAnswersStore(IAiSpendStore inner) : IAiSpendStore
+    {
+        public async Task<bool> TryHoldAsync(DateOnly day, decimal pounds, decimal limitPounds, CancellationToken ct = default)
+        {
+            await Task.Delay(Timeout.Infinite, ct);
+            return false;
+        }
+
+        public Task<AiSpend> SettleAsync(DateOnly day, decimal heldPounds, decimal costPounds, CancellationToken ct = default) =>
+            inner.SettleAsync(day, heldPounds, costPounds, ct);
+
+        public Task<AiSpend> ReadAsync(DateOnly day, CancellationToken ct = default) => inner.ReadAsync(day, ct);
+    }
+
     /// <summary>Needs a real database: "Host=localhost;Port=...;Username=postgres;Password=...". CI has none.</summary>
     private sealed class DatabaseFactAttribute : FactAttribute
     {
@@ -375,24 +406,76 @@ public sealed class AiDailyLimitTests
         Assert.Equal(0, ai.Calls);
     }
 
+    [Fact]
+    public async Task AHoldThatSucceedsAsThePersonLeaves_KeepsNoMoney()
+    {
+        for (var i = 0; i < 200; i++)
+        {
+            using var person = new CancellationTokenSource();
+            var limit = new AiDailyLimit(new AnswersOnCancelStore(_store), new LlmOptions(), _clock, _log);
+            var holding = limit.HoldAsync(0.001m, person.Token);
+            await person.CancelAsync();
+            try
+            {
+                await limit.SettleAsync(await holding, 0m);
+            }
+            catch (OperationCanceledException)
+            {
+                // Nobody has the hold now, so it must come back by itself.
+            }
+        }
+
+        Assert.True(SpinWait.SpinUntil(() => _store.ReadAsync(Today).Result.Held == 0m, TimeSpan.FromSeconds(5)));
+        Assert.Empty(_log.Lines);
+    }
+
+    [Fact]
+    public async Task APersonWhoLeavesBeforeTheHold_LeavesNoWarning()
+    {
+        using var person = new CancellationTokenSource();
+        var limit = new AiDailyLimit(new NeverAnswersStore(_store), new LlmOptions(), _clock, _log);
+        var holding = limit.HoldAsync(0.001m, person.Token);
+        await person.CancelAsync();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => holding);
+
+        await Task.Delay(50);
+        Assert.Empty(_log.Lines);
+    }
+
     [DatabaseFact]
     public async Task InPostgres_ManyServersAtOnceNeverPassTheLimit_AndARestartKeepsTheTotal()
     {
         var day = DateOnly.FromDayNumber(Random.Shared.Next(1, 700_000));
-        await using (var reset = Npgsql.NpgsqlDataSource.Create(Database!))
+        // Its own schema, so a database in use keeps its totals. Both servers find no table, and create it at once.
+        var schema = $"ai_limit_test_{Guid.NewGuid():N}";
+        await using var admin = Npgsql.NpgsqlDataSource.Create(Database!);
+        await using (var create = admin.CreateCommand($"CREATE SCHEMA {schema}"))
         {
-            // Both servers find no table, and create it at the same moment.
-            await reset.CreateCommand("DROP TABLE IF EXISTS ai_spend_days").ExecuteNonQueryAsync();
+            await create.ExecuteNonQueryAsync();
         }
 
-        await using var first = new PostgresAiSpendStore(Database!);
-        await using var second = new PostgresAiSpendStore(Database!);
+        try
+        {
+            await CheckPostgresAsync(day, new Npgsql.NpgsqlConnectionStringBuilder(Database) { SearchPath = schema }.ConnectionString);
+        }
+        finally
+        {
+            await using var drop = admin.CreateCommand($"DROP SCHEMA {schema} CASCADE");
+            await drop.ExecuteNonQueryAsync();
+        }
+    }
+
+    private static async Task CheckPostgresAsync(DateOnly day, string database)
+    {
+        await using var first = new PostgresAiSpendStore(database);
+        await using var second = new PostgresAiSpendStore(database);
 
         var held = await Task.WhenAll(Enumerable.Range(0, 200).Select(i =>
             (i % 2 == 0 ? first : second).TryHoldAsync(day, 0.03m, 1m)));
 
         Assert.Equal(33, held.Count(isHeld => isHeld));
-        await using var afterRestart = new PostgresAiSpendStore(Database!);
+        await using var afterRestart = new PostgresAiSpendStore(database);
         Assert.Equal(new AiSpend(0m, 0.99m), await afterRestart.ReadAsync(day));
         Assert.False(await afterRestart.TryHoldAsync(day, 0.03m, 1m));
         Assert.Equal(new AiSpend(0.01m, 0.96m), await afterRestart.SettleAsync(day, 0.03m, 0.01m));

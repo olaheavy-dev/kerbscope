@@ -20,6 +20,7 @@ Money spent and money set aside are kept apart, so the log can tell a spent limi
 | Two questions at once, on one server or two | PostgreSQL checks the limit and adds the amount in one statement |
 | The database is down or frozen | No AI call. We wait 2 seconds at most for each step, and money set aside too late is given back |
 | A restart | The total is in the database (`ai_spend_days`) |
+| The server stops during a call | The money set aside for that call stays until midnight. If many such calls fill the limit, the log says "a busy moment" and not that the limit is spent |
 | A live server with an AI key and no database | It stops at the start and says which setting is missing |
 | A very long question sent straight to the server | Refused over 1,000 characters, the same as the chat box |
 | Midnight | A new day starts at midnight in the UK. A call counts on the day that it began |

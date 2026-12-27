@@ -17,7 +17,9 @@ public sealed class PostgresAiSpendStore(string connectionString) : IAiSpendStor
         """;
 
     // One statement: PostgreSQL locks the day's row, and checks the limit again on its newest total.
+    // The timeout frees the row if this server disappears before it commits.
     private const string HoldSql = """
+        SET LOCAL idle_in_transaction_session_timeout = '5s';
         INSERT INTO ai_spend_days AS today (day, spent_pounds, held_pounds)
         SELECT @day, 0, @pounds WHERE @pounds <= @limit
         ON CONFLICT (day) DO UPDATE SET held_pounds = today.held_pounds + EXCLUDED.held_pounds
@@ -49,7 +51,8 @@ public sealed class PostgresAiSpendStore(string connectionString) : IAiSpendStor
         command.Parameters.AddWithValue("pounds", decimal.Round(pounds, 8));
         command.Parameters.AddWithValue("limit", limitPounds);
         var isHeld = await command.ExecuteNonQueryAsync(ct) == 1;
-        await transaction.CommitAsync(ct);
+        // No token: a cancel then always means that nothing was set aside.
+        await transaction.CommitAsync(CancellationToken.None);
         return isHeld;
     }
 
