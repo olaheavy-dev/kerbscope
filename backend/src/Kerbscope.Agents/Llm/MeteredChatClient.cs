@@ -55,9 +55,8 @@ public sealed class MeteredChatClient(
                         break;
                     }
                 }
-                catch (HttpRequestException error) when (error.StatusCode is not null)
+                catch (HttpRequestException error) when (NothingToPay(error))
                 {
-                    // The service answered with an error in place of a reply, so there is nothing to pay.
                     wasRefused = true;
                     throw;
                 }
@@ -74,10 +73,7 @@ public sealed class MeteredChatClient(
                 : usage is { InputTokenCount: { } tokensIn, OutputTokenCount: { } tokensOut }
                     ? price.Pounds(tokensIn, tokensOut, llmOptions.DollarsPerPound)
                     : hold.Pounds;
-            if (pounds != hold.Pounds)
-            {
-                await dailyLimit.SettleAsync(hold, pounds);
-            }
+            await dailyLimit.SettleAsync(hold, pounds);
 
             if (logger.IsEnabled(LogLevel.Information))
             {
@@ -92,6 +88,10 @@ public sealed class MeteredChatClient(
             }
         }
     }
+
+    /// <summary>The service answered with an error in place of a reply, or the question never reached it.</summary>
+    private static bool NothingToPay(HttpRequestException error) => error.StatusCode is not null || error.HttpRequestError is
+        HttpRequestError.NameResolutionError or HttpRequestError.ConnectionError or HttpRequestError.SecureConnectionError;
 
     /// <summary>A token is never less than one byte of text, so this is always too high and never too low.</summary>
     private static int MostTokensIn(IReadOnlyList<ChatMessage> messages, ChatOptions? options)

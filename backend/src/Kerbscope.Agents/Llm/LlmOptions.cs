@@ -38,6 +38,11 @@ public sealed class LlmOptions
             throw new InvalidOperationException("Llm:DollarsPerPound must be more than 0.");
         }
 
+        if (MaxOutputTokens <= 0)
+        {
+            throw new InvalidOperationException("Llm:MaxOutputTokens must be more than 0.");
+        }
+
         _ = AiPrice.For(Model);
         _ = AiPrice.For(RoutingModel);
     }

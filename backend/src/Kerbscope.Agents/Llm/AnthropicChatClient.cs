@@ -251,6 +251,10 @@ public sealed class AnthropicChatClient(HttpClient httpClient, LlmOptions llmOpt
         return new Uri($"{trimmed}/v1/messages", UriKind.Absolute);
     }
 
+    /// <summary>
+    /// Cached tokens count as plain ones. We do not ask for caching, so there are none. Storing text in the cache
+    /// costs up to twice the plain price, so add those prices to <see cref="AiPrice"/> before anybody turns it on.
+    /// </summary>
     private static long? ReadTokensIn(JsonElement usage) => ReadCount(usage, "input_tokens") is { } plain
         ? plain + (ReadCount(usage, "cache_creation_input_tokens") ?? 0) + (ReadCount(usage, "cache_read_input_tokens") ?? 0)
         : null;

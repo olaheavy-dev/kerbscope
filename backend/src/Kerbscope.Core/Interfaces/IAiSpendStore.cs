@@ -1,16 +1,19 @@
 namespace Kerbscope.Core.Interfaces;
 
-/// <summary>What the AI has cost on each UK day, in pounds, for everybody together (#280).</summary>
+/// <summary>One UK day, in pounds: what the AI has cost, and what is set aside for calls that have not ended.</summary>
+public sealed record AiSpend(decimal Spent, decimal Held);
+
+/// <summary>What the AI has cost on each UK day, for everybody together (#280).</summary>
 public interface IAiSpendStore
 {
     /// <summary>
-    /// Adds an amount in one step, only when the day's total stays within the limit, so two questions at once
-    /// cannot both pass it.
+    /// Sets money aside in one step, only when it fits in the limit with all that is spent and set aside, so two
+    /// questions at once cannot both pass it.
     /// </summary>
-    /// <returns>The day's new total, or null when the amount does not fit.</returns>
-    Task<decimal?> TryAddAsync(DateOnly day, decimal pounds, decimal limitPounds, CancellationToken ct = default);
+    Task<bool> TryHoldAsync(DateOnly day, decimal pounds, decimal limitPounds, CancellationToken ct = default);
 
-    /// <summary>Corrects a day's total. A negative amount gives money back.</summary>
-    /// <returns>The day's new total.</returns>
-    Task<decimal> CorrectAsync(DateOnly day, decimal pounds, CancellationToken ct = default);
+    /// <summary>Takes away money that was set aside, and adds the real cost.</summary>
+    Task<AiSpend> SettleAsync(DateOnly day, decimal heldPounds, decimal costPounds, CancellationToken ct = default);
+
+    Task<AiSpend> ReadAsync(DateOnly day, CancellationToken ct = default);
 }

@@ -82,12 +82,46 @@ public sealed class AiDailyLimitTests
 
     private sealed class BrokenStore : IAiSpendStore
     {
-        public Task<decimal?> TryAddAsync(DateOnly day, decimal pounds, decimal limitPounds, CancellationToken ct = default) =>
+        public Task<bool> TryHoldAsync(DateOnly day, decimal pounds, decimal limitPounds, CancellationToken ct = default) =>
             throw new InvalidOperationException("The database is down.");
 
-        public Task<decimal> CorrectAsync(DateOnly day, decimal pounds, CancellationToken ct = default) =>
+        public Task<AiSpend> SettleAsync(DateOnly day, decimal heldPounds, decimal costPounds, CancellationToken ct = default) =>
+            throw new InvalidOperationException("The database is down.");
+
+        public Task<AiSpend> ReadAsync(DateOnly day, CancellationToken ct = default) =>
             throw new InvalidOperationException("The database is down.");
     }
+
+    /// <summary>A database that ignores the request to stop, and does the work after we gave up.</summary>
+    private sealed class FrozenStore(IAiSpendStore inner) : IAiSpendStore
+    {
+        public TaskCompletionSource Thaw { get; } = new();
+
+        public async Task<bool> TryHoldAsync(DateOnly day, decimal pounds, decimal limitPounds, CancellationToken ct = default)
+        {
+            await Thaw.Task;
+            return await inner.TryHoldAsync(day, pounds, limitPounds, CancellationToken.None);
+        }
+
+        public Task<AiSpend> SettleAsync(DateOnly day, decimal heldPounds, decimal costPounds, CancellationToken ct = default) =>
+            inner.SettleAsync(day, heldPounds, costPounds, ct);
+
+        public Task<AiSpend> ReadAsync(DateOnly day, CancellationToken ct = default) => inner.ReadAsync(day, ct);
+    }
+
+    /// <summary>Needs a real database: "Host=localhost;Port=...;Username=postgres;Password=...". CI has none.</summary>
+    private sealed class DatabaseFactAttribute : FactAttribute
+    {
+        public DatabaseFactAttribute()
+        {
+            if (string.IsNullOrEmpty(Database))
+            {
+                Skip = "Set KERBSCOPE_TEST_DATABASE to a PostgreSQL database.";
+            }
+        }
+    }
+
+    private static string? Database => Environment.GetEnvironmentVariable("KERBSCOPE_TEST_DATABASE");
 
     private readonly InMemoryAiSpendStore _store = new();
     private readonly Clock _clock = new(new DateTimeOffset(2026, 12, 27, 12, 0, 0, TimeSpan.Zero));
@@ -112,7 +146,13 @@ public sealed class AiDailyLimitTests
         return text.ToString();
     }
 
-    private Task<decimal> SpentAsync(DateOnly? day = null) => _store.CorrectAsync(day ?? Today, 0m);
+    /// <summary>Also checks that nothing stays set aside after the calls.</summary>
+    private async Task<decimal> SpentAsync(DateOnly? day = null)
+    {
+        var spend = await _store.ReadAsync(day ?? Today);
+        Assert.Equal(0m, spend.Held);
+        return spend.Spent;
+    }
 
     private static UsageDetails Usage(long tokensIn, long tokensOut) => new() { InputTokenCount = tokensIn, OutputTokenCount = tokensOut };
 
@@ -276,31 +316,88 @@ public sealed class AiDailyLimitTests
         Assert.Equal((0.00075m + 0.00128m) / 1.3158m, await SpentAsync());
     }
 
-    /// <summary>
-    /// Needs a real database, so it runs only when KERBSCOPE_TEST_DATABASE names one:
-    /// "Host=localhost;Port=...;Username=postgres;Password=...".
-    /// </summary>
-    [Fact]
-    public async Task InPostgres_ManyServersAtOnceNeverPassTheLimit_AndARestartKeepsTheTotal()
+    [Theory]
+    [InlineData(HttpRequestError.NameResolutionError)]
+    [InlineData(HttpRequestError.ConnectionError)]
+    [InlineData(HttpRequestError.SecureConnectionError)]
+    public async Task ACallThatNeverReachedTheService_CostsNothing(HttpRequestError reason)
     {
-        if (Environment.GetEnvironmentVariable("KERBSCOPE_TEST_DATABASE") is not { Length: > 0 } database)
+        var unreachable = new HttpRequestException(reason, "no network");
+
+        await Assert.ThrowsAsync<HttpRequestException>(() => AskAsync(Client(new FakeAi(error: unreachable))));
+
+        Assert.Equal(0m, await SpentAsync());
+    }
+
+    [Fact]
+    public async Task CallsWithNoCount_AlsoWarnBeforeTheLimit()
+    {
+        // Each costs 0.174p, so the fifth of six passes 80%.
+        var client = Client(new FakeAi(), limit: 0.0105m);
+        for (var i = 0; i < 4; i++)
         {
-            return;
+            await AskAsync(client);
         }
 
+        Assert.DoesNotContain(_log.Lines, line => line.Level == LogLevel.Warning);
+        await AskAsync(client);
+
+        Assert.Single(_log.Lines, line => line.Level == LogLevel.Warning);
+        Assert.DoesNotContain(_log.Lines, line => line.Level == LogLevel.Error);
+    }
+
+    [Fact]
+    public async Task ABusyMoment_IsNotTheLimit()
+    {
+        var limit = new AiDailyLimit(_store, new LlmOptions { DailyLimitPounds = 1m }, _clock, _log);
+        var first = await limit.HoldAsync(0.9m, CancellationToken.None);
+        await Assert.ThrowsAsync<AiLimitReachedException>(() => limit.HoldAsync(0.2m, CancellationToken.None));
+        Assert.DoesNotContain(_log.Lines, line => line.Level == LogLevel.Error);
+        Assert.Contains("busy", Assert.Single(_log.Lines).Text, StringComparison.Ordinal);
+
+        await limit.SettleAsync(first, 0.9m);
+        await Assert.ThrowsAsync<AiLimitReachedException>(() => limit.HoldAsync(0.2m, CancellationToken.None));
+
+        Assert.Contains("£0.90", Assert.Single(_log.Lines, line => line.Level == LogLevel.Error).Text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ADatabaseThatAnswersTooLate_KeepsNoMoney()
+    {
+        var ai = new FakeAi();
+        var frozen = new FrozenStore(_store);
+
+        await Assert.ThrowsAsync<TimeoutException>(() => AskAsync(Client(ai, store: frozen)));
+        frozen.Thaw.SetResult();
+
+        Assert.True(SpinWait.SpinUntil(() => _store.ReadAsync(Today).Result.Held == 0m, TimeSpan.FromSeconds(5)));
+        Assert.Equal(0m, await SpentAsync());
+        Assert.Equal(0, ai.Calls);
+    }
+
+    [DatabaseFact]
+    public async Task InPostgres_ManyServersAtOnceNeverPassTheLimit_AndARestartKeepsTheTotal()
+    {
         var day = DateOnly.FromDayNumber(Random.Shared.Next(1, 700_000));
-        await using var first = new PostgresAiSpendStore(database);
-        await using var second = new PostgresAiSpendStore(database);
-        await first.CorrectAsync(day, 0m);
+        await using (var reset = Npgsql.NpgsqlDataSource.Create(Database!))
+        {
+            // Both servers find no table, and create it at the same moment.
+            await reset.CreateCommand("DROP TABLE IF EXISTS ai_spend_days").ExecuteNonQueryAsync();
+        }
 
-        var totals = await Task.WhenAll(Enumerable.Range(0, 200).Select(i =>
-            (i % 2 == 0 ? first : second).TryAddAsync(day, 0.03m, 1m)));
+        await using var first = new PostgresAiSpendStore(Database!);
+        await using var second = new PostgresAiSpendStore(Database!);
 
-        Assert.Equal(33, totals.Count(total => total is not null));
-        await using var afterRestart = new PostgresAiSpendStore(database);
-        Assert.Equal(0.99m, await afterRestart.CorrectAsync(day, 0m));
-        Assert.Null(await afterRestart.TryAddAsync(day, 0.03m, 1m));
-        Assert.Equal(0.98m, await afterRestart.CorrectAsync(day, -0.01m));
-        Assert.Null(await afterRestart.TryAddAsync(day.AddDays(1), 1.01m, 1m));
+        var held = await Task.WhenAll(Enumerable.Range(0, 200).Select(i =>
+            (i % 2 == 0 ? first : second).TryHoldAsync(day, 0.03m, 1m)));
+
+        Assert.Equal(33, held.Count(isHeld => isHeld));
+        await using var afterRestart = new PostgresAiSpendStore(Database!);
+        Assert.Equal(new AiSpend(0m, 0.99m), await afterRestart.ReadAsync(day));
+        Assert.False(await afterRestart.TryHoldAsync(day, 0.03m, 1m));
+        Assert.Equal(new AiSpend(0.01m, 0.96m), await afterRestart.SettleAsync(day, 0.03m, 0.01m));
+        Assert.True(await afterRestart.TryHoldAsync(day, 0.03m, 1m));
+        Assert.False(await afterRestart.TryHoldAsync(day.AddDays(1), 1.01m, 1m));
+        Assert.Equal(new AiSpend(0m, 0m), await afterRestart.ReadAsync(day.AddDays(1)));
     }
 }
