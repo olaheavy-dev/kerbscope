@@ -3,7 +3,13 @@ import { type ReactNode, useMemo } from "react";
 
 import { CARD_CLASS, CHIP_CLASS, MAIN_CHIP_CLASS } from "@/components/chat/ChatCards";
 import { DetailsDialog } from "@/components/DetailsDialog";
-import { DownloadIcon, NotKnownIcon, ShieldAlertIcon, ShieldCheckIcon } from "@/components/Icons";
+import {
+  NotKnownIcon,
+  PdfIcon,
+  PictureIcon,
+  ShieldAlertIcon,
+  ShieldCheckIcon,
+} from "@/components/Icons";
 import { NumberPlate } from "@/components/NumberPlate";
 import { sourceNote } from "@/components/OtherChecks";
 import { ANSWER_CLASS, ReportCardView, StatusLabel } from "@/components/ReportCardView";
@@ -124,7 +130,7 @@ function SaveControls({ saver, children }: { saver: CardSaver; children?: ReactN
           onClick={() => void save("png")}
           className={`${MAIN_CHIP_CLASS} ${BUSY_CLASS}`}
         >
-          <DownloadIcon />
+          <PictureIcon />
           Save as a picture
         </button>
         <button
@@ -133,7 +139,7 @@ function SaveControls({ saver, children }: { saver: CardSaver; children?: ReactN
           onClick={() => void save("pdf")}
           className={`${CHIP_CLASS} ${BUSY_CLASS}`}
         >
-          <DownloadIcon />
+          <PdfIcon />
           Save as a PDF
         </button>
         {children}

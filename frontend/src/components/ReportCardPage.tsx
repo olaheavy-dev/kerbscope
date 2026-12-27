@@ -3,6 +3,7 @@
 import { useMemo } from "react";
 import { CarNotFound } from "@/components/CarNotFound";
 import { CaseFileFrame, CaseFileLoading } from "@/components/CaseFileFrame";
+import { PdfIcon, PictureIcon } from "@/components/Icons";
 import { MAIN_ACTION_CLASS, OTHER_ACTION_CLASS } from "@/components/Recovery";
 import { ReportCardView } from "@/components/ReportCardView";
 import { reportCard } from "@/lib/reportCard/card";
@@ -44,16 +45,18 @@ export function ReportCardPage({ registration }: { registration: string }) {
                 type="button"
                 aria-disabled={isBusy}
                 onClick={() => void save("png")}
-                className={`${MAIN_ACTION_CLASS} grow justify-center px-4! aria-disabled:cursor-wait aria-disabled:opacity-60 sm:px-6!`}
+                className={`${MAIN_ACTION_CLASS} grow justify-center gap-2 px-4! aria-disabled:cursor-wait aria-disabled:opacity-60 sm:px-6!`}
               >
+                <PictureIcon />
                 Save as a picture
               </button>
               <button
                 type="button"
                 aria-disabled={isBusy}
                 onClick={() => void save("pdf")}
-                className={`${OTHER_ACTION_CLASS} grow cursor-pointer justify-center px-4! aria-disabled:cursor-wait aria-disabled:opacity-60 sm:px-6!`}
+                className={`${OTHER_ACTION_CLASS} grow cursor-pointer justify-center gap-2 px-4! aria-disabled:cursor-wait aria-disabled:opacity-60 sm:px-6!`}
               >
+                <PdfIcon />
                 Save as a PDF
               </button>
             </div>
