@@ -199,13 +199,35 @@ builder.Services.AddSingleton(multiAgentOptions);
 builder.Services.AddSingleton(llmOptions);
 if (llmOptions.IsAnthropicConfigured)
 {
+    llmOptions.Validate();
+    if (!string.IsNullOrWhiteSpace(postgresConnectionString))
+    {
+        builder.Services.AddSingleton<IAiSpendStore>(_ => new PostgresAiSpendStore(postgresConnectionString));
+    }
+    else if (IsOurTesting(builder.Environment))
+    {
+        builder.Services.AddSingleton<IAiSpendStore, InMemoryAiSpendStore>();
+    }
+    else
+    {
+        throw new InvalidOperationException(
+            "Kerbscope has a key for the AI but no database, so a restart would forget what the AI has cost today. " +
+            "Set ConnectionStrings__kerbscope, or take away Llm__ApiKey to run without the AI.");
+    }
+
+    builder.Services.AddSingleton<AiDailyLimit>();
     builder.Services.AddHttpClient<AnthropicChatClient>(client =>
     {
         client.BaseAddress = new Uri(llmOptions.BaseUrl);
         client.Timeout = TimeSpan.FromSeconds(Math.Max(10, harnessOptions.MaximumRunDurationSeconds));
     })
     .RemoveAllLoggers();
-    builder.Services.AddScoped<IChatClient>(sp => sp.GetRequiredService<AnthropicChatClient>());
+    builder.Services.AddScoped<IChatClient>(sp => new MeteredChatClient(
+        sp.GetRequiredService<AnthropicChatClient>(),
+        sp.GetRequiredService<AiDailyLimit>(),
+        llmOptions,
+        sp.GetRequiredService<TimeProvider>(),
+        sp.GetRequiredService<ILogger<MeteredChatClient>>()));
 }
 builder.Services.AddSingleton<IAgentRunObserver, LoggingAgentRunObserver>();
 builder.Services.AddScoped<KerbscopeAgentHarness>();
@@ -485,12 +507,9 @@ app.MapPost("/v1/assistant/run", async (
     TimeProvider timeProvider,
     CancellationToken ct) =>
 {
-    if (string.IsNullOrWhiteSpace(req.Message))
+    if (ValidateMessage(req.Message) is { } badMessage)
     {
-        return Results.ValidationProblem(new Dictionary<string, string[]>
-        {
-            [nameof(req.Message)] = ["A message is required to run the Kerbscope assistant."]
-        });
+        return badMessage;
     }
 
     if (req.CraInput is { } cra &&
@@ -541,12 +560,9 @@ app.MapPost("/v1/assistant/stream", async (
     TimeProvider timeProvider,
     CancellationToken ct) =>
 {
-    if (string.IsNullOrWhiteSpace(req.Message))
+    if (ValidateMessage(req.Message) is { } badMessage)
     {
-        return Results.ValidationProblem(new Dictionary<string, string[]>
-        {
-            [nameof(req.Message)] = ["A message is required to run the Kerbscope assistant."]
-        });
+        return badMessage;
     }
 
     if (req.CraInput is { } cra &&
@@ -694,6 +710,20 @@ static IResult? ValidateCraInput(DateOnly purchaseDate, DateOnly faultReportedDa
         {
             [nameof(CraCheckRequest.FaultReportedDate)] = [error]
         });
+}
+
+// The chat box has the same limit (maxLength in AskBox.tsx). Here it also stops a caller that does not use our page.
+static IResult? ValidateMessage(string? message)
+{
+    const int mostCharacters = 1_000;
+    var problem = string.IsNullOrWhiteSpace(message)
+        ? "A message is required to run the Kerbscope assistant."
+        : message.Length > mostCharacters
+            ? "That question is too long. Use 1,000 characters or fewer."
+            : null;
+    return problem is null
+        ? null
+        : Results.ValidationProblem(new Dictionary<string, string[]> { [nameof(AgentRunRequest.Message)] = [problem] });
 }
 
 // Every other environment is treated as the live website.
