@@ -6,6 +6,7 @@ const PAGE_PORT = 3101;
 const API_PORT = 5101;
 
 // Whole journeys: a browser, the production build and the real API with its made-up sample cars.
+// Only development and testing have those cars: with no key, a live server does not start (#314).
 // Nothing here prepares an answer, so these fail when the page and the API stop agreeing.
 // The API starts with `env -i`, which gives it none of this machine's settings. It can never use a
 // live DVLA or DVSA key, an AI key or a database. The first test checks the services and the AI.
@@ -21,7 +22,7 @@ export default defineConfig({
   webServer: [
     {
       command: [
-        'env -i PATH="$PATH" HOME="$HOME" DOTNET_ROOT="$DOTNET_ROOT" ASPNETCORE_ENVIRONMENT=Production',
+        'env -i PATH="$PATH" HOME="$HOME" DOTNET_ROOT="$DOTNET_ROOT" ASPNETCORE_ENVIRONMENT=Testing',
         `ASPNETCORE_URLS=http://127.0.0.1:${API_PORT}`,
         "dotnet ../backend/src/Kerbscope.Api/bin/Release/net11.0/Kerbscope.Api.dll",
       ].join(" "),

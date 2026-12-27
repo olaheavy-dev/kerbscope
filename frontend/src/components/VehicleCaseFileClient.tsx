@@ -255,7 +255,7 @@ export function VehicleCaseFileClient({ registration }: VehicleCaseFileClientPro
                 type="text"
                 value={switchPlate}
                 onChange={(e) => setSwitchPlate(e.target.value)}
-                placeholder="e.g. YP17 KRI"
+                placeholder="Enter reg"
                 className="border-border-primary bg-bg-primary text-text-primary min-h-11 min-w-0 flex-1 rounded-md border px-3 font-mono text-xs font-semibold uppercase"
               />
               <button
