@@ -1,8 +1,8 @@
 # Status & Handover
 
-**Last updated:** 2026-12-26
+**Last updated:** 2026-12-27
 **Repository:** https://github.com/olaheavy-dev/kerbscope (public)
-**Current `main`:** `2df684d`
+**Current `main`:** `07a790f`
 
 ## Where we are
 
