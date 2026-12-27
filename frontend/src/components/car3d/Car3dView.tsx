@@ -99,7 +99,7 @@ export function Car3dView({
   archetype: VehicleArchetype;
   shapeSource: ShapeSource;
   dvlaColour: string;
-  items: readonly Omit<CarPin, "place" | "number">[];
+  items: readonly Omit<CarPin, "place">[];
   selectedId: string | null;
   onSelect: (id: string) => void;
   picture: ReactNode;
@@ -123,9 +123,8 @@ export function Car3dView({
   const paint = paintFor(dvlaColour, archetype);
   const numbered = useMemo(
     () =>
-      items.map((item, index) => ({
+      items.map((item) => ({
         ...item,
-        number: index + 1,
         place: placeOf(item.zone, item.label),
       })),
     [items],

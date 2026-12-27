@@ -21,6 +21,7 @@ import {
   QuoteCard,
   RightsCard,
 } from "@/components/chat/ChatCards";
+import { CarDetails } from "@/components/chat/CarDetails";
 import { CarResult } from "@/components/chat/CarResult";
 import { CompareForm } from "@/components/CompareForm";
 import { AskBox } from "@/components/chat/AskBox";
@@ -121,7 +122,7 @@ type CompareStart = Pick<
 
 type Reply =
   | { kind: "car"; audit: VehicleAuditResponse }
-  | { kind: "fault"; fault: Fault }
+  | { kind: "fault"; audit: VehicleAuditResponse; fault: Fault }
   | { kind: "recalls"; audit: VehicleAuditResponse }
   | { kind: "similar"; audit: VehicleAuditResponse }
   | { kind: "report-card"; audit: VehicleAuditResponse }
@@ -746,7 +747,11 @@ export function ChatPage() {
             audit={reply.audit}
             busy={busy}
             onAskFault={(fault) =>
-              addTurn(`What does this mean? ${fault.name}`, { kind: "fault", fault })
+              addTurn(`What does this mean? ${fault.name}`, {
+                kind: "fault",
+                audit: reply.audit,
+                fault,
+              })
             }
             onCompare={() =>
               addTurn(COMPARE_SAYS, { kind: "compare", form: { first: reply.audit } })
@@ -759,7 +764,13 @@ export function ChatPage() {
           />
         );
       case "fault":
-        return <FaultAnswer fault={reply.fault} />;
+        return (
+          <FaultAnswer fault={reply.fault}>
+            {reply.fault.part !== "other" ? (
+              <CarDetails audit={reply.audit} initialFaultId={reply.fault.id} />
+            ) : null}
+          </FaultAnswer>
+        );
       case "recalls":
         return <RecallCard audit={reply.audit} number={numberOf(turns, turn)} />;
       case "similar":
