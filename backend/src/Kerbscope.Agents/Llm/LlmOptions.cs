@@ -19,6 +19,29 @@ public sealed class LlmOptions
     public int MaxOutputTokens { get; set; } = 1024;
     public float Temperature { get; set; } = 0.2f;
 
+    /// <summary>The most that the AI may cost in one UK day, for everybody together, before any VAT. The owner chose £1 (#280).</summary>
+    public decimal DailyLimitPounds { get; set; } = 1.00m;
+
+    /// <summary>HMRC's rate for December 2026. AI prices are in dollars.</summary>
+    public decimal DollarsPerPound { get; set; } = 1.3158m;
+
+    /// <summary>Stops a server that could not count what the AI costs.</summary>
+    public void Validate()
+    {
+        if (DailyLimitPounds < 0)
+        {
+            throw new InvalidOperationException("Llm:DailyLimitPounds must be 0 or more.");
+        }
+
+        if (DollarsPerPound <= 0)
+        {
+            throw new InvalidOperationException("Llm:DollarsPerPound must be more than 0.");
+        }
+
+        _ = AiPrice.For(Model);
+        _ = AiPrice.For(RoutingModel);
+    }
+
     public bool IsAnthropicConfigured =>
         string.Equals(Provider, "Anthropic", StringComparison.OrdinalIgnoreCase) &&
         !string.IsNullOrWhiteSpace(ApiKey) &&
