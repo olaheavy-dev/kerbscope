@@ -77,8 +77,8 @@ async function openCard(page: Page, change: object = {}) {
     route.fulfill({ json: { ...AUDIT, ...change } }),
   );
   await page.goto("/");
-  await page.getByLabel("Number plate", { exact: true }).fill("LD21 VWI");
-  await page.getByRole("button", { name: "Check this car" }).click();
+  await page.getByLabel(/number plate$/).fill("LD21 VWI");
+  await page.getByRole("button", { name: "Check", exact: true }).click();
   await page.getByRole("button", { name: "Safety recalls" }).click();
   const card = page.getByRole("article", { name: "Recalls for LD21 VWI" });
   await expect(card).toBeVisible();

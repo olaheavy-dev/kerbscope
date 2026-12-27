@@ -11,13 +11,14 @@ async function checkCar(page: Page, plate: string) {
   await page.goto("/");
   // The notice needs an answer from the API, so the form is ready once it shows.
   await expect(page.getByText("This demo has made-up cars only.")).toBeVisible();
-  await page.getByLabel("Number plate", { exact: true }).fill(plate);
-  await page.getByRole("button", { name: "Check this car" }).click();
+  await page.getByLabel(/number plate$/).fill(plate);
+  await page.getByRole("button", { name: "Check", exact: true }).click();
 }
 
 const ask = async (page: Page, text: string) => {
   await page.getByRole("textbox", { name: /number plate$/ }).fill(text);
-  await page.getByRole("button", { name: "Ask" }).click();
+  // The button says "Check" when the words are a number plate.
+  await page.getByRole("button", { name: /^(?:Ask|Check)$/ }).click();
 };
 
 test("chat: check a car, open an MOT item, choose a topic and get an answer", async ({ page }) => {
@@ -130,19 +131,19 @@ test("car page: a plate that nobody has leads back to the chat", async ({ page }
   await page.goto("/cases/AB12CDI");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("We could not check AB12CDI");
   await page.getByRole("link", { name: "Check another car" }).click();
-  await expect(page.getByLabel("Number plate", { exact: true })).toBeVisible();
+  await expect(page.getByLabel(/number plate$/)).toBeVisible();
 });
 
 test("a wrong address leads to the home page", async ({ page }) => {
   await page.goto("/car/YP17KRI");
   await page.getByRole("link", { name: "Check a car on the home page" }).click();
-  await expect(page.getByLabel("Number plate", { exact: true })).toBeVisible();
+  await expect(page.getByLabel(/number plate$/)).toBeVisible();
 });
 
 test("chat: a plate that nobody has is explained, and stays in the box", async ({ page }) => {
   await checkCar(page, "AB12 CDI");
   await expect(page.getByText(/that number plate is not one of them/)).toBeVisible();
-  await expect(page.getByLabel("Number plate", { exact: true })).toHaveValue("AB12 CDI");
+  await expect(page.getByLabel(/number plate$/)).toHaveValue("AB12 CDI");
 });
 
 test("car page: your rights open in the chat, and a private sale gets no letter", async ({
@@ -308,8 +309,8 @@ test("the pricing, about and privacy pages open, and lead back to a car check", 
   await expect(page.getByRole("heading", { name: "In one minute" })).toBeVisible();
   await page.goto("/about");
   await page.getByRole("main").getByRole("link", { name: "Check a car", exact: true }).click();
-  await page.getByLabel("Number plate", { exact: true }).fill("LD21 VWI");
-  await page.getByRole("button", { name: "Check this car" }).click();
+  await page.getByLabel(/number plate$/).fill("LD21 VWI");
+  await page.getByRole("button", { name: "Check", exact: true }).click();
   await expect(page.getByRole("article", { name: "Result for LD21 VWI" })).toContainText(
     "Volkswagen Golf",
   );

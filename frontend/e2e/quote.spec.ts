@@ -62,7 +62,7 @@ test("the home page leads to the quote page, and back", async ({ page }) => {
     .getByRole("navigation", { name: "Main" })
     .getByRole("link", { name: "Check a car" })
     .click();
-  await expect(page.getByLabel("Number plate", { exact: true })).toBeVisible();
+  await expect(page.getByLabel(/number plate$/)).toBeVisible();
 });
 
 /** Four lines, compared with a made-up last MOT. */
