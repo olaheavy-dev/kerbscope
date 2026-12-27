@@ -1,8 +1,8 @@
 # Status & Handover
 
-**Last updated:** 2026-12-26
+**Last updated:** 2026-12-27
 **Repository:** https://github.com/olaheavy-dev/kerbscope (public)
-**Current `main`:** `2df684d`
+**Current `main`:** `07a790f`
 
 ## Where we are
 
@@ -65,6 +65,7 @@
 - **Similar cars (#132):** the chat answers "what do cars like this fail on?" with a card, with no AI, from DVSA's open MOT results for 2025. The figures are a 380 KB file that ships with the API and `tools/similar-cars.cs` makes. Plan: `docs/superpowers/plans/2026-12-26-similar-cars.md`. The yearly update is #315.
 - **Report card in the chat (#261):** "Report card" on the car card, or a question such as "make a report card", opens it in the chat. It saves as a picture or a PDF from there, with the number plate off until the person turns it on, and "View details" shows the whole card. The page `/cases/<plate>/card` stays for links until the step that removes it. Plan: `docs/superpowers/plans/2026-12-26-report-card-in-chat.md`.
 - **One box (#322):** the start page has one box in place of two. It looks like a number plate, and turns into a text box for a question. The button has our logo's car, and says "Go", "Check", "Ask" or "Reading". The chat has the same box at the bottom. Plan: `docs/superpowers/plans/2026-12-27-one-box.md`.
+- **No made-up cars outside testing (#314):** a server that is not for development or testing stops at the start when it has no DVLA or DVSA key, or uses DVLA's test service, and says which settings to change. Recruiters get real number plates to try. The words about a demo are gone from the Privacy page.
 - **Quote and rights windows (#299):** both checks are now a short card in the chat, with the form and the full answer in a large window. The card shows the result when the window closes. The pages `/quote` and `/rights` are gone, and their addresses open the card. Plan: `docs/superpowers/plans/2026-12-27-quote-and-rights-windows.md`. Still a page: the car and the report card.
 - **Epics:** each feature is an epic with its steps as sub-issues. The list is in [product-direction.md](product-direction.md). The first plan's issues (#1, #2, #4, #7, #8) are closed, and each names where its unfinished parts went.
 - **Real data check:** 8 real cars with 88 MOT tests, on 25 December 2026. It led to #127, #128, #129 and #130. No plates are in the project. All four are fixed (PR #133): worn pads are on the brakes, tester notes are apart from faults, a fail and a pass on the same day are both named, and ULEZ says "probably" from the car's age when DVLA gives no Euro status (not for vans).
@@ -105,7 +106,7 @@ The same day the owner chose a large window over the chat for the detail ("View 
 
 ## Blockers
 
-The [Safari comparison test (#319)](https://github.com/olaheavy-dev/kerbscope/issues/319) timed out on desktop and iPhone in separate runs of PR #317. No physical phone or Firefox test yet. A public demo waits for a host (#166), and About and Privacy wait for the owner's words.
+The [Safari comparison test (#319)](https://github.com/olaheavy-dev/kerbscope/issues/319) timed out on desktop and iPhone in separate runs of PR #317. No physical phone or Firefox test yet. The public website waits for a host (#166), and About and Privacy wait for the owner's words.
 
 ## Owner to-dos
 
@@ -114,6 +115,6 @@ The [Safari comparison test (#319)](https://github.com/olaheavy-dev/kerbscope/is
 - For the new pages: write a few sentences about yourself for About, give a name and contact address for Privacy, say how a person can complain to you, and choose a data supplier before any check is sold. The pricing page (#200) is designed in full with £9.99 for one check and £14.99 for three, and stays behind a feature flag until the owner turns it on.
 - Watch the first video draft and say what to change (#172). Nothing is posted and no ad is paid for without the owner.
 - Run the paid check of the AI routing once (`make evals-paid`, up to 165 calls, about 1p, already approved).
-- Choose where to host the public demo (#166, see [product-direction.md](product-direction.md)).
+- Choose where to host the public website (#166, see [product-direction.md](product-direction.md)).
 - Add about 5 more plates to the private list: an electric car, a van, one under 3 years old, one from before 2006, and one off the road or untaxed.
 - Decide whether registration numbers may appear in case file URLs (#61).

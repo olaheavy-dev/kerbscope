@@ -10,7 +10,7 @@ function daysAgo(days: number): string {
 async function checkCar(page: Page, plate: string) {
   await page.goto("/");
   // The notice needs an answer from the API, so the form is ready once it shows.
-  await expect(page.getByText("This demo has made-up cars only.")).toBeVisible();
+  await expect(page.getByText("For testing: made-up cars only.")).toBeVisible();
   await page.getByLabel(/number plate$/).fill(plate);
   await page.getByRole("button", { name: "Check", exact: true }).click();
 }
@@ -52,7 +52,7 @@ test("chat: a question first, then the car, and another car from the question bo
   page,
 }) => {
   await page.goto("/");
-  await expect(page.getByText("This demo has made-up cars only.")).toBeVisible();
+  await expect(page.getByText("For testing: made-up cars only.")).toBeVisible();
   await ask(page, "What did the last MOT find?");
   const turns = page.getByTestId("chat-turn");
   await turns.last().getByRole("button", { name: "Car history and MOT" }).click();

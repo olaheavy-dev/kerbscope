@@ -634,7 +634,7 @@ export function ChatPage() {
               ? "Ask about this car"
               : "Ask a question"
       }
-      shortHint={started ? undefined : "Reg or question"}
+      shortHint={!started ? "Reg or question" : car && !plateOpen ? "Your question" : undefined}
       wantsPlate={wantsPlate}
       busy={busy}
       problemId={
@@ -728,7 +728,7 @@ export function ChatPage() {
       ) : null}
       {samplePlates?.length && !checking ? (
         <div className="flex flex-col gap-2">
-          <p className="text-text-secondary text-sm">This demo has made-up cars only.</p>
+          <p className="text-text-secondary text-sm">For testing: made-up cars only.</p>
           <div className="flex flex-wrap gap-2">
             {samplePlates.map((sample) => (
               <button
