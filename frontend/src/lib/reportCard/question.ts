@@ -6,7 +6,7 @@ const WHOSE = "(?:(?:me|us) )?(?:(?:a|the|my|this|its) )?";
 const THING = "(?:car|van|card|results?|report|summary|page|everything|this|it)";
 const FILE = "(?:pdf|picture|image|file)";
 const OF_CAR =
-  "(?: (?:of|for|about|on) (?:this|the|my|it)(?: (?:car|van))?| (?:of|for) (?=[a-z ]*[0-9])[a-z0-9]{2,4} ?[a-z0-9]{1,3})?";
+  "(?: (?:of|for|about|on) (?:this|the|my|it)(?: (?:car|van))?| (?:of|for) (?=[a-z ]*[0-9])[a-z0-9]{2,4} ?[a-z0-9]{1,3})";
 
 const PERSON =
   "(?:(?:the|a|my) )?(?:seller|dealer|garage|mechanic|friend|family|partner|somebody|someone)";
@@ -24,11 +24,11 @@ const NAMES_THE_CARD = new RegExp(
 );
 const SAVES_THE_CAR = new RegExp(
   `^${ASK}(?:save|download|print|share|export|make|create|get|have|give|send) ${WHOSE}` +
-    `(?:${THING}(?:${OF_CAR})(?: (?:as|in|to) (?:an? )?${FILE})?|(?:as )?(?:an? )?${FILE}(?:${OF_CAR}))$`,
+    `(?:${THING}${OF_CAR}?(?: (?:as|in|to) (?:an? )?${FILE})?|(?:as )?(?:an? )?${FILE}${OF_CAR}?)$`,
 );
 /** "Get this car" is not about a file. */
 const GETS_THE_CAR = new RegExp(
-  `^${ASK}(?:make|create|get|have|give|send) ${WHOSE}(?:car|van|this|it|page|everything)(?:${OF_CAR})$`,
+  `^${ASK}(?:make|create|get|have|give|send) ${WHOSE}(?:car|van|this|it|page|everything)${OF_CAR}?$`,
 );
 /**
  * A request for the report card, which needs no AI. It must read as a request from its first word to its last, because
