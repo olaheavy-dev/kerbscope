@@ -3,9 +3,9 @@
 import Image from "next/image";
 import {
   type ComponentProps,
-  type FormEvent,
   useEffect,
   useEffectEvent,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
@@ -23,7 +23,7 @@ import {
 } from "@/components/chat/ChatCards";
 import { CarResult } from "@/components/chat/CarResult";
 import { CompareForm } from "@/components/CompareForm";
-import { PlateForm } from "@/components/chat/PlateForm";
+import { AskBox } from "@/components/chat/AskBox";
 import { RecallCard } from "@/components/chat/RecallCard";
 import { CarWaiting, Waiting } from "@/components/chat/Waiting";
 import { ReportCardAnswer } from "@/components/chat/ReportCardAnswer";
@@ -42,11 +42,11 @@ import {
 import { carName } from "@/lib/vehicles/carName";
 import { shortNames } from "@/lib/compare/checks";
 import type { CarPair } from "@/lib/compare/pair";
-import { LetterIcon, ScalesIcon, WrenchIcon } from "@/components/Icons";
+import { LetterIcon, RetryIcon, ScalesIcon, WrenchIcon } from "@/components/Icons";
 import { findComparison } from "@/lib/compare/request";
 import { takeChatRequest, type ToolTopic } from "@/lib/chat/handoff";
 import type { Fault } from "@/lib/vehicles/faults";
-import { findPlate, plainPlate } from "@/lib/vehicles/plate";
+import { findPlate, plainPlate, plateInBox } from "@/lib/vehicles/plate";
 import { isReportCardQuestion } from "@/lib/reportCard/question";
 import { isRecallQuestion } from "@/lib/vehicles/recalls";
 import { isSimilarQuestion } from "@/lib/vehicles/similarCars";
@@ -54,6 +54,7 @@ import { resolveVehicleVisual, VEHICLE_CUTOUT_IMAGE_CLASS } from "@/lib/vehicles
 
 const LEFT_PAGE = "left-page";
 const PLATE_NEEDED = "Enter a number plate, so we know which car to check.";
+const NOTHING_TYPED = "Enter a number plate, or ask a question.";
 const WHICH_CAR =
   "Which car is it? Enter its number plate, and we read its records. We found no general answer to this.";
 /** The cards that our own code fills. Each one is about a car, so a question without one asks for its plate. */
@@ -192,8 +193,8 @@ function announce(turns: readonly Turn[], checking: string | null): string {
 export function ChatPage() {
   const [turns, setTurns] = useState<Turn[]>([]);
   const [car, setCar] = useState<VehicleAuditResponse | null>(null);
-  const [plate, setPlate] = useState("");
   const [typed, setTyped] = useState("");
+  /** The conversation waits for a number plate, so the box looks like one. */
   const [plateOpen, setPlateOpen] = useState(false);
   /** A question that needs a car first. */
   const [held, setHeld] = useState<Omit<Question, "plate"> | null>(null);
@@ -205,8 +206,10 @@ export function ChatPage() {
   const [samplePlates, setSamplePlates] = useState<string[] | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const countRef = useRef(0);
-  const plateRef = useRef<HTMLInputElement>(null);
-  const plateFormRef = useRef<HTMLDivElement>(null);
+  const boxRef = useRef<HTMLInputElement>(null);
+  const plateNoteRef = useRef<HTMLDivElement>(null);
+  /** The box moves to the bottom with the first question, and the person can go on typing. */
+  const keepsBoxRef = useRef(false);
   const newestRef = useRef<HTMLElement>(null);
   const mainRef = useRef<HTMLElement>(null);
   const shownRef = useRef<string | null>(null);
@@ -225,7 +228,6 @@ export function ChatPage() {
       const [first, second] = shortNames(request.pair);
       addTurn(`Compare the ${first} with the ${second}`, { kind: "compared", pair: request.pair });
       setCar(request.pair[0]);
-      setPlate("");
       setPlateOpen(false);
       setHeld(null);
       setProblem(null);
@@ -237,7 +239,6 @@ export function ChatPage() {
       addTurn(`Check ${audit.vehicle.registrationNumber}`, { kind: "car", audit });
       setCar(audit);
     }
-    setPlate("");
     setPlateOpen(false);
     setHeld(null);
     setProblem(null);
@@ -259,6 +260,7 @@ export function ChatPage() {
   const newest = turns.at(-1);
   const busy = isComparing || checking !== null || turns.some(isWaiting);
   const started = turns.length > 0;
+  const wantsPlate = !started || plateOpen;
 
   // Next.js hides this page when the person leaves and keeps its state, so this also runs then.
   useEffect(() => () => abortRef.current?.abort(LEFT_PAGE), []);
@@ -278,8 +280,7 @@ export function ChatPage() {
       field !== null &&
       field.matches("input, textarea") &&
       Boolean(mainRef.current?.contains(field)) &&
-      !newestRef.current?.contains(field) &&
-      !plateFormRef.current?.contains(field)
+      !newestRef.current?.contains(field)
     );
   };
 
@@ -299,23 +300,29 @@ export function ChatPage() {
     }
   }, [shown]);
 
-  // The number plate box is at the end of the conversation, so each change in it comes into view.
+  // What we say about the plate is at the end of the conversation, so each change in it comes into view.
   const formShown =
     started && (plateOpen || checking) ? [checking, problem, held?.text].join("|") : null;
   useEffect(() => {
     if (shownFormRef.current === formShown) return;
     shownFormRef.current = formShown;
     if (formShown === null || isFillingInCard()) return;
-    plateFormRef.current?.scrollIntoView?.({ block: "center" });
+    plateNoteRef.current?.scrollIntoView?.({ block: "center" });
     const field = document.activeElement;
     const isTyping = field instanceof HTMLInputElement && field.value !== "";
-    if (!isTyping) plateRef.current?.focus({ preventScroll: true });
+    if (!isTyping) boxRef.current?.focus({ preventScroll: true });
   }, [formShown]);
 
   useEffect(() => {
     if (started || !restartedRef.current) return;
     restartedRef.current = false;
-    plateRef.current?.focus({ preventScroll: true });
+    boxRef.current?.focus({ preventScroll: true });
+  }, [started]);
+
+  useLayoutEffect(() => {
+    if (!started || !keepsBoxRef.current) return;
+    keepsBoxRef.current = false;
+    boxRef.current?.focus({ preventScroll: true });
   }, [started]);
 
   function addTurn(says: string, reply: Reply): number {
@@ -417,7 +424,7 @@ export function ChatPage() {
     const wanted = plainPlate(text);
     if (!wanted) {
       setProblem(PLATE_NEEDED);
-      plateRef.current?.focus();
+      boxRef.current?.focus();
       return;
     }
     const { signal } = newRequest();
@@ -428,7 +435,8 @@ export function ChatPage() {
       const audit = await fetchVehicleAudit(wanted, signal);
       if (signal.aborted) return;
       setCar(audit);
-      setPlate("");
+      // The person can have started a question in the meantime.
+      setTyped((now) => (plainPlate(now) === wanted ? "" : now));
       setPlateOpen(false);
       setHeld(null);
       setChecking(null);
@@ -449,11 +457,27 @@ export function ChatPage() {
     }
   }
 
-  function submitTyped(event: FormEvent) {
-    event.preventDefault();
+  function submitTyped() {
     const text = typed.trim();
-    if (!text || busy) return;
+    if (busy) return;
+    if (!text) {
+      if (!wantsPlate) return;
+      setProblem(started ? PLATE_NEEDED : NOTHING_TYPED);
+      boxRef.current?.focus();
+      return;
+    }
+    const plate = wantsPlate ? plateInBox(text) : null;
+    if (plate && plate !== carPlate) {
+      void checkCar(plate, held);
+      return;
+    }
     setTyped("");
+    if (!held) {
+      // The person went on with something else, so the box is for questions again.
+      setPlateOpen(false);
+      setProblem(null);
+    }
+    keepsBoxRef.current = !started && document.activeElement === boxRef.current;
     askAbout(text, car, held);
   }
 
@@ -479,7 +503,9 @@ export function ChatPage() {
       return;
     }
     if (found && isOther) {
-      setPlate(found.plate);
+      // The plate stays in the box until its check is done.
+      keepsBoxRef.current = false;
+      setTyped(found.question ? found.plate : text);
       void checkCar(found.plate, found.question ? { text: found.question } : waiting);
       return;
     }
@@ -519,7 +545,7 @@ export function ChatPage() {
     restartedRef.current = true;
     setTurns([]);
     setCar(null);
-    setPlate("");
+    setTyped("");
     setPlateOpen(false);
     setHeld(null);
     setChecking(null);
@@ -527,19 +553,80 @@ export function ChatPage() {
     window.scrollTo?.({ top: 0 });
   }
 
-  const plateForm = (
-    <PlateForm
-      value={plate}
+  const askBox = (
+    <AskBox
+      value={typed}
       onChange={(value) => {
-        setPlate(value);
+        setTyped(value);
         setProblem(null);
       }}
-      onCheck={() => void checkCar(plate, held)}
-      problem={problem}
-      onRetry={problem === PLATE_NEEDED ? undefined : () => void checkCar(plate, held)}
+      onSubmit={submitTyped}
+      label={
+        car
+          ? "Ask about this car, or type another number plate"
+          : "Ask a question, or type a number plate"
+      }
+      hint={
+        !started
+          ? "Enter reg, or ask a question"
+          : plateOpen
+            ? "Enter reg"
+            : car
+              ? "Ask about this car"
+              : "Ask a question"
+      }
+      shortHint={started ? undefined : "Reg or question"}
+      wantsPlate={wantsPlate}
       busy={busy}
-      inputRef={plateRef}
-    >
+      problemId={problem ? "plate-problem" : undefined}
+      isLarge={!started}
+      inputRef={boxRef}
+    />
+  );
+
+  const shortcuts = (
+    <div className="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap">
+      {SHORTCUTS.map(({ topic, label, short, Icon }) => (
+        <button
+          key={topic}
+          type="button"
+          disabled={busy}
+          onClick={() => openTool(topic, carPlate)}
+          aria-label={label}
+          className={`${CHIP_CLASS} justify-center max-sm:px-2`}
+        >
+          <Icon />
+          <span className="sm:hidden">{short}</span>
+          <span className="max-sm:hidden">{label}</span>
+        </button>
+      ))}
+    </div>
+  );
+
+  /** What goes with a number plate: the wait, what is wrong, and the made-up cars to try. */
+  const plateNote = (
+    <>
+      {problem ? (
+        <div
+          role="alert"
+          className="border-status-danger/50 bg-bg-primary flex flex-wrap items-center justify-between gap-2 rounded-md border px-4 py-3"
+        >
+          <span id="plate-problem" className="text-status-danger text-base">
+            {problem}
+          </span>
+          {problem === PLATE_NEEDED || problem === NOTHING_TYPED ? null : (
+            <button
+              type="button"
+              onClick={() => void checkCar(typed, held)}
+              disabled={busy}
+              className={CHIP_CLASS}
+            >
+              <RetryIcon />
+              Try again
+            </button>
+          )}
+        </div>
+      ) : null}
       {checking ? <CarWaiting /> : null}
       {held && !checking ? (
         <p className="text-text-secondary text-base break-words">Then we answer: “{held.text}”</p>
@@ -555,7 +642,7 @@ export function ChatPage() {
                 disabled={busy}
                 aria-label={`Try ${sample}`}
                 onClick={() => {
-                  setPlate(sample);
+                  setTyped(sample);
                   void checkCar(sample, held);
                 }}
                 className={`${CHIP_CLASS} font-mono`}
@@ -566,7 +653,7 @@ export function ChatPage() {
           </div>
         </div>
       ) : null}
-    </PlateForm>
+    </>
   );
 
   const renderReply = (turn: Turn) => {
@@ -731,7 +818,7 @@ export function ChatPage() {
                   if (car) setHeld(null);
                   setProblem(null);
                   setPlateOpen(true);
-                  plateRef.current?.focus();
+                  boxRef.current?.focus();
                 }}
                 className={BAR_BUTTON_CLASS}
               >
@@ -772,7 +859,7 @@ export function ChatPage() {
         {started ? (
           <h1 className="sr-only">Your conversation</h1>
         ) : (
-          <div className={`${START_GRID_CLASS} items-center gap-y-8 lg:pt-6`}>
+          <div className="grid items-center gap-x-12 gap-y-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,3fr)] lg:pt-6">
             <div className="flex min-w-0 flex-col gap-5">
               <div>
                 <h1 className="text-text-primary text-3xl leading-[1.08] font-semibold tracking-[-0.035em] text-balance sm:text-5xl">
@@ -783,7 +870,9 @@ export function ChatPage() {
                   number plate, or ask.
                 </p>
               </div>
-              {plateForm}
+              {askBox}
+              {shortcuts}
+              {plateNote}
               <p className="text-text-secondary max-w-[60ch] text-sm leading-relaxed">
                 Free, with no account.{" "}
                 {samplePlates === null
@@ -822,56 +911,26 @@ export function ChatPage() {
           </section>
         ))}
 
-        {started && (plateOpen || checking) ? <div ref={plateFormRef}>{plateForm}</div> : null}
+        {started && (plateOpen || checking) ? (
+          <div ref={plateNoteRef} className={CARD_CLASS}>
+            {checking ? null : (
+              <p className="text-text-primary text-base font-bold">
+                Type the number plate in the yellow box below.
+              </p>
+            )}
+            {plateNote}
+          </div>
+        ) : null}
       </main>
 
-      <div className="border-border-primary bg-bg-primary z-20 border-t [@media(min-height:32rem)]:sticky [@media(min-height:32rem)]:bottom-0">
-        {/* It lines up with the number plate box at the start, and with the cards after that. */}
-        <div
-          className={`py-3 ${started ? CHAT_COLUMN_CLASS : `${PAGE_COLUMN_CLASS} ${START_GRID_CLASS}`}`}
-        >
-          <div className="flex min-w-0 flex-col gap-2.5">
-            <div className="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap">
-              {SHORTCUTS.map(({ topic, label, short, Icon }) => (
-                <button
-                  key={topic}
-                  type="button"
-                  disabled={busy}
-                  onClick={() => openTool(topic, carPlate)}
-                  aria-label={label}
-                  className={`${CHIP_CLASS} justify-center max-sm:px-2`}
-                >
-                  <Icon />
-                  <span className="sm:hidden">{short}</span>
-                  <span className="max-sm:hidden">{label}</span>
-                </button>
-              ))}
-            </div>
-            <form onSubmit={submitTyped} className="flex gap-2.5">
-              <input
-                type="text"
-                value={typed}
-                onChange={(event) => setTyped(event.target.value)}
-                aria-label={
-                  car
-                    ? "Ask about this car, or type another number plate"
-                    : "Ask a question, or type a number plate"
-                }
-                placeholder={car ? "Ask about this car" : "Ask a question"}
-                maxLength={1000}
-                className="border-border-secondary bg-bg-secondary text-text-primary placeholder:text-text-secondary min-h-12 min-w-0 flex-1 rounded-md border px-3 text-base"
-              />
-              <button
-                type="submit"
-                disabled={busy}
-                className="bg-cta-bg text-cta-ink hover:bg-cta-hover min-h-12 cursor-pointer rounded-md px-5 text-base font-bold disabled:cursor-wait disabled:opacity-60"
-              >
-                Ask
-              </button>
-            </form>
+      {started ? (
+        <div className="border-border-primary bg-bg-primary z-20 border-t [@media(min-height:32rem)]:sticky [@media(min-height:32rem)]:bottom-0">
+          <div className={`${CHAT_COLUMN_CLASS} flex flex-col gap-2.5 py-3`}>
+            {shortcuts}
+            {askBox}
           </div>
         </div>
-      </div>
+      ) : null}
       <SiteFooter />
     </div>
   );
@@ -880,7 +939,6 @@ export function ChatPage() {
 /** The same sides as the header and the footer. */
 const PAGE_COLUMN_CLASS = "mx-auto w-full max-w-[1320px] px-4 sm:px-8";
 const CHAT_COLUMN_CLASS = "mx-auto w-full max-w-[844px] px-4 sm:px-8";
-const START_GRID_CLASS = "grid gap-x-12 lg:grid-cols-[minmax(0,5fr)_minmax(0,3fr)]";
 const BAR_BUTTON_CLASS =
   "text-text-primary hover:bg-surface-hover min-h-11 cursor-pointer rounded-md px-2 text-sm font-semibold underline underline-offset-4 disabled:cursor-default disabled:opacity-60";
 

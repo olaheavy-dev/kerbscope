@@ -186,15 +186,19 @@ const sent = (fetchMock: ReturnType<typeof mockApiFetch>, path: string) =>
 const pause = () => act(() => new Promise((resolve) => setTimeout(resolve, 20)));
 
 function checkPlate(plate = "YP17 KRI") {
-  fireEvent.change(screen.getByLabelText("Number plate"), { target: { value: plate } });
-  fireEvent.click(screen.getByRole("button", { name: "Check this car" }));
+  say(plate);
 }
+
+/** Its words say what a press does. */
+const goButton = () => screen.getByRole("button", { name: /^(?:Go|Check|Ask|Reading)$/ });
+/** True when the box looks like a number plate. */
+const looksLikePlate = () => box().closest("[data-look]")!.getAttribute("data-look") === "plate";
 
 const box = () => screen.getByRole("textbox", { name: /number plate$/ });
 
 function say(text: string) {
   fireEvent.change(box(), { target: { value: text } });
-  fireEvent.click(screen.getByRole("button", { name: "Ask" }));
+  fireEvent.click(goButton());
 }
 
 async function startCheck(audit: VehicleAuditResponse = SAMPLE_AUDIT) {
@@ -223,13 +227,73 @@ beforeEach(() => {
 });
 
 describe("the start of the chat", () => {
-  it("has one main heading, the number plate and a question box", () => {
+  it("has one main heading, and one box that looks like a number plate", () => {
     render(<Home />);
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
       "What do you need help with?",
     );
-    expect(screen.getByLabelText("Number plate")).toBeInTheDocument();
+    expect(screen.getAllByRole("textbox")).toEqual([box()]);
+    expect(looksLikePlate()).toBe(true);
+    expect(goButton()).toHaveAccessibleName("Go");
     expect(box()).toHaveAccessibleName("Ask a question, or type a number plate");
+  });
+
+  it.each([
+    ["", true, "Go"],
+    ["YP", true, "Go"],
+    ["AB12", true, "Check"],
+    ["yp17 kri", true, "Check"],
+    ["VIP 1", true, "Check"],
+    ["Is this", false, "Ask"],
+    ["Has YP17 KRI failed?", false, "Ask"],
+    ["P2002", false, "Ask"],
+  ])("with %j in the box, looks like a plate: %s, and the button says %s", (text, plate, words) => {
+    render(<Home />);
+    fireEvent.change(box(), { target: { value: text } });
+    expect(looksLikePlate()).toBe(plate);
+    expect(goButton()).toHaveAccessibleName(words);
+  });
+
+  it("checks an old style of plate, and lets the records say what is wrong with it", async () => {
+    const fetchMock = mockApiFetch();
+    render(<Home />);
+    say("VIP 1");
+    await waitFor(() =>
+      expect(sent(fetchMock, "/audit")).toEqual([{ registrationNumber: "VIP1" }]),
+    );
+    expect(sent(fetchMock, "/stream")).toEqual([]);
+  });
+
+  it("keeps the person in the box when their first question moves it", async () => {
+    mockAnswers([() => Response.json({ ...RUN, summary: "It is a filter." })]);
+    render(<Home />);
+    box().focus();
+    fireEvent.change(box(), { target: { value: "What does P2002 mean?" } });
+    fireEvent.submit(box().closest("form")!);
+    await screen.findByText("It is a filter.");
+    expect(box()).toHaveFocus();
+    expect(looksLikePlate()).toBe(false);
+    fireEvent.change(box(), { target: { value: "YP17 KRI" } });
+    expect(looksLikePlate()).toBe(true);
+    expect(goButton()).toHaveAccessibleName("Check");
+  });
+
+  it("keeps a question that the person starts while we read the records", async () => {
+    const fetchMock = mockApiFetch();
+    const respond = fetchMock.getMockImplementation()!;
+    let answer = () => {};
+    const wait = new Promise<void>((resolve) => (answer = resolve));
+    fetchMock.mockImplementation(async (input, init) => {
+      if (String(input).endsWith("/audit")) await wait;
+      return respond(input, init);
+    });
+    render(<Home />);
+    checkPlate();
+    expect(box()).toHaveValue("YP17 KRI");
+    fireEvent.change(box(), { target: { value: "Is it a good buy?" } });
+    answer();
+    await screen.findByRole("article", { name: /^Result for/ });
+    expect(box()).toHaveValue("Is it a good buy?");
   });
 
   it("uses no internal names or shortened law names", () => {
@@ -242,12 +306,12 @@ describe("the start of the chat", () => {
   it("asks for a number plate, and puts the person in that box, when there is none", () => {
     const fetchMock = mockApiFetch();
     render(<Home />);
-    fireEvent.click(screen.getByRole("button", { name: "Check this car" }));
+    fireEvent.click(goButton());
 
     expect(screen.getByRole("alert")).toHaveTextContent("Enter a number plate");
     expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
-    expect(screen.getByLabelText("Number plate")).toHaveFocus();
-    expect(screen.getByLabelText("Number plate")).toBeInvalid();
+    expect(box()).toHaveFocus();
+    expect(box()).toBeInvalid();
     expect(sent(fetchMock, "/audit")).toEqual([]);
   });
 
@@ -260,7 +324,7 @@ describe("the start of the chat", () => {
     checkPlate("ZZ99 ZZZ");
 
     expect(await screen.findByRole("alert")).toHaveTextContent(error);
-    expect(screen.getByLabelText("Number plate")).toHaveValue("ZZ99 ZZZ");
+    expect(box()).toHaveValue("ZZ99 ZZZ");
     expect(screen.getByRole("button", { name: "Try again" })).toBeEnabled();
     expect(screen.queryByTestId("chat-turn")).toBeNull();
   });
@@ -337,14 +401,14 @@ describe("the start of the chat", () => {
     );
     const { rerender } = render(page("visible"));
     checkPlate();
-    expect(screen.getByRole("button", { name: "Check this car" })).toBeDisabled();
+    expect(goButton()).toBeDisabled();
     expect(screen.getByRole("status")).toHaveTextContent("Checking the records for YP17KRI...");
     rerender(page("hidden"));
     rerender(page("visible"));
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "This check stopped when you left this page.",
     );
-    expect(screen.getByRole("button", { name: "Check this car" })).toBeEnabled();
+    expect(goButton()).toBeEnabled();
     expect(screen.getByRole("button", { name: "Try again" })).toBeEnabled();
   });
 
@@ -1042,9 +1106,10 @@ describe("questions", () => {
       "Which car is it?",
     );
     expect(screen.queryByText("No matching source")).toBeNull();
-    await waitFor(() => expect(screen.getByLabelText("Number plate")).toHaveFocus());
+    await waitFor(() => expect(box()).toHaveFocus());
     fireEvent.click(screen.getByRole("button", { name: "Choose a car" }));
-    // The person can answer in either box, and the question is still there.
+    expect(looksLikePlate()).toBe(true);
+    // The question is still there.
     say("YP17 KRI");
     expect(await screen.findByText("It passed.")).toBeInTheDocument();
     expect(screen.getByText("About YP17KRI")).toBeInTheDocument();
@@ -1052,7 +1117,7 @@ describe("questions", () => {
       { message: "What did the last MOT find?" },
       { message: "What did the last MOT find?", registrationNumber: "YP17KRI", topic: "History" },
     ]);
-    expect(screen.queryByLabelText("Number plate")).toBeNull();
+    expect(screen.queryByText(/^Type the number plate/)).toBeNull();
   });
 
   it("checks a number plate typed in the question box, then answers what is left", async () => {
@@ -1086,7 +1151,7 @@ describe("questions", () => {
     render(<Home />);
     say("Has YP17 KRI failed an MOT?");
     expect(await screen.findByRole("alert")).toHaveTextContent("We could not check this car");
-    expect(screen.getByLabelText("Number plate")).toHaveValue("YP17KRI");
+    expect(box()).toHaveValue("YP17KRI");
     expect(screen.getByText("Then we answer: “Has YP17 KRI failed an MOT?”")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     await waitFor(() => expect(sent(fetchMock, "/stream")).toHaveLength(1));
@@ -1163,8 +1228,7 @@ describe("questions", () => {
     await screen.findByRole("alert");
     say("Is this a good buy?");
     for (const button of [
-      screen.getByRole("button", { name: "Ask" }),
-      screen.getByRole("button", { name: "Try again" }),
+      goButton(),
       screen.getByRole("button", { name: "Change car" }),
       ...screen.getAllByRole("button", { name: /^What does this mean/ }),
     ]) {
@@ -1415,8 +1479,8 @@ describe("questions", () => {
     const fetchMock = mockApiFetch();
     vi.spyOn(api, "POST");
     render(<Home />);
-    const question = box();
     fireEvent.click(screen.getByRole("button", { name: "My rights" }));
+    const question = box();
     answerRights();
     const { settle } = await writeLetter(fetchMock);
     question.focus();
@@ -1533,7 +1597,7 @@ describe("questions", () => {
     expect(await screen.findByRole("article", { name: /garage quote/i })).toBeInTheDocument();
     expect(screen.queryByText(/Then we answer/)).not.toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-    expect(screen.queryByLabelText("Number plate")).not.toBeInTheDocument();
+    expect(screen.queryByText(/^Type the number plate/)).not.toBeInTheDocument();
     expect(turnNames().slice(-2)).toEqual(["Check LD21 VWI", "My garage gave me a quote"]);
   });
 
@@ -1605,9 +1669,9 @@ describe("questions", () => {
     mockApiFetch();
     vi.spyOn(api, "POST");
     const { container } = render(<Home />);
-    const button = screen.getByRole("button", { name: "My rights" });
-    fireEvent.click(button);
-    fireEvent.click(button);
+    // The shortcuts move to the bottom with the first card.
+    fireEvent.click(screen.getByRole("button", { name: "My rights" }));
+    fireEvent.click(screen.getByRole("button", { name: "My rights" }));
     const cards = ["Your rights", "Your rights 2"].map((name) =>
       screen.getByRole("article", { name }),
     );
@@ -1821,7 +1885,8 @@ describe("questions", () => {
     const waiting = screen.getByTestId("chat-waiting");
     expect(waiting).toHaveTextContent("Answer ready");
     expect(waiting).not.toHaveTextContent(/streaming|haiku/i);
-    expect(screen.getByRole("button", { name: "Ask" })).toBeDisabled();
+    expect(goButton()).toBeDisabled();
+    expect(goButton()).toHaveAccessibleName("Reading");
   });
 
   it("shows a draft letter with its warning, and why Kerbscope will not send one", async () => {
@@ -1869,7 +1934,7 @@ describe("the conversation", () => {
         : respond(input, init),
     );
     fireEvent.click(screen.getByRole("button", { name: "Change car" }));
-    expect(screen.getByLabelText("Number plate")).toHaveFocus();
+    expect(box()).toHaveFocus();
     checkPlate("LD21 VWI");
     await screen.findByRole("article", { name: "Result for LD21VWI" });
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
@@ -1881,9 +1946,9 @@ describe("the conversation", () => {
     await startCheck();
     fireEvent.click(screen.getByRole("button", { name: "Start again" }));
     expect(screen.queryByTestId("chat-turn")).toBeNull();
-    expect(screen.getByLabelText("Number plate")).toHaveValue("");
+    expect(box()).toHaveValue("");
     expect(box()).toHaveAccessibleName("Ask a question, or type a number plate");
-    expect(screen.getByLabelText("Number plate")).toHaveFocus();
+    expect(box()).toHaveFocus();
   });
 
   it("keeps a question whose car check stopped when the person left", async () => {
@@ -1923,7 +1988,7 @@ describe("the conversation", () => {
     await pause();
     expect(screen.queryByTestId("chat-turn")).toBeNull();
     expect(screen.queryByText(/^Then we answer/)).toBeNull();
-    expect(screen.getByRole("button", { name: "Ask" })).toBeEnabled();
+    expect(goButton()).toBeEnabled();
   });
 
   it("never asks twice when someone leaves and comes back, and offers a stopped answer again", async () => {
@@ -2104,7 +2169,7 @@ describe("comparing with another car", () => {
     render(<Home />);
     say("YP17 KRI or LD21 VWI?");
     await comparison();
-    expect(box()).toHaveAttribute("placeholder", "Ask about this car");
+    expect(box()).toHaveAccessibleName(/^Ask about this car/);
     expect(screen.getByRole("button", { name: "Change car" })).toBeTruthy();
   });
 
@@ -2133,7 +2198,7 @@ describe("comparing with another car", () => {
     expect(sent(fetchMock, "/stream")).toHaveLength(0);
     fireEvent.click(card.getByRole("button", { name: /Focus/ }));
     expect(screen.getByRole("article", { name: "Result for LD21VWI" })).toBeTruthy();
-    expect(box()).toHaveAttribute("placeholder", "Ask about this car");
+    expect(box()).toHaveAccessibleName(/^Ask about this car/);
   });
 
   it("compares the car in the chat with one typed plate, and reads only the new one", async () => {

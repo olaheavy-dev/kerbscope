@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 
-import { findPlate } from "./plate";
+import { canBecomePlate, findPlate, plateInBox } from "./plate";
 
 it.each([
   ["yp17 kri", "YP17KRI"],
@@ -62,3 +62,41 @@ it.each([
   "it did 2000 miles",
   "",
 ])("finds no plate in %j", (text) => expect(findPlate(text)).toBeNull());
+
+it.each([
+  "Y",
+  "YP",
+  "YP1",
+  "YP17",
+  "yp17 k",
+  "YP17 KRI",
+  "A123 B",
+  "ABC 123",
+  "123 ABC",
+  "MY 17",
+  "ABZ 12",
+])("%j still looks like a plate", (text) => expect(canBecomePlate(text)).toBe(true));
+it.each(["Is ", "is it", "Can I", "What", "My ca", "YP17 KRI?", "Has YP17", "YP17 KRIS", "£306"])(
+  "%j looks like a question",
+  (text) => expect(canBecomePlate(text)).toBe(false),
+);
+
+it.each([
+  ["YP17 KRI", "YP17KRI"],
+  ["check yp17kri", "YP17KRI"],
+  ["AB12", "AB12"],
+  ["AB12 CDI", "AB12CDI"],
+  ["VIP 1", "VIP1"],
+  ["123 ABC", "123ABC"],
+])("the plate box reads %j", (text, plate) => expect(plateInBox(text)).toBe(plate));
+it.each([
+  "",
+  "YP",
+  "2019",
+  "P2002",
+  "E10",
+  "MOT 2026",
+  "BMW 320d",
+  "Has YP17 KRI failed an MOT?",
+  "Is it ok?",
+])("%j is no plate to check", (text) => expect(plateInBox(text)).toBeNull());

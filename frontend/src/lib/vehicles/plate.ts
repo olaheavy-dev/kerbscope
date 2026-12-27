@@ -78,3 +78,43 @@ export function platesInASentence(text: string): FoundPlate[] {
   }
   return found;
 }
+
+/** Every style from its first letter on, and the styles before 1963: "ABC 123" and "123 ABC". */
+const PLATE_SO_FAR = [
+  /^[a-z]{1,3}\d{0,4}$/,
+  /^\d{1,4}[a-z]{0,3}$/,
+  /^[a-z]{2}\d{2}[a-z]{1,3}$/,
+  /^[a-z]\d{1,3}[a-z]{1,3}$/,
+  /^[a-z]{3}\d{1,3}[a-z]$/,
+];
+/** A fault code from the car's computer. */
+const FAULT_CODE = /^[pbcu]\d{4}$/;
+const FUEL = /^(?:e5|e10|b7)$/;
+
+/** True while the words can still become a number plate, so the box can look like one. */
+export function canBecomePlate(text: string): boolean {
+  if (/[^a-z\d\s-]/i.test(text)) return false;
+  const [first, ...rest] = text
+    .toLowerCase()
+    .trimStart()
+    .split(/[\s-]+/);
+  // "My " starts a question. "MY 17" is a plate again.
+  if (rest.length > 0 && (WORDS.has(first!) || SHORT_WORDS.has(first!)) && !/^\d/.test(rest[0]!)) {
+    return false;
+  }
+  const plain = plainPlate(text).toLowerCase();
+  return !FAULT_CODE.test(plain) && PLATE_SO_FAR.some((style) => style.test(plain));
+}
+
+/**
+ * The number plate that a box for plates holds, also an unfinished one or an old style. The records then say
+ * what is wrong with it. In the middle of a conversation, use findPlate: "E10 car" is a question there.
+ */
+export function plateInBox(text: string): string | null {
+  const found = findPlate(text);
+  if (found) return found.question ? null : found.plate;
+  const plain = plainPlate(text);
+  const isMixed = /\d/.test(plain) && /[A-Z]/.test(plain);
+  const isOther = FUEL.test(plain.toLowerCase()) || !isPlate(text.trim());
+  return isMixed && !isOther && canBecomePlate(text) ? plain : null;
+}

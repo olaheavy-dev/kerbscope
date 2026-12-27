@@ -1,0 +1,111 @@
+import { type FormEvent, type Ref } from "react";
+
+import { AskCar } from "@/components/chat/AskCar";
+import { ChatIcon } from "@/components/Icons";
+import { canBecomePlate, findPlate, plateInBox } from "@/lib/vehicles/plate";
+
+const PLATE_TEXT_CLASS =
+  "text-plate-ink font-mono text-xl font-bold tracking-wider uppercase min-[390px]:text-2xl";
+
+/**
+ * The one box of the chat. It looks like a UK number plate while it waits for one, and like a text box for a
+ * question. Its button says what a press does.
+ */
+export function AskBox({
+  value,
+  onChange,
+  onSubmit,
+  label,
+  hint,
+  shortHint = hint,
+  wantsPlate,
+  busy,
+  problemId,
+  isLarge = false,
+  inputRef,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  onSubmit: () => void;
+  /** For a screen reader. It stays the same when the look changes. */
+  label: string;
+  hint: string;
+  /** The hint on a phone. */
+  shortHint?: string;
+  /** A plate comes first here: at the start, and when a question needs a car. */
+  wantsPlate: boolean;
+  busy: boolean;
+  /** The id of the words that say what is wrong, when something is. */
+  problemId?: string;
+  isLarge?: boolean;
+  inputRef?: Ref<HTMLInputElement>;
+}) {
+  const isEmpty = value.trim() === "";
+  const isWhole = wantsPlate ? plateInBox(value) !== null : findPlate(value)?.question === "";
+  const isPlate = isWhole || (wantsPlate && (isEmpty || canBecomePlate(value)));
+  const action = busy ? "Reading" : isWhole ? "Check" : isPlate ? "Go" : "Ask";
+  const height = isLarge ? "min-h-15" : "min-h-13";
+
+  return (
+    <form
+      noValidate
+      onSubmit={(event: FormEvent) => {
+        event.preventDefault();
+        if (!busy) onSubmit();
+      }}
+      className="flex gap-2.5"
+    >
+      <div
+        data-look={isPlate ? "plate" : "text"}
+        className={`focus-within:outline-focus-ring relative flex min-w-0 flex-1 items-stretch overflow-hidden rounded-md border outline-2 outline-offset-2 outline-transparent transition-colors duration-150 motion-reduce:transition-none ${height} ${isPlate ? "bg-plate-bg border-plate-bg" : "bg-bg-secondary border-border-secondary"}`}
+      >
+        <span
+          aria-hidden="true"
+          className={`flex w-10 shrink-0 items-center justify-center text-sm font-bold transition-colors duration-150 motion-reduce:transition-none sm:w-12 ${isPlate ? "bg-plate-blue text-white" : "bg-bg-tertiary text-text-secondary"}`}
+        >
+          {isPlate ? "UK" : <ChatIcon />}
+        </span>
+        {/* The light of the car on the button. */}
+        <span
+          aria-hidden="true"
+          className={`from-accent-primary/30 pointer-events-none absolute inset-y-0 right-0 w-2/5 max-w-60 bg-linear-to-l to-transparent transition-opacity duration-200 [clip-path:polygon(100%_36%,0_0,0_100%,100%_64%)] motion-reduce:transition-none ${isPlate || isEmpty ? "opacity-0" : "opacity-100"}`}
+        />
+        {value === "" ? (
+          <span
+            aria-hidden="true"
+            className={`pointer-events-none absolute inset-y-0 left-10 flex items-center px-3 text-base sm:left-12 ${isPlate ? "text-plate-placeholder font-semibold sm:text-lg" : "text-text-secondary"}`}
+          >
+            <span className="sm:hidden">{shortHint}</span>
+            <span className="max-sm:hidden">{hint}</span>
+          </span>
+        ) : null}
+        <input
+          ref={inputRef}
+          type="text"
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+          aria-label={label}
+          aria-invalid={problemId ? true : undefined}
+          aria-describedby={problemId}
+          autoComplete="off"
+          spellCheck={!isPlate}
+          enterKeyHint="go"
+          maxLength={1000}
+          className={`relative min-w-0 flex-1 bg-transparent px-3 focus:outline-none ${isPlate && !isEmpty ? PLATE_TEXT_CLASS : `text-base ${isPlate ? "text-plate-ink" : "text-text-primary"}`}`}
+        />
+      </div>
+      <button
+        type="submit"
+        disabled={busy}
+        className={`bg-cta-bg text-cta-ink hover:bg-cta-hover inline-flex w-21 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-md text-base font-bold disabled:cursor-wait min-[360px]:w-30 min-[360px]:gap-2 ${height}`}
+      >
+        <AskCar
+          isLit={!isEmpty || busy}
+          isMoving={busy}
+          className="h-auto w-8 shrink-0 max-[359px]:hidden"
+        />
+        {action}
+      </button>
+    </form>
+  );
+}
