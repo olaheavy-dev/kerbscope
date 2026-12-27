@@ -52,6 +52,23 @@ builder.Services.AddSingleton(typeof(SharedLookups<>));
 // Use mock fixtures only when neither live provider is configured; never silently mix live and mock data.
 var anyLiveConfigured = dvlaOptions.IsConfigured || dvsaOptions.IsConfigured;
 
+// Made-up cars are for our own testing. Any other server stops at once, so nobody takes one for a real car (#314).
+if (!builder.Environment.IsDevelopment() && !builder.Environment.IsEnvironment("Testing"))
+{
+    if (!anyLiveConfigured)
+    {
+        throw new InvalidOperationException(
+            "Kerbscope has no key for DVLA or DVSA, so it could show only made-up cars. Those are for testing. " +
+            "Set DvlaVes__ProductionApiKey, and DvsaMot__ApiKey, DvsaMot__ClientId, DvsaMot__ClientSecret and DvsaMot__TokenUrl.");
+    }
+
+    if (dvlaOptions is { IsConfigured: true, UsesTestCars: true })
+    {
+        throw new InvalidOperationException(
+            "Kerbscope is set to DVLA's test service, which has test cars only. Set DvlaVes__Environment to production, and check DvlaVes__BaseUrl.");
+    }
+}
+
 if (dvlaOptions.IsConfigured)
 {
     builder.Services.AddHttpClient<LiveDvlaVesClient>(client =>

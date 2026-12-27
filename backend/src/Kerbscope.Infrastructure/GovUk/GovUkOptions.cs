@@ -30,6 +30,10 @@ public sealed class DvlaVesOptions
             ? BaseUrl.Trim()
             : (IsUat ? UatBaseUrl : ProductionBaseUrl);
 
+    /// <summary>True for DVLA's test service, whichever setting names it. Its cars are not real.</summary>
+    public bool UsesTestCars =>
+        IsUat || EffectiveBaseUrl.Contains("://uat.", StringComparison.OrdinalIgnoreCase);
+
     public string? EffectiveApiKey =>
         !string.IsNullOrWhiteSpace(ApiKey)
             ? ApiKey.Trim()

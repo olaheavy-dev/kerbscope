@@ -84,7 +84,7 @@ export default function PrivacyPage() {
             <MoreRow title="Checking a car" note="Kept for up to 24 hours" isOpen>
               <p>
                 When you check a car, we send its number plate to DVLA and DVSA. They send back the
-                car&apos;s details and its MOT tests. A demo with made-up cars sends them nothing.
+                car&apos;s details and its MOT tests.
               </p>
               <p>
                 We keep their answers in our server&apos;s memory for up to 24 hours, so that we do

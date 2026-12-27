@@ -143,7 +143,7 @@ In pounds. Dollar prices use [HMRC's rate](https://www.trade-tariff.service.gov.
 
 ### A demo recruiters can open
 
-A public demo with sample cars matters as much as any single feature. It can run on sample data with no paid AI calls. Hosting is an owner decision. Sign in and usage limits (#62) come before live AI is open to the public.
+A public website that recruiters can try matters as much as any single feature. It uses real records, and recruiters get real number plates to try. Made-up cars are for our own testing only (#314). Hosting is an owner decision. Sign in and usage limits (#62) come before live AI is open to the public.
 
 ## The car in 3D
 
