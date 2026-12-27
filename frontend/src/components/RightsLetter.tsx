@@ -206,7 +206,7 @@ export function RightsLetter({
         refuse(new Map([[LETTER_FIELD.plate, error.message]]));
         return;
       }
-      // The demo knows only its sample cars, so a plate that is not found can still be right.
+      // Our own testing knows only the made-up cars, so a plate that is not found can still be right.
       const reason =
         error instanceof VehicleAuditError && error.status === 404
           ? error.message

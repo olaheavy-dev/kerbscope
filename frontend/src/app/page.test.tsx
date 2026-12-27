@@ -438,7 +438,7 @@ describe("the start of the chat", () => {
   it("says when only made-up cars are available, and checks one with a single press", async () => {
     answerSampleCars(() => Promise.resolve(["YP17 KRI", "MK15 CLI"]));
     render(<Home />);
-    expect(await screen.findByText("This demo has made-up cars only.")).toBeInTheDocument();
+    expect(await screen.findByText("For testing: made-up cars only.")).toBeInTheDocument();
     expect(screen.getByText(SOURCE.sample)).toBeInTheDocument();
     expect(screen.queryByText(SOURCE.real)).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Try MK15 CLI" })).toBeInTheDocument();

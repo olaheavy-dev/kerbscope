@@ -64,8 +64,7 @@ public sealed class UnexpectedErrorTests
     }
 
     private static WebApplicationFactory<Program> Broken(LogLines logs, string environment) =>
-        new WebApplicationFactory<Program>().WithWebHostBuilder(builder => builder
-            .UseEnvironment(environment)
+        new WebApplicationFactory<Program>().WithWebHostBuilder(builder => MadeUpCarsTests.AsLive(builder, environment)
             .ConfigureServices(services =>
             {
                 services.RemoveAll<IDvlaVesClient>();
@@ -117,8 +116,7 @@ public sealed class UnexpectedErrorTests
         string environment, string path, string json, BreaksWhenThePersonLeaves breaking)
     {
         var logs = new LogLines();
-        await using (var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder => builder
-            .UseEnvironment(environment)
+        await using (var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder => MadeUpCarsTests.AsLive(builder, environment)
             .ConfigureServices(services =>
             {
                 services.RemoveAll<IDvlaVesClient>();

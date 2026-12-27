@@ -31,13 +31,13 @@ public sealed class CarVerifierMcpTools(
         UseStructuredContent = true)]
     [Description("Run deterministic JEV odometer clocking detection and UK ULEZ compliance verification for a UK registration plate using official DVLA and DVSA records. When DVLA gives no Euro status, the ULEZ status is an estimate from the age of a car (ProbablyCompliant or ProbablyNotCompliant), never a checked result. NoDropFound needs mileage readings at least 330 days apart and one from the newest test day. Otherwise the status is InsufficientHistory and mileageGap says why.")]
     public async Task<MileageUlezToolResult> VerifyMileageAndUlezAsync(
-        [Description("UK vehicle registration number, for example YP17 KRI or MK15 CLI.")] string registrationNumber,
+        [Description("UK vehicle registration number, with or without the space.")] string registrationNumber,
         CancellationToken cancellationToken = default)
     {
         var normalised = JevVerifiers.NormaliseRegistration(registrationNumber ?? string.Empty);
         var anyLive = dvlaOptions.IsConfigured || dvsaOptions.IsConfigured;
         var vehicleSource = dvlaOptions.IsConfigured
-            ? (dvlaOptions.IsUat ? "live-uat" : "live-production")
+            ? (dvlaOptions.UsesTestCars ? "live-uat" : "live-production")
             : (anyLive ? "unconfigured" : "mock");
         var motSource = dvsaOptions.IsConfigured ? "live" : (anyLive ? "unconfigured" : "mock");
 
