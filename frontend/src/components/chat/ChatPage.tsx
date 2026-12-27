@@ -26,6 +26,7 @@ import { CompareForm } from "@/components/CompareForm";
 import { PlateForm } from "@/components/chat/PlateForm";
 import { RecallCard } from "@/components/chat/RecallCard";
 import { CarWaiting, Waiting } from "@/components/chat/Waiting";
+import { ReportCardAnswer } from "@/components/chat/ReportCardAnswer";
 import { SimilarCard } from "@/components/chat/SimilarCard";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
@@ -46,6 +47,7 @@ import { findComparison } from "@/lib/compare/request";
 import { takeChatRequest, type ToolTopic } from "@/lib/chat/handoff";
 import type { Fault } from "@/lib/vehicles/faults";
 import { findPlate, plainPlate } from "@/lib/vehicles/plate";
+import { isReportCardQuestion } from "@/lib/reportCard/question";
 import { isRecallQuestion } from "@/lib/vehicles/recalls";
 import { isSimilarQuestion } from "@/lib/vehicles/similarCars";
 import { resolveVehicleVisual, VEHICLE_CUTOUT_IMAGE_CLASS } from "@/lib/vehicles/vehicleAssets";
@@ -55,13 +57,16 @@ const PLATE_NEEDED = "Enter a number plate, so we know which car to check.";
 const WHICH_CAR =
   "Which car is it? Enter its number plate, and we read its records. We found no general answer to this.";
 /** The cards that our own code fills. Each one is about a car, so a question without one asks for its plate. */
-type RecordCard = "recalls" | "similar";
+type RecordCard = "recalls" | "similar" | "report-card";
 const WHICH_CAR_FOR: Record<RecordCard, string> = {
   recalls:
     "Which car is it? Enter its number plate, and we read what DVSA says about its recalls. You do not usually have to pay for a recall repair.",
   similar:
     "Which car is it? Enter its number plate, and we show what cars of the same model and age fail their MOT on.",
+  "report-card":
+    "Which car is it? Enter its number plate, and we make a report card that you can save.",
 };
+const REPORT_CARD_SAYS = "Make a report card for this car";
 const SIMILAR_SAYS = "What do cars like this fail on?";
 const RECALLS_SAYS = "Does this car have any safety recalls?";
 const COMPARE_SAYS = "Compare it with another car";
@@ -111,6 +116,7 @@ type Reply =
   | { kind: "fault"; fault: Fault }
   | { kind: "recalls"; audit: VehicleAuditResponse }
   | { kind: "similar"; audit: VehicleAuditResponse }
+  | { kind: "report-card"; audit: VehicleAuditResponse }
   /** The plate is the car that the chat was about when it opened. */
   | { kind: "tool"; topic: ToolTopic; plate?: string }
   /** Asks for the cars to compare, or reads the plates that the person typed. */
@@ -166,6 +172,10 @@ function announce(turns: readonly Turn[], checking: string | null): string {
   if (reply.kind === "compared") {
     const number = numberOf(turns, turn);
     return `Comparison${number > 1 ? ` ${number}` : ""} of ${shortNames(reply.pair).join(" and ")} is ready, above the question box.`;
+  }
+  if (reply.kind === "report-card") {
+    const number = numberOf(turns, turn);
+    return `The report card for ${reply.audit.vehicle.registrationNumber}${number > 1 ? `, card ${number},` : ""} is ready, above the question box.`;
   }
   if (reply.kind === "recalls" || reply.kind === "similar") {
     const number = numberOf(turns, turn);
@@ -480,13 +490,13 @@ export function ChatPage() {
     answerAbout({ text }, about);
   }
 
-  /** Our code answers a question about recalls or similar cars. The rest goes to the assistant. */
+  /** Our code answers a question about recalls, similar cars or a report card. The rest goes to the assistant. */
   function answerAbout(question: Omit<Question, "plate">, about: VehicleAuditResponse | null) {
-    const card: RecordCard | null = isRecallQuestion(question.text)
-      ? "recalls"
-      : isSimilarQuestion(question.text)
-        ? "similar"
-        : null;
+    const { text } = question;
+    let card: RecordCard | null = null;
+    if (isReportCardQuestion(text)) card = "report-card";
+    else if (isRecallQuestion(text)) card = "recalls";
+    else if (isSimilarQuestion(text)) card = "similar";
     if (!card) {
       askQuestion({
         ...question,
@@ -575,6 +585,9 @@ export function ChatPage() {
             }
             onRecalls={() => addTurn(RECALLS_SAYS, { kind: "recalls", audit: reply.audit })}
             onSimilar={() => addTurn(SIMILAR_SAYS, { kind: "similar", audit: reply.audit })}
+            onReportCard={() =>
+              addTurn(REPORT_CARD_SAYS, { kind: "report-card", audit: reply.audit })
+            }
           />
         );
       case "fault":
@@ -583,6 +596,8 @@ export function ChatPage() {
         return <RecallCard audit={reply.audit} number={numberOf(turns, turn)} />;
       case "similar":
         return <SimilarCard audit={reply.audit} number={numberOf(turns, turn)} />;
+      case "report-card":
+        return <ReportCardAnswer audit={reply.audit} number={numberOf(turns, turn)} />;
       case "tool":
         if (reply.topic === "Quote")
           return <QuoteCard plate={reply.plate} number={numberOf(turns, turn)} />;
@@ -696,7 +711,7 @@ export function ChatPage() {
 
       {started ? (
         <div className="bg-bg-tertiary border-border-primary z-20 border-b [@media(min-height:32rem)]:sticky [@media(min-height:32rem)]:top-0">
-          <div className="mx-auto flex max-w-[820px] flex-wrap items-center gap-x-3 gap-y-1 px-4 py-1 sm:px-5">
+          <div className={`${CHAT_COLUMN_CLASS} flex flex-wrap items-center gap-x-3 gap-y-1 py-1`}>
             {car ? (
               <>
                 <span className="bg-plate-bg text-plate-ink rounded-sm px-2 py-0.5 font-mono text-sm font-bold tracking-wider">
@@ -707,7 +722,7 @@ export function ChatPage() {
                 </span>
               </>
             ) : null}
-            <span className="ml-auto flex gap-1">
+            <span className="-mr-2 ml-auto flex">
               <button
                 type="button"
                 disabled={busy}
@@ -749,7 +764,7 @@ export function ChatPage() {
             if (document.activeElement === target) target.scrollIntoView?.({ block: "nearest" });
           });
         }}
-        className={`mx-auto flex w-full flex-1 flex-col gap-6 px-4 pt-6 pb-10 sm:px-5 [&_a]:scroll-mt-16 [&_a]:scroll-mb-40 [&_button]:scroll-mt-16 [&_button]:scroll-mb-40 [&_input]:scroll-mt-32 [&_input]:scroll-mb-40 [&_textarea]:scroll-mt-32 [&_textarea]:scroll-mb-40 ${started ? "max-w-[820px]" : "max-w-[1080px]"}`}
+        className={`flex flex-1 flex-col gap-6 pt-6 pb-10 [&_a]:scroll-mt-16 [&_a]:scroll-mb-40 [&_button]:scroll-mt-16 [&_button]:scroll-mb-40 [&_input]:scroll-mt-32 [&_input]:scroll-mb-40 [&_textarea]:scroll-mt-32 [&_textarea]:scroll-mb-40 ${started ? CHAT_COLUMN_CLASS : PAGE_COLUMN_CLASS}`}
       >
         <p role="status" className="sr-only">
           {announce(turns, checking)}
@@ -757,7 +772,7 @@ export function ChatPage() {
         {started ? (
           <h1 className="sr-only">Your conversation</h1>
         ) : (
-          <div className="grid items-center gap-8 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-12 lg:pt-6">
+          <div className={`${START_GRID_CLASS} items-center gap-y-8 lg:pt-6`}>
             <div className="flex min-w-0 flex-col gap-5">
               <div>
                 <h1 className="text-text-primary text-3xl leading-[1.08] font-semibold tracking-[-0.035em] text-balance sm:text-5xl">
@@ -785,7 +800,7 @@ export function ChatPage() {
               height={338}
               alt=""
               priority
-              sizes="(min-width: 1024px) 20rem, 60vw"
+              sizes="(min-width: 1024px) 28rem, 60vw"
               className={`${VEHICLE_CUTOUT_IMAGE_CLASS} mx-auto max-w-64 lg:max-w-none`}
             />
           </div>
@@ -811,45 +826,50 @@ export function ChatPage() {
       </main>
 
       <div className="border-border-primary bg-bg-primary z-20 border-t [@media(min-height:32rem)]:sticky [@media(min-height:32rem)]:bottom-0">
-        <div className="mx-auto flex max-w-[820px] flex-col gap-2.5 px-4 py-3 sm:px-5">
-          <div className="flex flex-wrap gap-2">
-            {SHORTCUTS.map(({ topic, label, short, Icon }) => (
+        {/* It lines up with the number plate box at the start, and with the cards after that. */}
+        <div
+          className={`py-3 ${started ? CHAT_COLUMN_CLASS : `${PAGE_COLUMN_CLASS} ${START_GRID_CLASS}`}`}
+        >
+          <div className="flex min-w-0 flex-col gap-2.5">
+            <div className="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap">
+              {SHORTCUTS.map(({ topic, label, short, Icon }) => (
+                <button
+                  key={topic}
+                  type="button"
+                  disabled={busy}
+                  onClick={() => openTool(topic, carPlate)}
+                  aria-label={label}
+                  className={`${CHIP_CLASS} justify-center max-sm:px-2`}
+                >
+                  <Icon />
+                  <span className="sm:hidden">{short}</span>
+                  <span className="max-sm:hidden">{label}</span>
+                </button>
+              ))}
+            </div>
+            <form onSubmit={submitTyped} className="flex gap-2.5">
+              <input
+                type="text"
+                value={typed}
+                onChange={(event) => setTyped(event.target.value)}
+                aria-label={
+                  car
+                    ? "Ask about this car, or type another number plate"
+                    : "Ask a question, or type a number plate"
+                }
+                placeholder={car ? "Ask about this car" : "Ask a question"}
+                maxLength={1000}
+                className="border-border-secondary bg-bg-secondary text-text-primary placeholder:text-text-secondary min-h-12 min-w-0 flex-1 rounded-md border px-3 text-base"
+              />
               <button
-                key={topic}
-                type="button"
+                type="submit"
                 disabled={busy}
-                onClick={() => openTool(topic, carPlate)}
-                aria-label={label}
-                className={CHIP_CLASS}
+                className="bg-cta-bg text-cta-ink hover:bg-cta-hover min-h-12 cursor-pointer rounded-md px-5 text-base font-bold disabled:cursor-wait disabled:opacity-60"
               >
-                <Icon />
-                <span className="sm:hidden">{short}</span>
-                <span className="max-sm:hidden">{label}</span>
+                Ask
               </button>
-            ))}
+            </form>
           </div>
-          <form onSubmit={submitTyped} className="flex gap-2.5">
-            <input
-              type="text"
-              value={typed}
-              onChange={(event) => setTyped(event.target.value)}
-              aria-label={
-                car
-                  ? "Ask about this car, or type another number plate"
-                  : "Ask a question, or type a number plate"
-              }
-              placeholder={car ? "Ask about this car" : "Ask a question"}
-              maxLength={1000}
-              className="border-border-secondary bg-bg-secondary text-text-primary placeholder:text-text-secondary min-h-12 min-w-0 flex-1 rounded-md border px-3 text-base"
-            />
-            <button
-              type="submit"
-              disabled={busy}
-              className="bg-cta-bg text-cta-ink hover:bg-cta-hover min-h-12 cursor-pointer rounded-md px-5 text-base font-bold disabled:cursor-wait disabled:opacity-60"
-            >
-              Ask
-            </button>
-          </form>
         </div>
       </div>
       <SiteFooter />
@@ -857,8 +877,12 @@ export function ChatPage() {
   );
 }
 
+/** The same sides as the header and the footer. */
+const PAGE_COLUMN_CLASS = "mx-auto w-full max-w-[1320px] px-4 sm:px-8";
+const CHAT_COLUMN_CLASS = "mx-auto w-full max-w-[844px] px-4 sm:px-8";
+const START_GRID_CLASS = "grid gap-x-12 lg:grid-cols-[minmax(0,5fr)_minmax(0,3fr)]";
 const BAR_BUTTON_CLASS =
-  "text-text-primary hover:bg-surface-hover min-h-11 cursor-pointer rounded-md px-2.5 text-sm font-semibold underline underline-offset-4 disabled:cursor-default disabled:opacity-60";
+  "text-text-primary hover:bg-surface-hover min-h-11 cursor-pointer rounded-md px-2 text-sm font-semibold underline underline-offset-4 disabled:cursor-default disabled:opacity-60";
 
 /** What to show for a result. Some results only say that details are missing, in words for the API. */
 function replyFor(question: Question, result: AgentRunResult): Reply {

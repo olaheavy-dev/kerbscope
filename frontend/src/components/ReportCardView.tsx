@@ -205,7 +205,7 @@ const Panel = ({ children, className }: { children: ReactNode; className: string
   <div className={`rounded-lg px-4.5 py-4 ${className}`}>{children}</div>
 );
 
-/** The card on the page. The picture and the PDF show the same words (src/lib/reportCard/draw.ts). */
+/** The whole card, on its page and in the chat's window. The picture and the PDF show the same words (src/lib/reportCard/draw.ts). */
 export function ReportCardView({ card, showPlate }: { card: ReportCard; showPlate: boolean }) {
   const AnswerIcon = card.tone === "clear" ? ShieldCheckIcon : ShieldAlertIcon;
   return (
