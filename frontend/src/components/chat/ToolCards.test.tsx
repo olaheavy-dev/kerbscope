@@ -95,6 +95,19 @@ describe("the rights card", () => {
     for (const words of [...never, "must pay"]) expect(cardText()).not.toContain(words);
   });
 
+  it("names the exact law for a private sale, without the window", () => {
+    render(<RightsCard number={1} />);
+    press("Answer four questions");
+    fireEvent.click(screen.getByLabelText("A private seller"));
+    press("Check my rights");
+    press("Close");
+    expect(cardText()).toContain("The dealer rules do not cover a private sale");
+    expect(cardText()).toContain("only for a car from a dealer.Section 2(2)");
+    expect(cardText()).toContain("Sale of Goods Act 1979, section 13");
+    expect(cardText()).toContain("From the Consumer Rights Act 2015, section 2(2).");
+    expect(cardText()).not.toContain("Write the letter");
+  });
+
   it("takes the old answer off when an answer changes", async () => {
     await checkRights("first", "Credit card", "2026-12-11");
     fireEvent.click(screen.getByLabelText("PCP finance"));
