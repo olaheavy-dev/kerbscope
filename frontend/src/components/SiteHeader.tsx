@@ -6,9 +6,9 @@ import { ThemeToggle } from "@/components/ThemeToggle";
 export type SitePage = "home" | "quote" | "rights" | "other";
 
 const NAME_CLASS =
-  "text-text-primary inline-flex min-h-11 items-center gap-2 text-xl font-bold tracking-[-0.022em]";
+  "text-text-primary inline-flex min-h-11 items-center gap-2 text-lg font-bold tracking-[-0.022em] min-[360px]:text-xl";
 const LINK_CLASS =
-  "text-text-primary min-h-11 items-center rounded-md px-2 text-sm font-semibold underline-offset-4 hover:underline sm:px-3";
+  "text-text-primary min-h-11 items-center rounded-md px-1 text-sm min-[360px]:px-2 font-semibold underline-offset-4 hover:underline sm:px-3";
 
 function Name() {
   return (
@@ -23,7 +23,7 @@ function Name() {
 export function SiteHeader({ page }: { page: SitePage }) {
   return (
     <header className="border-border-primary bg-bg-secondary border-b">
-      <div className="mx-auto flex max-w-[1320px] flex-wrap items-center justify-between gap-2 px-4 py-2 sm:px-8">
+      <div className="mx-auto flex max-w-[1320px] flex-wrap items-center justify-between gap-1 px-4 py-2 min-[360px]:gap-2 sm:px-8">
         {page === "home" ? (
           <span className={NAME_CLASS}>
             <Name />
@@ -33,7 +33,7 @@ export function SiteHeader({ page }: { page: SitePage }) {
             <Name />
           </Link>
         )}
-        <div className="flex flex-wrap items-center gap-1 sm:gap-3">
+        <div className="flex flex-wrap items-center min-[360px]:gap-1 sm:gap-3">
           <nav aria-label="Main" className="flex items-center">
             {page !== "home" ? (
               // A phone has room for one link beside the name, and the name goes to the same place.

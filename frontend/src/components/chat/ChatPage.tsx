@@ -711,7 +711,7 @@ export function ChatPage() {
 
       {started ? (
         <div className="bg-bg-tertiary border-border-primary z-20 border-b [@media(min-height:32rem)]:sticky [@media(min-height:32rem)]:top-0">
-          <div className="mx-auto flex max-w-[820px] flex-wrap items-center gap-x-3 gap-y-1 px-4 py-1 sm:px-5">
+          <div className={`${CHAT_COLUMN_CLASS} flex flex-wrap items-center gap-x-3 gap-y-1 py-1`}>
             {car ? (
               <>
                 <span className="bg-plate-bg text-plate-ink rounded-sm px-2 py-0.5 font-mono text-sm font-bold tracking-wider">
@@ -722,7 +722,7 @@ export function ChatPage() {
                 </span>
               </>
             ) : null}
-            <span className="ml-auto flex gap-1">
+            <span className="-mr-2 ml-auto flex">
               <button
                 type="button"
                 disabled={busy}
@@ -764,7 +764,7 @@ export function ChatPage() {
             if (document.activeElement === target) target.scrollIntoView?.({ block: "nearest" });
           });
         }}
-        className={`mx-auto flex w-full flex-1 flex-col gap-6 px-4 pt-6 pb-10 sm:px-5 [&_a]:scroll-mt-16 [&_a]:scroll-mb-40 [&_button]:scroll-mt-16 [&_button]:scroll-mb-40 [&_input]:scroll-mt-32 [&_input]:scroll-mb-40 [&_textarea]:scroll-mt-32 [&_textarea]:scroll-mb-40 ${started ? "max-w-[820px]" : "max-w-[1080px]"}`}
+        className={`flex flex-1 flex-col gap-6 pt-6 pb-10 [&_a]:scroll-mt-16 [&_a]:scroll-mb-40 [&_button]:scroll-mt-16 [&_button]:scroll-mb-40 [&_input]:scroll-mt-32 [&_input]:scroll-mb-40 [&_textarea]:scroll-mt-32 [&_textarea]:scroll-mb-40 ${started ? CHAT_COLUMN_CLASS : PAGE_COLUMN_CLASS}`}
       >
         <p role="status" className="sr-only">
           {announce(turns, checking)}
@@ -772,7 +772,7 @@ export function ChatPage() {
         {started ? (
           <h1 className="sr-only">Your conversation</h1>
         ) : (
-          <div className="grid items-center gap-8 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-12 lg:pt-6">
+          <div className={`${START_GRID_CLASS} items-center gap-y-8 lg:pt-6`}>
             <div className="flex min-w-0 flex-col gap-5">
               <div>
                 <h1 className="text-text-primary text-3xl leading-[1.08] font-semibold tracking-[-0.035em] text-balance sm:text-5xl">
@@ -800,7 +800,7 @@ export function ChatPage() {
               height={338}
               alt=""
               priority
-              sizes="(min-width: 1024px) 20rem, 60vw"
+              sizes="(min-width: 1024px) 28rem, 60vw"
               className={`${VEHICLE_CUTOUT_IMAGE_CLASS} mx-auto max-w-64 lg:max-w-none`}
             />
           </div>
@@ -826,45 +826,50 @@ export function ChatPage() {
       </main>
 
       <div className="border-border-primary bg-bg-primary z-20 border-t [@media(min-height:32rem)]:sticky [@media(min-height:32rem)]:bottom-0">
-        <div className="mx-auto flex max-w-[820px] flex-col gap-2.5 px-4 py-3 sm:px-5">
-          <div className="flex flex-wrap gap-2">
-            {SHORTCUTS.map(({ topic, label, short, Icon }) => (
+        {/* It lines up with the number plate box at the start, and with the cards after that. */}
+        <div
+          className={`py-3 ${started ? CHAT_COLUMN_CLASS : `${PAGE_COLUMN_CLASS} ${START_GRID_CLASS}`}`}
+        >
+          <div className="flex min-w-0 flex-col gap-2.5">
+            <div className="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap">
+              {SHORTCUTS.map(({ topic, label, short, Icon }) => (
+                <button
+                  key={topic}
+                  type="button"
+                  disabled={busy}
+                  onClick={() => openTool(topic, carPlate)}
+                  aria-label={label}
+                  className={`${CHIP_CLASS} justify-center max-sm:px-2`}
+                >
+                  <Icon />
+                  <span className="sm:hidden">{short}</span>
+                  <span className="max-sm:hidden">{label}</span>
+                </button>
+              ))}
+            </div>
+            <form onSubmit={submitTyped} className="flex gap-2.5">
+              <input
+                type="text"
+                value={typed}
+                onChange={(event) => setTyped(event.target.value)}
+                aria-label={
+                  car
+                    ? "Ask about this car, or type another number plate"
+                    : "Ask a question, or type a number plate"
+                }
+                placeholder={car ? "Ask about this car" : "Ask a question"}
+                maxLength={1000}
+                className="border-border-secondary bg-bg-secondary text-text-primary placeholder:text-text-secondary min-h-12 min-w-0 flex-1 rounded-md border px-3 text-base"
+              />
               <button
-                key={topic}
-                type="button"
+                type="submit"
                 disabled={busy}
-                onClick={() => openTool(topic, carPlate)}
-                aria-label={label}
-                className={CHIP_CLASS}
+                className="bg-cta-bg text-cta-ink hover:bg-cta-hover min-h-12 cursor-pointer rounded-md px-5 text-base font-bold disabled:cursor-wait disabled:opacity-60"
               >
-                <Icon />
-                <span className="sm:hidden">{short}</span>
-                <span className="max-sm:hidden">{label}</span>
+                Ask
               </button>
-            ))}
+            </form>
           </div>
-          <form onSubmit={submitTyped} className="flex gap-2.5">
-            <input
-              type="text"
-              value={typed}
-              onChange={(event) => setTyped(event.target.value)}
-              aria-label={
-                car
-                  ? "Ask about this car, or type another number plate"
-                  : "Ask a question, or type a number plate"
-              }
-              placeholder={car ? "Ask about this car" : "Ask a question"}
-              maxLength={1000}
-              className="border-border-secondary bg-bg-secondary text-text-primary placeholder:text-text-secondary min-h-12 min-w-0 flex-1 rounded-md border px-3 text-base"
-            />
-            <button
-              type="submit"
-              disabled={busy}
-              className="bg-cta-bg text-cta-ink hover:bg-cta-hover min-h-12 cursor-pointer rounded-md px-5 text-base font-bold disabled:cursor-wait disabled:opacity-60"
-            >
-              Ask
-            </button>
-          </form>
         </div>
       </div>
       <SiteFooter />
@@ -872,8 +877,12 @@ export function ChatPage() {
   );
 }
 
+/** The same sides as the header and the footer. */
+const PAGE_COLUMN_CLASS = "mx-auto w-full max-w-[1320px] px-4 sm:px-8";
+const CHAT_COLUMN_CLASS = "mx-auto w-full max-w-[844px] px-4 sm:px-8";
+const START_GRID_CLASS = "grid gap-x-12 lg:grid-cols-[minmax(0,5fr)_minmax(0,3fr)]";
 const BAR_BUTTON_CLASS =
-  "text-text-primary hover:bg-surface-hover min-h-11 cursor-pointer rounded-md px-2.5 text-sm font-semibold underline underline-offset-4 disabled:cursor-default disabled:opacity-60";
+  "text-text-primary hover:bg-surface-hover min-h-11 cursor-pointer rounded-md px-2 text-sm font-semibold underline underline-offset-4 disabled:cursor-default disabled:opacity-60";
 
 /** What to show for a result. Some results only say that details are missing, in words for the API. */
 function replyFor(question: Question, result: AgentRunResult): Reply {
