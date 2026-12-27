@@ -51,8 +51,8 @@
 - **A failed save (#264):** when the database is down, a signed-in person still gets the car check or the answer. First step of "Know when something breaks" (#263).
 - **Unexpected errors (#265):** one handler gives a plain reply with a reference that is also in the log. The log has the kind of error and the place, not its text. MCP tools use it too.
 - **Number plates and the AI (#275):** most older plates typed in small letters, plates split by dots or slashes, and a plate that a tester typed into an MOT item no longer reach the AI. The plan lists what can still get through.
-- **Public site (#256, 26 December 2026):** the owner chose the London server that already runs another project's website, real number plates, and sign-in and saved cars before launch. The points without an issue now have one (#270 to #275, #277), under #165.
-- **Production-grade chat (#287, 26 December 2026):** the owner agreed its steps. Before launch: the chat answers only questions about buying and owning a used car (#288), a daily limit for the AI bill (#280) and "Was this helpful?" (#281). After the chat cards: conversation memory (#63) with a trial of two ways for the AI to write answers (#278): the course's way, where the AI writes everything, and a safer way, where code fills in the facts. The trial can change decision 0005, so the owner decides from its results.
+- **Public site (#256, 26 December 2026):** the owner chose the London server that already runs another project's website, real number plates, and sign-in and saved cars before launch. The points without an issue now have one (#270 to #275, #277), under #165. The database must be ready before the AI is switched on, because a live server with an AI key and no database does not start (#280).
+- **Production-grade chat (#287, 26 December 2026):** the owner agreed its steps. Before launch: the chat answers only questions about buying and owning a used car (#288), a daily limit for the AI bill (#280, done) and "Was this helpful?" (#281). After the chat cards: conversation memory (#63) with a trial of two ways for the AI to write answers (#278): the course's way, where the AI writes everything, and a safer way, where code fills in the facts. The trial can change decision 0005, so the owner decides from its results.
 - **Rivals (26 December 2026):** the owner found Car-Report, the closest rival so far. What it offers, what we take and what we leave is in [product-direction.md](product-direction.md), "Rivals seen on 26 December 2026". The new order after the DVLA and DVSA limits (#277): the comparison card (#259), recalls (#131), similar cars (#132), then the car card (#260) with a logbook warning and a viewing checklist.
 - **Guides (#297, 26 December 2026):** the owner agreed five guides, to write after the chat cards and before launch. The first explains what each MOT result means (#292).
 - **DVLA and DVSA limits (#277):** every request, retries included, now takes a turn: 2 a second for DVLA and 10 for DVSA. Too long a line gives a clear "wait a few seconds", and "slow down" stops everyone for the time it gives. The limit per visitor is still open, in #62. Next: the comparison card (#259).
@@ -72,10 +72,11 @@
 - **Real data check:** 8 real cars with 88 MOT tests, on 25 December 2026. It led to #127, #128, #129 and #130. No plates are in the project. All four are fixed (PR #133): worn pads are on the brakes, tester notes are apart from faults, a fail and a pass on the same day are both named, and ULEZ says "probably" from the car's age when DVLA gives no Euro status (not for vans).
 - **Better 3D ([#300](https://github.com/olaheavy-dev/kerbscope/issues/300), [#301](https://github.com/olaheavy-dev/kerbscope/issues/301)):** The owner chose the saloon, coupe and smoothed Mint Compact SUV. The SUV combines Mint’s body with the Luxury SUV cabin, wheels and brakes. All three models use the hatchback viewer with right-hand drive, blank UK plates and MOT highlights. The [plan](../superpowers/plans/2026-12-26-realistic-cars.md) covers the tests and [the model credits](../../frontend/src/assets/vehicles/3d/LICENCE.md) explain how to rebuild the files. [PR #312](https://github.com/olaheavy-dev/kerbscope/pull/312) merged.
 - **[Estate and van (#304)](https://github.com/olaheavy-dev/kerbscope/issues/304#issuecomment-8104239674)** replaced the last two drawings in [PR #317](https://github.com/olaheavy-dev/kerbscope/pull/317). The [estate](../assets/304/estate-a.png) uses the Sport Sedan with the revised roof, rear windows and tailgate. The [van](../assets/304/tail.png) uses the Mint body with Tevy wheels, discs, callipers and cab. The owner chose the revised glass, lights, panels, sliding door, grille, rear doors and bumper. Both files have blank UK plates and right-hand drive. Windscreen pins use points on the glass on all six shapes. A missing van part keeps its MOT pin without a glow. See the [plan](../superpowers/plans/2026-12-26-estate-van.md) and [rebuild steps](../../frontend/src/assets/vehicles/3d/LICENCE.md). The owner approved Codex for implementation and review of #304.
+- **[3D car in chat (#302)](https://github.com/olaheavy-dev/kerbscope/pull/325)** merged in PR #325. “See it on the car” opens the original car facing the chosen MOT item. “View details” still opens the picture first. See the [plan and screenshots](../superpowers/plans/2026-12-27-chat-car.md). The remaining step in #300 is comparing good and worn parts (#303).
 
 ## Open pull requests
 
-- **[3D car in chat (#302)](https://github.com/olaheavy-dev/kerbscope/compare/main...feat/chat-car-302)** adds “See it on the car” to an MOT answer when the viewer can place the fault. It opens the original car at that item and keeps the number from the full list. “View details” still opens the picture first. See the [plan and screenshots](../superpowers/plans/2026-12-27-chat-car.md). The owner approved Codex for implementation and independent review of this issue. Review and checks come before merge. The remaining step in #300 is comparing good and worn parts (#303).
+- **MOT part examples ([#330](https://github.com/olaheavy-dev/kerbscope/pull/330)):** from the agent that does the 3D work (#326, #327).
 - **Held back ([#187](https://github.com/olaheavy-dev/kerbscope/pull/187), [#188](https://github.com/olaheavy-dev/kerbscope/pull/188)):** ESLint 10, TypeScript 7 and the OpenTelemetry updates. The packages that use them do not support them yet (`@vercel/otel`, the ESLint plugins, `eslint-config-next` and `openapi-typescript`). #186 lists what each waits for.
 
 ## Next, in order
@@ -98,16 +99,24 @@ On 26 December 2026 the owner went further: every feature is chat first, as a sh
 
 The same day the owner chose a large window over the chat for the detail ("View details"), and "Remove tool pages in steps". `/compare` went first (#259), then the quote and rights pages (#299). The car and report card pages each go when their window does everything the page does (#260, #261). The owner added: "we should apply this if needed to old , existing and future features". Epic #258 lists which cards need the window. Home, About, Pricing, Privacy and the guides stay. This replaces "The full pages stay" above.
 
-1. When the owner sends the words for About and Privacy: fill the marked boxes, link the pages in the footer, and take away `robots` so that search engines can find them.
-2. The quote matching is right on 61 of 120 unseen lines, up from 49, and claimed too much on none of them (#216). Longer word lists add less each time, so a better score needs AI, which costs money and waits for the owner.
-3. Reading a photo or PDF of a quote (#145) needs paid AI calls, so it waits for the owner.
-4. Test the answers on Claude Haiku 5.5, which costs a tenth as much per token as the Haiku 4.5 they use now, though the same text makes about 30% more tokens.
-5. Small fixes with an issue: the general hatchback picture in dark mode (#240), the first MOT date from DVSA (#241) and the two browser tests that failed once on CI (#237). For #237, CI must keep the pictures of a failed run, which changes a workflow, so it waits for the owner.
-6. The other features in [product-direction.md](product-direction.md): comparing two cars (#151) is done. Safety recalls (#131) and similar cars (#132) are done. The report card is in the chat (#261). Next are the quote and rights windows (#299).
+1. Test if Claude Haiku 5.5 chooses the facts as well as Haiku 4.5 does (#329). It costs a tenth as much per token. The owner sees the highest cost in pounds and says yes before any paid call.
+2. Record the AI's time, tokens and cost in Langfuse (#267). The owner chose it for the live site. No question, answer or number plate is sent. The privacy page must name Langfuse first, and a new package needs the owner's yes.
+3. The chat answers only questions about buying and owning a used car (#288), then "Was this helpful?" (#281).
+4. The other steps of "Know when something breaks" (#263): #266, #268 and #269.
+5. The points for the public site (#256): #270 to #274, #62, #167 and #168.
+6. The five guides (#297), just before launch.
+7. Conversation memory (#63) with the trial of two ways to write answers (#278), about 100 questions for under £10. The owner says yes before any paid call. It can come before launch, but launch does not need it.
+8. After launch: what a car will cost to run (#289).
+
+Waiting for the owner: the words for About and Privacy, and a photo or PDF of a quote (#145), because it needs paid AI calls. When the words arrive, fill the marked boxes, link the pages in the footer, and take away `robots` so that search engines can find them.
+
+Small fixes with an issue: #240, #241, #248, #305, #319, #320, #236 and #237. For #237, CI must keep the pictures of a failed run. That changes a workflow, so it waits for the owner.
+
+The quote matching is right on 61 of 120 unseen lines, up from 49, and claimed too much on none of them (#216). Longer word lists add less each time, so a better score needs AI.
 
 ## Blockers
 
-The [Safari comparison test (#319)](https://github.com/olaheavy-dev/kerbscope/issues/319) timed out on desktop and iPhone in separate runs of PR #317. No physical phone or Firefox test yet. The public website waits for a host (#166), and About and Privacy wait for the owner's words.
+The [Safari comparison test (#319)](https://github.com/olaheavy-dev/kerbscope/issues/319) timed out on desktop and iPhone in separate runs of PR #317. No physical phone or Firefox test yet. The public website waits for the points in #256, and About and Privacy wait for the owner's words.
 
 ## Owner to-dos
 
@@ -116,6 +125,8 @@ The [Safari comparison test (#319)](https://github.com/olaheavy-dev/kerbscope/is
 - For the new pages: write a few sentences about yourself for About, give a name and contact address for Privacy, say how a person can complain to you, and choose a data supplier before any check is sold. The pricing page (#200) is designed in full with £9.99 for one check and £14.99 for three, and stays behind a feature flag until the owner turns it on.
 - Watch the first video draft and say what to change (#172). Nothing is posted and no ad is paid for without the owner.
 - Run the paid check of the AI routing once (`make evals-paid`, up to 165 calls, about 1p, already approved).
-- Choose where to host the public website (#166, see [product-direction.md](product-direction.md)).
+- Open a free Langfuse account with storage in the EU, for #267.
+- Set a monthly spending limit of about $45 (£34) in the Anthropic account, as a second guard behind the £1 a day.
+- Choose the service that sends sign-in emails, and set up sign-in with Google (#160).
 - Add about 5 more plates to the private list: an electric car, a van, one under 3 years old, one from before 2006, and one off the road or untaxed.
 - Decide whether registration numbers may appear in case file URLs (#61).
