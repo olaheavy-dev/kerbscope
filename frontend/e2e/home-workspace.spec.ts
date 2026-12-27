@@ -737,6 +737,8 @@ for (const width of [320, 390, 768, 1024, 1440, 1920]) {
 }
 
 test("the box turns from a plate into a text box and back, and nothing moves", async ({ page }) => {
+  // The colours change over a moment, and a contrast check in the middle of that measures neither look.
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
   const box = askBox(page);
   const size = async () =>
