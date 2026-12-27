@@ -619,7 +619,7 @@ export function ChatPage() {
               ? "Ask about this car"
               : "Ask a question"
       }
-      shortHint={started ? undefined : "Reg or question"}
+      shortHint={!started ? "Reg or question" : car && !plateOpen ? "Your question" : undefined}
       wantsPlate={wantsPlate}
       busy={busy}
       problemId={
