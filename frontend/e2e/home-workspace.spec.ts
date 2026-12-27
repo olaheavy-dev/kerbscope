@@ -207,6 +207,8 @@ test("every page has the logo, the main links and the footer, and fits a small p
   await page.setViewportSize({ width: 360, height: 740 });
   for (const path of ["/", "/pricing", "/cases/YP17KRI", "/nothing-here"]) {
     await page.goto(path);
+    // The car page changes its whole content once its record arrives.
+    await page.waitForLoadState("networkidle");
     const header = page.getByRole("banner");
     await expect(header.getByText("Kerbscope", { exact: true }).locator("svg")).toBeVisible();
     await expect(header.getByRole("link", { name: "Garage quote" })).toBeVisible();
@@ -767,6 +769,21 @@ for (const width of [320, 390, 768, 1024, 1440, 1920]) {
     expect(plate.y).toBeLessThan(change.y + change.height);
   });
 }
+
+test("a number plate typed before the page has started is not lost", async ({ page }) => {
+  let start = () => {};
+  const started = new Promise<void>((resolve) => (start = resolve));
+  await page.route("**/_next/static/chunks/**/*.js", async (route) => {
+    await started;
+    await route.continue();
+  });
+  await page.goto("/", { waitUntil: "commit" });
+  await askBox(page).fill("LD21 VWI");
+  await expect(page.getByRole("button", { name: "Go", exact: true })).toBeVisible();
+  start();
+  await expect(page.getByRole("button", { name: "Check", exact: true })).toBeVisible();
+  await expect(askBox(page)).toHaveValue("LD21 VWI");
+});
 
 test("the box turns from a plate into a text box and back, and nothing moves", async ({ page }) => {
   // The colours change over a moment, and a contrast check in the middle of that measures neither look.

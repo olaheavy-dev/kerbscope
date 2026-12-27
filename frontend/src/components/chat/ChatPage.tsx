@@ -270,7 +270,11 @@ export function ChatPage() {
   useEffect(() => {
     let isShown = true;
     void Promise.resolve().then(() => {
-      if (isShown) showRequest();
+      if (!isShown) return;
+      // On a slow phone, somebody can type before React starts, and React does not hear of it.
+      const early = boxRef.current?.value;
+      if (early) setTyped((now) => now || early);
+      showRequest();
     });
     const stopWatching = watchChatRequests(() => showRequest());
     // Somebody can type or paste the address of a card while the chat is open.
