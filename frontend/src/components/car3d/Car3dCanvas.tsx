@@ -213,8 +213,8 @@ export default function Car3dCanvas({
   const [ready, setReady] = useState(false);
   const onReady = useCallback(() => setReady(true), []);
   return (
-    // A sideways swipe turns the car. An up or down swipe still scrolls the page.
-    <div className="relative h-full w-full overflow-hidden **:touch-pan-y!">
+    // The case page scrolls vertically. In the details window a drag belongs to the car.
+    <div className="relative h-full w-full overflow-hidden **:touch-pan-y! [dialog_&_*]:touch-none!">
       <Canvas
         aria-hidden="true"
         frameloop="demand"
