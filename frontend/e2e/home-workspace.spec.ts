@@ -153,7 +153,7 @@ test("the reason a check failed is on the screen", async ({ page }) => {
     await page.setViewportSize({ width, height });
     await page.goto("/");
     await page.waitForLoadState("networkidle");
-    await page.getByLabel(/number plate$/).fill("AB12");
+    await page.getByLabel(/number plate$/).fill("AB12 CDI");
     await page.getByRole("button", { name: "Check", exact: true }).click();
     await expect(page.getByRole("alert").filter({ hasText: "We could not check" })).toBeInViewport({
       ratio: 1,

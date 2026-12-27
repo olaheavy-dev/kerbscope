@@ -241,7 +241,9 @@ describe("the start of the chat", () => {
   it.each([
     ["", true, "Go"],
     ["YP", true, "Go"],
-    ["AB12", true, "Check"],
+    ["AB12", true, "Go"],
+    ["Yp17 kri", true, "Check"],
+    ["YP17 CAR", true, "Check"],
     ["yp17 kri", true, "Check"],
     ["VIP 1", true, "Check"],
     ["Is this", false, "Ask"],
@@ -290,10 +292,98 @@ describe("the start of the chat", () => {
     render(<Home />);
     checkPlate();
     expect(box()).toHaveValue("YP17 KRI");
+    box().focus();
     fireEvent.change(box(), { target: { value: "Is it a good buy?" } });
     answer();
     await screen.findByRole("article", { name: /^Result for/ });
     expect(box()).toHaveValue("Is it a good buy?");
+    expect(box()).toHaveFocus();
+  });
+
+  it.each(["Yp17 kri", "YP17 KRI.", "check yp17 kri", "yp17, kri"])(
+    "checks %j as a plate, sends it to no AI, and empties the box",
+    async (text) => {
+      const fetchMock = mockApiFetch();
+      render(<Home />);
+      say(text);
+      await screen.findByRole("article", { name: /^Result for/ });
+      expect(sent(fetchMock, "/audit")).toEqual([{ registrationNumber: "YP17KRI" }]);
+      await pause();
+      expect(sent(fetchMock, "/stream")).toEqual([]);
+      expect(box()).toHaveValue("");
+    },
+  );
+
+  it("asks what the person means when the words can be a plate or a question", async () => {
+    const fetchMock = mockAnswers([() => Response.json({ ...RUN, summary: "It is the logbook." })]);
+    render(<Home />);
+    say("V5C");
+    expect(screen.getByRole("alert")).toHaveTextContent("Is “V5C” a number plate or a question?");
+    await pause();
+    expect(sent(fetchMock, "/audit")).toEqual([]);
+    expect(sent(fetchMock, "/stream")).toEqual([]);
+    fireEvent.click(screen.getByRole("button", { name: "Ask the question" }));
+    expect(await screen.findByText("It is the logbook.")).toBeInTheDocument();
+    expect(sent(fetchMock, "/stream")).toEqual([{ message: "V5C" }]);
+    expect(sent(fetchMock, "/audit")).toEqual([]);
+  });
+
+  it("checks an unclear plate when the person says that it is one", async () => {
+    const fetchMock = mockApiFetch();
+    render(<Home />);
+    say("123 ABC");
+    fireEvent.click(screen.getByRole("button", { name: "Check the number plate" }));
+    await waitFor(() =>
+      expect(sent(fetchMock, "/audit")).toEqual([{ registrationNumber: "123ABC" }]),
+    );
+    expect(screen.queryByText(/a number plate or a question/)).toBeNull();
+    expect(sent(fetchMock, "/stream")).toEqual([]);
+  });
+
+  it("tries the plate that failed again, and not the question that is in the box by then", async () => {
+    const fetchMock = mockApiFetch();
+    let fail = () => {};
+    const wait = new Promise<void>((resolve) => (fail = resolve));
+    const respond = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (input, init) => {
+      if (!String(input).endsWith("/audit")) return respond(input, init);
+      await wait;
+      return new Response("{}", { status: 503 });
+    });
+    render(<Home />);
+    checkPlate();
+    fireEvent.change(box(), { target: { value: "Is it a good buy?" } });
+    fail();
+    await screen.findByRole("alert");
+    expect(box()).not.toBeInvalid();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(sent(fetchMock, "/audit")).toHaveLength(2));
+    expect(sent(fetchMock, "/audit")[1]).toEqual({ registrationNumber: "YP17KRI" });
+    expect(box()).toHaveValue("Is it a good buy?");
+  });
+
+  it("checks the open car again when the person types its plate after Change car", async () => {
+    const fetchMock = mockApiFetch();
+    render(<Home />);
+    checkPlate();
+    fireEvent.click(await screen.findByRole("button", { name: "Change car" }));
+    say("YP17 KRI");
+    await waitFor(() => expect(sent(fetchMock, "/audit")).toHaveLength(2));
+    expect(sent(fetchMock, "/stream")).toEqual([]);
+  });
+
+  it("drops a plate that failed when another page opens a car", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(() =>
+      Promise.resolve(Response.json({ error: "Not found." }, { status: 404 })),
+    );
+    const { rerender } = render(page("visible"));
+    checkPlate("ZZ99 ZZZ");
+    await screen.findByRole("alert");
+    rerender(page("hidden"));
+    sendToChat({ audit: SAMPLE_AUDIT, topic: "Quote" });
+    rerender(page("visible"));
+    await screen.findByRole("article", { name: /garage quote/i });
+    expect(box()).toHaveValue("");
   });
 
   it("uses no internal names or shortened law names", () => {
