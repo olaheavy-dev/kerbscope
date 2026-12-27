@@ -154,7 +154,8 @@ The car page shows a flat WebP picture first. The colour in the picture does not
 "View in 3D" opens a 3D car of the same body shape, in the DVLA colour. It turns, and each MOT item is a button on the part it names. When the MOT text gives no side, the button sits in the middle and the page says so. The picture still comes first.
 
 - **Hatchback, saloon, SUV and coupe:** realistic models using the collection ("Hot Hatchback", "Sport Sedan", "Luxury SUV" and "Grand Tourer") by [vinish.dev](https://vinish.dev/free-3d-models/realistic-cars), licensed CC BY 4.0. The crossover pairs a smoothed [Mint Compact SUV](https://mint.gg/free-3d-models/compact-suv) body (CC0) with the Luxury SUV cabin and running gear. The page credits the sources, and `frontend/src/assets/vehicles/3d/LICENCE.md` lists our changes. When the MOT text says where a fault is, the real part lights up, such as one brake disc. Each car shows a general body shape.
-- **Estate and van:** drawn by our own code (`frontend/src/components/car3d/`), so they have no model file or licence. They look simpler.
+- **Estate:** our conversion of the Sport Sedan under the same licence, with a longer roof, rear side windows and a tailgate.
+- **Van:** [Mint’s White Delivery Van](https://mint.gg/free-3d-models/white-delivery-van) with the wheels, brakes and cab from [Tevy](https://tevy.dev/models/delivery-van), both CC0. The van has separate discs and callipers. A fault with no matching part in the file, such as a worn pad, keeps its pin without lighting up a different part.
 
 The owner compared both hatchbacks side by side on 24 December 2026 and chose the realistic one (#102). In that comparison, opening 3D downloaded 846 KB for it, against 277 KB for the simple one.
 
@@ -189,7 +190,7 @@ All ten now have a picture. One gap is left. Each specific picture also shows on
 1. **All six 3D shapes: built.** The owner tried the prototype and chose the picture first, with a "View in 3D" button. A device that cannot draw 3D keeps the picture.
 2. **More specific cars: done.** PR #98 added the seven missing best sellers and labels every car picture as an illustration.
 
-3. **Better 3D (epic #300).** The saloon, SUV and coupe now use realistic files on the #301 branch. Three steps remain. Show the 3D car in the chat (#302), compare a good part with a worn one (#303) and add realistic models for the van and estate (#304).
+3. **Better 3D (epic #300).** All six shapes use realistic files (#301 and #304). Two steps remain. Show the 3D car in the chat (#302) and compare a good part with a worn one (#303).
 
 Exact 3D for every make and model is not planned: it would need licensed model files.
 

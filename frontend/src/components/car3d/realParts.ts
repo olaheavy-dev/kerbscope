@@ -9,7 +9,7 @@ import {
 import type { Place } from "./place";
 import type { VehicleArchetype } from "@/lib/vehicles/vehicleAssets";
 import { anchorFor, type Anchor } from "./anchors";
-import { MODELS, hasModel, type Model } from "./shapes";
+import { MODELS, type Model } from "./shapes";
 
 type PartNames = Pick<Model, "caliper" | "tread">;
 
@@ -91,26 +91,24 @@ type Fault = { zone: string; label: string; place: Place };
 
 /** Use the same part names for the line, camera target and glow. */
 export function pinAnchor(archetype: VehicleArchetype, { zone, label, place }: Fault): Anchor {
-  if (hasModel(archetype)) {
-    const model = MODELS[archetype];
-    const materials = realPartFor(zone, label, model)?.materials;
-    const side = place.side === "both" ? null : place.side;
-    const sign = side === null ? 0 : side === "offside" ? 1 : -1;
-    if (place.end && (materials?.includes("Pad") || materials?.includes(model.caliper))) {
-      const [x, y, z] = place.end === "front" ? model.points.frontPad : model.points.rearPad;
-      return { position: [x, y, sign * z], faces: side ?? place.end };
-    }
-    if (materials?.includes("Exhaust")) {
-      const [x, y, z] = model.points.exhaust;
-      return { position: [x, y, sign * z], faces: "rear" };
-    }
+  const model = MODELS[archetype];
+  const materials = realPartFor(zone, label, model)?.materials;
+  const side = place.side === "both" ? null : place.side;
+  const sign = side === null ? 0 : side === "offside" ? 1 : -1;
+  if (place.end && (materials?.includes("Pad") || materials?.includes(model.caliper))) {
+    const [x, y, z] = place.end === "front" ? model.points.frontPad : model.points.rearPad;
+    return { position: [x, y, sign * z], faces: side ?? place.end };
+  }
+  if (model.points.exhaust && materials?.includes("Exhaust")) {
+    const [x, y, z] = model.points.exhaust;
+    return { position: [x, y, sign * z], faces: "rear" };
   }
   return anchorFor(zone, place, archetype);
 }
 
 /** Keep the button clear of the lit parts. For both sides the line still points to the middle. */
 export function highlightAnchors(archetype: VehicleArchetype, item: Fault | null): Anchor[] {
-  if (!item || !hasModel(archetype)) return [];
+  if (!item) return [];
   const { zone, label, place } = item;
   const part = realPartFor(zone, label, MODELS[archetype]);
   if (!place.side || !(part?.onEachSide || (part?.atEachCorner && place.end))) return [];

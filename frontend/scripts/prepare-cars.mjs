@@ -1,3 +1,4 @@
+import { carFile } from "./car-file.mjs";
 import { crossover } from "./crossover.mjs";
 import { fitNodes, runningGear, finish } from "./crossover-parts.mjs";
 // Run from frontend with the directory of the four original files. See LICENCE.md.
@@ -107,66 +108,11 @@ function prepare(source, compact) {
         "Smoothed body, new glass, lamps and trim, fitted cabin and running gear, reduced detail and blank plates.",
     };
   }
-  const extensionsRequired = ["KHR_mesh_quantization"];
-  const doc = {
-    asset: { ...asset, generator: "Kerbscope prepare-cars.mjs" },
-    scene,
-    scenes,
-    nodes,
-    extensionsUsed: extensionsRequired,
-    extensionsRequired,
-    meshes: [],
-    materials: [],
-    accessors: [],
-    bufferViews: [],
-  };
-  const chunks = [];
-  let offset = 0;
-  function store(data, info, stride) {
-    const bufferView =
-      doc.bufferViews.push({
-        buffer: 0,
-        byteOffset: offset,
-        byteLength: data.byteLength,
-        byteStride: stride,
-        target: stride ? 34962 : 34963,
-      }) - 1;
-    const pad = Buffer.alloc((4 - (data.byteLength % 4)) % 4);
-    chunks.push(Buffer.from(data.buffer), pad);
-    offset += data.byteLength + pad.length;
-    return doc.accessors.push({ bufferView, ...info }) - 1;
-  }
-  // Store a position as three signed shorts and a normal as three signed bytes. glTF requires
-  // four-byte alignment. Each mesh has its own scale so child translations stay in metres.
-  function pack(indices, positions, normals) {
-    const vertices = [...new Set(indices)];
-    const remap = new Map(vertices.map((v, i) => [v, i]));
-    const count = vertices.length;
-    const xyz = new Int16Array(count * 4),
-      directions = new Int8Array(count * 4);
-    const min = [32767, 32767, 32767],
-      max = [-32767, -32767, -32767];
-    vertices.forEach((v, i) => {
-      for (let axis = 0; axis < 3; axis++) {
-        const value = Math.round((positions[3 * v + axis] * 32767) / 3);
-        min[axis] = Math.min(min[axis], value);
-        max[axis] = Math.max(max[axis], value);
-        xyz[4 * i + axis] = value;
-        directions[4 * i + axis] = Math.round(normals[3 * v + axis] * 127);
-      }
-    });
-    const vector = { type: "VEC3", normalized: true, count };
-    return {
-      indices: store(
-        indices.map((v) => remap.get(v)),
-        { componentType: 5123, type: "SCALAR", count: indices.length },
-      ),
-      attributes: {
-        POSITION: store(xyz, { ...vector, componentType: 5122, min, max }, 8),
-        NORMAL: store(directions, { ...vector, componentType: 5120 }, 4),
-      },
-    };
-  }
+  const {
+    doc,
+    pack,
+    finish: encode,
+  } = carFile({ ...asset, generator: "Kerbscope prepare-cars.mjs" }, scenes, scene, nodes);
   for (const mesh of original.meshes) {
     const primitives = [];
     for (const p of mesh.primitives) {
@@ -231,18 +177,7 @@ function prepare(source, compact) {
       delete node.mesh;
     } else node.scale = [3, 3, 3];
   }
-  doc.buffers = [{ byteLength: offset }];
-  const json = Buffer.from(JSON.stringify(doc));
-  const padded = Buffer.concat([json, Buffer.alloc((4 - (json.length % 4)) % 4, 32)]);
-  const header = new Uint32Array([
-    0x46546c67,
-    2,
-    28 + padded.length + offset,
-    padded.length,
-    0x4e4f534a,
-  ]);
-  const binary = new Uint32Array([offset, 0x004e4942]);
-  return Buffer.concat([Buffer.from(header.buffer), padded, Buffer.from(binary.buffer), ...chunks]);
+  return encode();
 }
 
 await MeshoptSimplifier.ready;
