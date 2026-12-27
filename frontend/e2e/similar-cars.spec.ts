@@ -80,8 +80,8 @@ async function openCard(page: Page, similarCars: object = AUDIT.similarCars) {
     route.fulfill({ json: { ...AUDIT, similarCars } }),
   );
   await page.goto("/");
-  await page.getByLabel("Number plate", { exact: true }).fill("LD21 VWI");
-  await page.getByRole("button", { name: "Check this car" }).click();
+  await page.getByLabel(/number plate$/).fill("LD21 VWI");
+  await page.getByRole("button", { name: "Check", exact: true }).click();
   await page.getByRole("button", { name: "Similar cars" }).click();
   const card = page.getByRole("article", { name: "Similar cars for LD21 VWI" });
   await expect(card).toBeVisible();

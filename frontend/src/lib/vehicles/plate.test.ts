@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 
-import { findPlate } from "./plate";
+import { canBecomePlate, findPlate, readPlateBox } from "./plate";
 
 it.each([
   ["yp17 kri", "YP17KRI"],
@@ -12,6 +12,9 @@ it.each([
   ["a123 bcd", "A123BCD"],
   ["ABC 123D", "ABC123D"],
   ["abz 1234", "ABZ1234"],
+  ["Yp17 kri", "YP17KRI"],
+  ["YP17 KRI.", "YP17KRI"],
+  ["YP17 KRI?", "YP17KRI"],
 ])("reads %j as a plate and nothing else", (text, plate) => {
   expect(findPlate(text)).toEqual({ plate, question: "" });
 });
@@ -62,3 +65,61 @@ it.each([
   "it did 2000 miles",
   "",
 ])("finds no plate in %j", (text) => expect(findPlate(text)).toBeNull());
+
+it.each([
+  "Y",
+  "YP",
+  "YP1",
+  "YP17",
+  "yp17 k",
+  "YP17 KRI",
+  "A123 B",
+  "ABC 123",
+  "123 ABC",
+  "MY 17",
+  "ABZ 12",
+])("%j still looks like a plate", (text) => expect(canBecomePlate(text)).toBe(true));
+it.each(["Is ", "is it", "Can I", "What", "My ca", "YP17 KRI?", "Has YP17", "YP17 KRIS", "£306"])(
+  "%j looks like a question",
+  (text) => expect(canBecomePlate(text)).toBe(false),
+);
+
+it.each([
+  ["YP17 KRI", "YP17KRI"],
+  ["check yp17kri", "YP17KRI"],
+  ["Yp17 kri", "YP17KRI"],
+  ["YP17 CAR", "YP17CAR"],
+  ["yp17 van", "YP17VAN"],
+  ["yp17, kri", "YP17KRI"],
+  ["VIP 1", "VIP1"],
+  ["VIP 1.", "VIP1"],
+])("a box for plates reads the plate in %j", (text, plate) =>
+  expect(readPlateBox(text)).toEqual({ kind: "plate", plate }),
+);
+it.each([
+  "AB12",
+  "123 ABC",
+  "BMW 1",
+  "YP17 KRIS",
+  "V5C",
+  "A4",
+  "MX-5",
+  "EV6",
+  "BMW 320d",
+  "E10",
+  "60k",
+  "45mpg",
+  "is 45 mpg",
+  "PCP 48",
+])("%j can be a plate or a question", (text) => expect(readPlateBox(text)?.kind).toBe("unclear"));
+it.each([
+  "",
+  "YP",
+  "2019",
+  "P2002",
+  "P20EE",
+  "Has YP17 KRI failed an MOT?",
+  "Is it ok?",
+  "£306",
+  "My YP17 car",
+])("%j is a question", (text) => expect(readPlateBox(text)).toBeNull());

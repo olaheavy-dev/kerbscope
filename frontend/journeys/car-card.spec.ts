@@ -3,8 +3,8 @@ import { expect, type Page, type Response, test } from "@playwright/test";
 async function check(page: Page, plate: string) {
   await page.goto("/");
   await expect(page.getByText("This demo has made-up cars only.")).toBeVisible();
-  await page.getByLabel("Number plate", { exact: true }).fill(plate);
-  await page.getByRole("button", { name: "Check this car" }).click();
+  await page.getByLabel(/number plate$/).fill(plate);
+  await page.getByRole("button", { name: "Check", exact: true }).click();
   return page.getByRole("article", { name: `Result for ${plate}` });
 }
 

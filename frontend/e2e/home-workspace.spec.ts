@@ -122,7 +122,7 @@ for (const [width, height] of [
     );
     expect(smallTargets).toEqual([]);
     if (height >= 700) {
-      await expect(page.getByRole("button", { name: "Check this car" })).toBeInViewport({
+      await expect(page.getByRole("button", { name: "Go", exact: true })).toBeInViewport({
         ratio: 1,
       });
     }
@@ -136,7 +136,9 @@ test("a demo with made-up cars offers one to try, and still fits a phone", async
   await page.setViewportSize({ width: 360, height: 800 });
   await page.goto("/");
   await expect(page.getByRole("button", { name: "Try YP17 KRI" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Check this car" })).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole("button", { name: "Go", exact: true })).toBeInViewport({
+    ratio: 1,
+  });
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
   ).toBeLessThanOrEqual(0);
@@ -151,8 +153,8 @@ test("the reason a check failed is on the screen", async ({ page }) => {
     await page.setViewportSize({ width, height });
     await page.goto("/");
     await page.waitForLoadState("networkidle");
-    await page.getByLabel("Number plate", { exact: true }).fill("AB12");
-    await page.getByRole("button", { name: "Check this car" }).click();
+    await page.getByLabel(/number plate$/).fill("AB12 CDI");
+    await page.getByRole("button", { name: "Check", exact: true }).click();
     await expect(page.getByRole("alert").filter({ hasText: "We could not check" })).toBeInViewport({
       ratio: 1,
     });
@@ -268,8 +270,8 @@ async function checkedCar(page: Page) {
   );
   await page.goto("/");
   await page.waitForLoadState("networkidle");
-  await page.getByLabel("Number plate", { exact: true }).fill("YP17 KRI");
-  await page.getByRole("button", { name: "Check this car" }).click();
+  await page.getByLabel(/number plate$/).fill("YP17 KRI");
+  await page.getByRole("button", { name: "Check", exact: true }).click();
   await expect(page.getByRole("article", { name: "Result for YP17KRI" })).toBeVisible();
 }
 
@@ -559,7 +561,7 @@ test("a check typed in the question box shows its progress and its problem", asy
   await askBox(page).fill("LD21 VWI");
   await page.keyboard.press("Enter");
   // The plate shows in its box, and once only.
-  await expect(page.getByLabel("Number plate", { exact: true })).toHaveValue(/^LD21 ?VWI$/);
+  await expect(page.getByLabel(/number plate$/)).toHaveValue(/^LD21 ?VWI$/);
   const progress = page.getByText("Checking this car's records");
   await expect(progress).toBeInViewport({ ratio: 1 });
   await page.evaluate(() => window.scrollTo(0, 0));
@@ -686,8 +688,8 @@ for (const size of ["100%", "200%"]) {
     );
     await page.goto("/");
     await page.waitForLoadState("networkidle");
-    await page.getByLabel("Number plate", { exact: true }).fill("YP17 KRI");
-    await page.getByRole("button", { name: "Check this car" }).click();
+    await page.getByLabel(/number plate$/).fill("YP17 KRI");
+    await page.getByRole("button", { name: "Check", exact: true }).click();
     await expect(page.getByRole("region", { name: "New logbook" })).toBeVisible();
     await page.evaluate((fontSize) => {
       document.documentElement.style.fontSize = fontSize;
@@ -710,11 +712,10 @@ for (const width of [320, 390, 768, 1024, 1440, 1920]) {
       return [Math.round(x), Math.round(x + wide)];
     };
     const askBar = askBox(page).locator("xpath=ancestor::form");
-    const plateBox = page
-      .getByLabel("Number plate", { exact: true })
-      .locator("xpath=ancestor::form");
-    expect(await sides(askBar)).toEqual(await sides(plateBox));
+    const heading = page.getByRole("heading", { level: 1 });
+    expect((await sides(askBar))[0]).toBe((await sides(heading))[0]);
     expect((await sides(askBar))[0]).toBe((await sides(page.locator("header span").first()))[0]);
+    await expect(page.getByRole("textbox")).toHaveCount(1);
 
     const isOneRow = async (names: string[]) => {
       const tops = names.map(
@@ -734,3 +735,26 @@ for (const width of [320, 390, 768, 1024, 1440, 1920]) {
     expect(plate.y).toBeLessThan(change.y + change.height);
   });
 }
+
+test("the box turns from a plate into a text box and back, and nothing moves", async ({ page }) => {
+  // The colours change over a moment, and a contrast check in the middle of that measures neither look.
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  const box = askBox(page);
+  const size = async () =>
+    box.evaluate((field) => field.closest("form")!.getBoundingClientRect().toJSON());
+  const look = box.locator("xpath=ancestor::*[@data-look]");
+  const before = await size();
+  for (const [text, words, kind] of [
+    ["YP17 KRI", "Check", "plate"],
+    ["Is this quote right?", "Ask", "text"],
+    ["", "Go", "plate"],
+  ] as const) {
+    await box.fill(text);
+    await expect(look).toHaveAttribute("data-look", kind);
+    await expect(page.getByRole("button", { name: words, exact: true })).toBeVisible();
+    expect(await size()).toEqual(before);
+    const { violations } = await new AxeBuilder({ page }).include("form").analyze();
+    expect(violations).toEqual([]);
+  }
+});
