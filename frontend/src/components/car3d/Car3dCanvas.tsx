@@ -12,7 +12,7 @@ import {
   type ComponentRef,
   type RefObject,
 } from "react";
-import { DoubleSide, Vector3 } from "three";
+import { Vector3 } from "three";
 import { isOutOfSight } from "./anchors";
 import {
   HIDDEN_PIN_CLASS,
@@ -21,19 +21,11 @@ import {
   severityTone,
 } from "@/lib/vehicles/severity";
 import type { VehicleArchetype } from "@/lib/vehicles/vehicleAssets";
-import { buildCar, type PartMaterial } from "./carShape";
 import { ModelCar } from "./ModelCar";
 import { layoutPins } from "./pinLayout";
 import type { Place } from "./place";
 import { highlightAnchors, pinAnchor } from "./realParts";
-import {
-  CAR_SHAPES,
-  cameraDistance,
-  hasModel,
-  measuresOf,
-  roofHeight,
-  type DrawnArchetype,
-} from "./shapes";
+import { cameraDistance, measuresOf, roofHeight } from "./shapes";
 
 export interface CarPin {
   id: string;
@@ -56,151 +48,6 @@ interface Car3dCanvasProps {
   onLoadFailure: () => void;
   /** Eighth turns asked for with the buttons, for people who cannot drag. */
   turns: number;
-}
-
-function PartSurface({ kind, paint }: { kind: PartMaterial; paint: string }) {
-  switch (kind) {
-    case "paint":
-      return (
-        <meshPhysicalMaterial
-          color={paint}
-          metalness={0.35}
-          roughness={0.38}
-          clearcoat={1}
-          clearcoatRoughness={0.06}
-          side={DoubleSide}
-        />
-      );
-    case "glass":
-      return (
-        <meshPhysicalMaterial
-          color="#11161b"
-          metalness={0.1}
-          roughness={0.06}
-          clearcoat={1}
-          side={DoubleSide}
-        />
-      );
-    case "lamp":
-      return (
-        <meshPhysicalMaterial
-          color="#4b555e"
-          metalness={0.6}
-          roughness={0.12}
-          clearcoat={1}
-          side={DoubleSide}
-        />
-      );
-    case "lamp-glow":
-      return (
-        <meshStandardMaterial
-          color="#f4f8fb"
-          emissive="#dfe9f0"
-          emissiveIntensity={0.7}
-          side={DoubleSide}
-        />
-      );
-    case "tail":
-      return (
-        <meshPhysicalMaterial
-          color="#8d1119"
-          emissive="#5c070d"
-          emissiveIntensity={0.5}
-          roughness={0.15}
-          clearcoat={1}
-          side={DoubleSide}
-        />
-      );
-    // UK plates are white at the front and yellow at the back.
-    case "plate-white":
-      return <meshStandardMaterial color="#f4f5f2" roughness={0.6} side={DoubleSide} />;
-    case "plate-yellow":
-      return <meshStandardMaterial color="#f2c230" roughness={0.6} side={DoubleSide} />;
-    case "seam":
-      return <meshStandardMaterial color="#07090b" roughness={1} side={DoubleSide} />;
-    case "trim":
-      return <meshStandardMaterial color="#16191d" roughness={0.7} side={DoubleSide} />;
-  }
-}
-
-function Wheel({ archetype, x, side }: { archetype: DrawnArchetype; x: number; side: number }) {
-  const { halfWidth, wheelRadius } = CAR_SHAPES[archetype];
-  // The parts below are drawn for a 0.315 m wheel and scaled for larger ones.
-  const scale = wheelRadius / 0.315;
-  return (
-    <group
-      position={[x, wheelRadius, side * (halfWidth - 0.115)]}
-      rotation={[side > 0 ? Math.PI / 2 : -Math.PI / 2, 0, 0]}
-      scale={[scale, 1, scale]}
-    >
-      <mesh>
-        <cylinderGeometry args={[0.315, 0.315, 0.2, 56]} />
-        <meshStandardMaterial color="#15171a" roughness={0.92} />
-      </mesh>
-      <mesh position={[0, 0.085, 0]}>
-        <cylinderGeometry args={[0.228, 0.22, 0.05, 48]} />
-        <meshStandardMaterial color="#1d2126" roughness={0.6} />
-      </mesh>
-      <mesh position={[0, 0.104, 0]}>
-        <cylinderGeometry args={[0.15, 0.15, 0.012, 40]} />
-        <meshStandardMaterial color="#8b9298" metalness={0.8} roughness={0.35} />
-      </mesh>
-      <mesh position={[0, 0.112, 0]} rotation={[Math.PI / 2, 0, 0]}>
-        <torusGeometry args={[0.226, 0.014, 12, 56]} />
-        <meshStandardMaterial color="#c8cdd1" metalness={0.85} roughness={0.25} />
-      </mesh>
-      {Array.from({ length: 5 }, (_, i) => (
-        <group key={i} rotation={[0, (i / 5) * Math.PI * 2, 0]}>
-          <mesh position={[0.122, 0.12, 0]}>
-            <boxGeometry args={[0.2, 0.022, 0.046]} />
-            <meshStandardMaterial color="#c8cdd1" metalness={0.85} roughness={0.25} />
-          </mesh>
-        </group>
-      ))}
-      <mesh position={[0, 0.126, 0]}>
-        <cylinderGeometry args={[0.044, 0.05, 0.03, 28]} />
-        <meshStandardMaterial color="#c8cdd1" metalness={0.85} roughness={0.25} />
-      </mesh>
-    </group>
-  );
-}
-
-function Car({ archetype, paint }: { archetype: DrawnArchetype; paint: string }) {
-  const parts = useMemo(() => buildCar(archetype), [archetype]);
-  const { cabin, frontAxle, halfLength, halfWidth, rearAxle, sill } = CAR_SHAPES[archetype];
-  const mirror = [cabin.front[0] - 0.4, cabin.base + 0.13] as const;
-  useEffect(() => () => parts.forEach((part) => part.geometry.dispose()), [parts]);
-  return (
-    <group>
-      {parts.map((part) => (
-        <mesh key={part.key} geometry={part.geometry}>
-          <PartSurface kind={part.material} paint={paint} />
-        </mesh>
-      ))}
-      {/* A dark floor and wheel wells, so nobody sees straight through the arches. */}
-      <mesh position={[0, sill + 0.16, 0]}>
-        <boxGeometry args={[halfLength * 2 - 0.54, 0.26, halfWidth * 2 - 0.58]} />
-        <meshStandardMaterial color="#0c0e10" roughness={1} />
-      </mesh>
-      {[-1, 1].map((side) => (
-        <group key={side}>
-          <Wheel archetype={archetype} x={frontAxle} side={side} />
-          <Wheel archetype={archetype} x={rearAxle} side={side} />
-          <mesh position={[mirror[0] + 0.02, mirror[1] - 0.045, side * (halfWidth - 0.07)]}>
-            <boxGeometry args={[0.05, 0.035, 0.12]} />
-            <meshStandardMaterial color="#16191d" roughness={0.7} />
-          </mesh>
-          <mesh
-            position={[mirror[0], mirror[1], side * (halfWidth + 0.01)]}
-            scale={[0.07, 0.065, 0.12]}
-          >
-            <sphereGeometry args={[1, 28, 20]} />
-            <PartSurface kind="paint" paint={paint} />
-          </mesh>
-        </group>
-      ))}
-    </group>
-  );
 }
 
 /**
@@ -363,7 +210,7 @@ export default function Car3dCanvas({
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
   const threads = useRef<(HTMLSpanElement | null)[]>([]);
   const [taps, setTaps] = useState(0);
-  const [ready, setReady] = useState(!hasModel(archetype));
+  const [ready, setReady] = useState(false);
   const onReady = useCallback(() => setReady(true), []);
   return (
     // A sideways swipe turns the car. An up or down swipe still scrolls the page.
@@ -409,17 +256,14 @@ export default function Car3dCanvas({
         {/* Outside Suspense, so it also listens while a model downloads. */}
         <ContextGuard onLost={onLost} />
         <Suspense fallback={null}>
-          {hasModel(archetype) ? (
-            <ModelCar
-              archetype={archetype}
-              paint={paint}
-              selected={selected}
-              onReady={onReady}
-              onFailure={onLoadFailure}
-            />
-          ) : (
-            <Car archetype={archetype} paint={paint} />
-          )}
+          <ModelCar
+            archetype={archetype}
+            paint={paint}
+            selected={selected}
+            onReady={onReady}
+            onFailure={onLoadFailure}
+          />
+
           <mesh rotation-x={-Math.PI / 2}>
             <circleGeometry args={[2.2, 72]} />
             <meshStandardMaterial color="#8a929a" transparent opacity={0.1} roughness={0.9} />

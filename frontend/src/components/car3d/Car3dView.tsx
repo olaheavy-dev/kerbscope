@@ -12,7 +12,7 @@ import {
 import { UnplacedPins } from "@/components/UnplacedPins";
 import type { VehicleArchetype } from "@/lib/vehicles/vehicleAssets";
 import type { CarPin } from "./Car3dCanvas";
-import { hasModel, MODELS } from "./shapes";
+import { MODELS } from "./shapes";
 import { paintFor } from "./paint";
 import { placeNotes, placeOf } from "./place";
 
@@ -208,33 +208,42 @@ export function Car3dView({
           : ""}
         {notes.map((note) => ` ${note}`)}
       </p>
-      {hasModel(archetype) ? (
-        <p className="text-text-secondary mt-1 text-center text-xs">
-          3D car:{" "}
-          {MODELS[archetype].bodySource && (
-            <>
-              &quot;Compact SUV&quot; by{" "}
-              <a className={CREDIT_LINK} href={MODELS[archetype].bodySource}>
-                Mint
-              </a>
-              ,{" "}
-              <a className={CREDIT_LINK} href="https://creativecommons.org/publicdomain/zero/1.0/">
-                CC0
-              </a>
-              , with parts from{" "}
-            </>
-          )}
-          &quot;{MODELS[archetype].title}&quot; by{" "}
-          <a className={CREDIT_LINK} href="https://vinish.dev/free-3d-models/realistic-cars">
-            vinish.dev
-          </a>
-          ,{" "}
-          <a className={CREDIT_LINK} href="https://creativecommons.org/licenses/by/4.0/">
-            CC BY 4.0
-          </a>
-          , changed by us.
-        </p>
-      ) : null}
+      <p className="text-text-secondary mt-1 text-center text-xs">
+        3D car:{" "}
+        {MODELS[archetype].bodySource && (
+          <>
+            &quot;{archetype === "Van" ? MODELS.Van.title : "Compact SUV"}&quot; by{" "}
+            <a className={CREDIT_LINK} href={MODELS[archetype].bodySource}>
+              Mint
+            </a>
+            ,{" "}
+            <a className={CREDIT_LINK} href="https://creativecommons.org/publicdomain/zero/1.0/">
+              CC0
+            </a>
+            , with parts from{" "}
+          </>
+        )}
+        {MODELS[archetype].partsSource ? (
+          <>
+            <a className={CREDIT_LINK} href={MODELS[archetype].partsSource}>
+              Tevy
+            </a>{" "}
+            (also CC0)
+          </>
+        ) : (
+          <>
+            &quot;{MODELS[archetype].title}&quot; by{" "}
+            <a className={CREDIT_LINK} href="https://vinish.dev/free-3d-models/realistic-cars">
+              vinish.dev
+            </a>
+            ,{" "}
+            <a className={CREDIT_LINK} href="https://creativecommons.org/licenses/by/4.0/">
+              CC BY 4.0
+            </a>
+          </>
+        )}
+        , changed by us.
+      </p>
     </PictureOnFailure>
   );
 }

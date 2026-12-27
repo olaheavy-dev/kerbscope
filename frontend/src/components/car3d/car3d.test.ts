@@ -1,13 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { VEHICLE_ARCHETYPES } from "@/lib/vehicles/vehicleAssets";
 import { anchorFor, isOutOfSight } from "./anchors";
-import { buildCar } from "./carShape";
 import { paintFor } from "./paint";
 import { layoutPins, PIN_GAP } from "./pinLayout";
 import { placeNotes, placeOf } from "./place";
-import { CAR_SHAPES, measuresOf, roofHeight, type DrawnArchetype } from "./shapes";
-
-const DRAWN = Object.keys(CAR_SHAPES) as DrawnArchetype[];
+import { measuresOf, roofHeight } from "./shapes";
 
 const ZONES = [
   "front_left_brake",
@@ -34,20 +31,6 @@ describe("3D cars", () => {
     expect(paintFor("BLUE")).not.toBeNull();
     expect(paintFor("UNKNOWN")).toBeNull();
     expect(paintFor(null)).toBeNull();
-  });
-
-  it.each(DRAWN)("builds a %s of the right size with no broken points", (name) => {
-    const shape = CAR_SHAPES[name];
-    let length = 0;
-    let height = 0;
-    for (const { geometry } of buildCar(name)) {
-      const values = Array.from(geometry.getAttribute("position").array);
-      expect(values.every(Number.isFinite)).toBe(true);
-      length = Math.max(length, ...values.filter((_, i) => i % 3 === 0).map(Math.abs));
-      height = Math.max(height, ...values.filter((_, i) => i % 3 === 1));
-    }
-    expect(Math.abs(length - shape.halfLength)).toBeLessThan(0.08);
-    expect(height).toBeCloseTo(roofHeight(shape), 1);
   });
 
   it.each(VEHICLE_ARCHETYPES)("keeps every MOT item on a %s", (name) => {
@@ -230,22 +213,9 @@ describe("3D cars", () => {
   });
 
   it("keeps the shapes in proportion to each other", () => {
-    expect(roofHeight(CAR_SHAPES.Van)).toBeGreaterThan(roofHeight(measuresOf("SUV")));
+    expect(roofHeight(measuresOf("Van"))).toBeGreaterThan(roofHeight(measuresOf("SUV")));
     expect(roofHeight(measuresOf("SUV"))).toBeGreaterThan(roofHeight(measuresOf("Hatchback")));
     expect(roofHeight(measuresOf("Coupe"))).toBeLessThan(roofHeight(measuresOf("Saloon")));
-    expect(CAR_SHAPES.Estate.halfLength).toBeGreaterThan(measuresOf("Hatchback").halfLength);
-  });
-
-  it.each(DRAWN)("gives the %s a white front plate and a yellow rear plate", (name) => {
-    const parts = buildCar(name);
-    const plates = (material: string) => parts.filter((part) => part.material === material);
-    expect(plates("plate-white").map((part) => part.key)).toEqual([
-      "front-plate-nearside",
-      "front-plate-offside",
-    ]);
-    expect(plates("plate-yellow").map((part) => part.key)).toEqual([
-      "rear-plate-nearside",
-      "rear-plate-offside",
-    ]);
+    expect(measuresOf("Estate").halfLength).toBeGreaterThan(measuresOf("Hatchback").halfLength);
   });
 });
