@@ -9,13 +9,12 @@
 3. The reason never holds a key.
 4. There is no setting that turns the made-up cars on for a live server. The owner said that recruiters get real number plates.
 5. With one of the two keys the server starts, as before, and says which records it cannot read. It never fills the gap with made-up records.
-
 6. A live page, and the tools that other assistants read, never name a made-up number plate as an example.
 7. "Our own testing" has one meaning in the code: Development or Testing. Only there does the server trust the test user header.
 
 ## Tests
 
-`MadeUpCarsTests.cs`: no keys, DVLA's test service by either setting, a live key, and our own testing. The browser journeys run as "Testing".
+`MadeUpCarsTests.cs`: no keys, DVLA's test service by either setting, a live key, half of the DVSA settings, words in place of a key, our own testing, the test user header, and the words of the tools for other assistants. The browser journeys run as "Testing".
 
 ## Docs checked
 
