@@ -159,7 +159,7 @@ export function RightsResult({
         ref={headingRef}
         data-part="result"
         tabIndex={-1}
-        className="text-text-primary max-w-[30ch] text-2xl leading-tight font-bold text-balance outline-none sm:text-3xl"
+        className="text-text-primary max-w-[30ch] scroll-mt-5 text-2xl leading-tight font-bold text-balance outline-none sm:text-3xl"
       >
         {answer.headline}
       </h2>

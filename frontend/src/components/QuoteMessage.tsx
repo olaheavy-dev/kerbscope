@@ -63,7 +63,7 @@ export function QuoteMessage({
           id={`${id}-title`}
           data-part="message"
           tabIndex={-1}
-          className="text-text-primary text-xl font-bold outline-none"
+          className="text-text-primary scroll-mt-5 text-xl font-bold outline-none"
         >
           Ask the garage
         </h2>

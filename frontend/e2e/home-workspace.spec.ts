@@ -405,6 +405,9 @@ for (const [width, height] of [
   }) => {
     await page.setViewportSize({ width, height });
     const fits = async (what: string) => {
+      // Going to a part of the window must not push its bar away.
+      const close = inWindow(page).getByRole("button", { name: "Close" });
+      if ((await inWindow(page).count()) > 0) await expect(close).toBeInViewport({ ratio: 1 });
       for (const size of ["100%", "200%"]) {
         await page.evaluate((fontSize) => {
           document.documentElement.style.fontSize = fontSize;
@@ -451,6 +454,9 @@ for (const [width, height] of [
     await fits("the rights window");
     await closeWindow(page);
     await fits("the cards with an answer");
+    await page.getByRole("button", { name: "Write the letter" }).click();
+    await expect(inWindow(page).getByRole("heading", { name: /^Write to the/ })).toBeInViewport();
+    await fits("the letter's window");
   });
 }
 
@@ -601,10 +607,9 @@ test("a slow press on a choice at the bottom of a short screen still chooses it"
   const choice = inWindow(page).getByLabel("Hire purchase (HP)");
   // As low as it can be, where a scroll to the choice would move it away from the pointer.
   await choice.evaluate((input) => {
-    const { bottom } = input.getBoundingClientRect();
-    input
-      .closest("[data-scroller]")!
-      .scrollBy({ top: bottom - window.innerHeight + 4, behavior: "instant" });
+    const scroller = input.closest("[data-scroller]")!;
+    const below = input.getBoundingClientRect().bottom - scroller.getBoundingClientRect().bottom;
+    scroller.scrollBy({ top: below + 4, behavior: "instant" });
   });
   const box = (await choice.boundingBox())!;
   const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];

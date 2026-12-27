@@ -81,10 +81,16 @@ function Answer({
       {rows.length > 0 ? (
         <dl className="divide-border-primary bg-bg-primary divide-y px-4">
           {rows.map(({ Icon: RowIcon, name, value }) => (
-            <div key={name} className="flex items-center gap-3 py-2.5 text-base">
-              <RowIcon className="text-text-secondary h-5 w-5 shrink-0" />
-              <dt className="text-text-primary min-w-0 flex-1 font-semibold">{name}</dt>
-              <dd className="text-text-primary text-right tabular-nums">{value}</dd>
+            // The value goes below its name when both do not fit on one line.
+            <div
+              key={name}
+              className="flex flex-wrap items-center gap-x-4 gap-y-0.5 py-2.5 text-base"
+            >
+              <dt className="text-text-primary flex min-w-0 items-center gap-3 font-semibold">
+                <RowIcon className="text-text-secondary h-5 w-5 shrink-0" />
+                {name}
+              </dt>
+              <dd className="text-text-primary ml-auto text-right tabular-nums">{value}</dd>
             </div>
           ))}
         </dl>

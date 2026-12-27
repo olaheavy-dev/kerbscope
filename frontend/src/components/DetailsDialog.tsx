@@ -177,7 +177,7 @@ export function LargeWindow({
           // The content covers the whole window, so only a press beside it lands on the dialog itself.
           if (beganBesideRef.current && target === currentTarget) currentTarget.close();
         }}
-        className="bg-bg-primary text-text-primary border-border-primary m-0 h-dvh max-h-none w-full max-w-none overflow-hidden p-0 backdrop:bg-black/60 sm:m-auto sm:h-[calc(100dvh-3rem)] sm:w-[calc(100%-3rem)] sm:max-w-6xl sm:rounded-lg sm:border"
+        className="bg-bg-primary text-text-primary border-border-primary m-0 h-dvh max-h-none w-full max-w-none overflow-clip p-0 backdrop:bg-black/60 sm:m-auto sm:h-[calc(100dvh-3rem)] sm:w-[calc(100%-3rem)] sm:max-w-6xl sm:rounded-lg sm:border"
       >
         <div className="flex h-full flex-col">
           <div className="border-border-primary bg-bg-tertiary flex items-center justify-between gap-4 border-b py-1.5 pr-2 pl-4 sm:pl-7">
@@ -200,7 +200,8 @@ export function LargeWindow({
             tabIndex={0}
             role="region"
             aria-label="Details"
-            className="min-h-0 flex-1 overflow-y-auto overscroll-contain -outline-offset-2"
+            // "relative" keeps hidden text for screen readers inside, or the whole window could scroll away from its bar.
+            className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain -outline-offset-2"
           >
             <div className="mx-auto flex max-w-5xl flex-col gap-6 p-4 sm:p-7">
               <LeaveContext value={leave}>{keepsContent || isOpen ? children : null}</LeaveContext>

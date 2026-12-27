@@ -88,7 +88,7 @@ test("chat: a garage quote is checked in the conversation", async ({ page }) => 
   await expect(page).toHaveURL(/\/cases\/YP17KRI/);
   await page.goBack();
   const card = page.getByRole("article", { name: "Garage quote" });
-  await expect(card.getByText("The quote", { exact: true })).toBeVisible();
+  await expect(card.getByRole("term").filter({ hasText: "The quote" })).toBeVisible();
   await card.getByRole("button", { name: "Message the garage" }).click();
   await expect(quote.getByLabel("Your message")).toHaveValue(/Can you explain the difference/);
 });

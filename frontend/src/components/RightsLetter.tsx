@@ -242,7 +242,7 @@ export function RightsLetter({
           id={`${uid}-title`}
           data-part="letter"
           tabIndex={-1}
-          className="text-text-primary text-2xl font-bold outline-none"
+          className="text-text-primary scroll-mt-5 text-2xl font-bold outline-none"
         >
           Write to the {onFinance ? "finance company" : "dealer"}
         </h2>

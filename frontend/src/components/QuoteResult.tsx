@@ -102,7 +102,7 @@ export function QuoteResult({
           id={`${id}-title`}
           data-part="result"
           tabIndex={-1}
-          className="text-text-primary min-w-0 text-2xl leading-tight font-bold text-balance break-words outline-none"
+          className="text-text-primary min-w-0 scroll-mt-5 text-2xl leading-tight font-bold text-balance break-words outline-none"
         >
           {heading}
         </h2>

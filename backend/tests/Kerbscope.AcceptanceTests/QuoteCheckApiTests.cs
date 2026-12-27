@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 
 namespace Kerbscope.AcceptanceTests;
 
-/// <summary>The garage quote page's API route (#142).</summary>
+/// <summary>The garage quote's API route (#142).</summary>
 public sealed class QuoteCheckApiTests : IClassFixture<WebApplicationFactory<Program>>
 {
     private readonly HttpClient _client;
