@@ -92,3 +92,56 @@ test("car card: the link to the car's page takes one press of Back to undo", asy
   await expect(page.getByRole("dialog")).toBeHidden();
   await expect(card).toBeVisible();
 });
+
+// The sample has a silver body and two amber disc highlights. Hide the numbered
+// buttons so they cannot pass this check when the model itself is unlit.
+async function bothDiscsLit(page: Page) {
+  const shot = await page.locator("canvas").screenshot({
+    scale: "css",
+    style: "dialog button[aria-pressed] { visibility: hidden !important; }",
+  });
+  return page.evaluate(async (png) => {
+    const image = new Image();
+    image.src = "data:image/png;base64," + png;
+    await image.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = image.width;
+    canvas.height = image.height;
+    const ctx = canvas.getContext("2d")!;
+    ctx.drawImage(image, 0, 0);
+    const { data } = ctx.getImageData(0, 0, image.width, image.height);
+    // Count separate bands of amber across the car, allowing for shading.
+    const columns = new Set<number>();
+    for (let i = 0; i < data.length; i += 4) {
+      const r = data[i]!;
+      const g = data[i + 1]!;
+      const b = data[i + 2]!;
+      if (r > g + 45 && g > b + 30) columns.add((i / 4) % image.width);
+    }
+    const starts = [...columns].filter(
+      (x) => !columns.has(x - 1) && columns.has(x + 1) && columns.has(x + 2),
+    );
+    return starts.length === 2;
+  }, shot.toString("base64"));
+}
+
+test("a buyer can see the explained brake discs on the car in chat", async ({ page }) => {
+  test.slow();
+  const card = await check(page, "YP17 KRI");
+  await card.getByRole("button", { name: /What does this mean.*brake discs/i }).click();
+  await page.getByRole("button", { name: "See it on the car" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(
+    dialog.getByRole("button", {
+      name: /^MOT item .*Nearside and offside front brake disc/,
+      pressed: true,
+    }),
+  ).toBeVisible({ timeout: 20000 });
+  await expect(dialog).toContainText("The MOT text names both sides");
+  await expect(page.locator("canvas")).toHaveCount(1);
+  await expect.poll(() => bothDiscsLit(page), { timeout: 20000 }).toBe(true);
+  await page.goBack();
+  await expect(page.locator("canvas")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "See it on the car" })).toBeFocused();
+  expect(page.url()).not.toMatch(/YP17|#/i);
+});
