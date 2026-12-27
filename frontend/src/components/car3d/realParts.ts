@@ -6,7 +6,7 @@ import {
   Vector3,
   type Object3D,
 } from "three";
-import type { Place } from "./place";
+import { placeOf, type Place } from "./place";
 import type { VehicleArchetype } from "@/lib/vehicles/vehicleAssets";
 import { anchorFor, type Anchor } from "./anchors";
 import { MODELS, type Model } from "./shapes";
@@ -72,6 +72,8 @@ export function realPartFor(zone: string, label: string, parts: PartNames): Real
   }
   if (
     zone === "exhaust_emissions" &&
+    // No model has a separate front pipe. A front fault must not light the tailpipe.
+    placeOf(zone, label).end !== "front" &&
     names(/\bexhaust\b/) &&
     names(
       /\b(?:leak(?:s|ing|age)?|corro(?:ded|sion)|damaged|fractured|insecure|broken|perforated|missing|detached|cracked)\b/,
