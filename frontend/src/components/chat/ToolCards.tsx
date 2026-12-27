@@ -20,7 +20,7 @@ import { type QuoteSummary, QuoteTool } from "@/components/QuoteTool";
 import { SourceLinks } from "@/components/RightsResult";
 import { type RightsSummary, RightsTool } from "@/components/RightsTool";
 import { formatMoney } from "@/lib/quote/money";
-import { PRIVATE_SALE, rightsAnswer, rightsInShort, type Statement } from "@/lib/rights/rights";
+import { PRIVATE_SALE, rightsAnswer, rightsInShort } from "@/lib/rights/rights";
 import type { AnswerTone } from "@/lib/vehicles/buyerAnswer";
 import { formatDate } from "@/lib/vehicles/dates";
 
@@ -294,8 +294,9 @@ function describeRights(checked: RightsSummary["checked"]) {
     return {
       headline: PRIVATE_SALE.headline,
       rows: [],
-      notes: [] as readonly Statement[],
-      sources: "",
+      // The rule, and what the seller must still do. The window has the rest.
+      notes: PRIVATE_SALE.statements.slice(0, 2),
+      sources: ", section 2(2)",
       tone: "neutral" as const,
     };
   }
