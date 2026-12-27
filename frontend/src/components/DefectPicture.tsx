@@ -27,7 +27,10 @@ const NAME_SIDE_CLASS: Record<NameSide, string> = {
   above: "-translate-x-1/2 -translate-y-[calc(100%+1.875rem)]",
 };
 
-export type PictureItem = Pick<MotDefect, "severity" | "zone" | "text"> & { id: string };
+export type PictureItem = Pick<MotDefect, "severity" | "zone" | "text"> & {
+  id: string;
+  number?: number;
+};
 
 interface DefectPictureProps {
   /** The model key or body shape whose picture is shown. */
@@ -53,7 +56,7 @@ export function DefectPicture({
   const car = PICTURE_POINTS[pictureKey] ?? PICTURE_POINTS.Hatchback!;
   const items = defects.map((defect, index) => ({
     defect,
-    number: index + 1,
+    number: defect.number ?? index + 1,
     part: partSpotFor(view, car, defect.zone, defect.text),
   }));
   const placed = items.flatMap(({ part, ...item }) => (part ? [{ ...item, part }] : []));

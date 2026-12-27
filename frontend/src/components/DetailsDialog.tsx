@@ -4,6 +4,7 @@ import Link from "next/link";
 import {
   type ComponentType,
   createContext,
+  type MouseEvent,
   type ReactNode,
   useContext,
   useEffect,
@@ -85,8 +86,10 @@ export function DetailsDialog({
     return () => window.removeEventListener("popstate", onBack);
   }, []);
 
-  function open() {
+  function open(event: MouseEvent<HTMLButtonElement>) {
     if (stepRef.current !== "none") return;
+    // Safari does not focus a clicked button. Give the dialog a return point.
+    event.currentTarget.focus({ preventScroll: true });
     dialogRef.current?.showModal();
     // The address stays the same, so no number plate goes into it.
     window.history.pushState(null, "");
