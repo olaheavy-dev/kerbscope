@@ -137,13 +137,14 @@ In pounds. Dollar prices use [HMRC's rate](https://www.trade-tariff.service.gov.
 | Check a car without a question | No AI cost, and the records are free | [DVLA's terms](https://register-for-ves.driver-vehicle-licensing.api.gov.uk/terms-and-conditions) say that the service is free now, and that it may charge later |
 | Choose the topic of a question | 0.005p | Measured: 165 calls cost about 0.8p |
 | Choose which facts to show | About 0.1p to 0.25p | Estimate, not measured yet: Claude Haiku 4.5, 800 to 2,000 tokens in and 100 to 256 out, at [Anthropic's prices](https://platform.claude.com/docs/en/about-claude/pricing) |
-| Hosting | Not known | The host is not chosen (#166) |
+| The most that the AI can cost | £1 a day, so £31 in a 31-day month | The server stops paid calls at the limit (#280). VAT is not counted |
+| Hosting | At most about £15 a month, plus storage | The owner chose a server that the owner already runs, which costs nothing extra if the app fits, and a Neon database on a plan that charges for use: about $19 a month at most (#166, 26 December 2026) |
 
-1,000 questions cost about £1 to £2.50. New costs go in this table, in pounds, with their source and date. Checked on 25 December 2026.
+1,000 questions cost about £1 to £2.50. New costs go in this table, in pounds, with their source and date. Checked on 25 December 2026, and the AI prices, the limit and the host on 27 December.
 
 ### A demo recruiters can open
 
-A public website that recruiters can try matters as much as any single feature. It uses real records, and recruiters get real number plates to try. Made-up cars are for our own testing only (#314). Hosting is an owner decision. Sign in and usage limits (#62) come before live AI is open to the public.
+A public website that recruiters can try matters as much as any single feature. It uses real records, and recruiters get real number plates to try. Made-up cars are for our own testing only (#314). The owner chose the host on 26 December 2026 (#166), and #256 lists what must be ready. Sign in and usage limits (#62) come before live AI is open to the public.
 
 ## The car in 3D
 
@@ -211,7 +212,6 @@ Exact 3D for every make and model is not planned: it would need licensed model f
 
 | Question | Recommendation |
 | --- | --- |
-| Where to host the public website, and what it may cost each month? | The owner chose "Decide later" on 24 December 2026. Ask again now that the misleading bugs are fixed (#166). The options were a server the owner already runs (recommended: no extra cost and always on), the Render free plan and Azure Container Apps |
 | Cover car finance commission complaints? | Later. The [FCA dropped its compensation scheme](https://www.fca.org.uk/news/statements/fca-not-defend-motor-finance-scheme-legal-challenges-sets-out-no-scheme-plans) on 15 December 2026 and the position is still changing |
 
 Ideas left for later: EV checks, insurance renewal, lease return charges and a selling pack.

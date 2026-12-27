@@ -146,6 +146,8 @@ public sealed class AnthropicChatClient(HttpClient httpClient, LlmOptions llmOpt
         using var reader = new StreamReader(stream, Encoding.UTF8);
         var completed = false;
         string? stopReason = null;
+        long? tokensIn = null;
+        long? tokensOut = null;
 
         while (await reader.ReadLineAsync(cancellationToken) is { } line)
         {
@@ -172,6 +174,9 @@ public sealed class AnthropicChatClient(HttpClient httpClient, LlmOptions llmOpt
                 throw new InvalidOperationException($"Anthropic stream returned an error event: {frame.ErrorMessage}");
             }
 
+            tokensIn = frame.TokensIn ?? tokensIn;
+            tokensOut = frame.TokensOut ?? tokensOut;
+
             if (!string.IsNullOrWhiteSpace(frame.StopReason))
             {
                 stopReason = frame.StopReason;
@@ -190,6 +195,17 @@ public sealed class AnthropicChatClient(HttpClient httpClient, LlmOptions llmOpt
                     ModelId = modelId
                 };
             }
+        }
+
+        // Before the errors below: a reply that ended badly is still paid for.
+        if (tokensIn is not null && tokensOut is not null)
+        {
+            yield return new ChatResponseUpdate(
+                ChatRole.Assistant,
+                [new UsageContent(new UsageDetails { InputTokenCount = tokensIn, OutputTokenCount = tokensOut })])
+            {
+                ModelId = modelId
+            };
         }
 
         if (!completed)
@@ -235,12 +251,30 @@ public sealed class AnthropicChatClient(HttpClient httpClient, LlmOptions llmOpt
         return new Uri($"{trimmed}/v1/messages", UriKind.Absolute);
     }
 
+    /// <summary>
+    /// Cached tokens count as plain ones. We do not ask for caching, so there are none. Storing text in the cache
+    /// costs up to twice the plain price, so add those prices to <see cref="AiPrice"/> before anybody turns it on.
+    /// </summary>
+    private static long? ReadTokensIn(JsonElement usage) => ReadCount(usage, "input_tokens") is { } plain
+        ? plain + (ReadCount(usage, "cache_creation_input_tokens") ?? 0) + (ReadCount(usage, "cache_read_input_tokens") ?? 0)
+        : null;
+
+    private static long? ReadCount(JsonElement usage, string name) =>
+        usage.ValueKind == JsonValueKind.Object &&
+        usage.TryGetProperty(name, out var count) &&
+        count.ValueKind == JsonValueKind.Number &&
+        count.TryGetInt64(out var value)
+            ? value
+            : null;
+
     internal readonly record struct SseFrame(
         string? TextDelta,
         bool IsMessageStop,
         bool IsError,
         string? ErrorMessage,
-        string? StopReason = null);
+        string? StopReason = null,
+        long? TokensIn = null,
+        long? TokensOut = null);
 
     internal static SseFrame ParseSseFrame(string json)
     {
@@ -259,12 +293,28 @@ public sealed class AnthropicChatClient(HttpClient httpClient, LlmOptions llmOpt
                 return new SseFrame(null, IsMessageStop: true, IsError: false, null);
             }
 
-            if (string.Equals(frameType, "message_delta", StringComparison.Ordinal) &&
-                root.TryGetProperty("delta", out var msgDeltaProp) &&
-                msgDeltaProp.TryGetProperty("stop_reason", out var stopReasonProp) &&
-                stopReasonProp.ValueKind == JsonValueKind.String)
+            if (string.Equals(frameType, "message_start", StringComparison.Ordinal) &&
+                root.TryGetProperty("message", out var messageProp) &&
+                messageProp.TryGetProperty("usage", out var startUsage))
             {
-                return new SseFrame(null, IsMessageStop: false, IsError: false, null, stopReasonProp.GetString());
+                // The output count here is only the start. The last message_delta has the total.
+                return new SseFrame(null, IsMessageStop: false, IsError: false, null, TokensIn: ReadTokensIn(startUsage));
+            }
+
+            if (string.Equals(frameType, "message_delta", StringComparison.Ordinal))
+            {
+                var hasUsage = root.TryGetProperty("usage", out var usage);
+                return new SseFrame(
+                    null,
+                    IsMessageStop: false,
+                    IsError: false,
+                    null,
+                    root.TryGetProperty("delta", out var msgDeltaProp) &&
+                    msgDeltaProp.TryGetProperty("stop_reason", out var stopReasonProp) &&
+                    stopReasonProp.ValueKind == JsonValueKind.String
+                        ? stopReasonProp.GetString()
+                        : null,
+                    TokensOut: hasUsage ? ReadCount(usage, "output_tokens") : null);
             }
 
             if (string.Equals(frameType, "error", StringComparison.Ordinal))
