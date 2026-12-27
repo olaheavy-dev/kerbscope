@@ -12,33 +12,46 @@ const REPORT = {
   lastDayOfSixMonths: "2026-09-09",
 };
 
+/** The large window that holds the form. */
+const inWindow = (page: Page) => page.getByRole("dialog");
+
+/** The page, or the open window, is wider than the screen. */
+const tooWide = (page: Page) =>
+  page.evaluate(() =>
+    [document.documentElement, ...document.querySelectorAll("dialog[open] [data-scroller]")]
+      .filter((box) => box.scrollWidth > box.clientWidth)
+      .map((box) => `${box.tagName} ${box.scrollWidth} in ${box.clientWidth}`),
+  );
+
+/** The old address leads to the card in the chat. */
+async function openRights(page: Page) {
+  await page.goto("/rights");
+  await page.getByRole("button", { name: "Answer four questions" }).click();
+}
+
 async function checkRights(page: Page) {
   await page.clock.setFixedTime(new Date("2026-07-08T12:00:00Z"));
   await page.route("**/api/v1/verifiers/cra-window", (route) => route.fulfill({ json: REPORT }));
-  await page.goto("/rights");
-  await page.waitForLoadState("networkidle");
-  await page.getByLabel("A dealer", { exact: true }).check();
-  await page.getByLabel("When did you get the car?").fill("2026-03-10");
-  await page.getByLabel("When did you first notice the fault?").fill("2026-07-01");
-  await page.getByLabel("Hire purchase (HP)").check();
-  await page.getByRole("button", { name: "Check my rights" }).click();
+  await openRights(page);
+  await inWindow(page).getByLabel("A dealer", { exact: true }).check();
+  await inWindow(page).getByLabel("When did you get the car?").fill("2026-03-10");
+  await inWindow(page).getByLabel("When did you first notice the fault?").fill("2026-07-01");
+  await inWindow(page).getByLabel("Hire purchase (HP)").check();
+  await inWindow(page).getByRole("button", { name: "Check my rights" }).click();
 }
 
 for (const width of [360, 768, 1440]) {
   test(`the answer is in view, fits and is accessible at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await checkRights(page);
-    const heading = page.getByRole("heading", { name: /free repair or a replacement/ });
+    const heading = inWindow(page).getByRole("heading", { name: /free repair or a replacement/ });
     await expect(heading).toBeFocused();
     await expect(heading).toBeInViewport();
-    await expect(page.getByText("You are here")).toBeVisible();
-    await page.getByText("Read the words of the law").click();
-    await expect(page.getByText(/must be taken not to have conformed/)).toBeVisible();
+    await expect(inWindow(page).getByText("You are here")).toBeVisible();
+    await inWindow(page).getByText("Read the words of the law").click();
+    await expect(inWindow(page).getByText(/must be taken not to have conformed/)).toBeVisible();
 
-    const overflow = await page.evaluate(
-      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-    );
-    expect(overflow).toBe(0);
+    expect(await tooWide(page)).toEqual([]);
     const { violations } = await new AxeBuilder({ page }).analyze();
     expect(violations.map(({ id, nodes }) => ({ id, nodes: nodes.length }))).toEqual([]);
   });
@@ -48,9 +61,9 @@ for (const width of [390, 768, 1440]) {
   test(`every control is easy to press at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
     await checkRights(page);
-    await expect(page.getByText("You are here")).toBeVisible();
+    await expect(inWindow(page).getByText("You are here")).toBeVisible();
     const small = await page
-      .locator("main a, main button, main input[type=date], main summary, main label:has(input)")
+      .locator("dialog[open] :is(a, button, input[type=date], summary, label:has(input))")
       .evaluateAll((controls) =>
         controls
           .filter((control) => control.getClientRects().length > 0)
@@ -63,8 +76,8 @@ for (const width of [390, 768, 1440]) {
 
 test("a phone shows the first question without scrolling", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/rights");
-  await expect(page.getByLabel("A dealer", { exact: true })).toBeInViewport();
+  await openRights(page);
+  await expect(inWindow(page).getByLabel("A dealer", { exact: true })).toBeInViewport();
 });
 
 for (const width of [360, 1440]) {
@@ -79,22 +92,21 @@ for (const width of [360, 1440]) {
     );
     await page.setViewportSize({ width, height: 900 });
     await checkRights(page);
-    await page.getByLabel("What is wrong with the car?").fill("The gearbox slips.");
-    await page.getByLabel("The car's number plate").fill("yp17 kri");
-    await page.getByLabel("The finance company's name").fill("Kerb Finance Ltd");
-    await page.getByLabel("The dealer's name").fill("Kerb Cars Ltd");
-    await page.getByLabel("Your agreement number").fill("KF 1234");
-    await page.getByLabel("Your name").fill("Sam Driver");
-    await page.getByRole("button", { name: "Write the letter" }).click();
-    await expect(page.getByLabel("Your letter")).toBeFocused();
-    await expect(page.getByLabel("Your letter")).toBeInViewport();
-    await page.getByLabel(/^I have read this letter/).check();
-    await expect(page.getByRole("button", { name: "Copy the letter" })).toBeEnabled();
+    await inWindow(page).getByLabel("What is wrong with the car?").fill("The gearbox slips.");
+    await inWindow(page).getByLabel("The car's number plate").fill("yp17 kri");
+    await inWindow(page).getByLabel("The finance company's name").fill("Kerb Finance Ltd");
+    await inWindow(page).getByLabel("The dealer's name").fill("Kerb Cars Ltd");
+    await inWindow(page).getByLabel("Your agreement number").fill("KF 1234");
+    await inWindow(page).getByLabel("Your name").fill("Sam Driver");
+    await inWindow(page).getByRole("button", { name: "Write the letter" }).click();
+    await expect(inWindow(page).getByLabel("Your letter")).toBeFocused();
+    await expect(inWindow(page).getByLabel("Your letter")).toBeInViewport();
+    await inWindow(page)
+      .getByLabel(/^I have read this letter/)
+      .check();
+    await expect(inWindow(page).getByRole("button", { name: "Copy the letter" })).toBeEnabled();
 
-    const overflow = await page.evaluate(
-      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-    );
-    expect(overflow).toBe(0);
+    expect(await tooWide(page)).toEqual([]);
     const { violations } = await new AxeBuilder({ page }).analyze();
     expect(violations.map(({ id, nodes }) => ({ id, nodes: nodes.length }))).toEqual([]);
   });

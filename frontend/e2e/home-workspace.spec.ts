@@ -169,11 +169,11 @@ test("the colours follow the device until the person chooses", async ({ page }) 
   // The colours must be right before React starts, so its files never arrive on this first visit.
   await page.route("**/_next/static/chunks/**/*.js", (route) => route.abort());
   await page.emulateMedia({ colorScheme: "light" });
-  await page.goto("/quote", { waitUntil: "commit" });
+  await page.goto("/pricing", { waitUntil: "commit" });
   await background(LIGHT);
   await page.unroute("**/_next/static/chunks/**/*.js");
 
-  await page.goto("/quote");
+  await page.goto("/pricing");
   await expect(page.getByRole("button", { name: "Switch to dark theme" })).toBeVisible();
   await page.emulateMedia({ colorScheme: "dark" });
   await background(DARK);
@@ -205,15 +205,13 @@ test("every page has the logo, the main links and the footer, and fits a small p
     route.fulfill({ json: MOCK_AUDIT_PAYLOAD }),
   );
   await page.setViewportSize({ width: 360, height: 740 });
-  for (const path of ["/", "/quote", "/rights", "/cases/YP17KRI", "/nothing-here"]) {
+  for (const path of ["/", "/pricing", "/cases/YP17KRI", "/nothing-here"]) {
     await page.goto(path);
+    // The car page changes its whole content once its record arrives.
+    await page.waitForLoadState("networkidle");
     const header = page.getByRole("banner");
     await expect(header.getByText("Kerbscope", { exact: true }).locator("svg")).toBeVisible();
-    await expect(
-      header.getByRole("link", {
-        name: ["/quote", "/rights"].includes(path) ? "Check a car" : "Garage quote",
-      }),
-    ).toBeVisible();
+    await expect(header.getByRole("link", { name: "Garage quote" })).toBeVisible();
     expect((await header.boundingBox())!.height, `one row on ${path}`).toBeLessThan(72);
     const footer = page.getByRole("contentinfo");
     await expect(footer).toContainText("not part of DVLA, DVSA or GOV.UK");
@@ -246,7 +244,7 @@ for (const width of [768, 1024, 1280]) {
     page,
   }) => {
     await page.setViewportSize({ width, height: 900 });
-    await page.goto("/rights");
+    await page.goto("/pricing");
     for (const size of ["100%", "200%"]) {
       await page.evaluate((fontSize) => {
         document.documentElement.style.fontSize = fontSize;
@@ -273,6 +271,14 @@ async function checkedCar(page: Page, audit = MOCK_AUDIT_PAYLOAD) {
   await expect(page.getByRole("article", { name: "Result for YP17KRI" })).toBeVisible();
 }
 
+/** The large window that is open over the chat. */
+const inWindow = (page: Page) => page.getByRole("dialog");
+
+async function closeWindow(page: Page) {
+  await inWindow(page).getByRole("button", { name: "Close" }).click();
+  await expect(inWindow(page)).toBeHidden();
+}
+
 /** Answers the four rights questions, and waits for the result. */
 async function answerRights(page: Page) {
   await page.route("**/api/v1/verifiers/cra-window", (route) =>
@@ -292,12 +298,13 @@ async function answerRights(page: Page) {
   const today = await page.evaluate(() =>
     new Date().toLocaleDateString("en-CA", { timeZone: "Europe/London" }),
   );
-  await page.getByLabel("A dealer", { exact: true }).check();
-  await page.getByLabel("When did you get the car?").fill(today);
-  await page.getByLabel("When did you first notice the fault?").fill(today);
-  await page.getByLabel("Hire purchase (HP)").check();
-  await page.getByRole("button", { name: "Check my rights" }).click();
-  await expect(page.getByText("You are here")).toBeVisible();
+  await page.getByRole("button", { name: "Answer four questions" }).click();
+  await inWindow(page).getByLabel("A dealer", { exact: true }).check();
+  await inWindow(page).getByLabel("When did you get the car?").fill(today);
+  await inWindow(page).getByLabel("When did you first notice the fault?").fill(today);
+  await inWindow(page).getByLabel("Hire purchase (HP)").check();
+  await inWindow(page).getByRole("button", { name: "Check my rights" }).click();
+  await expect(inWindow(page).getByText("You are here")).toBeVisible();
 }
 
 /** Fills in the newest quote, checks it and writes the message. */
@@ -314,7 +321,8 @@ async function answerQuote(page: Page) {
       },
     }),
   );
-  const quote = page.getByRole("article", { name: /^Garage quote/ }).last();
+  await page.getByRole("button", { name: "Type in the quote" }).last().click();
+  const quote = inWindow(page);
   await quote.getByLabel("What is it for? (optional)").first().fill("Front brake discs");
   await quote.getByLabel("Price, in pounds").first().fill("12345.67");
   await quote.getByLabel("Total on the quote, in pounds (optional)").fill("14914.80");
@@ -351,7 +359,9 @@ for (const colorScheme of ["light", "dark"] as const) {
     await page.getByRole("button", { name: "Write a letter" }).click();
     await page.getByRole("button", { name: "The garage", exact: true }).click();
     await answerQuote(page);
-    await page.getByText("VAT on a garage quote").click();
+    await inWindow(page).getByText("VAT on a garage quote").click();
+    await noViolations(page);
+    await closeWindow(page);
     await page.getByRole("button", { name: "Change car" }).click();
     await noViolations(page);
   });
@@ -368,15 +378,17 @@ for (const colorScheme of ["light", "dark"] as const) {
     const answer = page.locator("h2:focus");
     await expect(answer).toHaveText(/return/i);
     await expect(answer).toBeInViewport({ ratio: 1 });
-    await page.getByLabel("Return the car and get back what you have paid").check();
-    await page.getByLabel("What is wrong with the car?").fill("The brakes grind.");
-    await page.getByLabel("The finance company's name").fill("Sample Finance");
-    await page.getByLabel("The dealer's name").fill("Sample Motors");
-    await page.getByLabel("Your agreement number").fill("A1");
-    await page.getByLabel("Your name").fill("Sam Sample");
-    await page.getByRole("button", { name: "Write the letter" }).click();
-    await expect(page.getByLabel("Your letter")).toBeFocused();
+    await inWindow(page).getByLabel("Return the car and get back what you have paid").check();
+    await inWindow(page).getByLabel("What is wrong with the car?").fill("The brakes grind.");
+    await inWindow(page).getByLabel("The finance company's name").fill("Sample Finance");
+    await inWindow(page).getByLabel("The dealer's name").fill("Sample Motors");
+    await inWindow(page).getByLabel("Your agreement number").fill("A1");
+    await inWindow(page).getByLabel("Your name").fill("Sam Sample");
+    await inWindow(page).getByRole("button", { name: "Write the letter" }).click();
+    await expect(inWindow(page).getByLabel("Your letter")).toBeFocused();
     await page.setViewportSize({ width: 390, height: 8000 });
+    await noViolations(page);
+    await closeWindow(page);
     await noViolations(page);
   });
 }
@@ -388,45 +400,63 @@ for (const [width, height] of [
   [844, 390],
   [1440, 900],
 ] as const) {
-  test(`every card fits at ${width} x ${height}, with nothing too small to press`, async ({
+  test(`every card and its window fit at ${width} x ${height}, with nothing too small to press`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height });
+    const fits = async (what: string) => {
+      // Going to a part of the window must not push its bar away.
+      const close = inWindow(page).getByRole("button", { name: "Close" });
+      if ((await inWindow(page).count()) > 0) await expect(close).toBeInViewport({ ratio: 1 });
+      for (const size of ["100%", "200%"]) {
+        await page.evaluate((fontSize) => {
+          document.documentElement.style.fontSize = fontSize;
+        }, size);
+        expect(
+          await page.evaluate(() => {
+            const open = document.querySelector("dialog[open]");
+            const box = open?.querySelector("[data-scroller]") ?? document.documentElement;
+            const right = box.getBoundingClientRect().left + box.clientWidth;
+            if (box.scrollWidth <= box.clientWidth) return [];
+            const walker = document.createTreeWalker(open ?? document.body, NodeFilter.SHOW_TEXT);
+            const wide = [`${box.scrollWidth} in ${box.clientWidth}`];
+            const range = document.createRange();
+            while (walker.nextNode()) {
+              range.selectNodeContents(walker.currentNode);
+              const end = range.getBoundingClientRect().right;
+              if (end > right) wide.push(`${walker.currentNode.textContent} ${end}`);
+            }
+            return wide;
+          }),
+          `${what} is too wide at ${size}`,
+        ).toEqual([]);
+      }
+      await page.evaluate(() => document.documentElement.style.removeProperty("font-size"));
+      const small = await page.evaluate(() =>
+        Array.from(
+          document.querySelectorAll("main button, main a:not(p a), form button, form input"),
+        )
+          // A link inside a sentence follows its line. The whole label of a choice can be pressed.
+          .map((el) => (el.matches("[type=radio], [type=checkbox]") ? el.closest("label")! : el))
+          .map((el) => [el.textContent, el.getBoundingClientRect().height] as const)
+          .filter(([, size]) => size > 0 && size < 44),
+      );
+      expect(small, what).toEqual([]);
+    };
     await checkedCar(page);
     await page.getByRole("button", { name: "Garage quote", exact: true }).click();
+    await fits("the cards before an answer");
     await answerQuote(page);
+    await fits("the quote's window");
+    await closeWindow(page);
     await page.getByRole("button", { name: "My rights" }).click();
     await answerRights(page);
-    for (const size of ["100%", "200%"]) {
-      await page.evaluate((fontSize) => {
-        document.documentElement.style.fontSize = fontSize;
-      }, size);
-      expect(
-        await page.evaluate(() => {
-          const width = document.documentElement.scrollWidth;
-          if (width <= window.innerWidth) return [];
-          const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-          const wide = [`page ${width}`];
-          const range = document.createRange();
-          while (walker.nextNode()) {
-            range.selectNodeContents(walker.currentNode);
-            const { right } = range.getBoundingClientRect();
-            if (right > window.innerWidth) wide.push(`${walker.currentNode.textContent} ${right}`);
-          }
-          return wide;
-        }),
-        `too wide at ${size}`,
-      ).toEqual([]);
-    }
-    await page.evaluate(() => document.documentElement.style.removeProperty("font-size"));
-    const small = await page.evaluate(() =>
-      Array.from(document.querySelectorAll("main button, main a:not(p a), form button, form input"))
-        // A link inside a sentence follows its line. The whole label of a choice can be pressed.
-        .map((el) => (el.matches("[type=radio], [type=checkbox]") ? el.closest("label")! : el))
-        .map((el) => [el.textContent, el.getBoundingClientRect().height] as const)
-        .filter(([, size]) => size > 0 && size < 44),
-    );
-    expect(small).toEqual([]);
+    await fits("the rights window");
+    await closeWindow(page);
+    await fits("the cards with an answer");
+    await page.getByRole("button", { name: "Write the letter" }).click();
+    await expect(inWindow(page).getByRole("heading", { name: /^Write to the/ })).toBeInViewport();
+    await fits("the letter's window");
   });
 }
 
@@ -573,11 +603,13 @@ test("a slow press on a choice at the bottom of a short screen still chooses it"
   await page.setViewportSize({ width: 844, height: 390 });
   await checkedCar(page);
   await page.getByRole("button", { name: "My rights" }).click();
-  const choice = page.getByLabel("Hire purchase (HP)");
-  // As low as it can be: where the page would scroll to keep a text field clear of the bottom bar.
+  await page.getByRole("button", { name: "Answer four questions" }).click();
+  const choice = inWindow(page).getByLabel("Hire purchase (HP)");
+  // As low as it can be, where a scroll to the choice would move it away from the pointer.
   await choice.evaluate((input) => {
-    const { bottom } = input.getBoundingClientRect();
-    window.scrollBy({ top: bottom - window.innerHeight + 4, behavior: "instant" });
+    const scroller = input.closest("[data-scroller]")!;
+    const below = input.getBoundingClientRect().bottom - scroller.getBoundingClientRect().bottom;
+    scroller.scrollBy({ top: below + 4, behavior: "instant" });
   });
   const box = (await choice.boundingBox())!;
   const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
@@ -599,25 +631,29 @@ for (const [width, height] of [
   [360, 740],
   [844, 600],
 ] as const) {
-  test(`going back up to a date keeps it clear of the top bar at ${width} x ${height}`, async ({
-    page,
-  }) => {
+  test(`going back up to a date shows all of it at ${width} x ${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await checkedCar(page);
     await page.getByRole("button", { name: "My rights" }).click();
+    await page.getByRole("button", { name: "Answer four questions" }).click();
     for (const [name, next] of [
       [
         "When did you first notice the fault?",
-        page.getByLabel("Debit card, bank transfer, cash or a bank loan"),
+        inWindow(page).getByLabel("Debit card, bank transfer, cash or a bank loan"),
       ],
-      ["When did you get the car?", page.getByLabel("When did you first notice the fault?")],
+      [
+        "When did you get the car?",
+        inWindow(page).getByLabel("When did you first notice the fault?"),
+      ],
     ] as const) {
-      const date = page.getByLabel(name);
+      const date = inWindow(page).getByLabel(name);
       await next.focus();
-      // The date starts at the top of the window, under the bar.
-      await date.evaluate((input) =>
-        window.scrollBy({ top: input.getBoundingClientRect().top - 4, behavior: "instant" }),
-      );
+      // The date starts half above the part that scrolls, under the bar with the Close button.
+      await date.evaluate((input) => {
+        const scroller = input.closest("[data-scroller]")!;
+        const top = input.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+        scroller.scrollBy({ top: top + 20, behavior: "instant" });
+      });
       // A date has a stop for its day, month and year, so the first press can stay inside the next one.
       await expect(async () => {
         await page.keyboard.press("Shift+Tab");
@@ -635,9 +671,7 @@ for (const [width, height] of [
   });
 }
 
-test("going back up a quote with the keyboard keeps each field clear of the bars", async ({
-  page,
-}) => {
+test("going back up a quote with the keyboard keeps each field in view", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   await checkedCar(page);
   await page.getByRole("button", { name: "Garage quote", exact: true }).click();
@@ -733,6 +767,21 @@ for (const width of [320, 390, 768, 1024, 1440, 1920]) {
     expect(plate.y).toBeLessThan(change.y + change.height);
   });
 }
+
+test("a number plate typed before the page has started is not lost", async ({ page }) => {
+  let start = () => {};
+  const started = new Promise<void>((resolve) => (start = resolve));
+  await page.route("**/_next/static/chunks/**/*.js", async (route) => {
+    await started;
+    await route.continue();
+  });
+  await page.goto("/", { waitUntil: "commit" });
+  await askBox(page).fill("LD21 VWI");
+  await expect(page.getByRole("button", { name: "Go", exact: true })).toBeVisible();
+  start();
+  await expect(page.getByRole("button", { name: "Check", exact: true })).toBeVisible();
+  await expect(askBox(page)).toHaveValue("LD21 VWI");
+});
 
 test("the box turns from a plate into a text box and back, and nothing moves", async ({ page }) => {
   // The colours change over a moment, and a contrast check in the middle of that measures neither look.

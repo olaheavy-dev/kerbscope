@@ -6,12 +6,9 @@ import { api } from "@/lib/api/browser";
 import type { RightsReport } from "@/lib/rights/rightsForm";
 import { VehicleAuditError, fetchVehicleAudit } from "@/lib/vehicles/auditClient";
 
-import RightsPage from "./page";
+import { RightsTool } from "./RightsTool";
 
 vi.mock("@/lib/api/browser", () => ({ api: { GET: vi.fn(), POST: vi.fn() } }));
-vi.mock("@/assets/rights-hero.webp", () => ({
-  default: { src: "/rights-hero.webp", width: 1280, height: 720 },
-}));
 vi.mock("@/lib/vehicles/auditClient", async (original) => ({
   ...(await original<object>()),
   fetchVehicleAudit: vi.fn(),
@@ -47,7 +44,7 @@ const copy = () => screen.getByRole("button", { name: /Copy the letter|Letter co
 async function openLetter(
   tier: RightsReport["tier"] = "ShortTermRightToReject",
   payment = "Debit card, bank transfer, cash or a bank loan",
-  page = <RightsPage />,
+  page = <RightsTool />,
 ) {
   apiAnswers(tier);
   const view = render(page);
@@ -301,7 +298,7 @@ it("writes no letter from old dates when one changes during the wait", async () 
 it("can write a letter after the person leaves the page during the wait and returns", async () => {
   const page = (mode: "visible" | "hidden") => (
     <Activity mode={mode}>
-      <RightsPage />
+      <RightsTool />
     </Activity>
   );
   slowRecord();

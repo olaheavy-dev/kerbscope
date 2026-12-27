@@ -15,6 +15,15 @@ async function checkCar(page: Page, plate: string) {
   await page.getByRole("button", { name: "Check", exact: true }).click();
 }
 
+/** Opens the large window of the newest quote or rights card. */
+async function openTool(page: Page) {
+  await page
+    .getByRole("button", { name: /^(?:Type in the quote|Answer four questions)$/ })
+    .last()
+    .click();
+  return page.getByRole("dialog");
+}
+
 const ask = async (page: Page, text: string) => {
   await page.getByRole("textbox", { name: /number plate$/ }).fill(text);
   // The button says "Check" when the words are a number plate.
@@ -59,7 +68,7 @@ test("chat: a question first, then the car, and another car from the question bo
 test("chat: a garage quote is checked in the conversation", async ({ page }) => {
   await checkCar(page, "YP17 KRI");
   await page.getByRole("button", { name: "Garage quote", exact: true }).click();
-  const quote = page.getByRole("article", { name: "Garage quote" });
+  const quote = await openTool(page);
   await expect(quote.getByLabel("Number plate (optional)")).toHaveValue("YP17KRI");
   await quote.getByLabel("What is it for? (optional)").fill("Front brake discs");
   await quote.getByLabel("Price, in pounds").fill("100");
@@ -78,13 +87,16 @@ test("chat: a garage quote is checked in the conversation", async ({ page }) => 
   await quote.getByRole("link", { name: "See the MOT items on the car" }).click();
   await expect(page).toHaveURL(/\/cases\/YP17KRI/);
   await page.goBack();
+  const card = page.getByRole("article", { name: "Garage quote" });
+  await expect(card.getByRole("term").filter({ hasText: "The quote" })).toBeVisible();
+  await card.getByRole("button", { name: "Message the garage" }).click();
   await expect(quote.getByLabel("Your message")).toHaveValue(/Can you explain the difference/);
 });
 
 test("chat: rights and the letter, in the conversation", async ({ page }) => {
   await checkCar(page, "BD18 KMI");
   await page.getByRole("button", { name: "My rights" }).click();
-  const rights = page.getByRole("article", { name: "Your rights" });
+  const rights = await openTool(page);
   await rights.getByLabel("A dealer", { exact: true }).check();
   await rights.getByLabel("When did you get the car?").fill(daysAgo(10));
   await rights.getByLabel("When did you first notice the fault?").fill(daysAgo(2));
@@ -151,14 +163,16 @@ test("car page: your rights open in the chat, and a private sale gets no letter"
 }) => {
   await page.goto("/cases/BD18KMI");
   await page.getByRole("button", { name: "I bought it and it has a fault" }).click();
-  const rights = page.getByRole("article", { name: "Your rights" });
-  await expect(rights.getByText(/The letter starts with BD18KMI/)).toBeVisible();
+  const rights = await openTool(page);
   await rights.getByLabel("A private seller").check();
   await rights.getByRole("button", { name: "Check my rights" }).click();
   await expect(
     rights.getByRole("heading", { name: "The dealer rules do not cover a private sale" }),
   ).toBeVisible();
   await expect(rights.getByRole("heading", { name: /^Write to/ })).toHaveCount(0);
+  await rights.getByRole("button", { name: "Close" }).click();
+  await expect(page.getByRole("button", { name: "Change my answers" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Write the letter" })).toHaveCount(0);
 });
 
 test("garage quote: a wrong total is found, and a corrected one adds up", async ({ page }) => {
@@ -167,64 +181,67 @@ test("garage quote: a wrong total is found, and a corrected one adds up", async 
     .getByRole("navigation", { name: "Main" })
     .getByRole("link", { name: "Garage quote" })
     .click();
-  await page.getByLabel("What is it for? (optional)").fill("Front brake discs and pads");
-  await page.getByLabel("Price, in pounds").fill("£321.00");
-  await page.getByRole("button", { name: "Add a line" }).click();
-  await page.getByLabel("What is it for? (optional)").nth(1).fill("MOT");
-  await page.getByLabel("Price, in pounds").nth(1).fill("54.85");
-  await page.getByLabel("No VAT on this line, such as an MOT fee").nth(1).check();
-  await page.getByLabel("VAT on the quote, in pounds (optional)").fill("64.20");
-  await page.getByLabel("Total on the quote, in pounds (optional)").fill("480");
-  await page.getByRole("button", { name: "Check the sums" }).click();
+  const tool = await openTool(page);
+  await tool.getByLabel("What is it for? (optional)").fill("Front brake discs and pads");
+  await tool.getByLabel("Price, in pounds").fill("£321.00");
+  await tool.getByRole("button", { name: "Add a line" }).click();
+  await tool.getByLabel("What is it for? (optional)").nth(1).fill("MOT");
+  await tool.getByLabel("Price, in pounds").nth(1).fill("54.85");
+  await tool.getByLabel("No VAT on this line, such as an MOT fee").nth(1).check();
+  await tool.getByLabel("VAT on the quote, in pounds (optional)").fill("64.20");
+  await tool.getByLabel("Total on the quote, in pounds (optional)").fill("480");
+  await tool.getByRole("button", { name: "Check the sums" }).click();
   await expect(
-    page.getByRole("heading", { name: "The total is £39.95 more than it should be" }),
+    tool.getByRole("heading", { name: "The total is £39.95 more than it should be" }),
   ).toBeVisible();
 
-  await page.getByLabel("Total on the quote, in pounds (optional)").fill("440.05");
-  await page.getByRole("button", { name: "Check the sums" }).click();
-  await expect(page.getByRole("heading", { name: "The sums add up" })).toBeVisible();
+  await tool.getByLabel("Total on the quote, in pounds (optional)").fill("440.05");
+  await tool.getByRole("button", { name: "Check the sums" }).click();
+  await expect(tool.getByRole("heading", { name: "The sums add up" })).toBeVisible();
 });
 
 test("garage quote: a quote that the API refuses says why", async ({ page }) => {
   await page.goto("/quote");
-  await page.getByLabel("Price, in pounds").fill("10");
-  await page.getByRole("button", { name: "Add a discount" }).click();
-  await page.getByLabel("Discount, in pounds").fill("50");
-  await page.getByRole("button", { name: "Check the sums" }).click();
-  await expect(page.getByText("The discounts are more than the prices.")).toBeVisible();
+  const tool = await openTool(page);
+  await tool.getByLabel("Price, in pounds").fill("10");
+  await tool.getByRole("button", { name: "Add a discount" }).click();
+  await tool.getByLabel("Discount, in pounds").fill("50");
+  await tool.getByRole("button", { name: "Check the sums" }).click();
+  await expect(tool.getByText("The discounts are more than the prices.")).toBeVisible();
 });
 
 test("garage quote: each line is compared with the last MOT, and becomes a message", async ({
   page,
 }) => {
   await page.goto("/quote");
-  await page.getByLabel("Number plate (optional)").fill("yp17 kri");
+  const tool = await openTool(page);
+  await tool.getByLabel("Number plate (optional)").fill("yp17 kri");
   const lines = ["Front brake discs", "Suspension arm", "New battery"];
   for (const [index, text] of lines.entries()) {
-    if (index > 0) await page.getByRole("button", { name: "Add a line" }).click();
-    await page.getByLabel("What is it for? (optional)").nth(index).fill(text);
-    await page.getByLabel("Price, in pounds").nth(index).fill("100");
+    if (index > 0) await tool.getByRole("button", { name: "Add a line" }).click();
+    await tool.getByLabel("What is it for? (optional)").nth(index).fill(text);
+    await tool.getByLabel("Price, in pounds").nth(index).fill("100");
   }
-  await page.getByRole("button", { name: "Check the sums and the MOT" }).click();
+  await tool.getByRole("button", { name: "Check the sums and the MOT" }).click();
 
-  const mot = page.getByRole("region", { name: "Your quote and the last MOT" });
+  const mot = tool.getByRole("region", { name: "Your quote and the last MOT" });
   const line = (name: string) =>
-    page.getByRole("group", { name: `Line ${lines.indexOf(name) + 1}`, exact: true });
-  await expect(page.getByTestId("quote-car")).toContainText("Ford Fiesta");
+    tool.getByRole("group", { name: `Line ${lines.indexOf(name) + 1}`, exact: true });
+  await expect(tool.getByTestId("quote-car")).toContainText("Ford Fiesta");
   await expect(line("Front brake discs")).toContainText("Looks like this MOT item");
   await expect(line("Front brake discs")).toContainText("At the front, on both sides.");
   await expect(line("Suspension arm")).toContainText("Not clear");
   await expect(line("New battery")).toContainText("No match found");
-  await expect(page.getByRole("heading", { name: "The total should be £360.00" })).toBeVisible();
+  await expect(tool.getByRole("heading", { name: "The total should be £360.00" })).toBeVisible();
 
   // The message asks about the unclear and unmatched lines, and is copied only after a yes.
-  await page.getByRole("button", { name: "Write the message" }).click();
-  const message = page.getByLabel("Your message");
+  await tool.getByRole("button", { name: "Write the message" }).click();
+  const message = tool.getByLabel("Your message");
   await expect(message).toHaveValue(/Suspension arm: Can you tell me exactly which part/);
   await expect(message).toHaveValue(/New battery: Why is this needed/);
-  const copy = page.getByRole("button", { name: "Copy the message" });
+  const copy = tool.getByRole("button", { name: "Copy the message" });
   await expect(copy).toBeDisabled();
-  await page.getByLabel(/^I have read this message/).check();
+  await tool.getByLabel(/^I have read this message/).check();
   await expect(copy).toBeEnabled();
   await message.press("End");
   await message.pressSequentially("!");
@@ -239,64 +256,66 @@ test("your rights: a dealer sale moves through the time limits, a private sale d
 }) => {
   await page.goto("/");
   await page.getByRole("contentinfo").getByRole("link", { name: "Your rights" }).click();
-  await page.getByLabel("A dealer", { exact: true }).check();
-  await page.getByLabel("When did you get the car?").fill(daysAgo(10));
-  await page.getByLabel("When did you first notice the fault?").fill(daysAgo(5));
-  await page.getByLabel("Credit card").check();
-  await page.getByRole("button", { name: "Check my rights" }).click();
+  const tool = await openTool(page);
+  await tool.getByLabel("A dealer", { exact: true }).check();
+  await tool.getByLabel("When did you get the car?").fill(daysAgo(10));
+  await tool.getByLabel("When did you first notice the fault?").fill(daysAgo(5));
+  await tool.getByLabel("Credit card").check();
+  await tool.getByRole("button", { name: "Check my rights" }).click();
   await expect(
-    page.getByRole("heading", { name: /return it for a full refund until/ }),
+    tool.getByRole("heading", { name: /return it for a full refund until/ }),
   ).toBeVisible();
-  const here = page.getByRole("listitem").filter({ hasText: "You are here" });
+  const here = tool.getByRole("listitem").filter({ hasText: "You are here" });
   await expect(here).toContainText("The first 30 days");
-  await expect(page.getByText(/more than £100 and not more than £30,000/)).toBeVisible();
-  await expect(page.getByText(/not for a charge card/)).toBeVisible();
-  await page.getByLabel("PCP finance").check();
-  await page.getByRole("button", { name: "Check my rights" }).click();
-  await expect(page.getByText(/as if the finance company said it too/)).toBeVisible();
+  await expect(tool.getByText(/more than £100 and not more than £30,000/)).toBeVisible();
+  await expect(tool.getByText(/not for a charge card/)).toBeVisible();
+  await tool.getByLabel("PCP finance").check();
+  await tool.getByRole("button", { name: "Check my rights" }).click();
+  await expect(tool.getByText(/as if the finance company said it too/)).toBeVisible();
 
-  await page.getByLabel("When did you get the car?").fill(daysAgo(60));
-  await page.getByRole("button", { name: "Check my rights" }).click();
+  await tool.getByLabel("When did you get the car?").fill(daysAgo(60));
+  await tool.getByRole("button", { name: "Check my rights" }).click();
   await expect(here).toContainText("Up to six months");
 
-  await page.getByLabel("When did you get the car?").fill(daysAgo(400));
-  await page.getByRole("button", { name: "Check my rights" }).click();
+  await tool.getByLabel("When did you get the car?").fill(daysAgo(400));
+  await tool.getByRole("button", { name: "Check my rights" }).click();
   await expect(here).toContainText("After six months");
 
-  await page.getByLabel("A private seller").check();
-  await page.getByRole("button", { name: "Check my rights" }).click();
+  await tool.getByLabel("A private seller").check();
+  await tool.getByRole("button", { name: "Check my rights" }).click();
   await expect(
-    page.getByRole("heading", { name: "The dealer rules do not cover a private sale" }),
+    tool.getByRole("heading", { name: "The dealer rules do not cover a private sale" }),
   ).toBeVisible();
   await expect(here).toHaveCount(0);
 });
 
 test("your rights: the letter holds the car's own record", async ({ page }) => {
   await page.goto("/rights");
-  await page.getByLabel("A dealer", { exact: true }).check();
-  await page.getByLabel("When did you get the car?").fill(daysAgo(10));
-  await page.getByLabel("When did you first notice the fault?").fill(daysAgo(5));
-  await page.getByLabel(/^Debit card/).check();
-  await page.getByRole("button", { name: "Check my rights" }).click();
-  await page.getByLabel("Return the car for a full refund").check();
-  await page.getByLabel("What is wrong with the car?").fill("The gearbox slips.");
-  await page.getByLabel("The dealer's name").fill("Kerb Cars Ltd");
-  await page.getByLabel("Your name").fill("Sam Driver");
+  const tool = await openTool(page);
+  await tool.getByLabel("A dealer", { exact: true }).check();
+  await tool.getByLabel("When did you get the car?").fill(daysAgo(10));
+  await tool.getByLabel("When did you first notice the fault?").fill(daysAgo(5));
+  await tool.getByLabel(/^Debit card/).check();
+  await tool.getByRole("button", { name: "Check my rights" }).click();
+  await tool.getByLabel("Return the car for a full refund").check();
+  await tool.getByLabel("What is wrong with the car?").fill("The gearbox slips.");
+  await tool.getByLabel("The dealer's name").fill("Kerb Cars Ltd");
+  await tool.getByLabel("Your name").fill("Sam Driver");
 
-  await page.getByLabel("The car's number plate").fill("AB12 CDI");
-  await page.getByRole("button", { name: "Write the letter" }).click();
+  await tool.getByLabel("The car's number plate").fill("AB12 CDI");
+  await tool.getByRole("button", { name: "Write the letter" }).click();
   await expect(
-    page.getByText(/not one of them. The letter has only the number plate/),
+    tool.getByText(/not one of them. The letter has only the number plate/),
   ).toBeVisible();
 
-  await page.getByLabel("The car's number plate").fill("YP17 KRI");
-  await page.getByRole("button", { name: "Write it again" }).click();
-  const letter = page.getByLabel("Your letter");
+  await tool.getByLabel("The car's number plate").fill("YP17 KRI");
+  await tool.getByRole("button", { name: "Write it again" }).click();
+  const letter = tool.getByLabel("Your letter");
   await expect(letter).toHaveValue(/2017 Ford Fiesta Zetec, number plate YP17KRI/);
   await expect(letter).toHaveValue(/last MOT test before I got it was on 14 March 2026/);
-  await expect(page.getByRole("button", { name: "Copy the letter" })).toBeDisabled();
-  await page.getByLabel(/^I have read this letter/).check();
-  await expect(page.getByRole("button", { name: "Copy the letter" })).toBeEnabled();
+  await expect(tool.getByRole("button", { name: "Copy the letter" })).toBeDisabled();
+  await tool.getByLabel(/^I have read this letter/).check();
+  await expect(tool.getByRole("button", { name: "Copy the letter" })).toBeEnabled();
 });
 
 test("the pricing, about and privacy pages open, and lead back to a car check", async ({
@@ -328,7 +347,7 @@ test("privacy: with no list ticked only the theme is stored, and the names in a 
   await page.getByRole("button", { name: "Car history and MOT" }).click();
   await page.getByRole("button", { name: /^Switch to (?:light|dark) theme$/ }).click();
   await page.getByRole("button", { name: "My rights" }).click();
-  const rights = page.getByRole("article", { name: "Your rights" });
+  const rights = await openTool(page);
   await rights.getByLabel("A dealer", { exact: true }).check();
   await rights.getByLabel("When did you get the car?").fill(daysAgo(10));
   await rights.getByLabel("When did you first notice the fault?").fill(daysAgo(2));

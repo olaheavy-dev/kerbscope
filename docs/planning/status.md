@@ -2,7 +2,7 @@
 
 **Last updated:** 2026-12-27
 **Repository:** https://github.com/olaheavy-dev/kerbscope (public)
-**Branch base on `main`:** `59b65c9`
+**Current `main`:** `a7711b9`
 
 ## Where we are
 
@@ -21,19 +21,19 @@
 - **Questions and answers (#121, #135, PR #202):** follow-up answers come into view, and fewer questions wait for purchase details.
 - **Car page (#140, #141, PR #204):** points for the price talk, and a short list before the next MOT.
 - **Name (PR #205):** Kerbside is now Kerbscope, in the pages, the code and the docs, and on GitHub. Old GitHub links still work.
-- **Garage quote page (#142, PR #208):** `/quote` checks the sums and the VAT on lines that people type in. It is linked from the home page.
-- **Quote lines and the last MOT (#143, PR #212):** with a number plate, `/quote` shows which lines look like items on the last MOT, and says when a match is not clear or not found.
-- **Message to the garage (#144, PR #214):** the quote page drafts a message about the lines that the person picks. Copy works only after they confirm the words. Kerbscope never sends it.
-- **Fail before a pass (#217, PR #218):** when a car failed and then passed, on the same day or later, the car page, the quote page and the AI answers show what the failed test found, with its date.
+- **Garage quote page (#142, PR #208):** `/quote` checks the sums and the VAT on lines that people type in. Since #299 it is a card in the chat, not a page.
+- **Quote lines and the last MOT (#143, PR #212):** with a number plate, the quote check shows which lines look like items on the last MOT, and says when a match is not clear or not found.
+- **Message to the garage (#144, PR #214):** the quote check drafts a message about the lines that the person picks. Copy works only after they confirm the words. Kerbscope never sends it.
+- **Fail before a pass (#217, PR #218):** when a car failed and then passed, on the same day or later, the car page, the quote check and the AI answers show what the failed test found, with its date.
 - **Whole journeys (#209, PR #210):** `make e2e-journeys` runs a browser against the real API with 8 made-up cars. Every new feature adds one.
 - **Page design review (Epic #198, PR #215):** All 11 review and mock-up issues (`#190`, `#206`, `#191` to `#197`, `#199` to `#201`, `#211`) are reviewed, verified across `360`, `390`, `768`, and `1440 px` in light and dark mode (`0` overflow, `0` WCAG 2.2 AA violations), and approved by the owner. Locked rules and the 8 bespoke true-alpha WebP illustrations are registered in [DESIGN_DIRECTION.md](../design-review/DESIGN_DIRECTION.md). Ready for Claude Code fact/accessibility audit and implementation.
 - **Shared look (#206, #197, PR #220):** every page has the approved logo, header and footer. The colours follow the device until the person chooses. A picture for shared links waits for the site's address (#219).
-- **Your rights (#146, #147, PR #222):** `/rights` asks who sold the car, two dates and how the person paid. It shows which of the three time limits applies, in words, with a link to the law for each statement. A private sale never shows dealer rights.
-- **Letter to the dealer (#148, PR #223):** the rights page fills in a letter from the answers and the car's record. Copy works only after the person confirms the words. Kerbscope never sends it.
+- **Your rights (#146, #147, PR #222):** the rights check (a card in the chat since #299) asks who sold the car, two dates and how the person paid. It shows which of the three time limits applies, in words, with a link to the law for each statement. A private sale never shows dealer rights.
+- **Letter to the dealer (#148, PR #223):** the rights check fills in a letter from the answers and the car's record. Copy works only after the person confirms the words. Kerbscope never sends it.
 - **Paying by card or finance (#149, PR #228):** the rights answer says when a credit card company may be responsible too, when that rule does not apply, and what the dealer's words mean on finance. Each statement links to the law.
 - **Chat home page, step 1 (#193, #194, PR #225):** the home page is one chat with the car result, the MOT items explained, and answers. The split screen and its example VAT calculator are gone.
-- **Chat home page, step 2 (#191, #194, PR #226):** the quote form, its MOT match and the message to the garage open in the chat. The full quote page uses the same code.
-- **Chat home page, step 3 (#194, PR #227):** the rights check and the letter open in the chat too. The full rights page uses the same code.
+- **Chat home page, step 2 (#191, #194, PR #226):** the quote form, its MOT match and the message to the garage open in the chat.
+- **Chat home page, step 3 (#194, PR #227):** the rights check and the letter open in the chat too.
 - **Car page look (#192, PR #229):** four checks sit under the car, the chosen marker shows its part's name, and the mileage shows as a line. The question box, the quote, the rights and the letter go on in the chat with the same car, so the page has no second assistant and no purchase form.
 - **Garage quote look (#191, PR #238):** the answer about the last MOT is under each line, the car shows under the number plate, and the page has its picture.
 - **Not found, error and loading pages (#196, PR #232):** each says what happened and gives one next step. The car page can try again, and keeps places for the answer and the car while it loads.
@@ -63,9 +63,10 @@
 - **One waiting state in the chat (#260, follow-up):** a check, a question and a comparison all show the same small moving car, with words for what we are doing. The owner asked for it.
 - **Recalls of more cars (#131, follow-up):** the lookup now knows how the MOT records shorten names: "C" is a C-Class, and "R ROVER EVOQUE" a Range Rover Evoque, and "DISCOVERY SPT" a Discovery Sport. Found while counting DVSA's open MOT results for similar cars (#132).
 - **Similar cars (#132):** the chat answers "what do cars like this fail on?" with a card, with no AI, from DVSA's open MOT results for 2025. The figures are a 380 KB file that ships with the API and `tools/similar-cars.cs` makes. Plan: `docs/superpowers/plans/2026-12-26-similar-cars.md`. The yearly update is #315.
-- **Report card in the chat (#261, merged in PR #321):** "Report card" on the car card, or a question such as "make a report card", opens it in the chat. It saves as a picture or a PDF from there, with the number plate off until the person turns it on, and "View details" shows the whole card. The page `/cases/<plate>/card` stays for links until the step that removes it. Plan: `docs/superpowers/plans/2026-12-26-report-card-in-chat.md`. Next: the quote and rights windows (#299).
+- **Report card in the chat (#261, merged in PR #321):** "Report card" on the car card, or a question such as "make a report card", opens it in the chat. It saves as a picture or a PDF from there, with the number plate off until the person turns it on, and "View details" shows the whole card. The page `/cases/<plate>/card` stays for links until the step that removes it. Plan: `docs/superpowers/plans/2026-12-26-report-card-in-chat.md`.
 - **One box (#322, merged in PR #323):** the start page has one box in place of two. It looks like a number plate, and turns into a text box for a question. The button has our logo's car, and says "Go", "Check", "Ask" or "Reading". The chat has the same box at the bottom. Plan: `docs/superpowers/plans/2026-12-27-one-box.md`.
 - **No made-up cars outside testing (#314):** a server that is not for development or testing stops at the start when it has no DVLA or DVSA key, or uses DVLA's test service, and says which settings to change. Recruiters get real number plates to try. The words about a demo are gone from the Privacy page.
+- **Quote and rights windows (#299):** both checks are now a short card in the chat, with the form and the full answer in a large window. The card shows the result when the window closes. The pages `/quote` and `/rights` are gone, and their addresses open the card. Plan: `docs/superpowers/plans/2026-12-27-quote-and-rights-windows.md`. Still a page: the car and the report card.
 - **Epics:** each feature is an epic with its steps as sub-issues. The list is in [product-direction.md](product-direction.md). The first plan's issues (#1, #2, #4, #7, #8) are closed, and each names where its unfinished parts went.
 - **Real data check:** 8 real cars with 88 MOT tests, on 25 December 2026. It led to #127, #128, #129 and #130. No plates are in the project. All four are fixed (PR #133): worn pads are on the brakes, tester notes are apart from faults, a fail and a pass on the same day are both named, and ULEZ says "probably" from the car's age when DVLA gives no Euro status (not for vans).
 - **Better 3D ([#300](https://github.com/olaheavy-dev/kerbscope/issues/300), [#301](https://github.com/olaheavy-dev/kerbscope/issues/301)):** The owner chose the saloon, coupe and smoothed Mint Compact SUV. The SUV combines Mint’s body with the Luxury SUV cabin, wheels and brakes. All three models use the hatchback viewer with right-hand drive, blank UK plates and MOT highlights. The [plan](../superpowers/plans/2026-12-26-realistic-cars.md) covers the tests and [the model credits](../../frontend/src/assets/vehicles/3d/LICENCE.md) explain how to rebuild the files. [PR #312](https://github.com/olaheavy-dev/kerbscope/pull/312) merged.
@@ -95,7 +96,7 @@ Later that day the owner chose "Chat first, keep pages". The home page becomes o
 
 On 26 December 2026 the owner went further: every feature is chat first, as a short card with an expand button (#258). The comparison (#259), full car details (#260) and report card (#261) are in the chat. Later features start as chat cards.
 
-The same day the owner chose a large window over the chat for the detail ("View details"), and "Remove tool pages in steps". `/compare` went first (#259). The car, report card, quote and rights pages each go when their window does everything the page does (#260, #261, then #299). The owner added: "we should apply this if needed to old , existing and future features". Epic #258 lists which cards need the window. Home, About, Pricing, Privacy and the guides stay. This replaces "The full pages stay" above.
+The same day the owner chose a large window over the chat for the detail ("View details"), and "Remove tool pages in steps". `/compare` went first (#259), then the quote and rights pages (#299). The car and report card pages each go when their window does everything the page does (#260, #261). The owner added: "we should apply this if needed to old , existing and future features". Epic #258 lists which cards need the window. Home, About, Pricing, Privacy and the guides stay. This replaces "The full pages stay" above.
 
 1. When the owner sends the words for About and Privacy: fill the marked boxes, link the pages in the footer, and take away `robots` so that search engines can find them.
 2. The quote matching is right on 61 of 120 unseen lines, up from 49, and claimed too much on none of them (#216). Longer word lists add less each time, so a better score needs AI, which costs money and waits for the owner.
