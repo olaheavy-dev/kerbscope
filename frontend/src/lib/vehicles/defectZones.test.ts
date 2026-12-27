@@ -52,6 +52,21 @@ describe("the part each MOT item names", () => {
     expect(on("Van", "tyres", "N/S/R tyre worn")).toMatchObject({ x: van.rearWheel[0] });
   });
 
+  it.each(pictures)("keeps a front exhaust fault under the front of the %s", (key) => {
+    const car = PICTURE_POINTS[key]!;
+    const front = on(key, "exhaust_emissions", "Front exhaust leaking")!;
+    expect(front.hidden).toBe(true);
+    expect(front.x).toBeLessThan(car.sill[0]);
+    expect(front.x).toBeGreaterThanOrEqual(car.farFrontWheel[0]);
+    expect(on(key, "exhaust_emissions", "Rear exhaust leaking")!.x).toBeGreaterThan(car.sill[0]);
+  });
+
+  it("places exhaust faults on the named end of the pipe in the underneath drawing", () => {
+    const pipe = (text: string) => partSpotFor("underbody", van, "exhaust_emissions", text)!;
+    expect(pipe("Front exhaust mounting defective").x).toBeLessThan(50);
+    expect(pipe("Rear exhaust leaking").x).toBeGreaterThan(50);
+  });
+
   it("marks parts the car hides", () => {
     expect(on("SUV", "rear_right_brake", "Offside rear brake disc worn")!.hidden).toBe(true);
     expect(on("SUV", "rear_glass", "Rear wiper blade defective")!.hidden).toBe(true);
