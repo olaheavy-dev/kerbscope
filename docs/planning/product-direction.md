@@ -140,7 +140,7 @@ In pounds. Dollar prices use [HMRC's rate](https://www.trade-tariff.service.gov.
 | The most that the AI can cost | £1 a day, so £31 in a 31-day month | The server stops paid calls at the limit (#280). VAT is not counted |
 | Hosting | At most about £15 a month, plus storage | The owner chose a server that the owner already runs, which costs nothing extra if the app fits, and a Neon database on a plan that charges for use: about $19 a month at most (#166, 26 December 2026) |
 
-1,000 questions cost about £1 to £2.50. New costs go in this table, in pounds, with their source and date. Checked on 27 December 2026.
+1,000 questions cost about £1 to £2.50. New costs go in this table, in pounds, with their source and date. Checked on 25 December 2026, and the AI prices, the limit and the host on 27 December.
 
 ### A demo recruiters can open
 
