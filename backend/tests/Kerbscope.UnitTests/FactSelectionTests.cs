@@ -77,13 +77,13 @@ public sealed class FactSelectionTests
 
     private static IReadOnlyList<AnswerFact> Choose(string json, params AnswerFact[] facts)
     {
-        Assert.True(FactSelection.TryParse(json, facts, out var chosen));
+        Assert.True(FactSelection.TryParse(json, facts, out var chosen, out _));
         return chosen;
     }
 
     private static void AssertRejected(string json)
     {
-        Assert.False(FactSelection.TryParse(json, [Vehicle], out var chosen));
+        Assert.False(FactSelection.TryParse(json, [Vehicle], out var chosen, out _));
         Assert.Empty(chosen);
     }
 }

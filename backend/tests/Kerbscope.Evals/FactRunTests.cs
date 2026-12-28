@@ -12,34 +12,39 @@ namespace Kerbscope.Evals;
 /// <summary>The questions and the guard around the paid run that compares two models. Nothing here is paid.</summary>
 public sealed class FactRunTests(ITestOutputHelper output)
 {
-    private static readonly IReadOnlyList<FactQuestion> Questions = FactRun.Load();
+    private static readonly IReadOnlyList<FactQuestion> Questions = FactRun.Load(FactRun.First);
 
     private static readonly IReadOnlyList<FactQuestion> Two = [.. Questions.Take(2)];
+
+    public static TheoryData<string> Sets => new(FactRun.First, FactRun.Second);
 
     private static Task<FactRunResult> RunAsync(IChatClient ai, IReadOnlyList<FactQuestion> questions, decimal limit = FactRun.LimitPounds) =>
         FactRun.AskAsync(ai, new LlmOptions(), questions, limit, retryWait: TimeSpan.Zero);
 
-    [Fact]
-    public void ThereAreSixtyQuestions_OverMadeUpCarsOnly()
+    [Theory]
+    [MemberData(nameof(Sets))]
+    public void ThereAreSixtyQuestions_OverMadeUpCarsOnly(string file)
     {
-        Assert.Equal(60, Questions.Count);
-        Assert.Equal(60, Questions.Select(q => q.Id).Distinct().Count());
-        Assert.Equal(60, Questions.Select(q => q.Question).Distinct().Count());
+        var asked = FactRun.Load(file);
+        Assert.Equal(60, asked.Count);
+        Assert.Equal(60, asked.Select(q => q.Id).Distinct().Count());
+        Assert.Equal(60, asked.Select(q => q.Question).Distinct().Count());
         Assert.Equal(
             [("history", 40), ("quote", 10), ("rights", 10)],
-            Questions.GroupBy(q => q.Topic).Select(g => (g.Key, g.Count())));
-        Assert.All(Questions.Where(q => q.Plate is not null), q => Assert.Contains(q.Plate, MockVehicleDataProvider.SamplePlates));
-        Assert.All(Questions.Where(q => q.Topic == "history"), q => Assert.NotNull(q.Plate));
-        Assert.All(Questions.Where(q => q.Topic == "quote"), q => Assert.NotEmpty(q.Quote!));
+            asked.GroupBy(q => q.Topic).Select(g => (g.Key, g.Count())));
+        Assert.All(asked.Where(q => q.Plate is not null), q => Assert.Contains(q.Plate, MockVehicleDataProvider.SamplePlates));
+        Assert.All(asked.Where(q => q.Topic == "history"), q => Assert.NotNull(q.Plate));
+        Assert.All(asked.Where(q => q.Topic == "quote"), q => Assert.NotEmpty(q.Quote!));
         // A private sale gets a fixed explanation and no AI call.
-        Assert.All(Questions.Where(q => q.Topic == "rights"), q => Assert.Equal(SellerType.Dealer, q.Purchase!.SellerType));
+        Assert.All(asked.Where(q => q.Topic == "rights"), q => Assert.Equal(SellerType.Dealer, q.Purchase!.SellerType));
     }
 
-    [Fact]
-    public async Task EveryLabelFitsWhatTheAppOffersForItsQuestion()
+    [Theory]
+    [MemberData(nameof(Sets))]
+    public async Task EveryLabelFitsWhatTheAppOffersForItsQuestion(string file)
     {
         var wrong = new List<string>();
-        foreach (var question in Questions)
+        foreach (var question in FactRun.Load(file))
         {
             // Two different choices of one fact each: what both answers show besides is what the code always shows.
             var (offered, first) = await ShownWithOnly(question, 0);
@@ -70,19 +75,95 @@ public sealed class FactRunTests(ITestOutputHelper output)
         Assert.Equal([256, 1000, 1000, 256], ai.Options.Select(o => o.MaxOutputTokens!.Value));
         Assert.Equal([0.2f, null, null, 0.2f], ai.Options.Select(o => o.Temperature));
         Assert.All(run.Replies, reply => Assert.Single(reply.Chosen!));
+        // Only the candidate has new instructions, and the money held for a call covers what that call sends.
+        Assert.Equal(
+            ["today", "new", "new", "today"],
+            ai.Instructions.Select(text => text.Contains("the fewest ids", StringComparison.Ordinal) ? "new" : "today"));
     }
 
     [Fact]
-    public async Task TheMostThatTheRunCanCost_IsUnderItsLimit()
+    public void NoInstructionRepeatsATestQuestion()
+    {
+        var said = $" {string.Join(' ', Words(LlmOptions.FactInstructionsFor(FactRun.Candidate, [])))} ";
+        var questions = Questions.Concat(FactRun.Load(FactRun.Second)).Select(q => (q.Id, q.Question))
+            .Concat(RoutingQuestions());
+
+        Assert.Empty(
+            from question in questions
+            from run in FourWordRuns(question.Question)
+            where said.Contains($" {run} ", StringComparison.Ordinal)
+            select $"{question.Id}: {run}");
+    }
+
+    [Fact]
+    public void NoSecondQuestionIsACloseCopyOfAnEarlierOne()
+    {
+        var earlier = Questions.Select(q => (q.Id, q.Question)).Concat(RoutingQuestions()).ToList();
+
+        // Close: the same words, or six words in a row, or most of the words of the two questions together.
+        Assert.Empty(
+            from question in FactRun.Load(FactRun.Second)
+            from other in earlier
+            let mine = Words(question.Question)
+            let theirs = Words(other.Question)
+            where mine.SequenceEqual(theirs) ||
+                  FourWordRuns(question.Question, 6).Intersect(FourWordRuns(other.Question, 6)).Any() ||
+                  mine.Intersect(theirs).Count() > 0.6 * mine.Union(theirs).Count()
+            select $"{question.Id} and {other.Id}: {question.Question} / {other.Question}");
+    }
+
+    private static IEnumerable<(string Id, string Question)> RoutingQuestions() =>
+        PaidRun.Files("all").Append("search.json").SelectMany(EvalSet.Load).Select(q => (q.Id, q.Question));
+
+    private static string[] Words(string text) => new string(
+            [.. text.ToLowerInvariant().Replace("'", "").Select(c => char.IsLetterOrDigit(c) ? c : ' ')])
+        .Split(' ', StringSplitOptions.RemoveEmptyEntries);
+
+    private static IReadOnlyList<string> FourWordRuns(string text, int length = 4)
+    {
+        var words = Words(text);
+        return
+        [
+            .. Enumerable.Range(0, Math.Max(words.Length - length + 1, 0))
+                .Select(start => string.Join(' ', words.Skip(start).Take(length)))
+        ];
+    }
+
+    [Fact]
+    public async Task WhyAReplyWasBrokenIsPrinted()
+    {
+        using var ai = new StandInAi(_ => "all");
+        using var junk = new StandInAi(_ => "vehicle.colour");
+
+        var fine = FactRun.Judge(Two, await RunAsync(ai, Two));
+        var broken = FactRun.Judge(Two, await RunAsync(junk, Two));
+
+        Assert.DoesNotContain(fine.Report, line => line.Contains("BROKEN", StringComparison.Ordinal));
+        Assert.Contains("history-01: BROKEN (unknown id vehicle.colour) | BROKEN (unknown id vehicle.colour)", broken.Report);
+    }
+
+    [Fact]
+    public void OneBrokenReplyFromEachModel_OnDifferentQuestions_IsNotMoreBrokenReplies()
+    {
+        var verdict = FactRun.Judge(Questions, Both(
+            (question, reply) => question.Id == "history-01" ? reply with { Chosen = null } : reply,
+            (question, reply) => question.Id == "history-02" ? reply with { Chosen = null } : reply));
+
+        Assert.Contains("  PASS: No more broken replies (1 against 1).", verdict.Report);
+    }
+
+    [Theory]
+    [MemberData(nameof(Sets))]
+    public async Task TheMostThatTheRunCanCost_IsUnderItsLimit(string file)
     {
         // A call that gives no token count is kept at the most that it can cost.
         using var ai = new StandInAi(_ => "first", tokensIn: null);
 
-        var run = await RunAsync(ai, Questions);
+        var run = await RunAsync(ai, FactRun.Load(file));
 
         Assert.True(run.IsValid);
         Assert.Equal(120, run.Calls);
-        output.WriteLine($"The most for 120 calls: £{run.SpentPounds:0.0000} before VAT.");
+        output.WriteLine($"The most for 120 calls over {file}: £{run.SpentPounds:0.0000} before VAT.");
         Assert.InRange(run.SpentPounds, 0.01m, FactRun.LimitPounds);
     }
 
@@ -386,13 +467,23 @@ public sealed class FactRunTests(ITestOutputHelper output)
     {
         public List<ChatOptions> Options { get; } = [];
 
+        public List<string> Instructions { get; } = [];
+
         public async IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(
             IEnumerable<ChatMessage> messages, ChatOptions? options = null, [EnumeratorCancellation] CancellationToken cancellationToken = default)
         {
             Options.Add(options!);
-            var prompt = messages.Last().Text;
+            var sent = messages.ToList();
+            Instructions.Add(sent[0].Text);
+            var prompt = sent[^1].Text;
             var text = reply(prompt);
             await Task.Yield();
+            // An id that no list holds, to see what a run prints about it.
+            if (text == "vehicle.colour")
+            {
+                text = """{"facts":["vehicle.colour"]}""";
+            }
+
             if (text == "503 after a while")
             {
                 await Task.Delay(TimeSpan.FromMilliseconds(50), cancellationToken);

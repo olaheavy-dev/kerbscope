@@ -16,7 +16,7 @@ public sealed class PaidFactEvals(ITestOutputHelper output)
         Assert.True(llm.IsAnthropicConfigured, "Set Llm__ApiKey in the shell first.");
         using var http = new HttpClient { BaseAddress = new Uri(llm.BaseUrl) };
         using var ai = new AnthropicChatClient(http, llm);
-        var questions = FactRun.Load();
+        var questions = FactRun.Load(FactRun.Second);
 
         var run = await FactRun.AskAsync(ai, llm, questions);
 

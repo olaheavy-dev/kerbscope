@@ -38,10 +38,14 @@ public static class FactSelection
     /// Returns false for broken JSON, an empty list or an id with no fact in this run. Otherwise
     /// <paramref name="chosen"/> holds the warnings the AI left out (in the order of
     /// <see cref="AnswerFacts.AllIds"/>), then the checked facts it chose, then the sources it chose.
+    /// <paramref name="unusable"/> says why it returned false. It holds no text of the reply but an id.
     /// </summary>
-    public static bool TryParse(string json, IReadOnlyList<AnswerFact> facts, out IReadOnlyList<AnswerFact> chosen)
+    public static bool TryParse(
+        string json, IReadOnlyList<AnswerFact> facts, out IReadOnlyList<AnswerFact> chosen, out string? unusable)
     {
+        const string notTheFormat = "not the JSON format asked for";
         chosen = [];
+        unusable = null;
         var picked = new List<AnswerFact>();
 
         try
@@ -49,9 +53,15 @@ public static class FactSelection
             using var document = JsonDocument.Parse(json);
             if (document.RootElement.ValueKind != JsonValueKind.Object ||
                 !document.RootElement.TryGetProperty("facts", out var ids) ||
-                ids.ValueKind != JsonValueKind.Array ||
-                ids.GetArrayLength() == 0)
+                ids.ValueKind != JsonValueKind.Array)
             {
+                unusable = notTheFormat;
+                return false;
+            }
+
+            if (ids.GetArrayLength() == 0)
+            {
+                unusable = "empty list";
                 return false;
             }
 
@@ -59,6 +69,7 @@ public static class FactSelection
             {
                 if (element.ValueKind != JsonValueKind.String)
                 {
+                    unusable = notTheFormat;
                     return false;
                 }
 
@@ -67,6 +78,7 @@ public static class FactSelection
                 var fact = facts.FirstOrDefault(f => string.Equals(f.Id, id, StringComparison.OrdinalIgnoreCase));
                 if (fact is null)
                 {
+                    unusable = UnknownId(id!);
                     return false;
                 }
 
@@ -79,6 +91,7 @@ public static class FactSelection
         // GetString throws InvalidOperationException for half of a surrogate pair, such as "\ud800".
         catch (Exception ex) when (ex is JsonException or InvalidOperationException)
         {
+            unusable = "broken JSON";
             return false;
         }
 
@@ -90,6 +103,16 @@ public static class FactSelection
         chosen = [.. leftOut, .. picked.OrderBy(f => AnswerFacts.IsSource(f.Id))];
         return true;
     }
+
+    /// <summary>
+    /// Names the id only when it has the shape of one, such as "obd.code". Anything else could repeat what the person
+    /// wrote, a number plate included, and so must not reach a log.
+    /// </summary>
+    private static string UnknownId(string id) =>
+        id.Length <= 30 && id.Split('.') is [var group, var name] &&
+        group.Length > 0 && group.All(char.IsAsciiLetter) && name.Length > 0 && name.All(char.IsAsciiLetterOrDigit)
+            ? $"unknown id {id.ToLowerInvariant()}"
+            : "unknown id that is not shaped like an id";
 
     /// <summary>One fact per line, so the pages must keep line breaks.</summary>
     public static string Join(IReadOnlyList<AnswerFact> facts) => string.Join("\n", facts.Select(f => f.Text));

@@ -57,7 +57,8 @@ public sealed record FactReply(
     IReadOnlyList<string>? Chosen,
     long? TokensIn,
     long? TokensOut,
-    double Milliseconds);
+    double Milliseconds,
+    string? Why = null);
 
 /// <param name="Failures">Errors and timeouts, after any retry. One is enough to make the run useless.</param>
 public sealed record FactRunResult(
@@ -91,10 +92,15 @@ public static class FactRun
         UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow
     };
 
-    public static IReadOnlyList<FactQuestion> Load() =>
-        JsonSerializer.Deserialize<List<FactQuestion>>(
-            File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Data", "facts.json")), Json)
-        ?? throw new InvalidOperationException("facts.json is empty.");
+    /// <summary>The first run's questions. Its result shaped the instructions, so they now serve only free tests.</summary>
+    public const string First = "facts.json";
+
+    /// <summary>Questions that no instruction has seen. The next paid run asks only these.</summary>
+    public const string Second = "facts-second.json";
+
+    public static IReadOnlyList<FactQuestion> Load(string file) =>
+        JsonSerializer.Deserialize<List<FactQuestion>>(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Data", file)), Json)
+        ?? throw new InvalidOperationException($"{file} is empty.");
 
     /// <summary>The app's own path from a question to an answer, over the made-up sample cars.</summary>
     public static KerbscopeMultiAgentOrchestrator App(IChatClient ai, LlmOptions llm)
@@ -159,7 +165,8 @@ public static class FactRun
                         result.VerificationReasonCode == "facts-selected" ? Ids(call.Reply) : null,
                         call.Usage?.InputTokenCount,
                         call.Usage?.OutputTokenCount,
-                        (earlier + call.Elapsed).TotalMilliseconds));
+                        (earlier + call.Elapsed).TotalMilliseconds,
+                        result.UnusableReply));
                     break;
                 }
 
@@ -197,7 +204,7 @@ public static class FactRun
         ];
         var byId = run.Replies.ToDictionary(r => (r.QuestionId, r.Model));
         string Own(FactQuestion question, string model) => byId.TryGetValue((question.Id, model), out var reply)
-            ? reply.Chosen is { } ids ? string.Join(", ", ids) : "BROKEN"
+            ? reply.Chosen is { } ids ? string.Join(", ", ids) : reply.Why is null ? "BROKEN" : $"BROKEN ({reply.Why})"
             : "not asked";
         report.AddRange(questions.Select(q => $"{q.Id}: {Own(q, Current)} | {Own(q, Candidate)}"));
 
