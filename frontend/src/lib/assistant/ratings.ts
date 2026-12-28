@@ -14,15 +14,25 @@ export const REASONS: readonly { reason: RatingReason; label: string }[] = [
 /** The person can press again when this is false, so a save that hangs must end. */
 const LONGEST_WAIT_MS = 15_000;
 
-/** True when the rating was saved. The id goes in the body, never in the address. */
-export async function saveRating(rating: Rating): Promise<boolean> {
+export interface Saved {
+  isSaved: boolean;
+  /** The API's words for a visitor who has rated enough today (#62). */
+  refusal?: string;
+}
+
+/** Saves the rating. The id goes in the body, never in the address. */
+export async function saveRating(rating: Rating): Promise<Saved> {
   try {
-    const { response } = await api.POST("/v1/assistant/ratings", {
+    const { response, error } = await api.POST("/v1/assistant/ratings", {
       body: rating,
       signal: AbortSignal.timeout(LONGEST_WAIT_MS),
     });
-    return response.ok;
+    if (response.ok) return { isSaved: true };
+    // Only a limit for this visitor says how long to wait.
+    const isLimit = response.status === 429 && response.headers.has("retry-after");
+    const words = (error as { error?: string } | undefined)?.error;
+    return { isSaved: false, refusal: isLimit ? words : undefined };
   } catch {
-    return false;
+    return { isSaved: false };
   }
 }
