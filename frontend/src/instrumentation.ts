@@ -10,7 +10,12 @@ export function exportConfigured(env: Env): boolean {
 }
 
 export async function register() {
-  if (process.env.NEXT_RUNTIME !== "nodejs" || !exportConfigured(process.env)) return;
+  if (process.env.NEXT_RUNTIME !== "nodejs") return;
+  // First, so every setting below and in each request can come from a file. Imported here, because only the
+  // Node.js server has a file system.
+  const { loadSecrets } = await import("@/lib/secrets");
+  loadSecrets(process.env);
+  if (!exportConfigured(process.env)) return;
   const [{ registerOTel }, { telemetryConfig }] = await Promise.all([
     import("@vercel/otel"),
     import("@/lib/telemetry"),
