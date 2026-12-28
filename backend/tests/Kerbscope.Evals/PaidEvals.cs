@@ -19,8 +19,8 @@ public sealed class PaidFactAttribute : FactAttribute
 }
 
 /// <summary>
-/// Scores the AI that chooses a specialist. One run of all the sets makes at most 225 calls, and one run of the
-/// tuning sets at most 125. Each run stops at <see cref="PaidRun.LimitPounds"/>.
+/// Scores the AI that chooses a specialist. One run of all the sets asks 225 questions, and one run of the
+/// tuning sets 125. A question is asked at most twice. Each run stops at <see cref="PaidRun.LimitPounds"/>.
 /// </summary>
 public sealed class PaidEvals(ITestOutputHelper output)
 {

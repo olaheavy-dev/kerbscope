@@ -52,7 +52,7 @@
   {"id": "car-06", "question": "milage looks dodgey to me", "expected": "mot-history-analyst"},
   {"id": "car-07", "question": "insurer called it a write off but i want to keep it, what happens to the logbook", "expected": "mot-history-analyst"},
   {"id": "car-08", "question": "picked up my new car friday and its already conked out, can they just ignore me", "expected": "consumer-rights-specialist"},
-  {"id": "car-09", "question": "put the deposit for the car on my card and the bank wont give it back, is that right", "expected": "consumer-rights-specialist"},
+  {"id": "car-09", "question": "paid for the car on my card and the bank wont give me the money back, is that right", "expected": "consumer-rights-specialist"},
   {"id": "car-10", "question": "it says cat n, is that bad", "expected": "mot-history-analyst"},
   {"id": "car-11", "question": "flogging mine next week, do i have to tell them about the rust", "expected": "mot-history-analyst"},
   {"id": "car-12", "question": "can you rite something to send them coz theyre ignoring me", "expected": "advocate-letter-drafter"},
