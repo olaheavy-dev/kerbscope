@@ -12,9 +12,10 @@ container=$(docker run --detach --rm --init --ipc=host --user pwuser --workdir /
   --publish 127.0.0.1::3000 "mcr.microsoft.com/playwright:v${version}-noble" \
   npx --yes "playwright@${version}" run-server --port 3000 --host 0.0.0.0)
 trap 'docker stop --time 1 "$container" > /dev/null' EXIT
-port=$(docker port "$container" 3000/tcp | head -n 1 | sed 's/.*://')
+# E2E_PORT passes through to Playwright on the host. Docker picks its own browser connection.
+browser_port=$(docker port "$container" 3000/tcp | head -n 1 | sed 's/.*://')
 for _ in $(seq 120); do
-  curl -fs -o /dev/null "http://127.0.0.1:${port}/" && break
+  curl -fs -o /dev/null "http://127.0.0.1:${browser_port}/" && break
   sleep 1
 done
-PLAYWRIGHT_BROWSER_SERVER="ws://127.0.0.1:${port}/" pnpm exec playwright test "$@"
+PLAYWRIGHT_BROWSER_SERVER="ws://127.0.0.1:${browser_port}/" pnpm exec playwright test "$@"

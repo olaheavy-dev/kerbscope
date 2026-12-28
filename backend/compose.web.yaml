@@ -1,0 +1,10 @@
+# Joins the pages to the API. The root compose.yaml merges this over frontend/compose.yaml, which the
+# Next.js template owns: https://docs.docker.com/reference/compose-file/include/
+
+services:
+  web:
+    environment:
+      API_BASE_URL: ${API_BASE_URL:-http://api:8080}
+    depends_on:
+      api:
+        condition: service_healthy

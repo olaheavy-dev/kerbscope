@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { originFor, ports } from "../browser-ports";
 
 // One made-up car for each kind of answer. Their dates move with the clock, so no date is named here.
 const CARS = [
@@ -70,10 +71,10 @@ const CARS = [
 ];
 
 test("every sample car has a journey, and no live service is used", async ({ request }) => {
-  const health = await request.get("http://127.0.0.1:5101/health/live");
+  const health = await request.get(`${originFor(ports.api)}/health/live`);
   expect((await health.json()).providers).toEqual({ dvla: "mock", dvsa: "mock" });
 
-  const assistant = await request.get("http://127.0.0.1:5101/v1/assistant/harness");
+  const assistant = await request.get(`${originFor(ports.api)}/v1/assistant/harness`);
   expect((await assistant.json()).llmConfigured).toBe(false);
 
   const samples = await request.get("/api/v1/vehicles/sample-cars");
