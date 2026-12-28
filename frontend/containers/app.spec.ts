@@ -1,6 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
+import { execFileSync } from "node:child_process";
 
-import { compose } from "./compose";
+import { compose, composeWithin, PROJECT } from "./compose";
 
 async function check(page: Page, plate: string) {
   await page.getByLabel(/number plate$/).fill(plate);
@@ -38,11 +39,17 @@ test("the API runs without root rights and cannot change its own files", () => {
 
 test("outside testing, the API does not start without keys", () => {
   // Made-up cars are only for our own testing (#314), so a live server with no key must stop.
+  // A server that starts after all would run for ever, so the call has a time limit.
+  const name = `${PROJECT}-refusal`;
+  const production = ["-e", "ASPNETCORE_ENVIRONMENT=Production"];
   let output = "";
   try {
-    compose("run", "--rm", "--no-deps", "-e", "ASPNETCORE_ENVIRONMENT=Production", "api");
+    composeWithin(20_000, "run", "--rm", "--name", name, "--no-deps", ...production, "api");
   } catch (error) {
     output = String((error as { stderr?: string }).stderr) + (error as { stdout?: string }).stdout;
+  } finally {
+    // Stopping the command leaves its container running.
+    execFileSync("docker", ["rm", "--force", name], { stdio: "ignore" });
   }
   expect(output).toContain("Kerbscope has no key for DVLA or DVSA");
 });

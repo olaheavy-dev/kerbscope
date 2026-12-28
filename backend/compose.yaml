@@ -1,7 +1,7 @@
 # The API and its database on a developer's computer and in the containers test (#167). Included by the
 # root compose.yaml; compose.web.yaml joins the pages to them. Neither publishes a port on this computer.
 # This is not the production file (#274). It gives the API no key, so it shows only made-up sample cars,
-# which only development and testing may (#314). Set KERBSCOPE_ENVIRONMENT to anything else and it stops.
+# which only development and testing may (#314). Set KERBSCOPE_ENVIRONMENT to anything but Testing or Development and it stops.
 
 services:
   api:
