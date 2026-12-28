@@ -2,6 +2,7 @@ import Image from "next/image";
 import type { ComponentType } from "react";
 
 import { CarDetails } from "@/components/chat/CarDetails";
+import { WhoCanHelp } from "@/components/chat/WhoCanHelp";
 import {
   CARD_CLASS,
   CHIP_CLASS,
@@ -244,6 +245,9 @@ export function CarResult({
           Report card
         </button>
       </div>
+
+      {/* Open when there are no records to show, so the person still has a next step. */}
+      <WhoCanHelp about="records" isClosed={audit.motHistory.length > 0} />
     </article>
   );
 }

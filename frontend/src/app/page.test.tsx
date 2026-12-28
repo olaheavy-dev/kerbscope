@@ -1383,7 +1383,9 @@ describe("questions", () => {
       { message: "Is this a good buy?", registrationNumber: "YP17KRI" },
     ]);
     expect(box()).toHaveValue("");
-    expect(within(lastTurn()).getByRole("heading")).toHaveTextContent("Car history and MOT");
+    expect(within(lastTurn()).getByRole("heading", { level: 2 })).toHaveTextContent(
+      "Car history and MOT",
+    );
     expect(
       screen.getByRole("link", { name: "DVSA MOT Inspection Manual (s.1.1.14)" }),
     ).toBeInTheDocument();

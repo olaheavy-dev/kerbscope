@@ -44,6 +44,17 @@ describe("the rights card", () => {
   }
 
   it.each([
+    ["Credit card", false],
+    ["Hire purchase (HP)", true],
+    ["PCP finance", true],
+  ])("offers a person after an answer, paid by %s", async (payment, isOnFinance) => {
+    await checkRights("first", payment, "2026-12-11");
+    expect(screen.getByRole("heading", { name: "Talk to a person" })).toBeInTheDocument();
+    expect(cardText()).toContain("Is the business a member?");
+    expect(cardText()!.includes("Is the car on finance?")).toBe(isOnFinance);
+  });
+
+  it.each([
     [
       "the first 30 days, by card",
       "first",
@@ -234,6 +245,17 @@ describe("the quote card", () => {
     expect(cardText()).toContain("Last MOTNot compared");
     expect(cardText()).toContain("We found no car.");
     expect(cardText()).toContain("Message the garage");
+  });
+
+  it.each([
+    ["a wrong total", { result: "WrongTotal", totalDifferenceGbp: 48 }, { total: "168" }, true],
+    ["a wrong VAT", { result: "WrongVat", vatDifferenceGbp: 5 }, { vat: "25" }, true],
+    ["a quote that adds up", {}, {}, false],
+  ])("offers a person after %s only when it is wrong", async (_case, report, stated, isShown) => {
+    await checkQuote(report, stated);
+    expect(screen.queryByRole("heading", { name: "Talk to a person" }) !== null).toBe(isShown);
+    expect(cardText()!.includes("A seller or garage")).toBe(isShown);
+    expect(cardText()).not.toContain("Is the car on finance?");
   });
 
   it.each([

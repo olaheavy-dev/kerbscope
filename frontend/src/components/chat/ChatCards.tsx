@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { AnswerDetails, TopicChoices } from "@/components/AnswerDetails";
 import { CARD_CLASS, CHIP_CLASS, LINK_CLASS } from "@/components/chat/cardClasses";
 import { HelpfulRow } from "@/components/chat/HelpfulRow";
+import { WhoCanHelp } from "@/components/chat/WhoCanHelp";
 import { LinkOutIcon, RetryIcon, ScalesIcon, WrenchIcon } from "@/components/Icons";
 import { answerTitle, isTopicNeeded, type HelpTopic } from "@/lib/assistant/topics";
 import type { AgentRunResult } from "@/lib/vehicles/auditClient";
@@ -36,6 +37,7 @@ export function FaultAnswer({ fault, children }: { fault: Fault; children: React
           <LinkOutIcon />
         </a>
       </p>
+      <WhoCanHelp about="records" isClosed />
     </article>
   );
 }
@@ -114,8 +116,21 @@ export function AssistantAnswer({
         <RetryButton busy={busy} onRetry={onRetry} />
       ) : null}
       <HelpfulRow result={result} />
+      <PersonAfter result={result} />
     </article>
   );
+}
+
+/** Who can help after an answer in words. A reply that is off topic never gets here. */
+function PersonAfter({ result }: { result: AgentRunResult }) {
+  const { status } = result;
+  const agent = result.handoff.toAgentId;
+  // The only refusal that asks for the person's approval is the one for "send it for me".
+  const wantsUsToSend = status === "PolicyBlocked" && result.requiresHumanApproval;
+  const isRights = agent === "consumer-rights-specialist" && status === "Completed";
+  if (wantsUsToSend || isRights) return <WhoCanHelp about="seller" ombudsman finance />;
+  if (agent !== "mot-history-analyst" || status === "PolicyBlocked") return null;
+  return <WhoCanHelp about="records" isClosed={status === "Completed"} />;
 }
 
 function RetryButton({ busy, onRetry }: { busy: boolean; onRetry: () => void }) {
