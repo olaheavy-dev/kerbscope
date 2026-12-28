@@ -79,7 +79,7 @@ public static class FactRun
     /// <summary>The most that the run may cost for both models together, before VAT. The owner approved it.</summary>
     public const decimal LimitPounds = 0.45m;
 
-    /// <summary>The model in use today, and the one that may replace it.</summary>
+    /// <summary>The model that chose facts before the comparison, and the one that the comparison put in its place.</summary>
     public const string Current = "claude-haiku-4-5-20251001";
 
     public const string Candidate = "claude-haiku-5-5";
@@ -92,10 +92,13 @@ public static class FactRun
         UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow
     };
 
-    /// <summary>The first run's questions. Its result shaped the instructions, so they now serve only free tests.</summary>
+    // Both sets have now been used in a paid run, and their results are known. A later comparison needs new questions,
+    // or it measures instructions against questions that they may have been shaped by.
+
+    /// <summary>The first run's questions. Its result shaped the instructions.</summary>
     public const string First = "facts.json";
 
-    /// <summary>Questions that no instruction has seen. The next paid run asks only these.</summary>
+    /// <summary>The second run's questions, which no instruction had seen before it. The paid run still asks these.</summary>
     public const string Second = "facts-second.json";
 
     public static IReadOnlyList<FactQuestion> Load(string file) =>

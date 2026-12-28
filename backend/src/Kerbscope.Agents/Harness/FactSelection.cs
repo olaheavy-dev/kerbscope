@@ -36,8 +36,9 @@ public static class FactSelection
 
     /// <summary>
     /// Returns false for broken JSON, an empty list or an id with no fact in this run. Otherwise
-    /// <paramref name="chosen"/> holds the warnings the AI left out (in the order of
-    /// <see cref="AnswerFacts.AllIds"/>), then the checked facts it chose, then the sources it chose.
+    /// <paramref name="chosen"/> holds every warning, which is a fact that is always shown, whether or not the AI chose
+    /// it (in the order of <see cref="AnswerFacts.AllIds"/>), then the other checked facts that it chose (in its
+    /// order), then the sources that it chose. The owner chose "Warnings first" (decision 0005).
     /// <paramref name="unusable"/> says why it returned false. It holds no text of the reply but an id.
     /// </summary>
     public static bool TryParse(
@@ -95,12 +96,12 @@ public static class FactSelection
             return false;
         }
 
-        var leftOut = facts
-            .Where(f => f.AlwaysShow && !picked.Contains(f))
+        var warnings = facts
+            .Where(f => f.AlwaysShow)
             .OrderBy(f => AnswerFacts.AllIds.Index().First(x => x.Item == f.Id).Index);
 
         // OrderBy is stable, so this only moves sources behind the checked facts.
-        chosen = [.. leftOut, .. picked.OrderBy(f => AnswerFacts.IsSource(f.Id))];
+        chosen = [.. warnings, .. picked.Where(f => !f.AlwaysShow).OrderBy(f => AnswerFacts.IsSource(f.Id))];
         return true;
     }
 
@@ -109,8 +110,8 @@ public static class FactSelection
     /// repeat what the person wrote, a number plate included, and so must not reach a log.
     /// </summary>
     private static string UnknownId(string id) =>
-        AnswerFacts.AllIds.FirstOrDefault(known => string.Equals(known, id, StringComparison.OrdinalIgnoreCase)) is { } known
-            ? $"unknown id {known}"
+        AnswerFacts.AllIds.FirstOrDefault(known => string.Equals(known, id, StringComparison.OrdinalIgnoreCase)) is { } ours
+            ? $"unknown id {ours}"
             : "unknown id that is not one of ours";
 
     /// <summary>One fact per line, so the pages must keep line breaks.</summary>

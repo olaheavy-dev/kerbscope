@@ -14,7 +14,12 @@ public sealed class LlmOptions
     public string Provider { get; set; } = "Anthropic";
     public string BaseUrl { get; set; } = "https://api.anthropic.com";
     public string ApiKey { get; set; } = string.Empty;
-    public string Model { get; set; } = "claude-haiku-4-5-20251001";
+    /// <summary>
+    /// Chooses which checked facts an answer shows. Haiku 5.5 passed the owner's five checks on 28 December 2026
+    /// (docs/evals/2026-12-28-haiku-facts.md). "claude-haiku-4-5-20251001" goes back to the request from before.
+    /// </summary>
+    public string Model { get; set; } = "claude-haiku-5-5";
+
     /// <summary>Chooses which specialist answers. It must support the effort setting: Haiku 4.5 does not.</summary>
     public string RoutingModel { get; set; } = "claude-haiku-5-5";
     public string AnthropicVersion { get; set; } = "2023-06-01";
@@ -42,8 +47,9 @@ public sealed class LlmOptions
         : new() { ModelId = model, MaxOutputTokens = 256, Temperature = Temperature };
 
     /// <summary>
-    /// What the model that chooses facts is told. Haiku 5.5 has its own instructions, because it chose ids that were
-    /// not in the list and facts that nobody asked about (docs/evals/2026-12-28-haiku-facts.md). Its prompting guide,
+    /// What the model that chooses facts is told. Haiku 5.5 has its own instructions, because with the other ones it
+    /// gave replies that could not be used and chose facts that nobody asked about
+    /// (docs/evals/2026-12-28-haiku-facts.md). Its prompting guide,
     /// "Prompting Claude Haiku 5.5", asks for no change of its own, so these follow "Prompting best practices": say
     /// exactly what is wanted and why.
     /// https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices

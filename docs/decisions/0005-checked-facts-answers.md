@@ -20,6 +20,8 @@ The AI writes no part of an answer.
 
 **Update, 25 December 2026 ([#116](https://github.com/olaheavy-dev/kerbscope/issues/116)):** one earlier AI call now chooses which specialist answers. It runs before the letter and seller checks, so point 4 now covers only the call that chooses facts. The new call returns only an id from a fixed list, so the rule above still holds: the AI writes no part of an answer.
 
+**Update, 28 December 2026 ([#329](https://github.com/olaheavy-dev/kerbscope/issues/329)):** every fact that is always shown (a warning) now comes first, in the fixed order of the ids, whether or not the AI chose it. The other checked facts that the AI chose follow in its order, then the sources. So point 2's order now applies only after the warnings. Before, a warning that the AI chose stayed where the AI put it, and the new model, Claude Haiku 5.5, chooses nearly all of them itself ([result](../evals/2026-12-28-haiku-facts.md)). The owner chose "Warnings first (Recommended)".
+
 ## Consequences
 
 - No text that the AI returns is shown, so it cannot state a wrong figure, date or legal claim.

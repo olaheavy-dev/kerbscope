@@ -136,11 +136,11 @@ In pounds. Dollar prices use [HMRC's rate](https://www.trade-tariff.service.gov.
 | --- | --- | --- |
 | Check a car without a question | No AI cost, and the records are free | [DVLA's terms](https://register-for-ves.driver-vehicle-licensing.api.gov.uk/terms-and-conditions) say that the service is free now, and that it may charge later |
 | Choose the topic of a question | 0.005p | Measured: 165 calls cost about 0.8p |
-| Choose which facts to show | About 0.1p to 0.25p | Estimate, not measured yet: Claude Haiku 4.5, 800 to 2,000 tokens in and 100 to 256 out, at [Anthropic's prices](https://platform.claude.com/docs/en/about-claude/pricing) |
+| Choose which facts to show | About 0.02p | Measured on 28 December 2026: 60 answers about the made-up cars cost about 1.1p with Claude Haiku 5.5 ([result](../evals/2026-12-28-haiku-facts.md)), at [Anthropic's prices](https://platform.claude.com/docs/en/about-claude/pricing). Records of real cars may be longer |
 | The most that the AI can cost | £1 a day, so £31 in a 31-day month | The server stops paid calls at the limit (#280). VAT is not counted |
 | Hosting | At most about £15 a month, plus storage | The owner chose a server that the owner already runs, which costs nothing extra if the app fits, and a Neon database on a plan that charges for use: about $19 a month at most (#166, 26 December 2026) |
 
-1,000 questions cost about £1 to £2.50. New costs go in this table, in pounds, with their source and date. Checked on 25 December 2026, and the AI prices, the limit and the host on 27 December.
+1,000 questions cost about 25p, if real records are about as long as the made-up ones. New costs go in this table, in pounds, with their source and date. Checked on 25 December 2026, the AI prices, the limit and the host on 27 December, and the cost of choosing facts on 28 December.
 
 ### A demo recruiters can open
 

@@ -24,6 +24,14 @@ public sealed class FactSelectionTests
             Choose("""{"facts":["vehicle.identity"]}""", Defects, Vehicle, Rights));
 
     [Fact]
+    public void PutsWarningsThatTheAiPickedFirstToo_InTheOrderOfTheIds_ThenItsOtherFactsInItsOwnOrder() =>
+        Assert.Equal(
+            [Rights, Defects, Ulez, Vehicle, Source1],
+            Choose(
+                """{"facts":["source.1","vehicle.ulez","mot.defects","vehicle.identity","rights.window"]}""",
+                Vehicle, Ulez, Defects, Rights, Source1));
+
+    [Fact]
     public void PutsSourcesAfterCheckedFacts() =>
         Assert.Equal(
             [Rights, Source2, Source1],
