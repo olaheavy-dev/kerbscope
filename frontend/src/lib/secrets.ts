@@ -3,7 +3,7 @@
 // value, names that start with "." or "ignore." are skipped, an empty folder setting counts as no setting,
 // and a byte order mark is dropped. One line break at the end is removed, Linux or Windows. The API removes
 // only the Linux one there and trims its keys afterwards.
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 type Env = Record<string, string | undefined>;
@@ -27,9 +27,14 @@ export function loadSecrets(env: Env, folder = secretsFolder(env)) {
   for (const name of names) {
     if (name.startsWith(".") || name.startsWith("ignore.")) continue;
     const path = join(/*turbopackIgnore: true*/ folder, name);
-    if (statSync(/*turbopackIgnore: true*/ path).isDirectory()) continue;
-    env[name] = readFileSync(/*turbopackIgnore: true*/ path, "utf8")
-      .replace(/^\uFEFF/, "")
-      .replace(/\r?\n$/, "");
+    let text: string;
+    try {
+      text = readFileSync(/*turbopackIgnore: true*/ path, "utf8");
+    } catch (error) {
+      // A folder is skipped. It is read rather than checked first, so nothing can change in between.
+      if ((error as NodeJS.ErrnoException).code === "EISDIR") continue;
+      throw error;
+    }
+    env[name] = text.replace(/^\uFEFF/, "").replace(/\r?\n$/, "");
   }
 }
