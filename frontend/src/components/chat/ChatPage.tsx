@@ -61,7 +61,7 @@ import {
 import type { Fault } from "@/lib/vehicles/faults";
 import { findPlate, plainPlate, readPlateBox } from "@/lib/vehicles/plate";
 import { isReportCardQuestion } from "@/lib/reportCard/question";
-import { isQuickRecallQuestion, isRecallQuestion } from "@/lib/vehicles/recalls";
+import { aboutThisCar, isQuickRecallQuestion, isRecallQuestion } from "@/lib/vehicles/recalls";
 import { isSimilarQuestion } from "@/lib/vehicles/similarCars";
 import { resolveVehicleVisual, VEHICLE_CUTOUT_IMAGE_CLASS } from "@/lib/vehicles/vehicleAssets";
 
@@ -131,7 +131,8 @@ type CompareStart = Pick<
 type Reply =
   | { kind: "car"; audit: VehicleAuditResponse }
   | { kind: "fault"; audit: VehicleAuditResponse; fault: Fault }
-  | { kind: "recalls"; audit: VehicleAuditResponse }
+  /** Chosen by the assistant or a topic button, so the card says which car it is about. */
+  | { kind: "recalls"; audit: VehicleAuditResponse; isChosen?: boolean }
   | { kind: "similar"; audit: VehicleAuditResponse }
   | { kind: "report-card"; audit: VehicleAuditResponse }
   /** The plate is the car that the chat was about when it opened. */
@@ -204,7 +205,9 @@ function announce(turns: readonly Turn[], checking: string | null): string {
   if (reply.kind === "recalls" || reply.kind === "similar") {
     const number = numberOf(turns, turn);
     const what = reply.kind === "recalls" ? "The recalls" : "Similar cars";
-    return `${what} for ${reply.audit.vehicle.registrationNumber}${number > 1 ? `, card ${number},` : ""} are ready, above the question box.`;
+    const note =
+      reply.kind === "recalls" && reply.isChosen ? ` ${aboutThisCar(reply.audit.vehicle)}` : "";
+    return `${what} for ${reply.audit.vehicle.registrationNumber}${number > 1 ? `, card ${number},` : ""} are ready, above the question box.${note}`;
   }
   if (!reply.result) return "";
   if (isScopeReply(reply.result)) return reply.result.summary;
@@ -469,6 +472,11 @@ export function ChatPage() {
       replaceReply(turn.id, { kind: "tool", topic, plate: question.plate ?? carPlate });
       return;
     }
+    // The open car's records are here already, so the card needs no second question to the server.
+    if (topic === "History" && question.about && isRecallQuestion(question.text)) {
+      replaceReply(turn.id, { kind: "recalls", audit: question.about, isChosen: true });
+      return;
+    }
     if (topic === "History" && !question.plate) {
       replaceReply(turn.id, {
         kind: "which-car",
@@ -638,7 +646,8 @@ export function ChatPage() {
       return;
     }
     if (about) {
-      addTurn(question.text, { kind: card, audit: about });
+      const isChosen = card === "recalls" && !isQuickRecallQuestion(text, about.vehicle);
+      addTurn(question.text, { kind: card, audit: about, ...(isChosen ? { isChosen } : {}) });
       return;
     }
     addTurn(question.text, { kind: "which-car", card });
@@ -837,7 +846,13 @@ export function ChatPage() {
           </FaultAnswer>
         );
       case "recalls":
-        return <RecallCard audit={reply.audit} number={numberOf(turns, turn)} />;
+        return (
+          <RecallCard
+            audit={reply.audit}
+            number={numberOf(turns, turn)}
+            isChosen={reply.isChosen}
+          />
+        );
       case "similar":
         return <SimilarCard audit={reply.audit} number={numberOf(turns, turn)} />;
       case "report-card":
@@ -1120,7 +1135,7 @@ function replyFor(question: Question, result: AgentRunResult): Reply {
     isRecallQuestion(question.text)
   ) {
     return question.about
-      ? { kind: "recalls", audit: question.about }
+      ? { kind: "recalls", audit: question.about, isChosen: true }
       : { kind: "which-car", card: "recalls" };
   }
   const needsCar =

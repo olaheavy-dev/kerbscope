@@ -67,11 +67,14 @@ test("a recall question about something else gets no recall card until the perso
   await expect(recalls(page)).toHaveCount(0);
 
   await choices.getByRole("button", { name: "Car history and MOT" }).click();
-  await expect(recalls(page)).toContainText("YP17 KRI");
+  await expect(recalls(page)).toContainText(
+    "This is about the Ford Fiesta Zetec, YP17 KRI. For another car, type its number plate.",
+  );
   await expect(recalls(page)).toHaveCount(1);
 
   // A question of only car words needs no choice.
   await page.getByLabel(/^Ask about/).fill("Any recalls on the Fiesta?");
   await page.getByRole("button", { name: "Ask", exact: true }).click();
   await expect(recalls(page)).toHaveCount(2);
+  await expect(recalls(page).last()).not.toContainText("For another car");
 });
