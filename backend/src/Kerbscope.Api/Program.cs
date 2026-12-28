@@ -30,6 +30,10 @@ if (string.IsNullOrEmpty(aspnetEnv) || string.Equals(aspnetEnv, "Development", S
 
 var builder = WebApplication.CreateBuilder(args);
 
+// Keys as files, the way a container gets secrets: the file name is the setting and the text is its value (#273).
+// Added last, so a file wins over the environment.
+builder.Configuration.AddKeyPerFile(builder.Configuration["SecretsDirectory"] ?? "/run/secrets", optional: true);
+
 builder.AddServiceDefaults();
 builder.Services.AddOpenApi();
 builder.Services.AddExceptionHandler<UnexpectedErrors>();
