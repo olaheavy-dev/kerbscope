@@ -20,6 +20,7 @@ export function AskBox({
   shortHint = hint,
   wantsPlate,
   busy,
+  isReady,
   problemId,
   isLarge = false,
   inputRef,
@@ -35,6 +36,12 @@ export function AskBox({
   /** A plate comes first here: at the start, and when a question needs a car. */
   wantsPlate: boolean;
   busy: boolean;
+  /**
+   * False until React runs the page. While the button is disabled, Enter does not make the browser send the form
+   * itself, which would load the page again and lose the words (#305):
+   * https://html.spec.whatwg.org/multipage/form-control-infrastructure.html#implicit-submission
+   */
+  isReady: boolean;
   /** The id of the words that say what is wrong, when something is. */
   problemId?: string;
   isLarge?: boolean;
@@ -98,7 +105,7 @@ export function AskBox({
       </div>
       <button
         type="submit"
-        disabled={busy}
+        disabled={busy || !isReady}
         className={`bg-cta-bg text-cta-ink hover:bg-cta-hover inline-flex w-21 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-md text-base font-bold disabled:cursor-wait min-[360px]:w-30 min-[360px]:gap-2 ${height}`}
       >
         <AskCar
