@@ -110,7 +110,7 @@ On 28 December 2026 the owner asked for work in batches, and chose to start with
    - Access: #270 → #271 → #62.
    - Server: #273, and #167 → #274.
    - Privacy: #61 → #268, then #272 and #168.
-   - Chat: #335, #334, #336, #282 and #286. Compare the two error pages with #162 and #163, and close those if nothing is missing.
+   - Chat: #334, #336, #282 and #286. #335 (two lookups at once could fail) is done. Compare the two error pages with #162 and #163, and close those if nothing is missing.
 3. **Batch 3, watch it, and add finance:**
    - Alerts (#263): #269 → #266.
    - AI time and cost (#267), with Langfuse. The privacy page must name it first, no question, answer or number plate is sent, and a new package needs the owner's yes.

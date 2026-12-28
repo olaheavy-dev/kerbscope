@@ -23,10 +23,9 @@ public sealed class DvsaOAuthTokenProvider : IDisposable
     private readonly TimeProvider _timeProvider;
     private readonly SemaphoreSlim _lock = new(1, 1);
 
-    private string? _cachedToken;
-    private DateTimeOffset _expiresAtUtc = DateTimeOffset.MinValue;
-    private ProviderException? _lastFailure;
-    private DateTimeOffset _failedUntilUtc = DateTimeOffset.MinValue;
+    // Requests read these without the lock, so the two values of each are saved together, in one step.
+    private volatile SignIn? _signIn;
+    private volatile FailedSignIn? _failure;
     private readonly ILogger? _logger;
 
     public DvsaOAuthTokenProvider(
@@ -44,9 +43,9 @@ public sealed class DvsaOAuthTokenProvider : IDisposable
     public async Task<string> GetAccessTokenAsync(CancellationToken ct = default)
     {
         var now = _timeProvider.GetUtcNow();
-        if (_cachedToken is not null && now < _expiresAtUtc - RefreshSkew)
+        if (_signIn is { } saved && now < saved.RefreshAtUtc)
         {
-            return _cachedToken;
+            return saved.Token;
         }
 
         ThrowIfFailedRecently(now);
@@ -58,9 +57,9 @@ public sealed class DvsaOAuthTokenProvider : IDisposable
         try
         {
             now = _timeProvider.GetUtcNow();
-            if (_cachedToken is not null && now < _expiresAtUtc - RefreshSkew)
+            if (_signIn is { } savedMeanwhile && now < savedMeanwhile.RefreshAtUtc)
             {
-                return _cachedToken;
+                return savedMeanwhile.Token;
             }
 
             ThrowIfFailedRecently(now);
@@ -91,14 +90,12 @@ public sealed class DvsaOAuthTokenProvider : IDisposable
             }
 
             var lifetimeSeconds = Math.Max(60, tokenDto.ExpiresInSeconds);
-            _cachedToken = tokenDto.AccessToken;
-            _expiresAtUtc = now.AddSeconds(lifetimeSeconds);
-            return _cachedToken;
+            _signIn = new SignIn(tokenDto.AccessToken, now.AddSeconds(lifetimeSeconds) - RefreshSkew);
+            return tokenDto.AccessToken;
         }
         catch (ProviderException failure)
         {
-            _lastFailure = failure;
-            _failedUntilUtc = _timeProvider.GetUtcNow() + FailurePause;
+            _failure = new FailedSignIn(failure, _timeProvider.GetUtcNow() + FailurePause);
             throw;
         }
         finally
@@ -109,13 +106,17 @@ public sealed class DvsaOAuthTokenProvider : IDisposable
 
     private void ThrowIfFailedRecently(DateTimeOffset now)
     {
-        if (_lastFailure is { } failure && now < _failedUntilUtc)
+        if (_failure is { } last && now < last.UntilUtc)
         {
-            throw new ProviderException(failure.Provider, failure.Failure, failure.RetryAfter);
+            throw new ProviderException(last.Error.Provider, last.Error.Failure, last.Error.RetryAfter);
         }
     }
 
     public void Dispose() => _lock.Dispose();
+
+    private sealed record SignIn(string Token, DateTimeOffset RefreshAtUtc);
+
+    private sealed record FailedSignIn(ProviderException Error, DateTimeOffset UntilUtc);
 }
 
 /// <summary>

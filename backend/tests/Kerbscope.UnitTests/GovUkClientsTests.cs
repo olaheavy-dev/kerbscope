@@ -333,6 +333,50 @@ public sealed class GovUkClientsTests
         Assert.Equal("test-dvsa-key", lastApiKey);
     }
 
+    /// <summary>A request that arrives while the first sign-in is being saved must not see half of it (#335).</summary>
+    [Fact]
+    public async Task DvsaSignIn_ReadWhileItIsSaved_NeverFails()
+    {
+        var options = new DvsaMotOptions
+        {
+            BaseUrl = "https://history.mot.api.gov.uk",
+            TokenUrl = "https://login.microsoftonline.com/tenant/oauth2/v2.0/token",
+            ScopeUrl = "https://tapi.dvsa.gov.uk/.default",
+            ClientId = "test-client",
+            ClientSecret = "test-secret",
+            ApiKey = "test-dvsa-key"
+        };
+
+        // The moment is very short, so many new providers are each read from several threads.
+        for (var round = 0; round < 400; round++)
+        {
+            using var handler = new StubHttpMessageHandler(async (_, _) =>
+            {
+                await Task.Yield();
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent("""{"access_token":"token","expires_in":3600}""", Encoding.UTF8, "application/json")
+                };
+            });
+            using var http = new HttpClient(handler);
+            using var provider = new DvsaOAuthTokenProvider(http, options);
+
+            var tokens = await Task.WhenAll(Enumerable.Range(0, 6).Select(_ => Task.Run(async () =>
+            {
+                List<Task<string>> asked = [];
+                do
+                {
+                    asked.Add(provider.GetAccessTokenAsync());
+                }
+                while (!asked[^1].IsCompleted);
+
+                return await Task.WhenAll(asked);
+            })));
+
+            Assert.All(tokens.SelectMany(t => t), token => Assert.Equal("token", token));
+        }
+    }
+
     [Fact]
     public void JevVerifiers_EvaluatesHybridElectricByEuroStatusRatherThanZeroEmission()
     {
