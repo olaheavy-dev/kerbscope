@@ -1,8 +1,8 @@
 # Status & Handover
 
-**Last updated:** 2026-12-27
+**Last updated:** 2026-12-28
 **Repository:** https://github.com/olaheavy-dev/kerbscope (public)
-**Current `main`:** `3d7f881`
+**Current `main`:** `7f5e764`
 
 ## Where we are
 
@@ -99,14 +99,14 @@ On 26 December 2026 the owner went further: every feature is chat first, as a sh
 
 The same day the owner chose a large window over the chat for the detail ("View details"), and "Remove tool pages in steps". `/compare` went first (#259), then the quote and rights pages (#299). The car and report card pages each go when their window does everything the page does (#260, #261). The owner added: "we should apply this if needed to old , existing and future features". Epic #258 lists which cards need the window. Home, About, Pricing, Privacy and the guides stay. This replaces "The full pages stay" above.
 
-1. Test if Claude Haiku 5.5 chooses the facts as well as Haiku 4.5 does (#329). It costs a tenth as much per token. The owner sees the highest cost in pounds and says yes before any paid call.
-2. Record the AI's time, tokens and cost in Langfuse (#267). The owner chose it for the live site. No question, answer or number plate is sent. The privacy page must name Langfuse first, and a new package needs the owner's yes.
-3. The chat answers only questions about buying and owning a used car (#288), then "Was this helpful?" (#281).
-4. The other steps of "Know when something breaks" (#263): #266, #268 and #269.
-5. The points for the public site (#256): #270 to #274, #62, #167 and #168.
-6. The five guides (#297), just before launch.
-7. Conversation memory (#63) with the trial of two ways to write answers (#278), about 100 questions for under £10. The owner says yes before any paid call. It can come before launch, but launch does not need it.
-8. After launch: what a car will cost to run (#289).
+On 28 December 2026 the owner asked for work in batches, and chose to start with the chat.
+
+1. **Batch 1, the chat ready for launch** ([plan](../superpowers/plans/2026-12-28-chat-ready.md)): #305 with #319, #320, #288, #281, then #329. The owner approved the plan's choices, and up to 90p of paid tests. The paid tests need the owner's key, so they come last.
+2. **Batch 2, safe to go online** (#256): #270 to #274, the limits in #62, #167 and #168. #62 must be done before launch.
+3. **Batch 3, know when something breaks** (#263): #266, #268, #269, and Langfuse (#267). For Langfuse, the privacy page must name it first, no question, answer or number plate is sent, and a new package needs the owner's yes.
+4. **Batch 4, guides and accounts:** the five guides (#297), sign-in and saved cars (#160), and the words for About and Privacy.
+5. Conversation memory (#63) with the trial of two ways to write answers (#278), about 100 questions for under £10. The owner says yes before any paid call. It can come before launch, but launch does not need it.
+6. After launch: what a car will cost to run (#289).
 
 Waiting for the owner: the words for About and Privacy, and a photo or PDF of a quote (#145), because it needs paid AI calls. When the words arrive, fill the marked boxes, link the pages in the footer, and take away `robots` so that search engines can find them.
 
