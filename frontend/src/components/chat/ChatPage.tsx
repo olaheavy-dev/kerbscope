@@ -61,7 +61,7 @@ import {
 import type { Fault } from "@/lib/vehicles/faults";
 import { findPlate, plainPlate, readPlateBox } from "@/lib/vehicles/plate";
 import { isReportCardQuestion } from "@/lib/reportCard/question";
-import { isRecallQuestion } from "@/lib/vehicles/recalls";
+import { isQuickRecallQuestion, isRecallQuestion } from "@/lib/vehicles/recalls";
 import { isSimilarQuestion } from "@/lib/vehicles/similarCars";
 import { resolveVehicleVisual, VEHICLE_CUTOUT_IMAGE_CLASS } from "@/lib/vehicles/vehicleAssets";
 
@@ -118,6 +118,8 @@ const START_CAR = resolveVehicleVisual("FORD", "FIESTA", "hatchback");
 interface Question {
   text: string;
   plate?: string;
+  /** The records of that car, for a card that our own code fills. */
+  about?: VehicleAuditResponse;
   topic?: HelpTopic;
 }
 
@@ -417,6 +419,8 @@ export function ChatPage() {
         },
         {
           onTextDelta: (delta) => {
+            // The recall card can take the answer's place, so no words of it show first.
+            if (isRecallQuestion(question.text)) return;
             early += delta;
             if (!signal.aborted) update({ kind: "ask", question, early });
           },
@@ -466,7 +470,10 @@ export function ChatPage() {
       return;
     }
     if (topic === "History" && !question.plate) {
-      replaceReply(turn.id, { kind: "which-car" });
+      replaceReply(turn.id, {
+        kind: "which-car",
+        card: isRecallQuestion(question.text) ? "recalls" : undefined,
+      });
       setHeld({ text: question.text, topic });
       setProblem(null);
       setPlateOpen(true);
@@ -607,17 +614,26 @@ export function ChatPage() {
     answerAbout({ text }, about);
   }
 
-  /** Our code answers a question about recalls, similar cars or a report card. The rest goes to the assistant. */
+  /**
+   * Our code answers a question about recalls, similar cars or a report card. The rest goes to the assistant,
+   * which can still send a recall question back to the recall card.
+   */
   function answerAbout(question: Omit<Question, "plate">, about: VehicleAuditResponse | null) {
     const { text } = question;
     let card: RecordCard | null = null;
     if (isReportCardQuestion(text)) card = "report-card";
-    else if (isRecallQuestion(text)) card = "recalls";
-    else if (isSimilarQuestion(text)) card = "similar";
+    // A topic of History means that the assistant or the person has said that this is about a car.
+    else if (
+      isQuickRecallQuestion(text, about?.vehicle) ||
+      (question.topic === "History" && isRecallQuestion(text))
+    )
+      card = "recalls";
+    else if (!isRecallQuestion(text) && isSimilarQuestion(text)) card = "similar";
     if (!card) {
       askQuestion({
         ...question,
         plate: about ? plainPlate(about.vehicle.registrationNumber) : undefined,
+        about: about ?? undefined,
       });
       return;
     }
@@ -1097,6 +1113,16 @@ function replyFor(question: Question, result: AgentRunResult): Reply {
     return { kind: "tool", topic: "Quote", plate: question.plate };
   if (result.verificationReasonCode === "missing-cra-input")
     return { kind: "tool", topic: "Rights", plate: question.plate };
+  // The assistant says that it is about the car's history, so the recall card answers it. A refusal stays.
+  if (
+    result.handoff.toAgentId === "mot-history-analyst" &&
+    result.status !== "PolicyBlocked" &&
+    isRecallQuestion(question.text)
+  ) {
+    return question.about
+      ? { kind: "recalls", audit: question.about }
+      : { kind: "which-car", card: "recalls" };
+  }
   const needsCar =
     !question.plate &&
     result.status === "EvidenceUnavailable" &&
