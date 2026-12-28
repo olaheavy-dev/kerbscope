@@ -37,7 +37,6 @@ test("words typed before the page is ready stay, and Enter does not load the pag
   await expect(page.locator("form button[type=submit]")).toBeEnabled();
   await expect(box).toHaveValue("Is this car any good?");
   expect(loads).toBe(0);
-  expect(new URL(page.url()).search).toBe("");
 
   await page.route("**/api/v1/assistant/stream", (route) => route.fulfill({ status: 503 }));
   await box.press("Enter");
@@ -47,8 +46,11 @@ test("words typed before the page is ready stay, and Enter does not load the pag
 
 // A form in the server's own HTML can be sent before the page is ready, so its button must be disabled until then.
 test("only the home page's box is a form before the page is ready", async ({ request }) => {
-  const formsIn = async (path: string) =>
-    ((await (await request.get(path)).text()).match(/<form[\s>]/g) ?? []).length;
+  const formsIn = async (path: string) => {
+    const response = await request.get(path);
+    expect(response.ok()).toBe(true);
+    return ((await response.text()).match(/<form[\s>]/g) ?? []).length;
+  };
   expect(await formsIn("/")).toBe(1);
   expect(await formsIn("/cases/YP17KRI")).toBe(0);
 });

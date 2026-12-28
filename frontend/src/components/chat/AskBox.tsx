@@ -106,6 +106,9 @@ export function AskBox({
       <button
         type="submit"
         disabled={busy || !isReady}
+        // Firefox keeps a button's old state after a reload, unless this is off. React's types do not know it:
+        // https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/button#autocomplete
+        {...{ autoComplete: "off" }}
         className={`bg-cta-bg text-cta-ink hover:bg-cta-hover inline-flex w-21 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-md text-base font-bold disabled:cursor-wait min-[360px]:w-30 min-[360px]:gap-2 ${height}`}
       >
         <AskCar
