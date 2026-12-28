@@ -170,13 +170,13 @@ public sealed class FactRunTests(ITestOutputHelper output)
     public async Task WhyAReplyWasBrokenIsPrinted()
     {
         using var ai = new StandInAi(_ => "all");
-        using var junk = new StandInAi(_ => "vehicle.colour");
+        using var junk = new StandInAi(_ => "obd.code");
 
         var fine = FactRun.Judge(Two, await RunAsync(ai, Two));
         var broken = FactRun.Judge(Two, await RunAsync(junk, Two));
 
         Assert.DoesNotContain(fine.Report, line => line.Contains("BROKEN", StringComparison.Ordinal));
-        Assert.Contains("history-01: BROKEN (unknown id vehicle.colour) | BROKEN (unknown id vehicle.colour)", broken.Report);
+        Assert.Contains("history-01: BROKEN (unknown id obd.code) | BROKEN (unknown id obd.code)", broken.Report);
     }
 
     [Fact]
@@ -516,9 +516,9 @@ public sealed class FactRunTests(ITestOutputHelper output)
             var text = reply(prompt);
             await Task.Yield();
             // An id that no list holds, to see what a run prints about it.
-            if (text == "vehicle.colour")
+            if (text == "obd.code")
             {
-                text = """{"facts":["vehicle.colour"]}""";
+                text = """{"facts":["obd.code"]}""";
             }
 
             if (text == "503 after a while")
