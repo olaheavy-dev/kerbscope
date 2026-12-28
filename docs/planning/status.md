@@ -128,7 +128,6 @@ The [Safari comparison test (#319)](https://github.com/olaheavy-dev/kerbscope/is
 - If your local settings name the database, `ConnectionStrings:kerbside` is now `ConnectionStrings:kerbscope`.
 - For the new pages: write a few sentences about yourself for About, give a name and contact address for Privacy, say how a person can complain to you, and choose a data supplier before any check is sold. The pricing page (#200) is designed in full with £9.99 for one check and £14.99 for three, and stays behind a feature flag until the owner turns it on.
 - Watch the first video draft and say what to change (#172). Nothing is posted and no ad is paid for without the owner.
-- Give the paid tests of batch 1 an AI key when they are ready. They replace the single run of `make evals-paid` that was approved before.
 - Open a free Langfuse account with storage in the EU, for #267.
 - Set a monthly spending limit of about $45 (£34) in the Anthropic account, as a second guard behind the £1 a day.
 - Choose the service that sends sign-in emails, and set up sign-in with Google (#160).
