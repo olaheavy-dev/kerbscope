@@ -1,8 +1,8 @@
 # Status & Handover
 
-**Last updated:** 2026-12-27
+**Last updated:** 2026-12-28
 **Repository:** https://github.com/olaheavy-dev/kerbscope (public)
-**Current `main`:** `3d7f881`
+**Current `main`:** `66ed605`
 
 ## Where we are
 
@@ -10,8 +10,8 @@
 - **Backend:** .NET 11 API with live DVLA and DVSA clients, deterministic checks (`JevVerifiers`, `VehicleArchetypeClassifier`), MCP tool servers, a router with 4 specialist agents, and case files saved in Postgres.
 - **Reviews:** a full code review, a visual review and a comparison with the course repository were done in December. Their findings are issues #52 to #65.
 - **Trust fixes:** the plan is `docs/superpowers/plans/2026-12-24-trust-fixes.md`. #52 (PR #80, answers built from checked facts, which replaced PR #73), #53 with #70 (PR #76), #54 (PR #67), #55 (PR #68), #56 (PR #66), #57 with #77 (PR #88), #81 (PR #89), the small fixes #78, #79 and #82 (PR #90), the payment form #75 (PR #97), the YamlDotNet fix #71 (PR #83), 3D cars #3 (PR #96), and DVLA/DVSA errors #60 (PR #99) are merged, and so are the honest colours #58, #85 and #101 (PR #108), the first question #59 (PR #109) and the pins #94 (PR #110). Follow-up fixes from their review are merged too (PR #74).
-- **Evals:** `make evals` scores search without an AI (#113, PR #115). `make evals-paid` scores the AI that chooses a specialist, on 165 questions, and needs the owner's approval each time. A search question that used to work and stops working fails the check. The paid run needs at least 95 of 100 unseen questions and 60 of 65 others.
-- **AI routing:** a small AI chooses the specialist, and the letter about buyer rights comes only from its button (#116, PR #122). When the AI cannot choose, the page asks with four buttons (#123, PR #136, which also did #125 and #87). The AI scored 100 of 100 unseen questions. The plan is `docs/superpowers/plans/2026-12-25-ai-routing.md`.
+- **Evals:** `make evals` scores search without an AI (#113, PR #115). `make evals-paid` scores the AI that chooses a specialist, on 225 questions, and needs the owner's approval each time. `SETS=tuning` asks 125 of them, without the unseen ones. A run stops at 15p. A search question that used to work and stops working fails the check. The full run needs at least 98 of 100 unseen questions, 60 of 65 others, 32 of 35 off-topic questions, 9 of 10 greetings, and all 15 vague car questions.
+- **AI routing:** a small AI chooses the specialist, and the letter about buyer rights comes only from its button (#116, PR #122). When the AI cannot choose, the page asks with four buttons (#123, PR #136, which also did #125 and #87). The AI scored 100 of 100 unseen questions then, and 99 of 100 on 28 December 2026 with the rule about used cars (#288). The plan is `docs/superpowers/plans/2026-12-25-ai-routing.md`.
 - **Car page (#111, finished in PR #134):** the answer comes first (PR #112), then a card for each MOT fault beside the car (PR #126), then questions to copy for the seller, the other checks, and the records closed until opened. It says when the records were fetched.
 - **Home page (#124, PR #138):** plain words, one form and a sample result with its faults marked on the car. The left menu, the tilted cards and the bottom bar are gone.
 - **Sample plates (#137, PR #181):** they end in I, so they cannot belong to a real car. The home page says when only made-up cars are available.
@@ -52,7 +52,7 @@
 - **Unexpected errors (#265):** one handler gives a plain reply with a reference that is also in the log. The log has the kind of error and the place, not its text. MCP tools use it too.
 - **Number plates and the AI (#275):** most older plates typed in small letters, plates split by dots or slashes, and a plate that a tester typed into an MOT item no longer reach the AI. The plan lists what can still get through.
 - **Public site (#256, 26 December 2026):** the owner chose the London server that already runs another project's website, real number plates, and sign-in and saved cars before launch. The points without an issue now have one (#270 to #275, #277), under #165. The database must be ready before the AI is switched on, because a live server with an AI key and no database does not start (#280).
-- **Production-grade chat (#287, 26 December 2026):** the owner agreed its steps. Before launch: the chat answers only questions about buying and owning a used car (#288), a daily limit for the AI bill (#280, done) and "Was this helpful?" (#281). After the chat cards: conversation memory (#63) with a trial of two ways for the AI to write answers (#278): the course's way, where the AI writes everything, and a safer way, where code fills in the facts. The trial can change decision 0005, so the owner decides from its results.
+- **Production-grade chat (#287, 26 December 2026):** the owner agreed its steps. Before launch: the chat answers only questions about buying and owning a used car (#288, done), a daily limit for the AI bill (#280, done) and "Was this helpful?" (#281, done). After the chat cards: conversation memory (#63) with a trial of two ways for the AI to write answers (#278): the course's way, where the AI writes everything, and a safer way, where code fills in the facts. The trial can change decision 0005, so the owner decides from its results.
 - **Rivals (26 December 2026):** the owner found Car-Report, the closest rival so far. What it offers, what we take and what we leave is in [product-direction.md](product-direction.md), "Rivals seen on 26 December 2026". The new order after the DVLA and DVSA limits (#277): the comparison card (#259), recalls (#131), similar cars (#132), then the car card (#260) with a logbook warning and a viewing checklist.
 - **Guides (#297, 26 December 2026):** the owner agreed five guides, to write after the chat cards and before launch. The first explains what each MOT result means (#292).
 - **DVLA and DVSA limits (#277):** every request, retries included, now takes a turn: 2 a second for DVLA and 10 for DVSA. Too long a line gives a clear "wait a few seconds", and "slow down" stops everyone for the time it gives. The limit per visitor is still open, in #62. Next: the comparison card (#259).
@@ -68,6 +68,10 @@
 - **No made-up cars outside testing (#314):** a server that is not for development or testing stops at the start when it has no DVLA or DVSA key, or uses DVLA's test service, and says which settings to change. Recruiters get real number plates to try. The words about a demo are gone from the Privacy page.
 - **Quote and rights windows (#299):** both checks are now a short card in the chat, with the form and the full answer in a large window. The card shows the result when the window closes. The pages `/quote` and `/rights` are gone, and their addresses open the card. Plan: `docs/superpowers/plans/2026-12-27-quote-and-rights-windows.md`. Still a page: the car and the report card.
 - **Daily AI limit (#280):** the AI may cost at most £1 in one UK day, for everybody together. The server sets aside the most that a call can cost before it makes the call, and gives back what was not used. At the limit people choose a topic, and get every checked fact. The total is kept in the database, so a live server with an AI key and no database does not start. A question can have 1,000 characters at most. The alert is a line in the log until #269. Plan: `docs/superpowers/plans/2026-12-27-daily-ai-limit.md`.
+- **Typing before the page is ready (#305):** words typed while the page loads stay in the box, and an early Enter no longer loads the page again.
+- **One press of Back (#320):** a press of Back straight after a window closes now leaves the chat. The window takes its own step out of the history before it closes.
+- **"Was this helpful?" (#281):** each answer from the assistant asks it, with Yes and No, and "No" offers four reasons. A rating holds the topic, the kinds of fact shown, the reasons and the day, with no question, answer or number plate. It is deleted after 90 days. At most 2,000 new ratings are saved in a UK day. `make ratings` prints the share of Yes for each topic.
+- **Only used cars (#288):** a question about something else gets one short reply with four topic buttons, and a hello or thanks gets a friendly line. No car facts are shown, and neither reply is saved. It is the same AI call as before, so it costs no extra call. A recall question about something else still gets the recall card (#334).
 - **Epics:** each feature is an epic with its steps as sub-issues. The list is in [product-direction.md](product-direction.md). The first plan's issues (#1, #2, #4, #7, #8) are closed, and each names where its unfinished parts went.
 - **Real data check:** 8 real cars with 88 MOT tests, on 25 December 2026. It led to #127, #128, #129 and #130. No plates are in the project. All four are fixed (PR #133): worn pads are on the brakes, tester notes are apart from faults, a fail and a pass on the same day are both named, and ULEZ says "probably" from the car's age when DVLA gives no Euro status (not for vans).
 - **Better 3D ([#300](https://github.com/olaheavy-dev/kerbscope/issues/300), [#301](https://github.com/olaheavy-dev/kerbscope/issues/301)):** The owner chose the saloon, coupe and smoothed Mint Compact SUV. The SUV combines Mint’s body with the Luxury SUV cabin, wheels and brakes. All three models use the hatchback viewer with right-hand drive, blank UK plates and MOT highlights. The [plan](../superpowers/plans/2026-12-26-realistic-cars.md) covers the tests and [the model credits](../../frontend/src/assets/vehicles/3d/LICENCE.md) explain how to rebuild the files. [PR #312](https://github.com/olaheavy-dev/kerbscope/pull/312) merged.
@@ -99,18 +103,18 @@ On 26 December 2026 the owner went further: every feature is chat first, as a sh
 
 The same day the owner chose a large window over the chat for the detail ("View details"), and "Remove tool pages in steps". `/compare` went first (#259), then the quote and rights pages (#299). The car and report card pages each go when their window does everything the page does (#260, #261). The owner added: "we should apply this if needed to old , existing and future features". Epic #258 lists which cards need the window. Home, About, Pricing, Privacy and the guides stay. This replaces "The full pages stay" above.
 
-1. Test if Claude Haiku 5.5 chooses the facts as well as Haiku 4.5 does (#329). It costs a tenth as much per token. The owner sees the highest cost in pounds and says yes before any paid call.
-2. Record the AI's time, tokens and cost in Langfuse (#267). The owner chose it for the live site. No question, answer or number plate is sent. The privacy page must name Langfuse first, and a new package needs the owner's yes.
-3. The chat answers only questions about buying and owning a used car (#288), then "Was this helpful?" (#281).
-4. The other steps of "Know when something breaks" (#263): #266, #268 and #269.
-5. The points for the public site (#256): #270 to #274, #62, #167 and #168.
-6. The five guides (#297), just before launch.
-7. Conversation memory (#63) with the trial of two ways to write answers (#278), about 100 questions for under £10. The owner says yes before any paid call. It can come before launch, but launch does not need it.
-8. After launch: what a car will cost to run (#289).
+On 28 December 2026 the owner asked for work in batches, and chose to start with the chat.
+
+1. **Batch 1, the chat ready for launch** ([plan](../superpowers/plans/2026-12-28-chat-ready.md)): #305 with #319, #320, #281, #288, then #329. Done: #305, #320, #281 and #288. For #329, Haiku 5.5 failed three of the five checks on 28 December 2026 ([result](../evals/2026-12-28-haiku-facts.md)), so Haiku 4.5 stays. The owner chose "Improve and retest now". The owner approved up to 90p of paid tests, the rule for switching to Haiku 5.5, 90 days for ratings, and the words of two replies. The other choices are defaults, listed in the plan. The paid tests need the owner's key.
+2. **Batch 2, safe to go online** (#256): #270 to #274, the limits in #62, #167 and #168. #62 must be done before launch.
+3. **Batch 3, know when something breaks** (#263): #266, #268, #269, and Langfuse (#267). For Langfuse, the privacy page must name it first, no question, answer or number plate is sent, and a new package needs the owner's yes.
+4. **Batch 4, guides and accounts:** the five guides (#297) just before launch, sign-in and saved cars (#160), and the words for About and Privacy.
+5. Conversation memory (#63) with the trial of two ways to write answers (#278), about 100 questions for under £10. The owner says yes before any paid call. It can come before launch, but launch does not need it.
+6. After launch: what a car will cost to run (#289).
 
 Waiting for the owner: the words for About and Privacy, and a photo or PDF of a quote (#145), because it needs paid AI calls. When the words arrive, fill the marked boxes, link the pages in the footer, and take away `robots` so that search engines can find them.
 
-Small fixes with an issue: #240, #241, #248, #305, #319, #320, #236 and #237. For #237, CI must keep the pictures of a failed run. That changes a workflow, so it waits for the owner.
+Small fixes with an issue: #240, #241, #248, #236 and #237. For #237, CI must keep the pictures of a failed run. That changes a workflow, so it waits for the owner.
 
 The quote matching is right on 61 of 120 unseen lines, up from 49, and claimed too much on none of them (#216). Longer word lists add less each time, so a better score needs AI.
 
@@ -124,7 +128,6 @@ The [Safari comparison test (#319)](https://github.com/olaheavy-dev/kerbscope/is
 - If your local settings name the database, `ConnectionStrings:kerbside` is now `ConnectionStrings:kerbscope`.
 - For the new pages: write a few sentences about yourself for About, give a name and contact address for Privacy, say how a person can complain to you, and choose a data supplier before any check is sold. The pricing page (#200) is designed in full with £9.99 for one check and £14.99 for three, and stays behind a feature flag until the owner turns it on.
 - Watch the first video draft and say what to change (#172). Nothing is posted and no ad is paid for without the owner.
-- Run the paid check of the AI routing once (`make evals-paid`, up to 165 calls, about 1p, already approved).
 - Open a free Langfuse account with storage in the EU, for #267.
 - Set a monthly spending limit of about $45 (£34) in the Anthropic account, as a second guard behind the £1 a day.
 - Choose the service that sends sign-in emails, and set up sign-in with Google (#160).

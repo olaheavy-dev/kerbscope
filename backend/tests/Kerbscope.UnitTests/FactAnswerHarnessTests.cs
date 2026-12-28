@@ -45,6 +45,23 @@ public sealed class FactAnswerHarnessTests
     }
 
     [Fact]
+    public async Task TheFactIdsAreTheOnesThatTheAnswerShows()
+    {
+        var request = new AgentRunRequest("Is it ULEZ compliant?", RegistrationNumber: "LD21 VWI", Topic: HelpTopic.History);
+
+        var (chosen, _) = await RunAsync(StubChatClient.Returning("""{"facts":["vehicle.ulez","vehicle.identity"]}"""), request);
+        var (everything, _) = await RunAsync(null, request);
+        var (asked, _) = await RunAsync(null, new AgentRunRequest("Can I return it?", Topic: HelpTopic.Rights));
+
+        Assert.Equal(["vehicle.ulez", "vehicle.identity"], chosen.FactIds);
+        // Without the AI every checked fact shows, and no source passage with them.
+        Assert.Equal(everything.Summary.Split('\n').Length, everything.FactIds.Count);
+        Assert.All(everything.FactIds, id => Assert.Contains(id, AnswerFacts.AllIds));
+        Assert.DoesNotContain(everything.FactIds, id => id.StartsWith("source.", StringComparison.Ordinal));
+        Assert.Empty(asked.FactIds);
+    }
+
+    [Fact]
     public async Task AsksForIdsWithTheFixedSchemaAndASmallTokenLimit()
     {
         var ai = StubChatClient.Returning("""{"facts":["vehicle.identity"]}""");

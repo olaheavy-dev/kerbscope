@@ -179,6 +179,8 @@ else
     builder.Services.AddSingleton<IVehicleCaseMemoryStore, InMemoryVehicleCaseMemoryStore>();
 }
 
+builder.AddAnswerRatings(postgresConnectionString, IsOurTesting(builder.Environment));
+
 var mcpOptions = McpOptions.BindFrom(builder.Configuration);
 mcpOptions.Validate();
 builder.Services.AddSingleton(TimeProvider.System);
@@ -625,6 +627,8 @@ app.MapPost("/v1/assistant/stream", async (
 
     return Results.Empty;
 }).WithName("StreamAssistant");
+
+app.MapAnswerRatings();
 
 app.MapGet("/v1/cases/status", async (
     HttpContext httpContext,

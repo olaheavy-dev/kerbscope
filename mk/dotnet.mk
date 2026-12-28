@@ -4,7 +4,7 @@
 CHECKS += check-dotnet
 FAST_CHECKS += check-fast-dotnet
 
-.PHONY: check-dotnet check-fast-dotnet build-backend test-backend inspect-backend evals evals-paid evals-facts-paid dev-aspire
+.PHONY: check-dotnet check-fast-dotnet build-backend test-backend inspect-backend evals evals-paid evals-facts-paid dev-aspire ratings
 
 dev-aspire: ## Run the .NET 11 Aspire AppHost (Postgres + pgvector + Kerbscope.Api + Dashboard)
 	dotnet run --project backend/src/Kerbscope.AppHost/Kerbscope.AppHost.csproj
@@ -26,6 +26,9 @@ test-backend: ## Run .NET 11 backend tests
 	else \
 		echo "test-backend: skipped (.NET 11 SDK not found)"; \
 	fi
+
+ratings: ## Print what people said about answers. Needs ConnectionStrings__kerbscope
+	dotnet run tools/ratings.cs
 
 EVAL_RESULTS := $(CURDIR)/.artifacts/evals
 
