@@ -1,18 +1,50 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { type RefObject, useEffect, useId, useRef, useState } from "react";
 
-import { CHIP_CLASS } from "@/components/chat/ChatCards";
-import { CheckIcon, CrossIcon } from "@/components/Icons";
+import { CHIP_CLASS } from "@/components/chat/cardClasses";
+import {
+  CheckIcon,
+  HelpIcon,
+  MissingIcon,
+  ShieldAlertIcon,
+  SpeechIcon,
+  ThumbDownIcon,
+  ThumbUpIcon,
+  WarningIcon,
+} from "@/components/Icons";
 import { REASONS, saveRating, type RatingReason } from "@/lib/assistant/ratings";
 import type { AgentRunResult } from "@/lib/vehicles/auditClient";
 
 /** Finished answers. A new status, such as a reply that is not about cars, has no row until it is added. */
-const RATED = ["Completed", "EvidenceUnavailable", "PolicyBlocked"];
+const RATED = ["Completed", "EvidenceUnavailable"];
+
+const PRESSABLE_CLASS = `${CHIP_CLASS} py-2 text-left aria-pressed:bg-cta-bg aria-pressed:text-cta-ink aria-pressed:border-transparent aria-pressed:hover:bg-cta-hover`;
+
+const REASON_ICON: Record<RatingReason, typeof HelpIcon> = {
+  NotAnswered: HelpIcon,
+  LooksWrong: ShieldAlertIcon,
+  HardToUnderstand: SpeechIcon,
+  Missing: MissingIcon,
+};
 
 interface Choice {
   isHelpful: boolean;
   reasons: RatingReason[];
+}
+
+const THANKS_CLASS = "text-text-primary flex items-center gap-2 text-base font-semibold";
+const THANKS = (
+  <>
+    <CheckIcon />
+    Thank you.
+  </>
+);
+
+/** True when the person has not gone on to type, or to use something else. */
+function isStillAt(row: RefObject<HTMLElement | null>): boolean {
+  const now = document.activeElement;
+  return now === null || now === document.body || Boolean(row.current?.contains(now));
 }
 
 /** "Was this helpful?" under an answer (#281). */
@@ -23,13 +55,13 @@ export function HelpfulRow({ result }: { result: AgentRunResult }) {
 }
 
 function Row({ topic, factIds }: { topic: string; factIds: string[] }) {
-  // Made here and not at the top of the file: this file and ChatCards import each other.
-  const pressableClass = `${CHIP_CLASS} py-2 text-left aria-pressed:bg-cta-bg aria-pressed:text-cta-ink aria-pressed:border-transparent aria-pressed:hover:bg-cta-hover`;
   const headingId = useId();
   /** What the buttons show: the newest choice, which can still be on its way. */
   const [shown, setShown] = useState<Choice | null>(null);
   const [saved, setSaved] = useState<Choice | null>(null);
   const [hasFailed, setHasFailed] = useState(false);
+  /** The focus says "Thank you." for a "Yes", unless the person has moved on. Then a live region does. */
+  const [thanksTakesFocus, setThanksTakesFocus] = useState(false);
   const idRef = useRef<string | null>(null);
   const savedRef = useRef<Choice | null>(null);
   const queueRef = useRef(Promise.resolve());
@@ -42,26 +74,27 @@ function Row({ topic, factIds }: { topic: string; factIds: string[] }) {
   const noRef = useRef<HTMLButtonElement>(null);
   const failedRef = useRef<HTMLParagraphElement>(null);
 
-  const isThanked = saved !== null;
   const isAskingWhy = shown?.isHelpful === false;
   const isDone = shown?.isHelpful === true && saved?.isHelpful === true;
+  // The focus or a live region says the thanks, never both.
+  const saysAloud = (isAskingWhy && saved !== null) || (isDone && !thanksTakesFocus);
 
   useEffect(() => {
     const wanted = focusRef.current;
     const target = { reasons: reasonsRef, thanks: thanksRef, no: noRef };
     const element = wanted ? target[wanted].current : null;
-    if (!wanted || !element || (wanted === "thanks" && !isDone)) return;
+    if (!element) return;
     focusRef.current = null;
-    // The person can have gone on to type or to read something else.
-    const now = document.activeElement;
-    if (now !== document.body && !rowRef.current?.contains(now)) return;
+    if (!isStillAt(rowRef)) return;
     element.focus();
     // All the reasons, not only their heading, clear of the bar at the bottom.
     if (wanted === "reasons") element.parentElement?.scrollIntoView?.({ block: "nearest" });
   }, [isAskingWhy, isDone, hasFailed]);
 
   useEffect(() => {
-    if (hasFailed) failedRef.current?.scrollIntoView?.({ block: "nearest" });
+    if (hasFailed && isStillAt(rowRef)) {
+      failedRef.current?.scrollIntoView?.({ block: "nearest" });
+    }
   }, [hasFailed]);
 
   function choose(next: Choice) {
@@ -70,16 +103,24 @@ function Row({ topic, factIds }: { topic: string; factIds: string[] }) {
     const turn = ++newestRef.current;
     // One at a time, each with everything chosen so far, so a late "No" cannot replace a reason.
     queueRef.current = queueRef.current.then(async () => {
-      idRef.current ??= crypto.randomUUID();
-      const isSaved = await saveRating({ id: idRef.current, topic, factIds, ...next });
+      let isSaved = false;
+      try {
+        // A browser can lack this, for example on an address that is not secure.
+        idRef.current ??= crypto.randomUUID();
+        isSaved = await saveRating({ id: idRef.current, topic, factIds, ...next });
+      } catch {
+        // Not saved, and the person is told below.
+      }
       if (isSaved) savedRef.current = next;
       if (turn !== newestRef.current) return;
-      if (isSaved) {
-        setSaved(next);
-        return;
-      }
-      if (!savedRef.current) focusRef.current = next.isHelpful ? null : "no";
-      setShown(savedRef.current);
+      const last = savedRef.current;
+      // What was saved before can still be true of the buttons, unless "Yes" and "No" differ.
+      const kept = last?.isHelpful === next.isHelpful ? last : null;
+      if (kept?.isHelpful) setThanksTakesFocus(isStillAt(rowRef));
+      setShown(kept);
+      setSaved(kept);
+      if (isSaved) return;
+      if (!kept) focusRef.current = next.isHelpful ? null : "no";
       setHasFailed(true);
     });
   }
@@ -96,14 +137,14 @@ function Row({ topic, factIds }: { topic: string; factIds: string[] }) {
   return (
     <div ref={rowRef} className="border-border-primary flex flex-col gap-2.5 border-t pt-3">
       {/* Always here, so that a screen reader hears the words when they arrive. */}
-      <p
-        ref={thanksRef}
-        tabIndex={-1}
-        aria-live="polite"
-        className={isThanked ? "text-text-primary text-base font-semibold" : "sr-only"}
-      >
-        {isThanked ? "Thank you." : ""}
-      </p>
+      <div aria-live="polite" className={saysAloud ? undefined : "sr-only"}>
+        {saysAloud ? <p className={THANKS_CLASS}>{THANKS}</p> : null}
+      </div>
+      {isDone && thanksTakesFocus ? (
+        <p ref={thanksRef} tabIndex={-1} className={THANKS_CLASS}>
+          {THANKS}
+        </p>
+      ) : null}
       {isDone ? null : isAskingWhy ? (
         <div
           role="group"
@@ -113,18 +154,18 @@ function Row({ topic, factIds }: { topic: string; factIds: string[] }) {
           <p ref={reasonsRef} id={headingId} tabIndex={-1} className="text-text-primary text-base">
             What was wrong? You can skip this.
           </p>
-          <div className="flex flex-wrap gap-2">
+          <div className="grid gap-2 sm:grid-cols-2">
             {REASONS.map(({ reason, label }) => {
-              const isPressed = pressedReasons.includes(reason);
+              const Icon = REASON_ICON[reason];
               return (
                 <button
                   key={reason}
                   type="button"
-                  aria-pressed={isPressed}
+                  aria-pressed={pressedReasons.includes(reason)}
                   onClick={() => toggle(reason)}
-                  className={pressableClass}
+                  className={PRESSABLE_CLASS}
                 >
-                  {isPressed ? <CheckIcon /> : null}
+                  <Icon />
                   {label}
                 </button>
               );
@@ -136,35 +177,43 @@ function Row({ topic, factIds }: { topic: string; factIds: string[] }) {
           <p id={headingId} className="text-text-primary mr-1 text-base font-semibold">
             Was this helpful?
           </p>
-          <button
-            type="button"
-            aria-pressed={shown?.isHelpful === true}
-            onClick={() => {
-              focusRef.current = "thanks";
-              choose({ isHelpful: true, reasons: [] });
-            }}
-            className={pressableClass}
-          >
-            <CheckIcon />
-            Yes
-          </button>
-          <button
-            ref={noRef}
-            type="button"
-            aria-pressed={false}
-            onClick={() => {
-              focusRef.current = "reasons";
-              choose({ isHelpful: false, reasons: [] });
-            }}
-            className={pressableClass}
-          >
-            <CrossIcon />
-            No
-          </button>
+          {/* One group, so that a narrow screen never splits them. */}
+          <div className="flex gap-2">
+            <button
+              type="button"
+              aria-pressed={shown?.isHelpful === true}
+              onClick={() => {
+                focusRef.current = "thanks";
+                choose({ isHelpful: true, reasons: [] });
+              }}
+              className={PRESSABLE_CLASS}
+            >
+              <ThumbUpIcon />
+              Yes
+            </button>
+            <button
+              ref={noRef}
+              type="button"
+              aria-pressed={false}
+              onClick={() => {
+                focusRef.current = "reasons";
+                choose({ isHelpful: false, reasons: [] });
+              }}
+              className={PRESSABLE_CLASS}
+            >
+              <ThumbDownIcon />
+              No
+            </button>
+          </div>
         </div>
       )}
       {hasFailed ? (
-        <p ref={failedRef} role="alert" className="text-status-danger scroll-mb-40 text-base">
+        <p
+          ref={failedRef}
+          role="alert"
+          className="text-status-danger flex scroll-mb-40 items-start gap-2 text-base"
+        >
+          <WarningIcon className="mt-1 h-4 w-4 shrink-0" />
           We could not save that. Your answer is still here.
         </p>
       ) : null}

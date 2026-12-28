@@ -122,13 +122,14 @@ export default function PrivacyPage() {
             </MoreRow>
             <MoreRow title="Was this helpful?" note="Kept for 90 days">
               <p>
-                If you press Yes or No under an answer, we save the topic, the facts that the answer
-                showed, your choice, any reasons that you pick and the day. We also save a random
-                reference that our page makes, so that one rating never counts twice.
+                If you press Yes or No under an answer, we save the topic, your choice, any reasons
+                that you pick and the day. We also save which kinds of fact the answer showed, such
+                as the latest MOT, but not what they said.
               </p>
               <p>
                 We do not save your question, the answer or a number plate, and we do not save the
-                time. We delete it after 90 days.
+                time with it. A random reference that our page makes stops one rating from counting
+                twice. We delete it after 90 days.
               </p>
               <p>
                 We keep no name or account with it. Even so, on a quiet day it could be matched with

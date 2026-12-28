@@ -72,7 +72,10 @@ describe("about and privacy, before the owner's words", () => {
   it("says what a rating keeps and for how long, and never that it cannot be traced", () => {
     const { container } = render(<PrivacyPage />);
     const text = container.textContent;
-    expect(text).toContain("we save the topic, the facts that the answer showed, your choice");
+    expect(text).toContain("we save the topic, your choice, any reasons that you pick and the day");
+    expect(text).toContain("which kinds of fact the answer showed, such as the latest MOT");
+    expect(text).toContain("but not what they said");
+    expect(text).toContain("we do not save the time with it");
     expect(text).toContain("We do not save your question, the answer or a number plate");
     expect(text).toContain("We delete it after 90 days.");
     expect(text).not.toMatch(/anonymous|cannot be (linked|traced|matched)/i);

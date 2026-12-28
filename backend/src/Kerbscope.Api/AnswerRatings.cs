@@ -27,13 +27,24 @@ internal static class AnswerRatings
     /// <summary>For everybody together, until each visitor has a limit (#62).</summary>
     private const int MostNewInADay = 2_000;
 
-    private const int DaysKept = 90;
+    /// <summary>The privacy page promises this, so a setting can only make it shorter.</summary>
+    private const int MostDaysKept = 90;
+
+    /// <summary>The longest rating we take is about 500 bytes.</summary>
+    private const int MostBodyBytes = 4_096;
 
     private static readonly TimeSpan LongestWait = TimeSpan.FromSeconds(5);
 
     /// <summary>A live server with no database gets no store, and answers 503.</summary>
     public static void AddAnswerRatings(this WebApplicationBuilder builder, string? connectionString, bool isOurTesting)
     {
+        var keepDays = builder.Configuration.GetValue("Ratings:KeepDays", MostDaysKept);
+        if (keepDays is < 1 or > MostDaysKept)
+        {
+            throw new InvalidOperationException(
+                $"Ratings:KeepDays must be from 1 to {MostDaysKept}, because the privacy page says that a rating is deleted after {MostDaysKept} days.");
+        }
+
         if (!string.IsNullOrWhiteSpace(connectionString))
         {
             builder.Services.AddSingleton<IAnswerRatingStore>(_ => new PostgresAnswerRatingStore(connectionString));
@@ -45,12 +56,6 @@ internal static class AnswerRatings
         else
         {
             return;
-        }
-
-        var keepDays = builder.Configuration.GetValue("Ratings:KeepDays", DaysKept);
-        if (keepDays < 1)
-        {
-            throw new InvalidOperationException("Ratings:KeepDays must be 1 or more.");
         }
 
         builder.Services.AddHostedService(services => new OldRatingCleanup(
@@ -87,9 +92,7 @@ internal static class AnswerRatings
             try
             {
                 // A frozen database can take a minute to react to the token, so the wait has its own limit.
-                using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
-                limit.CancelAfter(LongestWait);
-                return await store.TrySaveAsync(rating, MostNewInADay, limit.Token).WaitAsync(LongestWait, ct)
+                return await SaveAsync(store, rating, ct).WaitAsync(LongestWait, ct)
                     ? Results.NoContent()
                     : NotSaved(StatusCodes.Status429TooManyRequests);
             }
@@ -105,10 +108,22 @@ internal static class AnswerRatings
             }
         })
         .WithName("RateAnswer")
+        .WithMetadata(new RequestSizeLimitAttribute(MostBodyBytes))
         .Produces(StatusCodes.Status204NoContent)
         .ProducesValidationProblem()
         .Produces(StatusCodes.Status429TooManyRequests)
         .Produces(StatusCodes.Status503ServiceUnavailable);
+
+    /// <summary>
+    /// Can outlive the wait, so it keeps its own token until it ends. A save that we gave up on is then still
+    /// cancelled, and an old "Yes" cannot land after a newer "No".
+    /// </summary>
+    private static async Task<bool> SaveAsync(IAnswerRatingStore store, AnswerRating rating, CancellationToken ct)
+    {
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        limit.CancelAfter(LongestWait);
+        return await store.TrySaveAsync(rating, MostNewInADay, limit.Token);
+    }
 
     private static IResult NotSaved(int status) =>
         Results.Json(new { error = "We could not save that." }, statusCode: status);
@@ -117,7 +132,7 @@ internal static class AnswerRatings
         req.Id != Guid.Empty &&
         KerbscopeAgentCatalog.All.Any(agent => agent.Id == req.Topic) &&
         req.FactIds is { } facts && facts.Count <= AnswerFacts.AllIds.Count && facts.All(AnswerFacts.AllIds.Contains) &&
-        req.Reasons is { } reasons && reasons.All(Enum.IsDefined) &&
+        req.Reasons is { } reasons && reasons.Count <= Enum.GetValues<RatingReason>().Length && reasons.All(Enum.IsDefined) &&
         // Reasons say what was wrong, so "Yes" has none.
         !(req.IsHelpful && reasons.Count > 0);
 }

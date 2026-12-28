@@ -105,6 +105,8 @@ public sealed class AnswerRatingApiTests
         Good + ",\"question\":\"Why did it fail?\"",
         Good + ",\"answer\":\"Front brake discs worn\"",
         Good + ",\"registrationNumber\":\"YP17KRI\"",
+        // Five reasons, one more than there are.
+        Good.Replace("\"reasons\":[]", "\"reasons\":[\"Missing\",\"Missing\",\"Missing\",\"Missing\",\"Missing\"]", StringComparison.Ordinal),
     };
 
     [Theory]
@@ -212,6 +214,58 @@ public sealed class AnswerRatingApiTests
     }
 
     [Fact]
+    public async Task ASaveThatTakesTooLong_IsCancelled_SoItCannotLandLater()
+    {
+        var store = new SlowStore();
+        await using var server = Server(services =>
+        {
+            services.RemoveAll<IAnswerRatingStore>();
+            services.AddSingleton<IAnswerRatingStore>(store);
+        });
+        using var client = server.CreateClient();
+
+        using var response = await client.PostAsJsonAsync(Path, Rating());
+
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+        // The store never ends on its own, so only its token can stop it.
+        await store.Cancelled.Task.WaitAsync(TimeSpan.FromSeconds(3));
+    }
+
+    /// <summary>With the real web server, because the test server has no limit on a body.</summary>
+    [Theory]
+    [InlineData(4_096, false, HttpStatusCode.NoContent)]
+    [InlineData(4_097, false, HttpStatusCode.RequestEntityTooLarge)]
+    [InlineData(4_097, true, HttpStatusCode.RequestEntityTooLarge)]
+    public async Task ABodyOver4096BytesIsRefused(int bytes, bool isChunked, HttpStatusCode expected)
+    {
+        await using var server = Server();
+        server.UseKestrel(0);
+        using var client = server.CreateClient();
+        var json = "{" + Good.Trim() + "}";
+        // Spaces make the body longer and change nothing in it.
+        using var content = new StringContent(json + new string(' ', bytes - json.Length), Encoding.UTF8, "application/json");
+        using var request = new HttpRequestMessage(HttpMethod.Post, Path) { Content = content };
+        // The page's own proxy sends the body in pieces, with no length.
+        request.Headers.TransferEncodingChunked = isChunked;
+
+        using var response = await client.SendAsync(request);
+
+        Assert.Equal(expected, response.StatusCode);
+    }
+
+    [Theory]
+    [InlineData("0")]
+    [InlineData("91")]
+    public async Task KeepDaysOutside1To90_StopsTheServer(string days)
+    {
+        await using var server = Server(keepDays: days);
+
+        var error = Assert.Throws<InvalidOperationException>(() => server.CreateClient());
+
+        Assert.Contains("Ratings:KeepDays must be from 1 to 90", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task ALiveServerWithNoDatabase_Gets503()
     {
         await using var server = new WebApplicationFactory<Program>().WithWebHostBuilder(builder => MadeUpCarsTests.AsLive(builder)
@@ -291,6 +345,24 @@ public sealed class AnswerRatingApiTests
             _now = _now.AddHours(24);
             Interlocked.Exchange(ref _fire, null)!();
         }
+    }
+
+    private sealed class SlowStore : IAnswerRatingStore
+    {
+        public TaskCompletionSource Cancelled { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public async Task<bool> TrySaveAsync(AnswerRating rating, int mostNewInADay, CancellationToken ct = default)
+        {
+            ct.Register(() => Cancelled.TrySetResult());
+            // Like a frozen database, it does not react to the token.
+            await new TaskCompletionSource().Task;
+            return true;
+        }
+
+        public Task<IReadOnlyList<AnswerRating>> ReadAllAsync(CancellationToken ct = default) =>
+            Task.FromResult<IReadOnlyList<AnswerRating>>([]);
+
+        public Task DeleteUpToAsync(DateOnly day, CancellationToken ct = default) => Task.CompletedTask;
     }
 
     private sealed class BrokenStore : IAnswerRatingStore
