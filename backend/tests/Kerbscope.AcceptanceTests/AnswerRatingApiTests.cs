@@ -138,18 +138,27 @@ public sealed class AnswerRatingApiTests
     {
         var logs = new LogLines();
         var traces = new ConcurrentQueue<string>();
+        // The listener hears every test that runs at the same time, so it keeps only the traces of these requests.
+        var mine = ActivityTraceId.CreateRandom();
         using var listener = new ActivityListener
         {
             ShouldListenTo = _ => true,
             Sample = (ref _) => ActivitySamplingResult.AllDataAndRecorded,
-            ActivityStopped = activity => traces.Enqueue(
-                $"{activity.DisplayName} {string.Join(' ', activity.TagObjects.Select(tag => $"{tag.Key}={tag.Value}"))}"),
+            ActivityStopped = activity =>
+            {
+                if (activity.TraceId == mine)
+                {
+                    traces.Enqueue(
+                        $"{activity.DisplayName} {string.Join(' ', activity.TagObjects.Select(tag => $"{tag.Key}={tag.Value}"))}");
+                }
+            },
         };
         ActivitySource.AddActivityListener(listener);
         await using var server = Server(services => services
             .AddSingleton<ILoggerProvider>(logs)
             .AddLogging(logging => logging.SetMinimumLevel(LogLevel.Trace)));
         using var client = server.CreateClient();
+        client.DefaultRequestHeaders.Add("traceparent", $"00-{mine}-{ActivitySpanId.CreateRandom()}-01");
         var id = Guid.NewGuid();
 
         using var good = await client.PostAsJsonAsync(Path, Rating(id));
@@ -157,6 +166,7 @@ public sealed class AnswerRatingApiTests
 
         Assert.Equal(HttpStatusCode.NoContent, good.StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, bad.StatusCode);
+        Assert.Contains(traces, trace => trace.Contains(Path, StringComparison.Ordinal));
         var seen = string.Join('\n', logs.Lines.Concat(traces));
         Assert.Contains(Path, seen, StringComparison.Ordinal);
         foreach (var secret in new[] { id.ToString(), id.ToString("N"), "2b6f0b52", "YP17KRI", "Why did it fail" })
@@ -229,6 +239,30 @@ public sealed class AnswerRatingApiTests
         Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
         // The store never ends on its own, so only its token can stop it.
         await store.Cancelled.Task.WaitAsync(TimeSpan.FromSeconds(3));
+    }
+
+    [Fact]
+    public async Task APersonWhoLeavesDuringASave_CancelsIt()
+    {
+        var store = new SlowStore();
+        await using var server = Server(services =>
+        {
+            services.RemoveAll<IAnswerRatingStore>();
+            services.AddSingleton<IAnswerRatingStore>(store);
+        });
+        // The real web server: the test server runs a request under xUnit's synchronisation context, which
+        // puts off what follows the wait, and that hid the fault in the code before this test.
+        server.UseKestrel(0);
+        using var client = server.CreateClient();
+        using var leave = new CancellationTokenSource();
+
+        var request = client.PostAsJsonAsync(Path, Rating(), leave.Token);
+        await store.Called.Task.WaitAsync(TimeSpan.FromSeconds(3));
+        await leave.CancelAsync();
+
+        // Well before the save's own 5 seconds, so only the person leaving can have cancelled it.
+        await store.Cancelled.Task.WaitAsync(TimeSpan.FromSeconds(3));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => request);
     }
 
     /// <summary>With the real web server, because the test server has no limit on a body.</summary>
@@ -349,11 +383,13 @@ public sealed class AnswerRatingApiTests
 
     private sealed class SlowStore : IAnswerRatingStore
     {
+        public TaskCompletionSource Called { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public TaskCompletionSource Cancelled { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
         public async Task<bool> TrySaveAsync(AnswerRating rating, int mostNewInADay, CancellationToken ct = default)
         {
             ct.Register(() => Cancelled.TrySetResult());
+            Called.TrySetResult();
             // Like a frozen database, it does not react to the token.
             await new TaskCompletionSource().Task;
             return true;

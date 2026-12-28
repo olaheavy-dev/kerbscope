@@ -254,6 +254,18 @@ describe("Was this helpful?", () => {
     expect(screen.queryByText("Thank you.")).not.toBeInTheDocument();
   });
 
+  it("sends one Yes for two presses, so a second save cannot fail beside the thanks", async () => {
+    const save = saves();
+    show();
+    await press("Yes");
+    await press("Yes");
+    await save.answer();
+
+    expect(save.post).toHaveBeenCalledTimes(1);
+    expect(screen.getByText("Thank you.")).toBeVisible();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
   it("keeps Yes and No together, and no reason changes its icon when picked", async () => {
     const save = saves();
     show();

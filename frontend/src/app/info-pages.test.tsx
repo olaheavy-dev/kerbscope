@@ -77,7 +77,9 @@ describe("about and privacy, before the owner's words", () => {
     expect(text).toContain("but not what they said");
     expect(text).toContain("we do not save the time with it");
     expect(text).toContain("We do not save your question, the answer or a number plate");
-    expect(text).toContain("We delete it after 90 days.");
+    expect(text).toContain(
+      "We save the rating with a random reference that our page makes, so that it never counts twice. We delete the rating and its reference after 90 days.",
+    );
     expect(text).not.toMatch(/anonymous|cannot be (linked|traced|matched)/i);
   });
 

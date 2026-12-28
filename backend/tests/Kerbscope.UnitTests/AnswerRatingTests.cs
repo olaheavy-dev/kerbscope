@@ -181,6 +181,13 @@ public sealed class AnswerRatingTests
                 var inSchema = new Npgsql.NpgsqlConnectionStringBuilder(Database!) { SearchPath = schema }.ConnectionString;
                 await using var first = new PostgresAnswerRatingStore(inSchema);
                 await using var second = new PostgresAnswerRatingStore(inSchema);
+                // A pooler that drops the search path would send the rows to the real table.
+                await using (var connection = new Npgsql.NpgsqlConnection(inSchema))
+                {
+                    await connection.OpenAsync();
+                    await using var command = new Npgsql.NpgsqlCommand("SELECT current_schema();", connection);
+                    Assert.Equal(schema, await command.ExecuteScalarAsync());
+                }
 
                 var both = await Task.WhenAll(
                     first.TrySaveAsync(Rating(), 10),

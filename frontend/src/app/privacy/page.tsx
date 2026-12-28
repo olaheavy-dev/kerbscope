@@ -128,8 +128,8 @@ export default function PrivacyPage() {
               </p>
               <p>
                 We do not save your question, the answer or a number plate, and we do not save the
-                time with it. A random reference that our page makes stops one rating from counting
-                twice. We delete it after 90 days.
+                time with it. We save the rating with a random reference that our page makes, so
+                that it never counts twice. We delete the rating and its reference after 90 days.
               </p>
               <p>
                 We keep no name or account with it. Even so, on a quiet day it could be matched with

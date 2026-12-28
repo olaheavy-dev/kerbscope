@@ -183,6 +183,8 @@ function Row({ topic, factIds }: { topic: string; factIds: string[] }) {
               type="button"
               aria-pressed={shown?.isHelpful === true}
               onClick={() => {
+                // A second press while the first is on its way could fail beside its "Thank you.".
+                if (shown?.isHelpful) return;
                 focusRef.current = "thanks";
                 choose({ isHelpful: true, reasons: [] });
               }}
