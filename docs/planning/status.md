@@ -135,6 +135,8 @@ The [Safari comparison test (#319)](https://github.com/olaheavy-dev/kerbscope/is
 
 ## Owner to-dos
 
+- After the pull request for #340 merges, run `make repo-settings` once from the newest `main`. It turns on the merge queue and makes the backend check required. Until then, merge with `gh pr merge`.
+- If your own settings still set `Llm__Model` to Haiku 4.5, remove that line, so that Claude Haiku 5.5 chooses the facts (#329).
 - The owner bought kerbscope.com and kerbscope.co.uk on 25 December 2026. Still to do: check the name on the [trade mark register](https://www.gov.uk/search-for-trademark).
 - If your local settings name the database, `ConnectionStrings:kerbside` is now `ConnectionStrings:kerbscope`.
 - For the new pages: write a few sentences about yourself for About, give a name and contact address for Privacy, say how a person can complain to you, and choose a data supplier before any check is sold. The pricing page (#200) is designed in full with £9.99 for one check and £14.99 for three, and stays behind a feature flag until the owner turns it on.
