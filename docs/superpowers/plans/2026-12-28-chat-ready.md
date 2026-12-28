@@ -4,7 +4,7 @@
 
 **Goal:** the chat keeps what people type, turns away questions that are not about used cars, learns which answers help, and uses the cheaper AI if it is as good.
 
-**Architecture:** five pull requests, one for each task, in this order. `status.md` listed #329 first. It is last here, so that the free work does not wait for a paid test. Code still writes every word that a person reads (decision 0005). The AI only picks from fixed lists.
+**Architecture:** five pull requests, one for each task. Build Tasks 1, 2 and 4 first, which need no paid test. Then Task 3, then Task 5. `status.md` listed #329 first; it is last here for the same reason. Code still writes every word that a person reads (decision 0005). The AI only picks from fixed lists.
 
 **Tech stack:** .NET 11 minimal API, Npgsql, Next.js 16, React 19, Playwright, xUnit. No new package.
 
@@ -43,17 +43,16 @@
 **Rule used:** a browser does not send a form on Enter while the form's first submit button is disabled ([HTML standard, implicit submission](https://html.spec.whatwg.org/multipage/form-control-infrastructure.html#implicit-submission)).
 
 **Files:**
-- Create: `frontend/src/lib/useIsReady.ts`
-- Modify: `frontend/src/components/chat/AskBox.tsx`
-- Test: `frontend/e2e/early-typing.spec.ts`, and add it to `frontend/playwright.safari.config.ts`
+- Modify: `frontend/src/components/chat/AskBox.tsx`, `frontend/src/components/chat/ChatPage.tsx`
+- Test: `frontend/e2e/early-typing.spec.ts`, `frontend/e2e/compare.spec.ts`, and add the first to `frontend/playwright.safari.config.ts`
 
 Only the box on `/` is in the HTML that the server sends (checked in a production build). Every other form appears after React starts. A test checks that `/` sends one form and `/cases/YP17KRI` sends none, so a new early form cannot come in unseen.
 
-**Interfaces:** Produces `useIsReady(): boolean`. False on the server and in the first render, then true. Use `useSyncExternalStore` with a server snapshot of `false`, as `ThemeToggle.tsx` does.
+**Interfaces:** `AskBox` takes `isReady: boolean`. `ChatPage` starts it as false, and one layout effect copies the early words and sets it to true. Both must be in one step. A separate hook was tried first, and it emptied the box: React drew the box again before the words were copied.
 
 - [ ] **Step 1:** Write `early-typing.spec.ts`. Hold back every `/_next/static/**/*.js` request with `page.route`. In the box on `/`: type, press Enter, and expect no second page load and the same words in the field. Release the scripts, and expect the words to be there still. Press Enter, and expect the question or the check to start.
 - [ ] **Step 2:** Run it in Chromium and in Safari's engine. Expect a failure: the page loads again.
-- [ ] **Step 3:** Add `useIsReady` and set `disabled={!isReady || busy}` on each submit button. The button looks the same while it waits, so nothing flashes. `ChatPage.tsx` already copies early words from the field into its state. An early Enter does nothing, so the person presses it again.
+- [ ] **Step 3:** Add `isReady` and set `disabled={busy || !isReady}` on the submit button. The button looks the same while it waits, so nothing flashes. An early Enter does nothing, so the person presses it again.
 - [ ] **Step 4:** Run it again. Expect a pass.
 - [ ] **Step 5 (#319):** In Chromium an early Enter reloads the page and empties the box, which fits what #319 saw. In Safari's engine this is still a guess. Run "one of the two cars can be changed" 20 times there, on desktop and iPhone, with the processor busy, in three cases: before the fix, after it, and after it with a wait for the enabled button. Record the address and the box at each failure. Close #319 only if the failures before the fix show the reload. Otherwise keep it open with what the trace shows. Then add the wait to every test that presses Enter right after `goto`.
 - [ ] **Step 6:** `make check`, then commit `fix: keep what a person types before the page is ready (#305)`.
@@ -105,7 +104,7 @@ The off-topic reply shows the four topic buttons under it. A press on a button m
 - [ ] **Step 2:** Run them, see them fail, build it, see them pass.
 - [ ] **Step 3:** Component tests and `scope.spec.ts`. #288 asks for the reply in a journey. That cannot be done as written: the journeys run with the AI off, and rule 8 allows no prepared answer there. So the API test covers the server, and the journey (with YP17 KRI) checks that an off-topic question shows the four buttons with the AI off. An e2e test with a prepared reply checks the new cards on phone and desktop, in light and dark, with an access check and a picture.
 - [ ] **Step 4:** Write `routing-scope.json` before any paid run: 35 off-topic questions (15 of them nearly about cars), 10 greetings, and 15 vague, misspelled or mixed car questions that must reach a specialist. Do not change a label after a run.
-- [ ] **Step 5 (paid, after the owner's yes):** `PaidEvals` uses `MeteredChatClient` with a limit of 15p for each run. A limit, a timeout or an error from the service makes the run "not valid", and is not scored as a wrong answer. Change the instructions only with `routing.json` and `routing-scope.json`, for at most two runs. Then run the 100 unseen questions once with the final words, in a third run. Pass marks: 98 of 100 unseen (100 before), 60 of 65 others, 32 of 35 off-topic, 9 of 10 greetings, 15 of 15 car questions not refused. Below a mark, stop and tell the owner.
+- [ ] **Step 5 (paid, after the owner's yes):** `PaidEvals` uses `MeteredChatClient` with a limit of 15p for each run. `SpecialistChooser` hides every error, so a wrapper around the AI client counts them. A limit, a timeout or an error from the service makes the run "not valid", and is not scored as a wrong answer. Change the instructions only with `routing.json` and `routing-scope.json`, for at most two runs of 125 questions. Then run all 225 once with the final words. The pass marks are for that last run. The cost table counts 225 for each run, so it is a little too high. Pass marks: 98 of 100 unseen (100 before), 60 of 65 others, 32 of 35 off-topic, 9 of 10 greetings, 15 of 15 car questions not refused. Below a mark, stop and tell the owner.
 - [ ] **Step 6:** `make check`, `make e2e-journeys`, pictures, then commit `feat: the chat answers only questions about used cars (#288)`.
 
 ### Task 4: "Was this helpful?" (#281)
@@ -120,21 +119,21 @@ The off-topic reply shows the four topic buttons under it. A press on a button m
 - Test: `backend/tests/Kerbscope.AcceptanceTests/AnswerRatingApiTests.cs`, `backend/tests/Kerbscope.UnitTests/AnswerRatingTests.cs`, `HelpfulRow.test.tsx`, `frontend/journeys/helpful.spec.ts`
 
 **Interfaces:**
-- `POST /v1/assistant/ratings` with `{ id, topic, factIds, isHelpful, reasons }`. `id` is a random GUID that the browser makes for this rating. It is in the body and never in the address, because a server log keeps each address with its exact time. A second POST with the same id replaces the row, so pressing twice never counts twice.
+- `POST /v1/assistant/ratings` with `{ id, topic, factIds, isHelpful, reasons }`. `id` is a random GUID that the browser makes for this rating. It is in the body and never in the address, because a server log keeps each address with its exact time. The page sends the saves for one rating one at a time, so a late "No" cannot replace a reason. A second POST with the same id replaces the row, so pressing twice never counts twice.
 - `reasons` holds only `NotAnswered`, `LooksWrong`, `HardToUnderstand`, `Missing`. `topic` must be a known specialist id and `factIds` known ids from `AnswerFacts.AllIds`, at most 12. Anything else gets 400.
 - Table `answer_ratings`: `id`, `topic`, `fact_ids`, `is_helpful`, `reasons`, `rated_on`. `rated_on` is the UK day, not the time, because an exact time could be matched with a server log.
 - The rating does not hold the run's id. A signed-in person's saved case has that id beside the question, so it would link the two. Joining ratings to Langfuse (#267) is a choice for batch 3.
 - **What remains:** on a quiet day, the topic, the facts and the day can still match one signed-in person's saved question. So the privacy page says what we save, and never says that a rating cannot be linked to a person.
 
-**Limits:** at most 2,000 new ratings in a UK day. A row for the day counts them, with `ON CONFLICT DO UPDATE ... WHERE count < 2000`, in one transaction with the insert. Requests lock that row, so two at once cannot both be the last. A reason added to a saved rating does not count, and still works at the limit. After that the API answers 429 and the page says that the rating was not saved. One person can use up the day's ratings until each visitor has a limit, so #62 must be done before launch.
+**Limits:** at most 2,000 new ratings in a UK day. A row for the day counts them, with `ON CONFLICT DO UPDATE ... WHERE count < 2000`, in one transaction with the insert. Requests lock that row first and then look for the id, so two at once cannot both be the last, and one rating never counts twice. A reason added to a saved rating does not count, and still works at the limit. After that the API answers 429 and the page says that the rating was not saved. One person can use up the day's ratings until each visitor has a limit, so #62 must be done before launch.
 
 **How long:** 90 days, as a setting with that default. A background job deletes older rows when the server starts and once a day.
 
 **When there is no database:** development and tests keep ratings in memory. A live server answers 503. The page then says "We could not save that. Your answer is still here."
 
-- [ ] **Step 1:** API tests: a good rating is saved; the same id twice is one row; an unknown topic, fact or reason gets 400; a body with a question, an answer or a plate in any extra field gets 400 (`JsonUnmappedMemberHandling.Disallow`); the row and the log hold none of them; rating 2,001 gets 429, also from two stores at once; a reason still saves at the limit; the id is in no address, log or trace; a failing database gets 503; old rows go.
+- [ ] **Step 1:** API tests: a good rating is saved; the same id twice is one row; an unknown topic, fact or reason gets 400; a body with a question, an answer or a plate in any extra field gets 400 (`JsonUnmappedMemberHandling.Disallow`); the row and the log hold none of them; rating 2,001 gets 429, also from two stores at once; two first saves with one id count once; a reason still saves at the limit; the id is in no address, log or trace; a failing database gets 503; old rows go.
 - [ ] **Step 2:** Run them, see them fail, build the API, see them pass. Run the PostgreSQL test locally with `KERBSCOPE_TEST_DATABASE`.
-- [ ] **Step 3:** Component tests: buttons work with the keyboard; a screen reader hears "Thank you."; the focus moves to the reasons' heading after "No"; a failed save keeps the buttons so that the person can try again.
+- [ ] **Step 3:** Component tests: buttons work with the keyboard; a screen reader hears "Thank you."; the focus moves to the reasons' heading after "No"; a reason pressed while "No" is still being saved is not lost; a failed save keeps the buttons so that the person can try again.
 - [ ] **Step 4:** Build the row. Then the journey with YP17 KRI: ask a question, press a topic, press "No", pick a reason, and see that the API accepted both. The API tests read the store.
 - [ ] **Step 5:** The privacy page says what is saved, that no question, answer or number plate is, and for how long. `make ratings` prints, for each topic, the number of ratings, the share of "Yes" and the count of each reason.
 - [ ] **Step 6:** `make check`, `make e2e-journeys`, pictures, then commit `feat: ask if an answer helped (#281)`.
@@ -179,7 +178,7 @@ No run can reach its limit before it ends. The number of runs is a rule here and
 
 ## Self-review
 
-- Every acceptance criterion in the six issues has a task. Two are met in another way, as the tasks say: the off-topic reply in a journey (#288) and all four topics (#329).
+- Every acceptance criterion in the six issues has a task. Four are met in another way, as the tasks say: the off-topic reply in a journey (#288), all four topics (#329), the day in place of the time (#281), and a rule for switching that the owner approved before the run (#329).
 - `RoutingChoice`, `FactIds` and `FactOptionsFor` have one name each in this plan.
 - The cause of #320 is known in Chromium. The cause of #319 is still a guess.
 - A fresh review on 28 December 2026 found 7 serious points. All are fixed in this version.

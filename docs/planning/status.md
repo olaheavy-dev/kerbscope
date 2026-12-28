@@ -101,16 +101,16 @@ The same day the owner chose a large window over the chat for the detail ("View 
 
 On 28 December 2026 the owner asked for work in batches, and chose to start with the chat.
 
-1. **Batch 1, the chat ready for launch** ([plan](../superpowers/plans/2026-12-28-chat-ready.md)): #305 with #319, #320, #288, #281, then #329. The owner approved the plan's choices, and up to 90p of paid tests. The paid tests need the owner's key, so they come last.
+1. **Batch 1, the chat ready for launch** ([plan](../superpowers/plans/2026-12-28-chat-ready.md)): #305 with #319, #320, #288, #281, then #329. Build order: #305, #320, #281, #288, #329. The owner approved up to 90p of paid tests, the rule for switching to Haiku 5.5, 90 days for ratings, and the words of two replies. The other choices are defaults, listed in the plan. The paid tests need the owner's key.
 2. **Batch 2, safe to go online** (#256): #270 to #274, the limits in #62, #167 and #168. #62 must be done before launch.
 3. **Batch 3, know when something breaks** (#263): #266, #268, #269, and Langfuse (#267). For Langfuse, the privacy page must name it first, no question, answer or number plate is sent, and a new package needs the owner's yes.
-4. **Batch 4, guides and accounts:** the five guides (#297), sign-in and saved cars (#160), and the words for About and Privacy.
+4. **Batch 4, guides and accounts:** the five guides (#297) just before launch, sign-in and saved cars (#160), and the words for About and Privacy.
 5. Conversation memory (#63) with the trial of two ways to write answers (#278), about 100 questions for under £10. The owner says yes before any paid call. It can come before launch, but launch does not need it.
 6. After launch: what a car will cost to run (#289).
 
 Waiting for the owner: the words for About and Privacy, and a photo or PDF of a quote (#145), because it needs paid AI calls. When the words arrive, fill the marked boxes, link the pages in the footer, and take away `robots` so that search engines can find them.
 
-Small fixes with an issue: #240, #241, #248, #305, #319, #320, #236 and #237. For #237, CI must keep the pictures of a failed run. That changes a workflow, so it waits for the owner.
+Small fixes with an issue: #240, #241, #248, #236 and #237. For #237, CI must keep the pictures of a failed run. That changes a workflow, so it waits for the owner.
 
 The quote matching is right on 61 of 120 unseen lines, up from 49, and claimed too much on none of them (#216). Longer word lists add less each time, so a better score needs AI.
 
@@ -124,7 +124,7 @@ The [Safari comparison test (#319)](https://github.com/olaheavy-dev/kerbscope/is
 - If your local settings name the database, `ConnectionStrings:kerbside` is now `ConnectionStrings:kerbscope`.
 - For the new pages: write a few sentences about yourself for About, give a name and contact address for Privacy, say how a person can complain to you, and choose a data supplier before any check is sold. The pricing page (#200) is designed in full with £9.99 for one check and £14.99 for three, and stays behind a feature flag until the owner turns it on.
 - Watch the first video draft and say what to change (#172). Nothing is posted and no ad is paid for without the owner.
-- Run the paid check of the AI routing once (`make evals-paid`, up to 165 calls, about 1p, already approved).
+- Give the paid tests of batch 1 an AI key when they are ready. They replace the single run of `make evals-paid` that was approved before.
 - Open a free Langfuse account with storage in the EU, for #267.
 - Set a monthly spending limit of about $45 (£34) in the Anthropic account, as a second guard behind the £1 a day.
 - Choose the service that sends sign-in emails, and set up sign-in with Google (#160).
