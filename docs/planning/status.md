@@ -76,7 +76,8 @@
 - **Real data check:** 8 real cars with 88 MOT tests, on 25 December 2026. It led to #127, #128, #129 and #130. No plates are in the project. All four are fixed (PR #133): worn pads are on the brakes, tester notes are apart from faults, a fail and a pass on the same day are both named, and ULEZ says "probably" from the car's age when DVLA gives no Euro status (not for vans).
 - **Better 3D ([#300](https://github.com/olaheavy-dev/kerbscope/issues/300), [#301](https://github.com/olaheavy-dev/kerbscope/issues/301)):** The owner chose the saloon, coupe and smoothed Mint Compact SUV. The SUV combines Mint’s body with the Luxury SUV cabin, wheels and brakes. All three models use the hatchback viewer with right-hand drive, blank UK plates and MOT highlights. The [plan](../superpowers/plans/2026-12-26-realistic-cars.md) covers the tests and [the model credits](../../frontend/src/assets/vehicles/3d/LICENCE.md) explain how to rebuild the files. [PR #312](https://github.com/olaheavy-dev/kerbscope/pull/312) merged.
 - **[Estate and van (#304)](https://github.com/olaheavy-dev/kerbscope/issues/304#issuecomment-8104239674)** replaced the last two drawings in [PR #317](https://github.com/olaheavy-dev/kerbscope/pull/317). The [estate](../assets/304/estate-a.png) uses the Sport Sedan with the revised roof, rear windows and tailgate. The [van](../assets/304/tail.png) uses the Mint body with Tevy wheels, discs, callipers and cab. The owner chose the revised glass, lights, panels, sliding door, grille, rear doors and bumper. Both files have blank UK plates and right-hand drive. Windscreen pins use points on the glass on all six shapes. A missing van part keeps its MOT pin without a glow. See the [plan](../superpowers/plans/2026-12-26-estate-van.md) and [rebuild steps](../../frontend/src/assets/vehicles/3d/LICENCE.md). The owner approved Codex for implementation and review of #304.
-- **[3D car in chat (#302)](https://github.com/olaheavy-dev/kerbscope/pull/325)** merged in PR #325. “See it on the car” opens the original car facing the chosen MOT item. “View details” still opens the picture first. See the [plan and screenshots](../superpowers/plans/2026-12-27-chat-car.md). The remaining step in #300 is comparing good and worn parts (#303).
+- **[3D car in chat (#302)](https://github.com/olaheavy-dev/kerbscope/pull/325)** merged in PR #325. “See it on the car” opens the original car facing the chosen MOT item. “View details” still opens the picture first. See the [plan and screenshots](../superpowers/plans/2026-12-27-chat-car.md). The owner approved the [four comparisons and wording](../superpowers/plans/2026-12-28-part-comparisons.md) for #303, the last step in #300.
+- **After #300** the owner wants [#349](https://github.com/olaheavy-dev/kerbscope/issues/349) in this order. Isolate the browser tests (#93), then handle #241. Show picture options for #240 and #248 before making the full set. Wait for #61 before changing picture tests.
 - **Finance check mock-ups (#351, under Epic #350):** Owner approved **Direction A (`Side-by-Side Cost Ledger`)** on 28 December 2026. Both directions, 12 screenshots (`360`, `768`, and `1440 px` in light and dark), rival check (28 December 2026), and decision notes are in `docs/design-review/2026-review/finance/`. Ready for `#156`, `#157`, and `#158`. Next in Epic #350: guide page mock-ups (`#352`), then old design pictures (`#180`).
 - **[MOT part examples (#326)](https://github.com/olaheavy-dev/kerbscope/pull/330)** merged in PR #330. They extend the #302 tests. The [plan](../superpowers/plans/2026-12-27-mot-part-examples.md) covers the shared examples, the response reader and all six models. The tests run offline. Keep private lookups local. The [front exhaust fix (#327)](https://github.com/olaheavy-dev/kerbscope/issues/327) puts the pin at the front in all three views and leaves the rear pipe unlit.
 
@@ -91,6 +92,12 @@ The owner chose on 25 December 2026 to do the car page and the home page before 
 The owner also chose cartoon stories with AI voices that end in the real app, to explain MOTs and market Kerbscope. They use made-up cars, no government logos and facts from GOV.UK. Posting starts when the public website is online.
 
 The same day the owner said "yes, start on them and merge each when clean" to these: #121, #135, #140 and #141, then the garage quote steps #142, #143 and #144. A new package, a cost or a product choice still needs a question.
+
+On 28 December 2026 the owner asked for work that other agents can take, and for rules that are "not locked into just" Claude's models (#348). Any agent can take any issue that nobody has claimed. These two epics overlap little with batch 2, and each says what must wait:
+
+- **Safer tests and honest car pictures (#349),** suggested for Codex: #93 first, then #241. #240 with #248 start now, but their picture tests wait until the car page is removed (#61). Codex also has #303 in the Better 3D epic (#300).
+- **Designs ready to build (#350),** suggested for Antigravity: the finance check mock-ups (#351), the guide page mock-ups (#352), and the old design pictures (#180).
+- **Batch 2 (#256)** stays with Claude Code. Its lanes change `Program.cs`, `ChatPage.tsx`, `ChatCards.tsx`, `CarDetails.tsx`, `recalls.ts`, `telemetry.ts`, `instrumentation.ts`, the privacy page, the Compose files, the tests of the car page, and the routes under `frontend/src/app/cases/` and `frontend/src/app/api/`.
 
 The page design review (#198) is for Antigravity: it reviews the pages, compares them with rivals and makes mock-ups. Claude Code checks each mock-up and builds the one that the owner chooses. The owner added About (#199), Pricing (#200) and Privacy (#201) pages and new home page sections (#193) to it the same day, and later sign-in and saving (#211). All mock-ups and the [illustration prompts and transparent WebPs](../design-review/2026-review/ILLUSTRATION_PROMPTS.md) are approved in PR #215. #64 is closed, because it asked for the older design.
 
@@ -107,17 +114,17 @@ The same day the owner chose a large window over the chat for the detail ("View 
 On 28 December 2026 the owner asked for work in batches, and chose to start with the chat.
 
 1. **Batch 1, the chat ready for launch** ([plan](../superpowers/plans/2026-12-28-chat-ready.md)): #305 with #319, #320, #281, #288, then #329. Done: #305, #320, #281, #288 and #329. For #329, Claude Haiku 5.5 now chooses which facts an answer shows: it failed three of the five checks on 28 December 2026, then passed all five the same day with its own instructions ([result](../evals/2026-12-28-haiku-facts.md)). Warnings now come first. A server that sets `Llm__Model` to Haiku 4.5 keeps that model until the setting is changed. The owner approved up to 90p of paid tests, the rule for switching to Haiku 5.5, 90 days for ratings, and the words of two replies. The other choices are defaults, listed in the plan. The paid tests of the batch are done.
-2. **Batch 2, safe to go online** (#256), in lanes that can be built at the same time. An arrow shows what must wait:
-   - Access: #270 → #271 → #62.
-   - Server: #273, and #167 → #274.
-   - Privacy: #61 → #268, then #272 and #168.
-   - Chat: #334, #336, #282 and #286. #335 (two lookups at once could fail) is done. Compare the two error pages with #162 and #163, and close those if nothing is missing.
+2. **Batch 2, safe to go online** (#256, [plan](../superpowers/plans/2026-12-28-batch-2-safe-online.md)), in lanes that can be built at the same time. The plan has the order inside and between the lanes, and the owner's seven choices of 28 December 2026.
+   - Access: #271, #272, #62.
+   - Server: #273, #167, #274, and tables in a separate step (#256, item 11).
+   - Privacy: #61, #268, #168.
+   - Chat: #334 with #336, then #286, and #282. #335 (two lookups at once could fail) is done. The error pages meet the criteria of #162 and #163, so both are closed.
 3. **Batch 3, watch it, and add finance:**
    - Alerts (#263): #269 → #266.
    - AI time and cost (#267), with Langfuse. The privacy page must name it first, no question, answer or number plate is sent, and a new package needs the owner's yes.
    - Finance check (#155): #156 to #158. The calculation is written, but no page uses it.
    - Guides (#297): #292 to #296. The owner approves the words.
-4. **Batch 4, accounts:** sign-in and saved cars (#160, #161), and the owner's words for About and Privacy.
+4. **Batch 4, accounts:** #270 first, with a small trial of its package, then sign-in and saved cars (#160, #161), and the owner's words for About and Privacy.
 5. **Batch 5, conversation:** #63 → #283 → #284, and the trial of two ways to write answers (#278, with #285), about 100 questions for under £10. The owner says yes before any paid call.
 6. **Batch 6, extras:** a quote from a photo or PDF (#145), running costs (#289), buying a full check (#233, needs a data supplier) and videos (#171).
 7. **Launch:** the speed and accessibility check (#169), five people try it (#170), then open the site.
