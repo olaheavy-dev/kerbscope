@@ -13,6 +13,7 @@ Hard-to-reverse decisions get a numbered record in this folder (template: [0001]
 | [0004](0004-rag-corpus-and-hybrid-retrieval.md) | Restrict RAG corpus to OGL 3.0 primary sources and hybrid retrieval | Accepted |
 | [0005](0005-checked-facts-answers.md)           | Build answers from checked facts                                    | Superseded by [0006](0006-warnings-first-answers.md) |
 | [0006](0006-warnings-first-answers.md)          | Build answers from checked facts, with warnings first               | Accepted |
+| [0007](0007-no-number-plate-in-page-addresses.md) | Keep number plates out of page addresses                            | Accepted |
 
 ## Register
 
