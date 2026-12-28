@@ -7,6 +7,7 @@ import base from "./playwright.config";
 export default defineConfig({
   ...base,
   testMatch: [
+    "early-typing.spec.ts",
     "home-workspace.spec.ts",
     "case-file.spec.ts",
     "quote.spec.ts",

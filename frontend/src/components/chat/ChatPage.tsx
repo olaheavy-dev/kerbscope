@@ -207,6 +207,7 @@ export function ChatPage() {
   const [turns, setTurns] = useState<Turn[]>([]);
   const [car, setCar] = useState<VehicleAuditResponse | null>(null);
   const [typed, setTyped] = useState("");
+  const [isReady, setIsReady] = useState(false);
   /** The conversation waits for a number plate, so the box looks like one. */
   const [plateOpen, setPlateOpen] = useState(false);
   /** A question that needs a car first. */
@@ -268,13 +269,17 @@ export function ChatPage() {
     if (question) askAbout(question, audit, null);
     if (topic) openTool(topic, wanted);
   });
+  // On a slow phone, somebody can type before React starts, and React does not hear of it. Both in one step:
+  // drawing the box again before we have the early words would empty it.
+  useLayoutEffect(() => {
+    const early = boxRef.current?.value;
+    if (early) setTyped((now) => now || early);
+    setIsReady(true);
+  }, []);
   useEffect(() => {
     let isShown = true;
     void Promise.resolve().then(() => {
       if (!isShown) return;
-      // On a slow phone, somebody can type before React starts, and React does not hear of it.
-      const early = boxRef.current?.value;
-      if (early) setTyped((now) => now || early);
       showRequest();
     });
     const stopWatching = watchChatRequests(() => showRequest());
@@ -642,6 +647,7 @@ export function ChatPage() {
       shortHint={!started ? "Reg or question" : car && !plateOpen ? "Your question" : undefined}
       wantsPlate={wantsPlate}
       busy={busy}
+      isReady={isReady}
       problemId={
         problem && (!failedPlate || plainPlate(typed) === failedPlate) ? "plate-problem" : undefined
       }
