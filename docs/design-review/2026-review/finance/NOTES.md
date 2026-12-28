@@ -14,9 +14,9 @@
 ## States covered in both directions
 
 1. **Empty:** Clear prompt explaining that no number plate is needed, ready for typed figures.
-2. **Half filled:** Deposit (`£2,000`) and monthly payment (`£295`) entered, term and balloon blank, naming exactly which fields are still needed.
-3. **Full answer:** Made-up PCP offer (`£18,000` car price, `£2,000` deposit, `£500` dealer contribution noted separately, `48 × £295 = £14,160`, `£6,500` balloon, `£360` optional extras kept apart). Total to keep the car: `£22,660` (`£4,660` above the car price). Hand-back at month 48 without balloon: `£16,160`. Halfway point: `£11,330` (month 32 of 48).
-4. **Final balloon payment of £0:** Made-up hire purchase deal (`£14,000` car price, `£1,500` deposit, `48 × £315 = £15,120`, `£0` balloon). Total payable: `£16,620` (`£2,620` above car price). Halfway point: `£8,310` (month 22 of 48).
+2. **Half filled:** Cash price (`£18,000`), APR (`11.9%`), deposit (`£2,000`), dealer contribution (`£500`), and monthly payment (`£295`) entered, with term and balloon blank, naming exactly which required fields are still needed.
+3. **Full answer:** Made-up PCP offer (`£18,000` car price, `11.9%` APR, `£2,000` deposit, `£500` dealer contribution noted separately, `48 × £295 = £14,160`, `£6,500` balloon, `£360` optional extras kept apart). Total to keep the car: `£22,660` (`£4,660` above the car price). Hand-back at month 48 without balloon: `£16,160`. Halfway point: `£11,330` (month 32 of 48).
+4. **Final balloon payment of £0:** Made-up hire purchase deal (`£14,000` car price, `10.1%` APR, `£1,500` deposit, `48 × £315 = £15,120`, `£0` balloon). Total payable: `£16,620` (`£2,620` above car price). Halfway point: `£8,310` (month 22 of 48).
 5. **Car price not known:** Same `£22,660` deal with cash price left blank, so only the total payable and 50% hand-back point are shown, with a calm note explaining that adding the cash price shows how much sits above it.
 6. **Figure that cannot be right:** Term set to `0` months. Inline red error next to the term field, calm alert in the answer area, no bogus total shown.
 7. **Halfway point reached:** 32 monthly payments made (`£2,000 + 32 × £295 = £11,440`), passing the `£11,330` halfway mark, with links to sections 99 and 100 of the Consumer Credit Act 1974.

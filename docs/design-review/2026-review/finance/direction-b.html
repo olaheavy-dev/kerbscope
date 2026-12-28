@@ -774,11 +774,11 @@
                   <div class="field">
                     <label for="term">Number of monthly payments</label>
                     <div class="input-wrap">
-                      <input id="term" class="has-suffix" type="number" min="1" step="1" placeholder="48" />
+                      <input id="term" class="has-suffix" type="number" min="1" step="1" placeholder="48" aria-describedby="term-error" />
                       <span class="input-suffix" aria-hidden="true">mo</span>
                     </div>
                     <p class="field-error" id="term-error" hidden>
-                      Term must be at least 1 month. Check your agreement for the number of payments.
+                      Term must be a whole number of at least 1 month. Check your agreement for the number of payments.
                     </p>
                   </div>
                   <div class="field">
@@ -865,7 +865,7 @@
         },
         "half-filled": {
           carPrice: "18000",
-          apr: "9.9",
+          apr: "11.9",
           deposit: "2000",
           contribution: "500",
           monthly: "295",
@@ -878,7 +878,7 @@
         },
         "full-answer": {
           carPrice: "18000",
-          apr: "9.9",
+          apr: "11.9",
           deposit: "2000",
           contribution: "500",
           monthly: "295",
@@ -891,7 +891,7 @@
         },
         "zero-balloon": {
           carPrice: "14000",
-          apr: "8.4",
+          apr: "10.1",
           deposit: "1500",
           contribution: "0",
           monthly: "315",
@@ -904,7 +904,7 @@
         },
         "no-car-price": {
           carPrice: "",
-          apr: "9.9",
+          apr: "11.9",
           deposit: "2000",
           contribution: "500",
           monthly: "295",
@@ -917,7 +917,7 @@
         },
         "invalid-figure": {
           carPrice: "18000",
-          apr: "9.9",
+          apr: "11.9",
           deposit: "2000",
           contribution: "500",
           monthly: "295",
@@ -930,7 +930,7 @@
         },
         "halfway-point": {
           carPrice: "18000",
-          apr: "9.9",
+          apr: "11.9",
           deposit: "2000",
           contribution: "500",
           monthly: "295",
@@ -943,7 +943,7 @@
         },
         "missed-payment": {
           carPrice: "18000",
-          apr: "9.9",
+          apr: "11.9",
           deposit: "2000",
           contribution: "500",
           monthly: "295",
@@ -956,7 +956,7 @@
         },
         "error-kept": {
           carPrice: "18000",
-          apr: "9.9",
+          apr: "11.9",
           deposit: "2000",
           contribution: "500",
           monthly: "295",
@@ -988,12 +988,21 @@
       const breakdownEl = document.getElementById("breakdown-band");
       let currentServerError = false;
 
-      const gbp = (n) =>
-        "£" +
-        Number(n).toLocaleString("en-GB", {
-          minimumFractionDigits: Number.isInteger(n) ? 0 : 2,
-          maximumFractionDigits: 2,
-        });
+      const gbp = (n) => {
+        const val = Number(n);
+        const sign = val < 0 ? "-" : "";
+        const abs = Math.abs(val);
+        return (
+          sign +
+          "£" +
+          abs.toLocaleString("en-GB", {
+            minimumFractionDigits: Number.isInteger(abs) ? 0 : 2,
+            maximumFractionDigits: 2,
+          })
+        );
+      };
+
+      const listFmt = new Intl.ListFormat("en-GB", { type: "conjunction" });
 
       function numVal(el) {
         if (el.value === "") return null;
@@ -1013,16 +1022,15 @@
         const monthsPaid = numVal(fields.monthsPaid) || 0;
         const missedCount = numVal(fields.missedCount) || 0;
 
-        const invalidTerm = term !== null && term <= 0;
+        const invalidTerm = term !== null && (term <= 0 || !Number.isInteger(term));
+        const hasNegative = [carPrice, apr, deposit, contribution, monthly, balloon, extras, monthsPaid, missedCount].some(
+          (v) => v !== null && v < 0
+        );
         fields.term.classList.toggle("is-error", invalidTerm);
+        fields.term.setAttribute("aria-invalid", String(invalidTerm));
         termError.hidden = !invalidTerm;
 
-        const allBlank =
-          carPrice === null &&
-          deposit === null &&
-          monthly === null &&
-          term === null &&
-          balloon === null;
+        const allBlank = Object.values(fields).every((el) => el.value === "");
 
         if (currentServerError) {
           chatCardEl.innerHTML = `
@@ -1069,20 +1077,26 @@
           return;
         }
 
-        if (invalidTerm) {
+        if (invalidTerm || hasNegative) {
+          const errHeadline = invalidTerm ? "Term must be at least 1 month" : "Figures cannot be negative";
+          const errBody = invalidTerm
+            ? "We cannot work out a total unless the term is a whole number of at least 1 month. Check the number of months on your quote."
+            : "Enter 0 or a positive amount for every figure on your quote.";
           chatCardEl.innerHTML = `
             <div class="chat-stat-box tone-danger">
-              <span class="chat-stat-label">Check the term</span>
-              <strong style="display:block;margin-top:4px">Number of monthly payments cannot be 0.</strong>
+              <span class="chat-stat-label">Check your figures</span>
+              <strong style="display:block;margin-top:4px">${errHeadline}.</strong>
             </div>
+            <p class="chat-card-note">This is not financial advice. Kerbscope checks the sums and never says whether a deal is good or bad.</p>
             <div class="chat-card-actions">
               <a class="btn-primary" href="#window">Fix in window</a>
             </div>
           `;
           verdictEl.innerHTML = `
             <div class="verdict-band tone-danger" role="alert">
-              <strong>Term must be at least 1 month.</strong>
-              <p style="margin:0">We cannot work out a total with 0 monthly payments. Check the number of months on your quote.</p>
+              <strong>${errHeadline}.</strong>
+              <p style="margin:0">${errBody}</p>
+              <p class="disclaimer">This is not financial advice. Kerbscope checks the sums and explains the terms, and never says whether a deal is good or bad.</p>
             </div>
           `;
           breakdownEl.innerHTML = "";
@@ -1095,20 +1109,22 @@
           if (monthly === null) missing.push("monthly payment");
           if (term === null) missing.push("number of months");
           if (balloon === null) missing.push("final balloon payment (or 0)");
+          const missingText = listFmt.format(missing);
 
           chatCardEl.innerHTML = `
             <div class="chat-stat-box">
               <span class="chat-stat-label">Half filled</span>
-              <strong style="display:block;margin-top:4px">Still needed: ${missing.join(", ")}.</strong>
+              <strong style="display:block;margin-top:4px">Still needed: ${missingText}.</strong>
             </div>
+            <p class="chat-card-note">This is not financial advice. Kerbscope checks the sums and never says whether a deal is good or bad.</p>
             <div class="chat-card-actions">
               <a class="btn-primary" href="#window">Go on with the finance check</a>
             </div>
           `;
           verdictEl.innerHTML = `
             <div class="verdict-band">
-              <strong>Almost there: add ${missing.join(" and ")} below.</strong>
-              <p class="disclaimer">We need those figures to work out the total amount payable and the 50% hand-back point.</p>
+              <strong>Almost there: add ${missingText} below.</strong>
+              <p class="disclaimer">We need those figures to work out the total amount payable and the 50% hand-back point. This is not financial advice.</p>
             </div>
           `;
           breakdownEl.innerHTML = "";
@@ -1121,12 +1137,25 @@
         const aboveCarPrice = carPrice !== null ? totalPayable - carPrice : null;
         const halfTarget = totalPayable / 2;
         const neededAfterDeposit = Math.max(0, halfTarget - deposit);
-        const halfwayMonth = monthly > 0 ? Math.min(term, Math.ceil(neededAfterDeposit / monthly)) : 0;
+        const halfwayMonth =
+          neededAfterDeposit === 0
+            ? 0
+            : monthly > 0
+            ? Math.min(term, Math.ceil(neededAfterDeposit / monthly))
+            : null;
         const paidSoFar = deposit + monthsPaid * monthly;
         const arrears = missedCount * monthly;
+        const topUpBeyondArrears = Math.max(0, halfTarget - (paidSoFar + arrears));
+        const totalDueOnHandback = arrears + topUpBeyondArrears;
         const shortfallToHalf = Math.max(0, halfTarget - paidSoFar);
         const reachedHalf = paidSoFar >= halfTarget;
         const isZeroBalloon = balloon === 0;
+        const halfMonthLabel =
+          halfwayMonth === 0
+            ? "reached with deposit"
+            : halfwayMonth !== null
+            ? `month ${halfwayMonth} of ${term}`
+            : "not reached by monthly payments";
 
         chatCardEl.innerHTML = `
           <div class="chat-stat-pair">
@@ -1135,12 +1164,12 @@
               <span class="chat-stat-val">${gbp(totalPayable)}</span>
             </div>
             <div class="chat-stat-box">
-              <span class="chat-stat-label">Above the car price</span>
-              <span class="chat-stat-val">${aboveCarPrice !== null ? gbp(aboveCarPrice) : "Price not entered"}</span>
+              <span class="chat-stat-label">${aboveCarPrice !== null && aboveCarPrice < 0 ? "Below the car price" : "Above the car price"}</span>
+              <span class="chat-stat-val">${aboveCarPrice !== null ? gbp(Math.abs(aboveCarPrice)) : "Price not entered"}</span>
             </div>
           </div>
           <p class="chat-card-note">
-            Halfway hand-back point: <strong class="mono">${gbp(halfTarget)}</strong> (month ${halfwayMonth} of ${term}). This is not financial advice.
+            Halfway hand-back point: <strong class="mono">${gbp(halfTarget)}</strong> (${halfMonthLabel}). This is not financial advice.
           </p>
           <div class="chat-card-actions">
             <a class="btn-primary" href="#window">View details</a>
@@ -1161,11 +1190,11 @@
                 }</p>
               </div>
               <div>
-                <span class="metric-label">Above the price of the car</span>
-                <p class="metric-big">${aboveCarPrice !== null ? gbp(aboveCarPrice) : "Not shown"}</p>
+                <span class="metric-label">${aboveCarPrice !== null && aboveCarPrice < 0 ? "Below the price of the car" : "Above the price of the car"}</span>
+                <p class="metric-big">${aboveCarPrice !== null ? gbp(Math.abs(aboveCarPrice)) : "Not shown"}</p>
                 <p class="metric-sub">${
                   aboveCarPrice !== null
-                    ? `${gbp(totalPayable)} minus the ${gbp(carPrice)} car price${apr ? ` (${apr}% APR on offer)` : ""}.`
+                    ? `${gbp(totalPayable)} compared with the ${gbp(carPrice)} car price${apr !== null ? ` (${apr}% APR on offer)` : ""}.`
                     : "Enter the cash price of the car below to see how much sits above it."
                 }</p>
               </div>
@@ -1224,11 +1253,11 @@
           <section class="handback-card" id="handback" aria-labelledby="handback-heading">
             <h2 class="band-title" id="handback-heading" style="margin:0">When you can hand the car back</h2>
             <p style="margin:0">
-              Half of the total amount payable is <strong class="mono">${gbp(halfTarget)}</strong> (${gbp(totalPayable)} ÷ 2).
-              With your ${gbp(deposit)} deposit and ${gbp(monthly)} a month, you reach half in <strong class="mono">month ${halfwayMonth} of ${term}</strong>.
+              For regulated hire purchase, conditional sale, and PCP agreements (not leasing or personal loans), half of the total price is <strong class="mono">${gbp(halfTarget)}</strong> (${gbp(totalPayable)} ÷ 2; check the "total price" box on your signed agreement).
+              With your ${gbp(deposit)} deposit and ${gbp(monthly)} a month, you reach half: <strong class="mono">${halfMonthLabel}</strong>.
             </p>
             ${
-              monthsPaid > 0 && missedCount === 0
+              (monthsPaid > 0 || reachedHalf) && missedCount === 0
                 ? `<div class="handback-ok">
                     <strong>${reachedHalf ? "Halfway mark reached." : `Paid so far: ${gbp(paidSoFar)}.`}</strong>
                     ${
@@ -1243,12 +1272,16 @@
               missedCount > 0
                 ? `<div class="handback-alert" role="alert">
                     <strong>Missed payments remain payable.</strong>
-                    You have paid ${gbp(paidSoFar)} (${monthsPaid} payments) and have ${missedCount} missed payments (${gbp(arrears)} overdue). Reaching the ${gbp(halfTarget)} halfway point still requires ${gbp(shortfallToHalf)} in total, including the ${gbp(arrears)} overdue.
+                    You have paid ${gbp(paidSoFar)} (${monthsPaid} payments) and have ${missedCount} missed payments (${gbp(arrears)} overdue). ${
+                      topUpBeyondArrears > 0
+                        ? `Reaching the ${gbp(halfTarget)} halfway point still requires ${gbp(totalDueOnHandback)} in total (${gbp(arrears)} overdue plus ${gbp(topUpBeyondArrears)} further).`
+                        : `You have already reached the ${gbp(halfTarget)} halfway point, but the ${gbp(arrears)} in overdue payments still remains payable.`
+                    }
                   </div>`
                 : ""
             }
             <p style="margin:0;font-size:0.94rem">
-              Handing the car back early does not clear <strong>missed payments</strong> already due, and you can be charged for <strong>damage beyond reasonable care</strong>.
+              Under UK law for regulated hire purchase, conditional sale, and PCP agreements, handing the car back early does not clear <strong>missed payments</strong> already due, and you can be charged for <strong>damage beyond reasonable care</strong>.
             </p>
             <div class="official-links">
               <a class="official-link" href="https://www.legislation.gov.uk/ukpga/1974/39/section/99">
