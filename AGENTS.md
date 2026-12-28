@@ -1,8 +1,8 @@
 # AGENTS.md
 
-The rulebook for every AI agent and person working on Kerbscope. Claude Code reads it through `CLAUDE.md`, which imports this file (`@AGENTS.md`); Codex and other agents read it directly. Edit **this** file only.
+The rulebook for every AI agent and person working on Kerbscope. No rule here depends on one maker's agent or model. Claude Code reads this file through `CLAUDE.md`, which imports it (`@AGENTS.md`); Codex, Antigravity and other agents read it directly. Edit **this** file only.
 
-This file comes from `house-template-base` and is updated with `copier update -a .copier-answers.base.yml`. Rules for one part of the code live next to it in `.claude/rules/` (loaded only when an agent touches matching files), and each stack layer adds its own there.
+This file comes from `house-template-base` and is updated with `copier update -a .copier-answers.base.yml`. Rules for one part of the code are in `.claude/rules/`, and each stack layer adds its own there. See "Which rules to read".
 
 ## What this project is
 
@@ -10,23 +10,40 @@ UK car buyer and owner advocate: live MOT X-ray audits, mechanic quote checks, P
 
 Stack layers: `nextjs`. Decisions are in `docs/decisions/`; don't contradict one, propose a new record instead.
 
+## Which rules to read
+
+The folder is called `.claude/rules/`, but its rules are for every agent. Claude Code loads each file by itself when it touches matching files. **Any other agent opens them itself,** before its first change:
+
+| File | Read it before you |
+| --- | --- |
+| `.claude/rules/kerbscope.md` | Do anything: it holds the product, legal and wording rules |
+| `.claude/rules/nextjs.md` | Change anything under `frontend/` |
+| `.claude/rules/github-workflows.md` | Change anything under `.github/` |
+| `.claude/rules/decisions.md` | Change anything under `docs/decisions/` |
+| `.claude/rules/claude-config.md` | Change this file, `CLAUDE.md` or `.claude/` |
+
+`make check` fails if a file is missing from this table, or if a rule asks for a model of one maker.
+
+**What protects every agent:** the rules on `main`, the merge queue, the required checks, and the git hooks that `make install` adds. **Only in Claude Code:** the hooks in `.claude/hooks/`, which block a wrong push, a secret file and an attribution line before they happen. Other agents keep those rules themselves.
+
 ## Rules for every agent
 
 1. **No unsourced claims.** Never invent facts, figures, dates or quotes, in code, copy, docs or PR descriptions. A number shown to users comes from code or data and carries its source; a claim in the README is measured, with its dataset and mode.
 2. **Public repository.** Never commit secrets, API keys, `.env` files, personal data, real customer data or private material. Use `.env.example` with placeholders. Infrastructure details (hosts, IPs, other services) stay out of the repo.
 3. **Ask before** adding a dependency, changing infrastructure or hosting, spending money (model calls, paid services), changing repository settings, or changing an accepted decision.
 4. **Never push to `main`.** Work on a branch named `type/short-description`; squash-merge through a pull request.
-5. **No agent attribution.** Commit messages and PR descriptions carry no `Co-Authored-By` or "generated with" lines for any coding agent (set in `.claude/settings.json`).
+5. **No agent attribution.** Commit messages and PR descriptions carry no `Co-Authored-By` or "generated with" lines for any coding agent (Claude Code's setting is in `.claude/settings.json`; other agents turn theirs off).
 6. **Plain language for the owner.** When explaining options or decisions, say what each means in practice and give a clear recommendation.
 7. **Enforced, not only written.** If a rule here matters, a check, a hook or a ruleset enforces it. When you add a rule, add its enforcement or say why it can't have one.
 
 ## How work flows
 
-The process is the owner's shared agent workflow, [agent-workflows](https://github.com/olaheavy-dev/agent-workflows), the same on every project: start from the GitHub issue, then brainstorm, write the plan, build test-first in a worktree, review the branch and verify it, open the PR, request `@codex review`, and merge with `Closes #N`. Its README lists the skill for each step; its house rules (linked to `~/.claude/CLAUDE.md` and `~/.codex/AGENTS.md`) cover how agents talk with the owner and hand over. This file is the project's overlay on top and wins where it is more specific.
+The process is the owner's shared agent workflow, [agent-workflows](https://github.com/olaheavy-dev/agent-workflows), the same on every project: start from the GitHub issue, then brainstorm, write the plan, build test-first in a worktree, review the branch and verify it, open the PR, request `@codex review`, and merge with `Closes #N`. Its README lists the skill for each step; its house rules (each agent's own global rules file links to them) cover how agents talk with the owner and hand over. This file is the project's overlay on top and wins where it is more specific.
 
 **Project overlay:**
 
-- **Models:** Opus plans and reviews; Sonnet builds and checks. A cheaper model only for clearly mechanical subtasks.
+- **Agents and models:** any agent may do any step. Use a maker's strongest model to plan and review, a balanced one to build and check, and a cheap one only for clearly mechanical subtasks. A review comes from a fresh context that did not write the change, and from another maker's agent when one is available.
+- **Sharing the work:** one agent for each issue. Comment on the issue before you start, with your branch name, and leave an issue that another agent has claimed. Work in your own worktree. Do not change files that `docs/planning/status.md` gives to another agent. Only one agent at a time runs the browser tests on one computer, until #93 is done.
 - **Issues and plans:** every change starts from a GitHub issue with its goal and acceptance criteria (the "Task" issue form), each criterion with the test that proves it, including edge, error and empty states; a small change gets a short plan. Specs and plans go in `docs/superpowers/specs/` and `docs/superpowers/plans/` (committed), per-plan ledgers in `.superpowers/` (git-ignored). Post a plain-language summary of each plan in the chat.
 - **Decisions:** a hard-to-reverse choice gets a record in `docs/decisions/`; an easily reversible one gets a line in the register.
 - **Checks:** `make check` before pushing is the verification step; `make check-fast` runs in the pre-push and stop hooks. A UI change also gets before-and-after screenshots.
@@ -58,7 +75,7 @@ How to report: most serious first; for each, the file and line, what's wrong, a 
 
 A pull request may be squash-merged only when **all** of these hold:
 
-1. Codex (`@codex review`) has reviewed the latest commit (or, when it is unavailable for over 24 hours, a fresh-context Opus review under "Code Review Rules" is posted as one PR comment headed "Fallback review").
+1. Codex (`@codex review`) has reviewed the latest commit (or, when it is unavailable for over 24 hours, a review by a strong agent of any maker, with a fresh context that did not write the change, under "Code Review Rules" is posted as one PR comment headed "Fallback review").
 2. Every finding is fixed, answered with a reason, or deferred under "Review rounds"; every thread is resolved.
 3. Every check has passed (none failing, none running).
 4. The PR adds no security alerts.

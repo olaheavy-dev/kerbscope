@@ -91,6 +91,12 @@ The owner also chose cartoon stories with AI voices that end in the real app, to
 
 The same day the owner said "yes, start on them and merge each when clean" to these: #121, #135, #140 and #141, then the garage quote steps #142, #143 and #144. A new package, a cost or a product choice still needs a question.
 
+On 28 December 2026 the owner asked for work that other agents can take, and for rules that are "not locked into just" Claude's models (#348). Any agent can take any issue; these two epics touch no file that batch 2 changes:
+
+- **Safer tests and honest car pictures (#349),** suggested for Codex: #93 first, then #240 with #248, and #241. Codex also has #303 in the Better 3D epic (#300).
+- **Designs ready to build (#350),** suggested for Antigravity: the finance check mock-ups (#351), the guide page mock-ups (#352), and the old design pictures (#180).
+- **Batch 2 (#256)** stays with Claude Code. Its lanes change `Program.cs`, `ChatPage.tsx`, `CarDetails.tsx`, `telemetry.ts`, and the routes under `frontend/src/app/cases/` and `frontend/src/app/api/`.
+
 The page design review (#198) is for Antigravity: it reviews the pages, compares them with rivals and makes mock-ups. Claude Code checks each mock-up and builds the one that the owner chooses. The owner added About (#199), Pricing (#200) and Privacy (#201) pages and new home page sections (#193) to it the same day, and later sign-in and saving (#211). All mock-ups and the [illustration prompts and transparent WebPs](../design-review/2026-review/ILLUSTRATION_PROMPTS.md) are approved in PR #215. #64 is closed, because it asked for the older design.
 
 On 25 December 2026 the owner chose how to build the redesign (#215): "New look, keep features". Pages take the approved layouts, logo and colours, and keep every working feature and the checked wording. Markers on phones show numbers only. The findings are in a comment on #215. The owner also chose the order: "Shared look, then rights". So the logo, colours, header and footer come first, then the rights page (#146, #147, #148), then the questions, car, home and quote pages.
