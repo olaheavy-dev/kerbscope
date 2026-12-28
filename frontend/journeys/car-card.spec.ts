@@ -1,12 +1,8 @@
+import { readFile } from "node:fs/promises";
+
 import { expect, type Page, type Response, test } from "@playwright/test";
 
-async function check(page: Page, plate: string) {
-  await page.goto("/");
-  await expect(page.getByText("For testing: made-up cars only.")).toBeVisible();
-  await page.getByLabel(/number plate$/).fill(plate);
-  await page.getByRole("button", { name: "Check", exact: true }).click();
-  return page.getByRole("article", { name: `Result for ${plate}` });
-}
+import { check } from "./sample-car";
 
 test("car card: a short answer, with everything else in the window", async ({ page }) => {
   const card = await check(page, "YP17 KRI");
@@ -76,22 +72,62 @@ for (const plate of ["BD18 KMI", "SF14 HTI", "WN16 VDI"])
     await expect(details).toContainText("Drive it only when that is safe and legal.");
   });
 
-test("car card: the link to the car's page takes one press of Back to undo", async ({ page }) => {
+test("car card: check, look, copy and save, with no plate in any address", async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  const asked: string[] = [];
+  page.on("request", (request) => {
+    const { pathname, search } = new URL(request.url());
+    asked.push(decodeURIComponent(pathname + search));
+  });
+
   const card = await check(page, "YP17 KRI");
   await card.getByRole("button", { name: "View details" }).click();
-  await page.getByRole("dialog").getByRole("link", { name: "Open this car as a page" }).click();
-  await expect(page).toHaveURL(/\/cases\/YP17KRI$/);
+  const details = page.getByRole("dialog");
+  await details.getByRole("button", { name: "Copy summary" }).click();
+  await expect(details.getByRole("button", { name: "Summary copied" })).toBeVisible();
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  expect(copied).toContain("Kerbscope car check: YP17 KRI");
+  expect(copied).toContain("Sample data, not a real car.");
+  expect(page.url()).not.toMatch(/YP17/i);
   await page.goBack();
-  await expect(page).toHaveURL(/\/$/);
-  await expect(card).toBeVisible();
-  await expect(page.getByRole("dialog")).toBeHidden();
-  // Nothing blocks the chat, and the window still opens.
-  await card.getByRole("button", { name: "View details" }).click();
-  await expect(page.getByRole("dialog")).toBeVisible();
-  await page.goBack();
-  await expect(page.getByRole("dialog")).toBeHidden();
-  await expect(card).toBeVisible();
+
+  await card.getByRole("button", { name: "Report card" }).click();
+  const report = page.getByRole("article", { name: "Report card for YP17 KRI" });
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    report.getByRole("button", { name: "Save as a PDF" }).click(),
+  ]);
+  const file = test.info().outputPath(download.suggestedFilename());
+  await download.saveAs(file);
+  expect((await readFile(file)).subarray(0, 4).toString()).toBe("%PDF");
+  expect(download.suggestedFilename()).not.toMatch(/yp17/i);
+
+  // Every step in the browser's history, not only the one on the screen.
+  const history = await page.evaluate(() =>
+    (window as unknown as { navigation: { entries(): { url: string }[] } }).navigation
+      .entries()
+      .map(({ url }) => url),
+  );
+  expect(history.length).toBeGreaterThan(0);
+  expect(history.join()).not.toMatch(/YP17/i);
+  expect(asked.length).toBeGreaterThan(0);
+  expect(asked.filter((address) => /yp17/i.test(address))).toEqual([]);
 });
+
+for (const old of ["/cases/YP17KRI", "/cases/YP17KRI/card", "/cases/yp17%20kri?from=YP17KRI"]) {
+  test(`car card: the old address ${old} opens the home page`, async ({ page }) => {
+    const response = await page.request.get(old, { maxRedirects: 0 });
+    expect(response.status()).toBe(307);
+    // A query comes along unchanged. The plate in the path does not.
+    expect(response.headers()["location"]).toBe(old.includes("?") ? "/?from=YP17KRI" : "/");
+    await page.goto(old.split("?")[0]!);
+    await expect(page.getByLabel(/number plate$/)).toBeVisible();
+    expect(new URL(page.url()).pathname).toBe("/");
+  });
+}
 
 // The sample has a silver body and two amber disc highlights. Hide the numbered
 // buttons so they cannot pass this check when the model itself is unlit.

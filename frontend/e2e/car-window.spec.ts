@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
@@ -122,39 +122,59 @@ const MOCK_CLOCKED_CASE = {
   },
 };
 
-test.beforeEach(({ page }) => page.clock.setFixedTime("2026-12-24T12:00:00Z"));
+test.beforeEach(async ({ page }) => {
+  await page.clock.setFixedTime("2026-12-24T12:00:00Z");
+  await page.route("**/api/v1/vehicles/sample-cars", (route) =>
+    route.fulfill({ json: { plates: [] } }),
+  );
+});
 
-test("Page 2 Case File renders cleanly in Dark and Light with zero overflow, 44px targets, and 0 axe violations", async ({
+/** Checks the car in the chat, and gives back its result. */
+async function check(page: Page, car: unknown = MOCK_CLEAN_CASE) {
+  const { registrationNumber } = (car as typeof MOCK_CLEAN_CASE).vehicle;
+  await page.route("**/api/v1/vehicles/audit", (route) => route.fulfill({ json: car }));
+  await page.goto("/");
+  await page.waitForLoadState("networkidle");
+  await page.getByLabel(/number plate$/).fill(registrationNumber);
+  await page.getByRole("button", { name: "Check", exact: true }).click();
+  const result = page.getByRole("article", { name: `Result for ${registrationNumber}` });
+  await expect(result).toBeVisible();
+  return result;
+}
+
+/** Checks the car, then opens everything about it in the window over the chat. */
+async function openWindow(page: Page, car: unknown = MOCK_CLEAN_CASE) {
+  const result = await check(page, car);
+  await result.getByRole("button", { name: /^View details/ }).click();
+  const window = page.getByRole("dialog");
+  await expect(window).toBeVisible();
+  return window;
+}
+
+/** How far the window's content is wider than the window. */
+const tooWide = (page: Page) =>
+  page
+    .getByRole("region", { name: "Details", exact: true })
+    .evaluate((box) => box.scrollWidth - box.clientWidth);
+
+test("the car window fits in light and dark, with 44px targets and no axe violations", async ({
   page,
 }) => {
-  await page.route("**/api/v1/vehicles/audit", async (route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify(MOCK_CLEAN_CASE),
-    });
-  });
-
-  await page.goto("/cases/YP17KRI");
-  await expect(page.getByRole("heading", { name: "2017 Ford Fiesta" })).toBeVisible();
-  await expect(page.getByTestId("stage-visual-hero-cutout")).toHaveAttribute(
+  const window = await openWindow(page);
+  await expect(window.getByTestId("stage-visual-hero-cutout")).toHaveAttribute(
     "data-model-key",
     "ford-fiesta",
   );
-  await expect(page.getByTestId("vehicle-illustration-caption")).toContainText(/illustration/i);
+  await expect(window.getByTestId("vehicle-illustration-caption")).toContainText(/illustration/i);
 
-  await page.getByText("See all 2 readings").click();
-  await expect(page.getByText("9,150 more than the reading before")).toBeVisible();
+  await window.getByText("See all 2 readings").click();
+  await expect(window.getByText("9,150 more than the reading before")).toBeVisible();
 
-  // Check zero horizontal overflow at current viewport
-  const hasOverflow = await page.evaluate(
-    () => document.documentElement.scrollWidth > window.innerWidth,
-  );
-  expect(hasOverflow).toBe(false);
+  expect(await tooWide(page)).toBeLessThanOrEqual(0);
 
   // Check minimum 44px touch targets on buttons, links, and summaries
   const smallTargets = await page.evaluate(() => {
-    const els = Array.from(document.querySelectorAll("button, a, summary"));
+    const els = Array.from(document.querySelectorAll("dialog button, dialog a, dialog summary"));
     return els
       .map((el) => {
         const rect = el.getBoundingClientRect();
@@ -175,32 +195,36 @@ test("Page 2 Case File renders cleanly in Dark and Light with zero overflow, 44p
   await page.getByRole("button", { name: "Underneath" }).click();
   await expect(page.getByText("Shown as: SUV")).toBeVisible();
 
-  // Current theme WCAG 2.2 AA check
+  // WCAG 2.2 AA in the theme of this run, then in the other one.
   const initialAxe = await new AxeBuilder({ page }).withTags(WCAG).analyze();
   expect(initialAxe.violations).toEqual([]);
-
-  // Toggle theme and verify opposite theme WCAG 2.2 AA parity
-  await page.getByRole("button", { name: /switch to (light|dark) theme/i }).click();
+  const isDark = await page.evaluate(() => matchMedia("(prefers-color-scheme: dark)").matches);
+  await page.emulateMedia({ colorScheme: isDark ? "light" : "dark", reducedMotion: "reduce" });
   const toggledAxe = await new AxeBuilder({ page }).withTags(WCAG).analyze();
   expect(toggledAxe.violations).toEqual([]);
 });
 
-test("Page 2 Case File answers first with a walk-away warning for MK15 CLI with 0 axe violations", async ({
-  page,
-}) => {
-  await page.route("**/api/v1/vehicles/audit", async (route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify(MOCK_CLOCKED_CASE),
+test("the summary copies from the window, and says so", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText: async (text: string) => void (document.body.dataset.copied = text) },
     });
   });
+  const window = await openWindow(page);
+  const copy = window.getByRole("button", { name: "Copy summary" });
+  expect((await copy.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await copy.click();
+  await expect(window.getByRole("button", { name: "Summary copied" })).toBeVisible();
+  await expect(page.locator("body")).toHaveAttribute("data-copied", /Kerbscope car check: YP17KRI/);
+});
 
-  await page.goto("/cases/MK15CLI");
-  await expect(page.getByRole("heading", { name: "2015 Vauxhall Insignia" })).toBeVisible();
+test("the window of a car with a mileage drop has no axe violations", async ({ page }) => {
+  const result = await check(page, MOCK_CLOCKED_CASE);
   await expect(
-    page.getByRole("heading", { name: "Walk away unless the seller can explain the mileage" }),
-  ).toBeInViewport();
+    result.getByRole("heading", { name: "Walk away unless the seller can explain the mileage" }),
+  ).toBeVisible();
+  await result.getByRole("button", { name: /^View details/ }).click();
+  await expect(page.getByRole("dialog")).toContainText("The mileage went down.");
 
   const axe = await new AxeBuilder({ page }).withTags(WCAG).analyze();
   expect(axe.violations).toEqual([]);
@@ -214,10 +238,9 @@ test("the 3D car opens on request, follows the MOT items and falls back to the p
   page,
 }) => {
   test.slow();
-  await page.route("**/api/v1/vehicles/audit", (route) => route.fulfill({ json: MOCK_CLEAN_CASE }));
   const failures: string[] = [];
   page.on("pageerror", (error) => failures.push(error.message));
-  await page.goto("/cases/YP17KRI");
+  await openWindow(page);
 
   const picture = page.getByTestId("stage-visual-hero-cutout");
   await expect3d(picture).toBeVisible();
@@ -242,13 +265,11 @@ test("the 3D car opens on request, follows the MOT items and falls back to the p
   await page.getByRole("button", { name: "Turn right" }).click();
   await expect3d.poll(async () => (await pin.boundingBox())?.x).not.toBe(before?.x);
 
-  // Swiping up or down on the car must still scroll the page.
+  // In the window, a swipe on the car turns it, as in the chat.
   expect(await page.locator("canvas").evaluate((c) => getComputedStyle(c).touchAction)).toBe(
-    "pan-y",
+    "none",
   );
-  expect(
-    await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
-  ).toBeLessThanOrEqual(0);
+  expect(await tooWide(page)).toBeLessThanOrEqual(0);
   const { violations } = await new AxeBuilder({ page }).withTags(WCAG).analyze();
   expect(violations).toEqual([]);
 
@@ -270,8 +291,7 @@ test("a device that cannot draw 3D keeps the picture and says why", async ({ pag
   await page.addInitScript(() => {
     HTMLCanvasElement.prototype.getContext = () => null;
   });
-  await page.route("**/api/v1/vehicles/audit", (route) => route.fulfill({ json: MOCK_CLEAN_CASE }));
-  await page.goto("/cases/YP17KRI");
+  await openWindow(page);
   await page.getByRole("button", { name: "View in 3D" }).click();
   await expect(page.getByText("The 3D view could not open")).toBeVisible();
   await expect(page.getByTestId("stage-visual-hero-cutout")).toBeVisible();
@@ -282,9 +302,8 @@ test("a 3D car that does not download shows the picture, and can be tried again"
   page,
 }) => {
   test.slow();
-  await page.route("**/api/v1/vehicles/audit", (route) => route.fulfill({ json: MOCK_CLEAN_CASE }));
   await page.route("**/hatchback.*.glb", (route) => route.abort());
-  await page.goto("/cases/YP17KRI");
+  await openWindow(page);
   await page.getByRole("button", { name: "View in 3D" }).click();
   await expect3d(page.getByTestId("stage-visual-hero-cutout")).toBeVisible();
   await expect3d(page.getByText("The 3D car could not load")).toBeVisible();
@@ -312,14 +331,11 @@ test("tapping a 3D pin shows that item, and an offside item is on the offside", 
     { text: "Offside rear tyre worn", severity: "ADVISORY", zone: "rear_right_tyre" },
   ];
   const [test1] = MOCK_CLEAN_CASE.motHistory;
-  await page.route("**/api/v1/vehicles/audit", (route) =>
-    route.fulfill({ json: { ...MOCK_CLEAN_CASE, motHistory: [{ ...test1, defects }] } }),
-  );
   const scripts: string[] = [];
   page.on("response", (response) => {
     if (response.url().endsWith(".js")) scripts.push(response.url());
   });
-  await page.goto("/cases/YP17KRI");
+  await openWindow(page, { ...MOCK_CLEAN_CASE, motHistory: [{ ...test1, defects }] });
   await expect3d(page.getByRole("button", { name: "View in 3D" })).toBeVisible();
   await page.waitForLoadState("networkidle");
   const before = scripts.length;
@@ -334,14 +350,13 @@ test("tapping a 3D pin shows that item, and an offside item is on the offside", 
   // An item with no one place keeps its number, and is listed instead of pinned to a door.
   await expect3d(
     page.getByRole("group", { name: "Not placed on the car" }).getByRole("button"),
-  ).toHaveText("3");
+  ).toHaveText("2");
 
   await tyre.click();
   await expect3d(tyre).toHaveAttribute("data-hidden", "false");
-  await expect3d(page.getByRole("button", { name: /^5\. Offside rear tyre worn/ })).toHaveAttribute(
-    "aria-expanded",
-    "true",
-  );
+  await expect3d(
+    page.getByRole("listitem").filter({ has: page.getByRole("heading", { name: /^5\./ }) }),
+  ).toHaveClass(/border-accent-primary/);
 
   // Turned away, then tapped again: the car turns back to the same item.
   for (let turn = 0; turn < 4; turn += 1) {
@@ -374,36 +389,22 @@ for (const [width, height] of [
   [1440, 900],
   [1920, 1080],
 ] as const) {
-  test(`the answer comes first and nothing scrolls sideways at ${width} x ${height}`, async ({
-    page,
-  }) => {
+  test(`the car and its items fit at ${width} x ${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
-    await page.route("**/api/v1/vehicles/audit", (route) =>
-      route.fulfill({ contentType: "application/json", body: JSON.stringify(MOCK_CLOCKED_CASE) }),
-    );
-    await page.goto("/cases/MK15CLI");
+    const window = await openWindow(page, MOCK_CLOCKED_CASE);
 
-    const answer = page.getByRole("heading", { name: /^Walk away unless/ });
-    await expect(answer).toBeInViewport({ ratio: 1 });
-    const car = page.getByRole("region", { name: "The car", exact: true });
-    const cards = page.getByRole("region", { name: "1 thing on the last MOT" });
-    const [answerBox, carBox, cardsBox] = [
-      (await answer.boundingBox())!,
-      (await car.boundingBox())!,
-      (await cards.boundingBox())!,
-    ];
-    expect(answerBox.y).toBeLessThan(carBox.y);
-    // The car is beside the cards when there is room, and above them when there is not.
+    const car = window.getByRole("region", { name: "The car", exact: true });
+    const items = window.getByRole("region", { name: /^On the last MOT/ });
+    const [carBox, itemsBox] = [(await car.boundingBox())!, (await items.boundingBox())!];
+    // The car is beside the items when there is room, and above them when there is not.
     if (width >= 900) {
-      expect(carBox.x).toBeGreaterThan(cardsBox.x + cardsBox.width);
+      expect(itemsBox.x).toBeGreaterThan(carBox.x + carBox.width);
     } else {
-      expect(cardsBox.y).toBeGreaterThanOrEqual(carBox.y + carBox.height);
-      await cards.getByRole("link", { name: "See it on the car" }).click();
-      await expect(page.getByRole("button", { name: /Inspect MOT defect 1/ })).toBeInViewport();
+      expect(itemsBox.y).toBeGreaterThanOrEqual(carBox.y + carBox.height);
     }
-    expect(
-      await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
-    ).toBeLessThanOrEqual(0);
+    await items.getByRole("button", { name: /^See it on the car/ }).click();
+    await expect(window.getByRole("button", { name: /Inspect MOT defect 1/ })).toBeInViewport();
+    expect(await tooWide(page)).toBeLessThanOrEqual(0);
   });
 }
 
@@ -415,18 +416,19 @@ test("the car stays in view beside a long list of faults", async ({ page }) => {
     severity: "ADVISORY",
     zone: "front_brakes",
   }));
-  await page.route("**/api/v1/vehicles/audit", (route) =>
-    route.fulfill({ json: { ...MOCK_CLEAN_CASE, motHistory: [{ ...latest, defects }] } }),
-  );
-  await page.goto("/cases/YP17KRI");
-  await page.getByRole("button", { name: /^10\. Front brake disc/ }).click();
-  await page
-    .getByRole("button", { name: /^10\. Front brake disc/ })
+  const window = await openWindow(page, {
+    ...MOCK_CLEAN_CASE,
+    motHistory: [{ ...latest, defects }],
+  });
+  await window
+    .getByRole("list", { name: "MOT items in full" })
+    .locator(":scope > li")
+    .last()
     .evaluate((card) => card.scrollIntoView({ block: "end" }));
-  await expect(page.getByTestId("stage-visual-hero-cutout")).toBeInViewport({ ratio: 1 });
+  await expect(window.getByTestId("stage-visual-hero-cutout")).toBeInViewport({ ratio: 1 });
 });
 
-test("a retest on the same day, notes from the tester and an estimated ULEZ status fit on the page", async ({
+test("a retest on the same day, notes from the tester and an estimated ULEZ status fit in the window", async ({
   page,
 }) => {
   const [first, latest] = MOCK_CLEAN_CASE.motHistory;
@@ -474,82 +476,35 @@ test("a retest on the same day, notes from the tester and an estimated ULEZ stat
       ulezReason: "Probably meets the ULEZ standard, based on its age. Check with TfL.",
     },
   };
-  await page.route("**/api/v1/vehicles/audit", (route) =>
-    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) }),
-  );
-  await page.goto("/cases/YP17KRI");
-  await expect(page.getByText("then passed a retest that day.")).toBeVisible();
-  await expect(page.getByRole("heading", { name: "1 thing on the last MOT" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Notes from the tester" })).toBeVisible();
+  const window = await openWindow(page, body);
+  await expect(page.getByText("then passed a retest that day.").first()).toBeAttached();
   await expect(
-    page.getByText("Offside Rear Stop lamp(s) not working", { exact: true }),
+    window.getByRole("list", { name: "MOT items in full" }).locator(":scope > li"),
+  ).toHaveCount(1);
+  await expect(window.getByRole("heading", { name: "Notes from the tester" })).toBeVisible();
+  await expect(
+    window.getByText("Offside Rear Stop lamp(s) not working", { exact: true }),
   ).toBeVisible();
-  const link = await page
+  const link = await window
     .getByRole("link", { name: "Check this car on TfL's website" })
     .boundingBox();
   expect(link!.height).toBeGreaterThanOrEqual(44);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
-    true,
-  );
+  expect(await tooWide(page)).toBeLessThanOrEqual(0);
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 });
 
-test("a question on the car page goes on in the chat, with the same car", async ({ page }) => {
-  const asked: unknown[] = [];
-  await page.route("**/api/v1/vehicles/audit", (route) => route.fulfill({ json: MOCK_CLEAN_CASE }));
-  await page.route("**/api/v1/assistant/*", (route) => {
-    asked.push(route.request().postDataJSON());
-    return route.fulfill({
-      json: {
-        runId: "1",
-        handoff: { toAgentId: "mot-history-analyst", reasonCode: "topic-chosen" },
-        status: "Completed",
-        summary: "No mileage drop found.",
-        toolReceipts: [],
-        citations: [],
-        events: [],
-        draftLetter: null,
-      },
-    });
-  });
-  await page.goto("/cases/YP17KRI");
-  await page.getByLabel("Your question about this car").fill("Has the mileage gone down?");
-  await page.keyboard.press("Enter");
-  await expect(page).toHaveURL("/");
-  await expect(page.getByRole("article", { name: "Answer" })).toContainText(
-    "No mileage drop found.",
-  );
-  await expect(page.getByRole("button", { name: "Change car" })).toBeVisible();
-  expect(asked).toEqual([{ message: "Has the mileage gone down?", registrationNumber: "YP17KRI" }]);
-
-  // The same car again, now for a garage quote. The conversation goes on.
-  await page.goBack();
-  await page.getByRole("button", { name: "Check a garage quote" }).press("Enter");
-  await expect(page.getByRole("article", { name: "Garage quote", exact: true })).toBeVisible();
-  await expect(page.getByTestId("chat-turn")).toHaveCount(3);
-  await expect(page.getByTestId("chat-turn").last()).toBeFocused();
-});
-
 for (const width of [360, 390, 768, 1024, 1440]) {
-  test(`the four checks and the chosen part's name fit under and on the car at ${width}`, async ({
-    page,
-  }) => {
+  test(`the chosen part's name fits on the car at ${width}`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
-    await page.route("**/api/v1/vehicles/audit", (route) =>
-      route.fulfill({ json: MOCK_CLEAN_CASE }),
-    );
-    await page.goto("/cases/YP17KRI");
-    const car = (await page.getByRole("region", { name: "The car", exact: true }).boundingBox())!;
-    const checks = (await page.getByRole("region", { name: "The other checks" }).boundingBox())!;
-    expect(checks.y).toBeGreaterThanOrEqual(car.y + car.height);
-    expect(Math.abs(checks.x - car.x)).toBeLessThan(1);
-    expect(Math.abs(checks.width - car.width)).toBeLessThan(1);
+    const window = await openWindow(page);
+    await window.getByRole("button", { name: /^See it on the car/ }).click();
+    const car = (await window.getByRole("region", { name: "The car", exact: true }).boundingBox())!;
 
-    const name = page.getByTestId("chosen-part");
+    const name = window.getByTestId("chosen-part");
     await expect(name).toHaveText("Front brake");
     const [box, pin] = [
       (await name.boundingBox())!,
-      (await page.getByRole("button", { name: /Inspect MOT defect 1/ }).boundingBox())!,
+      (await window.getByRole("button", { name: /Inspect MOT defect 1/ }).boundingBox())!,
     ];
     expect(box.x).toBeGreaterThan(car.x);
     expect(box.x + box.width).toBeLessThan(car.x + car.width);
@@ -564,8 +519,7 @@ for (const width of [360, 390, 768, 1024, 1440]) {
 }
 
 test("the next MOT list opens with a keyboard, and passes axe when open", async ({ page }) => {
-  await page.route("**/api/v1/vehicles/audit", (route) => route.fulfill({ json: MOCK_CLEAN_CASE }));
-  await page.goto("/cases/YP17KRI");
+  await openWindow(page);
   const box = page.locator("details", { hasText: "Before the next MOT" });
   await box.locator("summary").focus();
   await page.keyboard.press("Enter");
@@ -586,15 +540,12 @@ for (const [shape, title] of [
     page,
   }) => {
     test.slow();
-    await page.route("**/api/v1/vehicles/audit", (route) =>
-      route.fulfill({ json: MOCK_CLEAN_CASE }),
-    );
     const files: string[] = [];
     await page.route("**/*.glb", (route) => {
       files.push(route.request().url());
       return files.length === 1 ? route.abort() : route.continue();
     });
-    await page.goto("/cases/YP17KRI");
+    await openWindow(page);
     await page.getByText("Change the shape").click();
     await page.getByRole("button", { name: shape, exact: true }).click();
     await expect(page.getByTestId("stage-visual-hero-cutout")).toBeVisible();
