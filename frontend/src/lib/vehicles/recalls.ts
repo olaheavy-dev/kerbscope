@@ -1,6 +1,7 @@
 import type { ModelRecalls, RecallStatus, VehicleAuditResponse } from "@/lib/vehicles/auditClient";
-import { plainName } from "@/lib/vehicles/carName";
+import { carName, plainName } from "@/lib/vehicles/carName";
 import { wasMotHistoryRead } from "@/lib/vehicles/checks";
+import { plainPlate, platesInASentence } from "@/lib/vehicles/plate";
 
 // What we say about safety recalls. DVSA's answer is about this car. DVSA's list of recalls is only about its model.
 
@@ -67,7 +68,7 @@ export function shortened(text: string, most = 320): string {
 }
 
 /**
- * A question about recalls on a car, which needs no AI. "What is a recall?" and "I can't recall" are not.
+ * A question about recalls. "What is a recall?" and "I can't recall" are not.
  * A question about rights, money back or the MOT needs more than this card, so it goes to the assistant.
  */
 export function isRecallQuestion(text: string): boolean {
@@ -83,4 +84,107 @@ export function isRecallQuestion(text: string): boolean {
   if (isMeaning.test(text) && !isAboutThisCar.test(text)) return false;
   if (isMemory.test(text) || isMore.test(text)) return false;
   return /\brecall(?:s|ed)?\b/i.test(text);
+}
+
+const words = (text: string) => text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+const list = (...lines: string[]) => new Set(words(lines.join(" ")));
+
+/** Words that a recall question about a car can be made of, and that do not point at anything else. */
+const RECALL_WORDS = list(
+  // Question words and small words. "d", "m", "t" and "hasn" are what is left of "I'd", "I'm" and "hasn't".
+  "what whats which when why how who is are was were be been being has have had do does did can could will",
+  "would should may might there here any some a an the this that these those it its my our your their i we",
+  "you me us on in of for to from with about under at by or and if not no yes please hi hello still yet ever",
+  "all much many more again now just like s d m t ve re ll hasn haven isn aren wasn doesn didn hadn",
+  // What people ask about a recall.
+  "recall recalls recalled safety outstanding open unfixed fixed fix done repair repairs repaired work cost",
+  "costs free pay check checked checks ask asked asking get got getting need needs needed see show tell find found",
+  "know list look letter notice manufacturer maker dealer issued known current against history affected",
+  "carried out completed pending",
+  // The car, and the parts that only a car or another road vehicle has.
+  "car cars vehicle vehicles van vans motor model make reg registration number engine gearbox clutch brake",
+  "brakes braking handbrake pedal steering wheel wheels tyre tyres suspension axle airbag airbags takata",
+  "towbar windscreen tailgate wiper wipers headlight headlights coolant abs driver passenger front rear left",
+  "right side",
+);
+
+/** Parts of a car that are also things at home. They count only when the question names the car too. */
+const SHARED_WORDS = list(
+  "air bag bags battery charging cable cables wiring electrics electrical electric software computer sensor",
+  "seat seats belt belts seatbelt seatbelts door doors window windows roof boot bonnet mirror mirrors light",
+  "lights lamp lamps headlamp headlamps horn heater cooling radiator fan filter pump tank fuel petrol diesel",
+  "hybrid oil leak fire lock locks key keys exhaust turbo timing chain plate",
+);
+
+const NAMES_A_CAR = list("car cars vehicle vehicles van vans");
+/** What people call a make for short. */
+const SHORT_MAKES: Record<string, string> = { volkswagen: "vw", mercedes: "merc" };
+/** Also words for small or clever things at home: "mini fan", "smart lock". */
+const ALSO_PLAIN_WORDS = new Set(["mini", "smart"]);
+
+interface OpenCar {
+  make: string;
+  model: string;
+  registrationNumber: string;
+  yearOfManufacture?: number | null;
+}
+
+/** Which of these words name the open car, and which others it lets through, such as its trim and year. */
+function wordsOfCar(car: OpenCar) {
+  const make = words(car.make).flatMap((word) => [word, SHORT_MAKES[word] ?? word]);
+  const model = words(car.model);
+  const [first = ""] = model;
+  // "CRV" for "CR-V". A trim word, such as "Sport", or a lone "3" names no car.
+  const isName =
+    first.length > 1 &&
+    !/^\d+$/.test(first) &&
+    !RECALL_WORDS.has(first) &&
+    !SHARED_WORDS.has(first);
+  const models = [...(isName ? [first] : []), ...(model.length ? [model.join("")] : [])];
+  const names = new Set([...make, ...models, ...models.map((word) => `${word}s`)]);
+  const year = car.yearOfManufacture ? [String(car.yearOfManufacture)] : [];
+  return { names, others: new Set([...model, ...year]), model };
+}
+
+/**
+ * A recall question that our own code answers at once, with no AI: every word is one of ours or the open
+ * car's, and a part that is also a thing at home comes with the car's name or number plate.
+ */
+export function isQuickRecallQuestion(text: string, car?: OpenCar): boolean {
+  if (!isRecallQuestion(text)) return false;
+  let rest = text;
+  let isNamed = false;
+  const plate = car ? plainPlate(car.registrationNumber) : "";
+  for (const found of platesInASentence(text).sort((a, b) => b.at - a.at)) {
+    if (found.plain !== plate) continue;
+    rest = `${rest.slice(0, found.at)} ${rest.slice(found.end)}`;
+    isNamed = true;
+  }
+  const said = words(rest);
+  // A car seat can be a child's seat.
+  if (/\bcars? seats?\b/.test(said.join(" "))) return false;
+  const open = car ? wordsOfCar(car) : null;
+  const isKnown = (word: string) =>
+    RECALL_WORDS.has(word) ||
+    SHARED_WORDS.has(word) ||
+    Boolean(open?.names.has(word) || open?.others.has(word));
+  if (!said.every(isKnown)) return false;
+  isNamed ||= said.some((word, at) => {
+    if (NAMES_A_CAR.has(word)) return true;
+    // "My seat" is not the car, even when the open car is a SEAT.
+    if (!open?.names.has(word) || SHARED_WORDS.has(word)) return false;
+    return !(ALSO_PLAIN_WORDS.has(word) && SHARED_WORDS.has(said[at + 1] ?? ""));
+  });
+  // "A Class" and "3 Series" name the car only as a whole.
+  isNamed ||= Boolean(
+    open && open.model.length > 1 && ` ${said.join(" ")} `.includes(` ${open.model.join(" ")} `),
+  );
+  return isNamed || !said.some((word) => SHARED_WORDS.has(word));
+}
+
+/** Goes on a recall card that the assistant or a button chose, because the words may mean another car. */
+export function aboutThisCar(car: OpenCar): string {
+  const name = carName({ ...car, yearOfManufacture: null });
+  const which = name === "This car" ? "the car" : `the ${name}`;
+  return `This is about ${which}, ${car.registrationNumber}. For another car, type its number plate.`;
 }

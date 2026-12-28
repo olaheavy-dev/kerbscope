@@ -62,7 +62,7 @@ import {
 import type { Fault } from "@/lib/vehicles/faults";
 import { findPlate, plainPlate, readPlateBox } from "@/lib/vehicles/plate";
 import { isReportCardQuestion } from "@/lib/reportCard/question";
-import { isRecallQuestion } from "@/lib/vehicles/recalls";
+import { aboutThisCar, isQuickRecallQuestion, isRecallQuestion } from "@/lib/vehicles/recalls";
 import { isSimilarQuestion } from "@/lib/vehicles/similarCars";
 import { resolveVehicleVisual, VEHICLE_CUTOUT_IMAGE_CLASS } from "@/lib/vehicles/vehicleAssets";
 
@@ -119,6 +119,8 @@ const START_CAR = resolveVehicleVisual("FORD", "FIESTA", "hatchback");
 interface Question {
   text: string;
   plate?: string;
+  /** The records of that car, for a card that our own code fills. */
+  about?: VehicleAuditResponse;
   topic?: HelpTopic;
 }
 
@@ -130,7 +132,8 @@ type CompareStart = Pick<
 type Reply =
   | { kind: "car"; audit: VehicleAuditResponse }
   | { kind: "fault"; audit: VehicleAuditResponse; fault: Fault }
-  | { kind: "recalls"; audit: VehicleAuditResponse }
+  /** Chosen by the assistant or a topic button, so the card says which car it is about. */
+  | { kind: "recalls"; audit: VehicleAuditResponse; isChosen?: boolean }
   | { kind: "similar"; audit: VehicleAuditResponse }
   | { kind: "report-card"; audit: VehicleAuditResponse }
   /** The plate is the car that the chat was about when it opened. */
@@ -203,7 +206,9 @@ function announce(turns: readonly Turn[], checking: string | null): string {
   if (reply.kind === "recalls" || reply.kind === "similar") {
     const number = numberOf(turns, turn);
     const what = reply.kind === "recalls" ? "The recalls" : "Similar cars";
-    return `${what} for ${reply.audit.vehicle.registrationNumber}${number > 1 ? `, card ${number},` : ""} are ready, above the question box.`;
+    const note =
+      reply.kind === "recalls" && reply.isChosen ? ` ${aboutThisCar(reply.audit.vehicle)}` : "";
+    return `${what} for ${reply.audit.vehicle.registrationNumber}${number > 1 ? `, card ${number},` : ""} are ready, above the question box.${note}`;
   }
   if (!reply.result) return "";
   if (isScopeReply(reply.result)) return reply.result.summary;
@@ -418,6 +423,8 @@ export function ChatPage() {
         },
         {
           onTextDelta: (delta) => {
+            // The recall card can take the answer's place, so no words of it show first.
+            if (isRecallQuestion(question.text)) return;
             early += delta;
             if (!signal.aborted) update({ kind: "ask", question, early });
           },
@@ -466,8 +473,16 @@ export function ChatPage() {
       replaceReply(turn.id, { kind: "tool", topic, plate: question.plate ?? carPlate });
       return;
     }
+    // The open car's records are here already, so the card needs no second question to the server.
+    if (topic === "History" && question.about && isRecallQuestion(question.text)) {
+      replaceReply(turn.id, { kind: "recalls", audit: question.about, isChosen: true });
+      return;
+    }
     if (topic === "History" && !question.plate) {
-      replaceReply(turn.id, { kind: "which-car" });
+      replaceReply(turn.id, {
+        kind: "which-car",
+        card: isRecallQuestion(question.text) ? "recalls" : undefined,
+      });
       setHeld({ text: question.text, topic });
       setProblem(null);
       setPlateOpen(true);
@@ -608,22 +623,32 @@ export function ChatPage() {
     answerAbout({ text }, about);
   }
 
-  /** Our code answers a question about recalls, similar cars or a report card. The rest goes to the assistant. */
+  /**
+   * Our code answers a question about recalls, similar cars or a report card. The rest goes to the assistant,
+   * which can still send a recall question back to the recall card.
+   */
   function answerAbout(question: Omit<Question, "plate">, about: VehicleAuditResponse | null) {
     const { text } = question;
     let card: RecordCard | null = null;
     if (isReportCardQuestion(text)) card = "report-card";
-    else if (isRecallQuestion(text)) card = "recalls";
-    else if (isSimilarQuestion(text)) card = "similar";
+    // A topic of History means that the assistant or the person has said that this is about a car.
+    else if (
+      isQuickRecallQuestion(text, about?.vehicle) ||
+      (question.topic === "History" && isRecallQuestion(text))
+    )
+      card = "recalls";
+    else if (!isRecallQuestion(text) && isSimilarQuestion(text)) card = "similar";
     if (!card) {
       askQuestion({
         ...question,
         plate: about ? plainPlate(about.vehicle.registrationNumber) : undefined,
+        about: about ?? undefined,
       });
       return;
     }
     if (about) {
-      addTurn(question.text, { kind: card, audit: about });
+      const isChosen = card === "recalls" && !isQuickRecallQuestion(text, about.vehicle);
+      addTurn(question.text, { kind: card, audit: about, ...(isChosen ? { isChosen } : {}) });
       return;
     }
     addTurn(question.text, { kind: "which-car", card });
@@ -825,7 +850,13 @@ export function ChatPage() {
           </FaultAnswer>
         );
       case "recalls":
-        return <RecallCard audit={reply.audit} number={numberOf(turns, turn)} />;
+        return (
+          <RecallCard
+            audit={reply.audit}
+            number={numberOf(turns, turn)}
+            isChosen={reply.isChosen}
+          />
+        );
       case "similar":
         return <SimilarCard audit={reply.audit} number={numberOf(turns, turn)} />;
       case "report-card":
@@ -944,7 +975,10 @@ export function ChatPage() {
       <SiteHeader page="home" />
 
       {started ? (
-        <div className="bg-bg-tertiary border-border-primary z-20 border-b [@media(min-height:32rem)]:sticky [@media(min-height:32rem)]:top-0">
+        <section
+          aria-label="Car in this chat"
+          className="bg-bg-tertiary border-border-primary z-20 border-b [@media(min-height:32rem)]:sticky [@media(min-height:32rem)]:top-0"
+        >
           <div className={`${CHAT_COLUMN_CLASS} flex flex-wrap items-center gap-x-3 gap-y-1 py-1`}>
             {car ? (
               <>
@@ -976,7 +1010,7 @@ export function ChatPage() {
               </button>
             </span>
           </div>
-        </div>
+        </section>
       ) : null}
 
       <main
@@ -1071,12 +1105,15 @@ export function ChatPage() {
       </main>
 
       {started ? (
-        <div className="border-border-primary bg-bg-primary z-20 border-t [@media(min-height:32rem)]:sticky [@media(min-height:32rem)]:bottom-0">
+        <section
+          aria-label="Question box"
+          className="border-border-primary bg-bg-primary z-20 border-t [@media(min-height:32rem)]:sticky [@media(min-height:32rem)]:bottom-0"
+        >
           <div className={`${CHAT_COLUMN_CLASS} flex flex-col gap-2.5 py-3`}>
             {shortcuts}
             {askBox}
           </div>
-        </div>
+        </section>
       ) : null}
       <SiteFooter />
     </div>
@@ -1095,6 +1132,16 @@ function replyFor(question: Question, result: AgentRunResult): Reply {
     return { kind: "tool", topic: "Quote", plate: question.plate };
   if (result.verificationReasonCode === "missing-cra-input")
     return { kind: "tool", topic: "Rights", plate: question.plate };
+  // The assistant says that it is about the car's history, so the recall card answers it. A refusal stays.
+  if (
+    result.handoff.toAgentId === "mot-history-analyst" &&
+    result.status !== "PolicyBlocked" &&
+    isRecallQuestion(question.text)
+  ) {
+    return question.about
+      ? { kind: "recalls", audit: question.about, isChosen: true }
+      : { kind: "which-car", card: "recalls" };
+  }
   const needsCar =
     !question.plate &&
     result.status === "EvidenceUnavailable" &&
