@@ -106,7 +106,7 @@ The same day the owner chose a large window over the chat for the detail ("View 
 On 28 December 2026 the owner asked for work in batches, and chose to start with the chat.
 
 1. **Batch 1, the chat ready for launch** ([plan](../superpowers/plans/2026-12-28-chat-ready.md)): #305 with #319, #320, #281, #288, then #329. Done: #305, #320, #281, #288 and #329. For #329, Claude Haiku 5.5 now chooses which facts an answer shows: it failed three of the five checks on 28 December 2026, then passed all five the same day with its own instructions ([result](../evals/2026-12-28-haiku-facts.md)). Warnings now come first. A server that sets `Llm__Model` to Haiku 4.5 keeps that model until the setting is changed. The owner approved up to 90p of paid tests, the rule for switching to Haiku 5.5, 90 days for ratings, and the words of two replies. The other choices are defaults, listed in the plan. The paid tests of the batch are done.
-2. **Batch 2, safe to go online** (#256), in lanes that can be built at the same time. An arrow shows what must wait:
+2. **Batch 2, safe to go online** (#256, [plan](../superpowers/plans/2026-12-28-batch-2-safe-online.md)), in lanes that can be built at the same time. The plan has the order inside and between the lanes, and the choices that wait for the owner. An arrow shows what must wait:
    - Access: #270 → #271 → #62.
    - Server: #273, and #167 → #274.
    - Privacy: #61 → #268, then #272 and #168.
