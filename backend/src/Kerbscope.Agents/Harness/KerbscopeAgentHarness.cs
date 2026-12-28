@@ -608,6 +608,10 @@ public sealed partial class KerbscopeAgentHarness(
         var sources = AnswerFacts.FromPassages(retrievedPassages);
         var finalSummary = BuildCheckedSummary(
             sellerStatus, checkedFacts, sources, draftLetter, isNeutralLetter ? NeutralLetterNote : string.Empty);
+        // What that summary shows, by id. It shows nothing but the explanation when the seller is unclear.
+        IReadOnlyList<AnswerFact> shown = sellerStatus == SellerStatus.Unclear ? []
+            : checkedFacts.Count > 0 ? checkedFacts
+            : [.. sources.Take(1)];
         var synthesisMode = "deterministic-fallback";
         string? modelId = null;
         var verification = new AnswerVerificationResult(true, "deterministic-tool-summary");
@@ -624,6 +628,7 @@ public sealed partial class KerbscopeAgentHarness(
             if (selection.Chosen is not null)
             {
                 finalSummary = FactSelection.Join(selection.Chosen);
+                shown = selection.Chosen;
                 synthesisMode = selection.Mode;
                 modelId = selection.ModelId;
             }
@@ -673,7 +678,10 @@ public sealed partial class KerbscopeAgentHarness(
             synthesisMode,
             modelId,
             verification.Passed,
-            verification.ReasonCode);
+            verification.ReasonCode)
+        {
+            FactIds = [.. shown.Select(fact => fact.Id)]
+        };
     }
 
     /// <summary>Says how to get the letter about buyer rights, in case that is what the person wanted.</summary>

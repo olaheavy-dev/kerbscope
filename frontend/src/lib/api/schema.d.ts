@@ -196,6 +196,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/assistant/ratings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["RateAnswer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/cases/status": {
         parameters: {
             query?: never;
@@ -245,6 +261,14 @@ export interface components {
             /** @default false */
             dealerLetter: boolean;
             topic?: null | components["schemas"]["HelpTopic"];
+        };
+        AnswerRatingRequest: {
+            /** Format: uuid */
+            id: string;
+            topic: string;
+            factIds: string[];
+            isHelpful: boolean;
+            reasons: components["schemas"]["RatingReason"][];
         };
         CraCheckInput: {
             /** Format: date */
@@ -347,6 +371,8 @@ export interface components {
              */
             topK: number | string;
         };
+        /** @enum {unknown} */
+        RatingReason: "NotAnswered" | "LooksWrong" | "HardToUnderstand" | "Missing";
         SampleCarsResponse: {
             plates: string[];
         };
@@ -616,6 +642,51 @@ export interface operations {
         responses: {
             /** @description OK */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    RateAnswer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnswerRatingRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Service Unavailable */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

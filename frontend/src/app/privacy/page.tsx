@@ -120,6 +120,22 @@ export default function PrivacyPage() {
                 message for you.
               </p>
             </MoreRow>
+            <MoreRow title="Was this helpful?" note="Kept for 90 days">
+              <p>
+                If you press Yes or No under an answer, we save the topic, your choice, any reasons
+                that you pick and the day. We also save which kinds of fact the answer showed, such
+                as the latest MOT, but not what they said.
+              </p>
+              <p>
+                We do not save your question, the answer or a number plate, and we do not save the
+                time with it. We save the rating with a random reference that our page makes, so
+                that it never counts twice. We delete the rating and its reference after 90 days.
+              </p>
+              <p>
+                We keep no name or account with it. Even so, on a quiet day it could be matched with
+                a question that a signed in person saved.
+              </p>
+            </MoreRow>
             <MoreRow title="Your browser" note="Light or dark, and your ticks">
               <p>
                 If you press the light or dark button, your browser keeps that choice, so that the

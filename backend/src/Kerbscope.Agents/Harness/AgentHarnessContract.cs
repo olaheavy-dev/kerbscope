@@ -106,7 +106,11 @@ public sealed record AgentRunResult(
     string SynthesisMode = "deterministic-fallback",
     string? ModelId = null,
     bool VerificationPassed = true,
-    string VerificationReasonCode = "deterministic-tool-summary");
+    string VerificationReasonCode = "deterministic-tool-summary")
+{
+    /// <summary>The ids of the facts that <see cref="Summary"/> shows. A rating keeps these, never the words.</summary>
+    public IReadOnlyList<string> FactIds { get; init; } = [];
+}
 
 public interface IAgentRunObserver
 {
