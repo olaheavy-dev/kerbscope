@@ -873,3 +873,93 @@ test("a fault without graphics keeps its picture and returns to its own answer o
     await expect(askBox(page)).toBeVisible();
   }
 });
+
+const compareParts = "See what this looks like";
+const exampleLabel = "An example. This is not a photo of this car.";
+
+for (const [text, zone, severity, title, zoom] of [
+  ["Front brake disc worn", "front_brakes", "ADVISORY", "Brake disc wear", "Zoom in"],
+  [
+    "Nearside Front Tyre tread depth below requirements of 1.6mm",
+    "front_left_tyre",
+    "DANGEROUS",
+    "Tyre tread wear",
+    "Wear bars",
+  ],
+  [
+    "Offside Front Coil spring fractured or broken",
+    "front_right_suspension",
+    "MAJOR",
+    "Coil springs",
+    "See the break",
+  ],
+  [
+    "Nearside front suspension arm bush split",
+    "front_left_suspension",
+    "MAJOR",
+    "Suspension bushes",
+    "See the split",
+  ],
+] as const) {
+  test(`compare parts from an answer: ${title}`, async ({ page, browserName }) => {
+    test.slow();
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await checkedCar(page, {
+      ...MOCK_AUDIT_PAYLOAD,
+      motHistory: [{ ...MOCK_AUDIT_PAYLOAD.motHistory[1]!, defects: [{ text, zone, severity }] }],
+    });
+    await page.getByRole("button", { name: /^What does this mean/ }).click();
+    const open = page.getByRole("button", { name: compareParts });
+    await expect(page.locator("canvas")).toHaveCount(0);
+    await open.focus();
+    await page.keyboard.press("Enter");
+    const dialog = page.getByRole("dialog", { name: title });
+    await expect(dialog.getByText(exampleLabel)).toBeInViewport();
+    const turn = dialog.getByRole("button", { name: "Turn left" });
+    await expect(turn).toBeEnabled({ timeout: 20000 });
+    const canvas = dialog.locator("canvas");
+    const before = await canvas.screenshot();
+    await turn.press("Enter");
+    await expect.poll(async () => before.equals(await canvas.screenshot())).toBe(false);
+    await dialog.getByRole("button", { name: zoom }).click();
+    await expect(dialog.getByRole("button", { name: "Zoom out" })).toBeVisible();
+    await dialog.getByRole("heading", { name: "Ask the seller" }).scrollIntoViewIfNeeded();
+    await expect(dialog.getByText(exampleLabel)).toBeInViewport();
+    expect(
+      await dialog.locator("[data-scroller]").evaluate((e) => e.scrollWidth - e.clientWidth),
+    ).toBe(0);
+    if (browserName === "chromium" && title === "Brake disc wear") await noViolations(page);
+    await page.keyboard.press("Escape");
+    await expect(open).toBeFocused();
+    await expect(page.locator("canvas")).toHaveCount(0);
+  });
+}
+
+test("compare parts without graphics and return with Back", async ({ page }) => {
+  await checkedCar(page);
+  const restore = await page.evaluateHandle(() => {
+    const original = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = () => null;
+    return () => {
+      HTMLCanvasElement.prototype.getContext = original;
+    };
+  });
+  await page.getByRole("button", { name: /^What does this mean/ }).click();
+  const open = page.getByRole("button", { name: compareParts });
+  await open.click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByText(/The 3D view is unavailable/)).toBeVisible();
+  await expect
+    .poll(() => dialog.locator("img").evaluate((e: HTMLImageElement) => e.naturalWidth))
+    .toBeGreaterThan(0);
+  const retry = dialog.getByRole("button", { name: "Try 3D again" });
+  await expect(dialog.getByText(/grooves into the disc/)).toBeVisible();
+  await expect(dialog.getByText(/Has a garage checked the front discs/)).toBeVisible();
+  await expect(dialog.getByText(exampleLabel)).toBeInViewport();
+  await restore.evaluate((reset) => reset());
+  await retry.click();
+  await expect(dialog.getByRole("button", { name: "Turn left" })).toBeEnabled({ timeout: 20000 });
+  await expect(retry).toHaveCount(0);
+  await page.goBack();
+  await expect(open).toBeFocused();
+});

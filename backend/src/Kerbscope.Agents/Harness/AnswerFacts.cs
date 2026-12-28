@@ -101,10 +101,10 @@ public static partial class AnswerFacts
             string.Equals(vehicle.TaxStatus, "Taxed", StringComparison.OrdinalIgnoreCase) &&
             string.Equals(vehicle.MotStatus, "Valid", StringComparison.OrdinalIgnoreCase);
 
-        return new AnswerFact(
+        return OneLine(new AnswerFact(
             VehicleIdentity,
             $"{Record("DVLA", source)}: {details}, tax status {vehicle.TaxStatus}, MOT status {vehicle.MotStatus}{expiry}.",
-            AlwaysShow: !taxedAndValid);
+            AlwaysShow: !taxedAndValid));
     }
 
     /// <summary>
@@ -129,7 +129,7 @@ public static partial class AnswerFacts
             ? "Mileage could not be checked because no MOT history was available."
             : $"{Record("DVSA", motSource)} mileage check: {mileage}";
 
-        return
+        AnswerFact[] built =
         [
             new AnswerFact(
                 VehicleMileage,
@@ -142,6 +142,7 @@ public static partial class AnswerFacts
                     : $"{Record("DVLA", vehicleSource)} ULEZ check: {report.UlezReason}",
                 AlwaysShow: !report.UlezCompliant)
         ];
+        return [.. built.Select(OneLine)];
     }
 
     /// <summary>A null <paramref name="profile"/> means the history was not checked.</summary>
@@ -163,7 +164,7 @@ public static partial class AnswerFacts
         var recall = hasRecall ? " It also shows a safety recall on this car that still needs fixing." : string.Empty;
         if (profile.Tests.Count == 0)
         {
-            return [new AnswerFact(MotLatest, $"{car}no MOT tests recorded.{recall}", AlwaysShow: true)];
+            return [OneLine(new AnswerFact(MotLatest, $"{car}no MOT tests recorded.{recall}", AlwaysShow: true))];
         }
 
         var oldestFirst = profile.Tests
@@ -203,8 +204,14 @@ public static partial class AnswerFacts
         }
 
         facts.Add(DefectFact(oldestFirst.Reverse(), source));
-        return facts;
+        return [.. facts.Select(OneLine)];
     }
+
+    /// <summary>
+    /// A second guard for a sentence with a record's words in it. Records from DVLA and DVSA are cleaned as they come in,
+    /// but the made-up cars and other providers do not pass that way.
+    /// </summary>
+    private static AnswerFact OneLine(AnswerFact fact) => fact with { Text = RecordText.Clean(fact.Text) };
 
     /// <summary>
     /// The days of the fails since the last pass on an earlier day than the latest test. failsBeforePass
@@ -263,7 +270,7 @@ public static partial class AnswerFacts
         var shownMinor = minor.Take(Math.Max(0, DefectLimit - serious.Length)).ToArray();
 
         var items = serious.Concat(shownMinor).Select(x => Invariant(
-            $"{x.CompletedDate:yyyy-MM-dd} ({SeverityInWords(x.Defect.Severity)}): {WithoutRuleNumber(x.Defect.Text).TrimEnd('.', ' ')}"));
+            $"{x.CompletedDate:yyyy-MM-dd} ({SeverityInWords(x.Defect.Severity)}): {WithoutRuleNumber(RecordText.Clean(x.Defect.Text)).TrimEnd('.', ' ')}"));
         var text = $"{Record("DVSA", source)}: Recorded MOT items: {string.Join("; ", items)}.";
 
         var leftOut = minor.Length - shownMinor.Length;

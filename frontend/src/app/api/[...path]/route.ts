@@ -1,9 +1,13 @@
 // The browser's way to the backend: /api/v1/me here is GET {API_BASE_URL}/v1/me there.
 // Owned by house-template-nextjs; the work is in src/lib/api/proxy.ts.
+import { refusal } from "@/lib/api/allowed";
 import { forward } from "@/lib/api/proxy";
 import { backendCredentials } from "@/lib/auth";
 
 async function handle(request: Request, { params }: RouteContext<"/api/[...path]">) {
+  // Only the calls in src/lib/api/allowed.ts, which is this project's own file.
+  const refused = refusal(request);
+  if (refused) return refused;
   const { path } = await params;
   return forward(request, path, {
     baseUrl: process.env.API_BASE_URL,

@@ -19,6 +19,7 @@
       "Bash(git switch -c *)",
       "Bash(git push *)",
       "Bash(gh pr merge *)",
+      "Bash(tools/queue-pr.sh *)",
       "Bash(gh pr view *)",
       "Bash(gh pr checks *)",
       "Bash(gh pr diff *)",

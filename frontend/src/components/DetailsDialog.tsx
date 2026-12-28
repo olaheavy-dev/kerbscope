@@ -26,6 +26,7 @@ export function DetailsDialog({
   label = "View details",
   Icon = ExpandIcon,
   isQuiet = false,
+  notice,
   children,
 }: {
   title: string;
@@ -36,11 +37,13 @@ export function DetailsDialog({
   Icon?: ComponentType;
   /** For a card whose main button is another one. */
   isQuiet?: boolean;
+  notice?: string;
   children: ReactNode;
 }) {
   return (
     <LargeWindow
       title={title}
+      notice={notice}
       trigger={(open) => (
         <button
           type="button"
@@ -76,6 +79,7 @@ const Trigger = ({ render, open }: { render: (open: OpenWindow) => ReactNode; op
 export function LargeWindow({
   title,
   trigger,
+  notice,
   keepsContent = false,
   onClosed,
   children,
@@ -83,6 +87,8 @@ export function LargeWindow({
   title: string;
   /** What the card shows, with a button or more that opens the window. */
   trigger: (open: OpenWindow) => ReactNode;
+  /** Stays visible when the contents scroll. */
+  notice?: string;
   /** For a form: what the person typed stays when the window closes. */
   keepsContent?: boolean;
   onClosed?: () => void;
@@ -196,6 +202,11 @@ export function LargeWindow({
               <CloseIcon className="h-5 w-5" />
             </button>
           </div>
+          {notice && (
+            <p className="border-border-primary bg-bg-secondary text-text-secondary border-b px-2 py-2 text-center text-sm font-medium">
+              {notice}
+            </p>
+          )}
           {/* A keyboard has to reach this to scroll it. */}
           <div
             ref={scrollerRef}
