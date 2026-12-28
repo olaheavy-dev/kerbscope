@@ -15,7 +15,7 @@ public sealed class McpEndpointTests
             MadeUpCarsTests.AsLive(builder, environment);
             if (enabled is not null)
             {
-                builder.UseSetting("Mcp:Enabled", enabled);
+                builder.UseSetting("Mcp:EndpointEnabled", enabled);
             }
         });
 
@@ -55,11 +55,37 @@ public sealed class McpEndpointTests
         Assert.False(await SaysItIsOnAsync(client));
     }
 
-    /// <summary>Our own assistant runs the same tools inside the server, so they stay.</summary>
     [Fact]
-    public async Task OffForOtherAssistants_OurOwnKeepsItsTools()
+    public async Task OutsideOurOwnTesting_TheSettingForTheToolsDoesNotOpenIt()
     {
-        await using var factory = Server("Production");
+        await using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+            MadeUpCarsTests.AsLive(builder).UseSetting("Mcp:Enabled", "true"));
+        using var client = factory.CreateClient();
+
+        Assert.Equal(HttpStatusCode.NotFound, (await client.SendAsync(Call(HttpMethod.Post))).StatusCode);
+    }
+
+    [Theory]
+    [InlineData("Development", "Mcp:EndpointEnabled")]
+    [InlineData("Testing", "Mcp:EndpointEnabled")]
+    [InlineData("Testing", "Mcp:Enabled")]
+    public async Task InOurOwnTesting_ASettingTurnsItOff(string environment, string setting)
+    {
+        await using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+            builder.UseEnvironment(environment).UseSetting(setting, "false"));
+        using var client = factory.CreateClient();
+
+        Assert.Equal(HttpStatusCode.NotFound, (await client.SendAsync(Call(HttpMethod.Post))).StatusCode);
+    }
+
+    /// <summary>Our own assistant runs the same tools inside the server, so the endpoint's setting leaves them.</summary>
+    [Theory]
+    [InlineData(null)]
+    [InlineData("false")]
+    [InlineData("true")]
+    public async Task WhateverTheEndpointSettingSays_OurOwnAssistantKeepsItsTools(string? enabled)
+    {
+        await using var factory = Server("Production", enabled);
         using var client = factory.CreateClient();
 
         var body = await client.GetFromJsonAsync<JsonElement>("/v1/assistant/agents");

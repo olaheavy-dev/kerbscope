@@ -100,9 +100,8 @@ public sealed class MadeUpCarsTests
     [Fact]
     public async Task TheToolsForOtherAssistants_NameNoMadeUpCar()
     {
-        // A live server answers no call to /mcp without sign-in (#272), so the tools are read where it keeps them.
-        await using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
-            AsLive(builder).UseSetting("Mcp:Enabled", "true"));
+        // A live server has /mcp off (#272), so the tools are read where the server keeps them.
+        await using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder => AsLive(builder));
 
         var tools = factory.Services.GetServices<McpServerTool>().Select(tool => tool.ProtocolTool).ToList();
 

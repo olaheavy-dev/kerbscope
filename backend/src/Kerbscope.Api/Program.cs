@@ -261,11 +261,11 @@ if (mcpOptions.Enabled)
     builder.Logging.AddFilter("ModelContextProtocol", LogLevel.None);
 }
 
-// /mcp is for our own testing (#272). Elsewhere it is off, unless Mcp__Enabled says true, and then it asks for
-// sign-in. Our own assistant runs the same tools inside the server, so McpOptions.Enabled stays as it is.
+// /mcp is for our own testing (#272). Elsewhere it is off, unless Mcp__EndpointEnabled says true, and then it
+// asks for sign-in. Mcp__Enabled is about the tools themselves, which our own assistant runs inside the server.
 var mcpNeedsSignIn = !IsOurTesting(builder.Environment);
 var mcpEndpointOn = mcpOptions.Enabled &&
-    (!mcpNeedsSignIn || (bool.TryParse(builder.Configuration["Mcp:Enabled"], out var askedFor) && askedFor));
+    (bool.TryParse(builder.Configuration["Mcp:EndpointEnabled"], out var askedFor) ? askedFor : !mcpNeedsSignIn);
 if (mcpEndpointOn && mcpNeedsSignIn)
 {
     builder.Services.AddAuthentication(nameof(NoSignInYet))
