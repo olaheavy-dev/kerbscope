@@ -29,24 +29,27 @@ public sealed record DvlaVesResponseDto(
     [property: JsonPropertyName("monthOfFirstRegistration")] string? MonthOfFirstRegistration)
 {
     public DvlaVehicleRecord ToDomain() => new(
-        RegistrationNumber: RegistrationNumber,
-        Make: string.IsNullOrWhiteSpace(Make) ? "UNKNOWN" : Make.Trim(),
+        RegistrationNumber: RecordText.Clean(RegistrationNumber),
+        Make: Text(Make) ?? "UNKNOWN",
         Model: "Unknown",
         YearOfManufacture: YearOfManufacture,
-        Colour: string.IsNullOrWhiteSpace(Colour) ? "UNKNOWN" : Colour.Trim(),
-        FuelType: string.IsNullOrWhiteSpace(FuelType) ? "UNKNOWN" : FuelType.Trim(),
+        Colour: Text(Colour) ?? "UNKNOWN",
+        FuelType: Text(FuelType) ?? "UNKNOWN",
         EngineCapacityCc: EngineCapacity,
         Co2Emissions: Co2Emissions,
-        EuroStatus: string.IsNullOrWhiteSpace(EuroStatus) ? "Unknown" : EuroStatus.Trim(),
-        TaxStatus: string.IsNullOrWhiteSpace(TaxStatus) ? "Unknown" : TaxStatus.Trim(),
-        MotStatus: string.IsNullOrWhiteSpace(MotStatus) ? "Unknown" : MotStatus.Trim(),
-        BodyArchetype: InferArchetype(TypeApproval),
+        EuroStatus: Text(EuroStatus) ?? "Unknown",
+        TaxStatus: Text(TaxStatus) ?? "Unknown",
+        MotStatus: Text(MotStatus) ?? "Unknown",
+        BodyArchetype: InferArchetype(Text(TypeApproval)),
         TaxDueDate: ParseOptionalDate(TaxDueDate),
         MotExpiryDate: ParseOptionalDate(MotExpiryDate),
         DateOfLastV5CIssued: ParseOptionalDate(DateOfLastV5CIssued),
         MarkedForExport: MarkedForExport,
-        MonthOfFirstRegistration: MonthOfFirstRegistration,
-        TypeApproval: string.IsNullOrWhiteSpace(TypeApproval) ? null : TypeApproval.Trim());
+        MonthOfFirstRegistration: Text(MonthOfFirstRegistration),
+        TypeApproval: Text(TypeApproval));
+
+    /// <summary>Null when DVLA sends nothing that can be read.</summary>
+    private static string? Text(string? value) => RecordText.Clean(value) is { Length: > 0 } text ? text : null;
 
     private static DateOnly? ParseOptionalDate(string? raw) =>
         DateOnly.TryParseExact(raw, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date)
