@@ -41,6 +41,9 @@
   --color-bg-inverse: #ffffff;
   --color-surface-hover: #242830;
   --color-stage-bg: #181c24;
+  /* The marker sits over dark rubber in both themes. */
+  --color-stage-marker: #ffffff;
+  --color-stage-shadow: #000000;
 
   /* Text */
   --color-text-primary: #f8fafc;

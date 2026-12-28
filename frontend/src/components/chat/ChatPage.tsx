@@ -19,6 +19,7 @@ import {
   FaultAnswer,
   LetterAnswer,
 } from "@/components/chat/ChatCards";
+import { PartComparison } from "@/components/car3d/PartComparison";
 import { CarDetails } from "@/components/chat/CarDetails";
 import { CarResult } from "@/components/chat/CarResult";
 import { CompareForm } from "@/components/CompareForm";
@@ -841,7 +842,10 @@ export function ChatPage() {
         return (
           <FaultAnswer fault={reply.fault}>
             {reply.fault.part !== "other" ? (
-              <CarDetails audit={reply.audit} initialFaultId={reply.fault.id} />
+              <div className="flex flex-wrap gap-2.5">
+                <CarDetails audit={reply.audit} initialFaultId={reply.fault.id} />
+                <PartComparison fault={reply.fault} />
+              </div>
             ) : null}
           </FaultAnswer>
         );

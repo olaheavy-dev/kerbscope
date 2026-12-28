@@ -18,6 +18,7 @@ using Kerbscope.Infrastructure.Persistence;
 using Kerbscope.Infrastructure.Providers;
 using Kerbscope.Infrastructure.Rag;
 using Kerbscope.MCP;
+using Microsoft.AspNetCore.Authentication;
 
 // Load git-ignored backend/.env for local development before ASP.NET Core builds configuration.
 var aspnetEnv = Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT");
@@ -29,6 +30,11 @@ if (string.IsNullOrEmpty(aspnetEnv) || string.Equals(aspnetEnv, "Development", S
 }
 
 var builder = WebApplication.CreateBuilder(args);
+
+// Keys as files, the way a container gets secrets: the file name is the setting and the text is its value (#273).
+// Added last, so a file wins over the environment. The provider removes one line break of this system only, so on
+// Linux a Windows line ending leaves a "\r": the options that hold a key trim it.
+builder.Configuration.AddKeyPerFile(SecretsFolder.From(builder.Configuration["SecretsDirectory"]), optional: true);
 
 builder.AddServiceDefaults();
 builder.Services.AddOpenApi();
@@ -255,6 +261,18 @@ if (mcpOptions.Enabled)
     builder.Logging.AddFilter("ModelContextProtocol", LogLevel.None);
 }
 
+// /mcp is for our own testing (#272). Elsewhere it is off, unless Mcp__EndpointEnabled says true, and then it
+// asks for sign-in. Mcp__Enabled is about the tools themselves, which our own assistant runs inside the server.
+var mcpNeedsSignIn = !IsOurTesting(builder.Environment);
+var mcpEndpointOn = mcpOptions.Enabled &&
+    (bool.TryParse(builder.Configuration["Mcp:EndpointEnabled"], out var askedFor) ? askedFor : !mcpNeedsSignIn);
+if (mcpEndpointOn && mcpNeedsSignIn)
+{
+    builder.Services.AddAuthentication(nameof(NoSignInYet))
+        .AddScheme<AuthenticationSchemeOptions, NoSignInYet>(nameof(NoSignInYet), configureOptions: null);
+    builder.Services.AddAuthorization();
+}
+
 var app = builder.Build();
 
 // UnexpectedErrors handles every error, so the fallback that this needs does nothing. AddProblemDetails would
@@ -464,7 +482,7 @@ app.MapPost("/v1/knowledge/search", async (
 
 app.MapGet("/v1/mcp/status", (McpOptions options) => Results.Ok(new
 {
-    options.Enabled,
+    Enabled = mcpEndpointOn,
     endpoint = "/mcp",
     transport = "Streamable HTTP",
     protocol = "MCP",
@@ -684,9 +702,13 @@ app.MapPost("/v1/cases/lookup", async (
     });
 }).WithName("LookupCaseFile");
 
-if (mcpOptions.Enabled)
+if (mcpEndpointOn)
 {
-    app.MapMcp("/mcp");
+    var mcp = app.MapMcp("/mcp");
+    if (mcpNeedsSignIn)
+    {
+        mcp.RequireAuthorization();
+    }
 }
 
 app.Run();
