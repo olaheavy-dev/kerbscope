@@ -146,6 +146,54 @@ test("the details open over the chat, and every way to close them leads back", a
   await expect(page).toHaveURL(/\/cases\/YP17KRI$/);
 });
 
+// The browser says that a window closed a moment after it is gone. Back in that moment must not be lost (#320).
+const WAYS_TO_CLOSE: Record<string, (page: Page) => Promise<void>> = {
+  "the close button": (page) => details(page).getByRole("button", { name: "Close" }).click(),
+  Escape: (page) => page.keyboard.press("Escape"),
+  "a press beside it": (page) => page.mouse.click(5, 300),
+};
+for (const [way, close] of Object.entries(WAYS_TO_CLOSE)) {
+  test(`Back leaves the chat straight after ${way} closes the details`, async ({
+    page,
+    viewport,
+  }) => {
+    test.skip(
+      way === "a press beside it" && viewport!.width < 640,
+      "The details fill a phone, so nothing is beside them.",
+    );
+    await openDetails(page);
+    await close(page);
+    await page.goBack();
+    await expect(page).toHaveURL(/\/cases\/YP17KRI$/);
+  });
+}
+
+test("Back in the same moment as Close leaves the chat", async ({ page, browserName }) => {
+  test.skip(browserName === "webkit", "WebKit joins two steps back that one script takes.");
+  await openDetails(page);
+  await details(page)
+    .getByRole("button", { name: "Close" })
+    .evaluate((button: HTMLButtonElement) => {
+      button.click();
+      window.history.back();
+    });
+  await expect(page).toHaveURL(/\/cases\/YP17KRI$/);
+});
+
+test("the details can open again before the browser says that they closed", async ({ page }) => {
+  await openDetails(page);
+  await card(page)
+    .getByRole("button", { name: "View details", includeHidden: true })
+    .evaluate((opener: HTMLButtonElement) =>
+      window.addEventListener("popstate", () => opener.click(), { once: true }),
+    );
+  await details(page).getByRole("button", { name: "Close" }).click();
+  await expect(details(page)).toContainText("Ask the seller of the Golf Life");
+  await page.goBack();
+  await expect(details(page)).toBeHidden();
+  await expect(card(page)).toBeVisible();
+});
+
 test("a press beside the details closes them, but a selection that ends there does not", async ({
   page,
   viewport,
