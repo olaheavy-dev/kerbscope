@@ -1,0 +1,170 @@
+using System.Collections.Concurrent;
+using System.Net;
+using System.Text.Json;
+using Kerbscope.Agents.Harness;
+using Kerbscope.Core.Interfaces;
+using Kerbscope.Infrastructure.Providers;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+
+namespace Kerbscope.AcceptanceTests;
+
+/// <summary>What a visitor without an account can do on the live website, and what is kept about them (#271).</summary>
+public sealed class NoAccountTests
+{
+    private const string Plate = "YP17KRI";
+    private const string Question = "Check the MOT history and mileage";
+
+    /// <summary>Notes every call, so a test can prove that nothing was saved or read for a visitor.</summary>
+    private sealed class RecordingStore : IVehicleCaseMemoryStore
+    {
+        public ConcurrentQueue<string> Calls { get; } = [];
+        public string StorageMode => "recording";
+
+        public Task<VehicleCaseFileRecord> UpsertAuditSnapshotAsync(
+            string ownerId, string registrationNumber, string vehicleSource, string motSource, string vehicleJson,
+            string verificationJson, bool keepSavedCheck = false, CancellationToken cancellationToken = default)
+        {
+            Calls.Enqueue(nameof(UpsertAuditSnapshotAsync));
+            return Task.FromResult(new VehicleCaseFileRecord(
+                Guid.NewGuid(), ownerId, registrationNumber, vehicleSource, motSource, vehicleJson, verificationJson,
+                DateTimeOffset.UtcNow, DateTimeOffset.UtcNow, []));
+        }
+
+        public Task AppendAgentRunAsync(VehicleCaseRunRecord run, CancellationToken cancellationToken = default)
+        {
+            Calls.Enqueue(nameof(AppendAgentRunAsync));
+            return Task.CompletedTask;
+        }
+
+        public Task<VehicleCaseFileRecord?> GetCaseAsync(
+            string ownerId, string registrationNumber, CancellationToken cancellationToken = default)
+        {
+            Calls.Enqueue(nameof(GetCaseAsync));
+            return Task.FromResult<VehicleCaseFileRecord?>(null);
+        }
+
+        public Task<IReadOnlyList<VehicleCaseSummaryRecord>> ListRecentCasesAsync(
+            string ownerId, int limit = 25, CancellationToken cancellationToken = default)
+        {
+            Calls.Enqueue(nameof(ListRecentCasesAsync));
+            return Task.FromResult<IReadOnlyList<VehicleCaseSummaryRecord>>([]);
+        }
+    }
+
+    /// <summary>The live website, with stand-ins for DVLA and DVSA, so no real service is called.</summary>
+    private static WebApplicationFactory<Program> Live(RecordingStore store) =>
+        new WebApplicationFactory<Program>().WithWebHostBuilder(builder => MadeUpCarsTests.AsLive(builder)
+            // The keys and database of this computer must not change the answer.
+            .UseSetting("Llm:ApiKey", string.Empty)
+            .UseSetting("ConnectionStrings:kerbscope", string.Empty)
+            .ConfigureServices(services =>
+            {
+                services.RemoveAll<IDvlaVesClient>();
+                services.RemoveAll<IDvsaMotClient>();
+                services.RemoveAll<IVehicleCaseMemoryStore>();
+                services.AddSingleton<IDvlaVesClient>(sp => sp.GetRequiredService<MockVehicleDataProvider>());
+                services.AddSingleton<IDvsaMotClient>(sp => sp.GetRequiredService<MockVehicleDataProvider>());
+                services.AddSingleton<IVehicleCaseMemoryStore>(store);
+            }));
+
+    /// <param name="testUser">The header that only our own testing trusts. A visitor can send it too.</param>
+    private static HttpClient Visitor(WebApplicationFactory<Program> server, string? testUser)
+    {
+        var client = server.CreateClient();
+        if (testUser is not null)
+        {
+            client.DefaultRequestHeaders.Add("X-Dev-User", testUser);
+        }
+
+        return client;
+    }
+
+    private static void AssertIsAnswer(string json)
+    {
+        // Only an answer is saved for a person who is signed in, so any other reply would prove nothing.
+        var status = JsonElement.Parse(json).GetProperty("status").GetString()!;
+        Assert.True(AgentRunStatuses.IsAnswer(status), status);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("anyone")]
+    public async Task AVisitor_ChecksACarAsksAndChecksAQuote_AndNothingIsSaved(string? testUser)
+    {
+        var store = new RecordingStore();
+        await using var server = Live(store);
+        using var client = Visitor(server, testUser);
+
+        using var car = await client.PostAsJsonAsync("/v1/vehicles/audit", new { registrationNumber = Plate });
+        Assert.Equal(HttpStatusCode.OK, car.StatusCode);
+
+        var question = new { message = Question, registrationNumber = Plate, topic = "History" };
+        using var answer = await client.PostAsJsonAsync("/v1/assistant/run", question);
+        Assert.Equal(HttpStatusCode.OK, answer.StatusCode);
+        AssertIsAnswer(await answer.Content.ReadAsStringAsync());
+
+        using var stream = await client.PostAsJsonAsync("/v1/assistant/stream", question);
+        Assert.Equal(HttpStatusCode.OK, stream.StatusCode);
+        const string lastEvent = "event: final-result\ndata: ";
+        var events = await stream.Content.ReadAsStringAsync();
+        var start = events.IndexOf(lastEvent, StringComparison.Ordinal);
+        Assert.True(start >= 0, events);
+        AssertIsAnswer(events[(start + lastEvent.Length)..].Trim());
+
+        using var quote = await client.PostAsJsonAsync("/v1/verifiers/quote-check", new
+        {
+            lines = new[] { new { description = "Front brake pads", amountGbp = 180m, noVat = false } },
+            vatMode = "Added",
+        });
+        Assert.Equal(HttpStatusCode.OK, quote.StatusCode);
+
+        Assert.Empty(store.Calls);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("anyone")]
+    public async Task SavedCars_RefuseAVisitor_AndAreNotRead(string? testUser)
+    {
+        var store = new RecordingStore();
+        await using var server = Live(store);
+        using var client = Visitor(server, testUser);
+
+        using var status = await client.GetAsync("/v1/cases/status");
+        using var lookup = await client.PostAsJsonAsync("/v1/cases/lookup", new { registrationNumber = Plate });
+
+        Assert.Equal(HttpStatusCode.Unauthorized, status.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, lookup.StatusCode);
+        Assert.Empty(store.Calls);
+    }
+
+    [Fact]
+    public async Task AVisitorsUnknownPlate_IsNotFound_AndNothingIsSaved()
+    {
+        var store = new RecordingStore();
+        await using var server = Live(store);
+        using var client = Visitor(server, testUser: null);
+
+        using var response = await client.PostAsJsonAsync("/v1/vehicles/audit", new { registrationNumber = "ZZ99ZZZ" });
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Empty(store.Calls);
+    }
+
+    [Theory]
+    [InlineData("/v1/assistant/run")]
+    [InlineData("/v1/assistant/stream")]
+    public async Task AVisitorsEmptyQuestion_IsRefused_AndNothingIsSaved(string path)
+    {
+        var store = new RecordingStore();
+        await using var server = Live(store);
+        using var client = Visitor(server, testUser: null);
+
+        using var response = await client.PostAsJsonAsync(path, new { message = " ", registrationNumber = Plate });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Empty(store.Calls);
+    }
+}
