@@ -1,12 +1,9 @@
 "use client";
 
-import Link from "next/link";
 import {
   type ComponentType,
-  createContext,
   type MouseEvent,
   type ReactNode,
-  useContext,
   useEffect,
   useId,
   useRef,
@@ -16,30 +13,11 @@ import {
 import { ExpandIcon } from "@/components/Icons";
 import { CHIP_CLASS, MAIN_CHIP_CLASS } from "@/components/chat/ChatCards";
 
-/** Closes the window for a new page, and leaves its step in the history for that page to take. */
-const LeaveContext = createContext(() => {});
-
-/** A link inside the window to another page of this site. One press of Back then returns to the chat. */
-export function LeaveLink({
-  href,
-  className,
-  prefetch,
-  children,
-}: {
-  href: string;
-  className: string;
-  /** False for an address that holds a number plate, so it is asked for only on a press. */
-  prefetch?: false;
-  children: ReactNode;
-}) {
-  const leave = useContext(LeaveContext);
-  return (
-    // "replace" takes the window's own step.
-    <Link href={href} replace prefetch={prefetch} className={className} onNavigate={leave}>
-      {children}
-    </Link>
-  );
-}
+/**
+ * Each window's step in the history gets a number, higher than every earlier one, also after a reload. So a
+ * window that opened inside another one can tell which of the two a press of Back is for.
+ */
+let lastStep = 0;
 
 /** "View details" on a chat card, with one button. */
 export function DetailsDialog({
@@ -111,6 +89,7 @@ export function LargeWindow({
   children: ReactNode;
 }) {
   const id = useId();
+  const numberRef = useRef(0);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const scrollerRef = useRef<HTMLDivElement>(null);
   /**
@@ -124,7 +103,9 @@ export function LargeWindow({
 
   useEffect(() => {
     if (stepRef.current === "leaving") stepRef.current = "none";
-    const onBack = () => {
+    const onBack = ({ state }: PopStateEvent) => {
+      // Back on this window's own step: a window inside it closed.
+      if ((state?.kerbscopeWindow ?? 0) >= numberRef.current) return;
       const wasOpen = stepRef.current === "open";
       stepRef.current = "none";
       if (wasOpen) dialogRef.current?.close();
@@ -150,7 +131,9 @@ export function LargeWindow({
       }
     }
     // The address stays the same, so no number plate goes into it.
-    window.history.pushState(null, "");
+    lastStep = Math.max(lastStep + 1, Date.now());
+    numberRef.current = lastStep;
+    window.history.pushState({ kerbscopeWindow: lastStep }, "");
     stepRef.current = "open";
     setIsOpen(true);
   }
@@ -168,11 +151,6 @@ export function LargeWindow({
    */
   function close() {
     takeStepAway();
-    dialogRef.current?.close();
-  }
-
-  function leave() {
-    stepRef.current = "none";
     dialogRef.current?.close();
   }
 
@@ -229,7 +207,7 @@ export function LargeWindow({
             className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain -outline-offset-2"
           >
             <div className="mx-auto flex max-w-5xl flex-col gap-6 p-4 sm:p-7">
-              <LeaveContext value={leave}>{keepsContent || isOpen ? children : null}</LeaveContext>
+              {keepsContent || isOpen ? children : null}
             </div>
           </div>
         </div>

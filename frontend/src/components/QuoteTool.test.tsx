@@ -330,10 +330,23 @@ const audit = (over: object = {}) => ({
     model: "FIESTA",
     yearOfManufacture: 2017,
     bodyArchetype: "Hatchback",
+    // The window with the car reads these, as every real answer has them.
+    motStatus: "Valid",
+    taxStatus: "Taxed",
+    fuelType: "PETROL",
+    euroStatus: "EURO 6",
+    colour: "BLUE",
+    engineCapacityCc: 998,
+    co2Emissions: 99,
+    taxDueDate: null,
+    motExpiryDate: null,
+    dateOfLastV5CIssued: null,
+    markedForExport: false,
+    monthOfFirstRegistration: null,
   },
   motHistory: [MOT_TEST],
   motHistoryRead: true,
-  verification: {},
+  verification: { ulezReason: "", clockingDetected: false, clockingFlags: [] },
   provenance: { vehicleSource: "mock", motSource: "mock" },
   ...over,
 });
@@ -395,10 +408,10 @@ it("shows which lines the last MOT recorded, with the date and the place", async
   expect(screen.getByTestId("quote-car")).toHaveTextContent(/Sample data, not a real car/);
   fireEvent.click(within(region).getByRole("button", { name: "See the answer under each line" }));
   expect(screen.getByRole("heading", { name: "Lines on your quote" })).toHaveFocus();
-  expect(within(region).getByRole("link", { name: /on the car/ })).toHaveAttribute(
-    "href",
-    "/cases/YP17KRI#the-car",
-  );
+  // The car opens in a window over this one. No address holds its plate.
+  expect(within(region).queryByRole("link", { name: /on the car/ })).toBeNull();
+  fireEvent.click(within(region).getByRole("button", { name: "See the MOT items on the car" }));
+  expect(screen.getByRole("dialog")).toHaveAccessibleName(/YP17 ?KRI/);
 });
 
 it.each([

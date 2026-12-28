@@ -4,10 +4,12 @@ import { NotChecked } from "@/components/BuyerAnswer";
 import { CarRecords } from "@/components/CarRecords";
 import { CaseFileShowroomStage } from "@/components/CaseFileShowroomStage";
 import { CHIP_CLASS, LINK_CLASS, SEVERITY_TILE_CLASS } from "@/components/chat/ChatCards";
+import { CopySummary } from "@/components/chat/CopySummary";
 import { ViewingChecklist } from "@/components/chat/ViewingChecklist";
-import { DetailsDialog, LeaveLink } from "@/components/DetailsDialog";
+import { DetailsDialog } from "@/components/DetailsDialog";
 import {
   emptyMessage,
+  hasPlace,
   OtherMotItems,
   PART_ICON,
   SEVERITY_TEXT_CLASS,
@@ -37,7 +39,6 @@ import {
   MOT_RESULTS_GUIDE_URL,
   worstFirst,
 } from "@/lib/vehicles/faults";
-import { plainPlate } from "@/lib/vehicles/plate";
 import { carRecall, RECALL_CHECK_URL, RECALL_LINES } from "@/lib/vehicles/recalls";
 import { sellerQuestions } from "@/lib/vehicles/sellerQuestions";
 import { severityTone } from "@/lib/vehicles/severity";
@@ -52,18 +53,24 @@ export function CarDetails({
   audit,
   count,
   initialFaultId,
+  label = initialFaultId ? "See it on the car" : undefined,
+  isQuiet,
 }: {
   audit: VehicleAuditResponse;
   count?: number;
   initialFaultId?: string;
+  /** For a button that is not "View details". */
+  label?: string;
+  isQuiet?: boolean;
 }) {
   const { vehicle } = audit;
   return (
     <DetailsDialog
       title={`${carName(vehicle)}, ${vehicle.registrationNumber}`}
       count={count}
-      label={initialFaultId ? "See it on the car" : undefined}
-      Icon={initialFaultId ? CarIcon : undefined}
+      label={label}
+      Icon={label ? CarIcon : undefined}
+      isQuiet={isQuiet}
     >
       <Details audit={audit} initialFaultId={initialFaultId} />
     </DetailsDialog>
@@ -77,7 +84,6 @@ function Details({
   audit: VehicleAuditResponse;
   initialFaultId?: string;
 }) {
-  const { registrationNumber } = audit.vehicle;
   const id = useId();
   const [selectedId, setSelectedId] = useState<string | null>(initialFaultId ?? null);
   // The chat lists the worst items first. Use that order on the picture and in 3D too.
@@ -119,21 +125,28 @@ function Details({
 
   return (
     <>
-      <nav aria-label="Parts of this window">
-        <ul className="flex flex-wrap gap-2">
-          {links.map(({ part, Icon, label }) => (
-            <li key={part}>
-              <button type="button" onClick={() => goTo(part)} className={CHIP_CLASS}>
-                <Icon className="h-4 w-4" />
-                {label}
-              </button>
-            </li>
-          ))}
-        </ul>
-      </nav>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <nav aria-label="Parts of this window">
+          <ul className="flex flex-wrap gap-2">
+            {links.map(({ part, Icon, label }) => (
+              <li key={part}>
+                <button type="button" onClick={() => goTo(part)} className={CHIP_CLASS}>
+                  <Icon className="h-4 w-4" />
+                  {label}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </nav>
+        <CopySummary audit={audit} />
+      </div>
 
       <div className="grid items-start gap-6 min-[900px]:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
-        <div className="min-w-0 min-[900px]:[@media(min-height:640px)]:sticky min-[900px]:[@media(min-height:640px)]:top-4">
+        <div
+          id={`${id}-car`}
+          tabIndex={-1}
+          className="min-w-0 scroll-mt-4 rounded-lg min-[900px]:[@media(min-height:640px)]:sticky min-[900px]:[@media(min-height:640px)]:top-4"
+        >
           <CaseFileShowroomStage
             audit={audit}
             faults={pinned}
@@ -168,6 +181,14 @@ function Details({
                     fault={fault}
                     isSelected={fault.id === selectedId}
                     id={`${id}-${fault.id}`}
+                    onShow={
+                      pinned.includes(fault) && hasPlace(fault)
+                        ? () => {
+                            setSelectedId(fault.id);
+                            goTo("car");
+                          }
+                        : undefined
+                    }
                   />
                 ))}
               </ul>
@@ -239,17 +260,23 @@ function Details({
           <CarRecords audit={audit} />
         </div>
       </div>
-      <p className="text-text-secondary text-sm leading-relaxed">
-        {sourceNote(audit)}{" "}
-        <LeaveLink href={`/cases/${plainPlate(registrationNumber)}`} className={LINK_CLASS}>
-          Open this car as a page
-        </LeaveLink>
-      </p>
+      <p className="text-text-secondary text-sm leading-relaxed">{sourceNote(audit)}</p>
     </>
   );
 }
 
-function WholeItem({ fault, isSelected, id }: { fault: Fault; isSelected: boolean; id: string }) {
+function WholeItem({
+  fault,
+  isSelected,
+  id,
+  onShow,
+}: {
+  fault: Fault;
+  isSelected: boolean;
+  id: string;
+  /** Missing when the item has no number on the car. */
+  onShow?: () => void;
+}) {
   const Icon = PART_ICON[fault.part];
   const tone = severityTone(fault.severity);
   return (
@@ -279,6 +306,17 @@ function WholeItem({ fault, isSelected, id }: { fault: Fault; isSelected: boolea
           </div>
         ))}
       </dl>
+      {onShow ? (
+        <button
+          type="button"
+          onClick={onShow}
+          aria-label={`See it on the car: ${fault.name}`}
+          className={`${CHIP_CLASS} self-start`}
+        >
+          <CarIcon className="h-4 w-4" />
+          See it on the car
+        </button>
+      ) : null}
     </li>
   );
 }
