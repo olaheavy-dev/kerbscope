@@ -6,6 +6,7 @@ name: PR title
 on:
   pull_request:
     types: [opened, edited, synchronize, reopened]
+  merge_group:
 
 permissions: {}
 
@@ -16,6 +17,9 @@ concurrency:
 jobs:
   conventional-title:
     name: Conventional Commits title
+    # A merge queue has no title to read, and the pull request's own title has passed already. GitHub
+    # counts the skipped job as passed, so the queue does not wait for it.
+    if: github.event_name != 'merge_group'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:

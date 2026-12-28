@@ -66,6 +66,8 @@ A pull request may be squash-merged only when **all** of these hold:
 
 **The owner (@sunkanmi-olawuwo) merges:** changes to `LICENSE`, repository settings or rulesets, CI permissions, `.claude/settings.json`, `.claude/hooks/`, these merge rules, infrastructure or running costs, and any PR where a finding is disputed as wrong.
 
+A pull request merges through GitHub's merge queue: add it when all of the above hold (`gh pr merge <n> --squash`). The queue runs the required checks on it together with the newest `main` and the pull requests ahead of it, then merges it. A branch that is only behind `main` needs no update and no fresh review. A branch with a conflict needs both.
+
 After merging, post a one-line summary: what merged, and any follow-up issues.
 
 ## Review rounds and debt
