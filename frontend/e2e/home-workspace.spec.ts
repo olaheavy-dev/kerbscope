@@ -367,6 +367,27 @@ for (const colorScheme of ["light", "dark"] as const) {
   });
 }
 
+// A landmark is a part that a screen reader can jump to. The bar with the plate is one (#336).
+test("everything on the chat is inside a landmark, with a car and without one", async ({
+  page,
+}) => {
+  const outside = async () =>
+    (await new AxeBuilder({ page }).withRules(["region"]).analyze()).violations;
+
+  await page.goto("/");
+  await page.getByRole("button", { name: "Write a letter" }).click();
+  await expect(page.getByRole("button", { name: "Choose a car" })).toBeVisible();
+  expect(await outside()).toEqual([]);
+
+  await checkedCar(page);
+  await expect(page.getByRole("region", { name: "Car in this chat" })).toContainText("YP17KRI");
+  expect(await outside()).toEqual([]);
+
+  await page.getByRole("button", { name: "Change car" }).click();
+  await expect(page.getByText("Type the number plate in the box below.")).toBeVisible();
+  expect(await outside()).toEqual([]);
+});
+
 for (const colorScheme of ["light", "dark"] as const) {
   test(`rights and the letter in the chat pass axe in ${colorScheme}`, async ({ page }) => {
     await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
