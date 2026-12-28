@@ -13,7 +13,8 @@ public sealed class LlmOptions
 
     public string Provider { get; set; } = "Anthropic";
     public string BaseUrl { get; set; } = "https://api.anthropic.com";
-    public string ApiKey { get; set; } = string.Empty;
+    // Trimmed, because a secret file with a Windows line ending keeps a "\r" (#273), and a header cannot hold one.
+    public string ApiKey { get; set => field = value.Trim(); } = string.Empty;
     /// <summary>
     /// Chooses which checked facts an answer shows. Haiku 5.5 passed the owner's five checks on 28 December 2026
     /// (docs/evals/2026-12-28-haiku-facts.md). "claude-haiku-4-5-20251001" goes back to the request from before.
