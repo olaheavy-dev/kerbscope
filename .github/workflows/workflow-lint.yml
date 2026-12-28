@@ -12,6 +12,12 @@ on:
 
 permissions: {}
 
+# A `git fetch` that receives almost nothing for 30 seconds fails, so actions/checkout tries it again.
+# Without this, a stuck one holds the job until its time limit (#345).
+env:
+  GIT_HTTP_LOW_SPEED_LIMIT: 1000 # bytes a second
+  GIT_HTTP_LOW_SPEED_TIME: 30 # seconds
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}

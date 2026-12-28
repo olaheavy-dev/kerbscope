@@ -116,7 +116,7 @@ On 28 December 2026 the owner asked for work in batches, and chose to start with
    - Access: #270 → #271 → #62.
    - Server: #273, and #167 → #274.
    - Privacy: #61 → #268, then #272 and #168.
-   - Chat: #335, #334, #336, #282 and #286. Compare the two error pages with #162 and #163, and close those if nothing is missing.
+   - Chat: #334, #336, #282 and #286. #335 (two lookups at once could fail) is done. Compare the two error pages with #162 and #163, and close those if nothing is missing.
 3. **Batch 3, watch it, and add finance:**
    - Alerts (#263): #269 → #266.
    - AI time and cost (#267), with Langfuse. The privacy page must name it first, no question, answer or number plate is sent, and a new package needs the owner's yes.
@@ -127,7 +127,7 @@ On 28 December 2026 the owner asked for work in batches, and chose to start with
 6. **Batch 6, extras:** a quote from a photo or PDF (#145), running costs (#289), buying a full check (#233, needs a data supplier) and videos (#171).
 7. **Launch:** the speed and accessibility check (#169), five people try it (#170), then open the site.
 
-On 28 December 2026 the owner said "we can do all before launch", after a plan that left batches 5 and 6 until later. So every batch now comes before launch. The same day the owner chose to run CI's browser tests side by side, to merge through a queue, and to make the backend check required (#340). The owner's own steps for batches 3 and 4 are also listed in the infra repository.
+On 28 December 2026 the owner said "we can do all before launch", after a plan that left batches 5 and 6 until later. So every batch now comes before launch. The same day the owner chose to run CI's browser tests side by side, to merge through a queue, and to make the backend check required (#340). All three are on. Merge with `tools/queue-pr.sh`. The first pull request in the queue was taken out twice by a stuck `git fetch`, so Git now gives up after 30 seconds and the job tries again (#345). The owner's own steps for batches 3 and 4 are also listed in the infra repository.
 
 Waiting for the owner: the words for About and Privacy, and a photo or PDF of a quote (#145), because it needs paid AI calls. When the words arrive, fill the marked boxes, link the pages in the footer, and take away `robots` so that search engines can find them.
 
@@ -141,7 +141,6 @@ The [Safari comparison test (#319)](https://github.com/olaheavy-dev/kerbscope/is
 
 ## Owner to-dos
 
-- After the pull request for #340 merges, run `make repo-settings` once from the newest `main`. It turns on the merge queue and makes the backend check required. Until then, merge with `gh pr merge`.
 - If your own settings still set `Llm__Model` to Haiku 4.5, remove that line, so that Claude Haiku 5.5 chooses the facts (#329).
 - The owner bought kerbscope.com and kerbscope.co.uk on 25 December 2026. Still to do: check the name on the [trade mark register](https://www.gov.uk/search-for-trademark).
 - If your local settings name the database, `ConnectionStrings:kerbside` is now `ConnectionStrings:kerbscope`.

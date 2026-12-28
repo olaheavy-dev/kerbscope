@@ -1,12 +1,12 @@
 # The parts that CI runs at the same time (.github/workflows/ci.yml), auto-included by Makefile.
 # Together they are `make check`, which still runs everything in turn on a computer.
 
-CHECKS += check-browser-parts
+CHECKS += check-ci-workflows
 
-.PHONY: check-browser-parts check-without-browsers e2e-part
+.PHONY: check-ci-workflows check-without-browsers e2e-part
 
-check-browser-parts: ## Fail if CI leaves out a part of the browser tests
-	@tools/check_browser_parts.py
+check-ci-workflows: ## Fail if CI leaves out a browser part, or the limit for a stuck download
+	@tools/check_ci.py
 
 check-without-browsers: ## CI: every check except the browser tests, which run in their own jobs
 	@$(MAKE) check E2E_DOCKER= E2E='@echo "browser tests: run in their own CI jobs (make e2e-part)"'
