@@ -114,7 +114,11 @@ public sealed class DvsaOAuthTokenProvider : IDisposable
 
     public void Dispose() => _lock.Dispose();
 
-    private sealed record SignIn(string Token, DateTimeOffset RefreshAtUtc);
+    private sealed record SignIn(string Token, DateTimeOffset RefreshAtUtc)
+    {
+        /// <summary>The generated text would hold the token.</summary>
+        public override string ToString() => nameof(SignIn);
+    }
 
     private sealed record FailedSignIn(ProviderException Error, DateTimeOffset UntilUtc);
 }

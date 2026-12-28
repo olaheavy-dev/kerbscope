@@ -367,6 +367,7 @@ public sealed class GovUkClientsTests
                 do
                 {
                     asked.Add(provider.GetAccessTokenAsync());
+                    await Task.Yield(); // Lets the sign-in finish when there are few threads.
                 }
                 while (!asked[^1].IsCompleted);
 
