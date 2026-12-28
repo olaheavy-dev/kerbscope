@@ -185,7 +185,7 @@ public static class FactRun
         return new(replies, calls, [.. failures], await spentSoFar()) { Retries = retries };
     }
 
-    /// <summary>Only a run with a failed call fails the test. The four checks are for the owner to act on.</summary>
+    /// <summary>Only a run with a failed call fails the test. The five checks are for the owner to act on.</summary>
     public static PaidVerdict Judge(IReadOnlyList<FactQuestion> questions, FactRunResult run)
     {
         List<string> report =
@@ -223,7 +223,7 @@ public static class FactRun
         }
 
         // The current model's broken replies would count as misses of its own, and so hide as many of the candidate's.
-        // Checks 1 and 2 leave those questions out for both models.
+        // Checks 1, 2 and 5 leave those questions out for both models.
         var leftOut = current.Where(r => r.Reply.Chosen is null).Select(r => r.Question.Id).ToList();
         var comparedWas = current.Where(r => !leftOut.Contains(r.Question.Id)).ToList();
         var comparedNow = candidate.Where(r => !leftOut.Contains(r.Question.Id)).ToList();
@@ -233,7 +233,7 @@ public static class FactRun
             .Select(t => (Name: t, Was: Tally.Of(comparedWas.Where(r => r.Question.Topic == t)), Now: Tally.Of(comparedNow.Where(r => r.Question.Topic == t))))
             .ToList();
 
-        // A further check goes here. "was" and "now" hold the compared questions, and "allWas" and "allNow" every one.
+        // "was" and "now" hold the compared questions, and "allWas" and "allNow" every one.
         (string Name, bool Passes, string Figures)[] checks =
         [
             ("No topic misses more needed facts",
@@ -245,17 +245,18 @@ public static class FactRun
                 $"not needed {now.OtherWarningsLeftOut} against {was.OtherWarningsLeftOut}"),
             ("No more broken replies", allNow.Broken <= allWas.Broken, $"{allNow.Broken} against {allWas.Broken}"),
             ("Middle time at most 1 second longer", allNow.MiddleMs <= allWas.MiddleMs + 1000, $"{allNow.MiddleMs:0} ms against {allWas.MiddleMs:0} ms"),
+            // Without this, a model that chooses nearly every fact would pass. A broken reply chose none.
+            ("No more facts that do not belong", now.NotBelong <= was.NotBelong, $"{now.NotBelong} against {was.NotBelong}"),
         ];
 
         report.Add("");
         report.Add(
-            $"Checks 1 and 2 leave out {leftOut.Count} {(leftOut.Count == 1 ? "question" : "questions")} where {Current}'s reply was broken" +
+            $"Checks 1, 2 and 5 leave out {leftOut.Count} {(leftOut.Count == 1 ? "question" : "questions")} where {Current}'s reply was broken" +
             (leftOut.Count == 0 ? "." : $": {string.Join(", ", leftOut)}."));
-        report.Add($"The four checks, {Candidate} against {Current}:");
+        report.Add($"The five checks, {Candidate} against {Current}:");
         report.AddRange(checks.Select(c => $"  {(c.Passes ? "PASS" : "FAIL")}: {c.Name} ({c.Figures})."));
-        report.Add($"Not one of the checks: facts chosen that do not belong, {Candidate} {now.NotBelong} against {Current} {was.NotBelong}.");
         report.Add(checks.All(c => c.Passes)
-            ? $"RESULT: {Candidate} passes all four checks."
+            ? $"RESULT: {Candidate} passes all five checks."
             : $"RESULT: {Candidate} does not pass. Stop and ask the owner.");
         return new(report, null);
     }

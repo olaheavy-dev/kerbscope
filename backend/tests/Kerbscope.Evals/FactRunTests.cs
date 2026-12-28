@@ -164,13 +164,13 @@ public sealed class FactRunTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public void TheSameRepliesFromBothModels_PassAllFourChecks()
+    public void TheSameRepliesFromBothModels_PassAllFiveChecks()
     {
         var verdict = FactRun.Judge(Questions, Both((_, reply) => reply));
 
         Assert.Null(verdict.Failure);
-        Assert.Equal(4, verdict.Report.Count(line => line.StartsWith("  PASS: ", StringComparison.Ordinal)));
-        Assert.Contains($"RESULT: {FactRun.Candidate} passes all four checks.", verdict.Report);
+        Assert.Equal(5, verdict.Report.Count(line => line.StartsWith("  PASS: ", StringComparison.Ordinal)));
+        Assert.Contains($"RESULT: {FactRun.Candidate} passes all five checks.", verdict.Report);
         Assert.Contains(verdict.Report, line => line.StartsWith("  history: needed facts missed 0 of ", StringComparison.Ordinal));
         Assert.Contains(verdict.Report, line => line.StartsWith("  tokens: 54000 in, 1200 out; cost of these replies 4.560p", StringComparison.Ordinal));
     }
@@ -203,7 +203,7 @@ public sealed class FactRunTests(ITestOutputHelper output)
     {
         var verdict = FactRun.Judge(Questions, Both((_, reply) => reply with { Milliseconds = 1800 }));
 
-        Assert.Contains($"RESULT: {FactRun.Candidate} passes all four checks.", verdict.Report);
+        Assert.Contains($"RESULT: {FactRun.Candidate} passes all five checks.", verdict.Report);
     }
 
     [Theory]
@@ -217,7 +217,7 @@ public sealed class FactRunTests(ITestOutputHelper output)
 
         Assert.Contains(verdict.Report, line =>
             line.StartsWith("  FAIL: No topic misses more needed facts", StringComparison.Ordinal) && line.Contains(figures, StringComparison.Ordinal));
-        Assert.Contains($"Checks 1 and 2 leave out 1 question where {FactRun.Current}'s reply was broken: history-10.", verdict.Report);
+        Assert.Contains($"Checks 1, 2 and 5 leave out 1 question where {FactRun.Current}'s reply was broken: history-10.", verdict.Report);
         // The broken reply still counts for the third check.
         Assert.Contains("  PASS: No more broken replies (0 against 1).", verdict.Report);
     }
@@ -268,13 +268,45 @@ public sealed class FactRunTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public void FactsThatDoNotBelong_ArePrintedForEachModel_AndAreNoCheck()
+    public async Task AModelThatChoosesEveryOfferedFact_FailsOnlyTheFifthCheck()
     {
-        var verdict = FactRun.Judge(Questions, Both((question, reply) =>
-            question.Id == "history-01" ? reply with { Chosen = [.. reply.Chosen!, "vehicle.ulez"] } : reply));
+        StandInAi ai = null!;
+        ai = new StandInAi(_ => ai.Options[^1].ModelId == FactRun.Candidate ? "all" : "first");
+        using var standIn = ai;
 
-        Assert.Contains($"Not one of the checks: facts chosen that do not belong, {FactRun.Candidate} 1 against {FactRun.Current} 0.", verdict.Report);
-        Assert.Contains($"RESULT: {FactRun.Candidate} passes all four checks.", verdict.Report);
+        var verdict = FactRun.Judge(Questions, await RunAsync(ai, Questions));
+
+        Assert.Equal(4, verdict.Report.Count(line => line.StartsWith("  PASS: ", StringComparison.Ordinal)));
+        Assert.Contains(verdict.Report, line => line.StartsWith("  FAIL: No more facts that do not belong (", StringComparison.Ordinal));
+        Assert.Contains($"RESULT: {FactRun.Candidate} does not pass. Stop and ask the owner.", verdict.Report);
+    }
+
+    [Fact]
+    public void AsManyFactsThatDoNotBelong_Passes_AndOneMoreFails()
+    {
+        static FactReply Extra(FactReply reply) => reply with { Chosen = [.. reply.Chosen!, "vehicle.ulez"] };
+
+        var same = FactRun.Judge(Questions, Both(
+            (question, reply) => question.Id == "history-01" ? Extra(reply) : reply,
+            (question, reply) => question.Id == "history-01" ? Extra(reply) : reply));
+        var more = FactRun.Judge(Questions, Both((question, reply) => question.Id == "history-01" ? Extra(reply) : reply));
+
+        Assert.Contains("  PASS: No more facts that do not belong (1 against 1).", same.Report);
+        Assert.Contains("  FAIL: No more facts that do not belong (1 against 0).", more.Report);
+    }
+
+    [Fact]
+    public void FactsThatDoNotBelong_AreNotCountedWhereAReplyWasBroken()
+    {
+        // The current model's reply was broken, so the question is left out for both.
+        var leftOut = FactRun.Judge(Questions, Both(
+            (question, reply) => question.Id == "history-01" ? reply with { Chosen = [.. reply.Chosen!, "vehicle.ulez"] } : reply,
+            (question, reply) => question.Id == "history-01" ? reply with { Chosen = null } : reply));
+        // A broken reply from the candidate chose nothing. The third check counts it.
+        var broken = FactRun.Judge(Questions, Both((question, reply) => question.Id == "history-01" ? reply with { Chosen = null } : reply));
+
+        Assert.Contains("  PASS: No more facts that do not belong (0 against 0).", leftOut.Report);
+        Assert.Contains("  PASS: No more facts that do not belong (0 against 0).", broken.Report);
     }
 
     [Fact]
@@ -349,7 +381,7 @@ public sealed class FactRunTests(ITestOutputHelper output)
             });
     }
 
-    /// <param name="reply">"first" or "second" chooses that offered fact. The rest are faults or a reply as written.</param>
+    /// <param name="reply">"first" or "second" chooses that offered fact, and "all" every one. The rest are faults or a reply as written.</param>
     private sealed class StandInAi(Func<string, string> reply, long? tokensIn = 900) : IChatClient
     {
         public List<ChatOptions> Options { get; } = [];
@@ -375,6 +407,9 @@ public sealed class FactRunTests(ITestOutputHelper output)
                     throw new TimeoutException();
                 case "overloaded":
                     throw new InvalidOperationException("Anthropic stream returned an error event: overloaded_error: Overloaded");
+                case "all":
+                    text = JsonSerializer.Serialize(new { facts = Offered(prompt).Keys });
+                    break;
                 case "first" or "second":
                     text = JsonSerializer.Serialize(new { facts = new[] { Offered(prompt).Keys.ElementAt(text == "first" ? 0 : 1) } });
                     break;
