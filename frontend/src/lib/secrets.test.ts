@@ -3,7 +3,7 @@ import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:f
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { loadSecrets } from "./secrets";
+import { loadSecrets, secretsFolder } from "./secrets";
 
 // Every value here is made up (#273).
 const MARKER = "made-up-marker-7f3a";
@@ -72,6 +72,33 @@ describe("secrets from files", () => {
       expect(() => loadSecrets({}, folder)).toThrow("EACCES");
     },
   );
+
+  it.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
+    "stops when one file cannot be read",
+    () => {
+      secret("SOME_KEY", MARKER);
+      chmodSync(join(folder, "SOME_KEY"), 0o000);
+
+      expect(() => loadSecrets({}, folder)).toThrow("EACCES");
+    },
+  );
+
+  it("drops a byte order mark, as the API does", () => {
+    secret("SOME_KEY", `\uFEFF${MARKER}\n`);
+    const env: Record<string, string> = {};
+
+    loadSecrets(env, folder);
+
+    expect(env.SOME_KEY).toBe(MARKER);
+  });
+
+  it.each([
+    [undefined, "/run/secrets"],
+    ["", "/run/secrets"],
+    ["/somewhere/else", "/somewhere/else"],
+  ])("uses the folder %j as %s", (setting, expected) => {
+    expect(secretsFolder({ SECRETS_DIRECTORY: setting })).toBe(expected);
+  });
 
   it("takes the folder from SECRETS_DIRECTORY", () => {
     secret("SOME_KEY", MARKER);

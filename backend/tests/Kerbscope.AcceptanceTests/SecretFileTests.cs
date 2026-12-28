@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Net;
 using System.Text;
 using System.Text.Json;
+using Kerbscope.Api;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
@@ -119,6 +120,73 @@ public sealed class SecretFileTests : IDisposable
         }
     }
 
+    [Theory]
+    [InlineData("DvsaMot__ApiKey", "dvsa")]
+    [InlineData("Llm__ApiKey", "ai")]
+    public async Task AKeyWithAWindowsLineBreak_IsStillSentWithoutIt(string windowsFile, string service)
+    {
+        using var providers = new Providers("none");
+        await using var server = WithProviders(providers, new LogLines(), name => name == windowsFile ? "\r\n" : "\n");
+        using var client = server.CreateClient();
+
+        using var audit = await client.PostAsJsonAsync("/v1/vehicles/audit", new { registrationNumber = "AA19AAA" });
+        using var answer = await client.PostAsJsonAsync("/v1/assistant/run", new { message = "Is this car safe?", registrationNumber = "AA19AAA" });
+
+        Assert.Equal(HttpStatusCode.OK, audit.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, answer.StatusCode);
+        Assert.Contains(providers.Sent, sent =>
+            sent.StartsWith(service, StringComparison.Ordinal) &&
+            sent.Contains($"x-api-key: {Marker}-{windowsFile}", StringComparison.Ordinal));
+        // HttpHeaders prints one header on each line, so a stray \r would sit between the key and the line break.
+        Assert.DoesNotContain(providers.Sent, sent => sent.Contains($"{windowsFile}\r{Environment.NewLine}", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task WithOneFileThatCannotBeRead_TheServerDoesNotStart()
+    {
+        if (OperatingSystem.IsWindows() || Environment.IsPrivilegedProcess) return;
+
+        Secret("Llm__ApiKey", Marker);
+        File.SetUnixFileMode(Path.Combine(_folder, "Llm__ApiKey"), UnixFileMode.None);
+        await using var server = Server(_folder);
+
+        var error = Assert.Throws<UnauthorizedAccessException>(() => server.CreateClient());
+
+        Assert.DoesNotContain(Marker, error.ToString(), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(null, "/run/secrets")]
+    [InlineData("", "/run/secrets")]
+    [InlineData("/somewhere/else", "/somewhere/else")]
+    public void AnEmptyFolderSettingMeansTheUsualFolder(string? setting, string expected) =>
+        Assert.Equal(expected, SecretsFolder.From(setting));
+
+    [Fact]
+    public async Task ADatabasePasswordFromAFile_IsInNoLogAndNoReply_WhenTheConnectionFails()
+    {
+        // Nothing listens on port 1.
+        Secret("ConnectionStrings__kerbscope", $"Host=127.0.0.1;Port=1;Database=kerbscope;Username=kerbscope;Password={Marker};Timeout=2\n");
+        var logs = new LogLines();
+        await using var server = Server(_folder, builder => Capture(builder, logs));
+        using var client = server.CreateClient();
+        client.DefaultRequestHeaders.Add("X-Dev-User", "anyone");
+
+        var replies = new StringBuilder();
+        using var saved = await client.GetAsync("/v1/cases/status");
+        using var audit = await client.PostAsJsonAsync("/v1/vehicles/audit", new { registrationNumber = "YP17 KRI" });
+        using var answer = await client.PostAsJsonAsync("/v1/assistant/run", new { message = "Is this car safe?", registrationNumber = "YP17 KRI", topic = "History" });
+        foreach (var reply in (HttpResponseMessage[])[saved, audit, answer])
+        {
+            replies.Append(reply.Headers).Append(await reply.Content.ReadAsStringAsync());
+        }
+
+        Assert.Equal(HttpStatusCode.InternalServerError, saved.StatusCode);
+        Assert.Contains(logs.Lines, line => line.Contains("Npgsql", StringComparison.Ordinal));
+        Assert.DoesNotContain(logs.Lines, line => line.Contains(Marker, StringComparison.Ordinal));
+        Assert.DoesNotContain(Marker, replies.ToString(), StringComparison.Ordinal);
+    }
+
     /// <summary>Stands in for DVLA, DVSA and the AI. A service that fails says the keys back, which is the worst case.</summary>
     private sealed class Providers(string failing) : HttpMessageHandler
     {
@@ -172,34 +240,49 @@ public sealed class SecretFileTests : IDisposable
         }
     }
 
+    /// <summary>
+    /// Takes every log line. A rule for this provider beats the levels in appsettings.json, which
+    /// SetMinimumLevel does not.
+    /// </summary>
+    private static void Capture(IWebHostBuilder builder, LogLines logs) => builder
+        .ConfigureLogging(logging => logging
+            .AddFilter<LogLines>(null, LogLevel.Trace)
+            .AddFilter<LogLines>("Microsoft.AspNetCore", LogLevel.Trace))
+        .ConfigureServices(services => services.AddSingleton<ILoggerProvider>(logs));
+
+    /// <summary>A server with every key in a file, and stand-ins for the three services.</summary>
+    private WebApplicationFactory<Program> WithProviders(Providers providers, LogLines logs, Func<string, string> lineBreak)
+    {
+        foreach (var name in (string[])["DvlaVes__ProductionApiKey", "DvsaMot__ApiKey", "DvsaMot__ClientId", "DvsaMot__ClientSecret", "Llm__ApiKey"])
+        {
+            Secret(name, $"{Marker}-{name}{lineBreak(name)}");
+        }
+
+        return Server(_folder, builder =>
+        {
+            Capture(builder, logs);
+            builder
+                .UseSetting("DvlaVes:Environment", "production")
+                .UseSetting("DvlaVes:ProductionBaseUrl", "http://dvla.test")
+                .UseSetting("DvsaMot:BaseUrl", "http://dvsa.test")
+                .UseSetting("DvsaMot:TokenUrl", "http://dvsa.test/token")
+                .UseSetting("Llm:BaseUrl", "http://ai.test")
+                .ConfigureServices(services => services
+                    .ConfigureHttpClientDefaults(http => http.ConfigurePrimaryHttpMessageHandler(() => providers)));
+        });
+    }
+
     [Theory]
     [InlineData("dvla", "\n")]
     [InlineData("dvsa", "\n")]
     [InlineData("ai", "\n")]
-    // A file with Windows line breaks. On Linux the key keeps a stray \r, so a call with it may never be sent,
-    // and the error about it must not show the key.
     [InlineData("dvsa", "\r\n")]
     [InlineData("ai", "\r\n")]
     public async Task AKeyFromAFile_IsInNoLogAndNoReply_AfterACallFails(string failing, string lineBreak)
     {
-        string[] keys = ["DvlaVes__ProductionApiKey", "DvsaMot__ApiKey", "DvsaMot__ClientId", "DvsaMot__ClientSecret", "Llm__ApiKey"];
-        foreach (var name in keys)
-        {
-            Secret(name, $"{Marker}-{name}{lineBreak}");
-        }
-
         using var providers = new Providers(failing);
         var logs = new LogLines();
-        await using var server = Server(_folder, builder => builder
-            .UseSetting("DvlaVes:Environment", "production")
-            .UseSetting("DvlaVes:ProductionBaseUrl", "http://dvla.test")
-            .UseSetting("DvsaMot:BaseUrl", "http://dvsa.test")
-            .UseSetting("DvsaMot:TokenUrl", "http://dvsa.test/token")
-            .UseSetting("Llm:BaseUrl", "http://ai.test")
-            .ConfigureLogging(logging => logging.SetMinimumLevel(LogLevel.Trace))
-            .ConfigureServices(services => services
-                .AddSingleton<ILoggerProvider>(logs)
-                .ConfigureHttpClientDefaults(http => http.ConfigurePrimaryHttpMessageHandler(() => providers))));
+        await using var server = WithProviders(providers, logs, _ => lineBreak);
         using var client = server.CreateClient();
 
         var replies = new StringBuilder();
@@ -215,12 +298,8 @@ public sealed class SecretFileTests : IDisposable
         }
 
         // The failing service was called with the key, so the checks below mean something.
-        if (lineBreak == Environment.NewLine)
-        {
-            Assert.Contains(providers.Sent, sent => sent.StartsWith(failing, StringComparison.Ordinal) && sent.Contains(Marker, StringComparison.Ordinal));
-        }
-
-        Assert.NotEmpty(logs.Lines);
+        Assert.Contains(providers.Sent, sent => sent.StartsWith(failing, StringComparison.Ordinal) && sent.Contains(Marker, StringComparison.Ordinal));
+        Assert.Contains(logs.Lines, line => line.StartsWith("Trace:", StringComparison.Ordinal) || line.StartsWith("Debug:", StringComparison.Ordinal));
         Assert.DoesNotContain(logs.Lines, line => line.Contains(Marker, StringComparison.Ordinal));
         Assert.DoesNotContain(Marker, replies.ToString(), StringComparison.Ordinal);
     }

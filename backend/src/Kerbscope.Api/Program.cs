@@ -31,8 +31,9 @@ if (string.IsNullOrEmpty(aspnetEnv) || string.Equals(aspnetEnv, "Development", S
 var builder = WebApplication.CreateBuilder(args);
 
 // Keys as files, the way a container gets secrets: the file name is the setting and the text is its value (#273).
-// Added last, so a file wins over the environment.
-builder.Configuration.AddKeyPerFile(builder.Configuration["SecretsDirectory"] ?? "/run/secrets", optional: true);
+// Added last, so a file wins over the environment. The provider removes one line break of this system only, so on
+// Linux a Windows line ending leaves a "\r": the options that hold a key trim it.
+builder.Configuration.AddKeyPerFile(SecretsFolder.From(builder.Configuration["SecretsDirectory"]), optional: true);
 
 builder.AddServiceDefaults();
 builder.Services.AddOpenApi();
