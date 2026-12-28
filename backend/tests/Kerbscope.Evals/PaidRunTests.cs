@@ -72,6 +72,9 @@ public sealed class PaidRunTests
     [InlineData("refused connection")]
     [InlineData("no status")]
     [InlineData("dropped")]
+    [InlineData("api_error")]
+    [InlineData("timeout_error")]
+    [InlineData("rate_limit_error")]
     public async Task AFaultThatPasses_IsAskedOnceMore(string fault)
     {
         var asked = 0;
@@ -109,6 +112,8 @@ public sealed class PaidRunTests
     [InlineData("401")]
     [InlineData("404")]
     [InlineData("stream")]
+    [InlineData("invalid_request_error")]
+    [InlineData("authentication_error")]
     public async Task AnyOtherFailure_IsNotAskedAgain(string fault)
     {
         using var ai = new StandInAi(_ => fault);
@@ -123,7 +128,8 @@ public sealed class PaidRunTests
     public async Task AnOverloadedErrorInsideTheStream_IsAskedOnceMore()
     {
         // Through the real client, so that the words it uses for this stay the ones that the run reads.
-        using var service = new OverloadedOnce();
+        using var service = new FaultOnce(
+            "data: {\"type\":\"error\",\"error\":{\"type\":\"overloaded_error\",\"message\":\"Overloaded\"}}\n");
         using var http = new HttpClient(service);
         using var client = new AnthropicChatClient(http, new LlmOptions { ApiKey = "test" });
 
@@ -132,6 +138,19 @@ public sealed class PaidRunTests
         Assert.True(run.IsValid);
         Assert.Equal(4, run.Calls);
         Assert.Equal(3, run.Answers.Count);
+    }
+
+    [Fact]
+    public async Task AStreamThatEndsBeforeItsLastMessage_IsAskedOnceMore()
+    {
+        using var service = new FaultOnce("data: {\"type\":\"ping\"}\n");
+        using var http = new HttpClient(service);
+        using var client = new AnthropicChatClient(http, new LlmOptions { ApiKey = "test" });
+
+        var run = await RunAsync(client);
+
+        Assert.True(run.IsValid);
+        Assert.Equal(4, run.Calls);
     }
 
     [Theory]
@@ -295,14 +314,14 @@ public sealed class PaidRunTests
             });
     }
 
-    private sealed class OverloadedOnce : HttpMessageHandler
+    private sealed class FaultOnce(string first) : HttpMessageHandler
     {
         private int _asked;
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             var body = _asked++ == 0
-                ? "data: {\"type\":\"error\",\"error\":{\"type\":\"overloaded_error\",\"message\":\"Overloaded\"}}\n"
+                ? first
                 : "data: {\"type\":\"content_block_delta\",\"delta\":{\"type\":\"text_delta\",\"text\":\"{}\"}}\n" +
                   "data: {\"type\":\"message_stop\"}\n";
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(body) });
@@ -343,6 +362,8 @@ public sealed class PaidRunTests
                     throw new HttpRequestException("no");
                 case "dropped":
                     throw new HttpIOException(HttpRequestError.ResponseEnded, "no");
+                case "api_error" or "timeout_error" or "rate_limit_error" or "invalid_request_error" or "authentication_error":
+                    throw new InvalidOperationException($"Anthropic stream returned an error event: {text}: no");
                 case "stream":
                     throw new InvalidOperationException("Anthropic stream returned an error event");
             }

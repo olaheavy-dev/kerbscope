@@ -184,8 +184,8 @@ public static class PaidRun
 
     /// <summary>
     /// A timeout, "too many requests", a fault at the service, a busy service that says so part way through its reply,
-    /// or a lost connection can be gone a moment later. The meter has already counted what the first attempt may have
-    /// cost, so the run's limit holds for the second one too.
+    /// a reply that stops short or a lost connection can be gone a moment later. The meter has already counted what the
+    /// first attempt may have cost, so the run's limit holds for the second one too.
     /// </summary>
     internal static bool MayPass(Exception error) => error switch
     {
@@ -193,10 +193,20 @@ public static class PaidRun
         HttpRequestException { StatusCode: { } status } => status == HttpStatusCode.TooManyRequests || (int)status >= 500,
         // No status: no answer came at all.
         HttpRequestException => true,
-        // <see cref="AnthropicChatClient"/> names the error only in its message, and a test pins those words.
-        InvalidOperationException => error.Message.Contains("error event: overloaded_error", StringComparison.Ordinal),
+        // <see cref="AnthropicChatClient"/> names these only in its message, and tests pin those words.
+        InvalidOperationException => PassingStreamFaults.Any(words => error.Message.Contains(words, StringComparison.Ordinal)),
         _ => false
     };
+
+    /// <summary>The errors that can arrive inside a reply stream: https://platform.claude.com/docs/en/api/errors</summary>
+    private static readonly string[] PassingStreamFaults =
+    [
+        "error event: overloaded_error",
+        "error event: api_error",
+        "error event: timeout_error",
+        "error event: rate_limit_error",
+        "stream ended before message_stop"
+    ];
 
     internal static string Kind(Exception error) => error switch
     {

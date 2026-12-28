@@ -206,14 +206,113 @@ public sealed class FactRunTests(ITestOutputHelper output)
         Assert.Contains($"RESULT: {FactRun.Candidate} passes all four checks.", verdict.Report);
     }
 
+    [Theory]
+    [InlineData("history 3 against 0", "history-02", "history-07", "history-09")]
+    [InlineData("history 2 against 0", "history-02", "history-07")]
+    public void ABrokenReplyFromTheCurrentModel_GivesTheCandidateNoFreeMisses(string figures, params string[] missed)
+    {
+        var verdict = FactRun.Judge(Questions, Both(
+            (question, reply) => missed.Contains(question.Id) ? Without(reply, question.Needed) : reply,
+            (question, reply) => question.Id == "history-10" ? reply with { Chosen = null } : reply));
+
+        Assert.Contains(verdict.Report, line =>
+            line.StartsWith("  FAIL: No topic misses more needed facts", StringComparison.Ordinal) && line.Contains(figures, StringComparison.Ordinal));
+        Assert.Contains($"Checks 1 and 2 leave out 1 question where {FactRun.Current}'s reply was broken: history-10.", verdict.Report);
+        // The broken reply still counts for the third check.
+        Assert.Contains("  PASS: No more broken replies (0 against 1).", verdict.Report);
+    }
+
+    [Fact]
+    public void ABrokenReplyFromTheCurrentModel_GivesTheCandidateNoFreeWarningsEither()
+    {
+        var verdict = FactRun.Judge(Questions, Both(
+            (question, reply) => question.Id == "history-11" ? Without(reply, ["vehicle.ulez"]) : reply,
+            (question, reply) => question.Id == "history-13" ? reply with { Chosen = null } : reply));
+
+        Assert.Contains(verdict.Report, line => line.StartsWith("  FAIL: No more safety warnings left out (1 against 0;", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void ABrokenReplyFromTheCandidate_MissesAllItsNeededFactsAndWarnings()
+    {
+        var verdict = FactRun.Judge(Questions, Both((question, reply) => question.Id == "history-11" ? reply with { Chosen = null } : reply));
+
+        // history-11 needs one fact and has four warnings, one of them that fact.
+        Assert.Contains(verdict.Report, line =>
+            line.StartsWith("  FAIL: No topic misses more needed facts (history 1 against 0", StringComparison.Ordinal));
+        Assert.Contains(
+            "  FAIL: No more safety warnings left out (4 against 0; also needed for the question 1 against 0, not needed 3 against 0).",
+            verdict.Report);
+    }
+
+    [Fact]
+    public void AMissInOneTopic_IsNotMadeUpForInAnother()
+    {
+        var verdict = FactRun.Judge(Questions, Both(
+            (question, reply) => question.Id == "rights-04" ? Without(reply, question.Needed) : reply,
+            (question, reply) => question.Id == "history-02" ? Without(reply, question.Needed) : reply));
+
+        Assert.Contains(
+            "  FAIL: No topic misses more needed facts (history 0 against 1, quote 0 against 0, rights 1 against 0).", verdict.Report);
+    }
+
+    [Fact]
+    public void TheMiddleTimeIsTheMedian_SoAFewVerySlowRepliesPass()
+    {
+        var slow = Questions.Take(29).Select(q => q.Id).ToHashSet();
+
+        var verdict = FactRun.Judge(Questions, Both((question, reply) =>
+            slow.Contains(question.Id) ? reply with { Milliseconds = 100_000 } : reply));
+
+        Assert.Contains("  PASS: Middle time at most 1 second longer (800 ms against 800 ms).", verdict.Report);
+    }
+
+    [Fact]
+    public void FactsThatDoNotBelong_ArePrintedForEachModel_AndAreNoCheck()
+    {
+        var verdict = FactRun.Judge(Questions, Both((question, reply) =>
+            question.Id == "history-01" ? reply with { Chosen = [.. reply.Chosen!, "vehicle.ulez"] } : reply));
+
+        Assert.Contains($"Not one of the checks: facts chosen that do not belong, {FactRun.Candidate} 1 against {FactRun.Current} 0.", verdict.Report);
+        Assert.Contains($"RESULT: {FactRun.Candidate} passes all four checks.", verdict.Report);
+    }
+
+    [Fact]
+    public void TokenCountsThatDidNotCome_AreNotShownAsZero()
+    {
+        var none = FactRun.Judge(Questions, Both((_, reply) => reply with { TokensIn = null, TokensOut = null }));
+        var one = FactRun.Judge(Questions, Both((question, reply) =>
+            question.Id == "history-01" ? reply with { TokensIn = null, TokensOut = null } : reply));
+
+        Assert.Contains("  tokens: not reported; cost of these replies not reported.", none.Report);
+        Assert.Contains(one.Report, line => line.StartsWith(
+            "  tokens: not reported for 1 of 60 replies. The others: 53100 in, 1180 out;", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Retries_ArePrintedForEachModel_AndTheirTimeCountsBothAttemptsAndTheWait()
+    {
+        var asked = 0;
+        using var ai = new StandInAi(_ => asked++ == 0 ? "503 after a while" : "first");
+
+        var run = await FactRun.AskAsync(ai, new LlmOptions(), Two, retryWait: TimeSpan.FromMilliseconds(200));
+        var verdict = FactRun.Judge(Two, run);
+
+        Assert.InRange(run.Replies[0].Milliseconds, 240, 10_000);
+        Assert.Contains($"Retries: {FactRun.Current} 1, {FactRun.Candidate} 0.", verdict.Report);
+    }
+
+    private static FactReply Without(FactReply reply, IReadOnlyList<string> ids) => reply with { Chosen = [.. reply.Chosen!.Except(ids)] };
+
     /// <summary>A run in which both models chose what the labels need, with the candidate's replies changed.</summary>
-    private static FactRunResult Both(Func<FactQuestion, FactReply, FactReply> candidate) => new(
+    private static FactRunResult Both(
+        Func<FactQuestion, FactReply, FactReply> candidate, Func<FactQuestion, FactReply, FactReply>? current = null) => new(
         [
             .. Questions.SelectMany(q =>
             {
                 IReadOnlyList<string> ids = [.. q.Needed.Union(q.Warnings)];
                 var reply = new FactReply(q.Id, FactRun.Current, ids, 900, 20, 800);
-                return new[] { reply, candidate(q, reply with { Model = FactRun.Candidate }) };
+                return new[] { current?.Invoke(q, reply) ?? reply, candidate(q, reply with { Model = FactRun.Candidate }) };
             })
         ],
         120,
@@ -262,6 +361,12 @@ public sealed class FactRunTests(ITestOutputHelper output)
             var prompt = messages.Last().Text;
             var text = reply(prompt);
             await Task.Yield();
+            if (text == "503 after a while")
+            {
+                await Task.Delay(TimeSpan.FromMilliseconds(50), cancellationToken);
+                text = "503";
+            }
+
             switch (text)
             {
                 case "400" or "429" or "503":

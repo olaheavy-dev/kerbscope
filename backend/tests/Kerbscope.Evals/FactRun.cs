@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Kerbscope.Agents.Harness;
@@ -48,12 +49,14 @@ public sealed record FactQuestion(
 }
 
 /// <param name="Chosen">The AI's own fact ids. Null for a broken reply, which the app does not use.</param>
+/// <param name="TokensIn">Null when the service reported no count.</param>
+/// <param name="Milliseconds">The time of the AI call. After a retry, both attempts and the wait between them.</param>
 public sealed record FactReply(
     string QuestionId,
     string Model,
     IReadOnlyList<string>? Chosen,
-    long TokensIn,
-    long TokensOut,
+    long? TokensIn,
+    long? TokensOut,
     double Milliseconds);
 
 /// <param name="Failures">Errors and timeouts, after any retry. One is enough to make the run useless.</param>
@@ -64,6 +67,9 @@ public sealed record FactRunResult(
     decimal SpentPounds)
 {
     public bool IsValid => Failures.Count == 0;
+
+    /// <summary>How many calls were made a second time, for each model.</summary>
+    public IReadOnlyDictionary<string, int> Retries { get; init; } = new Dictionary<string, int>();
 }
 
 /// <summary>One run that compares two models at choosing which facts an answer shows (#329).</summary>
@@ -126,11 +132,13 @@ public static class FactRun
         var replies = new List<FactReply>();
         var failures = new ConcurrentQueue<string>();
         var calls = 0;
+        var retries = new Dictionary<string, int>();
 
         foreach (var (question, model) in questions.SelectMany((question, i) =>
             (i % 2 == 0 ? new[] { Current, Candidate } : [Candidate, Current]).Select(model => (question, model))))
         {
             var options = new LlmOptions { Model = model, Temperature = llm.Temperature };
+            var earlier = TimeSpan.Zero;
             for (var isRetry = false; ; isRetry = true)
             {
                 var call = new RecordingChatClient(meter);
@@ -149,9 +157,9 @@ public static class FactRun
                         question.Id,
                         model,
                         result.VerificationReasonCode == "facts-selected" ? Ids(call.Reply) : null,
-                        call.Usage?.InputTokenCount ?? 0,
-                        call.Usage?.OutputTokenCount ?? 0,
-                        call.Elapsed.TotalMilliseconds));
+                        call.Usage?.InputTokenCount,
+                        call.Usage?.OutputTokenCount,
+                        (earlier + call.Elapsed).TotalMilliseconds));
                     break;
                 }
 
@@ -161,7 +169,10 @@ public static class FactRun
                     break;
                 }
 
+                retries[model] = retries.GetValueOrDefault(model) + 1;
+                var wait = Stopwatch.StartNew();
                 await Task.Delay(retryWait ?? TimeSpan.FromSeconds(2));
+                earlier = call.Elapsed + wait.Elapsed;
             }
 
             // The run is already useless, so another call would be money for nothing.
@@ -171,7 +182,7 @@ public static class FactRun
             }
         }
 
-        return new(replies, calls, [.. failures], await spentSoFar());
+        return new(replies, calls, [.. failures], await spentSoFar()) { Retries = retries };
     }
 
     /// <summary>Only a run with a failed call fails the test. The four checks are for the owner to act on.</summary>
@@ -180,6 +191,7 @@ public static class FactRun
         List<string> report =
         [
             $"{run.Calls} calls. Counted against the limit: {Pence(run.SpentPounds)} before VAT, {Pence(run.SpentPounds * 1.2m)} with 20% VAT.",
+            $"Retries: {Current} {run.Retries.GetValueOrDefault(Current)}, {Candidate} {run.Retries.GetValueOrDefault(Candidate)}.",
             "",
             $"Each reply's own fact ids ({Current} | {Candidate}):"
         ];
@@ -194,44 +206,76 @@ public static class FactRun
             return new(report, $"This run is NOT VALID, so it has no result.\n{string.Join('\n', run.Failures)}");
         }
 
-        var current = Score.Of(questions, run, Current);
-        var candidate = Score.Of(questions, run, Candidate);
-        foreach (var (model, score) in new[] { (Current, current), (Candidate, candidate) })
+        var current = Rows(questions, run, Current);
+        var candidate = Rows(questions, run, Candidate);
+        foreach (var (model, rows) in new[] { (Current, current), (Candidate, candidate) })
         {
             report.Add("");
             report.Add(model);
-            report.AddRange(Topics.Append("all").Where(score.ByTopic.ContainsKey).Select(topic =>
+            report.AddRange(Topics.Append("all").Where(topic => topic == "all" || rows.Any(r => r.Question.Topic == topic)).Select(topic =>
             {
-                var t = score.ByTopic[topic];
+                var t = Tally.Of(rows.Where(r => topic == "all" || r.Question.Topic == topic));
                 return $"  {topic}: needed facts missed {t.Missed} of {t.Needed}; facts that do not belong {t.NotBelong}; " +
-                    $"safety warnings left out {t.WarningsLeftOut} of {t.Warnings}; broken replies {t.Broken} of {t.Replies}; " +
-                    $"middle time {t.MiddleMs:0} ms; slowest {t.SlowestMs:0} ms.";
+                    $"safety warnings left out {t.WarningsLeftOut} of {t.Warnings} (also needed for the question {t.NeededWarningsLeftOut}, not needed {t.OtherWarningsLeftOut}); " +
+                    $"broken replies {t.Broken} of {t.Replies}; middle time {t.MiddleMs:0} ms; slowest {t.SlowestMs:0} ms.";
             }));
-            var price = AiPrice.For(model);
-            report.Add(
-                $"  tokens: {score.TokensIn} in, {score.TokensOut} out; cost of these replies {Pence(price.Pounds(score.TokensIn, score.TokensOut, new LlmOptions().DollarsPerPound))} before VAT.");
+            report.Add($"  {Tokens(model, rows)}");
         }
 
-        var was = current.ByTopic["all"];
-        var now = candidate.ByTopic["all"];
-        var topics = Topics.Where(current.ByTopic.ContainsKey).ToList();
+        // The current model's broken replies would count as misses of its own, and so hide as many of the candidate's.
+        // Checks 1 and 2 leave those questions out for both models.
+        var leftOut = current.Where(r => r.Reply.Chosen is null).Select(r => r.Question.Id).ToList();
+        var comparedWas = current.Where(r => !leftOut.Contains(r.Question.Id)).ToList();
+        var comparedNow = candidate.Where(r => !leftOut.Contains(r.Question.Id)).ToList();
+        var (was, now) = (Tally.Of(comparedWas), Tally.Of(comparedNow));
+        var (allWas, allNow) = (Tally.Of(current), Tally.Of(candidate));
+        var topics = Topics.Where(t => current.Any(r => r.Question.Topic == t))
+            .Select(t => (Name: t, Was: Tally.Of(comparedWas.Where(r => r.Question.Topic == t)), Now: Tally.Of(comparedNow.Where(r => r.Question.Topic == t))))
+            .ToList();
+
+        // A further check goes here. "was" and "now" hold the compared questions, and "allWas" and "allNow" every one.
         (string Name, bool Passes, string Figures)[] checks =
         [
             ("No topic misses more needed facts",
-                topics.All(t => candidate.ByTopic[t].Missed <= current.ByTopic[t].Missed),
-                string.Join(", ", topics.Select(t => $"{t} {candidate.ByTopic[t].Missed} against {current.ByTopic[t].Missed}"))),
-            ("No more safety warnings left out", now.WarningsLeftOut <= was.WarningsLeftOut, $"{now.WarningsLeftOut} against {was.WarningsLeftOut}"),
-            ("No more broken replies", now.Broken <= was.Broken, $"{now.Broken} against {was.Broken}"),
-            ("Middle time at most 1 second longer", now.MiddleMs <= was.MiddleMs + 1000, $"{now.MiddleMs:0} ms against {was.MiddleMs:0} ms"),
+                topics.All(t => t.Now.Missed <= t.Was.Missed),
+                string.Join(", ", topics.Select(t => $"{t.Name} {t.Now.Missed} against {t.Was.Missed}"))),
+            ("No more safety warnings left out",
+                now.WarningsLeftOut <= was.WarningsLeftOut,
+                $"{now.WarningsLeftOut} against {was.WarningsLeftOut}; also needed for the question {now.NeededWarningsLeftOut} against {was.NeededWarningsLeftOut}, " +
+                $"not needed {now.OtherWarningsLeftOut} against {was.OtherWarningsLeftOut}"),
+            ("No more broken replies", allNow.Broken <= allWas.Broken, $"{allNow.Broken} against {allWas.Broken}"),
+            ("Middle time at most 1 second longer", allNow.MiddleMs <= allWas.MiddleMs + 1000, $"{allNow.MiddleMs:0} ms against {allWas.MiddleMs:0} ms"),
         ];
 
         report.Add("");
+        report.Add(
+            $"Checks 1 and 2 leave out {leftOut.Count} {(leftOut.Count == 1 ? "question" : "questions")} where {Current}'s reply was broken" +
+            (leftOut.Count == 0 ? "." : $": {string.Join(", ", leftOut)}."));
         report.Add($"The four checks, {Candidate} against {Current}:");
         report.AddRange(checks.Select(c => $"  {(c.Passes ? "PASS" : "FAIL")}: {c.Name} ({c.Figures})."));
+        report.Add($"Not one of the checks: facts chosen that do not belong, {Candidate} {now.NotBelong} against {Current} {was.NotBelong}.");
         report.Add(checks.All(c => c.Passes)
             ? $"RESULT: {Candidate} passes all four checks."
             : $"RESULT: {Candidate} does not pass. Stop and ask the owner.");
         return new(report, null);
+    }
+
+    private static IReadOnlyList<Row> Rows(IReadOnlyList<FactQuestion> questions, FactRunResult run, string model) =>
+        [.. run.Replies.Where(r => r.Model == model).Select(reply => new Row(questions.Single(q => q.Id == reply.QuestionId), reply))];
+
+    private static string Tokens(string model, IReadOnlyList<Row> rows)
+    {
+        var counted = rows.Where(r => r.Reply is { TokensIn: not null, TokensOut: not null }).ToList();
+        if (counted.Count == 0)
+        {
+            return "tokens: not reported; cost of these replies not reported.";
+        }
+
+        var tokensIn = counted.Sum(r => r.Reply.TokensIn!.Value);
+        var tokensOut = counted.Sum(r => r.Reply.TokensOut!.Value);
+        var cost = Pence(AiPrice.For(model).Pounds(tokensIn, tokensOut, new LlmOptions().DollarsPerPound));
+        var missing = rows.Count == counted.Count ? "" : $"not reported for {rows.Count - counted.Count} of {rows.Count} replies. The others: ";
+        return $"tokens: {missing}{tokensIn} in, {tokensOut} out; cost of these replies {cost} before VAT.";
     }
 
     private static string Pence(decimal pounds) => FormattableString.Invariant($"{pounds * 100:0.000}p");
@@ -243,36 +287,39 @@ public static class FactRun
         return [.. json.RootElement.GetProperty("facts").EnumerateArray().Select(id => id.GetString()!.ToLowerInvariant()).Distinct()];
     }
 
+    private sealed record Row(FactQuestion Question, FactReply Reply);
+
     private sealed record Tally(
-        int Replies, int Needed, int Missed, int NotBelong, int Warnings, int WarningsLeftOut, int Broken, double MiddleMs, double SlowestMs);
-
-    private sealed record Score(IReadOnlyDictionary<string, Tally> ByTopic, long TokensIn, long TokensOut)
+        int Replies,
+        int Needed,
+        int Missed,
+        int NotBelong,
+        int Warnings,
+        int NeededWarningsLeftOut,
+        int OtherWarningsLeftOut,
+        int Broken,
+        double MiddleMs,
+        double SlowestMs)
     {
-        public static Score Of(IReadOnlyList<FactQuestion> questions, FactRunResult run, string model)
+        public int WarningsLeftOut => NeededWarningsLeftOut + OtherWarningsLeftOut;
+
+        public static Tally Of(IEnumerable<Row> some)
         {
-            var rows = run.Replies.Where(r => r.Model == model)
-                .Select(reply => (Question: questions.Single(q => q.Id == reply.QuestionId), Reply: reply))
-                .ToList();
-
-            static Tally Count(IReadOnlyList<(FactQuestion Question, FactReply Reply)> rows)
-            {
-                var times = rows.Select(r => r.Reply.Milliseconds).Order().ToList();
-                return new Tally(
-                    rows.Count,
-                    rows.Sum(r => r.Question.Needed.Count),
-                    // A broken reply chose nothing, so all of its needed facts and warnings are missing from it.
-                    rows.Sum(r => r.Question.Needed.Except(r.Reply.Chosen ?? []).Count()),
-                    rows.Sum(r => r.Question.NotBelong.Intersect(r.Reply.Chosen ?? []).Count()),
-                    rows.Sum(r => r.Question.Warnings.Count),
-                    rows.Sum(r => r.Question.Warnings.Except(r.Reply.Chosen ?? []).Count()),
-                    rows.Count(r => r.Reply.Chosen is null),
-                    (times[(times.Count - 1) / 2] + times[times.Count / 2]) / 2,
-                    times[^1]);
-            }
-
-            var topics = rows.GroupBy(r => r.Question.Topic).ToDictionary(g => g.Key, g => Count([.. g]));
-            topics["all"] = Count(rows);
-            return new Score(topics, rows.Sum(r => r.Reply.TokensIn), rows.Sum(r => r.Reply.TokensOut));
+            var rows = some.ToList();
+            var times = rows.Select(r => r.Reply.Milliseconds).Order().ToList();
+            // A broken reply chose nothing, so all of its needed facts and warnings are missing from it.
+            var leftOut = rows.SelectMany(r => r.Question.Warnings.Except(r.Reply.Chosen ?? []).Select(id => r.Question.Needed.Contains(id))).ToList();
+            return new Tally(
+                rows.Count,
+                rows.Sum(r => r.Question.Needed.Count),
+                rows.Sum(r => r.Question.Needed.Except(r.Reply.Chosen ?? []).Count()),
+                rows.Sum(r => r.Question.NotBelong.Intersect(r.Reply.Chosen ?? []).Count()),
+                rows.Sum(r => r.Question.Warnings.Count),
+                leftOut.Count(isNeeded => isNeeded),
+                leftOut.Count(isNeeded => !isNeeded),
+                rows.Count(r => r.Reply.Chosen is null),
+                times.Count == 0 ? 0 : (times[(times.Count - 1) / 2] + times[times.Count / 2]) / 2,
+                times.Count == 0 ? 0 : times[^1]);
         }
     }
 }
