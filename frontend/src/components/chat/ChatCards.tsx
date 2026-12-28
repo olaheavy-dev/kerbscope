@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
 import { AnswerDetails, TopicChoices } from "@/components/AnswerDetails";
+import { HelpfulRow } from "@/components/chat/HelpfulRow";
 import { LinkOutIcon, RetryIcon, ScalesIcon, WrenchIcon } from "@/components/Icons";
 import { answerTitle, isTopicNeeded, type HelpTopic } from "@/lib/assistant/topics";
 import type { AgentRunResult } from "@/lib/vehicles/auditClient";
@@ -132,6 +133,7 @@ export function AssistantAnswer({
       {result.status === "EvidenceUnavailable" ? (
         <RetryButton busy={busy} onRetry={onRetry} />
       ) : null}
+      <HelpfulRow result={result} />
     </article>
   );
 }
