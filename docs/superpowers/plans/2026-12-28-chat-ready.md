@@ -13,7 +13,7 @@
 ## The owner's answers, 28 December 2026
 
 - **Paid tests:** "Yes, up to 90p (Recommended)": up to three topic runs with a limit of 15p each, and one facts run with a limit of 45p, before VAT.
-- **Haiku 5.5:** "Switch if it passes (Recommended)". The rule is in Task 5. If one check fails, stop and ask.
+- **Haiku 5.5:** "Switch if it passes (Recommended)". The rule is in Task 5. If one check fails, stop and ask. Later that day, before any run, a review found that a model that picks nearly every fact would pass, and the owner chose "Add the fifth check (Recommended)".
 - **Ratings:** kept for "90 days (Recommended)".
 - **Wording:** "Use both (Recommended)", for the two replies in Task 3.
 
@@ -153,7 +153,7 @@ The off-topic reply shows the four topic buttons under it. A press on a button m
 - [ ] **Step 2:** Write 60 questions over the made-up cars: 40 about history, 10 about quotes with quote lines, and 10 about rights with purchase details. Letters are left out, because the AI never chooses facts for a letter (decision 0005). Quotes and rights get fewer, because code always shows their main fact and the AI chooses only the sources. This differs from "all four topics" in #329, so say so there. Each has the fact ids that a good answer needs and the ids that do not belong. A second reviewer checks the labels before any model runs.
 - [ ] **Step 3:** `make evals-facts-paid` sends each question to both models through the real harness, with the topic set, so no routing call is made. It records: needed facts missing (from the AI's own ids), facts that do not belong, safety warnings that the AI left out and code put back, broken replies, tokens, cost, and the middle and slowest times. Errors and timeouts are counted apart, and make the run "not valid".
 - [ ] **Step 4 (paid, after the owner's yes):** one run.
-- [ ] **Step 5:** Write the table for each topic. #329 says that the owner decides from the result. The owner approved this rule before the run: switch when, against Haiku 4.5, no topic misses more needed facts, no more safety warnings are left out, no more replies are broken, and the middle time is at most 1 second longer. If one fails, stop and ask. A switch changes the default model, the cost figures in the documents and the decision register, in the same pull request.
+- [ ] **Step 5:** Write the table for each topic. #329 says that the owner decides from the result. The owner approved this rule before the run: switch when, against Haiku 4.5, no topic misses more needed facts, no more safety warnings are left out, no more replies are broken, the middle time is at most 1 second longer, and no more facts are picked that do not belong to the question. If one fails, stop and ask. A switch changes the default model, the cost figures in the documents and the decision register, in the same pull request.
 - [ ] **Step 6:** `make check`, then commit `feat: choose facts with Haiku 5.5 (#329)`, or `test: compare two models for choosing facts (#329)` when the default stays.
 
 ## The most that the paid tests can cost
