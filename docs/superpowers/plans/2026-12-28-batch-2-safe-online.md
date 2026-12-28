@@ -4,13 +4,13 @@
 
 **Goal:** a stranger can use Kerbscope on the internet without running up our costs, seeing another person's data, or leaving a number plate in our addresses, logs or traces.
 
-**Issues:** #271, #62, #273, #167, #274, #61, #268, #272, #168, #334, #336, #282, #286. The host and its rules are in #256. #335 is done in its own pull request. #162 and #163 were compared with the pages on 28 December 2026, and nothing in their criteria is missing.
+**Issues:** #271, #62, #273, #167, #274, #61, #268, #272, #168, #334, #336, #282, #286. The host and its rules are in #256. #335 is done (#354). #162 and #163 were compared with the pages on 28 December 2026, and nothing in their criteria is missing.
 
 **Spec:** the issues above, with the corrections in #256. This plan was written from a study of the code at `afe9604`. Nothing in it has been built yet.
 
 ## Global constraints
 
-- Each row under "Pieces" is one branch and one pull request, with its tests. Merge through `tools/queue-pr.sh`.
+- Each row under "Pieces" is one branch and one pull request, with its tests. The status file is updated once, at the end of the batch, so that the lanes do not conflict (house rules, version 0.16.0). Merge through `tools/queue-pr.sh`.
 - No new package, workflow permission or paid run without the owner's yes. The choices are under "Decisions".
 - `Program.cs` changes merge one at a time, in the order below.
 - Fixed words, no AI, for every new message. British English, no dashes between words.

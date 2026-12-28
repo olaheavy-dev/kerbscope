@@ -106,11 +106,11 @@ The same day the owner chose a large window over the chat for the detail ("View 
 On 28 December 2026 the owner asked for work in batches, and chose to start with the chat.
 
 1. **Batch 1, the chat ready for launch** ([plan](../superpowers/plans/2026-12-28-chat-ready.md)): #305 with #319, #320, #281, #288, then #329. Done: #305, #320, #281, #288 and #329. For #329, Claude Haiku 5.5 now chooses which facts an answer shows: it failed three of the five checks on 28 December 2026, then passed all five the same day with its own instructions ([result](../evals/2026-12-28-haiku-facts.md)). Warnings now come first. A server that sets `Llm__Model` to Haiku 4.5 keeps that model until the setting is changed. The owner approved up to 90p of paid tests, the rule for switching to Haiku 5.5, 90 days for ratings, and the words of two replies. The other choices are defaults, listed in the plan. The paid tests of the batch are done.
-2. **Batch 2, safe to go online** (#256, [plan](../superpowers/plans/2026-12-28-batch-2-safe-online.md)), in lanes that can be built at the same time. The plan has the order inside and between the lanes, and the owner's seven choices of 28 December 2026. The plan says what must wait.
+2. **Batch 2, safe to go online** (#256, [plan](../superpowers/plans/2026-12-28-batch-2-safe-online.md)), in lanes that can be built at the same time. The plan has the order inside and between the lanes, and the owner's seven choices of 28 December 2026.
    - Access: #271, #272, #62.
    - Server: #273, #167, #274, and tables in a separate step (#256, item 11).
    - Privacy: #61, #268, #168.
-   - Chat: #334 with #336, then #286, and #282. #335 has its own pull request. The error pages meet the criteria of #162 and #163, so both are closed.
+   - Chat: #334 with #336, then #286, and #282. #335 (two lookups at once could fail) is done. The error pages meet the criteria of #162 and #163, so both are closed.
 3. **Batch 3, watch it, and add finance:**
    - Alerts (#263): #269 → #266.
    - AI time and cost (#267), with Langfuse. The privacy page must name it first, no question, answer or number plate is sent, and a new package needs the owner's yes.
@@ -121,7 +121,7 @@ On 28 December 2026 the owner asked for work in batches, and chose to start with
 6. **Batch 6, extras:** a quote from a photo or PDF (#145), running costs (#289), buying a full check (#233, needs a data supplier) and videos (#171).
 7. **Launch:** the speed and accessibility check (#169), five people try it (#170), then open the site.
 
-On 28 December 2026 the owner said "we can do all before launch", after a plan that left batches 5 and 6 until later. So every batch now comes before launch. The same day the owner chose to run CI's browser tests side by side, to merge through a queue, and to make the backend check required (#340). The owner's own steps for batches 3 and 4 are also listed in the infra repository.
+On 28 December 2026 the owner said "we can do all before launch", after a plan that left batches 5 and 6 until later. So every batch now comes before launch. The same day the owner chose to run CI's browser tests side by side, to merge through a queue, and to make the backend check required (#340). All three are on. Merge with `tools/queue-pr.sh`. The first pull request in the queue was taken out twice by a stuck `git fetch`, so Git now gives up after 30 seconds and the job tries again (#345). The owner's own steps for batches 3 and 4 are also listed in the infra repository.
 
 Waiting for the owner: the words for About and Privacy, and a photo or PDF of a quote (#145), because it needs paid AI calls. When the words arrive, fill the marked boxes, link the pages in the footer, and take away `robots` so that search engines can find them.
 
@@ -135,7 +135,6 @@ The [Safari comparison test (#319)](https://github.com/olaheavy-dev/kerbscope/is
 
 ## Owner to-dos
 
-- After the pull request for #340 merges, run `make repo-settings` once from the newest `main`. It turns on the merge queue and makes the backend check required. Until then, merge with `gh pr merge`.
 - If your own settings still set `Llm__Model` to Haiku 4.5, remove that line, so that Claude Haiku 5.5 chooses the facts (#329).
 - The owner bought kerbscope.com and kerbscope.co.uk on 25 December 2026. Still to do: check the name on the [trade mark register](https://www.gov.uk/search-for-trademark).
 - If your local settings name the database, `ConnectionStrings:kerbside` is now `ConnectionStrings:kerbscope`.
