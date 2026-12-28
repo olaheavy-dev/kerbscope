@@ -13,7 +13,7 @@ Governed hub-and-spoke multi-agent orchestration and shared agent harness for Ke
 
 ## Answers
 
-Code turns tool results into checked facts and writes every sentence. A configured AI only returns the ids of the facts to show, and code adds any warning it left out ([decision 0005](../../../docs/decisions/0005-checked-facts-answers.md)).
+Code turns tool results into checked facts and writes every sentence. A configured AI (Claude Haiku 5.5) only returns the ids of the facts to show. Code puts every warning first in every answer, with the AI or without it ([decision 0006](../../../docs/decisions/0006-warnings-first-answers.md)).
 
 ## Governance & Endpoints
 

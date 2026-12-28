@@ -1,7 +1,7 @@
 # 0005. Build answers from checked facts
 
 Date: 2026-12-24
-Status: Accepted
+Status: Superseded by [0006](0006-warnings-first-answers.md)
 
 ## Context
 
