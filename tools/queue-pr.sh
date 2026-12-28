@@ -20,6 +20,7 @@ gh api graphql -f id="$id" -f commit="$commit" --silent -f query='
 echo "#${number} is in the merge queue."
 
 # The queue gives its checks 45 minutes (.github/rulesets/main.json), and another may be ahead.
+out=0
 for _ in $(seq 200); do
   sleep 30
   # A failed read is tried again: it says nothing about the queue.
@@ -29,8 +30,10 @@ for _ in $(seq 200); do
     --jq '.data.node | "\(.state) \(.isInMergeQueue)"') || continue
   case "$state" in
     MERGED*) echo "#${number} merged."; exit 0 ;;
-    "OPEN true") ;;
-    *) echo "#${number} left the queue without merging. The reason is on the pull request." >&2; exit 1 ;;
+    "OPEN true") out=0 ;;
+    # Seen once, it may be the moment between leaving the queue and merging.
+    "OPEN false") out=$((out + 1)); [ "$out" -lt 2 ] || { echo "#${number} left the queue without merging. The reason is on the pull request." >&2; exit 1; } ;;
+    *) echo "#${number} did not merge. Its state is: ${state}" >&2; exit 1 ;;
   esac
 done
 echo "#${number} is still in the queue after 100 minutes." >&2
