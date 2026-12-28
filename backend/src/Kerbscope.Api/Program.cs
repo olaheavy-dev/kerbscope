@@ -521,8 +521,8 @@ app.MapPost("/v1/assistant/run", async (
     var result = await orchestrator.RunAsync(req, cancellationToken: ct);
 
     var ownerId = ResolveAuthenticatedOwnerId(httpContext, env);
-    // A question about the topic is not an answer, so it is not saved to the case.
-    if (ownerId is not null && result.Status != AgentRunStatuses.TopicNeeded)
+    // A reply that checked nothing is not an answer, so it is not saved to the case.
+    if (ownerId is not null && AgentRunStatuses.IsAnswer(result.Status))
     {
         await CaseSaving.TrySaveAsync(
             limit => caseStore.AppendAgentRunAsync(
@@ -591,8 +591,8 @@ app.MapPost("/v1/assistant/stream", async (
             ct);
 
         var ownerId = ResolveAuthenticatedOwnerId(httpContext, env);
-        // A question about the topic is not an answer, so it is not saved to the case.
-        if (ownerId is not null && result.Status != AgentRunStatuses.TopicNeeded)
+        // A reply that checked nothing is not an answer, so it is not saved to the case.
+        if (ownerId is not null && AgentRunStatuses.IsAnswer(result.Status))
         {
             await CaseSaving.TrySaveAsync(
                 limit => caseStore.AppendAgentRunAsync(

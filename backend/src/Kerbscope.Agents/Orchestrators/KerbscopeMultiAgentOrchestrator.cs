@@ -14,20 +14,34 @@ public sealed class KerbscopeMultiAgentOrchestrator(
 {
     public const string TopicQuestion = "What do you need help with?";
 
+    /// <summary>The owner approved these words on 28 December 2026 (#288).</summary>
+    public const string OffTopicReply =
+        "We can only help with used cars. You can ask about a car's MOT, a garage quote, your rights or a letter.";
+
+    /// <summary>The owner approved these words on 28 December 2026 (#288).</summary>
+    public const string GreetingReply = "Happy to help. Enter a number plate, or ask a question about a used car.";
+
     /// <summary>
     /// Asks instead of guessing. The page shows a button for each topic; the summary tells someone who
     /// calls the API directly what to send.
     /// </summary>
-    private AgentRunResult AskForTopic() => new(
+    private AgentRunResult AskForTopic() => WithoutASpecialist(
+        AgentRunStatuses.TopicNeeded,
+        "choose-topic",
+        "no-specialist-chosen",
+        $"{TopicQuestion} Send the question again with \"topic\" set to one of: {string.Join(", ", Enum.GetNames<HelpTopic>())}.");
+
+    /// <summary>A reply in our own words. No specialist runs, so there are no checks, facts or sources.</summary>
+    private AgentRunResult WithoutASpecialist(string status, string intent, string reasonCode, string summary) => new(
         Guid.NewGuid(),
         new AgentHandoff(
             FromAgent: multiAgentOptions.OrchestratorName,
             ToAgent: multiAgentOptions.OrchestratorName,
             ToAgentId: string.Empty,
-            Intent: "choose-topic",
-            ReasonCode: "no-specialist-chosen"),
-        AgentRunStatuses.TopicNeeded,
-        $"{TopicQuestion} Send the question again with \"topic\" set to one of: {string.Join(", ", Enum.GetNames<HelpTopic>())}.",
+            Intent: intent,
+            ReasonCode: reasonCode),
+        status,
+        summary,
         EffectiveTools: [],
         ToolReceipts: [],
         Citations: [],
@@ -35,7 +49,7 @@ public sealed class KerbscopeMultiAgentOrchestrator(
         ApprovalNote: null,
         Events: [],
         VerificationPassed: false,
-        VerificationReasonCode: "no-specialist-chosen");
+        VerificationReasonCode: reasonCode);
 
     public async Task<AgentRunResult> RunAsync(
         AgentRunRequest request,
@@ -57,12 +71,16 @@ public sealed class KerbscopeMultiAgentOrchestrator(
             return await harness.RunAsync(fallback, handoff, request, onEvent, cancellationToken);
         }
 
-        var decision = await chooser.ChooseAsync(request, cancellationToken);
-        if (decision is null)
+        var choice = await chooser.ChooseAsync(request, cancellationToken);
+        return choice switch
         {
-            return AskForTopic();
-        }
-
-        return await harness.RunAsync(decision.SelectedAgent, decision.Handoff, request, onEvent, cancellationToken);
+            { Decision: { } decision } => await harness.RunAsync(
+                decision.SelectedAgent, decision.Handoff, request, onEvent, cancellationToken),
+            { Kind: RoutingChoiceKind.OffTopic } =>
+                WithoutASpecialist(AgentRunStatuses.OffTopic, "off-topic", SpecialistChooser.AiReasonCode, OffTopicReply),
+            { Kind: RoutingChoiceKind.Greeting } =>
+                WithoutASpecialist(AgentRunStatuses.Greeting, "greeting", SpecialistChooser.AiReasonCode, GreetingReply),
+            _ => AskForTopic()
+        };
     }
 }

@@ -29,8 +29,8 @@ test-backend: ## Run .NET 11 backend tests
 
 EVAL_RESULTS := $(CURDIR)/.artifacts/evals
 
-evals-paid: ## PAID: score the AI that chooses a specialist, up to 165 calls. Needs Llm__ApiKey and the owner's approval
-	KERBSCOPE_PAID_EVALS=1 dotnet test backend/tests/Kerbscope.Evals --configuration Release --filter "FullyQualifiedName~PaidEvals" --logger "console;verbosity=detailed"
+evals-paid: ## PAID: score the AI that chooses a specialist, up to 225 calls (SETS=tuning: 125), stopping at 15p. Needs Llm__ApiKey and the owner's approval
+	KERBSCOPE_PAID_EVALS=1 KERBSCOPE_EVAL_SETS="$(SETS)" dotnet test backend/tests/Kerbscope.Evals --configuration Release --filter "FullyQualifiedName~PaidEvals" --logger "console;verbosity=detailed"
 
 evals: ## Score search (free, no AI calls) and write .artifacts/evals/report.html
 	dotnet tool restore

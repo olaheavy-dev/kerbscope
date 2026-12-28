@@ -12,7 +12,7 @@ import {
 import { howItWasMade, TOPICS, type HelpTopic } from "@/lib/assistant/topics";
 import type { AgentRunResult } from "@/lib/vehicles/auditClient";
 
-const TOPIC_ICON: Record<HelpTopic, typeof CarIcon> = {
+export const TOPIC_ICON: Record<HelpTopic, typeof CarIcon> = {
   History: CarIcon,
   Quote: WrenchIcon,
   Rights: ScalesIcon,
