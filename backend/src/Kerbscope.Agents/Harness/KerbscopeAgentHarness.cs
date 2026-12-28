@@ -388,6 +388,7 @@ public sealed partial class KerbscopeAgentHarness(
                     ? $"DVLA ({dvlaResult.Source}): {dvlaResult.Vehicle.YearOfManufacture} {dvlaResult.Vehicle.Make} {dvlaResult.Vehicle.Model}, {dvlaResult.Vehicle.FuelType}, {dvlaResult.Vehicle.EuroStatus}, Tax {dvlaResult.Vehicle.TaxStatus}, MOT {dvlaResult.Vehicle.MotStatus}{motExpirySuffix}."
                     : dvlaResult.Error ?? "We could not find that number plate. Check it and try again.";
 
+                dvlaSummary = RecordText.Clean(dvlaSummary);
                 receipts.Add(new AgentToolReceipt("dvla_ves_lookup", dvlaResult.Found, dvlaSummary, DateTimeOffset.UtcNow));
                 await EmitAsync(AgentRunEventTypes.ToolExecuted, new Dictionary<string, object?>
                 {
@@ -431,6 +432,7 @@ public sealed partial class KerbscopeAgentHarness(
                     verifySummary = verifyResult.Error ?? "The mileage and ULEZ check could not run.";
                 }
 
+                verifySummary = RecordText.Clean(verifySummary);
                 receipts.Add(new AgentToolReceipt("verify_mileage_and_ulez", verifyResult.Found, verifySummary, DateTimeOffset.UtcNow));
                 await EmitAsync(AgentRunEventTypes.ToolExecuted, new Dictionary<string, object?>
                 {
@@ -851,7 +853,7 @@ public sealed partial class KerbscopeAgentHarness(
 
     private static string VehicleLine(DvlaVehicleRecord? vehicle) => vehicle is null
         ? "Vehicle: [Registration Number, Make, and Model]"
-        : $"Vehicle: {vehicle.RegistrationNumber} ({vehicle.YearOfManufacture} {vehicle.Make} {vehicle.Model})";
+        : RecordText.Clean($"Vehicle: {vehicle.RegistrationNumber} ({vehicle.YearOfManufacture} {vehicle.Make} {vehicle.Model})");
 
     private static string BuildGroundedDraftLetter(
         CraCheckInput craInput,

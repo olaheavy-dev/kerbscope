@@ -145,3 +145,17 @@ test("a buyer can see the explained brake discs on the car in chat", async ({ pa
   await expect(page.getByRole("button", { name: "See it on the car" })).toBeFocused();
   expect(page.url()).not.toMatch(/YP17|#/i);
 });
+
+test("a buyer can compare brake discs from the MOT answer", async ({ page }) => {
+  test.slow();
+  const card = await check(page, "YP17 KRI");
+  await card.getByRole("button", { name: /What does this mean.*brake discs/i }).click();
+  const open = page.getByRole("button", { name: "See what this looks like" });
+  await open.click();
+  const dialog = page.getByRole("dialog", { name: "Brake disc wear" });
+  await expect(dialog.getByText("Good disc")).toBeVisible();
+  await expect(dialog.getByText("Worn disc")).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Zoom in" })).toBeEnabled({ timeout: 20000 });
+  await dialog.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(open).toBeFocused();
+});

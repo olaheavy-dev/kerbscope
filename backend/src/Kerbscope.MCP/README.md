@@ -20,6 +20,8 @@ Model Context Protocol (MCP) tool servers and capability resources for Kerbscope
 
 ## Inspecting Locally
 
+Outside Development and Testing, `/mcp` answers 404; when `Mcp__EndpointEnabled=true` turns it on there, it answers 401, because there is no sign-in yet.
+
 Start `Kerbscope.Api` on port `8000`, then inspect `/v1/mcp/status` or run the official MCP Inspector against `/mcp`:
 
 ```bash
