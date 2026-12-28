@@ -2295,6 +2295,105 @@ describe("the conversation", () => {
   });
 });
 
+describe("a question that is not about used cars", () => {
+  const OFF_TOPIC =
+    "We can only help with used cars. You can ask about a car's MOT, a garage quote, your rights or a letter.";
+  const GREETING = "Happy to help. Enter a number plate, or ask a question about a used car.";
+  const offTopic = () => Response.json({ ...RUN, status: "OffTopic", summary: OFF_TOPIC });
+  const press = (name: string) => fireEvent.click(within(lastTurn()).getByRole("button", { name }));
+
+  async function askPizza() {
+    say("best pizza in Leeds");
+    await screen.findByText(OFF_TOPIC, { selector: "article p" });
+  }
+
+  it("shows our reply and the four topics, with no facts or sources", async () => {
+    mockAnswers([offTopic]);
+    render(<Home />);
+    await askPizza();
+    const reply = within(lastTurn()).getByRole("article", { name: "Answer" });
+    expect(
+      within(reply)
+        .getAllByRole("button")
+        .map((button) => button.textContent),
+    ).toEqual(["Car history and MOT", "A garage quote", "My rights", "Write a letter"]);
+    expect(within(reply).queryByRole("heading")).toBeNull();
+    expect(within(reply).queryByText("How Kerbscope worked this out")).toBeNull();
+    expect(screen.getByRole("status")).toHaveTextContent(OFF_TOPIC);
+  });
+
+  it.each([
+    ["A garage quote", "Garage quote"],
+    ["My rights", "Your rights"],
+    ["Write a letter", "Answer"],
+  ])("%s opens its tool, and never sends the question again", async (button, card) => {
+    const fetchMock = mockAnswers([offTopic]);
+    render(<Home />);
+    await askPizza();
+    press(button);
+    expect(within(lastTurn()).getByRole("article", { name: card })).toBeInTheDocument();
+    expect(sent(fetchMock, "/stream")).toHaveLength(1);
+  });
+
+  it("asks for a number plate for the car history, and then shows that car", async () => {
+    const fetchMock = mockAnswers([offTopic]);
+    render(<Home />);
+    await askPizza();
+    press("Car history and MOT");
+    expect(within(lastTurn()).getByRole("article", { name: "Answer" })).toHaveTextContent(
+      "Which car is it? Enter its number plate, and we read its records.",
+    );
+    expect(lastTurn()).not.toHaveTextContent("no general answer");
+    checkPlate();
+    await screen.findByRole("article", { name: "Result for YP17KRI" });
+    expect(sent(fetchMock, "/stream")).toHaveLength(1);
+  });
+
+  it("shows the open car's result for the car history", async () => {
+    const fetchMock = mockAnswers([offTopic]);
+    render(<Home />);
+    checkPlate();
+    await screen.findByRole("article", { name: "Result for YP17KRI" });
+    await askPizza();
+    press("Car history and MOT");
+    expect(
+      within(lastTurn()).getByRole("article", { name: "Result for YP17KRI" }),
+    ).toBeInTheDocument();
+    expect(sent(fetchMock, "/audit")).toHaveLength(1);
+    expect(sent(fetchMock, "/stream")).toHaveLength(1);
+  });
+
+  it.each([
+    ["no car", false],
+    ["an open car", true],
+  ])("reads out each press on the car history, with %s", async (_, hasCar) => {
+    mockAnswers([offTopic]);
+    render(<Home />);
+    if (hasCar) {
+      checkPlate();
+      await screen.findByRole("article", { name: "Result for YP17KRI" });
+    }
+    await askPizza();
+    const reply = within(lastTurn()).getByRole("article", { name: "Answer" });
+    const read = [0, 1].map(() => {
+      fireEvent.click(within(reply).getByRole("button", { name: "Car history and MOT" }));
+      return screen.getByRole("status").textContent;
+    });
+    expect(new Set(read).size).toBe(2);
+  });
+
+  it("answers a greeting in one line, with no buttons", async () => {
+    mockAnswers([() => Response.json({ ...RUN, status: "Greeting", summary: GREETING })]);
+    render(<Home />);
+    say("thanks!");
+    await screen.findByText(GREETING, { selector: "article p" });
+    const reply = within(lastTurn()).getByRole("article", { name: "Answer" });
+    expect(reply).toHaveTextContent(new RegExp(`^${GREETING.replaceAll(".", "\\.")}$`));
+    expect(within(reply).queryByRole("button")).toBeNull();
+    expect(screen.getByRole("status")).toHaveTextContent(GREETING);
+  });
+});
+
 describe("comparing with another car", () => {
   const openForm = () =>
     fireEvent.click(screen.getByRole("button", { name: "Compare with another car" }));

@@ -186,7 +186,14 @@ export interface AgentRunEvent {
 export interface AgentRunResult {
   runId: string;
   handoff: AgentHandoff;
-  status: "Completed" | "PolicyBlocked" | "EvidenceUnavailable" | "TopicNeeded" | string;
+  status:
+    | "Completed"
+    | "PolicyBlocked"
+    | "EvidenceUnavailable"
+    | "TopicNeeded"
+    | "OffTopic"
+    | "Greeting"
+    | string;
   summary: string;
   effectiveTools: string[];
   toolReceipts: AgentToolReceipt[];

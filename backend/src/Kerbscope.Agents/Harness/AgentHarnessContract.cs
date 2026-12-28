@@ -89,6 +89,15 @@ public static class AgentRunStatuses
 
     /// <summary>Nothing was checked, because the person must first say what they need.</summary>
     public const string TopicNeeded = "TopicNeeded";
+
+    /// <summary>The question is not about used cars, so nothing was checked.</summary>
+    public const string OffTopic = "OffTopic";
+
+    /// <summary>Only a hello, a thank you or a goodbye, so nothing was checked.</summary>
+    public const string Greeting = "Greeting";
+
+    /// <summary>False for the replies that checked nothing. They are not saved to a case.</summary>
+    public static bool IsAnswer(string status) => status is not (TopicNeeded or OffTopic or Greeting);
 }
 
 public sealed record AgentRunResult(

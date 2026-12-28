@@ -325,6 +325,11 @@ public sealed class AnthropicChatClient(HttpClient httpClient, LlmOptions llmOpt
                     !string.IsNullOrWhiteSpace(msgProp.GetString()))
                 {
                     errorMessage = msgProp.GetString()!;
+                    // The kind of error, such as overloaded_error: https://platform.claude.com/docs/en/api/errors
+                    if (errProp.TryGetProperty("type", out var kindProp) && !string.IsNullOrWhiteSpace(kindProp.GetString()))
+                    {
+                        errorMessage = $"{kindProp.GetString()}: {errorMessage}";
+                    }
                 }
 
                 return new SseFrame(null, IsMessageStop: false, IsError: true, errorMessage);
