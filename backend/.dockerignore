@@ -1,15 +1,18 @@
-# What the API's image is built from. Everything is left out, then only the code and its data come back,
-# so a new file in this folder is not sent by mistake.
+# What the API's image is built from. Everything is left out, then only the files that the build and the
+# app need come back, by type or by name. So a settings file, a key or a note that is only on a developer's
+# computer is not sent, wherever it is. tools/check_images.py proves it.
 *
 !Directory.Build.props
-!src
-!data
-# Build output and local tool folders.
+!src/**/*.cs
+!src/**/*.csproj
+!src/Kerbscope.Api/appsettings.json
+!src/Kerbscope.Api/appsettings.Development.json
+!data/rag-seed/**/*.md
+!data/recalls/sample.csv
+!data/similar-cars/*.csv
+# Build output and local tool folders, which hold code files too.
 **/bin
 **/obj
 **/.nuget
 **/.local
 **/Library
-# Settings files that hold keys on a developer's computer.
-**/.env
-**/.env.*
