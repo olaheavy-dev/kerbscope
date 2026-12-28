@@ -106,8 +106,8 @@ The same day the owner chose a large window over the chat for the detail ("View 
 On 28 December 2026 the owner asked for work in batches, and chose to start with the chat.
 
 1. **Batch 1, the chat ready for launch** ([plan](../superpowers/plans/2026-12-28-chat-ready.md)): #305 with #319, #320, #281, #288, then #329. Done: #305, #320, #281, #288 and #329. For #329, Claude Haiku 5.5 now chooses which facts an answer shows: it failed three of the five checks on 28 December 2026, then passed all five the same day with its own instructions ([result](../evals/2026-12-28-haiku-facts.md)). Warnings now come first. A server that sets `Llm__Model` to Haiku 4.5 keeps that model until the setting is changed. The owner approved up to 90p of paid tests, the rule for switching to Haiku 5.5, 90 days for ratings, and the words of two replies. The other choices are defaults, listed in the plan. The paid tests of the batch are done.
-2. **Batch 2, safe to go online** (#256, [plan](../superpowers/plans/2026-12-28-batch-2-safe-online.md)), in lanes that can be built at the same time. The plan has the order inside and between the lanes, and the choices that wait for the owner. The plan says what must wait.
-   - Access: #271, #272, #62, then #270 (after a small trial of its package).
+2. **Batch 2, safe to go online** (#256, [plan](../superpowers/plans/2026-12-28-batch-2-safe-online.md)), in lanes that can be built at the same time. The plan has the order inside and between the lanes, and the owner's seven choices of 28 December 2026. The plan says what must wait.
+   - Access: #271, #272, #62.
    - Server: #273, #167, #274, and tables in a separate step (#256, item 11).
    - Privacy: #61, #268, #168.
    - Chat: #334 with #336, then #286, and #282. #335 has its own pull request. The error pages meet the criteria of #162 and #163, so both are closed.
@@ -116,7 +116,7 @@ On 28 December 2026 the owner asked for work in batches, and chose to start with
    - AI time and cost (#267), with Langfuse. The privacy page must name it first, no question, answer or number plate is sent, and a new package needs the owner's yes.
    - Finance check (#155): #156 to #158. The calculation is written, but no page uses it.
    - Guides (#297): #292 to #296. The owner approves the words.
-4. **Batch 4, accounts:** sign-in and saved cars (#160, #161), and the owner's words for About and Privacy.
+4. **Batch 4, accounts:** #270 first, with a small trial of its package, then sign-in and saved cars (#160, #161), and the owner's words for About and Privacy.
 5. **Batch 5, conversation:** #63 → #283 → #284, and the trial of two ways to write answers (#278, with #285), about 100 questions for under £10. The owner says yes before any paid call.
 6. **Batch 6, extras:** a quote from a photo or PDF (#145), running costs (#289), buying a full check (#233, needs a data supplier) and videos (#171).
 7. **Launch:** the speed and accessibility check (#169), five people try it (#170), then open the site.

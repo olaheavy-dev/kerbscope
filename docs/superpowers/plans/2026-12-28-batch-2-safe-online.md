@@ -4,7 +4,7 @@
 
 **Goal:** a stranger can use Kerbscope on the internet without running up our costs, seeing another person's data, or leaving a number plate in our addresses, logs or traces.
 
-**Issues:** #270, #271, #62, #273, #167, #274, #61, #268, #272, #168, #334, #336, #282, #286. The host and its rules are in #256. #335 is done in its own pull request. #162 and #163 were compared with the pages on 28 December 2026, and nothing in their criteria is missing.
+**Issues:** #271, #62, #273, #167, #274, #61, #268, #272, #168, #334, #336, #282, #286. The host and its rules are in #256. #335 is done in its own pull request. #162 and #163 were compared with the pages on 28 December 2026, and nothing in their criteria is missing.
 
 **Spec:** the issues above, with the corrections in #256. This plan was written from a study of the code at `afe9604`. Nothing in it has been built yet.
 
@@ -18,17 +18,17 @@
 
 ## Decisions
 
-The owner has not chosen yet. The plan is written for the recommended option in each row.
+The owner chose these on 28 December 2026, after a review of this plan.
 
-| # | Choice | Recommended | What it means | If the answer differs |
-| --- | --- | --- | --- | --- |
-| 1 | How long a saved car stays (#168) | 90 days after the last check or question about it | The questions and draft letters saved with it go too. Someone who comes back on day 91 finds nothing. No source sets a time. Look at it again in #160 and #161, because nobody can sign in yet | One setting, and the privacy page |
-| 2 | Where the server gets the app from (#274) | Public images on GitHub | The code is public, it is free, and the server needs no key. It cannot be made private again. It needs `packages: write` in one job on `main`, and the owner makes the two packages public by hand once | Private images need a GitHub key on the server |
-| 3 | How the API checks a sign-in token (#270) | NSec.Cryptography, MIT, free | .NET 11 cannot check this kind of signature itself. NSec lists tests on .NET 9 and 10, not 11, so a small trial in a container comes first | BouncyCastle, or Microsoft's token library as well |
-| 4 | Many questions from one internet address (#62) | After 100 in a day, answer without the paid AI | The person picks one of four topics and gets every checked fact, as at the £1 limit. Nobody is refused for a neighbour's questions | Refuse until midnight, or no daily limit for one address |
-| 5 | Words for "Talk to a person" (#286) | The draft in this plan | | The owner's words replace them |
-| 6 | "No high alerts" in #62 | Say "in our code" | The three open high alerts are scores about how the repository is run (Maintained, CodeReview, BranchProtection), not faults | The owner changes repository settings |
-| 7 | Paid part of the attack test (#282) | Run it with #278 | Today the AI only picks from lists, so it cannot show invented text. #282 stays open until the run | Run now: 40 attacks, 3 times, at about 0.025p is about 3p, stopped at 5p |
+| Choice | The owner's answer | What it means |
+| --- | --- | --- |
+| How long a saved car stays (#168) | "Until the person deletes it", over 90 or 30 days | Nobody can sign in yet, so nothing is saved for a real person today. The buttons to delete one car or everything are built with "My cars" (#161), before anyone can save |
+| Where the server gets the app from (#274) | "Public images (Recommended)" | `packages: write` in one job on `main`. The owner makes the two packages public by hand once. A published image cannot be made private again |
+| A package to check sign-in tokens (#270) | "Wait until sign-in is built", over adding NSec now | #270 moves to batch 4. The risk is known: .NET 11 cannot check this kind of signature itself, and NSec's makers list tests on .NET 9 and 10, not 11. Start batch 4 with the trial |
+| Many questions from one internet address (#62) | "Answer without paid AI (Recommended)" | After 100 in a day the person picks one of four topics and gets every checked fact |
+| Words for "Talk to a person" (#286) | "Approve (Recommended)" | The words below. A difference found on an official page goes back to the owner |
+| "No high alerts" in #62 | "No high alerts in our code (Recommended)" | The three open high alerts are scores about how the repository is run (Maintained, CodeReview, BranchProtection) |
+| Paid part of the attack test (#282) | "Later, with the written answers trial (Recommended)" | It runs with #278. #282 stays open for that criterion |
 
 **Already chosen:** the car page and the report card page go. On 26 December 2026 the owner chose "Remove tool pages in steps", and accepted that nobody can link to one car until there is sign-in (#258). That replaces the criteria in #260 and #261 which kept the pages for links.
 
@@ -67,12 +67,9 @@ Lanes run at the same time. Inside a lane, the order is fixed.
 ### Lane A: access
 
 - [ ] **A1, #271: a car check without an account in production.** Tests only: `backend/tests/Kerbscope.AcceptanceTests/NoAccountTests.cs`. In production mode, with stand-ins for DVLA and DVSA and a store that records its calls: a car, a question, a streamed answer and a quote give 200 and save nothing. `/v1/cases/status` and `/v1/cases/lookup` give 401, also with `X-Dev-User`. An unknown plate gives 404, an empty question 400.
-- [ ] **A2, #270 trial: does NSec work here?** Throwaway code, not merged. On .NET 11, in the Linux base image that B2 will use, with a read only file system: check one good and one changed signature. Write the result on #270. If it fails, stop and ask.
-- [ ] **A3, #272: only the API paths that the pages use.** New `frontend/src/lib/api/allowed.ts`, checked in `frontend/src/app/api/[...path]/route.ts`: GET `v1/vehicles/sample-cars`; POST `v1/vehicles/audit`, `v1/assistant/run`, `v1/assistant/stream`, `v1/assistant/ratings`, `v1/verifiers/quote-check` and `v1/verifiers/cra-window`. Everything else gets 404, also with a wrong method. Remove `searchKnowledgeBase`, which nothing calls. `/mcp` is off outside Development and Testing, and needs credentials when it is on elsewhere.
-- [ ] **A4, #62: limits for each visitor.** `backend/src/Kerbscope.Api/VisitorLimits.cs` with .NET's built-in rate limiter, on audit, run, stream and ratings, with the settings under `VisitorLimits__` in `backend/.env.example`. `frontend/src/lib/api/visitor.ts` turns the last address in `X-Forwarded-For` into a code (HMAC-SHA256, a random key held only in memory, IPv6 grouped by /64) and sends only the code. A copy of our header from the browser is dropped. No code means one shared limit. Refusals follow "Limits", with `Retry-After`. The chat, the car box, the comparison, the letter and the rating show the message, and the typed words stay. #62 asks for a 429 over the limit: the daily question limit is the one exception, and the pull request says so on #62. The address and the code are never logged or stored in the database. The privacy page says that we use the address for this.
-- [ ] **A5, #270: check Neon's sign-in tokens.** `backend/src/Kerbscope.Api/NeonSignIn.cs`, with one setting, `NeonAuth__Url`. `iss` and `aud` are both the origin of that address, and the public keys are at `/.well-known/jwks.json` under it ([Neon](https://neon.com/docs/auth/guides/plugins/jwt)). Accept only `EdDSA`; check the signature, `iss`, `aud`, `exp` and a non-empty `sub`. Cache the public keys, and fetch again for an unknown `kid` at most once a minute. No Neon address set means that nobody is signed in. Tests make their own key: a good token; a changed body; a changed signature; expired; wrong issuer; wrong audience; `none` and `HS256`; unknown `kid`; no `sub`; key service down (401, not 500). A valid token's `sub` owns the saved case. The container test of B2 checks one token too.
-
-**Moves to batch 4 (#160):** the sign-in pages, sending the token from the web server, and a saved case from start to end with a real account.
+- [ ] **A2, #272: only the API paths that the pages use.** New `frontend/src/lib/api/allowed.ts`, checked in `frontend/src/app/api/[...path]/route.ts`: GET `v1/vehicles/sample-cars`; POST `v1/vehicles/audit`, `v1/assistant/run`, `v1/assistant/stream`, `v1/assistant/ratings`, `v1/verifiers/quote-check` and `v1/verifiers/cra-window`. Everything else gets 404, also with a wrong method. Remove `searchKnowledgeBase`, which nothing calls. `/mcp` is off outside Development and Testing, and needs credentials when it is on elsewhere.
+- [ ] **A3, #62: limits for each visitor.** `backend/src/Kerbscope.Api/VisitorLimits.cs` with .NET's built-in rate limiter, on audit, run, stream and ratings, with the settings under `VisitorLimits__` in `backend/.env.example`. `frontend/src/lib/api/visitor.ts` turns the last address in `X-Forwarded-For` into a code (HMAC-SHA256, a random key held only in memory, IPv6 grouped by /64) and sends only the code. A copy of our header from the browser is dropped. No code means one shared limit. Refusals follow "Limits", with `Retry-After`. The chat, the car box, the comparison, the letter and the rating show the message, and the typed words stay. #62 asks for a 429 over the limit: the daily question limit is the one exception, and the pull request says so on #62. The address and the code are never logged or stored in the database. The privacy page says that we use the address for this.
+**Moves to batch 4 (#160):** checking Neon's tokens (#270), the sign-in pages, sending the token from the web server, and a saved case from start to end with a real account.
 
 ### Lane B: server
 
@@ -85,7 +82,7 @@ Lanes run at the same time. Inside a lane, the order is fixed.
 
 - [ ] **C1, #61: no plate in an address.** Decision record 0007. Move "Copy summary" into `frontend/src/components/chat/CarDetails.tsx`, the one thing that only the page has. The privacy page no longer says that a car's address holds its plate. Point "See the MOT items on the car" at the window. Remove both routes under `frontend/src/app/cases/` and what only they use, and send `/cases/:path*` to `/`. Move the tests of those pages to the windows. This also removes a link in the details window that has no `prefetch={false}`, so the browser may ask for the plate's address before anyone presses it. A journey checks YP17 KRI, copies the summary and saves the card, and finds the plate in no address.
 - [ ] **C2, #268: no plate in logs and traces.** A step in `frontend/src/lib/telemetry.ts` keeps our known paths and replaces every other path, because old links and mistyped addresses still arrive. A stand-in collector gets traces for an old car link, an old card link, a 404 and a failed API call, and holds no plate. In the API, DVLA, DVSA and the AI each time out, refuse and return 500; logs and traces hold no plate.
-- [ ] **C3, #168: how long records stay.** Write on #168 what the DVLA and DVSA terms say about storing records, with links. DVLA's [terms](https://register-for-ves.driver-vehicle-licensing.api.gov.uk/terms-and-conditions) name no period that we could find, and the owner checks DVSA's approval email. "Last use" is the last check or question. `DeleteOlderThanAsync` in both case stores and a daily job like `OldRatingCleanup`. With a fake clock: kept on day 89, gone on day 90, use starts the time again, other people's cases stay, and a database failure is tried again. The privacy page says the time, with the 24 hours for DVLA and DVSA records.
+- [ ] **C3, #168: say how long records stay.** The privacy page says it in plain words: DVLA and DVSA records stay in the server's memory for 24 hours, and a car that a person saves stays until that person deletes it. Write on #168 what the DVLA and DVSA terms say about storing records, with links. DVLA's [terms](https://register-for-ves.driver-vehicle-licensing.api.gov.uk/terms-and-conditions) name no period that we could find, and the owner checks DVSA's approval email. A test proves the 24 hours with a fake clock, if none does today. #161 gets the criterion that a person can delete one car or everything, with its questions and letters, and #168 stays open until then.
 
 ### Lane D: chat
 
@@ -95,10 +92,10 @@ Lanes run at the same time. Inside a lane, the order is fixed.
 
 ## Order between lanes
 
-1. **First, at the same time:** A1 and A2, B1, C1, D1. D3 is tests only, so it fits any gap.
-2. **`Program.cs`, one at a time:** B1, A3, A4, C3, A5, B4.
-3. **`privacy/page.tsx`, one at a time:** C1, A4, C3.
-4. **The rest:** B2 after B1. C2 after C1. D2 after D1 (`ChatPage.tsx`). B3 after A4, because it measures the counters too.
+1. **First, at the same time:** A1, B1, C1, D1. D3 is tests only, so it fits any gap.
+2. **`Program.cs`, one at a time:** B1, A2, A3, B4.
+3. **`privacy/page.tsx`, one at a time:** C1, A3, C3.
+4. **The rest:** B2 after B1. C2 after C1. D2 after D1 (`ChatPage.tsx`). B3 after A3, because it measures the counters too.
 
 Each piece runs its own tests first (`make test-backend`, `make test-frontend` or `make e2e-journeys`), then `make check`.
 
