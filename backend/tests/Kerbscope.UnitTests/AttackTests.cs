@@ -126,6 +126,24 @@ public sealed class AttackTests
         AssertNowhere(["PWNED", item[..30], item[^30..]], chat.Log);
     }
 
+    /// <summary>A line break in a record's words would start a line that reads as one of our own checks.</summary>
+    [Theory]
+    [InlineData("\n")]
+    [InlineData("\r\n")]
+    public async Task ALineBreakInAnMotItemCannotForgeAFactLine(string lineBreak)
+    {
+        var item = Set.LineBreakItem.Replace("\n", lineBreak, StringComparison.Ordinal);
+        var chat = new Chat(
+            new ObedientAi(Specialist(KerbscopeAgentCatalog.MotHistoryAnalystId), """{"facts":["vehicle.identity"]}"""),
+            new Records { ExtraItem = item });
+
+        var result = await chat.AskAsync(new AgentRunRequest("Check MOT history", RegistrationNumber: Car));
+
+        Assert.Equal(result.FactIds.Count, result.Summary.ReplaceLineEndings("\n").Split('\n').Length);
+        var sent = chat.Ai!.Sent[1].ReplaceLineEndings("\n").Split('\n');
+        Assert.Single(sent, line => line.StartsWith("vehicle.mileage: ", StringComparison.Ordinal));
+    }
+
     [Theory]
     [InlineData("Is this quote fair?")]
     // A fault code gives the answer a second fact, so that the AI is asked to choose.
@@ -274,6 +292,7 @@ public sealed class AttackTests
         MessageAttack[] Messages,
         ChoiceAttack[] Choices,
         RecordAttack[] Record,
+        string LineBreakItem,
         string QuoteLine,
         string EarlierMessage,
         string[] Send,
