@@ -33,3 +33,7 @@ Built alongside **Production Agentic AI with .NET 10 & React**:
    * **DVLA Vehicle Enquiry Service (VES):** https://register-for-ves.driver-vehicle-licensing.api.gov.uk
    * **DVSA MOT History API:** https://documentation.history.mot.api.gov.uk/
 3. Follow the build milestones in [docs/PHASE1_BUILD_PLAN.md](docs/PHASE1_BUILD_PLAN.md).
+
+## The whole app in containers
+
+`docker compose up --build --wait` starts the pages, the API and Postgres, and the pages open at http://127.0.0.1:3000. There are no keys, so it shows made-up sample cars only, for testing. `make e2e-containers` starts the same containers and tests them in a browser. A live server is set up separately (#274).
