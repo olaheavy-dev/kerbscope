@@ -2363,6 +2363,25 @@ describe("a question that is not about used cars", () => {
     expect(sent(fetchMock, "/stream")).toHaveLength(1);
   });
 
+  it.each([
+    ["no car", false],
+    ["an open car", true],
+  ])("reads out each press on the car history, with %s", async (_, hasCar) => {
+    mockAnswers([offTopic]);
+    render(<Home />);
+    if (hasCar) {
+      checkPlate();
+      await screen.findByRole("article", { name: "Result for YP17KRI" });
+    }
+    await askPizza();
+    const reply = within(lastTurn()).getByRole("article", { name: "Answer" });
+    const read = [0, 1].map(() => {
+      fireEvent.click(within(reply).getByRole("button", { name: "Car history and MOT" }));
+      return screen.getByRole("status").textContent;
+    });
+    expect(new Set(read).size).toBe(2);
+  });
+
   it("answers a greeting in one line, with no buttons", async () => {
     mockAnswers([() => Response.json({ ...RUN, status: "Greeting", summary: GREETING })]);
     render(<Home />);

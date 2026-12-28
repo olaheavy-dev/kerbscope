@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Net;
 using System.Runtime.CompilerServices;
 using Kerbscope.Agents.Harness;
 using Kerbscope.Agents.Llm;
@@ -10,7 +11,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Kerbscope.Evals;
 
-/// <param name="Failures">Calls that gave no answer of the model's own. One is enough to make the run useless.</param>
+/// <param name="Failures">Calls that gave no answer of the model's own. After any retry. One is enough to make the run useless.</param>
 public sealed record PaidRunResult(
     IReadOnlyDictionary<string, string> Answers,
     int Calls,
@@ -19,6 +20,10 @@ public sealed record PaidRunResult(
 {
     public bool IsValid => Failures.Count == 0;
 }
+
+/// <param name="Report">What to print, whether or not the run counts.</param>
+/// <param name="Failure">Why the test fails, or null.</param>
+public sealed record PaidVerdict(IReadOnlyList<string> Report, string? Failure);
 
 /// <summary>One run of the AI that chooses a specialist, with its own spending limit (#288).</summary>
 public static class PaidRun
@@ -46,36 +51,80 @@ public static class PaidRun
         IReadOnlyList<EvalQuestion> questions,
         decimal limitPounds = LimitPounds,
         TimeSpan? timeout = null,
-        int parallel = 5)
+        int parallel = 5,
+        TimeSpan? retryWait = null)
     {
         // The limit is for a UK day. A clock that stands still makes it a limit for this run, also over midnight.
         var clock = new StoppedClock(TimeProvider.System.GetUtcNow());
         var store = new InMemoryAiSpendStore();
         var options = new LlmOptions { DailyLimitPounds = limitPounds, DollarsPerPound = llm.DollarsPerPound };
         var limit = new AiDailyLimit(store, options, clock, NullLogger<AiDailyLimit>.Instance);
-        var counter = new FailureCounter(new MeteredChatClient(ai, limit, llm, clock, NullLogger<MeteredChatClient>.Instance));
-        var chooser = new SpecialistChooser(new MultiAgentOptions(), new AgentHarnessOptions(), counter, llm, limit: timeout);
+        var meter = new MeteredChatClient(ai, limit, llm, clock, NullLogger<MeteredChatClient>.Instance);
+        var failures = new ConcurrentQueue<string>();
+        var calls = 0;
 
         var answers = new ConcurrentDictionary<string, string>(StringComparer.Ordinal);
         await Parallel.ForEachAsync(questions, new ParallelOptions { MaxDegreeOfParallelism = parallel }, async (question, ct) =>
         {
             // The run is already useless, so another call would be money for nothing.
-            if (!counter.Failures.IsEmpty)
+            if (!failures.IsEmpty)
             {
                 return;
             }
 
-            var choice = await chooser.ChooseAsync(new AgentRunRequest(question.Question), ct);
-            answers[question.Question] = choice.Kind switch
+            for (var isRetry = false; ; isRetry = true)
             {
-                RoutingChoiceKind.OffTopic => SpecialistChooser.OffTopicId,
-                RoutingChoiceKind.Greeting => SpecialistChooser.GreetingId,
-                _ => choice.Decision?.SelectedAgent.Id ?? AskedThePerson
-            };
+                var call = new CallNote(meter);
+                var chooser = new SpecialistChooser(new MultiAgentOptions(), new AgentHarnessOptions(), call, llm, limit: timeout);
+                Interlocked.Increment(ref calls);
+                var choice = await chooser.ChooseAsync(new AgentRunRequest(question.Question), ct);
+
+                // A reply that the model refused or did not finish is its own answer, and a wrong one.
+                if (call.Error is not { } error || IsModelStop(error))
+                {
+                    answers[question.Question] = choice.Kind switch
+                    {
+                        RoutingChoiceKind.OffTopic => SpecialistChooser.OffTopicId,
+                        RoutingChoiceKind.Greeting => SpecialistChooser.GreetingId,
+                        _ => choice.Decision?.SelectedAgent.Id ?? AskedThePerson
+                    };
+                    return;
+                }
+
+                if (isRetry || !MayPass(error))
+                {
+                    failures.Enqueue($"{question.Id}: {Kind(error)}: {error.GetType().Name}: {error.Message}");
+                    return;
+                }
+
+                await Task.Delay(retryWait ?? TimeSpan.FromSeconds(2), ct);
+            }
         });
 
         var spent = await store.ReadAsync(JevVerifiers.GetUkToday(clock), CancellationToken.None);
-        return new(answers, counter.Calls, [.. counter.Failures], spent.Spent);
+        return new(answers, calls, [.. failures], spent.Spent);
+    }
+
+    /// <summary>
+    /// A run with a failed call has no score, so it shows the answers that were paid for. The pass marks fail only a
+    /// run of all the sets: a tuning run reports them.
+    /// </summary>
+    public static PaidVerdict Judge(IReadOnlyDictionary<string, IReadOnlyList<EvalQuestion>> files, PaidRunResult run)
+    {
+        List<string> report = [$"{run.Calls} calls, £{run.SpentPounds:0.0000} before VAT."];
+        if (!run.IsValid)
+        {
+            report.AddRange(
+                from question in files.Values.SelectMany(questions => questions)
+                where run.Answers.ContainsKey(question.Question)
+                select $"{question.Id}: \"{question.Question}\" got {run.Answers[question.Question]}, expected {question.Expected}.");
+            return new(report, $"This run is NOT VALID, so it has no score.\n{string.Join('\n', run.Failures)}");
+        }
+
+        var misses = Misses(files, run.Answers);
+        report.AddRange(misses.Count == 0 ? ["Every pass mark in these sets is met."] : misses);
+        var isFullRun = Files("all").All(files.ContainsKey);
+        return new(report, isFullRun && misses.Count > 0 ? string.Join('\n', misses) : null);
     }
 
     /// <summary>The pass marks that the run missed. Only the groups in the files are marked.</summary>
@@ -121,23 +170,38 @@ public static class PaidRun
     }
 
     /// <summary>
-    /// The chooser hides every error, because a person must never see one. A run that hid one would score it as a
-    /// wrong answer, so this notes it first.
+    /// The service answered, and the model stopped early. <see cref="AnthropicChatClient"/> says so only in its
+    /// message, and a test pins those words.
     /// </summary>
-    private sealed class FailureCounter(IChatClient inner) : DelegatingChatClient(inner)
+    private static bool IsModelStop(Exception error) => error is InvalidOperationException &&
+        (error.Message.Contains("stop_reason=refusal", StringComparison.Ordinal) ||
+         error.Message.Contains("stop_reason=max_tokens", StringComparison.Ordinal));
+
+    /// <summary>A timeout, "too many requests" or a fault at the service can be gone a moment later.</summary>
+    private static bool MayPass(Exception error) => error is OperationCanceledException or TimeoutException ||
+        error is HttpRequestException { StatusCode: { } status } &&
+        (status == HttpStatusCode.TooManyRequests || (int)status >= 500);
+
+    private static string Kind(Exception error) => error switch
     {
-        private int _calls;
+        AiLimitReachedException => "spending limit",
+        OperationCanceledException or TimeoutException => "timeout",
+        _ => "error from the service"
+    };
 
-        public int Calls => _calls;
-
-        public ConcurrentQueue<string> Failures { get; } = new();
+    /// <summary>
+    /// The chooser hides every error, because a person must never see one. A run that hid one would score it as a
+    /// wrong answer, so this notes it first. One for each call, and never disposed: the meter is shared.
+    /// </summary>
+    private sealed class CallNote(IChatClient inner) : DelegatingChatClient(inner)
+    {
+        public Exception? Error { get; private set; }
 
         public override async IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(
             IEnumerable<ChatMessage> messages,
             ChatOptions? options = null,
             [EnumeratorCancellation] CancellationToken cancellationToken = default)
         {
-            Interlocked.Increment(ref _calls);
             await using var updates = base.GetStreamingResponseAsync(messages, options, cancellationToken)
                 .GetAsyncEnumerator(cancellationToken);
             while (true)
@@ -151,13 +215,7 @@ public static class PaidRun
                 }
                 catch (Exception error)
                 {
-                    var kind = error switch
-                    {
-                        AiLimitReachedException => "spending limit",
-                        OperationCanceledException or TimeoutException => "timeout",
-                        _ => "error from the service"
-                    };
-                    Failures.Enqueue($"{kind}: {error.GetType().Name}: {error.Message}");
+                    Error = error;
                     throw;
                 }
 

@@ -38,24 +38,20 @@ public sealed class PaidEvals(ITestOutputHelper output)
 
         var run = await PaidRun.AskAsync(ai, llm, [.. files.Values.SelectMany(questions => questions)]);
 
-        output.WriteLine($"{run.Calls} calls, £{run.SpentPounds:0.0000} before VAT.");
-        Assert.True(run.IsValid, $"This run is NOT VALID, so it has no score.\n{string.Join('\n', run.Failures)}");
+        var verdict = PaidRun.Judge(files, run);
+        output.WriteLine(string.Join('\n', verdict.Report));
 
-        foreach (var (file, questions) in files)
+        if (run.IsValid)
         {
-            var score = await EvalSet.RunAsync(
-                Path.GetFileNameWithoutExtension(file), questions, question => Task.FromResult(run.Answers[question]));
-            output.WriteLine($"{file}: {score.Right} of {score.Total} right.");
-            output.WriteLine(score.Details);
+            foreach (var (file, questions) in files)
+            {
+                var score = await EvalSet.RunAsync(
+                    Path.GetFileNameWithoutExtension(file), questions, question => Task.FromResult(run.Answers[question]));
+                output.WriteLine($"{file}: {score.Right} of {score.Total} right.");
+                output.WriteLine(score.Details);
+            }
         }
 
-        var misses = PaidRun.Misses(files, run.Answers);
-        output.WriteLine(misses.Count == 0 ? "Every pass mark in these sets is met." : string.Join('\n', misses));
-
-        // The pass marks are for the run of all the sets. A tuning run only reports them.
-        if (files.Count == PaidRun.Files("all").Count)
-        {
-            Assert.Empty(misses);
-        }
+        Assert.True(verdict.Failure is null, verdict.Failure);
     }
 }

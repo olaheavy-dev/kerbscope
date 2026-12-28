@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Net;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using Kerbscope.Agents.Llm;
@@ -17,8 +19,8 @@ public sealed class PaidRunTests
         new("car-01", "any good", History),
     ];
 
-    private static Task<PaidRunResult> RunAsync(StandInAi ai, decimal limit = PaidRun.LimitPounds) =>
-        PaidRun.AskAsync(ai, new LlmOptions(), Three, limit, TimeSpan.FromMilliseconds(200), parallel: 1);
+    private static Task<PaidRunResult> RunAsync(IChatClient ai, decimal limit = PaidRun.LimitPounds) =>
+        PaidRun.AskAsync(ai, new LlmOptions(), Three, limit, TimeSpan.FromMilliseconds(200), parallel: 1, retryWait: TimeSpan.Zero);
 
     [Fact]
     public async Task AllAnswered_TheRunIsValid_AndItsCostIsCounted()
@@ -45,36 +47,149 @@ public sealed class PaidRunTests
     }
 
     [Theory]
-    [InlineData("service", "error from the service")]
-    [InlineData("stream", "error from the service")]
-    [InlineData("slow", "timeout")]
-    public async Task AFailedCall_MakesTheRunNotValid_AndNoMoreAreMade(string how, string kind)
+    [InlineData("refusal")]
+    [InlineData("max_tokens")]
+    public async Task AReplyThatTheModelStopped_IsAWrongAnswer_AndIsNotAskedAgain(string stopReason)
     {
-        using var ai = new StandInAi(_ => how);
+        // Through the real client, so that the words it uses for this stay the ones that the run reads.
+        using var service = new StandInService(stopReason);
+        using var http = new HttpClient(service);
+        using var client = new AnthropicChatClient(http, new LlmOptions { ApiKey = "test" });
+
+        var run = await RunAsync(client);
+
+        Assert.True(run.IsValid);
+        Assert.Equal(3, run.Calls);
+        Assert.All(Three, q => Assert.Equal(PaidRun.AskedThePerson, run.Answers[q.Question]));
+    }
+
+    [Theory]
+    [InlineData("slow")]
+    [InlineData("429")]
+    [InlineData("500")]
+    [InlineData("503")]
+    public async Task AFaultThatPasses_IsAskedOnceMore(string fault)
+    {
+        var asked = 0;
+        using var ai = new StandInAi(_ => asked++ == 0 ? fault : Choice(History));
+
+        var run = await RunAsync(ai);
+
+        Assert.True(run.IsValid);
+        Assert.Equal(4, run.Calls);
+        Assert.Equal(3, run.Answers.Count);
+        Assert.InRange(run.SpentPounds, 0.000001m, PaidRun.LimitPounds);
+    }
+
+    [Theory]
+    [InlineData("slow", "timeout")]
+    [InlineData("429", "error from the service")]
+    [InlineData("503", "error from the service")]
+    public async Task AFaultTwice_MakesTheRunNotValid_AndNoMoreAreMade(string fault, string kind)
+    {
+        using var ai = new StandInAi(_ => fault);
 
         var run = await RunAsync(ai);
 
         Assert.False(run.IsValid);
-        Assert.StartsWith(kind, Assert.Single(run.Failures), StringComparison.Ordinal);
-        Assert.Equal(1, run.Calls);
+        Assert.StartsWith($"off-01: {kind}", Assert.Single(run.Failures), StringComparison.Ordinal);
+        Assert.Equal(2, ai.Calls);
+        Assert.Empty(run.Answers);
+    }
+
+    [Theory]
+    [InlineData("400")]
+    [InlineData("stream")]
+    public async Task AnyOtherFailure_IsNotAskedAgain(string fault)
+    {
+        using var ai = new StandInAi(_ => fault);
+
+        var run = await RunAsync(ai);
+
+        Assert.False(run.IsValid);
         Assert.Equal(1, ai.Calls);
     }
 
     [Fact]
-    public async Task AtTheLimit_NoCallIsMade_AndTheRunIsNotValid()
+    public async Task WithManyCallsAtOnce_AFailureStopsTheRest_AndKeepsWhatWasPaidFor()
+    {
+        var many = Enumerable.Range(1, 30).Select(i => new EvalQuestion($"car-{i}", $"question {i}", History)).ToList();
+        using var ai = new StandInAi(question => question == "question 1" ? "400" : "wait");
+
+        var run = await PaidRun.AskAsync(ai, new LlmOptions(), many, parallel: 5);
+
+        Assert.False(run.IsValid);
+        // Only the calls already on their way, never the other questions.
+        Assert.InRange(ai.Calls, 1, 5);
+        Assert.Equal(ai.Calls - 1, run.Answers.Count);
+    }
+
+    [Fact]
+    public async Task AtTheLimitPartWay_TheRunStops_AndShowsTheAnswersPaidFor()
+    {
+        var six = Enumerable.Range(1, 6).Select(i => new EvalQuestion($"car-{i}", $"question {i}", History)).ToList();
+        // About 3.8p for each call, so the fourth takes the run past 15p.
+        using var ai = new StandInAi(_ => Choice(History), tokensIn: 500_000);
+
+        var run = await PaidRun.AskAsync(ai, new LlmOptions(), six, parallel: 1);
+        var verdict = PaidRun.Judge(new Dictionary<string, IReadOnlyList<EvalQuestion>> { ["routing.json"] = six }, run);
+
+        Assert.StartsWith("car-5: spending limit", Assert.Single(run.Failures), StringComparison.Ordinal);
+        Assert.Equal(4, ai.Calls);
+        Assert.Contains("car-4: \"question 4\" got mot-history-analyst, expected mot-history-analyst.", verdict.Report);
+        Assert.DoesNotContain(verdict.Report, line => line.StartsWith("car-5", StringComparison.Ordinal));
+        Assert.StartsWith("This run is NOT VALID", verdict.Failure, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AtNoLimit_NoCallIsMade()
     {
         using var ai = new StandInAi(_ => Choice(History));
 
         var run = await RunAsync(ai, limit: 0m);
 
         Assert.False(run.IsValid);
-        Assert.StartsWith("spending limit", Assert.Single(run.Failures), StringComparison.Ordinal);
         Assert.Equal(0, ai.Calls);
         Assert.Equal(0m, run.SpentPounds);
     }
 
+    [Theory]
+    [InlineData("tuning", false)]
+    [InlineData("all", true)]
+    public void MissedMarks_FailOnlyTheRunOfAllTheSets(string sets, bool fails)
+    {
+        var files = PaidRun.Files(sets).ToDictionary(file => file, EvalSet.Load);
+        var wrong = files.Values.SelectMany(q => q).ToDictionary(q => q.Question, _ => PaidRun.AskedThePerson);
+
+        var verdict = PaidRun.Judge(files, new PaidRunResult(wrong, wrong.Count, [], 0.01m));
+
+        Assert.Contains(verdict.Report, line => line.StartsWith("Routing: 0 of 65", StringComparison.Ordinal));
+        Assert.Equal(fails, verdict.Failure is not null);
+    }
+
     [Fact]
-    public void EachRunMaySpendAtMostFifteenPence() => Assert.Equal(0.15m, PaidRun.LimitPounds);
+    public async Task TheInstructions_RepeatNoTestQuestion()
+    {
+        var instructions = "";
+        using var ai = new StandInAi(_ => Choice(History), seen: messages => instructions = messages[0].Text);
+        await RunAsync(ai);
+
+        static string[] Words(string text) => new string(
+                [.. text.ToLowerInvariant().Replace("'", "").Select(c => char.IsLetterOrDigit(c) ? c : ' ')])
+            .Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var said = $" {string.Join(' ', Words(instructions))} ";
+
+        var repeated =
+            from question in PaidRun.Files("all").Append("search.json").SelectMany(EvalSet.Load)
+            let words = Words(question.Question)
+            // Four words in a row, or all of a short question of three.
+            from start in Enumerable.Range(0, Math.Max(words.Length - 3, words.Length == 3 ? 1 : 0))
+            let run = string.Join(' ', words.Skip(start).Take(4))
+            where said.Contains($" {run} ", StringComparison.Ordinal)
+            select $"{question.Id}: {run}";
+
+        Assert.Empty(repeated);
+    }
 
     [Theory]
     [InlineData(null, 225)]
@@ -128,30 +243,50 @@ public sealed class PaidRunTests
 
     private static string Choice(string id) => JsonSerializer.Serialize(new { specialist = id });
 
-    private sealed class StandInAi(Func<string, string> reply) : IChatClient
+    private sealed class StandInService(string stopReason) : HttpMessageHandler
     {
-        public int Calls { get; private set; }
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(
+                    $"data: {{\"type\":\"message_delta\",\"delta\":{{\"stop_reason\":\"{stopReason}\"}}}}\n" +
+                    "data: {\"type\":\"message_stop\"}\n")
+            });
+    }
+
+    private sealed class StandInAi(
+        Func<string, string> reply, long tokensIn = 900, Action<IReadOnlyList<ChatMessage>>? seen = null) : IChatClient
+    {
+        private int _calls;
+
+        public int Calls => _calls;
 
         public async IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(
             IEnumerable<ChatMessage> messages, ChatOptions? options = null, [EnumeratorCancellation] CancellationToken cancellationToken = default)
         {
-            Calls++;
-            var text = reply(messages.Last().Text.Replace("<question>", "").Replace("</question>", ""));
+            Interlocked.Increment(ref _calls);
+            IReadOnlyList<ChatMessage> sent = [.. messages];
+            seen?.Invoke(sent);
+            var text = reply(sent[^1].Text.Replace("<question>", "").Replace("</question>", ""));
             await Task.Yield();
             switch (text)
             {
                 case "slow":
                     await Task.Delay(TimeSpan.FromSeconds(30), cancellationToken);
                     break;
-                case "service":
-                    throw new HttpRequestException("down", null, System.Net.HttpStatusCode.ServiceUnavailable);
+                case "wait":
+                    await Task.Delay(TimeSpan.FromMilliseconds(200), cancellationToken);
+                    text = Choice(History);
+                    break;
+                case "400" or "429" or "500" or "503":
+                    throw new HttpRequestException("no", null, (HttpStatusCode)int.Parse(text, CultureInfo.InvariantCulture));
                 case "stream":
                     throw new InvalidOperationException("Anthropic stream returned an error event");
             }
 
             yield return new ChatResponseUpdate(ChatRole.Assistant, text);
             yield return new ChatResponseUpdate(
-                ChatRole.Assistant, [new UsageContent(new UsageDetails { InputTokenCount = 900, OutputTokenCount = 20 })]);
+                ChatRole.Assistant, [new UsageContent(new UsageDetails { InputTokenCount = tokensIn, OutputTokenCount = 20 })]);
         }
 
         public Task<ChatResponse> GetResponseAsync(

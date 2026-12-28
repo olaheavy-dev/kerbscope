@@ -174,9 +174,15 @@ function announce(turns: readonly Turn[], checking: string | null): string {
   if (!turn) return "";
   if (isWaiting(turn)) return "Working on your answer.";
   const { reply } = turn;
-  if (reply.kind === "car")
-    return `The result for ${reply.audit.vehicle.registrationNumber} is ready.`;
-  if (reply.kind === "which-car") return reply.card ? WHICH_CAR_FOR[reply.card] : WHICH_CAR;
+  if (reply.kind === "car") {
+    const number = numberOf(turns, turn);
+    return `The result for ${reply.audit.vehicle.registrationNumber}${number > 1 ? `, card ${number},` : ""} is ready.`;
+  }
+  if (reply.kind === "which-car") {
+    const number = numberOf(turns, turn);
+    const words = reply.card ? WHICH_CAR_FOR[reply.card] : WHICH_CAR;
+    return `${words}${number > 1 ? ` Card ${number}.` : ""}`;
+  }
   // The words must differ each time, or a screen reader stays silent.
   if (reply.kind === "fault") return `${reply.fault.text}: ${reply.fault.meaning}`;
   if (reply.kind === "tool" || reply.kind === "compare") {
