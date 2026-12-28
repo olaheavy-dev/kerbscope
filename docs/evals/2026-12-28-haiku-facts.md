@@ -46,8 +46,9 @@ The checks on facts and warnings leave out quote-16, where Haiku 4.5's reply cou
 
 - **Warnings:** only Haiku 5.5 was told which warnings to include. So check 2 shows that it follows that instruction, not that it judges better. People see every warning with both models, because code adds any that the AI leaves out.
 - **Needed facts:** the labels hold 63 needed facts. 36 of them are also warnings, which code shows whatever the AI does. Neither model's replies missed any of those 36. Of the other 27, where the AI's choice decides, Haiku 4.5 missed 2 (history-49 `vehicle.ulez`, and quote-16 `source.1` in its unusable reply) and Haiku 5.5 missed none. To count this, take each question's `needed` ids in `facts-second.json`, split them by whether the id is also in its `warnings`, and compare each group with the ids that the run printed for each model.
-- **Speed:** Haiku 5.5 is slower. The middle time was 1,400 ms against 567 ms, and on history 1,736 ms against 573 ms. The answer appears after the AI has chosen.
+- **Speed:** Haiku 5.5 is slower. The middle time was 1,400 ms against 567 ms, and on history 1,736 ms against 573 ms. On history alone the difference is 1.16 seconds. The check covers all 60 questions together, so it still passes. The answer appears after the AI has chosen.
 - **Unusable replies:** the one from Haiku 4.5 (quote-16) named `mot.defects`, a fact that was not offered for that question. This supports the guess below about the first run, but it does not prove it for those replies.
+- **One reply for each question:** each model answered each question once. One run cannot show how much the replies vary, and 3 against 7 facts that do not belong is a small difference.
 - The sample cars are made up. Records of real cars may be longer, and the AI may do worse with them.
 
 ## First run
