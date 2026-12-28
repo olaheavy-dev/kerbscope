@@ -4,6 +4,7 @@
 .PHONY: check-without-browsers e2e-part
 
 check-without-browsers: ## CI: every check except the browser tests, which run in their own jobs
+	@tools/check_browser_parts.py
 	@$(MAKE) check E2E_DOCKER= E2E='@echo "browser tests: run in their own CI jobs (make e2e-part)"'
 
 # SUITE is chrome or safari. PART is one part of the suite, such as 1/3.

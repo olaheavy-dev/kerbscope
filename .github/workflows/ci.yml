@@ -70,7 +70,7 @@ jobs:
     strategy:
       fail-fast: false # show every failure in one run
       matrix:
-        include:
+        include: # tools/check_browser_parts.py fails if a part is missing
           - { suite: chrome, part: 1/3 }
           - { suite: chrome, part: 2/3 }
           - { suite: chrome, part: 3/3 }
