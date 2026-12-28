@@ -1,0 +1,147 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, type Locator, type Page, test } from "@playwright/test";
+
+// No backend runs here, so the refusals are prepared. The words are the server's, and it has its own tests
+// for them (backend VisitorLimitTests). `journeys/limits.spec.ts` reaches a limit on the real server.
+const BUSY = "You have asked a lot in a short time. Wait a moment and try again.";
+const CHECKS = "You have reached today's limit for car checks. It starts again at midnight.";
+const RATINGS = "You have reached today's limit for ratings. It starts again at midnight.";
+const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
+
+const refuse = (page: Page, path: string, error: string) =>
+  page.route(`**/api/v1/${path}`, (route) =>
+    route.fulfill({ status: 429, headers: { "retry-after": "60" }, json: { error } }),
+  );
+
+async function check(page: Page, message: Locator, picture: string, around: Locator) {
+  await expect(message).toBeVisible();
+  const { violations } = await new AxeBuilder({ page }).withTags(WCAG).analyze();
+  expect(violations).toEqual([]);
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
+  ).toBeLessThanOrEqual(0);
+  await expect(around).toHaveScreenshot(picture, { maxDiffPixelRatio: 0.01 });
+}
+
+const box = (page: Page) => page.getByLabel(/number plate$/);
+
+test.beforeEach(async ({ page }) => {
+  await page.route("**/api/v1/vehicles/sample-cars", (route) =>
+    route.fulfill({ json: { plates: [] } }),
+  );
+});
+
+test("a car check over the limit says so under the box, which keeps the plate", async ({
+  page,
+}) => {
+  await refuse(page, "vehicles/audit", CHECKS);
+  await page.goto("/");
+
+  await box(page).fill("YP17 KRI");
+  await page.getByRole("button", { name: "Check", exact: true }).click();
+
+  const alert = page.getByRole("alert").filter({ hasText: CHECKS });
+  await expect(box(page)).toHaveValue("YP17 KRI");
+  await check(page, alert, "car-box.png", page.getByRole("main"));
+});
+
+test("a question over the limit says so under it", async ({ page }) => {
+  await refuse(page, "assistant/stream", BUSY);
+  await page.goto("/");
+
+  await box(page).fill("Can I get my money back?");
+  await page.getByRole("button", { name: "Ask", exact: true }).click();
+
+  const answer = page.getByRole("article", { name: "Answer" });
+  await expect(page.getByText("Can I get my money back?", { exact: true })).toBeVisible();
+  await check(page, answer.getByRole("alert"), "question.png", answer);
+});
+
+test("a comparison over the limit says so, and keeps both plates", async ({ page }) => {
+  await refuse(page, "vehicles/audit", CHECKS);
+  await page.goto("/");
+
+  await box(page).fill("compare YP17 KRI with LD21 VWI");
+  await page.getByRole("button", { name: "Ask", exact: true }).click();
+
+  const form = page.getByRole("form", { name: "Compare two cars" });
+  await expect(form.getByLabel("First car's number plate")).toHaveValue("YP17KRI");
+  await expect(form.getByLabel("Second car's number plate")).toHaveValue("LD21VWI");
+  await expect(form.getByText(CHECKS)).toHaveCount(2);
+  await check(page, form.getByText(CHECKS).first(), "comparison.png", form);
+});
+
+test("a rating over the limit says so under the answer", async ({ page }) => {
+  await refuse(page, "assistant/ratings", RATINGS);
+  await page.route("**/api/v1/assistant/stream", (route) =>
+    route.fulfill({
+      json: {
+        runId: "run-1",
+        handoff: {
+          fromAgent: "Kerbscope Orchestrator",
+          toAgent: "UK Consumer Rights",
+          toAgentId: "consumer-rights-specialist",
+          intent: "",
+          reasonCode: "ai-chosen",
+        },
+        status: "Completed",
+        summary: "A dealer must sell a car that is of satisfactory quality.",
+        effectiveTools: [],
+        toolReceipts: [],
+        citations: [],
+        requiresHumanApproval: false,
+        approvalNote: null,
+        events: [],
+        factIds: [],
+      },
+    }),
+  );
+  await page.goto("/");
+  await box(page).fill("What are my rights?");
+  await page.getByRole("button", { name: "Ask", exact: true }).click();
+
+  const answer = page.getByRole("article", { name: "Answer" });
+  await answer.getByRole("button", { name: "Yes" }).click();
+
+  await check(page, answer.getByRole("alert"), "rating.png", answer);
+});
+
+test("a letter over the limit says so above it, and keeps what was typed", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-07-08T12:00:00Z"));
+  await refuse(page, "vehicles/audit", CHECKS);
+  await page.route("**/api/v1/verifiers/cra-window", (route) =>
+    route.fulfill({
+      json: {
+        tier: "SixMonthRepairOrReplace",
+        daysSincePurchase: 120,
+        daysRemainingInCurrentWindow: 62,
+        creditCardLiability: "NotCreditCard",
+        statutoryCitation: "",
+        summary: "",
+        lastDayToReject: "2026-04-09",
+        lastDayOfSixMonths: "2026-09-09",
+      },
+    }),
+  );
+  await page.goto("/rights");
+  await page.getByRole("button", { name: "Answer four questions" }).click();
+  const window = page.getByRole("dialog");
+  await window.getByLabel("A dealer", { exact: true }).check();
+  await window.getByLabel("When did you get the car?").fill("2026-03-10");
+  await window.getByLabel("When did you first notice the fault?").fill("2026-07-01");
+  await window.getByLabel("Hire purchase (HP)").check();
+  await window.getByRole("button", { name: "Check my rights" }).click();
+  await window.getByLabel("What is wrong with the car?").fill("The gearbox slips.");
+  await window.getByLabel("The car's number plate").fill("yp17 kri");
+  await window.getByLabel("The finance company's name").fill("Kerb Finance Ltd");
+  await window.getByLabel("The dealer's name").fill("Kerb Cars Ltd");
+  await window.getByLabel("Your agreement number").fill("KF 1234");
+  await window.getByLabel("Your name").fill("Sam Driver");
+  await window.getByRole("button", { name: "Write the letter" }).click();
+
+  const message = window.getByText(`${CHECKS} The letter has only the number plate, so check it.`);
+  await expect(window.getByLabel("The car's number plate")).toHaveValue(/yp17 ?kri/i);
+  await expect(window.getByLabel("What is wrong with the car?")).toHaveValue("The gearbox slips.");
+  await message.scrollIntoViewIfNeeded();
+  await check(page, message, "letter.png", message);
+});
