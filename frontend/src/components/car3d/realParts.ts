@@ -1,3 +1,4 @@
+import { OTHER_PART, PART_WORDS } from "./partWords";
 import {
   BufferGeometry,
   Float32BufferAttribute,
@@ -24,21 +25,6 @@ interface RealPart {
 }
 
 /**
- * Words for a neighbour of the part, or for a reading and not a part. "Brake hose to caliper" is
- * about the hose, so with one of these in the text nothing lights up. The pin still shows it.
- */
-const OTHER_PART: Record<"brake" | "tyre" | "suspension" | "headlamp" | "exhaust", RegExp> = {
-  brake:
-    /\b(?:hoses?|pipes?|cables?|ferrules?|unions?|back ?plates?|shields?|levers?|mountings?|brackets?|sensors?|valves?|cylinders?)\b/,
-  tyre: /\b(?:pressure|monitoring|tpms|valves?|sensors?)\b/,
-  suspension:
-    /\b(?:mountings?|seats?|prescribed|bush(?:es)?|pins?|shackles?|brackets?|links?|arms?)\b/,
-  headlamp: /\b(?:washers?|wipers?|cleaning|level(?:l?ing|l?er)|switch(?:es)?|wiring)\b/,
-  exhaust:
-    /\b(?:emissions?|heat[ -]?shields?|shields?|mounts?|hangers?|rubbers?|clamps?|catalysts?|catalytic|dpf|filters?|springs?|recirculation|valves?|opacity|readings?|analysis|levels?|test|content|concentrations?|limits?|co|hc|monoxide|hydrocarbons?|lambda|smoke|mountings?|brackets?|sensors?)\b/,
-};
-
-/**
  * The part of the model an MOT item names, or null. It reads the tester's words, not only the zone:
  * a brake hose is in the brake zone, and lighting up the disc for it would be wrong.
  */
@@ -48,18 +34,18 @@ export function realPartFor(zone: string, label: string, parts: PartNames): Real
   if (/brakes?$/.test(zone)) {
     if (names(OTHER_PART.brake)) return null;
     const materials = [
-      ...(names(/\bdis[ck]s?\b/) ? ["Disc", "Disc_Hat"] : []),
+      ...(names(PART_WORDS.disc) ? ["Disc", "Disc_Hat"] : []),
       ...(names(/\bpads?\b/) ? ["Pad"] : []),
       ...(names(/\bcallipers?\b|\bcalipers?\b/) ? [parts.caliper] : []),
     ];
     return materials.length > 0 ? { materials, atEachCorner: true } : null;
   }
-  if (/tyres?$/.test(zone) && names(/\btyres?\b/) && !names(OTHER_PART.tyre)) {
+  if (/tyres?$/.test(zone) && names(PART_WORDS.tyre) && !names(OTHER_PART.tyre)) {
     return { materials: ["Tyre", parts.tread, "Sidewall"], atEachCorner: true };
   }
   if (/suspension$/.test(zone)) {
     if (names(OTHER_PART.suspension)) return null;
-    if (names(/\bsprings?\b/)) return { materials: ["Spring"], atEachCorner: true };
+    if (names(PART_WORDS.spring)) return { materials: ["Spring"], atEachCorner: true };
     if (names(/\bshock|\bdampers?\b/)) return { materials: ["Damper"], atEachCorner: true };
     return null;
   }
