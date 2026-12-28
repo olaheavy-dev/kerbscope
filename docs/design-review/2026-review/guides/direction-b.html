@@ -1,0 +1,752 @@
+<!doctype html>
+<html lang="en-GB" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Kerbscope: Guides (Direction B: Single-Column Focused Reader)</title>
+    <style>
+      @font-face {
+        font-family: "Onest";
+        src: url("../../../../frontend/src/fonts/onest.woff2") format("woff2");
+        font-weight: 100 900;
+        font-display: swap;
+      }
+      @font-face {
+        font-family: "JetBrains Mono";
+        src: url("../../../../frontend/src/fonts/jetbrains-mono.woff2") format("woff2");
+        font-weight: 100 800;
+        font-display: swap;
+      }
+
+      :root {
+        --bg: #f6f7f9;
+        --surface: #ffffff;
+        --subtle: #eef1f5;
+        --line: #d8dee6;
+        --line-strong: #64748b;
+        --text: #0f172a;
+        --muted: #475569;
+        --accent: #0f5132;
+        --accent-hover: #0a3c24;
+        --accent-ink: #ffffff;
+        --danger: #b42318;
+        --danger-bg: #fee2e2;
+        --major: #9a3412;
+        --major-bg: #ffedd5;
+        --minor: #854d0e;
+        --minor-bg: #fef9c3;
+        --advisory: #1e40af;
+        --advisory-bg: #dbeafe;
+        --link: #0f5132;
+        --focus: #0f5132;
+        --font-sans: "Onest", ui-sans-serif, system-ui, -apple-system, sans-serif;
+        --font-mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+      }
+
+      [data-theme="dark"] {
+        --bg: #111215;
+        --surface: #181b20;
+        --subtle: #22262e;
+        --line: #2d333f;
+        --line-strong: #7c8799;
+        --text: #f8fafc;
+        --muted: #c7cdd8;
+        --accent: #34d399;
+        --accent-hover: #22c58b;
+        --accent-ink: #092218;
+        --danger: #f97066;
+        --danger-bg: #351717;
+        --major: #fb923c;
+        --major-bg: #331e0f;
+        --minor: #facc15;
+        --minor-bg: #2e260c;
+        --advisory: #93c5fd;
+        --advisory-bg: #16243d;
+        --link: #34d399;
+        --focus: #34d399;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      [hidden] {
+        display: none !important;
+      }
+
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font-family: var(--font-sans);
+        line-height: 1.65;
+        overflow-x: clip;
+        overflow-wrap: break-word;
+      }
+
+      a,
+      button {
+        font: inherit;
+      }
+
+      :focus-visible {
+        outline: 2px solid var(--focus);
+        outline-offset: 2px;
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+          transition: none !important;
+          animation: none !important;
+        }
+      }
+
+      .proto-bar {
+        background: var(--subtle);
+        border-bottom: 1px solid var(--line);
+        padding: 8px 16px;
+      }
+
+      .proto-inner {
+        max-width: 780px;
+        margin: 0 auto;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .proto-label {
+        font-size: 0.84rem;
+        font-weight: 700;
+        color: var(--muted);
+      }
+
+      .proto-btn {
+        min-height: 44px;
+        padding: 8px 12px;
+        border-radius: 999px;
+        border: 1px solid var(--line-strong);
+        background: var(--surface);
+        color: var(--text);
+        cursor: pointer;
+        font-weight: 600;
+        font-size: 0.84rem;
+      }
+
+      .proto-btn[aria-pressed="true"] {
+        background: var(--accent);
+        color: var(--accent-ink);
+        border-color: var(--accent);
+      }
+
+      header.site-head {
+        background: var(--surface);
+        border-bottom: 1px solid var(--line);
+      }
+
+      .head-inner {
+        max-width: 780px;
+        margin: 0 auto;
+        padding: 10px 16px;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+      }
+
+      .brand-link {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+        text-decoration: none;
+      }
+
+      .brand-link img {
+        height: 28px;
+        width: auto;
+        display: block;
+      }
+
+      .brand-link img.logo-dark {
+        display: none;
+      }
+      [data-theme="dark"] .brand-link img.logo-light {
+        display: none;
+      }
+      [data-theme="dark"] .brand-link img.logo-dark {
+        display: block;
+      }
+
+      .head-nav {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+
+      .btn-secondary {
+        min-height: 44px;
+        padding: 8px 14px;
+        border-radius: 999px;
+        border: 1px solid var(--line-strong);
+        background: var(--surface);
+        color: var(--text);
+        font-weight: 600;
+        font-size: 0.9rem;
+        cursor: pointer;
+        text-decoration: none;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      .btn-primary {
+        min-height: 48px;
+        padding: 10px 22px;
+        border-radius: 10px;
+        border: 1px solid var(--accent);
+        background: var(--accent);
+        color: var(--accent-ink);
+        font-weight: 700;
+        font-size: 1rem;
+        cursor: pointer;
+        text-decoration: none;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      /* Direction B signature: pure single-column 780 px reader */
+      .reader-wrap {
+        max-width: 780px;
+        margin: 0 auto;
+        padding: 20px 16px 56px;
+        display: flex;
+        flex-direction: column;
+        gap: 24px;
+      }
+
+      .guide-title {
+        margin: 0;
+        font-size: clamp(1.65rem, 4vw, 2.25rem);
+        line-height: 1.18;
+        font-weight: 700;
+      }
+
+      .guide-meta {
+        margin: 6px 0 0;
+        font-size: 0.9rem;
+        color: var(--muted);
+      }
+
+      .answer-panel {
+        background: var(--surface);
+        border: 1px solid var(--line-strong);
+        border-radius: 14px;
+        padding: 16px 18px;
+      }
+
+      .answer-panel h2 {
+        margin: 0 0 8px;
+        font-size: 1.1rem;
+      }
+
+      .answer-panel p {
+        margin: 0;
+      }
+
+      /* Compact 4-row comparison table (word + shape), stacks cleanly on narrow/zoomed viewports */
+      .table-wrap {
+        width: 100%;
+        overflow-x: auto;
+      }
+
+      .level-table {
+        width: 100%;
+        border-collapse: collapse;
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        overflow: hidden;
+      }
+
+      .level-table th,
+      .level-table td {
+        padding: 12px;
+        border-bottom: 1px solid var(--line);
+        text-align: left;
+        vertical-align: top;
+      }
+
+      .level-table tr:last-child td {
+        border-bottom: 0;
+      }
+
+      @media (max-width: 639px) {
+        .level-table thead {
+          display: none;
+        }
+        .level-table,
+        .level-table tbody,
+        .level-table tr,
+        .level-table td {
+          display: block;
+          width: 100%;
+        }
+        .level-table tr {
+          border-bottom: 1px solid var(--line);
+          padding: 10px 12px;
+        }
+        .level-table tr:last-child {
+          border-bottom: 0;
+        }
+        .level-table td {
+          border-bottom: 0;
+          padding: 4px 0;
+        }
+      }
+
+      .level-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        font-weight: 700;
+      }
+
+      .shape-dot {
+        width: 30px;
+        height: 30px;
+        border-radius: 8px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+      }
+
+      .shape-dot.danger {
+        background: var(--danger-bg);
+        color: var(--danger);
+      }
+      .shape-dot.major {
+        background: var(--major-bg);
+        color: var(--major);
+      }
+      .shape-dot.minor {
+        background: var(--minor-bg);
+        color: var(--minor);
+      }
+      .shape-dot.advisory {
+        background: var(--advisory-bg);
+        color: var(--advisory);
+      }
+
+      .reader-section {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+
+      .reader-section h2 {
+        margin: 0;
+        font-size: 1.35rem;
+      }
+
+      .reader-section h3 {
+        margin: 8px 0 0;
+        font-size: 1.08rem;
+      }
+
+      .reader-section p {
+        margin: 0;
+      }
+
+      /* Grouped source bar under each section */
+      .source-bar {
+        background: var(--subtle);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 10px 14px;
+        font-size: 0.88rem;
+        color: var(--muted);
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 4px 12px;
+      }
+
+      .source-link {
+        color: var(--link);
+        min-height: 44px;
+        display: inline-flex;
+        align-items: center;
+        font-weight: 600;
+        text-decoration: underline;
+        text-underline-offset: 4px;
+      }
+
+      .cta-panel {
+        background: var(--surface);
+        border: 1px solid var(--line-strong);
+        border-radius: 14px;
+        padding: 20px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        align-items: flex-start;
+      }
+
+      .cta-panel h2,
+      .cta-panel p {
+        margin: 0;
+      }
+
+      /* Vertical list page */
+      .vertical-list {
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+      }
+
+      .list-row {
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        padding: 18px 20px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+
+      .list-row h2 {
+        margin: 0;
+        font-size: 1.2rem;
+      }
+
+      .list-row p {
+        margin: 0;
+        color: var(--muted);
+      }
+
+      .list-row-foot {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        margin-top: 4px;
+      }
+
+      footer.site-foot {
+        border-top: 1px solid var(--line);
+        background: var(--surface);
+      }
+
+      .foot-inner {
+        max-width: 780px;
+        margin: 0 auto;
+        padding: 18px 16px;
+        font-size: 0.88rem;
+        color: var(--muted);
+      }
+
+      .foot-inner a {
+        color: var(--link);
+        min-height: 44px;
+        display: inline-flex;
+        align-items: center;
+        text-decoration: underline;
+        text-underline-offset: 4px;
+      }
+    </style>
+  </head>
+  <body>
+    <nav class="proto-bar" aria-label="Prototype review controls">
+      <div class="proto-inner">
+        <span class="proto-label">Direction B view:</span>
+        <button type="button" class="proto-btn" data-view="guide" aria-pressed="true">Guide page (#292)</button>
+        <button type="button" class="proto-btn" data-view="list-5" aria-pressed="false">List page (5 guides)</button>
+        <button type="button" class="proto-btn" data-view="list-1" aria-pressed="false">List page (1 guide)</button>
+        <button type="button" class="btn-secondary" id="theme-toggle" style="margin-left: auto">
+          Switch to dark
+        </button>
+      </div>
+    </nav>
+
+    <header class="site-head">
+      <div class="head-inner">
+        <a class="brand-link" href="#top" aria-label="Kerbscope home">
+          <img src="../logo/direction-a-lockup-light.svg" alt="Kerbscope" class="logo-light" width="146" height="28" />
+          <img src="../logo/direction-a-lockup-dark.svg" alt="Kerbscope" class="logo-dark" width="146" height="28" />
+        </a>
+        <nav class="head-nav" aria-label="Site navigation">
+          <a class="btn-secondary" href="#top" id="nav-guides">Guides</a>
+          <a class="btn-secondary" href="#chat-cta" id="nav-check">Check a car</a>
+        </nav>
+      </div>
+    </header>
+
+    <main class="reader-wrap" id="top">
+      <div id="view-guide" style="display: flex; flex-direction: column; gap: 24px">
+        <header>
+          <h1 class="guide-title">What each MOT result means</h1>
+          <p class="guide-meta">Draft wording for owner review. Sources checked 28 December 2026.</p>
+        </header>
+
+        <section class="answer-panel" aria-labelledby="b-short-heading">
+          <h2 id="b-short-heading">Short answer</h2>
+          <p>
+            <strong>Dangerous</strong> and <strong>Major</strong> defects fail the MOT. Do not drive a car with a Dangerous defect until it is repaired. <strong>Minor</strong> defects and <strong>Advisories</strong> pass, with Minor items repaired soon and Advisories watched before the next test.
+          </p>
+          <p style="margin-top:8px;font-size:0.86rem;color:var(--muted)">
+            Source: <a class="source-link" href="https://www.gov.uk/getting-an-mot/after-the-test">GOV.UK after the MOT test (checked 28 Dec 2026)</a>
+          </p>
+        </section>
+
+        <section class="reader-section" aria-labelledby="b-table-heading">
+          <h2 id="b-table-heading">The four fault levels</h2>
+          <div class="table-wrap">
+          <table class="level-table">
+            <thead>
+              <tr>
+                <th scope="col">Level and shape</th>
+                <th scope="col">Result</th>
+                <th scope="col">What you do next</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>
+                  <span class="level-pill">
+                    <span class="shape-dot danger" aria-hidden="true">
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <polygon points="8,2 16,2 22,8 22,16 16,22 8,22 2,16 2,8"></polygon>
+                      </svg>
+                    </span>
+                    Dangerous (Octagon)
+                  </span>
+                </td>
+                <td><strong>Fail</strong></td>
+                <td>Do not drive until repaired.</td>
+              </tr>
+              <tr>
+                <td>
+                  <span class="level-pill">
+                    <span class="shape-dot major" aria-hidden="true">
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <polygon points="12,3 22,20 2,20"></polygon>
+                      </svg>
+                    </span>
+                    Major (Triangle)
+                  </span>
+                </td>
+                <td><strong>Fail</strong></td>
+                <td>Repair before driving unless old MOT is still valid and car is roadworthy.</td>
+              </tr>
+              <tr>
+                <td>
+                  <span class="level-pill">
+                    <span class="shape-dot minor" aria-hidden="true">
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <polygon points="12,2 22,12 12,22 2,12"></polygon>
+                      </svg>
+                    </span>
+                    Minor (Diamond)
+                  </span>
+                </td>
+                <td><strong>Pass</strong></td>
+                <td>Repair as soon as possible.</td>
+              </tr>
+              <tr>
+                <td>
+                  <span class="level-pill">
+                    <span class="shape-dot advisory" aria-hidden="true">
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="12" cy="12" r="9"></circle>
+                      </svg>
+                    </span>
+                    Advisory (Circle)
+                  </span>
+                </td>
+                <td><strong>Pass</strong></td>
+                <td>Monitor wear and budget ahead of the next MOT.</td>
+              </tr>
+            </tbody>
+          </table>
+          </div>
+          <div class="source-bar">
+            <span>Source checked 28 Dec 2026:</span>
+            <a class="source-link" href="https://www.gov.uk/getting-an-mot/after-the-test">
+              GOV.UK after the MOT test
+            </a>
+          </div>
+        </section>
+
+        <section class="reader-section" aria-labelledby="b-examples-heading">
+          <h2 id="b-examples-heading">Examples from the MOT inspection manual</h2>
+
+          <h3>Brake discs and drums (section 1.1.14)</h3>
+          <p>
+            Slightly worn or scored discs can be noted as an Advisory. Significantly and obviously worn discs are a Major failure. Insecure, fractured, or otherwise likely-to-fail discs are Dangerous and must not be driven.
+          </p>
+
+          <h3>Corrosion near load-bearing points (Appendix A and section 6.1.1)</h3>
+          <p>
+            Excessive corrosion within 30 cm of a load-bearing suspension, steering, or braking mounting point (prescribed areas in Appendix A) is a Major defect, or Dangerous if structural strength is seriously reduced so failure is likely. General structural corrosion outside prescribed areas sits under section 6.1.1.
+          </p>
+
+          <h3>Diesel particulate filter tampering and exhaust smoke (section 8.2.2)</h3>
+          <p>
+            A Major failure is required if a diesel particulate filter originally fitted has been removed or tampered with, or if the exhaust on a DPF-fitted car emits visible smoke of any colour during the metered check.
+          </p>
+
+          <div class="source-bar">
+            <span>Source checked 28 Dec 2026:</span>
+            <a class="source-link" href="https://www.gov.uk/guidance/mot-inspection-manual-for-private-passenger-and-light-commercial-vehicles">
+              DVSA MOT inspection manual (Appendix A and sections 1.1.14, 6.1.1, and 8.2.2)
+            </a>
+          </div>
+        </section>
+
+        <section class="cta-panel" id="chat-cta" aria-labelledby="b-cta-heading">
+          <h2 id="b-cta-heading">Check a car's MOT in the chat</h2>
+          <p style="color: var(--muted)">
+            Type a UK registration in the chat to see every recorded MOT defect, date, and mileage reading.
+          </p>
+          <a class="btn-primary" href="#top">Check a car in the chat</a>
+        </section>
+      </div>
+
+      <div id="view-list" hidden>
+        <header style="margin-bottom: 18px">
+          <h1 class="guide-title">UK car buyer and owner guides</h1>
+          <p class="guide-meta">
+            Short, sourced guides that answer common car questions and lead into the chat.
+          </p>
+        </header>
+        <div class="vertical-list" id="guides-list"></div>
+      </div>
+    </main>
+
+    <footer class="site-foot">
+      <div class="foot-inner">
+        Contains public sector information from GOV.UK and DVSA licensed under the
+        <a href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/">
+          Open Government Licence v3.0
+        </a>.
+      </div>
+    </footer>
+
+    <script>
+      const GUIDES = [
+        {
+          id: "292",
+          title: "What each MOT result means",
+          summary: "The difference between Dangerous, Major, Minor, and Advisory items, and when you can legally drive.",
+          topic: "Before you buy (Checked 28 Dec 2026)",
+        },
+        {
+          id: "293",
+          title: "How to read a used car's MOT history",
+          summary: "Spot repeat advisories, same-day fail and pass patterns, and mileage gaps before you view.",
+          topic: "Before you buy (Planned, #293)",
+        },
+        {
+          id: "294",
+          title: "What to check when you view a used car",
+          summary: "A calm viewing list tied to the car's own MOT record, logbook date, and test drive checks.",
+          topic: "Before you buy (Planned, #294)",
+        },
+        {
+          id: "295",
+          title: "Can I return a faulty car?",
+          summary: "The 30-day short-term right to reject, the 6-month repair rule, and why private sales differ.",
+          topic: "After you buy (Planned, #295)",
+        },
+        {
+          id: "296",
+          title: "Is my garage bill right?",
+          summary: "How 20% UK VAT applies to repair lines, when MOT fees have no VAT, and what to ask the garage.",
+          topic: "After you buy (Planned, #296)",
+        },
+      ];
+
+      const viewGuide = document.getElementById("view-guide");
+      const viewList = document.getElementById("view-list");
+      const guidesList = document.getElementById("guides-list");
+
+      function renderList(count) {
+        guidesList.innerHTML = GUIDES.slice(0, count)
+          .map(
+            (g) => `
+            <article class="list-row">
+              <h2>${g.title}</h2>
+              <p>${g.summary}</p>
+              <div class="list-row-foot">
+                <span style="font-size:0.86rem;color:var(--muted);font-weight:600">${g.topic}</span>
+                <button type="button" class="btn-secondary" data-open-guide="${g.id}">Read guide</button>
+              </div>
+            </article>
+          `
+          )
+          .join("");
+
+        guidesList.querySelectorAll("[data-open-guide]").forEach((btn) => {
+          btn.addEventListener("click", () => applyView("guide"));
+        });
+      }
+
+      function applyView(name) {
+        document.querySelectorAll(".proto-btn").forEach((btn) => {
+          btn.setAttribute("aria-pressed", String(btn.dataset.view === name));
+        });
+        if (name === "guide") {
+          viewGuide.hidden = false;
+          viewList.hidden = true;
+        } else {
+          viewGuide.hidden = true;
+          viewList.hidden = false;
+          renderList(name === "list-1" ? 1 : 5);
+        }
+      }
+
+      document.querySelectorAll(".proto-btn").forEach((btn) => {
+        btn.addEventListener("click", () => applyView(btn.dataset.view));
+      });
+
+      document.getElementById("nav-guides").addEventListener("click", (e) => {
+        e.preventDefault();
+        applyView("list-5");
+      });
+
+      document.getElementById("nav-check").addEventListener("click", (e) => {
+        e.preventDefault();
+        applyView("guide");
+        document.getElementById("chat-cta").scrollIntoView({ behavior: "auto" });
+      });
+
+      const themeToggle = document.getElementById("theme-toggle");
+      function setTheme(theme) {
+        document.documentElement.setAttribute("data-theme", theme);
+        themeToggle.textContent = theme === "dark" ? "Switch to light" : "Switch to dark";
+      }
+      themeToggle.addEventListener("click", () => {
+        const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+        setTheme(next);
+      });
+
+      const params = new URLSearchParams(window.location.search);
+      const paramTheme = params.get("theme");
+      if (paramTheme === "dark" || paramTheme === "light") {
+        setTheme(paramTheme);
+      } else if (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) {
+        setTheme("dark");
+      }
+      const allowedViews = new Set(["guide", "list-5", "list-1"]);
+      const requestedView = params.get("view");
+      applyView(allowedViews.has(requestedView) ? requestedView : "guide");
+    </script>
+  </body>
+</html>
