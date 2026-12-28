@@ -156,6 +156,8 @@ The car page and "View details" in the chat show a flat WebP picture first. The 
 
 In the chat, ask "What does this mean?" about an MOT item. If we can place it, "See it on the car" opens the same window in 3D facing that item. The car turns when you choose a different pin. The number matches the full list, even if the item takes the last of the [six pin spaces](../../frontend/src/components/chat/CarDetails.tsx). Closing the window stops the drawing and returns you to your answer.
 
+When the wording and grade support a [part comparison](../superpowers/plans/2026-12-28-part-comparisons.md), “See what this looks like” opens a good and a damaged part together. Turn both to compare the surfaces. The label stays visible as you read. If 3D fails, the picture and explanation stay available.
+
 - **Hatchback, saloon, SUV and coupe:** realistic models using the collection ("Hot Hatchback", "Sport Sedan", "Luxury SUV" and "Grand Tourer") by [vinish.dev](https://vinish.dev/free-3d-models/realistic-cars), licensed CC BY 4.0. The crossover pairs a smoothed [Mint Compact SUV](https://mint.gg/free-3d-models/compact-suv) body (CC0) with the Luxury SUV cabin and running gear. The page credits the sources, and `frontend/src/assets/vehicles/3d/LICENCE.md` lists our changes. When the MOT text says where a fault is, the real part lights up, such as one brake disc. Each car shows a general body shape.
 - **Estate:** our conversion of the Sport Sedan under the same licence, with a longer roof, rear side windows and a tailgate.
 - **Van:** [Mint’s White Delivery Van](https://mint.gg/free-3d-models/white-delivery-van) with the wheels, brakes and cab from [Tevy](https://tevy.dev/models/delivery-van), both CC0. The van has separate discs and callipers. A fault with no matching part in the file, such as a worn pad, keeps its pin without lighting up a different part.
@@ -193,7 +195,7 @@ All ten now have a picture. One gap is left. Each specific picture also shows on
 1. **All six 3D shapes: built.** The owner tried the prototype and chose the picture first, with a "View in 3D" button. A device that cannot draw 3D keeps the picture.
 2. **More specific cars: done.** PR #98 added the seven missing best sellers and labels every car picture as an illustration.
 
-3. **Better 3D (epic #300).** All six shapes use realistic files (#301 and #304). The chat opens the car at the chosen fault (#302). Comparing a good part with a worn one (#303) remains.
+3. **Better 3D (epic #300).** All six shapes use realistic files (#301 and #304). The chat opens the car at the chosen fault (#302). The chat also shows examples of brake disc wear, tyre tread wear, a broken coil spring and a split suspension bush (#303).
 
 Exact 3D for every make and model is not planned: it would need licensed model files.
 
