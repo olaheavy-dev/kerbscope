@@ -80,7 +80,8 @@ test("every sample car has a journey, and no live service is used", async ({ req
   const samples = await request.get("/api/v1/vehicles/sample-cars");
   const plates: string[] = (await samples.json()).plates;
   expect(plates.map((plate) => plate.replace(" ", "")).sort()).toEqual(
-    CARS.map(({ plate }) => plate).sort(),
+    // KT26 ZZI checks the official first MOT date in the chat window in car-card.spec.ts.
+    [...CARS.map(({ plate }) => plate), "KT26ZZI"].sort(),
   );
 });
 

@@ -33,7 +33,7 @@ The owner approved a mix of both [mock-ups](../../design-review/2026-review/car-
 | A drop, one reading, no reading, history not read                              | the mileage tests in `case-file.test.tsx`                                                           |
 | The name never covers another marker                                           | "nameSideFor" in `src/lib/vehicles/defectZones.test.ts`                                             |
 | 360 to 1440 px, 44 px targets, contrast in both themes                         | `e2e/case-file.spec.ts`, also in Safari's engine                                                    |
-| Made-up cars, from the browser to the API                                      | "car page" in `journeys/features.spec.ts`, and all eight cars in `sample-cars.spec.ts`              |
+| Made-up cars, from the browser to the API                                      | "car page" in `journeys/features.spec.ts`, `sample-cars.spec.ts` and `car-card.spec.ts`              |
 
 ## Docs checked
 

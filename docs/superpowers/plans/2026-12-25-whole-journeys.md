@@ -9,7 +9,7 @@
 | Case | Test |
 |---|---|
 | No live service or AI key can be used | "every sample car has a journey, and no live service is used" |
-| Every sample car gives its answer on the car page | One test for each car in `sample-cars.spec.ts` |
+| Every sample car gives its answer | `sample-cars.spec.ts` and the [first MOT journeys](2026-12-28-first-mot-date.md) in `car-card.spec.ts` |
 | A question from the home page, with a choice of topic, then a follow-up | "home page: check a car, ask a question" |
 | The repair price calculator | "home page: taking a repair off the quote changes the total" |
 | A fault code | "car page: a fault code is explained" |
@@ -30,7 +30,8 @@ Every plate ends in I, which DVLA never uses, so none can be a real car.
 | MK15 CLI | Vauxhall Corsa | Mileage that went down |
 | BD18 KMI | Vauxhall Astra | A dangerous fault and a failed MOT |
 | SF14 HTI | Volkswagen Polo | An expired MOT, off the road |
-| NK25 ZTI | Kia Picanto | Too new for an MOT |
+| NK25 ZTI | Kia Picanto | Estimated first MOT month |
+| KT26 ZZI | Toyota Yaris | First MOT date supplied by DVSA |
 | WN16 VDI | Ford Transit Custom | A van |
 | LB20 EVI | Nissan Leaf | An electric car |
 

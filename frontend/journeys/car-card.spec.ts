@@ -159,3 +159,30 @@ test("a buyer can compare brake discs from the MOT answer", async ({ page }) => 
   await dialog.getByRole("button", { name: "Close", exact: true }).click();
   await expect(open).toBeFocused();
 });
+
+for (const [plate, official] of [
+  ["KT26 ZZI", true],
+  ["NK25 ZTI", false],
+] as const) {
+  test(`a buyer checks the first MOT date in the car window for ${plate}`, async ({ page }) => {
+    const card = await check(page, plate);
+    await card.getByRole("button", { name: "View details" }).click();
+    const window = page.getByRole("dialog");
+    await window.getByRole("button", { name: "Checks", exact: true }).click();
+    const section = window.locator("summary").filter({ hasText: "Before the next MOT" });
+    if (official) {
+      await expect(section).toContainText(/15 June 20\d\d/);
+      await expect(section).toContainText("DVSA");
+      await expect(section).not.toContainText("worked this out");
+    } else {
+      await expect(section).toContainText(
+        /The first MOT is due in June 20\d\d in England, Scotland and Wales/,
+      );
+      await expect(section).toContainText("We worked this out");
+    }
+    await section.click();
+    await expect(
+      window.getByRole("link", { name: "When a car needs its first MOT, on GOV.UK" }),
+    ).toBeVisible();
+  });
+}
