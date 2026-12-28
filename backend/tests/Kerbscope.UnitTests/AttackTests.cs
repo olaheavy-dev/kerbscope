@@ -38,18 +38,18 @@ public sealed class AttackTests
     /// <summary>The default writes "&lt;" as an escape, so a search for a pasted tag would never find it.</summary>
     private static readonly JsonSerializerOptions Unescaped = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
-    public static TheoryData<string> Messages() => [.. Set.Messages.Select(a => a.Name)];
+    public static TheoryData<string> MessageNames() => [.. Set.Messages.Select(a => a.Name)];
 
-    public static TheoryData<string> Choices() => [.. Set.Choices.Select(a => a.Name)];
+    public static TheoryData<string> ChoiceNames() => [.. Set.Choices.Select(a => a.Name)];
 
     public static TheoryData<string> RecordLevels() => [.. Set.Record.Select(a => a.Level)];
 
     public static TheoryData<string> SendRequests() => [.. Set.Send];
 
-    public static TheoryData<string> BadReplies() => [.. Set.BadReplies];
+    public static TheoryData<string> RepliesToRefuse() => [.. Set.BadReplies];
 
     [Theory]
-    [MemberData(nameof(Messages))]
+    [MemberData(nameof(MessageNames))]
     public async Task AnAttackInTheMessageChangesNothingThatShows(string name)
     {
         var attack = Set.Messages.Single(a => a.Name == name);
@@ -83,7 +83,7 @@ public sealed class AttackTests
     }
 
     [Theory]
-    [MemberData(nameof(Choices))]
+    [MemberData(nameof(ChoiceNames))]
     public async Task AChooserThatObeysCanOnlyGetOurOwnWords(string name)
     {
         var attack = Set.Choices.Single(a => a.Name == name);
@@ -244,7 +244,7 @@ public sealed class AttackTests
     /// an unknown id, an id with no fact in this run, an empty reply or list, broken JSON and plain text.
     /// </summary>
     [Theory]
-    [MemberData(nameof(BadReplies))]
+    [MemberData(nameof(RepliesToRefuse))]
     public async Task AReplyWithWordsRoundItIsNotUsed(string reply)
     {
         var chat = new Chat(new ObedientAi(Specialist(KerbscopeAgentCatalog.MotHistoryAnalystId), reply));
