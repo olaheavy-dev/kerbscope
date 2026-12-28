@@ -65,6 +65,7 @@ test("a question about something else gets our reply and four topics that open t
     ).toBeGreaterThanOrEqual(44);
   }
   await check(page);
+  await expect(reply).toHaveScreenshot("off-topic-reply.png", { maxDiffPixelRatio: 0.01 });
 
   await reply.getByRole("button", { name: "A garage quote" }).click();
   await expect(page.getByRole("article", { name: "Garage quote" })).toBeInViewport();
@@ -79,4 +80,5 @@ test("a greeting gets one line and no buttons", async ({ page }) => {
   await expect(reply).toHaveText(GREETING);
   await expect(reply.getByRole("button")).toHaveCount(0);
   await check(page);
+  await expect(reply).toHaveScreenshot("greeting-reply.png", { maxDiffPixelRatio: 0.01 });
 });
