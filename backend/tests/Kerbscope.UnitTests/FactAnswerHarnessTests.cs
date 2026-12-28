@@ -1,7 +1,9 @@
 using System.Globalization;
+using System.Net;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using Kerbscope.Agents.Harness;
+using Kerbscope.Agents.Llm;
 using Kerbscope.Agents.Orchestrators;
 using Kerbscope.Agents.SpecialistAgents;
 using Kerbscope.Core.Interfaces;
@@ -54,6 +56,44 @@ public sealed class FactAnswerHarnessTests
         Assert.True(JsonElement.DeepEquals(FactSelection.Schema, format.Schema!.Value));
         Assert.Contains($"vehicle.identity: {Ld21Identity}", ai.Prompt, StringComparison.Ordinal);
         Assert.DoesNotContain("draft", ai.Prompt, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task AsksHaiku55WithItsOwnSettings()
+    {
+        var ai = StubChatClient.Returning("""{"facts":["vehicle.identity"]}""");
+
+        await RunAsync(
+            ai,
+            new AgentRunRequest("Check MOT history", RegistrationNumber: "LD21 VWI", Topic: HelpTopic.History),
+            llm: new LlmOptions { Model = "claude-haiku-5-5" });
+
+        Assert.Equal("claude-haiku-5-5", ai.Options!.ModelId);
+        Assert.Equal(1000, ai.Options.MaxOutputTokens);
+        Assert.Null(ai.Options.Temperature);
+        Assert.Equal("low", ai.Options.AdditionalProperties![AnthropicChatClient.EffortProperty]);
+        Assert.True(JsonElement.DeepEquals(
+            FactSelection.Schema, Assert.IsType<ChatResponseFormatJson>(ai.Options.ResponseFormat).Schema!.Value));
+    }
+
+    [Fact]
+    public async Task WhenHaiku55ThinksUpToItsLimit_ThePersonGetsEveryCheckedFact()
+    {
+        var request = new AgentRunRequest("Check MOT history", RegistrationNumber: "MK15 CLI", Topic: HelpTopic.History);
+        // Through the real client: a thinking block, then the limit, and no text at all.
+        using var service = new ThinksToItsLimit();
+        using var http = new HttpClient(service);
+        var llm = new LlmOptions { ApiKey = "test", Model = "claude-haiku-5-5" };
+        using var ai = new AnthropicChatClient(http, llm);
+
+        var (withoutAi, _) = await RunAsync(null, request);
+        var (result, events) = await RunAsync(ai, request, llm: llm);
+
+        Assert.Equal(1, service.Calls);
+        Assert.Equal(withoutAi.Summary, result.Summary);
+        Assert.False(result.VerificationPassed);
+        Assert.Equal("deterministic-fallback", result.SynthesisMode);
+        Assert.DoesNotContain(events, e => e.Type == AgentRunEventTypes.TextDelta);
     }
 
     [Theory]
@@ -656,7 +696,8 @@ public sealed class FactAnswerHarnessTests
         IDvsaMotClient? dvsa = null,
         ILogger<KerbscopeAgentHarness>? logger = null,
         DvlaVesOptions? dvlaOptions = null,
-        DvsaMotOptions? dvsaOptions = null)
+        DvsaMotOptions? dvsaOptions = null,
+        LlmOptions? llm = null)
     {
         var mock = new MockVehicleDataProvider(new FixedClock());
         dvla ??= mock;
@@ -671,7 +712,7 @@ public sealed class FactAnswerHarnessTests
             new CarVerifierMcpTools(dvla, dvsa, dvlaOptions, dvsaOptions),
             [],
             chatClient,
-            null,
+            llm,
             logger);
         var multi = new MultiAgentOptions();
         var events = new List<AgentRunEvent>();
@@ -729,6 +770,29 @@ public sealed class FactAnswerHarnessTests
 
         public void Dispose()
         {
+        }
+    }
+
+    private sealed class ThinksToItsLimit : HttpMessageHandler
+    {
+        public int Calls { get; private set; }
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Calls++;
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(
+                    """
+                    data: {"type":"message_start","message":{"usage":{"input_tokens":900,"output_tokens":1}}}
+                    data: {"type":"content_block_start","index":0,"content_block":{"type":"thinking","thinking":"","signature":""}}
+                    data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":""}}
+                    data: {"type":"content_block_delta","index":0,"delta":{"type":"signature_delta","signature":"x"}}
+                    data: {"type":"content_block_stop","index":0}
+                    data: {"type":"message_delta","delta":{"stop_reason":"max_tokens"},"usage":{"output_tokens":1000}}
+                    data: {"type":"message_stop"}
+                    """)
+            });
         }
     }
 

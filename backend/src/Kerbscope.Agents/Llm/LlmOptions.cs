@@ -1,3 +1,5 @@
+using Microsoft.Extensions.AI;
+
 namespace Kerbscope.Agents.Llm;
 
 /// <summary>
@@ -24,6 +26,20 @@ public sealed class LlmOptions
 
     /// <summary>HMRC's rate for December 2026. AI prices are in dollars.</summary>
     public decimal DollarsPerPound { get; set; } = 1.3158m;
+
+    /// <summary>
+    /// The settings for the call that chooses which facts to show. Haiku 5.5 takes no temperature, and its thinking,
+    /// on by default, is paid as output and counts towards the limit on tokens out, so it gets low effort and more room:
+    /// https://platform.claude.com/docs/en/models/haiku-5-5/migration-guide
+    /// </summary>
+    public ChatOptions FactOptionsFor(string model) => model == "claude-haiku-5-5"
+        ? new()
+        {
+            ModelId = model,
+            MaxOutputTokens = 1_000,
+            AdditionalProperties = new() { [AnthropicChatClient.EffortProperty] = "low" }
+        }
+        : new() { ModelId = model, MaxOutputTokens = 256, Temperature = Temperature };
 
     /// <summary>Stops a server that could not count what the AI costs.</summary>
     public void Validate()

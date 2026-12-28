@@ -735,13 +735,9 @@ public sealed partial class KerbscopeAgentHarness(
             new(ChatRole.User, prompt.ToString())
         ];
 
-        var options = new ChatOptions
-        {
-            ModelId = llmOptions?.Model,
-            MaxOutputTokens = 256,
-            Temperature = llmOptions?.Temperature ?? 0.2f,
-            ResponseFormat = ChatResponseFormat.ForJsonSchema(FactSelection.Schema)
-        };
+        var llm = llmOptions ?? new LlmOptions();
+        var options = llm.FactOptionsFor(llm.Model);
+        options.ResponseFormat = ChatResponseFormat.ForJsonSchema(FactSelection.Schema);
 
         try
         {

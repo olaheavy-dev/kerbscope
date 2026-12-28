@@ -394,6 +394,33 @@ public sealed class AnthropicChatClientTests
         }
     }
 
+    [Fact]
+    public async Task ChoosingFactsWithHaiku45_SendsATemperatureAndNoEffort()
+    {
+        using var body = await CaptureRequestBodyAsync(new LlmOptions().FactOptionsFor("claude-haiku-4-5-20251001"));
+
+        var root = body.RootElement;
+        Assert.Equal("claude-haiku-4-5-20251001", root.GetProperty("model").GetString());
+        Assert.Equal(256, root.GetProperty("max_tokens").GetInt32());
+        Assert.Equal(0.2, root.GetProperty("temperature").GetDouble(), precision: 5);
+        Assert.False(root.TryGetProperty("output_config", out _));
+        Assert.False(root.TryGetProperty("thinking", out _));
+    }
+
+    [Fact]
+    public async Task ChoosingFactsWithHaiku55_SendsAnEffortAndNoTemperature()
+    {
+        using var body = await CaptureRequestBodyAsync(new LlmOptions().FactOptionsFor("claude-haiku-5-5"));
+
+        var root = body.RootElement;
+        Assert.Equal("claude-haiku-5-5", root.GetProperty("model").GetString());
+        // Its thinking is on by default and counts in this limit.
+        Assert.Equal(1000, root.GetProperty("max_tokens").GetInt32());
+        Assert.False(root.TryGetProperty("temperature", out _));
+        Assert.False(root.TryGetProperty("thinking", out _));
+        Assert.Equal("low", root.GetProperty("output_config").GetProperty("effort").GetString());
+    }
+
     private static async Task<JsonDocument> CaptureRequestBodyAsync(ChatOptions? chatOptions)
     {
         string? capturedBody = null;
