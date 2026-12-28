@@ -128,3 +128,33 @@ test("nothing is wider than a small phone", async ({ page }) => {
   const region = page.getByRole("region", { name: "Details" });
   expect(await region.evaluate((box) => box.scrollWidth - box.clientWidth)).toBeLessThanOrEqual(0);
 });
+
+test("a card that the assistant chose says which car it is about", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.route("**/api/v1/assistant/stream", (route) =>
+    route.fulfill({
+      json: {
+        runId: "run-1",
+        handoff: { toAgentId: "mot-history-analyst", reasonCode: "ai-chosen" },
+        status: "Completed",
+        summary: "",
+        toolReceipts: [],
+        citations: [],
+      },
+    }),
+  );
+  // Tall enough that the bar at the bottom covers none of the card.
+  await page.setViewportSize({ width: page.viewportSize()!.width, height: 3000 });
+  const first = await openCard(page);
+  await expect(first).not.toContainText("For another car");
+  await page.getByLabel(/^Ask about/).fill("Any recalls on my Polo?");
+  await page.getByRole("button", { name: "Ask", exact: true }).click();
+  const card = page.getByRole("article", { name: "Recalls for LD21 VWI 2" });
+  await expect(card).toContainText(
+    "This is about the Volkswagen Golf Life, LD21 VWI. For another car, type its number plate.",
+  );
+  await expectNoAccessProblems(page);
+  await expect(card).toHaveScreenshot("recall-card-from-assistant.png", {
+    maxDiffPixelRatio: 0.01,
+  });
+});

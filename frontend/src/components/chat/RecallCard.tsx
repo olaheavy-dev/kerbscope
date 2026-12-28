@@ -16,6 +16,7 @@ import { ANSWER_ICON_CLASS } from "@/lib/vehicles/buyerAnswer";
 import { carName, plainName } from "@/lib/vehicles/carName";
 import { formatDate } from "@/lib/vehicles/dates";
 import {
+  aboutThisCar,
   carRecall,
   modelRecallsTitle,
   RECALL_CHECK_URL,
@@ -33,7 +34,16 @@ const MOST_RECALLS = 2;
 const SHORT_FIX = 90;
 
 /** Safety recalls: first this car, then cars like it, then what to ask the seller. */
-export function RecallCard({ audit, number }: { audit: VehicleAuditResponse; number: number }) {
+export function RecallCard({
+  audit,
+  number,
+  isChosen = false,
+}: {
+  audit: VehicleAuditResponse;
+  number: number;
+  /** The assistant or a topic button chose this card, so the words may have meant another car. */
+  isChosen?: boolean;
+}) {
   const { vehicle, modelRecalls } = audit;
   const state = carRecall(audit);
   const items = modelRecalls?.items ?? [];
@@ -63,6 +73,12 @@ export function RecallCard({ audit, number }: { audit: VehicleAuditResponse; num
       aria-label={`Recalls for ${vehicle.registrationNumber}${number > 1 ? ` ${number}` : ""}`}
       className={`${CARD_CLASS} sm:gap-6`}
     >
+      {isChosen ? (
+        <p className={`${NOTE_CLASS} text-sm`}>
+          <CarIcon className="mt-0.5 h-4 w-4" />
+          <span>{aboutThisCar(vehicle)}</span>
+        </p>
+      ) : null}
       <div className={`flex flex-col gap-4 rounded-md p-4 sm:p-5 ${PANEL_CLASS[tone]}`}>
         <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3.5 gap-y-1.5">
           <span className="bg-bg-secondary row-span-3 grid h-12 w-12 place-items-center rounded-full">
