@@ -2,7 +2,7 @@
 
 **Last updated:** 2026-12-28
 **Repository:** https://github.com/olaheavy-dev/kerbscope (public)
-**Current `main`:** `66ed605`
+**Current `main`:** see `git log origin/main`
 
 ## Where we are
 
@@ -106,11 +106,22 @@ The same day the owner chose a large window over the chat for the detail ("View 
 On 28 December 2026 the owner asked for work in batches, and chose to start with the chat.
 
 1. **Batch 1, the chat ready for launch** ([plan](../superpowers/plans/2026-12-28-chat-ready.md)): #305 with #319, #320, #281, #288, then #329. Done: #305, #320, #281, #288 and #329. For #329, Claude Haiku 5.5 now chooses which facts an answer shows: it failed three of the five checks on 28 December 2026, then passed all five the same day with its own instructions ([result](../evals/2026-12-28-haiku-facts.md)). Warnings now come first. A server that sets `Llm__Model` to Haiku 4.5 keeps that model until the setting is changed. The owner approved up to 90p of paid tests, the rule for switching to Haiku 5.5, 90 days for ratings, and the words of two replies. The other choices are defaults, listed in the plan. The paid tests of the batch are done.
-2. **Batch 2, safe to go online** (#256): #270 to #274, the limits in #62, #167 and #168. #62 must be done before launch.
-3. **Batch 3, know when something breaks** (#263): #266, #268, #269, and Langfuse (#267). For Langfuse, the privacy page must name it first, no question, answer or number plate is sent, and a new package needs the owner's yes.
-4. **Batch 4, guides and accounts:** the five guides (#297) just before launch, sign-in and saved cars (#160), and the words for About and Privacy.
-5. Conversation memory (#63) with the trial of two ways to write answers (#278), about 100 questions for under £10. The owner says yes before any paid call. It can come before launch, but launch does not need it.
-6. After launch: what a car will cost to run (#289).
+2. **Batch 2, safe to go online** (#256), in lanes that can be built at the same time. An arrow shows what must wait:
+   - Access: #270 → #271 → #62.
+   - Server: #273, and #167 → #274.
+   - Privacy: #61 → #268, then #272 and #168.
+   - Chat: #335, #334, #336, #282 and #286. Compare the two error pages with #162 and #163, and close those if nothing is missing.
+3. **Batch 3, watch it, and add finance:**
+   - Alerts (#263): #269 → #266.
+   - AI time and cost (#267), with Langfuse. The privacy page must name it first, no question, answer or number plate is sent, and a new package needs the owner's yes.
+   - Finance check (#155): #156 to #158. The calculation is written, but no page uses it.
+   - Guides (#297): #292 to #296. The owner approves the words.
+4. **Batch 4, accounts:** sign-in and saved cars (#160, #161), and the owner's words for About and Privacy.
+5. **Batch 5, conversation:** #63 → #283 → #284, and the trial of two ways to write answers (#278, with #285), about 100 questions for under £10. The owner says yes before any paid call.
+6. **Batch 6, extras:** a quote from a photo or PDF (#145), running costs (#289), buying a full check (#233, needs a data supplier) and videos (#171).
+7. **Launch:** the speed and accessibility check (#169), five people try it (#170), then open the site.
+
+On 28 December 2026 the owner said "we can do all before launch", after a plan that left batches 5 and 6 until later. So every batch now comes before launch. The same day the owner chose to run CI's browser tests side by side, to merge through a queue, and to make the backend check required (#340). The owner's own steps for batches 3 and 4 are also listed in the infra repository.
 
 Waiting for the owner: the words for About and Privacy, and a photo or PDF of a quote (#145), because it needs paid AI calls. When the words arrive, fill the marked boxes, link the pages in the footer, and take away `robots` so that search engines can find them.
 
@@ -124,6 +135,8 @@ The [Safari comparison test (#319)](https://github.com/olaheavy-dev/kerbscope/is
 
 ## Owner to-dos
 
+- After the pull request for #340 merges, run `make repo-settings` once from the newest `main`. It turns on the merge queue and makes the backend check required. Until then, merge with `gh pr merge`.
+- If your own settings still set `Llm__Model` to Haiku 4.5, remove that line, so that Claude Haiku 5.5 chooses the facts (#329).
 - The owner bought kerbscope.com and kerbscope.co.uk on 25 December 2026. Still to do: check the name on the [trade mark register](https://www.gov.uk/search-for-trademark).
 - If your local settings name the database, `ConnectionStrings:kerbside` is now `ConnectionStrings:kerbscope`.
 - For the new pages: write a few sentences about yourself for About, give a name and contact address for Privacy, say how a person can complain to you, and choose a data supplier before any check is sold. The pricing page (#200) is designed in full with £9.99 for one check and £14.99 for three, and stays behind a feature flag until the owner turns it on.
