@@ -259,7 +259,12 @@ export function QuoteMotLines({
             </p>
           )}
           <div className="self-start">
-            <CarDetails audit={state.audit} label="See the MOT items on the car" isQuiet />
+            <CarDetails
+              audit={state.audit}
+              label="See the MOT items on the car"
+              isQuiet
+              showsAnswer
+            />
           </div>
           <p className="text-text-tertiary text-sm">
             Contains public sector information from DVLA and DVSA licensed under the{" "}

@@ -3,7 +3,13 @@ import { useId, useMemo, useState } from "react";
 import { NotChecked } from "@/components/BuyerAnswer";
 import { CarRecords } from "@/components/CarRecords";
 import { CaseFileShowroomStage } from "@/components/CaseFileShowroomStage";
-import { CHIP_CLASS, LINK_CLASS, SEVERITY_TILE_CLASS } from "@/components/chat/ChatCards";
+import { CarHeadline } from "@/components/chat/CarHeadline";
+import {
+  CHIP_CLASS,
+  LINK_CLASS,
+  PANEL_CLASS,
+  SEVERITY_TILE_CLASS,
+} from "@/components/chat/ChatCards";
 import { CopySummary } from "@/components/chat/CopySummary";
 import { ViewingChecklist } from "@/components/chat/ViewingChecklist";
 import { DetailsDialog } from "@/components/DetailsDialog";
@@ -29,7 +35,7 @@ import { OtherChecks, sourceNote } from "@/components/OtherChecks";
 import { PricePoints } from "@/components/PricePoints";
 import { SellerQuestions } from "@/components/SellerQuestions";
 import type { VehicleAuditResponse } from "@/lib/vehicles/auditClient";
-import { hasUnreadNewerMot } from "@/lib/vehicles/buyerAnswer";
+import { buyerAnswer, hasUnreadNewerMot } from "@/lib/vehicles/buyerAnswer";
 import { carName } from "@/lib/vehicles/carName";
 import { formatDate } from "@/lib/vehicles/dates";
 import {
@@ -55,6 +61,7 @@ export function CarDetails({
   initialFaultId,
   label = initialFaultId ? "See it on the car" : undefined,
   isQuiet,
+  showsAnswer = false,
 }: {
   audit: VehicleAuditResponse;
   count?: number;
@@ -62,6 +69,8 @@ export function CarDetails({
   /** For a button that is not "View details". */
   label?: string;
   isQuiet?: boolean;
+  /** For a person who has not seen the answer: the window starts with it. The car's own card shows it. */
+  showsAnswer?: boolean;
 }) {
   const { vehicle } = audit;
   return (
@@ -72,8 +81,18 @@ export function CarDetails({
       Icon={label ? CarIcon : undefined}
       isQuiet={isQuiet}
     >
+      {showsAnswer ? <Answer audit={audit} /> : null}
       <Details audit={audit} initialFaultId={initialFaultId} />
     </DetailsDialog>
+  );
+}
+
+function Answer({ audit }: { audit: VehicleAuditResponse }) {
+  const { tone, headline } = buyerAnswer(audit);
+  return (
+    <div className={`rounded-md p-4 sm:p-5 ${PANEL_CLASS[tone]}`}>
+      <CarHeadline tone={tone} headline={headline} />
+    </div>
   );
 }
 
@@ -142,12 +161,9 @@ function Details({
       </div>
 
       <div className="grid items-start gap-6 min-[900px]:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
-        <div
-          id={`${id}-car`}
-          tabIndex={-1}
-          className="min-w-0 scroll-mt-4 rounded-lg min-[900px]:[@media(min-height:640px)]:sticky min-[900px]:[@media(min-height:640px)]:top-4"
-        >
+        <div className="min-w-0 min-[900px]:[@media(min-height:640px)]:sticky min-[900px]:[@media(min-height:640px)]:top-4">
           <CaseFileShowroomStage
+            id={`${id}-car`}
             audit={audit}
             faults={pinned}
             initial3d={!!initial}
@@ -311,7 +327,8 @@ function WholeItem({
           type="button"
           onClick={onShow}
           aria-label={`See it on the car: ${fault.name}`}
-          className={`${CHIP_CLASS} self-start`}
+          // From this width the car is beside the list, so there is nothing to go to.
+          className={`${CHIP_CLASS} self-start min-[900px]:hidden`}
         >
           <CarIcon className="h-4 w-4" />
           See it on the car

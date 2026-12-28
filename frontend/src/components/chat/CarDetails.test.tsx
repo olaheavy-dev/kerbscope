@@ -615,6 +615,17 @@ describe("the car details window", () => {
     expect(buttons[0]).toHaveAccessibleName(/brake/i);
   });
 
+  it("moves from an item to the named car, and leaves the answer to the card", () => {
+    openDetails(CLEAN_AUDIT);
+    // The card that opened this window shows the answer.
+    expect(screen.queryByTestId("verdict-icon")).toBeNull();
+    const show = screen.getByRole("button", { name: /^See it on the car/ });
+    // From this width the car is beside the list.
+    expect(show).toHaveClass("min-[900px]:hidden");
+    fireEvent.click(show);
+    expect(screen.getByRole("region", { name: "The car" })).toHaveFocus();
+  });
+
   it("names the chosen part on the car", () => {
     openDetails(CLEAN_AUDIT);
     // The tests give the photo no size, so this uses a drawing.
