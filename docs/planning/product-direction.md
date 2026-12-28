@@ -108,7 +108,7 @@ The owner found Car-Report and shared two of its pages and three pictures. Its s
 | Points out a logbook issued in the last 3 months | Add to the car card, without calling it a new owner | #260 |
 | Has a viewing checklist to tick | Add to the car card, with this car's own MOT items first | #260 |
 | Shows yearly running costs | After launch, with a source for each figure | #289 |
-| Asks whether the report was useful | Before launch, on each answer | #281 |
+| Asks whether the report was useful | Done, under each answer in the chat | #281 |
 | Gives an estimated value | No free source found yet. Buyers will ask for it | None yet |
 | Reads a plate with the camera | A later idea. The AI cost and privacy need checking first | None yet |
 

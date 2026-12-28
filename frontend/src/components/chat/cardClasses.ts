@@ -1,0 +1,24 @@
+/** The looks that the chat's cards share. They have their own file, so no two cards import each other. */
+import type { AnswerTone } from "@/lib/vehicles/buyerAnswer";
+import type { SeverityTone } from "@/lib/vehicles/severity";
+
+export const CARD_CLASS =
+  "border-border-primary bg-bg-secondary flex min-w-0 flex-col gap-4 rounded-lg border p-4 sm:p-5";
+export const CHIP_CLASS =
+  "border-border-secondary bg-bg-secondary text-text-primary hover:bg-surface-hover inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border px-4 text-sm font-semibold disabled:cursor-default disabled:opacity-60";
+export const MAIN_CHIP_CLASS =
+  "bg-cta-bg text-cta-ink hover:bg-cta-hover inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full px-4 text-sm font-bold disabled:cursor-default disabled:opacity-60";
+/** The tinted panel that holds a card's answer. */
+export const PANEL_CLASS: Record<AnswerTone, string> = {
+  clear: "bg-accent-soft",
+  attention: "bg-status-warning/10",
+  warning: "bg-status-danger/10",
+  neutral: "bg-bg-tertiary",
+};
+export const SEVERITY_TILE_CLASS: Record<SeverityTone, string> = {
+  danger: "bg-status-danger/10",
+  warning: "bg-status-warning/10",
+  neutral: "bg-bg-tertiary",
+};
+export const LINK_CLASS =
+  "text-text-link inline-flex min-h-11 items-center gap-1.5 underline underline-offset-4";
