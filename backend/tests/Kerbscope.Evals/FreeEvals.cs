@@ -1,3 +1,4 @@
+using Kerbscope.Agents.Orchestrators;
 using Kerbscope.Agents.SpecialistAgents;
 using Kerbscope.Core.Rag;
 using Kerbscope.Infrastructure.Rag;
@@ -57,6 +58,33 @@ public sealed class FreeEvals(ITestOutputHelper output)
         Assert.Equal(
             passages.Order(StringComparer.Ordinal),
             search.Select(q => q.Expected).Distinct().Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public void ScopeQuestions_AreTheAgreedMix_AndRepeatNothing()
+    {
+        var scope = EvalSet.Load("routing-scope.json");
+        var all = EvalSet.Load("routing.json").Concat(EvalSet.Load("routing-unseen.json")).Concat(scope).ToList();
+
+        Assert.Equal(225, all.Count);
+        Assert.Distinct(all.Select(q => q.Id));
+        Assert.Distinct(all.Select(q => q.Question.ToUpperInvariant()));
+        // The owner's plan: 35 off topic (15 of them nearly about cars), 10 greetings and 15 unclear car questions.
+        Assert.Equal(
+            [("car", 15), ("greet", 10), ("near", 15), ("off", 20)],
+            scope.GroupBy(q => q.Id.Split('-')[0]).Select(g => (g.Key, g.Count())).OrderBy(g => g.Key, StringComparer.Ordinal));
+        Assert.All(scope, q => Assert.Contains(q.Expected, q.Id.Split('-')[0] switch
+        {
+            "off" or "near" => [SpecialistChooser.OffTopicId],
+            "greet" => [SpecialistChooser.GreetingId],
+            _ => new[]
+            {
+                KerbscopeAgentCatalog.AdvocateLetterDrafterId,
+                KerbscopeAgentCatalog.ConsumerRightsSpecialistId,
+                KerbscopeAgentCatalog.MechanicQuoteAuditorId,
+                KerbscopeAgentCatalog.MotHistoryAnalystId,
+            }
+        }));
     }
 
     private void Check(string name, EvalScore score, string[] known)

@@ -29,6 +29,13 @@ const CHECK_LABELS: Record<string, string> = {
 
 export const isTopicNeeded = (result: AgentRunResult) => result.status === "TopicNeeded";
 
+/** Not about used cars. Our code wrote the reply, and the page offers the topics. */
+export const isOffTopic = (result: AgentRunResult) => result.status === "OffTopic";
+
+/** A reply in our own words that checked nothing: off topic, or a hello, a thank you or a goodbye. */
+export const isScopeReply = (result: AgentRunResult) =>
+  isOffTopic(result) || result.status === "Greeting";
+
 export const answerTitle = (result: AgentRunResult) =>
   LABEL_BY_SPECIALIST[result.handoff.toAgentId] ?? "Answer";
 

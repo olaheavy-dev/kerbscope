@@ -28,9 +28,10 @@ import { RecallCard } from "@/components/chat/RecallCard";
 import { CarWaiting, Waiting } from "@/components/chat/Waiting";
 import { ReportCardAnswer } from "@/components/chat/ReportCardAnswer";
 import { SimilarCard } from "@/components/chat/SimilarCard";
+import { ScopeReply } from "@/components/chat/ScopeReply";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
-import { isTopicNeeded, type HelpTopic } from "@/lib/assistant/topics";
+import { isScopeReply, isTopicNeeded, TOPICS, type HelpTopic } from "@/lib/assistant/topics";
 import {
   type AgentRunResult,
   fetchSamplePlates,
@@ -71,7 +72,8 @@ const WHICH_CAR =
   "Which car is it? Enter its number plate, and we read its records. We found no general answer to this.";
 /** The cards that our own code fills. Each one is about a car, so a question without one asks for its plate. */
 type RecordCard = "recalls" | "similar" | "report-card";
-const WHICH_CAR_FOR: Record<RecordCard, string> = {
+const WHICH_CAR_FOR: Record<RecordCard | "history", string> = {
+  history: "Which car is it? Enter its number plate, and we read its records.",
   recalls:
     "Which car is it? Enter its number plate, and we read what DVSA says about its recalls. You do not usually have to pay for a recall repair.",
   similar:
@@ -135,7 +137,7 @@ type Reply =
   /** Asks for the cars to compare, or reads the plates that the person typed. */
   | { kind: "compare"; form: CompareStart }
   | { kind: "compared"; pair: CarPair }
-  | { kind: "which-car"; card?: RecordCard }
+  | { kind: "which-car"; card?: RecordCard | "history" }
   | {
       kind: "ask";
       question: Question;
@@ -172,9 +174,15 @@ function announce(turns: readonly Turn[], checking: string | null): string {
   if (!turn) return "";
   if (isWaiting(turn)) return "Working on your answer.";
   const { reply } = turn;
-  if (reply.kind === "car")
-    return `The result for ${reply.audit.vehicle.registrationNumber} is ready.`;
-  if (reply.kind === "which-car") return reply.card ? WHICH_CAR_FOR[reply.card] : WHICH_CAR;
+  if (reply.kind === "car") {
+    const number = numberOf(turns, turn);
+    return `The result for ${reply.audit.vehicle.registrationNumber}${number > 1 ? `, card ${number},` : ""} is ready.`;
+  }
+  if (reply.kind === "which-car") {
+    const number = numberOf(turns, turn);
+    const words = reply.card ? WHICH_CAR_FOR[reply.card] : WHICH_CAR;
+    return `${words}${number > 1 ? ` Card ${number}.` : ""}`;
+  }
   // The words must differ each time, or a screen reader stays silent.
   if (reply.kind === "fault") return `${reply.fault.text}: ${reply.fault.meaning}`;
   if (reply.kind === "tool" || reply.kind === "compare") {
@@ -197,6 +205,7 @@ function announce(turns: readonly Turn[], checking: string | null): string {
     return `${what} for ${reply.audit.vehicle.registrationNumber}${number > 1 ? `, card ${number},` : ""} are ready, above the question box.`;
   }
   if (!reply.result) return "";
+  if (isScopeReply(reply.result)) return reply.result.summary;
   return isTopicNeeded(reply.result)
     ? "Choose what you need help with."
     : `Answer: ${reply.result.summary}`;
@@ -371,6 +380,21 @@ export function ChatPage() {
 
   const openTool = (topic: ToolTopic, toolPlate?: string) =>
     addTurn(SAYS[topic], { kind: "tool", topic, plate: toolPlate });
+
+  /** A topic under an off-topic reply opens its tool. The question is not about it, so it is not asked again. */
+  function openTopic(topic: HelpTopic) {
+    if (topic !== "History") {
+      openTool(topic, carPlate);
+      return;
+    }
+    if (car) {
+      addTurn(`Check ${car.vehicle.registrationNumber}`, { kind: "car", audit: car });
+      return;
+    }
+    addTurn(TOPICS[0]!.label, { kind: "which-car", card: "history" });
+    setProblem(null);
+    setPlateOpen(true);
+  }
 
   function newRequest(): AbortController {
     abortRef.current?.abort();
@@ -896,6 +920,8 @@ export function ChatPage() {
             </div>
           );
         }
+        if (isScopeReply(reply.result))
+          return <ScopeReply result={reply.result} busy={busy} onOpen={openTopic} />;
         return (
           <AssistantAnswer
             question={reply.question.text}
