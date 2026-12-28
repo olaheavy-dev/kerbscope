@@ -48,7 +48,7 @@ test("under a car, help with a wrong record waits to be opened, and asks the nat
   await nations.getByRole("radio", { name: "Northern Ireland" }).check();
   await expect(help).toContainText("You have 14 days to appeal.");
   await expect(help).not.toContainText("appeal to DVSA");
-  await expect(help.getByRole("link", { name: "nidirect" })).toHaveAttribute(
+  await expect(help.getByRole("link", { name: "nidirect", exact: true })).toHaveAttribute(
     "href",
     "https://www.nidirect.gov.uk/articles/after-mot-vehicle-test",
   );
@@ -69,10 +69,10 @@ test("after a rights answer, a person is offered for the nation that the buyer c
   await questions.getByLabel("When did you first notice the fault?").fill(lastWeek);
   await questions.getByLabel("PCP finance").check();
   await questions.getByRole("button", { name: "Check my rights" }).click();
-  await expect(questions.getByText("Who to ask")).toBeVisible();
-  await page.goBack();
-
   const card = page.getByRole("article", { name: "Your rights" });
+  await expect(card.getByText("Who to ask")).toBeVisible();
+  await page.goBack();
+  await expect(questions).toBeHidden();
   const help = card.getByRole("region", { name: "Talk to a person" });
   await expect(help).toContainText("Is the car on finance?");
   await expect(help.getByRole("link")).toHaveCount(2);

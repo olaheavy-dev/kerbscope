@@ -55,10 +55,11 @@ export function WhoCanHelp({
   const isBritain = nation !== null && nation !== "Northern Ireland";
   const isNorthernIreland = nation === "Northern Ireland";
 
-  const chooser = (legend: string) => (
+  // Under a seller, the sentence above asks the question, so only a screen reader needs it again.
+  const chooser = (isAsked: boolean) => (
     <fieldset className="min-w-0">
-      <legend className={legend ? "text-text-primary mb-2 text-base font-semibold" : "sr-only"}>
-        {legend || "Choose where you live."}
+      <legend className={isAsked ? "text-text-primary mb-2 text-base font-semibold" : "sr-only"}>
+        Choose where you live.
       </legend>
       <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
         {NATIONS.map((option) => (
@@ -82,7 +83,7 @@ export function WhoCanHelp({
 
   const body = (
     <div className="flex flex-col gap-4 p-4">
-      {about === "records" ? chooser("Choose where you live.") : null}
+      {about === "records" ? chooser(true) : null}
       <ul aria-live="polite" className="flex flex-col gap-5">
         {about === "seller" ? (
           <>
@@ -92,8 +93,7 @@ export function WhoCanHelp({
               text="They can explain your rights and what to do next. Choose where you live."
               contact={nation ? CONSUMER_SERVICE[nation] : undefined}
             >
-              {/* The sentence above asks the question, so only a screen reader needs it again. */}
-              {chooser("")}
+              {chooser(false)}
             </Entry>
             {ombudsman ? (
               <Entry
@@ -205,44 +205,44 @@ function Entry({
   children?: ReactNode;
 }) {
   const id = useId();
+  // On a phone the words and the links take the whole width. Wider, they line up beside the icon.
+  const wide = "col-span-2 min-w-0 sm:col-span-1 sm:col-start-2";
   return (
-    <li className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-x-3">
-      <span className="bg-bg-tertiary text-text-primary grid h-10 w-10 place-items-center rounded-md">
+    <li className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] content-start gap-x-3 gap-y-2 sm:gap-y-0">
+      <span className="bg-bg-tertiary text-text-primary grid h-10 w-10 place-items-center rounded-md sm:row-span-4">
         <Icon className="h-5 w-5" />
       </span>
-      <div className="flex min-w-0 flex-col gap-2">
-        <div>
-          <h4 className="text-text-primary text-base leading-snug font-bold">{title}</h4>
-          <p id={id} className="text-text-secondary text-base leading-snug">
-            {text}
-          </p>
-        </div>
-        {children}
-        {contact ? (
-          <div className="flex flex-wrap gap-2">
+      <h4 className="text-text-primary self-center text-base leading-snug font-bold sm:self-start">
+        {title}
+      </h4>
+      <p id={id} className={`text-text-secondary text-base leading-snug ${wide}`}>
+        {text}
+      </p>
+      {children ? <div className={`${wide} sm:mt-2`}>{children}</div> : null}
+      {contact ? (
+        <div className={`flex flex-wrap gap-2 sm:mt-2 ${wide}`}>
+          <a
+            href={contact.link}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-describedby={id}
+            className={`${CHIP_CLASS} py-2`}
+          >
+            {contact.name}
+            <LinkOutIcon />
+          </a>
+          {contact.phone ? (
             <a
-              href={contact.link}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-describedby={id}
-              className={`${CHIP_CLASS} py-2`}
+              href={`tel:${contact.phone.replaceAll(" ", "")}`}
+              aria-label={`${contact.phone}, ${contact.name}`}
+              className={`${CHIP_CLASS} tabular-nums`}
             >
-              {contact.name}
-              <LinkOutIcon />
+              <PhoneIcon />
+              {contact.phone}
             </a>
-            {contact.phone ? (
-              <a
-                href={`tel:${contact.phone.replaceAll(" ", "")}`}
-                aria-label={`${contact.phone}, ${contact.name}`}
-                className={`${CHIP_CLASS} tabular-nums`}
-              >
-                <PhoneIcon />
-                {contact.phone}
-              </a>
-            ) : null}
-          </div>
-        ) : null}
-      </div>
+          ) : null}
+        </div>
+      ) : null}
     </li>
   );
 }
