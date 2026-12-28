@@ -263,7 +263,7 @@ public static partial class AnswerFacts
         var shownMinor = minor.Take(Math.Max(0, DefectLimit - serious.Length)).ToArray();
 
         var items = serious.Concat(shownMinor).Select(x => Invariant(
-            $"{x.CompletedDate:yyyy-MM-dd} ({SeverityInWords(x.Defect.Severity)}): {WithoutRuleNumber(x.Defect.Text).TrimEnd('.', ' ')}"));
+            $"{x.CompletedDate:yyyy-MM-dd} ({SeverityInWords(x.Defect.Severity)}): {WithoutRuleNumber(x.Defect.Text.ReplaceLineEndings(" ")).TrimEnd('.', ' ')}"));
         var text = $"{Record("DVSA", source)}: Recorded MOT items: {string.Join("; ", items)}.";
 
         var leftOut = minor.Length - shownMinor.Length;
