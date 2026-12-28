@@ -206,6 +206,8 @@ export interface AgentRunResult {
   modelId?: string | null;
   verificationPassed?: boolean;
   verificationReasonCode?: string;
+  /** The checked facts that the summary shows, by id. */
+  factIds?: string[];
 }
 
 export interface AgentRunRequestPayload {
