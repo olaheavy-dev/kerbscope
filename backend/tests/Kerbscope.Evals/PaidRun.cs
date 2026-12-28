@@ -1,6 +1,5 @@
 using System.Collections.Concurrent;
 using System.Net;
-using System.Runtime.CompilerServices;
 using Kerbscope.Agents.Harness;
 using Kerbscope.Agents.Llm;
 using Kerbscope.Agents.Orchestrators;
@@ -54,12 +53,7 @@ public static class PaidRun
         int parallel = 5,
         TimeSpan? retryWait = null)
     {
-        // The limit is for a UK day. A clock that stands still makes it a limit for this run, also over midnight.
-        var clock = new StoppedClock(TimeProvider.System.GetUtcNow());
-        var store = new InMemoryAiSpendStore();
-        var options = new LlmOptions { DailyLimitPounds = limitPounds, DollarsPerPound = llm.DollarsPerPound };
-        var limit = new AiDailyLimit(store, options, clock, NullLogger<AiDailyLimit>.Instance);
-        var meter = new MeteredChatClient(ai, limit, llm, clock, NullLogger<MeteredChatClient>.Instance);
+        var (meter, spentSoFar) = Metered(ai, llm, limitPounds);
         var failures = new ConcurrentQueue<string>();
         var calls = 0;
 
@@ -74,7 +68,7 @@ public static class PaidRun
 
             for (var isRetry = false; ; isRetry = true)
             {
-                var call = new CallNote(meter);
+                var call = new RecordingChatClient(meter);
                 var chooser = new SpecialistChooser(new MultiAgentOptions(), new AgentHarnessOptions(), call, llm, limit: timeout);
                 Interlocked.Increment(ref calls);
                 var choice = await chooser.ChooseAsync(new AgentRunRequest(question.Question), ct);
@@ -101,8 +95,19 @@ public static class PaidRun
             }
         });
 
-        var spent = await store.ReadAsync(JevVerifiers.GetUkToday(clock), CancellationToken.None);
-        return new(answers, calls, [.. failures], spent.Spent);
+        return new(answers, calls, [.. failures], await spentSoFar());
+    }
+
+    /// <summary>A client that makes no call past the limit, and what it has counted so far.</summary>
+    internal static (MeteredChatClient Meter, Func<Task<decimal>> Spent) Metered(IChatClient ai, LlmOptions llm, decimal limitPounds)
+    {
+        // The limit is for a UK day. A clock that stands still makes it a limit for this run, also over midnight.
+        var clock = new StoppedClock(TimeProvider.System.GetUtcNow());
+        var store = new InMemoryAiSpendStore();
+        var options = new LlmOptions { DailyLimitPounds = limitPounds, DollarsPerPound = llm.DollarsPerPound };
+        var limit = new AiDailyLimit(store, options, clock, NullLogger<AiDailyLimit>.Instance);
+        var meter = new MeteredChatClient(ai, limit, llm, clock, NullLogger<MeteredChatClient>.Instance);
+        return (meter, async () => (await store.ReadAsync(JevVerifiers.GetUkToday(clock), CancellationToken.None)).Spent);
     }
 
     /// <summary>
@@ -164,7 +169,7 @@ public static class PaidRun
         return misses;
     }
 
-    private sealed class StoppedClock(DateTimeOffset now) : TimeProvider
+    internal sealed class StoppedClock(DateTimeOffset now) : TimeProvider
     {
         public override DateTimeOffset GetUtcNow() => now;
     }
@@ -173,65 +178,40 @@ public static class PaidRun
     /// The service answered, and the model stopped early. <see cref="AnthropicChatClient"/> says so only in its
     /// message, and a test pins those words.
     /// </summary>
-    private static bool IsModelStop(Exception error) => error is InvalidOperationException &&
+    internal static bool IsModelStop(Exception error) => error is InvalidOperationException &&
         (error.Message.Contains("stop_reason=refusal", StringComparison.Ordinal) ||
          error.Message.Contains("stop_reason=max_tokens", StringComparison.Ordinal));
 
     /// <summary>
     /// A timeout, "too many requests", a fault at the service, a busy service that says so part way through its reply,
-    /// or a lost connection can be gone a moment later. The meter has already counted what the first attempt may have
-    /// cost, so the run's limit holds for the second one too.
+    /// a reply that stops short or a lost connection can be gone a moment later. The meter has already counted what the
+    /// first attempt may have cost, so the run's limit holds for the second one too.
     /// </summary>
-    private static bool MayPass(Exception error) => error switch
+    internal static bool MayPass(Exception error) => error switch
     {
         OperationCanceledException or TimeoutException or IOException => true,
         HttpRequestException { StatusCode: { } status } => status == HttpStatusCode.TooManyRequests || (int)status >= 500,
         // No status: no answer came at all.
         HttpRequestException => true,
-        // <see cref="AnthropicChatClient"/> names the error only in its message, and a test pins those words.
-        InvalidOperationException => error.Message.Contains("error event: overloaded_error", StringComparison.Ordinal),
+        // <see cref="AnthropicChatClient"/> names these only in its message, and tests pin those words.
+        InvalidOperationException => PassingStreamFaults.Any(words => error.Message.Contains(words, StringComparison.Ordinal)),
         _ => false
     };
 
-    private static string Kind(Exception error) => error switch
+    /// <summary>The errors that can arrive inside a reply stream: https://platform.claude.com/docs/en/api/errors</summary>
+    private static readonly string[] PassingStreamFaults =
+    [
+        "error event: overloaded_error",
+        "error event: api_error",
+        "error event: timeout_error",
+        "error event: rate_limit_error",
+        "stream ended before message_stop"
+    ];
+
+    internal static string Kind(Exception error) => error switch
     {
         AiLimitReachedException => "spending limit",
         OperationCanceledException or TimeoutException => "timeout",
         _ => "error from the service"
     };
-
-    /// <summary>
-    /// The chooser hides every error, because a person must never see one. A run that hid one would score it as a
-    /// wrong answer, so this notes it first. One for each call, and never disposed: the meter is shared.
-    /// </summary>
-    private sealed class CallNote(IChatClient inner) : DelegatingChatClient(inner)
-    {
-        public Exception? Error { get; private set; }
-
-        public override async IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(
-            IEnumerable<ChatMessage> messages,
-            ChatOptions? options = null,
-            [EnumeratorCancellation] CancellationToken cancellationToken = default)
-        {
-            await using var updates = base.GetStreamingResponseAsync(messages, options, cancellationToken)
-                .GetAsyncEnumerator(cancellationToken);
-            while (true)
-            {
-                try
-                {
-                    if (!await updates.MoveNextAsync())
-                    {
-                        break;
-                    }
-                }
-                catch (Exception error)
-                {
-                    Error = error;
-                    throw;
-                }
-
-                yield return updates.Current;
-            }
-        }
-    }
 }

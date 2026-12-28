@@ -9,11 +9,11 @@ namespace Kerbscope.Evals;
 /// </summary>
 public sealed class PaidFactAttribute : FactAttribute
 {
-    public PaidFactAttribute()
+    public PaidFactAttribute(string target = "evals-paid")
     {
         if (Environment.GetEnvironmentVariable("KERBSCOPE_PAID_EVALS") != "1")
         {
-            Skip = "Paid AI calls. Run `make evals-paid` with the owner's approval.";
+            Skip = $"Paid AI calls. Run `make {target}` with the owner's approval.";
         }
     }
 }
