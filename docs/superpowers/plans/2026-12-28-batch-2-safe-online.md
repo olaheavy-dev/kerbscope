@@ -14,7 +14,7 @@
 - No new package, workflow permission or paid run without the owner's yes. The choices are under "Decisions".
 - `Program.cs` changes merge one at a time, in the order below.
 - Fixed words, no AI, for every new message. British English, no dashes between words.
-- One full `make check` at a time on a computer, because the browser tests share port 3100 (#93).
+- For concurrent checks, give each worktree a separate `E2E_PORT` ([#93](2026-12-28-browser-ports.md)).
 
 ## Decisions
 
