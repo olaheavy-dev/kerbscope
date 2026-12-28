@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
@@ -402,7 +402,13 @@ for (const [width, height] of [
     } else {
       expect(itemsBox.y).toBeGreaterThanOrEqual(carBox.y + carBox.height);
     }
-    await items.getByRole("button", { name: /^See it on the car/ }).click();
+    const show = items.getByRole("button", { name: /^See it on the car/ });
+    // Beside the list, the car is already there, so no button goes to it.
+    if (width >= 900) await expect(show).toBeHidden();
+    else {
+      await show.click();
+      await expect(car).toBeFocused();
+    }
     await expect(window.getByRole("button", { name: /Inspect MOT defect 1/ })).toBeInViewport();
     expect(await tooWide(page)).toBeLessThanOrEqual(0);
   });
@@ -497,7 +503,9 @@ for (const width of [360, 390, 768, 1024, 1440]) {
   test(`the chosen part's name fits on the car at ${width}`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     const window = await openWindow(page);
-    await window.getByRole("button", { name: /^See it on the car/ }).click();
+    // From 900 px the car is beside the list, and its pin chooses the part.
+    if (width >= 900) await window.getByRole("button", { name: /Inspect MOT defect 1/ }).click();
+    else await window.getByRole("button", { name: /^See it on the car/ }).click();
     const car = (await window.getByRole("region", { name: "The car", exact: true }).boundingBox())!;
 
     const name = window.getByTestId("chosen-part");
@@ -589,3 +597,100 @@ for (const [shape, title] of [
     expect(files).toEqual([expect.stringContaining("/" + shape.toLowerCase() + "."), files[0]]);
   });
 }
+
+/** Types one line of a quote with the car's plate, and checks it against the car's last MOT. */
+async function openFromQuote(page: Page) {
+  await page.route("**/api/v1/vehicles/audit", (route) =>
+    route.fulfill({ json: MOCK_CLOCKED_CASE }),
+  );
+  await page.route("**/api/v1/verifiers/quote-check", (route) =>
+    route.fulfill({
+      json: {
+        subtotalExVatGbp: 321,
+        vatAmountGbp: 64.2,
+        totalGbp: 385.2,
+        vatDifferenceGbp: null,
+        totalDifferenceGbp: 0,
+        result: "Matches",
+      },
+    }),
+  );
+  await page.goto("/#quote");
+  await page.getByRole("button", { name: "Type in the quote" }).click();
+  const quote = page.getByRole("dialog");
+  await quote.getByLabel("Number plate (optional)").fill("MK15CLI");
+  await quote.getByLabel("What is it for? (optional)").fill("Sill repair");
+  await quote.getByLabel("Price, in pounds").fill("321");
+  await quote.getByRole("button", { name: "Check the sums and the MOT" }).click();
+  const open = quote.getByRole("button", { name: "See the MOT items on the car" });
+  await open.click();
+  const car = page.getByRole("dialog", { name: /MK15CLI/ });
+  await expect(car).toBeVisible();
+  return { car, open };
+}
+
+/** The picture of the car has arrived, so a screenshot of the window is whole. */
+const pictureLoaded = (window: Locator) =>
+  expect
+    .poll(() =>
+      window
+        .getByRole("region", { name: "The car", exact: true })
+        .locator("img")
+        .evaluateAll((all) => all.every((image) => (image as HTMLImageElement).complete)),
+    )
+    .toBe(true);
+
+test("the window of a car looks as approved", async ({ page }) => {
+  const window = await openWindow(page);
+  await pictureLoaded(window);
+  await expect(page).toHaveScreenshot("car-window.png", { maxDiffPixelRatio: 0.01 });
+});
+
+test("a car opened from a quote starts with the answer, and looks as approved", async ({
+  page,
+}) => {
+  const { car } = await openFromQuote(page);
+  const answer = car.getByRole("heading", {
+    name: "Walk away unless the seller can explain the mileage",
+  });
+  await expect(answer).toBeInViewport();
+  await pictureLoaded(car);
+  expect((await new AxeBuilder({ page }).withTags(WCAG).analyze()).violations).toEqual([]);
+  await expect(page).toHaveScreenshot("car-window-from-quote.png", { maxDiffPixelRatio: 0.01 });
+});
+
+// A real browser gives the focus back and locks the page's scroll, which the unit tests cannot show.
+test("after Back and Forward, the quote and its car window still close and open", async ({
+  page,
+}) => {
+  const { car, open } = await openFromQuote(page);
+  const overflow = () => page.evaluate(() => getComputedStyle(document.documentElement).overflow);
+  await page.goBack();
+  await expect(car).toBeHidden();
+  await expect(open).toBeFocused();
+  await page.goForward();
+  const quote = page.getByRole("dialog");
+  await expect.poll(() => page.evaluate(() => history.state.kerbscopeWindow > 0)).toBe(true);
+  await quote.getByRole("button", { name: "Close" }).click();
+  await expect(quote).toBeHidden();
+  // The card has its result now, and the focus is back on its main button.
+  const card = page.getByRole("article", { name: "Garage quote" });
+  const view = card.getByRole("button", { name: "View details" });
+  await expect(view).toBeFocused();
+  expect(await overflow()).not.toBe("hidden");
+  await view.click();
+  await expect(quote).toBeVisible();
+  expect(await overflow()).toBe("hidden");
+});
+
+// A reload keeps the history's step, so the page leaves it: one press of Back must never do nothing.
+test("a reload with the window open leaves no step behind", async ({ page }) => {
+  await page.goto("/privacy");
+  const window = await openWindow(page);
+  await expect(window).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await expect.poll(() => page.evaluate(() => history.state?.kerbscopeWindow ?? 0)).toBe(0);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/privacy$/);
+});
