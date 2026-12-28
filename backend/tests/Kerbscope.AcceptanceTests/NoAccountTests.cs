@@ -83,9 +83,8 @@ public sealed class NoAccountTests
 
     private static void AssertIsAnswer(string json)
     {
-        // Only an answer is saved for a person who is signed in, so any other reply would prove nothing.
-        var status = JsonElement.Parse(json).GetProperty("status").GetString()!;
-        Assert.True(AgentRunStatuses.IsAnswer(status), status);
+        // A refused question also gives 200, so only a completed answer proves that a visitor can ask.
+        Assert.Equal(AgentRunStatuses.Completed, JsonElement.Parse(json).GetProperty("status").GetString());
     }
 
     [Theory]
@@ -99,6 +98,8 @@ public sealed class NoAccountTests
 
         using var car = await client.PostAsJsonAsync("/v1/vehicles/audit", new { registrationNumber = Plate });
         Assert.Equal(HttpStatusCode.OK, car.StatusCode);
+        var found = JsonElement.Parse(await car.Content.ReadAsStringAsync());
+        Assert.True(found.GetProperty("motHistoryRead").GetBoolean());
 
         var question = new { message = Question, registrationNumber = Plate, topic = "History" };
         using var answer = await client.PostAsJsonAsync("/v1/assistant/run", question);
@@ -119,6 +120,9 @@ public sealed class NoAccountTests
             vatMode = "Added",
         });
         Assert.Equal(HttpStatusCode.OK, quote.StatusCode);
+        // £180 for the pads and £36 VAT.
+        var sums = JsonElement.Parse(await quote.Content.ReadAsStringAsync());
+        Assert.Equal(216m, sums.GetProperty("totalGbp").GetDecimal());
 
         Assert.Empty(store.Calls);
     }
