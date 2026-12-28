@@ -146,6 +146,28 @@ test("the details open over the chat, and every way to close them leads back", a
   await expect(page).toHaveURL(/\/cases\/YP17KRI$/);
 });
 
+// The browser says that a window closed a moment after it is gone. Back in that moment must not be lost (#320).
+const WAYS_TO_CLOSE: Record<string, (page: Page) => Promise<void>> = {
+  "the close button": (page) => details(page).getByRole("button", { name: "Close" }).click(),
+  Escape: (page) => page.keyboard.press("Escape"),
+  "a press beside it": (page) => page.mouse.click(5, 300),
+};
+for (const [way, close] of Object.entries(WAYS_TO_CLOSE)) {
+  test(`Back leaves the chat straight after ${way} closes the details`, async ({
+    page,
+    viewport,
+  }) => {
+    test.skip(
+      way === "a press beside it" && viewport!.width < 640,
+      "The details fill a phone, so nothing is beside them.",
+    );
+    await openDetails(page);
+    await close(page);
+    await page.goBack();
+    await expect(page).toHaveURL(/\/cases\/YP17KRI$/);
+  });
+}
+
 test("a press beside the details closes them, but a selection that ends there does not", async ({
   page,
   viewport,

@@ -155,6 +155,22 @@ export function LargeWindow({
     setIsOpen(true);
   }
 
+  /** Takes the window's own step out of the history. */
+  function takeStepAway() {
+    if (stepRef.current !== "open") return;
+    stepRef.current = "leaving";
+    window.history.back();
+  }
+
+  /**
+   * The step goes first. The browser sends its close event a moment after the window is gone, and a press of
+   * Back in that moment would use the step and leave the person here (#320).
+   */
+  function close() {
+    takeStepAway();
+    dialogRef.current?.close();
+  }
+
   function leave() {
     stepRef.current = "none";
     dialogRef.current?.close();
@@ -169,16 +185,19 @@ export function LargeWindow({
         onClose={() => {
           setIsOpen(false);
           onClosed?.();
-          if (stepRef.current !== "open") return;
-          stepRef.current = "leaving";
-          window.history.back();
+          // For a browser that closes the window without asking first.
+          takeStepAway();
+        }}
+        onCancel={({ target, currentTarget }) => {
+          // Escape, or the Back gesture of a phone. The browser closes the window itself after this.
+          if (target === currentTarget) takeStepAway();
         }}
         onPointerDown={({ target, currentTarget }) => {
           beganBesideRef.current = target === currentTarget;
         }}
         onClick={({ target, currentTarget }) => {
           // The content covers the whole window, so only a press beside it lands on the dialog itself.
-          if (beganBesideRef.current && target === currentTarget) currentTarget.close();
+          if (beganBesideRef.current && target === currentTarget) close();
         }}
         className="bg-bg-primary text-text-primary border-border-primary m-0 h-dvh max-h-none w-full max-w-none overflow-clip p-0 backdrop:bg-black/60 sm:m-auto sm:h-[calc(100dvh-3rem)] sm:w-[calc(100%-3rem)] sm:max-w-6xl sm:rounded-lg sm:border"
       >
@@ -189,7 +208,7 @@ export function LargeWindow({
             </h2>
             <button
               type="button"
-              onClick={() => dialogRef.current?.close()}
+              onClick={close}
               className="hover:bg-surface-hover inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2 rounded-md px-3 text-base font-semibold"
             >
               Close
