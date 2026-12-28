@@ -36,9 +36,8 @@ public static class FactSelection
 
     /// <summary>
     /// Returns false for broken JSON, an empty list or an id with no fact in this run. Otherwise
-    /// <paramref name="chosen"/> holds every warning, which is a fact that is always shown, whether or not the AI chose
-    /// it (in the order of <see cref="AnswerFacts.AllIds"/>), then the other checked facts that it chose (in its
-    /// order), then the sources that it chose. The owner chose "Warnings first" (decision 0005).
+    /// <paramref name="chosen"/> holds what the AI chose and every warning that it left out, as <see cref="InOrder"/>
+    /// orders them.
     /// <paramref name="unusable"/> says why it returned false. It holds no text of the reply but an id.
     /// </summary>
     public static bool TryParse(
@@ -96,14 +95,22 @@ public static class FactSelection
             return false;
         }
 
-        var warnings = facts
-            .Where(f => f.AlwaysShow)
-            .OrderBy(f => AnswerFacts.AllIds.Index().First(x => x.Item == f.Id).Index);
-
-        // OrderBy is stable, so this only moves sources behind the checked facts.
-        chosen = [.. warnings, .. picked.Where(f => !f.AlwaysShow).OrderBy(f => AnswerFacts.IsSource(f.Id))];
+        chosen = InOrder(facts.Where(f => f.AlwaysShow).Union(picked));
         return true;
     }
+
+    /// <summary>
+    /// The order of every answer, with the AI or without it: the warnings (facts that are always shown) in the order of
+    /// <see cref="AnswerFacts.AllIds"/>, then the other checked facts, then the sources, both as given. The owner chose
+    /// "Warnings first" (decision 0005).
+    /// </summary>
+    public static IReadOnlyList<AnswerFact> InOrder(IEnumerable<AnswerFact> facts) =>
+    [
+        .. facts
+            .OrderBy(f => f.AlwaysShow ? AnswerFacts.AllIds.Index().First(x => x.Item == f.Id).Index : int.MaxValue)
+            // OrderBy is stable, so the rest keep their order, and this only moves sources behind them.
+            .ThenBy(f => AnswerFacts.IsSource(f.Id))
+    ];
 
     /// <summary>
     /// Names the id only when Kerbscope knows it, such as "obd.code" for a car with no fault code. Anything else could

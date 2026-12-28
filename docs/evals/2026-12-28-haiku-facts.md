@@ -89,6 +89,6 @@ The checks on facts and warnings leave out history-30 and quote-05, where Haiku 
 
 ## After the runs
 
-- Code now puts every warning first, then the other facts in the AI's order, then the sources, with either model. The owner chose "Warnings first (Recommended)" ([decision 0005](../decisions/0005-checked-facts-answers.md)). The checks count which facts a reply names, not their order.
+- Code now puts every warning first, then the other checked facts, then the sources: with either model, and also with no AI or an unusable reply. The owner chose "Warnings first (Recommended)" ([decision 0005](../decisions/0005-checked-facts-answers.md)). The checks count which facts a reply names, not their order.
 - Both sets of questions have been used, and their results are known. A later comparison needs new questions.
 - `Llm__Model=claude-haiku-4-5-20251001` goes back to Haiku 4.5 and its request from before.

@@ -610,7 +610,7 @@ public sealed partial class KerbscopeAgentHarness(
             sellerStatus, checkedFacts, sources, draftLetter, isNeutralLetter ? NeutralLetterNote : string.Empty);
         // What that summary shows, by id. It shows nothing but the explanation when the seller is unclear.
         IReadOnlyList<AnswerFact> shown = sellerStatus == SellerStatus.Unclear ? []
-            : checkedFacts.Count > 0 ? checkedFacts
+            : checkedFacts.Count > 0 ? FactSelection.InOrder(checkedFacts)
             : [.. sources.Take(1)];
         var synthesisMode = "deterministic-fallback";
         string? modelId = null;
@@ -693,8 +693,8 @@ public sealed partial class KerbscopeAgentHarness(
         " It does not mention your legal rights. For a letter to the dealer or lender that does, choose \"My rights\" in the chat and answer the questions.";
 
     /// <summary>
-    /// Every checked fact, in table order, one per line. A source passage shows only when there is no
-    /// checked fact. A letter's summary first says that the draft is ready.
+    /// Every checked fact, one per line, warnings first (<see cref="FactSelection.InOrder"/>). A source passage shows
+    /// only when there is no checked fact. A letter's summary first says that the draft is ready.
     /// </summary>
     private static string BuildCheckedSummary(
         SellerStatus sellerStatus,
@@ -708,7 +708,7 @@ public sealed partial class KerbscopeAgentHarness(
             return SellerCheck.UnclearExplanation;
         }
 
-        var shown = FactSelection.Join(checkedFacts.Count > 0 ? checkedFacts : [.. sources.Take(1)]);
+        var shown = FactSelection.Join(checkedFacts.Count > 0 ? FactSelection.InOrder(checkedFacts) : [.. sources.Take(1)]);
         if (draftLetter is null)
         {
             return shown;

@@ -233,6 +233,41 @@ public sealed class FactAnswerHarnessTests
         Assert.Equal(result.FactIds.Count, result.Summary.Split('\n').Length);
     }
 
+    /// <summary>A car with tax and a valid MOT, so its details are no warning, but with a recorded MOT item.</summary>
+    [Theory]
+    [InlineData("no AI")]
+    [InlineData("broken JSON")]
+    [InlineData("unknown id")]
+    [InlineData("refusal")]
+    [InlineData("max_tokens")]
+    [InlineData("timeout")]
+    public async Task WithoutAChoiceFromTheAi_WarningsStillComeFirst(string fault)
+    {
+        var request = new AgentRunRequest("Check MOT history", RegistrationNumber: "YP17 KRI", Topic: HelpTopic.History);
+        using var service = new ThinksToItsLimit(fault);
+        using var http = new HttpClient(service);
+        using var stopped = new AnthropicChatClient(http, new LlmOptions { ApiKey = "test" });
+        IChatClient? ai = fault switch
+        {
+            "no AI" => null,
+            "broken JSON" => StubChatClient.Returning("{"),
+            "unknown id" => StubChatClient.Returning("""{"facts":["obd.code"]}"""),
+            "timeout" => new NeverAnswers(),
+            _ => stopped
+        };
+
+        var (result, _) = await RunAsync(ai, request, options: new AgentHarnessOptions { MaximumRunDurationSeconds = 5 });
+
+        // The one warning, then every other checked fact in the order of the ids.
+        Assert.Equal(
+            ["mot.defects", "vehicle.identity", "vehicle.mileage", "vehicle.ulez", "mot.latest", "mot.progression"],
+            result.FactIds);
+        var lines = result.Summary.Split('\n');
+        Assert.Equal(result.FactIds.Count, lines.Length);
+        Assert.Contains("Recorded MOT items", lines[0], StringComparison.Ordinal);
+        Assert.Contains("tax status Taxed, MOT status Valid", lines[1], StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task AsksForIdsWithTheFixedSchemaAndALimitOnTokens()
     {
