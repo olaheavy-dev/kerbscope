@@ -3,6 +3,11 @@
 # so they never clash with another layer's (the FastAPI layer has `dev`, `test` and `lock`).
 
 FRONTEND := pnpm --dir frontend
+# All browser targets, including Safari and the journeys, use the same starting port.
+# Leave it unset for Playwright to use the existing defaults.
+ifneq ($(origin E2E_PORT),undefined)
+export E2E_PORT
+endif
 # The end-to-end tests' browser: Chromium in Playwright's Linux image (needs Docker), which also
 # compares the screenshots, when E2E_DOCKER is set (CI sets it); otherwise Chromium installed here.
 E2E_DOCKER ?= $(CI)
@@ -44,7 +49,7 @@ test-frontend: ## Run the frontend's unit tests
 build-frontend: ## Build the frontend for production (the standalone server)
 	$(FRONTEND) build
 
-e2e-frontend: build-frontend ## Run the end-to-end tests (Playwright, axe) against a fresh production build; E2E_DOCKER=1 adds the screenshots
+e2e-frontend: build-frontend ## Run the end-to-end tests (Playwright, axe) against a fresh production build; E2E_DOCKER=1 adds the screenshots. E2E_PORT=7100 moves all three ports for this worktree
 	$(E2E)
 
 image-frontend: ## Build the web image from frontend/Dockerfile

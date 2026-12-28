@@ -991,6 +991,148 @@ describe("safety recalls", () => {
     say("Any recalls?");
     expect(await screen.findByRole("article", { name: /^Recalls for .* 2$/ })).toBeInTheDocument();
   });
+
+  const history = (change: object = {}) =>
+    Response.json({ ...RUN, handoff: from("mot-history-analyst"), ...change });
+  const offTopic = () =>
+    Response.json({ ...RUN, status: "OffTopic", summary: "I can only help with used cars." });
+
+  async function openCar(answer: () => Response) {
+    const fetchMock = mockAnswers([answer]);
+    render(<Home />);
+    checkPlate();
+    await screen.findByRole("article", { name: /^Result for/ });
+    return fetchMock;
+  }
+
+  it("never shows the open car's recalls for a washing machine", async () => {
+    const fetchMock = await openCar(offTopic);
+    say("Any recalls on my washing machine?");
+    expect(await screen.findByRole("article", { name: "Answer" })).toHaveTextContent(
+      "I can only help with used cars.",
+    );
+    expect(screen.queryByRole("article", { name: /^Recalls for/ })).toBeNull();
+    expect(sent(fetchMock, "/stream")).toHaveLength(1);
+  });
+
+  const NOTE = "This is about the Ford Fiesta, YP17KRI. For another car, type its number plate.";
+
+  it("says which car the card is about when the assistant chose it, and reads that out", async () => {
+    await openCar(() => history());
+    say("Any recalls on my Golf?");
+    expect(await recallCard()).toHaveTextContent(NOTE);
+    expect(screen.getByRole("status")).toHaveTextContent(`above the question box. ${NOTE}`);
+  });
+
+  it("adds no such words to a card that our own code shows at once", async () => {
+    await openCar(() => history());
+    say("Any recalls on this car?");
+    expect(await recallCard()).not.toHaveTextContent("For another car");
+    expect(screen.getByRole("status")).not.toHaveTextContent("For another car");
+  });
+
+  it("shows the recall card when the assistant says that the question is about the car", async () => {
+    const fetchMock = await openCar(() => history({ summary: "MOT sentence." }));
+    say("Any recalls on thsi car?");
+    expect(await recallCard()).toBeInTheDocument();
+    expect(screen.queryByText("MOT sentence.")).toBeNull();
+    expect(sent(fetchMock, "/stream")).toHaveLength(1);
+  });
+
+  it("shows the recall card after the person chooses the car's history", async () => {
+    const fetchMock = mockAnswers([
+      () => Response.json({ ...RUN, status: "TopicNeeded" }),
+      () => history(),
+    ]);
+    render(<Home />);
+    checkPlate();
+    await screen.findByRole("article", { name: /^Result for/ });
+    say("Any recalls on thsi car?");
+    fireEvent.click(await screen.findByRole("button", { name: "Car history and MOT" }));
+    expect(await recallCard()).toHaveTextContent(NOTE);
+    await pause();
+    // Its records are open already, so no second question is sent or paid for.
+    expect(sent(fetchMock, "/stream")).toHaveLength(1);
+  });
+
+  it("asks which car when the assistant says that it is a car question", async () => {
+    const fetchMock = mockAnswers([() => history({ status: "EvidenceUnavailable" })]);
+    render(<Home />);
+    say("Any recalls on my Fiesta?");
+    expect(await screen.findByRole("article", { name: "Answer" })).toHaveTextContent(
+      "we read what DVSA says about its recalls",
+    );
+    checkPlate();
+    expect(await recallCard()).toBeInTheDocument();
+    expect(sent(fetchMock, "/stream")).toHaveLength(1);
+  });
+
+  it("keeps a refusal, and a question that is not about recalls, as they are", async () => {
+    await openCar(() => history({ status: "PolicyBlocked", summary: "We cannot send it." }));
+    say("Send the recall complaint to the dealer for me");
+    expect(await screen.findByText("We cannot send it.")).toBeInTheDocument();
+    expect(screen.queryByRole("article", { name: /^Recalls for/ })).toBeNull();
+  });
+
+  const frame = (event: string, data: object) =>
+    new TextEncoder().encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+
+  it("shows no early words of an answer that the recall card can replace", async () => {
+    let stream!: ReadableStreamDefaultController<Uint8Array>;
+    await openCar(
+      () =>
+        new Response(new ReadableStream<Uint8Array>({ start: (held) => void (stream = held) }), {
+          headers: { "Content-Type": "text/event-stream" },
+        }),
+    );
+    say("Any recalls on thsi car?");
+    await screen.findByTestId("chat-waiting");
+    stream.enqueue(frame("text-delta", { data: { delta: "Early MOT words." } }));
+    await pause();
+    expect(screen.queryByText(/Early MOT words/)).toBeNull();
+    stream.enqueue(frame("final-result", { ...RUN, handoff: from("mot-history-analyst") }));
+    stream.close();
+    expect(await recallCard()).toBeInTheDocument();
+  });
+
+  it("leaves a history answer to another question as it is", async () => {
+    await openCar(() => history({ summary: "It passed its last MOT." }));
+    say("Is this a good buy?");
+    expect(await screen.findByRole("article", { name: "Answer" })).toHaveTextContent(
+      "It passed its last MOT.",
+    );
+    expect(screen.queryByRole("article", { name: /^Recalls for/ })).toBeNull();
+  });
+
+  it("shows no card for a question that leaving the page stopped, until it is asked again", async () => {
+    let asked = 0;
+    const fetchMock = mockApiFetch();
+    const respond = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation((input, init) => {
+      if (!String(input).endsWith("/assistant/stream")) return respond(input, init);
+      if (asked++) return Promise.resolve(history());
+      return new Promise<Response>((_resolve, reject) =>
+        init?.signal?.addEventListener("abort", () => reject(new Error("stopped"))),
+      );
+    });
+    const { rerender } = render(page("visible"));
+    checkPlate();
+    await screen.findByRole("article", { name: /^Result for/ });
+    say("Any recalls on thsi car?");
+    rerender(page("hidden"));
+    rerender(page("visible"));
+    expect(await screen.findByText(/stopped when you left this page/)).toBeInTheDocument();
+    expect(screen.queryByRole("article", { name: /^Recalls for/ })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await recallCard()).toHaveTextContent(NOTE);
+  });
+
+  it("keeps the error when the assistant fails", async () => {
+    await openCar(() => new Response("", { status: 500 }));
+    say("Any recalls on my washing machine?");
+    expect(await screen.findByRole("button", { name: "Try again" })).toBeInTheDocument();
+    expect(screen.queryByRole("article", { name: /^Recalls for/ })).toBeNull();
+  });
 });
 
 const SIMILAR: SimilarCars = {
