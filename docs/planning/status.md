@@ -1,8 +1,8 @@
 # Status & Handover
 
-**Last updated:** 2026-12-27
+**Last updated:** 2026-12-28
 **Repository:** https://github.com/olaheavy-dev/kerbscope (public)
-**Current `main`:** `3d7f881`
+**Current `main`:** `7f5e764`
 
 ## Where we are
 
@@ -68,6 +68,7 @@
 - **No made-up cars outside testing (#314):** a server that is not for development or testing stops at the start when it has no DVLA or DVSA key, or uses DVLA's test service, and says which settings to change. Recruiters get real number plates to try. The words about a demo are gone from the Privacy page.
 - **Quote and rights windows (#299):** both checks are now a short card in the chat, with the form and the full answer in a large window. The card shows the result when the window closes. The pages `/quote` and `/rights` are gone, and their addresses open the card. Plan: `docs/superpowers/plans/2026-12-27-quote-and-rights-windows.md`. Still a page: the car and the report card.
 - **Daily AI limit (#280):** the AI may cost at most £1 in one UK day, for everybody together. The server sets aside the most that a call can cost before it makes the call, and gives back what was not used. At the limit people choose a topic, and get every checked fact. The total is kept in the database, so a live server with an AI key and no database does not start. A question can have 1,000 characters at most. The alert is a line in the log until #269. Plan: `docs/superpowers/plans/2026-12-27-daily-ai-limit.md`.
+- **One press of Back (#320):** a press of Back straight after a window closes now leaves the chat. The window takes its own step out of the history before it closes.
 - **Epics:** each feature is an epic with its steps as sub-issues. The list is in [product-direction.md](product-direction.md). The first plan's issues (#1, #2, #4, #7, #8) are closed, and each names where its unfinished parts went.
 - **Real data check:** 8 real cars with 88 MOT tests, on 25 December 2026. It led to #127, #128, #129 and #130. No plates are in the project. All four are fixed (PR #133): worn pads are on the brakes, tester notes are apart from faults, a fail and a pass on the same day are both named, and ULEZ says "probably" from the car's age when DVLA gives no Euro status (not for vans).
 - **Better 3D ([#300](https://github.com/olaheavy-dev/kerbscope/issues/300), [#301](https://github.com/olaheavy-dev/kerbscope/issues/301)):** The owner chose the saloon, coupe and smoothed Mint Compact SUV. The SUV combines Mint’s body with the Luxury SUV cabin, wheels and brakes. All three models use the hatchback viewer with right-hand drive, blank UK plates and MOT highlights. The [plan](../superpowers/plans/2026-12-26-realistic-cars.md) covers the tests and [the model credits](../../frontend/src/assets/vehicles/3d/LICENCE.md) explain how to rebuild the files. [PR #312](https://github.com/olaheavy-dev/kerbscope/pull/312) merged.
@@ -110,7 +111,7 @@ The same day the owner chose a large window over the chat for the detail ("View 
 
 Waiting for the owner: the words for About and Privacy, and a photo or PDF of a quote (#145), because it needs paid AI calls. When the words arrive, fill the marked boxes, link the pages in the footer, and take away `robots` so that search engines can find them.
 
-Small fixes with an issue: #240, #241, #248, #305, #319, #320, #236 and #237. For #237, CI must keep the pictures of a failed run. That changes a workflow, so it waits for the owner.
+Small fixes with an issue: #240, #241, #248, #305, #319, #236 and #237. For #237, CI must keep the pictures of a failed run. That changes a workflow, so it waits for the owner.
 
 The quote matching is right on 61 of 120 unseen lines, up from 49, and claimed too much on none of them (#216). Longer word lists add less each time, so a better score needs AI.
 
