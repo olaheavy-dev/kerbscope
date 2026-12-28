@@ -940,7 +940,10 @@ export function ChatPage() {
       <SiteHeader page="home" />
 
       {started ? (
-        <div className="bg-bg-tertiary border-border-primary z-20 border-b [@media(min-height:32rem)]:sticky [@media(min-height:32rem)]:top-0">
+        <section
+          aria-label="Car in this chat"
+          className="bg-bg-tertiary border-border-primary z-20 border-b [@media(min-height:32rem)]:sticky [@media(min-height:32rem)]:top-0"
+        >
           <div className={`${CHAT_COLUMN_CLASS} flex flex-wrap items-center gap-x-3 gap-y-1 py-1`}>
             {car ? (
               <>
@@ -972,7 +975,7 @@ export function ChatPage() {
               </button>
             </span>
           </div>
-        </div>
+        </section>
       ) : null}
 
       <main
@@ -1067,12 +1070,15 @@ export function ChatPage() {
       </main>
 
       {started ? (
-        <div className="border-border-primary bg-bg-primary z-20 border-t [@media(min-height:32rem)]:sticky [@media(min-height:32rem)]:bottom-0">
+        <section
+          aria-label="Question box"
+          className="border-border-primary bg-bg-primary z-20 border-t [@media(min-height:32rem)]:sticky [@media(min-height:32rem)]:bottom-0"
+        >
           <div className={`${CHAT_COLUMN_CLASS} flex flex-col gap-2.5 py-3`}>
             {shortcuts}
             {askBox}
           </div>
-        </div>
+        </section>
       ) : null}
       <SiteFooter />
     </div>
