@@ -18,7 +18,7 @@ build-backend: ## Build the .NET 11 backend solution
 		echo "build-backend: skipped (.NET 11 SDK not found)"; \
 	fi
 
-test-backend: ## Run .NET 11 backend tests
+test-backend: build-backend ## Run .NET 11 backend tests, on a fresh build also with make -j
 	@if [ "$${GITHUB_ACTIONS:-}" = "true" ]; then \
 		echo "test-backend: runs in dedicated Backend (.NET 11) workflow on CI"; \
 	elif [ -f backend/Kerbscope.slnx ] && command -v dotnet >/dev/null 2>&1 && dotnet --list-sdks 2>/dev/null | grep -q '^11\.'; then \
