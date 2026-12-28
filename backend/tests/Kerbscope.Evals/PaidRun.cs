@@ -11,7 +11,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Kerbscope.Evals;
 
-/// <param name="Failures">Calls that gave no answer of the model's own. After any retry. One is enough to make the run useless.</param>
+/// <param name="Failures">Calls that gave no answer of the model's own, even after a second try. One is enough to make the run useless.</param>
 public sealed record PaidRunResult(
     IReadOnlyDictionary<string, string> Answers,
     int Calls,
