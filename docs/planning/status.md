@@ -109,7 +109,6 @@ On 28 December 2026 the owner asked for work in batches, and chose to start with
 2. **Batch 2, safe to go online** (#256), in lanes that can be built at the same time. An arrow shows what must wait:
    - Access: #270 → #271 → #62.
    - Server: #273, and #167 → #274.
-     - #273 is built on `feat/secrets-from-files`, not yet merged: the API and the web server read keys from files in `/run/secrets`, and a file wins over the environment.
    - Privacy: #61 → #268, then #272 and #168.
    - Chat: #335, #334, #336, #282 and #286. Compare the two error pages with #162 and #163, and close those if nothing is missing.
 3. **Batch 3, watch it, and add finance:**
