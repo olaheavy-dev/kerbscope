@@ -2462,11 +2462,12 @@ describe("comparing with another car", () => {
     expect(card.queryByRole("heading", { name: "Ask the seller of the Focus" })).toBeNull();
     expect(card.getByRole("heading", { name: "Not checked" })).toBeTruthy();
 
-    const steps = window.history.length;
     fireEvent.click(card.getByRole("button", { name: "View details" }));
     const details = within(screen.getByRole("dialog", { name: "Fiesta and Focus" }));
     expect(details.getByRole("heading", { name: "Ask the seller of the Focus" })).toBeTruthy();
-    expect(window.history.length).toBe(steps + 1);
+    // The window has a step of its own. The history's length does not say so here: an earlier test can leave
+    // a step behind, which this page goes back from.
+    expect(window.history.state.kerbscopeWindow).toBeGreaterThan(0);
     fireEvent.click(details.getByRole("button", { name: /Close/ }));
     expect(screen.queryByRole("dialog")).toBeNull();
     await waitFor(() => expect(screen.queryByText("Ask the seller of the Focus")).toBeNull());

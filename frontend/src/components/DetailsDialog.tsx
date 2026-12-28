@@ -14,10 +14,50 @@ import { ExpandIcon } from "@/components/Icons";
 import { CHIP_CLASS, MAIN_CHIP_CLASS } from "@/components/chat/ChatCards";
 
 /**
- * Each window's step in the history gets a number, higher than every earlier one, also after a reload. So a
- * window that opened inside another one can tell which of the two a press of Back is for.
+ * Each open window has its own step in the browser's history, for the Back button. A step has a number,
+ * higher than every earlier one, also after a reload. The windows that are open are listed here, the one on
+ * top last. The one rule: the browser never rests on a step whose window is not open.
  */
+type OpenStep = { number: number; shut: () => void; isPushed: boolean };
+let openSteps: OpenStep[] = [];
 let lastStep = 0;
+/** We asked the browser to go back, which it does a moment later. A new step has to wait until it has. */
+let isGoingBack = false;
+
+const stepOf = (state: { kerbscopeWindow?: number } | null) => state?.kerbscopeWindow ?? 0;
+
+/** Leaves a step that has no window: after a close, Forward or a reload. */
+function leaveUnusedStep() {
+  const step = stepOf(window.history.state);
+  if (isGoingBack || step === 0 || openSteps.some(({ number }) => number === step)) return;
+  isGoingBack = true;
+  window.history.back();
+}
+
+/** The address stays the same, so no number plate goes into it. */
+function pushStep(step: OpenStep) {
+  window.history.pushState({ kerbscopeWindow: step.number }, "");
+  step.isPushed = true;
+}
+
+function onPopState({ state }: PopStateEvent) {
+  isGoingBack = false;
+  // The windows above the step that the browser is on now close, the one on top first.
+  const above = openSteps
+    .filter(({ isPushed, number }) => isPushed && number > stepOf(state))
+    .reverse();
+  openSteps = openSteps.filter((step) => !above.includes(step));
+  above.forEach(({ shut }) => shut());
+  leaveUnusedStep();
+  if (!isGoingBack) openSteps.filter(({ isPushed }) => !isPushed).forEach(pushStep);
+}
+
+/** Takes a window off the list, and its step out of the history. */
+function takeStepAway(step: OpenStep | null) {
+  if (!step || !openSteps.includes(step)) return;
+  openSteps = openSteps.filter((each) => each !== step);
+  leaveUnusedStep();
+}
 
 /** "View details" on a chat card, with one button. */
 export function DetailsDialog({
@@ -95,33 +135,24 @@ export function LargeWindow({
   children: ReactNode;
 }) {
   const id = useId();
-  const numberRef = useRef(0);
+  const stepRef = useRef<OpenStep | null>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const scrollerRef = useRef<HTMLDivElement>(null);
-  /**
-   * The window has its own step in the browser's history, for the Back button. "leaving" means that we asked
-   * the browser to take the step away, which it does a moment later.
-   */
-  const stepRef = useRef<"none" | "open" | "leaving">("none");
   /** Where the press began: a selection that ends beside the window must not close it. */
   const beganBesideRef = useRef(false);
   const [isOpen, setIsOpen] = useState(false);
 
   useEffect(() => {
-    if (stepRef.current === "leaving") stepRef.current = "none";
-    const onBack = ({ state }: PopStateEvent) => {
-      // Back on this window's own step: a window inside it closed.
-      if ((state?.kerbscopeWindow ?? 0) >= numberRef.current) return;
-      const wasOpen = stepRef.current === "open";
-      stepRef.current = "none";
-      if (wasOpen) dialogRef.current?.close();
+    // Added once: the browser does not add the same listener twice.
+    window.addEventListener("popstate", onPopState);
+    leaveUnusedStep();
+    return () => {
+      openSteps = openSteps.filter((step) => step !== stepRef.current);
     };
-    window.addEventListener("popstate", onBack);
-    return () => window.removeEventListener("popstate", onBack);
   }, []);
 
   function open(event: MouseEvent<HTMLButtonElement>, part?: string) {
-    if (stepRef.current !== "none") return;
+    if (dialogRef.current?.open) return;
     // Safari does not focus a clicked button. Give the dialog a return point.
     event.currentTarget.focus({ preventScroll: true });
     dialogRef.current?.showModal();
@@ -136,19 +167,15 @@ export function LargeWindow({
         scrollerRef.current.scrollTop = 0;
       }
     }
-    // The address stays the same, so no number plate goes into it.
     lastStep = Math.max(lastStep + 1, Date.now());
-    numberRef.current = lastStep;
-    window.history.pushState({ kerbscopeWindow: lastStep }, "");
-    stepRef.current = "open";
+    stepRef.current = {
+      number: lastStep,
+      shut: () => dialogRef.current?.close(),
+      isPushed: false,
+    };
+    openSteps.push(stepRef.current);
+    if (!isGoingBack) pushStep(stepRef.current);
     setIsOpen(true);
-  }
-
-  /** Takes the window's own step out of the history. */
-  function takeStepAway() {
-    if (stepRef.current !== "open") return;
-    stepRef.current = "leaving";
-    window.history.back();
   }
 
   /**
@@ -156,7 +183,7 @@ export function LargeWindow({
    * Back in that moment would use the step and leave the person here (#320).
    */
   function close() {
-    takeStepAway();
+    takeStepAway(stepRef.current);
     dialogRef.current?.close();
   }
 
@@ -172,12 +199,12 @@ export function LargeWindow({
           setIsOpen(false);
           onClosed?.();
           // For a browser that closes the window without asking first.
-          takeStepAway();
+          takeStepAway(stepRef.current);
         }}
         onCancel={({ target, currentTarget }) => {
           // Escape, or the Back gesture of a phone. The browser closes the window itself after this.
           // Nothing may prevent this event, or the window stays open without its step.
-          if (target === currentTarget) takeStepAway();
+          if (target === currentTarget) takeStepAway(stepRef.current);
         }}
         onPointerDown={({ target, currentTarget }) => {
           beganBesideRef.current = target === currentTarget;
