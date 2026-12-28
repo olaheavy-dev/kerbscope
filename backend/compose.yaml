@@ -1,0 +1,51 @@
+# The API and its database on a developer's computer and in the containers test (#167). Included by the
+# root compose.yaml; compose.web.yaml joins the pages to them. Neither publishes a port on this computer.
+# This is not the production file (#274). It gives the API no key, so it shows only made-up sample cars,
+# which only development and testing may (#314). Set KERBSCOPE_ENVIRONMENT to anything else and it stops.
+
+services:
+  api:
+    build: .
+    environment:
+      ASPNETCORE_ENVIRONMENT: ${KERBSCOPE_ENVIRONMENT:-Testing}
+      # The password of a database that only this project's containers can reach.
+      ConnectionStrings__kerbscope: Host=db;Database=kerbscope;Username=kerbscope;Password=local-only
+    read_only: true
+    tmpfs:
+      - /tmp
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      # The image has no curl, so bash asks the API itself, not through the pages.
+      test:
+        - CMD
+        - bash
+        - -c
+        - 'exec 3<>/dev/tcp/127.0.0.1/8080 && printf "GET /health/live HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n" >&3 && head -n 1 <&3 | grep -q " 200 "'
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+      start_interval: 1s
+
+  db:
+    # PostgreSQL 17 with pgvector, as the Aspire AppHost uses. Both are under the PostgreSQL Licence.
+    image: pgvector/pgvector:0.8.7-pg17-trixie@sha256:89947206f52eac3a9df9b663df7e76987cbdc623be6576b3a524953d568700d7
+    environment:
+      POSTGRES_USER: kerbscope
+      POSTGRES_PASSWORD: local-only
+      POSTGRES_DB: kerbscope
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      # Over TCP, so the short-lived server that sets up a new database does not count.
+      test: [CMD, pg_isready, --host=127.0.0.1, --username=kerbscope, --dbname=kerbscope]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+      start_interval: 1s
+
+volumes:
+  pgdata:

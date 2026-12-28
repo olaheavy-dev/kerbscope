@@ -1,0 +1,15 @@
+# What the API's image is built from. Everything is left out, then only the code and its data come back,
+# so a new file in this folder is not sent by mistake.
+*
+!Directory.Build.props
+!src
+!data
+# Build output and local tool folders.
+**/bin
+**/obj
+**/.nuget
+**/.local
+**/Library
+# Settings files that hold keys on a developer's computer.
+**/.env
+**/.env.*
