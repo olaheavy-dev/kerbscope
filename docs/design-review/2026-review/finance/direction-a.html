@@ -1406,11 +1406,13 @@
         const aboveCarPrice = carPrice !== null ? totalPayable - carPrice : null;
         const halfTarget = totalPayable / 2;
         const neededAfterDeposit = Math.max(0, halfTarget - deposit);
+        const scheduledMax = deposit + totalMonthly;
+        const scheduledShortfall = Math.max(0, halfTarget - scheduledMax);
         const halfwayMonth =
           neededAfterDeposit === 0
             ? 0
-            : monthly > 0
-            ? Math.min(term, Math.ceil(neededAfterDeposit / monthly))
+            : scheduledMax >= halfTarget && monthly > 0
+            ? Math.ceil(neededAfterDeposit / monthly)
             : null;
         const paidSoFar = deposit + monthsPaid * monthly;
         const arrears = missedCount * monthly;
@@ -1433,7 +1435,7 @@
             ? "reached with deposit"
             : halfwayMonth !== null
             ? `month ${halfwayMonth} of ${term}`
-            : "not reached by monthly payments";
+            : `not reached by monthly payments (${gbp(scheduledShortfall)} short at month ${term})`;
 
         const chatTone = missedCount > 0 ? "tone-warn" : reachedHalf ? "tone-ok" : "";
 
@@ -1574,7 +1576,9 @@
                           With ${monthsPaid} payments made (${gbp(paidSoFar)}) and ${missedCount} missed (${gbp(arrears)} overdue), ${
                             topUpBeyondArrears > 0
                               ? `you still owe the ${gbp(arrears)} overdue plus ${gbp(topUpBeyondArrears)} further towards the ${gbp(halfTarget)} halfway mark (${gbp(totalDueOnHandback)} in total).`
-                              : `you have already reached the ${gbp(halfTarget)} halfway mark, but the ${gbp(arrears)} in overdue payments still remains payable.`
+                              : reachedHalf
+                              ? `your payments already pass the ${gbp(halfTarget)} halfway mark, but the ${gbp(arrears)} in overdue payments still remains payable.`
+                              : `you have not reached the ${gbp(halfTarget)} halfway mark yet, and paying the ${gbp(arrears)} overdue will cover the remaining ${gbp(shortfallToHalf)} shortfall and take you past half.`
                           }
                         </p>
                       </div>
