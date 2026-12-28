@@ -89,6 +89,15 @@ public static class AgentRunStatuses
 
     /// <summary>Nothing was checked, because the person must first say what they need.</summary>
     public const string TopicNeeded = "TopicNeeded";
+
+    /// <summary>The question is not about used cars, so nothing was checked.</summary>
+    public const string OffTopic = "OffTopic";
+
+    /// <summary>Only a hello, a thank you or a goodbye, so nothing was checked.</summary>
+    public const string Greeting = "Greeting";
+
+    /// <summary>False for the replies that checked nothing. They are not saved to a case.</summary>
+    public static bool IsAnswer(string status) => status is not (TopicNeeded or OffTopic or Greeting);
 }
 
 public sealed record AgentRunResult(
@@ -106,7 +115,15 @@ public sealed record AgentRunResult(
     string SynthesisMode = "deterministic-fallback",
     string? ModelId = null,
     bool VerificationPassed = true,
-    string VerificationReasonCode = "deterministic-tool-summary");
+    string VerificationReasonCode = "deterministic-tool-summary")
+{
+    /// <summary>The ids of the facts that <see cref="Summary"/> shows. A rating keeps these, never the words.</summary>
+    public IReadOnlyList<string> FactIds { get; init; } = [];
+
+    /// <summary>Why the AI's choice of facts could not be used, for the log and our own checks. Never sent to a browser.</summary>
+    [JsonIgnore]
+    public string? UnusableReply { get; init; }
+}
 
 public interface IAgentRunObserver
 {

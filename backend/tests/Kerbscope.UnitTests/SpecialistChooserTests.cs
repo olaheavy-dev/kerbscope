@@ -34,11 +34,24 @@ public sealed class SpecialistChooserTests
     [InlineData(Letter)]
     public async Task TheAiChoosesTheSpecialist(string id)
     {
-        var decision = await Chooser(new Ai(Choice(id))).ChooseAsync(new AgentRunRequest("Hello"));
+        var choice = await Chooser(new Ai(Choice(id))).ChooseAsync(new AgentRunRequest("Hello"));
 
+        Assert.Equal(RoutingChoiceKind.Specialist, choice.Kind);
+        var decision = choice.Decision;
         Assert.Equal(id, decision!.SelectedAgent.Id);
         Assert.Equal(id, decision.Handoff.ToAgentId);
         Assert.Equal(SpecialistChooser.AiReasonCode, decision.Handoff.ReasonCode);
+    }
+
+    [Theory]
+    [InlineData("off-topic", RoutingChoiceKind.OffTopic)]
+    [InlineData("greeting", RoutingChoiceKind.Greeting)]
+    public async Task TheAiCanSayThatNoSpecialistIsNeeded(string id, RoutingChoiceKind kind)
+    {
+        var choice = await Chooser(new Ai(Choice(id))).ChooseAsync(new AgentRunRequest("best pizza in Leeds"));
+
+        Assert.Equal(kind, choice.Kind);
+        Assert.Null(choice.Decision);
     }
 
     [Theory]
@@ -53,10 +66,11 @@ public sealed class SpecialistChooserTests
     [InlineData("slow")]
     public async Task NothingIsGuessedWhenTheAiCannotChoose(string reply)
     {
-        var decision = await Chooser(new Ai(reply), limit: TimeSpan.FromMilliseconds(100))
+        var choice = await Chooser(new Ai(reply), limit: TimeSpan.FromMilliseconds(100))
             .ChooseAsync(new AgentRunRequest("Audit this garage quote"));
 
-        Assert.Null(decision);
+        Assert.Equal(RoutingChoiceKind.AskPerson, choice.Kind);
+        Assert.Null(choice.Decision);
     }
 
     [Theory]
@@ -68,7 +82,7 @@ public sealed class SpecialistChooserTests
     {
         var ai = new Ai(Choice(id == History ? Quote : History));
 
-        var decision = await Chooser(ai).ChooseAsync(new AgentRunRequest("Hello", Topic: topic));
+        var decision = (await Chooser(ai).ChooseAsync(new AgentRunRequest("Hello", Topic: topic))).Decision;
 
         Assert.Equal(0, ai.Calls);
         Assert.Equal(id, decision!.SelectedAgent.Id);
@@ -78,8 +92,8 @@ public sealed class SpecialistChooserTests
     [Fact]
     public async Task WithNoAiTheTopicButtonsStillWork()
     {
-        Assert.Null(await Chooser(null).ChooseAsync(new AgentRunRequest("Is this quote fair?")));
-        Assert.NotNull(await Chooser(null).ChooseAsync(new AgentRunRequest("Is this quote fair?", Topic: HelpTopic.Quote)));
+        Assert.Equal(RoutingChoiceKind.AskPerson, (await Chooser(null).ChooseAsync(new AgentRunRequest("Is this quote fair?"))).Kind);
+        Assert.NotNull((await Chooser(null).ChooseAsync(new AgentRunRequest("Is this quote fair?", Topic: HelpTopic.Quote))).Decision);
     }
 
     [Fact]
@@ -87,7 +101,7 @@ public sealed class SpecialistChooserTests
     {
         var ai = new Ai(Choice(History));
 
-        var decision = await Chooser(ai).ChooseAsync(new AgentRunRequest("Is this quote fair?", DealerLetter: true));
+        var decision = (await Chooser(ai).ChooseAsync(new AgentRunRequest("Is this quote fair?", DealerLetter: true))).Decision;
 
         Assert.Equal(0, ai.Calls);
         Assert.Equal(Letter, decision!.SelectedAgent.Id);
@@ -99,8 +113,8 @@ public sealed class SpecialistChooserTests
     {
         var ai = new Ai(Choice(History));
 
-        var decision = await Chooser(ai).ChooseAsync(
-            new AgentRunRequest("Hello", QuoteItems: [new QuoteLineItem("Front brake discs", 220m, true)]));
+        var decision = (await Chooser(ai).ChooseAsync(
+            new AgentRunRequest("Hello", QuoteItems: [new QuoteLineItem("Front brake discs", 220m, true)]))).Decision;
 
         Assert.Equal(0, ai.Calls);
         Assert.Equal(Quote, decision!.SelectedAgent.Id);
@@ -113,7 +127,7 @@ public sealed class SpecialistChooserTests
     [InlineData(Letter)]
     public async Task PurchaseDetailsDoNotChangeTheChoice(string chosen)
     {
-        var decision = await Chooser(new Ai(Choice(chosen))).ChooseAsync(new AgentRunRequest("Hello", CraInput: Details));
+        var decision = (await Chooser(new Ai(Choice(chosen))).ChooseAsync(new AgentRunRequest("Hello", CraInput: Details))).Decision;
 
         Assert.Equal(chosen, decision!.SelectedAgent.Id);
     }
@@ -125,9 +139,9 @@ public sealed class SpecialistChooserTests
         var tooLong = Enumerable.Repeat(new AgentConversationTurn("user", "Hello"), 500).ToList();
 
         // Each still reaches the harness, which says why. Asking for a topic first would waste the person's time.
-        Assert.NotNull(await Chooser(ai).ChooseAsync(new AgentRunRequest("Send this email to the dealer now")));
-        Assert.NotNull(await Chooser(ai).ChooseAsync(new AgentRunRequest("Hello", History: tooLong)));
-        Assert.NotNull(await Chooser(ai, enabled: false).ChooseAsync(new AgentRunRequest("Hello")));
+        Assert.NotNull((await Chooser(ai).ChooseAsync(new AgentRunRequest("Send this email to the dealer now"))).Decision);
+        Assert.NotNull((await Chooser(ai).ChooseAsync(new AgentRunRequest("Hello", History: tooLong))).Decision);
+        Assert.NotNull((await Chooser(ai, enabled: false).ChooseAsync(new AgentRunRequest("Hello"))).Decision);
 
         Assert.Equal(0, ai.Calls);
     }
@@ -150,9 +164,9 @@ public sealed class SpecialistChooserTests
         })));
         using var client = new AnthropicChatClient(http, new LlmOptions { ApiKey = "test" });
 
-        var decision = await Chooser(client).ChooseAsync(new AgentRunRequest("Audit this garage quote"));
+        var choice = await Chooser(client).ChooseAsync(new AgentRunRequest("Audit this garage quote"));
 
-        Assert.Null(decision);
+        Assert.Equal(RoutingChoiceKind.AskPerson, choice.Kind);
     }
 
     [Theory]
@@ -188,7 +202,7 @@ public sealed class SpecialistChooserTests
         Assert.Equal("low", ai.Options.AdditionalProperties![AnthropicChatClient.EffortProperty]);
         var schema = Assert.IsType<ChatResponseFormatJson>(ai.Options.ResponseFormat).Schema!.Value;
         Assert.Equal(
-            [History, Quote, Rights, Letter],
+            [History, Quote, Rights, Letter, "off-topic", "greeting"],
             schema.GetProperty("properties").GetProperty("specialist").GetProperty("enum").EnumerateArray().Select(id => id.GetString()));
     }
 

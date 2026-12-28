@@ -36,12 +36,16 @@ public static class FactSelection
 
     /// <summary>
     /// Returns false for broken JSON, an empty list or an id with no fact in this run. Otherwise
-    /// <paramref name="chosen"/> holds the warnings the AI left out (in the order of
-    /// <see cref="AnswerFacts.AllIds"/>), then the checked facts it chose, then the sources it chose.
+    /// <paramref name="chosen"/> holds what the AI chose and every warning that it left out, as <see cref="InOrder"/>
+    /// orders them.
+    /// <paramref name="unusable"/> says why it returned false. It holds no text of the reply but an id.
     /// </summary>
-    public static bool TryParse(string json, IReadOnlyList<AnswerFact> facts, out IReadOnlyList<AnswerFact> chosen)
+    public static bool TryParse(
+        string json, IReadOnlyList<AnswerFact> facts, out IReadOnlyList<AnswerFact> chosen, out string? unusable)
     {
+        const string notTheFormat = "not the JSON format asked for";
         chosen = [];
+        unusable = null;
         var picked = new List<AnswerFact>();
 
         try
@@ -49,9 +53,15 @@ public static class FactSelection
             using var document = JsonDocument.Parse(json);
             if (document.RootElement.ValueKind != JsonValueKind.Object ||
                 !document.RootElement.TryGetProperty("facts", out var ids) ||
-                ids.ValueKind != JsonValueKind.Array ||
-                ids.GetArrayLength() == 0)
+                ids.ValueKind != JsonValueKind.Array)
             {
+                unusable = notTheFormat;
+                return false;
+            }
+
+            if (ids.GetArrayLength() == 0)
+            {
+                unusable = "empty list";
                 return false;
             }
 
@@ -59,6 +69,7 @@ public static class FactSelection
             {
                 if (element.ValueKind != JsonValueKind.String)
                 {
+                    unusable = notTheFormat;
                     return false;
                 }
 
@@ -67,6 +78,7 @@ public static class FactSelection
                 var fact = facts.FirstOrDefault(f => string.Equals(f.Id, id, StringComparison.OrdinalIgnoreCase));
                 if (fact is null)
                 {
+                    unusable = UnknownId(id!);
                     return false;
                 }
 
@@ -79,17 +91,35 @@ public static class FactSelection
         // GetString throws InvalidOperationException for half of a surrogate pair, such as "\ud800".
         catch (Exception ex) when (ex is JsonException or InvalidOperationException)
         {
+            unusable = "broken JSON";
             return false;
         }
 
-        var leftOut = facts
-            .Where(f => f.AlwaysShow && !picked.Contains(f))
-            .OrderBy(f => AnswerFacts.AllIds.Index().First(x => x.Item == f.Id).Index);
-
-        // OrderBy is stable, so this only moves sources behind the checked facts.
-        chosen = [.. leftOut, .. picked.OrderBy(f => AnswerFacts.IsSource(f.Id))];
+        chosen = InOrder(facts.Where(f => f.AlwaysShow).Union(picked));
         return true;
     }
+
+    /// <summary>
+    /// The order of every answer, with the AI or without it: the warnings (facts that are always shown) in the order of
+    /// <see cref="AnswerFacts.AllIds"/>, then the other checked facts, then the sources, both as given. The owner chose
+    /// "Warnings first" (decision 0005).
+    /// </summary>
+    public static IReadOnlyList<AnswerFact> InOrder(IEnumerable<AnswerFact> facts) =>
+    [
+        .. facts
+            .OrderBy(f => f.AlwaysShow ? AnswerFacts.AllIds.Index().First(x => x.Item == f.Id).Index : int.MaxValue)
+            // OrderBy is stable, so the rest keep their order, and this only moves sources behind them.
+            .ThenBy(f => AnswerFacts.IsSource(f.Id))
+    ];
+
+    /// <summary>
+    /// Names the id only when Kerbscope knows it, such as "obd.code" for a car with no fault code. Anything else could
+    /// repeat what the person wrote, a number plate included, and so must not reach a log.
+    /// </summary>
+    private static string UnknownId(string id) =>
+        AnswerFacts.AllIds.FirstOrDefault(known => string.Equals(known, id, StringComparison.OrdinalIgnoreCase)) is { } ours
+            ? $"unknown id {ours}"
+            : "unknown id that is not one of ours";
 
     /// <summary>One fact per line, so the pages must keep line breaks.</summary>
     public static string Join(IReadOnlyList<AnswerFact> facts) => string.Join("\n", facts.Select(f => f.Text));

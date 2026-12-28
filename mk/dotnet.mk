@@ -4,7 +4,7 @@
 CHECKS += check-dotnet
 FAST_CHECKS += check-fast-dotnet
 
-.PHONY: check-dotnet check-fast-dotnet build-backend test-backend inspect-backend evals evals-paid dev-aspire
+.PHONY: check-dotnet check-fast-dotnet build-backend test-backend inspect-backend evals evals-paid evals-facts-paid dev-aspire ratings
 
 dev-aspire: ## Run the .NET 11 Aspire AppHost (Postgres + pgvector + Kerbscope.Api + Dashboard)
 	dotnet run --project backend/src/Kerbscope.AppHost/Kerbscope.AppHost.csproj
@@ -27,10 +27,16 @@ test-backend: ## Run .NET 11 backend tests
 		echo "test-backend: skipped (.NET 11 SDK not found)"; \
 	fi
 
+ratings: ## Print what people said about answers. Needs ConnectionStrings__kerbscope
+	dotnet run tools/ratings.cs
+
 EVAL_RESULTS := $(CURDIR)/.artifacts/evals
 
-evals-paid: ## PAID: score the AI that chooses a specialist, up to 165 calls. Needs Llm__ApiKey and the owner's approval
-	KERBSCOPE_PAID_EVALS=1 dotnet test backend/tests/Kerbscope.Evals --configuration Release --filter "FullyQualifiedName~PaidEvals" --logger "console;verbosity=detailed"
+evals-paid: ## PAID: score the AI that chooses a specialist, 225 questions (SETS=tuning: 125), each asked at most twice, stopping at 15p. Needs Llm__ApiKey and the owner's approval
+	KERBSCOPE_PAID_EVALS=1 KERBSCOPE_EVAL_SETS="$(SETS)" dotnet test backend/tests/Kerbscope.Evals --configuration Release --filter "FullyQualifiedName~PaidEvals" --logger "console;verbosity=detailed"
+
+evals-facts-paid: ## PAID: compare two models at choosing facts (#329), 120 calls, stopping at 45p. Needs Llm__ApiKey and the owner's approval
+	KERBSCOPE_PAID_EVALS=1 dotnet test backend/tests/Kerbscope.Evals --configuration Release --filter "FullyQualifiedName~PaidFactEvals" --logger "console;verbosity=detailed"
 
 evals: ## Score search (free, no AI calls) and write .artifacts/evals/report.html
 	dotnet tool restore

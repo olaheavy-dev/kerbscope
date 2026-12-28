@@ -1,7 +1,4 @@
-using System.Collections.Concurrent;
-using Kerbscope.Agents.Harness;
 using Kerbscope.Agents.Llm;
-using Kerbscope.Agents.Orchestrators;
 using Xunit.Abstractions;
 
 namespace Kerbscope.Evals;
@@ -12,48 +9,49 @@ namespace Kerbscope.Evals;
 /// </summary>
 public sealed class PaidFactAttribute : FactAttribute
 {
-    public PaidFactAttribute()
+    public PaidFactAttribute(string target = "evals-paid")
     {
         if (Environment.GetEnvironmentVariable("KERBSCOPE_PAID_EVALS") != "1")
         {
-            Skip = "Paid AI calls. Run `make evals-paid` with the owner's approval.";
+            Skip = $"Paid AI calls. Run `make {target}` with the owner's approval.";
         }
     }
 }
 
-/// <summary>Scores the AI that chooses a specialist, on 165 questions. One run makes at most 165 calls.</summary>
+/// <summary>
+/// Scores the AI that chooses a specialist. One run of all the sets asks 225 questions, and one run of the
+/// tuning sets 125. A question is asked at most twice. Each run stops at <see cref="PaidRun.LimitPounds"/>.
+/// </summary>
 public sealed class PaidEvals(ITestOutputHelper output)
 {
     [PaidFact]
     public async Task TheAiSendsQuestionsToTheRightSpecialist()
     {
+        // Only the tuning sets may shape the instructions. The unseen set was written without sight of them.
+        var sets = Environment.GetEnvironmentVariable("KERBSCOPE_EVAL_SETS");
+        var files = PaidRun.Files(sets).ToDictionary(file => file, EvalSet.Load);
+
         var llm = new LlmOptions { ApiKey = Environment.GetEnvironmentVariable("Llm__ApiKey") ?? string.Empty };
         Assert.True(llm.IsAnthropicConfigured, "Set Llm__ApiKey in the shell first.");
         using var http = new HttpClient { BaseAddress = new Uri(llm.BaseUrl) };
         using var ai = new AnthropicChatClient(http, llm);
-        var chooser = new SpecialistChooser(new MultiAgentOptions(), new AgentHarnessOptions(), ai, llm);
 
-        // Written and labelled without sight of the prompt. Do not tune the prompt to the unseen set.
-        var unseen = await ScoreAsync("Unseen", "routing-unseen.json");
-        var first = await ScoreAsync("Routing", "routing.json");
+        var run = await PaidRun.AskAsync(ai, llm, [.. files.Values.SelectMany(questions => questions)]);
 
-        Assert.True(unseen.Right >= 95, $"Only {unseen.Right} of {unseen.Total} unseen questions right.");
-        Assert.True(first.Right >= 60, $"Only {first.Right} of {first.Total} right.");
+        var verdict = PaidRun.Judge(files, run);
+        output.WriteLine(string.Join('\n', verdict.Report));
 
-        async Task<EvalScore> ScoreAsync(string name, string file)
+        if (run.IsValid)
         {
-            var questions = EvalSet.Load(file);
-            var answers = new ConcurrentDictionary<string, string>(StringComparer.Ordinal);
-            await Parallel.ForEachAsync(questions, new ParallelOptions { MaxDegreeOfParallelism = 5 }, async (question, ct) =>
+            foreach (var (file, questions) in files)
             {
-                var decision = await chooser.ChooseAsync(new AgentRunRequest(question.Question), ct);
-                answers[question.Question] = decision?.SelectedAgent.Id ?? "asked the person";
-            });
-
-            var score = await EvalSet.RunAsync(name, questions, question => Task.FromResult(answers[question]));
-            output.WriteLine($"{name}: {score.Right} of {score.Total} right.");
-            output.WriteLine(score.Details);
-            return score;
+                var score = await EvalSet.RunAsync(
+                    Path.GetFileNameWithoutExtension(file), questions, question => Task.FromResult(run.Answers[question]));
+                output.WriteLine($"{file}: {score.Right} of {score.Total} right.");
+                output.WriteLine(score.Details);
+            }
         }
+
+        Assert.True(verdict.Failure is null, verdict.Failure);
     }
 }

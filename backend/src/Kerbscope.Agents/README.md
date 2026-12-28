@@ -13,10 +13,10 @@ Governed hub-and-spoke multi-agent orchestration and shared agent harness for Ke
 
 ## Answers
 
-Code turns tool results into checked facts and writes every sentence. A configured AI only returns the ids of the facts to show, and code adds any warning it left out ([decision 0005](../../../docs/decisions/0005-checked-facts-answers.md)).
+Code turns tool results into checked facts and writes every sentence. A configured AI (Claude Haiku 5.5) only returns the ids of the facts to show. Code puts every warning first in every answer, with the AI or without it ([decision 0005](../../../docs/decisions/0005-checked-facts-answers.md)).
 
 ## Governance & Endpoints
 
 - `GET /v1/assistant/harness`: Exposes server-owned runtime budgets (`MaximumRunDurationSeconds`, `MaximumConversationMessages`, `MaximumAvailableTools`, `MaximumToolIterations`) and MCP allowlist.
 - `GET /v1/assistant/agents`: Exposes `Kerbscope Orchestrator`, `MaximumHandoffs = 1`, and the 4 specialists with their effective intersected tool allowlists.
-- `POST /v1/assistant/run`: Routes to one specialist (`SpecialistChooser` asks Claude Haiku 5.5; when it cannot choose, the status is `TopicNeeded` and the caller sends the question again with `topic` set to `History`, `Quote`, `Rights` or `Letter`), executes inside `KerbscopeAgentHarness` with fail-closed preflight checks and HITL policy guards, and returns typed tool receipts, OGL 3.0 citations, and lifecycle events.
+- `POST /v1/assistant/run`: Routes to one specialist (`SpecialistChooser` asks Claude Haiku 5.5, which can also say that a question is not about used cars or is only a greeting: the status is then `OffTopic` or `Greeting`, code writes the reply, and nothing is checked or saved; when it cannot choose, the status is `TopicNeeded` and the caller sends the question again with `topic` set to `History`, `Quote`, `Rights` or `Letter`), executes inside `KerbscopeAgentHarness` with fail-closed preflight checks and HITL policy guards, and returns typed tool receipts, OGL 3.0 citations, and lifecycle events.

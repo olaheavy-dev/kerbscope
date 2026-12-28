@@ -69,6 +69,20 @@ describe("about and privacy, before the owner's words", () => {
     }
   });
 
+  it("says what a rating keeps and for how long, and never that it cannot be traced", () => {
+    const { container } = render(<PrivacyPage />);
+    const text = container.textContent;
+    expect(text).toContain("we save the topic, your choice, any reasons that you pick and the day");
+    expect(text).toContain("which kinds of fact the answer showed, such as the latest MOT");
+    expect(text).toContain("but not what they said");
+    expect(text).toContain("we do not save the time with it");
+    expect(text).toContain("We do not save your question, the answer or a number plate");
+    expect(text).toContain(
+      "We save the rating with a random reference that our page makes, so that it never counts twice. We delete the rating and its reference after 90 days.",
+    );
+    expect(text).not.toMatch(/anonymous|cannot be (linked|traced|matched)/i);
+  });
+
   it("have no link from the header or the footer", () => {
     render(<PricingPage />);
     const paths = screen.getAllByRole("link").map((link) => link.getAttribute("href"));

@@ -89,6 +89,69 @@ public sealed class AgentOrchestratorTests
         Assert.Empty(observer.Events);
     }
 
+    [Theory]
+    [InlineData("off-topic", "OffTopic",
+        "We can only help with used cars. You can ask about a car's MOT, a garage quote, your rights or a letter.")]
+    [InlineData("greeting", "Greeting",
+        "Happy to help. Enter a number plate, or ask a question about a used car.")]
+    public async Task Orchestrator_RepliesInOurOwnWords_AndChecksNothing(string id, string status, string words)
+    {
+        var chooser = new SpecialistChooser(new MultiAgentOptions(), new AgentHarnessOptions(), new ChoosingAi(id));
+        var orchestrator = new KerbscopeMultiAgentOrchestrator(new MultiAgentOptions(), chooser, new NoHarness());
+
+        var result = await orchestrator.RunAsync(new AgentRunRequest("best pizza in Leeds", RegistrationNumber: "YP17 KRI"));
+
+        Assert.Equal(status, result.Status);
+        Assert.Equal(words, result.Summary);
+        Assert.Empty(result.ToolReceipts);
+        Assert.Empty(result.Citations);
+        Assert.Empty(result.EffectiveTools);
+        Assert.Empty(result.Events);
+        Assert.Null(result.DraftLetter);
+        Assert.False(result.RequiresHumanApproval);
+        Assert.False(result.VerificationPassed);
+        // Neither is an answer about a car, so neither is saved to a case.
+        Assert.False(AgentRunStatuses.IsAnswer(result.Status));
+    }
+
+    [Theory]
+    [InlineData(AgentRunStatuses.TopicNeeded, false)]
+    [InlineData(AgentRunStatuses.Completed, true)]
+    [InlineData(AgentRunStatuses.PolicyBlocked, true)]
+    [InlineData(AgentRunStatuses.EvidenceUnavailable, true)]
+    public void OnlyAnswersAreSavedToACase(string status, bool isAnswer) =>
+        Assert.Equal(isAnswer, AgentRunStatuses.IsAnswer(status));
+
+    private sealed class NoHarness : IKerbscopeAgentHarness
+    {
+        public Task<AgentRunResult> RunAsync(
+            AgentDefinition agent, AgentHandoff handoff, AgentRunRequest request,
+            Func<AgentRunEvent, CancellationToken, ValueTask>? onEvent = null,
+            CancellationToken cancellationToken = default) =>
+            throw new InvalidOperationException("No specialist may run.");
+    }
+
+    private sealed class ChoosingAi(string id) : IChatClient
+    {
+        public async IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(
+            IEnumerable<ChatMessage> messages, ChatOptions? options = null,
+            [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken = default)
+        {
+            await Task.Yield();
+            yield return new ChatResponseUpdate(ChatRole.Assistant, $"{{\"specialist\":\"{id}\"}}");
+        }
+
+        public Task<ChatResponse> GetResponseAsync(
+            IEnumerable<ChatMessage> messages, ChatOptions? options = null, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
+        public object? GetService(Type serviceType, object? serviceKey = null) => null;
+
+        public void Dispose()
+        {
+        }
+    }
+
     [Fact]
     public void Options_ValidateFailClosed()
     {
