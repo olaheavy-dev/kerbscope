@@ -3,8 +3,9 @@ using System.Text.Json;
 using Kerbscope.Infrastructure.Providers;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using ModelContextProtocol.Client;
+using ModelContextProtocol.Server;
 
 namespace Kerbscope.AcceptanceTests;
 
@@ -99,15 +100,13 @@ public sealed class MadeUpCarsTests
     [Fact]
     public async Task TheToolsForOtherAssistants_NameNoMadeUpCar()
     {
+        // A live server has /mcp off (#272), so the tools are read where the server keeps them.
         await using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder => AsLive(builder));
-        using var http = factory.CreateClient();
-        await using var mcp = await McpClient.CreateAsync(new HttpClientTransport(
-            new HttpClientTransportOptions { Endpoint = new Uri(http.BaseAddress!, "/mcp") }, http));
 
-        var tools = await mcp.ListToolsAsync();
+        var tools = factory.Services.GetServices<McpServerTool>().Select(tool => tool.ProtocolTool).ToList();
 
         Assert.NotEmpty(tools);
-        var words = string.Concat(tools.Select(tool => $"{tool.Description} {tool.JsonSchema}")).Replace(" ", "", StringComparison.Ordinal);
+        var words = string.Concat(tools.Select(tool => $"{tool.Description} {tool.InputSchema}")).Replace(" ", "", StringComparison.Ordinal);
         Assert.DoesNotContain(MockVehicleDataProvider.SamplePlates, plate =>
             words.Contains(plate.Replace(" ", "", StringComparison.Ordinal), StringComparison.OrdinalIgnoreCase));
     }

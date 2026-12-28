@@ -143,23 +143,6 @@ export interface KnowledgeCitation {
   licence: string;
 }
 
-export interface KnowledgeSearchHit {
-  sectionRef: string;
-  collection: string;
-  title: string;
-  content: string;
-  score: number;
-  lexicalRank: number | null;
-  semanticRank: number | null;
-  citation: KnowledgeCitation;
-}
-
-export interface KnowledgeSearchResponse {
-  query: string;
-  totalChunksIndexed: number;
-  hits: KnowledgeSearchHit[];
-}
-
 export interface AgentHandoff {
   fromAgent: string;
   toAgent: string;
@@ -283,32 +266,6 @@ export async function fetchVehicleAudit(
   }
 
   return (await response.json()) as VehicleAuditResponse;
-}
-
-export async function searchKnowledgeBase(
-  query: string,
-  topK = 3,
-  signal?: AbortSignal,
-): Promise<KnowledgeSearchResponse> {
-  const response = await fetch("/api/v1/knowledge/search", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Accept: "application/json",
-    },
-    body: JSON.stringify({ query, topK }),
-    signal,
-  });
-
-  if (!response.ok) {
-    const message = await parseErrorMessage(
-      response,
-      "Search did not work just now. Try again in a few minutes.",
-    );
-    throw new VehicleAuditError(message, response.status);
-  }
-
-  return (await response.json()) as KnowledgeSearchResponse;
 }
 
 export async function runAssistant(

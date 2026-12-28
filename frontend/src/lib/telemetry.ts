@@ -16,7 +16,7 @@ import type { Configuration } from "@vercel/otel";
 
 type Env = Record<string, string | undefined>;
 
-// The liveness check (/health/live) and the backend's checks through the proxy (/api/health/*).
+// The liveness check (/health/live) and calls to /api/health/*, which the proxy now answers with 404.
 const HEALTH_CHECK = /^\/(api\/)?health\//;
 
 /** Drops health check requests, whatever the caller decided; everything else goes to `next`. */
