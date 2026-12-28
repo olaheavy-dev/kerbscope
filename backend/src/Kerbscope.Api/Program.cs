@@ -90,7 +90,8 @@ if (dvlaOptions.IsConfigured)
             sp.GetRequiredService<LiveDvlaVesClient>(),
             sp.GetRequiredService<IVehicleResponseCache>(),
             sp.GetRequiredService<TimeProvider>(),
-            sp.GetRequiredService<SharedLookups<DvlaVehicleRecord>>()));
+            sp.GetRequiredService<SharedLookups<DvlaVehicleRecord>>(),
+            sp.GetRequiredService<ILookupCount>()));
 }
 else if (anyLiveConfigured)
 {
@@ -124,7 +125,8 @@ if (dvsaOptions.IsConfigured)
             sp.GetRequiredService<LiveDvsaMotClient>(),
             sp.GetRequiredService<IVehicleResponseCache>(),
             sp.GetRequiredService<TimeProvider>(),
-            sp.GetRequiredService<SharedLookups<DvsaMotProfile>>()));
+            sp.GetRequiredService<SharedLookups<DvsaMotProfile>>(),
+            sp.GetRequiredService<ILookupCount>()));
 }
 else if (anyLiveConfigured)
 {

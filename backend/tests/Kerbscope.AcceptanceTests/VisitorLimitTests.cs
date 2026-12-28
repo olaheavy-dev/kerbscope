@@ -29,8 +29,6 @@ public sealed class VisitorLimitTests
 
     private static readonly string Ann = new('a', 64);
     private static readonly string Ben = new('b', 64);
-    private static readonly string Cat = new('c', 64);
-    private static readonly string Dee = new('d', 64);
 
     private static readonly object Car = new { registrationNumber = "YP17 KRI" };
     private static readonly object Typed = new { message = "Is this car safe?", registrationNumber = "YP17 KRI" };
@@ -273,18 +271,43 @@ public sealed class VisitorLimitTests
     }
 
     [Fact]
-    public async Task PastTheMostThatAreCounted_NewVisitorsShareOneCount()
+    public async Task PastTheMostThatAreCounted_TheQuietestIsForgotten()
     {
-        await using var server = Server([("CarChecksPerDay", 1), ("MostVisitors", 2)]);
+        await using var server = Server([("CarChecksPerDay", 2), ("MostVisitors", 5)]);
+        using var client = server.CreateClient();
+        Task<HttpStatusCode> CheckAsync(int visitor) => StatusAsync(client, Audit, Car, CodeOf(visitor));
+
+        for (var visitor = 1; visitor <= 5; visitor++)
+        {
+            Assert.Equal(HttpStatusCode.OK, await CheckAsync(visitor));
+        }
+
+        // The first one is active again, so the second is now the quietest.
+        Assert.Equal(HttpStatusCode.OK, await CheckAsync(1));
+
+        // A sixth visitor has its own full limits.
+        Assert.Equal(HttpStatusCode.OK, await CheckAsync(6));
+        Assert.Equal(HttpStatusCode.OK, await CheckAsync(6));
+        Assert.Equal(HttpStatusCode.TooManyRequests, await CheckAsync(6));
+
+        // The active one kept its count.
+        Assert.Equal(HttpStatusCode.TooManyRequests, await CheckAsync(1));
+
+        // The quietest one starts again at zero.
+        Assert.Equal(HttpStatusCode.OK, await CheckAsync(2));
+        Assert.Equal(HttpStatusCode.OK, await CheckAsync(2));
+    }
+
+    [Fact]
+    public async Task RequestsWithNoCode_StillShareOneCount_WhenAllPlacesAreTaken()
+    {
+        await using var server = Server([("CarChecksPerDay", 1), ("MostVisitors", 1)]);
         using var client = server.CreateClient();
 
+        Assert.Equal(HttpStatusCode.OK, await StatusAsync(client, Audit, Car));
         Assert.Equal(HttpStatusCode.OK, await StatusAsync(client, Audit, Car, Ann));
         Assert.Equal(HttpStatusCode.OK, await StatusAsync(client, Audit, Car, Ben));
-        Assert.Equal(HttpStatusCode.OK, await StatusAsync(client, Audit, Car, Cat));
-        await AssertRefusedAsync(client, Audit, Car, NoMoreChecks, Dee);
         await AssertRefusedAsync(client, Audit, Car, NoMoreChecks);
-        // Those counted before it filled keep their own count.
-        await AssertRefusedAsync(client, Audit, Car, NoMoreChecks, Ann);
     }
 
     /// <summary>Starts a streamed answer that the AI never finishes, and returns once it holds its place.</summary>
@@ -434,6 +457,72 @@ public sealed class VisitorLimitTests
         await AskAsync(client, Typed, Ann);
         Assert.Equal(2, ai.Calls);
         Assert.Equal("TopicNeeded", StatusOf(await AskAsync(client, Typed, Ann)));
+    }
+
+    /// <returns>How many of these requests, sent at the same moment, were not refused.</returns>
+    private static async Task<int> AllowedAtOnceAsync(HttpClient client, int count, string path, Func<int, object> body,
+        Func<int, string> visitor)
+    {
+        var statuses = await Task.WhenAll(Enumerable.Range(0, count).Select(i =>
+            Task.Run(() => StatusAsync(client, path, body(i), visitor(i)))));
+        return statuses.Count(status => status != HttpStatusCode.TooManyRequests);
+    }
+
+    private static string CodeOf(int number) => number.ToString("x64", System.Globalization.CultureInfo.InvariantCulture);
+
+    private static (string, int)[] RoomForAll(params (string, int)[] limits) => [("Burst", 10_000), ("AtOnce", 10_000), .. limits];
+
+    [Theory]
+    [InlineData(Audit, "CarChecksPerDay")]
+    [InlineData(Ratings, "RatingsPerDay")]
+    public async Task ManyAtTheSameMoment_NeverPassADaysCount(string path, string limit)
+    {
+        await using var server = Server(RoomForAll((limit, 20)));
+        using var client = server.CreateClient();
+
+        Assert.Equal(20, await AllowedAtOnceAsync(client, 200, path, _ => path == Audit ? Car : Rating(), _ => Ann));
+    }
+
+    [Fact]
+    public async Task ManyQuestionsAtTheSameMoment_NeverPassTheDaysAiQuestions()
+    {
+        using var ai = new StandInAi();
+        await using var server = Server(RoomForAll(("AiQuestionsPerDay", 5)), ai, purse: new Purse());
+        using var client = server.CreateClient();
+
+        await AllowedAtOnceAsync(client, 60, Run, _ => Typed, _ => Ann);
+
+        // Each counted question makes two paid calls.
+        Assert.Equal(10, ai.Calls);
+    }
+
+    private static VisitorDays Days(int visitors, int aiQuestions = 1) =>
+        new(new VisitorLimitOptions { MostVisitors = visitors, AiQuestionsPerDay = aiQuestions }, TimeProvider.System);
+
+    [Fact]
+    public void ManyNewVisitorsAtTheSameMoment_NeverPassTheMostThatAreCounted()
+    {
+        var days = Days(visitors: 100);
+
+        Parallel.For(0, 100_000, new ParallelOptions { MaxDegreeOfParallelism = 16 },
+            i => Assert.True(days.TryCount(CodeOf(i), VisitorAction.CarCheck)));
+
+        Assert.Equal(100, days.Counted);
+    }
+
+    [Fact]
+    public void AQuestionOfAForgottenVisitor_GivesNothingBack()
+    {
+        var days = Days(visitors: 1);
+        var running = days.TryCountAiQuestion(Ann);
+        Assert.NotNull(running);
+
+        // Somebody else takes the only place, and then the first one starts again and uses its question.
+        Assert.NotNull(days.TryCountAiQuestion(Ben));
+        Assert.NotNull(days.TryCountAiQuestion(Ann));
+        days.UncountAiQuestion(running);
+
+        Assert.Null(days.TryCountAiQuestion(Ann));
     }
 
     /// <summary>Keeps every log line, with its values and the scopes around it.</summary>

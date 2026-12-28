@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Threading.RateLimiting;
 using Kerbscope.Agents.Llm;
+using Kerbscope.Core.Interfaces;
 using Kerbscope.Core.Verifiers;
 using Microsoft.AspNetCore.RateLimiting;
 
@@ -28,7 +29,10 @@ public sealed class VisitorLimitOptions
 
     public int RatingsPerDay { get; set; } = 100;
 
-    /// <summary>After this many visitors in a day, new ones share one count, so the counts cannot fill the memory.</summary>
+    /// <summary>
+    /// The most visitors counted at once, so the counts cannot fill the memory. Past it, the one that has been
+    /// quiet for longest is forgotten, and starts again at zero if it comes back.
+    /// </summary>
     public int MostVisitors { get; set; } = 50_000;
 
     public void Validate()
@@ -59,11 +63,12 @@ public sealed record VisitorLimit(VisitorAction Action);
 
 /// <summary>
 /// The counts of one UK day, in memory, so a restart starts them again. .NET's fixed window limiter cannot do
-/// this: its window starts with the first request, not at midnight in London.
+/// this: its window starts with the first request, not at midnight in London. A list holds the visitors with
+/// the quietest one last, so every step takes the same time however many are counted.
 /// </summary>
 public sealed class VisitorDays(VisitorLimitOptions options, TimeProvider timeProvider)
 {
-    /// <summary>For requests with no code, and for new visitors once the most are counted.</summary>
+    /// <summary>For requests with no code.</summary>
     public const string SharedKey = "shared";
 
     private static readonly TimeZoneInfo UkTimeZone = TimeZoneInfo.FindSystemTimeZoneById("Europe/London");
@@ -75,49 +80,62 @@ public sealed class VisitorDays(VisitorLimitOptions options, TimeProvider timePr
         AiQuestions
     }
 
+    private sealed record Visitor(string Key, int[] Counts);
+
     private readonly Lock _lock = new();
-    private readonly Dictionary<string, int[]> _visitors = new(StringComparer.Ordinal);
-    private readonly int[] _shared = new int[3];
+    private readonly Dictionary<string, LinkedListNode<Visitor>> _visitors = new(StringComparer.Ordinal);
+    private readonly LinkedList<Visitor> _newestFirst = new();
+    private int[] _shared = new int[3];
     private DateOnly _day;
 
-    /// <returns>The key that this code is counted under.</returns>
-    public string KeyFor(string? code)
+    /// <summary>How many visitors are counted now.</summary>
+    public int Counted
     {
-        if (code is null)
+        get
         {
-            return SharedKey;
-        }
-
-        lock (_lock)
-        {
-            StartNewDay();
-            if (!_visitors.ContainsKey(code))
+            lock (_lock)
             {
-                if (_visitors.Count >= options.MostVisitors)
-                {
-                    return SharedKey;
-                }
-
-                _visitors.Add(code, new int[3]);
+                return _visitors.Count;
             }
-
-            return code;
         }
     }
 
-    public bool HasRoom(string key, VisitorAction action) => Read(CountOf(action), key) < MostOf(CountOf(action));
-
-    public bool TryCount(string key, VisitorAction action) => TryAdd(key, CountOf(action));
-
-    public bool TryCountAiQuestion(string key) => TryAdd(key, Count.AiQuestions);
-
-    public void UncountAiQuestion(string key)
+    /// <summary>A request from this visitor, so it is not the quietest one.</summary>
+    public void Touch(string key)
     {
         lock (_lock)
         {
             StartNewDay();
-            var counts = CountsFor(key);
-            counts[(int)Count.AiQuestions] = Math.Max(0, counts[(int)Count.AiQuestions] - 1);
+            Find(key);
+        }
+    }
+
+    /// <summary>Only looks, so it takes no place for a new visitor.</summary>
+    public bool HasRoom(string key, VisitorAction action)
+    {
+        var count = CountOf(action);
+        lock (_lock)
+        {
+            StartNewDay();
+            return (Find(key)?[(int)count] ?? 0) < MostOf(count);
+        }
+    }
+
+    public bool TryCount(string key, VisitorAction action) => TryAdd(key, CountOf(action)) is not null;
+
+    /// <returns>What to give back to <see cref="UncountAiQuestion"/>, or null when there is no room.</returns>
+    public int[]? TryCountAiQuestion(string key) => TryAdd(key, Count.AiQuestions);
+
+    /// <summary>
+    /// Takes back from the same counts that were added to. A visitor forgotten since then, or yesterday's counts,
+    /// are no longer read, so nothing is given back twice.
+    /// </summary>
+    public void UncountAiQuestion(int[] counted)
+    {
+        ArgumentNullException.ThrowIfNull(counted);
+        lock (_lock)
+        {
+            counted[(int)Count.AiQuestions]--;
         }
     }
 
@@ -142,16 +160,7 @@ public sealed class VisitorDays(VisitorLimitOptions options, TimeProvider timePr
         _ => options.AiQuestionsPerDay
     };
 
-    private int Read(Count count, string key)
-    {
-        lock (_lock)
-        {
-            StartNewDay();
-            return CountsFor(key)[(int)count];
-        }
-    }
-
-    private bool TryAdd(string key, Count count)
+    private int[]? TryAdd(string key, Count count)
     {
         lock (_lock)
         {
@@ -159,33 +168,48 @@ public sealed class VisitorDays(VisitorLimitOptions options, TimeProvider timePr
             var counts = CountsFor(key);
             if (counts[(int)count] >= MostOf(count))
             {
-                return false;
+                return null;
             }
 
             counts[(int)count]++;
-            return true;
+            return counts;
         }
     }
 
-    private int[] CountsFor(string key)
+    /// <returns>This visitor's counts, now the newest, or null when it is not counted.</returns>
+    private int[]? Find(string key)
     {
         if (key == SharedKey)
         {
             return _shared;
         }
 
-        // A request that began yesterday can count after midnight, so its visitor may not be there.
-        if (!_visitors.TryGetValue(key, out var counts))
+        if (!_visitors.TryGetValue(key, out var node))
         {
-            if (_visitors.Count >= options.MostVisitors)
-            {
-                return _shared;
-            }
-
-            _visitors.Add(key, counts = new int[3]);
+            return null;
         }
 
-        return counts;
+        _newestFirst.Remove(node);
+        _newestFirst.AddFirst(node);
+        return node.Value.Counts;
+    }
+
+    private int[] CountsFor(string key)
+    {
+        if (Find(key) is { } known)
+        {
+            return known;
+        }
+
+        if (_visitors.Count >= options.MostVisitors)
+        {
+            _visitors.Remove(_newestFirst.Last!.Value.Key);
+            _newestFirst.RemoveLast();
+        }
+
+        var visitor = new Visitor(key, new int[3]);
+        _visitors.Add(key, _newestFirst.AddFirst(visitor));
+        return visitor.Counts;
     }
 
     private void StartNewDay()
@@ -198,7 +222,8 @@ public sealed class VisitorDays(VisitorLimitOptions options, TimeProvider timePr
 
         _day = today;
         _visitors.Clear();
-        Array.Clear(_shared);
+        _newestFirst.Clear();
+        _shared = new int[3];
     }
 }
 
@@ -209,30 +234,20 @@ public sealed class VisitorDays(VisitorLimitOptions options, TimeProvider timePr
 internal static class VisitorCode
 {
     private const string Header = "X-Kerbscope-Visitor";
-    private static readonly object KeyItem = new();
-
-    /// <summary>The same key for the whole of one request.</summary>
     public static string KeyOf(HttpContext context)
     {
-        if (context.Items[KeyItem] is string known)
-        {
-            return known;
-        }
-
         var sent = context.Request.Headers[Header];
         var code = sent is [{ Length: 64 } one] && one.All(c => c is (>= '0' and <= '9') or (>= 'a' and <= 'f')) ? one : null;
-        var key = context.RequestServices.GetRequiredService<VisitorDays>().KeyFor(code);
-        context.Items[KeyItem] = key;
-        return key;
+        return code ?? VisitorDays.SharedKey;
     }
 }
 
 /// <summary>One request's place among the visitor's questions with the paid AI.</summary>
 internal sealed class VisitorPaidQuestion(IHttpContextAccessor requests, VisitorDays days) : IPaidQuestionCount
 {
-    private string? _countedFor;
+    private int[]? _counted;
 
-    public bool IsCounted => _countedFor is not null;
+    public bool IsCounted => _counted is not null;
 
     public bool TryCount()
     {
@@ -242,22 +257,65 @@ internal sealed class VisitorPaidQuestion(IHttpContextAccessor requests, Visitor
             return true;
         }
 
-        var key = VisitorCode.KeyOf(context);
-        if (!days.TryCountAiQuestion(key))
-        {
-            return false;
-        }
-
-        _countedFor = key;
-        return true;
+        _counted = days.TryCountAiQuestion(VisitorCode.KeyOf(context));
+        return IsCounted;
     }
 
     public void Uncount()
     {
-        if (_countedFor is { } key)
+        if (_counted is { } counted)
         {
-            days.UncountAiQuestion(key);
-            _countedFor = null;
+            days.UncountAiQuestion(counted);
+            _counted = null;
+        }
+    }
+}
+
+/// <summary>
+/// The cars that one request asks DVLA or DVSA about. Each new one is a car check, once, unless the request is a
+/// car check, which the limiter has counted already.
+/// </summary>
+internal sealed class VisitorLookups(IHttpContextAccessor requests, VisitorDays days) : ILookupCount
+{
+    private static readonly object StateItem = new();
+
+    private sealed class State
+    {
+        public HashSet<string> Cars { get; } = new(StringComparer.Ordinal);
+        public bool IsRefused { get; set; }
+    }
+
+    public bool IsRefused => requests.HttpContext?.Items[StateItem] is State { IsRefused: true };
+
+    public bool TryCount(string normalisedReg)
+    {
+        // Outside a request there is no visitor to count.
+        if (requests.HttpContext is not { } context ||
+            context.GetEndpoint()?.Metadata.GetMetadata<VisitorLimit>() is { Action: VisitorAction.CarCheck })
+        {
+            return true;
+        }
+
+        if (context.Items[StateItem] is not State state)
+        {
+            context.Items[StateItem] = state = new State();
+        }
+
+        lock (state)
+        {
+            if (state.Cars.Contains(normalisedReg))
+            {
+                return true;
+            }
+
+            if (!days.TryCount(VisitorCode.KeyOf(context), VisitorAction.CarCheck))
+            {
+                state.IsRefused = true;
+                return false;
+            }
+
+            state.Cars.Add(normalisedReg);
+            return true;
         }
     }
 }
@@ -266,7 +324,6 @@ internal sealed class VisitorPaidQuestion(IHttpContextAccessor requests, Visitor
 internal static class VisitorLimits
 {
     private const string Busy = "You have asked a lot in a short time. Wait a moment and try again.";
-    private const string NoMoreCarChecks = "You have reached today's limit for car checks. It starts again at midnight.";
     private const string NoMoreRatings = "You have reached today's limit for ratings. It starts again at midnight.";
 
     public static void AddVisitorLimits(this WebApplicationBuilder builder)
@@ -279,6 +336,7 @@ internal static class VisitorLimits
         builder.Services.AddSingleton<VisitorDays>();
         builder.Services.AddHttpContextAccessor();
         builder.Services.AddScoped<IPaidQuestionCount, VisitorPaidQuestion>();
+        builder.Services.AddSingleton<ILookupCount, VisitorLookups>();
 
         builder.Services.AddRateLimiter(limiter => limiter.OnRejected = RefuseAsync);
         builder.Services.AddOptions<RateLimiterOptions>().Configure<VisitorDays>((limiter, days) =>
@@ -351,16 +409,22 @@ internal static class VisitorLimits
         protected override RateLimitLease AttemptAcquireCore(HttpContext resource, int permitCount)
         {
             var action = resource.GetEndpoint()?.Metadata.GetMetadata<VisitorLimit>()?.Action;
-            if (action is not (VisitorAction.CarCheck or VisitorAction.Rating))
+            if (action is null)
             {
                 return Lease.Given;
             }
 
             var key = VisitorCode.KeyOf(resource);
+            days.Touch(key);
+            if (action is VisitorAction.Question)
+            {
+                return Lease.Given;
+            }
+
             var isAllowed = takes ? days.TryCount(key, action.Value) : days.HasRoom(key, action.Value);
             return isAllowed
                 ? Lease.Given
-                : new Lease(action is VisitorAction.CarCheck ? NoMoreCarChecks : NoMoreRatings, days.UntilMidnight());
+                : new Lease(action is VisitorAction.CarCheck ? ProviderException.NoMoreCarChecks : NoMoreRatings, days.UntilMidnight());
         }
 
         protected override ValueTask<RateLimitLease> AcquireAsyncCore(HttpContext resource, int permitCount, CancellationToken cancellationToken) =>

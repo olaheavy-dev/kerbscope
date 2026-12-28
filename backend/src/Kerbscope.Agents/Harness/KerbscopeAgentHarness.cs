@@ -1,3 +1,4 @@
+using Kerbscope.Core.Interfaces;
 using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -26,7 +27,8 @@ public sealed partial class KerbscopeAgentHarness(
     IEnumerable<IAgentRunObserver> observers,
     IChatClient? chatClient = null,
     LlmOptions? llmOptions = null,
-    ILogger<KerbscopeAgentHarness>? logger = null) : IKerbscopeAgentHarness
+    ILogger<KerbscopeAgentHarness>? logger = null,
+    ILookupCount? lookups = null) : IKerbscopeAgentHarness
 {
     private static readonly string[] AutonomousExternalActionPhrases =
     [
@@ -491,6 +493,13 @@ public sealed partial class KerbscopeAgentHarness(
             {
                 facts.Add(AnswerFacts.FromVehicle(verifiedVehicle, dvlaSource));
             }
+        }
+
+        // A car that the visitor has no car check left for stops the whole answer, a letter too (#62).
+        if (lookups?.IsRefused == true)
+        {
+            return await FailClosedAsync(runId, handoff, effectiveTools, receipts, citations, events, EmitAsync,
+                ProviderException.NoMoreCarChecks, "car-check-limit");
         }
 
         // 3d. Optional OBD-II lookup when code appears in message and tool budget permits
