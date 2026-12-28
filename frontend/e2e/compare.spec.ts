@@ -228,6 +228,8 @@ test("the details stay in place while the person reads them", async ({ page }) =
 
 test("one of the two cars can be changed", async ({ page }) => {
   await page.goto("/");
+  // Enter does nothing until the page is ready (#305).
+  await expect(page.locator("form button[type=submit]")).toBeEnabled();
   await page.getByLabel(/^Ask a question/).fill("YP17 KRI or LD21 VWI?");
   await page.keyboard.press("Enter");
   await card(page).getByRole("button", { name: "Change a car" }).click();
