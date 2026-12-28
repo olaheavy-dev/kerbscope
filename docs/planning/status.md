@@ -111,7 +111,6 @@ On 28 December 2026 the owner asked for work in batches, and chose to start with
    - Server: #273, and #167 → #274.
    - Privacy: #61 → #268, then #272 and #168.
    - Chat: #335, #334, #336, #282 and #286. Compare the two error pages with #162 and #163, and close those if nothing is missing.
-   - #282, the free part: a set of attacks with a stand-in AI that obeys the attacker (`AttackTests.cs`). One works: a line break in an MOT item shows as a line of its own that can read as our check, and its test fails until that is fixed. #282 stays open for the paid part, which runs with #278.
 3. **Batch 3, watch it, and add finance:**
    - Alerts (#263): #269 → #266.
    - AI time and cost (#267), with Langfuse. The privacy page must name it first, no question, answer or number plate is sent, and a new package needs the owner's yes.
