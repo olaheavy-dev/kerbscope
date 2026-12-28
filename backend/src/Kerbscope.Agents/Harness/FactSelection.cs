@@ -105,14 +105,13 @@ public static class FactSelection
     }
 
     /// <summary>
-    /// Names the id only when it has the shape of one, such as "obd.code". Anything else could repeat what the person
-    /// wrote, a number plate included, and so must not reach a log.
+    /// Names the id only when Kerbscope knows it, such as "obd.code" for a car with no fault code. Anything else could
+    /// repeat what the person wrote, a number plate included, and so must not reach a log.
     /// </summary>
     private static string UnknownId(string id) =>
-        id.Length <= 30 && id.Split('.') is [var group, var name] &&
-        group.Length > 0 && group.All(char.IsAsciiLetter) && name.Length > 0 && name.All(char.IsAsciiLetterOrDigit)
-            ? $"unknown id {id.ToLowerInvariant()}"
-            : "unknown id that is not shaped like an id";
+        AnswerFacts.AllIds.FirstOrDefault(known => string.Equals(known, id, StringComparison.OrdinalIgnoreCase)) is { } known
+            ? $"unknown id {known}"
+            : "unknown id that is not one of ours";
 
     /// <summary>One fact per line, so the pages must keep line breaks.</summary>
     public static string Join(IReadOnlyList<AnswerFact> facts) => string.Join("\n", facts.Select(f => f.Text));

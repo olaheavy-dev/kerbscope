@@ -115,8 +115,8 @@ public sealed class FactAnswerHarnessTests
     [InlineData("""{"facts":[7]}""", "llm-invalid-selection", "not the JSON format asked for")]
     [InlineData("""{"facts":[]}""", "llm-invalid-selection", "empty list")]
     [InlineData("""{"facts":["vehicle.identity","obd.code"]}""", "llm-invalid-selection", "unknown id obd.code")]
-    [InlineData("""{"facts":["vehicle.colour"]}""", "llm-invalid-selection", "unknown id vehicle.colour")]
-    [InlineData("""{"facts":["SECRET REPLY LD21 VWI"]}""", "llm-invalid-selection", "unknown id that is not shaped like an id")]
+    [InlineData("""{"facts":["vehicle.colour"]}""", "llm-invalid-selection", "unknown id that is not one of ours")]
+    [InlineData("""{"facts":["SECRET REPLY LD21 VWI"]}""", "llm-invalid-selection", "unknown id that is not one of ours")]
     public async Task WhyAReplyWasUnusableIsRecorded_WithoutTheReplyQuestionOrPlate(string reply, string code, string why)
     {
         var logger = new CapturingLogger();
