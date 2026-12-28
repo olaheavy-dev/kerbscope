@@ -81,6 +81,43 @@ public sealed class FactRunTests(ITestOutputHelper output)
             ai.Instructions.Select(text => text.Contains("the fewest ids", StringComparison.Ordinal) ? "new" : "today"));
     }
 
+    /// <summary>
+    /// Rule 3 of Haiku 5.5's instructions, as code: which facts it must always include, told from their text. It has to
+    /// pick out what the app always shows, or the instructions and the app disagree about what a warning is.
+    /// </summary>
+    private static bool RuleThreeRequires(string id, string text)
+    {
+        bool Says(string words) => text.Contains(words, StringComparison.Ordinal);
+        return id switch
+        {
+            "quote.totals" or "rights.window" or "rights.lender" or "obd.code" => true,
+            "vehicle.identity" => !Says("tax status Taxed") || !Says("MOT status Valid"),
+            "vehicle.mileage" => !Says("the mileage did not go down between tests"),
+            "vehicle.ulez" => Says("Probably") || !(Says("meets ") || Says("is ULEZ exempt")),
+            "mot.latest" => !Says(", passed") || Says("It failed its MOT") || Says("safety recall"),
+            "mot.defects" => Says("Recorded MOT items"),
+            _ => false
+        };
+    }
+
+    [Theory]
+    [MemberData(nameof(Sets))]
+    public async Task RuleThreeAsksForExactlyTheFactsThatTheAppAlwaysShows(string file)
+    {
+        var wrong = new List<string>();
+        foreach (var question in FactRun.Load(file))
+        {
+            var (offered, _) = await ShownWithOnly(question, 0);
+            var required = offered.Where(fact => RuleThreeRequires(fact.Key, fact.Value)).Select(fact => fact.Key).ToList();
+            if (!required.ToHashSet().SetEquals(question.Warnings))
+            {
+                wrong.Add($"{question.Id}: rule 3 asks for {string.Join(' ', required)}; always shown {string.Join(' ', question.Warnings)}");
+            }
+        }
+
+        Assert.Empty(wrong);
+    }
+
     [Fact]
     public void NoInstructionRepeatsATestQuestion()
     {

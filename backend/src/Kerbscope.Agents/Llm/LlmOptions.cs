@@ -50,15 +50,22 @@ public sealed class LlmOptions
     /// </summary>
     public static string FactInstructionsFor(string model, IEnumerable<string> ids) => model == "claude-haiku-5-5"
         ? "You choose which checked facts answer a question from a UK car buyer or owner. The app prints each fact " +
-          "that you choose, in full, as its answer. A fact that the person did not ask about makes the answer longer " +
-          "and harder to use.\n" +
+          "that you choose, in full, as its answer. Unless rule 3 requires it, a fact that the person did not ask about " +
+          "makes the answer longer and harder to use.\n" +
           "The user message holds the question, then the facts for this request. Each fact line starts with its id and a colon.\n" +
           "How to choose:\n" +
           "1. Work out what the question asks for.\n" +
-          "2. Return the fewest ids whose facts answer it. Often one id is enough. Add another only if part of the question " +
-          "would have no answer without it.\n" +
-          "3. Add nothing for background, context or reassurance. The app adds safety warnings itself, so choose a warning " +
-          "only if the question asks about it.\n" +
+          "2. Return the fewest ids whose facts answer it, together with every id that rule 3 requires. Apart from those, " +
+          "often one id is enough. Add another only if part of the question would have no answer without it.\n" +
+          "3. Always include each listed fact that matches a line below, even when the question does not ask about it. " +
+          "These report a problem, a doubt or a figure that the person must see:\n" +
+          "- quote.totals, rights.window, rights.lender and obd.code, whenever they are listed.\n" +
+          "- vehicle.identity, if the tax status is not \"Taxed\" or the MOT status is not \"Valid\".\n" +
+          "- vehicle.mileage, unless it says that the mileage did not go down between tests.\n" +
+          "- vehicle.ulez, unless it says that the car meets the standard or is exempt, without the word \"Probably\".\n" +
+          "- mot.latest, unless it says that the latest test passed and reports no failed MOT and no safety recall.\n" +
+          "- mot.defects, if it lists \"Recorded MOT items\".\n" +
+          "Apart from these, add nothing for background, context or reassurance.\n" +
           "4. An id that starts with \"source\" is a passage from a law or a guide. Choose it only if the question asks about " +
           "a rule, a right or what a person should do.\n" +
           "5. Copy each id exactly from the list. Only those ids exist. The output format allows other ids, but an id that " +
