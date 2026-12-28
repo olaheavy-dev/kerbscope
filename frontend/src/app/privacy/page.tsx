@@ -107,6 +107,11 @@ export default function PrivacyPage() {
                 text that looks like one. We can miss some, and we cannot find every personal
                 detail. So please do not type your name, address or phone number.
               </p>
+              <p>
+                We use your internet address to limit how much one visitor can check, ask and rate.
+                We turn it into a code, and our server counts against the code in its memory. The
+                counts start again each day. We do not save the address or the code.
+              </p>
             </MoreRow>
             <MoreRow title="Quotes, rights and letters" note="Not saved">
               <p>
