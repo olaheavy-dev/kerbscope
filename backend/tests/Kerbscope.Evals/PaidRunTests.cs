@@ -68,6 +68,10 @@ public sealed class PaidRunTests
     [InlineData("429")]
     [InlineData("500")]
     [InlineData("503")]
+    [InlineData("overloaded")]
+    [InlineData("refused connection")]
+    [InlineData("no status")]
+    [InlineData("dropped")]
     public async Task AFaultThatPasses_IsAskedOnceMore(string fault)
     {
         var asked = 0;
@@ -85,6 +89,9 @@ public sealed class PaidRunTests
     [InlineData("slow", "timeout")]
     [InlineData("429", "error from the service")]
     [InlineData("503", "error from the service")]
+    [InlineData("overloaded", "error from the service")]
+    [InlineData("refused connection", "error from the service")]
+    [InlineData("dropped", "error from the service")]
     public async Task AFaultTwice_MakesTheRunNotValid_AndNoMoreAreMade(string fault, string kind)
     {
         using var ai = new StandInAi(_ => fault);
@@ -99,6 +106,8 @@ public sealed class PaidRunTests
 
     [Theory]
     [InlineData("400")]
+    [InlineData("401")]
+    [InlineData("404")]
     [InlineData("stream")]
     public async Task AnyOtherFailure_IsNotAskedAgain(string fault)
     {
@@ -108,6 +117,38 @@ public sealed class PaidRunTests
 
         Assert.False(run.IsValid);
         Assert.Equal(1, ai.Calls);
+    }
+
+    [Fact]
+    public async Task AnOverloadedErrorInsideTheStream_IsAskedOnceMore()
+    {
+        // Through the real client, so that the words it uses for this stay the ones that the run reads.
+        using var service = new OverloadedOnce();
+        using var http = new HttpClient(service);
+        using var client = new AnthropicChatClient(http, new LlmOptions { ApiKey = "test" });
+
+        var run = await RunAsync(client);
+
+        Assert.True(run.IsValid);
+        Assert.Equal(4, run.Calls);
+        Assert.Equal(3, run.Answers.Count);
+    }
+
+    [Theory]
+    [InlineData("overloaded")]
+    [InlineData("dropped")]
+    public async Task ARepeat_CountsWhatTheFirstAttemptMayHaveCost(string fault)
+    {
+        using var first = new StandInAi(_ => fault);
+        var twice = await RunAsync(first);
+
+        // Room for one attempt and no more.
+        using var second = new StandInAi(_ => fault);
+        var once = await RunAsync(second, limit: twice.SpentPounds * 0.75m);
+
+        Assert.StartsWith("off-01: spending limit", Assert.Single(once.Failures), StringComparison.Ordinal);
+        Assert.Equal(1, second.Calls);
+        Assert.Equal(twice.SpentPounds / 2, once.SpentPounds);
     }
 
     [Fact]
@@ -254,6 +295,20 @@ public sealed class PaidRunTests
             });
     }
 
+    private sealed class OverloadedOnce : HttpMessageHandler
+    {
+        private int _asked;
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var body = _asked++ == 0
+                ? "data: {\"type\":\"error\",\"error\":{\"type\":\"overloaded_error\",\"message\":\"Overloaded\"}}\n"
+                : "data: {\"type\":\"content_block_delta\",\"delta\":{\"type\":\"text_delta\",\"text\":\"{}\"}}\n" +
+                  "data: {\"type\":\"message_stop\"}\n";
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(body) });
+        }
+    }
+
     private sealed class StandInAi(
         Func<string, string> reply, long tokensIn = 900, Action<IReadOnlyList<ChatMessage>>? seen = null) : IChatClient
     {
@@ -278,8 +333,16 @@ public sealed class PaidRunTests
                     await Task.Delay(TimeSpan.FromMilliseconds(200), cancellationToken);
                     text = Choice(History);
                     break;
-                case "400" or "429" or "500" or "503":
+                case "400" or "401" or "404" or "429" or "500" or "503":
                     throw new HttpRequestException("no", null, (HttpStatusCode)int.Parse(text, CultureInfo.InvariantCulture));
+                case "overloaded":
+                    throw new InvalidOperationException("Anthropic stream returned an error event: overloaded_error: Overloaded");
+                case "refused connection":
+                    throw new HttpRequestException(HttpRequestError.ConnectionError, "no");
+                case "no status":
+                    throw new HttpRequestException("no");
+                case "dropped":
+                    throw new HttpIOException(HttpRequestError.ResponseEnded, "no");
                 case "stream":
                     throw new InvalidOperationException("Anthropic stream returned an error event");
             }

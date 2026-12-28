@@ -177,10 +177,21 @@ public static class PaidRun
         (error.Message.Contains("stop_reason=refusal", StringComparison.Ordinal) ||
          error.Message.Contains("stop_reason=max_tokens", StringComparison.Ordinal));
 
-    /// <summary>A timeout, "too many requests" or a fault at the service can be gone a moment later.</summary>
-    private static bool MayPass(Exception error) => error is OperationCanceledException or TimeoutException ||
-        error is HttpRequestException { StatusCode: { } status } &&
-        (status == HttpStatusCode.TooManyRequests || (int)status >= 500);
+    /// <summary>
+    /// A timeout, "too many requests", a fault at the service, a busy service that says so part way through its reply,
+    /// or a lost connection can be gone a moment later. The meter has already counted what the first attempt may have
+    /// cost, so the run's limit holds for the second one too.
+    /// </summary>
+    private static bool MayPass(Exception error) => error switch
+    {
+        OperationCanceledException or TimeoutException or IOException => true,
+        HttpRequestException { StatusCode: { } status } => status == HttpStatusCode.TooManyRequests || (int)status >= 500,
+        // No status: no answer came at all.
+        HttpRequestException => true,
+        // <see cref="AnthropicChatClient"/> names the error only in its message, and a test pins those words.
+        InvalidOperationException => error.Message.Contains("error event: overloaded_error", StringComparison.Ordinal),
+        _ => false
+    };
 
     private static string Kind(Exception error) => error switch
     {
