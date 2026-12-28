@@ -102,7 +102,7 @@ public static class FactSelection
     /// <summary>
     /// The order of every answer, with the AI or without it: the warnings (facts that are always shown) in the order of
     /// <see cref="AnswerFacts.AllIds"/>, then the other checked facts, then the sources, both as given. The owner chose
-    /// "Warnings first" (decision 0005).
+    /// "Warnings first" (decision 0006).
     /// </summary>
     public static IReadOnlyList<AnswerFact> InOrder(IEnumerable<AnswerFact> facts) =>
     [
