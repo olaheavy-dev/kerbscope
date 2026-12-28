@@ -31,7 +31,9 @@ public sealed class VisitorLimitOptions
 
     /// <summary>
     /// The most visitors counted at once, so the counts cannot fill the memory. Past it, the one that has been
-    /// quiet for longest is forgotten, and starts again at zero if it comes back.
+    /// quiet for longest is forgotten, and starts again at zero if it comes back. This caps the daily counts
+    /// only. .NET's burst counters go after about 13 seconds without use, so their memory follows the number of
+    /// new addresses each second (about 0.8 KB each). B3 measures this on the server's memory limit.
     /// </summary>
     public int MostVisitors { get; set; } = 50_000;
 

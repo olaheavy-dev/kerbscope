@@ -176,6 +176,7 @@ export interface AgentRunResult {
     | "TopicNeeded"
     | "OffTopic"
     | "Greeting"
+    | "LimitReached"
     | string;
   summary: string;
   effectiveTools: string[];

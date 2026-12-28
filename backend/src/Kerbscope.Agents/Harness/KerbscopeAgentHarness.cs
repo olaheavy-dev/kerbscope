@@ -87,7 +87,17 @@ public sealed partial class KerbscopeAgentHarness(
         timeoutCts.CancelAfter(TimeSpan.FromSeconds(harnessOptions.MaximumRunDurationSeconds));
         try
         {
-            return await RunWithinLimitAsync(runId, events, receipts, agent, handoff, request, onEvent, timeoutCts.Token);
+            var result = await RunWithinLimitAsync(runId, events, receipts, agent, handoff, request, onEvent, timeoutCts.Token);
+            // Whichever step found that the visitor has no car check left, the reply is that refusal.
+            return lookups?.IsRefused == true
+                ? result with
+                {
+                    Status = AgentRunStatuses.LimitReached,
+                    Summary = ProviderException.NoMoreCarChecks,
+                    VerificationPassed = false,
+                    VerificationReasonCode = "car-check-limit"
+                }
+                : result;
         }
         catch (OperationCanceledException) when (timeoutCts.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
         {

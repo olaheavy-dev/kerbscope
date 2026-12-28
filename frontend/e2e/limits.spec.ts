@@ -57,6 +57,41 @@ test("a question over the limit says so under it", async ({ page }) => {
   await check(page, answer.getByRole("alert"), "question.png", answer);
 });
 
+test("a question about one car check too many only says so", async ({ page }) => {
+  await page.route("**/api/v1/assistant/stream", (route) =>
+    route.fulfill({
+      json: {
+        runId: "run-1",
+        handoff: {
+          fromAgent: "Kerbscope Orchestrator",
+          toAgent: "MOT History Analyst",
+          toAgentId: "mot-history-analyst",
+          intent: "",
+          reasonCode: "ai-chosen",
+        },
+        status: "LimitReached",
+        summary: CHECKS,
+        effectiveTools: [],
+        toolReceipts: [],
+        citations: [],
+        requiresHumanApproval: false,
+        approvalNote: null,
+        events: [],
+        factIds: [],
+      },
+    }),
+  );
+  await page.goto("/");
+  await box(page).fill("Has YP17 KRI been clocked?");
+  await page.getByRole("button", { name: "Ask", exact: true }).click();
+
+  const answer = page.getByRole("article", { name: "Answer" });
+  await expect(answer.getByText(CHECKS)).toBeVisible();
+  await expect(answer.getByRole("button", { name: "Try again" })).toHaveCount(0);
+  await expect(answer.getByText("Was this helpful?")).toHaveCount(0);
+  await check(page, answer.getByText(CHECKS), "refused-question.png", answer);
+});
+
 test("a comparison over the limit says so, and keeps both plates", async ({ page }) => {
   await refuse(page, "vehicles/audit", CHECKS);
   await page.goto("/");

@@ -213,6 +213,11 @@ public sealed class VisitorCarCheckTests
 
         Assert.Contains(Words, third, StringComparison.Ordinal);
         Assert.Equal(["AA11AAA", "BB22BBB"], records.Cars);
+        // It is not an answer, so the page offers no rating and no second try, and no case keeps it.
+        if (path.StartsWith("/v1/assistant/", StringComparison.Ordinal))
+        {
+            Assert.Contains("\"status\":\"LimitReached\"", third, StringComparison.Ordinal);
+        }
         // A car already checked stays free, except as another check of the car itself.
         if (path != "/v1/vehicles/audit")
         {
