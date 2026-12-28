@@ -53,17 +53,20 @@ public sealed class DvsaMotOptions
 {
     public const string SectionName = "DvsaMot";
 
-    public string BaseUrl { get; set; } = "https://history.mot.api.gov.uk";
+    // Each value is trimmed as it is set. A secret file with a Windows line ending keeps a "\r" (#273),
+    // and a header cannot hold one.
 
-    public string? TokenUrl { get; set; }
+    public string BaseUrl { get; set => field = value.Trim(); } = "https://history.mot.api.gov.uk";
 
-    public string? ScopeUrl { get; set; } = "https://tapi.dvsa.gov.uk/.default";
+    public string? TokenUrl { get; set => field = value?.Trim(); }
 
-    public string? ClientId { get; set; }
+    public string? ScopeUrl { get; set => field = value?.Trim(); } = "https://tapi.dvsa.gov.uk/.default";
 
-    public string? ClientSecret { get; set; }
+    public string? ClientId { get; set => field = value?.Trim(); }
 
-    public string? ApiKey { get; set; }
+    public string? ClientSecret { get; set => field = value?.Trim(); }
+
+    public string? ApiKey { get; set => field = value?.Trim(); }
 
     public bool IsConfigured =>
         GovUkKey.IsReal(ApiKey) &&
