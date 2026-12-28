@@ -168,6 +168,32 @@ for (const [way, close] of Object.entries(WAYS_TO_CLOSE)) {
   });
 }
 
+test("Back in the same moment as Close leaves the chat", async ({ page, browserName }) => {
+  test.skip(browserName === "webkit", "WebKit joins two steps back that one script takes.");
+  await openDetails(page);
+  await details(page)
+    .getByRole("button", { name: "Close" })
+    .evaluate((button: HTMLButtonElement) => {
+      button.click();
+      window.history.back();
+    });
+  await expect(page).toHaveURL(/\/cases\/YP17KRI$/);
+});
+
+test("the details can open again before the browser says that they closed", async ({ page }) => {
+  await openDetails(page);
+  await card(page)
+    .getByRole("button", { name: "View details", includeHidden: true })
+    .evaluate((opener: HTMLButtonElement) =>
+      window.addEventListener("popstate", () => opener.click(), { once: true }),
+    );
+  await details(page).getByRole("button", { name: "Close" }).click();
+  await expect(details(page)).toContainText("Ask the seller of the Golf Life");
+  await page.goBack();
+  await expect(details(page)).toBeHidden();
+  await expect(card(page)).toBeVisible();
+});
+
 test("a press beside the details closes them, but a selection that ends there does not", async ({
   page,
   viewport,

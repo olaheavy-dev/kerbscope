@@ -182,7 +182,9 @@ export function LargeWindow({
       <dialog
         ref={dialogRef}
         aria-labelledby={`${id}-title`}
-        onClose={() => {
+        onClose={({ currentTarget }) => {
+          // The event of an earlier close can arrive after the window opened again.
+          if (currentTarget.open) return;
           setIsOpen(false);
           onClosed?.();
           // For a browser that closes the window without asking first.
@@ -190,6 +192,7 @@ export function LargeWindow({
         }}
         onCancel={({ target, currentTarget }) => {
           // Escape, or the Back gesture of a phone. The browser closes the window itself after this.
+          // Nothing may prevent this event, or the window stays open without its step.
           if (target === currentTarget) takeStepAway();
         }}
         onPointerDown={({ target, currentTarget }) => {
