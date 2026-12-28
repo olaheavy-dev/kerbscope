@@ -22,6 +22,7 @@ public sealed class AnswerRatingApiTests
         new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
         {
             builder.UseEnvironment("Testing");
+            builder.WithRoomForManyRequests();
             builder.UseSetting("ConnectionStrings:kerbscope", string.Empty);
             builder.UseSetting("Llm:ApiKey", string.Empty);
             if (keepDays is not null)

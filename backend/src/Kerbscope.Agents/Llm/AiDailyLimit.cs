@@ -4,8 +4,8 @@ using Microsoft.Extensions.Logging;
 
 namespace Kerbscope.Agents.Llm;
 
-/// <summary>The day's limit has no room for this call, so it was not made.</summary>
-public sealed class AiLimitReachedException() : Exception("The AI's daily spending limit has no room for this call.");
+/// <summary>A daily limit, of money or of one visitor's questions, has no room for this call, so it was not made.</summary>
+public sealed class AiLimitReachedException() : Exception("A daily limit has no room for this AI call.");
 
 /// <summary>Money set aside for one call, on the day that it began.</summary>
 public sealed record AiHold(DateOnly Day, decimal Pounds);

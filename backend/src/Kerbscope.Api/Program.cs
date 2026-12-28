@@ -202,6 +202,7 @@ multiAgentOptions.Validate();
 var llmOptions = new LlmOptions();
 builder.Configuration.GetSection(LlmOptions.SectionName).Bind(llmOptions);
 
+builder.AddVisitorLimits();
 builder.Services.AddSingleton(harnessOptions);
 builder.Services.AddSingleton(multiAgentOptions);
 builder.Services.AddSingleton(llmOptions);
@@ -235,7 +236,8 @@ if (llmOptions.IsAnthropicConfigured)
         sp.GetRequiredService<AiDailyLimit>(),
         llmOptions,
         sp.GetRequiredService<TimeProvider>(),
-        sp.GetRequiredService<ILogger<MeteredChatClient>>()));
+        sp.GetRequiredService<ILogger<MeteredChatClient>>(),
+        sp.GetRequiredService<IPaidQuestionCount>()));
 }
 builder.Services.AddSingleton<IAgentRunObserver, LoggingAgentRunObserver>();
 builder.Services.AddScoped<KerbscopeAgentHarness>();
@@ -280,6 +282,7 @@ var app = builder.Build();
 app.UseExceptionHandler(new ExceptionHandlerOptions { ExceptionHandler = _ => Task.CompletedTask });
 
 app.MapDefaultEndpoints();
+app.UseRateLimiter();
 
 if (app.Environment.IsDevelopment())
 {
@@ -413,7 +416,7 @@ app.MapPost("/v1/vehicles/audit", async (
 
     // An empty history can mean no tests or that nothing was read, so the page is told which.
     return Results.Ok(new { vehicle, motHistory, motHistoryRead = motProfile is not null, recall = motProfile?.Recall, modelRecalls = recalls.Find(vehicle), similarCars = similarCars.Find(vehicle, motProfile), verification, provenance });
-}).WithName("AuditVehicle");
+}).WithName("AuditVehicle").WithMetadata(new VisitorLimit(VisitorAction.CarCheck));
 
 app.MapPost("/v1/verifiers/quote-math", (IReadOnlyList<QuoteLineItem> items) =>
     Results.Ok(JevVerifiers.VerifyQuoteMath(items)))
@@ -566,7 +569,7 @@ app.MapPost("/v1/assistant/run", async (
     }
 
     return Results.Ok(result);
-}).WithName("RunAssistant");
+}).WithName("RunAssistant").WithMetadata(new VisitorLimit(VisitorAction.Question));
 
 var sseJsonOptions = new JsonSerializerOptions(JsonSerializerDefaults.Web);
 sseJsonOptions.Converters.Add(new JsonStringEnumConverter(allowIntegerValues: false));
@@ -644,7 +647,7 @@ app.MapPost("/v1/assistant/stream", async (
     }
 
     return Results.Empty;
-}).WithName("StreamAssistant");
+}).WithName("StreamAssistant").WithMetadata(new VisitorLimit(VisitorAction.Question));
 
 app.MapAnswerRatings();
 
