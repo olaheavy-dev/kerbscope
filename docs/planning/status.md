@@ -93,6 +93,7 @@ The same day the owner said "yes, start on them and merge each when clean" to th
 
 On 28 December 2026 the owner asked for work that other agents can take, and for rules that are "not locked into just" Claude's models (#348). Any agent can take any issue that nobody has claimed. These two epics overlap little with batch 2, and each says what must wait:
 
+- **Browser tests ([#93 plan](../superpowers/plans/2026-12-28-browser-ports.md))** use `make check E2E_DOCKER=1 E2E_PORT=7100` in one worktree and the same command with `E2E_PORT=7200` in the other. This moves all three ports together. Without the setting, the browser, journey page and journey API keep 3100, 3101 and 5101. A busy port stops the run. Choose another starting number instead of reusing a server.
 - **Safer tests and honest car pictures (#349),** suggested for Codex: #93 first, then #241. #240 with #248 start now, but their picture tests wait until the car page is removed (#61). Codex also has #303 in the Better 3D epic (#300).
 - **Designs ready to build (#350),** suggested for Antigravity: the finance check mock-ups (#351), the guide page mock-ups (#352), and the old design pictures (#180).
 - **Batch 2 (#256)** stays with Claude Code. Its lanes change `Program.cs`, `ChatPage.tsx`, `ChatCards.tsx`, `CarDetails.tsx`, `recalls.ts`, `telemetry.ts`, `instrumentation.ts`, the privacy page, the Compose files, the tests of the car page, and the routes under `frontend/src/app/cases/` and `frontend/src/app/api/`.

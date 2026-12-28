@@ -1,7 +1,9 @@
 import { defineConfig, devices } from "@playwright/test";
 
+import { originFor, ports } from "./browser-ports";
+
 const CI = Boolean(process.env.CI);
-const PORT = 3100;
+
 // Set by scripts/e2e-docker.sh (CI, make screenshots-frontend): Chromium in Playwright's Linux
 // image, the one place screenshots are compared, because fonts and rendering differ by machine.
 const BROWSER_SERVER = process.env.PLAYWRIGHT_BROWSER_SERVER;
@@ -13,13 +15,18 @@ export default defineConfig({
   testDir: "./e2e",
   forbidOnly: CI,
   retries: CI ? 1 : 0,
-  reporter: CI ? [["github"], ["list"]] : "list",
+  reporter: CI
+    ? [["./port-reporter.ts"], ["github"], ["list"]]
+    : [["./port-reporter.ts"], ["list"]],
+  globalSetup: "./browser-ports.ts",
+  // Leave room for the other worktree when running two local suites together.
+  workers: process.env.E2E_PORT && !process.env.GITHUB_ACTIONS ? 2 : undefined,
   ignoreSnapshots: !BROWSER_SERVER,
   // CI never writes a screenshot: a page without one fails until it is made and committed.
   updateSnapshots: CI ? "none" : "missing",
   snapshotPathTemplate: "{testDir}/screenshots/{testFilePath}/{arg}-{projectName}{ext}",
   use: {
-    baseURL: `http://127.0.0.1:${PORT}`,
+    baseURL: originFor(ports.web),
     trace: "retain-on-failure",
     // The browser in the container reaches this machine's 127.0.0.1 (the server) through the connection.
     connectOptions: BROWSER_SERVER
@@ -35,9 +42,10 @@ export default defineConfig({
   webServer: {
     // The standalone server serves .next/static only once it is copied in (the image does the same).
     command: "cp -R .next/static .next/standalone/.next/ && node .next/standalone/server.js",
-    url: `http://127.0.0.1:${PORT}`,
-    env: { PORT: String(PORT), HOSTNAME: "127.0.0.1", NEXT_TELEMETRY_DISABLED: "1" },
-    reuseExistingServer: !CI,
+    port: ports.web,
+    wait: { stdout: /(?<kerbscope_web_ready>Ready in )/ },
+    env: { PORT: String(ports.web), HOSTNAME: "127.0.0.1", NEXT_TELEMETRY_DISABLED: "1" },
+    reuseExistingServer: false,
     timeout: 30_000,
   },
 });
