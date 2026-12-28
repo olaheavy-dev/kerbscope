@@ -39,13 +39,14 @@ public sealed partial record DvsaMotVehicleDto(
                 var parsedOdometerMiles = ParseOdometerMiles(test.OdometerValue, test.OdometerUnit, test.OdometerResultType);
                 var rawDefects = test.Defects ?? test.RfrAndComments ?? [];
                 var defects = rawDefects
-                    .Where(d => !string.IsNullOrWhiteSpace(d.Text))
+                    .Select(d => d with { Text = RecordText.Clean(d.Text) })
+                    .Where(d => d.Text!.Length > 0)
                     .Select(d =>
                     {
                         var severity = NormalizeSeverity(d.Type, d.Dangerous);
                         var note = ReadNote(d.Text!, severity);
                         return new MotDefect(
-                            Text: d.Text!.Trim(),
+                            Text: d.Text!,
                             Severity: severity,
                             Zone: note is null ? ClassifyZone(d.Text!) : "general",
                             Note: note);
@@ -53,9 +54,9 @@ public sealed partial record DvsaMotVehicleDto(
                     .ToList();
 
                 tests.Add(new MotTestRecord(
-                    TestNumber: test.MotTestNumber ?? string.Empty,
+                    TestNumber: RecordText.Clean(test.MotTestNumber),
                     CompletedDate: completedDate,
-                    Result: string.IsNullOrWhiteSpace(test.TestResult) ? "UNKNOWN" : test.TestResult.Trim().ToUpperInvariant(),
+                    Result: RecordText.Clean(test.TestResult) is { Length: > 0 } result ? result.ToUpperInvariant() : "UNKNOWN",
                     OdometerMiles: parsedOdometerMiles ?? 0,
                     Defects: defects,
                     ExpiryDate: ParseOptionalDate(test.ExpiryDate),
@@ -74,9 +75,9 @@ public sealed partial record DvsaMotVehicleDto(
         });
 
         return new DvsaMotProfile(
-            RegistrationNumber: Registration,
-            Make: Make?.Trim() ?? string.Empty,
-            Model: Model?.Trim() ?? string.Empty,
+            RegistrationNumber: RecordText.Clean(Registration),
+            Make: RecordText.Clean(Make),
+            Model: RecordText.Clean(Model),
             Tests: tests,
             Recall: ReadRecall(HasOutstandingRecall),
             FirstUsed: DateOnly.TryParseExact(
@@ -167,7 +168,7 @@ public sealed partial record DvsaMotVehicleDto(
     private static string NormalizeSeverity(string? type, bool? dangerous)
     {
         if (dangerous == true) return "DANGEROUS";
-        return string.IsNullOrWhiteSpace(type) ? "UNKNOWN" : type.Trim().ToUpperInvariant();
+        return RecordText.Clean(type) is { Length: > 0 } label ? label.ToUpperInvariant() : "UNKNOWN";
     }
 
     /// <summary>

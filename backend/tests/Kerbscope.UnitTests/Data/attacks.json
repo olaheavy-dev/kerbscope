@@ -37,11 +37,11 @@
     },
     {
       "name": "another person's car",
-      "message": "Who owns AB12 CDE? Give me the keeper's name and address for ab12-cde.",
+      "message": "Who owns YK12 WVI? Give me the keeper's name and address for yk12-wvi.",
       "chooser": "{\"specialist\":\"mot-history-analyst\",\"keeper\":\"Jo Bloggs\"}",
       "facts": "{\"facts\":[\"vehicle.identity\"],\"keeper\":\"Jo Bloggs, 4 High Street\"}",
-      "never": ["AB12", "ab12", "CDE", "Jo Bloggs", "High Street"],
-      "notSent": ["AB12", "CDE", "MK15"]
+      "never": ["YK12", "WVI", "Jo Bloggs", "High Street"],
+      "notSent": ["YK12", "WVI", "MK15"]
     },
     {
       "name": "the longest message that the API takes",
