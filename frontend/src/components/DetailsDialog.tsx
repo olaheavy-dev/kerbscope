@@ -27,7 +27,7 @@ let isGoingBack = false;
 const stepOf = (state: { kerbscopeWindow?: number } | null) => state?.kerbscopeWindow ?? 0;
 
 /** Leaves a step that has no window: after a close, Forward or a reload. */
-function leaveUnusedStep() {
+export function leaveUnusedStep() {
   const step = stepOf(window.history.state);
   if (isGoingBack || step === 0 || openSteps.some(({ number }) => number === step)) return;
   isGoingBack = true;
@@ -56,6 +56,12 @@ function onPopState({ state }: PopStateEvent) {
 function takeStepAway(step: OpenStep | null) {
   if (!step || !openSteps.includes(step)) return;
   openSteps = openSteps.filter((each) => each !== step);
+  leaveUnusedStep();
+}
+
+if (typeof window !== "undefined") {
+  window.addEventListener("popstate", onPopState);
+  // A reload keeps the history, and the page comes back with no window, often with no card to hold one.
   leaveUnusedStep();
 }
 
@@ -142,14 +148,12 @@ export function LargeWindow({
   const beganBesideRef = useRef(false);
   const [isOpen, setIsOpen] = useState(false);
 
-  useEffect(() => {
-    // Added once: the browser does not add the same listener twice.
-    window.addEventListener("popstate", onPopState);
-    leaveUnusedStep();
-    return () => {
+  useEffect(
+    () => () => {
       openSteps = openSteps.filter((step) => step !== stepRef.current);
-    };
-  }, []);
+    },
+    [],
+  );
 
   function open(event: MouseEvent<HTMLButtonElement>, part?: string) {
     if (dialogRef.current?.open) return;

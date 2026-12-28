@@ -151,10 +151,10 @@ test("the details open over the chat, and every way to close them leads back", a
   await expect(details(page)).toBeHidden();
   await expect(card(page)).toBeVisible();
 
-  // Forward goes to the old step, where nothing opens. Back leaves it again.
+  // Forward goes to the old step, where nothing opens, so the page goes back from it by itself.
   await page.goForward();
+  await expect.poll(() => page.evaluate(() => history.state?.kerbscopeWindow ?? 0)).toBe(0);
   await expect(details(page)).toBeHidden();
-  await page.goBack();
   await expect(card(page)).toBeVisible();
 
   await opener.click();

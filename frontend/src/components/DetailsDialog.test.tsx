@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it } from "vitest";
 
-import { DetailsDialog } from "@/components/DetailsDialog";
+import { DetailsDialog, leaveUnusedStep } from "@/components/DetailsDialog";
 
 let moves = 0;
 window.addEventListener("popstate", () => moves++);
@@ -82,6 +82,8 @@ async function walk(actions: Action[]) {
     if (action === "reload") {
       // The history stays, and the page starts again with every window closed.
       page.unmount();
+      // What the module does when the browser loads it again.
+      leaveUnusedStep();
       page = render(<Page />);
     } else {
       ACTIONS[action]();
