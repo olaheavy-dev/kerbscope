@@ -1,0 +1,1350 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Kerbscope: Check car finance (Direction B: Guided Step-by-Step Deal Breakdown)</title>
+    <style>
+      @font-face {
+        font-family: "Onest";
+        src: url("../../../../frontend/src/fonts/onest.woff2") format("woff2");
+        font-weight: 100 900;
+        font-display: swap;
+      }
+      @font-face {
+        font-family: "JetBrains Mono";
+        src: url("../../../../frontend/src/fonts/jetbrains-mono.woff2") format("woff2");
+        font-weight: 100 800;
+        font-display: swap;
+      }
+
+      :root {
+        --bg: #f6f7f9;
+        --surface: #ffffff;
+        --subtle: #eef1f5;
+        --line: #d8dee6;
+        --line-strong: #64748b;
+        --text: #0f172a;
+        --muted: #475569;
+        --accent: #0f5132;
+        --accent-hover: #0a3c24;
+        --accent-ink: #ffffff;
+        --accent-soft: #e6f4ec;
+        --ok: #067647;
+        --ok-bg: #e6f4ec;
+        --warn: #8a4b08;
+        --warn-bg: #fef3c7;
+        --danger: #b42318;
+        --danger-bg: #fee2e2;
+        --link: #0f5132;
+        --focus: #0f5132;
+        --font-sans: "Onest", ui-sans-serif, system-ui, -apple-system, sans-serif;
+        --font-mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+      }
+
+      [data-theme="dark"] {
+        --bg: #111215;
+        --surface: #181b20;
+        --subtle: #22262e;
+        --line: #2d333f;
+        --line-strong: #7c8799;
+        --text: #f8fafc;
+        --muted: #c7cdd8;
+        --accent: #34d399;
+        --accent-hover: #22c58b;
+        --accent-ink: #092218;
+        --accent-soft: #132a23;
+        --ok: #47cd89;
+        --ok-bg: #132a23;
+        --warn: #fdb022;
+        --warn-bg: #2f230b;
+        --danger: #f97066;
+        --danger-bg: #351717;
+        --link: #34d399;
+        --focus: #34d399;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font-family: var(--font-sans);
+        line-height: 1.5;
+        overflow-x: clip;
+      }
+
+      a,
+      button,
+      input {
+        font: inherit;
+      }
+
+      :focus-visible {
+        outline: 2px solid var(--focus);
+        outline-offset: 2px;
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+          transition: none !important;
+          animation: none !important;
+        }
+      }
+
+      .mono {
+        font-family: var(--font-mono);
+        font-variant-numeric: tabular-nums;
+      }
+
+      /* Prototype state bar */
+      .state-bar {
+        background: var(--subtle);
+        border-bottom: 1px solid var(--line);
+        padding: 8px 16px;
+      }
+
+      .state-bar-inner {
+        max-width: 1120px;
+        margin: 0 auto;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .state-bar-label {
+        font-size: 0.84rem;
+        font-weight: 700;
+        color: var(--muted);
+        margin-right: 4px;
+      }
+
+      .state-btn {
+        min-height: 44px;
+        padding: 0 12px;
+        border-radius: 999px;
+        border: 1px solid var(--line-strong);
+        background: var(--surface);
+        color: var(--text);
+        cursor: pointer;
+        font-weight: 600;
+        font-size: 0.82rem;
+      }
+
+      .state-btn:hover {
+        background: var(--subtle);
+      }
+
+      .state-btn[aria-pressed="true"] {
+        background: var(--accent);
+        color: var(--accent-ink);
+        border-color: var(--accent);
+      }
+
+      /* Header */
+      header.site-head {
+        background: var(--surface);
+        border-bottom: 1px solid var(--line);
+      }
+
+      .head-inner {
+        max-width: 1120px;
+        margin: 0 auto;
+        padding: 12px 16px;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+
+      @media (min-width: 768px) {
+        .head-inner,
+        .page-wrap {
+          padding-inline: 28px;
+        }
+      }
+
+      .brand-link {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+        text-decoration: none;
+      }
+
+      .brand-link img {
+        height: 30px;
+        width: auto;
+        display: block;
+      }
+
+      .brand-link img.logo-dark {
+        display: none;
+      }
+      [data-theme="dark"] .brand-link img.logo-light {
+        display: none;
+      }
+      [data-theme="dark"] .brand-link img.logo-dark {
+        display: block;
+      }
+
+      [hidden] {
+        display: none !important;
+      }
+
+      .head-actions {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .btn-secondary {
+        min-height: 44px;
+        padding: 0 16px;
+        border-radius: 999px;
+        border: 1px solid var(--line-strong);
+        background: var(--surface);
+        color: var(--text);
+        font-weight: 600;
+        font-size: 0.88rem;
+        cursor: pointer;
+        text-decoration: none;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+      }
+
+      .btn-secondary:hover {
+        background: var(--subtle);
+      }
+
+      .btn-primary {
+        min-height: 46px;
+        padding: 0 20px;
+        border-radius: 10px;
+        border: 1px solid var(--accent);
+        background: var(--accent);
+        color: var(--accent-ink);
+        font-weight: 700;
+        font-size: 0.94rem;
+        cursor: pointer;
+        text-decoration: none;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+      }
+
+      .btn-primary:hover {
+        background: var(--accent-hover);
+      }
+
+      .icon {
+        width: 20px;
+        height: 20px;
+        flex-shrink: 0;
+      }
+
+      .page-wrap {
+        max-width: 1120px;
+        margin: 0 auto;
+        padding: 20px 16px 48px;
+        display: flex;
+        flex-direction: column;
+        gap: 28px;
+      }
+
+      .section-heading {
+        margin: 0 0 12px;
+        font-size: 1.05rem;
+        font-weight: 700;
+        color: var(--muted);
+      }
+
+      /* Short card in the chat */
+      .chat-stage {
+        max-width: 680px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+
+      .user-bubble {
+        align-self: flex-end;
+        background: var(--subtle);
+        border: 1px solid var(--line);
+        border-radius: 16px 16px 4px 16px;
+        padding: 10px 16px;
+        font-size: 0.96rem;
+        max-width: 90%;
+      }
+
+      .chat-card {
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        padding: 18px;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+      }
+
+      .chat-stat-pair {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 10px;
+      }
+
+      @media (min-width: 520px) {
+        .chat-stat-pair {
+          grid-template-columns: 1fr 1fr;
+        }
+      }
+
+      .chat-stat-box {
+        background: var(--subtle);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 12px 14px;
+      }
+
+      .chat-stat-box.tone-ok {
+        background: var(--ok-bg);
+      }
+
+      .chat-stat-box.tone-warn {
+        background: var(--warn-bg);
+      }
+
+      .chat-stat-box.tone-danger {
+        background: var(--danger-bg);
+      }
+
+      .chat-stat-label {
+        display: block;
+        font-size: 0.84rem;
+        color: var(--muted);
+        font-weight: 600;
+      }
+
+      .chat-stat-val {
+        display: block;
+        font-family: var(--font-mono);
+        font-size: 1.35rem;
+        font-weight: 700;
+        margin-top: 2px;
+      }
+
+      .chat-card-note {
+        margin: 0;
+        font-size: 0.88rem;
+        color: var(--muted);
+      }
+
+      .chat-card-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+      }
+
+      /* Direction B signature: Single-column guided vertical flow inside window */
+      .window-frame {
+        max-width: 820px;
+        width: 100%;
+        background: var(--surface);
+        border: 1px solid var(--line-strong);
+        border-radius: 16px;
+        overflow: hidden;
+      }
+
+      .window-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 14px 20px;
+        background: var(--subtle);
+        border-bottom: 1px solid var(--line);
+      }
+
+      .window-title {
+        margin: 0;
+        font-size: 1.25rem;
+        font-weight: 700;
+      }
+
+      .window-body {
+        padding: 20px;
+        display: flex;
+        flex-direction: column;
+        gap: 24px;
+      }
+
+      @media (min-width: 768px) {
+        .window-body {
+          padding: 28px;
+          gap: 28px;
+        }
+      }
+
+      /* Band 1: Top full-width verdict banner */
+      .verdict-band {
+        background: var(--bg);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        padding: 20px;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+      }
+
+      .verdict-band.tone-danger {
+        background: var(--danger-bg);
+      }
+
+      .verdict-band.tone-warn {
+        background: var(--warn-bg);
+      }
+
+      .verdict-metrics {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 16px;
+      }
+
+      @media (min-width: 600px) {
+        .verdict-metrics {
+          grid-template-columns: 1fr 1fr;
+        }
+      }
+
+      .metric-label {
+        font-size: 0.9rem;
+        font-weight: 600;
+        color: var(--muted);
+      }
+
+      .metric-big {
+        margin: 4px 0 0;
+        font-family: var(--font-mono);
+        font-size: clamp(1.85rem, 4vw, 2.35rem);
+        font-weight: 700;
+        line-height: 1.1;
+      }
+
+      .metric-sub {
+        margin: 4px 0 0;
+        font-size: 0.9rem;
+        color: var(--muted);
+      }
+
+      /* Band 2: Compact form */
+      .band-title {
+        margin: 0 0 12px;
+        font-size: 1.12rem;
+        font-weight: 700;
+      }
+
+      .form-grid {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 14px;
+      }
+
+      @media (min-width: 600px) {
+        .form-grid {
+          grid-template-columns: 1fr 1fr;
+        }
+      }
+
+      .field {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+
+      .field label {
+        font-size: 0.92rem;
+        font-weight: 600;
+      }
+
+      .input-wrap {
+        position: relative;
+        display: flex;
+        align-items: center;
+      }
+
+      .input-prefix,
+      .input-suffix {
+        position: absolute;
+        font-family: var(--font-mono);
+        font-size: 0.92rem;
+        color: var(--muted);
+        pointer-events: none;
+      }
+
+      .input-prefix {
+        left: 12px;
+      }
+      .input-suffix {
+        right: 12px;
+      }
+
+      .field input {
+        width: 100%;
+        min-height: 46px;
+        padding: 10px 12px;
+        border-radius: 10px;
+        border: 1px solid var(--line-strong);
+        background: var(--surface);
+        color: var(--text);
+        font-family: var(--font-mono);
+        font-size: 0.96rem;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .field input.has-prefix {
+        padding-left: 28px;
+      }
+      .field input.has-suffix {
+        padding-right: 52px;
+      }
+
+      .field input.is-error {
+        border-color: var(--danger);
+        background: var(--danger-bg);
+      }
+
+      .field-error {
+        margin: 0;
+        font-size: 0.86rem;
+        font-weight: 600;
+        color: var(--danger);
+      }
+
+      /* Plain English glossary drawer */
+      .glossary-box {
+        background: var(--subtle);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 14px 16px;
+      }
+
+      .glossary-box summary {
+        cursor: pointer;
+        min-height: 44px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        font-weight: 700;
+        list-style: none;
+        margin: -14px -16px;
+        padding: 14px 16px;
+      }
+
+      .glossary-box summary::-webkit-details-marker {
+        display: none;
+      }
+
+      .glossary-list {
+        margin: 10px 0 0;
+        padding: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+
+      .glossary-list dt {
+        font-weight: 700;
+        font-size: 0.94rem;
+      }
+
+      .glossary-list dd {
+        margin: 2px 0 0;
+        font-size: 0.9rem;
+        color: var(--muted);
+      }
+
+      /* Band 3: Full-width traceable table + Hand-back card */
+      .ledger-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.94rem;
+      }
+
+      .ledger-table th,
+      .ledger-table td {
+        padding: 10px 8px;
+        border-bottom: 1px solid var(--line);
+        text-align: left;
+        vertical-align: top;
+      }
+
+      .ledger-table th:last-child,
+      .ledger-table td:last-child {
+        text-align: right;
+        font-family: var(--font-mono);
+        white-space: nowrap;
+      }
+
+      .ledger-table thead th {
+        color: var(--muted);
+        font-size: 0.86rem;
+        font-weight: 600;
+      }
+
+      .ledger-table tr.total-row td,
+      .ledger-table tr.total-row th {
+        border-top: 2px solid var(--line-strong);
+        border-bottom: 0;
+        font-weight: 700;
+        font-size: 1rem;
+      }
+
+      .handback-card {
+        background: var(--bg);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        padding: 18px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+
+      .handback-alert {
+        background: var(--warn-bg);
+        border-radius: 10px;
+        padding: 12px 14px;
+        font-size: 0.92rem;
+      }
+
+      .handback-ok {
+        background: var(--ok-bg);
+        border-radius: 10px;
+        padding: 12px 14px;
+        font-size: 0.92rem;
+      }
+
+      .official-links {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px 20px;
+      }
+
+      .official-link {
+        color: var(--link);
+        min-height: 44px;
+        display: inline-flex;
+        align-items: center;
+        font-size: 0.92rem;
+        font-weight: 600;
+        text-decoration: underline;
+        text-underline-offset: 4px;
+      }
+
+      .disclaimer {
+        margin: 0;
+        font-size: 0.86rem;
+        color: var(--muted);
+      }
+
+      .form-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-top: 14px;
+      }
+    </style>
+  </head>
+  <body>
+    <nav class="state-bar" aria-label="Prototype review controls">
+      <div class="state-bar-inner">
+        <span class="state-bar-label">Direction B states:</span>
+        <button type="button" class="state-btn" data-state="empty" aria-pressed="false">Empty</button>
+        <button type="button" class="state-btn" data-state="half-filled" aria-pressed="false">Half filled</button>
+        <button type="button" class="state-btn" data-state="full-answer" aria-pressed="true">Full answer</button>
+        <button type="button" class="state-btn" data-state="zero-balloon" aria-pressed="false">£0 balloon</button>
+        <button type="button" class="state-btn" data-state="no-car-price" aria-pressed="false">No car price</button>
+        <button type="button" class="state-btn" data-state="invalid-figure" aria-pressed="false">0 month term</button>
+        <button type="button" class="state-btn" data-state="halfway-point" aria-pressed="false">Halfway point</button>
+        <button type="button" class="state-btn" data-state="missed-payment" aria-pressed="false">Missed payment</button>
+        <button type="button" class="state-btn" data-state="error-kept" aria-pressed="false">Error kept</button>
+        <button type="button" class="btn-secondary" id="theme-toggle" style="margin-left: auto">
+          Switch to dark
+        </button>
+      </div>
+    </nav>
+
+    <header class="site-head">
+      <div class="head-inner">
+        <a class="brand-link" href="#top" aria-label="Kerbscope home">
+          <img
+            src="../logo/direction-a-lockup-light.svg"
+            alt="Kerbscope"
+            class="logo-light"
+            width="156"
+            height="30"
+          />
+          <img
+            src="../logo/direction-a-lockup-dark.svg"
+            alt="Kerbscope"
+            class="logo-dark"
+            width="156"
+            height="30"
+          />
+        </a>
+        <div class="head-actions">
+          <a class="btn-secondary" href="#window">Check finance</a>
+          <a class="btn-secondary" href="#top">Sign in</a>
+        </div>
+      </div>
+    </header>
+
+    <main class="page-wrap" id="top">
+      <section aria-labelledby="chat-preview-heading">
+        <h2 class="section-heading" id="chat-preview-heading">In the chat (short card)</h2>
+        <div class="chat-stage">
+          <div class="user-bubble">Can you check this PCP finance offer? I do not have the plate yet.</div>
+          <article class="chat-card" id="chat-card" aria-live="polite"></article>
+        </div>
+      </section>
+
+      <section aria-labelledby="window-preview-heading" id="window">
+        <h2 class="section-heading" id="window-preview-heading">Large window over the chat (View details)</h2>
+        <div class="window-frame" role="region" aria-label="Finance check window">
+          <div class="window-bar">
+            <h1 class="window-title">Check a finance offer</h1>
+            <button type="button" class="btn-secondary">Close</button>
+          </div>
+
+          <div class="window-body">
+            <!-- Band 1: Full-width verdict banner -->
+            <div id="verdict-band" aria-live="polite"></div>
+
+            <!-- Band 2: Compact form + glossary -->
+            <section aria-labelledby="form-heading">
+              <h2 class="band-title" id="form-heading">Figures from your quote or agreement</h2>
+              <p class="disclaimer" style="margin-bottom: 14px">
+                No number plate needed. Every figure in the answer traces straight back to what you type here.
+              </p>
+              <form id="finance-form" novalidate>
+                <div class="form-grid">
+                  <div class="field">
+                    <label for="car-price">Cash price of the car (optional)</label>
+                    <div class="input-wrap">
+                      <span class="input-prefix" aria-hidden="true">£</span>
+                      <input id="car-price" class="has-prefix" type="number" min="0" step="1" placeholder="18000" />
+                    </div>
+                  </div>
+                  <div class="field">
+                    <label for="apr">APR on the offer (optional)</label>
+                    <div class="input-wrap">
+                      <input id="apr" class="has-suffix" type="number" min="0" step="0.1" placeholder="9.9" />
+                      <span class="input-suffix" aria-hidden="true">%</span>
+                    </div>
+                  </div>
+                  <div class="field">
+                    <label for="deposit">Deposit you pay</label>
+                    <div class="input-wrap">
+                      <span class="input-prefix" aria-hidden="true">£</span>
+                      <input id="deposit" class="has-prefix" type="number" min="0" step="1" placeholder="2000" />
+                    </div>
+                  </div>
+                  <div class="field">
+                    <label for="contribution">Dealer deposit contribution (optional)</label>
+                    <div class="input-wrap">
+                      <span class="input-prefix" aria-hidden="true">£</span>
+                      <input id="contribution" class="has-prefix" type="number" min="0" step="1" placeholder="500" />
+                    </div>
+                  </div>
+                  <div class="field">
+                    <label for="monthly">Monthly payment</label>
+                    <div class="input-wrap">
+                      <span class="input-prefix" aria-hidden="true">£</span>
+                      <input id="monthly" class="has-prefix" type="number" min="0" step="1" placeholder="295" />
+                    </div>
+                  </div>
+                  <div class="field">
+                    <label for="term">Number of monthly payments</label>
+                    <div class="input-wrap">
+                      <input id="term" class="has-suffix" type="number" min="1" step="1" placeholder="48" aria-describedby="term-error" />
+                      <span class="input-suffix" aria-hidden="true">mo</span>
+                    </div>
+                    <p class="field-error" id="term-error" hidden>
+                      Term must be a whole number of at least 1 month. Check your agreement for the number of payments.
+                    </p>
+                  </div>
+                  <div class="field">
+                    <label for="balloon">Final balloon payment (0 if none)</label>
+                    <div class="input-wrap">
+                      <span class="input-prefix" aria-hidden="true">£</span>
+                      <input id="balloon" class="has-prefix" type="number" min="0" step="1" placeholder="6500" />
+                    </div>
+                  </div>
+                  <div class="field">
+                    <label for="extras">Optional extras kept apart (optional)</label>
+                    <div class="input-wrap">
+                      <span class="input-prefix" aria-hidden="true">£</span>
+                      <input id="extras" class="has-prefix" type="number" min="0" step="1" placeholder="360" />
+                    </div>
+                  </div>
+                  <div class="field">
+                    <label for="months-paid">Monthly payments made so far (optional)</label>
+                    <div class="input-wrap">
+                      <input id="months-paid" class="has-suffix" type="number" min="0" step="1" placeholder="0" />
+                      <span class="input-suffix" aria-hidden="true">mo</span>
+                    </div>
+                  </div>
+                  <div class="field">
+                    <label for="missed-count">Missed payments (optional)</label>
+                    <div class="input-wrap">
+                      <input id="missed-count" class="has-suffix" type="number" min="0" step="1" placeholder="0" />
+                      <span class="input-suffix" aria-hidden="true">mo</span>
+                    </div>
+                  </div>
+                </div>
+                <div class="form-actions">
+                  <button type="submit" class="btn-primary">Update breakdown</button>
+                  <button type="button" class="btn-secondary" id="clear-btn">Clear figures</button>
+                </div>
+              </form>
+
+              <details class="glossary-box" open style="margin-top: 18px">
+                <summary>Finance words in plain English</summary>
+                <dl class="glossary-list">
+                  <div>
+                    <dt>Deposit contribution</dt>
+                    <dd>
+                      Money the dealer or lender puts towards your upfront deposit, lowering what you borrow (for example, £500 from the dealer alongside your £2,000 deposit).
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Balloon payment (guaranteed future value)</dt>
+                    <dd>
+                      The optional lump sum due at the end if you choose to keep the car (for example, £6,500 after 48 monthly payments).
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>APR (annual percentage rate)</dt>
+                    <dd>
+                      The yearly cost of borrowing, including interest and required fees, shown as a percentage so you can compare offers (for example, 9.9% APR on a £16,000 balance).
+                    </dd>
+                  </div>
+                </dl>
+              </details>
+            </section>
+
+            <!-- Band 3: Full traceable breakdown + Hand-back panel -->
+            <div id="breakdown-band" aria-live="polite"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <script>
+      const PRESETS = {
+        empty: {
+          carPrice: "",
+          apr: "",
+          deposit: "",
+          contribution: "",
+          monthly: "",
+          term: "",
+          balloon: "",
+          extras: "",
+          monthsPaid: "",
+          missedCount: "",
+          serverError: false,
+        },
+        "half-filled": {
+          carPrice: "18000",
+          apr: "11.9",
+          deposit: "2000",
+          contribution: "500",
+          monthly: "295",
+          term: "",
+          balloon: "",
+          extras: "",
+          monthsPaid: "",
+          missedCount: "",
+          serverError: false,
+        },
+        "full-answer": {
+          carPrice: "18000",
+          apr: "11.9",
+          deposit: "2000",
+          contribution: "500",
+          monthly: "295",
+          term: "48",
+          balloon: "6500",
+          extras: "360",
+          monthsPaid: "0",
+          missedCount: "0",
+          serverError: false,
+        },
+        "zero-balloon": {
+          carPrice: "14000",
+          apr: "10.1",
+          deposit: "1500",
+          contribution: "0",
+          monthly: "315",
+          term: "48",
+          balloon: "0",
+          extras: "0",
+          monthsPaid: "0",
+          missedCount: "0",
+          serverError: false,
+        },
+        "no-car-price": {
+          carPrice: "",
+          apr: "11.9",
+          deposit: "2000",
+          contribution: "500",
+          monthly: "295",
+          term: "48",
+          balloon: "6500",
+          extras: "0",
+          monthsPaid: "0",
+          missedCount: "0",
+          serverError: false,
+        },
+        "invalid-figure": {
+          carPrice: "18000",
+          apr: "11.9",
+          deposit: "2000",
+          contribution: "500",
+          monthly: "295",
+          term: "0",
+          balloon: "6500",
+          extras: "0",
+          monthsPaid: "0",
+          missedCount: "0",
+          serverError: false,
+        },
+        "halfway-point": {
+          carPrice: "18000",
+          apr: "11.9",
+          deposit: "2000",
+          contribution: "500",
+          monthly: "295",
+          term: "48",
+          balloon: "6500",
+          extras: "0",
+          monthsPaid: "32",
+          missedCount: "0",
+          serverError: false,
+        },
+        "missed-payment": {
+          carPrice: "18000",
+          apr: "11.9",
+          deposit: "2000",
+          contribution: "500",
+          monthly: "295",
+          term: "48",
+          balloon: "6500",
+          extras: "0",
+          monthsPaid: "22",
+          missedCount: "2",
+          serverError: false,
+        },
+        "error-kept": {
+          carPrice: "18000",
+          apr: "11.9",
+          deposit: "2000",
+          contribution: "500",
+          monthly: "295",
+          term: "48",
+          balloon: "6500",
+          extras: "360",
+          monthsPaid: "0",
+          missedCount: "0",
+          serverError: true,
+        },
+      };
+
+      const fields = {
+        carPrice: document.getElementById("car-price"),
+        apr: document.getElementById("apr"),
+        deposit: document.getElementById("deposit"),
+        contribution: document.getElementById("contribution"),
+        monthly: document.getElementById("monthly"),
+        term: document.getElementById("term"),
+        balloon: document.getElementById("balloon"),
+        extras: document.getElementById("extras"),
+        monthsPaid: document.getElementById("months-paid"),
+        missedCount: document.getElementById("missed-count"),
+      };
+
+      const termError = document.getElementById("term-error");
+      const chatCardEl = document.getElementById("chat-card");
+      const verdictEl = document.getElementById("verdict-band");
+      const breakdownEl = document.getElementById("breakdown-band");
+      let currentServerError = false;
+
+      const gbp = (n) => {
+        const val = Number(n);
+        const sign = val < 0 ? "-" : "";
+        const abs = Math.abs(val);
+        return (
+          sign +
+          "£" +
+          abs.toLocaleString("en-GB", {
+            minimumFractionDigits: Number.isInteger(abs) ? 0 : 2,
+            maximumFractionDigits: 2,
+          })
+        );
+      };
+
+      const listFmt = new Intl.ListFormat("en-GB", { type: "conjunction" });
+
+      function numVal(el) {
+        if (el.value === "") return null;
+        const n = Number(el.value);
+        return Number.isFinite(n) ? n : null;
+      }
+
+      function render() {
+        const carPrice = numVal(fields.carPrice);
+        const apr = numVal(fields.apr);
+        const deposit = numVal(fields.deposit);
+        const contribution = numVal(fields.contribution) || 0;
+        const monthly = numVal(fields.monthly);
+        const term = numVal(fields.term);
+        const balloon = numVal(fields.balloon);
+        const extras = numVal(fields.extras) || 0;
+        const monthsPaid = numVal(fields.monthsPaid) || 0;
+        const missedCount = numVal(fields.missedCount) || 0;
+
+        const invalidTerm = term !== null && (term <= 0 || !Number.isInteger(term));
+        const hasNegative = [carPrice, apr, deposit, contribution, monthly, balloon, extras, monthsPaid, missedCount].some(
+          (v) => v !== null && v < 0
+        );
+        fields.term.classList.toggle("is-error", invalidTerm);
+        fields.term.setAttribute("aria-invalid", String(invalidTerm));
+        termError.hidden = !invalidTerm;
+
+        const allBlank = Object.values(fields).every((el) => el.value === "");
+
+        if (currentServerError) {
+          chatCardEl.innerHTML = `
+            <div class="chat-stat-box tone-danger">
+              <span class="chat-stat-label">Finance check interrupted</span>
+              <strong style="display:block;margin-top:4px">Could not check those figures. Your typed numbers are kept.</strong>
+            </div>
+            <div class="chat-card-actions">
+              <a class="btn-primary" href="#window">Try again</a>
+            </div>
+          `;
+          verdictEl.innerHTML = `
+            <div class="verdict-band tone-danger" role="alert">
+              <strong>We could not complete the finance check right now.</strong>
+              <p style="margin:0">Every figure you typed is still in the form below. Try again in a moment.</p>
+              <div><button type="button" class="btn-primary" id="retry-btn">Try again</button></div>
+            </div>
+          `;
+          breakdownEl.innerHTML = "";
+          document.getElementById("retry-btn").addEventListener("click", () => {
+            currentServerError = false;
+            render();
+          });
+          return;
+        }
+
+        if (allBlank) {
+          chatCardEl.innerHTML = `
+            <div>
+              <strong style="font-size:1.1rem">Check a car finance offer</strong>
+              <p class="chat-card-note" style="margin-top:4px">See the total cost, what sits above the car price, and when you can hand the car back. No plate needed.</p>
+            </div>
+            <div class="chat-card-actions">
+              <a class="btn-primary" href="#window">Open finance check</a>
+            </div>
+          `;
+          verdictEl.innerHTML = `
+            <div class="verdict-band">
+              <strong>Enter your quote figures below to see the total cost first.</strong>
+              <p class="disclaimer">This is not financial advice. Kerbscope checks the sums and explains the terms, and never says whether a deal is good or bad.</p>
+            </div>
+          `;
+          breakdownEl.innerHTML = "";
+          return;
+        }
+
+        if (invalidTerm || hasNegative) {
+          const errHeadline = invalidTerm ? "Term must be at least 1 month" : "Figures cannot be negative";
+          const errBody = invalidTerm
+            ? "We cannot work out a total unless the term is a whole number of at least 1 month. Check the number of months on your quote."
+            : "Enter 0 or a positive amount for every figure on your quote.";
+          chatCardEl.innerHTML = `
+            <div class="chat-stat-box tone-danger">
+              <span class="chat-stat-label">Check your figures</span>
+              <strong style="display:block;margin-top:4px">${errHeadline}.</strong>
+            </div>
+            <p class="chat-card-note">This is not financial advice. Kerbscope checks the sums and never says whether a deal is good or bad.</p>
+            <div class="chat-card-actions">
+              <a class="btn-primary" href="#window">Fix in window</a>
+            </div>
+          `;
+          verdictEl.innerHTML = `
+            <div class="verdict-band tone-danger" role="alert">
+              <strong>${errHeadline}.</strong>
+              <p style="margin:0">${errBody}</p>
+              <p class="disclaimer">This is not financial advice. Kerbscope checks the sums and explains the terms, and never says whether a deal is good or bad.</p>
+            </div>
+          `;
+          breakdownEl.innerHTML = "";
+          return;
+        }
+
+        if (deposit === null || monthly === null || term === null || balloon === null) {
+          const missing = [];
+          if (deposit === null) missing.push("deposit");
+          if (monthly === null) missing.push("monthly payment");
+          if (term === null) missing.push("number of months");
+          if (balloon === null) missing.push("final balloon payment (or 0)");
+          const missingText = listFmt.format(missing);
+
+          chatCardEl.innerHTML = `
+            <div class="chat-stat-box">
+              <span class="chat-stat-label">Half filled</span>
+              <strong style="display:block;margin-top:4px">Still needed: ${missingText}.</strong>
+            </div>
+            <p class="chat-card-note">This is not financial advice. Kerbscope checks the sums and never says whether a deal is good or bad.</p>
+            <div class="chat-card-actions">
+              <a class="btn-primary" href="#window">Go on with the finance check</a>
+            </div>
+          `;
+          verdictEl.innerHTML = `
+            <div class="verdict-band">
+              <strong>Almost there: add ${missingText} below.</strong>
+              <p class="disclaimer">We need those figures to work out the total amount payable and the 50% hand-back point. This is not financial advice.</p>
+            </div>
+          `;
+          breakdownEl.innerHTML = "";
+          return;
+        }
+
+        const totalMonthly = monthly * term;
+        const totalPayable = deposit + totalMonthly + balloon;
+        const totalWithoutBalloon = deposit + totalMonthly;
+        const aboveCarPrice = carPrice !== null ? totalPayable - carPrice : null;
+        const halfTarget = totalPayable / 2;
+        const neededAfterDeposit = Math.max(0, halfTarget - deposit);
+        const scheduledMax = deposit + totalMonthly;
+        const scheduledShortfall = Math.max(0, halfTarget - scheduledMax);
+        const halfwayMonth =
+          neededAfterDeposit === 0
+            ? 0
+            : scheduledMax >= halfTarget && monthly > 0
+            ? Math.ceil(neededAfterDeposit / monthly)
+            : null;
+        const paidSoFar = deposit + monthsPaid * monthly;
+        const arrears = missedCount * monthly;
+        const topUpBeyondArrears = Math.max(0, halfTarget - (paidSoFar + arrears));
+        const totalDueOnHandback = arrears + topUpBeyondArrears;
+        const shortfallToHalf = Math.max(0, halfTarget - paidSoFar);
+        const reachedHalf = paidSoFar >= halfTarget;
+        const isZeroBalloon = balloon === 0;
+        const halfMonthLabel =
+          halfwayMonth === 0
+            ? "reached with deposit"
+            : halfwayMonth !== null
+            ? `month ${halfwayMonth} of ${term}`
+            : `not reached by monthly payments (${gbp(scheduledShortfall)} short at month ${term})`;
+
+        chatCardEl.innerHTML = `
+          <div class="chat-stat-pair">
+            <div class="chat-stat-box ${missedCount > 0 ? "tone-warn" : reachedHalf ? "tone-ok" : ""}">
+              <span class="chat-stat-label">${isZeroBalloon ? "Total to pay" : "Total to keep the car"}</span>
+              <span class="chat-stat-val">${gbp(totalPayable)}</span>
+            </div>
+            <div class="chat-stat-box">
+              <span class="chat-stat-label">${aboveCarPrice !== null && aboveCarPrice < 0 ? "Below the car price" : "Above the car price"}</span>
+              <span class="chat-stat-val">${aboveCarPrice !== null ? gbp(Math.abs(aboveCarPrice)) : "Price not entered"}</span>
+            </div>
+          </div>
+          <p class="chat-card-note">
+            Halfway hand-back point: <strong class="mono">${gbp(halfTarget)}</strong> (${halfMonthLabel}). This is not financial advice.
+          </p>
+          <div class="chat-card-actions">
+            <a class="btn-primary" href="#window">View details</a>
+            <a class="btn-secondary" href="#handback">When can I hand it back?</a>
+          </div>
+        `;
+
+        verdictEl.innerHTML = `
+          <div class="verdict-band ${missedCount > 0 ? "tone-warn" : ""}">
+            <div class="verdict-metrics">
+              <div>
+                <span class="metric-label">${isZeroBalloon ? "Total amount payable" : "Total to keep the car"}</span>
+                <p class="metric-big">${gbp(totalPayable)}</p>
+                <p class="metric-sub">${
+                  isZeroBalloon
+                    ? "Includes deposit and all monthly payments (no final lump sum)."
+                    : `Handing back at month ${term} without the balloon totals ${gbp(totalWithoutBalloon)}.`
+                }</p>
+              </div>
+              <div>
+                <span class="metric-label">${aboveCarPrice !== null && aboveCarPrice < 0 ? "Below the price of the car" : "Above the price of the car"}</span>
+                <p class="metric-big">${aboveCarPrice !== null ? gbp(Math.abs(aboveCarPrice)) : "Not shown"}</p>
+                <p class="metric-sub">${
+                  aboveCarPrice !== null
+                    ? `${gbp(totalPayable)} compared with the ${gbp(carPrice)} car price${apr !== null ? ` (${apr}% APR on offer)` : ""}.`
+                    : "Enter the cash price of the car below to see how much sits above it."
+                }</p>
+              </div>
+            </div>
+            <p class="disclaimer">
+              This is not financial advice. Kerbscope checks the sums and explains the terms, and never says whether a deal is good or bad.
+            </p>
+          </div>
+        `;
+
+        breakdownEl.innerHTML = `
+          <section aria-labelledby="table-heading" style="margin-bottom:24px">
+            <h2 class="band-title" id="table-heading">How every figure adds up</h2>
+            <table class="ledger-table">
+              <thead>
+                <tr>
+                  <th>Part of the deal</th>
+                  <th>From what you typed</th>
+                  <th>Amount</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Your deposit</td>
+                  <td class="mono">${gbp(deposit)}${contribution > 0 ? ` (+ ${gbp(contribution)} dealer contribution)` : ""}</td>
+                  <td>${gbp(deposit)}</td>
+                </tr>
+                <tr>
+                  <td>Monthly payments</td>
+                  <td class="mono">${term} × ${gbp(monthly)}</td>
+                  <td>${gbp(totalMonthly)}</td>
+                </tr>
+                <tr>
+                  <td>Final balloon payment</td>
+                  <td class="mono">${isZeroBalloon ? "£0 entered" : gbp(balloon) + " optional final payment"}</td>
+                  <td>${gbp(balloon)}</td>
+                </tr>
+                <tr class="total-row">
+                  <th>${isZeroBalloon ? "Total amount payable" : "Total to keep the car"}</th>
+                  <td class="mono">${gbp(deposit)} + ${gbp(totalMonthly)} + ${gbp(balloon)}</td>
+                  <td>${gbp(totalPayable)}</td>
+                </tr>
+                ${
+                  extras > 0
+                    ? `<tr>
+                        <td>Optional extras (kept apart)</td>
+                        <td class="mono">With extras: ${gbp(totalPayable + extras)}</td>
+                        <td>${gbp(extras)}</td>
+                      </tr>`
+                    : ""
+                }
+              </tbody>
+            </table>
+          </section>
+
+          <section class="handback-card" id="handback" aria-labelledby="handback-heading">
+            <h2 class="band-title" id="handback-heading" style="margin:0">When you can hand the car back</h2>
+            <p style="margin:0">
+              For regulated hire purchase, conditional sale, and PCP agreements (not leasing or personal loans), half of the total price is <strong class="mono">${gbp(halfTarget)}</strong> (${gbp(totalPayable)} ÷ 2; check the "total price" box on your signed agreement).
+              With your ${gbp(deposit)} deposit and ${gbp(monthly)} a month, you reach half: <strong class="mono">${halfMonthLabel}</strong>.
+            </p>
+            ${
+              (monthsPaid > 0 || reachedHalf) && missedCount === 0
+                ? `<div class="handback-ok">
+                    <strong>${reachedHalf ? "Halfway mark reached." : `Paid so far: ${gbp(paidSoFar)}.`}</strong>
+                    ${
+                      reachedHalf
+                        ? ` Your deposit plus ${monthsPaid} payments equals ${gbp(paidSoFar)}, passing ${gbp(halfTarget)}.`
+                        : ` You would pay ${gbp(shortfallToHalf)} more to reach ${gbp(halfTarget)}.`
+                    }
+                  </div>`
+                : ""
+            }
+            ${
+              missedCount > 0
+                ? `<div class="handback-alert" role="alert">
+                    <strong>Missed payments remain payable.</strong>
+                    You have paid ${gbp(paidSoFar)} (${monthsPaid} payments) and have ${missedCount} missed payments (${gbp(arrears)} overdue). ${
+                      topUpBeyondArrears > 0
+                        ? `Reaching the ${gbp(halfTarget)} halfway point still requires ${gbp(totalDueOnHandback)} in total (${gbp(arrears)} overdue plus ${gbp(topUpBeyondArrears)} further).`
+                        : reachedHalf
+                        ? `Your payments already pass the ${gbp(halfTarget)} halfway point, but the ${gbp(arrears)} in overdue payments still remains payable.`
+                        : `You have not reached the ${gbp(halfTarget)} halfway point yet, and paying the ${gbp(arrears)} overdue will cover the remaining ${gbp(shortfallToHalf)} shortfall and take you past half.`
+                    }
+                  </div>`
+                : ""
+            }
+            <p style="margin:0;font-size:0.94rem">
+              Under UK law for regulated hire purchase, conditional sale, and PCP agreements, handing the car back early does not clear <strong>missed payments</strong> already due, and you can be charged for <strong>damage beyond reasonable care</strong>.
+            </p>
+            <div class="official-links">
+              <a class="official-link" href="https://www.legislation.gov.uk/ukpga/1974/39/section/99">
+                Consumer Credit Act 1974, section 99
+              </a>
+              <a class="official-link" href="https://www.legislation.gov.uk/ukpga/1974/39/section/100">
+                Consumer Credit Act 1974, section 100
+              </a>
+            </div>
+          </section>
+        `;
+      }
+
+      function applyState(name) {
+        const preset = PRESETS[name];
+        if (!preset) return;
+        currentServerError = Boolean(preset.serverError);
+        Object.keys(fields).forEach((k) => {
+          fields[k].value = preset[k];
+        });
+        document.querySelectorAll(".state-btn").forEach((btn) => {
+          btn.setAttribute("aria-pressed", String(btn.dataset.state === name));
+        });
+        render();
+      }
+
+      document.querySelectorAll(".state-btn").forEach((btn) => {
+        btn.addEventListener("click", () => applyState(btn.dataset.state));
+      });
+
+      Object.values(fields).forEach((input) => {
+        input.addEventListener("input", () => {
+          currentServerError = false;
+          render();
+        });
+      });
+
+      document.getElementById("finance-form").addEventListener("submit", (e) => {
+        e.preventDefault();
+        currentServerError = false;
+        render();
+      });
+
+      document.getElementById("clear-btn").addEventListener("click", () => applyState("empty"));
+
+      const themeToggle = document.getElementById("theme-toggle");
+      themeToggle.addEventListener("click", () => {
+        const html = document.documentElement;
+        const next = html.getAttribute("data-theme") === "dark" ? "light" : "dark";
+        html.setAttribute("data-theme", next);
+        themeToggle.textContent = next === "dark" ? "Switch to light" : "Switch to dark";
+      });
+
+      const params = new URLSearchParams(window.location.search);
+      if (params.get("theme") === "dark") {
+        document.documentElement.setAttribute("data-theme", "dark");
+        themeToggle.textContent = "Switch to light";
+      }
+      applyState(params.get("state") || "full-answer");
+    </script>
+  </body>
+</html>
