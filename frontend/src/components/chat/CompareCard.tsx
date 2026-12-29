@@ -19,12 +19,15 @@ import type { VehicleAuditResponse } from "@/lib/vehicles/auditClient";
 /** Two cars in the chat: the answer first, and every check in a large window. */
 export function CompareCard({
   pair,
+  takesFocus,
   busy,
   onOpen,
   onChange,
   hint,
 }: {
   pair: CarPair;
+  /** False when the person has moved on to something else. */
+  takesFocus: boolean;
   busy: boolean;
   onOpen: (audit: VehicleAuditResponse) => void;
   onChange: () => void;
@@ -39,8 +42,8 @@ export function CompareCard({
     // each time the person comes back to the page.
     if (shownRef.current) return;
     shownRef.current = true;
-    if (document.activeElement === document.body) cardRef.current?.focus();
-  }, []);
+    if (takesFocus) cardRef.current?.focus();
+  }, [takesFocus]);
 
   return (
     <article

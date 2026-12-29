@@ -335,7 +335,10 @@ describe("Close, in the middle of a car check", () => {
     const answer = holdChecks();
     await open();
     press("Show me around");
+    // A person is in the box when they press Enter.
+    box().focus();
     say("YP17 KRI");
+    inTour("Close the tour").focus();
     press("Close the tour");
     return async () => {
       answer();
@@ -359,6 +362,14 @@ describe("Close, in the middle of a car check", () => {
     await finish();
     expect(box()).toHaveFocus();
     expect(box()).toHaveValue("Is it cheap to run");
+  });
+
+  it("leaves a person in the box who went into it and has not typed yet", async () => {
+    const finish = await closeWhileChecking();
+    expect(box()).toHaveValue("YP17 KRI");
+    box().focus();
+    await finish();
+    expect(box()).toHaveFocus();
   });
 });
 

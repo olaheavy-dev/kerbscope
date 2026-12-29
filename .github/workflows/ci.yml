@@ -59,6 +59,13 @@ jobs:
         run: make install
 
       - name: Run every check except the browser tests
+        # pre-commit keeps Git configuration entries but drops GIT_HTTP_LOW_SPEED_* (#346).
+        env:
+          GIT_CONFIG_COUNT: "2"
+          GIT_CONFIG_KEY_0: http.lowSpeedLimit
+          GIT_CONFIG_VALUE_0: ${{ env.GIT_HTTP_LOW_SPEED_LIMIT }}
+          GIT_CONFIG_KEY_1: http.lowSpeedTime
+          GIT_CONFIG_VALUE_1: ${{ env.GIT_HTTP_LOW_SPEED_TIME }}
         run: make check-without-browsers
 
       - name: Flag changes to template-owned files
