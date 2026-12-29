@@ -473,6 +473,17 @@ app.MapPost("/v1/verifiers/quote-check", (QuoteCheckRequest req) =>
     .WithMetadata(BodyLimits.Quote)
     .Produces<QuoteCheckReport>();
 
+// The typed figures are not saved, logged or traced (#156).
+app.MapPost("/v1/finance/check", (FinanceCheckRequest req) =>
+{
+    var problems = FinanceCheck.Problems(req);
+    return problems.Count > 0
+        ? Results.ValidationProblem(problems.ToDictionary())
+        : Results.Ok(JevVerifiers.VerifyPcpDeal(req));
+}).WithName("CheckFinance")
+    .Produces<FinanceCheckReport>()
+    .ProducesValidationProblem();
+
 app.MapPost("/v1/verifiers/cra-window", (CraCheckRequest req, TimeProvider timeProvider) =>
 {
     var today = JevVerifiers.GetUkToday(timeProvider);

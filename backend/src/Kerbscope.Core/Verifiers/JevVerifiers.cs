@@ -346,15 +346,61 @@ public static class JevVerifiers
         };
     }
 
-    public static PcpCostReport VerifyPcpDeal(
-        decimal depositGbp,
-        decimal monthlyPaymentGbp,
-        int termMonths,
-        decimal balloonGmfvGbp,
-        decimal optionalAddOnsGbp)
+    /// <summary>
+    /// The sums of a PCP or hire purchase agreement (#156, #157), as the approved design works them out in
+    /// docs/design-review/2026-review/finance/NOTES.md. Ask FinanceCheck.Problems first: the figures here are
+    /// whole pence, none below zero, and the needed ones are there.
+    /// </summary>
+    public static FinanceCheckReport VerifyPcpDeal(FinanceCheckRequest request)
     {
-        var totalMonthly = monthlyPaymentGbp * termMonths;
-        var trueTotal = depositGbp + totalMonthly + balloonGmfvGbp;
-        return new PcpCostReport(depositGbp, totalMonthly, balloonGmfvGbp, trueTotal, optionalAddOnsGbp);
+        var deposit = request.DepositGbp!.Value;
+        var contribution = request.DealerContributionGbp ?? 0m;
+        var depositWithContribution = deposit + contribution;
+        var monthly = request.MonthlyPaymentGbp!.Value;
+        var term = (int)request.NumberOfPayments!.Value;
+        var totalMonthly = monthly * term;
+        var balloon = request.BalloonPaymentGbp!.Value;
+        var fee = request.FeeAtEndGbp ?? 0m;
+        // Charges for late or missed payments stay out (Consumer Credit Act 1974 s.189).
+        var total = depositWithContribution + totalMonthly + balloon + fee;
+
+        var half = HalfOf(total);
+        var leftToHalf = Math.Max(0m, half - depositWithContribution);
+        var reachedWith = leftToHalf == 0m ? 0
+            : totalMonthly >= leftToHalf ? (int?)Math.Ceiling(leftToHalf / monthly)
+            : null;
+
+        var made = (int)(request.PaymentsMade ?? 0m);
+        var missed = (int)(request.PaymentsMissed ?? 0m);
+        // The fee at the end is due later, so it is never part of what was paid.
+        var paid = depositWithContribution + (made * monthly);
+        var missedAmount = missed * monthly;
+        // Every monthly payment is made or was due, and no balloon payment follows: there is no early end left.
+        var canStillEnd = balloon > 0m || made + missed < term;
+        decimal? toReachHalf = canStillEnd ? Math.Max(0m, half - paid - missedAmount) : null;
+
+        return new FinanceCheckReport(
+            deposit,
+            contribution,
+            depositWithContribution,
+            monthly,
+            term,
+            totalMonthly,
+            balloon,
+            fee,
+            total,
+            total - contribution,
+            request.CashPriceGbp,
+            total - request.CashPriceGbp,
+            new HalfwayPoint(half, reachedWith, Math.Max(0m, leftToHalf - totalMonthly)),
+            new EarlyEndPosition(canStillEnd, made, missed, paid, missedAmount, toReachHalf, missedAmount + toReachHalf),
+            // Hire purchase with a balloon payment has no choice to hand the car back.
+            balloon > 0m && request.Kind != AgreementKind.HirePurchase ? depositWithContribution + totalMonthly : null,
+            request.PrintedTotalGbp is { } printed
+                ? new PrintedTotalComparison(printed, printed - total, HalfOf(printed))
+                : null);
     }
+
+    // Half a penny counts as a whole one, as the design's own calculation does (Math.ceil of the pence).
+    private static decimal HalfOf(decimal amount) => Math.Round(amount / 2m, 2, MidpointRounding.ToPositiveInfinity);
 }

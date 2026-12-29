@@ -36,6 +36,25 @@ public sealed class McpToolsTests
     }
 
     [Fact]
+    public async Task VerifyPcpDeal_GivesTheSumsOrNamesTheWrongFigure()
+    {
+        var (_, tools) = CreateMockTools();
+
+        var good = await tools.VerifyPcpDealAsync(
+            AgreementKind.Pcp, 2000m, 295m, 48, 6500m, dealerContributionGbp: 500m, feeAtEndGbp: 10m,
+            cashPriceGbp: 18000m, printedTotalGbp: 23170m, paymentsMade: 22, paymentsMissed: 2);
+
+        Assert.Null(good.Error);
+        Assert.Equal(23170m, good.Report!.TotalPayableGbp);
+        Assert.Equal(2595m, good.Report.EarlyEnd.MayOweGbp);
+
+        var bad = await tools.VerifyPcpDealAsync(AgreementKind.HirePurchase, 1500m, -315m, 48, 0m);
+
+        Assert.Null(bad.Report);
+        Assert.Equal("MonthlyPaymentGbp: Enter an amount of 0 or more, such as 295 or 295.50.", bad.Error);
+    }
+
+    [Fact]
     public async Task DvlaVesLookup_ReturnsVehicleWithOglLicenceAndSerializesNullError()
     {
         var (dataTools, _) = CreateMockTools();
@@ -285,7 +304,7 @@ public sealed class McpToolsTests
         using var doc = JsonDocument.Parse(resources.GetCapabilities());
         Assert.Equal("Kerbscope", doc.RootElement.GetProperty("service").GetString());
         Assert.Equal("Streamable HTTP", doc.RootElement.GetProperty("transport").GetString());
-        Assert.Equal(7, doc.RootElement.GetProperty("tools").GetArrayLength());
+        Assert.Equal(8, doc.RootElement.GetProperty("tools").GetArrayLength());
 
         var duplicateTools = new McpOptions { AllowedTools = ["dvla_ves_lookup", "dvla_ves_lookup"] };
         Assert.Throws<InvalidOperationException>(() => duplicateTools.Validate());
