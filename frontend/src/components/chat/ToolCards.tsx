@@ -2,6 +2,7 @@ import { type ComponentType, type MouseEvent, type ReactNode, useRef, useState }
 
 import { CARD_CLASS, CHIP_CLASS, MAIN_CHIP_CLASS, PANEL_CLASS } from "@/components/chat/ChatCards";
 import { Waiting } from "@/components/chat/Waiting";
+import { WhoCanHelp } from "@/components/chat/WhoCanHelp";
 import { LargeWindow, type OpenWindow } from "@/components/DetailsDialog";
 import {
   CalendarCheckIcon,
@@ -251,6 +252,7 @@ export function QuoteCard({ plate, number }: { plate?: string; number: number })
               This checks the sums only. It does not say if the work is needed or if the price is
               fair.
             </p>
+            {isWrong && !words.mayBeRounding ? <WhoCanHelp about="seller" seller="garage" /> : null}
           </>
         ) : (
           <>
@@ -367,6 +369,11 @@ export function RightsCard({ plate, number }: { plate?: string; number: number }
               From the Consumer Rights Act 2015{answer.sources}. General information, not legal
               advice.
             </p>
+            <WhoCanHelp
+              about="seller"
+              seller={checked?.seller === "Dealer" ? "dealer" : "private"}
+              payment={checked?.seller === "Dealer" ? checked.payment : undefined}
+            />
           </>
         ) : (
           <>
