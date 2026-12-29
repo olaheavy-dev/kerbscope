@@ -82,7 +82,7 @@ test("a question about one car check too many only says so", async ({ page }) =>
     }),
   );
   await page.goto("/");
-  await box(page).fill("Has YP17 KRI been clocked?");
+  await box(page).fill("Has this car been clocked?");
   await page.getByRole("button", { name: "Ask", exact: true }).click();
 
   const answer = page.getByRole("article", { name: "Answer" });
