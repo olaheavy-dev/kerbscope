@@ -19,7 +19,10 @@ esac
 # Everything is downloaded first, so a missing image changes nothing.
 images="$(docker compose config --images | sort -u)"
 for image in $images; do
-  docker image inspect "$image" >/dev/null 2>&1 || docker pull --quiet "$image"
+  if ! docker image inspect "$image" >/dev/null 2>&1 && ! docker pull --quiet "$image"; then
+    echo "Could not get $image. Choose a commit with both images in the Containers summary. Check registry access too. Nothing changed on the site." >&2
+    exit 1
+  fi
 done
 if ! docker compose run --rm kerbscope-migrate; then
   echo "The database step failed, so nothing was replaced. The release that was running still runs." >&2

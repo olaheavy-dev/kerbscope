@@ -34,7 +34,7 @@ The API stops before serving requests if a required DVLA or DVSA setting is miss
 
 ## A release
 
-1. Each push to `main` runs the workflow [Containers](../../.github/workflows/containers.yml). It tests the app in containers, builds both images from that commit, starts this production file with them and made-up keys, and then publishes them. The summary of the run has two lines to copy. A tag is a commit. The digest (`@sha256:...`) is the exact image, so use the digest.
+1. **Choose only a commit with both images.** Check the summary of the [Containers run](https://github.com/olaheavy-dev/kerbscope/actions/workflows/containers.yml) for that commit on `main`. If either image is missing, wait for the run to finish or choose another commit with both images. The workflow tests the app in containers, builds both images from that commit, starts this production file with them and made-up keys, and then publishes them. The summary of the run has two lines to copy. A tag is a commit. The digest (`@sha256:...`) is the exact image, so use the digest.
 2. On the server, take `compose.production.yaml` and `tools/release.sh` from **the same commit as the images**, because a release can change them. Keep the script in a folder named `tools` beside the Compose file. Then:
 
    ```bash

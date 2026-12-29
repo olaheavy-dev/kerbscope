@@ -94,13 +94,14 @@
 - **Many or very large calls (#388)** cannot stop the servers.
 - **Fault places (#418):** an oil, coolant, battery or exhaust fault is marked at an end of the car only when the MOT text clearly gives it. Otherwise the pin is under the middle, and the page says that we could not tell. The plan is `docs/superpowers/plans/2026-12-29-fault-places.md`.
 
+**Release checks (#405).** Choose a commit with both images in the Containers summary. See the [release check plan](../superpowers/plans/2026-12-29-release-images.md). The owner asked to "merge 434 and 444 then continue". The first weekly proposals include Docker (#451), Compose (#450) and NuGet (#453).
+
 **Launch checks (#428).** The [driver report](https://github.com/olaheavy-dev/kerbscope/issues/424#issuecomment-8186522146) closed #424 with no confirmed driver fault. The merged repairs cover HTTP telemetry (#433), Git download limits (#435), icon colours (#438), live startup (#440) and the quick format check (#441). [The heading test](https://github.com/olaheavy-dev/kerbscope/pull/443) checks contrast even when axe cannot decide.
 
 The [coverage report](../superpowers/plans/2026-12-29-coverage.md) ranks ten gaps and records how the tests caught each trial fault (#425). Run `make coverage-frontend` or `make coverage-backend` to see untested lines.
 
 ## Open pull requests
 
-- **[#434](https://github.com/olaheavy-dev/kerbscope/pull/434), release guidance (#405):** the owner merges it, because it changes how a release runs.
 - **Held back ([#187](https://github.com/olaheavy-dev/kerbscope/pull/187), [#452](https://github.com/olaheavy-dev/kerbscope/pull/452)):** ESLint 10, TypeScript 7 and the OpenTelemetry updates. The packages that use them do not support them yet. #186 lists what each waits for.
 - **Update proposals #450, #453, #455, #456, #457 and #458:** wait for #460. The titles of the NuGet ones fail the title check, #458 too, and each major needs its own review.
 
@@ -153,7 +154,6 @@ On 28 December 2026 the owner said "we can do all before launch", so every batch
 
 **Most useful now**
 
-- Merge [#434](https://github.com/olaheavy-dev/kerbscope/pull/434) after its review.
 - Langfuse: make the keys for the app and put them where infra asks (infra issue 250), never in this repository.
 - For #160: choose the service that sends sign-in emails, and set up sign-in with Google.
 - For the new pages: write a few sentences about yourself for About, give a name and contact address for Privacy, and say how a person can complain to you.
