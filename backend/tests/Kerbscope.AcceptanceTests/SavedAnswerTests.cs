@@ -4,12 +4,10 @@ using System.Text.Json;
 using Kerbscope.Agents.Harness;
 using Kerbscope.Agents.Llm;
 using Kerbscope.Agents.SpecialistAgents;
-using Kerbscope.Api;
 using Kerbscope.Core.Interfaces;
-using Kerbscope.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Kerbscope.AcceptanceTests;
 
@@ -45,16 +43,22 @@ public sealed class SavedAnswerTests
 
     /// <summary>Asks as a signed-in person. Gives the reply and what the saved car then holds, or null.</summary>
     private static async Task<(JsonElement Reply, VehicleCaseRunRecord? Saved)> AskAsync(
-        string path, string specialist, object question, string savedUnder = Plate)
+        string path, string specialist, object question, string savedUnder = Plate,
+        IKerbscopeAgentHarness? harness = null)
     {
         using var ai = new StandInAi(specialist);
         await using var server = new WebApplicationFactory<Program>().WithWebHostBuilder(builder => builder
             .UseSetting("Llm:ApiKey", "test-value")
             .UseSetting("Llm:BaseUrl", "http://localhost:1")
             .UseSetting("ConnectionStrings:kerbscope", string.Empty)
-            .ConfigureServices(services => services
-                .AddHttpClient<AnthropicChatClient>()
-                .ConfigurePrimaryHttpMessageHandler(() => ai)));
+            .ConfigureTestServices(services =>
+            {
+                services.AddHttpClient<AnthropicChatClient>().ConfigurePrimaryHttpMessageHandler(() => ai);
+                if (harness is not null)
+                {
+                    services.AddSingleton(harness);
+                }
+            }));
         using var client = server.CreateClient();
         client.DefaultRequestHeaders.Add("X-Dev-User", Driver);
 
@@ -96,18 +100,19 @@ public sealed class SavedAnswerTests
     [InlineData(Streamed, "Is this a good buy?", false, KerbscopeAgentCatalog.MotHistoryAnalystId, "Completed")]
     // Too many earlier messages, so the answer is a refusal, and a refusal stays.
     [InlineData(Run, RecallQuestion, true, KerbscopeAgentCatalog.MotHistoryAnalystId, "PolicyBlocked", 200)]
-    [InlineData(Run, "Who pays for a recall repair?", true, KerbscopeAgentCatalog.ConsumerRightsSpecialistId, "EvidenceUnavailable")]
+    // No record of this car: the page shows these words.
+    [InlineData(Run, "Is this a good buy?", false, KerbscopeAgentCatalog.MotHistoryAnalystId, "EvidenceUnavailable", 0, "ZZ99ZZZ")]
     public async Task OtherAnswers_AreSavedAsTheyWereShown(
-        string path, string message, bool recallQuestion, string specialist, string status, int earlier = 0)
+        string path, string message, bool recallQuestion, string specialist, string status, int earlier = 0, string plate = Plate)
     {
         var (reply, saved) = await AskAsync(
             path, specialist, new
             {
                 message,
-                registrationNumber = Plate,
+                registrationNumber = plate,
                 recallQuestion,
                 history = Enumerable.Repeat(new { role = "user", content = "Hello" }, earlier)
-            });
+            }, plate);
 
         Assert.NotNull(saved);
         Assert.Equal(status, reply.GetProperty("status").GetString());
@@ -117,36 +122,62 @@ public sealed class SavedAnswerTests
         Assert.False(reply.GetProperty("showsRecallCard").GetBoolean());
     }
 
-    /// <summary>The page then asks which car it is, so the person has no answer yet.</summary>
-    [Fact]
-    public async Task ARecallQuestionWithNoCar_SavesNothing()
+    /// <summary>The page then shows a form, or asks which car it is, so the person has no answer yet.</summary>
+    [Theory]
+    [InlineData(RecallQuestion, true, KerbscopeAgentCatalog.MotHistoryAnalystId, null, "recall-card")]
+    [InlineData("What is the weather on Mars?", false, KerbscopeAgentCatalog.MotHistoryAnalystId, null, "which-car")]
+    [InlineData("Who pays for a recall repair?", false, KerbscopeAgentCatalog.ConsumerRightsSpecialistId, Plate, "missing-cra-input")]
+    [InlineData("Is my garage quote fair?", false, KerbscopeAgentCatalog.MechanicQuoteAuditorId, Plate, "missing-quote-items")]
+    [InlineData("Is my garage quote fair?", false, KerbscopeAgentCatalog.MechanicQuoteAuditorId, null, "missing-quote-items")]
+    public async Task WithNoAnswerOnThePage_NothingIsSaved(
+        string message, bool recallQuestion, string specialist, string? plate, string shown)
     {
-        var (reply, saved) = await AskAsync(
-            Run,
-            KerbscopeAgentCatalog.MotHistoryAnalystId,
-            new { message = RecallQuestion, recallQuestion = true },
-            savedUnder: "GENERAL");
+        foreach (var path in new[] { Run, Streamed })
+        {
+            var (reply, saved) = await AskAsync(
+                path, specialist, new { message, registrationNumber = plate, recallQuestion }, plate ?? "GENERAL");
 
-        Assert.True(reply.GetProperty("showsRecallCard").GetBoolean());
-        Assert.Null(saved);
+            Assert.Null(saved);
+            // The same facts as the page goes by: replyFor in ChatPage.tsx.
+            Assert.Equal(shown == "recall-card", reply.GetProperty("showsRecallCard").GetBoolean());
+            if (shown.StartsWith("missing", StringComparison.Ordinal))
+            {
+                Assert.Equal(shown, reply.GetProperty("verificationReasonCode").GetString());
+            }
+
+            if (shown == "which-car")
+            {
+                Assert.Equal(AgentRunStatuses.EvidenceUnavailable, reply.GetProperty("status").GetString());
+            }
+        }
+    }
+
+    /// <summary>Stands in for a visitor who has no car check left.</summary>
+    private sealed class NoCheckLeft : IKerbscopeAgentHarness
+    {
+        public Task<AgentRunResult> RunAsync(
+            AgentDefinition agent,
+            AgentHandoff handoff,
+            AgentRunRequest request,
+            Func<AgentRunEvent, CancellationToken, ValueTask>? onEvent = null,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult(new AgentRunResult(
+                Guid.NewGuid(), handoff, AgentRunStatuses.LimitReached, "The limit.", [], [], [], false, null, []));
     }
 
     /// <summary>The open car's card needs no new car check, so the person sees it also after the limit.</summary>
     [Fact]
     public async Task ARecallCardAfterTheLimit_IsSavedAsANoteToo()
     {
-        var store = new InMemoryVehicleCaseMemoryStore();
-        var handoff = new AgentHandoff("a", "b", KerbscopeAgentCatalog.MotHistoryAnalystId, "c", "ai-chosen");
-        var result = new AgentRunResult(
-            Guid.NewGuid(), handoff, AgentRunStatuses.LimitReached, "The limit.", [], [], [], false, null, [])
-        {
-            ShowsRecallCard = true
-        };
+        var (reply, saved) = await AskAsync(
+            Run,
+            KerbscopeAgentCatalog.MotHistoryAnalystId,
+            new { message = RecallQuestion, registrationNumber = Plate, recallQuestion = true },
+            harness: new NoCheckLeft());
 
-        await CaseSaving.TrySaveAnswerAsync(
-            store, Driver, new AgentRunRequest(RecallQuestion, Plate), result, NullLogger.Instance, CancellationToken.None);
-
-        var saved = Assert.Single((await store.GetCaseAsync(Driver, Plate))!.Runs);
+        Assert.Equal(AgentRunStatuses.LimitReached, reply.GetProperty("status").GetString());
+        Assert.True(reply.GetProperty("showsRecallCard").GetBoolean());
+        Assert.NotNull(saved);
         Assert.Equal(("Safety recalls", AgentRunStatuses.Completed), (saved.Summary, saved.Status));
     }
 }

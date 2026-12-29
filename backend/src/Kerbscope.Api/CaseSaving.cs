@@ -1,5 +1,6 @@
 using System.Data.Common;
 using Kerbscope.Agents.Harness;
+using Kerbscope.Agents.SpecialistAgents;
 using Kerbscope.Core.Interfaces;
 
 namespace Kerbscope.Api;
@@ -27,11 +28,7 @@ public static class CaseSaving
         CancellationToken ct)
     {
         var isCard = result.ShowsRecallCard;
-        // A reply that checked nothing is not an answer. Without a car, the page asks which one before the card.
-        var isAnswer = isCard
-            ? !string.IsNullOrWhiteSpace(request.RegistrationNumber)
-            : AgentRunStatuses.IsAnswer(result.Status);
-        if (!isAnswer)
+        if (AsksForMore(request, result) || (!isCard && !AgentRunStatuses.IsAnswer(result.Status)))
         {
             return;
         }
@@ -52,6 +49,17 @@ public static class CaseSaving
             DateTimeOffset.UtcNow);
         await TrySaveAsync(limit => store.AppendAgentRunAsync(run, limit), logger, ct);
     }
+
+    /// <summary>
+    /// True when the page shows a form, or asks which car it is, and not an answer. Keep this the same as replyFor in
+    /// frontend/src/components/chat/ChatPage.tsx.
+    /// </summary>
+    private static bool AsksForMore(AgentRunRequest request, AgentRunResult result) =>
+        result.VerificationReasonCode is "missing-quote-items" or "missing-cra-input"
+        || (string.IsNullOrWhiteSpace(request.RegistrationNumber)
+            && (result.ShowsRecallCard
+                || (result.Status == AgentRunStatuses.EvidenceUnavailable
+                    && result.Handoff.ToAgentId == KerbscopeAgentCatalog.MotHistoryAnalystId)));
 
     /// <summary>Only the kind of error is logged, because its text can hold a number plate or a question.</summary>
     public static async Task TrySaveAsync(Func<CancellationToken, Task> save, ILogger logger, CancellationToken ct)

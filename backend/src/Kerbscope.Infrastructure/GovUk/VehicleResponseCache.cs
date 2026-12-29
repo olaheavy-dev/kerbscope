@@ -167,12 +167,7 @@ public sealed class InMemoryVehicleResponseCache : IVehicleResponseCache, IDispo
         }
     }
 
-    /// <summary>A class and not a record, so that two entries are the same only when they are one object.</summary>
-    private sealed class CacheEntry<T>(T value, TimeSpan expiresAt)
-    {
-        public T Value { get; } = value;
-        public TimeSpan ExpiresAt { get; } = expiresAt;
-    }
+    private sealed record CacheEntry<T>(T Value, TimeSpan ExpiresAt);
 }
 
 /// <summary>
