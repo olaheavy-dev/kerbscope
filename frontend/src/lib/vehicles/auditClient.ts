@@ -1,4 +1,5 @@
 import { api } from "@/lib/api/browser";
+import type { components } from "@/lib/api/schema";
 import type { HelpTopic } from "@/lib/assistant/topics";
 
 export interface DvlaVehicleRecord {
@@ -126,6 +127,8 @@ export interface VehicleAuditResponse {
   motHistory: MotTestRecord[];
   /** False when no history was read, so an empty list does not mean there are no tests. */
   motHistoryRead?: boolean;
+  /** DVSA's first MOT date for a new registration. Absent from an older API. */
+  motTestDueDate?: components["schemas"]["VehicleAuditResponse"]["motTestDueDate"];
   /** Null when DVSA said nothing, and absent from an older API. */
   recall?: RecallStatus | null;
   /** Absent from an older API. */

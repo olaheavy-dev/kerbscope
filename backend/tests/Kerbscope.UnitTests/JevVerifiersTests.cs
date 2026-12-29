@@ -531,6 +531,14 @@ public sealed class JevVerifiersTests
         Assert.Equal(Invariant($"{newCar.YearOfManufacture}-06"), newCar.MonthOfFirstRegistration);
         var profile = await provider.GetVehicleMotProfileAsync("NK25 ZTI");
         Assert.Empty(profile!.Tests);
+        Assert.Null(profile.MotTestDueDate);
+
+        var toyota = await provider.LookupVehicleAsync("KT26 ZZI");
+        var lastJune = month < 6 ? year - 1 : year;
+        Assert.Equal(Invariant($"{lastJune}-06"), toyota!.MonthOfFirstRegistration);
+        var official = await provider.GetVehicleMotProfileAsync("KT26 ZZI");
+        Assert.Empty(official!.Tests);
+        Assert.Equal(new DateOnly(lastJune + 1, 6, 15), official.MotTestDueDate);
     }
 
     [Theory]
