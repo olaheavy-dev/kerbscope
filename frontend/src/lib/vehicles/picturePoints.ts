@@ -159,7 +159,7 @@ export const PICTURE_POINTS: Readonly<Record<string, PicturePoints>> = {
     farMirror: [22.5, 37],
     windscreen: [33, 35],
     bonnet: [22, 53],
-    sill: [67, 68],
+    sill: [64, 70],
     rearGlass: [85.5, 8],
     frontStrut: [43, 68],
     frontTyre: [42, 95.5],

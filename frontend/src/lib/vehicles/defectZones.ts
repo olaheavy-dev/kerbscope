@@ -1,5 +1,12 @@
 import { sentenceCase } from "@/lib/vehicles/carName";
-import { isHighStopLamp, isInteriorMirror, isPlateLamp, placeOf } from "@/components/car3d/place";
+import {
+  isHighStopLamp,
+  isInteriorMirror,
+  isPlateLamp,
+  isUnderMiddle,
+  markedEnd,
+  placeOf,
+} from "@/components/car3d/place";
 import type { PicturePoints, Point } from "./picturePoints";
 
 /** Where an MOT item's part is on the picture. Hidden means the car itself is in the way. */
@@ -28,10 +35,13 @@ const spot = ([x, y]: Point, hidden = false, [dx, dy]: Point = [0, 0]): PartSpot
 
 /** The part an MOT item names, or null when it has no one place on the picture. */
 export function partSpotFor(car: PicturePoints, zone: string, text: string): PartSpot | null {
-  const { side, end } = placeOf(zone, text);
+  const { side } = placeOf(zone, text);
+  const end = markedEnd(zone, text);
   // With no side, or both, the pin goes on the side you can see. The page says so in words.
   const far = side === "offside";
   const rear = end === "rear";
+  // Under the car at the back, where the pipe ends.
+  const underRear = (): PartSpot => spot(far ? car.farExhaust : car.exhaust, true);
 
   if (/brakes?$/.test(zone)) {
     if (rear) return spot(far ? car.farRearWheel : car.rearWheel, far);
@@ -57,6 +67,10 @@ export function partSpotFor(car: PicturePoints, zone: string, text: string): Par
     return spot(far ? car.farHeadlamp : car.headlamp);
   }
 
+  // On the lowest edge of the side, between the wheels you can see. The true middle is behind the front
+  // wheel here, and a pin on that wheel would say "front".
+  if (isUnderMiddle(zone, text)) return spot(car.sill, true);
+
   switch (zone) {
     case "windscreen":
       return spot(car.windscreen);
@@ -68,7 +82,7 @@ export function partSpotFor(car: PicturePoints, zone: string, text: string): Par
       }
       return far ? spot(car.farMirror, true) : spot(car.mirror);
     case "engine_bay":
-      return spot(car.bonnet);
+      return rear ? underRear() : spot(car.bonnet);
     case "chassis_underbody": {
       // Only a sill has a place on the photo. A sub-frame or a floor is under the car.
       if (!/\bsills?\b/i.test(text)) return null;
@@ -82,7 +96,7 @@ export function partSpotFor(car: PicturePoints, zone: string, text: string): Par
         const [farX, farY] = car.farFrontWheel;
         return spot([(x + farX) / 2, (y + farY) / 2], true);
       }
-      return spot(far ? car.farExhaust : car.exhaust, true);
+      return underRear();
     default:
       return null;
   }
@@ -131,6 +145,14 @@ export function layOutPins(
 /** A short name for the marked part, with no side: the MOT text can name both, and its card says which. */
 export function partNameOf(zone: string, text = ""): string {
   if (zone === "chassis_underbody") return /\bsills?\b/i.test(text) ? "Sill" : "Underneath";
+  if (zone === "engine_bay") {
+    const isOil = /\boil\b/i.test(text);
+    // These can be anywhere on a car, so the name is only what the record names.
+    if (!isOil && /\bbattery\b/i.test(text)) return "Battery";
+    if (!isOil && /\bcoolant\b/i.test(text)) return "Coolant";
+    // Oil at the rear, or with no end given, is not in the engine bay.
+    if (text && markedEnd(zone, text) !== "front") return "Underneath";
+  }
   return sentenceCase(formatDefectZoneLabel(zone).replace(/\b(left|right) /, ""));
 }
 

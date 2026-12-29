@@ -176,7 +176,7 @@ describe.each(keys)("the picture of the %s", (key) => {
 
   it("has the exhaust marker at the back, by the rear wheel", () => {
     for (const side of ["Nearside", "Offside", ""]) {
-      const spot = partSpotFor(car, "exhaust_emissions", `${side} rear exhaust leaking`)!;
+      const spot = partSpotFor(car, "exhaust_emissions", `${side} rear exhaust leaking`.trim())!;
       expect(spot.hidden).toBe(true);
       expect(Math.abs(spot.x - car.rearWheel[0]), side).toBeLessThanOrEqual(
         side === "Offside" ? 14 : 6,

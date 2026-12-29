@@ -147,7 +147,7 @@ export const CREDIT_GROUPS: readonly CreditGroup[] = [
         name: "Car models",
         sources: [vinish("Hot Hatchback")],
         changes:
-          "Made with an AI picture generator from a view of this 3D car, changed into each model. They are illustrations, not photos of a real car.",
+          "Made with an AI picture generator from a view of our 3D car. They are illustrations, not photos of a real car.",
       },
       {
         id: "page-pictures",
