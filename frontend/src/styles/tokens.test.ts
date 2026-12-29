@@ -84,6 +84,8 @@ const THEME_PAIRS: Pair[] = [
   ["logo-badge", "bg-secondary", SHAPE],
   ["logo-beam", "logo-badge", SHAPE],
   ["logo-car", "logo-beam", SHAPE],
+  // White words and numbers on the blue of the report card, and on its dark pins.
+  ...every(["cta-ink"], ["logo-badge", "logo-car"], TEXT),
   // The light of the car on the button: its edge, between the light and the white car.
   ["logo-beam", "cta-bg", SHAPE],
 ];

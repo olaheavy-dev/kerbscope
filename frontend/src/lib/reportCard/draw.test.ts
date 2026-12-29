@@ -2,11 +2,11 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CardStatus, ReportCard } from "@/lib/reportCard/card";
-import { drawCard } from "@/lib/reportCard/draw";
+import { type CardKind, drawCard } from "@/lib/reportCard/draw";
+import { type Drawn, recordCanvas } from "@/lib/reportCard/testing/canvas";
 import type { AnswerTone } from "@/lib/vehicles/buyerAnswer";
 
-// Reads the colours that the saved card is really drawn in. jsdom has no canvas, so this one only
-// keeps a list of what was drawn.
+// Reads the colours that the saved card is really drawn in.
 
 const css = readFileSync(join(process.cwd(), "src/styles/tokens.css"), "utf8");
 const lightBlock = css.split(':root[data-theme="light"] {')[1]!;
@@ -17,51 +17,10 @@ const light = (name: string) => {
 };
 const GREENS = [light("status-success"), light("status-success-soft")];
 
-interface Drawn {
-  kind: "fill" | "stroke" | "text";
-  colour: string;
-  width: number;
-  isDashed: boolean;
-  /** The first point of the shape. */
-  from: number[];
-  text?: string;
-}
-let drawn: Drawn[] = [];
-
-function recorder(): CanvasRenderingContext2D {
-  let dash: number[] = [];
-  let from: number[] = [];
-  const pen = { fillStyle: "", strokeStyle: "", lineWidth: 1 } as Record<string, unknown>;
-  const add = (kind: Drawn["kind"], colour: unknown, more: Partial<Drawn> = {}) =>
-    drawn.push({
-      kind,
-      colour: String(colour).toLowerCase(),
-      width: Number(pen.lineWidth),
-      isDashed: dash.length > 0,
-      from,
-      ...more,
-    });
-  const calls: Record<string, (...values: never[]) => unknown> = {
-    measureText: (text: string) => ({ width: text.length * 7 }),
-    setLineDash: (value: number[]) => (dash = value),
-    beginPath: () => (from = []),
-    moveTo: (x: number, y: number) => (from = [x, y]),
-    arc: (x: number, y: number) => (from = [x, y]),
-    fill: () => add("fill", pen.fillStyle),
-    fillRect: (x: number, y: number) => add("fill", pen.fillStyle, { from: [x, y] }),
-    stroke: () => add("stroke", pen.strokeStyle),
-    fillText: (text: string) => add("text", pen.fillStyle, { text }),
-  };
-  return new Proxy(pen, {
-    get: (target, name: string) => calls[name] ?? target[name] ?? (() => {}),
-  }) as unknown as CanvasRenderingContext2D;
-}
+let canvas: ReturnType<typeof recordCanvas>;
 
 beforeEach(() => {
-  vi.stubGlobal("Path2D", class {});
-  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(() => recorder() as never);
-  HTMLImageElement.prototype.decode = async () => {};
-  Object.defineProperty(document, "fonts", { configurable: true, value: { load: async () => [] } });
+  canvas = recordCanvas();
 });
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -78,8 +37,15 @@ const point = (x: number, y: number, isDrop = false) => ({
 const RISES = [point(0, 0), point(0.5, 0.5), point(1, 1)];
 const DROPS = [point(0, 0), point(0.5, 1), point(1, 0.5, true)];
 
-/** Draws one row in this state, and gives back all that the second, real drawing did. */
-async function draw(status: CardStatus, tone: AnswerTone, readings = RISES, showPlate = false) {
+/** Draws one row in this state on the whole report, or on the short card. */
+async function draw(
+  status: CardStatus,
+  tone: AnswerTone,
+  readings = RISES,
+  showPlate = false,
+  kind: CardKind = "whole",
+) {
+  const fact = { title: "Mileage", status, text: "The words.", source: null, list: null };
   const card: ReportCard = {
     checkedOn: "27 December 2026",
     name: "2017 Ford Fiesta",
@@ -90,14 +56,14 @@ async function draw(status: CardStatus, tone: AnswerTone, readings = RISES, show
     picture: { src: "/car.webp", width: 600, height: 338 },
     pins: [],
     caption: "An illustration, not this car.",
-    rows: [{ title: "Mileage", status, text: "The words.", readings }],
+    rows: [{ ...fact, readings, short: fact }],
     questions: ["A question?"],
     source: "The source.",
+    short: { list: null, facts: [fact], pins: [], source: "The source." },
   };
-  drawn = [];
-  await drawCard(card, showPlate);
-  // The first time only finds the height.
-  return drawn.slice(drawn.length / 2);
+  canvas.reset();
+  await drawCard(card, kind, showPlate);
+  return canvas.drawn();
 }
 
 const STATUSES = {
@@ -118,12 +84,14 @@ describe("the colours of the saved report card", () => {
   it.each(Object.entries(STATUSES))(
     "uses green for a row that is %s: %s",
     async (status, isGood) => {
-      const all = await draw(status as CardStatus, "neutral");
-      const green = all.filter(({ colour }) => GREENS.includes(colour));
-      // The two lines of the shield, and the word.
-      expect(green.map(({ kind, text }) => text ?? kind)).toEqual(
-        isGood ? ["Good", "stroke", "stroke"] : [],
-      );
+      for (const kind of ["whole", "short"] as const) {
+        const all = await draw(status as CardStatus, "neutral", RISES, false, kind);
+        const green = all.filter(({ colour }) => GREENS.includes(colour));
+        // The two lines of the shield, and the word.
+        expect(green.map(({ kind: what, text }) => text ?? what)).toEqual(
+          isGood ? ["Good", "stroke", "stroke"] : [],
+        );
+      }
     },
   );
 

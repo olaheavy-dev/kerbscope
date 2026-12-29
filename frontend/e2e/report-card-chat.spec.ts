@@ -57,12 +57,87 @@ const AUDIT = {
   provenance: { vehicleSource: "mock", motSource: "mock" },
 };
 
-async function openCard(page: Page) {
+type Audit = typeof AUDIT;
+const [OLDER, NEWEST] = AUDIT.motHistory as [Audit["motHistory"][0], Audit["motHistory"][0]];
+const item = (text: string, severity: string, zone: string) => ({
+  text,
+  severity,
+  zone,
+  note: null,
+});
+const HOSE = item(
+  "Offside front brake hose damaged and likely to fail",
+  "DANGEROUS",
+  "front_right_brake",
+);
+const MANY = [
+  item(
+    "Nearside front suspension arm pin or bush worn but not resulting in excessive movement",
+    "ADVISORY",
+    "front_left_suspension",
+  ),
+  item("Offside rear tyre worn close to legal limit", "ADVISORY", "rear_right_tyre"),
+  item("Oil leak, but not excessive", "ADVISORY", "engine_bay"),
+  item(
+    "Nearside rear sill corroded within 30cm of suspension mounting",
+    "MAJOR",
+    "chassis_underbody",
+  ),
+  HOSE,
+  item(
+    "Windscreen has damage to an area less than a 40mm circle outside zone 'A'",
+    "MINOR",
+    "windscreen",
+  ),
+  item("Child seat fitted not allowing full inspection of adult belt", "ADVISORY", "other"),
+  item("Undertrays fitted obscuring some underside components", "ADVISORY", "other"),
+];
+/** The cars that the saved picture must look right for, besides the one with a single item. */
+const KINDS: Record<string, Audit> = {
+  clean: { ...AUDIT, motHistory: [OLDER, { ...NEWEST, defects: [] }] },
+  "many-faults": {
+    ...AUDIT,
+    vehicle: { ...AUDIT.vehicle, motStatus: "Not valid", motExpiryDate: "2026-03-13" },
+    motHistory: [
+      OLDER,
+      { ...NEWEST, result: "FAILED", expiryDate: null as unknown as string, defects: MANY },
+    ],
+  },
+  "mileage-drop": {
+    ...AUDIT,
+    vehicle: {
+      ...AUDIT.vehicle,
+      model: "GOLF GT EDITION BLUEMOTION TECHNOLOGY TDI",
+      fuelType: "DIESEL",
+    },
+    motHistory: [OLDER, { ...NEWEST, odometerMiles: 12_050, defects: [] }],
+    verification: {
+      ...AUDIT.verification,
+      clockingDetected: true,
+      clockingFlags: [
+        "The mileage went down from 22,100 on 2025-03-14 to 12,050 on 2026-03-14.",
+      ] as never[],
+    },
+  },
+  "no-mot": {
+    ...AUDIT,
+    vehicle: {
+      ...AUDIT.vehicle,
+      make: "VAUXHALL",
+      model: "ASTRA DESIGN",
+      motStatus: "No details held by DVLA",
+      motExpiryDate: null as unknown as string,
+    },
+    motHistory: [],
+  },
+};
+
+async function openCard(page: Page, audit: Audit = AUDIT) {
   await page.clock.setFixedTime("2026-12-24T12:00:00Z");
   await page.route("**/api/v1/vehicles/sample-cars", (route) =>
     route.fulfill({ json: { plates: [] } }),
   );
-  await page.route("**/api/v1/vehicles/audit", (route) => route.fulfill({ json: AUDIT }));
+  await page.route("**/api/v1/vehicles/audit", (route) => route.fulfill({ json: audit }));
   await page.goto("/");
   await page.getByLabel(/number plate$/).fill("LD21 VWI");
   await page.getByRole("button", { name: "Check", exact: true }).click();
@@ -110,6 +185,89 @@ test("the card, its window and the saved picture look as approved", async ({ pag
   const whole = page.getByRole("dialog").getByRole("article", { name: "Report card" });
   await pictureLoaded(whole);
   await expect(whole).toHaveScreenshot("report-card-window.png", { maxDiffPixelRatio: 0.01 });
+});
+
+for (const [name, audit] of Object.entries(KINDS)) {
+  test(`the saved picture looks right for another kind of car: ${name}`, async ({ page }, info) => {
+    test.skip(info.project.name !== "light", "The saved picture is the same in every theme.");
+    const card = await openCard(page, audit);
+    await card.getByRole("checkbox", { name: /^Show the number plate/ }).check();
+    const [download] = await Promise.all([
+      page.waitForEvent("download"),
+      card.getByRole("button", { name: "Save as a picture" }).click(),
+    ]);
+    const file = test.info().outputPath("saved.png");
+    await download.saveAs(file);
+    expect(await readFile(file)).toMatchSnapshot(`report-card-saved-${name}.png`, {
+      maxDiffPixelRatio: 0.01,
+    });
+  });
+}
+
+/** White words that touch the pale light, where nobody can read them. */
+const wordsOnTheLight = (card: Locator) =>
+  card.getByTestId("card-top").evaluate((top) => {
+    const found: string[] = [];
+    const walker = document.createTreeWalker(top, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) {
+      const words = walker.currentNode;
+      if (words.parentElement!.closest("[data-testid=card-pin], .bg-plate-bg")) continue;
+      const range = document.createRange();
+      range.selectNodeContents(words);
+      for (const { left, right, top: up, bottom } of range.getClientRects()) {
+        const corners = [
+          [left + 1, up + 2],
+          [right - 1, up + 2],
+          [left + 1, bottom - 2],
+          [right - 1, bottom - 2],
+        ] as const;
+        if (
+          corners.some(([x, y]) =>
+            document.elementsFromPoint(x, y).some((one) => one.matches("path.fill-logo-beam")),
+          )
+        )
+          found.push(words.textContent!);
+      }
+    }
+    return found;
+  });
+
+for (const width of [320, 360, 390, 1280]) {
+  for (const size of ["100%", "200%"]) {
+    test(`white words stay on the blue at ${width} px with letters at ${size}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 2600 });
+      for (const audit of [AUDIT, KINDS["mileage-drop"]!]) {
+        const card = await openCard(page, audit);
+        await card.getByRole("checkbox", { name: /^Show the number plate/ }).check();
+        await page.addStyleTag({ content: `html { font-size: ${size} }` });
+        await card.scrollIntoViewIfNeeded();
+        expect(await wordsOnTheLight(card)).toEqual([]);
+        const right = await card
+          .locator("section *")
+          .evaluateAll((all) => Math.max(...all.map((one) => one.getBoundingClientRect().right)));
+        const edge = (await card.boundingBox())!;
+        // The beam itself goes past the edge, and is cut there.
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+          width,
+        );
+        expect(Number.isFinite(right) && edge.x + edge.width).toBeLessThanOrEqual(width);
+      }
+    });
+  }
+}
+
+test("the card needs no colour and no movement, and every control is 44 px", async ({ page }) => {
+  await page.emulateMedia({ forcedColors: "active", reducedMotion: "reduce" });
+  const card = await openCard(page, KINDS["many-faults"]);
+  await expect(card.getByText("Do not buy it until the MOT faults are fixed")).toBeVisible();
+  await expect(card.getByText("Dangerous")).toBeVisible();
+  expect(await wordsOnTheLight(card)).toEqual([]);
+  expect(await card.evaluate((one) => one.getAnimations({ subtree: true }).length)).toBe(0);
+  for (const control of [...(await card.getByRole("button").all()), card.locator("label")]) {
+    expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  }
 });
 
 test("on a laptop the questions stand under the answer, with no gap beside the results", async ({

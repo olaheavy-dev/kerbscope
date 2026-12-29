@@ -1289,7 +1289,7 @@ describe("report card", () => {
     fireEvent.click(within(card).getByRole("button", { name: "Report card" }));
     const report = await reportCard();
     expect(report).toHaveTextContent(
-      /Last MOT result\s*Good\s*1 fault was fixed during the test\. The tester could not see 1 part\./,
+      /Last MOT result\s*Good\s*Passed, with no faults that were still there\. 1 fault was fixed during the test\. The tester could not see 1 part\./,
     );
     expect(report).toHaveTextContent(/Checked on .*\d{4}\. From live DVLA and DVSA records\./);
   });

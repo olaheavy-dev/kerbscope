@@ -1,11 +1,18 @@
+import { LOGO_BEAM, LOGO_CAR_BODY } from "@/components/Logo";
 import {
   dropsLast,
+  NOT_CHECKED_LEAD,
+  NOT_CHECKED_REST,
   NOT_CHECKED_TEXT,
   STATUS_WORDS,
+  type CardPin,
   type CardRow,
   type CardStatus,
   type ReportCard,
+  type ShortFact,
+  type ShortList,
 } from "@/lib/reportCard/card";
+import { BEAM, CAR, isLongName } from "@/lib/reportCard/hero";
 import type { CardPicture, TextLine } from "@/lib/reportCard/pdf";
 import type { AnswerTone } from "@/lib/vehicles/buyerAnswer";
 
@@ -13,6 +20,7 @@ import type { AnswerTone } from "@/lib/vehicles/buyerAnswer";
 // It is always light, because people print it and send it to others. The colours are the light ones
 // in src/styles/tokens.css. A canvas cannot read Tailwind classes.
 
+const WHITE = "#ffffff";
 const INK = "#0f172a";
 const SOFT = "#475569";
 const LINE = "#d8dee6";
@@ -31,10 +39,11 @@ const STATUS_COLOUR: Record<CardStatus, string> = {
   problem: RED,
   unknown: SOFT,
 };
+// Amber and red panels are a tenth of the colour over white, as on the page.
 const TONE: Record<AnswerTone, { colour: string; panel: string }> = {
   clear: { colour: GREEN, panel: "#e6f4ec" },
-  attention: { colour: AMBER, panel: "#fdf3e3" },
-  warning: { colour: RED, panel: "#fdeceb" },
+  attention: { colour: AMBER, panel: "#f4eee7" },
+  warning: { colour: RED, panel: "#f8e9e8" },
   neutral: { colour: SOFT, panel: PANEL },
 };
 
@@ -52,10 +61,6 @@ const NOT_KNOWN = "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18 M8 12h8";
 const LOGO_BADGE_COLOUR = "#23479e";
 const LOGO_BEAM_COLOUR = "#dbe5fe";
 const LOGO_CAR_COLOUR = "#0a1838";
-const LOGO_BEAM = "M29.8 4.2L33.8 7.6L26.5 31.2H4.8L29.8 4.2Z";
-const LOGO_CAR =
-  "M6.8 23.2L10.6 18.2C11.4 17.1 12.7 16.5 14.1 16.5H22.2C23.5 16.5 24.7 17.1 25.6 18.1L28.4 21.2H31.2C32.4 21.2 33.4 22.2 33.4 23.4V25.8C33.4 26.5 32.8 27 32.1 27H30.5C30.1 25 28.4 23.5 26.3 23.5C24.2 23.5 22.5 25 22.1 27H16.2C15.8 25 14.1 23.5 12 23.5C9.9 23.5 8.2 25 7.8 27H6.5C5.8 27 5.3 26.5 5.3 25.8V24.2C5.3 23.7 5.6 23.3 6.1 23.2H6.8ZM13.9 18.9L11.7 21.6H23.2L21.1 18.9H13.9Z";
-
 /** Splits text into lines that fit. A word that is too long on its own is split too. */
 export function wrap(text: string, width: number, measure: (text: string) => number): string[] {
   const lines: string[] = [];
@@ -91,10 +96,14 @@ interface TextStyle {
   align?: "left" | "right" | "center";
 }
 
+/** The short card is the picture for a message. The whole report is the PDF. */
+export type CardKind = "short" | "whole";
+
 /** Draws everything, and gives back the height it needed and the words it wrote. */
 function paint(
   ctx: CanvasRenderingContext2D,
   card: ReportCard,
+  kind: CardKind,
   image: CanvasImageSource,
   plate: string | null,
   fonts: Fonts,
@@ -109,8 +118,11 @@ function paint(
     setFont(style);
     return ctx.measureText(text).width;
   };
+  /** Set while something only needs its height, so that nothing is drawn twice. */
+  let isMeasuring = false;
   /** One line. "y" is where the letters stand. */
   const write = (text: string, x: number, y: number, style: TextStyle) => {
+    if (isMeasuring) return;
     const width = widthOf(text, style);
     const start =
       style.align === "right" ? x - width : style.align === "center" ? x - width / 2 : x;
@@ -119,10 +131,19 @@ function paint(
     lines.push({ text, x: start, y, size: style.size });
   };
   /** Many lines from a top edge. Gives back the bottom edge. */
-  const paragraph = (text: string, x: number, top: number, width: number, style: TextStyle) => {
-    const step = style.size * 1.4;
+  const paragraph = (
+    text: string,
+    x: number,
+    top: number,
+    width: number,
+    style: TextStyle,
+    lineHeight = 1.4,
+  ) => {
+    const step = style.size * lineHeight;
     const wrapped = wrap(text, width, (part) => widthOf(part, style));
-    wrapped.forEach((line, index) => write(line, x, top + index * step + style.size * 1.05, style));
+    wrapped.forEach((line, index) =>
+      write(line, x, top + index * step + style.size * (lineHeight / 2 + 0.35), style),
+    );
     return top + wrapped.length * step;
   };
   const panel = (
@@ -155,110 +176,198 @@ function paint(
     ctx.restore();
   };
   const badge = (number: number, x: number, y: number, radius: number, ring: boolean) => {
+    if (isMeasuring) return;
     ctx.beginPath();
     ctx.arc(x, y, radius, 0, Math.PI * 2);
-    ctx.fillStyle = INK;
+    ctx.fillStyle = ring ? LOGO_CAR_COLOUR : INK;
     ctx.fill();
     if (ring) {
       ctx.lineWidth = 2;
       ctx.strokeStyle = "#ffffff";
       ctx.stroke();
     }
-    write(String(number), x, y + 4.5, {
-      size: 12.5,
+    const size = Math.max(12.5, radius);
+    write(String(number), x, y + size * 0.36, {
+      size,
       weight: 700,
       colour: "#ffffff",
       align: "center",
     });
   };
 
-  // The name of the site, and the day.
-  let y = PAD;
-  ctx.save();
-  ctx.translate(PAD, y - 2);
-  ctx.scale(30 / 38, 30 / 38);
-  panel(1, 1, 36, 34, 8, LOGO_BADGE_COLOUR);
-  ctx.fillStyle = LOGO_BEAM_COLOUR;
-  ctx.fill(new Path2D(LOGO_BEAM));
-  ctx.fillStyle = LOGO_CAR_COLOUR;
-  ctx.fill(new Path2D(LOGO_CAR), "evenodd");
-  for (const x of [12, 26.3]) {
-    ctx.beginPath();
-    ctx.arc(x, 27.2, 2.2, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  ctx.restore();
-  write("Kerbscope car report card", PAD + 40, y + 19, { size: 18, weight: 700 });
-  write(`Checked on ${card.checkedOn}`, WIDTH - PAD, y + 18, {
-    size: 14,
-    colour: SOFT,
-    align: "right",
-  });
-  y += 46;
+  /** The car in the logo's beam of light. Gives back the bottom edge. */
+  const hero = (pins: readonly CardPin[]) => {
+    const name = { size: isLongName(card.name) ? 29 : 37, weight: 700, colour: WHITE } as const;
+    const details = { size: 21, colour: WHITE } as const;
+    const nameWidth = WIDTH * 0.48;
+    const detailsWidth = WIDTH * 0.38;
+    const linesOf = (text: string, width: number, style: TextStyle) =>
+      text ? wrap(text, width, (part) => widthOf(part, style)).length : 0;
+    const nameHeight = linesOf(card.name, nameWidth, name) * name.size * 1.15;
+    const detailsHeight = linesOf(card.details, detailsWidth, details) * details.size * 1.35;
+    const plateHeight = plate ? 40 + 14 : 0;
+    // Two halves of one height, as on the page. The name stays in the upper one, where the blue is wide.
+    const half = Math.max(WIDTH * 0.257, 84 + nameHeight, 8 + detailsHeight + plateHeight + 24);
+    const height = half * 2;
 
-  // The car on the left. Its name and the answer on the right.
-  const top = y;
-  const pictureWidth = 320;
-  const inset = 16;
-  const shownWidth = pictureWidth - inset * 2;
-  const shownHeight = (shownWidth * card.picture.height) / card.picture.width;
-  const caption = { size: 12, colour: SOFT };
-  const captionLines = wrap(card.caption, shownWidth, (part) => widthOf(part, caption)).length;
-  const panelHeight = inset + shownHeight + 10 + captionLines * 12 * 1.4 + 12;
-  panel(PAD, top, pictureWidth, panelHeight, 14, "#e9edf3");
-  ctx.drawImage(image, PAD + inset, top + inset, shownWidth, shownHeight);
-  const onCar = (x: number, across: number) => PAD + inset + (x / 100) * across;
-  const downCar = (value: number) => top + inset + (value / 100) * shownHeight;
-  ctx.strokeStyle = INK;
-  ctx.lineWidth = 1.5;
-  for (const pin of card.pins) {
+    ctx.save();
     ctx.beginPath();
-    ctx.moveTo(onCar(pin.partX, shownWidth), downCar(pin.partY));
-    ctx.lineTo(onCar(pin.x, shownWidth), downCar(pin.y));
-    ctx.stroke();
-  }
-  for (const pin of card.pins)
-    badge(pin.number, onCar(pin.x, shownWidth), downCar(pin.y), 12, true);
-  paragraph(card.caption, PAD + inset, top + inset + shownHeight + 10, shownWidth, caption);
+    ctx.rect(0, 0, WIDTH, height);
+    ctx.clip();
+    ctx.fillStyle = LOGO_BADGE_COLOUR;
+    ctx.fillRect(0, 0, WIDTH, height);
+    const [a, , , d, e, f] = BEAM;
+    ctx.translate((e * WIDTH) / 100, (f * height) / 100);
+    ctx.scale((a * WIDTH) / 100, (d * height) / 100);
+    ctx.fillStyle = LOGO_BEAM_COLOUR;
+    ctx.fill(new Path2D(LOGO_BEAM));
+    ctx.restore();
 
-  const right = PAD + pictureWidth + 24;
-  const rightWidth = WIDTH - PAD - right;
-  let side = paragraph(card.name, right, top, rightWidth, { size: 25, weight: 700 });
-  if (card.details) {
-    side = paragraph(card.details, right, side + 2, rightWidth, { size: 15, colour: SOFT });
+    ctx.save();
+    ctx.translate(PAD - 2, 28);
+    ctx.scale(44 / 38, 44 / 38);
+    panel(1, 1, 36, 34, 8, LOGO_CAR_COLOUR);
+    ctx.fillStyle = LOGO_BEAM_COLOUR;
+    ctx.fill(new Path2D(LOGO_BEAM));
+    ctx.fillStyle = LOGO_CAR_COLOUR;
+    ctx.fill(new Path2D(LOGO_CAR_BODY), "evenodd");
+    for (const x of [12, 26.3]) {
+      ctx.beginPath();
+      ctx.arc(x, 27.2, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+    write("Kerbscope", PAD + 54, 58, { size: 26, weight: 700, colour: WHITE });
+    paragraph(card.name, PAD, half - nameHeight, nameWidth, name, 1.15);
+    let y = half + 8;
+    if (card.details) y = paragraph(card.details, PAD, y, detailsWidth, details, 1.35);
+    if (plate) {
+      const style = { size: 22, weight: 700, font: fonts.mono, colour: "#111827" } as const;
+      const width = widthOf(plate, style) + 66;
+      y += 14;
+      panel(PAD, y, width, 40, 7, "#f5b800");
+      // Only the left corners of the blue part are round, so yellow covers its right edge.
+      panel(PAD, y, 48, 40, 7, PLATE_BLUE);
+      ctx.fillStyle = "#f5b800";
+      ctx.fillRect(PAD + 40, y, 9, 40);
+      write("UK", PAD + 20, y + 25.5, { size: 15, weight: 700, colour: WHITE, align: "center" });
+      write(plate, PAD + 53, y + 28, style);
+    }
+
+    const across = (WIDTH * CAR.width) / 100;
+    const down = (across * card.picture.height) / card.picture.width;
+    const left = WIDTH - (WIDTH * CAR.right) / 100 - across;
+    const top = height - (WIDTH * CAR.bottom) / 100 - down;
+    ctx.drawImage(image, left, top, across, down);
+    const at = (x: number, y: number) =>
+      [left + (x / 100) * across, top + (y / 100) * down] as const;
+    ctx.strokeStyle = LOGO_CAR_COLOUR;
+    ctx.lineWidth = 2;
+    for (const pin of pins) {
+      ctx.beginPath();
+      ctx.moveTo(...at(pin.partX, pin.partY));
+      ctx.lineTo(...at(pin.x, pin.y));
+      ctx.stroke();
+    }
+    for (const pin of pins) badge(pin.number, ...at(pin.x, pin.y), 17, true);
+    return height;
+  };
+
+  const shield = (tone: AnswerTone) =>
+    tone === "neutral" ? [NOT_KNOWN] : [SHIELD, tone === "clear" ? TICK : ALERT];
+
+  /** The items of a list, each with its number, its name and its grade. */
+  const listItems = (list: ShortList, x: number, top: number, width: number) => {
+    let y = top;
+    for (const { number, name, grade, isSerious } of list.items) {
+      y += 7;
+      if (number === null && !isMeasuring) {
+        ctx.fillStyle = SOFT;
+        ctx.beginPath();
+        ctx.arc(x + 13, y + 14, 3, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (number !== null) {
+        badge(number, x + 13, y + 14, 13, false);
+      }
+      y = paragraph(name, x + 38, y, width - 38, { size: 20 });
+      if (grade) {
+        const style = { size: 17, weight: 700, colour: isSerious ? RED : SOFT } as const;
+        y = paragraph(grade, x + 38, y - 2, width - 38, style);
+      }
+    }
+    return list.more
+      ? paragraph(list.more, x, y + 8, width, { size: 17, weight: 600, colour: INK })
+      : y;
+  };
+
+  /** The answer, right under the car, with the items that it asks about. */
+  const answer = (top: number, list: ShortList | null) => {
+    const x = PAD + 52;
+    const width = WIDTH - PAD - x;
+    const draw = () => {
+      const bottom = paragraph(card.headline, x, top + 20, width, { size: 29, weight: 700 }, 1.22);
+      return (list ? listItems(list, x, bottom + 4, width) : bottom) + 22;
+    };
+    // The panel is under the words, so its height comes first.
+    isMeasuring = true;
+    const height = draw() - top;
+    isMeasuring = false;
+    ctx.fillStyle = TONE[card.tone].panel;
+    ctx.fillRect(0, top, WIDTH, height);
+    icon(shield(card.tone), PAD - 2, top + 20, 36, TONE[card.tone].colour);
+    return draw();
+  };
+
+  /** One fact of the short card: its name, what the record says, how good that is, and whose record it is. */
+  const fact = ({ title, status, text, source, list }: ShortFact, top: number) => {
+    const x = PAD + 170;
+    const colour = STATUS_COLOUR[status];
+    const word = { size: 19, weight: 700, colour, align: "right" } as const;
+    const statusWidth = widthOf(STATUS_WORDS[status], word) + 32;
+    paragraph(title, PAD, top, 158, { size: 20, weight: 700 }, 1.3);
+    write(STATUS_WORDS[status], WIDTH - PAD, top + 20, word);
+    icon(
+      status === "unknown" ? [NOT_KNOWN] : [SHIELD, status === "good" ? TICK : ALERT],
+      WIDTH - PAD - statusWidth,
+      top + 1,
+      25,
+      colour,
+    );
+    let y = paragraph(text, x, top, WIDTH - PAD - x - statusWidth - 16, { size: 21 }, 1.3);
+    if (list) y = listItems(list, x, y, WIDTH - PAD - x) + 6;
+    if (source) y = paragraph(source, x, y + 1, WIDTH - PAD - x, { size: 17, colour: SOFT }, 1.35);
+    return y;
+  };
+
+  /** A few bold words, then the rest in the same paragraph. */
+  const lead = (start: string, text: string, x: number, top: number, style: TextStyle) => {
+    const width = WIDTH - PAD - x;
+    const bold = { ...style, weight: 700, colour: INK } as const;
+    const indent = widthOf(`${start} `, bold);
+    const step = style.size * 1.4;
+    const measure = (part: string) => widthOf(part, style);
+    let first = "";
+    const words = text.split(" ");
+    while (words.length > 0 && measure(`${first} ${words[0]}`.trim()) <= width - indent)
+      first = `${first} ${words.shift()}`.trim();
+    write(start, x, top + style.size * 1.05, bold);
+    if (first) write(first, x + indent, top + style.size * 1.05, style);
+    return words.length > 0 ? paragraph(words.join(" "), x, top + step, width, style) : top + step;
+  };
+
+  let y = hero(kind === "short" ? card.short.pins : card.pins);
+  y = answer(y, kind === "short" ? card.short.list : null);
+  const checkedOn = `Checked on ${card.checkedOn}.`;
+  if (kind === "short") {
+    y += 22;
+    for (const one of card.short.facts) y = fact(one, y) + 16;
+    y += 6;
+    icon([NOT_KNOWN], PAD, y + 1, 25, SOFT);
+    y = lead(NOT_CHECKED_LEAD, NOT_CHECKED_REST, PAD + 38, y, { size: 19, colour: SOFT });
+    y = lead(checkedOn, card.short.source, PAD, y + 14, { size: 16, colour: SOFT });
+    return { height: Math.ceil(y + 24), lines };
   }
-  if (plate) {
-    const style = { size: 18, weight: 700, font: fonts.mono, colour: "#111827" } as const;
-    const width = widthOf(plate, style) + 54;
-    panel(right, side + 10, width, 34, 6, "#f5b800");
-    // Only the left corners of the blue part are round, so yellow covers its right edge.
-    panel(right, side + 10, 40, 34, 6, PLATE_BLUE);
-    ctx.fillStyle = "#f5b800";
-    ctx.fillRect(right + 32, side + 10, 9, 34);
-    write("UK", right + 16, side + 31, {
-      size: 12,
-      weight: 700,
-      colour: "#ffffff",
-      align: "center",
-    });
-    write(plate, right + 43, side + 33.5, style);
-    side += 44;
-  }
-  side += 16;
-  const answer = { size: 19, weight: 700 } as const;
-  const answerWidth = rightWidth - 62;
-  const answerLines = wrap(card.headline, answerWidth, (part) => widthOf(part, answer)).length;
-  const answerHeight = answerLines * 19 * 1.4 + 26;
-  panel(right, side, rightWidth, answerHeight, 14, TONE[card.tone].panel);
-  icon(
-    [SHIELD, card.tone === "clear" ? TICK : ALERT],
-    right + 13,
-    side + 13,
-    27,
-    TONE[card.tone].colour,
-  );
-  paragraph(card.headline, right + 50, side + 13, answerWidth, answer);
-  y = Math.max(top + panelHeight, side + answerHeight) + 10;
+  y += 12;
 
   // One row for each check.
   const chart = (readings: NonNullable<CardRow["readings"]>, chartTop: number) => {
@@ -347,7 +456,10 @@ function paint(
   icon([NOT_KNOWN], PAD + 17, y + 14, 20, SOFT);
   write("Not checked", PAD + 44, y + 30, { size: 17, weight: 700 });
   paragraph(NOT_CHECKED_TEXT, PAD + 18, y + 40, INNER - 36, notChecked);
-  y = paragraph(card.source, PAD, y + noteHeight + 14, INNER, { size: 12, colour: SOFT });
+  y = lead(checkedOn, `${card.caption} ${card.source}`, PAD, y + noteHeight + 14, {
+    size: 13,
+    colour: SOFT,
+  });
   return { height: Math.ceil(y + PAD - 8), lines };
 }
 
@@ -367,7 +479,11 @@ export interface DrawnCard {
 }
 
 /** Draws the card. The plate is in it only when the person chose to show it. */
-export async function drawCard(card: ReportCard, showPlate: boolean): Promise<DrawnCard> {
+export async function drawCard(
+  card: ReportCard,
+  kind: CardKind,
+  showPlate: boolean,
+): Promise<DrawnCard> {
   const page = getComputedStyle(document.documentElement);
   const fonts: Fonts = {
     sans: page.getPropertyValue("--font-onest").trim() || "sans-serif",
@@ -386,11 +502,11 @@ export async function drawCard(card: ReportCard, showPlate: boolean): Promise<Dr
   const plate = showPlate ? card.plate : null;
   // The first time only finds the height.
   const [, scratch] = sizedCanvas(1);
-  const { height } = paint(scratch, card, image, plate, fonts);
+  const { height } = paint(scratch, card, kind, image, plate, fonts);
   const [canvas, ctx] = sizedCanvas(height);
   ctx.fillStyle = "#ffffff";
   ctx.fillRect(0, 0, WIDTH, height);
-  const { lines } = paint(ctx, card, image, plate, fonts);
+  const { lines } = paint(ctx, card, kind, image, plate, fonts);
   return {
     canvas,
     size: { pixelWidth: canvas.width, pixelHeight: canvas.height, width: WIDTH, height, lines },
