@@ -23,7 +23,7 @@ The shades are those of the 3D car, in `components/car3d/paint.ts`. That file is
 | A canvas for each picture on the page | More code, and the picture would need script to show at all. Some privacy browsers change what a canvas reads. |
 | One finished picture for each colour | 21 cars in 18 colours is 378 files. |
 
-**Size and time:** the 21 grey pictures are 48 KB each on average, close to the light blue ones. A paint area adds 9 KB on average, and 11 KB at most. We measured a phone in the browser's test mode, with a slow connection (1.6 Mbit/s, 150 ms delay) and a processor slowed four times. The picture took 33 KB and the paint 10 KB. When the paint started to load only after the picture, the car was grey for 0.23 seconds. So `PaintedCar` now asks for both files together. The time with that change is not measured yet.
+**Size and time:** the 21 grey pictures are 48 KB each on average, close to the light blue ones. A paint area adds 9 KB on average, and 11 KB at most. We measured a phone in the browser's test mode, with a slow connection (1.6 Mbit/s, 150 ms delay) and a processor slowed four times. The picture took 33 KB and the paint 10 KB. When the paint started to load only after the picture, the car was grey for 0.23 seconds. `PaintedCar` therefore asks for both files together. The paint then arrived about 0.1 seconds before the picture, so the first picture that shows is already painted.
 
 ## Rules
 

@@ -128,7 +128,14 @@ test("the car stays whole and grey when the file with its paint does not load", 
 test("a card still saves, with a grey car, when the file with its paint does not load", async ({
   page,
 }) => {
-  await page.route("**/_next/static/media/ford-fiesta*", (route) => route.abort());
+  // The card also reads the grey picture from there, under the same name. The file with the paint is the small one.
+  let blocked = 0;
+  await page.route("**/_next/static/media/ford-fiesta*", async (route) => {
+    const response = await route.fetch();
+    if ((await response.body()).length > 15_000) return route.fulfill({ response });
+    blocked += 1;
+    return route.abort();
+  });
   const result = await check(page, "RED");
   await result.getByRole("button", { name: "Report card" }).click();
   const card = page.getByRole("article", { name: "Report card for YP17 KRI" });
@@ -138,6 +145,7 @@ test("a card still saves, with a grey car, when the file with its paint does not
   ]);
   const path = test.info().outputPath("card.png");
   await download.saveAs(path);
+  expect(blocked).toBeGreaterThan(0);
   expect(await readFile(path)).toMatchSnapshot("saved-card-no-paint.png", {
     maxDiffPixelRatio: 0.01,
   });
