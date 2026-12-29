@@ -143,6 +143,8 @@ export async function forward(
   } catch (error) {
     stopTimer();
     if (sent > MOST_BODY_BYTES) return tooLarge();
+    // The answer below hides the reason. A person who left is no fault. console-lines.ts decides what is printed.
+    if (!request.signal.aborted) console.error(error);
     if (error instanceof DOMException && error.name === "TimeoutError") {
       return problem(504, "Gateway Timeout", "The API took too long to answer.");
     }

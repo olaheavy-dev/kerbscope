@@ -43,12 +43,31 @@ describe("a printed error", () => {
     expect(text).not.toContain(PLATE);
   });
 
-  it.each([{ code: PLATE }, { digest: PLATE }, { code: `ERR_${PLATE}` }, { code: 15, digest: 15 }])(
-    "leaves out a code or a digest of another form: %j",
-    (fields) => {
-      expect(safe([fault(fields)]).split("\n")[0]).toBe("TypeError");
+  it.each(["ECONNREFUSED", "UND_ERR_SOCKET", "UND_ERR_HEADERS_TIMEOUT"])(
+    "shows the code of its cause: %s",
+    (code) => {
+      const cause = Object.assign(new Error(PLATE), { code });
+      expect(safe([fault({ cause })]).split("\n")[0]).toBe(`TypeError ${code}`);
     },
   );
+
+  it("shows the code when Next.js has wrapped the error once more, as for an answer that is cut", () => {
+    const cause = fault({ cause: { code: "UND_ERR_SOCKET" } });
+    expect(safe([fault({ cause })]).split("\n")[0]).toBe("TypeError UND_ERR_SOCKET");
+  });
+
+  it.each([
+    { code: PLATE },
+    { digest: PLATE },
+    { code: `ERR_${PLATE}` },
+    { code: `UND_ERR_${PLATE}` },
+    { code: 15, digest: 15 },
+    { cause: { code: PLATE } },
+    { cause: { cause: { code: PLATE } } },
+    { cause: null },
+  ])("leaves out a code or a digest of another form: %j", (fields) => {
+    expect(safe([fault(fields)]).split("\n")[0]).toBe("TypeError");
+  });
 
   it.each([
     `/a\n    at ${PLATE}`,
@@ -65,12 +84,29 @@ describe("a printed error", () => {
   };
   it.each<[string, () => unknown]>([
     ["a getter that throws", () => Object.defineProperty(new Error(), "code", { get: throws })],
+    [
+      "a cause with a getter that throws",
+      () =>
+        fault({
+          cause: {
+            get code() {
+              return throws();
+            },
+          },
+        }),
+    ],
     ["a stack that throws", () => Object.defineProperty(new Error(), "stack", { get: throws })],
     ["a stack that is an object", () => fault({ stack: { toString: throws } })],
     ["no constructor", () => fault({ constructor: null })],
     ["a proxy that throws", () => new Proxy(new Error(), { getPrototypeOf: throws })],
   ])("never throws: %s", (_, make) => {
     expect(safe([make()])).toBe(HIDDEN);
+  });
+
+  it("says that our own time limit was over, and not only that it was a DOMException", () => {
+    const error = new DOMException("GET /cars/MK15CLI took too long", "TimeoutError");
+    expect(safe([error]).split("\n")[0]).toBe("TimeoutError");
+    expect(safe([new DOMException("x", "MK15CLI")]).split("\n")[0]).toBe("");
   });
 
   it("with no stack still shows its kind", () => {

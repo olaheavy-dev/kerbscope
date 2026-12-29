@@ -3,6 +3,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import type { AddressInfo } from "node:net";
 
 import { readFileSync } from "node:fs";
+import type { MockInstance } from "vitest";
 import { forward, MOST_BODY_BYTES, TIMEOUT_MS } from "./proxy";
 
 type Seen = { method: string; url: string; headers: IncomingMessage["headers"]; body: string };
@@ -34,10 +35,14 @@ afterAll(() => {
   return new Promise<void>((resolve) => server.close(() => resolve()));
 });
 
+let log: MockInstance<typeof console.error>;
 beforeEach(() => {
+  log = vi.spyOn(console, "error").mockImplementation(() => {});
   seen = [];
   answer = (respond) => respond(200, { "content-type": "application/json" }, '{"id":"u_1"}');
 });
+
+afterEach(() => log.mockRestore());
 
 function call(path: string[], init?: RequestInit, credentials: Record<string, string> = {}) {
   const query = init?.method === "POST" ? "" : "?after=abc&limit=2";
@@ -154,12 +159,20 @@ describe("the API proxy", () => {
   });
 
   it("answers 502 when the backend can't be reached", async () => {
+    // A port that was free a moment ago. fetch itself refuses port 1, which gives another reason.
+    const gone = createServer();
+    await new Promise<void>((resolve) => gone.listen(0, "127.0.0.1", resolve));
+    const { port } = gone.address() as AddressInfo;
+    await new Promise((resolve) => gone.close(resolve));
     const response = await forward(new Request("http://frontend.test/api/v1/me"), ["v1", "me"], {
-      baseUrl: "http://127.0.0.1:1",
+      baseUrl: `http://127.0.0.1:${port}`,
       credentials: {},
     });
     expect(response.status).toBe(502);
     expect(await response.json()).toMatchObject({ status: 502, title: "Bad Gateway" });
+    expect(log.mock.calls).toEqual([
+      [expect.objectContaining({ cause: expect.objectContaining({ code: "ECONNREFUSED" }) })],
+    ]);
   });
 
   it("answers 504 when the backend is too slow", async () => {
@@ -170,6 +183,15 @@ describe("the API proxy", () => {
       timeoutMs: 50,
     });
     expect(response.status).toBe(504);
+    expect(log.mock.calls).toEqual([[expect.objectContaining({ name: "TimeoutError" })]]);
+  });
+
+  it("logs nothing when the person leaves before the answer", async () => {
+    const person = new AbortController();
+    answer = () => person.abort();
+    await call(["v1", "me"], { signal: person.signal });
+    expect(seen).toHaveLength(1);
+    expect(log).not.toHaveBeenCalled();
   });
 
   it("waits longer than the longest assistant run the backend allows", () => {
@@ -304,6 +326,7 @@ describe("a large call", () => {
     expect(response.status).toBe(413);
     // No words: the page would show them, and it has its own.
     expect(await response.text()).toBe("");
+    expect(log).not.toHaveBeenCalled();
     expect(seen).toHaveLength(0);
   });
 
