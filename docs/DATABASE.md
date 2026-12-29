@@ -10,12 +10,12 @@ Kerbscope keeps four things in PostgreSQL: the day's AI cost, the answer ratings
    dotnet Kerbscope.Api.dll migrate
    ```
 
-   In a container, the image's entry point is already `dotnet Kerbscope.Api.dll`, so the container's command is `migrate`. It reads `ConnectionStrings__kerbscope` from the environment or from a file in `/run/secrets`, as the server does. It starts no web server. It applies the migrations that are missing, prints each one, and keeps every row. It is safe to run again or twice at once. Then it checks that no migration is pending and that every column is there: it ends with 0 if so, and with 1 and a reason if not. It runs as the owner, so it cannot check the app role's rights. The server does that when it starts.
+   In a container, the image's entry point is already `dotnet Kerbscope.Api.dll`, so the container's command is `migrate`. It reads `ConnectionStrings__kerbscope` from the environment or from a file in `/run/secrets`, as the server does. It starts no web server. It applies the migrations that are missing, prints each one, and keeps every row. It is safe to run again or twice at once. Then it checks that no migration is pending, and that every column has its type and every table its keys: it ends with 0 if so, and with 1 and a reason if not. It runs as the owner, so it cannot check the app role's rights. The server does that when it starts.
 
 2. After the first run, and after a release that adds a table, give the app's role its rights (below).
 3. Start the app with its own role.
 
-A live server stops at its start when the role or password is refused, the database does not exist, the role may not use the schema, a migration is not applied, or a column or a right is missing. The message names what is wrong. A database that is newer than the app is fine, so an older app can start during a release.
+A live server stops at its start when the role or password is refused, the database does not exist, the role may not use the schema, a migration is not applied, or a column, a key or a right is missing, or a column has another type. The message names what is wrong. A database that is newer than the app is fine, so an older app can start during a release.
 
 A server that cannot reach the database at its start still starts, and writes an error to its log. Car checks need no database, and no paid AI call is made when the day's total cannot be read.
 
@@ -46,6 +46,11 @@ The ratings report (`make ratings`) reads `answer_ratings`, so it works with thi
 - Cancellation tokens are passed on. Nothing is tried again by itself, because a second try could count money or a rating twice.
 - A statement that must be atomic is written as SQL and sent through the context with parameters. Decision 0008 lists each one.
 - A new query gets its plan read with `EXPLAIN` on enough rows. An index comes by a migration, when the plan shows the need.
+
+### Limits and indexes
+
+- A saved car gives its newest 200 runs. The older ones are kept. The list of saved cars counts them all, so a count above 200 means that there are more runs than the car shows. Nothing else in the answer says so.
+- The daily cleanup of old ratings reads all of `answer_ratings`, because `rated_on` has no index. It took 6 ms with 180,000 rows in a review's measurement. If the table grows, an index on `answer_ratings (rated_on)` is the first one to add.
 
 ## On a developer's computer
 

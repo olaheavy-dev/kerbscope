@@ -1,4 +1,6 @@
 #:project ../backend/src/Kerbscope.Infrastructure/Kerbscope.Infrastructure.csproj
+// A file-based app is AOT by default, and EF Core then refuses to build its model.
+#:property PublishAot=false
 
 // Prints what people said to "Was this helpful?" (#281): for each topic, the number of ratings, the share of
 // "Yes" and the count of each reason. It reads the database in ConnectionStrings__kerbscope and changes nothing

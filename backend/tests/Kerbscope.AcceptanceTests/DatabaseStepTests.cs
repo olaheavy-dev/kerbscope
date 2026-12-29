@@ -37,13 +37,21 @@ public sealed partial class DatabaseStepTests
     private static Task<(int Code, string Output)> MigrateAsync(string connectionString) =>
         RunProgramAsync(connectionString, "migrate");
 
-    private static async Task<(int Code, string Output)> RunProgramAsync(string connectionString, params string[] args)
+    private static Task<(int Code, string Output)> RunProgramAsync(string connectionString, params string[] args) =>
+        RunAsync(
+            AppContext.BaseDirectory,
+            [Path.Combine(AppContext.BaseDirectory, "Kerbscope.Api.dll"), .. args],
+            connectionString,
+            TimeSpan.FromSeconds(60));
+
+    private static async Task<(int Code, string Output)> RunAsync(
+        string folder, IEnumerable<string> arguments, string connectionString, TimeSpan most)
     {
-        var start = new ProcessStartInfo("dotnet", [Path.Combine(AppContext.BaseDirectory, "Kerbscope.Api.dll"), .. args])
+        var start = new ProcessStartInfo("dotnet", arguments)
         {
             RedirectStandardOutput = true,
             RedirectStandardError = true,
-            WorkingDirectory = AppContext.BaseDirectory
+            WorkingDirectory = folder
         };
         // This computer's keys and database must not reach the program.
         foreach (var name in start.Environment.Keys
@@ -55,22 +63,36 @@ public sealed partial class DatabaseStepTests
 
         start.Environment["ASPNETCORE_ENVIRONMENT"] = "Production";
         start.Environment["ConnectionStrings__kerbscope"] = connectionString;
+        // A build server left running would hold the output open.
+        start.Environment["MSBUILDDISABLENODEREUSE"] = "1";
+        start.Environment["UseSharedCompilation"] = "false";
 
         using var process = Process.Start(start)!;
         var output = process.StandardOutput.ReadToEndAsync();
         var errors = process.StandardError.ReadToEndAsync();
-        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+        using var limit = new CancellationTokenSource(most);
         try
         {
             await process.WaitForExitAsync(limit.Token);
         }
         catch (OperationCanceledException)
         {
-            process.Kill();
+            process.Kill(entireProcessTree: true);
             Assert.Fail("The command did not end.");
         }
 
         return (process.ExitCode, await output + await errors);
+    }
+
+    private static string RepositoryRoot()
+    {
+        var folder = new DirectoryInfo(AppContext.BaseDirectory);
+        while (!File.Exists(Path.Combine(folder.FullName, "docs", "DATABASE.md")))
+        {
+            folder = folder.Parent!;
+        }
+
+        return folder.FullName;
     }
 
     /// <summary>The live website, on one database.</summary>
@@ -369,6 +391,77 @@ public sealed partial class DatabaseStepTests
         Assert.True(health.IsSuccessStatusCode);
     }
 
+    /// <summary>"make ratings" is a file-based app, built with other defaults than the server (PublishAot).</summary>
+    [DatabaseFact]
+    public async Task TheRatingsTool_PrintsWhatIsKept()
+    {
+        await using var schema = await Schema.MakeAsync();
+        Assert.Equal(0, (await MigrateAsync(schema.Owner)).Code);
+        await using (var store = new PostgresAnswerRatingStore(schema.Owner))
+        {
+            foreach (var helpful in (bool[])[true, true, false])
+            {
+                await store.TrySaveAsync(
+                    new AnswerRating(Guid.NewGuid(), "made-up-topic", ["a"], helpful, [], new DateOnly(2026, 12, 1)), 10);
+            }
+        }
+
+        var (code, output) = await RunAsync(RepositoryRoot(), ["run", "tools/ratings.cs"], schema.Owner, TimeSpan.FromMinutes(5));
+
+        Assert.True(code == 0, output);
+        await using var same = new PostgresAnswerRatingStore(schema.Owner);
+        Assert.Contains(RatingReport.Write(await same.ReadAllAsync()).Trim(), output, StringComparison.Ordinal);
+        Assert.Contains("made-up-topic", output, StringComparison.Ordinal);
+    }
+
+    /// <summary>A column of another type, or a key that is gone, breaks a store as surely as a missing column.</summary>
+    [DatabaseFact]
+    public async Task TablesWithAnotherTypeOrWithoutAKey_AreNotReady()
+    {
+        await using var schema = await Schema.MakeAsync();
+        Assert.Equal(0, (await MigrateAsync(schema.Owner)).Code);
+        await schema.RunAsync("""
+            ALTER TABLE answer_ratings DROP CONSTRAINT answer_ratings_pkey;
+            ALTER TABLE answer_ratings ALTER COLUMN is_helpful TYPE text;
+            ALTER TABLE ai_spend_days ALTER COLUMN spent_pounds TYPE numeric(14, 2);
+            ALTER TABLE vehicle_case_runs DROP CONSTRAINT vehicle_case_runs_owner_id_registration_number_fkey;
+            """);
+
+        var (code, output) = await MigrateAsync(schema.Owner);
+
+        Assert.True(code == 1, output);
+        foreach (var problem in (string[])
+                 [
+                     "the column answer_ratings.is_helpful is text, not boolean",
+                     "the column ai_spend_days.spent_pounds is numeric(14,2), not numeric(14,8)",
+                     "the table answer_ratings has no primary key on id",
+                     "the table vehicle_case_runs has no foreign key on owner_id, registration_number to vehicle_case_files"
+                 ])
+        {
+            Assert.Contains(problem, output, StringComparison.Ordinal);
+        }
+    }
+
+    /// <summary>The limit that docs/DATABASE.md records.</summary>
+    [DatabaseFact]
+    public async Task ACarWithMoreThan200Runs_GivesTheNewest200_AndTheListCountsThemAll()
+    {
+        await using var schema = await Schema.MakeAsync();
+        Assert.Equal(0, (await MigrateAsync(schema.Owner)).Code);
+        await using var store = new PostgresVehicleCaseMemoryStore(schema.Owner);
+        var start = new DateTimeOffset(2026, 12, 1, 0, 0, 0, TimeSpan.Zero);
+        for (var i = 0; i < 205; i++)
+        {
+            await store.AppendAgentRunAsync(new VehicleCaseRunRecord(
+                Guid.NewGuid(), "owner", "AA19AAA", "a", "A", "i", "r", "s", $"{i}", "s", false, null, start.AddSeconds(i)));
+        }
+
+        var runs = (await store.GetCaseAsync("owner", "AA19AAA"))!.Runs;
+
+        Assert.Equal(Enumerable.Range(5, 200).Select(i => $"{i}"), runs.Select(run => run.UserMessage));
+        Assert.Equal(205, Assert.Single(await store.ListRecentCasesAsync("owner")).RunCount);
+    }
+
     [DatabaseFact]
     public async Task InOurOwnTesting_TheServerMakesTheTables()
     {
@@ -397,13 +490,7 @@ public sealed partial class DatabaseStepTests
         /// <summary>A role with the rights that docs/DATABASE.md lists, and no others.</summary>
         public async Task<string> MakeAppRoleAsync()
         {
-            var folder = new DirectoryInfo(AppContext.BaseDirectory);
-            while (!File.Exists(Path.Combine(folder.FullName, "docs", "DATABASE.md")))
-            {
-                folder = folder.Parent!;
-            }
-
-            var docs = await File.ReadAllTextAsync(Path.Combine(folder.FullName, "docs", "DATABASE.md"));
+            var docs = await File.ReadAllTextAsync(Path.Combine(RepositoryRoot(), "docs", "DATABASE.md"));
             var password = Guid.NewGuid().ToString("N");
             var database = new NpgsqlConnectionStringBuilder(Database!).Database ?? "postgres";
             var statements = Grants().Match(docs).Groups[1].Value

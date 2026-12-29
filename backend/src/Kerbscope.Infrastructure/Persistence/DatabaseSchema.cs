@@ -50,19 +50,29 @@ public static class DatabaseSchema
 
         var wanted = Wanted(db.Model).ToList();
         var tables = wanted.Select(item => item.Table).ToArray();
+        var kinds = wanted.Select(item => item.Kind).ToArray();
         var names = wanted.Select(item => item.Name).ToArray();
-        var isRight = wanted.Select(item => item.IsRight).ToArray();
-        // One query for every column and right. A table that is not there has no oid.
+        var details = wanted.Select(item => item.Detail).ToArray();
+        // One query for every column, type, key and right. A table that is not there has no oid. A key is named by
+        // its columns in order of name, so their order in the database does not matter.
         var missing = await db.Database.SqlQuery<Missing>(
                 $"""
-                SELECT w.table_name AS "Table", w.wanted AS "Name", w.is_right AS "IsRight",
-                    to_regclass(quote_ident(w.table_name)) IS NULL AS "NoTable"
-                FROM unnest({tables}, {names}, {isRight}) WITH ORDINALITY AS w(table_name, wanted, is_right, place)
+                SELECT w.table_name AS "Table", w.kind AS "Kind", w.wanted AS "Name", w.detail AS "Detail",
+                    (SELECT format_type(a.atttypid, a.atttypmod) FROM pg_attribute a
+                        WHERE a.attrelid = t.oid AND a.attname = w.wanted AND NOT a.attisdropped) AS "Found",
+                    t.oid IS NULL AS "NoTable"
+                FROM unnest({tables}, {kinds}, {names}, {details}) WITH ORDINALITY AS w(table_name, kind, wanted, detail, place)
+                CROSS JOIN LATERAL (SELECT to_regclass(quote_ident(w.table_name))::oid AS oid) AS t
                 WHERE CASE
-                    WHEN to_regclass(quote_ident(w.table_name)) IS NULL THEN true
-                    WHEN w.is_right THEN NOT has_table_privilege(to_regclass(quote_ident(w.table_name)), w.wanted)
-                    ELSE NOT EXISTS (SELECT FROM pg_attribute a WHERE a.attrelid = to_regclass(quote_ident(w.table_name))
-                        AND a.attname = w.wanted AND NOT a.attisdropped)
+                    WHEN t.oid IS NULL THEN true
+                    WHEN w.kind = 'right' THEN NOT has_table_privilege(t.oid, w.wanted)
+                    WHEN w.kind = 'column' THEN NOT EXISTS (SELECT FROM pg_attribute a WHERE a.attrelid = t.oid
+                        AND a.attname = w.wanted AND NOT a.attisdropped AND format_type(a.atttypid, a.atttypmod) = w.detail)
+                    ELSE NOT EXISTS (SELECT FROM pg_constraint k WHERE k.conrelid = t.oid
+                        AND k.contype = CASE w.kind WHEN 'primary key' THEN 'p'::"char" ELSE 'f'::"char" END
+                        AND (w.kind = 'primary key' OR k.confrelid = to_regclass(quote_ident(w.detail)))
+                        AND (SELECT string_agg(a.attname::text, ', ' ORDER BY a.attname::text COLLATE "C")
+                            FROM pg_attribute a WHERE a.attrelid = t.oid AND a.attnum = ANY(k.conkey)) = w.wanted)
                 END
                 ORDER BY w.place
                 """)
@@ -89,9 +99,14 @@ public static class DatabaseSchema
         }
 
         problems.AddRange(missing.Where(item => item.NoTable).Select(item => $"the table {item.Table} is missing").Distinct());
-        problems.AddRange(missing.Where(item => !item.NoTable).Select(item => item.IsRight
-            ? $"this database role may not {item.Name} {item.Table}"
-            : $"the column {item.Table}.{item.Name} is missing"));
+        problems.AddRange(missing.Where(item => !item.NoTable).Select(item => item.Kind switch
+        {
+            "right" => $"this database role may not {item.Name} {item.Table}",
+            "primary key" => $"the table {item.Table} has no primary key on {item.Name}",
+            "foreign key" => $"the table {item.Table} has no foreign key on {item.Name} to {item.Detail}",
+            _ when item.Found is null => $"the column {item.Table}.{item.Name} is missing",
+            _ => $"the column {item.Table}.{item.Name} is {item.Found}, not {item.Detail}"
+        }));
 
         // Reading the history needs the history. A newer database than this program is fine.
         if (!missing.Any(item => item.Table == History))
@@ -103,15 +118,26 @@ public static class DatabaseSchema
         return problems;
     }
 
-    /// <summary>Every column of the model, and every right in the list above.</summary>
-    private static IEnumerable<(string Table, string Name, bool IsRight)> Wanted(IModel model)
+    /// <summary>
+    /// Every column of the model with its type, every primary and foreign key, and every right in the list above.
+    /// </summary>
+    private static IEnumerable<(string Table, string Kind, string Name, string Detail)> Wanted(IModel model)
     {
         foreach (var entity in model.GetEntityTypes())
         {
             var table = StoreObjectIdentifier.Table(entity.GetTableName()!, entity.GetSchema());
+            string Columns(IEnumerable<IProperty> properties) =>
+                string.Join(", ", properties.Select(property => property.GetColumnName(table)!).Order(StringComparer.Ordinal));
+
             foreach (var property in entity.GetProperties())
             {
-                yield return (table.Name, property.GetColumnName(table)!, false);
+                yield return (table.Name, "column", property.GetColumnName(table)!, property.GetColumnType(table));
+            }
+
+            yield return (table.Name, "primary key", Columns(entity.FindPrimaryKey()!.Properties), string.Empty);
+            foreach (var key in entity.GetForeignKeys())
+            {
+                yield return (table.Name, "foreign key", Columns(key.Properties), key.PrincipalEntityType.GetTableName()!);
             }
         }
 
@@ -119,10 +145,10 @@ public static class DatabaseSchema
         {
             foreach (var right in rights)
             {
-                yield return (table, right, true);
+                yield return (table, "right", right, string.Empty);
             }
         }
     }
 
-    private sealed record Missing(string Table, string Name, bool IsRight, bool NoTable);
+    private sealed record Missing(string Table, string Kind, string Name, string Detail, string? Found, bool NoTable);
 }
