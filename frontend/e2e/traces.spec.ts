@@ -35,6 +35,25 @@ function send(port: number, path: string, { method = "GET", headers, body }: Cal
   });
 }
 
+/** Our own copy of the built server, and everything that it prints. */
+async function startWeb(env: Record<string, string> = {}) {
+  const port = await freePort();
+  let output = "";
+  const web = spawn("node", [".next/standalone/server.js"], {
+    env: {
+      NODE_ENV: "production",
+      PATH: process.env.PATH,
+      PORT: String(port),
+      HOSTNAME: "127.0.0.1",
+      NEXT_TELEMETRY_DISABLED: "1",
+      ...env,
+    },
+  });
+  web.stdout.on("data", (part) => (output += part));
+  web.stderr.on("data", (part) => (output += part));
+  return { port, output: () => output, stop: () => web.kill() };
+}
+
 test("old links, a missing page and failed API calls leave no number plate behind", async ({}, info) => {
   test.skip(info.project.name !== "light", "No browser is used, so once is enough.");
   // A busy computer can take a while to start the server.
@@ -57,25 +76,15 @@ test("old links, a missing page and failed API calls leave no number plate behin
     else reply.writeHead(500, { "content-type": "application/json" }).end('{"error":"MK15CLI"}');
   });
 
-  const port = await freePort();
-  let output = "";
-  const web = spawn("node", [".next/standalone/server.js"], {
-    env: {
-      NODE_ENV: "production",
-      PATH: process.env.PATH,
-      PORT: String(port),
-      HOSTNAME: "127.0.0.1",
-      NEXT_TELEMETRY_DISABLED: "1",
-      API_BASE_URL: `http://127.0.0.1:${api.port}`,
-      OTEL_EXPORTER_OTLP_ENDPOINT: `http://127.0.0.1:${collector.port}`,
-      OTEL_BSP_SCHEDULE_DELAY: "100",
-    },
+  const web = await startWeb({
+    API_BASE_URL: `http://127.0.0.1:${api.port}`,
+    OTEL_EXPORTER_OTLP_ENDPOINT: `http://127.0.0.1:${collector.port}`,
+    OTEL_BSP_SCHEDULE_DELAY: "100",
   });
-  web.stdout.on("data", (part) => (output += part));
-  web.stderr.on("data", (part) => (output += part));
+  const { port } = web;
 
   try {
-    await expect.poll(() => output, patient).toContain("Ready in");
+    await expect.poll(web.output, patient).toContain("Ready in");
 
     // What a person's browser, another program or an old bookmark could send.
     const fromOutside = {
@@ -92,6 +101,7 @@ test("old links, a missing page and failed API calls leave no number plate behin
     const action = {
       method: "POST",
       headers: { "next-action": "MK15CLI", "content-type": "text/plain" },
+      body: "[]",
     };
     const calls: [string, number, Call?][] = [
       // An old car link and an old card link, as typed and as the router asks for them.
@@ -121,20 +131,6 @@ test("old links, a missing page and failed API calls leave no number plate behin
       expect(await send(port, path, call), path).toBe(status);
     }
 
-    // Made by hand: a body of 2 KB, with its length and without. Next.js prints the address when it keeps a body
-    // for src/proxy.ts and the body is over its limit.
-    const answers = new Set<number>();
-    for (const [name, value] of [
-      ["content-length", "2048"],
-      ["transfer-encoding", "chunked"],
-    ] as const) {
-      const large = { method: "POST", headers: { [name]: value }, body: "x".repeat(2048) };
-      const largeAction = { ...large, headers: { ...large.headers, ...action.headers } };
-      answers.add(await send(port, "/MK15CLI", large));
-      answers.add(await send(port, "/about?reg=MK15CLI", large));
-      answers.add(await send(port, "/api/v1/vehicles/MK15CLI", largeAction));
-    }
-
     // The pictures on our pages still load.
     let pictures = 0;
     for (const page of ["/", "/about", "/pricing", "/privacy"]) {
@@ -151,8 +147,7 @@ test("old links, a missing page and failed API calls leave no number plate behin
     await expect.poll(() => traces, patient).toContain("GET /privacy");
 
     expect(traces.match(PLATE) ?? []).toEqual([]);
-    expect(output.match(PLATE) ?? []).toEqual([]);
-    expect([...answers], "a call with a body goes to the home page").toEqual([303]);
+    expect(web.output().match(PLATE) ?? []).toEqual([]);
     // The search read something: our own paths are kept, and others are replaced.
     expect(traces).toContain("/api/v1/verifiers/quote-check");
     expect(traces).toContain("/{redacted}");
@@ -168,8 +163,62 @@ test("old links, a missing page and failed API calls leave no number plate behin
       expect(headers).not.toHaveProperty("baggage");
     }
   } finally {
-    web.kill();
+    web.stop();
     collector.server.close();
     api.server.close();
+  }
+});
+
+test("no line in the console holds the address of a call, and an error is still useful", async ({}, info) => {
+  test.skip(info.project.name !== "light", "No browser is used, so once is enough.");
+  test.setTimeout(60_000);
+  const patient = { timeout: 30_000 };
+  const web = await startWeb();
+  const starts = ["", "/", "/about", "/cases", "/%5Fnext", "/api%2Fv1", "/\\", "/_next/image"];
+  for (const name of ["api", "_next", "_next/data/x", "_next/static", "_next/static/media"]) {
+    starts.push(`/${name}`, `/${name.toUpperCase()}`, `//${name}`);
+  }
+  const ends = ["/MK15CLI", "//mk15%20cli", "%2FMK15+CLI", "%0AMK15CLI", "?reg=MK15CLI"];
+  ends.push("?url=%2FMK15CLI&w=64&q=75", "?url=%2F_next%2Fstatic%2Fmedia%2Fx%0AMK15CLI&w=64&q=75");
+  const kinds: Record<string, string>[] = [
+    { "content-length": "2048" },
+    { "transfer-encoding": "chunked" },
+    { "content-length": "2048", "next-action": "x" },
+    { "transfer-encoding": "chunked", "next-action": "x" },
+  ];
+
+  try {
+    await expect.poll(web.output, patient).toContain("Ready in");
+    const calls = starts.flatMap((start) =>
+      ends.flatMap((end) => kinds.map((headers) => ({ path: start + end, headers }))),
+    );
+    while (calls.length > 0) {
+      await Promise.all(
+        calls
+          .splice(0, 50)
+          .filter(({ path }) => path.startsWith("/"))
+          .map(({ path, headers }) =>
+            send(web.port, path, { method: "POST", headers, body: "x".repeat(2048) }),
+          ),
+      );
+    }
+
+    // A person who leaves in the middle of a call: a real error, printed by the same server.
+    const leaving = request({
+      host: "127.0.0.1",
+      port: web.port,
+      path: "/about?reg=MK15CLI",
+      method: "POST",
+      headers: { "content-length": "2048" },
+    });
+    leaving.on("error", () => {});
+    leaving.write("x", () => setTimeout(() => leaving.destroy(), 200));
+    await expect.poll(web.output, patient).toMatch(/Error: aborted\n +at .+[\s\S]+ECONNRESET/);
+
+    expect(web.output()).toContain("Request body exceeded");
+    const lines = web.output().split("\n");
+    expect(new Set(lines.filter((line) => line.match(PLATE)))).toEqual(new Set());
+  } finally {
+    web.stop();
   }
 });

@@ -11,7 +11,12 @@ export function exportConfigured(env: Env): boolean {
 
 export async function register() {
   if (process.env.NEXT_RUNTIME !== "nodejs") return;
-  // First, so every setting below and in each request can come from a file. Imported here, because only the
+  // Before anything can print the address of a call. `next dev` keeps its messages whole.
+  if (process.env.NODE_ENV === "production") {
+    const { cleanConsole } = await import("@/lib/console-lines");
+    cleanConsole();
+  }
+  // Next, so every setting below and in each request can come from a file. Imported here, because only the
   // Node.js server has a file system.
   const { loadSecrets } = await import("@/lib/secrets");
   loadSecrets(process.env);
