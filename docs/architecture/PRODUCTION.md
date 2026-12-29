@@ -10,7 +10,7 @@ How the live website gets its images, how to run it, and what the server must ha
 | `kerbscope-api` | `kerbscope-web` only | DVLA, DVSA, the AI and the database | 512 MB |
 | `kerbscope-migrate` | Nobody. It runs once in each release and ends | The database | 256 MB |
 
-None of them opens a port on the server. All run as a normal user on a read-only file system, with no added rights. The API is always in Production mode: it has no made-up cars, and stops at the start when it has no key for DVLA or DVSA.
+None of them opens a port on the server. All run as a normal user on a read-only file system, with no added rights. The API is always in Production mode: it has no made-up cars, and stops at the start unless both DVLA and DVSA are configured.
 
 ## What the server must have
 
@@ -30,7 +30,7 @@ None of them opens a port on the server. All run as a normal user on a read-only
 
 **The database is optional.** With both database files empty, `kerbscope-migrate` does nothing and the site works, but it keeps no ratings and `Llm__ApiKey` must be empty too: the API does not start with the AI and no database. Never fill only one of the two.
 
-The API stops when the keys for both DVLA and DVSA are missing. With only one of the two it starts, and the other's records are not shown, so check that both are there.
+The API stops before serving requests if a required DVLA or DVSA setting is missing, empty or contains only spaces. The error names the setting without printing its value. The startup check cannot tell whether the services will accept a key.
 
 ## A release
 
