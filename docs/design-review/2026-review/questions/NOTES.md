@@ -2,6 +2,7 @@
 
 **Date:** 25 December 2026
 **Status:** Owner approved **Direction A (with `qa-hero.webp`)** on 25 December 2026
+**Colour:** this mock-up is history and keeps the green of its day. The site is royal blue ([0009](../../../decisions/0009-royal-blue-main-colour.md))
 **Issue:** [#194](https://github.com/olaheavy-dev/kerbscope/issues/194) (under Epic [#198](https://github.com/olaheavy-dev/kerbscope/issues/198))
 **Mock-up:** [direction-a.html](direction-a.html) (covers all 6 states: `first-answer`, `follow-up`, `choose-topic` with the 4 live topic buttons, `details-missing`, `thinking`, and `error`)
 **Illustration:** [qa-hero.webp](qa-hero.webp)
