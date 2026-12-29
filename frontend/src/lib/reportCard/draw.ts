@@ -12,7 +12,7 @@ import {
   type ShortFact,
   type ShortList,
 } from "@/lib/reportCard/card";
-import { BEAM, CAR, isLongName } from "@/lib/reportCard/hero";
+import { BEAM, CAR, isLongName, NAME_RIGHT } from "@/lib/reportCard/hero";
 import type { CardPicture, TextLine } from "@/lib/reportCard/pdf";
 import type { AnswerTone } from "@/lib/vehicles/buyerAnswer";
 
@@ -216,7 +216,9 @@ function paint(
   const hero = (pins: readonly CardPin[]) => {
     const name = { size: isLongName(card.name) ? 29 : 37, weight: 700, colour: WHITE } as const;
     const details = { size: 21, colour: WHITE } as const;
-    const nameWidth = balanced(card.name, WIDTH * 0.48, (part) => widthOf(part, name));
+    const nameWidth = balanced(card.name, (WIDTH * NAME_RIGHT) / 100 - PAD, (part) =>
+      widthOf(part, name),
+    );
     const detailsWidth = WIDTH * 0.38;
     const linesOf = (text: string, width: number, style: TextStyle) =>
       text ? wrap(text, width, (part) => widthOf(part, style)).length : 0;
