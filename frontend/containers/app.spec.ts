@@ -55,12 +55,30 @@ test("outside testing, the API does not start without keys", () => {
 });
 
 test("outside testing, the image makes the tables, with no key but the database's", () => {
-  // The release step (#256): the same image, with no web server and no DVLA, DVSA or AI key.
-  const output = composeWithin(
-    60_000,
-    ...["run", "--rm", "--no-deps", "-e", "ASPNETCORE_ENVIRONMENT=Production", "api", "migrate"],
-  );
-  expect(output).toContain("Kerbscope's tables are ready.");
+  // The release step (#256): the same image, with no web server and no DVLA, DVSA or AI key. The database
+  // is a new one that no server has started on, so only this command can have made its tables.
+  const sql = (database: string, statement: string) =>
+    compose("exec", "-T", "db", "psql", "-U", "kerbscope", "-d", database, "-tA", "-c", statement);
+  sql("kerbscope", "CREATE DATABASE release_step");
+  try {
+    const output = composeWithin(
+      60_000,
+      ...["run", "--rm", "--no-deps", "-e", "ASPNETCORE_ENVIRONMENT=Production"],
+      ...[
+        "-e",
+        "ConnectionStrings__kerbscope=Host=db;Database=release_step;Username=kerbscope;Password=local-only",
+      ],
+      ...["api", "migrate"],
+    );
+    expect(output).toContain("Kerbscope's tables are ready.");
+    const tables = sql(
+      "release_step",
+      "SELECT count(*) FROM pg_tables WHERE schemaname = 'public'",
+    );
+    expect(tables.trim()).toBe("6");
+  } finally {
+    sql("kerbscope", "DROP DATABASE release_step");
+  }
 });
 
 // Last, because it stops the API.
