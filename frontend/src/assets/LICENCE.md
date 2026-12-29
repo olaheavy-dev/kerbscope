@@ -46,6 +46,15 @@ We used this brief with a transparent background, replacing MODEL with the descr
 | `volkswagen-golf.webp`     | 2018 Volkswagen Golf Mk7.5 five-door hatchback                                                                           |
 | `volkswagen-polo.webp`     | 2019 Volkswagen Polo Mk6 five-door supermini                                                                             |
 
+## Grey pictures and paint areas
+
+A checked car takes the colour that DVLA records (#383). For that, each of the 21 pictures above has two files with the name of its shape or model, made by [`neutral-cars.mjs`](../../scripts/neutral-cars.mjs) with no image generator. `hatchback.webp` comes from `hero-car-cutout.webp`. They have the same sources and licences as the picture that they come from.
+
+| Folder              | What the files are                                                  |
+| ------------------- | ------------------------------------------------------------------- |
+| `vehicles/neutral/` | The same car with grey paint                                        |
+| `vehicles/paint/`   | Where the paint is: not glass, lamps, tyres, wheels, plates or trim |
+
 ## Other pictures
 
 | File                                     | Where it comes from                                                                                                                                                                                                                                                                                    |

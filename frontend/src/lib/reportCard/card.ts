@@ -1,3 +1,4 @@
+import { type Coat, coatFor } from "@/components/car3d/paint";
 import { placeNotes, placeOf } from "@/components/car3d/place";
 import { motCheck, sourceNote, taxCheck } from "@/components/OtherChecks";
 import type { VehicleAuditResponse } from "@/lib/vehicles/auditClient";
@@ -33,6 +34,7 @@ import {
   worstFirst,
 } from "@/lib/vehicles/faults";
 import { firstMotWords } from "@/lib/vehicles/firstMot";
+import { pictureWords } from "@/lib/vehicles/pictureWords";
 import { plainPlate } from "@/lib/vehicles/plate";
 import { PICTURE_POINTS } from "@/lib/vehicles/picturePoints";
 import { RECALL_LINES } from "@/lib/vehicles/recalls";
@@ -114,7 +116,8 @@ export interface ReportCard {
   plate: string;
   tone: AnswerTone;
   headline: string;
-  picture: { src: string; width: number; height: number };
+  /** The car in grey, where its paint is, and the colour. */
+  picture: { src: string; width: number; height: number; paintArea: string; coat: Coat };
   /** Only for the saved picture and the PDF, which leave our site. Null when the picture needs none. */
   pictureCredit: string | null;
   pins: CardPin[];
@@ -608,6 +611,7 @@ export function reportCard(records: VehicleAuditResponse, today = todayInUk()): 
   const { rule, tone, headline } = buyerAnswer(audit, today);
   const visual = resolveVehicleVisual(vehicle.make, vehicle.model, vehicle.bodyArchetype);
   const { src, width, height } = visual.image;
+  const illustration = pictureWords(vehicle.colour, ILLUSTRATION);
 
   const points = PICTURE_POINTS[visual.modelKey ?? visual.archetype] ?? PICTURE_POINTS.Hatchback!;
   const faults = latestFaults(audit.motHistory);
@@ -689,11 +693,17 @@ export function reportCard(records: VehicleAuditResponse, today = todayInUk()): 
     plate: vehicle.registrationNumber,
     tone,
     headline,
-    picture: { src, width, height },
+    picture: {
+      src,
+      width,
+      height,
+      paintArea: visual.paintArea.src,
+      coat: coatFor(vehicle.colour, visual.archetype),
+    },
     // The van is the one picture with nothing by vinish.dev in it.
     pictureCredit: visual.archetype === "Van" ? null : PICTURE_CREDIT,
     pins,
-    caption: [ILLUSTRATION, ...notes].join(" "),
+    caption: [illustration, ...notes].join(" "),
     rows: inOrder,
     questions: sellerQuestions(audit, today),
     source: `${whose} ${limits}`,
@@ -708,7 +718,7 @@ export function reportCard(records: VehicleAuditResponse, today = todayInUk()): 
       pins: shortPins,
       source: [
         whose,
-        ILLUSTRATION,
+        illustration,
         ...(shortPins.some(({ hidden }) => hidden) ? [HIDDEN_PIN_NOTE] : []),
         limits,
       ].join(" "),

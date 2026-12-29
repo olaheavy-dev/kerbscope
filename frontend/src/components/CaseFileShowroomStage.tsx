@@ -1,18 +1,19 @@
 "use client";
 
-import Image from "next/image";
 import { useMemo, useState } from "react";
 import { Car3dView } from "@/components/car3d/Car3dView";
+import { coatFor } from "@/components/car3d/paint";
 import { ChevronDownIcon } from "@/components/Icons";
 import type { VehicleAuditResponse } from "@/lib/vehicles/auditClient";
 import { carName } from "@/lib/vehicles/carName";
 import { DefectPicture } from "@/components/DefectPicture";
+import { PaintedCar, usePaintWords } from "@/components/PaintedCar";
 import type { Fault } from "@/lib/vehicles/faults";
+import { pictureWords } from "@/lib/vehicles/pictureWords";
 import {
   resolveVehicleVisual,
-  VEHICLE_ARCHETYPE_IMAGES,
+  VEHICLE_ARCHETYPE_PICTURES,
   VEHICLE_ARCHETYPES,
-  VEHICLE_CUTOUT_IMAGE_CLASS,
   type ResolvedVehicleVisual,
   type VehicleArchetype,
 } from "@/lib/vehicles/vehicleAssets";
@@ -23,25 +24,32 @@ function CarPicture({
   archetype,
   detectedVisual,
   vehicleTitle,
+  dvlaColour,
+  onUnpainted,
 }: {
   archetype: VehicleArchetype;
   detectedVisual: ResolvedVehicleVisual;
   vehicleTitle: string;
+  dvlaColour: string;
+  onUnpainted: (src: string) => void;
 }) {
   const useExactModel = detectedVisual.isExactModel && archetype === detectedVisual.archetype;
-  const cutoutImage = useExactModel ? detectedVisual.image : VEHICLE_ARCHETYPE_IMAGES[archetype];
+  const { image, paintArea } = useExactModel
+    ? detectedVisual
+    : VEHICLE_ARCHETYPE_PICTURES[archetype];
   const visualLabel = useExactModel ? detectedVisual.label : archetype;
   return (
-    <Image
-      src={cutoutImage}
-      width={cutoutImage.width ?? 600}
-      height={cutoutImage.height ?? 338}
+    <PaintedCar
+      picture={image}
+      paintArea={paintArea.src}
+      coat={coatFor(dvlaColour, archetype)}
+      onUnpainted={onUnpainted}
       alt={`Picture of a ${visualLabel}, standing in for the ${vehicleTitle}`}
       priority
       data-testid="stage-visual-hero-cutout"
       data-archetype={archetype}
       data-model-key={useExactModel ? (detectedVisual.modelKey ?? "generic") : "generic"}
-      className={VEHICLE_CUTOUT_IMAGE_CLASS}
+      className="drop-shadow-2xl"
     />
   );
 }
@@ -91,7 +99,10 @@ export function CaseFileShowroomStage({
     detectedVisual.isExactModel && archetype === detectedVisual.archetype
       ? detectedVisual.modelKey
       : null;
-  const shownImage = exactModelKey ? detectedVisual.image : VEHICLE_ARCHETYPE_IMAGES[archetype];
+  const { image: shownImage } = exactModelKey
+    ? detectedVisual
+    : VEHICLE_ARCHETYPE_PICTURES[archetype];
+  const { onUnpainted, paintWords } = usePaintWords(shownImage.src);
 
   const vehicleTitle = carName(vehicle);
 
@@ -100,7 +111,7 @@ export function CaseFileShowroomStage({
       data-testid="vehicle-illustration-caption"
       className="text-text-secondary relative z-10 text-center text-xs"
     >
-      An illustration, not this car.
+      {paintWords(pictureWords(vehicle.colour))}
     </p>
   );
 
@@ -116,6 +127,8 @@ export function CaseFileShowroomStage({
         archetype={archetype}
         detectedVisual={detectedVisual}
         vehicleTitle={vehicleTitle}
+        dvlaColour={vehicle.colour}
+        onUnpainted={onUnpainted}
       />
     </DefectPicture>
   );
