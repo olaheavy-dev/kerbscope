@@ -259,7 +259,8 @@ test("the console says why the API gave no answer, and never its address", async
     await expect.poll(refused.output, patient).toMatch(/^TypeError ECONNREFUSED$/m);
     expect(await send(cut.port, "/api/v1/verifiers/quote-check", call)).toBe(502);
     await expect.poll(cut.output, patient).toMatch(/^TypeError UND_ERR_SOCKET$/m);
-    await send(cut.port, "/api/v1/vehicles/audit", call).catch(() => {});
+    const half = await fetch(`http://127.0.0.1:${cut.port}/api/v1/vehicles/audit`, call);
+    await expect(half.text()).rejects.toThrow();
     await expect.poll(cut.output, patient).toMatch(/^Error UND_ERR_SOCKET$/m);
 
     for (const [web, port] of [
