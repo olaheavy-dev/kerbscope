@@ -104,7 +104,7 @@ The [coverage report](../superpowers/plans/2026-12-29-coverage.md) ranks ten gap
 ## Open pull requests
 
 - **Held back ([#187](https://github.com/olaheavy-dev/kerbscope/pull/187), [#452](https://github.com/olaheavy-dev/kerbscope/pull/452)):** ESLint 10, TypeScript 7 and the OpenTelemetry updates. The packages that use them do not support them yet. #186 lists what each waits for.
-- **Update proposals #450, #453, #456 and #458:** they wait, each for its own reason (#460). #453 does not build, because one project gets a newer EF Core than the others. It needs the owner's yes to name a package that we already use indirectly. #456 waits for #453. #450 (pgvector 1.0) needs a trial of the upgrade and of the way back. #458 needs a comparison of the tests that it finds. #455 and #457 merged on 29 December 2026.
+- **Update proposals (#460):** #455 and #457 merged on 29 December 2026. One pull request takes #450, #453, #456, #458 and #470 together, and names the EF Core relational package (the owner: "Yes, name it (Recommended)"). #474 takes three.js and the React plugin out of #452. The rest of #452 waits for `@vercel/otel` (#186). #460 stays open for the Dependabot titles, and for a setting that keeps the held tracing update out of the group. The owner merges changes to that file.
 
 ## Start of the next session
 
