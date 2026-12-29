@@ -12,6 +12,7 @@ import { SEVERITY_TEXT_CLASS } from "@/components/FaultCards";
 import {
   CarsIcon,
   ChecklistIcon,
+  ChevronDownIcon,
   GaugeIcon,
   LinkOutIcon,
   NotKnownIcon,
@@ -310,37 +311,46 @@ function Details({ audit, similar }: { audit: VehicleAuditResponse; similar: Rea
           </Panel>
         ) : null}
         <Mileage audit={audit} similar={similar} isPanel />
-        <Panel Icon={RecordIcon} title="How we count">
-          <div className="text-text-primary flex flex-col gap-3 text-base leading-relaxed">
-            <p>
-              We count the full MOT tests of cars and small vans (class 4) with the same make, model
-              and age as this {wholeName(vehicle.make, similar)}, with every engine and trim. The
-              tests are from England, Scotland and Wales.
-            </p>
-            <p>
-              The age is this car&apos;s age at{" "}
-              {hasUnreadNewerMot(audit) ? "the last MOT we could read" : "its last MOT"}. A car that
-              failed and was repaired within an hour counts as failed first time. We leave out
-              retests. The parts are DVSA&apos;s own groups, but we count exhausts and drive shafts
-              apart from the body.
-            </p>
-            {similar.model === "TRANSIT" ? (
+        <section className="border-border-primary bg-bg-secondary flex min-w-0 flex-col gap-1 rounded-lg border p-4 sm:p-5">
+          <details className="group">
+            <summary className="-my-1.5 flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
+              <h3 className={`${HEADING_CLASS} grid grid-cols-[auto_minmax(0,1fr)] gap-2.5`}>
+                <RecordIcon className="mt-0.5 h-5 w-5" />
+                How we count
+              </h3>
+              <ChevronDownIcon className="text-text-secondary h-5 w-5 shrink-0 transition-transform group-open:rotate-180 motion-reduce:transition-none" />
+            </summary>
+            <div className="text-text-primary flex flex-col gap-3 py-3 text-base leading-relaxed">
               <p>
-                Some Transit Customs may be in these figures, because older records may call them
-                only “Transit”.
+                We count the full MOT tests of cars and small vans (class 4) with the same make,
+                model and age as this {wholeName(vehicle.make, similar)}, with every engine and
+                trim. The tests are from England, Scotland and Wales.
               </p>
-            ) : null}
-            <p>We show nothing when there were fewer than 500 tests.</p>
-            <p className="text-text-secondary">
-              Source: DVSA, anonymised MOT results {similar.year}, under the Open Government Licence
-              v3.0.
-            </p>
-            <p className="flex flex-wrap gap-x-5">
-              <SourceLink href={OPEN_DATA_URL}>DVSA&apos;s results</SourceLink>
-              <SourceLink href={OPEN_LICENCE_URL}>The licence</SourceLink>
-            </p>
-          </div>
-        </Panel>
+              <p>
+                The age is this car&apos;s age at{" "}
+                {hasUnreadNewerMot(audit) ? "the last MOT we could read" : "its last MOT"}. A car
+                that failed and was repaired within an hour counts as failed first time. We leave
+                out retests. The parts are DVSA&apos;s own groups, but we count exhausts and drive
+                shafts apart from the body.
+              </p>
+              {similar.model === "TRANSIT" ? (
+                <p>
+                  Some Transit Customs may be in these figures, because older records may call them
+                  only “Transit”.
+                </p>
+              ) : null}
+              <p>We show nothing when there were fewer than 500 tests.</p>
+            </div>
+          </details>
+          <p className="text-text-secondary mt-1 text-base leading-relaxed">
+            Source: DVSA, anonymised MOT results {similar.year}, under the Open Government Licence
+            v3.0.
+          </p>
+          <p className="flex flex-wrap gap-x-5">
+            <SourceLink href={OPEN_DATA_URL}>DVSA&apos;s results</SourceLink>
+            <SourceLink href={OPEN_LICENCE_URL}>The licence</SourceLink>
+          </p>
+        </section>
       </div>
     </div>
   );
