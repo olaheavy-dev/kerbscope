@@ -63,7 +63,7 @@ describe("about and privacy, before the owner's words", () => {
     expect(screen.getByText(/who made Kerbscope, why/)).toHaveTextContent("To write before launch");
     about.unmount();
     render(<PrivacyPage />);
-    expect(screen.getAllByText("To write before launch:")).toHaveLength(7);
+    expect(screen.getAllByText("To write before launch:")).toHaveLength(6);
     for (const { robots } of [aboutMetadata, privacyMetadata]) {
       expect(robots).toEqual({ index: false });
     }
@@ -81,6 +81,17 @@ describe("about and privacy, before the owner's words", () => {
       "We save the rating with a random reference that our page makes, so that it never counts twice. We delete the rating and its reference after 90 days.",
     );
     expect(text).not.toMatch(/anonymous|cannot be (linked|traced|matched)/i);
+  });
+
+  it("says how long records and saved cars stay, and that nobody can save one yet", () => {
+    const text = render(<PrivacyPage />).container.textContent;
+    expect(text).toContain(
+      "We keep their answers in our server's memory for up to 24 hours, so that we do not ask twice.",
+    );
+    expect(text).toContain(
+      "sign-in is not open yet. When it opens, a car that you save will stay until you delete it.",
+    );
+    expect(text).not.toContain("how long saved checks are kept");
   });
 
   it("have no link from the header or the footer", () => {

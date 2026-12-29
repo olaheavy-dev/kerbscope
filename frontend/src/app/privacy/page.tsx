@@ -33,7 +33,7 @@ const SUMMARY = [
   },
   {
     title: "Saved checks",
-    text: "There are none. We save checks and questions only for a person who is signed in, and sign-in is not open yet.",
+    text: "There are none. We save checks and questions only for a person who is signed in, and sign-in is not open yet. When it opens, a car that you save will stay until you delete it.",
   },
 ];
 
@@ -156,7 +156,6 @@ export default function PrivacyPage() {
               <ToWrite>
                 the company that hosts Kerbscope, where its servers are, and what its logs keep.
               </ToWrite>
-              <ToWrite>how long saved checks are kept, once people can sign in.</ToWrite>
               <ToWrite>how long Anthropic keeps a question.</ToWrite>
               <ToWrite>
                 the lawful reason for each use of your data, and the rights that depend on it, such
