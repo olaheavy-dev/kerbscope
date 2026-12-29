@@ -109,6 +109,7 @@ test("chat: rights and the letter, in the conversation", async ({ page }) => {
   await rights.getByRole("button", { name: "Check your rights" }).click();
   await expect(rights.getByText("You are here")).toBeVisible();
 
+  await rights.getByRole("button", { name: "Start the letter" }).click();
   await rights.getByLabel("Return the car for a full refund").check();
   await rights.getByLabel("What is wrong with the car?").fill("The brakes grind.");
   await expect(rights.getByLabel("The car's number plate")).toHaveValue("BD18KMI");
@@ -242,20 +243,27 @@ test("your rights: a dealer sale moves through the time limits, a private sale d
   ).toBeVisible();
   const here = tool.getByRole("listitem").filter({ hasText: "You are here" });
   await expect(here).toContainText("The first 30 days");
+  const card = tool.locator("summary", { hasText: "You paid by credit card" });
+  await expect(tool.getByText(/more than £100 and not more than £30,000/)).toBeHidden();
+  await card.click();
   await expect(tool.getByText(/more than £100 and not more than £30,000/)).toBeVisible();
   await expect(tool.getByText(/not for a charge card/)).toBeVisible();
+  await tool.getByRole("button", { name: "Change my answers" }).click();
   await tool.getByLabel("PCP finance").check();
   await tool.getByRole("button", { name: "Check your rights" }).click();
   await expect(tool.getByText(/as if the finance company said it too/)).toBeVisible();
 
+  await tool.getByRole("button", { name: "Change my answers" }).click();
   await tool.getByLabel("When did you get the car?").fill(daysAgo(60));
   await tool.getByRole("button", { name: "Check your rights" }).click();
   await expect(here).toContainText("Up to six months");
 
+  await tool.getByRole("button", { name: "Change my answers" }).click();
   await tool.getByLabel("When did you get the car?").fill(daysAgo(400));
   await tool.getByRole("button", { name: "Check your rights" }).click();
   await expect(here).toContainText("After six months");
 
+  await tool.getByRole("button", { name: "Change my answers" }).click();
   await tool.getByLabel("A private seller").check();
   await tool.getByRole("button", { name: "Check your rights" }).click();
   await expect(
@@ -272,6 +280,7 @@ test("your rights: the letter holds the car's own record", async ({ page }) => {
   await tool.getByLabel("When did you first notice the fault?").fill(daysAgo(5));
   await tool.getByLabel(/^Debit card/).check();
   await tool.getByRole("button", { name: "Check your rights" }).click();
+  await tool.getByRole("button", { name: "Start the letter" }).click();
   await tool.getByLabel("Return the car for a full refund").check();
   await tool.getByLabel("What is wrong with the car?").fill("The gearbox slips.");
   await tool.getByLabel("The dealer's name").fill("Kerb Cars Ltd");
@@ -331,6 +340,7 @@ test("privacy: with no list ticked only the theme is stored, and the names in a 
   await rights.getByLabel("When did you first notice the fault?").fill(daysAgo(2));
   await rights.getByLabel("Credit card").check();
   await rights.getByRole("button", { name: "Check your rights" }).click();
+  await rights.getByRole("button", { name: "Start the letter" }).click();
   await rights.getByLabel("Return the car for a full refund").check();
   await rights.getByLabel("What is wrong with the car?").fill("The brakes grind.");
   await rights.getByLabel("The dealer's name").fill("Sample Motors");

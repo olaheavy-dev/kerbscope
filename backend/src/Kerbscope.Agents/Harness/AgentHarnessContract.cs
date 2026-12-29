@@ -129,6 +129,12 @@ public sealed record AgentRunResult(
     public IReadOnlyList<string> FactIds { get; init; } = [];
 
     /// <summary>
+    /// The same facts for the page to draw. Null when the answer is not about a car, and then the page shows
+    /// <see cref="Summary"/>.
+    /// </summary>
+    public AnswerCard? Card { get; init; }
+
+    /// <summary>
     /// True when the page shows its recall card and not <see cref="Summary"/>. The page and the saved car both
     /// go by this, so a saved car never holds an answer that the person did not see (#364).
     /// </summary>

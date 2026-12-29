@@ -56,9 +56,10 @@ describe("the viewing checklist", () => {
     );
     expect(own.map(({ why }) => why)).toEqual([
       "On the last MOT: Rear left tyre close to the legal limit; Rear right tyre close to the legal limit.",
-      "On the last MOT: Seat belt slightly frayed.",
+      "It is on the last MOT.",
       "That was the reading at the MOT on 14 March 2026.",
     ]);
+    expect(own[1]?.text).toBe("Ask to see this: Seat belt slightly frayed.");
     expect(own.at(-1)?.text).toBe("The dial shows 54,120 miles or more.");
   });
 

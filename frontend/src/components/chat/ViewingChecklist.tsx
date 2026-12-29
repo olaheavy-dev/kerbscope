@@ -2,7 +2,7 @@ import { useId, useState } from "react";
 
 import { LINK_CLASS } from "@/components/chat/ChatCards";
 import { noDriveReason } from "@/components/chat/noDrive";
-import { LinkOutIcon } from "@/components/Icons";
+import { ChevronDownIcon, LinkOutIcon } from "@/components/Icons";
 import type { VehicleAuditResponse } from "@/lib/vehicles/auditClient";
 import {
   BUYING_CHECKS_URL,
@@ -36,37 +36,43 @@ export function ViewingChecklist({
     setTicked(next);
     setIsKept(saveTicks(registrationNumber, next));
   }
+  const insured = any.filter(({ id }) => id === "insured");
+  const others = any.filter(({ id }) => id !== "insured");
+  const othersLabel = `${insured.length > 0 ? "Other checks" : "Checks"} for any car (${others.length})`;
+  const rows = (label: string, checks: ViewingCheck[]) => (
+    <ul aria-label={label} className="mt-1 flex flex-col">
+      {checks.map(({ id, text, why }) => (
+        <li key={id}>
+          <label className="hover:bg-surface-hover -mx-2 flex min-h-11 cursor-pointer gap-3 rounded-md px-2 py-2">
+            <input
+              type="checkbox"
+              checked={ticked.includes(id)}
+              onChange={() => toggle(id)}
+              aria-describedby={`${domId}-${all.findIndex((check) => check.id === id)}`}
+              aria-label={text}
+              className="mt-0.5 h-5 w-5 shrink-0 cursor-pointer"
+            />
+            <span className="min-w-0">
+              <span className="text-text-primary block text-base leading-snug font-semibold">
+                {text}
+              </span>
+              <span
+                id={`${domId}-${all.findIndex((check) => check.id === id)}`}
+                className="text-text-secondary mt-0.5 block text-sm leading-relaxed break-words"
+              >
+                {why}
+              </span>
+            </span>
+          </label>
+        </li>
+      ))}
+    </ul>
+  );
   const list = (label: string, checks: ViewingCheck[]) =>
     checks.length > 0 ? (
       <div>
         <h3 className="text-text-primary text-base font-bold">{label}</h3>
-        <ul aria-label={label} className="mt-1 flex flex-col">
-          {checks.map(({ id, text, why }) => (
-            <li key={id}>
-              <label className="hover:bg-surface-hover -mx-2 flex min-h-11 cursor-pointer gap-3 rounded-md px-2 py-2">
-                <input
-                  type="checkbox"
-                  checked={ticked.includes(id)}
-                  onChange={() => toggle(id)}
-                  aria-describedby={`${domId}-${all.findIndex((check) => check.id === id)}`}
-                  aria-label={text}
-                  className="mt-0.5 h-5 w-5 shrink-0 cursor-pointer"
-                />
-                <span className="min-w-0">
-                  <span className="text-text-primary block text-base leading-snug font-semibold">
-                    {text}
-                  </span>
-                  <span
-                    id={`${domId}-${all.findIndex((check) => check.id === id)}`}
-                    className="text-text-secondary mt-0.5 block text-sm leading-relaxed break-words"
-                  >
-                    {why}
-                  </span>
-                </span>
-              </label>
-            </li>
-          ))}
-        </ul>
+        {rows(label, checks)}
       </div>
     ) : null;
 
@@ -87,7 +93,14 @@ export function ViewingChecklist({
         </p>
       </div>
       {list("For this car", own)}
-      {list("For any car", any)}
+      {list("For any car", insured)}
+      <details className="group border-border-primary border-y">
+        <summary className="hover:bg-surface-hover flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 py-2 [&::-webkit-details-marker]:hidden">
+          <h3 className="text-text-primary text-base font-bold">{othersLabel}</h3>
+          <ChevronDownIcon className="text-text-secondary h-5 w-5 shrink-0 group-open:rotate-180" />
+        </summary>
+        <div className="pb-2">{rows(othersLabel, others)}</div>
+      </details>
       <p className="text-text-secondary text-sm leading-relaxed">
         {isKept
           ? "Your progress is saved in this browser only."

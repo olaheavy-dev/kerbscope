@@ -26,7 +26,9 @@ it.each(
     lastDayOfSixMonths: "2020-09-09",
   };
   const answer = rightsAnswer(report, "2020-03-10", payment, "2025-03-11")!;
-  expect([answer.headline, ...answer.statements.map(written)]).toMatchSnapshot();
+  // The page puts what a card company or a bank may owe in a row of its own. The words are the same.
+  const all = [...answer.statements, ...(answer.payment?.statements ?? [])];
+  expect([answer.headline, ...all.map(written)]).toMatchSnapshot();
 });
 
 it("the private sale, the limits, the stages and the law's words", () => {
@@ -60,7 +62,9 @@ it.each([
     lastDayToReject: "2026-04-09",
     lastDayOfSixMonths: "2026-09-09",
   };
-  const { statements } = rightsAnswer(report, "2026-03-10", payment, "2026-03-11")!;
-  const statement = statements.find(({ text }) => words.test(text))!;
+  const answer = rightsAnswer(report, "2026-03-10", payment, "2026-03-11")!;
+  const isRow = payment === "CreditCard" || payment === "Cash";
+  expect(Boolean(answer.payment)).toBe(isRow);
+  const statement = (answer.payment ?? answer).statements.find(({ text }) => words.test(text))!;
   expect(statement.sources[0]!.href).toContain(law);
 });

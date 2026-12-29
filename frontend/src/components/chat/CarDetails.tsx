@@ -40,9 +40,11 @@ import { carName } from "@/lib/vehicles/carName";
 import { formatDate } from "@/lib/vehicles/dates";
 import {
   type Fault,
-  fullDetails,
+  cardDetails,
   latestFaults,
+  listDates,
   MOT_RESULTS_GUIDE_URL,
+  watchSentence,
   worstFirst,
 } from "@/lib/vehicles/faults";
 import { carRecall, RECALL_CHECK_URL, RECALL_LINES } from "@/lib/vehicles/recalls";
@@ -150,10 +152,15 @@ function Details({
   return (
     <>
       <nav aria-label="Parts of this window">
-        <ul className="flex flex-wrap gap-2">
+        {/* On a phone the buttons fill two even rows. */}
+        <ul className="flex flex-wrap gap-2 max-sm:gap-1.5">
           {links.map(({ part, Icon, label }) => (
-            <li key={part}>
-              <button type="button" onClick={() => goTo(part)} className={CHIP_CLASS}>
+            <li key={part} className="max-sm:grow">
+              <button
+                type="button"
+                onClick={() => goTo(part)}
+                className={`${CHIP_CLASS} max-sm:w-full max-sm:justify-center max-sm:gap-1.5 max-sm:px-2.5`}
+              >
                 <Icon className="h-4 w-4" />
                 {label}
               </button>
@@ -162,7 +169,7 @@ function Details({
         </ul>
       </nav>
 
-      <div className="grid items-start gap-6 min-[900px]:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 items-start gap-6 min-[900px]:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
         <div className="min-w-0 min-[900px]:[@media(min-height:640px)]:sticky min-[900px]:[@media(min-height:640px)]:top-4">
           <CaseFileShowroomStage
             id={`${id}-car`}
@@ -185,7 +192,7 @@ function Details({
               </h2>
               {faults[0] ? (
                 <p className="text-text-secondary mt-0.5 text-base">
-                  Tested on {formatDate(faults[0].completedDate)}.
+                  Tested on {formatDate(faults[0].completedDate)}. {watchSentence(faults)}
                 </p>
               ) : (
                 <p className="text-text-secondary mt-0.5 text-base">{emptyMessage(audit)}</p>
@@ -237,7 +244,7 @@ function Details({
       <div {...place("mileage")}>
         <MileageOverTime audit={audit} />
       </div>
-      <div className="grid items-start gap-6 min-[900px]:grid-cols-2">
+      <div className="grid grid-cols-1 items-start gap-6 min-[900px]:grid-cols-2">
         <div {...place("ask")}>
           <SellerQuestions audit={audit} />
         </div>
@@ -268,7 +275,7 @@ function Details({
               </a>
             </p>
           </section>
-          <div className="grid items-start gap-6 min-[900px]:grid-cols-2">
+          <div className="grid grid-cols-1 items-start gap-6 min-[900px]:grid-cols-2">
             <PricePoints audit={audit} />
             <div className={faults.length > 0 ? "flex flex-col gap-6" : "contents"}>
               <NextMot audit={audit} />
@@ -300,6 +307,7 @@ function WholeItem({
 }) {
   const Icon = PART_ICON[fault.part];
   const tone = severityTone(fault.severity);
+  const details = cardDetails(fault);
   return (
     <li
       id={id}
@@ -316,17 +324,24 @@ function WholeItem({
           <h3 className="text-text-primary text-base leading-snug font-bold break-words">
             {fault.number}. {fault.name}
           </h3>
-          <p className={`text-sm font-bold ${SEVERITY_TEXT_CLASS[tone]}`}>{fault.label}</p>
+          <p className="text-text-secondary mt-0.5 text-sm">
+            <span className={`font-bold ${SEVERITY_TEXT_CLASS[tone]}`}>{fault.label}</span>
+            {fault.seenBefore.length > 0
+              ? `. Also recorded on ${listDates(fault.seenBefore)}.`
+              : null}
+          </p>
         </div>
       </div>
-      <dl className="flex flex-col gap-2.5">
-        {fullDetails(fault).map(([title, text]) => (
-          <div key={title}>
-            <dt className="text-text-primary text-sm font-bold">{title}</dt>
-            <dd className="text-text-secondary text-base leading-relaxed break-words">{text}</dd>
-          </div>
-        ))}
-      </dl>
+      {details.length > 0 ? (
+        <dl className="flex flex-col gap-2.5">
+          {details.map(([title, text]) => (
+            <div key={title}>
+              <dt className="text-text-primary text-sm font-bold">{title}</dt>
+              <dd className="text-text-secondary text-base leading-relaxed break-words">{text}</dd>
+            </div>
+          ))}
+        </dl>
+      ) : null}
       {onShow ? (
         <button
           type="button"

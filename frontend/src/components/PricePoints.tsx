@@ -1,6 +1,8 @@
+import { PART_ICON, SEVERITY_TEXT_CLASS } from "@/components/FaultCards";
 import type { VehicleAuditResponse } from "@/lib/vehicles/auditClient";
 import { hasUnreadNewerMot } from "@/lib/vehicles/buyerAnswer";
 import { pricePoints } from "@/lib/vehicles/buyingPoints";
+import { severityTone } from "@/lib/vehicles/severity";
 
 export const NEWER_TEST_SENTENCE =
   "DVLA knows about a newer MOT that we could not read, so this may be out of date.";
@@ -10,6 +12,7 @@ export function PricePoints({ audit }: { audit: VehicleAuditResponse }) {
   const points = pricePoints(audit);
   if (points.length === 0) return null;
   const hasNewerTest = hasUnreadNewerMot(audit);
+  const isOne = points.length === 1;
 
   return (
     <section
@@ -22,18 +25,28 @@ export function PricePoints({ audit }: { audit: VehicleAuditResponse }) {
         </h2>
         <p className="text-text-secondary text-base leading-relaxed">
           {hasNewerTest
-            ? `${NEWER_TEST_SENTENCE} These are on the latest MOT we could read.`
-            : "These are on the latest MOT."}{" "}
-          If the seller cannot show that they were put right, it is fair to bring them up.
+            ? `${NEWER_TEST_SENTENCE} ${isOne ? "This is" : "These are"} on the latest MOT we could read. `
+            : ""}
+          If the seller cannot show that{" "}
+          {isOne
+            ? "this was put right, it is fair to bring it up."
+            : "these were put right, it is fair to bring them up."}
         </p>
       </div>
-      <ul className="flex list-disc flex-col gap-3 pl-5">
-        {points.map(({ id, text, recorded }) => (
-          <li key={id} className="text-text-primary text-base leading-relaxed">
-            {text}
-            <span className="text-text-secondary block text-sm">{recorded}</span>
-          </li>
-        ))}
+      <ul className="flex flex-col gap-2.5">
+        {points.map(({ id, name, part, severity, label }) => {
+          const Icon = PART_ICON[part];
+          const look = SEVERITY_TEXT_CLASS[severityTone(severity)];
+          return (
+            <li key={id} className="text-text-primary flex gap-3 text-base leading-snug">
+              <Icon className={`h-5.5 w-5.5 shrink-0 ${look}`} />
+              <span className="min-w-0 break-words">
+                {name}
+                <span className={`mt-0.5 block text-sm font-bold ${look}`}>{label}</span>
+              </span>
+            </li>
+          );
+        })}
       </ul>
       {points.some(({ isSerious }) => isSerious) ? (
         <p className="text-text-primary text-base leading-relaxed">

@@ -57,6 +57,30 @@ for (const width of [360, 768, 1440]) {
   });
 }
 
+test("on a laptop the two columns line up, with no gap under the letter", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await checkRights(page);
+  const boxOf = async (name: string | RegExp) => {
+    const heading = inWindow(page).getByRole("heading", { name });
+    await expect(heading).toBeVisible();
+    return heading.evaluate((node) => {
+      const { left, top, bottom } = node.closest("section")!.getBoundingClientRect();
+      return { left, top, bottom };
+    });
+  };
+  const answer = await boxOf(/free repair or a replacement/);
+  const limits = await boxOf("The three time limits");
+  const letter = await boxOf(/^Write to the/);
+  const notHelp = await boxOf("When these rules may not help");
+  const person = await boxOf("Talk to a person");
+  expect(notHelp.left).toBeCloseTo(answer.left, 0);
+  expect([letter.left, person.left].map(Math.round)).toEqual(
+    [limits.left, limits.left].map(Math.round),
+  );
+  expect(person.top - letter.bottom).toBeLessThanOrEqual(32);
+  expect(notHelp.top - answer.bottom).toBeLessThanOrEqual(32);
+});
+
 for (const width of [390, 768, 1440]) {
   test(`every control is easy to press at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
@@ -92,6 +116,7 @@ for (const width of [360, 1440]) {
     );
     await page.setViewportSize({ width, height: 900 });
     await checkRights(page);
+    await inWindow(page).getByRole("button", { name: "Start the letter" }).click();
     await inWindow(page).getByLabel("What is wrong with the car?").fill("The gearbox slips.");
     await inWindow(page).getByLabel("The car's number plate").fill("yp17 kri");
     await inWindow(page).getByLabel("The finance company's name").fill("Kerb Finance Ltd");
