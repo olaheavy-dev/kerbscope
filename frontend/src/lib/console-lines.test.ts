@@ -103,6 +103,12 @@ describe("a printed error", () => {
     expect(safe([make()])).toBe(HIDDEN);
   });
 
+  it("says that our own time limit was over, and not only that it was a DOMException", () => {
+    const error = new DOMException("GET /cars/MK15CLI took too long", "TimeoutError");
+    expect(safe([error]).split("\n")[0]).toBe("TimeoutError");
+    expect(safe([new DOMException("x", "MK15CLI")]).split("\n")[0]).toBe("");
+  });
+
   it("with no stack still shows its kind", () => {
     expect(safe([fault({ stack: undefined })])).toBe("TypeError");
   });

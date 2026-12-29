@@ -21,7 +21,8 @@ function describe(error: Error): string {
     cause?: { code?: unknown; cause?: { code?: unknown } | null } | null;
   };
   const allowed = [
-    [error.constructor.name, NAME],
+    // The browser's kind of error has its reason in its name, such as TimeoutError.
+    [error instanceof DOMException ? error.name : error.constructor.name, NAME],
     [code, CODE],
     [digest, DIGEST],
     // Why a call failed, for example ECONNREFUSED.
