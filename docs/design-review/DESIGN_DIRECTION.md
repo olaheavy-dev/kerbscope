@@ -23,7 +23,7 @@ This document records every locked-in visual rule, brand asset, and approved pag
 
 ## 2. Approved Page-by-Page Index (Epics #198 and #350)
 
-**Old green in a mock-up is history.** The owner chose royal blue on 29 December 2026 ([0009](../decisions/0009-royal-blue-main-colour.md)). Mock-ups of pages that were already built, and every "Direction B", keep the green of their day, and nobody builds from those colours. The designs that are not built yet, finance (`#351`), guides (`#352`) and sign-in (`#211`), are in royal blue. `frontend/src/styles/designColours.test.ts` fails when one of them has an old green.
+**Old green in a mock-up is history.** The owner chose royal blue on 29 December 2026 ([0009](../decisions/0009-royal-blue-main-colour.md)). Mock-ups of pages that were already built, and every "Direction B", keep the green of their day, and nobody builds from those colours. The designs for finance (`#351`), guides (`#352`, first guide built in `#292`) and sign-in (`#211`) are in royal blue. `frontend/src/styles/designColours.test.ts` fails when one of them has an old green.
 
 | Issue | Page | Approved Direction | Mock-up & Notes |
 | :--- | :--- | :--- | :--- |
@@ -40,7 +40,7 @@ This document records every locked-in visual rule, brand asset, and approved pag
 | `#195` | Rights & Complaint Letter | **Direction A:** 3-Tier CRA 2015 Timeline + HITL-Gated Draft Letter (`rights-hero.webp`) | [direction-a.html](2026-review/rights/direction-a.html), [NOTES.md](2026-review/rights/NOTES.md) |
 | `#196` | Not Found, Error & Loading | **Direction A** for loading: Zero-CLS Car Skeleton. On 29 December 2026, #386 replaced the model car and the `404 ERR` plate with "In the light": our logo's car in the beam, drawn in code | [direction-a.html](2026-review/recovery/direction-a.html), [NOTES.md](2026-review/recovery/NOTES.md) |
 | `#351` | Finance Check | **Direction A:** Side-by-Side Cost Ledger: a card in the chat, and a large window with the form beside the cost list. On 29 December 2026 the owner confirmed the layout of `#351` and `#352`: "Yes, both (Recommended)". The legal and money words are approved too: "Approve as they are" | [direction-a.html](2026-review/finance/direction-a.html), [NOTES.md](2026-review/finance/NOTES.md) |
-| `#352` | Guides | **Direction A:** Editorial Handbook with Quick Contents Rail: an article with a contents list at the side, and a list page. Same answer from the owner for the layout. The words of the first guide (#292) are approved too: "Approve (Recommended)" | [direction-a.html](2026-review/guides/direction-a.html), [NOTES.md](2026-review/guides/NOTES.md) |
+| `#352` | Guides | **Direction A:** Editorial Handbook with Quick Contents Rail: an article with a contents list at the side, and a list page. Same answer from the owner for the layout. The words of the first guide (#292) are approved too: "Approve (Recommended)". The list and that guide are built ([plan](../superpowers/plans/2026-12-29-guide-mot-results.md)) | [direction-a.html](2026-review/guides/direction-a.html), [NOTES.md](2026-review/guides/NOTES.md) |
 
 ---
 
