@@ -3,7 +3,7 @@
 **Date:** 25 December 2026
 **Visual style:** Cohesive with [privacy/privacy-hero.webp](privacy/privacy-hero.webp) (already generated and verified) and inspired by VestaGraph's tactile British miniature/papercraft editorial dioramas.
 
-**Colour change, 29 December 2026:** the prompts now ask for royal blue in place of green. The pictures linked below were made before that, so their books, trays and plinths are still green. The two pictures on the live pages, Pricing and Privacy, have blue books: `frontend/src/assets/pricing-hero.webp` and `privacy-hero.webp`.
+**Colour change, 29 December 2026:** the prompts now ask for royal blue in place of green. The pictures linked below were made before that, so their books, trays and plinths are still green. The two sign-in pictures, `sign-in/signin-hero.webp` and `sign-in/my-cars-empty.webp`, are the exception: they were recoloured to royal blue on the same day (#420). The two pictures on the live pages, Pricing and Privacy, have blue books: `frontend/src/assets/pricing-hero.webp` and `privacy-hero.webp`.
 
 ## Shared rules for every image
 - **Output:** The linked cutouts are 1280 × 720 transparent WebPs. For this set, use the Privacy miniature as a visual reference and request a transparent PNG directly. The white background instructions in the prompts below apply only to tools that need a separate cutout step.

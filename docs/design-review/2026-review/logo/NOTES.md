@@ -5,7 +5,7 @@
 **Issue:** [#206](https://github.com/olaheavy-dev/kerbscope/issues/206) (under Epic [#198](https://github.com/olaheavy-dev/kerbscope/issues/198))
 **Showcase:** [showcase.html](showcase.html)
 **Changed on 25 December 2026:** the owner asked for a darker car in the light logo. It is now `#092218`, the same as in the dark logo, so the car is easier to see on the green badge.
-**Changed on 29 December 2026:** the owner chose royal blue for the main colour and the logo ([0009](../../../decisions/0009-royal-blue-main-colour.md)). The shapes stay. The badge is `#23479E`, or `#2F63D8` in dark mode, with a `#DBE5FE` beam (6.8:1 and 4.3:1) and a `#0A1838` car (13.9:1 on the beam). The files in this folder and the contrast below are the first version, in green. The figures below were worked out again on that day, and five of them changed.
+**Changed on 29 December 2026:** the owner chose royal blue for the main colour and the logo ([0009](../../../decisions/0009-royal-blue-main-colour.md)). The shapes stay. The badge is `#23479E`, or `#2F63D8` in dark mode, with a `#DBE5FE` beam (6.8:1 and 4.3:1) and a `#0A1838` car (13.9:1 on the beam). `lockup-royal-blue-light.svg` and `lockup-royal-blue-dark.svg` have these colours, for mock-ups. The other files in this folder and the contrast below are the first version, in green. The figures below were worked out again on that day, and five of them changed.
 
 ## Design constraints met by all three directions
 
