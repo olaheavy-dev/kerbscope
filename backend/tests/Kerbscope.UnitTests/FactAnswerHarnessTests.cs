@@ -125,7 +125,8 @@ public sealed class FactAnswerHarnessTests
         Assert.Equal("claude-haiku-4-5-20251001", ai.Options!.ModelId);
         Assert.Equal(256, ai.Options.MaxOutputTokens);
         Assert.Equal(0.2f, ai.Options.Temperature);
-        Assert.Null(ai.Options.AdditionalProperties);
+        // The step is for our record of the call (#267). It is not sent to the AI.
+        Assert.Equal([AiStep.Property], ai.Options.AdditionalProperties!.Keys);
     }
 
     [Fact]

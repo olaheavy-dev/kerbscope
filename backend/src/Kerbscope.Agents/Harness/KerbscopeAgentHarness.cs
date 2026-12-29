@@ -776,6 +776,7 @@ public sealed partial class KerbscopeAgentHarness(
 
         var options = llm.FactOptionsFor(llm.Model);
         options.ResponseFormat = ChatResponseFormat.ForJsonSchema(FactSelection.Schema);
+        (options.AdditionalProperties ??= [])[AiStep.Property] = AiStep.ChooseFacts;
 
         try
         {

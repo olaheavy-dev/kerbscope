@@ -55,6 +55,7 @@ if (args is ["migrate"])
 
 builder.AddServiceDefaults();
 builder.AddBodyLimit();
+builder.AddLangfuse();
 builder.Services.AddOpenApi();
 builder.Services.AddExceptionHandler<UnexpectedErrors>();
 // In development too, a request that cannot be read gets the plain 400 that production gives.
@@ -265,7 +266,8 @@ if (llmOptions.IsAnthropicConfigured)
         llmOptions,
         sp.GetRequiredService<TimeProvider>(),
         sp.GetRequiredService<ILogger<MeteredChatClient>>(),
-        sp.GetRequiredService<IPaidQuestionCount>()));
+        sp.GetRequiredService<IPaidQuestionCount>(),
+        sp.GetService<AiCallRecords>()));
 }
 builder.Services.AddSingleton<IAgentRunObserver, LoggingAgentRunObserver>();
 builder.Services.AddScoped<KerbscopeAgentHarness>();
@@ -304,6 +306,7 @@ if (mcpEndpointOn && mcpNeedsSignIn)
 }
 
 var app = builder.Build();
+app.StartLangfuse();
 
 if (!string.IsNullOrWhiteSpace(postgresConnectionString))
 {
