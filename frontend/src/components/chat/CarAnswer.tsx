@@ -56,6 +56,19 @@ export function CarAnswer({ card }: { card: AnswerCard }) {
   );
 }
 
+/** Our own words about an MOT item, never the tester's. A dangerous or major grade stands out. */
+function Graded({ words }: { words: string }) {
+  return words.split(/\b(dangerous|major)\b/i).map((part, index) =>
+    index % 2 === 1 ? (
+      <span key={index} className="text-status-danger font-bold">
+        {part}
+      </span>
+    ) : (
+      part
+    ),
+  );
+}
+
 function Line({ line: { id, tone, title, text, items } }: { line: AnswerLine }) {
   const Icon = LINE_ICON[id] ?? RecordIcon;
   const look = toneOf(tone);
@@ -69,14 +82,20 @@ function Line({ line: { id, tone, title, text, items } }: { line: AnswerLine }) 
         <Icon className="h-5 w-5" />
       </span>
       <div className={`min-w-0 flex-1 text-base break-words ${isOneLine ? "self-center" : ""}`}>
-        {title ? <p className="text-text-primary leading-snug font-bold">{title}</p> : null}
+        {title ? (
+          <p className="text-text-primary leading-snug font-bold">
+            <Graded words={title} />
+          </p>
+        ) : null}
         {items.length > 0 ? (
           <ul className="text-text-primary marker:text-text-secondary mt-1 flex list-disc flex-col gap-1.5 pl-4.5 leading-relaxed">
             {items.map((item) => (
               <li key={item.text}>
                 <span>{item.text}</span>
                 {item.note ? (
-                  <span className="text-text-secondary block text-sm">{item.note}</span>
+                  <span className="text-text-secondary block text-sm">
+                    <Graded words={item.note} />
+                  </span>
                 ) : null}
               </li>
             ))}

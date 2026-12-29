@@ -65,7 +65,13 @@ export interface RightsAnswer {
   headline: string;
   statements: readonly Statement[];
   /** Who else can owe the person money, by how they paid. The page keeps it in a closed row. */
-  payment?: { title: string; hint: string; statements: readonly Statement[] };
+  payment?: {
+    title: string;
+    hint: string;
+    /** The row starts open when it holds a time limit that the person has no other sign of. */
+    isOpen: boolean;
+    statements: readonly Statement[];
+  };
 }
 
 export const isFinance = (payment: PaymentMethod): payment is "HpFinance" | "PcpFinance" =>
@@ -275,16 +281,19 @@ const CITIZENS_ADVICE: Source = {
 const CHARGEBACK =
   "It can sometimes get your card payment back. You usually have about 120 days, and they do not have to try.";
 
-const PAYMENT_ROW: Record<"CreditCard" | "Cash", { title: string; hint: string }> = {
-  CreditCard: {
-    title: "You paid by credit card",
-    hint: "You may also be able to claim from the card company.",
-  },
-  Cash: {
-    title: "If you paid by debit card or with a loan",
-    hint: "Who else to ask: your bank or the lender.",
-  },
-};
+const PAYMENT_ROW: Record<"CreditCard" | "Cash", { title: string; hint: string; isOpen: boolean }> =
+  {
+    CreditCard: {
+      title: "You paid by credit card",
+      hint: "You may also be able to claim from the card company.",
+      isOpen: false,
+    },
+    Cash: {
+      title: "If you paid by debit card or with a loan",
+      hint: "Who else to ask: your bank or the lender.",
+      isOpen: true,
+    },
+  };
 
 /** What paying this way changes, and where else to ask when the main rule does not apply. */
 function paymentStatements(payment: PaymentMethod): Statement[] {

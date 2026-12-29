@@ -109,6 +109,15 @@ it("folds the form into one line after an answer, and opens it with the answers 
   expect(await screen.findByRole("region", { name: "Your answers" })).toBeInTheDocument();
 });
 
+it("has no heading inside a span, which HTML does not allow", async () => {
+  const { container } = render(<RightsTool />);
+  expect(container.querySelector("span :is(h2, h3, p, div)")).toBeNull();
+  fillIn();
+  check();
+  await screen.findByRole("heading", { name: RETURN });
+  expect(container.querySelector("span :is(h2, h3, p, div)")).toBeNull();
+});
+
 it("folds the form after a private sale too, and keeps every limit of that sale open", () => {
   render(<RightsTool />);
   choose("A private seller");
@@ -122,16 +131,26 @@ it("folds the form after a private sale too, and keeps every limit of that sale 
 });
 
 it.each([
-  ["Credit card", "You paid by credit card", 5],
-  ["Debit card, bank transfer, cash or a bank loan", "If you paid by debit card or with a loan", 3],
-])("puts who else can pay in one closed row, paid by %s", async (payment, title, count) => {
+  ["Credit card", "You paid by credit card", 5, false],
+  // The 120 days to ask a bank for the money back stand in this one, so they must be in view.
+  [
+    "Debit card, bank transfer, cash or a bank loan",
+    "If you paid by debit card or with a loan",
+    3,
+    true,
+  ],
+])("puts who else can pay in one row, paid by %s", async (payment, title, count, isOpen) => {
   render(<RightsTool />);
   fillIn({ payment });
   check();
   const result = (await screen.findByRole("heading", { name: RETURN })).closest("section")!;
   const row = within(result).getByText(title).closest("details")!;
-  expect(row.open).toBe(false);
+  expect(row.open).toBe(isOpen);
   expect(row.querySelectorAll("li")).toHaveLength(count);
+  // The person can close it, or open it, and it stays so.
+  row.open = !isOpen;
+  fireEvent.click(screen.getByRole("button", { name: "Start the letter" }));
+  expect(row.open).toBe(!isOpen);
   expect(result.querySelectorAll("li")).toHaveLength(4 + count);
 });
 

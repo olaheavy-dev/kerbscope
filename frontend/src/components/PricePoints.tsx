@@ -34,14 +34,16 @@ export function PricePoints({ audit }: { audit: VehicleAuditResponse }) {
         </p>
       </div>
       <ul className="flex flex-col gap-2.5">
-        {points.map(({ id, name, part, severity }) => {
+        {points.map(({ id, name, part, severity, label }) => {
           const Icon = PART_ICON[part];
+          const look = SEVERITY_TEXT_CLASS[severityTone(severity)];
           return (
             <li key={id} className="text-text-primary flex gap-3 text-base leading-snug">
-              <Icon
-                className={`h-5.5 w-5.5 shrink-0 ${SEVERITY_TEXT_CLASS[severityTone(severity)]}`}
-              />
-              <span className="min-w-0 break-words">{name}</span>
+              <Icon className={`h-5.5 w-5.5 shrink-0 ${look}`} />
+              <span className="min-w-0 break-words">
+                {name}
+                <span className={`mt-0.5 block text-sm font-bold ${look}`}>{label}</span>
+              </span>
             </li>
           );
         })}

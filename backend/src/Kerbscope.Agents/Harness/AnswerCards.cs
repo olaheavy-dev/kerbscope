@@ -188,8 +188,9 @@ public static partial class AnswerCards
             var status = RecordText.Clean(vehicle.MotStatus);
             var isValid = Same(status, "Valid");
             var isOver = isValid && vehicle.MotExpiryDate < today;
-            // The line about the latest test gives this date too.
-            var givesDate = vehicle.MotExpiryDate is not null && !(Shows(AnswerFacts.MotLatest) && Latest?.ExpiryDate == vehicle.MotExpiryDate);
+            // The line about the latest test gives this date too. After a pass, it also says that the MOT is valid.
+            var isOnTestLine = Shows(AnswerFacts.MotLatest) && vehicle.MotExpiryDate is not null && Latest?.ExpiryDate == vehicle.MotExpiryDate;
+            var givesDate = vehicle.MotExpiryDate is not null && !isOnTestLine;
             var date = vehicle.MotExpiryDate is { } day ? InWords(day) : string.Empty;
             var lastDay = givesDate ? $"DVLA gives its last day as {date}." : null;
             const string notValid = "DVLA says that the MOT is not valid";
@@ -206,7 +207,7 @@ public static partial class AnswerCards
             {
                 "VALID" when isOver => givesDate ? $"The MOT ran out on {date}." : null,
                 "VALID" when givesDate => $"MOT valid until {date}.",
-                "VALID" => Shows(AnswerFacts.MotLatest) && Latest is not null ? null : "MOT valid.",
+                "VALID" => isOnTestLine && AnswerFacts.IsPass(Latest!) ? null : "MOT valid.",
                 "NO DETAILS HELD BY DVLA" => Sentences("DVLA has no details of an MOT.", lastDay),
                 "" or "UNKNOWN" => Sentences("DVLA does not give the MOT status.", lastDay),
                 _ => Sentences($"DVLA gives the MOT status as “{status}”.", lastDay)
@@ -357,44 +358,62 @@ public static partial class AnswerCards
 
             var groups = picked
                 .GroupBy(x => AnswerFacts.ItemWords(x.Defect), StringComparer.Ordinal)
-                .Select(g => (Words: g.Key, Records: g.Select(x => (x.Date, Grade: x.Defect.Severity)).Distinct().OrderBy(x => x.Date).ToArray()))
+                .Select(g => (Words: g.Key, Records: g
+                    .GroupBy(x => (x.Date, Grade: Grade(x.Defect)))
+                    .Select(r => (r.Key.Date, r.Key.Grade, Times: r.Count()))
+                    .OrderBy(r => r.Date)
+                    .ToArray()))
                 .ToArray();
             var isSeriousNow = !AnswerFacts.IsPass(Latest!) && Latest!.Defects.Any(d => d.Note is null && !AnswerFacts.IsMinor(d) && !Same(d.Severity, "PRS"));
             var tone = isSeriousNow ? AnswerTones.Warning : AnswerTones.Attention;
             var newest = picked.Max(x => x.Date);
             var isOneDay = leftOut == 0 && groups.All(g =>
-                g.Records[^1].Date == newest && g.Records.Select(r => AnswerFacts.SeverityInWords(r.Grade)).Distinct().Count() == 1);
+                g.Records[^1].Date == newest && g.Records.All(r => r.Grade == g.Records[0].Grade));
             if (!isOneDay)
             {
                 return Line(id, tone, "Recorded MOT items", leftOut > 0 ? AnswerFacts.LeftOutWords(leftOut) : null, [
                     .. groups.Select(g => new AnswerItem(
                         g.Words,
-                        Capital(string.Join(", ", g.Records.Select(r => $"{AnswerFacts.SeverityInWords(r.Grade)} on {InWords(r.Date)}"))) + "."))
+                        Capital(string.Join(", ", g.Records.Select(r => $"{r.Grade} on {OnDay(r.Date, r.Times)}"))) + "."))
                 ]);
             }
 
-            string[] grades = [.. groups.Select(g => AnswerFacts.SeverityInWords(g.Records[0].Grade)).Distinct()];
-            var isOneGrade = grades.Length == 1;
-            var title = $"{(isOneGrade ? Counted(groups.Length, grades[0]) : AnswerFacts.Count(groups.Length, "MOT item", "MOT items"))} on {InWords(newest)}";
+            string[] grades = [.. groups.Select(g => g.Records[0].Grade).Distinct()];
+            var counted = grades.Length == 1 ? Counted(grades[0]) : null;
+            var (one, many) = counted ?? ("MOT item", "MOT items");
+            // The same words can stand twice in one test, and each record counts.
+            var count = groups.Sum(g => g.Records[^1].Times);
+            var title = $"{AnswerFacts.Count(count, one, many)} on {InWords(newest)}";
             return Line(id, tone, title, null, [
                 .. groups.Select(g => new AnswerItem(g.Words, Sentences(
-                    isOneGrade ? null : $"{Capital(AnswerFacts.SeverityInWords(g.Records[0].Grade))}.",
-                    g.Records.Length == 1 ? null : $"Also on {Days([.. g.Records[..^1].Select(r => r.Date)])}.") is { Length: > 0 } note ? note : null))
+                    counted is null ? $"{Capital(g.Records[0].Grade)}." : null,
+                    g.Records[^1].Times == 1 ? null : Invariant($"Recorded {g.Records[^1].Times} times."),
+                    g.Records.Length == 1 ? null : $"Also on {Listed(g.Records[..^1].Select(r => OnDay(r.Date, r.Times)))}.") is { Length: > 0 } note ? note : null))
             ]);
         }
 
-        private static string Counted(int count, string grade) => grade switch
+        /// <summary>The car window says "Not graded" too, for a record with no grade.</summary>
+        private static string Grade(MotDefect defect) =>
+            AnswerFacts.SeverityInWords(RecordText.Clean(defect.Severity)) is { Length: > 0 } grade && grade != "unknown" ? grade : "not graded";
+
+        /// <summary>The words of a title that name the grade. Null for any other grade, which then stands beside its item.</summary>
+        private static (string One, string Many)? Counted(string grade) => grade switch
         {
-            "advisory" => AnswerFacts.Count(count, "advisory", "advisories"),
-            "minor" or "major" or "dangerous" => AnswerFacts.Count(count, $"{grade} fault", $"{grade} faults"),
-            "fixed at the test station" => AnswerFacts.Count(count, "fault fixed at the test station", "faults fixed at the test station"),
-            _ => AnswerFacts.Count(count, "MOT item", "MOT items")
+            "advisory" => ("advisory", "advisories"),
+            "minor" or "major" or "dangerous" => ($"{grade} fault", $"{grade} faults"),
+            "fixed at the test station" => ("fault fixed at the test station", "faults fixed at the test station"),
+            _ => null
         };
 
-        private static string Days(DateOnly[] dates)
+        private static string OnDay(DateOnly date, int times) =>
+            times == 1 ? InWords(date) : Invariant($"{InWords(date)} ({times} times)");
+
+        private static string Days(DateOnly[] dates) => Listed(dates.Select(InWords));
+
+        private static string Listed(IEnumerable<string> names)
         {
-            var days = dates.Select(InWords).ToArray();
-            return days.Length == 1 ? days[0] : $"{string.Join(", ", days[..^1])} and {days[^1]}";
+            string[] all = [.. names];
+            return all.Length == 1 ? all[0] : $"{string.Join(", ", all[..^1])} and {all[^1]}";
         }
     }
 }

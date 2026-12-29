@@ -103,6 +103,35 @@ describe("an answer about a car", () => {
     expect(new Set(green)).toEqual(new Set(["clear"]));
   });
 
+  it("makes a dangerous or major grade stand out, and no other", () => {
+    const answer = show({
+      ...CARD,
+      lines: [
+        {
+          id: "mot.defects",
+          tone: "warning",
+          title: "2 MOT items on 14 March 2026",
+          text: null,
+          items: [
+            { text: "Major leak", note: "Dangerous." },
+            { text: "Lamp", note: "Advisory. Also on 11 March 2025." },
+            { text: "Sill", note: "Major on 1 May 2024, minor on 1 May 2025." },
+          ],
+        },
+        {
+          id: "x",
+          tone: "warning",
+          title: "1 major fault on 14 March 2026",
+          text: null,
+          items: [],
+        },
+      ],
+    });
+    const strong = [...answer.querySelectorAll("li .text-status-danger.font-bold")];
+    expect(strong.map((word) => word.textContent)).toEqual(["Dangerous", "Major", "major"]);
+    expect(answer).toHaveTextContent("Major on 1 May 2024, minor on 1 May 2025.");
+  });
+
   it("shows a sentence with no title, and the words before the facts of a letter", () => {
     const answer = show({
       ...CARD,

@@ -345,6 +345,12 @@ describe("the car details window", () => {
     const price = screen.getByRole("region", { name: "Negotiating the price" });
     expect(price).toHaveTextContent("Rear right tyre worn below the legal limit");
     expect(price.querySelectorAll("li svg")).toHaveLength(3);
+    // The grade is a word too, not only a colour.
+    expect([...price.querySelectorAll("li")].map((li) => li.textContent)).toEqual([
+      expect.stringMatching(/Major$/),
+      expect.stringMatching(/Advisory$/),
+      expect.stringMatching(/Advisory$/),
+    ]);
     expect(price).toHaveTextContent("that these were put right, it is fair to bring them up.");
   });
 

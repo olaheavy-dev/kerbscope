@@ -86,9 +86,10 @@ export function TimeLimits({ report, today }: { report: RightsReport | null; tod
             isHere ? "outline-accent-primary outline-2" : "outline-border-primary outline-1"
           }`;
           const top = (
-            <span className="flex min-w-0 flex-1 flex-col gap-1">
+            // The heading holds the whole top, because a summary may hold a heading, but a span may not.
+            <h3 className="flex min-w-0 flex-1 flex-col gap-1">
               <span className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="text-text-primary text-lg font-bold">{name}</h3>
+                <span className="text-text-primary text-lg font-bold">{name}</span>
                 {isHere ? (
                   <span className="bg-accent-primary text-text-inverse rounded-full px-3 py-1 text-sm font-bold">
                     {isLate ? "Your fault is covered here" : "You are here"}
@@ -98,7 +99,7 @@ export function TimeLimits({ report, today }: { report: RightsReport | null; tod
               {limits[index] ? (
                 <span className="text-text-primary text-sm font-semibold">{limits[index]}</span>
               ) : null}
-            </span>
+            </h3>
           );
           const rest = (
             <>
@@ -159,9 +160,9 @@ function LawWords({ tier }: { tier: keyof typeof LAW_WORDS }) {
 }
 
 /** Who else can owe the person money, by how they paid. */
-function PaymentRow({ title, hint, statements }: NonNullable<RightsAnswer["payment"]>) {
+function PaymentRow({ title, hint, isOpen, statements }: NonNullable<RightsAnswer["payment"]>) {
   return (
-    <details className="border-border-primary group border-t">
+    <details open={isOpen} className="border-border-primary group border-t">
       <summary className={`${SUMMARY_CLASS} py-2.5`}>
         <span className="min-w-0">
           <span className="text-text-primary block text-base font-bold">{title}</span>
@@ -214,23 +215,37 @@ export function RightsResult({
   );
 }
 
-/** When the dealer rules may not help, and who to ask. Always there, also when we have no answer. */
-export function RightsNotes({ seller, payment }: { seller: Seller; payment?: PaymentMethod }) {
+/**
+ * When the dealer rules may not help, and who to ask. Always there, also when we have no answer.
+ * Two parts of the grid in RightsTool.
+ */
+export function RightsNotes({
+  seller,
+  payment,
+  isBesideAnswer,
+}: {
+  seller: Seller;
+  payment?: PaymentMethod;
+  /** On a laptop, the answer fills three rows on the left. Who to ask then follows the letter on the right. */
+  isBesideAnswer: boolean;
+}) {
   const id = useId();
   return (
-    <div className="grid items-start gap-6 lg:grid-cols-2 lg:gap-10">
-      <section aria-labelledby={`${id}-limits`}>
+    <>
+      <section aria-labelledby={`${id}-limits`} className="min-w-0 lg:col-start-1">
         <h2 id={`${id}-limits`} className="text-text-primary mb-3 text-xl font-bold">
           When these rules may not help
         </h2>
         <Statements statements={LIMITS} />
       </section>
-      <div className="flex min-w-0 flex-col gap-3">
+      <div
+        className={`flex min-w-0 flex-col gap-3 lg:col-start-2 ${isBesideAnswer ? "lg:row-span-2 lg:row-start-3" : ""}`}
+      >
         <WhoCanHelp about="seller" seller={seller} payment={payment} />
         <p className="text-text-secondary text-base leading-relaxed">
           This is general information. It is not legal advice, and we do not know your full story.
         </p>
       </div>
-    </div>
+    </>
   );
 }
