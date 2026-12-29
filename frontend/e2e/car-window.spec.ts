@@ -342,6 +342,30 @@ test("a 3D car that does not download shows the picture, and can be tried again"
   await expect3d(page.getByText("Loading the 3D car")).toHaveCount(0);
 });
 
+test("3D code that does not download shows the picture, and trying again loads it", async ({
+  page,
+}) => {
+  test.slow();
+  await openWindow(page);
+  // The page has its own scripts by now, so these are the scripts of the 3D car.
+  const refused: string[] = [];
+  await page.route("**/_next/static/chunks/**", (route) => {
+    refused.push(route.request().url());
+    return route.abort();
+  });
+  await page.getByRole("button", { name: "View in 3D" }).click();
+  const again = page.getByRole("button", { name: "Try 3D again" });
+  await expect3d(again).toBeVisible();
+  await expect(page.getByText("The 3D view could not open")).toBeVisible();
+  await expect(page.getByTestId("stage-visual-hero-cutout")).toBeVisible();
+  expect(refused.length).toBeGreaterThan(0);
+
+  await page.unroute("**/_next/static/chunks/**");
+  await again.click();
+  await expect3d(page.getByRole("button", { name: /^MOT item 1,/ })).toBeVisible();
+  await expect(again).toHaveCount(0);
+});
+
 test("tapping a 3D pin shows that item, and an offside item is on the offside", async ({
   page,
 }) => {
