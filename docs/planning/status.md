@@ -145,6 +145,8 @@ The quote matching is right on 61 of 120 unseen lines, up from 49, and claimed t
 
 The [Safari comparison test (#319)](https://github.com/olaheavy-dev/kerbscope/issues/319) timed out on desktop and iPhone in separate runs of PR #317. No physical phone or Firefox test yet. The public website waits for the points in #256, and About and Privacy wait for the owner's words.
 
+The [icon colour trial](../superpowers/plans/2026-12-29-icon-colours.md) checks the icon sheet separately from pages with photos and blur (#389).
+
 ## Owner to-dos
 
 - For #241, try one real new car privately once the update is available. Keep its registration and the response out of the project.
