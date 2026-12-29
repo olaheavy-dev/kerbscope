@@ -10,12 +10,12 @@ test("two sample cars, compared in the chat", async ({ page }) => {
   // One line for each car, with the most serious first.
   await expect(cars.getByRole("listitem")).toHaveText([
     "The mileage of the Corsa went down between two MOTs. The Corsa failed a test before it passed.",
-    "The last MOT noted 2 things to ask about on the Fiesta Zetec. We found nothing that serious on the Fiesta Zetec.",
+    "The last MOT noted 2 items to ask about on the Fiesta Zetec. We found nothing that serious on the Fiesta Zetec.",
   ]);
   await cars.getByRole("button", { name: "View details" }).click();
   const details = page.getByRole("dialog", { name: "Fiesta Zetec and Corsa" });
   await expect(details.getByRole("region", { name: "2017 Ford Fiesta Zetec" })).toContainText(
-    "Worth a look, but ask about 2 things from the last MOT",
+    "Worth viewing, but ask about 2 items from the last MOT",
   );
   await expect(details.getByRole("region", { name: /Vauxhall Corsa/ })).toContainText("mileage");
   // The drop in the mileage is the most serious thing, so it comes before the MOT.
@@ -54,6 +54,6 @@ test("two sample cars with no big problem: age, miles and the last MOT", async (
   await expect(
     page.getByRole("article", { name: "Fiesta Zetec and Golf Life compared" }),
   ).toContainText(
-    "The Golf Life is 4 years newer and has 27,230 fewer miles on record. The last MOT noted 2 things to ask about on the Fiesta Zetec, and none on the Golf Life.",
+    "The Golf Life is 4 years newer and has 27,230 fewer miles on record. The last MOT noted 2 items to ask about on the Fiesta Zetec, and none on the Golf Life.",
   );
 });

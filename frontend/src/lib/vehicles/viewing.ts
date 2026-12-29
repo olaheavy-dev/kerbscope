@@ -1,5 +1,5 @@
 import type { VehicleAuditResponse } from "@/lib/vehicles/auditClient";
-import { todayInUk } from "@/lib/vehicles/checks";
+import { resolveMileageStatus, todayInUk } from "@/lib/vehicles/checks";
 import { formatDate } from "@/lib/vehicles/dates";
 import { type FaultPart, isFixedDuringTest, latestFaults } from "@/lib/vehicles/faults";
 import { plainPlate } from "@/lib/vehicles/plate";
@@ -104,7 +104,12 @@ export function viewingChecks(
     // The ticks stay in the browser, so an id has a place in the list and no words of the record.
     const place = `${latest!.completedDate}-${part}`;
     if (part === "other") {
-      own.push({ id: `${place}-${index}`, text: `Ask to see this: ${name}.`, why });
+      // The name is in the line itself, so the reason does not say it again.
+      own.push({
+        id: `${place}-${index}`,
+        text: `Ask to see this: ${name.replace(/\.$/, "")}.`,
+        why: "It is on the last MOT.",
+      });
       return;
     }
     const isAsked = noDrive !== null && (part === "brakes" || part === "suspension");
@@ -116,10 +121,16 @@ export function viewingChecks(
 
   const read = audit.motHistory.findLast(({ odometerAvailable }) => odometerAvailable);
   if (read) {
+    const highest = Math.max(
+      ...audit.motHistory.map((test) => (test.odometerAvailable ? test.odometerMiles : 0)),
+    );
     own.push({
       id: `${read.completedDate}-miles`,
       text: `The dial shows ${read.odometerMiles.toLocaleString("en-GB")} miles or more.`,
-      why: `That was the reading at the MOT on ${formatDate(read.completedDate)}.`,
+      why:
+        highest > read.odometerMiles && resolveMileageStatus(audit) === "flagged"
+          ? `That was the reading on ${formatDate(read.completedDate)}. An earlier MOT recorded ${highest.toLocaleString("en-GB")} miles.`
+          : `That was the reading at the MOT on ${formatDate(read.completedDate)}.`,
     });
   }
   return {

@@ -20,7 +20,7 @@ export function NextMot({ audit }: { audit: VehicleAuditResponse }) {
         <span className="text-text-secondary text-base leading-relaxed">
           {due}
           {faults.length > 0
-            ? ` ${faults.length} ${faults.length === 1 ? "thing" : "things"} to have looked at.`
+            ? ` ${faults.length} ${faults.length === 1 ? "item" : "items"} to have checked.`
             : ""}
           {hasNewerTest ? ` ${NEWER_TEST_SENTENCE}` : ""}
         </span>
@@ -28,9 +28,9 @@ export function NextMot({ audit }: { audit: VehicleAuditResponse }) {
       <div className="flex flex-col gap-3 px-5 pb-5">
         {faults.length > 0 ? (
           <ul className="text-text-primary flex list-disc flex-col gap-2 pl-5 text-base leading-relaxed">
-            {faults.map(({ id, text, seenBefore }) => (
+            {faults.map(({ id, name, seenBefore }) => (
               <li key={id}>
-                {text}
+                {name}
                 {seenBefore.length > 0 ? (
                   <span className="text-text-secondary block text-sm">
                     An earlier MOT recorded this too.

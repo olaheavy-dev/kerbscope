@@ -18,7 +18,7 @@ import { motResultTone, severityTone } from "@/lib/vehicles/severity";
 // The one place that answers "should I buy it?". Code picks the answer, so the same records always
 // give the same words, and both pages show them.
 
-/** "warning" is a problem, "attention" is worth a look, "neutral" means something was not checked. */
+/** "warning" is a problem, "attention" is worth viewing, with a question, "neutral" means something was not checked. */
 export type AnswerTone = "clear" | "attention" | "warning" | "neutral";
 
 export const ANSWER_ICON_CLASS: Record<AnswerTone, string> = {
@@ -63,18 +63,20 @@ export const HEADLINES: Record<Exclude<Rule, "items">, { tone: AnswerTone; headl
   },
   failed: {
     tone: "attention",
-    headline: "Worth a look, but ask why it failed its MOT before it passed",
+    headline: "Worth viewing, but ask why it failed its MOT before it passed",
   },
-  export: { tone: "attention", headline: "Worth a look, but ask why it is marked for export" },
-  record: { tone: "attention", headline: "Worth a look, but check the MOT record first" },
-  costs: { tone: "attention", headline: "Worth a look, but check the running costs" },
+  export: { tone: "attention", headline: "Worth viewing, but ask why it is marked for export" },
+  record: { tone: "attention", headline: "Worth viewing, but check the MOT record first" },
+  costs: { tone: "attention", headline: "Worth viewing, but check the running costs" },
   unknown: {
     tone: "neutral",
-    headline: "Nothing worrying found, but we could not check everything",
+    headline: "No current problems found, but we could not check everything",
   },
 };
 
 export interface BuyerAnswer {
+  /** The rule that gave the headline, or null when nothing was found. */
+  rule: Rule | null;
   tone: AnswerTone;
   headline: string;
   /** Every finding, most important first. */
@@ -144,10 +146,10 @@ export function mileageProblem({
   clockingFlags,
 }: Pick<MileageAndUlezReport, "clockingFlags">): string {
   const flags = clockingFlags.map(withPlainDates).join(" ");
-  return `${flags || "The mileage went down between two tests."} That can mean clocking, a changed dial or a typing mistake.`;
+  return `${flags || "The mileage went down between two tests."} That can mean clocking, a replaced dial or a typing mistake.`;
 }
 
-/** "Nothing worrying" needs every check to have run and found nothing. */
+/** "No current problems" needs every check to have run and found nothing. */
 export function buyerAnswer(audit: AnswerAudit, today = todayInUk()): BuyerAnswer {
   const { vehicle, verification } = audit;
   const findings: { rule: Rule; reason: string }[] = [];
@@ -234,8 +236,9 @@ export function buyerAnswer(audit: AnswerAudit, today = todayInUk()): BuyerAnswe
   const rule = findings[0]?.rule;
   if (!rule) {
     return {
+      rule: null,
       tone: "clear",
-      headline: "Nothing worrying on its records",
+      headline: "No current problems on its official records",
       reasons: [
         ...(latest ? passedReasons(audit, latest.completedDate) : []),
         ...(ulez === "probably_compliant" ? [verification.ulezReason] : []),
@@ -244,11 +247,12 @@ export function buyerAnswer(audit: AnswerAudit, today = todayInUk()): BuyerAnswe
   }
   if (rule === "items") {
     return {
+      rule,
       tone: "attention",
-      headline: `Worth a look, but ask about ${openItems} ${openItems === 1 ? "thing" : "things"} from the last MOT`,
+      headline: `Worth viewing, but ask about ${openItems} ${openItems === 1 ? "item" : "items"} from the last MOT`,
       reasons,
       itemCount,
     };
   }
-  return { ...HEADLINES[rule], reasons, itemCount };
+  return { rule, ...HEADLINES[rule], reasons, itemCount };
 }

@@ -1,5 +1,9 @@
 import { type RefObject, useEffect, useId, useRef, useState } from "react";
 
+import { CHIP_CLASS, SUBMIT_CLASS } from "@/components/chat/cardClasses";
+import { IconTile } from "@/components/IconTile";
+import { LetterIcon, PencilIcon } from "@/components/Icons";
+import { PLATE_FIELD_CLASS, PlateFrame } from "@/components/PlateInput";
 import { DraftToCopy } from "@/components/DraftToCopy";
 import { Choices, FieldProblem } from "@/components/FormFields";
 import type { CheckedRights } from "@/components/RightsResult";
@@ -52,9 +56,9 @@ function TextField({
   value,
   problem,
   isLong = false,
+  isPlate = false,
   maxLength,
   autoComplete = "off",
-  className = "",
   onChange,
 }: {
   id: string;
@@ -63,9 +67,9 @@ function TextField({
   value: string;
   problem: string | undefined;
   isLong?: boolean;
+  isPlate?: boolean;
   maxLength?: number;
   autoComplete?: "name" | "off";
-  className?: string;
   onChange: (value: string) => void;
 }) {
   const props = {
@@ -77,7 +81,7 @@ function TextField({
       [problem ? `${id}-problem` : null, hint ? `${id}-hint` : null].filter(Boolean).join(" ") ||
       undefined,
     onChange: (event: { target: { value: string } }) => onChange(event.target.value),
-    className: `${FIELD_CLASS} ${problem ? "border-status-danger" : ""} ${className}`,
+    className: `${FIELD_CLASS} ${problem ? "border-status-danger" : ""}`,
   };
   return (
     <div className="flex flex-col gap-1.5">
@@ -92,6 +96,10 @@ function TextField({
       <FieldProblem id={id}>{problem}</FieldProblem>
       {isLong ? (
         <textarea {...props} rows={3} className={`${props.className} py-2.5 leading-relaxed`} />
+      ) : isPlate ? (
+        <PlateFrame hasProblem={Boolean(problem)}>
+          <input {...props} type="text" autoComplete="off" className={PLATE_FIELD_CLASS} />
+        </PlateFrame>
       ) : (
         <input {...props} type="text" autoComplete={autoComplete} />
       )}
@@ -105,12 +113,17 @@ export function RightsLetter({
   tool,
   words,
   onWords,
+  isOpen,
+  onStart,
 }: {
   checked: Extract<CheckedRights, { seller: "Dealer" }>;
   /** The rights check that this letter is a part of. */
   tool: RefObject<HTMLElement | null>;
   words: LetterWords;
   onWords: (words: LetterWords) => void;
+  /** False until the person asks for the letter: then only what it is shows. */
+  isOpen: boolean;
+  onStart: () => void;
 }) {
   const uid = useId();
   const { form, draft } = words;
@@ -236,18 +249,22 @@ export function RightsLetter({
   return (
     <section
       aria-labelledby={`${uid}-title`}
-      className="border-border-secondary bg-bg-secondary flex flex-col gap-6 rounded-lg border p-5 sm:p-6"
+      className="border-border-primary bg-bg-secondary flex flex-col gap-6 rounded-lg border p-5 sm:p-6"
     >
       <div>
-        <h2
-          id={`${uid}-title`}
-          data-part="letter"
-          tabIndex={-1}
-          className="text-text-primary scroll-mt-5 text-2xl font-bold outline-none"
-        >
-          Write to the {onFinance ? "finance company" : "dealer"}
-        </h2>
-        <p className="text-text-secondary mt-1 max-w-[68ch] text-base leading-relaxed">
+        {/* With large text, the title goes under its icon when its longest word has no room beside it. */}
+        <div className="flex flex-wrap items-center gap-3.5">
+          <IconTile Icon={LetterIcon} />
+          <h2
+            id={`${uid}-title`}
+            data-part="letter"
+            tabIndex={-1}
+            className="text-text-primary min-w-min flex-1 scroll-mt-5 text-xl leading-tight font-bold outline-none sm:text-2xl"
+          >
+            Write to the {onFinance ? "finance company" : "dealer"}
+          </h2>
+        </div>
+        <p className="text-text-secondary mt-3 max-w-[68ch] text-base leading-relaxed">
           We fill in a letter from your answers and the car&apos;s records. You can change every
           word, and you send it yourself.{onFinance ? " Send a copy to the dealer too." : ""}
         </p>
@@ -258,92 +275,105 @@ export function RightsLetter({
           </p>
         )}
       </div>
-      <form
-        noValidate
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (!writing) void write();
-        }}
-        className="flex flex-col gap-6"
-      >
-        {canReturn(report) ? (
-          <Choices
-            id={`${uid}-${LETTER_FIELD.wish}`}
-            legend="What do you want?"
-            hint="If you ask for a repair, you must give them a reasonable time to do it before you can return the car."
-            options={wishes(onFinance)}
-            value={form.wish}
-            problem={problems.get(LETTER_FIELD.wish)}
-            onChange={(wish) => change("wish", wish)}
-          />
-        ) : null}
-        <TextField
-          {...field("fault")}
-          onChange={(value) => change("fault", value)}
-          label="What is wrong with the car?"
-          hint="Say what happens, and when. For example: the gearbox slips out of third gear."
-          isLong
-        />
-        {needsProof(report) ? (
-          <TextField
-            {...field("proof")}
-            onChange={(value) => change("proof", value)}
-            label="What shows that the fault was there when you got the car?"
-            hint="For example: a report from another garage, with its date."
-            isLong
-          />
-        ) : null}
-        <div className="grid items-end gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          <TextField
-            {...field("plate")}
-            onChange={(value) => change("plate", value)}
-            label="The car's number plate"
-            maxLength={10}
-            className="bg-plate-bg! text-plate-ink! font-mono text-xl font-bold tracking-wider uppercase"
-          />
-          <TextField
-            {...field("to")}
-            onChange={(value) => change("to", value)}
-            label={onFinance ? "The finance company's name" : "The dealer's name"}
-            maxLength={100}
-          />
-          {onFinance ? (
-            <>
-              <TextField
-                {...field("dealer")}
-                onChange={(value) => change("dealer", value)}
-                label="The dealer's name"
-                maxLength={100}
-              />
-              <TextField
-                {...field("agreement")}
-                onChange={(value) => change("agreement", value)}
-                label="Your agreement number"
-                maxLength={40}
-              />
-            </>
+      {isOpen ? null : (
+        <button
+          type="button"
+          onClick={() => {
+            focusNext.current = canReturn(report) ? LETTER_FIELD.wish : LETTER_FIELD.fault;
+            onStart();
+          }}
+          className={`${SUBMIT_CLASS} sm:self-start sm:px-8`}
+        >
+          <PencilIcon />
+          Start the letter
+        </button>
+      )}
+      {isOpen ? (
+        <form
+          noValidate
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (!writing) void write();
+          }}
+          className="flex flex-col gap-6"
+        >
+          {canReturn(report) ? (
+            <Choices
+              id={`${uid}-${LETTER_FIELD.wish}`}
+              legend="What do you want?"
+              hint="If you ask for a repair, you must give them a reasonable time to do it before you can return the car."
+              options={wishes(onFinance)}
+              value={form.wish}
+              problem={problems.get(LETTER_FIELD.wish)}
+              onChange={(wish) => change("wish", wish)}
+            />
           ) : null}
           <TextField
-            {...field("from")}
-            onChange={(value) => change("from", value)}
-            label="Your name"
-            autoComplete="name"
-            maxLength={100}
+            {...field("fault")}
+            onChange={(value) => change("fault", value)}
+            label="What is wrong with the car?"
+            hint="Say what happens, and when. For example: the gearbox slips out of third gear."
+            isLong
           />
-        </div>
-        <button
-          type="submit"
-          className="border-border-secondary text-text-primary hover:bg-surface-hover min-h-12 cursor-pointer rounded-md border px-5 text-base font-semibold"
-        >
-          {writing
-            ? "Writing..."
-            : draft === null
-              ? "Write the letter"
-              : draft === written
-                ? "Write it again"
-                : "Write it again, without my changes"}
-        </button>
-      </form>
+          {needsProof(report) ? (
+            <TextField
+              {...field("proof")}
+              onChange={(value) => change("proof", value)}
+              label="What shows that the fault was there when you got the car?"
+              hint="For example: a report from another garage, with its date."
+              isLong
+            />
+          ) : null}
+          <div className="grid items-end gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            <TextField
+              {...field("plate")}
+              onChange={(value) => change("plate", value)}
+              label="The car's number plate"
+              maxLength={10}
+              isPlate
+            />
+            <TextField
+              {...field("to")}
+              onChange={(value) => change("to", value)}
+              label={onFinance ? "The finance company's name" : "The dealer's name"}
+              maxLength={100}
+            />
+            {onFinance ? (
+              <>
+                <TextField
+                  {...field("dealer")}
+                  onChange={(value) => change("dealer", value)}
+                  label="The dealer's name"
+                  maxLength={100}
+                />
+                <TextField
+                  {...field("agreement")}
+                  onChange={(value) => change("agreement", value)}
+                  label="Your agreement number"
+                  maxLength={40}
+                />
+              </>
+            ) : null}
+            <TextField
+              {...field("from")}
+              onChange={(value) => change("from", value)}
+              label="Your name"
+              autoComplete="name"
+              maxLength={100}
+            />
+          </div>
+          <button type="submit" className={`${CHIP_CLASS} min-h-12! justify-center text-base!`}>
+            <PencilIcon />
+            {writing
+              ? "Writing..."
+              : draft === null
+                ? "Write the letter"
+                : draft === written
+                  ? "Write it again"
+                  : "Write it again, without my changes"}
+          </button>
+        </form>
+      ) : null}
       {stopped ? (
         <p role="alert" className="text-status-danger text-base font-medium">
           We stopped writing the letter when you left this page. Write it again.

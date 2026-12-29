@@ -10,30 +10,22 @@ import { ViewingChecklist } from "@/components/chat/ViewingChecklist";
 import { DetailsDialog } from "@/components/DetailsDialog";
 import { SEVERITY_TEXT_CLASS } from "@/components/FaultCards";
 import {
-  BrakeDiscIcon,
-  CarBodyIcon,
   CarsIcon,
   ChecklistIcon,
-  DriveShaftIcon,
-  ExhaustIcon,
   GaugeIcon,
-  GlassIcon,
-  LampIcon,
   LinkOutIcon,
   NotKnownIcon,
   RecordIcon,
-  SeatBeltIcon,
-  SpringIcon,
-  SteeringIcon,
   TrendIcon,
-  TyreIcon,
-  WheelIcon,
   WrenchIcon,
 } from "@/components/Icons";
-import type { FailedPartName, VehicleAuditResponse } from "@/lib/vehicles/auditClient";
+import { IconTile } from "@/components/IconTile";
+import type { VehicleAuditResponse } from "@/lib/vehicles/auditClient";
 import { hasUnreadNewerMot } from "@/lib/vehicles/buyerAnswer";
 import { carName } from "@/lib/vehicles/carName";
+import { FAILED_PART_ICONS } from "@/lib/vehicles/carParts";
 import {
+  basedOn,
   failedHeadline,
   mileageForAge,
   modelName,
@@ -52,21 +44,6 @@ import {
 
 type Icon = ComponentType<{ className?: string }>;
 
-const PART_ICONS: Record<FailedPartName, Icon> = {
-  lights: LampIcon,
-  suspension: SpringIcon,
-  tyres: TyreIcon,
-  brakes: BrakeDiscIcon,
-  view: GlassIcon,
-  leaks: ExhaustIcon,
-  shafts: DriveShaftIcon,
-  steering: SteeringIcon,
-  body: CarBodyIcon,
-  belts: SeatBeltIcon,
-  wheels: WheelIcon,
-};
-const TILE_CLASS =
-  "bg-accent-soft text-accent-primary grid h-11 w-11 place-items-center rounded-md";
 const HEADING_CLASS = "text-text-primary text-lg leading-snug font-bold";
 const NOTE_CLASS = "text-text-secondary text-base leading-snug";
 /** The large window has the rest. */
@@ -81,15 +58,15 @@ export function SimilarCard({ audit, number }: { audit: VehicleAuditResponse; nu
   const [missing, why] = whyNoComparison(audit.similarCars);
   const checklist = (
     <DetailsDialog
-      title="When you go to see it"
-      label="What to check"
+      title="Viewing checklist"
+      label="Viewing checklist"
       Icon={ChecklistIcon}
       isQuiet={similar !== null}
     >
       <p className="text-text-secondary text-base">
         {carName(vehicle)}, {vehicle.registrationNumber}
       </p>
-      <ViewingChecklist audit={audit} />
+      <ViewingChecklist audit={audit} isTitled={false} />
     </DetailsDialog>
   );
 
@@ -101,18 +78,12 @@ export function SimilarCard({ audit, number }: { audit: VehicleAuditResponse; nu
       {similar ? (
         <>
           <header className="grid grid-cols-[auto_minmax(0,1fr)] gap-3.5">
-            <span className={TILE_CLASS}>
-              <CarsIcon className="h-6 w-6" />
-            </span>
+            <IconTile Icon={CarsIcon} />
             <div className="min-w-0">
               <h2 className="text-text-primary text-xl leading-tight font-bold tracking-tight text-balance break-words sm:text-2xl">
                 Cars like this {modelName(similar)}
               </h2>
-              <p className={`${NOTE_CLASS} mt-1`}>
-                {capital(yearsOld(similar.age))}, as this car was at{" "}
-                {hasUnreadNewerMot(audit) ? "the last MOT we could read" : "its last MOT"}. From{" "}
-                {count(similar.tests)} of DVSA&apos;s full MOT tests in {similar.year}.
-              </p>
+              <p className={`${NOTE_CLASS} mt-1`}>{basedOn(similar)}</p>
             </div>
           </header>
           <section className={`rounded-md p-4 sm:p-5 ${PANEL_CLASS.neutral}`}>
@@ -153,9 +124,7 @@ export function SimilarCard({ audit, number }: { audit: VehicleAuditResponse; nu
               <p className="text-text-primary mt-1.5 text-base leading-relaxed">{why}</p>
             </div>
           </div>
-          <p className="text-text-secondary text-base">
-            You can still use our list for the day you go to see it.
-          </p>
+          <p className="text-text-secondary text-base">You can still use the viewing checklist.</p>
           <div>{checklist}</div>
         </>
       )}
@@ -163,9 +132,18 @@ export function SimilarCard({ audit, number }: { audit: VehicleAuditResponse; nu
   );
 }
 
-const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+/** Every bar on the card starts at zero and ends at a hundred, so a longer bar is always a larger share. */
+function Bar({ value, track, isOwn = true }: { value: number; track: string; isOwn?: boolean }) {
+  return (
+    <div aria-hidden="true" data-bar className={`mt-1.5 h-2.5 rounded-full ${track}`}>
+      <div
+        className={`h-full min-w-1 rounded-full ${isOwn ? "bg-accent-primary" : "bg-border-secondary"}`}
+        style={{ width: `${value}%` }}
+      />
+    </div>
+  );
+}
 
-/** Both bars start at zero and end at a hundred, so their lengths are true. */
 function FailedBars({ similar, track }: { similar: ReadySimilarCars; track: string }) {
   const age = yearsOld(similar.age);
   const bars = [
@@ -173,21 +151,16 @@ function FailedBars({ similar, track }: { similar: ReadySimilarCars; track: stri
     { name: "All cars", failed: similar.allFailed, tests: similar.allTests, isOwn: false },
   ];
   return (
-    <ul aria-label="Failed at first" className="flex flex-col gap-3">
+    <ul aria-label="Failed their MOT first time" className="flex flex-col gap-3">
       {bars.map(({ name, failed, tests, isOwn }) => (
         <li key={name}>
           <p className="text-text-primary flex justify-between gap-3 text-base leading-snug">
             <span className="min-w-0 break-words">
               {name}, {age}
             </span>
-            <b className="tabular-nums">{percent(failed, tests)}</b>
+            <b>{percent(failed, tests)}</b>
           </p>
-          <div aria-hidden="true" className={`mt-1.5 h-3 rounded-full ${track}`}>
-            <div
-              className={`h-full rounded-full ${isOwn ? "bg-accent-primary" : "bg-border-secondary"}`}
-              style={{ width: `${share(failed, tests)}%` }}
-            />
-          </div>
+          <Bar value={share(failed, tests)} track={track} isOwn={isOwn} />
         </li>
       ))}
     </ul>
@@ -204,30 +177,21 @@ function Parts({
   most?: number;
 }) {
   const own = partsOnLastMot(audit);
-  const longest = share(similar.parts[0]?.failed ?? 0, similar.tests);
   if (similar.parts.length === 0) {
     return <p className={NOTE_CLASS}>The results do not name a part.</p>;
   }
   return (
     <ul aria-label="Parts they failed on" className="flex flex-col gap-4">
       {similar.parts.slice(0, most).map(({ part, failed }) => {
-        const Icon = PART_ICONS[part] ?? WrenchIcon;
         return (
           <li key={part} className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3">
-            <span className={TILE_CLASS}>
-              <Icon className="h-6 w-6" />
-            </span>
+            <IconTile part={FAILED_PART_ICONS[part] ?? "other"} />
             <div className="min-w-0">
               <p className="text-text-primary flex justify-between gap-3 text-base leading-snug font-bold">
                 {PART_NAMES[part] ?? "Other parts"}
-                <span className="shrink-0 tabular-nums">{percent(failed, similar.tests)}</span>
+                <span className="shrink-0">{percent(failed, similar.tests)}</span>
               </p>
-              {/* No track behind it: a full one would read as a hundred percent. */}
-              <div
-                aria-hidden="true"
-                className="bg-accent-primary mt-1.5 h-2 min-w-1 rounded-full"
-                style={{ width: `${(share(failed, similar.tests) / longest) * 90}%` }}
-              />
+              <Bar value={share(failed, similar.tests)} track="bg-bg-tertiary" />
               {own.has(part) ? (
                 <p
                   className={`mt-2 inline-block rounded-md px-2.5 py-0.5 text-sm font-semibold ${SEVERITY_TILE_CLASS.warning} ${SEVERITY_TEXT_CLASS.warning}`}
@@ -260,10 +224,7 @@ function Mileage({
   const at = (miles: number) => `${((miles - least + room) / (most - least + room * 2)) * 100}%`;
   const strip = (
     <>
-      <div
-        aria-hidden="true"
-        className={`relative pb-7 text-sm tabular-nums ${own === null ? "" : "pt-12"}`}
-      >
+      <div aria-hidden="true" className={`relative pb-7 text-sm ${own === null ? "" : "pt-12"}`}>
         {own === null ? null : (
           <p
             className="absolute top-0 -translate-x-1/2 text-center leading-tight whitespace-nowrap"
@@ -357,7 +318,9 @@ function Details({ audit, similar }: { audit: VehicleAuditResponse; similar: Rea
               tests are from England, Scotland and Wales.
             </p>
             <p>
-              A car that was repaired within an hour counts as failed at first. We leave out
+              The age is this car&apos;s age at{" "}
+              {hasUnreadNewerMot(audit) ? "the last MOT we could read" : "its last MOT"}. A car that
+              failed and was repaired within an hour counts as failed first time. We leave out
               retests. The parts are DVSA&apos;s own groups, but we count exhausts and drive shafts
               apart from the body.
             </p>
@@ -429,7 +392,7 @@ function ByAge({ similar }: { similar: ReadySimilarCars }) {
       <svg
         viewBox={`0 0 ${WIDTH} 224`}
         role="img"
-        aria-label={`Failed at first by age. ${points.map((point) => `At ${point.age}: ${name} ${percent(point.failed, point.tests)}, all cars ${percent(point.allFailed, point.allTests)}`).join(". ")}.`}
+        aria-label={`Failed their MOT first time, by age. ${points.map((point) => `At ${point.age}: ${name} ${percent(point.failed, point.tests)}, all cars ${percent(point.allFailed, point.allTests)}`).join(". ")}.`}
         className="fill-text-secondary h-auto w-full max-w-md text-[14px]"
       >
         {lines.map((value) => (
@@ -501,7 +464,8 @@ function ByAge({ similar }: { similar: ReadySimilarCars }) {
       </ul>
       {next ? (
         <p className={`${NOTE_CLASS} mt-3`}>
-          At {next.age} years old, {percent(next.failed, next.tests)} of these cars failed at first.
+          At {next.age} years old, {percent(next.failed, next.tests)} of these cars failed their MOT
+          first time.
         </p>
       ) : null}
     </>

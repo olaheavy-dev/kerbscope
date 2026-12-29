@@ -1,6 +1,12 @@
 import { type ComponentType, type MouseEvent, type ReactNode, useRef, useState } from "react";
 
-import { CARD_CLASS, CHIP_CLASS, MAIN_CHIP_CLASS, PANEL_CLASS } from "@/components/chat/ChatCards";
+import {
+  CARD_CLASS,
+  CHIP_CLASS,
+  MAIN_CHIP_CLASS,
+  PANEL_CLASS,
+  RIGHT_PANEL_CLASS,
+} from "@/components/chat/ChatCards";
 import { Waiting } from "@/components/chat/Waiting";
 import { WhoCanHelp } from "@/components/chat/WhoCanHelp";
 import { LargeWindow, type OpenWindow } from "@/components/DetailsDialog";
@@ -17,10 +23,9 @@ import {
 import { describeQuote, QUOTE_LOOK } from "@/components/QuoteResult";
 import { type QuoteSummary, QuoteTool } from "@/components/QuoteTool";
 import { SourceLinks } from "@/components/RightsResult";
-import { type RightsSummary, RightsTool } from "@/components/RightsTool";
+import { type RightsSummary, RightsTool, type RightsToolHandle } from "@/components/RightsTool";
 import { formatMoney } from "@/lib/quote/money";
 import { PRIVATE_SALE, rightsAnswer, rightsInShort } from "@/lib/rights/rights";
-import type { AnswerTone } from "@/lib/vehicles/buyerAnswer";
 import { formatDate } from "@/lib/vehicles/dates";
 
 type Icon = ComponentType<{ className?: string }>;
@@ -62,18 +67,18 @@ function Intro({
 
 function Answer({
   Icon,
-  tone,
+  panelClass,
   headline,
   rows,
 }: {
   Icon: Icon;
-  tone: AnswerTone;
+  panelClass: string;
   headline: string;
   rows: readonly Row[];
 }) {
   return (
     <div className="border-border-primary overflow-hidden rounded-md border">
-      <div className={`flex items-start gap-3 p-4 ${PANEL_CLASS[tone]}`}>
+      <div className={`flex items-start gap-3 p-4 ${panelClass}`}>
         <Icon className="text-text-primary mt-0.5 h-6 w-6 shrink-0" />
         <h2 className="text-text-primary min-w-0 text-xl leading-tight font-bold text-balance break-words sm:text-2xl">
           {headline}
@@ -91,7 +96,7 @@ function Answer({
                 <RowIcon className="text-text-secondary h-5 w-5 shrink-0" />
                 {name}
               </dt>
-              <dd className="text-text-primary ml-auto text-right tabular-nums">{value}</dd>
+              <dd className="text-text-primary ml-auto text-right">{value}</dd>
             </div>
           ))}
         </dl>
@@ -196,7 +201,7 @@ function sumRows({ request, report }: NonNullable<QuoteSummary["checked"]>): Row
   ];
 }
 
-const CHECKING_SUMS = "Checking the sums";
+const CHECKING_QUOTE = "Checking the quote";
 const CHECKING_RIGHTS = "Checking your rights";
 
 /** The quote check: a short card, and the form in the large window. It starts with the chat's car. */
@@ -214,13 +219,13 @@ export function QuoteCard({ plate, number }: { plate?: string; number: number })
     <ToolCard
       name="Garage quote"
       number={number}
-      said={checking ? CHECKING_SUMS : (failure ?? words?.heading ?? "")}
+      said={checking ? CHECKING_QUOTE : (failure ?? words?.heading ?? "")}
       card={(open) =>
         checked && words && look ? (
           <>
             <Answer
               Icon={look.Icon}
-              tone={words.mayBeRounding ? "neutral" : look.tone}
+              panelClass={PANEL_CLASS[words.mayBeRounding ? "neutral" : look.tone]}
               headline={words.heading}
               rows={[
                 ...sumRows(checked),
@@ -239,7 +244,7 @@ export function QuoteCard({ plate, number }: { plate?: string; number: number })
               {/* What to ask depends on the last MOT, so the message comes after it. */}
               {mot?.isReading ? null : (
                 <OpenButton Icon={LetterIcon} onOpen={(event) => open(event, "message")}>
-                  Message the garage
+                  Write a message
                 </OpenButton>
               )}
               <OpenButton Icon={PencilIcon} onOpen={(event) => open(event)}>
@@ -247,8 +252,8 @@ export function QuoteCard({ plate, number }: { plate?: string; number: number })
               </OpenButton>
             </div>
             <p className={NOTE_CLASS}>
-              This checks the sums only. It does not say if the work is needed or if the price is
-              fair.
+              This checks the arithmetic only. It does not say if the work is needed or if the price
+              is fair.
             </p>
             {look.tone === "attention" && !words.mayBeRounding ? (
               <WhoCanHelp about="seller" seller="garage" />
@@ -260,7 +265,7 @@ export function QuoteCard({ plate, number }: { plate?: string; number: number })
               title="What did the garage quote?"
               text="Type in the lines and we check them for you."
               points={[
-                { Icon: SumsIcon, text: "The sums and the VAT" },
+                { Icon: SumsIcon, text: "The total and the VAT" },
                 { Icon: RecordIcon, text: "Each line, next to the car's last MOT" },
                 { Icon: LetterIcon, text: "A message to the garage, if there is something to ask" },
               ]}
@@ -268,7 +273,7 @@ export function QuoteCard({ plate, number }: { plate?: string; number: number })
             <CheckState
               checking={checking}
               failure={failure}
-              title={CHECKING_SUMS}
+              title={CHECKING_QUOTE}
               text="The lines, the VAT and the total."
             />
             <div className={BUTTONS_CLASS}>
@@ -299,7 +304,7 @@ function describeRights(checked: RightsSummary["checked"]) {
       // The rule, and what the seller must still do. The window has the rest.
       notes: PRIVATE_SALE.statements.slice(0, 2),
       sources: ", section 2(2)",
-      tone: "neutral" as const,
+      panelClass: PANEL_CLASS.neutral,
     };
   }
   const { report, received, payment, today } = checked;
@@ -308,7 +313,7 @@ function describeRights(checked: RightsSummary["checked"]) {
   if (!answer || !short) return null;
   return {
     headline: answer.headline,
-    tone: report.tier === "ShortTermRightToReject" ? ("clear" as const) : ("neutral" as const),
+    panelClass: report.tier === "ShortTermRightToReject" ? RIGHT_PANEL_CLASS : PANEL_CLASS.neutral,
     notes: short.notes,
     sources: `, ${short.sources}`,
     rows: [
@@ -331,6 +336,7 @@ export function RightsCard({ plate, number }: { plate?: string; number: number }
     failure: null,
     checked: null,
   });
+  const tool = useRef<RightsToolHandle>(null);
   const answer = describeRights(checked);
   return (
     <ToolCard
@@ -342,7 +348,7 @@ export function RightsCard({ plate, number }: { plate?: string; number: number }
           <>
             <Answer
               Icon={ScalesIcon}
-              tone={answer.tone}
+              panelClass={answer.panelClass}
               headline={answer.headline}
               rows={answer.rows}
             />
@@ -353,15 +359,35 @@ export function RightsCard({ plate, number }: { plate?: string; number: number }
               </div>
             ))}
             <div className={BUTTONS_CLASS}>
-              <OpenButton Icon={ExpandIcon} isMain onOpen={(event) => open(event, "result")}>
+              <OpenButton
+                Icon={ExpandIcon}
+                isMain
+                onOpen={(event) => {
+                  tool.current?.show("result");
+                  open(event, "result");
+                }}
+              >
                 View details
               </OpenButton>
               {checked?.seller === "Dealer" ? (
-                <OpenButton Icon={LetterIcon} onOpen={(event) => open(event, "letter")}>
+                <OpenButton
+                  Icon={LetterIcon}
+                  onOpen={(event) => {
+                    tool.current?.show("letter");
+                    open(event, "letter");
+                  }}
+                >
                   Write the letter
                 </OpenButton>
               ) : null}
-              <OpenButton Icon={PencilIcon} onOpen={(event) => open(event)}>
+              <OpenButton
+                Icon={PencilIcon}
+                onOpen={(event) => {
+                  // The window first: nothing in a closed one can take the focus.
+                  open(event);
+                  tool.current?.show("answers");
+                }}
+              >
                 Change my answers
               </OpenButton>
             </div>
@@ -405,7 +431,7 @@ export function RightsCard({ plate, number }: { plate?: string; number: number }
         )
       }
     >
-      <RightsTool plate={plate} onSummary={setSummary} />
+      <RightsTool ref={tool} plate={plate} onSummary={setSummary} />
     </ToolCard>
   );
 }

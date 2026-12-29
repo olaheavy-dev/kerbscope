@@ -1,8 +1,20 @@
 "use client";
 
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import {
+  type Ref,
+  useEffect,
+  useId,
+  useImperativeHandle,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
+import { flushSync } from "react-dom";
 
+import { CHIP_CLASS, SUBMIT_CLASS } from "@/components/chat/cardClasses";
 import { Choices, FieldProblem, describedBy } from "@/components/FormFields";
+import { IconTile } from "@/components/IconTile";
+import { ChecklistIcon, PencilIcon, ScalesIcon } from "@/components/Icons";
 import { type LetterWords, NO_WORDS, RightsLetter } from "@/components/RightsLetter";
 import {
   type CheckedRights,
@@ -21,6 +33,7 @@ import {
   rightsProblems,
 } from "@/lib/rights/rightsForm";
 import { todayInUk } from "@/lib/vehicles/checks";
+import { formatDate } from "@/lib/vehicles/dates";
 
 const FAILED = "We could not check your dates just now. They are still here. Try again.";
 const STOPPED = "This check stopped when you left this page.";
@@ -77,6 +90,35 @@ function DateField({
   );
 }
 
+/** What the person answered, in one line, with the way back to the questions. */
+function AnswersGiven({ checked, onChange }: { checked: CheckedRights; onChange: () => void }) {
+  const seller = SELLERS.find(({ value }) => value === checked.seller)!.label;
+  return (
+    <section
+      aria-label="Your answers"
+      className="border-border-primary bg-bg-secondary flex flex-wrap items-center gap-x-4 gap-y-3 rounded-lg border p-4 sm:px-6"
+    >
+      <div className="flex min-w-0 flex-1 basis-64 items-center gap-3.5">
+        <IconTile Icon={ChecklistIcon} />
+        <p className="text-text-primary min-w-0 text-base leading-relaxed">
+          {checked.seller === "Dealer"
+            ? `${seller}, ${formatDate(checked.received)}. Fault noticed ${formatDate(checked.noticed)}. ${PAYMENTS.find(({ value }) => value === checked.payment)!.label}.`
+            : `${seller}.`}
+        </p>
+      </div>
+      <button type="button" onClick={onChange} className={CHIP_CLASS}>
+        <PencilIcon />
+        Change my answers
+      </button>
+    </section>
+  );
+}
+
+/** What a button outside the tool can open in it. */
+export interface RightsToolHandle {
+  show: (part: "result" | "letter" | "answers") => void;
+}
+
 /** What the card in the chat says about the person's rights. */
 export interface RightsSummary {
   /** The person answered something that is worth keeping. */
@@ -94,10 +136,12 @@ export interface RightsSummary {
 export function RightsTool({
   plate = "",
   onSummary,
+  ref,
 }: {
   /** The car that the letter is about, when it is known. */
   plate?: string;
   onSummary?: (summary: RightsSummary) => void;
+  ref?: Ref<RightsToolHandle>;
 }) {
   const uid = useId();
   const idOf = (field: string) => `${uid}-${field}`;
@@ -111,11 +155,38 @@ export function RightsTool({
   const [checked, setChecked] = useState<CheckedRights | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
+  /** The person opened the questions again. The answer stays until one of them changes. */
+  const [isEditing, setIsEditing] = useState(false);
+  const [isLetterOpen, setIsLetterOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const running = useRef<AbortController | null>(null);
   const focusNext = useRef<string | null>(null);
   const resultHeading = useRef<HTMLHeadingElement>(null);
   const shown = useRef<CheckedRights | null>(null);
+
+  function changeAnswers() {
+    // The questions can be open already, and then nothing changes that would move the focus later.
+    const field = document.getElementById(idOf(FIELD.seller));
+    if (field) {
+      field.focus();
+      return;
+    }
+    focusNext.current = FIELD.seller;
+    setIsEditing(true);
+  }
+  useImperativeHandle(ref, () => ({
+    show(part) {
+      if (part === "answers") {
+        changeAnswers();
+        return;
+      }
+      // The letter moves when it opens, so it must stand in its place before the window scrolls to it.
+      flushSync(() => {
+        setIsEditing(false);
+        if (part === "letter") setIsLetterOpen(true);
+      });
+    },
+  }));
 
   useEffect(() => {
     if (!focusNext.current) return;
@@ -194,6 +265,7 @@ export function RightsTool({
     }
     const { seller, received, fault, payment } = form;
     setFailure(null);
+    setIsEditing(false);
     if (seller === "Private") {
       setChecked({ seller });
       return;
@@ -227,92 +299,122 @@ export function RightsTool({
   }
 
   const isPrivate = form.seller === "Private";
+  const isFolded = checked !== null && !isEditing;
+  const isLetterBeside = isFolded && checked.seller === "Dealer" && !isLetterOpen;
 
   return (
     <div ref={root} className="flex min-w-0 flex-col gap-6">
-      <div className="grid min-w-0 grid-cols-1 items-start gap-6 lg:grid-cols-2">
-        <div className="flex min-w-0 flex-col gap-6">
-          <form
-            noValidate
-            onSubmit={(event) => {
-              event.preventDefault();
-              if (!checking) void check();
-            }}
-            className="border-border-secondary bg-bg-secondary flex flex-col gap-6 rounded-lg border p-4 sm:p-6"
-          >
-            <Choices
-              id={idOf(FIELD.seller)}
-              legend="Who sold you the car?"
-              hint="A dealer is anyone who sells cars as a business, even from home or online."
-              options={SELLERS}
-              value={form.seller}
-              problem={problems.get(FIELD.seller)}
-              onChange={(seller) => change("seller", seller)}
-            />
-            {isPrivate ? null : (
-              <>
-                <div className="grid gap-6 sm:grid-cols-2">
-                  <DateField
-                    id={idOf(FIELD.received)}
-                    label="When did you get the car?"
-                    hint="The day you collected it, or it was delivered."
-                    value={form.received}
-                    problem={problems.get(FIELD.received)}
-                    onChange={(received) => change("received", received)}
-                  />
-                  <DateField
-                    id={idOf(FIELD.fault)}
-                    label="When did you first notice the fault?"
-                    hint="Your best guess is fine."
-                    value={form.fault}
-                    problem={problems.get(FIELD.fault)}
-                    onChange={(fault) => change("fault", fault)}
-                  />
-                </div>
-                <Choices
-                  id={idOf(FIELD.payment)}
-                  legend="How did you pay?"
-                  hint="If any part was on HP or PCP, choose that. If not, and any part was by credit card, choose credit card."
-                  options={PAYMENTS}
-                  value={form.payment}
-                  problem={problems.get(FIELD.payment)}
-                  onChange={(payment) => change("payment", payment)}
-                />
-              </>
-            )}
-            {failure ? (
-              <p role="alert" className="text-status-danger text-base font-medium">
-                {failure}
-              </p>
-            ) : null}
-            <button
-              type="submit"
-              className="bg-cta-bg text-cta-ink hover:bg-cta-hover min-h-13 cursor-pointer rounded-md px-6 text-base font-bold"
+      {/* It stays when the form goes, or a screen reader would not hear it. */}
+      <p role="status" className="sr-only">
+        {checked ? "Your answer is ready." : ""}
+      </p>
+      {isFolded ? <AnswersGiven checked={checked} onChange={changeAnswers} /> : null}
+      {/* One grid for both looks, so the answer and the letter keep what the person opened and wrote in them. */}
+      <div
+        className={`grid min-w-0 grid-cols-1 items-start gap-6 lg:grid-cols-2 ${isLetterBeside ? "lg:grid-rows-[auto_auto_1fr]" : "lg:grid-rows-[auto_1fr]"}`}
+      >
+        {isFolded ? null : (
+          <div key="form" className="flex min-w-0 flex-col gap-6 lg:row-span-2">
+            <form
+              noValidate
+              onSubmit={(event) => {
+                event.preventDefault();
+                if (!checking) void check();
+              }}
+              className="border-border-primary bg-bg-secondary flex flex-col gap-6 rounded-lg border p-4 sm:p-6"
             >
-              {checking ? "Checking..." : "Check my rights"}
-            </button>
-            <p role="status" className="sr-only">
-              {checked ? "Your answer is ready." : ""}
+              <Choices
+                id={idOf(FIELD.seller)}
+                legend="Who sold you the car?"
+                hint="A dealer is anyone who sells cars as a business, even from home or online."
+                options={SELLERS}
+                value={form.seller}
+                problem={problems.get(FIELD.seller)}
+                onChange={(seller) => change("seller", seller)}
+              />
+              {isPrivate ? null : (
+                <>
+                  <div className="grid gap-6 sm:grid-cols-2">
+                    <DateField
+                      id={idOf(FIELD.received)}
+                      label="When did you get the car?"
+                      hint="The day you collected it, or it was delivered."
+                      value={form.received}
+                      problem={problems.get(FIELD.received)}
+                      onChange={(received) => change("received", received)}
+                    />
+                    <DateField
+                      id={idOf(FIELD.fault)}
+                      label="When did you first notice the fault?"
+                      hint="Your best guess is fine."
+                      value={form.fault}
+                      problem={problems.get(FIELD.fault)}
+                      onChange={(fault) => change("fault", fault)}
+                    />
+                  </div>
+                  <Choices
+                    id={idOf(FIELD.payment)}
+                    legend="How did you pay?"
+                    hint="If you paid in more than one way, choose finance (HP or PCP) first, then credit card."
+                    options={PAYMENTS}
+                    value={form.payment}
+                    problem={problems.get(FIELD.payment)}
+                    onChange={(payment) => change("payment", payment)}
+                  />
+                </>
+              )}
+              {failure ? (
+                <p role="alert" className="text-status-danger text-base font-medium">
+                  {failure}
+                </p>
+              ) : null}
+              <button type="submit" className={SUBMIT_CLASS}>
+                <ScalesIcon className="h-5 w-5 shrink-0" />
+                {checking ? "Checking..." : "Check your rights"}
+              </button>
+            </form>
+            <p className="text-text-secondary text-sm">
+              Free, with no account. We do not save your answers.
             </p>
-          </form>
-          <p className="text-text-secondary text-sm">
-            Free, with no account. We do not save your answers.
-          </p>
-        </div>
-        <div className="flex min-w-0 flex-col gap-6">
-          {checked ? <RightsResult checked={checked} headingRef={resultHeading} /> : null}
-          {isPrivate ? null : (
+          </div>
+        )}
+        {checked ? (
+          <div
+            key="result"
+            className={`min-w-0 ${!isFolded ? "lg:col-start-2" : isPrivate ? "lg:col-span-2" : isLetterBeside ? "lg:row-span-3" : "lg:row-span-2"}`}
+          >
+            <RightsResult checked={checked} headingRef={resultHeading} />
+          </div>
+        ) : null}
+        {isPrivate ? null : (
+          <div key="limits" className="min-w-0 lg:col-start-2">
             <TimeLimits
               report={checked?.seller === "Dealer" ? checked.report : null}
               today={checked?.seller === "Dealer" ? checked.today : ""}
             />
-          )}
-        </div>
+          </div>
+        )}
+        {checked?.seller === "Dealer" ? (
+          <div
+            key="letter"
+            className={`min-w-0 ${isLetterBeside ? "lg:col-start-2" : "lg:col-span-2"}`}
+          >
+            <RightsLetter
+              checked={checked}
+              tool={root}
+              words={letter}
+              onWords={setLetter}
+              isOpen={isLetterOpen}
+              onStart={() => setIsLetterOpen(true)}
+            />
+          </div>
+        ) : null}
+        <RightsNotes
+          seller={form.seller === "Dealer" ? "dealer" : isPrivate ? "private" : "not-asked"}
+          payment={form.seller === "Dealer" ? form.payment || undefined : undefined}
+          isBesideAnswer={isLetterBeside}
+        />
       </div>
-      {checked?.seller === "Dealer" ? (
-        <RightsLetter checked={checked} tool={root} words={letter} onWords={setLetter} />
-      ) : null}
-      <RightsNotes />
     </div>
   );
 }

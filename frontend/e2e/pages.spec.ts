@@ -50,6 +50,8 @@ for (const path of PAGES) {
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
 
+    // The line under the chat appears as a person reads, so its picture needs movement off.
+    if (path === "/") await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto(path);
     await page.waitForLoadState("networkidle");
     if (testInfo.project.name !== "dark") {

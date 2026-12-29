@@ -5,7 +5,8 @@ CHECKS += check-ci-workflows
 
 .PHONY: check-ci-workflows check-without-browsers e2e-part
 
-check-ci-workflows: ## Fail if CI leaves out a browser part, or the limit for a stuck download
+check-ci-workflows: ## Fail if CI leaves out a browser part or the limit for a stuck download, or if another job can publish
+	@if [ -n "$(CI)" ] || docker compose version >/dev/null 2>&1; then python3 -B -m unittest discover -q -s tools -p 'test_check_ci.py'; fi
 	@tools/check_ci.py
 
 check-without-browsers: ## CI: every check except the browser tests, which run in their own jobs

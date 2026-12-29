@@ -57,7 +57,8 @@ const MOCK_CLEAN_CASE = {
   verification: {
     ulezStatus: "Compliant",
     ulezCompliant: true,
-    ulezReason: "EURO 6 petrol/hybrid meets UK ULEZ standard (Euro 4+).",
+    ulezReason:
+      "Euro 6 petrol and petrol hybrid cars meet London's ULEZ standard, which needs Euro 4 or newer.",
     clockingDetected: false,
     clockingFlags: [],
     averageAnnualMiles: 9150,
@@ -66,6 +67,12 @@ const MOCK_CLEAN_CASE = {
     vehicleSource: "live-production",
     motSource: "live",
   },
+};
+
+/** No record names its shape, so the person can choose one. */
+const MOCK_UNKNOWN_SHAPE = {
+  ...MOCK_CLEAN_CASE,
+  vehicle: { ...MOCK_CLEAN_CASE.vehicle, model: "KERB SPECIAL", bodyArchetype: "unknown" },
 };
 
 const MOCK_CLOCKED_CASE = {
@@ -115,9 +122,9 @@ const MOCK_CLOCKED_CASE = {
   verification: {
     ulezStatus: "NotCompliant",
     ulezCompliant: false,
-    ulezReason: "EURO 5 diesel does not meet UK ULEZ standard (Euro 6 required).",
+    ulezReason: "Euro 5 diesel cars do not meet London's ULEZ standard, which needs Euro 6.",
     clockingDetected: true,
-    clockingFlags: ["Odometer dropped by 23,500 miles between 2024-05-01 and 2025-05-01."],
+    clockingFlags: ["The mileage went down from 98,500 on 2024-05-01 to 75,000 on 2025-05-01."],
     averageAnnualMiles: 0,
   },
 };
@@ -167,8 +174,8 @@ test("the car window fits in light and dark, with 44px targets and no axe violat
   );
   await expect(window.getByTestId("vehicle-illustration-caption")).toContainText(/illustration/i);
 
-  await window.getByText("See all 2 readings").click();
-  await expect(window.getByText("9,150 more than the reading before")).toBeVisible();
+  // The line names both readings, so there is no list of them.
+  await expect(window.getByText(/^See all/)).toHaveCount(0);
 
   expect(await tooWide(page)).toBeLessThanOrEqual(0);
 
@@ -188,12 +195,8 @@ test("the car window fits in light and dark, with 44px targets and no axe violat
   });
   expect(smallTargets).toEqual([]);
 
-  // Test archetype and camera angle toggles
-  await page.getByText("Change the shape").click();
-  await page.getByRole("button", { name: "SUV" }).click();
-  await expect(page.getByRole("button", { name: "SUV" })).toHaveAttribute("aria-pressed", "true");
-  await page.getByRole("button", { name: "Underneath" }).click();
-  await expect(page.getByText("Shown as: SUV")).toBeVisible();
+  // The records name this model, so there is no shape to choose.
+  await expect(page.getByText("Wrong body shape? Change it")).toHaveCount(0);
 
   // WCAG 2.2 AA in the theme of this run, then in the other one.
   const initialAxe = await new AxeBuilder({ page }).withTags(WCAG).analyze();
@@ -202,6 +205,17 @@ test("the car window fits in light and dark, with 44px targets and no axe violat
   await page.emulateMedia({ colorScheme: isDark ? "light" : "dark", reducedMotion: "reduce" });
   const toggledAxe = await new AxeBuilder({ page }).withTags(WCAG).analyze();
   expect(toggledAxe.violations).toEqual([]);
+});
+
+test("a person can choose the shape of a car that no record names", async ({ page }) => {
+  await openWindow(page, MOCK_UNKNOWN_SHAPE);
+  await page.getByText("Wrong body shape? Change it").click();
+  const suv = page.getByRole("button", { name: "SUV", exact: true });
+  await suv.click();
+  await expect(suv).toHaveAttribute("aria-pressed", "true");
+  expect((await suv.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  const { violations } = await new AxeBuilder({ page }).withTags(WCAG).analyze();
+  expect(violations).toEqual([]);
 });
 
 test("the summary copies from the window, and says so", async ({ page }) => {
@@ -276,12 +290,21 @@ test("the 3D car opens on request, follows the MOT items and falls back to the p
   await page.getByRole("button", { name: "Show the picture" }).click();
   await expect3d(picture).toBeVisible();
 
-  // The 3D car follows the body shape. Unit tests build all six.
+  expect(failures).toEqual([]);
+});
+
+test("the 3D car follows the body shape that a person chose", async ({ page }) => {
+  // Unit tests build all six.
+  test.slow();
+  const failures: string[] = [];
+  page.on("pageerror", (error) => failures.push(error.message));
+  await openWindow(page, MOCK_UNKNOWN_SHAPE);
   await page.getByRole("button", { name: "View in 3D" }).click();
-  await page.getByText("Change the shape").click();
+  const pin = page.getByRole("button", { name: /MOT item 1, advisory: Nearside front brake disc/ });
+  await page.getByText("Wrong body shape? Change it").click();
   await page.getByRole("button", { name: "Van", exact: true }).click();
   await expect3d(page.getByText("A general van in")).toBeVisible();
-  await expect(author).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "vinish.dev" })).toHaveCount(0);
   await expect3d(page.getByText("You chose this body shape")).toBeVisible();
   await expect3d(pin).toBeVisible();
   expect(failures).toEqual([]);
@@ -303,13 +326,13 @@ test("a 3D car that does not download shows the picture, and can be tried again"
 }) => {
   test.slow();
   await page.route("**/hatchback.*.glb", (route) => route.abort());
-  await openWindow(page);
+  await openWindow(page, MOCK_UNKNOWN_SHAPE);
   await page.getByRole("button", { name: "View in 3D" }).click();
   await expect3d(page.getByTestId("stage-visual-hero-cutout")).toBeVisible();
   await expect3d(page.getByText("The 3D car could not load")).toBeVisible();
 
   // Only the hatchback file is unavailable.
-  await page.getByText("Change the shape").click();
+  await page.getByText("Wrong body shape? Change it").click();
   await page.getByRole("button", { name: "Van", exact: true }).click();
   await expect3d(page.getByRole("button", { name: /^MOT item 1,/ })).toBeVisible();
   await page.getByRole("button", { name: "Hatchback", exact: true }).click();
@@ -489,7 +512,7 @@ test("a retest on the same day, notes from the tester and an estimated ULEZ stat
   ).toHaveCount(1);
   await expect(window.getByRole("heading", { name: "Notes from the tester" })).toBeVisible();
   await expect(
-    window.getByText("Offside Rear Stop lamp(s) not working", { exact: true }),
+    window.getByText("The tester wrote: Offside Rear Stop lamp(s) not working", { exact: true }),
   ).toBeVisible();
   const link = await window
     .getByRole("link", { name: "Check this car on TfL's website" })
@@ -553,8 +576,8 @@ for (const [shape, title] of [
       files.push(route.request().url());
       return files.length === 1 ? route.abort() : route.continue();
     });
-    await openWindow(page);
-    await page.getByText("Change the shape").click();
+    await openWindow(page, MOCK_UNKNOWN_SHAPE);
+    await page.getByText("Wrong body shape? Change it").click();
     await page.getByRole("button", { name: shape, exact: true }).click();
     await expect(page.getByTestId("stage-visual-hero-cutout")).toBeVisible();
     expect(files).toEqual([]);
@@ -621,7 +644,7 @@ async function openFromQuote(page: Page) {
   await quote.getByLabel("Number plate (optional)").fill("MK15CLI");
   await quote.getByLabel("What is it for? (optional)").fill("Sill repair");
   await quote.getByLabel("Price, in pounds").fill("321");
-  await quote.getByRole("button", { name: "Check the sums and the MOT" }).click();
+  await quote.getByRole("button", { name: "Check the quote" }).click();
   const open = quote.getByRole("button", { name: "See the MOT items on the car" });
   await open.click();
   const car = page.getByRole("dialog", { name: /MK15CLI/ });
@@ -664,6 +687,21 @@ test("the window of a car looks as approved", async ({ page }) => {
   const window = await openWindow(page);
   await pictureLoaded(window);
   await expect(page).toHaveScreenshot("car-window.png", { maxDiffPixelRatio: 0.01 });
+});
+
+// The car itself is drawn by the graphics card, which differs by machine, so it is covered. Its paint and its
+// markers have unit tests (car3d.test.ts, ModelCar.test.tsx).
+test("what stands around the 3D car looks as approved", async ({ page }) => {
+  test.slow();
+  // Tall enough for all of it: a short screen cuts it, or puts the Ask bar over it.
+  await page.setViewportSize({ ...page.viewportSize()!, height: 1400 });
+  const window = await openWindow(page);
+  await window.getByRole("button", { name: "View in 3D" }).click();
+  await expect3d(window.getByRole("button", { name: /^MOT item 1,/ })).toBeVisible();
+  await expect(window.getByRole("region", { name: "The car", exact: true })).toHaveScreenshot(
+    "car-window-3d.png",
+    { maxDiffPixelRatio: 0.01, mask: [window.locator("canvas")] },
+  );
 });
 
 test("a car opened from a quote starts with the answer, and looks as approved", async ({

@@ -6,7 +6,7 @@ import { VEHICLE_ARCHETYPES, VEHICLE_MODEL_LIBRARY } from "./vehicleAssets";
 const pictures = [...VEHICLE_ARCHETYPES, ...VEHICLE_MODEL_LIBRARY.map(({ key }) => key)];
 const van = PICTURE_POINTS.Van!;
 const on = (car: string, zone: string, text: string) =>
-  partSpotFor("hero", PICTURE_POINTS[car]!, zone, text);
+  partSpotFor(PICTURE_POINTS[car]!, zone, text);
 
 describe("the part each MOT item names", () => {
   it.each(pictures)("has measured points for the %s picture", (key) => {
@@ -85,12 +85,6 @@ describe("the part each MOT item names", () => {
     expect(on(key, "exhaust_emissions", "Rear exhaust leaking")!.x).toBeGreaterThan(car.sill[0]);
   });
 
-  it("places exhaust faults on the named end of the pipe in the underneath drawing", () => {
-    const pipe = (text: string) => partSpotFor("underbody", van, "exhaust_emissions", text)!;
-    expect(pipe("Front exhaust mounting defective").x).toBeLessThan(50);
-    expect(pipe("Rear exhaust leaking").x).toBeGreaterThan(50);
-  });
-
   it("marks the tyre behind the hatchback bumper as hidden", () => {
     expect(on("Hatchback", "front_right_tyre", "Offside front tyre worn")).toMatchObject({
       hidden: true,
@@ -115,12 +109,9 @@ describe("the part each MOT item names", () => {
     expect(on("SUV", "mirrors", "Exterior rear view mirror cracked")!.x).toBeGreaterThan(x);
   });
 
-  it("puts only a sill on the sill, and a sub-frame only where a drawing shows it", () => {
+  it("puts only a sill on the sill, and no pin for a sub-frame, which the picture hides", () => {
     expect(on("SUV", "chassis_underbody", "Nearside sill corroded")).toMatchObject({ x: 69 });
     expect(on("SUV", "chassis_underbody", "Front Sub-frame corroded")).toBeNull();
-    expect(
-      partSpotFor("front-axle", van, "chassis_underbody", "Front Sub-frame corroded"),
-    ).toMatchObject({ x: 50, y: 50 });
   });
 
   it("keeps a headlamp at the front when the text says centre", () => {
@@ -131,17 +122,6 @@ describe("the part each MOT item names", () => {
   it("puts a high level stop lamp at the top of the back, not in a side lamp", () => {
     const [x, y] = PICTURE_POINTS.SUV!.rearGlass;
     expect(on("SUV", "rear_lights", "High level stop lamp out")).toMatchObject({ x, y });
-  });
-
-  it("uses the drawings' own positions, and leaves out what they do not show", () => {
-    const at = (view: "front-axle" | "underbody", zone: string, text: string) =>
-      partSpotFor(view, van, zone, text);
-    expect(at("front-axle", "front_right_brake", "Offside front brake pad thin")!.x).toBe(81.7);
-    expect(at("front-axle", "rear_left_brake", "Nearside rear brake pad thin")).toBeNull();
-    expect(at("front-axle", "windscreen", "Windscreen chipped")).toBeNull();
-    expect(at("underbody", "exhaust_emissions", "Exhaust leaking")).toMatchObject({ y: 50 });
-    expect(at("underbody", "chassis_underbody", "Offside sill corroded")!.y).toBe(74.5);
-    expect(at("underbody", "mirrors", "Nearside mirror cracked")).toBeNull();
   });
 });
 

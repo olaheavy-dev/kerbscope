@@ -1,44 +1,23 @@
-import type { ComponentType } from "react";
-import {
-  BrakeDiscIcon,
-  CarBodyIcon,
-  EngineIcon,
-  ExhaustIcon,
-  GlassIcon,
-  LampIcon,
-  MirrorIcon,
-  SpringIcon,
-  TyreIcon,
-  WrenchIcon,
-} from "@/components/Icons";
-import type { VehicleAuditResponse } from "@/lib/vehicles/auditClient";
+import type { ReactNode } from "react";
+
+import { SEVERITY_TILE_CLASS } from "@/components/chat/cardClasses";
+import { PartIcon } from "@/components/PartIcon";
+import type { MotDefect, VehicleAuditResponse } from "@/lib/vehicles/auditClient";
+import { carPartOf } from "@/lib/vehicles/carParts";
 import { MOT_NOT_CHECKED_SENTENCE, wasMotHistoryRead } from "@/lib/vehicles/checks";
 import { formatDate } from "@/lib/vehicles/dates";
 import { partSpotFor } from "@/lib/vehicles/defectZones";
 import {
   failsBeforePass,
+  type FailsBeforePass,
   isFault,
   listDates,
-  severityLabel,
+  namedItem,
   withoutRuleNumber,
   type Fault,
-  type FaultPart,
 } from "@/lib/vehicles/faults";
 import { PICTURE_POINTS } from "@/lib/vehicles/picturePoints";
-import { motResultTone, type SeverityTone } from "@/lib/vehicles/severity";
-
-export const PART_ICON: Record<FaultPart, ComponentType<{ className?: string }>> = {
-  brakes: BrakeDiscIcon,
-  tyres: TyreIcon,
-  suspension: SpringIcon,
-  lights: LampIcon,
-  glass: GlassIcon,
-  mirrors: MirrorIcon,
-  engine: EngineIcon,
-  exhaust: ExhaustIcon,
-  body: CarBodyIcon,
-  other: WrenchIcon,
-};
+import { motResultTone, severityTone, type SeverityTone } from "@/lib/vehicles/severity";
 
 export const SEVERITY_TEXT_CLASS: Record<SeverityTone, string> = {
   danger: "text-status-danger",
@@ -71,7 +50,68 @@ export function emptyMessage(audit: VehicleAuditResponse): string {
 
 /** Some items, such as a seat belt, have no one place on the car. They are listed beside it. */
 export const hasPlace = ({ zone, text }: Fault) =>
-  partSpotFor("hero", PICTURE_POINTS.Hatchback!, zone, text) !== null;
+  partSpotFor(PICTURE_POINTS.Hatchback!, zone, text) !== null;
+
+/** One MOT item: its picture, its name and how serious it is. The colour comes from the severity. */
+export function MotItemCard({
+  item,
+  children,
+}: {
+  item: Pick<Fault, "part" | "text" | "severity" | "name" | "label">;
+  children?: ReactNode;
+}) {
+  const tone = severityTone(item.severity);
+  return (
+    <li className="border-border-primary flex min-w-0 flex-wrap gap-3.5 rounded-md border p-3.5">
+      <span
+        className={`grid h-12 w-12 shrink-0 place-items-center rounded-md ${SEVERITY_TILE_CLASS[tone]} ${SEVERITY_TEXT_CLASS[tone]}`}
+      >
+        <PartIcon part={carPartOf(item)} className="h-6 w-6" />
+      </span>
+      <div className="flex min-w-0 flex-1 basis-40 flex-col items-start">
+        <p className="text-text-primary text-base leading-snug font-bold break-words">
+          {item.name}
+        </p>
+        <p className={`text-sm font-bold ${SEVERITY_TEXT_CLASS[tone]}`}>{item.label}</p>
+        {children}
+      </div>
+    </li>
+  );
+}
+
+function FailedItems({ fails }: { fails: FailsBeforePass<MotDefect> }) {
+  return (
+    <div className="border-border-primary mt-2 border-t pt-4">
+      <h3 className="text-text-primary text-base font-bold">
+        On the failed {fails.tests === 1 ? "test" : "tests"}{" "}
+        {fails.isSameDay ? "earlier that day" : `on ${listDates(fails.dates)}`}
+      </h3>
+      <p className="text-text-secondary mt-0.5 text-sm leading-relaxed">
+        The later pass does not list these. The record does not say what was done, so ask to see the
+        bill.
+      </p>
+      <ul className="mt-3 grid grid-cols-[repeat(auto-fit,minmax(min(100%,18rem),1fr))] gap-3">
+        {fails.items.map((item, index) => {
+          const named = namedItem(item);
+          return (
+            <MotItemCard key={index} item={named}>
+              {named.name === named.text ? null : (
+                <p className="text-text-secondary text-sm break-words">
+                  The tester wrote: {named.text}
+                </p>
+              )}
+              {fails.dates.length === 1 ? null : (
+                <p className="text-text-secondary text-sm">
+                  On the MOT of {formatDate(item.completedDate)}
+                </p>
+              )}
+            </MotItemCard>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
 
 function SmallList({
   title,
@@ -105,20 +145,7 @@ export function OtherMotItems({ audit }: { audit: Pick<VehicleAuditResponse, "mo
   const notes = (audit.motHistory.at(-1)?.defects ?? []).filter((item) => !isFault(item));
   return (
     <>
-      {fails && fails.items.length > 0 ? (
-        <SmallList
-          title={`On the failed ${fails.tests === 1 ? "test" : "tests"} ${
-            fails.isSameDay ? "earlier that day" : `on ${listDates(fails.dates)}`
-          }`}
-          intro="The later pass does not list these. The record does not say what was done, so ask to see the bill."
-          items={fails.items.map(({ text, severity, completedDate }) => [
-            withoutRuleNumber(text),
-            fails.dates.length === 1
-              ? severityLabel(severity)
-              : `${severityLabel(severity)}, ${formatDate(completedDate)}`,
-          ])}
-        />
-      ) : null}
+      {fails && fails.items.length > 0 ? <FailedItems fails={fails} /> : null}
       {notes.length > 0 ? (
         <SmallList
           title="Notes from the tester"

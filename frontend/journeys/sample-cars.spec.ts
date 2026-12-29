@@ -8,13 +8,13 @@ const CARS = [
   {
     plate: "YP17KRI",
     name: /Ford Fiesta/,
-    answer: "Worth a look, but ask about 2 things from the last MOT",
-    also: ["When you talk about the price", "MOT is valid"],
+    answer: "Worth viewing, but ask about 2 items from the last MOT",
+    also: ["Negotiating the price", "MOT is valid"],
   },
   {
     plate: "LD21VWI",
     name: /Volkswagen Golf/,
-    answer: "Nothing worrying on its records",
+    answer: "No current problems on its official records",
     also: [
       "No mileage drop found",
       /^The tax does not come with the car/,
@@ -48,7 +48,7 @@ const CARS = [
   {
     plate: "NK25ZTI",
     name: /Kia Picanto/,
-    answer: "Nothing worrying found, but we could not check everything",
+    answer: "No current problems found, but we could not check everything",
     also: ["There are no MOT tests on record for this car."],
     firstMot:
       /The first MOT is due in June 20\d\d in England, Scotland and Wales\. We worked this out/,
@@ -56,7 +56,7 @@ const CARS = [
   {
     plate: "KT26ZZI",
     name: /Toyota Yaris/,
-    answer: "Nothing worrying found, but we could not check everything",
+    answer: "No current problems found, but we could not check everything",
     also: ["There are no MOT tests on record for this car."],
     firstMot: /^DVSA gives 15 June 20\d\d as the first MOT due date\.$/,
   },
@@ -65,7 +65,6 @@ const CARS = [
     name: /Ford Transit Custom/,
     answer: "Ask for the safety recall to be fixed before you buy",
     also: [
-      "Shown as: Van",
       "Offside rear tyre worn close to legal limit",
       "DVSA's record shows a safety recall that still needs fixing.",
     ],
@@ -73,8 +72,8 @@ const CARS = [
   {
     plate: "LB20EVI",
     name: /Nissan Leaf/,
-    answer: "Nothing worrying on its records",
-    also: ["Zero-emission electric vehicle is ULEZ exempt."],
+    answer: "No current problems on its official records",
+    also: ["Electric cars meet London's ULEZ standard."],
   },
 ];
 
@@ -133,17 +132,16 @@ for (const { plate, name, answer, also, firstMot } of CARS) {
   });
 }
 
-test("a buyer can switch to a realistic saloon and see the sample MOT items", async ({ page }) => {
+// The records of every sample car name its shape, so none offers another one. `e2e/car-window.spec.ts` changes it.
+test("a buyer can see the sample MOT items on the 3D car", async ({ page }) => {
   test.slow();
   await openWindow(page, "YP17 KRI");
-  await page.getByText("Change the shape").click();
-  await page.getByRole("button", { name: "Saloon", exact: true }).click();
+  await expect(page.getByText("Wrong body shape? Change it")).toHaveCount(0);
   await page.getByRole("button", { name: "View in 3D" }).click();
-  await expect(page.getByText(/Sport Sedan/)).toBeVisible();
   await expect(page.getByRole("button", { name: /^MOT item 1,/ })).toBeVisible({ timeout: 20000 });
 });
 
-test("a buyer can inspect the sample van’s rear tyre and switch to an estate", async ({ page }) => {
+test("a buyer can inspect the sample van’s rear tyre", async ({ page }) => {
   test.slow();
   await openWindow(page, "WN16 VDI");
   await page.getByRole("button", { name: "View in 3D" }).click();
@@ -151,9 +149,4 @@ test("a buyer can inspect the sample van’s rear tyre and switch to an estate",
   await expect(tyre).toBeVisible({ timeout: 20000 });
   await expect(page.getByRole("link", { name: "Tevy" })).toBeVisible();
   await tyre.click();
-  await page.getByText("Change the shape").click();
-  await page.getByRole("button", { name: "Estate", exact: true }).click();
-  await expect(page.getByText(/A general estate/)).toBeVisible();
-  await expect(page.getByText(/Sport Sedan/)).toBeVisible();
-  await expect(tyre).toBeVisible({ timeout: 20000 });
 });

@@ -31,6 +31,7 @@ describe("the meaning of colours", () => {
   it("finds the looks of good answers", () => {
     const coloured = goodLooks.filter(({ look }) => look.includes("status-success"));
     expect(coloured.map(({ file }) => file.split("/").at(-1)).sort()).toEqual([
+      "CarAnswer.tsx",
       "CarRecords.tsx",
       "CarResult.tsx",
       "CopySummary.tsx",
@@ -44,6 +45,23 @@ describe("the meaning of colours", () => {
 
   it("never shows a good answer in the main colour", () => {
     expect(goodLooks.filter(({ look }) => /accent-|cta-|text-link/.test(look))).toEqual([]);
+  });
+
+  // The owner chose "White on solid blue" (#392). A square with a blue icon on a pale ground is the old look.
+  it("draws an icon tile only with IconTile", () => {
+    const isTile = (look: string) =>
+      /\bh-\d+ w-\d+\b/.test(look) &&
+      /\btext-accent-primary\b/.test(look) &&
+      /\bbg-(?:accent-soft|bg-\w+)\b/.test(look);
+    const looks = (text: string) => [...text.matchAll(/"[^"\n]*"|`[^`]*`/g)].map(([look]) => look);
+    expect(isTile('"bg-accent-soft text-accent-primary grid h-11 w-11 rounded-md"')).toBe(true);
+    expect(
+      code.flatMap(([file, text]) =>
+        looks(text)
+          .filter(isTile)
+          .map((look) => `${file}: ${look}`),
+      ),
+    ).toEqual([]);
   });
 
   it("has none of the old greens", () => {

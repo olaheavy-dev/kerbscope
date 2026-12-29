@@ -17,6 +17,7 @@ import {
   type UlezDisplayStatus,
 } from "@/lib/vehicles/checks";
 import { formatDate, formatWhen } from "@/lib/vehicles/dates";
+import { type FirstMot, firstMot, firstMotWords } from "@/lib/vehicles/firstMot";
 import { motResultTone } from "@/lib/vehicles/severity";
 
 /** Where the records came from. Only the live services count as this car's real records. */
@@ -41,7 +42,7 @@ type SourcedAudit = Pick<VehicleAuditResponse, "motHistory" | "motHistoryRead" |
 export function motCheck(
   audit: VehicleAuditResponse,
   today: string,
-): { tone: AnswerTone; title: string; until?: string | null; lead?: string } {
+): { tone: AnswerTone; title: string; until?: string | null; lead?: string; first?: FirstMot } {
   const { motStatus, motExpiryDate } = audit.vehicle;
   const problem = motProblem(audit, today);
   if (problem) return { tone: "warning", title: problem.replace(/\.$/, "") };
@@ -51,6 +52,9 @@ export function motCheck(
     return { tone: "attention", title: "DVLA and DVSA disagree about the MOT" };
   }
   if (motStatus.toLowerCase() !== "valid") {
+    // Too new for an MOT. A date that has passed, or may have, says nothing good, so the status stays not known.
+    const first = firstMot(audit, today);
+    if (first && !first.isPast) return { tone: "neutral", title: "First MOT due", first };
     return pass
       ? { tone: "clear", title: "MOT is valid", until: pass.expiryDate }
       : { tone: "neutral", title: "MOT status not known" };
@@ -169,6 +173,11 @@ export function OtherChecks({
           {mot.until ? (
             <p className={text}>
               {mot.lead ? `${mot.lead}, until` : "Until"} {formatDate(mot.until)}.
+            </p>
+          ) : null}
+          {mot.first ? (
+            <p className={text}>
+              {firstMotWords(mot.first).replace(/^./, (letter) => letter.toUpperCase())}.
             </p>
           ) : null}
         </Check>

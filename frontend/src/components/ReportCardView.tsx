@@ -1,8 +1,6 @@
-import Image from "next/image";
 import type { ReactNode } from "react";
 import { NotKnownIcon, ShieldAlertIcon, ShieldCheckIcon } from "@/components/Icons";
-import { LogoSymbol } from "@/components/Logo";
-import { NumberPlate } from "@/components/NumberPlate";
+import { BADGE_CLASS, CardAnswer, CarInTheLight } from "@/components/ReportCardTop";
 import {
   dropsLast,
   NOT_CHECKED_TEXT,
@@ -11,7 +9,7 @@ import {
   type CardStatus,
   type ReportCard,
 } from "@/lib/reportCard/card";
-import { ANSWER_ICON_CLASS, type AnswerTone } from "@/lib/vehicles/buyerAnswer";
+import type { AnswerTone } from "@/lib/vehicles/buyerAnswer";
 
 const STATUS_CLASS: Record<CardStatus, string> = {
   good: "text-status-success",
@@ -33,8 +31,6 @@ export const ANSWER_CLASS: Record<AnswerTone, string> = {
   warning: "bg-status-danger/10",
   neutral: "bg-bg-tertiary",
 };
-const BADGE_CLASS =
-  "bg-text-primary text-text-inverse flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[0.8125rem] font-bold";
 const HEADING_CLASS = "text-text-primary text-[1.0625rem] leading-snug font-bold";
 
 const CHART_WIDTH = 460;
@@ -78,9 +74,7 @@ function MileageLine({ readings }: { readings: NonNullable<CardRow["readings"]> 
       <div aria-hidden="true" className="flex flex-wrap justify-between gap-x-6 text-sm">
         {[first, last].map(({ date, miles }, index) => (
           <p key={index} className={index === 1 ? "text-right" : ""}>
-            <span className="text-text-primary block font-semibold tabular-nums">
-              {miles} miles
-            </span>
+            <span className="text-text-primary block font-semibold">{miles} miles</span>
             <span className="text-text-secondary block">{date}</span>
           </p>
         ))}
@@ -118,7 +112,7 @@ export function ItemList({
               className={`bg-text-secondary mt-2.5 h-1.5 w-1.5 shrink-0 rounded-full ${showNumbers ? "mx-2" : ""}`}
             />
           ) : (
-            <span className={BADGE_CLASS}>{number}</span>
+            <span className={`${BADGE_CLASS} bg-text-primary text-text-inverse`}>{number}</span>
           )}
           <span className="min-w-0 break-words">
             {words}
@@ -150,103 +144,29 @@ function Row({ row }: { row: CardRow }) {
   );
 }
 
-function CarPicture({ card }: { card: ReportCard }) {
-  const { src, width, height } = card.picture;
-  return (
-    <figure className="bg-stage-bg rounded-lg px-4 pt-5 pb-3">
-      <div className="relative mx-auto max-w-[520px]">
-        <Image
-          src={src}
-          width={width}
-          height={height}
-          alt=""
-          loading="eager"
-          sizes="(min-width: 640px) 520px, 90vw"
-          className="h-auto w-full"
-        />
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 100 100"
-          preserveAspectRatio="none"
-          className="text-text-primary absolute inset-0 h-full w-full overflow-visible"
-        >
-          {card.pins.map(({ number, x, y, partX, partY }) => (
-            <line
-              key={number}
-              x1={partX}
-              y1={partY}
-              x2={x}
-              y2={y}
-              stroke="currentColor"
-              strokeWidth="2"
-              vectorEffect="non-scaling-stroke"
-            />
-          ))}
-        </svg>
-        {card.pins.map(({ number, x, y, hidden }) => (
-          <span
-            key={number}
-            aria-hidden="true"
-            data-testid="card-pin"
-            data-hidden={hidden}
-            style={{ left: `${x}%`, top: `${y}%` }}
-            className={`${BADGE_CLASS} border-bg-secondary absolute h-7 w-7 -translate-x-1/2 -translate-y-1/2 border-2 data-[hidden=true]:border-dashed`}
-          >
-            {number}
-          </span>
-        ))}
-      </div>
-      <figcaption className="text-text-secondary mt-2.5 text-center text-[0.8125rem]">
-        {card.caption}
-      </figcaption>
-    </figure>
-  );
-}
-
 const Panel = ({ children, className }: { children: ReactNode; className: string }) => (
   <div className={`rounded-lg px-4.5 py-4 ${className}`}>{children}</div>
 );
 
-/** The whole card, on its page and in the chat's window. The picture and the PDF show the same words (src/lib/reportCard/draw.ts). */
+/** The whole report, in the chat's window. The PDF shows the same words (src/lib/reportCard/draw.ts). */
 export function ReportCardView({ card, showPlate }: { card: ReportCard; showPlate: boolean }) {
-  const AnswerIcon = card.tone === "clear" ? ShieldCheckIcon : ShieldAlertIcon;
   return (
     <article
       aria-label="Report card"
-      className="border-border-primary bg-bg-secondary text-text-primary flex flex-col gap-5 rounded-lg border p-4.5 text-base sm:p-7"
+      className="border-border-primary bg-bg-secondary text-text-primary flex flex-col gap-5 rounded-lg border p-3 text-base sm:p-7"
     >
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <p className="flex items-center gap-2.5 text-lg font-bold">
-          <LogoSymbol className="h-7 w-auto shrink-0" />
-          Kerbscope
-        </p>
-        <p className="text-text-secondary text-sm">Checked on {card.checkedOn}</p>
-      </div>
-      <div className="grid gap-x-9 gap-y-5 min-[900px]:grid-cols-2">
-        <div className="flex min-w-0 flex-col gap-4">
-          <CarPicture card={card} />
-          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5">
-            <div className="min-w-0">
-              <h2 className="text-2xl leading-tight font-bold tracking-tight break-words sm:text-3xl">
-                {card.name}
-              </h2>
-              {card.details ? <p className="text-text-secondary mt-1">{card.details}</p> : null}
-            </div>
-            {showPlate ? <NumberPlate plate={card.plate} /> : null}
-          </div>
-          <Panel className={ANSWER_CLASS[card.tone]}>
-            <div className="flex items-start gap-3">
-              <AnswerIcon className={`h-7 w-7 shrink-0 ${ANSWER_ICON_CLASS[card.tone]}`} />
-              <p className="text-xl leading-tight font-bold sm:text-2xl">{card.headline}</p>
-            </div>
-          </Panel>
+      {/* On a laptop the questions stand under the headline, beside the results. The order to read stays. */}
+      <div className="grid gap-x-9 gap-y-5 min-[900px]:grid-cols-2 min-[900px]:grid-rows-[auto_1fr]">
+        <div className="min-w-0 self-start overflow-hidden rounded-lg">
+          <CarInTheLight card={card} pins={card.pins} showPlate={showPlate} />
+          <CardAnswer card={card} list={null} />
         </div>
-        <div className="min-w-0">
+        <div className="min-w-0 max-sm:px-1.5 min-[900px]:col-start-2 min-[900px]:row-span-2 min-[900px]:row-start-1">
           {card.rows.map((row) => (
             <Row key={row.title} row={row} />
           ))}
         </div>
-        <section className="min-w-0">
+        <section className="min-w-0 max-sm:px-1.5">
           <h3 className={HEADING_CLASS}>Ask the seller</h3>
           <ul className="mt-2 flex list-disc flex-col gap-2 pl-5 break-words">
             {card.questions.map((question) => (
@@ -254,7 +174,7 @@ export function ReportCardView({ card, showPlate }: { card: ReportCard; showPlat
             ))}
           </ul>
         </section>
-        <section className="min-w-0">
+        <section className="min-w-0 min-[900px]:col-span-2">
           <Panel className="bg-bg-tertiary">
             <h3 className={`${HEADING_CLASS} flex items-center gap-2`}>
               <NotKnownIcon className="text-text-secondary h-5 w-5 shrink-0" />
@@ -264,7 +184,10 @@ export function ReportCardView({ card, showPlate }: { card: ReportCard; showPlat
           </Panel>
         </section>
       </div>
-      <p className="text-text-secondary text-[0.8125rem] leading-normal">{card.source}</p>
+      <p className="text-text-secondary text-[0.8125rem] leading-normal max-sm:px-1.5">
+        <strong className="text-text-primary">Checked on {card.checkedOn}.</strong> {card.caption}{" "}
+        {card.source}
+      </p>
     </article>
   );
 }

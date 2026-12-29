@@ -3,15 +3,14 @@ import { placeNotes, placeOf } from "@/components/car3d/place";
 import { UnplacedPins } from "@/components/UnplacedPins";
 import type { MotDefect } from "@/lib/vehicles/auditClient";
 import {
-  formatDefectZoneLabel,
   HIDDEN_PIN_NOTE,
   layOutPins,
   nameSideFor,
   partNameOf,
   partSpotFor,
   type NameSide,
-  type PictureView,
 } from "@/lib/vehicles/defectZones";
+import { severityLabel } from "@/lib/vehicles/faults";
 import { PICTURE_POINTS } from "@/lib/vehicles/picturePoints";
 import {
   HIDDEN_PIN_CLASS,
@@ -36,7 +35,6 @@ export type PictureItem = Pick<MotDefect, "severity" | "zone" | "text"> & {
 interface DefectPictureProps {
   /** The model key or body shape whose picture is shown. */
   pictureKey: string;
-  view?: PictureView;
   heightOverWidth: number;
   defects: readonly PictureItem[];
   selectedId: string | null;
@@ -47,7 +45,6 @@ interface DefectPictureProps {
 /** A picture of the car with a numbered pin on the part each MOT item names. */
 export function DefectPicture({
   pictureKey,
-  view = "hero",
   heightOverWidth,
   defects,
   selectedId,
@@ -58,7 +55,7 @@ export function DefectPicture({
   const items = defects.map((defect, index) => ({
     defect,
     number: defect.number ?? index + 1,
-    part: partSpotFor(view, car, defect.zone, defect.text),
+    part: partSpotFor(car, defect.zone, defect.text),
   }));
   const placed = items.flatMap(({ part, ...item }) => (part ? [{ ...item, part }] : []));
   const unplaced = items.filter(({ part }) => part === null);
@@ -73,9 +70,7 @@ export function DefectPicture({
       label: defect.text,
       place: placeOf(defect.zone, defect.text),
     })),
-    view === "hero"
-      ? "Those pins are on the side, or at the end, that you can see best."
-      : "Those pins are on the nearside, or at the front.",
+    "Those pins are on the side, or at the end, that you can see best.",
   );
   if (placed.some(({ part }) => part.hidden)) {
     notes.push(HIDDEN_PIN_NOTE);
@@ -133,7 +128,7 @@ export function DefectPicture({
               onClick={() => onSelect(item.defect.id)}
               aria-pressed={isSelected}
               aria-label={`${nameOf(item.defect, item.number)}${item.part.hidden ? ", hidden in this picture" : ""}`}
-              title={`${item.defect.severity}, ${formatDefectZoneLabel(item.defect.zone)}: ${item.defect.text}`}
+              title={`${severityLabel(item.defect.severity)}: ${item.defect.text}`}
               data-hidden={item.part.hidden}
               style={{ left: `${pin.x.toFixed(1)}%`, top: `${pin.y.toFixed(1)}%` }}
               className={`absolute flex h-11 w-11 -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border-2 text-sm font-bold shadow-lg transition-transform data-[hidden=true]:border-dashed motion-reduce:transform-none motion-reduce:transition-none ${
@@ -164,7 +159,7 @@ export function DefectPicture({
         ) : null}
       </div>
       <UnplacedPins
-        title={view === "hero" ? "Not placed on the picture" : "Not part of this drawing"}
+        title="Not placed on the picture"
         items={unplaced.map(({ defect, number }) => ({
           id: defect.id,
           number,

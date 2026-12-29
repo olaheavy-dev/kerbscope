@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { cardFileName, reportCard, type CardRow } from "@/lib/reportCard/card";
 import type { MotDefect, MotTestRecord, VehicleAuditResponse } from "@/lib/vehicles/auditClient";
+import { plainPlate } from "@/lib/vehicles/plate";
 
 const TODAY = "2026-12-26";
 
@@ -65,7 +66,7 @@ function car({ vehicle, verification, ...rest }: Changes = {}): VehicleAuditResp
       ulezReason: "EURO 6 petrol meets the standard.",
       clockingDetected: false,
       clockingFlags: [],
-      averageAnnualMiles: 9_040,
+      averageAnnualMiles: 9_041,
       ...verification,
     },
     provenance: { vehicleSource: "mock", motSource: "mock" },
@@ -79,16 +80,16 @@ const row = (rows: CardRow[], title: string) => rows.find((one) => one.title ===
 describe("reportCard", () => {
   it("says good only for checks that ran and found nothing", () => {
     const card = cardOf();
-    expect(card.headline).toBe("Nothing worrying on its records");
+    expect(card.headline).toBe("No current problems on its official records");
     expect(card.name).toBe("2017 Ford Fiesta");
     expect(card.details).toBe("Petrol, silver");
     expect(card.rows.map(({ title, status, text }) => [title, status, text])).toEqual([
-      ["MOT", "good", "Valid until 13 March 2027. It passed all 2 tests on record."],
-      ["Last MOT", "good", "It passed on 14 March 2026. The tester listed no faults."],
+      ["MOT validity", "good", "Valid until 13 March 2027. It passed both tests on record."],
+      ["Last MOT result", "good", "It passed on 14 March 2026. The tester listed no faults."],
       [
         "Mileage",
         "good",
-        "54,120 miles at the last reading. About 9,040 miles a year, with no drop.",
+        "54,120 miles at the last reading. About 9,000 miles a year, with no drop.",
       ],
       [
         "Tax and ULEZ",
@@ -115,9 +116,9 @@ describe("reportCard", () => {
         test("2026-03-14", { odometerMiles: 50_000, expiryDate: "2027-03-13", defects: [BRAKE] }),
       ],
     });
-    const last = row(card.rows, "Last MOT")!;
+    const last = row(card.rows, "Last MOT result")!;
     expect(last.status).toBe("ask");
-    expect(last.text).toBe("It passed on 14 March 2026. The tester noted 1 thing to watch.");
+    expect(last.text).toBe("It passed on 14 March 2026. The tester noted 1 item to watch.");
     expect(last.items).toEqual([
       {
         number: 1,
@@ -154,8 +155,8 @@ describe("reportCard", () => {
       },
     });
     expect(rows.map(({ title, status }) => [title, status])).toEqual([
-      ["MOT", "problem"],
-      ["Last MOT", "problem"],
+      ["MOT validity", "problem"],
+      ["Last MOT result", "problem"],
       ["Mileage", "problem"],
       ["ULEZ", "cost"],
       ["Tax", "good"],
@@ -175,11 +176,11 @@ describe("reportCard", () => {
         test("2026-03-14", { odometerMiles: 40_001, expiryDate: "2027-03-13" }),
       ],
     });
-    expect(row(rows, "MOT")).toMatchObject({
+    expect(row(rows, "MOT validity")).toMatchObject({
       status: "ask",
       text: "Valid until 13 March 2027. It failed its MOT on 12 March 2026, then passed on 14 March 2026.",
     });
-    expect(row(rows, "Last MOT")).toBeUndefined();
+    expect(row(rows, "Last MOT result")).toBeUndefined();
     expect(row(rows, "Failed test")?.items).toEqual([
       { number: null, text: "Offside front brake hose damaged. Dangerous.", seenBefore: null },
     ]);
@@ -191,9 +192,25 @@ describe("reportCard", () => {
     ["DVLA knows a newer MOT", { vehicle: { motExpiryDate: "2027-12-01" } }],
   ] as [string, Changes][])("says not known when %s", (_, changes) => {
     const { rows } = cardOf(changes);
-    const checks = ["MOT", "Last MOT"].map((title) => row(rows, title)?.status);
+    const checks = ["MOT validity", "Last MOT result"].map((title) => row(rows, title)?.status);
     expect(checks).toContain("unknown");
-    expect(row(rows, "Last MOT")?.status).not.toBe("good");
+    expect(row(rows, "Last MOT result")?.status).not.toBe("good");
+  });
+
+  it("says when the first MOT is due for a car that is too new for one", () => {
+    const { rows } = cardOf({
+      motHistory: [],
+      vehicle: {
+        motStatus: "No details held by DVLA",
+        motExpiryDate: null,
+        monthOfFirstRegistration: "2025-06",
+        typeApproval: "M1",
+      },
+    });
+    expect(row(rows, "MOT validity")).toMatchObject({
+      status: "unknown",
+      text: "First MOT due in June 2028 in England, Scotland and Wales. There are no MOT tests on record for this car.",
+    });
   });
 
   it("does not say the mileage is good with one reading or none", () => {
@@ -242,7 +259,7 @@ describe("reportCard", () => {
     ],
   ])("does not call the MOT good with %s, even when DVLA says Valid", (_, motHistoryRead, text) => {
     const { rows } = cardOf({ motHistory: [], motHistoryRead });
-    expect(row(rows, "MOT")).toMatchObject({ status: "unknown", text });
+    expect(row(rows, "MOT validity")).toMatchObject({ status: "unknown", text });
   });
 
   it.each([
@@ -255,8 +272,8 @@ describe("reportCard", () => {
         vehicle,
         motHistory: [test("2025-03-12", { result: "FAILED" }), test("2025-03-14", { expiryDate })],
       });
-      expect(row(rows, "MOT")?.status).toBe(status);
-      expect(row(rows, "MOT")?.text).toContain(
+      expect(row(rows, "MOT validity")?.status).toBe(status);
+      expect(row(rows, "MOT validity")?.text).toContain(
         "It failed its MOT on 12 March 2025, then passed on 14 March 2025.",
       );
     },
@@ -307,7 +324,7 @@ describe("reportCard", () => {
         }),
       ],
     });
-    expect(row(rows, "Last MOT")).toMatchObject({
+    expect(row(rows, "Last MOT result")).toMatchObject({
       status: "good",
       items: [{ number: null, text: "Child seat fitted. The tester could not see this part." }],
     });
@@ -326,7 +343,7 @@ describe("reportCard", () => {
       ],
     });
     expect(plate).toBe("YP17 KRI");
-    expect(JSON.stringify(rest)).not.toMatch(/yp17/i);
+    expect(plainPlate(JSON.stringify(rest))).not.toContain("YP17KRI");
     expect(rest.questions.join(" ")).toContain("Rear plate (number plate) deteriorated");
   });
 
@@ -343,7 +360,7 @@ describe("reportCard", () => {
       vehicle: { registrationNumber },
       motHistory: [test("2026-03-14", { defects: [{ ...BRAKE, text: `Plate ${typed} faded` }] })],
     });
-    const { text } = row(rows, "Last MOT")!.items![0]!;
+    const { text } = row(rows, "Last MOT result")!.items![0]!;
     expect(text).toContain("(number plate)");
     expect(text).not.toContain(typed);
   });
@@ -355,7 +372,9 @@ describe("reportCard", () => {
         test("2026-03-14", { defects: [{ ...BRAKE, text: "Exhaust leak at No 1 cylinder" }] }),
       ],
     });
-    expect(row(rows, "Last MOT")!.items![0]!.text).toBe("Exhaust leak at No 1 cylinder. Advisory.");
+    expect(row(rows, "Last MOT result")!.items![0]!.text).toBe(
+      "Exhaust leak at No 1 cylinder. Advisory.",
+    );
   });
 
   it("never puts the green answer above a check that is not good", () => {
@@ -418,7 +437,7 @@ describe("reportCard", () => {
   it("has no plate in the words or the file name", () => {
     const { plate, ...rest } = cardOf();
     expect(plate).toBe("YP17 KRI");
-    expect(JSON.stringify(rest)).not.toMatch(/YP17/);
+    expect(plainPlate(JSON.stringify(rest))).not.toContain("YP17KRI");
     expect(cardFileName(rest, "pdf")).toBe("report-card-2017-ford-fiesta.pdf");
     expect(cardFileName({ name: "This car" }, "png")).toBe("report-card-this-car.png");
   });

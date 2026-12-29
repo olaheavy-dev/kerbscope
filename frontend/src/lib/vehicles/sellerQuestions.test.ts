@@ -120,6 +120,16 @@ it("always asks about finance and the papers", () => {
   expect(ask([mot([])])).toEqual(ALWAYS);
 });
 
+it("asks about an item by its short name, in the middle of a sentence", () => {
+  const defects = [
+    item("Offside rear tyre worn close to legal limit", "ADVISORY"),
+    item("ABS warning lamp stays on", "ADVISORY"),
+  ];
+  expect(ask([mot(defects)])[0]).toBe(
+    "The MOT on 14 March 2026 recorded: rear right tyre close to the legal limit; ABS warning lamp stays on. Have these been checked or put right?",
+  );
+});
+
 it("puts the mileage first, then serious faults, then the rest", () => {
   const defects = [
     item("Tyre worn (5.2.3 (e))", "ADVISORY"),

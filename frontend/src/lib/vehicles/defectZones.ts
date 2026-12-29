@@ -2,9 +2,6 @@ import { sentenceCase } from "@/lib/vehicles/carName";
 import { isHighStopLamp, isInteriorMirror, isPlateLamp, placeOf } from "@/components/car3d/place";
 import type { PicturePoints, Point } from "./picturePoints";
 
-/** The photo, or one of the two drawings on the case page. */
-export type PictureView = "hero" | "front-axle" | "underbody";
-
 /** Where an MOT item's part is on the picture. Hidden means the car itself is in the way. */
 export interface PartSpot {
   x: number;
@@ -29,9 +26,8 @@ const spot = ([x, y]: Point, hidden = false, [dx, dy]: Point = [0, 0]): PartSpot
   hidden,
 });
 
-const isSubframe = (text: string) => /\bsub-?frames?\b/i.test(text);
-
-function heroSpot(car: PicturePoints, zone: string, text: string): PartSpot | null {
+/** The part an MOT item names, or null when it has no one place on the picture. */
+export function partSpotFor(car: PicturePoints, zone: string, text: string): PartSpot | null {
   const { side, end } = placeOf(zone, text);
   // With no side, or both, the pin goes on the side you can see. The page says so in words.
   const far = side === "offside";
@@ -91,46 +87,6 @@ function heroSpot(car: PicturePoints, zone: string, text: string): PartSpot | nu
     default:
       return null;
   }
-}
-
-/** The drawing shows only the front brakes and suspension, with the nearside on the left. */
-function frontAxleSpot(zone: string, text: string): PartSpot | null {
-  const { side, end } = placeOf(zone, text);
-  if (end === "rear") return null;
-  const far = side === "offside";
-  if (/(?:brakes?|tyres?)$/.test(zone)) return spot([far ? 81.7 : 18.3, 60.7]);
-  if (zone === "chassis_underbody" && end === "front" && isSubframe(text)) return spot([50, 50]);
-  if (/suspension$/.test(zone)) return spot([far ? 75 : 25, 34]);
-  return null;
-}
-
-/** The drawing looks up from below: the nose is on the left and the nearside is at the top. */
-function underbodySpot(zone: string, text: string): PartSpot | null {
-  const { side, end } = placeOf(zone, text);
-  const far = side === "offside";
-  if (/(?:brakes?|tyres?|suspension)$/.test(zone)) {
-    return spot([end === "rear" ? 75.3 : 24.7, far ? 76.5 : 18]);
-  }
-  if (zone === "chassis_underbody" && isSubframe(text) && end !== null) {
-    return spot([end === "rear" ? 75.3 : 24.7, 47]);
-  }
-  if (zone === "chassis_underbody") {
-    if (!/\bsills?\b/i.test(text)) return null;
-    return spot([end === "front" ? 33 : end === "rear" ? 67 : 50, far ? 74.5 : 25.5]);
-  }
-  return zone === "exhaust_emissions" ? spot([end === "front" ? 28 : 72, 50]) : null;
-}
-
-/** The part an MOT item names, or null when it has no one place on this picture. */
-export function partSpotFor(
-  view: PictureView,
-  car: PicturePoints,
-  zone: string,
-  text: string,
-): PartSpot | null {
-  if (view === "front-axle") return frontAxleSpot(zone, text);
-  if (view === "underbody") return underbodySpot(zone, text);
-  return heroSpot(car, zone, text);
 }
 
 /**

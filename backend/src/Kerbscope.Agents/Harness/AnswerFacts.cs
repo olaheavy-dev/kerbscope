@@ -16,12 +16,12 @@ public static partial class AnswerFacts
     private const string QuoteTotals = "quote.totals";
     private const string RightsWindow = "rights.window";
     private const string RightsLender = "rights.lender";
-    private const string VehicleIdentity = "vehicle.identity";
-    private const string VehicleMileage = "vehicle.mileage";
-    private const string VehicleUlez = "vehicle.ulez";
-    private const string MotLatest = "mot.latest";
-    private const string MotProgression = "mot.progression";
-    private const string MotDefects = "mot.defects";
+    public const string VehicleIdentity = "vehicle.identity";
+    public const string VehicleMileage = "vehicle.mileage";
+    public const string VehicleUlez = "vehicle.ulez";
+    public const string MotLatest = "mot.latest";
+    public const string MotProgression = "mot.progression";
+    public const string MotDefects = "mot.defects";
     private const string ObdCode = "obd.code";
     private const string SourcePrefix = "source.";
 
@@ -121,7 +121,9 @@ public static partial class AnswerFacts
         var usableReadings = readingsInHistory ?? 0;
         var readings = Count(usableReadings, "reading", "readings");
         var mileage = report.ClockingDetected
-            ? $"the mileage went down between tests ({readings}). {string.Join(" ", report.ClockingFlags)}".TrimEnd()
+            ? report.ClockingFlags.Count > 0
+                ? $"{string.Join(" ", report.ClockingFlags)} We compared {readings}."
+                : $"the mileage went down between tests ({readings})."
             : gap is null
                 ? $"the mileage did not go down between tests ({readings})."
                 : $"{gap} ({readings}).";
@@ -167,12 +169,10 @@ public static partial class AnswerFacts
             return [OneLine(new AnswerFact(MotLatest, $"{car}no MOT tests recorded.{recall}", AlwaysShow: true))];
         }
 
-        var oldestFirst = profile.Tests
-            .OrderBy(t => t.CompletedAtUtc ?? new DateTimeOffset(t.CompletedDate.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero))
-            .ToArray();
+        var oldestFirst = OldestFirst(profile);
         var latest = oldestFirst[^1];
-        var passed = latest.Result.ToUpperInvariant() is "PASS" or "PASSED";
-        var odometer = latest.OdometerAvailable ? Invariant($", {latest.OdometerMiles:N0} mi") : string.Empty;
+        var passed = IsPass(latest);
+        var odometer = latest.OdometerAvailable ? Invariant($", {latest.OdometerMiles:N0} miles") : string.Empty;
         var expiry = latest.ExpiryDate is { } date ? Invariant($", expires {date:yyyy-MM-dd}") : string.Empty;
         var failedOn = passed ? FailsSinceEarlierPass(oldestFirst) : [];
         var failed = failedOn switch
@@ -199,7 +199,7 @@ public static partial class AnswerFacts
             var last = readings[^1];
             facts.Add(new AnswerFact(
                 MotProgression,
-                Invariant($"{Record("DVSA", source)} mileage progression: {first.OdometerMiles:N0} mi ({first.CompletedDate:yyyy-MM-dd}) to {last.OdometerMiles:N0} mi ({last.CompletedDate:yyyy-MM-dd})."),
+                Invariant($"{Record("DVSA", source)} mileage progression: {first.OdometerMiles:N0} miles ({first.CompletedDate:yyyy-MM-dd}) to {last.OdometerMiles:N0} miles ({last.CompletedDate:yyyy-MM-dd})."),
                 AlwaysShow: false));
         }
 
@@ -213,15 +213,23 @@ public static partial class AnswerFacts
     /// </summary>
     private static AnswerFact OneLine(AnswerFact fact) => fact with { Text = RecordText.Clean(fact.Text) };
 
+    internal static MotTestRecord[] OldestFirst(DvsaMotProfile profile) =>
+    [
+        .. profile.Tests.OrderBy(t =>
+            t.CompletedAtUtc ?? new DateTimeOffset(t.CompletedDate.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero))
+    ];
+
+    internal static bool IsPass(MotTestRecord test) => test.Result.ToUpperInvariant() is "PASS" or "PASSED";
+
     /// <summary>
     /// The days of the fails since the last pass on an earlier day than the latest test. failsBeforePass
     /// in faults.ts does the same for the car window: change both together.
     /// </summary>
-    private static DateOnly[] FailsSinceEarlierPass(MotTestRecord[] oldestFirst) =>
+    internal static DateOnly[] FailsSinceEarlierPass(MotTestRecord[] oldestFirst) =>
     [
         .. oldestFirst
             .Reverse()
-            .TakeWhile(t => t.CompletedDate == oldestFirst[^1].CompletedDate || t.Result.ToUpperInvariant() is not ("PASS" or "PASSED"))
+            .TakeWhile(t => t.CompletedDate == oldestFirst[^1].CompletedDate || !IsPass(t))
             .Where(t => t.Result.ToUpperInvariant() is "FAIL" or "FAILED")
             .Select(t => t.CompletedDate)
             .Distinct()
@@ -251,38 +259,53 @@ public static partial class AnswerFacts
 
     /// <summary>
     /// Every item more serious than a minor or an advisory is listed. Minor items and advisories only
-    /// fill the space left up to the limit, newest first, and the sentence says how many were left out.
+    /// fill the space left up to the limit, newest first, and the answer says how many were left out.
+    /// A fail and its retest on one day can both list an item. That is one item, not two.
     /// </summary>
-    private static AnswerFact DefectFact(IEnumerable<MotTestRecord> newestFirst, string source)
+    internal static (IReadOnlyList<(MotTestRecord Test, MotDefect Defect)> Shown, int LeftOut) PickDefects(IEnumerable<MotTestRecord> newestFirst)
     {
-        var tests = newestFirst.ToArray();
-        var all = tests.SelectMany(t => t.Defects.Where(d => d.Note is null).Select(d => (t.CompletedDate, Defect: d))).ToArray();
-        if (all.Length == 0)
-        {
-            var nothing = tests.Any(t => t.Defects.Count > 0)
-                ? "No MOT faults recorded, only notes from the tester."
-                : "No MOT defects or advisories recorded.";
-            return new AnswerFact(MotDefects, $"{Record("DVSA", source)}: {nothing}", AlwaysShow: false);
-        }
-
+        var all = newestFirst
+            .SelectMany(t => t.Defects
+                .Where(d => d.Note is null)
+                .GroupBy(d => (Words: ItemWords(d), Grade: Grade(d)))
+                .SelectMany(g => g.Select((d, i) => (Test: t, Defect: d, Item: (t.CompletedDate, g.Key, TimeInTest: i)))))
+            .DistinctBy(x => x.Item)
+            .Select(x => (x.Test, x.Defect))
+            .ToArray();
         var serious = all.Where(x => !IsMinor(x.Defect)).ToArray();
         var minor = all.Where(x => IsMinor(x.Defect)).ToArray();
         var shownMinor = minor.Take(Math.Max(0, DefectLimit - serious.Length)).ToArray();
+        return ([.. serious, .. shownMinor], minor.Length - shownMinor.Length);
+    }
 
-        var items = serious.Concat(shownMinor).Select(x => Invariant(
-            $"{x.CompletedDate:yyyy-MM-dd} ({SeverityInWords(x.Defect.Severity)}): {WithoutRuleNumber(RecordText.Clean(x.Defect.Text)).TrimEnd('.', ' ')}"));
-        var text = $"{Record("DVSA", source)}: Recorded MOT items: {string.Join("; ", items)}.";
-
-        var leftOut = minor.Length - shownMinor.Length;
-        if (leftOut > 0)
+    private static AnswerFact DefectFact(IEnumerable<MotTestRecord> newestFirst, string source)
+    {
+        var tests = newestFirst.ToArray();
+        var (shown, leftOut) = PickDefects(tests);
+        if (shown.Count == 0)
         {
-            text += leftOut == 1
-                ? " 1 more minor item or advisory is not shown."
-                : Invariant($" {leftOut} more minor items or advisories are not shown.");
+            return new AnswerFact(MotDefects, $"{Record("DVSA", source)}: {NoDefects(tests)}.", AlwaysShow: false);
         }
 
-        return new AnswerFact(MotDefects, text, AlwaysShow: true);
+        var items = shown.Select(x => Invariant($"{x.Test.CompletedDate:yyyy-MM-dd} ({SeverityInWords(x.Defect.Severity)}): {ItemWords(x.Defect)}"));
+        var text = $"{Record("DVSA", source)}: Recorded MOT items: {string.Join("; ", items)}.";
+        return new AnswerFact(MotDefects, leftOut > 0 ? $"{text} {LeftOutWords(leftOut)}" : text, AlwaysShow: true);
     }
+
+    internal static string NoDefects(IEnumerable<MotTestRecord> tests) => tests.Any(t => t.Defects.Count > 0)
+        ? "No MOT faults recorded, only notes from the tester"
+        : "No MOT defects or advisories recorded";
+
+    internal static string LeftOutWords(int leftOut) => leftOut == 1
+        ? "1 more minor item or advisory is not shown."
+        : Invariant($"{leftOut} more minor items or advisories are not shown.");
+
+    /// <summary>The car window says "Not graded" too, for a record with no grade.</summary>
+    internal static string Grade(MotDefect defect) =>
+        SeverityInWords(RecordText.Clean(defect.Severity)) is { Length: > 0 } grade && grade != "unknown" ? grade : "not graded";
+
+    /// <summary>The tester's own words, on one line.</summary>
+    public static string ItemWords(MotDefect defect) => WithoutRuleNumber(RecordText.Clean(defect.Text)).TrimEnd('.', ' ');
 
     /// <summary>
     /// Leaves out the MOT manual's rule number, such as "(4.1.1 (a) (ii))". The page does the same in
@@ -303,14 +326,14 @@ public static partial class AnswerFacts
     [GeneratedRegex(@"\b(?:tread|depth|pressure|mm)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Measured();
 
-    private static bool IsMinor(MotDefect defect) => defect.Severity.ToUpperInvariant() is "ADVISORY" or "MINOR";
+    internal static bool IsMinor(MotDefect defect) => defect.Severity.ToUpperInvariant() is "ADVISORY" or "MINOR";
 
     /// <summary>
     /// DVSA's severity labels in lower case. PRS is "Pass after Rectification at Station", a defect put
     /// right at the test station before the result was recorded:
     /// https://www.gov.uk/guidance/mot-testing-guide/abbreviations-and-definitions
     /// </summary>
-    private static string SeverityInWords(string severity) =>
+    internal static string SeverityInWords(string severity) =>
         string.Equals(severity, "PRS", StringComparison.OrdinalIgnoreCase)
             ? "fixed at the test station"
             : severity.ToLowerInvariant();
@@ -323,10 +346,10 @@ public static partial class AnswerFacts
         _ => $"result recorded as {result}"
     };
 
-    private static string Count(int count, string one, string many) =>
+    internal static string Count(int count, string one, string many) =>
         Invariant($"{count} {(count == 1 ? one : many)}");
 
-    private static string JoinRecorded(string separator, params string?[] values) =>
+    internal static string JoinRecorded(string separator, params string?[] values) =>
         string.Join(separator, values.Where(v => !string.IsNullOrWhiteSpace(v)));
 
     private static string Invariant(FormattableString text) => FormattableString.Invariant(text);

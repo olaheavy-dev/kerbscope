@@ -17,7 +17,6 @@ import {
   emptyMessage,
   hasPlace,
   OtherMotItems,
-  PART_ICON,
   SEVERITY_TEXT_CLASS,
 } from "@/components/FaultCards";
 import {
@@ -32,17 +31,21 @@ import {
 import { MileageOverTime } from "@/components/MileageOverTime";
 import { NextMot } from "@/components/NextMot";
 import { OtherChecks, sourceNote } from "@/components/OtherChecks";
+import { PartIcon } from "@/components/PartIcon";
 import { PricePoints } from "@/components/PricePoints";
 import { SellerQuestions } from "@/components/SellerQuestions";
 import type { VehicleAuditResponse } from "@/lib/vehicles/auditClient";
 import { buyerAnswer, hasUnreadNewerMot } from "@/lib/vehicles/buyerAnswer";
 import { carName } from "@/lib/vehicles/carName";
+import { carPartOf } from "@/lib/vehicles/carParts";
 import { formatDate } from "@/lib/vehicles/dates";
 import {
   type Fault,
-  fullDetails,
+  cardDetails,
   latestFaults,
+  listDates,
   MOT_RESULTS_GUIDE_URL,
+  watchSentence,
   worstFirst,
 } from "@/lib/vehicles/faults";
 import { carRecall, RECALL_CHECK_URL, RECALL_LINES } from "@/lib/vehicles/recalls";
@@ -75,7 +78,12 @@ export function CarDetails({
   const { vehicle } = audit;
   return (
     <DetailsDialog
-      title={`${carName(vehicle)}, ${vehicle.registrationNumber}`}
+      title={
+        <>
+          {carName(vehicle)},{" "}
+          <span className="whitespace-nowrap">{vehicle.registrationNumber}</span>
+        </>
+      }
       count={count}
       label={label}
       Icon={label ? CarIcon : undefined}
@@ -125,8 +133,8 @@ function Details({
   const links = [
     { part: "mot", Icon: WrenchIcon, label: `MOT (${faults.length})` },
     { part: "mileage", Icon: GaugeIcon, label: "Mileage" },
-    { part: "ask", Icon: SpeechIcon, label: `Ask (${sellerQuestions(audit).length})` },
-    { part: "viewing", Icon: ChecklistIcon, label: "Viewing" },
+    { part: "ask", Icon: SpeechIcon, label: `Questions (${sellerQuestions(audit).length})` },
+    { part: "viewing", Icon: ChecklistIcon, label: "Checklist" },
     { part: "checks", Icon: ShieldCheckIcon, label: "Checks" },
   ] as const;
 
@@ -144,23 +152,25 @@ function Details({
 
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <nav aria-label="Parts of this window">
-          <ul className="flex flex-wrap gap-2">
-            {links.map(({ part, Icon, label }) => (
-              <li key={part}>
-                <button type="button" onClick={() => goTo(part)} className={CHIP_CLASS}>
-                  <Icon className="h-4 w-4" />
-                  {label}
-                </button>
-              </li>
-            ))}
-          </ul>
-        </nav>
-        <CopySummary audit={audit} />
-      </div>
+      <nav aria-label="Parts of this window">
+        {/* On a phone the buttons fill two even rows. */}
+        <ul className="flex flex-wrap gap-2 max-sm:gap-1.5">
+          {links.map(({ part, Icon, label }) => (
+            <li key={part} className="max-sm:grow">
+              <button
+                type="button"
+                onClick={() => goTo(part)}
+                className={`${CHIP_CLASS} max-sm:w-full max-sm:justify-center max-sm:gap-1.5 max-sm:px-2.5`}
+              >
+                <Icon className="h-4 w-4" />
+                {label}
+              </button>
+            </li>
+          ))}
+        </ul>
+      </nav>
 
-      <div className="grid items-start gap-6 min-[900px]:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 items-start gap-6 min-[900px]:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
         <div className="min-w-0 min-[900px]:[@media(min-height:640px)]:sticky min-[900px]:[@media(min-height:640px)]:top-4">
           <CaseFileShowroomStage
             id={`${id}-car`}
@@ -183,7 +193,7 @@ function Details({
               </h2>
               {faults[0] ? (
                 <p className="text-text-secondary mt-0.5 text-base">
-                  Tested on {formatDate(faults[0].completedDate)}.
+                  Tested on {formatDate(faults[0].completedDate)}. {watchSentence(faults)}
                 </p>
               ) : (
                 <p className="text-text-secondary mt-0.5 text-base">{emptyMessage(audit)}</p>
@@ -235,7 +245,7 @@ function Details({
       <div {...place("mileage")}>
         <MileageOverTime audit={audit} />
       </div>
-      <div className="grid items-start gap-6 min-[900px]:grid-cols-2">
+      <div className="grid grid-cols-1 items-start gap-6 min-[900px]:grid-cols-2">
         <div {...place("ask")}>
           <SellerQuestions audit={audit} />
         </div>
@@ -266,7 +276,7 @@ function Details({
               </a>
             </p>
           </section>
-          <div className="grid items-start gap-6 min-[900px]:grid-cols-2">
+          <div className="grid grid-cols-1 items-start gap-6 min-[900px]:grid-cols-2">
             <PricePoints audit={audit} />
             <div className={faults.length > 0 ? "flex flex-col gap-6" : "contents"}>
               <NextMot audit={audit} />
@@ -276,7 +286,10 @@ function Details({
           <CarRecords audit={audit} />
         </div>
       </div>
-      <p className="text-text-secondary text-sm leading-relaxed">{sourceNote(audit)}</p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-text-secondary text-sm leading-relaxed">{sourceNote(audit)}</p>
+        <CopySummary audit={audit} />
+      </div>
     </>
   );
 }
@@ -293,8 +306,8 @@ function WholeItem({
   /** Missing when the item has no number on the car. */
   onShow?: () => void;
 }) {
-  const Icon = PART_ICON[fault.part];
   const tone = severityTone(fault.severity);
+  const details = cardDetails(fault);
   return (
     <li
       id={id}
@@ -305,23 +318,30 @@ function WholeItem({
         <span
           className={`grid h-12 w-12 shrink-0 place-items-center rounded-md ${SEVERITY_TILE_CLASS[tone]} ${SEVERITY_TEXT_CLASS[tone]}`}
         >
-          <Icon className="h-6 w-6" />
+          <PartIcon part={carPartOf(fault)} className="h-6 w-6" />
         </span>
         <div className="min-w-0">
           <h3 className="text-text-primary text-base leading-snug font-bold break-words">
             {fault.number}. {fault.name}
           </h3>
-          <p className={`text-sm font-bold ${SEVERITY_TEXT_CLASS[tone]}`}>{fault.label}</p>
+          <p className="text-text-secondary mt-0.5 text-sm">
+            <span className={`font-bold ${SEVERITY_TEXT_CLASS[tone]}`}>{fault.label}</span>
+            {fault.seenBefore.length > 0
+              ? `. Also recorded on ${listDates(fault.seenBefore)}.`
+              : null}
+          </p>
         </div>
       </div>
-      <dl className="flex flex-col gap-2.5">
-        {fullDetails(fault).map(([title, text]) => (
-          <div key={title}>
-            <dt className="text-text-primary text-sm font-bold">{title}</dt>
-            <dd className="text-text-secondary text-base leading-relaxed break-words">{text}</dd>
-          </div>
-        ))}
-      </dl>
+      {details.length > 0 ? (
+        <dl className="flex flex-col gap-2.5">
+          {details.map(([title, text]) => (
+            <div key={title}>
+              <dt className="text-text-primary text-sm font-bold">{title}</dt>
+              <dd className="text-text-secondary text-base leading-relaxed break-words">{text}</dd>
+            </div>
+          ))}
+        </dl>
+      ) : null}
       {onShow ? (
         <button
           type="button"

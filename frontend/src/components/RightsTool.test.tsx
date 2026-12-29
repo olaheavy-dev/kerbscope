@@ -34,7 +34,7 @@ const FAULT = "When did you first notice the fault?";
 const choose = (name: string) => fireEvent.click(screen.getByRole("radio", { name }));
 const setDate = (label: string, value: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
-const check = () => fireEvent.click(screen.getByRole("button", { name: "Check my rights" }));
+const check = () => fireEvent.click(screen.getByRole("button", { name: "Check your rights" }));
 
 function fillIn({ received = "2026-03-10", fault = "2026-03-15", payment = "Credit card" } = {}) {
   choose("A dealer");
@@ -81,7 +81,136 @@ it("shows the person's place in words, with the dates from the API", async () =>
   expect(here).toHaveTextContent("The first 30 days");
   expect(here).toHaveTextContent("Until 9 April 2026");
   expect(screen.getByText("For a fault that shows after 9 September 2026")).toBeInTheDocument();
-  expect(screen.getByText(/You paid by credit card/)).toBeInTheDocument();
+  expect(screen.getByText(/^You paid by credit card\. If/)).toBeInTheDocument();
+});
+
+const CHANGE = "Change my answers";
+const section = (name: string | RegExp) =>
+  screen.getByRole("heading", { name }).closest("section")!;
+
+it("folds the form into one line after an answer, and opens it with the answers kept", async () => {
+  render(<RightsTool />);
+  fillIn();
+  check();
+  await screen.findByRole("heading", { name: RETURN });
+  const given = screen.getByRole("region", { name: "Your answers" });
+  expect(given).toHaveTextContent(
+    "A dealer, 10 March 2026. Fault noticed 15 March 2026. Credit card.",
+  );
+  expect(screen.queryByLabelText(GOT)).toBeNull();
+
+  fireEvent.click(within(given).getByRole("button", { name: CHANGE }));
+  await waitFor(() => expect(screen.getByRole("radio", { name: "A dealer" })).toHaveFocus());
+  expect(screen.getByLabelText(GOT)).toHaveValue("2026-03-10");
+  expect(screen.queryByRole("region", { name: "Your answers" })).toBeNull();
+  // The answer still fits the answers above it, until one of them changes.
+  expect(screen.getByRole("heading", { name: RETURN })).toBeInTheDocument();
+  check();
+  expect(await screen.findByRole("region", { name: "Your answers" })).toBeInTheDocument();
+});
+
+it("has no heading inside a span, which HTML does not allow", async () => {
+  const { container } = render(<RightsTool />);
+  expect(container.querySelector("span :is(h2, h3, p, div)")).toBeNull();
+  fillIn();
+  check();
+  await screen.findByRole("heading", { name: RETURN });
+  expect(container.querySelector("span :is(h2, h3, p, div)")).toBeNull();
+});
+
+it("folds the form after a private sale too, and keeps every limit of that sale open", () => {
+  render(<RightsTool />);
+  choose("A private seller");
+  check();
+  expect(screen.getByRole("region", { name: "Your answers" })).toHaveTextContent(
+    "A private seller.",
+  );
+  const result = section("The dealer rules do not cover a private sale");
+  expect(result.querySelectorAll("li")).toHaveLength(4);
+  expect(result.querySelector("details")).toBeNull();
+});
+
+it.each([
+  ["Credit card", "You paid by credit card", 5, false],
+  // The 120 days to ask a bank for the money back stand in this one, so they must be in view.
+  [
+    "Debit card, bank transfer, cash or a bank loan",
+    "If you paid by debit card or with a loan",
+    3,
+    true,
+  ],
+])("puts who else can pay in one row, paid by %s", async (payment, title, count, isOpen) => {
+  render(<RightsTool />);
+  fillIn({ payment });
+  check();
+  const result = (await screen.findByRole("heading", { name: RETURN })).closest("section")!;
+  const row = within(result).getByText(title).closest("details")!;
+  expect(row.open).toBe(isOpen);
+  expect(row.querySelectorAll("li")).toHaveLength(count);
+  // The person can close it, or open it, and it stays so.
+  row.open = !isOpen;
+  fireEvent.click(screen.getByRole("button", { name: "Start the letter" }));
+  expect(row.open).toBe(!isOpen);
+  expect(result.querySelectorAll("li")).toHaveLength(4 + count);
+});
+
+it.each(["Hire purchase (HP)", "PCP finance"])(
+  "keeps the finance company in view: %s",
+  async (payment) => {
+    render(<RightsTool />);
+    fillIn({ payment });
+    check();
+    const result = (await screen.findByRole("heading", { name: RETURN })).closest("section")!;
+    expect(result.querySelectorAll("details")).toHaveLength(1);
+    expect(
+      within(result)
+        .getByText(/usually owns the car/)
+        .closest("details"),
+    ).toBeNull();
+  },
+);
+
+it("closes the time limits after an answer, with their names and dates in view", async () => {
+  render(<RightsTool />);
+  expect(section("The three time limits").querySelector("details")).toBeNull();
+  fillIn();
+  check();
+  await screen.findByRole("heading", { name: RETURN });
+  const rows = [...section("The three time limits").querySelectorAll("details")];
+  expect(rows.map(({ open }) => open)).toEqual([false, false, false]);
+  expect(rows.map((row) => row.querySelector("summary")!.textContent)).toEqual([
+    "The first 30 daysYou are hereUntil 9 April 2026",
+    "Up to six monthsFor a fault that shows by 9 September 2026",
+    "After six monthsFor a fault that shows after 9 September 2026",
+  ]);
+});
+
+it("opens the letter form when the person asks, and keeps it open", async () => {
+  render(<RightsTool />);
+  fillIn();
+  check();
+  await screen.findByRole("heading", { name: "Write to the dealer" });
+  expect(screen.queryByLabelText("What is wrong with the car?")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Start the letter" }));
+  await waitFor(() =>
+    expect(screen.getByRole("radio", { name: "Return the car for a full refund" })).toHaveFocus(),
+  );
+  fireEvent.change(screen.getByLabelText("What is wrong with the car?"), {
+    target: { value: "It stalls." },
+  });
+  fireEvent.click(screen.getByRole("button", { name: CHANGE }));
+  setDate(FAULT, "2026-03-16");
+  check();
+  expect(await screen.findByLabelText("What is wrong with the car?")).toHaveValue("It stalls.");
+});
+
+it("says that a failed repair can change the letter, before the form is open", async () => {
+  answer({ tier: "SixMonthRepairOrReplace" });
+  render(<RightsTool />);
+  fillIn();
+  check();
+  expect(await screen.findByText("Has a repair already failed?")).toBeInTheDocument();
+  expect(screen.queryByLabelText("What is wrong with the car?")).toBeNull();
 });
 
 it("does not say that the law assumes a fault for a return in the first 30 days", async () => {
@@ -256,6 +385,7 @@ it("takes the answer away when a date changes", async () => {
   fillIn();
   check();
   await screen.findByRole("heading", { name: RETURN });
+  fireEvent.click(screen.getByRole("button", { name: CHANGE }));
   setDate(FAULT, "2026-03-16");
   expect(screen.queryByRole("heading", { name: RETURN })).toBeNull();
   expect(screen.queryByText("You are here")).toBeNull();

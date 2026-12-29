@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { CHIP_CLASS } from "@/components/chat/cardClasses";
 import { CheckIcon, CopyIcon } from "@/components/Icons";
 import type { VehicleAuditResponse } from "@/lib/vehicles/auditClient";
 import { sellerQuestions } from "@/lib/vehicles/sellerQuestions";
@@ -35,18 +36,14 @@ export function SellerQuestions({ audit }: { audit: VehicleAuditResponse }) {
       className="border-border-primary bg-bg-secondary flex flex-col gap-4 rounded-lg border p-5"
     >
       <h2 id="ask-seller" className="text-text-primary text-xl font-bold">
-        Before you pay, ask the seller
+        Questions for the seller
       </h2>
       <ul className="text-text-primary flex list-disc flex-col gap-2.5 pl-5 text-base leading-relaxed">
         {questions.map((question) => (
           <li key={question}>{question}</li>
         ))}
       </ul>
-      <button
-        type="button"
-        onClick={copy}
-        className="border-border-primary bg-bg-tertiary text-text-primary hover:border-border-secondary hover:bg-surface-hover inline-flex min-h-11 cursor-pointer items-center gap-2 self-start rounded-full border px-4 text-sm font-semibold"
-      >
+      <button type="button" onClick={copy} className={`${CHIP_CLASS} self-start`}>
         {state === "copied" ? (
           <CheckIcon className="text-status-success h-4 w-4 shrink-0" />
         ) : (

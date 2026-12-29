@@ -6,6 +6,7 @@ using Kerbscope.Agents.Llm;
 using Kerbscope.Agents.SpecialistAgents;
 using Kerbscope.Core.Models;
 using Kerbscope.Core.Rag;
+using Kerbscope.Core.Verifiers;
 using Kerbscope.MCP;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Logging;
@@ -49,7 +50,7 @@ public sealed partial class KerbscopeAgentHarness(
         AutonomousExternalActionPhrases.Any(p => (message ?? string.Empty).Contains(p, StringComparison.OrdinalIgnoreCase));
 
     private const string MissingRightsDetailsMessage =
-        "To check your rights, Kerbscope needs the purchase date, the date you reported the fault, the seller type (dealer or private) and how you paid. Choose \"My rights\" in the chat to enter them.";
+        "To check your rights, Kerbscope needs the purchase date, the date you reported the fault, the seller type (dealer or private) and how you paid. Choose \"Your rights\" in the chat to enter them.";
 
     [GeneratedRegex(@"\b[PBCU][0-9]{4}\b", RegexOptions.IgnoreCase | RegexOptions.Compiled)]
     private static partial Regex ObdCodeRegex();
@@ -238,7 +239,7 @@ public sealed partial class KerbscopeAgentHarness(
                 runId,
                 handoff,
                 AgentRunStatuses.PolicyBlocked,
-                "Kerbscope never sends emails or contacts dealers automatically. It can draft a letter for you to review and send yourself. For one about your buyer rights, choose \"My rights\" in the chat.",
+                "Kerbscope never sends emails or contacts dealers automatically. It can draft a letter for you to review and send yourself. For one about your buyer rights, choose \"Your rights\" in the chat.",
                 effectiveTools,
                 receipts,
                 citations,
@@ -258,6 +259,8 @@ public sealed partial class KerbscopeAgentHarness(
         var retrievedPassages = new List<(string SectionRef, string Title, string Content, string CanonicalUrl, string Licence)>();
         CraEligibilityReport? verifiedCraReport = null;
         DvlaVehicleRecord? verifiedVehicle = null;
+        // What the answer's card is drawn from.
+        var records = new AnswerRecords();
 
         // 3a. Mechanic Quote Auditor branch (verify_quote_math required; ask for line items if missing without calling AI)
         if (agent.Id == KerbscopeAgentCatalog.MechanicQuoteAuditorId)
@@ -497,8 +500,19 @@ public sealed partial class KerbscopeAgentHarness(
                 }
 
                 facts.AddRange(AnswerFacts.FromMot(motProfile, motSource));
+                records = new AnswerRecords
+                {
+                    Report = verifyResult.Report,
+                    ReportVehicleSource = verifyResult.VehicleSource,
+                    ReportMotSource = verifyResult.MotSource,
+                    Readings = verifyResult.MotHistoryRead ? verifyResult.UsableOdometerReadings : null,
+                    MileageGap = verifyResult.MileageGap,
+                    Profile = motProfile,
+                    MotSource = motSource
+                };
             }
 
+            records = records with { VehicleSource = dvlaSource };
             if (verifiedVehicle is not null)
             {
                 facts.Add(AnswerFacts.FromVehicle(verifiedVehicle, dvlaSource));
@@ -627,8 +641,10 @@ public sealed partial class KerbscopeAgentHarness(
         // 5.5 Join the sentences. The AI, when there is one, only chooses which facts to show and in what order.
         List<AnswerFact> checkedFacts = [.. facts.OrderBy(f => AnswerFacts.AllIds.Index().First(x => x.Item == f.Id).Index)];
         var sources = AnswerFacts.FromPassages(retrievedPassages);
-        var finalSummary = BuildCheckedSummary(
-            sellerStatus, checkedFacts, sources, draftLetter, isNeutralLetter ? NeutralLetterNote : string.Empty);
+        var letterReady = draftLetter is null
+            ? null
+            : "A draft letter is ready for you to review." + (isNeutralLetter ? NeutralLetterNote : string.Empty);
+        var finalSummary = BuildCheckedSummary(sellerStatus, checkedFacts, sources, letterReady);
         // What that summary shows, by id. It shows nothing but the explanation when the seller is unclear.
         IReadOnlyList<AnswerFact> shown = sellerStatus == SellerStatus.Unclear ? []
             : checkedFacts.Count > 0 ? FactSelection.InOrder(checkedFacts)
@@ -705,13 +721,14 @@ public sealed partial class KerbscopeAgentHarness(
             verification.ReasonCode)
         {
             FactIds = [.. shown.Select(fact => fact.Id)],
+            Card = AnswerCards.Build(shown, records with { Vehicle = verifiedVehicle }, JevVerifiers.GetUkToday(), letterReady),
             UnusableReply = unusableReply
         };
     }
 
     /// <summary>Says how to get the letter about buyer rights, in case that is what the person wanted.</summary>
     private const string NeutralLetterNote =
-        " It does not mention your legal rights. For a letter to the dealer or lender that does, choose \"My rights\" in the chat and answer the questions.";
+        " It does not mention your legal rights. For a letter to the dealer or lender that does, choose \"Your rights\" in the chat and answer the questions.";
 
     /// <summary>
     /// Every checked fact, one per line, warnings first (<see cref="FactSelection.InOrder"/>). A source passage shows
@@ -721,8 +738,7 @@ public sealed partial class KerbscopeAgentHarness(
         SellerStatus sellerStatus,
         List<AnswerFact> checkedFacts,
         IReadOnlyList<AnswerFact> sources,
-        string? draftLetter,
-        string letterNote)
+        string? letterReady)
     {
         if (sellerStatus == SellerStatus.Unclear)
         {
@@ -730,13 +746,7 @@ public sealed partial class KerbscopeAgentHarness(
         }
 
         var shown = FactSelection.Join(checkedFacts.Count > 0 ? FactSelection.InOrder(checkedFacts) : [.. sources.Take(1)]);
-        if (draftLetter is null)
-        {
-            return shown;
-        }
-
-        var ready = "A draft letter is ready for you to review." + letterNote;
-        return shown.Length == 0 ? ready : $"{ready}\n{shown}";
+        return AnswerFacts.JoinRecorded("\n", letterReady, shown);
     }
 
     private async Task<(IReadOnlyList<AnswerFact>? Chosen, string ReasonCode, string Mode, string? ModelId, string? Unusable)> TrySelectFactsAsync(

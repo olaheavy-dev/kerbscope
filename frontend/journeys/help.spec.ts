@@ -47,10 +47,9 @@ test("under a car, help with a wrong record waits to be opened, and asks where t
 
   await expect(help).toContainText("You have 14 days to appeal.");
   await expect(help).not.toContainText("appeal to DVSA");
-  await expect(help.getByRole("link", { name: "nidirect", exact: true })).toHaveAttribute(
-    "href",
-    "https://www.nidirect.gov.uk/articles/after-mot-vehicle-test",
-  );
+  await expect(
+    help.getByRole("link", { name: "Appeal an MOT result on nidirect" }),
+  ).toHaveAttribute("href", "https://www.nidirect.gov.uk/articles/after-mot-vehicle-test");
   await expect(help.getByRole("link", { name: "Ask DVA" })).toHaveAttribute(
     "href",
     "https://www.nidirect.gov.uk/ask-dva",
@@ -63,7 +62,7 @@ test("after a rights answer, a person is offered for the nation that the buyer c
   page,
 }) => {
   await checkGolf(page);
-  await page.getByRole("button", { name: "My rights" }).click();
+  await page.getByRole("button", { name: "Your rights" }).click();
   await page.getByRole("button", { name: "Answer four questions" }).click();
   const questions = page.getByRole("dialog");
   await questions.getByLabel("A dealer").check();
@@ -71,7 +70,7 @@ test("after a rights answer, a person is offered for the nation that the buyer c
   await questions.getByLabel("When did you get the car?").fill(lastWeek);
   await questions.getByLabel("When did you first notice the fault?").fill(lastWeek);
   await questions.getByLabel("PCP finance").check();
-  await questions.getByRole("button", { name: "Check my rights" }).click();
+  await questions.getByRole("button", { name: "Check your rights" }).click();
   const card = page.getByRole("article", { name: "Your rights" });
   await expect(card.getByText("Who to ask")).toBeVisible();
   await page.goBack();

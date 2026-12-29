@@ -71,7 +71,7 @@ function failedCell(audit: VehicleAuditResponse, row: CompareCell | null): Compa
     return { status: "unknown", text: "DVLA shows a newer MOT that we could not read." };
   }
   if (motResultTone(latest.result) === "fail") {
-    return { status: "problem", text: "Its last MOT is a fail. See Last MOT." };
+    return { status: "problem", text: "Its last MOT is a fail. See “Last MOT result”." };
   }
   if (failsBeforePass(motHistory)) {
     return {
@@ -115,7 +115,7 @@ export function compareChecks(pair: CarPair, today = todayInUk()): CompareRow[] 
 
   const rows: CompareRow[] = [
     {
-      title: "Last MOT",
+      title: "Last MOT result",
       cells: [lastMotCell(pair[0], one.lastMot), lastMotCell(pair[1], two.lastMot)],
     },
     ...(one.failed || two.failed
@@ -143,7 +143,7 @@ export function compareChecks(pair: CarPair, today = todayInUk()): CompareRow[] 
         ]
       : []),
     { title: "Mileage", cells: [one.mileage, two.mileage] },
-    { title: "MOT", cells: [one.mot, two.mot] },
+    { title: "MOT validity", cells: [one.mot, two.mot] },
     ...(one.marked || two.marked
       ? [
           {

@@ -15,10 +15,14 @@ import { MAIN_ACTION_CLASS, OTHER_ACTION_CLASS } from "@/components/Recovery";
 import { PRICES } from "@/lib/pricing";
 
 const FREE_CHECKS = [
-  '"Should I buy it?" in plain words',
+  "A clear answer before you buy",
   "MOT faults shown on the car",
   "Mileage, tax and ULEZ checks",
-  "Questions for the seller, and points for the price talk",
+  "Safety recalls from DVSA",
+  "Questions for the seller, and points for negotiating the price",
+  "Compare two cars",
+  "What similar cars fail their MOT on",
+  "Report card that you can save",
   "Garage quote check",
   "Letter to the dealer",
 ];
@@ -44,8 +48,8 @@ function Top({ title, children }: { title: string; children: ReactNode }) {
       <Image
         src={pricingPicture}
         alt=""
-        sizes="(min-width: 1024px) 480px, 220px"
-        className="h-auto w-44 lg:order-last lg:w-full"
+        sizes="(min-width: 1024px) 480px, 288px"
+        className="mx-auto h-auto w-72 max-w-full lg:order-last lg:w-full"
         preload
       />
       <div>
@@ -61,7 +65,7 @@ function Top({ title, children }: { title: string; children: ReactNode }) {
 function FreePage() {
   return (
     <>
-      <Top title="Kerbscope is free">Every check costs {PRICES.free}, and you need no account.</Top>
+      <Top title="Kerbscope is free">Every check is free, with no account.</Top>
       <div className="mt-8 grid gap-6 lg:grid-cols-2">
         <section className="border-border-primary bg-bg-secondary flex flex-col gap-5 rounded-lg border p-[min(1.25rem,5vw)] sm:p-8">
           <h2 className="text-text-primary text-xl font-semibold">What you get</h2>
@@ -87,10 +91,8 @@ function FreePage() {
 
 function Price({ price, label }: { price: string; label: string }) {
   return (
-    <div className="border-border-secondary bg-bg-secondary flex-1 rounded-md border p-[min(1rem,4vw)]">
-      <p className="text-text-primary text-3xl font-semibold tracking-tight tabular-nums">
-        {price}
-      </p>
+    <div className="border-border-primary bg-bg-secondary flex-1 rounded-md border p-[min(1rem,4vw)]">
+      <p className="text-text-primary text-3xl font-semibold tracking-tight">{price}</p>
       <p className="text-text-secondary mt-1 text-sm">{label}</p>
     </div>
   );
@@ -111,9 +113,7 @@ function PaidPage() {
       <div className="mt-8 grid gap-6 lg:grid-cols-[1fr_1.25fr]">
         <section className="border-border-primary bg-bg-secondary flex flex-col gap-5 rounded-lg border p-[min(1.25rem,5vw)] sm:p-8">
           <h2 className="text-text-primary text-xl font-semibold">Free check</h2>
-          <p className="text-text-primary text-5xl font-semibold tracking-tight tabular-nums">
-            {PRICES.free}
-          </p>
+          <p className="text-text-primary text-5xl font-semibold tracking-tight">{PRICES.free}</p>
           <Ticks items={FREE_CHECKS} />
           <Link href="/" className={`${OTHER_ACTION_CLASS} mt-auto self-start`}>
             Start a free check

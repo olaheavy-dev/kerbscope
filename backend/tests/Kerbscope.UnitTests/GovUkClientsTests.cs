@@ -431,15 +431,15 @@ public sealed class GovUkClientsTests
     {
         var euro6Hybrid = JevVerifiers.VerifyMileageAndUlez([], "HYBRID ELECTRIC", "EURO 6 EA");
         Assert.True(euro6Hybrid.UlezCompliant);
-        Assert.Contains("Euro 4+", euro6Hybrid.UlezReason);
-        Assert.DoesNotContain("Zero-emission", euro6Hybrid.UlezReason);
+        Assert.Contains("Euro 6 cars meet", euro6Hybrid.UlezReason);
+        Assert.DoesNotContain("Electric cars", euro6Hybrid.UlezReason);
 
         var euro5DieselHybrid = JevVerifiers.VerifyMileageAndUlez([], "DIESEL HYBRID ELECTRIC", "EURO 5");
         Assert.False(euro5DieselHybrid.UlezCompliant);
 
         var pureEv = JevVerifiers.VerifyMileageAndUlez([], "ELECTRICITY", "");
         Assert.True(pureEv.UlezCompliant);
-        Assert.Contains("Zero-emission", pureEv.UlezReason);
+        Assert.Contains("Electric cars meet", pureEv.UlezReason);
     }
 
     [Fact]
@@ -551,6 +551,33 @@ public sealed class GovUkClientsTests
         clock.Advance(TimeSpan.FromHours(24) + TimeSpan.FromMinutes(1));
         Assert.False(cache.TryGetDvla("ZZ99ZZZ", out _));
         Assert.Equal(0, cache.DvlaEntryCount);
+    }
+
+    /// <summary>
+    /// Another request saves a new answer after the old one is read and before it is removed (#353). The cache looks
+    /// at the clock between the two, so the test's clock saves the new answer there, and no thread has to win a race.
+    /// </summary>
+    [Fact]
+    public void ANewAnswerSavedWhileAnOldOneIsRemoved_Stays()
+    {
+        var clock = new MutableTimeProvider(new DateTimeOffset(2026, 12, 20, 12, 0, 0, TimeSpan.Zero));
+        // Ends after 30 seconds, before the first timer run, so only the read can remove it.
+        using var cache = new InMemoryVehicleResponseCache(TimeSpan.FromSeconds(90), clock);
+        var vehicle = new DvlaVehicleRecord("AA11AAA", "FORD", "FIESTA", 2020, "BLUE", "PETROL", 999, 100, "EURO 6", "Taxed", "Valid", "hatchback");
+        var mot = new DvsaMotProfile("AA11AAA", "FORD", "FIESTA", []);
+        cache.SetDvla("AA11AAA", vehicle);
+        cache.SetMotProfile("AA11AAA", mot);
+        clock.Advance(TimeSpan.FromSeconds(31));
+
+        clock.AtNextLook = () => cache.SetDvla("AA11AAA", vehicle with { Colour = "RED" });
+        Assert.False(cache.TryGetDvla("AA11AAA", out _));
+        clock.AtNextLook = () => cache.SetMotProfile("AA11AAA", mot with { Model = "FOCUS" });
+        Assert.False(cache.TryGetMotProfile("AA11AAA", out _));
+
+        Assert.True(cache.TryGetDvla("AA11AAA", out var keptVehicle));
+        Assert.Equal("RED", keptVehicle!.Colour);
+        Assert.True(cache.TryGetMotProfile("AA11AAA", out var keptMot));
+        Assert.Equal("FOCUS", keptMot!.Model);
     }
 
     [Fact]
@@ -696,7 +723,18 @@ public sealed class GovUkClientsTests
         public override DateTimeOffset GetUtcNow() => _now;
         private TimeSpan _elapsed;
         public override long TimestampFrequency => TimeSpan.TicksPerSecond;
-        public override long GetTimestamp() => _elapsed.Ticks;
+
+        /// <summary>Runs once, at the next look at the clock: a test uses it to put another request in between.</summary>
+        public Action? AtNextLook { get; set; }
+
+        public override long GetTimestamp()
+        {
+            var act = AtNextLook;
+            AtNextLook = null;
+            act?.Invoke();
+            return _elapsed.Ticks;
+        }
+
         public void Advance(TimeSpan delta)
         {
             _now = _now.Add(delta);

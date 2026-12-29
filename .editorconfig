@@ -39,3 +39,7 @@ dotnet_diagnostic.CA1707.severity = none
 resharper_access_to_disposed_closure_highlighting = none
 resharper_access_to_modified_closure_highlighting = none
 resharper_parameter_only_used_for_precondition_check_local_highlighting = none
+
+# EF Core writes these files, so the rules for our own code do not apply to them.
+[backend/src/**/Migrations/*.cs]
+generated_code = true

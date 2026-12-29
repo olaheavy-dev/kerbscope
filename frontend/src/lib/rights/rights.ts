@@ -64,9 +64,17 @@ function yearsLater(day: string, years: number): string {
 export interface RightsAnswer {
   headline: string;
   statements: readonly Statement[];
+  /** Who else can owe the person money, by how they paid. The page keeps it in a row that opens and closes. */
+  payment?: {
+    title: string;
+    hint: string;
+    /** The row starts open when it holds a time limit that the person has no other sign of. */
+    isOpen: boolean;
+    statements: readonly Statement[];
+  };
 }
 
-export const isFinance = (payment: PaymentMethod) =>
+export const isFinance = (payment: PaymentMethod): payment is "HpFinance" | "PcpFinance" =>
   payment === "HpFinance" || payment === "PcpFinance";
 
 /** Said first, because the time limit for court passes whatever stage the fault is in. */
@@ -96,8 +104,9 @@ export function rightsAnswer(
   const onFinance = isFinance(payment);
   const trader = onFinance ? "finance company" : "dealer";
   const notes = paymentStatements(payment);
+  // On finance these say whom to write to, so they stay with the answer.
   const first = onFinance ? notes : [];
-  const last = onFinance ? [] : notes;
+  const alsoAsk = onFinance ? {} : { payment: { ...PAYMENT_ROW[payment], statements: notes } };
 
   const repair: Statement = {
     text: `The ${trader} must do this in a reasonable time and pay for it, with parts and labour. You cannot insist on a repair or a replacement that is impossible, or that costs far more than the other.`,
@@ -137,8 +146,8 @@ export function rightsAnswer(
             text: "You can ask for a free repair instead. The 30 days stop while you wait. If the car is still faulty when you get it back, you have at least 7 more days to return it.",
             sources: [section(22, "(6) and (7)"), section(23)],
           },
-          ...last,
         ],
+        ...alsoAsk,
       };
     case "SixMonthRepairOrReplace":
       return {
@@ -153,8 +162,8 @@ export function rightsAnswer(
           repair,
           moneyBack,
           thirtyDaysOver,
-          ...last,
         ],
+        ...alsoAsk,
       };
     case "BeyondSixMonths":
       return {
@@ -169,8 +178,8 @@ export function rightsAnswer(
           repair,
           moneyBack,
           thirtyDaysOver,
-          ...last,
         ],
+        ...alsoAsk,
       };
     default:
       return null;
@@ -271,6 +280,20 @@ const CITIZENS_ADVICE: Source = {
 /** A chargeback is a rule of the card networks, not a law, so its source is the Ombudsman. */
 const CHARGEBACK =
   "It can sometimes get your card payment back. You usually have about 120 days, and they do not have to try.";
+
+const PAYMENT_ROW: Record<"CreditCard" | "Cash", { title: string; hint: string; isOpen: boolean }> =
+  {
+    CreditCard: {
+      title: "You paid by credit card",
+      hint: "You may also be able to claim from the card company.",
+      isOpen: false,
+    },
+    Cash: {
+      title: "If you paid by debit card or with a loan",
+      hint: "Who else to ask: your bank or the lender.",
+      isOpen: true,
+    },
+  };
 
 /** What paying this way changes, and where else to ask when the main rule does not apply. */
 function paymentStatements(payment: PaymentMethod): Statement[] {

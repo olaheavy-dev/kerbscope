@@ -37,9 +37,9 @@ afterEach(() => {
 
 /** The good results about a car, and the words that each card uses for them. */
 const GOOD_RESULTS: [name: string, words: RegExp][] = [
-  ["nothing worrying", /Nothing worrying on its records/],
-  ["MOT is valid", /^(?:MOT valid until|MOT is valid|MOT: Good)/],
-  ["no faults on the last MOT", /^Last MOT: Good/],
+  ["no problems", /No current problems on its official records/],
+  ["MOT is valid", /^(?:MOT valid until|MOT is valid|MOT validity: Good)/],
+  ["no faults on the last MOT", /^Last MOT result: Good/],
   ["a test was passed", /^Passed$/],
   ["no mileage drop", /^(?:Mileage, no drop found|No mileage drop found|Mileage: Good)/],
   ["taxed", /^(?:TaxedTax is due|TaxedThe tax|Tax: Good|Tax and ULEZ: Good)/],
@@ -169,7 +169,7 @@ const cardsOf = (audit: VehicleAuditResponse) => (
 
 /** Each state of a check, and the good results that a car then loses. The rest of the car is good. */
 type States<Name extends string> = Record<Name, [changes: Changes, loses: string[]]>;
-const VERDICT = "nothing worrying";
+const VERDICT = "no problems";
 const VALID = "MOT is valid";
 const LAST = "no faults on the last MOT";
 const PASSED = "a test was passed";
@@ -377,24 +377,25 @@ describe("the colours of a quote", () => {
   });
 });
 
-/** The only good news about rights: the person can still get all their money back. */
+/** Green is for "checked and good". An answer about rights starts with a faulty car, so none is green. */
 const RIGHTS = {
-  ShortTermRightToReject: true,
-  SixMonthRepairOrReplace: false,
-  BeyondSixMonths: false,
-  PrivateSaleExcluded: false,
-} satisfies Record<components["schemas"]["CraTier"], boolean>;
+  ShortTermRightToReject: "bg-accent-soft",
+  SixMonthRepairOrReplace: "bg-bg-tertiary",
+  BeyondSixMonths: "bg-bg-tertiary",
+  PrivateSaleExcluded: "bg-bg-tertiary",
+} satisfies Record<components["schemas"]["CraTier"], string>;
 
-describe("the green on the rights card", () => {
-  it.each(Object.entries(RIGHTS))("%s: %s", (tier, isGood) => {
+describe("the colour of the rights card", () => {
+  it.each(Object.entries(RIGHTS))("%s: %s, and never green", (tier, colour) => {
     const report = { tier, lastDayToReject: "2027-01-10", lastDayOfSixMonths: "2027-06-10" };
     const dealer = { seller: "Dealer", report, received: "2026-12-11", payment: "Card" };
     const checked =
       tier === "PrivateSaleExcluded" ? { seller: "Private" } : { ...dealer, today: "2026-12-27" };
     summary.current = { isStarted: true, checking: false, failure: null, checked };
-    const green = greenParts(<RightsCard number={1} />);
-    expect(green).toHaveLength(isGood ? 1 : 0);
-    for (const words of green) expect(words).toContain("you can return it for a full refund");
+    const { container } = render(<RightsCard number={1} />);
+    expect(container.querySelector(`.${colour} h2, .${colour} h3`)).not.toBeNull();
+    cleanup();
+    expect(greenParts(<RightsCard number={1} />)).toEqual([]);
   });
 });
 
@@ -413,6 +414,8 @@ it("knows every file that uses the green, so that a new one is added here", () =
     "components/ReportCardView.tsx",
     // The ticks that say "Copied".
     "components/SellerQuestions.tsx",
+    // Its own test checks each tone, and AnswerCardsTests.cs which facts are good.
+    "components/chat/CarAnswer.tsx",
     "components/chat/CarResult.tsx",
     "components/chat/CopySummary.tsx",
     "components/chat/cardClasses.ts",

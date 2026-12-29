@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { resolveVehicleVisual } from "./vehicleAssets";
+import { resolveVehicleVisual, VEHICLE_ARCHETYPE_IMAGES } from "./vehicleAssets";
 
 describe("resolveVehicleVisual", () => {
   it("resolves exact UK model 3D renders when make, model, and body archetype match", () => {
@@ -123,5 +123,11 @@ describe("resolveVehicleVisual", () => {
     expect(tucson.isExactModel).toBe(false);
     expect(tucson.modelKey).toBeNull();
     expect(tucson.archetype).toBe("SUV");
+  });
+
+  it("has one picture for each car, so the chat, the car window and the report card agree", () => {
+    const { image } = resolveVehicleVisual("KIA", "PICANTO", "hatchback");
+    expect(String(image)).toContain("hero-car-cutout.webp");
+    expect(image).toBe(VEHICLE_ARCHETYPE_IMAGES.Hatchback);
   });
 });

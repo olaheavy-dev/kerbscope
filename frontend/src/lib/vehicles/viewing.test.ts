@@ -56,10 +56,27 @@ describe("the viewing checklist", () => {
     );
     expect(own.map(({ why }) => why)).toEqual([
       "On the last MOT: Rear left tyre close to the legal limit; Rear right tyre close to the legal limit.",
-      "On the last MOT: Seat belt slightly frayed.",
+      "It is on the last MOT.",
       "That was the reading at the MOT on 14 March 2026.",
     ]);
+    expect(own[1]?.text).toBe("Ask to see this: Seat belt slightly frayed.");
     expect(own.at(-1)?.text).toBe("The dial shows 54,120 miles or more.");
+  });
+
+  it("gives the higher reading too when the mileage went down", () => {
+    const dropped = audit([], true);
+    const reading = (completedDate: string, odometerMiles: number) => ({
+      ...dropped.motHistory[0]!,
+      completedDate,
+      odometerMiles,
+      odometerAvailable: true,
+    });
+    dropped.motHistory = [reading("2024-06-20", 82_400), reading("2026-06-20", 58_900)];
+    dropped.verification = { ...dropped.verification, clockingDetected: true };
+    expect(viewingChecks(dropped, null).own.at(-1)).toMatchObject({
+      text: "The dial shows 58,900 miles or more.",
+      why: "That was the reading on 20 June 2026. An earlier MOT recorded 82,400 miles.",
+    });
   });
 
   const BOTH: [string, string, string][] = [

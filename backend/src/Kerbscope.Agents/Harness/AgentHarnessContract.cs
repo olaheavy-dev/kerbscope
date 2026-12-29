@@ -39,6 +39,10 @@ public enum HelpTopic
 /// True only when the person pressed the letter button on a finished rights check. Only then may a letter quote buyer rights law,
 /// because typed words do not reliably say who a letter is for.
 /// </param>
+/// <param name="RecallQuestion">
+/// True when the page read the words as a question about safety recalls. An answer about the car's history then
+/// gives its place to the page's recall card: see <see cref="AgentRunResult.ShowsRecallCard"/>.
+/// </param>
 public sealed record AgentRunRequest(
     string Message,
     string? RegistrationNumber = null,
@@ -46,7 +50,8 @@ public sealed record AgentRunRequest(
     CraCheckInput? CraInput = null,
     IReadOnlyList<AgentConversationTurn>? History = null,
     bool DealerLetter = false,
-    HelpTopic? Topic = null);
+    HelpTopic? Topic = null,
+    bool RecallQuestion = false);
 
 public sealed record AgentHandoff(
     string FromAgent,
@@ -122,6 +127,18 @@ public sealed record AgentRunResult(
 {
     /// <summary>The ids of the facts that <see cref="Summary"/> shows. A rating keeps these, never the words.</summary>
     public IReadOnlyList<string> FactIds { get; init; } = [];
+
+    /// <summary>
+    /// The same facts for the page to draw. Null when the answer is not about a car, and then the page shows
+    /// <see cref="Summary"/>.
+    /// </summary>
+    public AnswerCard? Card { get; init; }
+
+    /// <summary>
+    /// True when the page shows its recall card and not <see cref="Summary"/>. The page and the saved car both
+    /// go by this, so a saved car never holds an answer that the person did not see (#364).
+    /// </summary>
+    public bool ShowsRecallCard { get; init; }
 
     /// <summary>Why the AI's choice of facts could not be used, for the log and our own checks. Never sent to a browser.</summary>
     [JsonIgnore]

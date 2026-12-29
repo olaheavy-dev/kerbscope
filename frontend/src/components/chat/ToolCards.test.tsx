@@ -39,7 +39,7 @@ describe("the rights card", () => {
       fireEvent.change(screen.getByLabelText(label), { target: { value: received } });
     }
     fireEvent.click(screen.getByLabelText(payment));
-    press("Check my rights");
+    press("Check your rights");
     await screen.findByText("Who to ask");
   }
 
@@ -49,7 +49,8 @@ describe("the rights card", () => {
     ["PCP finance", true],
   ])("offers a person after an answer, paid by %s", async (payment, isOnFinance) => {
     await checkRights("first", payment, "2026-12-11");
-    expect(screen.getByRole("heading", { name: "Talk to a person" })).toBeInTheDocument();
+    // On the card, and with the notes in its window.
+    expect(screen.getAllByRole("heading", { name: "Talk to a person" })).toHaveLength(2);
     expect(cardText()).toContain("Is the business a member?");
     expect(cardText()!.includes("Complain to the finance company first.")).toBe(isOnFinance);
     expect(cardText()).not.toContain("Is the car on finance?");
@@ -111,7 +112,7 @@ describe("the rights card", () => {
     render(<RightsCard number={1} />);
     press("Answer four questions");
     fireEvent.click(screen.getByLabelText("A private seller"));
-    press("Check my rights");
+    press("Check your rights");
     press("Close");
     expect(cardText()).toContain("The dealer rules do not cover a private sale");
     expect(cardText()).toContain("only for a car from a dealer.Section 2(2)");
@@ -120,8 +121,38 @@ describe("the rights card", () => {
     expect(cardText()).not.toContain("Write the letter");
   });
 
+  it("opens the letter form, or the questions, straight from the card", async () => {
+    await checkRights("first", "Credit card", "2026-12-11");
+    press("Close");
+    press("Write the letter");
+    expect(screen.getByRole("heading", { name: "Write to the dealer" })).toHaveFocus();
+    expect(screen.getByLabelText("What is wrong with the car?")).toBeInTheDocument();
+    press("Close");
+    fireEvent.click(screen.getAllByRole("button", { name: "Change my answers" })[0]!);
+    expect(screen.getByLabelText("A dealer")).toHaveFocus();
+    press("Close");
+    press("View details");
+    expect(screen.queryByLabelText("A dealer")).toBeNull();
+  });
+
+  it("keeps the focus on the date that the person changes, after the questions were opened twice", async () => {
+    await checkRights("first", "Credit card", "2026-12-11");
+    press("Close");
+    const change = () =>
+      fireEvent.click(screen.getAllByRole("button", { name: "Change my answers" })[0]!);
+    change();
+    press("Close");
+    change();
+    expect(screen.getByLabelText("A dealer")).toHaveFocus();
+    const date = screen.getByLabelText("When did you get the car?");
+    date.focus();
+    fireEvent.change(date, { target: { value: "2026-12-10" } });
+    expect(date).toHaveFocus();
+  });
+
   it("takes the old answer off when an answer changes", async () => {
     await checkRights("first", "Credit card", "2026-12-11");
+    fireEvent.click(screen.getAllByRole("button", { name: "Change my answers" }).at(-1)!);
     fireEvent.click(screen.getByLabelText("PCP finance"));
     expect(cardText()).not.toContain("Who to ask");
     expect(cardText()).toContain("Go on with the questions");
@@ -136,7 +167,7 @@ describe("the rights card", () => {
       fireEvent.change(screen.getByLabelText(label), { target: { value: "2026-12-11" } });
     }
     fireEvent.click(screen.getByLabelText("Credit card"));
-    press("Check my rights");
+    press("Check your rights");
     expect(cardText()).toContain("Checking your rights");
     press("Close");
     await act(async () => {});
@@ -166,8 +197,8 @@ describe("the quote card", () => {
     fireEvent.change(screen.getByLabelText(/^Total on the quote/), {
       target: { value: stated.total ?? "" },
     });
-    press("Check the sums");
-    await screen.findByRole("button", { name: "Message the garage" });
+    press("Check the quote");
+    await screen.findByRole("button", { name: "Write a message" });
   }
 
   it.each([
@@ -191,7 +222,7 @@ describe("the quote card", () => {
       "a penny that still matches",
       { totalDifferenceGbp: 0.01 },
       { total: "120.01" },
-      ["The sums add up", "so a difference this small is normal."],
+      ["The total is correct", "so a difference this small is normal."],
       [],
       "bg-status-success-soft",
     ],
@@ -237,15 +268,15 @@ describe("the quote card", () => {
     render(<QuoteCard number={1} plate="YP17KRI" />);
     press("Type in the quote");
     fireEvent.change(screen.getByLabelText("Price, in pounds"), { target: { value: "100" } });
-    press("Check the sums and the MOT");
-    expect(cardText()).toContain("Checking the sums");
+    press("Check the quote");
+    expect(cardText()).toContain("Checking the quote");
     await act(async () => {});
-    expect(cardText()).toContain("Last MOTReading...");
-    expect(cardText()).not.toContain("Message the garage");
+    expect(cardText()).toContain("Last MOTChecking...");
+    expect(cardText()).not.toContain("Write a message");
     await act(async () => fail(new auditClient.VehicleAuditError("We found no car.", 404)));
     expect(cardText()).toContain("Last MOTNot compared");
     expect(cardText()).toContain("We found no car.");
-    expect(cardText()).toContain("Message the garage");
+    expect(cardText()).toContain("Write a message");
   });
 
   it.each([
@@ -261,7 +292,7 @@ describe("the quote card", () => {
   ])("offers a person after %s only when it is wrong", async (_case, report, stated, isShown) => {
     await checkQuote(report, stated);
     expect(screen.queryByRole("heading", { name: "Talk to a person" }) !== null).toBe(isShown);
-    expect(cardText()!.includes("A seller or garage")).toBe(isShown);
+    expect(cardText()!.includes("Free consumer advice")).toBe(isShown);
     expect(cardText()).not.toContain("Complain to the finance company first.");
   });
 

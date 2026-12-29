@@ -4,14 +4,8 @@ import type { ComponentType } from "react";
 import { CarDetails } from "@/components/chat/CarDetails";
 import { CarHeadline } from "@/components/chat/CarHeadline";
 import { WhoCanHelp } from "@/components/chat/WhoCanHelp";
-import {
-  CARD_CLASS,
-  CHIP_CLASS,
-  LINK_CLASS,
-  PANEL_CLASS,
-  SEVERITY_TILE_CLASS,
-} from "@/components/chat/ChatCards";
-import { OtherMotItems, PART_ICON, SEVERITY_TEXT_CLASS } from "@/components/FaultCards";
+import { CARD_CLASS, CHIP_CLASS, LINK_CLASS, PANEL_CLASS } from "@/components/chat/ChatCards";
+import { MotItemCard, OtherMotItems } from "@/components/FaultCards";
 import {
   CalendarCheckIcon,
   CardIcon,
@@ -252,35 +246,24 @@ const ACTION_CLASS = `${CHIP_CLASS} max-sm:border-border-primary max-sm:min-h-17
 const ACTION_ICON_CLASS = "h-5 w-5 sm:h-4 sm:w-4";
 
 function MotItem({ fault, busy, onAsk }: { fault: Fault; busy: boolean; onAsk: () => void }) {
-  const Icon = PART_ICON[fault.part];
-  const tone = severityTone(fault.severity);
   return (
-    <li className="border-border-primary flex min-w-0 flex-wrap gap-3.5 rounded-md border px-3.5 pt-3.5 pb-1">
-      <span className={`${TILE_CLASS} ${SEVERITY_TILE_CLASS[tone]} ${SEVERITY_TEXT_CLASS[tone]}`}>
-        <Icon className="h-6 w-6" />
-      </span>
-      <div className="flex min-w-0 flex-1 basis-40 flex-col items-start">
-        <p className="text-text-primary text-base leading-snug font-bold break-words">
-          {fault.name}
+    <MotItemCard item={fault}>
+      {fault.seenBefore.length > 0 ? (
+        <p className="text-text-secondary text-sm">
+          Also on the MOT of {listDates(fault.seenBefore)}
         </p>
-        <p className={`text-sm font-bold ${SEVERITY_TEXT_CLASS[tone]}`}>{fault.label}</p>
-        {fault.seenBefore.length > 0 ? (
-          <p className="text-text-secondary text-sm">
-            Also on the MOT of {listDates(fault.seenBefore)}
-          </p>
-        ) : null}
-        <button
-          type="button"
-          disabled={busy}
-          onClick={onAsk}
-          aria-label={`What does this mean? ${fault.name}`}
-          className="text-text-link mt-auto inline-flex min-h-11 cursor-pointer items-center gap-1.5 text-sm font-bold underline-offset-4 hover:underline disabled:cursor-default disabled:opacity-60"
-        >
-          <HelpIcon />
-          What does this mean?
-        </button>
-      </div>
-    </li>
+      ) : null}
+      <button
+        type="button"
+        disabled={busy}
+        onClick={onAsk}
+        aria-label={`What does this mean? ${fault.name}`}
+        className="text-text-link mt-auto -mb-2.5 inline-flex min-h-11 cursor-pointer items-center gap-1.5 text-sm font-bold underline-offset-4 hover:underline disabled:cursor-default disabled:opacity-60"
+      >
+        <HelpIcon />
+        What does this mean?
+      </button>
+    </MotItemCard>
   );
 }
 

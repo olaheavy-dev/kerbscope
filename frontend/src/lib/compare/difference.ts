@@ -252,9 +252,9 @@ function ageAndMiles([one, two]: readonly [Car, Car]): Said[] {
   return [...said, ofBoth(`${start(fewer.name)} ${miles}.`)];
 }
 
-const things = (count: number) => (count === 1 ? "1 thing" : `${count} things`);
+const items = (count: number) => (count === 1 ? "1 item" : `${count} items`);
 const lastMotNoted = ({ audit, open, name }: Car): string =>
-  `The last MOT${hasUnreadNewerMot(audit) ? " that we could read" : ""} noted ${open.length === 0 ? "nothing" : things(open.length)} to ask about on ${name}.`;
+  `The last MOT${hasUnreadNewerMot(audit) ? " that we could read" : ""} noted ${open.length === 0 ? "nothing" : items(open.length)} to ask about on ${name}.`;
 
 /** A sentence for each car that has one. */
 const aboutEach = (
@@ -266,7 +266,7 @@ const aboutEach = (
     return text ? [{ about, text }] : [];
   });
 
-function thingsToAsk(cars: readonly [Car, Car]): Said[] {
+function itemsToAsk(cars: readonly [Car, Car]): Said[] {
   // "None" is said only for a clear pass with nothing newer.
   const isClear = ({ audit }: Car) =>
     motResultTone(audit.motHistory.at(-1)?.result ?? "") === "pass" && !hasUnreadNewerMot(audit);
@@ -277,14 +277,14 @@ function thingsToAsk(cars: readonly [Car, Car]): Said[] {
         ofBoth(
           one.open.length === 0
             ? "The last MOT noted nothing to ask about on either car."
-            : `The last MOT noted ${things(one.open.length)} to ask about on each car.`,
+            : `The last MOT noted ${items(one.open.length)} to ask about on each car.`,
         ),
       ];
     }
     const [more, less] = one.open.length > two.open.length ? [one, two] : [two, one];
     return [
       ofBoth(
-        `The last MOT noted ${things(more.open.length)} to ask about on ${more.name}, and ${less.open.length === 0 ? "none" : things(less.open.length)} on ${less.name}.`,
+        `The last MOT noted ${items(more.open.length)} to ask about on ${more.name}, and ${less.open.length === 0 ? "none" : items(less.open.length)} on ${less.name}.`,
       ),
     ];
   }
@@ -308,7 +308,7 @@ function sentences(pair: CarPair, today: string): Said[] {
   const two = concernsOf(cars[1], cars[0], today);
 
   if (![...one, ...two].some(({ level }) => level === "serious")) {
-    return [...ageAndMiles(cars), ...thingsToAsk(cars), ...sayConcerns(one, two)];
+    return [...ageAndMiles(cars), ...itemsToAsk(cars), ...sayConcerns(one, two)];
   }
   const major = [one, two].map((list) => list.filter(({ level }) => level !== "minor")) as [
     Concern[],

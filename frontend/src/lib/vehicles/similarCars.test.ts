@@ -102,12 +102,12 @@ it.each([
 ])("leaves %s to the assistant", (text) => expect(isSimilarQuestion(text)).toBe(false));
 
 it.each([
-  [50, 1000, "Fewer than 1 in 10 failed at first"],
-  [100, 1000, "About 1 in 10 failed at first"],
-  [340, 1000, "About 1 in 3 failed at first"],
-  [416, 1000, "About 2 in 5 failed at first"],
-  [500, 1000, "About 1 in 2 failed at first"],
-  [900, 1000, "More than 3 in 4 failed at first"],
+  [50, 1000, "Fewer than 1 in 10 failed their MOT first time"],
+  [100, 1000, "About 1 in 10 failed their MOT first time"],
+  [340, 1000, "About 1 in 3 failed their MOT first time"],
+  [416, 1000, "About 2 in 5 failed their MOT first time"],
+  [500, 1000, "About 1 in 2 failed their MOT first time"],
+  [900, 1000, "More than 3 in 4 failed their MOT first time"],
 ])("says %i of %i as a fraction", (failed, tests, text) =>
   expect(failedHeadline(failed, tests)).toBe(text),
 );
@@ -176,6 +176,16 @@ it.each([
   ["Offside front wheel slightly distorted", "front_right_tyre", null],
   ["Windscreen has damage", "windscreen", "view"],
   ["Child seat fitted", "general", null],
+  [
+    "Vehicle structure corroded to the extent that steering or braking is likely to be adversely affected",
+    "general",
+    "body",
+  ],
+  [
+    "Nearside rear sill corroded within 30cm of a seat belt anchorage",
+    "chassis_underbody",
+    "belts",
+  ],
 ])("puts %s under the part that DVSA counts it in", (text, zone, part) => {
   const defects = [{ text, zone, severity: "ADVISORY", note: null }];
   expect([...partsOnLastMot(withLast({ defects }))]).toEqual(part ? [part] : []);

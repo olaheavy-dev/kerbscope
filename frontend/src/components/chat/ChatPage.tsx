@@ -1,8 +1,8 @@
 "use client";
 
-import Image from "next/image";
 import {
   type ComponentProps,
+  type ReactNode,
   useEffect,
   useEffectEvent,
   useLayoutEffect,
@@ -30,13 +30,17 @@ import { CarWaiting, Waiting } from "@/components/chat/Waiting";
 import { ReportCardAnswer } from "@/components/chat/ReportCardAnswer";
 import { SimilarCard } from "@/components/chat/SimilarCard";
 import { ScopeReply } from "@/components/chat/ScopeReply";
+import { ExampleCar } from "@/components/home/ExampleCar";
 import { SiteFooter } from "@/components/SiteFooter";
+import { NumberPlate } from "@/components/NumberPlate";
 import { SiteHeader } from "@/components/SiteHeader";
+import { spokenAnswer } from "@/lib/assistant/answerCard";
 import { isScopeReply, isTopicNeeded, TOPICS, type HelpTopic } from "@/lib/assistant/topics";
 import {
   type AgentRunResult,
   fetchSamplePlates,
   fetchVehicleAudit,
+  isDailyLimit,
   runAssistantStream,
   type VehicleAuditResponse,
   VehicleAuditError,
@@ -64,23 +68,21 @@ import { findPlate, plainPlate, readPlateBox } from "@/lib/vehicles/plate";
 import { isReportCardQuestion } from "@/lib/reportCard/question";
 import { aboutThisCar, isQuickRecallQuestion, isRecallQuestion } from "@/lib/vehicles/recalls";
 import { isSimilarQuestion } from "@/lib/vehicles/similarCars";
-import { resolveVehicleVisual, VEHICLE_CUTOUT_IMAGE_CLASS } from "@/lib/vehicles/vehicleAssets";
 
 const LEFT_PAGE = "left-page";
 const PLATE_NEEDED = "Enter a number plate, so we know which car to check.";
 const NOTHING_TYPED = "Enter a number plate, or ask a question.";
 const WHICH_CAR =
-  "Which car is it? Enter its number plate, and we read its records. We found no general answer to this.";
+  "We found no general answer to this. Which car is it? Enter its number plate below, and we will check its records.";
 /** The cards that our own code fills. Each one is about a car, so a question without one asks for its plate. */
 type RecordCard = "recalls" | "similar" | "report-card";
 const WHICH_CAR_FOR: Record<RecordCard | "history", string> = {
-  history: "Which car is it? Enter its number plate, and we read its records.",
-  recalls:
-    "Which car is it? Enter its number plate, and we read what DVSA says about its recalls. You do not usually have to pay for a recall repair.",
+  history: "Which car is it? Enter its number plate below, and we will check its records.",
+  recalls: "Which car is it? Enter its number plate below, and we will check its recalls.",
   similar:
-    "Which car is it? Enter its number plate, and we show what cars of the same model and age fail their MOT on.",
+    "Which car is it? Enter its number plate below, and we will show what similar cars fail their MOT on.",
   "report-card":
-    "Which car is it? Enter its number plate, and we make a report card that you can save.",
+    "Which car is it? Enter its number plate below, and we will make a report card that you can save.",
 };
 const REPORT_CARD_SAYS = "Make a report card for this car";
 const SIMILAR_SAYS = "What do cars like this fail on?";
@@ -91,7 +93,7 @@ const CHECK_FAILED = "We could not check this car just now. Try again in a few m
 /** What a screen reader calls each card. */
 const TOOL_NAMES: Record<ToolTopic, string> = {
   Quote: "Quote card",
-  Rights: "Rights card",
+  Rights: "Your rights card",
   Letter: "Letter card",
 };
 
@@ -109,11 +111,9 @@ const SHORTCUTS: readonly {
   Icon: typeof WrenchIcon;
 }[] = [
   { topic: "Quote", label: "Garage quote", short: "Quote", Icon: WrenchIcon },
-  { topic: "Rights", label: "My rights", short: "Rights", Icon: ScalesIcon },
+  { topic: "Rights", label: "Your rights", short: "Your rights", Icon: ScalesIcon },
   { topic: "Letter", label: "Write a letter", short: "Letter", Icon: LetterIcon },
 ];
-
-const START_CAR = resolveVehicleVisual("FORD", "FIESTA", "hatchback");
 
 /** A question for the assistant. It keeps its own car, so a retry never asks about another one. */
 interface Question {
@@ -214,11 +214,14 @@ function announce(turns: readonly Turn[], checking: string | null): string {
   if (isScopeReply(reply.result)) return reply.result.summary;
   return isTopicNeeded(reply.result)
     ? "Choose what you need help with."
-    : `Answer: ${reply.result.summary}`;
+    : `Answer: ${spokenAnswer(reply.result)}`;
 }
 
-/** The home page: one conversation, where each answer is a card. */
-export function ChatPage() {
+/**
+ * The home page: one conversation, where each answer is a card. What is `below` the box goes when the conversation
+ * starts, and comes back with "Start again".
+ */
+export function ChatPage({ below }: { below?: ReactNode }) {
   const [turns, setTurns] = useState<Turn[]>([]);
   const [car, setCar] = useState<VehicleAuditResponse | null>(null);
   const [typed, setTyped] = useState("");
@@ -397,11 +400,12 @@ export function ChatPage() {
           message: question.text,
           ...(question.plate ? { registrationNumber: question.plate } : {}),
           ...(question.topic ? { topic: question.topic } : {}),
+          ...(isRecallQuestion(question.text) ? { recallQuestion: true } : {}),
         },
         {
           onTextDelta: (delta) => {
-            // The recall card can take the answer's place, so no words of it show first.
-            if (isRecallQuestion(question.text)) return;
+            // A card with these facts, or the recall card, takes the place of these sentences at once.
+            if (question.plate || isRecallQuestion(question.text)) return;
             early += delta;
             if (!signal.aborted) update({ kind: "ask", question, early });
           },
@@ -664,27 +668,28 @@ export function ChatPage() {
       }
       hint={
         !started
-          ? "Enter reg, or ask a question"
+          ? "Enter a number plate, or ask a question"
           : plateOpen
-            ? "Enter reg"
+            ? "Enter a number plate"
             : car
               ? "Ask about this car"
               : "Ask a question"
       }
-      shortHint={!started ? "Reg or question" : car && !plateOpen ? "Your question" : undefined}
+      shortHint={!started ? "Plate or question" : car && !plateOpen ? "Your question" : undefined}
       wantsPlate={wantsPlate}
       busy={busy}
       isReady={isReady}
       problemId={
         problem && (!failedPlate || plainPlate(typed) === failedPlate) ? "plate-problem" : undefined
       }
+      isWrong={problem && isDailyLimit(problem) ? false : undefined}
       isLarge={!started}
       inputRef={boxRef}
     />
   );
 
   const shortcuts = (
-    <div className="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap">
+    <div className="flex flex-wrap gap-2 max-sm:*:flex-auto">
       {SHORTCUTS.map(({ topic, label, short, Icon }) => (
         <button
           key={topic}
@@ -692,7 +697,7 @@ export function ChatPage() {
           disabled={busy}
           onClick={() => openTool(topic, carPlate)}
           aria-label={label}
-          className={`${CHIP_CLASS} justify-center max-sm:px-2`}
+          className={`${CHIP_CLASS} justify-center max-sm:gap-1.5 max-sm:px-2 max-[359px]:[&_svg]:hidden`}
         >
           <Icon />
           <span className="sm:hidden">{short}</span>
@@ -702,18 +707,31 @@ export function ChatPage() {
     </div>
   );
 
+  /** The newest card asks for the number plate already, so the card below it does not ask again. */
+  const asksWhichCar = newest?.reply.kind === "which-car";
+  const hasPlateNote =
+    !asksWhichCar ||
+    problem !== null ||
+    unclear !== null ||
+    checking !== null ||
+    !!samplePlates?.length;
+
   /** What goes with a number plate: the wait, what is wrong, and the made-up cars to try. */
   const plateNote = (
     <>
       {problem ? (
         <div
           role="alert"
-          className="border-status-danger/50 bg-bg-primary flex flex-wrap items-center justify-between gap-2 rounded-md border px-4 py-3"
+          className={`flex flex-wrap items-center justify-between gap-2 rounded-md border px-4 py-3 ${isDailyLimit(problem) ? "border-border-primary bg-bg-tertiary" : "border-status-danger/50 bg-bg-primary"}`}
         >
-          <span id="plate-problem" className="text-status-danger text-base">
+          <span
+            id="plate-problem"
+            className={`text-base ${isDailyLimit(problem) ? "text-text-primary" : "text-status-danger"}`}
+          >
             {problem}
           </span>
-          {problem === PLATE_NEEDED || problem === NOTHING_TYPED ? null : (
+          {/* Another try cannot work before midnight. */}
+          {problem === PLATE_NEEDED || problem === NOTHING_TYPED || isDailyLimit(problem) ? null : (
             <button
               type="button"
               onClick={() => void checkCar(failedPlate ?? typed, held)}
@@ -761,7 +779,7 @@ export function ChatPage() {
         </div>
       ) : null}
       {checking ? <CarWaiting /> : null}
-      {held && !checking ? (
+      {held && !checking && !asksWhichCar ? (
         <p className="text-text-secondary text-base break-words">Then we answer: “{held.text}”</p>
       ) : null}
       {samplePlates?.length && !checking ? (
@@ -900,11 +918,7 @@ export function ChatPage() {
         );
       case "ask":
         if (reply.error) {
-          return (
-            <FailedAnswer busy={busy} onRetry={() => askAgain(turn)}>
-              {reply.error}
-            </FailedAnswer>
-          );
+          return <FailedAnswer message={reply.error} busy={busy} onRetry={() => askAgain(turn)} />;
         }
         if (!reply.result) {
           if (!reply.early) {
@@ -959,9 +973,7 @@ export function ChatPage() {
           <div className={`${CHAT_COLUMN_CLASS} flex flex-wrap items-center gap-x-3 gap-y-1 py-1`}>
             {car ? (
               <>
-                <span className="bg-plate-bg text-plate-ink rounded-sm px-2 py-0.5 font-mono text-sm font-bold tracking-wider">
-                  {car.vehicle.registrationNumber}
-                </span>
+                <NumberPlate plate={car.vehicle.registrationNumber} size="small" />
                 <span className="text-text-primary hidden text-sm font-semibold sm:inline">
                   {carName(car.vehicle)}
                 </span>
@@ -1009,76 +1021,72 @@ export function ChatPage() {
             if (document.activeElement === target) target.scrollIntoView?.({ block: "nearest" });
           });
         }}
-        className={`flex flex-1 flex-col gap-6 pt-6 pb-10 [&_a]:scroll-mt-16 [&_a]:scroll-mb-40 [&_button]:scroll-mt-16 [&_button]:scroll-mb-40 [&_input]:scroll-mt-32 [&_input]:scroll-mb-40 [&_textarea]:scroll-mt-32 [&_textarea]:scroll-mb-40 ${started ? CHAT_COLUMN_CLASS : PAGE_COLUMN_CLASS}`}
+        className="relative flex flex-1 flex-col [&_a]:scroll-mt-16 [&_a]:scroll-mb-40 [&_button]:scroll-mt-16 [&_button]:scroll-mb-40 [&_input]:scroll-mt-32 [&_input]:scroll-mb-40 [&_textarea]:scroll-mt-32 [&_textarea]:scroll-mb-40"
       >
-        <p role="status" className="sr-only">
-          {announce(turns, checking)}
-        </p>
-        {started ? (
-          <h1 className="sr-only">Your conversation</h1>
-        ) : (
-          <div className="grid items-center gap-x-12 gap-y-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,3fr)] lg:pt-6">
-            <div className="flex min-w-0 flex-col gap-5">
-              <div>
-                <h1 className="text-text-primary text-3xl leading-[1.08] font-semibold tracking-[-0.035em] text-balance sm:text-5xl">
-                  What do you need help with?
-                </h1>
-                <p className="text-text-secondary mt-3 max-w-[46ch] text-base leading-relaxed sm:text-lg">
-                  Buying a used car, paying a garage, or stuck with a faulty car? Start with a
-                  number plate, or ask.
+        <div
+          className={`flex flex-col gap-6 pt-6 pb-10 ${started ? `flex-1 ${CHAT_COLUMN_CLASS}` : PAGE_COLUMN_CLASS}`}
+        >
+          <p role="status" className="sr-only">
+            {announce(turns, checking)}
+          </p>
+          {started ? (
+            <h1 className="sr-only">Your conversation</h1>
+          ) : (
+            <div className="grid items-center gap-x-12 gap-y-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,3fr)] lg:pt-6">
+              <div className="flex min-w-0 flex-col gap-5">
+                <div>
+                  <h1 className="text-text-primary text-3xl leading-[1.08] font-semibold tracking-[-0.035em] text-balance sm:text-5xl">
+                    What do you need help with?
+                  </h1>
+                  <p className="text-text-secondary mt-3 max-w-[46ch] text-base leading-relaxed text-balance sm:text-lg">
+                    Help with buying, repairing or returning a used car.
+                  </p>
+                </div>
+                {askBox}
+                {shortcuts}
+                {plateNote}
+                <p className="text-text-secondary max-w-[60ch] text-sm leading-relaxed">
+                  Free, with no account.{" "}
+                  {samplePlates === null
+                    ? "Each result says where its records come from."
+                    : samplePlates.length > 0
+                      ? "The cars and their records are made up."
+                      : "The records come from DVLA and DVSA."}{" "}
+                  We do not check for money owed on the car, theft or write-offs.
                 </p>
               </div>
-              {askBox}
-              {shortcuts}
-              {plateNote}
-              <p className="text-text-secondary max-w-[60ch] text-sm leading-relaxed">
-                Free, with no account.{" "}
-                {samplePlates === null
-                  ? "Each result says where its records come from."
-                  : samplePlates.length > 0
-                    ? "The cars and their records are made up."
-                    : "The records come from DVLA and DVSA."}{" "}
-                We do not check for money owed on the car, theft or write-offs.
-              </p>
+              <ExampleCar />
             </div>
-            <Image
-              src={START_CAR.image}
-              width={600}
-              height={338}
-              alt=""
-              priority
-              sizes="(min-width: 1024px) 28rem, 60vw"
-              className={`${VEHICLE_CUTOUT_IMAGE_CLASS} mx-auto max-w-64 lg:max-w-none`}
-            />
-          </div>
-        )}
+          )}
 
-        {turns.map((turn) => (
-          <section
-            key={turn.id}
-            ref={turn === newest ? newestRef : undefined}
-            tabIndex={-1}
-            aria-label={turn.says}
-            data-testid="chat-turn"
-            className="flex scroll-mt-16 flex-col gap-3 outline-none"
-          >
-            <p className="bg-bg-tertiary text-text-primary max-w-[85%] self-end rounded-2xl rounded-br-sm px-4 py-2.5 text-base font-semibold break-words">
-              {turn.says}
-            </p>
-            {renderReply(turn)}
-          </section>
-        ))}
-
-        {started && (plateOpen || checking) ? (
-          <div ref={plateNoteRef} className={CARD_CLASS}>
-            {checking ? null : (
-              <p className="text-text-primary text-base font-bold">
-                Type the number plate in the box below.
+          {turns.map((turn) => (
+            <section
+              key={turn.id}
+              ref={turn === newest ? newestRef : undefined}
+              tabIndex={-1}
+              aria-label={turn.says}
+              data-testid="chat-turn"
+              className="flex scroll-mt-16 flex-col gap-3 outline-none"
+            >
+              <p className="bg-bg-tertiary text-text-primary max-w-[85%] self-end rounded-2xl rounded-br-sm px-4 py-2.5 text-base font-semibold break-words">
+                {turn.says}
               </p>
-            )}
-            {plateNote}
-          </div>
-        ) : null}
+              {renderReply(turn)}
+            </section>
+          ))}
+
+          {started && (plateOpen || checking) && hasPlateNote ? (
+            <div ref={plateNoteRef} className={CARD_CLASS}>
+              {checking || asksWhichCar ? null : (
+                <p className="text-text-primary text-base font-bold">
+                  Enter the number plate in the box below.
+                </p>
+              )}
+              {plateNote}
+            </div>
+          ) : null}
+        </div>
+        {started ? null : below}
       </main>
 
       {started ? (
@@ -1103,18 +1111,17 @@ const CHAT_COLUMN_CLASS = "mx-auto w-full max-w-[844px] px-4 sm:px-8";
 const BAR_BUTTON_CLASS =
   "text-text-primary hover:bg-surface-hover min-h-11 cursor-pointer rounded-md px-2 text-sm font-semibold underline underline-offset-4 disabled:cursor-default disabled:opacity-60";
 
-/** What to show for a result. Some results only say that details are missing, in words for the API. */
+/**
+ * What to show for a result. Some results only say that details are missing, in words for the API. The API does not
+ * save those: keep AsksForMore in backend/src/Kerbscope.Api/CaseSaving.cs the same as this.
+ */
 function replyFor(question: Question, result: AgentRunResult): Reply {
   if (result.verificationReasonCode === "missing-quote-items")
     return { kind: "tool", topic: "Quote", plate: question.plate };
   if (result.verificationReasonCode === "missing-cra-input")
     return { kind: "tool", topic: "Rights", plate: question.plate };
-  // The assistant says that it is about the car's history, so the recall card answers it. A refusal stays.
-  if (
-    result.handoff.toAgentId === "mot-history-analyst" &&
-    result.status !== "PolicyBlocked" &&
-    isRecallQuestion(question.text)
-  ) {
+  // The API decides, because it saves what the person saw.
+  if (result.showsRecallCard) {
     return question.about
       ? { kind: "recalls", audit: question.about, isChosen: true }
       : { kind: "which-car", card: "recalls" };

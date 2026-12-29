@@ -1,4 +1,4 @@
-import { cardFileName, type ReportCard } from "@/lib/reportCard/card";
+import { cardFileName, cardFileTitle, type ReportCard } from "@/lib/reportCard/card";
 import { drawCard } from "@/lib/reportCard/draw";
 import { makePdf } from "@/lib/reportCard/pdf";
 
@@ -12,15 +12,15 @@ function toBlob(canvas: HTMLCanvasElement, type: string): Promise<Blob> {
   );
 }
 
-/** Makes the file on this device and gives it to the browser to download. */
+/** A picture is the short card, for a message. A PDF is the whole report. Makes the file on this device and gives it to the browser to download. */
 export async function saveCard(card: ReportCard, type: "png" | "pdf", showPlate: boolean) {
-  const { canvas, size } = await drawCard(card, showPlate);
+  const { canvas, size } = await drawCard(card, type === "png" ? "short" : "whole", showPlate);
   let file: Blob;
   if (type === "png") {
     file = await toBlob(canvas, "image/png");
   } else {
     const jpeg = new Uint8Array(await (await toBlob(canvas, "image/jpeg")).arrayBuffer());
-    const pdf = makePdf({ ...size, jpeg }, `Kerbscope car report card: ${card.name}`);
+    const pdf = makePdf({ ...size, jpeg }, cardFileTitle(card));
     file = new Blob([pdf], { type: "application/pdf" });
   }
   const url = URL.createObjectURL(file);

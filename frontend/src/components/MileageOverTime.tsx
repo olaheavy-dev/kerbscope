@@ -7,6 +7,7 @@ import {
   MILEAGE_NOT_CHECKED_SENTENCE,
   resolveMileageStatus,
   wasMotHistoryRead,
+  yearlyMiles,
 } from "@/lib/vehicles/checks";
 import { formatDate } from "@/lib/vehicles/dates";
 
@@ -26,7 +27,7 @@ function summary(audit: VehicleAuditResponse, dates: string[]): string {
       ? "We need at least 2 readings to compare mileage."
       : MILEAGE_GAP_SENTENCES[gap];
   }
-  const yearly = audit.verification.averageAnnualMiles;
+  const yearly = yearlyMiles(audit);
   return status === "no_drop" && yearly > 0
     ? `${MILEAGE_LABELS.no_drop}. About ${miles(yearly)} miles a year.`
     : `${MILEAGE_LABELS[status]}.`;
@@ -39,6 +40,7 @@ export function MileageOverTime({ audit }: { audit: VehicleAuditResponse }) {
     .map(({ completedDate, odometerMiles }) => ({ date: completedDate, value: odometerMiles }));
   const first = points[0];
   const last = points.at(-1);
+  const hasLine = new Set(points.map(({ date }) => date)).size >= 2;
   const isDrop = (index: number) => index > 0 && points[index]!.value < points[index - 1]!.value;
 
   const values = points.map(({ value }) => value);
@@ -69,7 +71,7 @@ export function MileageOverTime({ audit }: { audit: VehicleAuditResponse }) {
         </p>
       </div>
       {/* Readings from one day have no line to draw. */}
-      {new Set(days).size >= 2 ? (
+      {hasLine ? (
         <div>
           <svg
             viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
@@ -105,7 +107,7 @@ export function MileageOverTime({ audit }: { audit: VehicleAuditResponse }) {
           <div aria-hidden="true" className="mt-2 flex flex-wrap justify-between gap-x-6 gap-y-1">
             {[first!, last!].map(({ date, value }, index) => (
               <p key={index} className={index === 1 ? "text-right" : ""}>
-                <span className="text-text-primary block text-base font-semibold tabular-nums">
+                <span className="text-text-primary block text-base font-semibold">
                   {miles(value)} miles
                 </span>
                 <span className="text-text-secondary block text-sm">{formatDate(date)}</span>
@@ -114,7 +116,8 @@ export function MileageOverTime({ audit }: { audit: VehicleAuditResponse }) {
           </div>
         </div>
       ) : null}
-      {points.length > 0 ? (
+      {/* The line above shows both of two readings. */}
+      {points.length > 2 || (points.length > 0 && !hasLine) ? (
         <details className="group">
           <summary className="text-text-primary flex min-h-11 cursor-pointer list-none items-center gap-2 text-sm font-semibold underline underline-offset-4 [&::-webkit-details-marker]:hidden">
             {points.length === 1 ? "See the reading" : `See all ${points.length} readings`}
@@ -126,7 +129,7 @@ export function MileageOverTime({ audit }: { audit: VehicleAuditResponse }) {
               return (
                 <li
                   key={index}
-                  className="flex flex-wrap items-baseline justify-between gap-x-4 py-2.5 tabular-nums"
+                  className="flex flex-wrap items-baseline justify-between gap-x-4 py-2.5"
                 >
                   <span className="text-text-secondary text-sm">{formatDate(date)}</span>
                   <span className="text-right">

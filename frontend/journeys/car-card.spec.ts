@@ -8,6 +8,8 @@ test("car card: a short answer, with everything else in the window", async ({ pa
   const card = await check(page, "YP17 KRI");
   await expect(card).toContainText("Front brake discs worn or scored");
   await expect(card).not.toContainText("Nearside");
+  const brakes = card.getByRole("listitem").filter({ hasText: "Front brake discs worn or scored" });
+  await expect(brakes.locator('svg[data-part="brakes"]')).toBeVisible();
   await expect(card.getByRole("list", { name: "At a glance" })).toContainText("54,120 miles");
   await expect(card.getByRole("region", { name: "New logbook" })).toHaveCount(0);
 
@@ -34,8 +36,8 @@ test("car card: a short answer, with everything else in the window", async ({ pa
     .toContain("WebGLRenderer");
   await details.getByRole("button", { name: "Show the picture" }).click();
 
-  await details.getByRole("button", { name: "Viewing" }).click();
-  await expect(details.getByRole("heading", { name: "When you go to see it" })).toBeInViewport();
+  await details.getByRole("button", { name: "Checklist" }).click();
+  await expect(details.getByRole("heading", { name: "Viewing checklist" })).toBeInViewport();
   await details.getByRole("checkbox", { name: /^Brake firmly/ }).check();
   await expect(details).toContainText("1 of 8 done.");
   expect(page.url()).not.toMatch(/YP17|#/i);

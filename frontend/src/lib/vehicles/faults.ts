@@ -23,17 +23,19 @@ export function withoutRuleNumber(text: string): string {
   return text.slice(0, found.index) || text;
 }
 
-export type FaultPart =
-  | "brakes"
-  | "tyres"
-  | "suspension"
-  | "lights"
-  | "glass"
-  | "mirrors"
-  | "engine"
-  | "exhaust"
-  | "body"
-  | "other";
+export const FAULT_PARTS = [
+  "brakes",
+  "tyres",
+  "suspension",
+  "lights",
+  "glass",
+  "mirrors",
+  "engine",
+  "exhaust",
+  "body",
+  "other",
+] as const;
+export type FaultPart = (typeof FAULT_PARTS)[number];
 
 export interface Fault {
   /** The same id as its pin on the car. */
@@ -93,8 +95,8 @@ function explain(severity: string): { label: string; meaning: string } {
 const SEVERITY_ORDER = ["DANGEROUS", "MAJOR", "FAIL", "MINOR", "ADVISORY"];
 
 /** The most serious first. Items of one kind stay in the tester's order. */
-export function worstFirst(faults: readonly Fault[]): Fault[] {
-  const rank = (fault: Fault) => {
+export function worstFirst<T extends Pick<Fault, "severity">>(faults: readonly T[]): T[] {
+  const rank = (fault: T) => {
     if (isFixedDuringTest(fault)) return SEVERITY_ORDER.length + 1;
     const place = SEVERITY_ORDER.indexOf(fault.severity.toUpperCase());
     return place === -1 ? SEVERITY_ORDER.length : place;
@@ -126,6 +128,34 @@ export function fullDetails(fault: Fault): [title: string, text: string][] {
     [title, fault.about ? `${fault.about} ${meaning}` : meaning],
     ...others,
   ];
+}
+
+/**
+ * What a card says about one item on the last MOT. Its short name stands above, and one sentence above the list
+ * says what a minor fault or an advisory means (watchSentence), so neither stands here again.
+ */
+export function cardDetails(fault: Fault): [title: string, text: string][] {
+  const { name, text, about, meaning, where } = fault;
+  const means = [about, isWatched(fault) ? null : meaning].filter(Boolean).join(" ");
+  return [
+    ...(name === text ? [] : [["The tester wrote", text] as [string, string]]),
+    ...(means ? [["What it means", means] as [string, string]] : []),
+    ...(where && !/\b(?:left|right)\b/i.test(name)
+      ? [["Where it is", where] as [string, string]]
+      : []),
+  ];
+}
+
+const isWatched = ({ severity }: Pick<Fault, "severity">) =>
+  ["MINOR", "ADVISORY"].includes(severity.toUpperCase());
+
+/** What the grades on a list that do not fail an MOT mean, or null when it has none. */
+export function watchSentence(faults: readonly Pick<Fault, "severity">[]): string | null {
+  const grades = new Set(faults.filter(isWatched).map(({ severity }) => severity.toUpperCase()));
+  if (grades.size === 0) return null;
+  return grades.size === 2
+    ? "Minor faults and advisories do not make a car fail its MOT. They are something to watch, or to fix in the future."
+    : `${grades.has("MINOR") ? "A minor fault" : "An advisory"} does not make a car fail its MOT. It is something to watch, or to fix in the future.`;
 }
 
 export const severityLabel = (severity: string) => explain(severity).label;
@@ -244,6 +274,21 @@ export function failsBeforePass<T extends ItemWords>(
   };
 }
 
+/** One item from any test, with the names and the words that a card shows. */
+export function namedItem({ text, severity, zone }: Pick<MotDefect, "text" | "severity" | "zone">) {
+  const words = withoutRuleNumber(text);
+  const short = shortName(words);
+  return {
+    text: words,
+    name: short?.name ?? words,
+    about: short?.about ?? null,
+    severity,
+    ...explain(severity),
+    zone,
+    part: partOf(zone),
+  };
+}
+
 /** Every fault on the latest MOT, in the tester's order. */
 export function latestFaults(motHistory: readonly MotTestRecord[]): Fault[] {
   const latest = motHistory.at(-1);
@@ -251,23 +296,15 @@ export function latestFaults(motHistory: readonly MotTestRecord[]): Fault[] {
   // A second test on the same day repeats the first one's items, so it is not an earlier record.
   const earlier = motHistory.filter(({ completedDate }) => completedDate !== latest.completedDate);
 
-  return latest.defects.filter(isFault).map(({ text, severity, zone }, index) => {
-    const part = partOf(zone);
+  return latest.defects.filter(isFault).map((defect, index) => {
+    const { text, severity, zone } = defect;
     const days = earlier
       .filter(({ defects }) => defects.some((old) => sameWords(old.text) === sameWords(text)))
       .map(({ completedDate }) => completedDate);
-    const words = withoutRuleNumber(text);
-    const short = shortName(words);
     return {
+      ...namedItem(defect),
       id: `${latest.testNumber || latest.completedDate}-${index}`,
       number: index + 1,
-      text: words,
-      name: short?.name ?? words,
-      about: short?.about ?? null,
-      severity,
-      ...explain(severity),
-      zone,
-      part,
       completedDate: latest.completedDate,
       where: whereOf(zone, text),
       seenBefore: [...new Set(days)].sort().reverse(),
