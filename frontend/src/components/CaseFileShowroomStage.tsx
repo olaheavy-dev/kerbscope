@@ -19,273 +19,15 @@ import {
 
 export { VEHICLE_ARCHETYPES, type VehicleArchetype };
 
-export const CAMERA_ANGLES = [
-  { id: "hero", label: "Whole car" },
-  { id: "front-axle", label: "Front wheels" },
-  { id: "underbody", label: "Underneath" },
-] as const;
-
-export type CameraAngleId = (typeof CAMERA_ANGLES)[number]["id"];
-
-function StageVisualCanvas({
+function CarPicture({
   archetype,
   detectedVisual,
-  cameraAngle,
   vehicleTitle,
-  clockingDetected,
 }: {
   archetype: VehicleArchetype;
   detectedVisual: ResolvedVehicleVisual;
-  cameraAngle: CameraAngleId;
   vehicleTitle: string;
-  clockingDetected: boolean;
 }) {
-  const accentStroke = clockingDetected
-    ? "var(--color-status-danger)"
-    : "var(--color-accent-primary)";
-
-  if (cameraAngle === "front-axle") {
-    return (
-      <svg
-        viewBox="0 0 600 290"
-        role="img"
-        data-testid="stage-visual-schematic"
-        data-archetype={archetype}
-        data-view="front-axle"
-        aria-label={`Drawing of the front wheels, brakes and suspension of a general ${archetype.toLowerCase()}`}
-        className="h-auto w-full"
-      >
-        {/* Front subframe crossmember and steering rack */}
-        <rect
-          x="150"
-          y="132"
-          width="300"
-          height="26"
-          rx="8"
-          fill="var(--color-bg-tertiary)"
-          stroke="var(--color-border-secondary)"
-          strokeWidth="2"
-        />
-        <line
-          x1="125"
-          y1="145"
-          x2="475"
-          y2="145"
-          stroke={accentStroke}
-          strokeWidth="4"
-          strokeLinecap="round"
-        />
-        {/* Left & Right MacPherson Struts */}
-        <path
-          d="M 155 58 L 138 145 M 445 58 L 462 145"
-          stroke="var(--color-text-secondary)"
-          strokeWidth="6"
-          strokeLinecap="round"
-        />
-        <path
-          d="M 142 78 L 164 84 L 139 94 L 161 102 L 136 112 L 158 118"
-          fill="none"
-          stroke={accentStroke}
-          strokeWidth="2.5"
-          strokeLinecap="round"
-        />
-        <path
-          d="M 458 78 L 436 84 L 461 94 L 439 102 L 464 112 L 442 118"
-          fill="none"
-          stroke={accentStroke}
-          strokeWidth="2.5"
-          strokeLinecap="round"
-        />
-        {/* Lower Control Arms (Wishbones) */}
-        <path
-          d="M 185 158 L 118 190 L 185 190 Z M 415 158 L 482 190 L 415 190 Z"
-          fill="var(--color-bg-secondary)"
-          stroke="var(--color-border-secondary)"
-          strokeWidth="2"
-        />
-        {/* Left & Right Ventilated Brake Discs and Calipers */}
-        <circle
-          cx="110"
-          cy="176"
-          r="52"
-          fill="var(--color-bg-secondary)"
-          stroke="var(--color-text-secondary)"
-          strokeWidth="4"
-        />
-        <circle
-          cx="110"
-          cy="176"
-          r="24"
-          fill="var(--color-bg-tertiary)"
-          stroke={accentStroke}
-          strokeWidth="2.5"
-        />
-        <rect x="134" y="148" width="20" height="44" rx="6" fill={accentStroke} />
-        <circle
-          cx="490"
-          cy="176"
-          r="52"
-          fill="var(--color-bg-secondary)"
-          stroke="var(--color-text-secondary)"
-          strokeWidth="4"
-        />
-        <circle
-          cx="490"
-          cy="176"
-          r="24"
-          fill="var(--color-bg-tertiary)"
-          stroke={accentStroke}
-          strokeWidth="2.5"
-        />
-        <rect x="446" y="148" width="20" height="44" rx="6" fill={accentStroke} />
-        {/* Labels */}
-        <text
-          x="110"
-          y="254"
-          textAnchor="middle"
-          fill="var(--color-text-secondary)"
-          fontSize="12"
-          fontFamily="monospace"
-        >
-          NEARSIDE DISC &amp; STRUT
-        </text>
-        <text
-          x="300"
-          y="114"
-          textAnchor="middle"
-          fill="var(--color-text-tertiary)"
-          fontSize="12"
-          fontFamily="monospace"
-        >
-          {archetype.toUpperCase()} FRONT SUBFRAME &amp; RACK
-        </text>
-        <text
-          x="490"
-          y="254"
-          textAnchor="middle"
-          fill="var(--color-text-secondary)"
-          fontSize="12"
-          fontFamily="monospace"
-        >
-          OFFSIDE DISC &amp; STRUT
-        </text>
-      </svg>
-    );
-  }
-
-  if (cameraAngle === "underbody") {
-    return (
-      <svg
-        viewBox="0 0 600 290"
-        role="img"
-        data-testid="stage-visual-schematic"
-        data-archetype={archetype}
-        data-view="underbody"
-        aria-label={`Drawing of the underneath of a general ${archetype.toLowerCase()}, with its sills and exhaust`}
-        className="h-auto w-full"
-      >
-        {/* Outer Chassis & Sill Perimeter */}
-        <rect
-          x="76"
-          y="58"
-          width="448"
-          height="174"
-          rx="42"
-          fill="var(--color-bg-secondary)"
-          stroke="var(--color-border-secondary)"
-          strokeWidth="2.5"
-          strokeDasharray="8 5"
-        />
-        {/* Prescribed Sill Rails */}
-        <line
-          x1="140"
-          y1="74"
-          x2="460"
-          y2="74"
-          stroke={accentStroke}
-          strokeWidth="5"
-          strokeLinecap="round"
-        />
-        <line
-          x1="140"
-          y1="216"
-          x2="460"
-          y2="216"
-          stroke={accentStroke}
-          strokeWidth="5"
-          strokeLinecap="round"
-        />
-        {/* Central Exhaust / Catalyst / DPF Line */}
-        <path
-          d="M 130 145 L 245 145 L 265 132 L 335 132 L 355 145 L 502 145"
-          fill="none"
-          stroke="var(--color-text-secondary)"
-          strokeWidth="5"
-          strokeLinecap="round"
-        />
-        <rect
-          x="265"
-          y="120"
-          width="70"
-          height="24"
-          rx="8"
-          fill="var(--color-bg-tertiary)"
-          stroke={accentStroke}
-          strokeWidth="2"
-        />
-        {/* 4 Wheel Hubs */}
-        {[
-          [148, 52],
-          [148, 222],
-          [452, 52],
-          [452, 222],
-        ].map(([cx, cy]) => (
-          <rect
-            key={`${cx}-${cy}`}
-            x={(cx ?? 0) - 24}
-            y={(cy ?? 0) - 10}
-            width="48"
-            height="20"
-            rx="6"
-            fill="var(--color-bg-tertiary)"
-            stroke="var(--color-text-secondary)"
-            strokeWidth="2"
-          />
-        ))}
-        <text
-          x="300"
-          y="102"
-          textAnchor="middle"
-          fill="var(--color-text-tertiary)"
-          fontSize="11"
-          fontFamily="monospace"
-        >
-          NEARSIDE PRESCRIBED SILL RAIL (MOT 6.1.1)
-        </text>
-        <text
-          x="300"
-          y="176"
-          textAnchor="middle"
-          fill="var(--color-text-secondary)"
-          fontSize="11"
-          fontFamily="monospace"
-        >
-          {archetype.toUpperCase()} CATALYST / DPF &amp; EXHAUST LINE
-        </text>
-        <text
-          x="300"
-          y="204"
-          textAnchor="middle"
-          fill="var(--color-text-tertiary)"
-          fontSize="11"
-          fontFamily="monospace"
-        >
-          OFFSIDE PRESCRIBED SILL RAIL (MOT 6.1.1)
-        </text>
-      </svg>
-    );
-  }
-
   const useExactModel = detectedVisual.isExactModel && archetype === detectedVisual.archetype;
   const cutoutImage = useExactModel ? detectedVisual.image : VEHICLE_ARCHETYPE_IMAGES[archetype];
   const isLegacyTransparent = !useExactModel && archetype === "Hatchback";
@@ -300,7 +42,6 @@ function StageVisualCanvas({
       data-testid="stage-visual-hero-cutout"
       data-archetype={archetype}
       data-model-key={useExactModel ? (detectedVisual.modelKey ?? "generic") : "generic"}
-      data-view="hero"
       className={VEHICLE_CUTOUT_IMAGE_CLASS}
     />
   );
@@ -327,13 +68,13 @@ export function CaseFileShowroomStage({
   initial3d = false,
   onSelectIn3d,
 }: CaseFileShowroomStageProps) {
-  const { vehicle, verification } = audit;
+  const { vehicle } = audit;
   const detectedVisual = resolveVehicleVisual(vehicle.make, vehicle.model, vehicle.bodyArchetype);
   const [archetype, setArchetype] = useState<VehicleArchetype>(detectedVisual.archetype);
-  const [cameraAngle, setCameraAngle] = useState<CameraAngleId>("hero");
-  const [wants3d, setWants3d] = useState(initial3d);
-  const has3d = cameraAngle === "hero";
-  const shows3d = has3d && wants3d;
+  const [shows3d, setShows3d] = useState(initial3d);
+  const isShapeUnknown = ["", "unknown"].includes(vehicle.bodyArchetype.trim().toLowerCase());
+  // A known model or shape needs no choice from the person.
+  const isShapeGuessed = isShapeUnknown && !detectedVisual.isExactModel;
 
   const selected = faults.find((fault) => fault.id === selectedDefectId);
   const items3d = useMemo(
@@ -360,25 +101,22 @@ export function CaseFileShowroomStage({
       data-testid="vehicle-illustration-caption"
       className="text-text-secondary relative z-10 text-center text-xs"
     >
-      Illustration: representative image, not this specific car.
+      An illustration, not this car.
     </p>
   );
 
   const pictureWithPins = (
     <DefectPicture
       pictureKey={exactModelKey ?? archetype}
-      view={cameraAngle}
-      heightOverWidth={cameraAngle === "hero" ? shownImage.height / shownImage.width : 290 / 600}
+      heightOverWidth={shownImage.height / shownImage.width}
       defects={faults}
       selectedId={selectedDefectId}
       onSelect={onSelectDefect}
     >
-      <StageVisualCanvas
+      <CarPicture
         archetype={archetype}
         detectedVisual={detectedVisual}
-        cameraAngle={cameraAngle}
         vehicleTitle={vehicleTitle}
-        clockingDetected={verification.clockingDetected}
       />
     </DefectPicture>
   );
@@ -406,7 +144,7 @@ export function CaseFileShowroomStage({
                 shapeSource={
                   archetype !== detectedVisual.archetype
                     ? "chosen"
-                    : ["", "unknown"].includes(vehicle.bodyArchetype.trim().toLowerCase())
+                    : isShapeUnknown
                       ? "unknown"
                       : "record"
                 }
@@ -427,65 +165,49 @@ export function CaseFileShowroomStage({
           )}
         </div>
         {!shows3d ? pictureCaption : null}
-        {has3d ? (
-          <button
-            type="button"
-            onClick={() => setWants3d((current) => !current)}
-            className="border-border-primary bg-bg-secondary text-text-primary hover:border-border-secondary min-h-11 cursor-pointer rounded-full border px-4 text-xs font-semibold"
-          >
-            {wants3d ? "Show the picture" : "View in 3D"}
-          </button>
-        ) : null}
+        <button
+          type="button"
+          onClick={() => setShows3d((current) => !current)}
+          className="border-border-primary bg-bg-secondary text-text-primary hover:border-border-secondary min-h-11 cursor-pointer rounded-full border px-4 text-xs font-semibold"
+        >
+          {shows3d ? "Show the picture" : "View in 3D"}
+        </button>
       </div>
 
-      <div className="border-border-primary bg-bg-secondary flex flex-col gap-2 border-t px-4 py-3">
-        <div role="group" aria-label="View" className="flex flex-wrap items-center gap-1.5">
-          {CAMERA_ANGLES.map((angle) => {
-            const active = cameraAngle === angle.id;
-            return (
-              <button
-                key={angle.id}
-                type="button"
-                aria-pressed={active}
-                onClick={() => setCameraAngle(angle.id)}
-                className={`min-h-11 cursor-pointer rounded-full border px-3.5 text-sm font-semibold ${
-                  active
-                    ? "border-cta-ink bg-cta-bg text-cta-ink"
-                    : "border-border-primary bg-bg-tertiary text-text-secondary hover:border-border-secondary hover:text-text-primary"
-                }`}
-              >
-                {angle.label}
-              </button>
-            );
-          })}
+      {isShapeGuessed ? (
+        <div className="border-border-primary bg-bg-secondary border-t px-4 py-3">
+          <details className="group">
+            <summary className="text-text-secondary hover:text-text-primary flex min-h-11 cursor-pointer list-none items-center gap-2 text-sm font-semibold">
+              <span>Wrong body shape? Change it</span>
+              <ChevronDownIcon className="h-4 w-4 shrink-0 transition-transform group-open:rotate-180 motion-reduce:transition-none" />
+            </summary>
+            <div
+              role="group"
+              aria-label="Body shape"
+              className="flex flex-wrap items-center gap-1.5"
+            >
+              {VEHICLE_ARCHETYPES.map((item) => {
+                const active = archetype === item;
+                return (
+                  <button
+                    key={item}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setArchetype(item)}
+                    className={`min-h-11 cursor-pointer rounded-full border px-3.5 text-sm font-semibold ${
+                      active
+                        ? "border-accent-primary bg-accent-soft text-accent-primary"
+                        : "border-border-primary bg-bg-tertiary text-text-secondary hover:border-border-secondary hover:text-text-primary"
+                    }`}
+                  >
+                    {item}
+                  </button>
+                );
+              })}
+            </div>
+          </details>
         </div>
-        <details className="group">
-          <summary className="text-text-secondary hover:text-text-primary flex min-h-11 cursor-pointer list-none items-center gap-2 text-sm font-semibold">
-            <span>Shown as: {archetype}. Change the shape</span>
-            <ChevronDownIcon className="h-4 w-4 shrink-0 transition-transform group-open:rotate-180 motion-reduce:transition-none" />
-          </summary>
-          <div role="group" aria-label="Body shape" className="flex flex-wrap items-center gap-1.5">
-            {VEHICLE_ARCHETYPES.map((item) => {
-              const active = archetype === item;
-              return (
-                <button
-                  key={item}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => setArchetype(item)}
-                  className={`min-h-11 cursor-pointer rounded-full border px-3.5 text-sm font-semibold ${
-                    active
-                      ? "border-accent-primary bg-accent-soft text-accent-primary"
-                      : "border-border-primary bg-bg-tertiary text-text-secondary hover:border-border-secondary hover:text-text-primary"
-                  }`}
-                >
-                  {item}
-                </button>
-              );
-            })}
-          </div>
-        </details>
-      </div>
+      ) : null}
     </section>
   );
 }

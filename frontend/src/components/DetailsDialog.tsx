@@ -84,7 +84,7 @@ export function DetailsDialog({
   notice,
   children,
 }: {
-  title: string;
+  title: ReactNode;
   /** How many things the window lists. The button says it: "View details (5)". */
   count?: number;
   /** For a card with a second window. */
@@ -138,7 +138,7 @@ export function LargeWindow({
   onClosed,
   children,
 }: {
-  title: string;
+  title: ReactNode;
   /** What the card shows, with a button or more that opens the window. */
   trigger: (open: OpenWindow) => ReactNode;
   /** Stays visible when the contents scroll. */

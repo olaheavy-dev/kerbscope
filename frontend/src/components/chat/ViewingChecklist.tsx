@@ -70,7 +70,7 @@ export function ViewingChecklist({ audit }: { audit: VehicleAuditResponse }) {
     >
       <div>
         <h2 id="viewing" className="text-text-primary text-xl font-bold">
-          When you go to see it
+          Viewing checklist
         </h2>
         <p role="status" className="text-text-secondary mt-0.5 text-base">
           {done} of {all.length} done.
@@ -80,8 +80,8 @@ export function ViewingChecklist({ audit }: { audit: VehicleAuditResponse }) {
       {list("For any car", any)}
       <p className="text-text-secondary text-sm leading-relaxed">
         {isKept
-          ? "Your ticks stay on this device. We do not get them."
-          : "This browser cannot keep your ticks, so they go when you close the page."}{" "}
+          ? "Your progress is saved in this browser only."
+          : "This browser cannot save your progress, so it is cleared when you close the page."}{" "}
         <a
           href={BUYING_CHECKS_URL}
           target="_blank"

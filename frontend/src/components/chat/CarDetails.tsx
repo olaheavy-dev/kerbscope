@@ -75,7 +75,12 @@ export function CarDetails({
   const { vehicle } = audit;
   return (
     <DetailsDialog
-      title={`${carName(vehicle)}, ${vehicle.registrationNumber}`}
+      title={
+        <>
+          {carName(vehicle)},{" "}
+          <span className="whitespace-nowrap">{vehicle.registrationNumber}</span>
+        </>
+      }
       count={count}
       label={label}
       Icon={label ? CarIcon : undefined}
@@ -125,8 +130,8 @@ function Details({
   const links = [
     { part: "mot", Icon: WrenchIcon, label: `MOT (${faults.length})` },
     { part: "mileage", Icon: GaugeIcon, label: "Mileage" },
-    { part: "ask", Icon: SpeechIcon, label: `Ask (${sellerQuestions(audit).length})` },
-    { part: "viewing", Icon: ChecklistIcon, label: "Viewing" },
+    { part: "ask", Icon: SpeechIcon, label: `Questions (${sellerQuestions(audit).length})` },
+    { part: "viewing", Icon: ChecklistIcon, label: "Checklist" },
     { part: "checks", Icon: ShieldCheckIcon, label: "Checks" },
   ] as const;
 
@@ -144,21 +149,18 @@ function Details({
 
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <nav aria-label="Parts of this window">
-          <ul className="flex flex-wrap gap-2">
-            {links.map(({ part, Icon, label }) => (
-              <li key={part}>
-                <button type="button" onClick={() => goTo(part)} className={CHIP_CLASS}>
-                  <Icon className="h-4 w-4" />
-                  {label}
-                </button>
-              </li>
-            ))}
-          </ul>
-        </nav>
-        <CopySummary audit={audit} />
-      </div>
+      <nav aria-label="Parts of this window">
+        <ul className="flex flex-wrap gap-2">
+          {links.map(({ part, Icon, label }) => (
+            <li key={part}>
+              <button type="button" onClick={() => goTo(part)} className={CHIP_CLASS}>
+                <Icon className="h-4 w-4" />
+                {label}
+              </button>
+            </li>
+          ))}
+        </ul>
+      </nav>
 
       <div className="grid items-start gap-6 min-[900px]:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
         <div className="min-w-0 min-[900px]:[@media(min-height:640px)]:sticky min-[900px]:[@media(min-height:640px)]:top-4">
@@ -276,7 +278,10 @@ function Details({
           <CarRecords audit={audit} />
         </div>
       </div>
-      <p className="text-text-secondary text-sm leading-relaxed">{sourceNote(audit)}</p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-text-secondary text-sm leading-relaxed">{sourceNote(audit)}</p>
+        <CopySummary audit={audit} />
+      </div>
     </>
   );
 }

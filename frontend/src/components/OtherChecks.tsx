@@ -16,7 +16,6 @@ import {
   wasMotHistoryRead,
   type UlezDisplayStatus,
 } from "@/lib/vehicles/checks";
-import { sentenceCase } from "@/lib/vehicles/carName";
 import { formatDate, formatWhen } from "@/lib/vehicles/dates";
 import { type FirstMot, firstMot, firstMotWords } from "@/lib/vehicles/firstMot";
 import { motResultTone } from "@/lib/vehicles/severity";
@@ -176,7 +175,11 @@ export function OtherChecks({
               {mot.lead ? `${mot.lead}, until` : "Until"} {formatDate(mot.until)}.
             </p>
           ) : null}
-          {mot.first ? <p className={text}>{sentenceCase(firstMotWords(mot.first))}.</p> : null}
+          {mot.first ? (
+            <p className={text}>
+              {firstMotWords(mot.first).replace(/^./, (letter) => letter.toUpperCase())}.
+            </p>
+          ) : null}
         </Check>
         <Check tone={tax.tone} title={tax.title}>
           {tax.text ? <p className={text}>{tax.text}</p> : null}

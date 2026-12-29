@@ -370,7 +370,7 @@ export function reportCard(records: VehicleAuditResponse, today = todayInUk()): 
   const placed = latestFaults(audit.motHistory)
     .slice(0, MAX_PINS)
     .flatMap(({ number, zone, text }) => {
-      const part = partSpotFor("hero", points, zone, text);
+      const part = partSpotFor(points, zone, text);
       return part ? [{ number, zone, text, part }] : [];
     });
   const spots = layOutPins(
