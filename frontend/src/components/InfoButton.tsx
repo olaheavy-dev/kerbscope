@@ -123,6 +123,8 @@ export function InfoButton({
     if (!isOpen || isPopover) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
+      const dialog = document.querySelector("dialog[open]");
+      if (dialog && !dialog.contains(buttonRef.current)) return;
       // This press closes the text, and not the window around it.
       event.preventDefault();
       setIsOpen(false);

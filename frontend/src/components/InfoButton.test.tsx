@@ -128,6 +128,19 @@ describe("in a browser without the popover", () => {
     expect(fireEvent.keyDown(button(), { key: "Escape" })).toBe(true);
   });
 
+  it("leaves Escape to a window that opened over it", () => {
+    show();
+    fireEvent.click(button());
+    const over = document.createElement("dialog");
+    over.setAttribute("open", "");
+    document.body.append(over);
+    expect(fireEvent.keyDown(over, { key: "Escape" })).toBe(true);
+    expect(isOpen()).toBe(true);
+    over.remove();
+    expect(fireEvent.keyDown(button(), { key: "Escape" })).toBe(false);
+    expect(isOpen()).toBe(false);
+  });
+
   it("moves nothing on the page when a mouse passes or the keyboard goes on", () => {
     show();
     enter(button());
