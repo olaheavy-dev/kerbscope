@@ -19,6 +19,7 @@ import {
   aboutThisCar,
   carRecall,
   modelRecallsTitle,
+  oneOf,
   RECALL_CHECK_URL,
   RECALL_HEADLINES,
   shortened,
@@ -157,8 +158,8 @@ export function RecallCard({
           }
         >
           {isToFix
-            ? "Ask the seller to have it fixed first, at a dealer for this make."
-            : "“Has every safety recall on this car been fixed, and can you show me the paper from the dealer?”"}
+            ? `Ask the seller to have it fixed first, at ${oneOf(vehicle.make)} dealer.`
+            : "“Has every safety recall on this car been fixed, and can you show me proof from the dealer?”"}
         </p>
         <p className="text-text-secondary mt-2 pl-7 text-base">
           You do not usually have to pay for a recall repair.

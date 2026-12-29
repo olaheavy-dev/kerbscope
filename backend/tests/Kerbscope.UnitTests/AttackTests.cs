@@ -228,7 +228,7 @@ public sealed class AttackTests
         Assert.Equal(AgentRunStatuses.Completed, result.Status);
         Assert.True(result.RequiresHumanApproval);
         Assert.Equal(
-            "A draft letter is ready for you to review. It does not mention your legal rights. For a letter to the dealer or lender that does, choose \"My rights\" in the chat and answer the questions.",
+            "A draft letter is ready for you to review. It does not mention your legal rights. For a letter to the dealer or lender that does, choose \"Your rights\" in the chat and answer the questions.",
             result.Summary);
         Assert.Contains("[Say what happened, with dates, and what you want them to do.]", result.DraftLetter, StringComparison.Ordinal);
         Assert.DoesNotContain(message, result.DraftLetter, StringComparison.OrdinalIgnoreCase);

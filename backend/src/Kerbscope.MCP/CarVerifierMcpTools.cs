@@ -29,7 +29,7 @@ public sealed class CarVerifierMcpTools(
         Idempotent = true,
         OpenWorld = false,
         UseStructuredContent = true)]
-    [Description("Run deterministic JEV odometer clocking detection and UK ULEZ compliance verification for a UK registration plate using official DVLA and DVSA records. When DVLA gives no Euro status, the ULEZ status is an estimate from the age of a car (ProbablyCompliant or ProbablyNotCompliant), never a checked result. NoDropFound needs mileage readings at least 330 days apart and one from the newest test day. Otherwise the status is InsufficientHistory and mileageGap says why.")]
+    [Description("Run deterministic JEV odometer clocking detection and London ULEZ compliance verification for a UK registration plate using official DVLA and DVSA records. When DVLA gives no Euro status, the ULEZ status is an estimate from the age of a car (ProbablyCompliant or ProbablyNotCompliant), never a checked result. NoDropFound needs mileage readings at least 330 days apart and one from the newest test day. Otherwise the status is InsufficientHistory and mileageGap says why.")]
     public async Task<MileageUlezToolResult> VerifyMileageAndUlezAsync(
         [Description("UK vehicle registration number, with or without the space.")] string registrationNumber,
         CancellationToken cancellationToken = default)

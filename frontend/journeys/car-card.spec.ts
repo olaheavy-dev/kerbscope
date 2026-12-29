@@ -34,8 +34,8 @@ test("car card: a short answer, with everything else in the window", async ({ pa
     .toContain("WebGLRenderer");
   await details.getByRole("button", { name: "Show the picture" }).click();
 
-  await details.getByRole("button", { name: "Viewing" }).click();
-  await expect(details.getByRole("heading", { name: "When you go to see it" })).toBeInViewport();
+  await details.getByRole("button", { name: "Checklist" }).click();
+  await expect(details.getByRole("heading", { name: "Viewing checklist" })).toBeInViewport();
   await details.getByRole("checkbox", { name: /^Brake firmly/ }).check();
   await expect(details).toContainText("1 of 8 done.");
   expect(page.url()).not.toMatch(/YP17|#/i);

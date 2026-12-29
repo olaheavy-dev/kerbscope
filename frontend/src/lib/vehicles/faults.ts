@@ -244,6 +244,21 @@ export function failsBeforePass<T extends ItemWords>(
   };
 }
 
+/** One item from any test, with the names and the words that a card shows. */
+export function namedItem({ text, severity, zone }: Pick<MotDefect, "text" | "severity" | "zone">) {
+  const words = withoutRuleNumber(text);
+  const short = shortName(words);
+  return {
+    text: words,
+    name: short?.name ?? words,
+    about: short?.about ?? null,
+    severity,
+    ...explain(severity),
+    zone,
+    part: partOf(zone),
+  };
+}
+
 /** Every fault on the latest MOT, in the tester's order. */
 export function latestFaults(motHistory: readonly MotTestRecord[]): Fault[] {
   const latest = motHistory.at(-1);
@@ -251,23 +266,15 @@ export function latestFaults(motHistory: readonly MotTestRecord[]): Fault[] {
   // A second test on the same day repeats the first one's items, so it is not an earlier record.
   const earlier = motHistory.filter(({ completedDate }) => completedDate !== latest.completedDate);
 
-  return latest.defects.filter(isFault).map(({ text, severity, zone }, index) => {
-    const part = partOf(zone);
+  return latest.defects.filter(isFault).map((defect, index) => {
+    const { text, severity, zone } = defect;
     const days = earlier
       .filter(({ defects }) => defects.some((old) => sameWords(old.text) === sameWords(text)))
       .map(({ completedDate }) => completedDate);
-    const words = withoutRuleNumber(text);
-    const short = shortName(words);
     return {
+      ...namedItem(defect),
       id: `${latest.testNumber || latest.completedDate}-${index}`,
       number: index + 1,
-      text: words,
-      name: short?.name ?? words,
-      about: short?.about ?? null,
-      severity,
-      ...explain(severity),
-      zone,
-      part,
       completedDate: latest.completedDate,
       where: whereOf(zone, text),
       seenBefore: [...new Set(days)].sort().reverse(),

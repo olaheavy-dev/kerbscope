@@ -55,7 +55,24 @@ public sealed class JevVerifiersTests
 
         Assert.False(report.UlezCompliant);
         Assert.True(report.ClockingDetected);
-        Assert.Single(report.ClockingFlags);
+        // The pages turn a date like this one into words, and the mileage has no trade word such as "odometer".
+        Assert.Matches(@"^The mileage went down from 82,400 on \d{4}-\d\d-\d\d to 58,9\d\d on \d{4}-\d\d-\d\d\.$", Assert.Single(report.ClockingFlags));
+    }
+
+    [Theory]
+    [InlineData("PETROL", "EURO 6 AD", true, "Euro 6 petrol and petrol hybrid cars meet London's ULEZ standard, which needs Euro 4 or newer.")]
+    [InlineData("PETROL", "EURO 3", false, "Euro 3 petrol cars do not meet London's ULEZ standard, which needs Euro 4 or newer.")]
+    [InlineData("DIESEL", "EURO 6", true, "Euro 6 diesel cars meet London's ULEZ standard, which needs Euro 6.")]
+    [InlineData("DIESEL", "EURO 5", false, "Euro 5 diesel cars do not meet London's ULEZ standard, which needs Euro 6.")]
+    [InlineData("HYBRID ELECTRIC", "EURO 6", true, "Euro 6 cars meet London's ULEZ standard, which needs Euro 4 or newer for petrol and Euro 6 for diesel.")]
+    [InlineData("HYBRID ELECTRIC", "EURO 3", false, "Euro 3 cars do not meet London's ULEZ standard, which needs Euro 4 or newer for petrol and Euro 6 for diesel.")]
+    [InlineData("HYBRID ELECTRIC", "EURO 5", false, "DVLA records the fuel as HYBRID ELECTRIC, so we cannot tell if a Euro 5 car meets London's ULEZ standard. It needs Euro 4 or newer for petrol and Euro 6 for diesel. Check with TfL.")]
+    [InlineData("ELECTRICITY", "", true, "Electric cars meet London's ULEZ standard.")]
+    public void UlezReasonIsOnePlainSentence(string fuel, string euroStatus, bool compliant, string reason)
+    {
+        var report = JevVerifiers.VerifyMileageAndUlez([], fuel, euroStatus);
+        Assert.Equal(compliant, report.UlezCompliant);
+        Assert.Equal(reason, report.UlezReason);
     }
 
     [Fact]

@@ -1,6 +1,6 @@
 const NOT_CHECKED = [
   {
-    title: "Money owed on it",
+    title: "Outstanding finance",
     text: "If finance is still owed, the lender may own the car.",
   },
   {

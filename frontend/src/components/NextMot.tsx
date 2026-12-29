@@ -20,7 +20,7 @@ export function NextMot({ audit }: { audit: VehicleAuditResponse }) {
         <span className="text-text-secondary text-base leading-relaxed">
           {due}
           {faults.length > 0
-            ? ` ${faults.length} ${faults.length === 1 ? "thing" : "things"} to have looked at.`
+            ? ` ${faults.length} ${faults.length === 1 ? "item" : "items"} to have checked.`
             : ""}
           {hasNewerTest ? ` ${NEWER_TEST_SENTENCE}` : ""}
         </span>

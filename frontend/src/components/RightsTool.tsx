@@ -2,7 +2,9 @@
 
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 
+import { SUBMIT_CLASS } from "@/components/chat/cardClasses";
 import { Choices, FieldProblem, describedBy } from "@/components/FormFields";
+import { ScalesIcon } from "@/components/Icons";
 import { type LetterWords, NO_WORDS, RightsLetter } from "@/components/RightsLetter";
 import {
   type CheckedRights,
@@ -238,7 +240,7 @@ export function RightsTool({
               event.preventDefault();
               if (!checking) void check();
             }}
-            className="border-border-secondary bg-bg-secondary flex flex-col gap-6 rounded-lg border p-4 sm:p-6"
+            className="border-border-primary bg-bg-secondary flex flex-col gap-6 rounded-lg border p-4 sm:p-6"
           >
             <Choices
               id={idOf(FIELD.seller)}
@@ -272,7 +274,7 @@ export function RightsTool({
                 <Choices
                   id={idOf(FIELD.payment)}
                   legend="How did you pay?"
-                  hint="If any part was on HP or PCP, choose that. If not, and any part was by credit card, choose credit card."
+                  hint="If you paid in more than one way, choose finance (HP or PCP) first, then credit card."
                   options={PAYMENTS}
                   value={form.payment}
                   problem={problems.get(FIELD.payment)}
@@ -285,11 +287,9 @@ export function RightsTool({
                 {failure}
               </p>
             ) : null}
-            <button
-              type="submit"
-              className="bg-cta-bg text-cta-ink hover:bg-cta-hover min-h-13 cursor-pointer rounded-md px-6 text-base font-bold"
-            >
-              {checking ? "Checking..." : "Check my rights"}
+            <button type="submit" className={SUBMIT_CLASS}>
+              <ScalesIcon className="h-5 w-5 shrink-0" />
+              {checking ? "Checking..." : "Check your rights"}
             </button>
             <p role="status" className="sr-only">
               {checked ? "Your answer is ready." : ""}
@@ -312,7 +312,10 @@ export function RightsTool({
       {checked?.seller === "Dealer" ? (
         <RightsLetter checked={checked} tool={root} words={letter} onWords={setLetter} />
       ) : null}
-      <RightsNotes />
+      <RightsNotes
+        seller={form.seller === "Dealer" ? "dealer" : isPrivate ? "private" : "not-asked"}
+        payment={form.seller === "Dealer" ? form.payment || undefined : undefined}
+      />
     </div>
   );
 }

@@ -46,6 +46,23 @@ describe("the meaning of colours", () => {
     expect(goodLooks.filter(({ look }) => /accent-|cta-|text-link/.test(look))).toEqual([]);
   });
 
+  // The owner chose "White on solid blue" (#392). A square with a blue icon on a pale ground is the old look.
+  it("draws an icon tile only with IconTile", () => {
+    const isTile = (look: string) =>
+      /\bh-\d+ w-\d+\b/.test(look) &&
+      /\btext-accent-primary\b/.test(look) &&
+      /\bbg-(?:accent-soft|bg-\w+)\b/.test(look);
+    const looks = (text: string) => [...text.matchAll(/"[^"\n]*"|`[^`]*`/g)].map(([look]) => look);
+    expect(isTile('"bg-accent-soft text-accent-primary grid h-11 w-11 rounded-md"')).toBe(true);
+    expect(
+      code.flatMap(([file, text]) =>
+        looks(text)
+          .filter(isTile)
+          .map((look) => `${file}: ${look}`),
+      ),
+    ).toEqual([]);
+  });
+
   it("has none of the old greens", () => {
     const old = /0F5132|34D399|0C3B26|0A3C24|6EE7B7|145236/i;
     // Vitest gives a style sheet from "import" as an empty text, so this reads the file.

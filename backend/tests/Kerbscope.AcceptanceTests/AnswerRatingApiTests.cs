@@ -1,5 +1,4 @@
 using System.Collections.Concurrent;
-using System.Diagnostics;
 using System.Net;
 using System.Text;
 using System.Text.Json;
@@ -139,28 +138,12 @@ public sealed class AnswerRatingApiTests
     public async Task TheRowAndTheLogsAndTheTraces_HoldNoPlateQuestionOrId()
     {
         var logs = new LogLines();
-        var traces = new ConcurrentQueue<string>();
-        // The listener hears every test that runs at the same time, so it keeps only the traces of these requests.
-        var mine = ActivityTraceId.CreateRandom();
-        using var listener = new ActivityListener
-        {
-            ShouldListenTo = _ => true,
-            Sample = (ref _) => ActivitySamplingResult.AllDataAndRecorded,
-            ActivityStopped = activity =>
-            {
-                if (activity.TraceId == mine)
-                {
-                    traces.Enqueue(
-                        $"{activity.DisplayName} {string.Join(' ', activity.TagObjects.Select(tag => $"{tag.Key}={tag.Value}"))}");
-                }
-            },
-        };
-        ActivitySource.AddActivityListener(listener);
+        using var requests = new RequestTraces();
         await using var server = Server(services => services
             .AddSingleton<ILoggerProvider>(logs)
             .AddLogging(logging => logging.SetMinimumLevel(LogLevel.Trace)));
         using var client = server.CreateClient();
-        client.DefaultRequestHeaders.Add("traceparent", $"00-{mine}-{ActivitySpanId.CreateRandom()}-01");
+        client.DefaultRequestHeaders.Add("traceparent", requests.Header);
         var id = Guid.NewGuid();
 
         using var good = await client.PostAsJsonAsync(Path, Rating(id));
@@ -168,6 +151,7 @@ public sealed class AnswerRatingApiTests
 
         Assert.Equal(HttpStatusCode.NoContent, good.StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, bad.StatusCode);
+        var traces = await requests.OfAsync(2);
         Assert.Contains(traces, trace => trace.Contains(Path, StringComparison.Ordinal));
         var seen = string.Join('\n', logs.Lines.Concat(traces));
         Assert.Contains(Path, seen, StringComparison.Ordinal);

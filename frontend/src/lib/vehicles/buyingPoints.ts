@@ -6,10 +6,10 @@ import {
   motValidUntil,
   saysNotValid,
   todayInUk,
-  wasMotHistoryRead,
 } from "@/lib/vehicles/checks";
-import { formatDate, formatMonth } from "@/lib/vehicles/dates";
+import { formatDate } from "@/lib/vehicles/dates";
 import { isFixedDuringTest, latestFaults, type Fault } from "@/lib/vehicles/faults";
+import { firstMot, firstMotWords } from "@/lib/vehicles/firstMot";
 import { motResultTone, severityTone } from "@/lib/vehicles/severity";
 
 const openFaults = (audit: VehicleAuditResponse) =>
@@ -46,30 +46,12 @@ export function pricePoints(audit: VehicleAuditResponse): PricePoint[] {
     }));
 }
 
-/**
- * GOV.UK gives "the third anniversary of its registration" for Great Britain:
- * https://www.gov.uk/getting-an-mot/when-to-get-an-mot
- * Use that estimate only for cars without a date from DVSA. Other vehicles and Northern Ireland
- * have different rules. DVLA gives the registration month and no record says where a car is kept.
- */
 function firstMotDue(audit: VehicleAuditResponse, today: string): string | null {
-  const { typeApproval, monthOfFirstRegistration, motExpiryDate } = audit.vehicle;
-  const isUntested = wasMotHistoryRead(audit) && audit.motHistory.length === 0 && !motExpiryDate;
-  if (!isUntested) return null;
-
-  // DVSA can supply the day directly, even for a vehicle outside the estimate's rules.
-  const recorded = audit.motTestDueDate;
-  if (typeof recorded === "string" && /^(?!0000)\d{4}-\d{2}-\d{2}$/.test(recorded)) {
-    const day = formatDate(recorded);
-    if (day !== recorded) return `DVSA gives ${day} as the first MOT due date.`;
-  }
-
-  const registered = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(monthOfFirstRegistration ?? "");
-  if (!registered || typeApproval?.trim().toUpperCase() !== "M1") return null;
-
-  const due = `${Number(registered[1]) + 3}-${registered[2]}`;
-  if (due < today.slice(0, 7)) return null;
-  return `The first MOT is due in ${formatMonth(due)} in England, Scotland and Wales. We worked this out from the month the car was first registered. A taxi needs one sooner, and Northern Ireland has a different rule.`;
+  const first = firstMot(audit, today);
+  if (!first) return null;
+  return first.isRecorded
+    ? `DVSA gives ${first.when} as the first MOT due date.`
+    : `The first MOT is due ${firstMotWords(first)}. We worked this out from the month the car was first registered. A taxi needs one sooner, and Northern Ireland has a different rule.`;
 }
 
 function nextMotDue(audit: VehicleAuditResponse, today: string): string {

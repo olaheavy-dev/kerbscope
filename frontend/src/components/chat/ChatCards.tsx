@@ -6,7 +6,7 @@ import { HelpfulRow } from "@/components/chat/HelpfulRow";
 import { WhoCanHelp } from "@/components/chat/WhoCanHelp";
 import { LinkOutIcon, RetryIcon, ScalesIcon, WrenchIcon } from "@/components/Icons";
 import { answerTitle, isTopicNeeded, type HelpTopic } from "@/lib/assistant/topics";
-import type { AgentRunResult } from "@/lib/vehicles/auditClient";
+import { type AgentRunResult, isDailyLimit } from "@/lib/vehicles/auditClient";
 import { formatDate } from "@/lib/vehicles/dates";
 import { type Fault, fullDetails, MOT_RESULTS_GUIDE_URL } from "@/lib/vehicles/faults";
 
@@ -37,7 +37,6 @@ export function FaultAnswer({ fault, children }: { fault: Fault; children: React
           <LinkOutIcon />
         </a>
       </p>
-      <WhoCanHelp about="records" isClosed />
     </article>
   );
 }
@@ -146,20 +145,25 @@ function RetryButton({ busy, onRetry }: { busy: boolean; onRetry: () => void }) 
 }
 
 export function FailedAnswer({
+  message,
   busy,
   onRetry,
-  children,
 }: {
+  message: string;
   busy: boolean;
   onRetry: () => void;
-  children: ReactNode;
 }) {
+  // Another try cannot work before midnight, so it is not offered.
+  const isLimit = isDailyLimit(message);
   return (
     <article aria-label="Answer" className={CARD_CLASS}>
-      <p role="alert" className="text-status-danger text-base">
-        {children}
+      <p
+        role="alert"
+        className={`text-base ${isLimit ? "text-text-primary" : "text-status-danger"}`}
+      >
+        {message}
       </p>
-      <RetryButton busy={busy} onRetry={onRetry} />
+      {isLimit ? null : <RetryButton busy={busy} onRetry={onRetry} />}
     </article>
   );
 }

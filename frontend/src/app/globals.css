@@ -17,6 +17,39 @@
     color-scheme: light;
   }
 
+  /*
+   * The browser's own empty boxes are brown on the dark page. These use the site's colours, and go back to
+   * the browser's own when a person has chosen their own colours for every page.
+   */
+  @media not (forced-colors: active) {
+    input[type="checkbox"],
+    input[type="radio"] {
+      appearance: none;
+      border: 2px solid var(--color-border-secondary);
+      background: var(--color-bg-primary) center / 100% no-repeat;
+    }
+    input[type="checkbox"] {
+      border-radius: 0.3rem;
+    }
+    input[type="radio"] {
+      border-radius: 50%;
+    }
+    input[type="checkbox"]:checked,
+    input[type="radio"]:checked {
+      border-color: var(--color-cta-bg);
+      background-color: var(--color-cta-bg);
+    }
+    input[type="checkbox"]:checked {
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3.5 8.4 3 3 6-6.6'/%3E%3C/svg%3E");
+    }
+    input[type="radio"]:checked {
+      background-image: radial-gradient(circle, var(--color-cta-ink) 35%, transparent 40%);
+    }
+    input[type="checkbox"]:disabled {
+      opacity: 0.6;
+    }
+  }
+
   :focus-visible {
     outline: 2px solid var(--color-focus-ring);
     outline-offset: 2px;

@@ -326,7 +326,7 @@ internal sealed class VisitorLookups(IHttpContextAccessor requests, VisitorDays 
 internal static class VisitorLimits
 {
     private const string Busy = "You have asked a lot in a short time. Wait a moment and try again.";
-    private const string NoMoreRatings = "You have reached today's limit for ratings. It starts again at midnight.";
+    private const string NoMoreRatings = "You have reached today's limit for ratings. You can rate more answers after midnight.";
 
     public static void AddVisitorLimits(this WebApplicationBuilder builder)
     {

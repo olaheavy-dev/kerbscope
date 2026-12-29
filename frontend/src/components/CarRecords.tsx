@@ -52,13 +52,11 @@ function MotHistoryAccordion({
                 >
                   {sentenceCase(test.result)}
                 </span>
-                <span className="text-xs font-semibold tabular-nums">
-                  {formatDate(test.completedDate)}
-                </span>
-                <span className="text-text-secondary text-xs tabular-nums">
+                <span className="text-xs font-semibold">{formatDate(test.completedDate)}</span>
+                <span className="text-text-secondary text-xs">
                   {test.odometerAvailable
-                    ? `${test.odometerMiles.toLocaleString("en-GB")} ${test.odometerUnit || "mi"}`
-                    : "Odometer not recorded"}
+                    ? `${test.odometerMiles.toLocaleString("en-GB")} ${test.odometerUnit === "km" ? "km" : "miles"}`
+                    : "Mileage not recorded"}
                 </span>
               </div>
 
@@ -72,9 +70,7 @@ function MotHistoryAccordion({
 
             <div className="border-border-primary flex flex-col gap-2 border-t px-3.5 py-3">
               {test.defects.length === 0 ? (
-                <p className="text-text-secondary text-xs">
-                  No advisories, minors, or failures recorded on this test.
-                </p>
+                <p className="text-text-secondary text-xs">No faults recorded.</p>
               ) : (
                 test.defects.map((defect, defectIndex) => {
                   const defectId = `${test.testNumber || test.completedDate}-${defectIndex}`;
@@ -89,11 +85,9 @@ function MotHistoryAccordion({
                         >
                           {severityLabel(defect.severity)}
                         </span>
-                        <span className="text-text-tertiary text-xs">
-                          {isFault(defect)
-                            ? defect.zone.replaceAll("_", " ")
-                            : "note from the tester"}
-                        </span>
+                        {isFault(defect) ? null : (
+                          <span className="text-text-tertiary text-xs">Note from the tester</span>
+                        )}
                       </div>
                       <p className="text-text-primary text-xs leading-snug">{defect.text}</p>
                     </div>
@@ -123,7 +117,7 @@ function Drawer({
       <details className="group/drawer">
         <summary className="hover:bg-surface-hover flex min-h-14 cursor-pointer list-none items-center gap-3 rounded-lg px-4 py-3">
           <h3 className="text-text-primary flex-1 text-base font-bold">{title}</h3>
-          <span className="text-text-secondary text-right text-sm tabular-nums">{summary}</span>
+          <span className="text-text-secondary text-right text-sm">{summary}</span>
           <ChevronDownIcon className="text-text-tertiary h-5 w-5 shrink-0 transition-transform group-open/drawer:rotate-180 motion-reduce:transition-none" />
         </summary>
         <div className="px-4 pt-1 pb-4">{children}</div>
@@ -132,59 +126,63 @@ function Drawer({
   );
 }
 
+/** A row with nothing in it says nothing. One line at the end names what DVLA left out. */
 function CarDetails({ vehicle }: { vehicle: VehicleAuditResponse["vehicle"] }) {
+  const words = (value: string) => (/^(?:unknown|)$/i.test(value.trim()) ? null : value);
+  const withDate = (status: string, word: string, date: string | null) =>
+    words(status) && date ? `${status} (${word} ${formatDate(date)})` : words(status);
+  const { yearOfManufacture, engineCapacityCc, co2Emissions, markedForExport } = vehicle;
+  const rows: [label: string, value: string | null, name: string][] = [
+    ["Number plate", vehicle.registrationNumber, "number plate"],
+    ["Make", words(plainName(vehicle.make)), "make"],
+    ["Model", words(plainName(vehicle.model)), "model"],
+    ["Year of manufacture", yearOfManufacture?.toString() ?? null, "year of manufacture"],
+    ["Colour", words(sentenceCase(vehicle.colour)), "colour"],
+    ["Fuel type", words(sentenceCase(vehicle.fuelType)), "fuel type"],
+    [
+      "Engine capacity",
+      engineCapacityCc === null ? null : `${engineCapacityCc.toLocaleString("en-GB")} cc`,
+      "engine capacity",
+    ],
+    ["CO2 emissions", co2Emissions === null ? null : `${co2Emissions} g/km`, "CO2 emissions"],
+    ["Euro status", words(vehicle.euroStatus), "Euro status"],
+    ["Tax status", withDate(vehicle.taxStatus, "due", vehicle.taxDueDate), "tax status"],
+    ["MOT status", withDate(vehicle.motStatus, "expires", vehicle.motExpiryDate), "MOT status"],
+    [
+      "Last logbook (V5C)",
+      vehicle.dateOfLastV5CIssued ? formatDate(vehicle.dateOfLastV5CIssued) : null,
+      "last logbook date",
+    ],
+    [
+      "First registered",
+      vehicle.monthOfFirstRegistration ? formatMonth(vehicle.monthOfFirstRegistration) : null,
+      "first registration",
+    ],
+    [
+      "Marked for export",
+      markedForExport === null ? null : markedForExport ? "Yes" : "No",
+      "export marker",
+    ],
+  ];
+  const missing = rows.filter(([, value]) => value === null).map(([, , name]) => name);
   return (
-    <dl className="divide-border-primary/60 divide-y text-sm">
-      {[
-        ["Registration", vehicle.registrationNumber],
-        ["Make", plainName(vehicle.make)],
-        ["Model", plainName(vehicle.model)],
-        [
-          "Year of manufacture",
-          vehicle.yearOfManufacture !== null ? String(vehicle.yearOfManufacture) : "Not recorded",
-        ],
-        ["Colour", sentenceCase(vehicle.colour)],
-        ["Fuel type", sentenceCase(vehicle.fuelType)],
-        [
-          "Engine capacity",
-          vehicle.engineCapacityCc !== null
-            ? `${vehicle.engineCapacityCc.toLocaleString("en-GB")} cc`
-            : "Not recorded",
-        ],
-        [
-          "CO2 emissions",
-          vehicle.co2Emissions !== null ? `${vehicle.co2Emissions} g/km` : "Not recorded",
-        ],
-        ["Euro status", vehicle.euroStatus],
-        [
-          "Tax status",
-          vehicle.taxDueDate
-            ? `${vehicle.taxStatus} (due ${formatDate(vehicle.taxDueDate)})`
-            : vehicle.taxStatus,
-        ],
-        [
-          "MOT status",
-          vehicle.motExpiryDate
-            ? `${vehicle.motStatus} (expires ${formatDate(vehicle.motExpiryDate)})`
-            : vehicle.motStatus,
-        ],
-        ["Last logbook (V5C)", formatDate(vehicle.dateOfLastV5CIssued ?? "Not recorded")],
-        ["First registered", formatMonth(vehicle.monthOfFirstRegistration ?? "Not recorded")],
-        [
-          "Marked for export",
-          vehicle.markedForExport === null
-            ? "Not recorded"
-            : vehicle.markedForExport
-              ? "Yes"
-              : "No",
-        ],
-      ].map(([label, value]) => (
-        <div key={label} className="flex items-baseline justify-between gap-4 py-2">
-          <dt className="text-text-secondary text-sm">{label}</dt>
-          <dd className="text-text-primary text-right text-sm font-semibold">{value}</dd>
-        </div>
-      ))}
-    </dl>
+    <>
+      <dl className="divide-border-primary/60 divide-y text-sm">
+        {rows.map(([label, value]) =>
+          value === null ? null : (
+            <div key={label} className="flex items-baseline justify-between gap-4 py-2">
+              <dt className="text-text-secondary text-sm">{label}</dt>
+              <dd className="text-text-primary text-right text-sm font-semibold">{value}</dd>
+            </div>
+          ),
+        )}
+      </dl>
+      {missing.length > 0 ? (
+        <p className="text-text-secondary mt-3 text-sm leading-relaxed">
+          Not on the DVLA record: {missing.join(", ")}.
+        </p>
+      ) : null}
+    </>
   );
 }
 
@@ -194,7 +192,7 @@ export function CarRecords({ audit }: { audit: VehicleAuditResponse }) {
   return (
     <section aria-labelledby="records" className="flex flex-col gap-2.5">
       <h2 id="records" className="text-text-primary text-xl font-bold">
-        The records behind this
+        Full records
       </h2>
       <Drawer
         title="MOT history"

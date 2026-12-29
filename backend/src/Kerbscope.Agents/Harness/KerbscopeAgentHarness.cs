@@ -49,7 +49,7 @@ public sealed partial class KerbscopeAgentHarness(
         AutonomousExternalActionPhrases.Any(p => (message ?? string.Empty).Contains(p, StringComparison.OrdinalIgnoreCase));
 
     private const string MissingRightsDetailsMessage =
-        "To check your rights, Kerbscope needs the purchase date, the date you reported the fault, the seller type (dealer or private) and how you paid. Choose \"My rights\" in the chat to enter them.";
+        "To check your rights, Kerbscope needs the purchase date, the date you reported the fault, the seller type (dealer or private) and how you paid. Choose \"Your rights\" in the chat to enter them.";
 
     [GeneratedRegex(@"\b[PBCU][0-9]{4}\b", RegexOptions.IgnoreCase | RegexOptions.Compiled)]
     private static partial Regex ObdCodeRegex();
@@ -238,7 +238,7 @@ public sealed partial class KerbscopeAgentHarness(
                 runId,
                 handoff,
                 AgentRunStatuses.PolicyBlocked,
-                "Kerbscope never sends emails or contacts dealers automatically. It can draft a letter for you to review and send yourself. For one about your buyer rights, choose \"My rights\" in the chat.",
+                "Kerbscope never sends emails or contacts dealers automatically. It can draft a letter for you to review and send yourself. For one about your buyer rights, choose \"Your rights\" in the chat.",
                 effectiveTools,
                 receipts,
                 citations,
@@ -711,7 +711,7 @@ public sealed partial class KerbscopeAgentHarness(
 
     /// <summary>Says how to get the letter about buyer rights, in case that is what the person wanted.</summary>
     private const string NeutralLetterNote =
-        " It does not mention your legal rights. For a letter to the dealer or lender that does, choose \"My rights\" in the chat and answer the questions.";
+        " It does not mention your legal rights. For a letter to the dealer or lender that does, choose \"Your rights\" in the chat and answer the questions.";
 
     /// <summary>
     /// Every checked fact, one per line, warnings first (<see cref="FactSelection.InOrder"/>). A source passage shows

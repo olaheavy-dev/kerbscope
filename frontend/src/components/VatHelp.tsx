@@ -37,7 +37,7 @@ export function VatHelp({ isOpen }: { isOpen: boolean }) {
             Who can charge VAT, on GOV.UK
           </OfficialLink>
           <OfficialLink href="https://www.gov.uk/guidance/vat-guide-notice-700">
-            VAT rules, with MOT fees at 25.4, on GOV.UK
+            VAT on MOT fees (section 25.4), on GOV.UK
           </OfficialLink>
         </div>
       </div>

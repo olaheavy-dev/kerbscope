@@ -11,16 +11,15 @@ const item = (id: string, zone: string, text: string): PictureItem => ({
 
 function show(
   defects: PictureItem[],
-  view: "hero" | "front-axle" = "hero",
   onSelect: (id: string) => void = () => {},
+  selectedId: string | null = null,
 ) {
   render(
     <DefectPicture
       pictureKey="ford-fiesta"
-      view={view}
       heightOverWidth={0.5}
       defects={defects}
-      selectedId={null}
+      selectedId={selectedId}
       onSelect={onSelect}
     >
       <span>car</span>
@@ -39,7 +38,6 @@ describe("DefectPicture", () => {
         item("a", "front_left_brake", "Nearside front brake disc worn"),
         item("b", "general", "Nearside front seat belt frayed"),
       ],
-      "hero",
       onSelect,
     );
     const list = screen.getByRole("group", { name: "Not placed on the picture" });
@@ -70,17 +68,9 @@ describe("DefectPicture", () => {
     expect(screen.getByText(/A dashed pin marks a part/)).toBeInTheDocument();
   });
 
-  it("leaves parts out of a drawing that does not show them", () => {
-    show(
-      [
-        item("a", "front_left_brake", "Nearside front brake disc worn"),
-        item("b", "windscreen", "Windscreen chipped"),
-      ],
-      "front-axle",
-    );
-    expect(screen.getByRole("group", { name: "Not part of this drawing" })).toHaveTextContent(
-      "Not part of this drawing:2",
-    );
+  it("names the chosen part on the car", () => {
+    show([item("a", "front_left_brake", "Nearside front brake disc worn")], undefined, "a");
+    expect(screen.getByTestId("chosen-part")).toHaveTextContent("Front brake");
   });
 
   it("does not ask for a side when the car has only one of the part", () => {

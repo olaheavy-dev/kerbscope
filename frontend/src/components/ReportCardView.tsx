@@ -78,9 +78,7 @@ function MileageLine({ readings }: { readings: NonNullable<CardRow["readings"]> 
       <div aria-hidden="true" className="flex flex-wrap justify-between gap-x-6 text-sm">
         {[first, last].map(({ date, miles }, index) => (
           <p key={index} className={index === 1 ? "text-right" : ""}>
-            <span className="text-text-primary block font-semibold tabular-nums">
-              {miles} miles
-            </span>
+            <span className="text-text-primary block font-semibold">{miles} miles</span>
             <span className="text-text-secondary block">{date}</span>
           </p>
         ))}
@@ -221,7 +219,8 @@ export function ReportCardView({ card, showPlate }: { card: ReportCard; showPlat
         </p>
         <p className="text-text-secondary text-sm">Checked on {card.checkedOn}</p>
       </div>
-      <div className="grid gap-x-9 gap-y-5 min-[900px]:grid-cols-2">
+      {/* On a laptop the questions stand under the headline, beside the results. The order to read stays. */}
+      <div className="grid gap-x-9 gap-y-5 min-[900px]:grid-cols-2 min-[900px]:grid-rows-[auto_1fr]">
         <div className="flex min-w-0 flex-col gap-4">
           <CarPicture card={card} />
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5">
@@ -240,7 +239,7 @@ export function ReportCardView({ card, showPlate }: { card: ReportCard; showPlat
             </div>
           </Panel>
         </div>
-        <div className="min-w-0">
+        <div className="min-w-0 min-[900px]:col-start-2 min-[900px]:row-span-2 min-[900px]:row-start-1">
           {card.rows.map((row) => (
             <Row key={row.title} row={row} />
           ))}
@@ -253,7 +252,7 @@ export function ReportCardView({ card, showPlate }: { card: ReportCard; showPlat
             ))}
           </ul>
         </section>
-        <section className="min-w-0">
+        <section className="min-w-0 min-[900px]:col-span-2">
           <Panel className="bg-bg-tertiary">
             <h3 className={`${HEADING_CLASS} flex items-center gap-2`}>
               <NotKnownIcon className="text-text-secondary h-5 w-5 shrink-0" />

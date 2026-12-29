@@ -128,7 +128,7 @@ describe("Was this helpful?", () => {
     await press("No");
 
     expect(save.bodies()).toMatchObject([{ isHelpful: false, reasons: [] }]);
-    expect(screen.getByText("What was wrong? You can skip this.")).toHaveFocus();
+    expect(screen.getByText("What was wrong? (optional)")).toHaveFocus();
 
     await press("Something looks wrong");
     await press("Something is missing");

@@ -50,9 +50,9 @@ for (const plate of ["YP17KRI", "MK15CLI", "BD18KMI", "NK25ZTI"]) {
 
 for (const { plate, first, status } of [
   { plate: "MK15CLI", first: "Mileage", status: "Problem found" },
-  { plate: "BD18KMI", first: "MOT", status: "Problem found" },
-  { plate: "NK25ZTI", first: "MOT", status: "Not known" },
-  { plate: "LB20EVI", first: "MOT", status: "Good" },
+  { plate: "BD18KMI", first: "MOT validity", status: "Problem found" },
+  { plate: "NK25ZTI", first: "MOT validity", status: "Not known" },
+  { plate: "LB20EVI", first: "MOT validity", status: "Good" },
 ]) {
   test(`${plate}: the card starts with ${first}, ${status}`, async ({ page }) => {
     const whole = await openWholeCard(page, plate);
@@ -71,14 +71,14 @@ test("the report card in the chat: look at it, save it, and stay in the chat", a
   await page.getByLabel(/^Ask about/).fill("Make a report card for YP17 KRI");
   await page.getByRole("button", { name: "Ask", exact: true }).click();
   const card = page.getByRole("article", { name: "Report card for YP17 KRI" });
-  await expect(card).toContainText("Worth a look, but ask about 2 things from the last MOT");
+  await expect(card).toContainText("Worth viewing, but ask about 2 items from the last MOT");
   await expect(card).not.toContainText("YP17");
 
   const picture = await save(page, "Save as a picture", card);
   expect(picture.name).toBe("report-card-2017-ford-fiesta-zetec.png");
   expect(picture.bytes.subarray(1, 4).toString()).toBe("PNG");
   expect(picture.bytes.readUInt32BE(16)).toBe(1440);
-  await expect(card).toContainText("Your card is ready, without the number plate.");
+  await expect(card).toContainText("Your report card is ready, without the number plate.");
 
   await card.getByRole("button", { name: "View details" }).click();
   const whole = page.getByRole("dialog");

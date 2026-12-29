@@ -4,7 +4,8 @@ import { randomBytes, randomUUID } from "node:crypto";
 // Limits for each visitor (#62), on the real web server and API. No proxy stands in front here, so the test
 // says which address it comes from, as the proxy does on the live website. Each run has its own, so the
 // other journeys, which all come from this computer, keep their own count.
-const WORDS = "You have reached today's limit for ratings. It starts again at midnight.";
+const WORDS =
+  "You have reached today's limit for ratings. You can rate more answers after midnight.";
 
 const group = () => randomBytes(2).toString("hex");
 const rating = () => ({
