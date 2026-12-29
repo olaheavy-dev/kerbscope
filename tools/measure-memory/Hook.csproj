@@ -1,0 +1,12 @@
+<!-- For tools/measure-memory.sh only. Built in a container against the API's own image, so /app is its folder. -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <Reference Include="/app/Kerbscope.*.dll" Private="false" />
+  </ItemGroup>
+</Project>

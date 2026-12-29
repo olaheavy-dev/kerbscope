@@ -1,0 +1,161 @@
+# The live website (#274). docs/architecture/PRODUCTION.md says how to run it and what the server must have.
+# It builds nothing and opens no port on the server. `make check` checks the rules in this file
+# (tools/check_production.py), and `make e2e-containers` starts it with made-up keys.
+#
+# THE PROXY MUST BE THE ONLY WAY IN. The limits for each visitor trust the last address in X-Forwarded-For
+# (frontend/src/lib/api/visitor.ts). So the server's proxy must itself put there the address that it sees, on
+# every request, and nothing else may reach kerbscope-web. If the header is missing, all visitors share one
+# limit. If a visitor can write its last address, one person can pretend to be many.
+#
+# Set these where you run Compose:
+#   KERBSCOPE_API_IMAGE, KERBSCOPE_WEB_IMAGE   both images of one release, with their digests. The summary of
+#                                              the publishing run on GitHub has the two lines to copy
+#   KERBSCOPE_SECRETS                          the folder with the key files
+#
+# Put a release online with tools/release.sh, not with `docker compose up`: `up` takes the old servers away before
+# the database step runs, so a failure there would stop the site.
+name: kerbscope-production
+
+# At most 3 files of 10 MB for each container: 90 MB for the three, and 30 MB more while a release runs.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "3"
+
+services:
+  # Makes and changes the database's tables, once, before the API starts (docs/DATABASE.md). It has the login of
+  # the role that owns the tables, and the API never sees that login. tools/release.sh runs it before it replaces anything. With an
+  # empty file there is no database, and it does nothing: the site then has no paid AI and keeps no ratings.
+  kerbscope-migrate:
+    image: ${KERBSCOPE_API_IMAGE:?Set it to the API image of the release, with its digest}
+    entrypoint:
+      - bash
+      - -c
+      - |
+        [ -s /run/secrets/ConnectionStrings__kerbscope ] || { echo "No database login, so there are no tables to make."; exit 0; }
+        exec dotnet Kerbscope.Api.dll migrate
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      DOTNET_gcServer: "0"
+    secrets:
+      - source: ConnectionStrings__kerbscope_owner
+        target: ConnectionStrings__kerbscope
+    networks:
+      - kerbscope
+    mem_limit: 256m
+    memswap_limit: 256m
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    logging: *logging
+    restart: "no"
+
+  kerbscope-web:
+    image: ${KERBSCOPE_WEB_IMAGE:?Set it to the web image of the release, with its digest}
+    environment:
+      API_BASE_URL: http://kerbscope-api:8080
+    networks:
+      - caddy_net
+      - kerbscope
+    depends_on:
+      kerbscope-api:
+        condition: service_healthy
+    # The limits in #256, measured with tools/measure-memory.sh. No swap: this is all that it can use.
+    mem_limit: 256m
+    memswap_limit: 256m
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    logging: *logging
+    restart: unless-stopped
+    stop_grace_period: 30s
+    healthcheck:
+      # bash asks the server itself. A second Node.js for each check would use this container's memory.
+      test:
+        - CMD
+        - bash
+        - -c
+        - 'exec 3<>/dev/tcp/127.0.0.1/3000 && printf "GET /health/live HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n" >&3 && head -n 1 <&3 | grep -q " 200 "'
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+      start_interval: 1s
+
+  # Only the web server can reach it. Its own network lets it call DVLA, DVSA, the AI and the database.
+  # Run one copy only: it counts DVLA's limit of 2 requests a second in its own memory.
+  kerbscope-api:
+    image: ${KERBSCOPE_API_IMAGE:?Set it to the API image of the release, with its digest}
+    environment:
+      # Fixed, so the made-up cars can never show here (#314). Without its keys the API stops.
+      ASPNETCORE_ENVIRONMENT: Production
+      DvlaVes__Environment: production
+      # .NET's way of clearing memory for small computers. The usual one for servers keeps more for each
+      # processor: in our measurement it went over the limit with 8 processors.
+      DOTNET_gcServer: "0"
+    secrets:
+      - ConnectionStrings__kerbscope
+      - DvlaVes__ProductionApiKey
+      - DvsaMot__ApiKey
+      - DvsaMot__ClientId
+      - DvsaMot__ClientSecret
+      - DvsaMot__TokenUrl
+      - Llm__ApiKey
+    networks:
+      - kerbscope
+    depends_on:
+      kerbscope-migrate:
+        condition: service_completed_successfully
+    mem_limit: 512m
+    memswap_limit: 512m
+    read_only: true
+    tmpfs:
+      # What is in it counts towards the memory limit.
+      - /tmp:size=16m
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    logging: *logging
+    restart: unless-stopped
+    stop_grace_period: 30s
+    healthcheck:
+      test:
+        - CMD
+        - bash
+        - -c
+        - 'exec 3<>/dev/tcp/127.0.0.1/8080 && printf "GET /health/live HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n" >&3 && head -n 1 <&3 | grep -q " 200 "'
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+      start_interval: 1s
+
+networks:
+  # The network of the server's proxy, which the server makes.
+  caddy_net:
+    external: true
+  kerbscope:
+
+# Each file holds one key, and its name is the setting's name (backend/.env.example). An empty file is no key:
+# with an empty Llm__ApiKey the paid AI is off and the person picks a topic. A missing file stops the start.
+# ConnectionStrings__kerbscope is for the role that reads and changes rows, and the one that ends in _owner is for
+# the role that owns the tables.
+secrets:
+  ConnectionStrings__kerbscope:
+    file: ${KERBSCOPE_SECRETS:?Set it to the folder with the key files}/ConnectionStrings__kerbscope
+  ConnectionStrings__kerbscope_owner:
+    file: ${KERBSCOPE_SECRETS}/ConnectionStrings__kerbscope_owner
+  DvlaVes__ProductionApiKey:
+    file: ${KERBSCOPE_SECRETS}/DvlaVes__ProductionApiKey
+  DvsaMot__ApiKey:
+    file: ${KERBSCOPE_SECRETS}/DvsaMot__ApiKey
+  DvsaMot__ClientId:
+    file: ${KERBSCOPE_SECRETS}/DvsaMot__ClientId
+  DvsaMot__ClientSecret:
+    file: ${KERBSCOPE_SECRETS}/DvsaMot__ClientSecret
+  DvsaMot__TokenUrl:
+    file: ${KERBSCOPE_SECRETS}/DvsaMot__TokenUrl
+  Llm__ApiKey:
+    file: ${KERBSCOPE_SECRETS}/Llm__ApiKey
