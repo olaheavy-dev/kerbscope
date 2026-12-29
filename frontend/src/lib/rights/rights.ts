@@ -66,7 +66,8 @@ export interface RightsAnswer {
   statements: readonly Statement[];
 }
 
-const isFinance = (payment: PaymentMethod) => payment === "HpFinance" || payment === "PcpFinance";
+export const isFinance = (payment: PaymentMethod) =>
+  payment === "HpFinance" || payment === "PcpFinance";
 
 /** Said first, because the time limit for court passes whatever stage the fault is in. */
 function courtLimit(received: string, today: string): Statement[] {

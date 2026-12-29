@@ -34,15 +34,20 @@ public sealed class MadeUpCarsTests
         return body.GetProperty("plates").GetArrayLength();
     }
 
+    private static void WithoutKeys(IWebHostBuilder builder)
+    {
+        // The keys of this computer must not change the answer.
+        foreach (var setting in (string[])["DvlaVes:ApiKey", "DvlaVes:ProductionApiKey", "DvlaVes:UatApiKey", "DvsaMot:ApiKey"])
+        {
+            builder.UseSetting(setting, "");
+        }
+    }
+
     private static async Task<string> WhyItStopsAsync(Action<IWebHostBuilder> configure)
     {
         await using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
         {
-            // The keys of this computer must not change the answer.
-            foreach (var setting in (string[])["DvlaVes:ApiKey", "DvlaVes:ProductionApiKey", "DvlaVes:UatApiKey", "DvsaMot:ApiKey"])
-            {
-                builder.UseSetting(setting, "");
-            }
+            WithoutKeys(builder);
             configure(builder);
         });
         return Assert.Throws<InvalidOperationException>(() => factory.CreateClient()).Message;
@@ -116,8 +121,40 @@ public sealed class MadeUpCarsTests
         Assert.Equal(0, await CountSampleCarsAsync(builder => AsLive(builder)));
 
     [Theory]
+    [InlineData("KT26ZZI", true)]
+    [InlineData("NK25ZTI", false)]
+    [InlineData("YP17KRI", false)]
+    public async Task Audit_HasAFirstMotDateOnlyWhenSupplied(string registrationNumber, bool supplied)
+    {
+        await using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+        {
+            builder.UseEnvironment("Testing");
+            WithoutKeys(builder);
+        });
+        using var client = factory.CreateClient();
+        // The API lists samples only when both providers use made-up records.
+        var samples = await client.GetFromJsonAsync<JsonElement>("/v1/vehicles/sample-cars");
+        Assert.NotEqual(0, samples.GetProperty("plates").GetArrayLength());
+        using var response = await client.PostAsJsonAsync("/v1/vehicles/audit", new { registrationNumber });
+        response.EnsureSuccessStatusCode();
+        var audit = await response.Content.ReadFromJsonAsync<JsonElement>();
+
+        Assert.True(audit.GetProperty("motHistoryRead").GetBoolean());
+        var date = audit.GetProperty("motTestDueDate");
+        if (supplied)
+        {
+            var year = audit.GetProperty("vehicle").GetProperty("yearOfManufacture").GetInt32();
+            Assert.Equal(FormattableString.Invariant($"{year + 1}-06-15"), date.GetString());
+        }
+        else
+        {
+            Assert.Equal(JsonValueKind.Null, date.ValueKind);
+        }
+    }
+
+    [Theory]
     [InlineData("Development")]
     [InlineData("Testing")]
     public async Task OurOwnTesting_HasTheMadeUpCars(string environment) =>
-        Assert.Equal(8, await CountSampleCarsAsync(builder => builder.UseEnvironment(environment)));
+        Assert.Equal(9, await CountSampleCarsAsync(builder => builder.UseEnvironment(environment)));
 }
