@@ -59,4 +59,19 @@ describe("the proxy", () => {
     const headers = { "next-router-prefetch": "1" };
     expect(unstable_doesMiddlewareMatch({ config, url: "/", headers })).toBe(false);
   });
+
+  // No code here has a server action, and Next.js prints the header's value when it cannot find one.
+  it.each(["/", "/about", "/MK15CLI", "/api/v1/vehicles/audit", "/favicon.ico"])(
+    "refuses a request for a server action at %s",
+    (url) => {
+      const headers = { "next-action": "MK15CLI" };
+      expect(unstable_doesMiddlewareMatch({ config, url, headers })).toBe(true);
+      expect(
+        unstable_doesMiddlewareMatch({ config, url, headers: { ...headers, purpose: "prefetch" } }),
+      ).toBe(true);
+      expect(
+        proxy(new NextRequest(`http://app.test${url}`, { method: "POST", headers })).status,
+      ).toBe(404);
+    },
+  );
 });

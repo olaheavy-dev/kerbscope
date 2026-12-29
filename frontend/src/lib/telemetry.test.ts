@@ -1,7 +1,9 @@
 // @vitest-environment node
+import { readdirSync } from "node:fs";
 import { type Context, ROOT_CONTEXT, SpanKind, TraceFlags, trace } from "@opentelemetry/api";
 import { AlwaysOnSampler, SamplingDecision } from "@opentelemetry/sdk-trace-base";
-import { SkipHealthChecks, telemetryConfig } from "./telemetry";
+import type { ReadableSpan, Span } from "@opentelemetry/sdk-trace-base";
+import { KeepOurPaths, keepOurPaths, SkipHealthChecks, telemetryConfig } from "./telemetry";
 
 function decide(
   sampler: { shouldSample: SkipHealthChecks["shouldSample"] },
@@ -61,5 +63,145 @@ describe("telemetry", () => {
     expect(telemetryConfig({ OTEL_SERVICE_NAME: "course-lens-web" }).serviceName).toBe(
       "course-lens-web",
     );
+  });
+
+  it.each([
+    "/",
+    "GET /about",
+    "POST /_not-found",
+    "executing api route (app) /api/[...path]",
+    "fetch POST http://api:8000/v1/vehicles/audit",
+    "/api/v1/assistant/stream",
+    "BaseServer.handleRequest",
+  ])("keeps a path of ours: %s", (text) => {
+    expect(keepOurPaths(text)).toBe(text);
+  });
+
+  it("knows every page that this website has", () => {
+    const pages = readdirSync("src/app", { recursive: true, encoding: "utf8" })
+      .filter((file) => file.endsWith("page.tsx"))
+      .map((file) => `/${file.replace(/\/?page\.tsx$/, "")}`);
+    expect(pages.length).toBeGreaterThan(3);
+    for (const page of pages) expect(keepOurPaths(page)).toBe(page);
+  });
+
+  it.each([
+    ["/MK15CLI", "/{redacted}"],
+    ["/about/MK15%20CLI", "/{redacted}"],
+    ["//MK15CLI", "/{redacted}"],
+    ["/about?reg=MK15CLI", "/about"],
+    ["/cases/MK15CLI/card", "/{redacted}"],
+    ["RSC GET /mk15cli", "RSC GET /{redacted}"],
+    ["GET /v1/vehicles/MK15 CLI", "GET /{redacted}"],
+    [
+      "fetch GET http://api:8000/v1/vehicles/sample-cars?reg=MK15CLI",
+      "fetch GET http://api:8000/v1/vehicles/sample-cars",
+    ],
+    ["http://api:8000/MK15CLI#MK15CLI", "http://api:8000/{redacted}"],
+  ])("replaces any other path: %s", (text, kept) => {
+    expect(keepOurPaths(text)).toBe(kept);
+  });
+
+  it("takes paths, error text and the caller's trace state out of all that a span holds", () => {
+    const context = { traceState: {} as unknown };
+    const span = {
+      name: "GET /MK15CLI",
+      spanContext: () => context,
+      attributes: {
+        "http.target": "http://MK15CLI",
+        "next.rsc": false,
+        "next.segment": ["/MK15CLI"],
+      },
+      status: { code: 2, message: "no car at /MK15CLI" },
+      events: [
+        {
+          name: "exception",
+          attributes: {
+            "exception.type": "Error",
+            "exception.message": "no MK15CLI",
+            "exception.stacktrace": "Error: no MK15CLI",
+          },
+        },
+      ],
+      links: [{ attributes: { "http.url": "/MK15CLI" } }],
+    };
+    const step = new KeepOurPaths();
+
+    step.onStart(span as unknown as Span);
+    expect(context.traceState).toBeUndefined();
+    step.onEnd(span as unknown as ReadableSpan);
+
+    expect(span).toMatchObject({
+      name: "GET /{redacted}",
+      attributes: {
+        "http.target": "/{redacted}",
+        "next.rsc": false,
+        "next.segment": ["/{redacted}"],
+      },
+      events: [{ attributes: { "exception.type": "Error" } }],
+      links: [{ attributes: { "http.url": "/{redacted}" } }],
+    });
+    expect(JSON.stringify(span)).not.toContain("MK15CLI");
+  });
+
+  it("lets through only the attributes that are allowed by name", () => {
+    const allowed = {
+      "http.method": "GET",
+      "http.route": "/about",
+      "http.status_code": 200,
+      "http.response_time": 3,
+      "next.span_type": "BaseServer.handleRequest",
+    };
+    const span = {
+      name: "GET /about",
+      attributes: { ...allowed, "http.user_agent": "MK15CLI", "something.new": "MK15CLI" },
+      status: { code: 0 },
+      events: [{ attributes: { "exception.type": "Error", "something.new": "MK15CLI" } }],
+      links: [{ attributes: { "something.new": "MK15CLI" } }],
+    };
+
+    new KeepOurPaths().onEnd(span as unknown as ReadableSpan);
+
+    expect(span.attributes).toEqual(allowed);
+    expect(span.events).toEqual([{ attributes: { "exception.type": "Error" } }]);
+    expect(span.links).toEqual([{ attributes: {} }]);
+  });
+
+  it.each(["attributes", "events", "links"])(
+    "blanks a span that it cannot clean, and lets the request go on (%s)",
+    (broken) => {
+      const span = {
+        name: "GET /MK15CLI",
+        attributes: { "http.target": "/MK15CLI" },
+        status: { code: 2, message: "MK15CLI" },
+        events: [{ attributes: { "exception.message": "MK15CLI" } }],
+        links: [{ attributes: { from: "MK15CLI" } }],
+      };
+      // Reading this part throws.
+      Object.defineProperty(span, broken, {
+        configurable: true,
+        enumerable: true,
+        get: () => {
+          throw new Error("broken");
+        },
+        set(value) {
+          Object.defineProperty(span, broken, { value, enumerable: true, writable: true });
+        },
+      });
+
+      expect(() => new KeepOurPaths().onEnd(span as unknown as ReadableSpan)).not.toThrow();
+
+      expect(span).toEqual({
+        name: "",
+        attributes: {},
+        status: { code: 2 },
+        events: [],
+        links: [],
+      });
+    },
+  );
+
+  it("passes on the trace to the API, without baggage", () => {
+    expect(telemetryConfig({}).propagators).toEqual(["tracecontext"]);
   });
 });

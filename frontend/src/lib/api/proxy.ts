@@ -79,8 +79,8 @@ export async function forward(
   }
 
   const base = baseUrl.endsWith("/") ? baseUrl : `${baseUrl}/`;
+  // Without the request's query: no page call has one, and a caller's can hold anything, a number plate too.
   const target = new URL(path.map(encodeURIComponent).join("/"), base);
-  target.search = new URL(request.url).search;
 
   const headers = new Headers();
   for (const name of FORWARDED_REQUEST_HEADERS) {
