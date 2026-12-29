@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
-import { bonnetOnPage } from "./paint-pixels";
+import { bonnetOnPage } from "../journeys/paint-pixels";
 
 // A checked car has the colour that DVLA records (#383).
 

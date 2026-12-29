@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import type { Fault } from "@/lib/vehicles/faults";
 import { PartComparison } from "./PartComparison";
@@ -13,12 +13,18 @@ vi.mock("./examples/draw", () => ({
     return { turn, zoom: vi.fn(), dispose: vi.fn() };
   },
 }));
+// The real shape brings all of three.js, which takes long on a busy machine. The drawing above needs none.
+vi.mock("./examples/disc", () => ({ default: {} }));
 const WORN_DISC = {
   zone: "rear_brakes",
   text: "Rear brake discs worn",
   severity: "MAJOR",
 } as unknown as Fault;
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  // A test that stops early must not break the next one.
+  drawing.breaks = false;
+});
 
 it("moves the focus to the drawing when someone tries again", async () => {
   drawing.breaks = true;
@@ -37,6 +43,28 @@ it("moves the focus to the drawing when someone tries again", async () => {
   fireEvent.click(again);
   expect(screen.getByRole("application")).toHaveFocus();
   expect(await screen.findByRole("button", { name: "Turn left" })).toBeVisible();
+});
+
+it("moves the focus when the button is pressed the moment it comes", async () => {
+  drawing.breaks = true;
+  // Before React runs the effects of the render that shows the button (#467).
+  const pressed = new Promise<void>((done) => {
+    const watcher = new MutationObserver(() => {
+      const retry = screen.queryByRole("button", { name: "Try 3D again" });
+      if (!retry) return;
+      watcher.disconnect();
+      drawing.breaks = false;
+      retry.focus();
+      retry.click();
+      done();
+    });
+    watcher.observe(document.body, { childList: true, subtree: true });
+  });
+  render(<PartComparison fault={WORN_DISC} />);
+  fireEvent.click(screen.getByRole("button", { name: "See what this looks like" }));
+  await waitFor(() => pressed);
+  expect(await screen.findByRole("button", { name: "Turn left" })).toBeVisible();
+  expect(screen.getByRole("application")).toHaveFocus();
 });
 
 it("gives the drawing that takes the arrow keys a role and a name", async () => {
