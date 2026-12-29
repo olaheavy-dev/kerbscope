@@ -4,11 +4,16 @@
 - ci.yml leaves out a part of a browser suite: its tests are lost while `make check` stays green.
 - A workflow in the merge queue uses actions/checkout without Git's limit for a stuck download (#345):
   one stuck `git fetch` then takes a pull request out of the queue.
-- A job can publish an image, other than the one job that the owner allowed, on `main` only (#274).
+- A job in these files can publish an image, other than the one that the owner allowed, on `main` only (#274).
+  A person who can push could still change a workflow on a branch of their own. This check cannot stop that.
 """
 
+import json
+import os
 import re
+import subprocess
 import sys
+import textwrap
 from collections import defaultdict
 from pathlib import Path
 
@@ -37,25 +42,59 @@ def missing_limits(name: str, workflow: str) -> list[str]:
     return [f"{name} must set {limit}" for limit in LIMITS if f"\n  {limit}: " not in workflow]
 
 
-def publishing_problems(name: str, workflow: str) -> list[str]:
-    jobs = re.split(r"^  (?=[\w-]+:$)", workflow.partition("\njobs:\n")[2], flags=re.MULTILINE)[1:]
-    before_jobs = workflow.partition("\njobs:\n")[0]
-    found = [f"{name} gives a right to write packages to every job"] if "packages: write" in before_jobs else []
-    for job in jobs:
-        if "packages: write" not in job:
+def read_workflows(texts: list[str]) -> list[dict]:
+    """The files as data. Docker Compose reads YAML and keeps any part whose name starts with "x-" as it is, so
+    no package is needed. A file that it cannot read stops this check."""
+    parts = "".join(f"x-{at}:\n{textwrap.indent(text, '  ')}\n" for at, text in enumerate(texts))
+    read = subprocess.run(
+        ["docker", "compose", "--env-file", os.devnull, "--project-name", "workflows", "--file", "-",
+         "config", "--no-interpolate", "--format", "json"],
+        input="services: {}\n" + parts, capture_output=True, text=True,
+    )
+    if read.returncode:
+        sys.exit(f"Could not read the workflows:\n{read.stderr}")
+    data = json.loads(read.stdout)
+    return [data[f"x-{at}"] for at in range(len(texts))]
+
+
+def can_write_packages(permissions: str | dict | None) -> bool:
+    """With no permissions the repository's own setting decides, and that can be write. Words that we do not know count too."""
+    if isinstance(permissions, dict):
+        return permissions.get("packages", "none") not in ("none", "read")
+    return permissions != "read-all"
+
+
+def publishing_problems(name: str, workflow: dict) -> list[str]:
+    found = []
+    for job_name, job in workflow["jobs"].items():
+        permissions = job.get("permissions", workflow.get("permissions"))
+        if not can_write_packages(permissions):
             continue
-        job_name = job.partition(":")[0]
         if (name, job_name) != ("containers.yml", "publish"):
-            found.append(f"{name}: only the job publish in containers.yml may publish an image, not {job_name}")
-        elif f"\n    if: {ON_MAIN}\n" not in job or "\n    needs: containers\n" not in job:
-            found.append(f"{name}: {job_name} must run on main only, after the containers test")
+            found.append(f"{name}: the job {job_name} can publish an image. Only publish in containers.yml may")
+        elif permissions == "write-all" or job.get("if") != ON_MAIN or job.get("needs") != "containers":
+            found.append(f"{name}: {job_name} must run on main only, after the containers test, with no right that it does not name")
     return found
 
 
+def has_compose() -> bool:
+    try:
+        return subprocess.run(["docker", "compose", "version"], capture_output=True).returncode == 0
+    except FileNotFoundError:
+        return False
+
+
 if __name__ == "__main__":
-    workflows = {path.name: path.read_text() for path in sorted(Path(".github/workflows").glob("*.yml"))}
+    # GitHub reads both endings.
+    files = sorted(path for path in Path(".github/workflows").iterdir() if path.suffix in (".yml", ".yaml"))
+    workflows = {path.name: path.read_text() for path in files}
     errors = missing_parts(workflows["ci.yml"])
     for name, text in workflows.items():
-        errors += missing_limits(name, text) + publishing_problems(name, text)
+        errors += missing_limits(name, text)
+    if os.environ.get("CI") or has_compose():
+        for name, data in zip(workflows, read_workflows(list(workflows.values())), strict=True):
+            errors += publishing_problems(name, data)
+    else:
+        print("Which jobs can publish: not checked, because Docker Compose was not found")
     print("\n".join(errors) or "CI workflows: every browser part, every limit for a stuck download, and one job that publishes")
     sys.exit(bool(errors))
