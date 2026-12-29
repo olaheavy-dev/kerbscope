@@ -11,12 +11,10 @@ import {
   PencilIcon,
   RecordIcon,
   ScalesIcon,
-  ShieldAlertIcon,
-  ShieldCheckIcon,
   SumsIcon,
   WrenchIcon,
 } from "@/components/Icons";
-import { describeQuote } from "@/components/QuoteResult";
+import { describeQuote, QUOTE_LOOK } from "@/components/QuoteResult";
 import { type QuoteSummary, QuoteTool } from "@/components/QuoteTool";
 import { SourceLinks } from "@/components/RightsResult";
 import { type RightsSummary, RightsTool } from "@/components/RightsTool";
@@ -210,7 +208,7 @@ export function QuoteCard({ plate, number }: { plate?: string; number: number })
     checked: null,
     mot: null,
   });
-  const isWrong = checked?.report.result === "WrongVat" || checked?.report.result === "WrongTotal";
+  const look = checked ? QUOTE_LOOK[checked.report.result] : null;
   const words = checked ? describeQuote(checked) : null;
   return (
     <ToolCard
@@ -218,11 +216,11 @@ export function QuoteCard({ plate, number }: { plate?: string; number: number })
       number={number}
       said={checking ? CHECKING_SUMS : (failure ?? words?.heading ?? "")}
       card={(open) =>
-        checked && words ? (
+        checked && words && look ? (
           <>
             <Answer
-              Icon={isWrong ? ShieldAlertIcon : ShieldCheckIcon}
-              tone={!isWrong ? "clear" : words.mayBeRounding ? "neutral" : "attention"}
+              Icon={look.Icon}
+              tone={words.mayBeRounding ? "neutral" : look.tone}
               headline={words.heading}
               rows={[
                 ...sumRows(checked),
@@ -252,7 +250,9 @@ export function QuoteCard({ plate, number }: { plate?: string; number: number })
               This checks the sums only. It does not say if the work is needed or if the price is
               fair.
             </p>
-            {isWrong && !words.mayBeRounding ? <WhoCanHelp about="seller" seller="garage" /> : null}
+            {look.tone === "attention" && !words.mayBeRounding ? (
+              <WhoCanHelp about="seller" seller="garage" />
+            ) : null}
           </>
         ) : (
           <>

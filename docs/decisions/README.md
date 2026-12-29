@@ -15,6 +15,7 @@ Hard-to-reverse decisions get a numbered record in this folder (template: [0001]
 | [0006](0006-warnings-first-answers.md)          | Build answers from checked facts, with warnings first               | Accepted |
 | [0007](0007-no-number-plate-in-page-addresses.md) | Keep number plates out of page addresses                            | Accepted |
 | [0008](0008-tables-in-a-separate-step.md) | Make the tables with EF Core migrations, in a separate step | Accepted |
+| [0009](0009-royal-blue-main-colour.md)          | Royal blue is the main colour, and green means only "good"          | Accepted |
 
 ## Register
 
