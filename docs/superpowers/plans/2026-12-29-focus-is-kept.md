@@ -11,7 +11,7 @@
 
 ## What we build
 
-- **`isBusyElsewhere` in `frontend/src/lib/focus.ts`** no longer counts something that is around the form.
+- **`isBusyElsewhere` in `frontend/src/lib/focus.ts`** gets the element that had the focus at the press. A focus that is still there, around the form, is not "elsewhere". A person who goes there later, for example to read on, is.
 
 - **One small hook, `frontend/src/lib/useFocusNext.ts`,** for all four. The wish is state, so it belongs to the drawing that shows the field. An earlier effect cannot use it up. A field that does not come with its drawing never takes the focus later, and coming back to the page does not move the focus again.
 - **`checkCar` in `ChatPage.tsx`** listens to the box while a car is checked. A new focus, a press on the box, or a key that writes or moves something means that the person went into the box, so the box keeps the cursor. After Enter alone, the focus goes to the result, as before.
@@ -30,7 +30,7 @@ No words and no pictures change.
 | Coming back to the page does not move the focus | `useFocusNext.test.tsx`, "does not move the focus again when a person comes back to the page" |
 | Words typed after going into the box are kept, for a first and a second car, with the button and with Enter | `e2e/focus-is-kept.spec.ts`, "words typed after going into the box are kept" |
 | A key that writes nothing, such as Ctrl, does not count as going into the box | `e2e/focus-is-kept.spec.ts`, "a key that writes nothing does not count as going into the box" |
-| The window around the form is not "elsewhere" (#417), and other places still are | `lib/focus.test.ts`, `CompareCard.test.tsx`, `HelpfulRow.test.tsx`, and `rights.spec.ts` and `compare.spec.ts` in Safari's engine directly on a Mac |
+| The window around the form is not "elsewhere" (#417), and other places still are | `lib/focus.test.ts`, `CompareForm.test.tsx`, `RightsLetter.test.tsx`, `HelpfulRow.test.tsx`, and `rights.spec.ts` and `compare.spec.ts` in Safari's engine directly on a Mac |
 | After Enter or the button alone, the focus goes to the result | `e2e/focus-is-kept.spec.ts`, "the focus goes to the result when the person only started the check" |
 
 The unit tests press from a `MutationObserver`, which runs as soon as the button is in the page. An older letter test did this too, but it looked for the button's old name, so it no longer tested a quick press. The new one replaces it.

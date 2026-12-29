@@ -280,6 +280,7 @@ export function RightsLetter({
         <button
           type="button"
           onClick={() => {
+            atPress.current = document.activeElement;
             focusNext(canReturn(report) ? LETTER_FIELD.wish : LETTER_FIELD.fault);
             onStart();
           }}

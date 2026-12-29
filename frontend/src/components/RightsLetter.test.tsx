@@ -46,6 +46,7 @@ async function openLetter(
   tier: RightsReport["tier"] = "ShortTermRightToReject",
   payment = "Debit card, bank transfer, cash or a bank loan",
   page = <RightsTool />,
+  starts = true,
 ) {
   apiAnswers(tier);
   const view = render(page);
@@ -55,7 +56,7 @@ async function openLetter(
   choose(payment);
   press("Check your rights");
   await screen.findByRole("heading", { name: /^Write to the/ });
-  press("Start the letter");
+  if (starts) press("Start the letter");
   return view;
 }
 
@@ -151,6 +152,15 @@ it("goes to the letter's first field when it is started as soon as the answer ap
   const wish = await screen.findByRole("radio", { name: "Return the car for a full refund" });
   await waitFor(() => expect(wish).toHaveFocus());
   expect(pressed()).toBe(1);
+});
+
+it("goes to the first field in Safari on a Mac too, where the press leaves the focus around it", async () => {
+  const { container } = await openLetter("ShortTermRightToReject", undefined, undefined, false);
+  container.tabIndex = -1;
+  container.focus();
+  press("Start the letter");
+  const wish = await screen.findByRole("radio", { name: "Return the car for a full refund" });
+  await waitFor(() => expect(wish).toHaveFocus());
 });
 
 it("asks for a repair in the first six months, and never for a full refund", async () => {
