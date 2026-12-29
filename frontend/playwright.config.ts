@@ -41,7 +41,8 @@ export default defineConfig({
   ],
   webServer: {
     // The standalone server serves .next/static only once it is copied in (the image does the same).
-    command: "cp -R .next/static .next/standalone/.next/ && node .next/standalone/server.js",
+    command:
+      "cp -R .next/static .next/standalone/.next/ && cp -R public .next/standalone/ && node .next/standalone/server.js",
     port: ports.web,
     wait: { stdout: /(?<kerbscope_web_ready>Ready in )/ },
     env: { PORT: String(ports.web), HOSTNAME: "127.0.0.1", NEXT_TELEMETRY_DISABLED: "1" },
