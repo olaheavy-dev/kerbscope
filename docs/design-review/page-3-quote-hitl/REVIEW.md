@@ -3,7 +3,7 @@
 **Status:** `APPROVED`
 **Scope:** Document X-Ray workspace (`/quote`) covering both Mechanic Quote JEV 20% UK VAT auditing (interactive Keep/Challenged line items with live recalculation and CRA 2015 ss.49 & 51 + Motor Ombudsman checklist) and Regulated PCP Agreement X-Ray (CCA 1974 s.99 and s.100 50% Voluntary Termination cap + s.99(2) accrued arrears exception), paired with a mandatory Human-in-the-Loop (HITL) Approval Gate.
 **Target Prototype:** `docs/design-review/page-3-quote-hitl/proposed.html`
-**Verified Renders:** `docs/design-review/page-3-quote-hitl/renders/` (8 captures across 390, 768, and 1440 px in Dark and Light, plus the PCP Finance X-Ray state)
+**Verified Renders:** Removed in #180 (replaced by `docs/design-review/2026-review/garage-quote/`, `docs/design-review/2026-review/finance/`, and #299; pre-#137 renders showed old sample plates; git keeps the history).
 
 ---
 
