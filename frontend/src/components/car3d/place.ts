@@ -179,8 +179,12 @@ const isReading = (text: string) =>
 export function markedEnd(zone: string, text: string): End | null {
   if (!isAlongTheCar(zone)) return placeOf(zone, text).end;
   const end = firstPlace(zone, text);
-  return joinsAnotherPlace(text, end) ? null : end;
+  // The engine is at the front, so a text that also puts the fault at the rear gives two places (#459).
+  const isAtBothEnds = end === "front" && REAR_OF_CAR.test(text);
+  return isAtBothEnds || joinsAnotherPlace(text, end) ? null : end;
 }
+
+const REAR_OF_CAR = /\brear\s+of\s+(?:the\s+)?(?:vehicle|car|underside)\b/i;
 
 function firstPlace(zone: string, text: string): End | null {
   const { end } = placeOf(zone, text);
