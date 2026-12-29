@@ -110,11 +110,11 @@ public sealed partial class NoPlateInLogsTests
         }
     }
 
-    private sealed record Sent(string Logs, string OtlpLogs, string OtlpTraces);
+    private sealed record Sent(string Logs, string OtlpLogs, string OtlpTraces, string OtlpMetrics);
 
-    /// <summary>Runs the app at the most detailed level, and returns everything that it wrote after it has stopped.</summary>
+    /// <summary>Runs the app, at the most detailed level unless told otherwise, and returns everything that it wrote after it has stopped.</summary>
     private static async Task<Sent> RunAsync(
-        Dictionary<string, string> settings, Func<WebApplicationFactory<Program>, Task> use)
+        Dictionary<string, string> settings, Func<WebApplicationFactory<Program>, Task> use, bool mostDetailed = true)
     {
         var logs = new LogLines();
         await using var collector = await Collector.StartAsync();
@@ -144,7 +144,7 @@ public sealed partial class NoPlateInLogsTests
                 // The most detailed level. appsettings.json wins over a test's settings, so the rules are added here.
                 services.PostConfigure<LoggerFilterOptions>(options =>
                 {
-                    foreach (var category in (string?[])[null, "Microsoft.AspNetCore"])
+                    foreach (var category in mostDetailed ? (string?[])[null, "Microsoft.AspNetCore"] : [])
                     {
                         options.Rules.Add(new LoggerFilterRule(null, category, LogLevel.Trace, null));
                     }
@@ -155,7 +155,7 @@ public sealed partial class NoPlateInLogsTests
             await use(factory);
         }
 
-        return new Sent(string.Join('\n', logs.Lines), collector.All("LogsService"), collector.All("TraceService"));
+        return new Sent(string.Join('\n', logs.Lines), collector.All("LogsService"), collector.All("TraceService"), collector.All("MetricsService"));
     }
 
     /// <summary>Takes what OpenTelemetry sends over gRPC, and keeps the bytes. The words inside stay readable.</summary>
@@ -240,23 +240,18 @@ public sealed partial class NoPlateInLogsTests
         };
     }
 
-    public static TheoryData<Provider, Fault> EveryFailure()
-    {
-        var cases = new TheoryData<Provider, Fault>();
-        foreach (var provider in Enum.GetValues<Provider>())
-        {
-            foreach (var fault in Enum.GetValues<Fault>())
-            {
-                cases.Add(provider, fault);
-            }
-        }
-
-        return cases;
-    }
-
+    /// <summary>
+    /// The three services fail in the same way, each for a server of its own, all at once: a time out takes
+    /// 15 seconds. Each server sends the others' spans too, which only gives the search more to read.
+    /// </summary>
     [Theory]
-    [MemberData(nameof(EveryFailure))]
-    public async Task AFailedCall_LeavesNoPlateQuestionOrKey_InLogsOrTraces(Provider failing, Fault fault)
+    [InlineData(Fault.TimesOut)]
+    [InlineData(Fault.Refuses)]
+    [InlineData(Fault.Answers500)]
+    public Task AFailedCall_LeavesNoPlateQuestionOrKey_InLogsOrTraces(Fault fault) =>
+        Task.WhenAll(Enum.GetValues<Provider>().Select(failing => CheckFailureAsync(failing, fault)));
+
+    private static async Task CheckFailureAsync(Provider failing, Fault fault)
     {
         await using var providers = Providers(failing, fault);
 
@@ -278,16 +273,60 @@ public sealed partial class NoPlateInLogsTests
             await Task.WhenAll(requests);
         });
 
-        Assert.Empty(Found(sent.Logs));
-        Assert.Empty(Found(sent.OtlpLogs));
-        Assert.Empty(Found(sent.OtlpTraces));
+        AssertNothingFound(sent);
         // The search read something: the calls are in the traces, and DVSA's path is there without the plate.
         Assert.Contains("/v1/assistant/stream", sent.OtlpTraces, StringComparison.Ordinal);
         Assert.Contains(
             failing switch { Provider.Dvla => "/vehicle-enquiry/", Provider.Ai => "/v1/messages", _ => "/registration/{redacted}" },
             sent.OtlpTraces,
             StringComparison.Ordinal);
-        Assert.Contains("HTTP", sent.OtlpLogs, StringComparison.Ordinal);
+        // This server's own log says that the call failed.
+        Assert.Contains(
+            failing switch { Provider.Dvla => "DVLA", Provider.Dvsa => "DVSA", _ => "LLM" },
+            string.Join('\n', sent.Logs.Split('\n').Where(line => line.StartsWith("Warning", StringComparison.Ordinal))),
+            StringComparison.Ordinal);
+    }
+
+    private static void AssertNothingFound(Sent sent)
+    {
+        Assert.Empty(Found(sent.Logs));
+        Assert.Empty(Found(sent.OtlpLogs));
+        Assert.Empty(Found(sent.OtlpTraces));
+        Assert.Empty(Found(sent.OtlpMetrics));
+    }
+
+    /// <summary>
+    /// A caller can reach the API without the website, with a plate anywhere in the request. Logs are read at the
+    /// levels that the app ships with: at a more detailed level ASP.NET Core writes every address that is asked for.
+    /// </summary>
+    [Fact]
+    public async Task ADirectRequest_WithAPlateAnywhere_LeavesNoneInLogsOrTraces()
+    {
+        var sent = await RunAsync([], async factory =>
+        {
+            using var client = factory.CreateClient();
+            foreach (var (method, path) in ((string, string)[])
+            [
+                ("GET", "/MK15CLI"),
+                ("GET", "/v1/vehicles/mk15%20cli/x?reg=MK15CLI"),
+                ("GET", "/v1/vehicles/sample-cars?MK15CLI"),
+                ("POST", "/v1/vehicles/sample-cars"),
+                ("MK15CLI", "/V1/Vehicles/Sample-Cars")
+            ])
+            {
+                using var request = new HttpRequestMessage(new HttpMethod(method), path);
+                request.Headers.Host = "MK15CLI";
+                request.Headers.Add("User-Agent", "MK15CLI");
+                request.Headers.Add("traceparent", "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01");
+                request.Headers.Add("tracestate", "car=MK15CLI");
+                await client.SendAsync(request);
+            }
+        }, mostDetailed: false);
+
+        AssertNothingFound(sent);
+        // The requests are in the traces: a route of ours by its name, and no other path.
+        Assert.Contains("/v1/vehicles/sample-cars", sent.OtlpTraces, StringComparison.Ordinal);
+        Assert.Contains("/{redacted}", sent.OtlpTraces, StringComparison.Ordinal);
     }
 
     [Fact]
