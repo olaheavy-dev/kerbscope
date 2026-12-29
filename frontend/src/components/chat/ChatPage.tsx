@@ -679,6 +679,7 @@ export function ChatPage() {
       problemId={
         problem && (!failedPlate || plainPlate(typed) === failedPlate) ? "plate-problem" : undefined
       }
+      isWrong={problem && isDailyLimit(problem) ? false : undefined}
       isLarge={!started}
       inputRef={boxRef}
     />

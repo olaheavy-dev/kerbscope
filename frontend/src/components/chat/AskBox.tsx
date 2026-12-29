@@ -22,6 +22,7 @@ export function AskBox({
   busy,
   isReady,
   problemId,
+  isWrong = Boolean(problemId),
   isLarge = false,
   inputRef,
 }: {
@@ -44,6 +45,8 @@ export function AskBox({
   isReady: boolean;
   /** The id of the words that say what is wrong, when something is. */
   problemId?: string;
+  /** False when the words are not about what was typed, such as a daily limit. */
+  isWrong?: boolean;
   isLarge?: boolean;
   inputRef?: Ref<HTMLInputElement>;
 }) {
@@ -94,7 +97,7 @@ export function AskBox({
           value={value}
           onChange={(event) => onChange(event.target.value)}
           aria-label={label}
-          aria-invalid={problemId ? true : undefined}
+          aria-invalid={isWrong || undefined}
           aria-describedby={problemId}
           autoComplete="off"
           spellCheck={!isPlate}

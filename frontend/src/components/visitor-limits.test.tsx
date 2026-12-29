@@ -38,6 +38,9 @@ describe("what a person sees over a limit", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent(CHECKS);
     expect(box()).toHaveValue("YP17 KRI");
+    // The plate is not wrong.
+    expect(box()).not.toHaveAttribute("aria-invalid");
+    expect(box()).toHaveAccessibleDescription(CHECKS);
     // Another try cannot work before midnight.
     expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
   });

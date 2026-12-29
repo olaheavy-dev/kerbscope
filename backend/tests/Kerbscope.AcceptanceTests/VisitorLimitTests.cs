@@ -565,22 +565,13 @@ public sealed class VisitorLimitTests
     {
         const string code = "5eed5eed5eed5eed5eed5eed5eed5eed5eed5eed5eed5eed5eed5eed5eed5eed";
         var logs = new EveryLog();
-        var traces = new ConcurrentQueue<string>();
-        using var listener = new ActivityListener
-        {
-            ShouldListenTo = _ => true,
-            Sample = (ref _) => ActivitySamplingResult.AllDataAndRecorded,
-            ActivityStopped = activity => traces.Enqueue(string.Join(' ',
-                activity.TagObjects.Select(tag => $"{tag.Key}={tag.Value}")
-                    .Concat(activity.Baggage.Select(item => $"{item.Key}={item.Value}"))
-                    .Append(activity.DisplayName)))
-        };
-        ActivitySource.AddActivityListener(listener);
+        using var requests = new RequestTraces();
         await using var server = Server([("CarChecksPerDay", 1), ("RatingsPerDay", 1)]).WithWebHostBuilder(builder => builder
             .UseSetting("Logging:LogLevel:Default", "Trace")
             .UseSetting("Logging:LogLevel:Microsoft.AspNetCore", "Trace")
             .ConfigureLogging(logging => logging.SetMinimumLevel(LogLevel.Trace).AddProvider(logs)));
         using var client = server.CreateClient();
+        client.DefaultRequestHeaders.Add("traceparent", requests.Header);
 
         await StatusAsync(client, Audit, Car, code);
         await AssertRefusedAsync(client, Audit, Car, NoMoreChecks, code);
@@ -591,7 +582,7 @@ public sealed class VisitorLimitTests
 
         // The most detailed level was really on.
         Assert.Contains(logs.Lines, line => line.Contains("Rate limits exceeded", StringComparison.Ordinal));
-        Assert.NotEmpty(traces);
+        var traces = await requests.OfAsync(6);
         Assert.DoesNotContain(logs.Lines, line => line.Contains("5eed5eed", StringComparison.Ordinal));
         Assert.DoesNotContain(traces, line => line.Contains("5eed5eed", StringComparison.Ordinal));
     }
