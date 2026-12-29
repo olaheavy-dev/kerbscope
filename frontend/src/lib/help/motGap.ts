@@ -9,7 +9,7 @@ export type MotGap = "none" | "no-answer" | "missing-test";
  * registered, so only after the fourth is a test surely due.
  */
 const FIRST_TEST_AFTER_YEARS = 4;
-/** A vehicle of over 40 years can need no MOT (https://www.gov.uk/historic-vehicles). */
+/** A vehicle built or first registered over 40 years ago can need no MOT (https://www.gov.uk/historic-vehicles). */
 const HISTORIC_AFTER_YEARS = 40;
 
 export function motGap(
@@ -31,7 +31,8 @@ export function motGap(
   // Without the month of first registration we cannot tell, so we say nothing is missing.
   if (!registered) return "none";
   const year = Number(today.slice(0, 4));
-  if (made !== null && year - made >= HISTORIC_AFTER_YEARS) return "none";
+  const oldest = Math.min(Number(registered.slice(0, 4)), made ?? Infinity);
+  if (year - oldest >= HISTORIC_AFTER_YEARS) return "none";
   const lastSureMonth = `${year - FIRST_TEST_AFTER_YEARS}${today.slice(4, 7)}`;
   return registered.slice(0, 7) < lastSureMonth ? "missing-test" : "none";
 }

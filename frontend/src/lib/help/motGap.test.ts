@@ -36,6 +36,8 @@ describe("what is missing from a car's MOT history", () => {
     ["a new car that DVSA has no record of", car({ read: false, registered: "2026-05" }), "none"],
     ["a car with no date of first registration", car({ registered: null }), "none"],
     ["a car old enough to need no MOT", car({ registered: "1980-01", made: 1980 }), "none"],
+    ["an old car with no known build year", car({ registered: "1980-01", made: null }), "none"],
+    ["an old car built much later on paper", car({ registered: "1980-01", made: 2017 }), "none"],
   ])("%s", (_case, audit, gap) => {
     expect(motGap(audit, TODAY)).toBe(gap);
   });

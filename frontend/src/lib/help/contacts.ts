@@ -81,6 +81,8 @@ export const CONTACTS = {
     link: "https://www.gov.uk/change-vehicle-details-registration-certificate",
     checked: CHECKED,
   },
+  // "For free" comes from its own answer, checked on the same date:
+  // https://www.themotorombudsman.org/knowledge/is-the-motor-ombudsmans-alternative-dispute-resolution-adr-service-free-of-charge-for-consumers/
   motorOmbudsman: {
     name: "The Motor Ombudsman",
     nation: "United Kingdom",
