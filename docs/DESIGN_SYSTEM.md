@@ -11,6 +11,7 @@ How the pages look and behave today. The approved mock-ups and their reasons are
 | Logo                                               | `components/Logo.tsx`. The browser tab and phone icons are in `src/app`         |
 | Header and footer                                  | `components/SiteHeader.tsx` and `components/SiteFooter.tsx`                     |
 | Icons                                              | `components/Icons.tsx`                                                          |
+| Car part icons                                     | `components/PartIcon.tsx`, from `lib/vehicles/carParts.ts`                      |
 
 ## Building an approved mock-up
 
@@ -46,6 +47,7 @@ The owner chose "New look, keep features" on 25 December 2026. So each page:
 - **Main colour:** royal blue, for the logo, the main button, links, icons, the focus ring and a chosen item. On a dark page, links and icons use a lighter blue than the button. The reasons are in [0009](decisions/0009-royal-blue-main-colour.md).
 - **Green:** only for good news, such as a pass, a check that found nothing, a right total or "Copied". It uses `status-success` and `status-success-soft`. `frontend/src/styles/colourMeaning.test.ts` fails if a good answer uses the main colour.
 - **Icon tiles:** `IconTile`, a white icon on the solid blue of the main button. They are square and do nothing when pressed, because buttons are pills. A tile that says how something is keeps its colour: amber for "ask about this", red for a fault, green for good. The owner chose "White on solid blue" on 29 December 2026.
+- **Car part icons:** `PartIcon` draws every car part on one 24 by 24 grid with one line of 1.75, like the icons on our buttons. The drawings are our own, in `components/partDrawings.ts`. `lib/vehicles/carParts.ts` is the only place that says which part has which icon. The name always stands beside the icon. A part with no fair picture has the nut. The table is in [the plan](superpowers/plans/2026-12-29-car-part-icons.md).
 - **Digits:** normal ones. Equal-width digits (`tabular-nums`) only in columns of money, because they leave gaps around a 1.
 - **Tick boxes and circles:** in the site's own colours in light and dark (`globals.css`).
 - **Dark panels:** `dark-panel` in `tokens.css` stays dark in both themes, focus ring included. It sets only the colours that a panel uses today. `brand-band` makes it a deep royal blue, for the top and the middle of About. Its main button is white, because a blue button is hard to see on it.
