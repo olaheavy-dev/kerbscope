@@ -4,15 +4,16 @@ import { type ReactNode, useState } from "react";
 
 import { ErrorMessage } from "./error-message";
 
-vi.mock("@/assets/recovery-car.webp", () => ({
-  default: { src: "/recovery-car.webp", width: 1280, height: 720 },
-}));
-
 describe("the error page", () => {
   it("shows the server's reference, never the error's message", () => {
     const error = Object.assign(new Error("password=hunter2"), { digest: "1234567" });
     render(<ErrorMessage error={error} retry={() => {}} />);
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Something went wrong");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
+      "We could not show this page",
+    );
+    expect(
+      screen.getByText("Try again. If it still does not work, go to the home page."),
+    ).toBeInTheDocument();
     expect(screen.getByText("1234567")).toBeInTheDocument();
     expect(document.body).not.toHaveTextContent("hunter2");
   });
@@ -20,6 +21,21 @@ describe("the error page", () => {
   it("copes with a thrown value that isn't an Error", () => {
     render(<ErrorMessage error="just a string" retry={() => {}} />);
     expect(screen.queryByText(/Reference/)).not.toBeInTheDocument();
+  });
+
+  it.each(["YP17 KRI", "YP17KRI", "password=hunter2", 15])(
+    "leaves out a reference that is not a plain number: %j",
+    (digest) => {
+      render(<ErrorMessage error={Object.assign(new Error("x"), { digest })} retry={() => {}} />);
+      expect(screen.queryByText(/Reference/)).not.toBeInTheDocument();
+      expect(document.body).not.toHaveTextContent(String(digest));
+    },
+  );
+
+  it("draws its picture in the page, and hides it from a screen reader", () => {
+    const { container } = render(<ErrorMessage error={new Error("x")} retry={() => {}} />);
+    expect(container.querySelector("img")).toBeNull();
+    expect(container.querySelector('svg[aria-hidden="true"]')).toBeInTheDocument();
   });
 
   it("also offers the home page", () => {
@@ -115,7 +131,7 @@ describe("the error page", () => {
       );
       triesLeft = 1;
       tryAgain();
-      await waitFor(() => expect(screen.getByText("Something went wrong")).toHaveFocus());
+      await waitFor(() => expect(screen.getByText("We could not show this page")).toHaveFocus());
       triesLeft = 0;
       tryAgain();
       await waitFor(() => expect(screen.getByText("It works")).toHaveFocus());

@@ -36,7 +36,7 @@ This document records every locked-in visual rule, brand asset, and approved pag
 | `#211` | Sign in, Saving & My Cars | **Direction A:** 3-Car Comparison Grid + Passwordless Email/Google Sign-in (`signin-hero.webp`, `my-cars-empty.webp`) | [direction-a.html](2026-review/sign-in/direction-a.html), [NOTES.md](2026-review/sign-in/NOTES.md) |
 | `#194` | Questions & Answers | **Chat first** (replaces Direction A, see rule 3) | [Plan](../superpowers/plans/2026-12-25-chat-home.md) |
 | `#195` | Rights & Complaint Letter | **Direction A:** 3-Tier CRA 2015 Timeline + HITL-Gated Draft Letter (`rights-hero.webp`) | [direction-a.html](2026-review/rights/direction-a.html), [NOTES.md](2026-review/rights/NOTES.md) |
-| `#196` | Not Found, Error & Loading | **Direction A:** Branded `404 ERR` / Error Digest / Zero-CLS Car Skeleton (`recovery-car.webp`, `my-cars-empty.webp`) | [direction-a.html](2026-review/recovery/direction-a.html), [NOTES.md](2026-review/recovery/NOTES.md) |
+| `#196` | Not Found, Error & Loading | **Direction A** for loading: Zero-CLS Car Skeleton. On 29 December 2026, #386 replaced the model car and the `404 ERR` plate with "In the light": our logo's car in the beam, drawn in code | [direction-a.html](2026-review/recovery/direction-a.html), [NOTES.md](2026-review/recovery/NOTES.md) |
 
 ---
 
@@ -53,7 +53,7 @@ All 8 bespoke illustrations follow one cohesive British miniature/papercraft stu
 | `docs/design-review/2026-review/sign-in/my-cars-empty.webp` | Empty My Cars (`#211`, `#196`) |
 | `docs/design-review/2026-review/questions/qa-hero.webp` | Questions & Answers (`#194`) |
 | `docs/design-review/2026-review/rights/rights-hero.webp` | Rights & Complaint Letter (`#195`) |
-| `docs/design-review/2026-review/recovery/recovery-car.webp` | 404 Not Found & Error (`#196`) |
+| `docs/design-review/2026-review/recovery/recovery-car.webp` | Mock-up only. The site draws these pages in code (`#386`) |
 
 Home (`#193`), Car Page (`#192`), and About (`#199`) continue using the 15 transparent UK car model WebPs and 6 body-shape defaults in `frontend/src/assets/vehicles/` plus interactive 3D.
 

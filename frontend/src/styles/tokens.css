@@ -71,6 +71,11 @@
   --color-logo-badge: #2f63d8;
   --color-logo-beam: #dbe5fe;
   --color-logo-car: #0a1838;
+  /* The pictures of the wrong address page and the error page: night, so the same in both themes. */
+  --color-scene-sky: #23479e;
+  --color-scene-road: #172f6b;
+  --color-scene-sign: #2f63d8;
+  --color-scene-red: #b42318;
   --color-plate-bg: #f5b800;
   /* The band is the blue of the main button in both themes, on purpose. */
   --color-plate-blue: #2f63d8;

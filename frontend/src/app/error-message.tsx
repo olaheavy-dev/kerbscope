@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 
+import { BonnetUpPicture } from "@/components/BeamPictures";
 import { MAIN_ACTION_CLASS, OTHER_ACTION_CLASS, Recovery } from "@/components/Recovery";
 
 // Next.js keeps earlier pages in the document, hidden.
@@ -9,6 +10,9 @@ const findVisible = (selector: string) =>
   [...document.querySelectorAll<HTMLElement>(selector)].find(
     (each) => !each.closest('[style*="display: none"]'),
   );
+
+// The form of the server's own reference. Anything else could hold a number plate or part of a message.
+const REFERENCE = /^\d{1,20}$/;
 
 const LONGEST_WAIT_MS = 15_000;
 
@@ -53,11 +57,15 @@ function focusNewPage() {
 /**
  * What error.tsx and global-error.tsx show. Never the error's message: from a Server Component it
  * is a generic one anyway, and from a Client Component it may hold anything. The digest is the id
- * the server logged the real error under, so a user can quote it.
+ * the server logged the real error under, so a user can quote it. The page has all it needs in its
+ * own code, because the network can be what failed.
  */
 export function ErrorMessage({ error, retry }: { error: unknown; retry: () => void }) {
-  const digest =
-    error instanceof Error && "digest" in error && typeof error.digest === "string"
+  const reference =
+    error instanceof Error &&
+    "digest" in error &&
+    typeof error.digest === "string" &&
+    REFERENCE.test(error.digest)
       ? error.digest
       : undefined;
   const isRetried = useRef(false);
@@ -71,7 +79,8 @@ export function ErrorMessage({ error, retry }: { error: unknown; retry: () => vo
   return (
     <main className="mx-auto flex w-full max-w-[1320px] flex-1 flex-col justify-center px-4 sm:px-8">
       <Recovery
-        title="Something went wrong"
+        title="We could not show this page"
+        picture={<BonnetUpPicture />}
         isAlert
         actions={
           <>
@@ -93,13 +102,10 @@ export function ErrorMessage({ error, retry }: { error: unknown; retry: () => vo
           </>
         }
       >
-        <p>
-          We could not show this page just now. Try again
-          {digest ? ", and quote the reference below if you ask us for help" : ""}.
-        </p>
-        {digest ? (
+        <p>Try again. If it still does not work, go to the home page.</p>
+        {reference ? (
           <p className="bg-bg-tertiary rounded-md px-3 py-1 text-sm">
-            Reference: <code className="font-mono">{digest}</code>
+            Reference: <code className="font-mono">{reference}</code>
           </p>
         ) : null}
       </Recovery>
