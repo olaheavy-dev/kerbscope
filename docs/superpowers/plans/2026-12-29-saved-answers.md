@@ -22,7 +22,7 @@ Two small faults about answers that we keep. The first costs one more call to DV
 | Criterion | Test |
 | --- | --- |
 | After a recall question that the assistant reads first, the saved car holds the note and not the replaced answer, from both endpoints | `SavedAnswerTests.ARecallCard_IsSavedAsANote_NotAsTheAnswerItReplaced` |
-| Other answers are saved as before: another question, a refusal, another specialist | `SavedAnswerTests.OtherAnswers_AreSavedAsTheyWereShown` |
+| Other answers are saved as before: another question, a refusal | `SavedAnswerTests.OtherAnswers_AreSavedAsTheyWereShown` |
 | The card also shows after the daily limit, because the car is open already. The note is saved then too | `SavedAnswerTests.ARecallCardAfterTheLimit_IsSavedAsANoteToo` |
 | When the page shows a form (a quote, buyer rights) or asks which car it is, nothing is saved, because the person has no answer yet | `SavedAnswerTests.WithNoAnswerOnThePage_NothingIsSaved` |
 | The page sends the fact and follows the API's decision | `page.test.tsx`: "shows the recall card when the assistant says that the question is about the car", "shows the answer when the API does not choose the recall card" |
