@@ -55,6 +55,11 @@ const ALLOWED: readonly string[] = [
   "sums",
 ];
 
+/** Whole phrases only: "sums" is also a word in the code of the tests, and a person can type "my rights". */
+const OLD_IN_ANSWERS = OLD_WORDS.filter(
+  ({ source }) => / /.test(source) && !/my rights/.test(source),
+);
+
 const EXPRESSION = " … ";
 const plain = (text: string) =>
   text
@@ -120,6 +125,25 @@ describe("the words that a person can see", () => {
   it.each(OLD_WORDS)("never says %s", (old) => {
     const found = texts.filter(({ text }) => old.test(text) && !ALLOWED.includes(text));
     expect(found.map(({ file, text }) => `${file}: ${text}`)).toEqual([]);
+  });
+
+  // A prepared answer with old words tests a page that nobody sees.
+  it("has no old phrase in the answers that the tests prepare", () => {
+    const FRONT = process.cwd();
+    const files = ["src", "e2e", "journeys"].flatMap((folder) =>
+      readdirSync(join(FRONT, folder), { recursive: true, withFileTypes: true })
+        .filter((file) => file.isFile() && /\.(?:test|spec)\.tsx?$/.test(file.name))
+        .filter(({ name }) => name !== "clearWords.test.ts")
+        .map(({ parentPath, name }) => join(parentPath, name)),
+    );
+    const found = files.flatMap((file) =>
+      readFileSync(file, "utf8")
+        .split("\n")
+        .filter((line) => !/\bnot\.|queryBy|toHaveCount\(0\)|^\s*(?:it|test)\(|^\s*\/\//.test(line))
+        .filter((line) => OLD_IN_ANSWERS.some((old) => old.test(line)))
+        .map((line) => `${file}: ${line.trim()}`),
+    );
+    expect(found).toEqual([]);
   });
 
   it("finds an old phrase in each kind of text, and not in a comment", () => {

@@ -15,7 +15,7 @@ import {
 
 export const metadata: Metadata = {
   title: "Privacy policy | Kerbscope",
-  description: "How Kerbscope uses your information.",
+  description: "What happens to your number plate and your question.",
   // A draft until the owner fills in the marked places (#201).
   robots: { index: false },
 };
@@ -39,7 +39,7 @@ const SUMMARY = [
   {
     Icon: FolderIcon,
     title: "Saved checks",
-    text: "We do not save your checks or questions today. When sign-in opens, the cars and questions that we save will stay until you delete them.",
+    text: "We do not save your checks or questions.",
   },
 ];
 
@@ -112,10 +112,10 @@ export default function PrivacyPage() {
             </MoreRow>
             <MoreRow title="Your IP address" note="Used for limits">
               <p>
-                Your IP address is the number of your internet connection. We use it to limit how
-                much one visitor can check, ask and rate. We turn it into a code, and our server
-                counts against the code in its memory. The counts start again each day. We do not
-                save the address or the code. People who share an IP address share these limits.
+                We use your IP address to limit how much one visitor can check, ask and rate. We
+                turn it into a code, and our server counts against the code in its memory. The
+                counts start again each day. We do not save the address or the code. People who
+                share an IP address share these limits.
               </p>
             </MoreRow>
             <MoreRow title="Quotes, rights and letters" note="Not saved">
@@ -180,7 +180,7 @@ export default function PrivacyPage() {
             </ToWrite>
           </section>
           <section className="text-text-secondary flex flex-col gap-3 text-base leading-relaxed">
-            <h2 className={SECTION_TITLE_CLASS}>Your rights</h2>
+            <h2 className={SECTION_TITLE_CLASS}>Your data rights</h2>
             <p className="text-text-primary font-semibold">
               You can object to how we use your data.
             </p>

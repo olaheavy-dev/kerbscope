@@ -60,13 +60,16 @@
 | can you show me the paper from the dealer? | can you show me proof from the dealer? |
 | We take out the number plate; They are gone | We remove the number plate; They are cleared |
 | Was this helpful? (privacy row) | Your ratings |
+| Your rights (privacy page only) | Your data rights |
+| There are none. We save checks and questions only for a person who is signed in... | We do not save your checks or questions. |
+| About 7,514 miles a year | About 7,500 miles a year (to the nearest hundred, on every screen) |
 | What was wrong? You can skip this. | What was wrong? (optional) |
 | Page not found (tab) | Page not found \| Kerbscope |
 
 ## Look
 
 1. The "Front wheels" and "Underneath" drawings go, with the code that placed pins on them. "Whole car" was one of three views, so the row of views goes too. "View in 3D" stays.
-2. A car that is too new for an MOT shows "First MOT due" with the date that `buyingPoints.ts` already works out. Without such a date, "MOT status not known" stays.
+2. A car that is too new for an MOT shows "First MOT due" until the month begins. We know only the month, so from its first day the status is not known and the checklist asks for a valid MOT. It shows this with the date that `buyingPoints.ts` already works out. Without such a date, "MOT status not known" stays.
 3. Our own name for a part goes from the MOT history.
 4. The refund answer is pale blue. Green means only "checked and good".
 5. One bar scale on the similar cars card.

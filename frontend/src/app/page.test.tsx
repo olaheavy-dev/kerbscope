@@ -1316,10 +1316,11 @@ describe("similar cars", () => {
     fireEvent.click(within(details).getByRole("button", { name: "Close" }));
 
     fireEvent.click(within(similar).getByRole("button", { name: "Viewing checklist" }));
-    expect(
-      within(screen.getByRole("dialog", { name: "Viewing checklist" })).getAllByRole("checkbox")
-        .length,
-    ).toBeGreaterThan(3);
+    const viewing = screen.getByRole("dialog", { name: "Viewing checklist" });
+    expect(within(viewing).getAllByRole("checkbox").length).toBeGreaterThan(3);
+    expect(within(viewing).getAllByText("Viewing checklist")).toHaveLength(1);
+    expect(within(viewing).getAllByRole("heading", { level: 2 })).toHaveLength(1);
+    expect(within(viewing).getByRole("heading", { level: 3, name: "For any car" })).toBeVisible();
     expect(sent(fetchMock, "/stream")).toEqual([]);
   });
 
@@ -2363,7 +2364,7 @@ describe("the conversation", () => {
 describe("a question that is not about used cars", () => {
   const OFF_TOPIC =
     "We can only help with used cars. You can ask about a car's MOT, a garage quote, your rights or a letter.";
-  const GREETING = "Happy to help. Enter a number plate, or ask a question about a used car.";
+  const GREETING = "Enter a number plate, or ask a question about a used car.";
   const offTopic = () => Response.json({ ...RUN, status: "OffTopic", summary: OFF_TOPIC });
   const press = (name: string) => fireEvent.click(within(lastTurn()).getByRole("button", { name }));
 

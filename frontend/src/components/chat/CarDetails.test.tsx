@@ -629,7 +629,7 @@ describe("the car details window", () => {
   it("shows the mileage without opening anything, and each reading behind it", async () => {
     openDetails(CLEAN_AUDIT);
     const mileage = screen.getByRole("region", { name: "Mileage over time" });
-    expect(mileage).toHaveTextContent("No mileage drop found. About 9,150 miles a year.");
+    expect(mileage).toHaveTextContent("No mileage drop found. About 9,200 miles a year.");
     expect(
       within(mileage).getByRole("img", {
         name: "Mileage from 42,100 to 51,250 miles across 2 readings",

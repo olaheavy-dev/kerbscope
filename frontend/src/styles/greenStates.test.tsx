@@ -37,7 +37,7 @@ afterEach(() => {
 
 /** The good results about a car, and the words that each card uses for them. */
 const GOOD_RESULTS: [name: string, words: RegExp][] = [
-  ["nothing worrying", /No current problems on its official records/],
+  ["no problems", /No current problems on its official records/],
   ["MOT is valid", /^(?:MOT valid until|MOT is valid|MOT validity: Good)/],
   ["no faults on the last MOT", /^Last MOT result: Good/],
   ["a test was passed", /^Passed$/],
@@ -169,7 +169,7 @@ const cardsOf = (audit: VehicleAuditResponse) => (
 
 /** Each state of a check, and the good results that a car then loses. The rest of the car is good. */
 type States<Name extends string> = Record<Name, [changes: Changes, loses: string[]]>;
-const VERDICT = "nothing worrying";
+const VERDICT = "no problems";
 const VALID = "MOT is valid";
 const LAST = "no faults on the last MOT";
 const PASSED = "a test was passed";

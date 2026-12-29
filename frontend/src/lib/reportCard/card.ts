@@ -16,6 +16,7 @@ import {
   resolveUlezStatus,
   todayInUk,
   wasMotHistoryRead,
+  yearlyMiles,
 } from "@/lib/vehicles/checks";
 import { formatDate } from "@/lib/vehicles/dates";
 import { layOutPins, partSpotFor } from "@/lib/vehicles/defectZones";
@@ -254,7 +255,7 @@ function mileageRow(audit: VehicleAuditResponse): CardRow {
   const points = audit.motHistory.filter((test) => test.odometerAvailable);
   const last = points.at(-1);
   const status = resolveMileageStatus(audit);
-  const yearly = audit.verification.averageAnnualMiles;
+  const yearly = yearlyMiles(audit);
 
   const days = points.map(({ completedDate }) => Date.parse(completedDate));
   const values = points.map(({ odometerMiles }) => odometerMiles);

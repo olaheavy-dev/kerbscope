@@ -52,7 +52,7 @@ export function motCheck(
     return { tone: "attention", title: "DVLA and DVSA disagree about the MOT" };
   }
   if (motStatus.toLowerCase() !== "valid") {
-    // Too new for an MOT. A date that has passed says nothing good, so the status stays not known.
+    // Too new for an MOT. A date that has passed, or may have, says nothing good, so the status stays not known.
     const first = firstMot(audit, today);
     if (first && !first.isPast) return { tone: "neutral", title: "First MOT due", first };
     return pass

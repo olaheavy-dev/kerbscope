@@ -228,7 +228,7 @@ it.each<[string, Changes, Changes, string]>([
     "The mileage of the Fiesta went down between two MOTs. The record does not say how serious a fault on the Golf is. The last MOT noted 1 item to ask about on the Golf.",
   ],
   [
-    "a drop beside things to ask about",
+    "a drop beside items to ask about",
     DROP,
     { last: TWO },
     "The mileage of the Fiesta went down between two MOTs. The last MOT noted 2 items to ask about on the Golf. We found nothing that serious on the Golf.",
@@ -259,7 +259,7 @@ it.each<[string, Changes, Changes, string]>([
     `${SAME_AGE} The last MOT noted 2 items to ask about on the Golf. We could not read the MOT tests of the Fiesta.`,
   ],
   [
-    "a result that is not recorded, with things to ask about",
+    "a result that is not recorded, with items to ask about",
     { last: { ...TWO, result: "ABANDONED" } },
     {},
     `${SAME_AGE} The last MOT noted 2 items to ask about on the Fiesta. The last MOT noted nothing to ask about on the Golf. The result of the last MOT of the Fiesta is not recorded.`,

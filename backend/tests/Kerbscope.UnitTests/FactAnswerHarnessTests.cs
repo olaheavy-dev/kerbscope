@@ -653,8 +653,8 @@ public sealed class FactAnswerHarnessTests
 
             var receipt = Assert.Single(result.ToolReceipts, r => r.ToolName == "dvsa_mot_history");
             Assert.Equal(
-                "DVSA (sample data): 2 MOT tests. Latest test: 2025-04-05, passed, 26,890 mi, expires 2026-04-04. "
-                + "DVSA (sample data) mileage progression: 14,210 mi (2024-04-02) to 26,890 mi (2025-04-05). "
+                "DVSA (sample data): 2 MOT tests. Latest test: 2025-04-05, passed, 26,890 miles, expires 2026-04-04. "
+                + "DVSA (sample data) mileage progression: 14,210 miles (2024-04-02) to 26,890 miles (2025-04-05). "
                 + "DVSA (sample data): No MOT defects or advisories recorded.",
                 receipt.Summary);
         }

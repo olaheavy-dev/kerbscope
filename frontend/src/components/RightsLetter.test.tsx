@@ -230,6 +230,9 @@ it("explains a number plate that cannot be real", async () => {
   expect(screen.getByLabelText("The car's number plate")).toHaveAccessibleDescription(
     "That is not a UK number plate.",
   );
+  expect(screen.getByLabelText("The car's number plate").parentElement).toHaveClass(
+    "border-status-danger",
+  );
   expect(screen.queryByLabelText("Your letter")).toBeNull();
 });
 
@@ -242,8 +245,8 @@ it.each([
   [503, "down", /We could not read the car's records just now\. The letter has only/],
   [
     429,
-    "You have reached today's limit for car checks. It starts again at midnight.",
-    /today's limit for car checks\. It starts again at midnight\. The letter has only/,
+    "You have reached today's limit for car checks. You can check more cars after midnight.",
+    /today's limit for car checks\. You can check more cars after midnight\. The letter has only/,
   ],
 ])(
   "still writes the letter without the records (%i), and says so",

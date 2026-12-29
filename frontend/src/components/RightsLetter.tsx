@@ -96,7 +96,7 @@ function TextField({
       {isLong ? (
         <textarea {...props} rows={3} className={`${props.className} py-2.5 leading-relaxed`} />
       ) : isPlate ? (
-        <PlateFrame>
+        <PlateFrame hasProblem={Boolean(problem)}>
           <input {...props} type="text" autoComplete="off" className={PLATE_FIELD_CLASS} />
         </PlateFrame>
       ) : (

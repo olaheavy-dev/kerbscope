@@ -13,7 +13,14 @@ import {
 } from "@/lib/vehicles/viewing";
 
 /** What to look at when the buyer goes to see the car. The ticks stay in this browser. */
-export function ViewingChecklist({ audit }: { audit: VehicleAuditResponse }) {
+export function ViewingChecklist({
+  audit,
+  isTitled = true,
+}: {
+  audit: VehicleAuditResponse;
+  /** False where the window already has this title: a second one is then only the name of the card. */
+  isTitled?: boolean;
+}) {
   const { registrationNumber } = audit.vehicle;
   const domId = useId();
   const { own, any } = viewingChecks(audit, noDriveReason(audit));
@@ -65,14 +72,17 @@ export function ViewingChecklist({ audit }: { audit: VehicleAuditResponse }) {
 
   return (
     <section
-      aria-labelledby="viewing"
+      aria-labelledby={isTitled ? "viewing" : undefined}
+      aria-label={isTitled ? undefined : "Viewing checklist"}
       className="border-border-primary bg-bg-secondary flex flex-col gap-4 rounded-lg border p-5"
     >
       <div>
-        <h2 id="viewing" className="text-text-primary text-xl font-bold">
-          Viewing checklist
-        </h2>
-        <p role="status" className="text-text-secondary mt-0.5 text-base">
+        {isTitled ? (
+          <h2 id="viewing" className="text-text-primary mb-0.5 text-xl font-bold">
+            Viewing checklist
+          </h2>
+        ) : null}
+        <p role="status" className="text-text-secondary text-base">
           {done} of {all.length} done.
         </p>
       </div>

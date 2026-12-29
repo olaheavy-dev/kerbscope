@@ -7,6 +7,7 @@ import {
   MILEAGE_NOT_CHECKED_SENTENCE,
   resolveMileageStatus,
   wasMotHistoryRead,
+  yearlyMiles,
 } from "@/lib/vehicles/checks";
 import { formatDate } from "@/lib/vehicles/dates";
 
@@ -26,7 +27,7 @@ function summary(audit: VehicleAuditResponse, dates: string[]): string {
       ? "We need at least 2 readings to compare mileage."
       : MILEAGE_GAP_SENTENCES[gap];
   }
-  const yearly = audit.verification.averageAnnualMiles;
+  const yearly = yearlyMiles(audit);
   return status === "no_drop" && yearly > 0
     ? `${MILEAGE_LABELS.no_drop}. About ${miles(yearly)} miles a year.`
     : `${MILEAGE_LABELS[status]}.`;

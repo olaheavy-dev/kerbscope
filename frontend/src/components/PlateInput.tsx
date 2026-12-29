@@ -3,14 +3,16 @@ import type { ReactNode, Ref } from "react";
 /** The yellow plate with its blue band. Every box for a number plate stands in it, so they all look the same. */
 export function PlateFrame({
   className = "min-h-12",
+  hasProblem = false,
   children,
 }: {
   className?: string;
+  hasProblem?: boolean;
   children: ReactNode;
 }) {
   return (
     <div
-      className={`focus-within:outline-focus-ring bg-plate-bg flex min-w-0 items-stretch overflow-hidden rounded-md outline-2 outline-offset-2 outline-transparent ${className}`}
+      className={`focus-within:outline-focus-ring bg-plate-bg flex min-w-0 items-stretch overflow-hidden rounded-md focus-within:outline-2 focus-within:outline-offset-2 forced-colors:border ${hasProblem ? "border-status-danger border-2" : ""} ${className}`}
     >
       <span
         aria-hidden="true"
@@ -43,7 +45,7 @@ export function PlateInput({
   inputRef?: Ref<HTMLInputElement>;
 }) {
   return (
-    <PlateFrame className="min-h-15 flex-[1_1_13rem]">
+    <PlateFrame className="min-h-15 flex-[1_1_13rem]" hasProblem={Boolean(problemId)}>
       <input
         ref={inputRef}
         id={id}

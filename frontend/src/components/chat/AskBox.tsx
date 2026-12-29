@@ -66,7 +66,7 @@ export function AskBox({
     >
       <div
         data-look={isPlate ? "plate" : "text"}
-        className={`focus-within:outline-focus-ring relative flex min-w-0 flex-1 items-stretch overflow-hidden rounded-md border outline-2 outline-offset-2 outline-transparent transition-colors duration-150 motion-reduce:transition-none ${height} ${isPlate ? "bg-plate-bg border-plate-bg" : "bg-bg-secondary border-border-secondary"}`}
+        className={`focus-within:outline-focus-ring relative flex min-w-0 flex-1 items-stretch overflow-hidden rounded-md border transition-colors duration-150 focus-within:outline-2 focus-within:outline-offset-2 motion-reduce:transition-none ${height} ${isPlate ? "bg-plate-bg border-plate-bg" : "bg-bg-secondary border-border-secondary"}`}
       >
         <span
           aria-hidden="true"

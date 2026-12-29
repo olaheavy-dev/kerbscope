@@ -124,7 +124,7 @@ const MOCK_CLOCKED_CASE = {
     ulezCompliant: false,
     ulezReason: "Euro 5 diesel cars do not meet London's ULEZ standard, which needs Euro 6.",
     clockingDetected: true,
-    clockingFlags: ["Odometer dropped by 23,500 miles between 2024-05-01 and 2025-05-01."],
+    clockingFlags: ["The mileage went down from 98,500 on 2024-05-01 to 75,000 on 2025-05-01."],
     averageAnnualMiles: 0,
   },
 };

@@ -68,7 +68,9 @@ export function howItWasMade(result: AgentRunResult): string[] {
   line("Records used", named(RECORDS, true));
   line("Checks done", named(CHECKS, true));
   line("No result from", named({ ...RECORDS, ...CHECKS }, false));
-  if (receipts.some(({ toolName }) => !RECORDS[toolName] && !CHECKS[toolName])) {
+  if (
+    receipts.some(({ toolName, succeeded }) => succeeded && !RECORDS[toolName] && !CHECKS[toolName])
+  ) {
     steps.push("Another check was done.");
   }
   steps.push(

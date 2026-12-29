@@ -65,7 +65,7 @@ function car({ vehicle, verification, ...rest }: Changes = {}): VehicleAuditResp
       ulezReason: "EURO 6 petrol meets the standard.",
       clockingDetected: false,
       clockingFlags: [],
-      averageAnnualMiles: 9_040,
+      averageAnnualMiles: 9_041,
       ...verification,
     },
     provenance: { vehicleSource: "mock", motSource: "mock" },
@@ -88,7 +88,7 @@ describe("reportCard", () => {
       [
         "Mileage",
         "good",
-        "54,120 miles at the last reading. About 9,040 miles a year, with no drop.",
+        "54,120 miles at the last reading. About 9,000 miles a year, with no drop.",
       ],
       [
         "Tax and ULEZ",

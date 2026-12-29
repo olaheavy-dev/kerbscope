@@ -6,6 +6,7 @@ export interface FirstMot {
   /** "15 June 2028" from DVSA, or "June 2028" when we worked it out. */
   when: string;
   isRecorded: boolean;
+  /** The day has passed. For a month that we worked out: it has begun, so the day may have passed. */
   isPast: boolean;
 }
 
@@ -32,7 +33,7 @@ export function firstMot(audit: VehicleAuditResponse, today: string): FirstMot |
 
   const due = `${Number(registered[1]) + 3}-${registered[2]}`;
   if (due < today.slice(0, 7)) return null;
-  return { when: formatMonth(due), isRecorded: false, isPast: false };
+  return { when: formatMonth(due), isRecorded: false, isPast: due === today.slice(0, 7) };
 }
 
 /** The date in a few words, with the limit of an estimate. */

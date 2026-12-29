@@ -68,6 +68,17 @@ describe("howItWasMade", () => {
     expect(steps).toContain("No result from: mileage and ULEZ.");
   });
 
+  it("says that another check was done only when it was", () => {
+    const steps = (succeeded: boolean) =>
+      howItWasMade(
+        result({
+          toolReceipts: [{ toolName: "new_tool", succeeded, summary: "", executedAt: "" }],
+        }),
+      );
+    expect(steps(true)).toContain("Another check was done.");
+    expect(steps(false).join(" ")).not.toContain("Another check");
+  });
+
   it("never shows a developer name, even for a check or a specialist it does not know", () => {
     const unknown = result({
       handoff: { ...result().handoff, toAgentId: "new-agent" },

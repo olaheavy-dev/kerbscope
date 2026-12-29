@@ -89,7 +89,7 @@ export function SimilarCard({ audit, number }: { audit: VehicleAuditResponse; nu
       <p className="text-text-secondary text-base">
         {carName(vehicle)}, {vehicle.registrationNumber}
       </p>
-      <ViewingChecklist audit={audit} />
+      <ViewingChecklist audit={audit} isTitled={false} />
     </DetailsDialog>
   );
 
