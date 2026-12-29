@@ -117,7 +117,9 @@ describe("what the privacy page says about the browser", () => {
     expect(using(/localStorage/)).toEqual(["/src/lib/theme.ts", "/src/lib/vehicles/viewing.ts"]);
     expect(THEME_SCRIPT).toContain("localStorage");
     const privacy = sources["/src/app/privacy/page.tsx"];
-    expect(privacy).toMatch(/We store two things in it: .*light or dark, and your ticks/);
+    expect(privacy).toMatch(
+      /Your browser keeps your display setting and your progress on viewing checklists, with the number plates/,
+    );
     expect(using(/sessionStorage|indexedDB|document\.cookie|\bcookies\(\)/)).toEqual([]);
   });
 });
