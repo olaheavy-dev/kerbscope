@@ -364,6 +364,8 @@ public sealed partial class DatabaseStepTests
         await schema.RunAsync("""
             ALTER TABLE ai_spend_days ADD COLUMN added_later int;
             CREATE TABLE added_later (id int);
+            ALTER TABLE ai_spend_days ALTER COLUMN spent_pounds TYPE numeric;
+            ALTER TABLE answer_ratings ALTER COLUMN topic DROP NOT NULL;
             INSERT INTO "__EFMigrationsHistory" VALUES ('29990101000000_AddedLater', '11.0.0');
             """);
 
@@ -440,6 +442,47 @@ public sealed partial class DatabaseStepTests
         {
             Assert.Contains(problem, output, StringComparison.Ordinal);
         }
+    }
+
+    /// <summary>A save without the value fails in the first, and a read of an empty one fails in the second.</summary>
+    [DatabaseFact]
+    public async Task AColumnThatMayBeEmpty_OrMayNot_AgainstTheModel_IsNotReady()
+    {
+        await using var schema = await Schema.MakeAsync();
+        Assert.Equal(0, (await MigrateAsync(schema.Owner)).Code);
+        await schema.RunAsync("""
+            ALTER TABLE vehicle_case_files ALTER COLUMN vehicle_source SET NOT NULL;
+            ALTER TABLE answer_ratings ALTER COLUMN topic DROP NOT NULL;
+            """);
+
+        var (code, output) = await MigrateAsync(schema.Owner);
+
+        Assert.True(code == 1, output);
+        Assert.Contains("the column vehicle_case_files.vehicle_source needs a value, but the app may leave it empty", output, StringComparison.Ordinal);
+        Assert.Contains("the column answer_ratings.topic may be empty, but the app needs a value", output, StringComparison.Ordinal);
+    }
+
+    /// <summary>Only a migration later than the app's own excuses another type, and never a missing column or key.</summary>
+    [DatabaseFact]
+    public async Task AnUnknownMigration_HidesNoMissingColumnOrKey()
+    {
+        await using var schema = await Schema.MakeAsync();
+        Assert.Equal(0, (await MigrateAsync(schema.Owner)).Code);
+        await schema.RunAsync("""
+            ALTER TABLE ai_spend_days ALTER COLUMN spent_pounds TYPE numeric;
+            ALTER TABLE answer_ratings DROP COLUMN reasons;
+            ALTER TABLE answer_ratings DROP CONSTRAINT answer_ratings_pkey;
+            INSERT INTO "__EFMigrationsHistory" VALUES ('20000101000000_Earlier', '11.0.0');
+            """);
+        const string anotherType = "the column ai_spend_days.spent_pounds is numeric, not numeric(14,8)";
+        const string noColumn = "the column answer_ratings.reasons is missing";
+        const string noKey = "the table answer_ratings has no primary key on id";
+
+        Assert.Equal([anotherType, noColumn, noKey], await DatabaseSchema.FindProblemsAsync(schema.Owner));
+
+        await schema.RunAsync("""INSERT INTO "__EFMigrationsHistory" VALUES ('29990101000000_AddedLater', '11.0.0')""");
+
+        Assert.Equal([noColumn, noKey], await DatabaseSchema.FindProblemsAsync(schema.Owner));
     }
 
     /// <summary>The limit that docs/DATABASE.md records.</summary>
