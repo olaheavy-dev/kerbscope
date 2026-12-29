@@ -294,7 +294,8 @@ describe("the car details window", () => {
     // The window lists the worst item first.
     expect(first).toHaveTextContent("It must be repaired before anyone drives it.");
     expect(first).toHaveTextContent("Also recorded on 14 March 2025.");
-    expect(first).toHaveTextContent("Has this been put right since 14 March 2026");
+    // The questions for the seller ask about it.
+    expect(first).not.toHaveTextContent("Has this been put right");
     expect(first).toHaveTextContent("Rear right, as you sit in the car facing forwards.");
     expect(list.queryByText(/An older fault/)).toBeNull();
     expect(lastMot()).not.toHaveTextContent(/not repaired/);
@@ -314,6 +315,75 @@ describe("the car details window", () => {
     );
     expect(first).toHaveClass("border-accent-primary");
     expect(second).not.toHaveClass("border-accent-primary");
+  });
+
+  it("gives each fault in the tester's words once, and its short name everywhere else", () => {
+    const words = [
+      "Nearside and offside front brake disc worn, pitted or scored, but not seriously weakened",
+      "Nearside front suspension arm pin or bush worn but not resulting in excessive movement",
+      "Offside rear tyre tread depth below requirements of 1.6mm",
+    ];
+    const items = [
+      defect(words[0]!, "ADVISORY", "front_left_brake"),
+      defect(words[1]!, "ADVISORY", "front_left_suspension"),
+      defect(words[2]!, "MAJOR", "rear_right_tyre"),
+    ];
+    openDetails(withFaults([items[1]!], items));
+    // The MOT history is the closed copy of the whole record.
+    const dialog = screen.getByRole("dialog").cloneNode(true) as HTMLElement;
+    dialog.querySelectorAll('[aria-label="MOT history"], #records-mot').forEach((e) => e.remove());
+    const history = [...dialog.querySelectorAll("details")].filter((box) =>
+      /MOT history/.test(box.querySelector("summary")!.textContent!),
+    );
+    history.forEach((box) => box.remove());
+    for (const text of words) expect(dialog.textContent!.split(text), text).toHaveLength(2);
+
+    const questions = screen.getByRole("region", { name: "Questions for the seller" });
+    expect(questions).toHaveTextContent(
+      "recorded: front brake discs worn or scored; front left suspension pin or bush worn.",
+    );
+    const price = screen.getByRole("region", { name: "Negotiating the price" });
+    expect(price).toHaveTextContent("Rear right tyre worn below the legal limit");
+    expect(price.querySelectorAll("li svg")).toHaveLength(3);
+  });
+
+  it("says once what an advisory means, and a warning on each serious fault", () => {
+    openDetails(
+      withFaults(
+        [],
+        [
+          defect("Nearside front tyre worn close to legal limit", "ADVISORY", "front_left_tyre"),
+          defect("Offside front tyre worn close to legal limit", "ADVISORY", "front_right_tyre"),
+          defect("Brake hose damaged", "DANGEROUS", "front_left_brake"),
+          defect("Tyre has ply or cords exposed", "MAJOR", "rear_left_tyre"),
+        ],
+      ),
+    );
+    const text = lastMot().textContent!;
+    expect(text.split("does not make a car fail its MOT")).toHaveLength(2);
+    expect(text).toContain("It must be repaired before anyone drives it.");
+    expect(text).toContain("You might not be allowed to drive it until it is fixed.");
+  });
+
+  it.each([
+    [
+      ["MINOR"],
+      "A minor fault does not make a car fail its MOT. It is something to watch, or to fix in the future.",
+    ],
+    [
+      ["MINOR", "ADVISORY"],
+      "Minor faults and advisories do not make a car fail its MOT. They are something to watch, or to fix in the future.",
+    ],
+    [["MAJOR"], null],
+  ])("explains only the grades that are on the list: %s", (grades, sentence) => {
+    openDetails(
+      withFaults(
+        [],
+        grades.map((grade) => defect(`Item ${grade}`, grade, "engine_bay")),
+      ),
+    );
+    if (sentence) expect(lastMot()).toHaveTextContent(sentence);
+    else expect(lastMot()).not.toHaveTextContent(/something to watch/);
   });
 
   it("lists every fault, and says when only some are marked on the car", () => {
@@ -531,11 +601,11 @@ describe("the car details window", () => {
     ).toBeInTheDocument();
   });
 
-  it("gives points for the price talk, with the test date and no amount", async () => {
+  it("gives points for the price talk, by name and with no amount", async () => {
     openDetails(CLEAN_AUDIT);
     const points = screen.getByRole("region", { name: "Negotiating the price" });
     expect(within(points).getByRole("listitem")).toHaveTextContent(
-      "Nearside front brake disc worn, pitted or scoredAdvisory. Recorded at the MOT on 14 March 2026.",
+      "Nearside front brake disc worn, pitted or scored",
     );
     expect(points).not.toHaveTextContent("£");
     expect(points).toHaveTextContent("We do not suggest an amount");

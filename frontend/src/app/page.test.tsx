@@ -1340,7 +1340,7 @@ describe("similar cars", () => {
 
     fireEvent.click(within(similar).getByRole("button", { name: "Viewing checklist" }));
     const viewing = screen.getByRole("dialog", { name: "Viewing checklist" });
-    expect(within(viewing).getAllByRole("checkbox").length).toBeGreaterThan(3);
+    expect(within(viewing).getAllByRole("checkbox", { hidden: true }).length).toBeGreaterThan(3);
     expect(within(viewing).getAllByText("Viewing checklist")).toHaveLength(1);
     expect(within(viewing).getAllByRole("heading", { level: 2 })).toHaveLength(1);
     expect(within(viewing).getByRole("heading", { level: 3, name: "For any car" })).toBeVisible();

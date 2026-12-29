@@ -50,32 +50,34 @@ const LATEST = mot(
 );
 
 describe("pricePoints", () => {
-  it("names each open fault with its grade and test dates, most serious first", () => {
-    expect(pricePoints(car([OLD, LATEST])).map(({ text, recorded }) => [text, recorded])).toEqual([
-      ["Brake pipe corroded", "Major. Recorded at the MOT on 14 March 2026."],
-      ["Oil leak", "Minor. Recorded at the MOT on 14 March 2026."],
-      ["Tyre worn.", "Advisory. Recorded at the MOT on 14 March 2026, and on 12 March 2025."],
-    ]);
+  it("gives the short name of each open fault, most serious first", () => {
+    const disc = item(
+      "Nearside front brake disc worn, pitted or scored, but not seriously weakened",
+      "ADVISORY",
+    );
+    const latest = { ...LATEST, defects: [disc, ...LATEST.defects] };
+    expect(pricePoints(car([OLD, latest])).map(({ name, isSerious }) => [name, isSerious])).toEqual(
+      [
+        ["Brake pipe corroded", true],
+        ["Oil leak", false],
+        ["Front left brake disc worn or scored", false],
+        ["Tyre worn.", false],
+      ],
+    );
   });
 
-  it("puts dangerous before major, and lists several earlier dates in plain words", () => {
-    const again = ["2023-03-01", "2024-03-01", "2025-03-01"].map((day) =>
-      mot(day, [item("Tyre worn", "ADVISORY")]),
-    );
+  it("puts dangerous before major", () => {
     const latest = mot("2026-03-14", [
       item("Tyre worn", "ADVISORY"),
       item("Brake pipe corroded", "MAJOR"),
       item("Brake pipe leaking", "DANGEROUS"),
     ]);
-    const points = pricePoints(car([...again, latest]));
-    expect(points.map(({ text }) => text)).toEqual([
+    const points = pricePoints(car([latest]));
+    expect(points.map(({ name }) => name)).toEqual([
       "Brake pipe leaking",
       "Brake pipe corroded",
       "Tyre worn",
     ]);
-    expect(points[2]?.recorded).toBe(
-      "Advisory. Recorded at the MOT on 14 March 2026, and on 1 March 2025, 1 March 2024 and 1 March 2023.",
-    );
   });
 
   it.each([

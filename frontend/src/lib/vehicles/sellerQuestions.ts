@@ -8,12 +8,23 @@ import {
   wasMotHistoryRead,
 } from "@/lib/vehicles/checks";
 import { formatDate } from "@/lib/vehicles/dates";
-import { failsBeforePass, isFixedDuringTest, latestFaults, listDates } from "@/lib/vehicles/faults";
+import {
+  type Fault,
+  failsBeforePass,
+  isFixedDuringTest,
+  latestFaults,
+  listDates,
+} from "@/lib/vehicles/faults";
 import { logbookQuestion, newLogbook } from "@/lib/vehicles/viewing";
 import { motResultTone, severityTone } from "@/lib/vehicles/severity";
 
-const list = (items: readonly { text: string }[]) =>
-  items.map(({ text }) => text.replace(/\.$/, "")).join("; ");
+/** The short name of each item. An item with no short name keeps the tester's words, capital and all. */
+const list = (items: readonly Pick<Fault, "name" | "text">[]) =>
+  items
+    .map(({ name, text }) =>
+      name === text ? text.replace(/\.$/, "") : name.charAt(0).toLowerCase() + name.slice(1),
+    )
+    .join("; ");
 
 /** What to ask before paying, most important first. Code writes every question. */
 export function sellerQuestions(audit: VehicleAuditResponse, today = todayInUk()): string[] {

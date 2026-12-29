@@ -1,6 +1,8 @@
+import { PART_ICON, SEVERITY_TEXT_CLASS } from "@/components/FaultCards";
 import type { VehicleAuditResponse } from "@/lib/vehicles/auditClient";
 import { hasUnreadNewerMot } from "@/lib/vehicles/buyerAnswer";
 import { pricePoints } from "@/lib/vehicles/buyingPoints";
+import { severityTone } from "@/lib/vehicles/severity";
 
 export const NEWER_TEST_SENTENCE =
   "DVLA knows about a newer MOT that we could not read, so this may be out of date.";
@@ -21,19 +23,22 @@ export function PricePoints({ audit }: { audit: VehicleAuditResponse }) {
           Negotiating the price
         </h2>
         <p className="text-text-secondary text-base leading-relaxed">
-          {hasNewerTest
-            ? `${NEWER_TEST_SENTENCE} These are on the latest MOT we could read.`
-            : "These are on the latest MOT."}{" "}
-          If the seller cannot show that they were put right, it is fair to bring them up.
+          {hasNewerTest ? `${NEWER_TEST_SENTENCE} These are on the latest MOT we could read. ` : ""}
+          If the seller cannot show that these were put right, it is fair to bring them up.
         </p>
       </div>
-      <ul className="flex list-disc flex-col gap-3 pl-5">
-        {points.map(({ id, text, recorded }) => (
-          <li key={id} className="text-text-primary text-base leading-relaxed">
-            {text}
-            <span className="text-text-secondary block text-sm">{recorded}</span>
-          </li>
-        ))}
+      <ul className="flex flex-col gap-2.5">
+        {points.map(({ id, name, part, severity }) => {
+          const Icon = PART_ICON[part];
+          return (
+            <li key={id} className="text-text-primary flex gap-3 text-base leading-snug">
+              <Icon
+                className={`h-5.5 w-5.5 shrink-0 ${SEVERITY_TEXT_CLASS[severityTone(severity)]}`}
+              />
+              <span className="min-w-0 break-words">{name}</span>
+            </li>
+          );
+        })}
       </ul>
       {points.some(({ isSerious }) => isSerious) ? (
         <p className="text-text-primary text-base leading-relaxed">
