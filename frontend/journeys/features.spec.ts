@@ -319,6 +319,8 @@ test("privacy: with no list ticked only the theme is stored, and the names in a 
   const sent: string[] = [];
   page.on("request", (request) => sent.push(`${request.url()} ${request.postData() ?? ""}`));
   await checkCar(page, "BD18 KMI");
+  // The box moves when the car shows, and words that Playwright types at that moment go nowhere.
+  await expect(page.getByRole("article", { name: "Result for BD18 KMI" })).toBeVisible();
   await ask(page, "Is it allowed in the ULEZ?");
   await page.getByRole("button", { name: "Car history and MOT" }).click();
   await page.getByRole("button", { name: /^Switch to (?:light|dark) theme$/ }).click();
