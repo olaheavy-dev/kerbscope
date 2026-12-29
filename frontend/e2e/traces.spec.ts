@@ -92,7 +92,6 @@ test("old links, a missing page and failed API calls leave no number plate behin
     const action = {
       method: "POST",
       headers: { "next-action": "MK15CLI", "content-type": "text/plain" },
-      body: "[]",
     };
     const calls: [string, number, Call?][] = [
       // An old car link and an old card link, as typed and as the router asks for them.
@@ -122,6 +121,20 @@ test("old links, a missing page and failed API calls leave no number plate behin
       expect(await send(port, path, call), path).toBe(status);
     }
 
+    // Made by hand: a body of 2 KB, with its length and without. Next.js prints the address when it keeps a body
+    // for src/proxy.ts and the body is over its limit.
+    const answers = new Set<number>();
+    for (const [name, value] of [
+      ["content-length", "2048"],
+      ["transfer-encoding", "chunked"],
+    ] as const) {
+      const large = { method: "POST", headers: { [name]: value }, body: "x".repeat(2048) };
+      const largeAction = { ...large, headers: { ...large.headers, ...action.headers } };
+      answers.add(await send(port, "/MK15CLI", large));
+      answers.add(await send(port, "/about?reg=MK15CLI", large));
+      answers.add(await send(port, "/api/v1/vehicles/MK15CLI", largeAction));
+    }
+
     // The pictures on our pages still load.
     let pictures = 0;
     for (const page of ["/", "/about", "/pricing", "/privacy"]) {
@@ -139,6 +152,7 @@ test("old links, a missing page and failed API calls leave no number plate behin
 
     expect(traces.match(PLATE) ?? []).toEqual([]);
     expect(output.match(PLATE) ?? []).toEqual([]);
+    expect([...answers], "a call with a body goes to the home page").toEqual([303]);
     // The search read something: our own paths are kept, and others are replaced.
     expect(traces).toContain("/api/v1/verifiers/quote-check");
     expect(traces).toContain("/{redacted}");

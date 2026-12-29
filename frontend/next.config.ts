@@ -19,6 +19,22 @@ export const SECURITY_HEADERS = [
     : []),
 ];
 
+// No page takes a body, so a call with one goes to the home page, before src/proxy.ts. For a call that goes on to
+// there, Next.js keeps the body, and prints the address when the body is over its limit. An address can hold a
+// number plate (#268, #388). The calls to /api go there only when they name a server action.
+const WITH_A_BODY = [
+  { type: "header" as const, key: "content-length", value: ".*[1-9].*" },
+  { type: "header" as const, key: "transfer-encoding" },
+].flatMap((body) => [
+  { source: "/((?!api(?:/|$)).*)", has: [body], destination: "/", statusCode: 303 as const },
+  {
+    source: "/:path*",
+    has: [body, { type: "header" as const, key: "next-action" }],
+    destination: "/",
+    statusCode: 303 as const,
+  },
+]);
+
 const nextConfig: NextConfig = {
   // The container ships the minimal standalone server (`node server.js`).
   output: "standalone",
@@ -32,7 +48,8 @@ const nextConfig: NextConfig = {
   // Next.js, stays off: create-next-app turns it on, so say so explicitly.
   //
   // For a call that src/proxy.ts sees, Next.js keeps the body in memory, 10 MB of it by default, so 30 calls to a
-  // page could stop the server (#388). No page reads a body. The calls to /api do not go through there.
+  // page could stop the server (#388). The redirects below come first and stop such a call. This is for one that
+  // they miss.
   experimental: { agentFeedback: false, proxyClientMaxBodySize: 1024 },
   // Only the pictures that the build holds. Next.js prints the address of a picture that it cannot fetch, so
   // any other address is refused before that (#268). Every next/image here gets an imported file.
@@ -40,9 +57,10 @@ const nextConfig: NextConfig = {
   async headers() {
     return [{ source: "/:path*", headers: SECURITY_HEADERS }];
   },
-  // These now open in the chat. Old addresses go there too.
   async redirects() {
     return [
+      ...WITH_A_BODY,
+      // These now open in the chat. Old addresses go there too.
       { source: "/compare", destination: "/", permanent: false },
       { source: "/quote", destination: "/#quote", permanent: false },
       { source: "/rights", destination: "/#rights", permanent: false },

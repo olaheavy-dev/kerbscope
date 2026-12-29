@@ -9,8 +9,10 @@ namespace Kerbscope.Api;
 internal static class BodyLimits
 {
     /// <summary>
-    /// For every endpoint without a limit of its own. The largest real call is a question: 1,000 letters
-    /// (ValidateMessage) are 6,000 bytes, and its other fields are under 500.
+    /// For every endpoint without a limit of its own. The largest call from our pages is a question: 1,000 letters
+    /// (ValidateMessage) are 6,000 bytes, and its other fields are under 500. A question can also carry QuoteItems
+    /// and History, which no page sends. About 9 KB is left for them: 30 quote lines of 200 plain letters, but
+    /// not the largest quote. A page that starts to send them needs a larger limit here.
     /// </summary>
     private const int MostBytes = 16 * 1024;
 

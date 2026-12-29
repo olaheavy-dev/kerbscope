@@ -39,7 +39,7 @@ public sealed class BodyLimitTests
                let own = endpoint.Metadata.GetMetadata<IRequestSizeLimitMetadata>()
                let limit = (own is null ? usual : own.MaxRequestBodySize) ?? long.MaxValue
                from method in endpoint.Metadata.GetMetadata<IHttpMethodMetadata>()?.HttpMethods ?? ["POST"]
-               where method is not ("GET" or "HEAD" or "OPTIONS" or "DELETE")
+               where method is not ("GET" or "HEAD" or "OPTIONS")
                select (method, "/" + endpoint.RoutePattern.RawText!.TrimStart('/'), limit)
         ];
     }
