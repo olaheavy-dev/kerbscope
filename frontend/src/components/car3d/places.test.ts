@@ -396,7 +396,9 @@ describe.each(VEHICLE_ARCHETYPES)("the end of a part and the end of the car, on 
               ]) {
                 const { x, notes } = mark("exhaust_emissions", say);
                 expect(Math.abs(x), say).toBe(0);
-                expect(notes[0] ?? "no note", say).toMatch(/^We could not tell|or names both\.$/);
+                expect(notes[0] ?? "no note", say).toMatch(
+                  /^(?:We could not tell .*|The MOT text .* or names both\.)$/,
+                );
               }
     for (const label of [
       "Exhaust leaking front pipe, rear box",
