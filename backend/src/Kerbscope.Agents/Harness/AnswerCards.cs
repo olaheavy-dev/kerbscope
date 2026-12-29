@@ -205,7 +205,7 @@ public static partial class AnswerCards
 
             var mot = status.ToUpperInvariant() switch
             {
-                "VALID" when isOver => givesDate ? $"DVLA says that the MOT ran out on {date}." : null,
+                "VALID" when isOver => givesDate ? $"DVLA gives the last day of the MOT as {date}." : null,
                 "VALID" when givesDate => $"DVLA says that the MOT is valid until {date}.",
                 "VALID" => isOnTestLine && AnswerFacts.IsPass(Latest!) ? null : "DVLA says that the MOT is valid.",
                 "NO DETAILS HELD BY DVLA" => Sentences("DVLA has no details of an MOT.", lastDay),
@@ -362,9 +362,8 @@ public static partial class AnswerCards
             var groups = picked
                 .GroupBy(x => AnswerFacts.ItemWords(x.Defect), StringComparer.Ordinal)
                 .Select(g => (Words: g.Key, Records: g
-                    .GroupBy(x => (Date: x.Test.CompletedDate, Grade: Grade(x.Defect)))
-                    // A fail and its retest on one day can both list an item. That is one item, not two.
-                    .Select(r => (r.Key.Date, r.Key.Grade, Times: r.GroupBy(x => x.Test, ReferenceEqualityComparer.Instance).Max(t => t.Count())))
+                    .GroupBy(x => (Date: x.Test.CompletedDate, Grade: AnswerFacts.Grade(x.Defect)))
+                    .Select(r => (r.Key.Date, r.Key.Grade, Times: r.Count()))
                     .OrderBy(r => r.Date)
                     .ToArray()))
                 .ToArray();
@@ -395,10 +394,6 @@ public static partial class AnswerCards
                     g.Records.Length == 1 ? null : $"Also on {Listed(g.Records[..^1].Select(r => OnDay(r.Date, r.Times)))}.") is { Length: > 0 } note ? note : null))
             ]);
         }
-
-        /// <summary>The car window says "Not graded" too, for a record with no grade.</summary>
-        private static string Grade(MotDefect defect) =>
-            AnswerFacts.SeverityInWords(RecordText.Clean(defect.Severity)) is { Length: > 0 } grade && grade != "unknown" ? grade : "not graded";
 
         /// <summary>The words of a title that name the grade. Null for any other grade, which then stands beside its item.</summary>
         private static (string One, string Many)? Counted(string grade) => grade switch

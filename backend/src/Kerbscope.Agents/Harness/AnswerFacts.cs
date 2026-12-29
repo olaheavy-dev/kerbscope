@@ -260,10 +260,18 @@ public static partial class AnswerFacts
     /// <summary>
     /// Every item more serious than a minor or an advisory is listed. Minor items and advisories only
     /// fill the space left up to the limit, newest first, and the answer says how many were left out.
+    /// A fail and its retest on one day can both list an item. That is one item, not two.
     /// </summary>
     internal static (IReadOnlyList<(MotTestRecord Test, MotDefect Defect)> Shown, int LeftOut) PickDefects(IEnumerable<MotTestRecord> newestFirst)
     {
-        var all = newestFirst.SelectMany(t => t.Defects.Where(d => d.Note is null).Select(d => (Test: t, Defect: d))).ToArray();
+        var all = newestFirst
+            .SelectMany(t => t.Defects
+                .Where(d => d.Note is null)
+                .GroupBy(d => (Words: ItemWords(d), Grade: Grade(d)))
+                .SelectMany(g => g.Select((d, i) => (Test: t, Defect: d, Item: (t.CompletedDate, g.Key, TimeInTest: i)))))
+            .DistinctBy(x => x.Item)
+            .Select(x => (x.Test, x.Defect))
+            .ToArray();
         var serious = all.Where(x => !IsMinor(x.Defect)).ToArray();
         var minor = all.Where(x => IsMinor(x.Defect)).ToArray();
         var shownMinor = minor.Take(Math.Max(0, DefectLimit - serious.Length)).ToArray();
@@ -291,6 +299,10 @@ public static partial class AnswerFacts
     internal static string LeftOutWords(int leftOut) => leftOut == 1
         ? "1 more minor item or advisory is not shown."
         : Invariant($"{leftOut} more minor items or advisories are not shown.");
+
+    /// <summary>The car window says "Not graded" too, for a record with no grade.</summary>
+    internal static string Grade(MotDefect defect) =>
+        SeverityInWords(RecordText.Clean(defect.Severity)) is { Length: > 0 } grade && grade != "unknown" ? grade : "not graded";
 
     /// <summary>The tester's own words, on one line.</summary>
     public static string ItemWords(MotDefect defect) => WithoutRuleNumber(RecordText.Clean(defect.Text)).TrimEnd('.', ' ');

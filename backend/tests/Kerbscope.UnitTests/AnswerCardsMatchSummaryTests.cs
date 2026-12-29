@@ -173,7 +173,7 @@ public sealed partial class AnswerCardsMatchSummaryTests
         var lastDay = date is null || isOnTestLine ? string.Empty : $"DVLA gives its last day as {InWords(date.Value)}";
         string[] motSays = vehicle.MotStatus.ToUpperInvariant() switch
         {
-            "VALID" when isOver => isOnTestLine ? [] : [$"DVLA says that the MOT ran out on {InWords(date!.Value)}"],
+            "VALID" when isOver => isOnTestLine ? [] : [$"DVLA gives the last day of the MOT as {InWords(date!.Value)}"],
             "VALID" when isOnTestLine && isPass => [],
             "VALID" when isOnTestLine || date is null => ["DVLA says that the MOT is valid"],
             "VALID" => [$"DVLA says that the MOT is valid until {InWords(date.Value)}"],
@@ -318,13 +318,15 @@ public sealed partial class AnswerCardsMatchSummaryTests
     private static (string[] Lines, int LeftOut, string Tone) Items(DvsaMotProfile profile)
     {
         var tests = profile.Tests.OrderBy(t => t.CompletedDate).ToArray();
-        var all = tests.Reverse().SelectMany(t => t.Defects.Where(d => d.Note is null).Select(d => (Test: t, d.Text, Grade: Graded(d.Severity)))).ToArray();
+        var all = tests.Reverse().SelectMany(t => t.Defects.Where(d => d.Note is null).Select(d => (Test: t, d.Text, Grade: Graded(d.Severity))))
+            .GroupBy(x => (x.Test.CompletedDate, x.Text, x.Grade))
+            .SelectMany(g => g.Take(g.GroupBy(x => x.Test.TestNumber).Max(t => t.Count())))
+            .ToArray();
         var serious = all.Where(x => x.Grade is not ("advisory" or "minor")).ToArray();
         var minor = all.Where(x => x.Grade is "advisory" or "minor").ToArray();
         var listed = serious.Concat(minor.Take(Math.Max(0, 6 - serious.Length))).ToArray();
         var lines = listed
-            .GroupBy(x => (x.Test.CompletedDate, x.Text, x.Grade))
-            .SelectMany(g => Enumerable.Repeat($"{InWords(g.Key.CompletedDate)}: {g.Key.Grade}: {g.Key.Text}", g.GroupBy(x => x.Test.TestNumber).Max(t => t.Count())))
+            .Select(x => $"{InWords(x.Test.CompletedDate)}: {x.Grade}: {x.Text}")
             .ToArray();
         var latest = tests.LastOrDefault();
         var isPass = latest?.Result == "PASSED";
@@ -490,6 +492,10 @@ public sealed partial class AnswerCardsMatchSummaryTests
             // A fail and its retest on one day, also with a repeat in one of the two.
             yield return Records(Test(2026, "FAILED", 8, a), Test(2026, result, 9, again));
             yield return Records(Test(2026, "FAILED", 8, a, a, b), Test(2026, result, 9, again, b));
+            // Enough items in both to pass the limit of six, if each one counted twice.
+            MotDefect[] four = [.. "bcde".Select(i => new MotDefect($"Item {i}", other, "b"))];
+            yield return Records(Test(2026, "FAILED", 8, four), Test(2026, result, 9, four));
+            yield return Records(Test(2026, "FAILED", 8, [.. four, a]), Test(2026, result, 9, four));
             yield return Records(Test(2026, result, 9, [a, .. "bcdefgh".Select(i => new MotDefect($"Item {i}", other, "b"))]));
         }
 
