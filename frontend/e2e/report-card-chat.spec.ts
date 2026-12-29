@@ -123,8 +123,9 @@ const KINDS: Record<string, Audit> = {
     ...AUDIT,
     vehicle: {
       ...AUDIT.vehicle,
-      make: "VAUXHALL",
-      model: "ASTRA DESIGN",
+      // We have no drawing of this car, so it gets the usual hatchback.
+      make: "KIA",
+      model: "PICANTO",
       motStatus: "No details held by DVLA",
       motExpiryDate: null as unknown as string,
     },

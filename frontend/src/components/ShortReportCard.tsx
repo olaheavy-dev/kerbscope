@@ -32,7 +32,7 @@ function Fact({ fact }: { fact: ShortFact }) {
         />
       ) : null}
       {source ? (
-        <p className="text-text-secondary col-span-full text-[0.8125rem] leading-snug @min-[27rem]:col-span-2 @min-[27rem]:col-start-2">
+        <p className="text-text-secondary col-span-full text-[0.8125rem] leading-snug text-pretty @min-[27rem]:col-span-2 @min-[27rem]:col-start-2">
           {source}
         </p>
       ) : null}

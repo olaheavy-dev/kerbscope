@@ -33,6 +33,18 @@ describe("the short card", () => {
     expect(short.source).toContain("The picture is an illustration, not this car.");
   });
 
+  it("says that ULEZ is worked out from DVLA's record, and marks test data after it", () => {
+    const ulez = (vehicleSource?: string) =>
+      shortOf({
+        verification: { ulezStatus: "NotCompliant", ulezCompliant: false },
+        ...(vehicleSource ? { provenance: { ...car({}).provenance!, vehicleSource } } : {}),
+      }).facts.find(({ title }) => title === "ULEZ")!.source;
+    expect(ulez()).toBe("Worked out from DVLA's record, checked on 28 December 2026");
+    expect(ulez("live-uat")).toBe(
+      "Worked out from DVLA's record (test data), checked on 28 December 2026",
+    );
+  });
+
   it("lists the items under the answer that asks about them, by their short names", () => {
     const short = shortOf(KINDS["two items to watch"]!);
     expect(names(short.list)).toEqual([

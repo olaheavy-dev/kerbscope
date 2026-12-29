@@ -23,7 +23,7 @@ The drawing said "DVLA, read 29 December 2026" for most facts. The code knows mo
 | Failed test | "DVSA test" with its day. Two days when there are two |
 | A mileage drop | DVSA. The words give both readings with their days |
 | Tax, export | DVLA |
-| ULEZ | "Worked out from DVLA", or "(ULEZ worked out)" when it shares a line with the tax, because our code works it out from the fuel, the Euro number or the age |
+| ULEZ | "Worked out from DVLA's record", or "(ULEZ worked out)" when it shares a line with the tax, because our code works it out from the fuel, the Euro number or the age |
 | Recall | DVSA |
 | MOT history that we could not read | None, because there is no record |
 
@@ -50,6 +50,7 @@ The drawing said "DVLA, read 29 December 2026" for most facts. The code knows mo
 - **"Tax does not come with the car."** stays on the card, in fewer words, because a "Good" beside "Taxed" could mislead a buyer. The drawing did not have it.
 - **A long name** gets smaller letters, and the blue panel grows with it. White words never reach the light.
 - **A very narrow card, or very large letters:** the car goes under the words, the icon stands above the answer, and a result goes under the name of its fact. The buttons stand beside the card only where both have room.
+- **The usual hatchback,** for a small car that we have no drawing of, has a cream floor and three coloured dots. On the beam they look like a patch and like faults. The card uses a copy without them (`assets/vehicles/hatchback.webp`), made from the same picture with `sharp`, which Next.js already brings. All 20 other cars were looked at on the beam and stay as they are.
 - **The number plate** has a thin white edge, because its blue part has the colour of the panel.
 - **Neutral answers** have the "not known" icon, not the warning shield.
 - **The file name** has at most 80 letters of the car's name.

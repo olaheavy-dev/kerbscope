@@ -18,7 +18,7 @@ vi.mock("@/lib/vehicles/vehicleAssets", async (original) => {
     ...real,
     resolveVehicleVisual: (...car: Parameters<typeof real.resolveVehicleVisual>) => ({
       ...real.resolveVehicleVisual(...car),
-      image: { src: "/car.webp", width: 600, height: 338 },
+      beamImage: { src: "/car.webp", width: 600, height: 338 },
     }),
   };
 });

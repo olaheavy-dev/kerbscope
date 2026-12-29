@@ -357,7 +357,11 @@ function paint(
       1.3,
     );
     if (list) y = listItems(list, x, y, WIDTH - PAD - x) + 6;
-    if (source) y = paragraph(source, x, y + 1, WIDTH - PAD - x, { size: 17, colour: SOFT }, 1.35);
+    if (source) {
+      const small = { size: 17, colour: SOFT };
+      const across = balanced(source, WIDTH - PAD - x, (part) => widthOf(part, small));
+      y = paragraph(source, x, y + 1, across, small, 1.35);
+    }
     return y;
   };
 

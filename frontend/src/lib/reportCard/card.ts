@@ -561,7 +561,7 @@ function costRows(
       ...ulezRow,
       short: {
         text: phrase(shortUlez),
-        source: `Worked out from ${sources.from(true, false)}`,
+        source: sources.from(true, false).replace("DVLA", "Worked out from DVLA's record"),
         list: null,
       },
     },
@@ -599,7 +599,7 @@ export function reportCard(records: VehicleAuditResponse, today = todayInUk()): 
   const { vehicle } = audit;
   const { rule, tone, headline } = buyerAnswer(audit, today);
   const visual = resolveVehicleVisual(vehicle.make, vehicle.model, vehicle.bodyArchetype);
-  const { src, width, height } = visual.image;
+  const { src, width, height } = visual.beamImage;
 
   const points = PICTURE_POINTS[visual.modelKey ?? visual.archetype] ?? PICTURE_POINTS.Hatchback!;
   const faults = latestFaults(audit.motHistory);
