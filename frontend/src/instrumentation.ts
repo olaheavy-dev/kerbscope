@@ -15,6 +15,11 @@ export async function register() {
   // Node.js server has a file system.
   const { loadSecrets } = await import("@/lib/secrets");
   loadSecrets(process.env);
+  // Before the first call, and after the secrets, so a fault in those is printed whole. `next dev` hides nothing.
+  if (process.env.NODE_ENV === "production") {
+    const { guardConsole } = await import("@/lib/console-lines");
+    guardConsole();
+  }
   if (!exportConfigured(process.env)) return;
   const [{ registerOTel }, { telemetryConfig }] = await Promise.all([
     import("@vercel/otel"),

@@ -254,7 +254,7 @@ public sealed class AnswerRatingApiTests
         });
         // The real web server: the test server runs a request under xUnit's synchronisation context, which
         // puts off what follows the wait, and that hid the fault in the code before this test.
-        server.UseKestrel(0);
+        server.UseRealServer();
         using var client = server.CreateClient();
         using var leave = new CancellationTokenSource();
 
@@ -275,7 +275,7 @@ public sealed class AnswerRatingApiTests
     public async Task ABodyOver4096BytesIsRefused(int bytes, bool isChunked, HttpStatusCode expected)
     {
         await using var server = Server();
-        server.UseKestrel(0);
+        server.UseRealServer();
         using var client = server.CreateClient();
         var json = "{" + Good.Trim() + "}";
         // Spaces make the body longer and change nothing in it.
