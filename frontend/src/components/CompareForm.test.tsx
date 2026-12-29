@@ -52,6 +52,34 @@ test("puts the other car beside the first", async () => {
   expect(fetchCar.mock.calls.map(([plate]) => plate)).toEqual(["LD21VWI"]);
 });
 
+// Safari on a Mac gives a pressed button no focus. What is around it gets it (#417).
+test.each([
+  ["stays on the button", "button", "button", true],
+  ["is around the form from the press on, as in Safari", "turn", "turn", true],
+  ["goes from the button to the text around the form", "button", "turn", false],
+  ["goes to the question box", "button", "box", false],
+])("says if the new comparison may take the focus, when it %s", async (_, first, then, takes) => {
+  render(
+    <>
+      <section data-testid="turn" tabIndex={-1}>
+        <CompareForm onCompared={onCompared} first={FIESTA} samplePlates={[]} />
+      </section>
+      <input data-testid="box" />
+    </>,
+  );
+  const focus = (place: string) =>
+    (place === "button"
+      ? screen.getByRole("button", { name: "Compare" })
+      : screen.getByTestId(place)
+    ).focus();
+  type("The other car's number plate", "ld21 vwi");
+  focus(first);
+  compare();
+  if (then !== first) focus(then);
+  await waitFor(() => expect(onCompared).toHaveBeenCalledTimes(1));
+  expect(onCompared.mock.lastCall![1]).toBe(takes);
+});
+
 test("a plate that fails keeps the first car, and another plate then works", async () => {
   render(<CompareForm onCompared={onCompared} first={FIESTA} samplePlates={[]} />);
   type("The other car's number plate", "AB12 CDE");

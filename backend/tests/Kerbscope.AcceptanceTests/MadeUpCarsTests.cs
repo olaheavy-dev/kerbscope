@@ -14,10 +14,17 @@ public sealed class MadeUpCarsTests
 {
     private const string Key = "test-value";
 
-    /// <summary>A server with one key, as the live website has. It never calls DVLA or DVSA.</summary>
+    /// <summary>A server with both providers configured. It never calls DVLA or DVSA.</summary>
     internal static IWebHostBuilder AsLive(IWebHostBuilder builder, string environment = "Production") => builder
         .UseEnvironment(environment)
-        .UseSetting("DvlaVes:ApiKey", Key)
+        .UseSetting("DvlaVes:ApiKey", "")
+        .UseSetting("DvlaVes:Environment", "production")
+        .UseSetting("DvlaVes:ProductionApiKey", Key)
+        .UseSetting("DvsaMot:ApiKey", Key)
+        .UseSetting("DvsaMot:ClientId", Key)
+        .UseSetting("DvsaMot:ClientSecret", Key)
+        .UseSetting("DvsaMot:TokenUrl", "http://localhost:1/token")
+        .UseSetting("DvsaMot:BaseUrl", "http://localhost:1")
         .UseSetting("DvlaVes:BaseUrl", "http://localhost:1")
         .ConfigureServices(services =>
         {
@@ -51,6 +58,30 @@ public sealed class MadeUpCarsTests
             configure(builder);
         });
         return Assert.Throws<InvalidOperationException>(() => factory.CreateClient()).Message;
+    }
+
+    public static TheoryData<string, string?> MissingSettings()
+    {
+        var cases = new TheoryData<string, string?>();
+        foreach (var name in (string[])["DvlaVes:ProductionApiKey", "DvsaMot:ApiKey", "DvsaMot:ClientId", "DvsaMot:ClientSecret", "DvsaMot:TokenUrl"])
+        {
+            foreach (var value in (string?[])[null, "", "   "])
+            {
+                cases.Add(name, value);
+            }
+        }
+
+        return cases;
+    }
+
+    [Theory]
+    [MemberData(nameof(MissingSettings))]
+    public async Task WithOneSettingMissing_TheLiveServerNamesItWithoutShowingValues(string name, string? value)
+    {
+        var reason = await WhyItStopsAsync(builder => AsLive(builder).UseSetting(name, value));
+        Assert.Contains(name.Replace(":", "__", StringComparison.Ordinal), reason, StringComparison.Ordinal);
+        Assert.DoesNotContain(Key, reason, StringComparison.Ordinal);
+        Assert.DoesNotContain("localhost", reason, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -117,7 +148,7 @@ public sealed class MadeUpCarsTests
     }
 
     [Fact]
-    public async Task WithAKey_TheLiveServerStarts_AndOffersNoMadeUpCar() =>
+    public async Task WithBothKeys_TheLiveServerStarts_AndOffersNoMadeUpCar() =>
         Assert.Equal(0, await CountSampleCarsAsync(builder => AsLive(builder)));
 
     [Theory]
