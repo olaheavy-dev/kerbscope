@@ -26,7 +26,9 @@ The colours are in `frontend/src/styles/tokens.css`. Two tests keep the rules: `
 - Most car checkers in our review use blue, so the logo's shape, its car in a beam of light, must set Kerbscope apart.
 - Blue and yellow now look like one family. Yellow stays for number plates and the one box on the home page, and is not a second button colour.
 - The band of a plate and the main button are one blue, on purpose. The yellow of the plate must stay between them, so that a person can see which part is the plate and which is the button.
-- Two page pictures still have green books, on Pricing and Privacy, and the pictures of cars have sage green paint. The owner decides on each.
+- The owner saw the real pages in royal blue on 29 December 2026 and chose "Approve (Recommended)".
+- The books in the pictures on the Pricing and Privacy pages were green and clashed with the blue. The owner chose "Turn the books blue (Recommended)". Only the covers changed colour.
+- The cars in our pictures keep their soft grey green paint, from the time when green was our colour. The owner chose "Keep them for now (Recommended)".
 - Mock-ups and plans from before this date stay green, as history.
 
 ## Alternatives considered

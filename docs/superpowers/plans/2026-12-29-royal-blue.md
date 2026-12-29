@@ -33,10 +33,10 @@ Uses `status-success` and `status-success-soft`: the pass style in `CarRecords.t
 4. **Logo:** `icon.svg`, `apple-icon.png`, `favicon.ico`, `Logo.tsx` and the drawing in `reportCard/draw.ts`. One test compares the colours of the icon, the drawing and the tokens. Make the two picture files from `icon.svg` with tools that the project already has.
 5. **3D and drawings:** the marker and part colours in the car stage, `AskCar`, `DrivingCar`, the light beam in `AskBox`. A selected part must still be easy to tell from a fault.
 6. **Plate and button:** the band and the button are one blue on purpose, and the yellow between them keeps them apart. Look at every place where a plate stands beside a button. The band must not look like something to press. A test checks that the two blues are the same in `tokens.css` and `draw.ts`.
-7. **Page pictures with green objects:** list each with its page and file. Do not make or edit any: the owner decides on each.
+7. **Page pictures with green objects:** list each with its page and file. The owner decided on 29 December 2026, after seeing the real pages in blue ("Approve (Recommended)"): "Turn the books blue (Recommended)" for `pricing-hero.webp` and `privacy-hero.webp`, and "Keep them for now (Recommended)" for the grey green cars. Recolour only the covers, and compare the pixels outside them. New prompts in `ILLUSTRATION_PROMPTS.md` ask for blue.
 8. **Words:** `UNVIBE.md`, `DESIGN_DIRECTION.md` and `DESIGN_SYSTEM.md`, and decision record `0009` with its line in the index. Correct the contrast in `docs/design-review/2026-review/logo/NOTES.md` (9.7 is 9.4). Old mock-ups and old plans stay as history.
 9. New pictures with `make screenshots-frontend`, each one looked at. A picture may change only in colour.
 
 ## Not in this change
 
-New page pictures, the tidy-up (#373), the home page (#375) and any change of layout or words that people see.
+A new colour for the cars in our pictures, the tidy-up (#373), the home page (#375) and any change of layout or words that people see.
