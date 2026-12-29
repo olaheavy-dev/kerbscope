@@ -1786,6 +1786,9 @@ describe("questions", () => {
     rerender(page("hidden"));
     expect((post.mock.calls[0]![1] as unknown as RequestInit).signal!.aborted).toBe(true);
     rerender(page("visible"));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    // The window closed with the page. The card is there, and the window says what happened.
+    openWindow("Your rights");
     expect(screen.getByRole("alert")).toHaveTextContent(
       "This check stopped when you left this page.",
     );
@@ -1895,6 +1898,13 @@ describe("questions", () => {
     await writeLetter(fetchMock);
     rerender(page("hidden"));
     rerender(page("visible"));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    // The window closed with the page. The card is there, and the window says what happened.
+    fireEvent.click(
+      within(screen.getByRole("article", { name: "Your rights" })).getByRole("button", {
+        name: "View details",
+      }),
+    );
     expect(screen.getByRole("alert")).toHaveTextContent("We stopped writing the letter");
   });
 
@@ -2042,6 +2052,9 @@ describe("questions", () => {
     rerender(page("hidden"));
     await answer();
     rerender(page("visible"));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    // The window closed with the page. The card is there, and the window says what happened.
+    openWindow("Garage quote");
     expect(screen.getByRole("alert")).toHaveTextContent(
       "This check stopped when you left this page.",
     );
