@@ -28,7 +28,7 @@ public enum ProviderFailure
 public sealed class ProviderException(string provider, ProviderFailure failure, TimeSpan? retryAfter = null)
     : Exception(Describe(provider, failure))
 {
-    public const string NoMoreCarChecks = "You have reached today's limit for car checks. It starts again at midnight.";
+    public const string NoMoreCarChecks = "You have reached today's limit for car checks. You can check more cars after midnight.";
 
     public string Provider { get; } = provider;
 

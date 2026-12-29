@@ -24,8 +24,8 @@ public sealed class VisitorLimitTests
     private const string Ratings = "/v1/assistant/ratings";
 
     private const string Busy = "You have asked a lot in a short time. Wait a moment and try again.";
-    private const string NoMoreChecks = "You have reached today's limit for car checks. It starts again at midnight.";
-    private const string NoMoreRatings = "You have reached today's limit for ratings. It starts again at midnight.";
+    private const string NoMoreChecks = "You have reached today's limit for car checks. You can check more cars after midnight.";
+    private const string NoMoreRatings = "You have reached today's limit for ratings. You can rate more answers after midnight.";
 
     private static readonly string Ann = new('a', 64);
     private static readonly string Ben = new('b', 64);

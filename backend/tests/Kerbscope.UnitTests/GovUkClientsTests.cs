@@ -431,15 +431,15 @@ public sealed class GovUkClientsTests
     {
         var euro6Hybrid = JevVerifiers.VerifyMileageAndUlez([], "HYBRID ELECTRIC", "EURO 6 EA");
         Assert.True(euro6Hybrid.UlezCompliant);
-        Assert.Contains("Euro 4+", euro6Hybrid.UlezReason);
-        Assert.DoesNotContain("Zero-emission", euro6Hybrid.UlezReason);
+        Assert.Contains("Euro 6 cars meet", euro6Hybrid.UlezReason);
+        Assert.DoesNotContain("Electric cars", euro6Hybrid.UlezReason);
 
         var euro5DieselHybrid = JevVerifiers.VerifyMileageAndUlez([], "DIESEL HYBRID ELECTRIC", "EURO 5");
         Assert.False(euro5DieselHybrid.UlezCompliant);
 
         var pureEv = JevVerifiers.VerifyMileageAndUlez([], "ELECTRICITY", "");
         Assert.True(pureEv.UlezCompliant);
-        Assert.Contains("Zero-emission", pureEv.UlezReason);
+        Assert.Contains("Electric cars meet", pureEv.UlezReason);
     }
 
     [Fact]

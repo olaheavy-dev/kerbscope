@@ -138,7 +138,7 @@ public static class JevVerifiers
             if (curr.OdometerMiles < prev.OdometerMiles)
             {
                 flags.Add(
-                    Invariant($"Odometer dropped from {prev.OdometerMiles:N0} mi ({prev.CompletedDate:yyyy-MM-dd}) to {curr.OdometerMiles:N0} mi ({curr.CompletedDate:yyyy-MM-dd})."));
+                    Invariant($"The mileage went down from {prev.OdometerMiles:N0} on {prev.CompletedDate:yyyy-MM-dd} to {curr.OdometerMiles:N0} on {curr.CompletedDate:yyyy-MM-dd}."));
             }
         }
 
@@ -169,7 +169,7 @@ public static class JevVerifiers
 
         if (isPureElectric)
         {
-            return (UlezStatus.Compliant, "Zero-emission electric vehicle is ULEZ exempt.");
+            return (UlezStatus.Compliant, "Electric cars meet London's ULEZ standard.");
         }
 
         var euroNum = ExtractEuroNumber(euro);
@@ -181,24 +181,24 @@ public static class JevVerifiers
         if (fuel.Contains("DIESEL", StringComparison.Ordinal))
         {
             return euroNum >= 6
-                ? (UlezStatus.Compliant, $"{euroStatus} diesel meets UK ULEZ standard (Euro 6+).")
-                : (UlezStatus.NotCompliant, $"{euroStatus} diesel does not meet UK ULEZ standard (requires Euro 6).");
+                ? (UlezStatus.Compliant, $"Euro {euroNum} diesel cars meet London's ULEZ standard, which needs Euro 6.")
+                : (UlezStatus.NotCompliant, $"Euro {euroNum} diesel cars do not meet London's ULEZ standard, which needs Euro 6.");
         }
 
         if (fuel.Contains("PETROL", StringComparison.Ordinal))
         {
             return euroNum >= 4
-                ? (UlezStatus.Compliant, $"{euroStatus} petrol/hybrid meets UK ULEZ standard (Euro 4+).")
-                : (UlezStatus.NotCompliant, $"{euroStatus} petrol does not meet UK ULEZ standard (requires Euro 4).");
+                ? (UlezStatus.Compliant, $"Euro {euroNum} petrol and petrol hybrid cars meet London's ULEZ standard, which needs Euro 4 or newer.")
+                : (UlezStatus.NotCompliant, $"Euro {euroNum} petrol cars do not meet London's ULEZ standard, which needs Euro 4 or newer.");
         }
 
         // DVLA can record "HYBRID ELECTRIC", another fuel or none at all. Euro 4 and 5 pass on petrol and fail on
         // diesel, so the answer is only known where both standards agree.
         return euroNum switch
         {
-            >= 6 => (UlezStatus.Compliant, $"{euroStatus} meets UK ULEZ standard for petrol (Euro 4+) and diesel (Euro 6+)."),
-            < 4 => (UlezStatus.NotCompliant, $"{euroStatus} does not meet UK ULEZ standard for petrol (requires Euro 4) or diesel (requires Euro 6)."),
-            _ => (UlezStatus.Unknown, $"{(fuel is "" or "UNKNOWN" ? "The fuel type is not recorded by DVLA" : $"DVLA records the fuel as {fuelType.Trim()}")}, so Kerbscope cannot tell whether the petrol (Euro 4+) or diesel (Euro 6+) ULEZ standard applies to a {euroStatus} vehicle. Check with TfL.")
+            >= 6 => (UlezStatus.Compliant, $"Euro {euroNum} cars meet London's ULEZ standard, which needs Euro 4 or newer for petrol and Euro 6 for diesel."),
+            < 4 => (UlezStatus.NotCompliant, $"Euro {euroNum} cars do not meet London's ULEZ standard, which needs Euro 4 or newer for petrol and Euro 6 for diesel."),
+            _ => (UlezStatus.Unknown, $"{(fuel is "" or "UNKNOWN" ? "The fuel type is not recorded by DVLA" : $"DVLA records the fuel as {fuelType.Trim()}")}, so we cannot tell if a Euro {euroNum} car meets London's ULEZ standard. It needs Euro 4 or newer for petrol and Euro 6 for diesel. Check with TfL.")
         };
     }
 

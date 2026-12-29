@@ -128,13 +128,13 @@ public sealed class AnswerFactsTests
         var report = Mileage() with
         {
             ClockingDetected = true,
-            ClockingFlags = ["Odometer dropped from 82,400 mi (2023-06-12) to 58,900 mi (2024-06-18)."]
+            ClockingFlags = ["The mileage went down from 82,400 on 2023-06-12 to 58,900 on 2024-06-18."]
         };
 
         var fact = AnswerFacts.FromMileage(report, 2, null, "mock", "live")[0];
 
         Assert.Equal(
-            "DVSA mileage check: the mileage went down between tests (2 readings). Odometer dropped from 82,400 mi (2023-06-12) to 58,900 mi (2024-06-18).",
+            "DVSA mileage check: The mileage went down from 82,400 on 2023-06-12 to 58,900 on 2024-06-18. We compared 2 readings.",
             fact.Text);
         Assert.True(fact.AlwaysShow);
     }

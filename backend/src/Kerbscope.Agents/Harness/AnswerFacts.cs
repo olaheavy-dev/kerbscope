@@ -121,7 +121,9 @@ public static partial class AnswerFacts
         var usableReadings = readingsInHistory ?? 0;
         var readings = Count(usableReadings, "reading", "readings");
         var mileage = report.ClockingDetected
-            ? $"the mileage went down between tests ({readings}). {string.Join(" ", report.ClockingFlags)}".TrimEnd()
+            ? report.ClockingFlags.Count > 0
+                ? $"{string.Join(" ", report.ClockingFlags)} We compared {readings}."
+                : $"the mileage went down between tests ({readings})."
             : gap is null
                 ? $"the mileage did not go down between tests ({readings})."
                 : $"{gap} ({readings}).";
