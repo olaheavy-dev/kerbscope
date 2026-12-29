@@ -36,7 +36,13 @@ const PARTS: readonly (readonly [words: string, zone: (end: EndWords) => string]
 ];
 const LINES = PARTS.flatMap(([words, zoneFor]) =>
   (Object.keys(ENDS) as EndWords[]).flatMap((end) =>
-    SIDES.map((side) => ({ label: side + end + words, zone: zoneFor(end), end: ENDS[end], side })),
+    SIDES.map((side) => ({
+      label: side + end + words,
+      zone: zoneFor(end),
+      end: ENDS[end],
+      side,
+      endWords: end,
+    })),
   ),
 );
 const itemOf = ({ zone, label }: { zone: string; label: string }) => ({
@@ -47,6 +53,11 @@ const itemOf = ({ zone, label }: { zone: string; label: string }) => ({
 });
 const PICTURE_WHERE = "Those pins are on the side, or at the end, that you can see best.";
 const NO_END = "The MOT text does not say front or rear for item 7, or names both.";
+const NOT_SURE = "We could not tell from the MOT text which end of the car item 7 is at.";
+/** These can be anywhere along the car, and we can miss a wording, so the page speaks for itself. */
+const isAlongTheCar = (zone: string) => /engine_bay|exhaust/.test(zone);
+const noEndNote = (zone: string, end: string) =>
+  isAlongTheCar(zone) && end !== "Front and rear " ? NOT_SURE : NO_END;
 
 describe("a marker never says more than the record", () => {
   it.each(VEHICLE_ARCHETYPES)("on the 3D %s", (name) => {
@@ -58,7 +69,10 @@ describe("a marker never says more than the record", () => {
       if (line.end === null) {
         expect(Math.abs(x), line.label).toBe(0);
         expect(placeNotes([item]), line.label).toEqual(
-          expect.arrayContaining([NO_END, "Those pins are in the middle."]),
+          expect.arrayContaining([
+            noEndNote(line.zone, line.endWords),
+            "Those pins are in the middle.",
+          ]),
         );
       }
       const way = { "Nearside ": -1, "Offside ": 1 }[line.side as string] ?? 0;
@@ -84,7 +98,7 @@ describe("a marker never says more than the record", () => {
       if (line.end === "rear") expect(spot.x, line.label).toBeGreaterThan(middle);
       if (line.end !== null) continue;
       const notes = placeNotes([itemOf(line)], PICTURE_WHERE);
-      expect(notes, line.label).toContain(NO_END);
+      expect(notes, line.label).toContain(noEndNote(line.zone, line.endWords));
       if (/engine_bay|exhaust/.test(line.zone)) {
         // Clear of both wheels, or the pin would seem to be on one.
         expect(spot.x - car.frontWheel[0], line.label).toBeGreaterThan(15);
@@ -157,7 +171,10 @@ it("believes a text that names the centre, the back box or the engine", () => {
     expect(x).toBeLessThan(-1);
     expect(notes).toEqual([]);
   }
-  for (const label of ["Engine MIL inoperative or indicates a malfunction", "Oil leak (engine)"]) {
+  for (const label of [
+    "Engine MIL inoperative or indicates a malfunction",
+    "Oil leak from the engine",
+  ]) {
     const { x, notes } = at("engine_bay", label);
     expect(x).toBeGreaterThan(1);
     expect(notes).toEqual([]);
@@ -177,7 +194,7 @@ it("says which pins are in the middle of a picture and which are on the side you
   expect(placeNotes(items, PICTURE_WHERE)).toEqual([
     "The MOT text does not give the side for item 1.",
     PICTURE_WHERE,
-    "The MOT text does not say front or rear for items 2 and 3, or names both.",
+    "We could not tell from the MOT text which end of the car items 2 and 3 are at.",
     "Those pins are in the middle.",
   ]);
 });
@@ -220,91 +237,164 @@ it("lights no pipe for the manifold, which is on the engine", () => {
   expect(lit("Exhaust has a minor leak of exhaust gases")).not.toBeNull();
 });
 
-// "Rear" can describe a part and not the car: the rear of an engine is still under the bonnet.
+// "Rear" can describe a part and not the car. No pattern in the code knows these parts and remarks,
+// so the tests below try the rule and not a list of words.
+const UNKNOWN_PARTS = ["differential", "heat exchanger", "transfer box", "swirl pot"];
+const REMARKS = ["", ", noisy when hot", " (seen on the ramp)", ", engine running"];
+const FAULTS = [
+  ["engine_bay", "Oil leak"],
+  ["engine_bay", "Coolant leak"],
+  ["exhaust_emissions", "Exhaust leaking"],
+] as const;
 const TIED: readonly ((end: string, part: string) => string)[] = [
   (end, part) => `at ${end} of ${part}`,
   (end, part) => `at the ${end} of the ${part}`,
   (end, part) => `${end} of ${part}`,
   (end, part) => `from ${part} ${end}`,
+  (end, part) => `from ${end} ${part}`,
 ];
-const PART_ENDS = ["front", "rear", "back"].flatMap((end) =>
-  TIED.map((tie) => [end, tie] as const),
-);
+const END_OF_CAR: readonly ((end: string, part: string) => string)[] = [
+  (end) => `at ${end}`,
+  (end) => `towards the ${end}`,
+  (end) => `on nearside ${end}`,
+  (end) => end,
+  (end, part) => `at ${part} ${end} of vehicle`,
+  (end, part) => `from ${part} at the ${end}`,
+  (end, part) => `at ${part}, ${end} of the car`,
+  (end) => `at ${end} of underside`,
+  (end) => `at the ${end} of the exhaust system`,
+];
 
-describe.each(VEHICLE_ARCHETYPES)("an end that belongs to a part, on the %s", (name) => {
+it("tries parts and remarks that no pattern knows", () => {
+  const code = readFileSync(join(process.cwd(), "src/components/car3d/place.ts"), "utf8");
+  for (const word of [...UNKNOWN_PARTS, "noisy", "ramp", "running"])
+    expect(code).not.toContain(word);
+});
+
+describe.each(VEHICLE_ARCHETYPES)("the end of a part and the end of the car, on the %s", (name) => {
   const car = PICTURE_POINTS[name]!;
   const mark = (zone: string, label: string) => ({
     x: pinAnchor(name, itemOf({ zone, label })).position[0],
     spot: partSpotFor(car, zone, label)!,
     notes: placeNotes([itemOf({ zone, label })], PICTURE_WHERE),
   });
+  const expectMiddle = (zone: string, label: string, note = NOT_SURE) => {
+    const { x, spot, notes } = mark(zone, label);
+    expect(Math.abs(x), label).toBe(0);
+    expect(spot.x, label).toBe(car.sill[0]);
+    expect(notes, label).toEqual([note, "Those pins are in the middle."]);
+  };
+  const expectEnd = (zone: string, label: string, end: string) => {
+    const { x, spot, notes } = mark(zone, label);
+    expect(Math.sign(x), label).toBe(end === "front" ? 1 : -1);
+    expect(Math.sign(car.sill[0] - spot.x), label).toBe(end === "front" ? 1 : -1);
+    expect(notes, label).toEqual([]);
+  };
 
-  it("stays at the engine", () => {
-    const lines = [
-      ...PART_ENDS.map(([end, tie]) => ["engine_bay", `Oil leak ${tie(end, "engine")}`]),
-      ...PART_ENDS.flatMap(([end, tie]) =>
-        ["manifold", "exhaust manifold", "engine"].map((part) => [
-          "exhaust_emissions",
-          `Exhaust leaking ${tie(end, part)}`,
-        ]),
-      ),
-      ["engine_bay", "Oil leak, but not excessive rear of engine"],
-      ["engine_bay", "Engine rear mounting deteriorated"],
-      ["engine_bay", "Rear engine mounting deteriorated"],
-      ["engine_bay", "Engine undertray insecure"],
-    ] as const;
-    for (const [zone, label] of lines) {
-      const { x, spot, notes } = mark(zone!, label!);
-      expect(x, label).toBeGreaterThan(0);
-      expect(spot.x, label).toBeLessThan(car.sill[0] - 15);
-      expect(notes, label).toEqual([]);
-      expect(placeOf(zone!, label!).end, label).toBeNull();
-    }
-  });
-
-  it("goes under the middle when the part can be anywhere", () => {
-    const fault = {
-      engine_bay: ["Oil leak", ["gearbox", "sump", "battery"]],
-      exhaust_emissions: ["Exhaust leaking", ["silencer", "catalytic converter", "DPF"]],
-    } as const;
-    for (const [zone, [words, parts]] of Object.entries(fault))
-      for (const part of parts)
-        for (const [end, tie] of PART_ENDS) {
-          const label = `${words} ${tie(end, part)}`;
-          const { x, spot, notes } = mark(zone, label);
-          expect(Math.abs(x), label).toBe(0);
-          expect(spot.x, label).toBe(car.sill[0]);
-          // "Does not say front or rear" would be untrue here.
-          expect(notes, label).toEqual([
-            "The MOT text does not say which end of the car item 7 is at.",
-            "Those pins are in the middle.",
-          ]);
-        }
+  it("does not take the end of a part for the end of the car", () => {
+    for (const [zone, fault] of FAULTS)
+      for (const part of [...UNKNOWN_PARTS, "gearbox", "silencer", "catalytic converter"])
+        for (const end of ["front", "rear", "back"])
+          for (const remark of REMARKS)
+            for (const tie of TIED) {
+              // A rear silencer is the back box.
+              if (part === "silencer" && tie(end, part).endsWith(`from ${end} ${part}`)) continue;
+              expectMiddle(zone, `${fault} ${tie(end, part)}${remark}`);
+            }
   });
 
   it("believes the end of the car", () => {
-    for (const [zone, label] of [
-      ["engine_bay", "Rear Oil leak, but not excessive"],
-      ["engine_bay", "Oil leak at rear"],
-      ["engine_bay", "Oil leak at rear of vehicle"],
-      ["engine_bay", "Rear Oil leak at front of gearbox"],
-      ["engine_bay", "Rear Oil leak, engine undertray fitted"],
-      ["exhaust_emissions", "Exhaust leaking at rear of the car"],
-      ["exhaust_emissions", "Exhaust corroded at rear of exhaust"],
-      ["exhaust_emissions", "Exhaust rear silencer leaking"],
-      ["exhaust_emissions", "Rear exhaust silencer leaking"],
-    ] as const) {
-      expect(mark(zone, label).x, label).toBeLessThan(0);
-      expect(mark(zone, label).spot.x, label).toBeGreaterThan(car.sill[0]);
-    }
+    for (const [zone, fault] of FAULTS)
+      for (const part of UNKNOWN_PARTS)
+        for (const end of ["front", "rear"])
+          for (const remark of REMARKS) {
+            for (const say of END_OF_CAR)
+              expectEnd(zone, `${fault} ${say(end, part)}${remark}`, end);
+            const End = end === "front" ? "Front" : "Rear";
+            expectEnd(zone, `${End} ${fault}${remark}`, end);
+            expectEnd(zone, `Nearside ${End} ${fault} from ${part}${remark}`, end);
+            for (const other of ["front", "rear"])
+              expectEnd(zone, `${End} ${fault} at ${other} of ${part}${remark}`, end);
+          }
   });
 
-  it("does not count an engine cover as the place of a leak", () => {
-    for (const cover of ["cover", "tray", "undertray", "under tray", "under-tray", "undercover"]) {
-      const { x, notes } = mark("engine_bay", `Oil leak, engine ${cover} fitted`);
-      expect(Math.abs(x), cover).toBe(0);
-      expect(notes, cover).toContain(NO_END);
-    }
+  it("stays at the engine", () => {
+    for (const end of ["front", "rear", "back"])
+      for (const tie of TIED.slice(0, 4)) {
+        expectEnd("engine_bay", `Oil leak ${tie(end, "engine")}`, "front");
+        for (const part of ["manifold", "exhaust manifold", "engine"])
+          expectEnd("exhaust_emissions", `Exhaust leaking ${tie(end, part)}`, "front");
+      }
+    for (const label of [
+      "Oil leak, but not excessive rear of engine",
+      "Engine rear mounting deteriorated",
+      "Rear engine mounting deteriorated",
+    ])
+      expectEnd("engine_bay", label, "front");
+    expectEnd("exhaust_emissions", "Rear Exhaust manifold leaking", "front");
+  });
+
+  it("reads the wordings from the review", () => {
+    for (const [label, end] of [
+      ["Rear Exhaust leaking when engine running", "rear"],
+      ["Rear Exhaust silencer holed, noisy with engine running", "rear"],
+      ["Rear Exhaust mounting insecure, engine undertray fitted", "rear"],
+      ["Exhaust leaking at rear of system", "rear"],
+      ["Exhaust leaking at silencer rear of vehicle", "rear"],
+      ["Exhaust rear silencer leaking", "rear"],
+    ] as const)
+      expectEnd("exhaust_emissions", label, end);
+    for (const [label, end] of [
+      ["Rear Oil leak from differential, engine oil level ok", "rear"],
+      ["Oil leak from gearbox front of vehicle", "front"],
+      ["Oil leak at rear of underside", "rear"],
+    ] as const)
+      expectEnd("engine_bay", label, end);
+    expectMiddle(
+      "exhaust_emissions",
+      "Front and rear Exhaust leaking at front of silencer",
+      NO_END,
+    );
+    expectMiddle("exhaust_emissions", "Exhaust corroded and blowing smoke at centre joint");
+    expectMiddle("exhaust_emissions", "Exhaust centre and rear sections corroded");
+  });
+
+  it("reads the tester's own words beside the rule number", () => {
+    const gases = "Exhaust has a major leak of exhaust gases";
+    for (const [zone, label, end] of [
+      ["exhaust_emissions", `${gases} (6.1.2 (a)) rear silencer holed`, "rear"],
+      ["exhaust_emissions", `${gases} Rear silencer (6.1.2 (a))`, "rear"],
+      ["exhaust_emissions", `${gases} Rear joint (6.1.2 (a))`, "rear"],
+      ["exhaust_emissions", `${gases} (6.1.2 (a)) back box`, "rear"],
+      ["exhaust_emissions", `${gases} (6.1.2 (a)) manifold gasket`, "front"],
+      ["engine_bay", "Oil leak, but not excessive (8.4.1 (a) (i)) engine sump", "front"],
+      ["engine_bay", "Oil leak, but not excessive (8.4.1 (a) (i)) - engine oil from sump", "front"],
+      // The leading words of the record win.
+      ["engine_bay", "Rear Oil leak (8.4.1 (a) (i)) engine sump", "rear"],
+      ["exhaust_emissions", `Front ${gases} (6.1.2 (a)) rear silencer`, "front"],
+      ["exhaust_emissions", `Rear ${gases} Front pipe (6.1.2 (a))`, "rear"],
+    ] as const)
+      expectEnd(zone, label, end);
+    for (const part of UNKNOWN_PARTS)
+      for (const end of ["front", "rear"])
+        expectMiddle("exhaust_emissions", `${gases} (6.1.2 (a)) ${end} of ${part}`);
+    expectMiddle("engine_bay", "Oil leak (8.4.1 (a) (i)) engine undertray fitted");
+    expect(mark("exhaust_emissions", `${gases} Centre section (6.1.2 (a))`).notes).toEqual([]);
+  });
+
+  it("does not count an engine that is not at fault as the place of a leak", () => {
+    for (const engine of [
+      ...["cover", "tray", "undertray", "under tray", "under-tray"].flatMap((cover) => [
+        `engine ${cover} fitted`,
+        `engine and gearbox ${cover} fitted`,
+        `engine/gearbox ${cover} fitted`,
+      ]),
+      "engine oil level ok",
+      "engine running",
+    ])
+      expectMiddle("engine_bay", `Oil leak, ${engine}`);
+    expectMiddle("engine_bay", "Engine undertray insecure");
+    expectMiddle("engine_bay", "Oil leak from engine undertray");
   });
 
   it("keeps a reading at the tailpipe, with no note", () => {
@@ -325,7 +415,9 @@ describe.each(VEHICLE_ARCHETYPES)("an end that belongs to a part, on the %s", (n
       expect(notes, label).toEqual([]);
     }
     for (const label of ["Lambda sensor insecure", "Emission control equipment missing"])
-      expect(mark("exhaust_emissions", label).notes, label).toContain(NO_END);
+      expectMiddle("exhaust_emissions", label);
+    for (const fault of ["blowing", "holed", "corroded"])
+      expectMiddle("exhaust_emissions", `Exhaust ${fault}, smoke seen`);
   });
 
   it("says that the picture hides an offside fault under the middle", () => {
@@ -339,4 +431,17 @@ describe.each(VEHICLE_ARCHETYPES)("an end that belongs to a part, on the %s", (n
       "hides",
     );
   });
+});
+
+it("keeps the written end for the words, and marks the manifold at the engine", () => {
+  const label = "Nearside Rear Exhaust manifold leaking";
+  expect(placeOf("exhaust_emissions", label)).toEqual({ side: "nearside", end: "rear" });
+  expect(
+    pinAnchor("Hatchback", itemOf({ zone: "exhaust_emissions", label })).position[0],
+  ).toBeGreaterThan(0);
+});
+
+it("lights the pipe for a rear leak with the engine running", () => {
+  const label = "Rear Exhaust leaking when engine running";
+  expect(realPartFor("exhaust_emissions", label, MODELS.Hatchback)).not.toBeNull();
 });

@@ -77,7 +77,7 @@ export function realPartFor(zone: string, label: string, parts: PartNames): Real
 
 /** Parts of an exhaust that are ahead of its tailpipe. */
 const AHEAD_OF_TAILPIPE =
-  /\b(?:catalysts?|catalytic|convert[eo]rs?|dpf|particulate|cent(?:re|er|ral)|middle|mid)\b/i;
+  /\b(?:manifolds?|catalysts?|catalytic|convert[eo]rs?|dpf|particulate|cent(?:re|er|ral)|middle|mid)\b/i;
 
 type Fault = { zone: string; label: string; place: Place };
 
@@ -86,7 +86,7 @@ export function pinAnchor(archetype: VehicleArchetype, { zone, label, place }: F
   const model = MODELS[archetype];
   const materials = realPartFor(zone, label, model)?.materials;
   const side = place.side === "both" ? null : place.side;
-  const end = place.end ?? markedEnd(zone, label);
+  const end = markedEnd(zone, label);
   const sign = side === null ? 0 : side === "offside" ? 1 : -1;
   if (place.end && (materials?.includes("Pad") || materials?.includes(model.caliper))) {
     const [x, y, z] = place.end === "front" ? model.points.frontPad : model.points.rearPad;

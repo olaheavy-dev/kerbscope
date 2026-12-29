@@ -31,8 +31,6 @@ const DIRECTION =
 const BOTH = /\bboth\s*(?:$|[(.,;])|\bboth\s+(?:sides|(?:front|rear)(?!\s*(?:and|&|\/)))\b/i;
 // Cars have these lamps at both ends, so the zone alone does not say which.
 const LAMP_AT_EITHER_END = /\b(?:indicators?|fog lamps?|position lamps?)\b/i;
-/** These parts are the rear end of an exhaust, so naming one says where it is. */
-const TAILPIPE = /\bback[\s-]?box(?:es)?\b|\btail[\s-]?pipes?\b/i;
 const HEADLAMP = /\b(?:headlamps?|headlights?|dipped beam|main beam)\b/i;
 
 /**
@@ -48,25 +46,50 @@ function sideIn(text: string): Place["side"] {
   return BOTH.test(words) ? "both" : null;
 }
 
-const isLeakOrExhaust = (zone: string) => zone === "engine_bay" || zone === "exhaust_emissions";
+/** An exhaust, oil, coolant and a battery can each be anywhere along the car. */
+const isAlongTheCar = (zone: string) => zone === "engine_bay" || zone === "exhaust_emissions";
 
-// "Rear of engine" and "silencer rear" are the rear of a part. The car and its exhaust run from end to
-// end, so "rear of vehicle" and "rear of exhaust" are the rear of the car.
-const END_OF_PART =
-  /\b(?:front|rear|back)\s+of\s+(?!(?:(?:the|this)\s+)?(?:car|vehicle|exhaust(?!\s+\w*(?:manifold|silencer|box|flexi)))\b)/gi;
-const PART_THEN_END =
-  /\b(gearbox|transmission|sump|battery|radiator|silencer|resonator|convert[eo]r|catalyst|dpf|filter)\s+(?:front|rear|back)\b/gi;
-const withoutPartEnds = (text: string) =>
-  text.replace(END_OF_PART, "").replace(PART_THEN_END, "$1");
+// These texts name many parts, so for them an end counts only where it is clearly the car's: in the
+// first words, in "rear of vehicle", in "at the rear", or alone ("Exhaust leaking rear").
+const FIRST_WORDS =
+  /^(?:(?:(?:near|off)[\s-]?side|[no]\/side|[no][./]?s(?:[./]?[fr])?|front|rear|left|right|hand|side|both|inner|outer|upper|lower|and|to)\b(?!\s+of\b)[\s,/&-]*)+/i;
+const END = "(?:front|rear|[no][./]?s[./]?[fr])";
+const END_OF_CAR = new RegExp(
+  [
+    `\\b${END}\\s+of\\s+(?:the\\s+)?(?:vehicle|car|underside|(?:exhaust\\s+)?system)\\b`,
+    `\\b(?:at|on|to|towards)\\s+(?:the\\s+)?(?:(?:near|off)[\\s-]?side\\s+)?${END}(?=\\s*(?:[,.;()]|$))`,
+    // "From gearbox rear" is the rear of the gearbox.
+    `(?<!\\b(?:from|at|on)\\s[^,.;()]*)\\b${END}(?=\\s*(?:[,.;()]|$))`,
+  ].join("|"),
+  "gi",
+);
+
+const hasEnd = (words: string) => FRONT.test(words) || REAR.test(words);
+const firstWords = (text: string) => FIRST_WORDS.exec(text)?.[0] ?? "";
+
+// A tester adds words after the rule number, or before it with a capital: "gases Rear box (6.1.2 (a))".
+const NOTE_START =
+  /\(\d+(?:\.\d+)+\s*(?:\([a-z]+\)\s*)*\)[\s-]*|(?<=[a-z])\s(?=[A-Z][a-z][^()]*\(\d+\.)/;
+
+/** The words of the record, then the tester's own. Each starts with a place or the part at fault. */
+function partsOf(text: string): string[] {
+  const first = firstWords(text);
+  const [record, ...notes] = text.slice(first.length).split(NOTE_START);
+  return [first + record, ...notes];
+}
+
+/** The words that can give the end of the car. The first words win. */
+function endWords(zone: string, text: string): string {
+  if (!isAlongTheCar(zone)) return text;
+  return partsOf(text).map(firstWords).find(hasEnd) ?? (text.match(END_OF_CAR) ?? []).join(" ");
+}
 
 function endIn(zone: string, text: string): End | null {
-  if (isOnEngine(zone, text)) return null;
-  const words = isLeakOrExhaust(zone) ? withoutPartEnds(text) : text;
+  const words = endWords(zone, text);
   const front = FRONT.test(words);
   const rear = REAR.test(words);
   if (front || rear) return front && rear ? null : front ? "front" : "rear";
   if (zone === "front_lights" && LAMP_AT_EITHER_END.test(text) && !HEADLAMP.test(text)) return null;
-  if (zone === "exhaust_emissions" && TAILPIPE.test(text)) return "rear";
   if (zone.startsWith("front")) return "front";
   return zone.startsWith("rear") ? "rear" : null;
 }
@@ -75,31 +98,41 @@ export function placeOf(zone: string, text: string): Place {
   return { side: sideIn(text), end: endIn(zone, text) };
 }
 
-const ENGINE_COVER =
-  /\bengine\s+(?:(?:under|lower|upper|top|splash)[\s-]?)?(?:covers?|trays?|shields?|guards?)\b/gi;
+// A manifold is bolted to the engine, and the engine is under the bonnet of all our shapes.
+const ENGINE =
+  "(?:manifolds?|engine(?!(?:\\s*(?:/|&|and)\\s*\\w+)?\\s+(?:under[\\s-]?)?(?:covers?|trays?)\\b))\\b";
+const TAILPIPE = "(?:tail[\\s-]?pipes?|(?:back|rear)[\\s-]?(?:box(?:es)?|silencers?))\\b";
+const CENTRE = "(?:cent(?:re|er|ral)|middle|mid)\\b";
 
-/** An engine cover "fitted" beside a leak does not say where the leak is. */
-const namesEngine = (text: string) =>
-  /\bengine\b/i.test(/\bleak/i.test(text) ? text.replace(ENGINE_COVER, "") : text);
+/** The part at fault comes first: "Engine oil leak", "Exhaust manifold leaking". */
+const isAtFault = (part: string, words: string) =>
+  new RegExp(`^(?:exhaust\\s+)?${part}`, "i").test(words.slice(firstWords(words).length));
+const isPlace = (part: string, text: string) =>
+  partsOf(text).some((words) => isAtFault(part, words)) ||
+  new RegExp(`\\b(?:from|at|on|of)\\s+(?:the\\s+)?(?:exhaust\\s+)?${part}`, "i").test(text);
 
-/** A tester measures these at the tailpipe. A leak or a loose part is not a reading. */
-const isReading = (zone: string, text: string) =>
-  zone === "exhaust_emissions" &&
-  /\b(?:monoxide|co|hydrocarbons?|content|analysis|smoke|opacity|readings?|emits?|emissions? (?:tests?|levels?|limits?|readings?|exceeds?))\b/i.test(
+const SAYS_CENTRE = new RegExp(`\\b${CENTRE}`, "i");
+
+/** A tester measures these at the tailpipe. Smoke from a hole is not a reading. */
+const isReading = (text: string) =>
+  /\b(?:monoxide|co|hydrocarbons?|content|analysis|smoke|opacity|readings?|emissions? (?:tests?|levels?|limits?|readings?|exceeds?))\b/i.test(
     text,
-  ) &&
-  !/\b(?:leak\w*|insecure|missing)\b/i.test(text);
+  ) && !/\b(?:leak\w*|insecure|missing|blow\w*|holed?|corro\w*)\b/i.test(text);
 
-/** The engine is under the bonnet of all our shapes, and a manifold is bolted to it. */
-const isOnEngine = (zone: string, text: string) =>
-  isLeakOrExhaust(zone) &&
-  !isReading(zone, text) &&
-  (namesEngine(text) || (zone === "exhaust_emissions" && /\bmanifolds?\b/i.test(text)));
-
-/** The end of the car that the pin goes to. A part can have one place without the text saying it. */
+/**
+ * The end of the car that the pin goes to. The engine and the tailpipe each have one place, which can
+ * differ from the end in words: "Rear engine mounting" is under the bonnet.
+ */
 export function markedEnd(zone: string, text: string): End | null {
-  if (isOnEngine(zone, text)) return "front";
-  return placeOf(zone, text).end ?? (isReading(zone, text) ? "rear" : null);
+  const { end } = placeOf(zone, text);
+  if (!isAlongTheCar(zone)) return end;
+  for (const words of partsOf(text)) {
+    if (isAtFault(ENGINE, words)) return "front";
+    if (hasEnd(firstWords(words))) return end;
+  }
+  if (isPlace(ENGINE, text)) return "front";
+  if (zone === "engine_bay" || hasEnd(endWords(zone, text))) return end;
+  return isPlace(TAILPIPE, text) || isReading(text) ? "rear" : null;
 }
 
 /**
@@ -107,9 +140,7 @@ export function markedEnd(zone: string, text: string): End | null {
  * the pin goes under the middle of the car and not on the tailpipe or the engine.
  */
 export const isUnderMiddle = (zone: string, text: string): boolean =>
-  isLeakOrExhaust(zone) && markedEnd(zone, text) === null;
-
-const CENTRE = /\b(?:cent(?:re|er|ral)|middle|mid)\b/i;
+  isAlongTheCar(zone) && markedEnd(zone, text) === null;
 
 const list = (numbers: readonly string[]) =>
   `${numbers.length > 1 ? "items" : "item"} ${new Intl.ListFormat("en-GB").format(numbers)}`;
@@ -171,7 +202,7 @@ function notesFor(items: readonly NotedItem[], whereTheyGo: string): string[] {
   const noSide: string[] = [];
   const bothSides: string[] = [];
   const noEnd: string[] = [];
-  const endOfPart: string[] = [];
+  const notSure: string[] = [];
   items.forEach(({ number: value, zone, label, place }) => {
     if (hasOnlyOne(zone, label)) return;
     const number = String(value);
@@ -181,10 +212,12 @@ function notesFor(items: readonly NotedItem[], whereTheyGo: string): string[] {
     if (onEachSide && place.side === "both") bothSides.push(number);
     // A sill runs along the car, so its middle is a fair place. A sub-frame is at one end.
     const isUnderneath = zone === "chassis_underbody" && !onEachSide;
-    const atEitherEnd = atEachWheel || isUnderneath || isUnderMiddle(zone, label);
-    if (atEitherEnd && place.end === null && !(CENTRE.test(label) && !atEachWheel)) {
-      const isEndOfPart = isUnderMiddle(zone, label) && withoutPartEnds(label) !== label;
-      (isEndOfPart ? endOfPart : noEnd).push(number);
+    if (isUnderMiddle(zone, label)) {
+      if (hasEnd(endWords(zone, label))) noEnd.push(number);
+      else if (hasEnd(label) || !partsOf(label).some((words) => isAtFault(CENTRE, words)))
+        notSure.push(number);
+    } else if ((atEachWheel || (isUnderneath && !SAYS_CENTRE.test(label))) && place.end === null) {
+      noEnd.push(number);
     }
   });
   const notes: string[] = [];
@@ -193,9 +226,12 @@ function notesFor(items: readonly NotedItem[], whereTheyGo: string): string[] {
   if (noEnd.length > 0) {
     notes.push(`The MOT text does not say front or rear for ${list(noEnd)}, or names both.`);
   }
-  if (endOfPart.length > 0) {
-    const verb = endOfPart.length > 1 ? "are" : "is";
-    notes.push(`The MOT text does not say which end of the car ${list(endOfPart)} ${verb} at.`);
+  // We can miss a wording, so this speaks for us and not for the record.
+  if (notSure.length > 0) {
+    const verb = notSure.length > 1 ? "are" : "is";
+    notes.push(
+      `We could not tell from the MOT text which end of the car ${list(notSure)} ${verb} at.`,
+    );
   }
   if (notes.length > 0) notes.push(whereTheyGo);
   return notes;
