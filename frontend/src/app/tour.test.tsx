@@ -1,6 +1,6 @@
 import { StrictMode } from "react";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { HINTS, TOUR_STEPS } from "@/lib/help/tour";
 import type { VehicleAuditResponse } from "@/lib/vehicles/auditClient";
@@ -31,6 +31,10 @@ const requests = () =>
     ([input]) => new URL(input instanceof Request ? input.url : String(input), "http://x").pathname,
   );
 
+// The first load of the page is slow on a busy computer, so no test's own time limit pays for it.
+beforeAll(async () => {
+  await import("./page");
+}, 60_000);
 beforeEach(() => {
   // A page that was loaded again: the hints start from nothing.
   vi.resetModules();
