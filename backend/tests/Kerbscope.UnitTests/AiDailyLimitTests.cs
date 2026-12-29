@@ -22,7 +22,7 @@ public sealed class AiDailyLimitTests
 
     private sealed class LogBook : ILogger<AiDailyLimit>, ILogger<MeteredChatClient>
     {
-        public List<(LogLevel Level, string Text)> Lines { get; } = [];
+        public List<(LogLevel Level, string Text, Exception? Exception)> Lines { get; } = [];
         public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
         public bool IsEnabled(LogLevel logLevel) => true;
 
@@ -30,7 +30,7 @@ public sealed class AiDailyLimitTests
         {
             lock (Lines)
             {
-                Lines.Add((logLevel, formatter(state, exception)));
+                Lines.Add((logLevel, formatter(state, exception), exception));
             }
         }
     }
@@ -517,5 +517,16 @@ public sealed class AiDailyLimitTests
         Assert.True(await afterRestart.TryHoldAsync(day, 0.03m, 1m));
         Assert.False(await afterRestart.TryHoldAsync(day.AddDays(1), 1.01m, 1m));
         Assert.Equal(new AiSpend(0m, 0m), await afterRestart.ReadAsync(day.AddDays(1)));
+    }
+
+    [Fact]
+    public async Task FailedSettlementWarnsWithoutRepeatingTheDatabaseMessage()
+    {
+        var limit = new AiDailyLimit(new BrokenStore(), new LlmOptions(), _clock, _log);
+        await limit.SettleAsync(new AiHold(new DateOnly(2026, 3, 1), 0.5m), 0.1m);
+        var warning = Assert.Single(_log.Lines, entry => entry.Level == LogLevel.Warning);
+        Assert.Null(warning.Exception);
+        Assert.Contains("InvalidOperationException", warning.Text, StringComparison.Ordinal);
+        Assert.DoesNotContain("The database is down.", warning.Text, StringComparison.Ordinal);
     }
 }
