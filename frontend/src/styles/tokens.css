@@ -34,6 +34,23 @@
     }
   }
 
+  /* The tour in the chat: the car rolls up to its next stop, and the piece in the light appears. */
+  --animate-tour-car: tour-car 0.4s ease-out;
+  --animate-tour-piece: tour-piece 0.25s ease-out;
+
+  @keyframes tour-car {
+    from {
+      opacity: 0;
+      transform: translateX(-14px);
+    }
+  }
+
+  @keyframes tour-piece {
+    from {
+      opacity: 0;
+    }
+  }
+
   /* Backgrounds (Matte Obsidian Dark) */
   --color-bg-primary: #111215;
   --color-bg-secondary: #1c1f25;
