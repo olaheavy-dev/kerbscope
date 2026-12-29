@@ -150,6 +150,8 @@ function ComparisonViewer({ part }: { part: ExamplePart }) {
         <canvas
           ref={canvas}
           className="absolute inset-0 h-full w-full cursor-grab touch-none -outline-offset-4 active:cursor-grabbing"
+          // A screen reader keeps the arrow keys for itself, except in an application.
+          role="application"
           tabIndex={0}
           aria-label={words.title + ". Use the arrow keys to turn both parts."}
           onKeyDown={(e) => {

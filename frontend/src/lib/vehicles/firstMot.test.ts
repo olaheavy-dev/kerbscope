@@ -5,6 +5,7 @@ import { glances } from "@/components/chat/glance";
 import { motCheck } from "@/components/OtherChecks";
 import { reportCard } from "@/lib/reportCard/card";
 import type { VehicleAuditResponse } from "@/lib/vehicles/auditClient";
+import { firstMot } from "@/lib/vehicles/firstMot";
 import { viewingChecks } from "@/lib/vehicles/viewing";
 
 const car = (month: string | null, recorded: string | null = null) =>
@@ -97,4 +98,33 @@ it("trusts a day from DVSA until it has passed", () => {
       ...(today <= "2026-12-31" ? NOT_DUE : MAY_BE_DUE),
     });
   }
+});
+
+describe("a first MOT date from DVSA that cannot be true", () => {
+  const TODAY = "2026-12-29";
+  const read = (month: string | null, recorded: string) => firstMot(car(month, recorded), TODAY);
+  const estimate = firstMot(car("2026-09"), TODAY);
+
+  it.each(["9999-12-31", "0001-01-01", "1900-01-01", "2026-08-31", "2031-10-01"])(
+    "uses the estimate in place of %s",
+    (recorded) => {
+      expect(estimate).toMatchObject({ when: "September 2029", isRecorded: false });
+      expect(read("2026-09", recorded)).toEqual(estimate);
+    },
+  );
+
+  it.each([
+    ["in the month of registration, as for a taxi in Northern Ireland", "2026-09-01"],
+    ["after one year, as for a taxi in Great Britain", "2027-09-10"],
+    ["after three years, as for a car in Great Britain", "2029-09-10"],
+    ["after four years, as for a car in Northern Ireland", "2030-09-10"],
+    ["on the last day that we accept", "2031-09-30"],
+  ])("keeps a date %s", (_, recorded) => {
+    expect(read("2026-09", recorded)).toMatchObject({ isRecorded: true });
+  });
+
+  it("measures from today when DVLA gives no month", () => {
+    expect(read(null, "2027-02-15")).toMatchObject({ when: "15 February 2027", isRecorded: true });
+    for (const recorded of ["9999-12-31", "1900-01-01"]) expect(read(null, recorded)).toBeNull();
+  });
 });

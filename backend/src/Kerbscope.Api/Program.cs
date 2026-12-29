@@ -343,6 +343,7 @@ app.MapPost("/v1/vehicles/audit", async (
     IModelRecalls recalls,
     SimilarCarsTable similarCars,
     IVehicleCaseMemoryStore caseStore,
+    TimeProvider clock,
     IHostEnvironment env,
     CancellationToken ct) =>
 {
@@ -441,7 +442,9 @@ app.MapPost("/v1/vehicles/audit", async (
     return Results.Ok(new VehicleAuditResponse(
         vehicle, motHistory, motProfile is not null, motProfile?.Recall,
         recalls.Find(vehicle), similarCars.Find(vehicle, motProfile), verification, provenance,
-        motHistory.Count == 0 ? motProfile?.MotTestDueDate : null));
+        motHistory.Count == 0
+            ? FirstMotDate.Check(motProfile?.MotTestDueDate, vehicle.MonthOfFirstRegistration, JevVerifiers.GetUkToday(clock))
+            : null));
 }).WithName("AuditVehicle")
     .WithMetadata(new VisitorLimit(VisitorAction.CarCheck))
     .Produces<VehicleAuditResponse>();
