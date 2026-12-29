@@ -8,6 +8,7 @@ export default defineConfig({
   ...base,
   testMatch: [
     "early-typing.spec.ts",
+    "focus-is-kept.spec.ts",
     "follow-one-fault.spec.ts",
     "home-workspace.spec.ts",
     "car-window.spec.ts",

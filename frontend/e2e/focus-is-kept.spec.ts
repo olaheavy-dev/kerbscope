@@ -106,3 +106,11 @@ for (const how of ["button", "Enter"] as const) {
     await expect(box(page)).toHaveValue("");
   });
 }
+
+test("a key that writes nothing does not count as going into the box", async ({ page }) => {
+  const release = await startCheck(page, "YP17KRI", "Enter");
+  // Ctrl alone silences some screen readers.
+  for (const key of ["Control", "Shift", "Escape"]) await page.keyboard.press(key);
+  release();
+  await expect(turns(page)).toBeFocused();
+});

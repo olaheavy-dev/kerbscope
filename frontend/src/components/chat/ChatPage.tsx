@@ -1106,14 +1106,16 @@ export function ChatPage({ below }: { below?: ReactNode }) {
   );
 }
 
+const QUIET_KEYS = new Set(["Enter", "Escape", "Control", "Shift", "Alt", "Meta", "CapsLock"]);
+
 /**
  * Says if the person goes into the box from now on. The focus alone cannot tell: after Enter, it is still in the
- * box. A held Enter key repeats, so Enter does not count.
+ * box. A held Enter key repeats, so Enter does not count. Nor does a key that writes nothing and moves nothing.
  */
 function watchForPerson(box: HTMLInputElement | null, signal: AbortSignal): () => boolean {
   let isIn = false;
   const note = (event: Event) => {
-    if (!(event instanceof KeyboardEvent && event.key === "Enter")) isIn = true;
+    if (!(event instanceof KeyboardEvent && QUIET_KEYS.has(event.key))) isIn = true;
   };
   for (const kind of ["focus", "pointerdown", "keydown"])
     box?.addEventListener(kind, note, { signal });
