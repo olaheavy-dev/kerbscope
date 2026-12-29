@@ -130,7 +130,7 @@ On 28 December 2026 the owner said "we can do all before launch", so every batch
 
 **Work for any agent.** Take an issue that nobody has claimed, and comment first.
 
-- **Epic #428, faults before launch** (suggested for Codex): #460, #461 and the security review #423, which is still open. See its [first report](https://github.com/olaheavy-dev/kerbscope/issues/423#issuecomment-8186231814).
+- **Epic #428, faults before launch** (suggested for Codex): #460, the [log collector trial for #461](../superpowers/plans/2026-12-29-log-collector.md) and the security review #423, which is still open. See its [first report](https://github.com/olaheavy-dev/kerbscope/issues/423#issuecomment-8186231814).
 - **Epic #429, even spacing** (Antigravity): in work, so do not start it. #427 has two steps, and the [report](../design-review/spacing-audit/REPORT.md) explains F1 to F13. Step 1 is F1 to F9, F12 and #402, on `fix/spacing-broken-427`, which is only on the owner's Mac so far. Step 2 is F10, F11 and F13. Repair the car window and the report card after #383.
 - **Not now:** `feat/car-colour` changes the car pictures, `carPictures.test.ts`, the car window and the report card.
 
