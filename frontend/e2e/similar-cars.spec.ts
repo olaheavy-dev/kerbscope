@@ -1,6 +1,8 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
+import { PART_DRAWINGS } from "../src/components/partDrawings";
+
 const AUDIT = {
   vehicle: {
     registrationNumber: "LD21 VWI",
@@ -154,4 +156,51 @@ test("nothing is wider than a small phone, and a far mileage stays inside", asyn
   await card.getByRole("button", { name: "View details" }).click();
   const region = page.getByRole("region", { name: "Details" });
   expect(await region.evaluate((box) => box.scrollWidth - box.clientWidth)).toBeLessThanOrEqual(0);
+});
+
+// Every card names only a few parts, so this copies the real icon and the real tile of one, and gives each copy
+// another drawing. The sizes are those that the site uses: an answer, the price points, and the tiles.
+test("the family of car part icons, at each size in use", async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 1200 });
+  const card = await openCard(page);
+  await card.getByRole("list", { name: "Parts they failed on" }).evaluate((list, drawings) => {
+    const tile = list.querySelector("[data-icon-tile]")!;
+    const icon = tile.querySelector("svg")!;
+    const copy = (part: string, d: string, size: string) => {
+      const one = icon.cloneNode(true) as SVGElement;
+      one.dataset.part = part;
+      one.setAttribute("class", size);
+      one.querySelector("path")!.setAttribute("d", d);
+      return one;
+    };
+    const family = document.createElement("div");
+    family.id = "family";
+    family.className = "bg-bg-secondary text-text-primary flex flex-col gap-1.5 p-3";
+    for (const [part, d] of Object.entries(drawings)) {
+      const row = document.createElement("div");
+      row.className = "flex items-center gap-3";
+      const name = document.createElement("span");
+      name.className = "flex-1 text-base";
+      name.textContent = part;
+      const blue = tile.cloneNode() as HTMLElement;
+      blue.append(copy(part, d, "h-6 w-6"));
+      const graded = ["danger", "warning"].map((tone) => {
+        const square = document.createElement("span");
+        square.className = `grid h-12 w-12 shrink-0 place-items-center rounded-md bg-status-${tone}/10 text-status-${tone}`;
+        square.append(copy(part, d, "h-6 w-6"));
+        return square;
+      });
+      row.append(
+        name,
+        ...["h-5 w-5", "h-5.5 w-5.5", "h-6 w-6"].map((size) => copy(part, d, size)),
+        blue,
+        ...graded,
+      );
+      family.append(row);
+    }
+    document.body.replaceChildren(family);
+  }, PART_DRAWINGS);
+  await expect(page.locator("#family")).toHaveScreenshot("car-part-icons.png", {
+    maxDiffPixelRatio: 0.001,
+  });
 });

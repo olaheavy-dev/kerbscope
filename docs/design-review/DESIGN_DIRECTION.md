@@ -16,7 +16,7 @@ This document records every locked-in visual rule, brand asset, and approved pag
 2. **Theme Default & Primary CTA:** Automatically follow the user's phone/OS preference (`prefers-color-scheme`) on first visit, with a simple 2-way **Light / Dark** toggle in the header (no separate "System" option). In Dark mode, primary CTA buttons use **royal blue (`#2F63D8` with white text, 5.4:1 contrast)** instead of flat white. Links and icons there use `#6CB2FF`.
 3. **Chat first:** the home page is one chat (`#193`, `#194`). Below it, until a chat starts, one example shows what the site does with a fault (`#375`, [mock-ups](2026-review/home-one-fault/NOTES.md)). A number plate check, a question, a garage quote, the rights check and a letter each answer with a card in it. The detail opens in a large window over the chat. The garage quote, rights, car and report card pages are gone (#299, #61), so no address holds a number plate ([0007](../decisions/0007-no-number-plate-in-page-addresses.md)). The owner chose the chat on 25 December 2026, in place of going from Home straight to the Car page, and the window on 26 December 2026.
 4. **Optional Sign-In Slot (#211):** Checking a car, asking a question, and checking a garage quote stay 100% free with no account and no sign-in walls. Reserve one quiet `Sign in` button (signed out) or `My cars` + account menu (signed in) in the header, and a `Save car` button in the car window.
-5. **Iconography:** Keep all 21 existing custom `24 × 24`, `1.75 px` stroke SVGs in `frontend/src/components/Icons.tsx` (including all 10 MOT part icons) and add 7 matching utility icons (`Cube/3D`, `Plus`, `Trash`, `Lock`, `Letter`, `User`, `Bookmark`). Use icons only for status, parts, and actions.
+5. **Iconography:** Keep the custom `24 × 24`, `1.75 px` stroke SVGs in `frontend/src/components/Icons.tsx`, with the car parts as one family of our own in `frontend/src/components/partDrawings.ts` (#385), and add 7 matching utility icons (`Cube/3D`, `Plus`, `Trash`, `Lock`, `Letter`, `User`, `Bookmark`). Use icons only for status, parts, and actions.
 6. **Typography & Guardrails (`docs/UNVIBE.md`):** `Onest` for headings/UI and `JetBrains Mono` for UK plates and tabular figures. Flat colour only (zero gradients), zero middots, zero uppercase eyebrow labels, `>= 44 × 44 px` touch targets, `0 px` horizontal overflow at `360 px`, WCAG 2.2 AA contrast (`>= 4.5:1` text, `>= 3:1` graphics), and `prefers-reduced-motion: reduce` disables all motion.
 
 ---
@@ -36,7 +36,7 @@ This document records every locked-in visual rule, brand asset, and approved pag
 | `#211` | Sign in, Saving & My Cars | **Direction A:** 3-Car Comparison Grid + Passwordless Email/Google Sign-in (`signin-hero.webp`, `my-cars-empty.webp`) | [direction-a.html](2026-review/sign-in/direction-a.html), [NOTES.md](2026-review/sign-in/NOTES.md) |
 | `#194` | Questions & Answers | **Chat first** (replaces Direction A, see rule 3) | [Plan](../superpowers/plans/2026-12-25-chat-home.md) |
 | `#195` | Rights & Complaint Letter | **Direction A:** 3-Tier CRA 2015 Timeline + HITL-Gated Draft Letter (`rights-hero.webp`) | [direction-a.html](2026-review/rights/direction-a.html), [NOTES.md](2026-review/rights/NOTES.md) |
-| `#196` | Not Found, Error & Loading | **Direction A:** Branded `404 ERR` / Error Digest / Zero-CLS Car Skeleton (`recovery-car.webp`, `my-cars-empty.webp`) | [direction-a.html](2026-review/recovery/direction-a.html), [NOTES.md](2026-review/recovery/NOTES.md) |
+| `#196` | Not Found, Error & Loading | **Direction A** for loading: Zero-CLS Car Skeleton. On 29 December 2026, #386 replaced the model car and the `404 ERR` plate with "In the light": our logo's car in the beam, drawn in code | [direction-a.html](2026-review/recovery/direction-a.html), [NOTES.md](2026-review/recovery/NOTES.md) |
 
 ---
 
@@ -53,7 +53,7 @@ All 8 bespoke illustrations follow one cohesive British miniature/papercraft stu
 | `docs/design-review/2026-review/sign-in/my-cars-empty.webp` | Empty My Cars (`#211`, `#196`) |
 | `docs/design-review/2026-review/questions/qa-hero.webp` | Questions & Answers (`#194`) |
 | `docs/design-review/2026-review/rights/rights-hero.webp` | Rights & Complaint Letter (`#195`) |
-| `docs/design-review/2026-review/recovery/recovery-car.webp` | 404 Not Found & Error (`#196`) |
+| `docs/design-review/2026-review/recovery/recovery-car.webp` | Mock-up only. The site draws these pages in code (`#386`) |
 
 Home (`#193`), Car Page (`#192`), and About (`#199`) continue using the 15 transparent UK car model WebPs and 6 body-shape defaults in `frontend/src/assets/vehicles/` plus interactive 3D.
 
