@@ -1,5 +1,6 @@
 import { ChatPage } from "@/components/chat/ChatPage";
+import { FollowOneFault } from "@/components/home/FollowOneFault";
 
 export default function Home() {
-  return <ChatPage />;
+  return <ChatPage below={<FollowOneFault />} />;
 }
