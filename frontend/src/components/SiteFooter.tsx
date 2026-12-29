@@ -24,6 +24,9 @@ export function SiteFooter() {
           <ToolLink topic="Rights" className={LINK_CLASS}>
             Your rights
           </ToolLink>
+          <ToolLink topic="Credits" className={LINK_CLASS}>
+            Credits
+          </ToolLink>
           <a
             href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/"
             target="_blank"

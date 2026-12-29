@@ -1,0 +1,127 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, type Page, test } from "@playwright/test";
+
+// No backend runs here. A question that reaches the assistant fails the test.
+test.beforeEach(async ({ page }) => {
+  await page.route("**/api/v1/**", (route) =>
+    route.request().url().endsWith("/sample-cars")
+      ? route.fulfill({ json: { plates: [] } })
+      : route.abort(),
+  );
+});
+
+const credits = (page: Page) => page.getByRole("dialog", { name: "Credits" });
+const card = (page: Page) => page.getByRole("article", { name: "Credits" });
+const footerLink = (page: Page) =>
+  page.getByRole("contentinfo").getByRole("link", { name: "Credits" });
+
+const largeText = (page: Page, size: string) =>
+  page.evaluate((fontSize) => {
+    document.documentElement.style.fontSize = fontSize;
+  }, size);
+
+/** What sticks out of the page or of the open window. */
+const tooWide = (page: Page) =>
+  page.evaluate(() =>
+    [document.documentElement, ...document.querySelectorAll("dialog[open] [data-scroller]")]
+      .filter((box) => box.scrollWidth > box.clientWidth)
+      .map((box) => `${box.tagName} ${box.scrollWidth} in ${box.clientWidth}`),
+  );
+
+for (const path of ["/", "/privacy", "/nothing-here"]) {
+  test(`the footer link on ${path} opens the credits, and Back closes them`, async ({ page }) => {
+    await page.goto(path);
+    await page.waitForLoadState("networkidle");
+    await footerLink(page).click();
+    await expect(credits(page)).toBeVisible();
+    await expect(credits(page).getByRole("heading", { name: "3D cars" })).toBeVisible();
+
+    await page.goBack();
+    await expect(credits(page)).toBeHidden();
+    await expect(card(page)).toBeVisible();
+    await expect(page.getByRole("button", { name: "View credits" })).toBeFocused();
+    expect(new URL(page.url()).pathname + new URL(page.url()).hash).toBe("/");
+  });
+}
+
+test("the address opens the credits, and a reload does not open them again", async ({ page }) => {
+  await page.goto("/#credits");
+  await expect(credits(page)).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "What do you need help with?" })).toBeVisible();
+  await expect(credits(page)).toHaveCount(0);
+});
+
+test("the keyboard opens the credits, reads them to the end, and closes them", async ({ page }) => {
+  await page.goto("/");
+  await page.waitForLoadState("networkidle");
+  await footerLink(page).focus();
+  await page.keyboard.press("Enter");
+  await expect(credits(page)).toBeVisible();
+  const links = credits(page).getByRole("link");
+  // Close, the part that scrolls, and then each link in turn.
+  for (let i = 0; i < 40; i++) {
+    if (await links.last().evaluate((link) => link === document.activeElement)) break;
+    await page.keyboard.press("Tab");
+  }
+  await expect(links.last()).toBeFocused();
+  await expect(links.last()).toBeInViewport();
+  await page.keyboard.press("Escape");
+  await expect(credits(page)).toBeHidden();
+  await expect(page.getByRole("button", { name: "View credits" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(credits(page)).toBeVisible();
+});
+
+test("a typed question opens the credits with no call to the assistant", async ({ page }) => {
+  const asked: string[] = [];
+  page.on("request", (request) => {
+    if (/assistant|audit/.test(request.url())) asked.push(request.url());
+  });
+  await page.goto("/");
+  await page.waitForLoadState("networkidle");
+  const box = page.getByRole("textbox", { name: /number plate$/ });
+  await box.fill("Who made the car pictures?");
+  await box.press("Enter");
+  await expect(credits(page)).toBeVisible();
+  await credits(page).getByRole("button", { name: "Close" }).click();
+  await expect(page.getByTestId("chat-turn")).toContainText("Who made the car pictures?");
+  expect(asked).toEqual([]);
+});
+
+for (const width of [360, 768, 1440]) {
+  test(`the credits fit, are easy to press and are accessible at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto("/#credits");
+    await expect(credits(page)).toBeVisible();
+    for (const size of ["200%", "100%"]) {
+      await largeText(page, size);
+      expect(await tooWide(page), size).toEqual([]);
+    }
+    const small = await credits(page)
+      .locator("a, button")
+      .evaluateAll((all) =>
+        all.filter((one) => one.getBoundingClientRect().height < 44).map((one) => one.textContent),
+      );
+    expect(small).toEqual([]);
+    const { violations } = await new AxeBuilder({ page }).analyze();
+    expect(violations.map(({ id, nodes }) => ({ id, nodes: nodes.length }))).toEqual([]);
+
+    await credits(page).getByRole("button", { name: "Close" }).click();
+    await largeText(page, "200%");
+    expect(await tooWide(page)).toEqual([]);
+    await largeText(page, "100%");
+    const closed = await new AxeBuilder({ page }).analyze();
+    expect(closed.violations.map(({ id }) => id)).toEqual([]);
+  });
+}
+
+test("the credits look right", async ({ page }) => {
+  await page.goto("/#credits");
+  await expect(credits(page)).toBeVisible();
+  // Tall enough to show every credit in one picture.
+  await page.setViewportSize({ width: page.viewportSize()!.width, height: 3000 });
+  await expect(credits(page)).toHaveScreenshot("credits-window.png", { maxDiffPixelRatio: 0.01 });
+  await credits(page).getByRole("button", { name: "Close" }).click();
+  await expect(card(page)).toHaveScreenshot("credits-card.png", { maxDiffPixelRatio: 0.01 });
+});
