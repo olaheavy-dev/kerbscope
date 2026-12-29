@@ -44,5 +44,4 @@ On 29 December 2026 every link in the list answered (status 200), read by hand a
 
 ## Not here
 
-- The words "Car picture: vinish.dev, CC BY 4.0" on the saved report card come with the new car pictures (#248).
-- When those pictures arrive, their `LICENCE.md` takes the place of the "Car pictures" part of ours, and the row "Cars" in the list gets their sources. The test names each source that is still missing.
+- The words "Car picture: vinish.dev, CC BY 4.0" on the saved report card came with the new car pictures ([plan](2026-12-29-car-picture-options.md), #248). The same change gave the row "Cars" its sources, as "Car shapes" and "Car models".

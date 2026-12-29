@@ -30,14 +30,13 @@ function CarPicture({
 }) {
   const useExactModel = detectedVisual.isExactModel && archetype === detectedVisual.archetype;
   const cutoutImage = useExactModel ? detectedVisual.image : VEHICLE_ARCHETYPE_IMAGES[archetype];
-  const isLegacyTransparent = !useExactModel && archetype === "Hatchback";
   const visualLabel = useExactModel ? detectedVisual.label : archetype;
   return (
     <Image
       src={cutoutImage}
+      width={cutoutImage.width ?? 600}
+      height={cutoutImage.height ?? 338}
       alt={`Picture of a ${visualLabel}, standing in for the ${vehicleTitle}`}
-      width={600}
-      height={isLegacyTransparent ? 314 : 338}
       priority
       data-testid="stage-visual-hero-cutout"
       data-archetype={archetype}

@@ -687,6 +687,26 @@ const pictureLoaded = (window: Locator) =>
     )
     .toBe(true);
 
+test("a hatchback with no MOT items has a plain picture in the chat and window", async ({
+  page,
+}) => {
+  const result = await check(page, {
+    ...MOCK_CLEAN_CASE,
+    vehicle: { ...MOCK_CLEAN_CASE.vehicle, make: "KIA", model: "PICANTO" },
+    motHistory: [],
+  });
+  const preview = result.locator("figure img");
+  await expect(preview).toBeVisible();
+  await expect(preview).toHaveAttribute("src", /hero-car-cutout/);
+  await result.getByRole("button", { name: /^View details/ }).click();
+  const car = page.getByRole("dialog").getByRole("region", { name: "The car", exact: true });
+  const picture = car.getByTestId("stage-visual-hero-cutout");
+  await expect(picture).toHaveAttribute("data-model-key", "generic");
+  await picture.evaluate((image: HTMLImageElement) => image.decode());
+  await expect(car.locator("button[data-hidden]")).toHaveCount(0);
+  await expect(picture).toHaveScreenshot("plain-hatchback.png");
+});
+
 test("the window of a car looks as approved", async ({ page }) => {
   const window = await openWindow(page);
   await pictureLoaded(window);

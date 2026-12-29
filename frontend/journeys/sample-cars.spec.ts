@@ -102,6 +102,22 @@ for (const { plate, name, answer, also, firstMot } of CARS) {
     await card.getByRole("button", { name: /^View details/ }).click();
     for (const text of also) await expect(page.getByText(text).first()).toBeVisible();
 
+    const car = page.getByRole("dialog").getByRole("region", { name: "The car", exact: true });
+    if (plate === "NK25ZTI") {
+      await expect(car.getByTestId("stage-visual-hero-cutout")).toHaveAttribute(
+        "data-model-key",
+        "generic",
+      );
+      await expect(car.getByRole("button", { name: /^Inspect MOT defect/ })).toHaveCount(0);
+    }
+    if (plate === "YP17KRI") {
+      await expect(
+        car.getByRole("button", { name: /^Inspect MOT defect .*front brake disc/ }),
+      ).toBeVisible();
+      // The line ends at the hub even if another marker pushes the number aside.
+      await expect(car.locator('line[x1="50.5"][y1="82"]')).toHaveCount(1);
+    }
+
     if (firstMot) {
       const summary = page.locator("summary").filter({ hasText: "Before the next MOT" });
       await expect(summary.getByText(firstMot)).toBeVisible();

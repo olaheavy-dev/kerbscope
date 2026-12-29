@@ -20,7 +20,8 @@ import {
   yearlyMiles,
 } from "@/lib/vehicles/checks";
 import { formatDate } from "@/lib/vehicles/dates";
-import { layOutPins, partSpotFor } from "@/lib/vehicles/defectZones";
+import { PICTURE_CREDIT } from "@/lib/reportCard/credit";
+import { HIDDEN_PIN_NOTE, layOutPins, partSpotFor } from "@/lib/vehicles/defectZones";
 import {
   failsBeforePass,
   isFixedDuringTest,
@@ -102,6 +103,8 @@ export interface CardPin {
   y: number;
   partX: number;
   partY: number;
+  /** The car itself is in the way of the part. */
+  hidden: boolean;
 }
 
 export interface ReportCard {
@@ -112,6 +115,8 @@ export interface ReportCard {
   tone: AnswerTone;
   headline: string;
   picture: { src: string; width: number; height: number };
+  /** Only for the saved picture and the PDF, which leave our site. Null when the picture needs none. */
+  pictureCredit: string | null;
   pins: CardPin[];
   caption: string;
   rows: CardRow[];
@@ -602,7 +607,7 @@ export function reportCard(records: VehicleAuditResponse, today = todayInUk()): 
   const { vehicle } = audit;
   const { rule, tone, headline } = buyerAnswer(audit, today);
   const visual = resolveVehicleVisual(vehicle.make, vehicle.model, vehicle.bodyArchetype);
-  const { src, width, height } = visual.beamImage;
+  const { src, width, height } = visual.image;
 
   const points = PICTURE_POINTS[visual.modelKey ?? visual.archetype] ?? PICTURE_POINTS.Hatchback!;
   const faults = latestFaults(audit.motHistory);
@@ -620,6 +625,7 @@ export function reportCard(records: VehicleAuditResponse, today = todayInUk()): 
       ...spots[index]!,
       partX: part.x,
       partY: part.y,
+      hidden: part.hidden,
     }));
     return { placed, pins };
   };
@@ -633,6 +639,8 @@ export function reportCard(records: VehicleAuditResponse, today = todayInUk()): 
     })),
     "Those pins are on the side, or at the end, that you can see best.",
   );
+
+  if (placed.some(({ part }) => part.hidden)) notes.push(HIDDEN_PIN_NOTE);
 
   const { mot, lastMot, failed, mileage, tax, ulez, marked, recall } = carRows(records, today);
   // The MOT row tells of the fail, and "Good" beside them would sound wrong.
@@ -666,6 +674,7 @@ export function reportCard(records: VehicleAuditResponse, today = todayInUk()): 
   // The items stand under the headline that asks about them, or else beside the test that has them.
   const isAboutItems = rule === "items" || rule === "faults";
   const listed = new Set(lastMot?.short.list?.items.map(({ number }) => number));
+  const shortPins = place(faults.filter(({ number }) => listed.has(number))).pins;
   // A saved card is read later, so it never says "today": the old date makes it write the day.
   const whose = sourceNote(audit, new Date(0));
   const limits =
@@ -681,6 +690,8 @@ export function reportCard(records: VehicleAuditResponse, today = todayInUk()): 
     tone,
     headline,
     picture: { src, width, height },
+    // The van is the one picture with nothing by vinish.dev in it.
+    pictureCredit: visual.archetype === "Van" ? null : PICTURE_CREDIT,
     pins,
     caption: [ILLUSTRATION, ...notes].join(" "),
     rows: inOrder,
@@ -694,8 +705,13 @@ export function reportCard(records: VehicleAuditResponse, today = todayInUk()): 
         ...row.short,
         list: isAboutItems && row === lastMot ? null : row.short.list,
       })),
-      pins: place(faults.filter(({ number }) => listed.has(number))).pins,
-      source: `${whose} ${ILLUSTRATION} ${limits}`,
+      pins: shortPins,
+      source: [
+        whose,
+        ILLUSTRATION,
+        ...(shortPins.some(({ hidden }) => hidden) ? [HIDDEN_PIN_NOTE] : []),
+        limits,
+      ].join(" "),
     },
   };
 }

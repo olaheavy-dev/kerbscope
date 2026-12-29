@@ -18,5 +18,8 @@ export const beamEdge = (down: number) => {
 /** Per cent of the panel's width. */
 export const CAR = { width: 57, right: 6.5, bottom: 2.6 };
 
+/** Per cent of the panel's width. The name of the car ends here, before the mirror on the far side of the picture. */
+export const NAME_RIGHT = 47;
+
 /** A long name gets smaller letters, so that it stays beside the light. */
 export const isLongName = (name: string) => name.length > 26;
