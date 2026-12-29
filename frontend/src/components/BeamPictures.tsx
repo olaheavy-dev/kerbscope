@@ -1,0 +1,86 @@
+import type { ReactNode } from "react";
+
+import { LOGO_CAR_BODY } from "@/components/Logo";
+
+// The car of our logo in its beam of light, for the pages that say that something is not there. Drawn here, so a
+// page can show them with no network. The words beside them say what happened, so a screen reader skips them.
+
+/** The logo's car with an open bonnet: the same body, with a lower edge where the bonnet was. */
+const OPEN_CAR_BODY =
+  "M6.8 23.2L10.6 18.2C11.4 17.1 12.7 16.5 14.1 16.5H22.2C23.5 16.5 24.7 17.1 25.6 18.1L28.4 22.4H31.8C32.7 22.4 33.4 22.9 33.4 23.8V25.8C33.4 26.5 32.8 27 32.1 27H30.5C30.1 25 28.4 23.5 26.3 23.5C24.2 23.5 22.5 25 22.1 27H16.2C15.8 25 14.1 23.5 12 23.5C9.9 23.5 8.2 25 7.8 27H6.5C5.8 27 5.3 26.5 5.3 25.8V24.2C5.3 23.7 5.6 23.3 6.1 23.2H6.8ZM13.9 18.9L11.7 21.6H23.2L21.1 18.9H13.9Z";
+
+function Scene({ beam, children }: { beam: string; children: ReactNode }) {
+  return (
+    <svg
+      viewBox="0 0 320 150"
+      className="mb-1 h-auto w-full max-w-85 rounded-lg sm:mb-2 sm:max-w-100"
+      aria-hidden="true"
+    >
+      <rect width="320" height="150" className="fill-scene-sky" />
+      <path d={beam} className="fill-logo-beam" />
+      <rect y="121" width="320" height="29" className="fill-scene-road" />
+      {children}
+    </svg>
+  );
+}
+
+/** Stands on the road, with its back wheel near `x`. */
+function Car({ x, body, children }: { x: number; body: string; children?: ReactNode }) {
+  return (
+    <g
+      transform={`translate(${x - 25} -16.2) scale(4.7)`}
+      className="fill-logo-car stroke-logo-car"
+      strokeLinecap="round"
+    >
+      <g stroke="none">
+        <path fillRule="evenodd" d={body} />
+        <circle cx="12" cy="27.2" r="2.2" />
+        <circle cx="26.3" cy="27.2" r="2.2" />
+      </g>
+      {children}
+    </g>
+  );
+}
+
+/** For a wrong address: the road sign for "no through road". */
+export function DeadEndPicture() {
+  return (
+    <Scene beam="M196 0H241L206 121H22Z">
+      <Car x={46} body={LOGO_CAR_BODY} />
+      <g transform="translate(250 42) scale(0.92)">
+        <path d="M22 46V88" strokeWidth="4" strokeLinecap="round" className="stroke-white" />
+        <rect
+          width="44"
+          height="46"
+          rx="6"
+          strokeWidth="3"
+          className="fill-scene-sign stroke-white"
+        />
+        <path d="M18.5 14H25.5V38H18.5ZM10 8.5H34V19.5H10Z" className="fill-white" />
+        <path d="M12 10.5H32V17.5H12Z" className="fill-scene-red" />
+      </g>
+    </Scene>
+  );
+}
+
+/** For an error: the car waits behind a warning triangle, with its bonnet open. */
+export function BonnetUpPicture() {
+  return (
+    <Scene beam="M214 0H281L284 121H6Z">
+      <Car x={120} body={OPEN_CAR_BODY}>
+        <path d="M31.5 17.8V22.6" strokeWidth="0.45" />
+        <path
+          d="M27.3 21L31.9 15.9C32.3 15.4 33 15.4 33.4 15.8L33.9 16.3C34.2 16.6 34.2 17 33.9 17.3L33.5 17.6L32.8 17.1L28.2 21.9Z"
+          strokeWidth="0.3"
+          strokeLinejoin="round"
+        />
+      </Car>
+      <path
+        d="M78 87L96 118H60Z"
+        strokeWidth="6"
+        strokeLinejoin="round"
+        className="stroke-scene-red fill-white"
+      />
+    </Scene>
+  );
+}
