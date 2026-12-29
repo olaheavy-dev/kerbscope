@@ -3,6 +3,7 @@ import type { ComponentType } from "react";
 
 import { CarDetails } from "@/components/chat/CarDetails";
 import { CarHeadline } from "@/components/chat/CarHeadline";
+import { WhoCanHelp } from "@/components/chat/WhoCanHelp";
 import {
   CARD_CLASS,
   CHIP_CLASS,
@@ -28,10 +29,11 @@ import {
 } from "@/components/Icons";
 import { NumberPlate } from "@/components/NumberPlate";
 import { sourceNote } from "@/components/OtherChecks";
+import { motGap } from "@/lib/help/motGap";
 import type { VehicleAuditResponse } from "@/lib/vehicles/auditClient";
 import { buyerAnswer, hasUnreadNewerMot, NOT_CHECKED_SENTENCE } from "@/lib/vehicles/buyerAnswer";
 import { carName } from "@/lib/vehicles/carName";
-import { TFL_CHECKER_URL } from "@/lib/vehicles/checks";
+import { TFL_CHECKER_URL, todayInUk } from "@/lib/vehicles/checks";
 import { formatDate } from "@/lib/vehicles/dates";
 import { type Fault, latestFaults, listDates, worstFirst } from "@/lib/vehicles/faults";
 import { type Glance, glances } from "@/components/chat/glance";
@@ -73,6 +75,7 @@ export function CarResult({
   const more = faults.length - listed.length;
   const logbook = newLogbook(vehicle);
   const facts = glances(audit);
+  const gap = motGap(audit, todayInUk());
   const isUlezSure = facts.ulez.isSure;
   const { ulezReason } = verification;
   const shown = reasons.filter((reason) => reason !== itemCount);
@@ -233,6 +236,13 @@ export function CarResult({
           Report card
         </button>
       </div>
+
+      {/* Open when there is no history to show, so the person still has a next step. */}
+      <WhoCanHelp
+        about="records"
+        isClosed={gap === "none"}
+        isTestMissing={gap === "missing-test"}
+      />
     </article>
   );
 }

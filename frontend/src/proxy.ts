@@ -7,6 +7,10 @@ import { connectOrigins, contentSecurityPolicy, usesNonce } from "@/lib/csp";
 const CSP = "content-security-policy";
 
 export function proxy(request: NextRequest) {
+  // This app has no server action (https://nextjs.org/docs/app/guides/server-actions). Next.js still reads the
+  // header that names one, and prints its value when there is no such action, a number plate too (#268).
+  // An app that gets its first server action has to take this away.
+  if (request.headers.has("next-action")) return new NextResponse(null, { status: 404 });
   const options = {
     dev: process.env.NODE_ENV === "development",
     // Read per request, like API_BASE_URL, so one build serves every environment.
@@ -29,6 +33,8 @@ export function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
+    // Every address, the API's too, when the request names a server action.
+    { source: "/:path*", has: [{ type: "header", key: "next-action" }] },
     {
       // Pages only: not the API proxy, build assets or prefetches (which aren't documents).
       source: "/((?!api(?:/|$)|_next/static|_next/image|favicon.ico).*)",

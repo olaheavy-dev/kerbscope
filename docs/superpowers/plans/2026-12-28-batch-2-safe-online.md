@@ -100,7 +100,7 @@ The owner chose "Entity Framework Core now" on 29 December 2026. Packages: `Npgs
 ### Lane D: chat
 
 - [ ] **D1, #334 and #336: two small faults.** `frontend/src/lib/vehicles/recalls.ts`: show the recall card at once only when the other words are question words, recall words, car parts, or the open car's make or model. Otherwise ask the AI, and show the card if it chooses the car's history. "Recalls on my washing machine" then gets the off topic answer. The car bar becomes a named `section`, with an axe check for the `region` rule.
-- [ ] **D2, #286: talk to a person.** `frontend/src/lib/help/contacts.ts` (name, nation, link, phone, date checked) and `frontend/src/components/chat/WhoCanHelp.tsx`. Open when the records are missing, when the person asks us to send something, after a rights answer and after a quote with a wrong total. Closed, as "Is a record wrong?", under MOT and history answers. We never guess where a person lives from a plate. Never for a question that is off topic. `frontend/journeys/help.spec.ts` with LD21 VWI, and pictures in light, dark and phone.
+- [ ] **D2, #286: talk to a person.** `frontend/src/lib/help/contacts.ts` (name, nation, link, phone, date checked) and `frontend/src/components/chat/WhoCanHelp.tsx`. Open when the records are missing, when the person asks us to send something, after a rights answer and after a quote with a wrong total. Closed, as "Is a record wrong?", under MOT and history answers. We never guess where a person lives from a plate. The Motor Ombudsman and finance entries show only for a business that we know about: a dealer, or a garage for a quote. Never for a question that is off topic. `frontend/journeys/help.spec.ts` with LD21 VWI, and pictures in light, dark and phone.
 - [ ] **D3, #282: people who try to trick the chat.** `attacks.json` and `AttackTests.cs` in `backend/tests/Kerbscope.UnitTests`, with a stand-in AI that obeys the attacker: a change of instructions, a request for the hidden ones, a false role, text that looks like a system message or a fact, another person's car, instructions in an MOT record, a quote line and an earlier message, bad replies, and "send it for me" in other words. Each proves that only our sentences show, the warnings come first, and nothing from the attack is logged.
 
 ## Order between lanes
@@ -116,15 +116,22 @@ Each piece runs its own tests first (`make test-backend`, `make test-frontend` o
 
 Each contact was read on its official page on 28 December 2026, through a page reader. The builder opens each page again before using it.
 
+Changed by the owner on 28 December 2026 after the review:
+
+- **Rows:** the title and the main service stay open. The Motor Ombudsman and finance entries are closed rows of one line that open with a tap ("Closed rows (Recommended)").
+- **MOT and history:** under "Is a record wrong?" the question is "Where was the MOT done?", with "England, Scotland or Wales" and "Northern Ireland". "Choose where you live." stays for a seller or garage. The DVLA entry does not depend on the choice.
+- **A missing test** and **three links or words** ("Yes, all three (Recommended)", "Add one sentence (Recommended)"): as marked below.
+
 - **Title:** "Talk to a person"
 - **A seller or garage:** "They can explain your rights and what to do next. Choose where you live." [Citizens Advice in England](https://www.citizensadvice.org.uk/consumer/get-more-help/if-you-need-more-help-about-a-consumer-issue/), [Citizens Advice in Wales](https://www.citizensadvice.org.uk/wales/consumer/get-more-help/if-you-need-more-help-about-a-consumer-issue/), [Advice Direct Scotland](https://www.consumeradvice.scot/contact-us/), [Consumerline in Northern Ireland](https://www.economy-ni.gov.uk/articles/consumerline-know-your-rights).
 - **A failed MOT, in England, Scotland or Wales:** "Do you think the car should have passed? Talk to the test centre first, and do not repair the car yet. Then you can appeal to DVSA. There is a time limit." [GOV.UK](https://www.gov.uk/getting-an-mot/problems-with-your-test-result)
 - **A passed MOT, in England, Scotland or Wales:** "Do you think the car should not have passed? You can complain to DVSA. There is a time limit." The same GOV.UK page.
 - **An MOT in Northern Ireland:** "Do you think the MOT result is wrong? You have 14 days to appeal. Read how first, because a decision at the test centre can be final." [nidirect](https://www.nidirect.gov.uk/articles/after-mot-vehicle-test)
-- **The mileage on an MOT, in England, Scotland or Wales:** "Is the mileage on an MOT wrong? For a test in the last 28 days, ask the test centre. For an older one, report it on GOV.UK." [GOV.UK](https://www.gov.uk/report-a-mistake-on-your-mot-record). In Northern Ireland, ask the DVA.
+- **The mileage on an MOT, in England, Scotland or Wales:** "Is the mileage on an MOT wrong? For a test in the last 28 days, ask the test centre. For an older one, report it on GOV.UK." [GOV.UK](https://www.gov.uk/report-a-mistake-on-your-mot-record). In Northern Ireland, ask the DVA. ([Ask DVA](https://www.nidirect.gov.uk/ask-dva), link added)
+- **A missing MOT test, in England, Scotland or Wales (added):** "Is an MOT test missing? You can report it on GOV.UK." [GOV.UK](https://www.gov.uk/report-a-mistake-on-your-mot-record). Only for a car with no test that DVSA answered about, first registered over four years ago and under 40 years old. The panel is then open.
 - **A DVLA record:** "Is the colour, engine or another detail wrong? DVLA can correct the log book." [GOV.UK](https://www.gov.uk/change-vehicle-details-registration-certificate)
-- **A member of the Motor Ombudsman:** "Is the business a member? The Motor Ombudsman may help for free. Complain to the business first." [The Motor Ombudsman](https://www.themotorombudsman.org/consumers)
-- **A car on finance:** "Is the car on finance? Complain to the finance company first. The Financial Ombudsman can then look at it for free." [Financial Ombudsman](https://www.financial-ombudsman.org.uk/consumers/complaints-can-help/credit-borrowing-money/car-finance)
+- **A member of the Motor Ombudsman:** "Is the business a member? The Motor Ombudsman may help for free. Complain to the business first." [The Motor Ombudsman](https://www.themotorombudsman.org/consumers/make-a-complaint/) (link changed)
+- **A car on finance:** "Complain to the finance company first. The Financial Ombudsman can then look at it for free." It shows only when our answer already says that the car is on finance, so the question "Is the car on finance?" is left out (words changed). [Financial Ombudsman](https://www.financial-ombudsman.org.uk/consumers/complaints-can-help/credit-borrowing-money/car-finance)
 
 The title does not say "for free", because we did not confirm what calls to 0300 and 0345 numbers cost.
 

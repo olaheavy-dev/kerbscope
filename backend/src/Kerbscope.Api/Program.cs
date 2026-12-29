@@ -416,7 +416,7 @@ app.MapPost("/v1/vehicles/audit", async (
     var vehicleSource = dvlaOpts.IsConfigured ? (dvlaOpts.UsesTestCars ? "live-uat" : "live-production") : (anyLive ? "unconfigured" : "mock");
     var motSource = motUnavailable ? "unavailable" : dvsaOpts.IsConfigured ? "live" : (anyLive ? "unconfigured" : "mock");
     var fetchedAtUtc = DvsaMotProfile.OlderFetch(vehicle, motProfile);
-    var provenance = new { vehicleSource, motSource, fetchedAtUtc };
+    var provenance = new AuditProvenance(vehicleSource, motSource, fetchedAtUtc);
 
     var ownerId = ResolveAuthenticatedOwnerId(httpContext, env);
     if (ownerId is not null)
@@ -437,8 +437,13 @@ app.MapPost("/v1/vehicles/audit", async (
     }
 
     // An empty history can mean no tests or that nothing was read, so the page is told which.
-    return Results.Ok(new { vehicle, motHistory, motHistoryRead = motProfile is not null, recall = motProfile?.Recall, modelRecalls = recalls.Find(vehicle), similarCars = similarCars.Find(vehicle, motProfile), verification, provenance });
-}).WithName("AuditVehicle").WithMetadata(new VisitorLimit(VisitorAction.CarCheck));
+    return Results.Ok(new VehicleAuditResponse(
+        vehicle, motHistory, motProfile is not null, motProfile?.Recall,
+        recalls.Find(vehicle), similarCars.Find(vehicle, motProfile), verification, provenance,
+        motHistory.Count == 0 ? motProfile?.MotTestDueDate : null));
+}).WithName("AuditVehicle")
+    .WithMetadata(new VisitorLimit(VisitorAction.CarCheck))
+    .Produces<VehicleAuditResponse>();
 
 app.MapPost("/v1/verifiers/quote-math", (IReadOnlyList<QuoteLineItem> items) =>
     Results.Ok(JevVerifiers.VerifyQuoteMath(items)))

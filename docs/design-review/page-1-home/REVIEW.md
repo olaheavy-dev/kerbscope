@@ -6,7 +6,7 @@
 **Approved Scope:** Gemini-inspired dark obsidian collage Idle Home + Round-inspired 40/60 spatial split + docked below-car 3D detail tray + structured chat widgets + Light/Dark parity.
 **Target Prototype:** `docs/design-review/page-1-home/proposed.html`
 **Bespoke Cutout Asset:** `docs/design-review/page-1-home/assets/hero-car-cutout.webp`
-**Verified Renders:** `docs/design-review/page-1-home/renders/` (24 captures across 390, 768, and 1440 px in Dark & Light)
+**Verified Renders:** Removed in #180 (replaced by `docs/design-review/2026-review/` and chat-first #258; pre-#137 renders showed old sample plates; git keeps the history).
 
 ---
 
