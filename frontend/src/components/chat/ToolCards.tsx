@@ -252,7 +252,7 @@ export function QuoteCard({ plate, number }: { plate?: string; number: number })
               This checks the sums only. It does not say if the work is needed or if the price is
               fair.
             </p>
-            {isWrong ? <WhoCanHelp about="seller" ombudsman /> : null}
+            {isWrong && !words.mayBeRounding ? <WhoCanHelp about="seller" seller="garage" /> : null}
           </>
         ) : (
           <>
@@ -371,8 +371,8 @@ export function RightsCard({ plate, number }: { plate?: string; number: number }
             </p>
             <WhoCanHelp
               about="seller"
-              ombudsman={checked?.seller === "Dealer"}
-              finance={checked?.seller === "Dealer" && /Finance$/.test(checked.payment)}
+              seller={checked?.seller === "Dealer" ? "dealer" : "private"}
+              payment={checked?.seller === "Dealer" ? checked.payment : undefined}
             />
           </>
         ) : (

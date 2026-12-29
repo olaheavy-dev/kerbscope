@@ -128,7 +128,8 @@ function PersonAfter({ result }: { result: AgentRunResult }) {
   // The only refusal that asks for the person's approval is the one for "send it for me".
   const wantsUsToSend = status === "PolicyBlocked" && result.requiresHumanApproval;
   const isRights = agent === "consumer-rights-specialist" && status === "Completed";
-  if (wantsUsToSend || isRights) return <WhoCanHelp about="seller" ombudsman finance />;
+  // Words typed in the chat never tell us that the seller is a dealer.
+  if (wantsUsToSend || isRights) return <WhoCanHelp about="seller" />;
   if (agent !== "mot-history-analyst" || status === "PolicyBlocked") return null;
   return <WhoCanHelp about="records" isClosed={status === "Completed"} />;
 }

@@ -62,10 +62,17 @@ export const CONTACTS = {
     phone: "0300 200 7862",
     checked: CHECKED,
   },
-  mileage: {
+  /** A mistake on an MOT record: the mileage, or a test that is missing. */
+  motRecordMistake: {
     name: "GOV.UK",
     nation: "Great Britain",
     link: "https://www.gov.uk/report-a-mistake-on-your-mot-record",
+    checked: CHECKED,
+  },
+  askDva: {
+    name: "Ask DVA",
+    nation: "Northern Ireland",
+    link: "https://www.nidirect.gov.uk/ask-dva",
     checked: CHECKED,
   },
   dvla: {
@@ -77,7 +84,7 @@ export const CONTACTS = {
   motorOmbudsman: {
     name: "The Motor Ombudsman",
     nation: "United Kingdom",
-    link: "https://www.themotorombudsman.org/consumers",
+    link: "https://www.themotorombudsman.org/consumers/make-a-complaint/",
     checked: CHECKED,
   },
   financialOmbudsman: {

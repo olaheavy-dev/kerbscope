@@ -78,6 +78,11 @@ test("closed under a car, as one quiet row", async ({ page }) => {
   await expect(help).toBeVisible();
   await expectAccessible(page);
   await expect(help).toHaveScreenshot("help-closed.png", { maxDiffPixelRatio: 0.01 });
+
+  await help.locator("summary").click();
+  await help.getByRole("radio", { name: "Northern Ireland" }).check();
+  await expectAccessible(page);
+  await expect(help).toHaveScreenshot("help-record-open.png", { maxDiffPixelRatio: 0.01 });
 });
 
 test("open after a rights answer, with the answer first", async ({ page }) => {
@@ -98,4 +103,8 @@ test("open after a rights answer, with the answer first", async ({ page }) => {
   await help.getByRole("radio", { name: "England" }).check();
   await expectAccessible(page);
   await expect(card).toHaveScreenshot("help-open.png", { maxDiffPixelRatio: 0.01 });
+
+  await help.locator("summary", { hasText: "A car on finance" }).click();
+  await expectAccessible(page);
+  await expect(help).toHaveScreenshot("help-row-open.png", { maxDiffPixelRatio: 0.01 });
 });

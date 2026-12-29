@@ -27,7 +27,7 @@ async function expectUsable(page: Page, panel: Locator) {
   ).toBeLessThanOrEqual(0);
 }
 
-test("under a car, help with a wrong record waits to be opened, and asks the nation", async ({
+test("under a car, help with a wrong record waits to be opened, and asks where the MOT was", async ({
   page,
 }) => {
   const card = await checkGolf(page);
@@ -36,21 +36,24 @@ test("under a car, help with a wrong record waits to be opened, and asks the nat
 
   // Everything here works from the keyboard.
   await help.locator("summary").press("Enter");
-  const nations = help.getByRole("group", { name: "Choose where you live." });
-  await expect(nations.getByRole("radio", { checked: true })).toHaveCount(0);
+  const places = help.getByRole("group", { name: "Where was the MOT done?" });
+  await expect(places.getByRole("radio", { checked: true })).toHaveCount(0);
   await expect(help.getByRole("link")).toHaveCount(1);
 
-  await nations.getByRole("radio", { name: "England" }).press("Space");
+  await places.getByRole("radio", { name: "England, Scotland or Wales" }).press("Space");
   await expect(help.getByRole("link")).toHaveCount(4);
-  await nations.getByRole("radio", { name: "England" }).press("ArrowRight");
-  await expect(nations.getByRole("radio", { name: "Wales" })).toBeChecked();
+  await places.getByRole("radio", { name: "England, Scotland or Wales" }).press("ArrowRight");
+  await expect(places.getByRole("radio", { name: "Northern Ireland" })).toBeChecked();
 
-  await nations.getByRole("radio", { name: "Northern Ireland" }).check();
   await expect(help).toContainText("You have 14 days to appeal.");
   await expect(help).not.toContainText("appeal to DVSA");
   await expect(help.getByRole("link", { name: "nidirect", exact: true })).toHaveAttribute(
     "href",
     "https://www.nidirect.gov.uk/articles/after-mot-vehicle-test",
+  );
+  await expect(help.getByRole("link", { name: "Ask DVA" })).toHaveAttribute(
+    "href",
+    "https://www.nidirect.gov.uk/ask-dva",
   );
   await expectUsable(page, help);
   expect(page.url()).not.toMatch(/ireland|LD21/i);
@@ -74,8 +77,19 @@ test("after a rights answer, a person is offered for the nation that the buyer c
   await page.goBack();
   await expect(questions).toBeHidden();
   const help = card.getByRole("region", { name: "Talk to a person" });
-  await expect(help).toContainText("Is the car on finance?");
-  await expect(help.getByRole("link")).toHaveCount(2);
+  // The other two are rows of one line until they are opened.
+  await expect(help.getByRole("link")).toHaveCount(0);
+  const finance = help.locator("details", { hasText: "A car on finance" });
+  await finance.locator("summary").press("Enter");
+  await expect(finance).toContainText("Complain to the finance company first.");
+  await expect(finance).not.toContainText("Is the car on finance?");
+  await expect(finance.getByRole("link", { name: "Financial Ombudsman" })).toBeVisible();
+  const ombudsman = help.locator("details", { hasText: "A member of the Motor Ombudsman" });
+  await ombudsman.locator("summary").click();
+  await expect(ombudsman.getByRole("link")).toHaveAttribute(
+    "href",
+    "https://www.themotorombudsman.org/consumers/make-a-complaint/",
+  );
 
   await help.getByRole("radio", { name: "Scotland" }).check();
   await expect(

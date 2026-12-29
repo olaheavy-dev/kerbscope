@@ -13,6 +13,7 @@ import {
   HelpIcon,
   LinkOutIcon,
   LogbookIcon,
+  NotKnownIcon,
   PersonIcon,
   PhoneIcon,
   ScalesIcon,
@@ -25,78 +26,68 @@ import {
   type Nation,
   NATIONS,
 } from "@/lib/help/contacts";
+import { dealerOnlyEntries, type Seller } from "@/lib/help/entries";
+import type { PaymentMethod } from "@/lib/rights/rightsForm";
 
 // The words are the owner's, approved on 28 December 2026 (plan "Batch 2: safe to go online").
 // Change them only with the owner's yes.
 
 type Icon = ComponentType<{ className?: string }>;
 
+/** Where an MOT was done. It decides the office and the time limit, wherever the person lives now. */
+const TEST_PLACES = ["England, Scotland or Wales", "Northern Ireland"] as const;
+
 /**
  * The people who can help. "records" is for a DVLA or MOT record. "seller" is for a problem with a
- * seller or a garage. We never guess where a person lives, from a plate or anything else, and the
- * choice is kept only while this panel is on the page.
+ * seller or a garage. We never guess a place from a plate or anything else, and a choice is kept only
+ * while this panel is on the page.
  */
 export function WhoCanHelp({
   about,
   isClosed = false,
-  ombudsman = false,
-  finance = false,
+  isTestMissing = false,
+  seller = "not-asked",
+  payment,
 }: {
   about: "records" | "seller";
   /** Shows as "Is a record wrong?" until the person opens it. */
   isClosed?: boolean;
-  /** The problem can be with a business that sells or repairs cars. */
-  ombudsman?: boolean;
-  /** The car can be on finance. */
-  finance?: boolean;
+  /** The car has no MOT test, and should have one. */
+  isTestMissing?: boolean;
+  /** What we know about the other side. It decides which entries show. */
+  seller?: Seller;
+  payment?: PaymentMethod;
 }) {
   const id = useId();
   const [nation, setNation] = useState<Nation | null>(null);
-  const isBritain = nation !== null && nation !== "Northern Ireland";
-  const isNorthernIreland = nation === "Northern Ireland";
+  const [testedIn, setTestedIn] = useState<(typeof TEST_PLACES)[number] | null>(null);
+  const { ombudsman, finance } = dealerOnlyEntries(seller, payment);
 
-  // Under a seller, the sentence above asks the question, so only a screen reader needs it again.
-  const chooser = (isAsked: boolean) => (
-    <fieldset className="min-w-0">
-      <legend className={isAsked ? "text-text-primary mb-2 text-base font-semibold" : "sr-only"}>
-        Choose where you live.
-      </legend>
-      <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
-        {NATIONS.map((option) => (
-          <label
-            key={option}
-            className="border-border-secondary bg-bg-secondary text-text-primary hover:bg-surface-hover has-checked:border-accent-primary has-checked:bg-accent-soft flex min-h-11 cursor-pointer items-center gap-2 rounded-md border px-3 py-1.5 text-sm leading-tight font-semibold"
+  const body =
+    about === "seller" ? (
+      <div className="flex flex-col gap-4 p-4">
+        <ul>
+          <Entry
+            Icon={ChatIcon}
+            title="A seller or garage"
+            text="They can explain your rights and what to do next. Choose where you live."
+            contact={nation ? CONSUMER_SERVICE[nation] : undefined}
+            isAnnounced
           >
-            <input
-              type="radio"
-              name={`${id}-nation`}
-              checked={nation === option}
-              onChange={() => setNation(option)}
-              className="accent-accent-primary h-4 w-4 shrink-0"
+            {/* The sentence above asks the question, so only a screen reader needs it again. */}
+            <Choice
+              legend="Choose where you live."
+              isLegendHidden
+              options={NATIONS}
+              value={nation}
+              onChange={setNation}
             />
-            {option}
-          </label>
-        ))}
-      </div>
-    </fieldset>
-  );
-
-  const body = (
-    <div className="flex flex-col gap-4 p-4">
-      {about === "records" ? chooser(true) : null}
-      <ul aria-live="polite" className="flex flex-col gap-5">
-        {about === "seller" ? (
-          <>
-            <Entry
-              Icon={ChatIcon}
-              title="A seller or garage"
-              text="They can explain your rights and what to do next. Choose where you live."
-              contact={nation ? CONSUMER_SERVICE[nation] : undefined}
-            >
-              {chooser(false)}
-            </Entry>
+          </Entry>
+        </ul>
+        {ombudsman || finance ? (
+          <ul className="flex flex-col gap-2.5">
             {ombudsman ? (
-              <Entry
+              <Row
                 Icon={ScalesIcon}
                 title="A member of the Motor Ombudsman"
                 text="Is the business a member? The Motor Ombudsman may help for free. Complain to the business first."
@@ -104,75 +95,85 @@ export function WhoCanHelp({
               />
             ) : null}
             {finance ? (
-              <Entry
+              <Row
                 Icon={CardIcon}
                 title="A car on finance"
-                text="Is the car on finance? Complain to the finance company first. The Financial Ombudsman can then look at it for free."
+                text="Complain to the finance company first. The Financial Ombudsman can then look at it for free."
                 contact={CONTACTS.financialOmbudsman}
               />
             ) : null}
-          </>
-        ) : (
-          <>
-            {isBritain ? (
-              <>
+          </ul>
+        ) : null}
+      </div>
+    ) : (
+      <div className="flex flex-col gap-4 p-4">
+        <Choice
+          legend="Where was the MOT done?"
+          options={TEST_PLACES}
+          value={testedIn}
+          onChange={setTestedIn}
+        />
+        <ul className="flex flex-col gap-5">
+          {testedIn === "England, Scotland or Wales" ? (
+            <>
+              {isTestMissing ? (
                 <Entry
-                  Icon={StopIcon}
-                  title="A failed MOT"
-                  text="Do you think the car should have passed? Talk to the test centre first, and do not repair the car yet. Then you can appeal to DVSA. There is a time limit."
-                  contact={CONTACTS.motProblems}
+                  Icon={NotKnownIcon}
+                  text="Is an MOT test missing? You can report it on GOV.UK."
+                  contact={CONTACTS.motRecordMistake}
                 />
-                <Entry
-                  Icon={CheckIcon}
-                  title="A passed MOT"
-                  text="Do you think the car should not have passed? You can complain to DVSA. There is a time limit."
-                  contact={CONTACTS.motProblems}
-                />
-                <Entry
-                  Icon={GaugeIcon}
-                  title="The mileage on an MOT"
-                  text="Is the mileage on an MOT wrong? For a test in the last 28 days, ask the test centre. For an older one, report it on GOV.UK."
-                  contact={CONTACTS.mileage}
-                />
-              </>
-            ) : null}
-            {isNorthernIreland ? (
-              <>
-                <Entry
-                  Icon={CalendarCheckIcon}
-                  title="An MOT in Northern Ireland"
-                  text="Do you think the MOT result is wrong? You have 14 days to appeal. Read how first, because a decision at the test centre can be final."
-                  contact={CONTACTS.motNorthernIreland}
-                />
-                <Entry
-                  Icon={GaugeIcon}
-                  title="The mileage on an MOT"
-                  text="In Northern Ireland, ask the DVA."
-                />
-              </>
-            ) : null}
-            <Entry
-              Icon={LogbookIcon}
-              title="A DVLA record"
-              text="Is the colour, engine or another detail wrong? DVLA can correct the log book."
-              contact={CONTACTS.dvla}
-            />
-          </>
-        )}
-      </ul>
-    </div>
-  );
+              ) : null}
+              <Entry
+                Icon={StopIcon}
+                title="A failed MOT"
+                text="Do you think the car should have passed? Talk to the test centre first, and do not repair the car yet. Then you can appeal to DVSA. There is a time limit."
+                contact={CONTACTS.motProblems}
+              />
+              <Entry
+                Icon={CheckIcon}
+                title="A passed MOT"
+                text="Do you think the car should not have passed? You can complain to DVSA. There is a time limit."
+                contact={CONTACTS.motProblems}
+              />
+              <Entry
+                Icon={GaugeIcon}
+                title="The mileage on an MOT"
+                text="Is the mileage on an MOT wrong? For a test in the last 28 days, ask the test centre. For an older one, report it on GOV.UK."
+                contact={CONTACTS.motRecordMistake}
+              />
+            </>
+          ) : null}
+          {testedIn === "Northern Ireland" ? (
+            <>
+              <Entry
+                Icon={CalendarCheckIcon}
+                title="An MOT in Northern Ireland"
+                text="Do you think the MOT result is wrong? You have 14 days to appeal. Read how first, because a decision at the test centre can be final."
+                contact={CONTACTS.motNorthernIreland}
+              />
+              <Entry
+                Icon={GaugeIcon}
+                title="The mileage on an MOT"
+                text="In Northern Ireland, ask the DVA."
+                contact={CONTACTS.askDva}
+              />
+            </>
+          ) : null}
+          <Entry
+            Icon={LogbookIcon}
+            title="A DVLA record"
+            text="Is the colour, engine or another detail wrong? DVLA can correct the log book."
+            contact={CONTACTS.dvla}
+          />
+        </ul>
+      </div>
+    );
 
   if (isClosed) {
     return (
-      <details className="border-border-primary bg-bg-primary group min-w-0 rounded-md border">
-        <summary className="text-text-primary hover:bg-surface-hover flex min-h-12 cursor-pointer list-none items-center gap-3 rounded-md px-4 text-base font-semibold [&::-webkit-details-marker]:hidden">
-          <HelpIcon className="text-accent-primary h-5 w-5 shrink-0" />
-          Is a record wrong?
-          <ChevronDownIcon className="text-text-secondary ml-auto h-5 w-5 shrink-0 group-open:rotate-180" />
-        </summary>
-        <div className="border-border-primary border-t">{body}</div>
-      </details>
+      <Disclosure Icon={HelpIcon} title="Is a record wrong?">
+        {body}
+      </Disclosure>
     );
   }
   return (
@@ -191,17 +192,134 @@ export function WhoCanHelp({
   );
 }
 
+/** A question with a few places as its answers. */
+function Choice<Place extends string>({
+  legend,
+  isLegendHidden = false,
+  options,
+  value,
+  onChange,
+}: {
+  legend: string;
+  isLegendHidden?: boolean;
+  options: readonly Place[];
+  value: Place | null;
+  onChange: (value: Place) => void;
+}) {
+  const name = useId();
+  return (
+    <fieldset className="min-w-0">
+      <legend
+        className={isLegendHidden ? "sr-only" : "text-text-primary mb-2 text-base font-semibold"}
+      >
+        {legend}
+      </legend>
+      <div className={`grid gap-2 sm:flex sm:flex-wrap ${options.length > 2 ? "grid-cols-2" : ""}`}>
+        {options.map((option) => (
+          <label
+            key={option}
+            className="border-border-secondary bg-bg-secondary text-text-primary hover:bg-surface-hover has-checked:border-accent-primary has-checked:bg-accent-soft flex min-h-11 cursor-pointer items-center gap-2 rounded-md border px-3 py-1.5 text-sm leading-tight font-semibold"
+          >
+            <input
+              type="radio"
+              name={name}
+              checked={value === option}
+              onChange={() => onChange(option)}
+              className="accent-accent-primary h-4 w-4 shrink-0"
+            />
+            {option}
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+/** A row of one line that opens with a tap. */
+function Disclosure({ Icon, title, children }: { Icon: Icon; title: string; children: ReactNode }) {
+  return (
+    <details className="border-border-primary bg-bg-primary group min-w-0 rounded-md border">
+      <summary className="text-text-primary hover:bg-surface-hover flex min-h-12 cursor-pointer list-none items-center gap-3 rounded-md px-4 py-2 text-base leading-snug font-semibold [&::-webkit-details-marker]:hidden">
+        <Icon className="text-accent-primary h-5 w-5 shrink-0" />
+        {title}
+        <ChevronDownIcon className="text-text-secondary ml-auto h-5 w-5 shrink-0 group-open:rotate-180" />
+      </summary>
+      <div className="border-border-primary border-t">{children}</div>
+    </details>
+  );
+}
+
+const TEXT_CLASS = "text-text-secondary text-base leading-snug";
+
+/** A contact that waits behind its title. */
+function Row({
+  Icon,
+  title,
+  text,
+  contact,
+}: {
+  Icon: Icon;
+  title: string;
+  text: string;
+  contact: Contact;
+}) {
+  const id = useId();
+  return (
+    <li>
+      <Disclosure Icon={Icon} title={title}>
+        <div className="flex flex-col items-start gap-3 p-4">
+          <p id={id} className={TEXT_CLASS}>
+            {text}
+          </p>
+          <ContactLinks contact={contact} describedBy={id} />
+        </div>
+      </Disclosure>
+    </li>
+  );
+}
+
+function ContactLinks({ contact, describedBy }: { contact: Contact; describedBy: string }) {
+  return (
+    <>
+      <a
+        href={contact.link}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-describedby={describedBy}
+        className={`${CHIP_CLASS} py-2`}
+      >
+        {contact.name}
+        <LinkOutIcon />
+      </a>
+      {contact.phone ? (
+        <a
+          href={`tel:${contact.phone.replaceAll(" ", "")}`}
+          aria-label={`${contact.phone}, ${contact.name}`}
+          className={`${CHIP_CLASS} tabular-nums`}
+        >
+          <PhoneIcon />
+          {contact.phone}
+        </a>
+      ) : null}
+    </>
+  );
+}
+
 function Entry({
   Icon,
   title,
   text,
   contact,
+  isAnnounced = false,
   children,
 }: {
   Icon: Icon;
-  title: string;
+  /** Absent for a sentence that needs no heading. */
+  title?: string;
   text: string;
   contact?: Contact;
+  /** The links arrive with a choice, so a screen reader is told of them. */
+  isAnnounced?: boolean;
   children?: ReactNode;
 }) {
   const id = useId();
@@ -212,35 +330,28 @@ function Entry({
       <span className="bg-bg-tertiary text-text-primary grid h-10 w-10 place-items-center rounded-md sm:row-span-4">
         <Icon className="h-5 w-5" />
       </span>
-      <h4 className="text-text-primary self-center text-base leading-snug font-bold sm:self-start">
-        {title}
-      </h4>
-      <p id={id} className={`text-text-secondary text-base leading-snug ${wide}`}>
-        {text}
-      </p>
+      {title ? (
+        <>
+          <h4 className="text-text-primary self-center text-base leading-snug font-bold sm:self-start">
+            {title}
+          </h4>
+          <p id={id} className={`${TEXT_CLASS} ${wide}`}>
+            {text}
+          </p>
+        </>
+      ) : (
+        <p id={id} className={`${TEXT_CLASS} min-w-0 self-center`}>
+          {text}
+        </p>
+      )}
       {children ? <div className={`${wide} sm:mt-2`}>{children}</div> : null}
-      {contact ? (
-        <div className={`flex flex-wrap gap-2 sm:mt-2 ${wide}`}>
-          <a
-            href={contact.link}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-describedby={id}
-            className={`${CHIP_CLASS} py-2`}
-          >
-            {contact.name}
-            <LinkOutIcon />
-          </a>
-          {contact.phone ? (
-            <a
-              href={`tel:${contact.phone.replaceAll(" ", "")}`}
-              aria-label={`${contact.phone}, ${contact.name}`}
-              className={`${CHIP_CLASS} tabular-nums`}
-            >
-              <PhoneIcon />
-              {contact.phone}
-            </a>
-          ) : null}
+      {contact || isAnnounced ? (
+        // An announced place is there before its links, and takes no room while it is empty.
+        <div
+          aria-live={isAnnounced ? "polite" : undefined}
+          className={`flex flex-wrap gap-2 ${contact ? "sm:mt-2" : "-mt-2 sm:mt-0"} ${wide}`}
+        >
+          {contact ? <ContactLinks contact={contact} describedBy={id} /> : null}
         </div>
       ) : null}
     </li>
