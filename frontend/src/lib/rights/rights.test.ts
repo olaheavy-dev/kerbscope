@@ -26,7 +26,7 @@ it.each(
     lastDayOfSixMonths: "2020-09-09",
   };
   const answer = rightsAnswer(report, "2020-03-10", payment, "2025-03-11")!;
-  // The page puts what a card company or a bank may owe in a closed row. The words are the same.
+  // The page puts what a card company or a bank may owe in a row of its own. The words are the same.
   const all = [...answer.statements, ...(answer.payment?.statements ?? [])];
   expect([answer.headline, ...all.map(written)]).toMatchSnapshot();
 });

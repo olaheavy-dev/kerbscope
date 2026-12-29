@@ -64,7 +64,7 @@ function yearsLater(day: string, years: number): string {
 export interface RightsAnswer {
   headline: string;
   statements: readonly Statement[];
-  /** Who else can owe the person money, by how they paid. The page keeps it in a closed row. */
+  /** Who else can owe the person money, by how they paid. The page keeps it in a row that opens and closes. */
   payment?: {
     title: string;
     hint: string;

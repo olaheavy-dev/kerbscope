@@ -36,12 +36,12 @@ public sealed partial class AnswerCardsTests
     }
 
     [Theory]
-    [InlineData("Taxed", "Valid", "clear|Taxed|Silver, petrol, Euro 6. MOT valid until 13 March 2027.")]
-    [InlineData("TAXED", "valid", "clear|Taxed|Silver, petrol, Euro 6. MOT valid until 13 March 2027.")]
-    [InlineData("SORN", "Valid", "attention|Off the road (SORN)|MOT valid until 13 March 2027. Silver, petrol, Euro 6.")]
-    [InlineData("Untaxed", "Valid", "attention|Not taxed|MOT valid until 13 March 2027. Silver, petrol, Euro 6.")]
-    [InlineData("Not taxed for on road use", "Valid", "attention|Not taxed|MOT valid until 13 March 2027. Silver, petrol, Euro 6.")]
-    [InlineData("Unknown", "Valid", "neutral|Tax status not known|MOT valid until 13 March 2027. Silver, petrol, Euro 6.")]
+    [InlineData("Taxed", "Valid", "clear|Taxed|Silver, petrol, Euro 6. DVLA says that the MOT is valid until 13 March 2027.")]
+    [InlineData("TAXED", "valid", "clear|Taxed|Silver, petrol, Euro 6. DVLA says that the MOT is valid until 13 March 2027.")]
+    [InlineData("SORN", "Valid", "attention|Off the road (SORN)|DVLA says that the MOT is valid until 13 March 2027. Silver, petrol, Euro 6.")]
+    [InlineData("Untaxed", "Valid", "attention|Not taxed|DVLA says that the MOT is valid until 13 March 2027. Silver, petrol, Euro 6.")]
+    [InlineData("Not taxed for on road use", "Valid", "attention|Not taxed|DVLA says that the MOT is valid until 13 March 2027. Silver, petrol, Euro 6.")]
+    [InlineData("Unknown", "Valid", "neutral|Tax status not known|DVLA says that the MOT is valid until 13 March 2027. Silver, petrol, Euro 6.")]
     [InlineData("Taxed", "Not valid", "warning|DVLA says that the MOT is not valid|DVLA gives its last day as 13 March 2027. Taxed. Silver, petrol, Euro 6.")]
     [InlineData("SORN", "Not valid", "warning|Off the road (SORN)|DVLA says that the MOT is not valid. DVLA gives its last day as 13 March 2027. Silver, petrol, Euro 6.")]
     [InlineData("Taxed", "No details held by DVLA", "neutral|Taxed|DVLA has no details of an MOT. DVLA gives its last day as 13 March 2027. Silver, petrol, Euro 6.")]
@@ -60,7 +60,7 @@ public sealed partial class AnswerCardsTests
         var records = Records(Test(2025, "PASSED", 9));
 
         Assert.Equal(
-            "vehicle.identity|neutral|Taxed|The MOT ran out on 13 March 2026. Silver, petrol, Euro 6.|",
+            "vehicle.identity|neutral|Taxed|DVLA says that the MOT ran out on 13 March 2026. Silver, petrol, Euro 6.|",
             Written(Only(records with { Vehicle = Vehicle("Taxed", "Valid") with { MotExpiryDate = new DateOnly(2026, 3, 13) } }, AnswerFacts.VehicleIdentity)));
         Assert.Equal(
             "mot.latest|neutral|Passed the last MOT, on 14 March 2025|It ran out on 13 March 2026. 9 miles. 1 test on record.|",

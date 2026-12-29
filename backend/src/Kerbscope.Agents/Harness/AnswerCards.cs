@@ -205,14 +205,16 @@ public static partial class AnswerCards
 
             var mot = status.ToUpperInvariant() switch
             {
-                "VALID" when isOver => givesDate ? $"The MOT ran out on {date}." : null,
-                "VALID" when givesDate => $"MOT valid until {date}.",
-                "VALID" => isOnTestLine && AnswerFacts.IsPass(Latest!) ? null : "MOT valid.",
+                "VALID" when isOver => givesDate ? $"DVLA says that the MOT ran out on {date}." : null,
+                "VALID" when givesDate => $"DVLA says that the MOT is valid until {date}.",
+                "VALID" => isOnTestLine && AnswerFacts.IsPass(Latest!) ? null : "DVLA says that the MOT is valid.",
                 "NO DETAILS HELD BY DVLA" => Sentences("DVLA has no details of an MOT.", lastDay),
                 "" or "UNKNOWN" => Sentences("DVLA does not give the MOT status.", lastDay),
                 _ => Sentences($"DVLA gives the MOT status as “{status}”.", lastDay)
             };
-            var tone = taxTone == AnswerTones.Clear && (!isValid || isOver) ? AnswerTones.Neutral : taxTone;
+            // Green only when every fact on the line is good, and DVSA's last test does not say something else.
+            var isGood = isValid && !isOver && (Latest is null || AnswerFacts.IsPass(Latest));
+            var tone = taxTone == AnswerTones.Clear && !isGood ? AnswerTones.Neutral : taxTone;
             return Line(
                 AnswerFacts.VehicleIdentity,
                 tone,
@@ -226,13 +228,14 @@ public static partial class AnswerCards
             var vehicle = records.Vehicle!;
             var colour = RecordText.Clean(vehicle.Colour).ToLowerInvariant();
             var fuel = RecordText.Clean(vehicle.FuelType).ToLowerInvariant();
-            var euro = Capital(RecordText.Clean(vehicle.EuroStatus).ToLowerInvariant());
+            var euro = RecordText.Clean(vehicle.EuroStatus);
+            euro = euro.StartsWith("Euro ", StringComparison.OrdinalIgnoreCase) ? $"Euro {euro[5..]}" : string.Empty;
             var isSaid = Shows(AnswerFacts.VehicleUlez) && records.Report?.UlezReason.Contains($"{euro} ", StringComparison.OrdinalIgnoreCase) == true;
             var words = AnswerFacts.JoinRecorded(
                 ", ",
                 colour == "unknown" ? null : colour,
                 fuel switch { "unknown" => null, "electricity" => "electric", _ => fuel },
-                isSaid || !euro.Any(char.IsAsciiDigit) ? null : euro);
+                isSaid ? null : euro);
             return words.Length == 0 ? null : $"{Capital(words)}.";
         }
 
@@ -359,14 +362,15 @@ public static partial class AnswerCards
             var groups = picked
                 .GroupBy(x => AnswerFacts.ItemWords(x.Defect), StringComparer.Ordinal)
                 .Select(g => (Words: g.Key, Records: g
-                    .GroupBy(x => (x.Date, Grade: Grade(x.Defect)))
-                    .Select(r => (r.Key.Date, r.Key.Grade, Times: r.Count()))
+                    .GroupBy(x => (Date: x.Test.CompletedDate, Grade: Grade(x.Defect)))
+                    // A fail and its retest on one day can both list an item. That is one item, not two.
+                    .Select(r => (r.Key.Date, r.Key.Grade, Times: r.GroupBy(x => x.Test, ReferenceEqualityComparer.Instance).Max(t => t.Count())))
                     .OrderBy(r => r.Date)
                     .ToArray()))
                 .ToArray();
             var isSeriousNow = !AnswerFacts.IsPass(Latest!) && Latest!.Defects.Any(d => d.Note is null && !AnswerFacts.IsMinor(d) && !Same(d.Severity, "PRS"));
             var tone = isSeriousNow ? AnswerTones.Warning : AnswerTones.Attention;
-            var newest = picked.Max(x => x.Date);
+            var newest = picked.Max(x => x.Test.CompletedDate);
             var isOneDay = leftOut == 0 && groups.All(g =>
                 g.Records[^1].Date == newest && g.Records.All(r => r.Grade == g.Records[0].Grade));
             if (!isOneDay)
@@ -381,13 +385,13 @@ public static partial class AnswerCards
             string[] grades = [.. groups.Select(g => g.Records[0].Grade).Distinct()];
             var counted = grades.Length == 1 ? Counted(grades[0]) : null;
             var (one, many) = counted ?? ("MOT item", "MOT items");
-            // The same words can stand twice in one test, and each record counts.
+            // The same words can stand twice in one test, and each time counts.
             var count = groups.Sum(g => g.Records[^1].Times);
             var title = $"{AnswerFacts.Count(count, one, many)} on {InWords(newest)}";
             return Line(id, tone, title, null, [
                 .. groups.Select(g => new AnswerItem(g.Words, Sentences(
                     counted is null ? $"{Capital(g.Records[0].Grade)}." : null,
-                    g.Records[^1].Times == 1 ? null : Invariant($"Recorded {g.Records[^1].Times} times."),
+                    g.Records[^1].Times == 1 ? null : $"Recorded {HowOften(g.Records[^1].Times)} in this test.",
                     g.Records.Length == 1 ? null : $"Also on {Listed(g.Records[..^1].Select(r => OnDay(r.Date, r.Times)))}.") is { Length: > 0 } note ? note : null))
             ]);
         }
@@ -406,7 +410,9 @@ public static partial class AnswerCards
         };
 
         private static string OnDay(DateOnly date, int times) =>
-            times == 1 ? InWords(date) : Invariant($"{InWords(date)} ({times} times)");
+            times == 1 ? InWords(date) : $"{InWords(date)} ({HowOften(times)} in that test)";
+
+        private static string HowOften(int times) => times == 2 ? "twice" : Invariant($"{times} times");
 
         private static string Days(DateOnly[] dates) => Listed(dates.Select(InWords));
 

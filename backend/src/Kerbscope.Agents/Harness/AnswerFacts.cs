@@ -261,9 +261,9 @@ public static partial class AnswerFacts
     /// Every item more serious than a minor or an advisory is listed. Minor items and advisories only
     /// fill the space left up to the limit, newest first, and the answer says how many were left out.
     /// </summary>
-    internal static (IReadOnlyList<(DateOnly Date, MotDefect Defect)> Shown, int LeftOut) PickDefects(IEnumerable<MotTestRecord> newestFirst)
+    internal static (IReadOnlyList<(MotTestRecord Test, MotDefect Defect)> Shown, int LeftOut) PickDefects(IEnumerable<MotTestRecord> newestFirst)
     {
-        var all = newestFirst.SelectMany(t => t.Defects.Where(d => d.Note is null).Select(d => (t.CompletedDate, Defect: d))).ToArray();
+        var all = newestFirst.SelectMany(t => t.Defects.Where(d => d.Note is null).Select(d => (Test: t, Defect: d))).ToArray();
         var serious = all.Where(x => !IsMinor(x.Defect)).ToArray();
         var minor = all.Where(x => IsMinor(x.Defect)).ToArray();
         var shownMinor = minor.Take(Math.Max(0, DefectLimit - serious.Length)).ToArray();
@@ -279,7 +279,7 @@ public static partial class AnswerFacts
             return new AnswerFact(MotDefects, $"{Record("DVSA", source)}: {NoDefects(tests)}.", AlwaysShow: false);
         }
 
-        var items = shown.Select(x => Invariant($"{x.Date:yyyy-MM-dd} ({SeverityInWords(x.Defect.Severity)}): {ItemWords(x.Defect)}"));
+        var items = shown.Select(x => Invariant($"{x.Test.CompletedDate:yyyy-MM-dd} ({SeverityInWords(x.Defect.Severity)}): {ItemWords(x.Defect)}"));
         var text = $"{Record("DVSA", source)}: Recorded MOT items: {string.Join("; ", items)}.";
         return new AnswerFact(MotDefects, leftOut > 0 ? $"{text} {LeftOutWords(leftOut)}" : text, AlwaysShow: true);
     }
