@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { api } from "@/lib/api/browser";
 import type { RightsReport } from "@/lib/rights/rightsForm";
 import { VehicleAuditError, fetchVehicleAudit } from "@/lib/vehicles/auditClient";
+import { pressAsSoonAsShown } from "@/testing/pressAsSoonAsShown";
 
 import { RightsTool } from "./RightsTool";
 
@@ -138,18 +139,18 @@ it("asks for every missing detail and makes none up", async () => {
   expect(audit).not.toHaveBeenCalled();
 });
 
-it("keeps the focus in the letter when it is pressed as soon as the answer appears", async () => {
-  // The observer runs right after the answer is on the page, before React runs its later effects.
-  const observer = new MutationObserver(() => {
-    const button = screen.queryByRole("button", { name: "Write the letter" });
-    if (!button) return;
-    observer.disconnect();
-    button.click();
-  });
-  observer.observe(document.body, { childList: true, subtree: true });
-  await openLetter();
-  const wish = screen.getByRole("radio", { name: "Return the car for a full refund" });
+it("goes to the letter's first field when it is started as soon as the answer appears", async () => {
+  apiAnswers("ShortTermRightToReject");
+  render(<RightsTool />);
+  const pressed = pressAsSoonAsShown("Start the letter");
+  choose("A dealer");
+  type("When did you get the car?", "2026-03-10");
+  type("When did you first notice the fault?", "2026-03-15");
+  choose("Debit card, bank transfer, cash or a bank loan");
+  press("Check your rights");
+  const wish = await screen.findByRole("radio", { name: "Return the car for a full refund" });
   await waitFor(() => expect(wish).toHaveFocus());
+  expect(pressed()).toBe(1);
 });
 
 it("asks for a repair in the first six months, and never for a full refund", async () => {

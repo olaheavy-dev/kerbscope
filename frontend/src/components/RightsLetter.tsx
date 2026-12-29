@@ -8,6 +8,7 @@ import { DraftToCopy } from "@/components/DraftToCopy";
 import { Choices, FieldProblem } from "@/components/FormFields";
 import type { CheckedRights } from "@/components/RightsResult";
 import { isBusyElsewhere } from "@/lib/focus";
+import { useFocusNext } from "@/lib/useFocusNext";
 import {
   LETTER_FIELD,
   type LetterForm,
@@ -141,7 +142,12 @@ export function RightsLetter({
   const [revision, setRevision] = useState(0);
   const running = useRef<AbortController | null>(null);
   const box = useRef<HTMLTextAreaElement>(null);
-  const focusNext = useRef<string | null>(null);
+  const focusNext = useFocusNext((id) => {
+    // Reading the records takes a moment, so the person can be typing somewhere else by now.
+    if (isBusyElsewhere(tool.current)) return;
+    if (id === "draft") box.current?.focus();
+    else document.getElementById(`${uid}-${id}`)?.focus();
+  });
 
   // Runs when the person starts again, and when Next.js hides the page because they left it.
   useEffect(
@@ -151,15 +157,6 @@ export function RightsLetter({
     },
     [],
   );
-  useEffect(() => {
-    if (!focusNext.current) return;
-    // Reading the records takes a moment, so the person can be typing somewhere else by now.
-    if (!isBusyElsewhere(tool.current)) {
-      if (focusNext.current === "draft") box.current?.focus();
-      else document.getElementById(`${uid}-${focusNext.current}`)?.focus();
-    }
-    focusNext.current = null;
-  });
 
   /** Ends the letter being written, so that it never appears after the person moved on. */
   function stop() {
@@ -182,7 +179,8 @@ export function RightsLetter({
 
   function refuse(found: Map<string, string>) {
     setProblems(found);
-    focusNext.current = found.keys().next().value ?? null;
+    const [first] = found.keys();
+    if (first) focusNext(first);
   }
 
   async function write() {
@@ -237,7 +235,7 @@ export function RightsLetter({
     stop();
     setSaid("Your letter is ready.");
     setRevision((current) => current + 1);
-    focusNext.current = "draft";
+    focusNext("draft");
   }
 
   const field = (name: Exclude<keyof LetterForm, "wish">) => ({
@@ -279,7 +277,7 @@ export function RightsLetter({
         <button
           type="button"
           onClick={() => {
-            focusNext.current = canReturn(report) ? LETTER_FIELD.wish : LETTER_FIELD.fault;
+            focusNext(canReturn(report) ? LETTER_FIELD.wish : LETTER_FIELD.fault);
             onStart();
           }}
           className={`${SUBMIT_CLASS} sm:self-start sm:px-8`}

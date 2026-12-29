@@ -6,6 +6,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { api } from "@/lib/api/browser";
 import type { VehicleAuditResponse } from "@/lib/vehicles/auditClient";
 import { buyerAnswer } from "@/lib/vehicles/buyerAnswer";
+import { pressAsSoonAsShown } from "@/testing/pressAsSoonAsShown";
 
 import { QuoteTool } from "./QuoteTool";
 
@@ -172,6 +173,19 @@ it("adds, changes and removes lines, and drops an old result", async () => {
   expect(screen.getByRole("button", { name: "Add a line" })).toHaveFocus();
   press("Remove line 2");
   expect(screen.queryByRole("button", { name: /^Remove/ })).not.toBeInTheDocument();
+});
+
+it("goes to a new line that is added as soon as the answer appears", async () => {
+  render(<QuoteTool />);
+  const pressed = pressAsSoonAsShown("Add a line", () =>
+    screen.queryByRole("heading", { name: "The total is correct" }),
+  );
+  type(PRICE, "321");
+  press("Check the quote");
+  await waitFor(() => expect(pressed()).toBe(1));
+  await waitFor(() =>
+    expect(screen.getAllByLabelText("What is it for? (optional)")[1]).toHaveFocus(),
+  );
 });
 
 it("says what is wrong with each field, and goes to the first one", () => {

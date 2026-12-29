@@ -17,6 +17,7 @@ import { type CheckedQuote, QuoteResult, describeQuote } from "@/components/Quot
 import { VatHelp } from "@/components/VatHelp";
 import { api } from "@/lib/api/browser";
 import { isBusyElsewhere } from "@/lib/focus";
+import { useFocusNext } from "@/lib/useFocusNext";
 import { thingsToAsk } from "@/lib/quote/garageMessage";
 import { parseMoney } from "@/lib/quote/money";
 import {
@@ -189,7 +190,7 @@ export function QuoteTool({
   const root = useRef<HTMLDivElement>(null);
   const running = useRef<AbortController | null>(null);
   const waitsForSums = useRef(false);
-  const focusNext = useRef<string | null>(null);
+  const focusNext = useFocusNext((id) => document.getElementById(`${uid}-${id}`)?.focus());
   const resultHeading = useRef<HTMLHeadingElement>(null);
   const keepPlace = useRef<{ field: Element; top: number } | null>(null);
   const linesHeading = useRef<HTMLHeadingElement>(null);
@@ -208,12 +209,6 @@ export function QuoteTool({
     stay();
     // Safari puts the old scroll position back after a key press, so once more after that.
     requestAnimationFrame(stay);
-  });
-
-  useEffect(() => {
-    if (!focusNext.current) return;
-    document.getElementById(`${uid}-${focusNext.current}`)?.focus();
-    focusNext.current = null;
   });
 
   useEffect(() => {
@@ -282,13 +277,13 @@ export function QuoteTool({
 
   function addLine(kind: QuoteLine["kind"]) {
     change({ lines: [...form.lines, newLine(nextId, kind)] });
-    focusNext.current = `description-${nextId}`;
+    focusNext(`description-${nextId}`);
     setNextId(nextId + 1);
   }
 
   function removeLine(id: number) {
     change({ lines: form.lines.filter((line) => line.id !== id) }, priceField(id));
-    focusNext.current = "add-line";
+    focusNext("add-line");
   }
 
   const registration = plate.replace(/[^a-z0-9]/gi, "").toUpperCase();
@@ -332,7 +327,7 @@ export function QuoteTool({
     setProblems(found);
     const [firstProblem] = found.keys();
     if (firstProblem) {
-      focusNext.current = firstProblem;
+      focusNext(firstProblem);
       return;
     }
 

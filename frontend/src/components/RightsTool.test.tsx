@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { api } from "@/lib/api/browser";
 import type { RightsReport } from "@/lib/rights/rightsForm";
+import { pressAsSoonAsShown } from "@/testing/pressAsSoonAsShown";
 
 import { RightsTool } from "./RightsTool";
 
@@ -183,6 +184,15 @@ it("closes the time limits after an answer, with their names and dates in view",
     "Up to six monthsFor a fault that shows by 9 September 2026",
     "After six monthsFor a fault that shows after 9 September 2026",
   ]);
+});
+
+it("goes to the first question when the person changes the answers as soon as they can", async () => {
+  render(<RightsTool />);
+  const pressed = pressAsSoonAsShown(CHANGE);
+  fillIn();
+  check();
+  await waitFor(() => expect(pressed()).toBe(1));
+  await waitFor(() => expect(screen.getByRole("radio", { name: "A dealer" })).toHaveFocus());
 });
 
 it("opens the letter form when the person asks, and keeps it open", async () => {
