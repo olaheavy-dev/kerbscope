@@ -94,6 +94,8 @@ For [#428](https://github.com/olaheavy-dev/kerbscope/issues/428), see the [defen
 
 The owner chose on 25 December 2026 to do the car page and the home page before the C# checks and the Safari tests. The owner approved the next five batches together the same day: the real data fixes, #111 part 3 and the question box (#123, #125, #87) (all merged), the home page (#124, merged), then the checks (#117, #84, #120), the sample plate and Dependabot. The same day the owner approved merging #117, #120 and Dependabot #11 and #15 without another question, as long as the checks pass.
 
+The [provider startup plan](../superpowers/plans/2026-12-29-provider-keys.md) covers both services (#404). Batch 2 keeps the rest of `Program.cs`.
+
 The owner also chose cartoon stories with AI voices that end in the real app, to explain MOTs and market Kerbscope. They use made-up cars, no government logos and facts from GOV.UK. Posting starts when the public website is online.
 
 The same day the owner said "yes, start on them and merge each when clean" to these: #121, #135, #140 and #141, then the garage quote steps #142, #143 and #144. A new package, a cost or a product choice still needs a question.
@@ -139,11 +141,13 @@ On 28 December 2026 the owner said "we can do all before launch", after a plan t
 
 Waiting for the owner: the words for About and Privacy, and a photo or PDF of a quote (#145), because it needs paid AI calls. When the words arrive, fill the marked boxes, link the pages in the footer, and take away `robots` so that search engines can find them.
 
-Other small fixes are #236 and #237. For #237, CI must keep the pictures of a failed run. That changes a workflow, so it waits for the owner.
+The [quick format check](../superpowers/plans/2026-12-29-quick-format.md) is local to Kerbscope (#236). The other small fix is #237. For #237, CI must keep the pictures of a failed run. That changes a workflow, so it waits for the owner.
 
 The quote matching is right on 61 of 120 unseen lines, up from 49, and claimed too much on none of them (#216). Longer word lists add less each time, so a better score needs AI.
 
 ## Blockers
+
+The [home heading contrast plan](../superpowers/plans/2026-12-29-heading-contrast.md) covers text that the automated accessibility check may skip (#184).
 
 The [Safari comparison test (#319)](https://github.com/olaheavy-dev/kerbscope/issues/319) timed out on desktop and iPhone in separate runs of PR #317. No physical phone or Firefox test yet. The public website waits for the points in #256, and About and Privacy wait for the owner's words.
 

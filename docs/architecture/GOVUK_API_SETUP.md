@@ -1,6 +1,6 @@
 # GOV.UK DVLA VES & DVSA MOT History API Setup
 
-Kerbscope runs against deterministic mock fixtures (`MockVehicleDataProvider`) in the environments Development and Testing only, so local development and CI tests pass with zero secrets. In any other environment the API stops at the start when it has no key, or when it uses DVLA's test (UAT) service, and says which settings to change (#314). When you add your live GOV.UK credentials in a git-ignored `backend/.env` file, `Kerbscope.Api` automatically switches to `LiveDvlaVesClient` and `LiveDvsaMotClient`.
+Kerbscope runs against deterministic mock fixtures (`MockVehicleDataProvider`) in the environments Development and Testing only, so local development and CI tests pass with zero secrets. In any other environment the API stops at the start if either the DVLA or DVSA settings are incomplete or blank, or if it uses DVLA's test (UAT) service. It names the setting without showing the value (#314, #404). When you add your live GOV.UK credentials in a git-ignored `backend/.env` file, `Kerbscope.Api` automatically switches to `LiveDvlaVesClient` and `LiveDvsaMotClient`.
 
 ## 1. Create Your Local `backend/.env`
 

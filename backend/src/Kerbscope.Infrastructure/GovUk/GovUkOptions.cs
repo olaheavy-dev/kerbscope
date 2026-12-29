@@ -68,10 +68,17 @@ public sealed class DvsaMotOptions
 
     public string? ApiKey { get; set => field = value?.Trim(); }
 
-    public bool IsConfigured =>
-        GovUkKey.IsReal(ApiKey) &&
-        GovUkKey.IsReal(ClientId) &&
-        GovUkKey.IsReal(ClientSecret) &&
-        GovUkKey.IsReal(TokenUrl) &&
-        !string.IsNullOrWhiteSpace(ScopeUrl);
+    public bool IsConfigured => MissingSetting is null;
+
+    public string? MissingSetting
+    {
+        get
+        {
+            if (!GovUkKey.IsReal(ApiKey)) return "DvsaMot__ApiKey";
+            if (!GovUkKey.IsReal(ClientId)) return "DvsaMot__ClientId";
+            if (!GovUkKey.IsReal(ClientSecret)) return "DvsaMot__ClientSecret";
+            if (!GovUkKey.IsReal(TokenUrl)) return "DvsaMot__TokenUrl";
+            return string.IsNullOrWhiteSpace(ScopeUrl) ? "DvsaMot__ScopeUrl" : null;
+        }
+    }
 }
