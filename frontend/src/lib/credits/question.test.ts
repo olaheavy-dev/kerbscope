@@ -4,7 +4,7 @@ import { CREDITS_SAYS, isCreditsQuestion } from "@/lib/credits/question";
 
 // The two lists are made from ways to ask and things to ask about, so that one missing word shows up as many failures.
 const each = (ways: string[], things: string[]) =>
-  things.flatMap((thing) => ways.map((way) => way.replace("*", thing)));
+  things.flatMap((thing) => ways.map((way) => way.replaceAll("*", thing)));
 
 const PICTURES = [
   "the pictures",
