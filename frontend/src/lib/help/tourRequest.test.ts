@@ -14,6 +14,37 @@ const each = (...parts: readonly (readonly string[])[]): string[] =>
   );
 
 const SITES = ["Kerbscope", "this site", "the website", "this chat", "your app", "this page"];
+/** Ways to ask what our site does. With another thing in the gap, each one is a question about that thing. */
+const ASKS: readonly ((thing: string) => string)[] = [
+  (thing) => `what does ${thing} do`,
+  (thing) => `what can ${thing} do`,
+  (thing) => `what can ${thing} do for me`,
+  (thing) => `how does ${thing} work`,
+  (thing) => `what is ${thing}`,
+  (thing) => `what's ${thing}`,
+  (thing) => `what is ${thing} for`,
+  (thing) => `how do I use ${thing}`,
+  (thing) => `how to use ${thing}`,
+  (thing) => `show me how ${thing} works`,
+  (thing) => `tell me how ${thing} works`,
+  (thing) => `show me what ${thing} can do`,
+  (thing) => `show me how to use ${thing}`,
+  (thing) => `talk me through ${thing}`,
+  (thing) => `can you walk me through ${thing}`,
+  (thing) => `show me around ${thing}`,
+  (thing) => `give me a tour of ${thing}`,
+  (thing) => `how can ${thing} help me`,
+  (thing) => `what can I do with ${thing}`,
+  (thing) => `what can I do on ${thing}`,
+];
+/** Words that a person can use for a part of our site, and also for something about a car, a garage or a sale. */
+const NOT_ONLY_OURS = [
+  ...["service", "check", "report", "history", "quote", "guide", "garage", "work", "test"],
+  ...["card", "letter", "record", "tool", "system", "programme", "result", "answer", "form"],
+  ...["comparison", "recall", "warranty", "inspection", "search", "help", "screen", "display"],
+  ...["car", "MOT", "advert", "dealer", "seller", "logbook", "number plate", "key", "scan"],
+];
+const WHOSE = ["the", "this", "your", "my", "a"];
 const OPENS = [
   ...each(
     ["", "please", "can you", "could you please", "hi, can you", "I'd like you to"],
@@ -44,6 +75,17 @@ const OPENS = [
   "how can you help me",
   "what can I do here",
   "what can I ask you here",
+  ...ASKS.flatMap((ask) => SITES.map(ask)),
+  ...each(["I need", "we need", "I want", "let's have", "let me have", "can I see"], ["a tour"]),
+  "what can I ask you",
+  "what can we ask you",
+  "show me what you can do",
+  "tell me what you do",
+  "what's this site about",
+  // As people type on a phone.
+  ...["what can u do", "wat can you do", "what can yuo do", "how do u work"],
+  ...["show me arround", "show me aroud", "shwo me around", "show me aronud"],
+  ...["give me a tuor", "what is kerbscop", "how does this webiste work", "pls show me around"],
   "tour",
   "start the tour",
   "take the tour again",
@@ -87,6 +129,18 @@ const THINGS = [
   "this fault",
 ];
 const STAYS = [
+  ...ASKS.flatMap((ask) =>
+    NOT_ONLY_OURS.flatMap((thing) => WHOSE.map((whose) => ask(`${whose} ${thing}`))),
+  ),
+  // The car's own app, and a page of its logbook.
+  ...ASKS.flatMap((ask) => ["the app", "my app", "the car's app", "the page", "it"].map(ask)),
+  "what can I ask",
+  "what can I ask for",
+  "what can I ask you about the dealer",
+  "what is this",
+  "how do I use this",
+  "do I need a tour",
+  "do I need a tow bar",
   // The words of the tour, about a car.
   ...each(
     [
