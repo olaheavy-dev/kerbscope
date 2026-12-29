@@ -253,6 +253,18 @@ const TIED: readonly ((end: string, part: string) => string)[] = [
   (end, part) => `from ${part} ${end}`,
   (end, part) => `from ${end} ${part}`,
 ];
+const JOINS = [
+  " and ",
+  " & ",
+  " + ",
+  "/",
+  ", ",
+  "; ",
+  ". ",
+  " plus ",
+  " to ",
+  " and nearside ",
+].concat(" and also at the exhaust ");
 const END_OF_CAR: readonly ((end: string, part: string) => string)[] = [
   (end) => `at ${end}`,
   (end) => `towards the ${end}`,
@@ -376,7 +388,7 @@ describe.each(VEHICLE_ARCHETYPES)("the end of a part and the end of the car, on 
       for (const others of groups.filter((group) => group !== ones))
         for (const one of ones)
           for (const other of others)
-            for (const join of [" and ", " & ", "/", " and nearside "])
+            for (const join of JOINS)
               for (const say of [
                 `Exhaust leaking (6.1.2 (a)) ${one}${join}${other}`,
                 `Exhaust ${one}${join}${other} leaking`,
@@ -384,7 +396,7 @@ describe.each(VEHICLE_ARCHETYPES)("the end of a part and the end of the car, on 
               ]) {
                 const { x, notes } = mark("exhaust_emissions", say);
                 expect(Math.abs(x), say).toBe(0);
-                expect(notes[0], say).toMatch(/^We could not tell|or names both\.$/);
+                expect(notes[0] ?? "no note", say).toMatch(/^We could not tell|or names both\.$/);
               }
     for (const label of [
       "Exhaust leaking front pipe, rear box",
@@ -403,6 +415,17 @@ describe.each(VEHICLE_ARCHETYPES)("the end of a part and the end of the car, on 
     ])
       expectEnd("exhaust_emissions", label, "rear");
     expectEnd("engine_bay", "Oil leak from engine and gearbox", "front");
+    // An engine has a front and a rear too, and it stays in its one place.
+    for (const label of [
+      "Engine mountings deteriorated front and rear",
+      "Front and rear engine mountings deteriorated",
+      "Engine front and rear mountings deteriorated",
+      "Oil leak from engine front and rear",
+    ])
+      expectEnd("engine_bay", label, "front");
+    expectMiddle("engine_bay", "Oil leak from engine and at rear");
+    // The slash of "n/s" joins nothing.
+    expectEnd("exhaust_emissions", "Rear Exhaust leaking n/s centre joint", "rear");
   });
 
   it("does not take what the engine is doing for a place", () => {

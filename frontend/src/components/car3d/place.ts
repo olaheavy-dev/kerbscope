@@ -125,7 +125,7 @@ const isPlace = (part: string, text: string) =>
   new RegExp(`\\b(?:from|at|on|of)\\s+(?:the\\s+)?(?:exhaust\\s+)?${part}`, "i").test(text);
 
 // "Front pipe and rear box" are two places, and one pin cannot stand at both.
-const JOIN = "(?:\\band\\b|&|/|,)\\s*(?:\\w+[\\s-]+){0,2}";
+const JOIN = "(?:\\b(?:and|plus|to)\\b|(?<!\\b[no])/|[&+,;.])\\s*(?:\\w+[\\s-]+){0,4}";
 const PLACE_WORDS = new RegExp(
   `\\b(?:(?<rear>${TAILPIPE})|(?<centre>${CENTRE})|(?<engine>${AT_ENGINE})|(?<end>${END})\\b(?!\\s+of\\b))`,
   "gi",
@@ -133,8 +133,12 @@ const PLACE_WORDS = new RegExp(
 const AFTER_JOIN = new RegExp(`${JOIN}$`, "i");
 const JOINED = new RegExp(`^(?:\\s+\\w+){0,2}\\s*${JOIN}$`, "i");
 
+// "Engine front and rear mountings": these are the ends of the engine.
+const END_OF_ENGINE = /^\s*(?:$|[,.;()&/]|(?:and|or|to|engine|mount\w*)\b)/i;
+
 /** With no end, only two places beside each other count: "manifold and rear box". */
 function joinsAnotherPlace(text: string, end: End | null): boolean {
+  const namesEngine = new RegExp(`\\b${AT_ENGINE}`, "i").test(text);
   let last: { place: string; until: number } | null = null;
   for (const { 0: words, index, groups } of text.matchAll(PLACE_WORDS)) {
     const place = groups?.centre
@@ -144,7 +148,13 @@ function joinsAnotherPlace(text: string, end: End | null): boolean {
         : "rear";
     const before = text.slice(0, index);
     // ", engine oil level ok" is a remark and not a second place.
-    const isRemark = groups?.engine !== undefined && /,\s*$/.test(before);
+    const isRemark = /^engine/i.test(words) && /[,.;]\s*$/.test(before);
+    const isOfEngine =
+      namesEngine &&
+      groups?.end !== undefined &&
+      END_OF_ENGINE.test(text.slice(index + words.length)) &&
+      !/\b(?:at|on|the)\s+$/i.test(before);
+    if (isOfEngine) continue;
     if (!isRemark) {
       if (end && place !== end && AFTER_JOIN.test(before)) return true;
       if (last && last.place !== place && JOINED.test(before.slice(last.until))) return true;
