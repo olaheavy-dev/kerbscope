@@ -20,6 +20,16 @@ using Kerbscope.Infrastructure.Rag;
 using Kerbscope.MCP;
 using Microsoft.AspNetCore.Authentication;
 
+// The argument itself is not printed: it could be a connection string, typed in the wrong place.
+if (DatabaseStep.HasUnknownArgument(args))
+{
+    await Console.Error.WriteLineAsync(
+        "Kerbscope could not read its arguments. The only command is \"migrate\", with nothing after it. " +
+        "Settings are given as --name value or name=value.");
+    Environment.ExitCode = 2;
+    return;
+}
+
 // Load git-ignored backend/.env for local development before ASP.NET Core builds configuration.
 var aspnetEnv = Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT");
 if (string.IsNullOrEmpty(aspnetEnv) || string.Equals(aspnetEnv, "Development", StringComparison.OrdinalIgnoreCase))

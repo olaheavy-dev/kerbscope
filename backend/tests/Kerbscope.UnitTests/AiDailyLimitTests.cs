@@ -140,12 +140,13 @@ public sealed class AiDailyLimitTests
         public Task<AiSpend> ReadAsync(DateOnly day, CancellationToken ct = default) => inner.ReadAsync(day, ct);
     }
 
-    /// <summary>Needs a real database: "Host=localhost;Port=...;Username=postgres;Password=...". CI has none.</summary>
+    /// <summary>Needs a real database: "Host=localhost;Port=...;Username=postgres;Password=...".</summary>
     private sealed class DatabaseFactAttribute : FactAttribute
     {
         public DatabaseFactAttribute()
         {
-            if (string.IsNullOrEmpty(Database))
+            // On GitHub a skip would hide them, so there they run, and fail without a database.
+            if (string.IsNullOrEmpty(Database) && Environment.GetEnvironmentVariable("GITHUB_ACTIONS") != "true")
             {
                 Skip = "Set KERBSCOPE_TEST_DATABASE to a PostgreSQL database.";
             }

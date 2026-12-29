@@ -1,0 +1,205 @@
+using System.Data.Common;
+using System.Text.RegularExpressions;
+using Kerbscope.Core.Interfaces;
+using Kerbscope.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+using Npgsql;
+
+namespace Kerbscope.UnitTests;
+
+/// <summary>Every store goes through Entity Framework Core, with a known number of commands for each call (#256).</summary>
+public sealed partial class DatabaseAccessTests
+{
+    private static string? Database => Environment.GetEnvironmentVariable("KERBSCOPE_TEST_DATABASE");
+
+    private sealed class DatabaseFactAttribute : FactAttribute
+    {
+        public DatabaseFactAttribute()
+        {
+            // On GitHub a skip would hide them, so there they run, and fail without a database.
+            if (string.IsNullOrEmpty(Database) && Environment.GetEnvironmentVariable("GITHUB_ACTIONS") != "true")
+            {
+                Skip = "Set KERBSCOPE_TEST_DATABASE to a PostgreSQL database.";
+            }
+        }
+    }
+
+    [Fact]
+    public void TheModel_HasNoChangeWithoutAMigration()
+    {
+        using var db = new KerbscopeDbContext(KerbscopeDb.Options("Host=localhost"));
+
+        Assert.False(
+            db.Database.HasPendingModelChanges(),
+            "Add one: dotnet ef migrations add <name> --project backend/src/Kerbscope.Infrastructure --output-dir Persistence/Migrations");
+    }
+
+    /// <summary>The only files that may reach the database without the context, each with its reason.</summary>
+    private static readonly Dictionary<string, string> Exceptions = new()
+    {
+        ["KerbscopeDb.cs"] = "sets up the context, and closes a store's connections",
+        ["PgVectorSchemaSql.cs"] = "SQL for a table that nothing creates or reads today"
+    };
+
+    [Fact]
+    public void NoSourceFileReachesTheDatabase_ExceptThroughTheContext()
+    {
+        var folder = new DirectoryInfo(AppContext.BaseDirectory);
+        while (!File.Exists(Path.Combine(folder.FullName, "Kerbscope.slnx")))
+        {
+            folder = folder.Parent!;
+        }
+
+        var files = Directory
+            .EnumerateFiles(Path.Combine(folder.FullName, "src"), "*.cs", SearchOption.AllDirectories)
+            .Where(file => !BuildFolder().IsMatch(file))
+            .ToList();
+
+        Assert.Contains(files, file => file.EndsWith("KerbscopeDb.cs", StringComparison.Ordinal));
+        Assert.DoesNotContain(
+            files.Where(file => !Exceptions.ContainsKey(Path.GetFileName(file))),
+            file => DirectRoute().IsMatch(File.ReadAllText(file)));
+    }
+
+    [Theory]
+    [InlineData("new NpgsqlCommand(sql)")]
+    [InlineData("NpgsqlDataSource.Create(connectionString)")]
+    [InlineData("new NpgsqlConnection(connectionString)")]
+    [InlineData("connection.CreateCommand()")]
+    [InlineData("db.Database.GetDbConnection()")]
+    public void TheCheckSeesADirectRoute(string code) => Assert.Matches(DirectRoute(), code);
+
+    /// <summary>EF's own strategy would put a passing error like this one inside an InvalidOperationException.</summary>
+    [DatabaseFact]
+    public async Task AStoreThatWaitsTooLong_GivesTheDatabasesOwnError()
+    {
+        var schema = $"waits_{Guid.NewGuid():N}";
+        await using var admin = NpgsqlDataSource.Create(Database!);
+        await using (var create = admin.CreateCommand($"CREATE SCHEMA {schema}"))
+        {
+            await create.ExecuteNonQueryAsync();
+        }
+
+        try
+        {
+            var database = new NpgsqlConnectionStringBuilder(Database!) { SearchPath = schema, CommandTimeout = 1 }.ConnectionString;
+            await DatabaseSchema.MigrateAsync(database);
+            await using var holder = await admin.OpenConnectionAsync();
+            await using var transaction = await holder.BeginTransactionAsync();
+            await using var hold = new NpgsqlCommand(
+                $"LOCK TABLE {schema}.ai_spend_days IN ACCESS EXCLUSIVE MODE", holder, transaction);
+            await hold.ExecuteNonQueryAsync();
+            await using var store = new PostgresAiSpendStore(database);
+
+            await Assert.ThrowsAsync<NpgsqlException>(() => store.ReadAsync(new DateOnly(2026, 12, 1)));
+        }
+        finally
+        {
+            await using var drop = admin.CreateCommand($"DROP SCHEMA {schema} CASCADE");
+            await drop.ExecuteNonQueryAsync();
+        }
+    }
+
+    private sealed class CommandCount : DbCommandInterceptor
+    {
+        private int _count;
+
+        public int Take() => Interlocked.Exchange(ref _count, 0);
+
+        public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
+            DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result,
+            CancellationToken cancellationToken = default)
+        {
+            Interlocked.Increment(ref _count);
+            return ValueTask.FromResult(result);
+        }
+
+        public override ValueTask<InterceptionResult<int>> NonQueryExecutingAsync(
+            DbCommand command, CommandEventData eventData, InterceptionResult<int> result,
+            CancellationToken cancellationToken = default)
+        {
+            Interlocked.Increment(ref _count);
+            return ValueTask.FromResult(result);
+        }
+
+        public override ValueTask<InterceptionResult<object>> ScalarExecutingAsync(
+            DbCommand command, CommandEventData eventData, InterceptionResult<object> result,
+            CancellationToken cancellationToken = default)
+        {
+            Interlocked.Increment(ref _count);
+            return ValueTask.FromResult(result);
+        }
+    }
+
+    /// <summary>With several rows and several cases, so that a query in a loop would show.</summary>
+    [DatabaseFact]
+    public async Task EachStoreCall_SendsAKnownNumberOfCommands()
+    {
+        var schema = $"commands_{Guid.NewGuid():N}";
+        await using var admin = NpgsqlDataSource.Create(Database!);
+        await using (var create = admin.CreateCommand($"CREATE SCHEMA {schema}"))
+        {
+            await create.ExecuteNonQueryAsync();
+        }
+
+        try
+        {
+            var database = new NpgsqlConnectionStringBuilder(Database!) { SearchPath = schema }.ConnectionString;
+            await DatabaseSchema.MigrateAsync(database);
+            var count = new CommandCount();
+            await using var spend = new PostgresAiSpendStore(database, count);
+            await using var ratings = new PostgresAnswerRatingStore(database, count);
+            await using var cases = new PostgresVehicleCaseMemoryStore(database, count);
+            var day = new DateOnly(2026, 12, 1);
+
+            async Task Sends(int commands, Func<Task> call)
+            {
+                count.Take();
+                await call();
+                Assert.Equal(commands, count.Take());
+            }
+
+            await Sends(1, () => spend.TryHoldAsync(day, 0.03m, 1m));
+            await Sends(1, () => spend.SettleAsync(day, 0.03m, 0.01m));
+            await Sends(1, () => spend.ReadAsync(day));
+
+            var rating = new AnswerRating(Guid.NewGuid(), "topic", ["a"], true, [], day);
+            // Lock the day, try to replace, count, insert.
+            await Sends(4, () => ratings.TrySaveAsync(rating, 10));
+            await Sends(2, () => ratings.TrySaveAsync(rating, 10));
+            await Sends(3, () => ratings.TrySaveAsync(rating with { Id = Guid.NewGuid() }, 1));
+            await ratings.TrySaveAsync(rating with { Id = Guid.NewGuid() }, 10);
+            await Sends(1, () => ratings.ReadAllAsync());
+            await Sends(2, () => ratings.DeleteUpToAsync(day));
+
+            foreach (var plate in (string[])["AA19AAA", "BB19BBB", "CC19CCC"])
+            {
+                await cases.UpsertAuditSnapshotAsync("owner", plate, "mock", "mock", "{}", "{}");
+                await cases.AppendAgentRunAsync(Run(plate));
+                await cases.AppendAgentRunAsync(Run(plate));
+            }
+
+            // Save, then read the case and its runs.
+            await Sends(3, () => cases.UpsertAuditSnapshotAsync("owner", "AA19AAA", "mock", "mock", "{}", "{}"));
+            await Sends(2, () => cases.AppendAgentRunAsync(Run("AA19AAA")));
+            await Sends(2, () => cases.GetCaseAsync("owner", "AA19AAA"));
+            await Sends(1, () => cases.GetCaseAsync("owner", "ZZ19ZZZ"));
+            await Sends(1, async () => Assert.Equal(3, (await cases.ListRecentCasesAsync("owner")).Count));
+        }
+        finally
+        {
+            await using var drop = admin.CreateCommand($"DROP SCHEMA {schema} CASCADE");
+            await drop.ExecuteNonQueryAsync();
+        }
+    }
+
+    private static VehicleCaseRunRecord Run(string plate) =>
+        new(Guid.NewGuid(), "owner", plate, "a", "A", "i", "r", "s", "m", "s", false, null, DateTimeOffset.UtcNow);
+
+    [GeneratedRegex(@"NpgsqlCommand|NpgsqlDataSource|NpgsqlBatch|new NpgsqlConnection\b|CreateCommand\(|GetDbConnection\(")]
+    private static partial Regex DirectRoute();
+
+    [GeneratedRegex(@"[/\\](bin|obj)[/\\]")]
+    private static partial Regex BuildFolder();
+}

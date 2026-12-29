@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Text.RegularExpressions;
 using Kerbscope.Core.Interfaces;
 using Kerbscope.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
@@ -19,12 +20,13 @@ public sealed partial class DatabaseStepTests
 
     private static string? Database => Environment.GetEnvironmentVariable("KERBSCOPE_TEST_DATABASE");
 
-    /// <summary>Needs a real database, with a user who can make schemas and roles. CI has none.</summary>
+    /// <summary>Needs a real database, with a user who can make schemas and roles.</summary>
     private sealed class DatabaseFactAttribute : FactAttribute
     {
         public DatabaseFactAttribute()
         {
-            if (string.IsNullOrEmpty(Database))
+            // On GitHub a skip would hide them, so there they run, and fail without a database.
+            if (string.IsNullOrEmpty(Database) && Environment.GetEnvironmentVariable("GITHUB_ACTIONS") != "true")
             {
                 Skip = "Set KERBSCOPE_TEST_DATABASE to a PostgreSQL database.";
             }
@@ -32,9 +34,12 @@ public sealed partial class DatabaseStepTests
     }
 
     /// <summary>Runs the real program, as a release does.</summary>
-    private static async Task<(int Code, string Output)> MigrateAsync(string connectionString)
+    private static Task<(int Code, string Output)> MigrateAsync(string connectionString) =>
+        RunProgramAsync(connectionString, "migrate");
+
+    private static async Task<(int Code, string Output)> RunProgramAsync(string connectionString, params string[] args)
     {
-        var start = new ProcessStartInfo("dotnet", [Path.Combine(AppContext.BaseDirectory, "Kerbscope.Api.dll"), "migrate"])
+        var start = new ProcessStartInfo("dotnet", [Path.Combine(AppContext.BaseDirectory, "Kerbscope.Api.dll"), .. args])
         {
             RedirectStandardOutput = true,
             RedirectStandardError = true,
@@ -103,6 +108,36 @@ public sealed partial class DatabaseStepTests
         Assert.True(health.IsSuccessStatusCode);
     }
 
+    [Theory]
+    [InlineData("Migrate")]
+    [InlineData("migrate", "--verbose")]
+    [InlineData("--migrate")]
+    [InlineData("serve")]
+    public async Task AnUnknownArgument_EndsWith2_AndNoServerStarts(params string[] args)
+    {
+        var (code, output) = await RunProgramAsync(Unreachable, args);
+
+        Assert.Equal(2, code);
+        Assert.Contains("The only command is \"migrate\"", output, StringComparison.Ordinal);
+    }
+
+    [DatabaseFact]
+    public void ALiveServer_DoesNotStart_WithAWrongPassword_OrADatabaseThatDoesNotExist()
+    {
+        var wrongPassword = new NpgsqlConnectionStringBuilder(Database!) { Password = Marker, Pooling = false };
+        var noDatabase = new NpgsqlConnectionStringBuilder(Database!) { Database = "kerbscope_no_such_database", Pooling = false };
+        foreach (var (connection, state) in (ValueTuple<NpgsqlConnectionStringBuilder, string>[])
+                 [(wrongPassword, "28P01"), (noDatabase, "3D000")])
+        {
+            using var server = Live(connection.ConnectionString);
+
+            var error = Assert.Throws<InvalidOperationException>(() => server.CreateClient());
+
+            Assert.Contains(state, error.Message, StringComparison.Ordinal);
+            Assert.DoesNotContain(Marker, error.ToString(), StringComparison.Ordinal);
+        }
+    }
+
     [DatabaseFact]
     public async Task TheCommandMakesTheTables_AndIsSafeToRunAgain_AndByTwoAtOnce()
     {
@@ -112,9 +147,11 @@ public sealed partial class DatabaseStepTests
         var again = await MigrateAsync(schema.Owner);
 
         Assert.All([both[0], both[1], again], run => Assert.True(run.Code == 0, run.Output));
+        Assert.Contains("_InitialCreate.", both[0].Output + both[1].Output, StringComparison.Ordinal);
+        Assert.DoesNotContain("Applying", again.Output, StringComparison.Ordinal);
         Assert.Equal(
-            "ai_spend_days,answer_rating_days,answer_ratings,vehicle_case_files,vehicle_case_runs",
-            await schema.ReadAsync($"SELECT string_agg(tablename, ',' ORDER BY tablename) FROM pg_tables WHERE schemaname = '{schema.Name}'"));
+            "__EFMigrationsHistory,ai_spend_days,answer_rating_days,answer_ratings,vehicle_case_files,vehicle_case_runs",
+            await schema.ReadAsync($"SELECT string_agg(tablename, ',' ORDER BY tablename COLLATE \"C\") FROM pg_tables WHERE schemaname = '{schema.Name}'"));
     }
 
     /// <summary>The tables as the app made them before there was a command, with a row in each.</summary>
@@ -216,7 +253,8 @@ public sealed partial class DatabaseStepTests
                      "TRUNCATE ai_spend_days",
                      "DELETE FROM ai_spend_days",
                      "DELETE FROM vehicle_case_files",
-                     "UPDATE vehicle_case_runs SET status = 'x'"
+                     "UPDATE vehicle_case_runs SET status = 'x'",
+                     "DELETE FROM \"__EFMigrationsHistory\""
                  ])
         {
             var error = await Assert.ThrowsAsync<PostgresException>(() => Schema.RunAsync(app, forbidden));
@@ -238,7 +276,18 @@ public sealed partial class DatabaseStepTests
         await schema.RunAsync($"REVOKE UPDATE ON answer_ratings FROM {schema.Role}");
         AssertStops(app, "may not UPDATE answer_ratings");
 
+        await schema.RunAsync($"REVOKE USAGE ON SCHEMA {schema.Name} FROM {schema.Role}");
+        AssertStops(app, $"this database role may not use the schema {schema.Name}");
+
+        await schema.RunAsync("""DELETE FROM "__EFMigrationsHistory" """);
+        AssertStops(schema.Owner, "_InitialCreate is not applied");
+        Assert.Equal(0, (await MigrateAsync(schema.Owner)).Code);
+
         await schema.RunAsync("ALTER TABLE answer_ratings DROP COLUMN reasons");
+        var (code, output) = await MigrateAsync(schema.Owner);
+        Assert.True(code == 1, output);
+        Assert.Contains("the column answer_ratings.reasons is missing", output, StringComparison.Ordinal);
+        Assert.DoesNotContain("are ready", output, StringComparison.Ordinal);
         AssertStops(schema.Owner, "the column answer_ratings.reasons is missing");
 
         await schema.RunAsync("DROP TABLE answer_ratings");
@@ -254,6 +303,72 @@ public sealed partial class DatabaseStepTests
         }
     }
 
+    /// <summary>Columns, their types, keys and indexes, from PostgreSQL's own catalogue.</summary>
+    private const string Shape = """
+        SELECT concat_ws('|',
+            (SELECT string_agg(c.relname || '.' || a.attname || ' ' || format_type(a.atttypid, a.atttypmod) || ' ' || a.attnotnull,
+                    ',' ORDER BY c.relname, a.attname)
+                FROM pg_attribute a JOIN pg_class c ON c.oid = a.attrelid
+                WHERE c.relnamespace = current_schema()::regnamespace AND c.relkind = 'r' AND a.attnum > 0
+                    AND c.relname <> '__EFMigrationsHistory'),
+            (SELECT string_agg(conname || ' ' || pg_get_constraintdef(oid), ',' ORDER BY conname) FROM pg_constraint
+                WHERE connamespace = current_schema()::regnamespace AND conname NOT LIKE '%EFMigrations%'
+                    AND contype IN ('p', 'f', 'u')),
+            (SELECT string_agg(indexname, ',' ORDER BY indexname) FROM pg_indexes
+                WHERE schemaname = current_schema() AND tablename <> '__EFMigrationsHistory'));
+        """;
+
+    /// <summary>The first migration is written by hand, so it is held against what EF makes from the model.</summary>
+    [DatabaseFact]
+    public async Task TheFirstMigration_MakesWhatTheModelSays()
+    {
+        await using var migrated = await Schema.MakeAsync();
+        await using var modelled = await Schema.MakeAsync();
+        Assert.Equal(0, (await MigrateAsync(migrated.Owner)).Code);
+        await using (var db = new KerbscopeDbContext(KerbscopeDb.Options(modelled.Owner)))
+        {
+            await modelled.RunAsync(db.Database.GenerateCreateScript());
+        }
+
+        Assert.Equal(await modelled.ReadAsync(Shape), await migrated.ReadAsync(Shape));
+    }
+
+    /// <summary>As during a release, or after going back to the last version of the app.</summary>
+    [DatabaseFact]
+    public async Task AnOlderApp_StartsOnANewerDatabase()
+    {
+        await using var schema = await Schema.MakeAsync();
+        Assert.Equal(0, (await MigrateAsync(schema.Owner)).Code);
+        await schema.RunAsync("""
+            ALTER TABLE ai_spend_days ADD COLUMN added_later int;
+            CREATE TABLE added_later (id int);
+            INSERT INTO "__EFMigrationsHistory" VALUES ('29990101000000_AddedLater', '11.0.0');
+            """);
+
+        await using var server = Live(await schema.MakeAppRoleAsync());
+        using var client = server.CreateClient();
+    }
+
+    [DatabaseFact]
+    public async Task AnAppThatStartsWhileMigrateRuns_StillStarts()
+    {
+        await using var schema = await Schema.MakeAsync();
+        Assert.Equal(0, (await MigrateAsync(schema.Owner)).Code);
+        // What a migration holds while it runs.
+        await using var release = new NpgsqlConnection(
+            new NpgsqlConnectionStringBuilder(schema.Owner) { Pooling = false }.ConnectionString);
+        await release.OpenAsync();
+        await using var transaction = await release.BeginTransactionAsync();
+        await using var hold = new NpgsqlCommand("LOCK TABLE \"__EFMigrationsHistory\" IN ACCESS EXCLUSIVE MODE", release, transaction);
+        await hold.ExecuteNonQueryAsync();
+
+        await using var server = Live(new NpgsqlConnectionStringBuilder(schema.Owner) { CommandTimeout = 2 }.ConnectionString);
+        using var client = server.CreateClient();
+        using var health = await client.GetAsync("/health/live");
+
+        Assert.True(health.IsSuccessStatusCode);
+    }
+
     [DatabaseFact]
     public async Task InOurOwnTesting_TheServerMakesTheTables()
     {
@@ -262,7 +377,7 @@ public sealed partial class DatabaseStepTests
         await using var server = Live(schema.Owner, "Testing");
         using var client = server.CreateClient();
 
-        Assert.Equal("5", await schema.ReadAsync($"SELECT count(*) FROM pg_tables WHERE schemaname = '{schema.Name}'"));
+        Assert.Equal("6", await schema.ReadAsync($"SELECT count(*) FROM pg_tables WHERE schemaname = '{schema.Name}'"));
     }
 
     /// <summary>A schema and a role of a test's own, so a database in use is not touched.</summary>
