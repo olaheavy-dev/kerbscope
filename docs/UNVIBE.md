@@ -16,7 +16,7 @@ Order of authority: **Kerbscope's brief & locked Design Direction > the 11 house
 8. **No gradients:** Flat colour, studio 3D artwork, texture, and typography do the work. No gradient backgrounds, gradient text, or pulsing glow blobs.
 9. **Subtle, quiet animation:** 150 to 400 ms, eased, moving 16 px or less, `opacity` and `transform` only. Zero movement under `prefers-reduced-motion: reduce`.
 10. **No numbering for decoration:** No `01 / 02 / 03` on sections or cards. Order comes from layout. Real sequences (legal clauses, MOT chronology) keep their numbers.
-11. **Restrained primary colour:** British Racing Green (`#0F5132` light / `#34D399` dark) marks the one primary action that matters on the screen. UK Plate Yellow (`#F5B800`) is reserved strictly for the UK number plate itself. Everything else stays neutral.
+11. **Restrained primary colour:** Royal blue (`#23479E` light / `#2F63D8` dark) marks the one primary action that matters on the screen. On a dark page, links and icons use a lighter blue (`#6CB2FF`), because the button blue is too dark to read there. Green means "good" and nothing else. UK Plate Yellow (`#F5B800`) is reserved strictly for the UK number plate itself. Everything else stays neutral.
 
 ## Finish Checklist (Mandatory Before Approval)
 - One clear visual anchor per screen; squint test passes.

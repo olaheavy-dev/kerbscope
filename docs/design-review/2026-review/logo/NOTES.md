@@ -5,6 +5,7 @@
 **Issue:** [#206](https://github.com/olaheavy-dev/kerbscope/issues/206) (under Epic [#198](https://github.com/olaheavy-dev/kerbscope/issues/198))
 **Showcase:** [showcase.html](showcase.html)
 **Changed on 25 December 2026:** the owner asked for a darker car in the light logo. It is now `#092218`, the same as in the dark logo, so the car is easier to see on the green badge.
+**Changed on 29 December 2026:** the owner chose royal blue for the main colour and the logo ([0009](../../../decisions/0009-royal-blue-main-colour.md)). The shapes stay. The badge is `#23479E`, or `#2F63D8` in dark mode, with a `#DBE5FE` beam (6.7:1 and 4.3:1) and a `#0A1838` car (13.9:1 on the beam). The files in this folder and the contrast below are the first version, in green. The figures below were worked out again on that day, and five of them changed.
 
 ## Design constraints met by all three directions
 
@@ -12,10 +13,10 @@
 - **Wordmark font & licence:** The wordmark `"Kerbscope"` is set in **Onest Bold** (weight `700`, tight `-0.022em` tracking), licensed under the **SIL Open Font License 1.1** (commercial use permitted), and converted completely into static SVG `<path>` outlines so every SVG renders identically with no font dependency.
 - **Avoided clichés:** No magnifying glass over a car, no tick inside a shield, no speedometer, no gradients, and none of the front-facing car outlines used by UK rivals.
 - **Verified contrast (WCAG 2.2 AA, minimum 3:1 for non-text graphics):**
-  - Light primary `#0F5132` (British Racing Green) on `#F6F7F9` Cool Chalk: **9.4:1** (on `#FFFFFF`: **9.7:1**).
-  - Spotlight tint `#D1FAE5` inside `#0F5132` (Direction A light): **8.5:1**.
-  - Dark primary `#34D399` (Racing Emerald) on `#111215` Matte Obsidian: **10.7:1** (on `#1C1F25`: **9.6:1**).
-  - Dark car cutout `#092218` inside `#ECFDF5` spotlight (Direction A dark): **16.2:1**.
+  - Light primary `#0F5132` (British Racing Green) on `#F6F7F9` Cool Chalk: **8.7:1** (on `#FFFFFF`: **9.4:1**).
+  - Spotlight tint `#D1FAE5` inside `#0F5132` (Direction A light): **8.2:1**.
+  - Dark primary `#34D399` (Racing Emerald) on `#111215` Matte Obsidian: **9.7:1** (on `#1C1F25`: **8.6:1**).
+  - Dark car cutout `#092218` inside `#ECFDF5` spotlight (Direction A dark): **15.9:1**.
   - One-colour `#111827` on `#FFFFFF`: **17.7:1**; `#FFFFFF` on `#111827`: **17.7:1**.
 
 ---
