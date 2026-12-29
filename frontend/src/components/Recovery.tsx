@@ -12,6 +12,7 @@ export function Recovery({
   isAlert = false,
   children,
   actions,
+  status,
 }: {
   title: string;
   /** One of `BeamPictures`. */
@@ -20,20 +21,32 @@ export function Recovery({
   isAlert?: boolean;
   children: ReactNode;
   actions: ReactNode;
+  /** What came of a press on a button. A screen reader says it when it changes. */
+  status?: ReactNode;
 }) {
   return (
-    <section
-      role={isAlert ? "alert" : undefined}
-      className="mx-auto flex w-full max-w-2xl flex-col items-center gap-4 py-8 text-center sm:py-12"
-    >
+    <section className="mx-auto flex w-full max-w-2xl flex-col items-center gap-4 py-8 text-center sm:py-12">
       {picture}
-      <h1 className="text-text-primary text-3xl leading-tight font-semibold tracking-tight text-balance sm:text-4xl">
-        {title}
-      </h1>
-      <div className="text-text-secondary flex max-w-[48ch] flex-col items-center gap-3 text-base leading-relaxed text-balance">
-        {children}
+      {/* Without the buttons: a screen reader reads all of an alert again when a word in it changes. */}
+      <div role={isAlert ? "alert" : undefined} className="flex flex-col items-center gap-4">
+        <h1 className="text-text-primary text-3xl leading-tight font-semibold tracking-tight text-balance sm:text-4xl">
+          {title}
+        </h1>
+        <div className="text-text-secondary flex max-w-[48ch] flex-col items-center gap-3 text-base leading-relaxed text-balance">
+          {children}
+        </div>
       </div>
-      <div className="mt-2 flex flex-wrap justify-center gap-3">{actions}</div>
+      <div className="mt-2 flex w-full flex-col items-center">
+        <div className="flex w-full flex-wrap justify-center gap-3">{actions}</div>
+        {status === undefined ? null : (
+          <div
+            role="status"
+            className="text-text-primary max-w-[48ch] text-base leading-relaxed font-semibold text-balance"
+          >
+            {status}
+          </div>
+        )}
+      </div>
     </section>
   );
 }

@@ -22,6 +22,8 @@
 | The error page needs no request | `e2e/recovery.spec.ts`: every request fails from the moment the page breaks |
 | An error that also breaks the header, so the last error page shows | `e2e/recovery.spec.ts`, where the header fails too, and `global-error.test.tsx`, where the browser cannot say which colours the device uses |
 | Both buttons, and the name in the header, lead back to a page that works | `e2e/recovery.spec.ts` |
+| With no network, or when our server does not answer in 5 seconds, both buttons stay on our page and say so. The focus stays, and a second press does nothing | `error-message.test.tsx`, and `e2e/recovery.spec.ts`, which goes offline |
+| The browser tab has the error page's title until the page works again | `e2e/recovery.spec.ts` |
 | The wrong address page works with no scripts | `e2e/recovery.spec.ts` |
 | No number plate and no error text, on the page or in a request | `e2e/recovery.spec.ts`, `error-message.test.tsx` |
 | 44 px targets, 360 px, 200% text, forced colours, focus and no motion, on both pages | `e2e/recovery.spec.ts` |

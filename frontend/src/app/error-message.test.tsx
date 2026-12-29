@@ -4,6 +4,15 @@ import { type ReactNode, useState } from "react";
 
 import { ErrorMessage } from "./error-message";
 
+const answers = vi.fn<typeof fetch>();
+beforeEach(() => {
+  answers.mockReset().mockImplementation(() => Promise.resolve(new Response("{}")));
+  vi.stubGlobal("fetch", answers);
+});
+afterEach(() => vi.unstubAllGlobals());
+
+const CANNOT_REACH = "We still cannot reach Kerbscope. Check your internet connection.";
+
 describe("the error page", () => {
   it("shows the server's reference, never the error's message", () => {
     const error = Object.assign(new Error("password=hunter2"), { digest: "1234567" });
@@ -43,11 +52,76 @@ describe("the error page", () => {
     expect(screen.getByRole("link", { name: "Go to the home page" })).toHaveAttribute("href", "/");
   });
 
-  it("tries again when asked", () => {
+  it("tries again when asked, once our server answers", async () => {
     const retry = vi.fn();
     render(<ErrorMessage error={new Error("x")} retry={retry} />);
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
-    expect(retry).toHaveBeenCalledOnce();
+    expect(retry).not.toHaveBeenCalled();
+    await waitFor(() => expect(retry).toHaveBeenCalledOnce());
+    const [address, options] = answers.mock.calls[0]!;
+    expect(address).toBe("/health/live");
+    expect(options).toMatchObject({ cache: "no-store", signal: expect.any(AbortSignal) });
+  });
+
+  it.each([
+    ["does not answer", () => Promise.reject(new TypeError("Failed to fetch"))],
+    ["answers with a fault", () => Promise.resolve(new Response("", { status: 502 }))],
+  ])("stays, and says so each time, when our server %s", async (_, answer) => {
+    answers.mockImplementation(answer);
+    const retry = vi.fn();
+    render(<ErrorMessage error={new Error("x")} retry={retry} />);
+    const status = screen.getByRole("status");
+    expect(status).toBeEmptyDOMElement();
+    const button = screen.getByRole("button", { name: "Try again" });
+    button.focus();
+    fireEvent.click(button);
+    const first = await screen.findByText(CANNOT_REACH);
+    expect(status).toContainElement(first);
+    expect(status.closest('[role="alert"]')).toBeNull();
+    expect(button).toHaveFocus();
+    expect(button).toHaveTextContent("Try again");
+
+    // A new line, so a screen reader says it again.
+    fireEvent.click(button);
+    await waitFor(() => expect(first).not.toBeInTheDocument());
+    expect(status).toHaveTextContent(CANNOT_REACH);
+    expect(retry).not.toHaveBeenCalled();
+  });
+
+  it("shows that it is working, keeps the focus, and ignores a second press", async () => {
+    let answer: (response: Response) => void = () => {};
+    answers.mockImplementation(() => new Promise((done) => (answer = done)));
+    const retry = vi.fn();
+    render(<ErrorMessage error={new Error("x")} retry={retry} />);
+    const button = screen.getByRole("button", { name: "Try again" });
+    button.focus();
+    fireEvent.click(button);
+    expect(button).toHaveTextContent("Trying");
+    expect(button).toHaveAttribute("aria-disabled", "true");
+    expect(button).toHaveFocus();
+    fireEvent.click(button);
+    expect(fireEvent.click(screen.getByRole("link"))).toBe(false);
+    expect(answers).toHaveBeenCalledOnce();
+    answer(new Response("{}"));
+    await waitFor(() => expect(retry).toHaveBeenCalledOnce());
+  });
+
+  it("does nothing when the person has left before our server answers", async () => {
+    let answer: (response: Response) => void = () => {};
+    answers.mockImplementation(() => new Promise((done) => (answer = done)));
+    const retry = vi.fn();
+    const { unmount } = render(<ErrorMessage error={new Error("x")} retry={retry} />);
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    unmount();
+    answer(new Response("{}"));
+    await new Promise((done) => setTimeout(done));
+    expect(retry).not.toHaveBeenCalled();
+  });
+
+  it("leaves a press that opens the home page in a new tab to the browser", () => {
+    render(<ErrorMessage error={new Error("x")} retry={() => {}} />);
+    expect(fireEvent.click(screen.getByRole("link"), { metaKey: true })).toBe(true);
+    expect(answers).not.toHaveBeenCalled();
   });
 
   describe("after Try again works", () => {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { type MouseEvent, useEffect, useRef, useState } from "react";
 
 import { BonnetUpPicture } from "@/components/BeamPictures";
 import { MAIN_ACTION_CLASS, OTHER_ACTION_CLASS, Recovery } from "@/components/Recovery";
@@ -13,6 +13,24 @@ const findVisible = (selector: string) =>
 
 // The form of the server's own reference. Anything else could hold a number plate or part of a message.
 const REFERENCE = /^\d{1,20}$/;
+
+/** The name of the browser tab while one of our error pages shows. */
+export const ERROR_TITLE = "We could not show this page | Kerbscope";
+
+const LONGEST_CHECK_MS = 5_000;
+
+/** Asks only for the check that our own web server answers itself. It sends nothing about the person or the error. */
+async function canReachUs(): Promise<boolean> {
+  try {
+    const { ok } = await fetch("/health/live", {
+      cache: "no-store",
+      signal: AbortSignal.timeout(LONGEST_CHECK_MS),
+    });
+    return ok;
+  } catch {
+    return false;
+  }
+}
 
 const LONGEST_WAIT_MS = 15_000;
 
@@ -69,35 +87,83 @@ export function ErrorMessage({ error, retry }: { error: unknown; retry: () => vo
       ? error.digest
       : undefined;
   const isRetried = useRef(false);
-  useEffect(
-    () => () => {
+  const isHere = useRef(false);
+  const isBusy = useRef(false);
+  const [working, setWorking] = useState<"retry" | "home" | null>(null);
+  const [failures, setFailures] = useState(0);
+
+  useEffect(() => {
+    isHere.current = true;
+    return () => {
+      isHere.current = false;
       // One frame later, the new page is there and has put the focus where it wants it.
       if (isRetried.current) requestAnimationFrame(focusNewPage);
-    },
-    [],
-  );
+    };
+  }, []);
+
+  /** With no network, both buttons would end on the browser's own error page. So this one stays until we answer. */
+  async function whenReachable(action: "retry" | "home", go: () => void) {
+    if (isBusy.current) return;
+    isBusy.current = true;
+    setWorking(action);
+    const isReached = await canReachUs();
+    if (!isHere.current) return;
+    if (isReached) go();
+    else setFailures((count) => count + 1);
+    // Also after success: the browser's Back button can bring this page back as it was.
+    isBusy.current = false;
+    setWorking(null);
+  }
+
+  function goHome(event: MouseEvent) {
+    // A press that opens a new tab leaves this page as it is.
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    void whenReachable("home", () => {
+      // The whole page loads again, which also clears what went wrong. The router would keep the error.
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+      window.location.assign("/");
+    });
+  }
+
   return (
     <main className="mx-auto flex w-full max-w-[1320px] flex-1 flex-col justify-center px-4 sm:px-8">
       <Recovery
         title="We could not show this page"
         picture={<BonnetUpPicture />}
         isAlert
+        status={
+          // A new key each time, so a screen reader also says it after the second try.
+          failures > 0 ? (
+            <p key={failures} className="mt-5">
+              We still cannot reach Kerbscope. Check your internet connection.
+            </p>
+          ) : null
+        }
         actions={
           <>
+            {/* aria-disabled and not disabled, which would take the focus away. */}
             <button
               type="button"
-              onClick={() => {
-                isRetried.current = true;
-                retry();
-              }}
-              className={MAIN_ACTION_CLASS}
+              aria-disabled={working !== null}
+              onClick={() =>
+                void whenReachable("retry", () => {
+                  isRetried.current = true;
+                  retry();
+                })
+              }
+              className={`${MAIN_ACTION_CLASS} min-w-[min(7.75rem,100%)] justify-center aria-disabled:cursor-progress`}
             >
-              Try again
+              {working === "retry" ? "Trying" : "Try again"}
             </button>
-            {/* A plain link loads the whole page again, which also clears what went wrong. */}
+            {/* A plain link, so it works when our code does not. */}
             {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
-            <a href="/" className={OTHER_ACTION_CLASS}>
-              Go to the home page
+            <a
+              href="/"
+              onClick={goHome}
+              className={`${OTHER_ACTION_CLASS} min-w-[min(13.25rem,100%)] justify-center`}
+            >
+              {working === "home" ? "Opening" : "Go to the home page"}
             </a>
           </>
         }

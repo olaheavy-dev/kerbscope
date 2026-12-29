@@ -173,6 +173,51 @@ for (const { name, open } of [
   });
 }
 
+for (const { name, open } of [
+  { name: "a page that breaks", open: breakThePage },
+  { name: "a site that breaks", open: breakEveryPage },
+]) {
+  test(`${name}: with no network, both buttons stay on our page and say so`, async ({
+    page,
+    context,
+  }) => {
+    await open(page);
+    await page.unroute("**/*");
+    await context.setOffline(true);
+    const status = page.getByRole("main").getByRole("status");
+    await expect(status).toHaveText("");
+    for (const action of ["Try again", "Go to the home page"]) {
+      const button = page.getByRole("main").getByText(action, { exact: true });
+      await button.focus();
+      await page.keyboard.press("Enter");
+      await expect(status).toHaveText(
+        "We still cannot reach Kerbscope. Check your internet connection.",
+      );
+      await expect(button).toBeFocused();
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+        "We could not show this page",
+      );
+    }
+    const { violations } = await new AxeBuilder({ page }).withTags(WCAG).analyze();
+    expect(violations.map(({ id }) => id)).toEqual([]);
+
+    await context.setOffline(false);
+    await page.evaluate(() => Reflect.deleteProperty(document.documentElement, "dataset"));
+    await page.getByRole("button", { name: "Try again" }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("What do you need help with?");
+  });
+
+  test(`${name}: the browser tab says so, until the page works again`, async ({ page }) => {
+    await open(page);
+    await expect(page).toHaveTitle("We could not show this page | Kerbscope");
+    await page.unroute("**/*");
+    await page.evaluate(() => Reflect.deleteProperty(document.documentElement, "dataset"));
+    await page.getByRole("button", { name: "Try again" }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("What do you need help with?");
+    await expect(page).toHaveTitle("Kerbscope: check a used car before you buy it");
+  });
+}
+
 test("a page that breaks: the name in the header also leads to the home page", async ({ page }) => {
   await breakThePage(page);
   await page.unroute("**/*");
