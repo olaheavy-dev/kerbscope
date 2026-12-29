@@ -367,7 +367,12 @@ describe.each(VEHICLE_ARCHETYPES)("the end of a part and the end of the car, on 
 
   it("does not take what the engine is doing for a place", () => {
     for (const state of ["start up", "idle", "running", "acceleration", "overrun", "tickover"])
-      for (const say of [`on engine ${state}`, `at engine ${state}`, `(6.1.2 (a)) engine ${state}`])
+      for (const say of [
+        `on engine ${state}`,
+        `at engine ${state}`,
+        `at engine-${state}`,
+        `(6.1.2 (a)) engine ${state}`,
+      ])
         expectMiddle("exhaust_emissions", `Exhaust leaking ${say}`);
   });
 

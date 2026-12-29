@@ -110,7 +110,7 @@ export function placeOf(zone: string, text: string): Place {
 const ENGINE =
   "(?:manifolds?|engine(?!(?:\\s*(?:/|&|and)\\s*\\w+)?\\s+(?:under[\\s-]?)?(?:covers?|trays?)\\b))\\b";
 // "On engine start up" is a time, so after "on" the engine must end the phrase or name its own part.
-const AT_ENGINE = `(?:manifolds?\\b|${ENGINE}(?=\\s*(?:[,.;()/&-]|$|(?:and|to|front|rear|back|block|sump|oil|gasket|joint|mount\\w*|bay|area|compartment|side|end)\\b)))`;
+const AT_ENGINE = `(?:manifolds?\\b|${ENGINE}(?=\\s*(?:[,.;()/&]|\\s-|$|(?:and|to|front|rear|back|block|sump|oil|gasket|joint|mount\\w*|bay|area|compartment|side|end)\\b)))`;
 const TAILPIPE = "(?:tail[\\s-]?pipes?|(?:back|rear)[\\s-]?(?:box(?:es)?|silencers?))\\b";
 const CENTRE = "(?:cent(?:re|er|ral)|middle|mid)\\b";
 
