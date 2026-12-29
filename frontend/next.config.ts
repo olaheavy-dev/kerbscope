@@ -40,6 +40,9 @@ const nextConfig: NextConfig = {
       { source: "/compare", destination: "/", permanent: false },
       { source: "/quote", destination: "/#quote", permanent: false },
       { source: "/rights", destination: "/#rights", permanent: false },
+      // The car page and the report card page are gone. Their old addresses hold a number plate, which
+      // the destination leaves out: Next.js adds no path part to a redirect that does not name it.
+      { source: "/cases/:path*", destination: "/", permanent: false },
     ];
   },
   // Tailwind v4 through Turbopack's loader, as create-next-app 16.4 sets it up.

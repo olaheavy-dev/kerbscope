@@ -71,17 +71,33 @@ test.beforeEach(async ({ page }) => {
 const card = (page: Page) => page.getByRole("article", { name: / compared$/ });
 const details = (page: Page) => page.getByRole("dialog");
 
-async function compareFromCarPage(page: Page, plate: string) {
-  await page.goto("/cases/YP17KRI");
+/** Opens the chat. The page before it is where Back leads. */
+async function openChat(page: Page) {
+  await page.goto("/privacy");
+  await page.goto("/");
+  await page.waitForLoadState("networkidle");
+}
+
+/** Two plates in one message start the comparison. */
+async function compareTyped(page: Page) {
+  await openChat(page);
+  await page.getByLabel(/number plate$/).fill("YP17 KRI or LD21 VWI?");
+  await page.getByRole("button", { name: "Ask", exact: true }).click();
+  await expect(card(page)).toContainText("2021 Volkswagen Golf Life");
+}
+
+/** Checks the first car, then asks to compare it from its result. */
+async function compareFromResult(page: Page, plate: string) {
+  await openChat(page);
+  await page.getByLabel(/number plate$/).fill("YP17 KRI");
+  await page.getByRole("button", { name: "Check", exact: true }).click();
   await page.getByRole("button", { name: "Compare with another car" }).click();
-  const box = page.getByLabel("The other car's number plate");
-  await expect(box).toBeFocused();
-  await box.fill(plate);
+  await page.getByLabel("The other car's number plate").fill(plate);
   await page.getByRole("button", { name: "Compare", exact: true }).click();
 }
 
 async function openDetails(page: Page) {
-  await compareFromCarPage(page, "LD21 VWI");
+  await compareTyped(page);
   await card(page).getByRole("button", { name: "View details" }).click();
   await expect(details(page)).toBeVisible();
 }
@@ -93,15 +109,15 @@ const expectNoAccessProblems = async (page: Page) => {
   expect(violations).toEqual([]);
 };
 
-test("from the car page to two cars in the chat, with no plate in the address", async ({
+test("from one car's result to two cars in the chat, with no plate in the address", async ({
   page,
 }) => {
-  await compareFromCarPage(page, "AB12 CDE");
+  await compareFromResult(page, "AB12 CDE");
   await expect(page.getByLabel("The other car's number plate")).toHaveAttribute(
     "aria-invalid",
     "true",
   );
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("2017 Ford Fiesta Zetec");
+  await expect(card(page)).toHaveCount(0);
 
   await page.getByLabel("The other car's number plate").fill("ld21vwi");
   await page.keyboard.press("Enter");
@@ -111,6 +127,10 @@ test("from the car page to two cars in the chat, with no plate in the address", 
   const stored = await page.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }));
   expect(stored).not.toMatch(/ld21|yp17/i);
   await expectNoAccessProblems(page);
+});
+
+test("the card of two cars looks as approved", async ({ page }) => {
+  await compareTyped(page);
   await expect(card(page)).toHaveScreenshot("compare-card.png", { maxDiffPixelRatio: 0.01 });
 });
 
@@ -131,10 +151,10 @@ test("the details open over the chat, and every way to close them leads back", a
   await expect(details(page)).toBeHidden();
   await expect(card(page)).toBeVisible();
 
-  // Forward goes to the old step, where nothing opens. Back leaves it again.
+  // Forward goes to the old step, where nothing opens, so the page goes back from it by itself.
   await page.goForward();
+  await expect.poll(() => page.evaluate(() => history.state?.kerbscopeWindow ?? 0)).toBe(0);
   await expect(details(page)).toBeHidden();
-  await page.goBack();
   await expect(card(page)).toBeVisible();
 
   await opener.click();
@@ -143,7 +163,7 @@ test("the details open over the chat, and every way to close them leads back", a
   await expect(card(page)).toBeVisible();
   // Each window took its own step with it, so one Back now leaves the chat.
   await page.goBack();
-  await expect(page).toHaveURL(/\/cases\/YP17KRI$/);
+  await expect(page).toHaveURL(/\/privacy$/);
 });
 
 // The browser says that a window closed a moment after it is gone. Back in that moment must not be lost (#320).
@@ -164,7 +184,7 @@ for (const [way, close] of Object.entries(WAYS_TO_CLOSE)) {
     await openDetails(page);
     await close(page);
     await page.goBack();
-    await expect(page).toHaveURL(/\/cases\/YP17KRI$/);
+    await expect(page).toHaveURL(/\/privacy$/);
   });
 }
 
@@ -177,7 +197,7 @@ test("Back in the same moment as Close leaves the chat", async ({ page, browserN
       button.click();
       window.history.back();
     });
-  await expect(page).toHaveURL(/\/cases\/YP17KRI$/);
+  await expect(page).toHaveURL(/\/privacy$/);
 });
 
 test("the details can open again before the browser says that they closed", async ({ page }) => {
@@ -261,7 +281,7 @@ test("the checks stand side by side at 360 px", async ({ page }) => {
 
 test("a number plate stays on one line at 360 px", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 });
-  await compareFromCarPage(page, "LD21 VWI");
+  await compareTyped(page);
   const plate = card(page).getByText("LD21 VWI");
   expect((await plate.boundingBox())!.height).toBeLessThan(40);
   const [box, column] = [
