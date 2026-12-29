@@ -144,25 +144,23 @@ describe("the error page", () => {
   });
 
   it("stops waiting after five seconds, also in a browser without AbortSignal.timeout", async () => {
-    // Only these two. With all of them, the next tests sometimes never get an animation frame.
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     vi.stubGlobal("AbortSignal", { ...AbortSignal, timeout: undefined });
-    try {
-      answers.mockImplementation(
-        (_, options) =>
-          new Promise((_, reject) =>
-            options!.signal!.addEventListener("abort", () => reject(new Error("aborted"))),
-          ),
-      );
-      render(<ErrorMessage error={new Error("x")} retry={() => {}} />);
-      fireEvent.click(screen.getByRole("button", { name: "Try again" }));
-      await act(() => vi.advanceTimersByTimeAsync(4_900));
-      expect(screen.getByRole("button")).toHaveTextContent("Trying");
-      await act(() => vi.advanceTimersByTimeAsync(200));
-      expect(screen.getByRole("status")).toHaveTextContent(CANNOT_REACH);
-    } finally {
-      vi.useRealTimers();
-    }
+    // Not a fake clock: jsdom makes its animation frames with the same timer. A frame that waits when
+    // the fake clock goes away never comes, and nor does any later one.
+    const timers = vi.spyOn(globalThis, "setTimeout");
+    answers.mockImplementation(
+      (_, options) =>
+        new Promise((_, reject) =>
+          options!.signal!.addEventListener("abort", () => reject(new Error("aborted"))),
+        ),
+    );
+    render(<ErrorMessage error={new Error("x")} retry={() => {}} />);
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    const [stopWaiting] = timers.mock.calls.find(([, delay]) => delay === 5_000)!;
+    timers.mockRestore();
+    expect(screen.getByRole("button")).toHaveTextContent("Trying");
+    act(() => stopWaiting());
+    expect(await screen.findByText(CANNOT_REACH)).toBeInTheDocument();
   });
 
   it("leaves a press that opens the home page in a new tab to the browser", () => {
