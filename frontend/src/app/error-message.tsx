@@ -20,15 +20,16 @@ export const ERROR_TITLE = "We could not show this page | Kerbscope";
 const LONGEST_CHECK_MS = 5_000;
 
 /** Asks only for the check that our own web server answers itself. It sends nothing about the person or the error. */
-async function canReachUs(): Promise<boolean> {
+async function canReachUs(check: AbortController): Promise<boolean> {
+  // Not AbortSignal.timeout: an older browser without it would never get past this check.
+  const timer = setTimeout(() => check.abort(), LONGEST_CHECK_MS);
   try {
-    const { ok } = await fetch("/health/live", {
-      cache: "no-store",
-      signal: AbortSignal.timeout(LONGEST_CHECK_MS),
-    });
+    const { ok } = await fetch("/health/live", { cache: "no-store", signal: check.signal });
     return ok;
   } catch {
     return false;
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -87,15 +88,17 @@ export function ErrorMessage({ error, retry }: { error: unknown; retry: () => vo
       ? error.digest
       : undefined;
   const isRetried = useRef(false);
-  const isHere = useRef(false);
-  const isBusy = useRef(false);
+  /** The check that runs now. A press during it does nothing. */
+  const checkRef = useRef<AbortController | null>(null);
   const [working, setWorking] = useState<"retry" | "home" | null>(null);
   const [failures, setFailures] = useState(0);
 
   useEffect(() => {
-    isHere.current = true;
     return () => {
-      isHere.current = false;
+      // Next.js can hide this page and show it again, so its buttons must work again then.
+      checkRef.current?.abort();
+      checkRef.current = null;
+      setWorking(null);
       // One frame later, the new page is there and has put the focus where it wants it.
       if (isRetried.current) requestAnimationFrame(focusNewPage);
     };
@@ -103,16 +106,18 @@ export function ErrorMessage({ error, retry }: { error: unknown; retry: () => vo
 
   /** With no network, both buttons would end on the browser's own error page. So this one stays until we answer. */
   async function whenReachable(action: "retry" | "home", go: () => void) {
-    if (isBusy.current) return;
-    isBusy.current = true;
+    if (checkRef.current) return;
+    const check = new AbortController();
+    checkRef.current = check;
     setWorking(action);
-    const isReached = await canReachUs();
-    if (!isHere.current) return;
+    const isReached = await canReachUs(check);
+    // The person has left this page.
+    if (checkRef.current !== check) return;
+    // Also after success: the browser's Back button can bring this page back as it was.
+    checkRef.current = null;
+    setWorking(null);
     if (isReached) go();
     else setFailures((count) => count + 1);
-    // Also after success: the browser's Back button can bring this page back as it was.
-    isBusy.current = false;
-    setWorking(null);
   }
 
   function goHome(event: MouseEvent) {
@@ -136,7 +141,8 @@ export function ErrorMessage({ error, retry }: { error: unknown; retry: () => vo
           // A new key each time, so a screen reader also says it after the second try.
           failures > 0 ? (
             <p key={failures} className="mt-5">
-              We still cannot reach Kerbscope. Check your internet connection.
+              We still cannot reach Kerbscope. Check your internet connection, or try again in a few
+              minutes.
             </p>
           ) : null
         }

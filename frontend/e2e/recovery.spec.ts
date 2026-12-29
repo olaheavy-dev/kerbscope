@@ -191,7 +191,7 @@ for (const { name, open } of [
       await button.focus();
       await page.keyboard.press("Enter");
       await expect(status).toHaveText(
-        "We still cannot reach Kerbscope. Check your internet connection.",
+        "We still cannot reach Kerbscope. Check your internet connection, or try again in a few minutes.",
       );
       await expect(button).toBeFocused();
       await expect(page.getByRole("heading", { level: 1 })).toHaveText(

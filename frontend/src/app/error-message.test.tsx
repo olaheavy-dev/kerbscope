@@ -1,6 +1,6 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { ErrorBoundary } from "next/dist/client/components/error-boundary";
-import { type ReactNode, useState } from "react";
+import { Activity, type ReactNode, useState } from "react";
 
 import { ErrorMessage } from "./error-message";
 
@@ -11,7 +11,9 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
-const CANNOT_REACH = "We still cannot reach Kerbscope. Check your internet connection.";
+// True with no network and also when the fault is ours: the browser does not always tell us which.
+const CANNOT_REACH =
+  "We still cannot reach Kerbscope. Check your internet connection, or try again in a few minutes.";
 
 describe("the error page", () => {
   it("shows the server's reference, never the error's message", () => {
@@ -60,7 +62,7 @@ describe("the error page", () => {
     await waitFor(() => expect(retry).toHaveBeenCalledOnce());
     const [address, options] = answers.mock.calls[0]!;
     expect(address).toBe("/health/live");
-    expect(options).toMatchObject({ cache: "no-store", signal: expect.any(AbortSignal) });
+    expect(options).toMatchObject({ cache: "no-store", signal: expect.anything() });
   });
 
   it.each([
@@ -116,6 +118,50 @@ describe("the error page", () => {
     answer(new Response("{}"));
     await new Promise((done) => setTimeout(done));
     expect(retry).not.toHaveBeenCalled();
+  });
+
+  it("starts afresh when Next.js hides this page during a check and shows it again", async () => {
+    const done: ((response: Response) => void)[] = [];
+    answers.mockImplementation(() => new Promise((resolve) => done.push(resolve)));
+    const retry = vi.fn();
+    const page = (mode: "visible" | "hidden") => (
+      <Activity mode={mode}>
+        <ErrorMessage error={new Error("x")} retry={retry} />
+      </Activity>
+    );
+    const { rerender } = render(page("visible"));
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    rerender(page("hidden"));
+    rerender(page("visible"));
+    const button = await screen.findByRole("button", { name: "Try again" });
+    // The answer to the old press must not do anything now.
+    done[0]!(new Response("{}"));
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(retry).not.toHaveBeenCalled();
+    fireEvent.click(button);
+    done[1]!(new Response("{}"));
+    await waitFor(() => expect(retry).toHaveBeenCalledOnce());
+  });
+
+  it("stops waiting after five seconds, also in a browser without AbortSignal.timeout", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("AbortSignal", { ...AbortSignal, timeout: undefined });
+    try {
+      answers.mockImplementation(
+        (_, options) =>
+          new Promise((_, reject) =>
+            options!.signal!.addEventListener("abort", () => reject(new Error("aborted"))),
+          ),
+      );
+      render(<ErrorMessage error={new Error("x")} retry={() => {}} />);
+      fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+      await act(() => vi.advanceTimersByTimeAsync(4_900));
+      expect(screen.getByRole("button")).toHaveTextContent("Trying");
+      await act(() => vi.advanceTimersByTimeAsync(200));
+      expect(screen.getByRole("status")).toHaveTextContent(CANNOT_REACH);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("leaves a press that opens the home page in a new tab to the browser", () => {
