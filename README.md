@@ -28,7 +28,7 @@ Built alongside **Production Agentic AI with .NET 10 & React**:
 
 ## Getting Started (Week 0)
 
-1. Copy `.env.example` to `.env` (never commit real secrets).
+1. Copy `backend/.env.example` to `backend/.env` and `frontend/.env.example` to `frontend/.env.local` (never commit real secrets).
 2. Apply for free UK government API keys:
    * **DVLA Vehicle Enquiry Service (VES):** https://register-for-ves.driver-vehicle-licensing.api.gov.uk
    * **DVSA MOT History API:** https://documentation.history.mot.api.gov.uk/
