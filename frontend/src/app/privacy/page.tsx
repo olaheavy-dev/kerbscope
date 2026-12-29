@@ -105,6 +105,14 @@ export default function PrivacyPage() {
                 detail. So please do not type your name, address or phone number.
               </p>
             </MoreRow>
+            <MoreRow title="Your internet address" note="Used for limits">
+              <p>
+                We use your internet address to limit how much one visitor can check, ask and rate.
+                We turn it into a code, and our server counts against the code in its memory. The
+                counts start again each day. We do not save the address or the code. People who
+                share an internet address share these limits.
+              </p>
+            </MoreRow>
             <MoreRow title="Quotes, rights and letters" note="Not saved">
               <p>
                 The lines of a quote and the dates for your rights go to our server to be checked.

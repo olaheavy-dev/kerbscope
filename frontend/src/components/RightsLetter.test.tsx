@@ -240,6 +240,11 @@ it.each([
     /We could not find that number plate\. The letter has only/,
   ],
   [503, "down", /We could not read the car's records just now\. The letter has only/],
+  [
+    429,
+    "You have reached today's limit for car checks. It starts again at midnight.",
+    /today's limit for car checks\. It starts again at midnight\. The letter has only/,
+  ],
 ])(
   "still writes the letter without the records (%i), and says so",
   async (status, message, warning) => {

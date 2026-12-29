@@ -56,7 +56,7 @@ Proposed for each address, as settings:
 
 - **A burst:** 20 car checks and questions, then one more every 3 seconds. 4 run at once and 4 wait. Over that: 429, with "You have asked a lot in a short time. Wait a moment and try again."
 - **A day:** 100 questions with the paid AI, then the four topic buttons. 300 car checks and 100 ratings, then 429 with "You have reached today's limit for car checks. It starts again at midnight." or the same for ratings. The day is the UK day, as for the £1 limit.
-- **At most 50,000 addresses are counted.** After that, new ones share one count, so the counters cannot fill the memory. B3 measures this.
+- **At most 50,000 addresses are counted.** After that, the address that has been quiet for longest is forgotten and the new one gets its own count, so the daily counts cannot fill the memory. This caps the daily counts only: .NET's burst counters go after about 13 seconds without use, so their memory follows the number of new addresses each second (measured about 0.8 KB each, about 10 MB at 1,000 new addresses a second). B3 measures this on the server's memory limit. Changed by the owner on 28 December 2026 after the review: one person with many IPv6 addresses could fill the places, and all new visitors would then share one count.
 
 **What this does not stop:** two addresses with 4 checks each can fill DVLA's 8 places for a moment. A restart of either server starts the counts again. The £1 limit does not start again, because it is in the database.
 
