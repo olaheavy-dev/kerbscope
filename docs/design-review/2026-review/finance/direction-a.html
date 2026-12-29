@@ -940,6 +940,10 @@
       const law = (href, words) => `<a class="law" href="${href}">${words}</a>`;
       const S99 = law(`${LAW}/ukpga/1974/39/section/99`, "section 99");
       const S100 = law(`${LAW}/ukpga/1974/39/section/100`, "section 100");
+      const NOTICE = law(`${LAW}/uksi/1983/1561/schedule/2`, "the default notice form, paragraph 9");
+      const S87 = law(`${LAW}/ukpga/1974/39/section/87`, "section 87");
+      const SHELTER = law("https://england.shelter.org.uk/professional_resources/debt_advice/resources_for_debt_advisers/terminate_a_hire_purchase_agreement", "Shelter's guide for debt advisers");
+      const LOSE = "You lose this right if the finance company ends the agreement first. It can do that after a default notice expires. You may then owe more, up to the full amount.";
       const S189 = law(`${LAW}/ukpga/1974/39/section/189`, "section 189");
       const icon = (name) => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-${name}" /></svg>`;
 
@@ -973,6 +977,8 @@
           shortOfHalf: Math.max(0, left - monthlyTotal),
           aboveCarPrice: f.carPrice == null ? null : total - f.carPrice,
           withoutLastPayment: deposit + monthlyTotal,
+          // Every monthly payment is paid or was due, and no balloon payment follows: there is no early end left.
+          finished: f.balloon === 0 && paidMonths + missedMonths >= f.term,
           difference: f.printedTotal == null ? null : f.printedTotal - total,
         };
       }
@@ -980,7 +986,7 @@
       /* 2. The form */
       const FIELDS = [
         {
-          title: "What you pay",
+          title: "The payments",
           fields: [
             ["deposit", "Deposit", { unit: "£", hint: "Your cash, and the value of any part exchange. Enter 0 if there is none." }],
             [
@@ -989,7 +995,7 @@
               {
                 unit: "£",
                 optional: true,
-                info: `Money that the dealer or lender puts towards your deposit. It counts as part of the deposit, so it is in the total price and in half of it. ${law(`${LAW}/ukpga/1974/39/section/189`, "Consumer Credit Act 1974, section 189")}`,
+                info: `Money from the dealer or lender towards your deposit. If the agreement shows it as part of the deposit, enter it here. It then counts in the total price. ${law(`${LAW}/ukpga/1974/39/section/189`, "Consumer Credit Act 1974, section 189")}`,
               },
             ],
             ["monthly", "Monthly payment", { unit: "£" }],
@@ -1009,7 +1015,7 @@
               {
                 unit: "£",
                 optional: true,
-                info: `Any fee that the agreement makes you pay, such as an option to purchase fee. It counts in the total price. ${law(`${LAW}/ukpga/1974/39/section/189`, "Consumer Credit Act 1974, section 189")}`,
+                info: `A fee that is part of the agreement, such as an option to purchase fee. It counts in the total price. Do not include charges for late or missed payments. ${law(`${LAW}/ukpga/1974/39/section/189`, "Consumer Credit Act 1974, section 189")}`,
               },
             ],
           ],
@@ -1018,7 +1024,7 @@
           title: "What the offer says",
           optional: true,
           fields: [
-            ["carPrice", "Cash price of the car", { unit: "£", hint: "Shows how much you pay above it." }],
+            ["carPrice", "Cash price of the car", { unit: "£", hint: "Shows how much the total is above it." }],
             [
               "printedTotal",
               "Total amount payable",
@@ -1161,6 +1167,8 @@
 
       /* If the person ends the agreement now. */
       function endingNow(f, sum) {
+        if (sum.finished)
+          return f.missedCount ? check("warn", "warning", `${plural(f.missedCount, "missed payment")}, still due: ${gbp(sum.missed)}`, "") : "";
         if (f.missedCount) {
           const rows = [`<div><span>${plural(f.missedCount, "missed payment")}, still due</span><span class="amount">${gbp(sum.missed)}</span></div>`];
           if (sum.upToHalf) rows.push(`<div><span>To reach the halfway point</span><span class="amount">${gbp(sum.upToHalf)}</span></div>`);
@@ -1169,6 +1177,7 @@
               <div style="flex:1;min-width:0">
                 <strong>If you end it now, you may owe ${gbp(sum.mayOwe)}</strong>
                 <div class="owed" style="margin-top:10px">${rows.join("")}<div class="sum"><span>Together</span><span class="amount">${gbp(sum.mayOwe)}</span></div></div>
+                <p style="margin-top:12px">${LOSE}</p>
               </div>
             </div>`;
         }
@@ -1186,7 +1195,7 @@
         card.innerHTML = `
           ${head("sums", "Check a finance offer", "PCP or hire purchase. You do not need a number plate.")}
           <ul class="points">
-            <li>${icon("pound")} What you pay in total, and how much is above the car's price</li>
+            <li>${icon("pound")} The total amount payable, and how much it is above the car's price</li>
             <li>${icon("record")} Our sum beside the total on your agreement</li>
             <li>${icon("gauge")} The halfway point, and what you may owe if you end early</li>
           </ul>
@@ -1285,8 +1294,9 @@
           sum.aboveCarPrice === null
             ? ""
             : sum.aboveCarPrice === 0
-              ? `The same as the car's cash price`
-              : `${gbp(Math.abs(sum.aboveCarPrice))} ${sum.aboveCarPrice > 0 ? "above" : "below"} the car's cash price of ${gbp(f.carPrice)}`;
+              ? "The total is the same as the car's cash price."
+              : `The total is ${gbp(Math.abs(sum.aboveCarPrice))} ${sum.aboveCarPrice > 0 ? "above" : "below"} the car's cash price of ${gbp(f.carPrice)}.`;
+        const fromDealer = f.contribution ? `${gbp(sum.total - f.contribution)} from you and ${gbp(f.contribution)} from the dealer.` : "";
         const hasBalloon = f.balloon > 0;
         const compare =
           sum.difference === null
@@ -1302,14 +1312,20 @@
 
         card.innerHTML = `
           ${head("sums", "Your finance check", f.missedCount ? `With ${plural(f.missedCount, "missed payment")}` : "")}
-          <div class="panel"><p class="panel-figure">${gbp(sum.total)} in total to keep the car</p>${above ? `<p>${above}</p>` : ""}</div>
+          <div class="panel"><p class="panel-figure">${gbp(sum.total)} total amount payable</p>${fromDealer || above ? `<p>${fromDealer} ${above}</p>` : ""}</div>
           <dl class="facts">
             ${fact("pound", "Deposit", gbp(sum.deposit), f.contribution ? `With ${gbp(f.contribution)} from the dealer` : "")}
             ${fact("calendar", "Monthly payments", gbp(sum.monthlyTotal), `${f.term} payments of ${gbp(f.monthly)}`)}
             ${hasBalloon ? fact("car", "Final balloon payment", gbp(f.balloon), sum.fee ? `And a fee of ${gbp(sum.fee)}` : "") : sum.fee ? fact("pound", "Fees", gbp(sum.fee), "In the total") : ""}
-            ${fact("gauge", "Halfway point", gbp(sum.half), halfwayWords(f, sum))}
+            ${fact("gauge", "Halfway point", gbp(sum.half), `${halfwayWords(f, sum)}<br />Matters if you end the agreement early`)}
           </dl>
-          ${f.missedCount ? check("warn", "warning", `If you end it now, you may owe ${gbp(sum.mayOwe)}`, `${gbp(sum.missed)} of it is missed payments.`) : ""}
+          ${
+            sum.finished
+              ? endingNow(f, sum)
+              : f.missedCount
+                ? check("warn", "warning", `If you end it now, you may owe ${gbp(sum.mayOwe)}`, `${gbp(sum.missed)} of it is missed payments. You lose this right if the finance company ends the agreement first.`)
+                : ""
+          }
           ${sum.difference ? check("warn", "warning", "The total on your agreement is different", `It says ${gbp(f.printedTotal)}.`) : ""}
           <div class="buttons">${link("expand", "View details", true)}${link("pencil", "Change the figures")}</div>
           ${NOTE}`;
@@ -1319,9 +1335,9 @@
         answer.innerHTML = `
           <section class="block">
             <div>
-              <p class="total-label">Total to keep the car</p>
+              <p class="total-label">Total amount payable</p>
               <p class="total">${gbp(sum.total)}</p>
-              <p>${above ? `${above}${f.apr ? `, at ${f.apr}% APR` : ""}.` : "Add the car's cash price to see how much is above it."}</p>
+              <p>${fromDealer} ${above || "Add the car's cash price to see how much the total is above it."}${f.apr ? ` The offer says ${f.apr}% APR.` : ""}</p>
             </div>
             <table class="ledger">
               <caption class="sr" style="position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden">How the total is made</caption>
@@ -1346,11 +1362,12 @@
             <ul class="rules">
               ${f.monthsPaid || f.missedCount ? "" : `<li>${icon("gauge")}<span>${sum.reaches === 0 ? "The deposit already reaches the halfway point." : sum.reaches ? `You reach it with payment ${sum.reaches} of ${f.term}. If you end before that, you may owe the rest up to half.` : `The deposit and all ${f.term} monthly payments stop ${gbp(sum.shortOfHalf)} before it. If you end early, you may owe the rest up to half.`}</span></li>`}
               ${f.missedCount ? "" : `<li>${icon("calendar")}<span>Any missed payments are still due.</span></li>`}
+              ${f.missedCount && !sum.finished ? "" : `<li>${icon("warning")}<span>${LOSE}</span></li>`}
               <li>${icon("wrench")}<span>You may also owe for damage, if you did not take reasonable care of the car.</span></li>
             </ul>
             <div>
-              <p class="note">This is for regulated hire purchase and conditional sale agreements. A PCP is ${law("https://www.fca.org.uk/consumers/car-finance-complaints", "a type of hire purchase")}. It is not for a lease or a personal loan.</p>
-              <p class="note" style="margin-top:8px">Consumer Credit Act 1974: ${S99} (the right to end), ${S100} (what you may owe) and ${S189} (the total price).</p>
+              <p class="note">This is for regulated hire purchase and conditional sale agreements. A PCP is ${law("https://www.fca.org.uk/consumers/car-finance-complaints", "a type of hire purchase")}. It is not for a lease or a personal loan. The heading of a regulated agreement says ${law(`${LAW}/uksi/2010/1014/schedule/1`, "&quot;regulated by the Consumer Credit Act 1974&quot;")}.</p>
+              <p class="note" style="margin-top:8px">Consumer Credit Act 1974: ${S99} (the right to end), ${S100} (what you may owe) and ${S189} (the total price). When you lose the right: ${S87}, ${NOTICE}, and ${SHELTER}.</p>
             </div>
           </section>
 
@@ -1359,7 +1376,8 @@
               ? `<section class="block">
                   <h2>If you hand the car back at the end of a PCP</h2>
                   <div class="aside-row"><span>Total without the balloon payment${sum.fee ? " and the fee" : ""}</span><span class="amount">${gbp(sum.withoutLastPayment)}</span></div>
-                  <p>Check the agreement for charges for extra miles and for damage${sum.fee ? ", and for whether the fee is still due" : ""}. This figure does not include them.</p>
+                  <p>This choice comes from your agreement. It is separate from the legal right to end early.</p>
+                  <p>${f.contribution ? `${gbp(f.contribution)} of this total is from the dealer. ` : ""}Check the agreement for charges for extra miles and for damage${sum.fee ? ", and for whether the fee is still due" : ""}. This figure does not include them.</p>
                 </section>`
               : ""
           }
@@ -1434,6 +1452,7 @@
         "totals-differ": { ...PCP, fee: "", printedTotal: "23,420" },
         "halfway-point": { ...PCP, monthsPaid: "31", missedCount: "0" },
         "missed-payment": { ...PCP, monthsPaid: "22", missedCount: "2" },
+        "all-paid": { deposit: "1,500", monthly: "315", term: "48", balloon: "0", fee: "10", carPrice: "14,000", printedTotal: "16,630", apr: "10.1", monthsPaid: "48" },
         "invalid-figure": { ...PCP, term: "48.5", monthly: "-295" },
         "too-many-payments": { ...PCP, monthsPaid: "58", missedCount: "2" },
         "error-kept": PCP,

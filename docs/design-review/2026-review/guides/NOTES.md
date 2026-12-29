@@ -15,6 +15,7 @@
 ## Pages and states
 
 1. **Guide page:** `#292`, "What each MOT result means".
+   - Under the title, the page says that it is for England, Scotland and Wales, with the [GOV.UK page](https://www.gov.uk/getting-an-mot) that says Northern Ireland has different rules.
    - The short answer comes first, then the four levels in two groups: fails the MOT, and passes the MOT.
    - Each level has a word and a shape, so that colour is never the only sign.
    - "Can you drive after a fail?" has three cases: a Dangerous fault, a Major fault with the old MOT still valid, and a Major fault with no valid MOT.

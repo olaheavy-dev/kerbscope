@@ -18,7 +18,7 @@ The server's checker works out every figure, in whole pence. The page and the AI
 
 | Figure | How |
 | --- | --- |
-| Total to keep the car | Deposit + dealer contribution + monthly payments + final balloon payment + fee |
+| Total amount payable | Deposit + dealer contribution + monthly payments + final balloon payment + fee |
 | Above the cash price | Total minus the cash price. Shown only when the person types the cash price |
 | Halfway point | Half of the total price. It counts the deposit, the dealer contribution, the balloon payment and the fee, because [section 189](https://www.legislation.gov.uk/ukpga/1974/39/section/189) counts sums "credited or to be credited" and "any sum payable on the exercise of an option to purchase" |
 | What the person may owe if they end early | Missed payments + the rest up to half ([section 100](https://www.legislation.gov.uk/ukpga/1974/39/section/100)) |
@@ -26,8 +26,11 @@ The server's checker works out every figure, in whole pence. The page and the AI
 
 - **The printed total:** the person can type the "Total amount payable" from the agreement. When it is the same as our sum, the page says so in green. When it differs, the page says by how much, in amber, and gives half of the printed total too.
 - **When the answer changes:** only when the person presses "Check these figures". Until then a note says that a figure changed.
+- **Charges for late or missed payments** stay out of the total. Section 189 leaves out "any sum payable as a penalty or as compensation or damages for a breach of the agreement".
+- **Losing the right to end:** the page always says that the right is lost if the finance company ends the agreement first. In the missed payments state it stands next to the figure.
+- **Nothing left to end:** when every monthly payment is made or was due, and there is no balloon payment, the page does not show "If you end it now". See `?state=all-paid`.
 - **Optional extras** stay out of the total.
-- **Dealer contribution:** it counts as part of the deposit. The first version left it out of the total, which made the total and the halfway point too low.
+- **Dealer contribution:** it counts when the agreement shows it as part of the deposit. The page says which part of the total comes from the person and which from the dealer. The first version left it out of the total, which made the total and the halfway point too low.
 
 ## States
 
@@ -45,7 +48,7 @@ The server's checker works out every figure, in whole pence. The page and the AI
 
 ## Worked examples (made up)
 
-1. **PCP:** £2,000 deposit + £500 from the dealer + 48 × £295 (£14,160) + £6,500 balloon + £10 fee = **£23,170**. That is £5,170 above the cash price of £18,000. Half is £11,585, reached with payment 31 of 48. Without the balloon payment and the fee: £16,660. 11.9% APR fits these figures.
+1. **PCP:** £2,000 deposit + £500 from the dealer + 48 × £295 (£14,160) + £6,500 balloon + £10 fee = **£23,170**: £22,670 from the person and £500 from the dealer. That is £5,170 above the cash price of £18,000. Half is £11,585, reached with payment 31 of 48. Without the balloon payment and the fee: £16,660. 11.9% APR fits these figures.
 2. **Hire purchase:** £1,500 deposit + 48 × £315 (£15,120) + £10 fee = **£16,630**. That is £2,630 above £14,000. Half is £8,315, reached with payment 22. 10.1% APR fits these figures.
 3. **Missed payments:** example 1 after 22 payments, with 2 missed. Paid: £8,990. Missed: £590. The rest up to half: £11,585 less £8,990 and £590 = £2,005. The person may owe **£2,595**, and more for damage.
 
@@ -70,7 +73,8 @@ The server's checker works out every figure, in whole pence. The page and the AI
 - [Consumer Credit Act 1974, section 99](https://www.legislation.gov.uk/ukpga/1974/39/section/99): the right to end the agreement before the final payment falls due. Sums already due stay due.
 - [Section 100](https://www.legislation.gov.uk/ukpga/1974/39/section/100): what the person may owe, up to half of the total price, and for damage if they did not take reasonable care.
 - [Section 189](https://www.legislation.gov.uk/ukpga/1974/39/section/189): what "deposit" and "total price" mean.
-- [The Agreements Regulations 2010, schedule 1](https://www.legislation.gov.uk/uksi/2010/1014/schedule/1): the agreement must show the total amount payable, and its heading says which type it is.
+- [The Agreements Regulations 2010, schedule 1](https://www.legislation.gov.uk/uksi/2010/1014/schedule/1): the agreement must show the total amount payable, and the heading of a regulated agreement says "regulated by the Consumer Credit Act 1974".
+- Losing the right to end: [section 87](https://www.legislation.gov.uk/ukpga/1974/39/section/87) (the finance company needs a default notice before it ends the agreement for a breach) and the [official form of that notice, paragraph 9](https://www.legislation.gov.uk/uksi/1983/1561/schedule/2) ("This right may be lost if you do not act before the date shown"). That the person then owes the full amount comes from [Shelter's guide for debt advisers](https://england.shelter.org.uk/professional_resources/debt_advice/resources_for_debt_advisers/terminate_a_hire_purchase_agreement). It is a secondary source: we found no official page that says it.
 - [The FCA on car finance](https://www.fca.org.uk/consumers/car-finance-complaints): a PCP is a type of hire purchase.
 
 **Left out on purpose:** whether a lender may charge for extra miles after an early end. Sections 99 and 100 do not name it, so the page makes no claim.
