@@ -33,7 +33,7 @@ export function CopySummary({ audit }: { audit: VehicleAuditResponse }) {
   return (
     <button type="button" onClick={copy} className={CHIP_CLASS}>
       {state === "copied" ? (
-        <CheckIcon className="text-accent-primary h-4 w-4 shrink-0" />
+        <CheckIcon className="text-status-success h-4 w-4 shrink-0" />
       ) : (
         <CopyIcon className="h-4 w-4 shrink-0" />
       )}

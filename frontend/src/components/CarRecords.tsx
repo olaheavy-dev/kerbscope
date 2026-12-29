@@ -13,7 +13,7 @@ import {
 } from "@/lib/vehicles/severity";
 
 const RESULT_BADGE_CLASS: Record<MotResultTone, string> = {
-  pass: "border-accent-primary/40 bg-accent-soft text-accent-primary",
+  pass: "border-status-success/40 bg-status-success-soft text-status-success",
   fail: "border-status-danger/40 bg-bg-secondary text-status-danger",
   unknown: "border-border-primary bg-bg-tertiary text-text-secondary",
 };

@@ -193,7 +193,7 @@ describe("the quote card", () => {
       { total: "120.01" },
       ["The sums add up", "so a difference this small is normal."],
       [],
-      "bg-accent-soft",
+      "bg-status-success-soft",
     ],
     [
       "a wrong VAT",

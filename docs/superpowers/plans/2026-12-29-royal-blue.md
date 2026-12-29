@@ -33,7 +33,7 @@ Uses `status-success` and `status-success-soft`: the pass style in `CarRecords.t
 5. **3D and drawings:** the marker and part colours in the car stage, `AskCar`, `DrivingCar`, the light beam in `AskBox`. A selected part must still be easy to tell from a fault.
 6. **Plate and button:** look at every place where a plate's blue band is near a blue button. They must not look like one control.
 7. **Page pictures with green objects:** list each with its page and file. Do not make or edit any: the owner decides on each.
-8. **Words:** `UNVIBE.md`, `DESIGN_DIRECTION.md` and `DESIGN_SYSTEM.md`, and decision record `0008` with its line in the index. Correct the contrast in `docs/design-review/2026-review/logo/NOTES.md` (9.7 is 9.4). Old mock-ups and old plans stay as history.
+8. **Words:** `UNVIBE.md`, `DESIGN_DIRECTION.md` and `DESIGN_SYSTEM.md`, and decision record `0009` with its line in the index. Correct the contrast in `docs/design-review/2026-review/logo/NOTES.md` (9.7 is 9.4). Old mock-ups and old plans stay as history.
 9. New pictures with `make screenshots-frontend`, each one looked at. A picture may change only in colour.
 
 ## Not in this change

@@ -28,7 +28,7 @@ const STATUS_ICON = {
   unknown: NotKnownIcon,
 };
 export const ANSWER_CLASS: Record<AnswerTone, string> = {
-  clear: "bg-accent-soft",
+  clear: "bg-status-success-soft",
   attention: "bg-status-warning/10",
   warning: "bg-status-danger/10",
   neutral: "bg-bg-tertiary",
