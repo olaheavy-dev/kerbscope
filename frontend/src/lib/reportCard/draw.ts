@@ -21,6 +21,8 @@ const GREEN = "#067647";
 const AMBER = "#93530a";
 const RED = "#b42318";
 const PLATE_BLUE = "#23479e";
+/** The line only shows the readings. The words of the row say if they are good. */
+const MILEAGE_BLUE = "#23479e";
 
 const STATUS_COLOUR: Record<CardStatus, string> = {
   good: GREEN,
@@ -266,7 +268,7 @@ function paint(
       ctx.beginPath();
       ctx.moveTo(across(readings[index]!.x), up(readings[index]!.y));
       ctx.lineTo(across(point.x), up(point.y));
-      ctx.strokeStyle = point.isDrop ? RED : GREEN;
+      ctx.strokeStyle = point.isDrop ? RED : MILEAGE_BLUE;
       ctx.lineWidth = 3;
       ctx.setLineDash(point.isDrop ? [7, 6] : []);
       ctx.stroke();
@@ -275,7 +277,7 @@ function paint(
     for (const point of dropsLast(readings)) {
       ctx.beginPath();
       ctx.arc(across(point.x), up(point.y), 4.5, 0, Math.PI * 2);
-      ctx.fillStyle = point.isDrop ? RED : GREEN;
+      ctx.fillStyle = point.isDrop ? RED : MILEAGE_BLUE;
       ctx.fill();
     }
     for (const [point, align] of [

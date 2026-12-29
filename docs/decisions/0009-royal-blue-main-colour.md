@@ -14,11 +14,11 @@ The owner's main reason, on 29 December 2026: "Royal blue and yellow are the pla
 1. The main colour is royal blue: the logo, the main button, links, icons, the focus ring and a chosen item. In light mode it is `#23479E`. The owner chose "Royal blue" over "Keep green (Recommended)", also "because it is bright and energetic", and chose it again after seeing that most car checkers in our review use blue.
 2. In dark mode, buttons and the logo are `#2F63D8` with white text. The owner chose "C Royal, white text" over "B Clear blue (Recommended)" and "A Sky blue".
 3. That blue is too dark for words on a dark page (3.5:1, and [WCAG 2.2](https://www.w3.org/TR/WCAG22/#contrast-minimum) asks for 4.5:1). So links, icons and small text there are `#6CB2FF` (8.4:1).
-4. Green (`status-success`) means "good" and nothing else.
+4. Green (`status-success`) means "good" and nothing else. It needs a check that ran and found nothing wrong. "Not known", "not checked" and "no total to compare" are never green, and the line of the mileage is blue, because it only shows the readings. `greenStates.test.tsx` has the list of good results.
 5. On the deep blue band of the About page, the main button is white, because a blue button is hard to see there.
 6. The blue band of the plates that we draw is the same blue as the main button in each mode. It was `#1D4ED8`. The owner asked "Should we match with the blue band on the plate ?" and chose "A: plate takes our blue (Recommended)", over "B: we take the plate's blue" and "Keep two blues". Two blues that are almost the same look like a mistake. White letters on the band are 8.5:1 in light mode and 5.4:1 in dark mode.
 
-The colours are in `frontend/src/styles/tokens.css`. Two tests keep the rules: `tokens.test.ts` works out the contrast of each pair and checks that the band and the button match, and `colourMeaning.test.ts` fails when a good answer uses the main colour.
+The colours are in `frontend/src/styles/tokens.css`. These tests keep the rules: `tokens.test.ts` works out the contrast of each pair and checks that the band and the button match, `colourMeaning.test.ts` fails when a good answer uses the main colour, `greenStates.test.tsx` shows every card in every state and fails when green is on anything that is not on its list, `draw.test.ts` reads the colours of the saved report card, and `logoPictures.test.ts` reads those of the icon files.
 
 ## Consequences
 

@@ -84,6 +84,8 @@ const THEME_PAIRS: Pair[] = [
   ["logo-badge", "bg-secondary", SHAPE],
   ["logo-beam", "logo-badge", SHAPE],
   ["logo-car", "logo-beam", SHAPE],
+  // The light of the car on the button: its edge, between the light and the white car.
+  ["logo-beam", "cta-bg", SHAPE],
 ];
 
 const PANEL_SURFACES = ["bg-primary", "bg-secondary", "surface-hover"];
