@@ -603,6 +603,40 @@ export function ChecklistIcon({ className = DEFAULT_CLASS }: IconProps) {
   );
 }
 
+/** An arm on a post: a way to go. For the tour and its hints. */
+export function SignpostIcon({ className = DEFAULT_CLASS }: IconProps) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.75}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M12 3v2 M12 12.5V21 M8.5 21h7 M4.5 5H16l4 3.75-4 3.75H4.5Z" />
+    </svg>
+  );
+}
+
+export function CloseIcon({ className = DEFAULT_CLASS }: IconProps) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      aria-hidden="true"
+    >
+      <path d="M6 6l12 12M18 6L6 18" />
+    </svg>
+  );
+}
+
 export function CarsIcon({ className = DEFAULT_CLASS }: IconProps) {
   return (
     <svg
@@ -653,6 +687,25 @@ export function PictureIcon({ className = DEFAULT_CLASS }: IconProps) {
       <rect x="3" y="4" width="18" height="16" rx="2.5" />
       <circle cx="8.5" cy="9" r="1.75" />
       <path d="m3.5 17.5 4.5-4 3 2.5 4.5-5 5 5.5" />
+    </svg>
+  );
+}
+
+/** Two letters, large and small, for the fonts. */
+export function FontIcon({ className = DEFAULT_CLASS }: IconProps) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.75}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M2.5 19 7.75 5h.5l5.25 14 M4.4 14h7.2 M21.5 11.5V19" />
+      <circle cx="18.2" cy="15.3" r="3.3" />
     </svg>
   );
 }

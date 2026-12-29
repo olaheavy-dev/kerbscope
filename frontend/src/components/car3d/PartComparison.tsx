@@ -87,18 +87,25 @@ function ComparisonViewer({ part }: { part: ExamplePart }) {
   const words = examples[part];
   const canvas = useRef<HTMLCanvasElement>(null);
   const drawing = useRef<Drawing | null>(null);
+  const retry = useRef<HTMLButtonElement>(null);
+  // The part with the focus goes away, on a retry and when a retry fails. The one that comes takes it.
+  const movesFocus = useRef(false);
   const drag = useRef<{ id: number; x: number; y: number } | null>(null);
   const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
   const [zoom, setZoom] = useState(false);
   const failed = state === "failed";
   useEffect(() => {
     const element = canvas.current;
+    if (movesFocus.current) (failed ? retry : canvas).current?.focus({ preventScroll: true });
+    movesFocus.current = false;
     if (!element || failed) return;
     let closed = false;
     let errored = false;
     const fail = () => {
       errored = true;
-      if (!closed) setState("failed");
+      if (closed) return;
+      movesFocus.current = document.activeElement === element;
+      setState("failed");
     };
     void Promise.all([import("./examples/draw"), load[part]()])
       .then(([{ draw }, shape]) => {
@@ -126,9 +133,11 @@ function ComparisonViewer({ part }: { part: ExamplePart }) {
           {part === "bush" ? "bushes" : part + "s"} using the descriptions.
         </p>
         <button
+          ref={retry}
           type="button"
           className={CHIP_CLASS}
           onClick={() => {
+            movesFocus.current = true;
             setZoom(false);
             setState("loading");
           }}
@@ -150,6 +159,8 @@ function ComparisonViewer({ part }: { part: ExamplePart }) {
         <canvas
           ref={canvas}
           className="absolute inset-0 h-full w-full cursor-grab touch-none -outline-offset-4 active:cursor-grabbing"
+          // A screen reader keeps the arrow keys for itself, except in an application.
+          role="application"
           tabIndex={0}
           aria-label={words.title + ". Use the arrow keys to turn both parts."}
           onKeyDown={(e) => {

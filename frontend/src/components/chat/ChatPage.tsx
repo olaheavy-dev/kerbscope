@@ -3,6 +3,7 @@
 import {
   type ComponentProps,
   type ReactNode,
+  type RefObject,
   useEffect,
   useEffectEvent,
   useLayoutEffect,
@@ -22,6 +23,7 @@ import {
 import { PartComparison } from "@/components/car3d/PartComparison";
 import { CarDetails } from "@/components/chat/CarDetails";
 import { CarResult } from "@/components/chat/CarResult";
+import { CreditsCard } from "@/components/chat/CreditsCard";
 import { CompareForm } from "@/components/CompareForm";
 import { QuoteCard, RightsCard } from "@/components/chat/ToolCards";
 import { AskBox } from "@/components/chat/AskBox";
@@ -30,6 +32,8 @@ import { CarWaiting, Waiting } from "@/components/chat/Waiting";
 import { ReportCardAnswer } from "@/components/chat/ReportCardAnswer";
 import { SimilarCard } from "@/components/chat/SimilarCard";
 import { ScopeReply } from "@/components/chat/ScopeReply";
+import { Hint } from "@/components/chat/Hint";
+import { TourCard } from "@/components/chat/TourCard";
 import { ExampleCar } from "@/components/home/ExampleCar";
 import { SiteFooter } from "@/components/SiteFooter";
 import { NumberPlate } from "@/components/NumberPlate";
@@ -54,15 +58,19 @@ import {
   LetterIcon,
   RetryIcon,
   ScalesIcon,
+  SignpostIcon,
   WrenchIcon,
 } from "@/components/Icons";
 import { findComparison } from "@/lib/compare/request";
+import { CREDITS_SAYS, isCreditsQuestion } from "@/lib/credits/question";
 import {
   takeAddressRequest,
   takeChatRequest,
   type ToolTopic,
   watchChatRequests,
 } from "@/lib/chat/handoff";
+import { isTourRequest } from "@/lib/help/tourRequest";
+import { TOUR_NAME, type TourStepId } from "@/lib/help/tour";
 import type { Fault } from "@/lib/vehicles/faults";
 import { findPlate, plainPlate, readPlateBox } from "@/lib/vehicles/plate";
 import { isReportCardQuestion } from "@/lib/reportCard/question";
@@ -88,6 +96,7 @@ const REPORT_CARD_SAYS = "Make a report card for this car";
 const SIMILAR_SAYS = "What do cars like this fail on?";
 const RECALLS_SAYS = "Does this car have any safety recalls?";
 const COMPARE_SAYS = "Compare it with another car";
+const COMPARE_TWO_SAYS = "Compare two cars";
 const CHECK_FAILED = "We could not check this car just now. Try again in a few minutes.";
 
 /** What a screen reader calls each card. */
@@ -136,12 +145,16 @@ type Reply =
   | { kind: "recalls"; audit: VehicleAuditResponse; isChosen?: boolean }
   | { kind: "similar"; audit: VehicleAuditResponse }
   | { kind: "report-card"; audit: VehicleAuditResponse }
+  /** Who made the pictures and the rest. The conversation has one of these at most. */
+  | { kind: "credits" }
   /** The plate is the car that the chat was about when it opened. */
   | { kind: "tool"; topic: ToolTopic; plate?: string }
   /** Asks for the cars to compare, or reads the plates that the person typed. */
   | { kind: "compare"; form: CompareStart }
   | { kind: "compared"; pair: CarPair; takesFocus: boolean }
   | { kind: "which-car"; card?: RecordCard | "history" }
+  /** What Kerbscope can do, in steps. The conversation has one tour at most. */
+  | { kind: "tour" }
   | {
       kind: "ask";
       question: Question;
@@ -161,6 +174,12 @@ interface Turn {
 }
 
 const isWaiting = ({ reply }: Turn) => reply.kind === "ask" && !reply.result && !reply.error;
+
+/** Changes with the newest turn, its answer and the car check. */
+function momentOf(turns: readonly Turn[], checking: string | null): string {
+  const turn = turns.at(-1);
+  return [turn?.id, turn?.tries, turn && isWaiting(turn), checking].join("|");
+}
 
 /** How many cards of this kind the conversation has, up to this one. */
 const numberOf = (turns: readonly Turn[], { id, reply }: Turn) =>
@@ -187,6 +206,7 @@ function announce(turns: readonly Turn[], checking: string | null): string {
     const words = reply.card ? WHICH_CAR_FOR[reply.card] : WHICH_CAR;
     return `${words}${number > 1 ? ` Card ${number}.` : ""}`;
   }
+  if (reply.kind === "tour") return `${TOUR_NAME} is open, above the question box.`;
   // The words must differ each time, or a screen reader stays silent.
   if (reply.kind === "fault") return `${reply.fault.text}: ${reply.fault.meaning}`;
   if (reply.kind === "tool" || reply.kind === "compare") {
@@ -195,6 +215,7 @@ function announce(turns: readonly Turn[], checking: string | null): string {
     const state = reply.kind === "tool" ? "ready" : "open";
     return `${name}${number > 1 ? ` ${number}` : ""} is ${state}, above the question box.`;
   }
+  if (reply.kind === "credits") return "The credits are above the question box.";
   if (reply.kind === "compared") {
     const number = numberOf(turns, turn);
     return `Comparison${number > 1 ? ` ${number}` : ""} of ${shortNames(reply.pair).join(" and ")} is ready, above the question box.`;
@@ -251,6 +272,10 @@ export function ChatPage({ below }: { below?: ReactNode }) {
   const shownRef = useRef<string | null>(null);
   const shownFormRef = useRef<string | null>(null);
   const restartedRef = useRef(false);
+  const tourButtonRef = useRef<HTMLButtonElement>(null);
+  const closedTourRef = useRef(false);
+  /** What the chat showed when the tour closed. A screen reader hears about that until something else happens. */
+  const [closedTour, setClosedTour] = useState<string | null>(null);
   const openedByOtherPageRef = useRef(false);
 
   // A link on another page can send a card here. Next.js can keep this page while the person is on
@@ -261,6 +286,10 @@ export function ChatPage({ below }: { below?: ReactNode }) {
     if (!request) return;
     openedByOtherPageRef.current = true;
     const { topic } = request;
+    if (topic === "Credits") {
+      openCredits(CREDITS_SAYS);
+      return;
+    }
     const plate = car ? plainPlate(car.vehicle.registrationNumber) : undefined;
     addTurn(SAYS[topic], { kind: "tool", topic, plate });
   });
@@ -293,6 +322,11 @@ export function ChatPage({ below }: { below?: ReactNode }) {
   const newest = turns.at(-1);
   const busy = isComparing || checking !== null || turns.some(isWaiting);
   const started = turns.length > 0;
+  // A check that began before the conversation started or ended reads this when it is done.
+  const startedRef = useRef(started);
+  useLayoutEffect(() => {
+    startedRef.current = started;
+  }, [started]);
   const wantsPlate = !started || plateOpen;
 
   // Next.js hides this page when the person leaves and keeps its state, so this also runs then.
@@ -352,6 +386,14 @@ export function ChatPage({ below }: { below?: ReactNode }) {
     boxRef.current?.focus({ preventScroll: true });
   }, [started]);
 
+  useEffect(() => {
+    if (started || !closedTourRef.current) return;
+    closedTourRef.current = false;
+    // During a car check the button cannot be pressed or have the focus, so the person goes on from the wait.
+    const button = tourButtonRef.current;
+    (button?.disabled ? plateNoteRef.current : button)?.focus({ preventScroll: true });
+  }, [started]);
+
   useLayoutEffect(() => {
     if (!started || !keepsBoxRef.current) return;
     keepsBoxRef.current = false;
@@ -367,6 +409,11 @@ export function ChatPage({ below }: { below?: ReactNode }) {
   const openTool = (topic: ToolTopic, toolPlate?: string) =>
     addTurn(SAYS[topic], { kind: "tool", topic, plate: toolPlate });
 
+  function openCredits(says: string) {
+    setTurns((before) => before.filter(({ reply }) => reply.kind !== "credits"));
+    addTurn(says, { kind: "credits" });
+  }
+
   /** A topic under an off-topic reply opens its tool. The question is not about it, so it is not asked again. */
   function openTopic(topic: HelpTopic) {
     if (topic !== "History") {
@@ -380,6 +427,62 @@ export function ChatPage({ below }: { below?: ReactNode }) {
     addTurn(TOPICS[0]!.label, { kind: "which-car", card: "history" });
     setProblem(null);
     setPlateOpen(true);
+  }
+
+  /** A person asks for the tour, so it never starts by itself. A new one takes the place of an older one. */
+  function openTour(says: string) {
+    if (!started || !held) {
+      // The person went on with something else, so nothing waits for a number plate.
+      setHeld(null);
+      setPlateOpen(false);
+      setProblem(null);
+    }
+    leaveField();
+    setTurns((before) => before.filter(({ reply }) => reply.kind !== "tour"));
+    addTurn(says, { kind: "tour" });
+  }
+
+  /** The tour goes, and the person goes on from the card beside it, or from the start of the chat. */
+  function closeTour(id: number) {
+    const at = turns.findIndex((turn) => turn.id === id);
+    const beside = turns[at + 1] ?? turns[at - 1];
+    if (beside) {
+      document.getElementById(`turn-${beside.id}`)?.focus({ preventScroll: true });
+    } else {
+      closedTourRef.current = true;
+      setPlateOpen(false);
+      window.scrollTo?.({ top: 0 });
+    }
+    const rest = turns.filter((turn) => turn.id !== id);
+    setTurns((before) => before.filter((turn) => turn.id !== id));
+    setClosedTour(momentOf(rest, checking));
+  }
+
+  /** Opens the real feature below the tour, which stays at its step. */
+  function openFromTour(step: TourStepId) {
+    if (step === "check" || (step === "card" && !car)) {
+      chooseCar();
+      return;
+    }
+    leaveField();
+    if (step === "card")
+      addTurn(`Check ${car!.vehicle.registrationNumber}`, { kind: "car", audit: car! });
+    else if (step === "quote") openTool("Quote", carPlate);
+    else if (step === "rights") openTool("Rights", carPlate);
+    else
+      addTurn(car ? COMPARE_SAYS : COMPARE_TWO_SAYS, {
+        kind: "compare",
+        form: { first: car ?? undefined, startsFocused: true },
+      });
+  }
+
+  /** The box waits for a number plate, and the person is in it. */
+  function chooseCar() {
+    // A question that waits for a car stays when the person goes on to choose one.
+    if (car) setHeld(null);
+    setProblem(null);
+    setPlateOpen(true);
+    boxRef.current?.focus();
   }
 
   function newRequest(): AbortController {
@@ -488,12 +591,13 @@ export function ChatPage({ below }: { below?: ReactNode }) {
       return;
     }
     const { signal } = newRequest();
+    setClosedTour(null);
     setChecking(wanted);
     setProblem(null);
     setUnclear(null);
     setFailedPlate(null);
     setHeld(question);
-    const wentIntoBox = watchForPerson(boxRef.current, signal);
+    const wentIntoBox = watchForPerson(boxRef, signal);
     try {
       const audit = await fetchVehicleAudit(wanted, signal);
       if (signal.aborted) return;
@@ -501,7 +605,7 @@ export function ChatPage({ below }: { below?: ReactNode }) {
       // The person can have gone into the box in the meantime. Their words stay, and they can go on typing.
       const box = boxRef.current;
       keepsBoxRef.current =
-        !started &&
+        !startedRef.current &&
         box !== null &&
         document.activeElement === box &&
         (wentIntoBox() || plainPlate(box.value) !== wanted);
@@ -560,10 +664,18 @@ export function ChatPage({ below }: { below?: ReactNode }) {
   function askTyped(text: string, isQuestion = false) {
     setTyped("");
     setUnclear(null);
+    if (isTourRequest(text)) {
+      openTour(text);
+      return;
+    }
     if (!held) {
       // The person went on with something else, so the box is for questions again.
       setPlateOpen(false);
       setProblem(null);
+    }
+    if (isCreditsQuestion(text)) {
+      openCredits(text);
+      return;
     }
     keepsBoxRef.current = !started && document.activeElement === boxRef.current;
     if (isQuestion) answerAbout({ text }, car);
@@ -640,6 +752,7 @@ export function ChatPage({ below }: { below?: ReactNode }) {
   }
 
   function startAgain() {
+    setClosedTour(null);
     abortRef.current?.abort();
     restartedRef.current = true;
     setTurns([]);
@@ -832,6 +945,7 @@ export function ChatPage({ below }: { below?: ReactNode }) {
             onReportCard={() =>
               addTurn(REPORT_CARD_SAYS, { kind: "report-card", audit: reply.audit })
             }
+            hint={<Hint kind="car" />}
           />
         );
       case "fault":
@@ -857,11 +971,25 @@ export function ChatPage({ below }: { below?: ReactNode }) {
         return <SimilarCard audit={reply.audit} number={numberOf(turns, turn)} />;
       case "report-card":
         return <ReportCardAnswer audit={reply.audit} number={numberOf(turns, turn)} />;
+      case "credits":
+        return <CreditsCard />;
       case "tool":
         if (reply.topic === "Quote")
-          return <QuoteCard plate={reply.plate} number={numberOf(turns, turn)} />;
+          return (
+            <QuoteCard
+              plate={reply.plate}
+              number={numberOf(turns, turn)}
+              hint={<Hint kind="quote" />}
+            />
+          );
         if (reply.topic === "Rights")
-          return <RightsCard plate={reply.plate} number={numberOf(turns, turn)} />;
+          return (
+            <RightsCard
+              plate={reply.plate}
+              number={numberOf(turns, turn)}
+              hint={<Hint kind="rights" />}
+            />
+          );
         return (
           <LetterAnswer
             busy={busy}
@@ -908,6 +1036,16 @@ export function ChatPage({ below }: { below?: ReactNode }) {
                 form: { current: reply.pair, startsFocused: true },
               })
             }
+            hint={<Hint kind="compared" />}
+          />
+        );
+      case "tour":
+        return (
+          <TourCard
+            hasCar={car !== null}
+            busy={busy}
+            onOpen={openFromTour}
+            onClose={() => closeTour(turn.id)}
           />
         );
       case "which-car":
@@ -985,13 +1123,7 @@ export function ChatPage({ below }: { below?: ReactNode }) {
               <button
                 type="button"
                 disabled={busy}
-                onClick={() => {
-                  // A question that waits for a car stays when the person goes on to choose one.
-                  if (car) setHeld(null);
-                  setProblem(null);
-                  setPlateOpen(true);
-                  boxRef.current?.focus();
-                }}
+                onClick={chooseCar}
                 className={BAR_BUTTON_CLASS}
               >
                 {car ? "Change car" : "Choose a car"}
@@ -1029,7 +1161,7 @@ export function ChatPage({ below }: { below?: ReactNode }) {
           className={`flex flex-col gap-6 pt-6 pb-10 ${started ? `flex-1 ${CHAT_COLUMN_CLASS}` : PAGE_COLUMN_CLASS}`}
         >
           <p role="status" className="sr-only">
-            {announce(turns, checking)}
+            {closedTour === momentOf(turns, checking) ? "Tour closed." : announce(turns, checking)}
           </p>
           {started ? (
             <h1 className="sr-only">Your conversation</h1>
@@ -1045,8 +1177,26 @@ export function ChatPage({ below }: { below?: ReactNode }) {
                   </p>
                 </div>
                 {askBox}
-                {shortcuts}
-                {plateNote}
+                <div className="flex flex-col gap-1 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-2">
+                  {shortcuts}
+                  <button
+                    ref={tourButtonRef}
+                    type="button"
+                    disabled={busy}
+                    onClick={() => openTour(TOUR_NAME)}
+                    className="text-text-link hover:bg-surface-hover inline-flex min-h-11 cursor-pointer items-center gap-2 self-start rounded-full px-3 text-sm font-semibold disabled:cursor-default disabled:opacity-60 max-sm:-mb-3 max-sm:-ml-3"
+                  >
+                    <SignpostIcon />
+                    {TOUR_NAME}
+                  </button>
+                </div>
+                <div
+                  ref={plateNoteRef}
+                  tabIndex={-1}
+                  className="flex flex-col gap-5 outline-none empty:hidden"
+                >
+                  {plateNote}
+                </div>
                 <p className="text-text-secondary max-w-[60ch] text-sm leading-relaxed">
                   Free, with no account.{" "}
                   {samplePlates === null
@@ -1064,6 +1214,7 @@ export function ChatPage({ below }: { below?: ReactNode }) {
           {turns.map((turn) => (
             <section
               key={turn.id}
+              id={`turn-${turn.id}`}
               ref={turn === newest ? newestRef : undefined}
               tabIndex={-1}
               aria-label={turn.says}
@@ -1107,19 +1258,29 @@ export function ChatPage({ below }: { below?: ReactNode }) {
   );
 }
 
+/** The person is done with this field or button, so the focus goes to the new card. A phone puts its keyboard away. */
+function leaveField() {
+  if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+}
+
 const QUIET_KEYS = new Set(["Enter", "Escape", "Control", "Shift", "Alt", "Meta", "CapsLock"]);
 
 /**
  * Says if the person goes into the box from now on. The focus alone cannot tell: after Enter, it is still in the
  * box. A held Enter key repeats, so Enter does not count. Nor does a key that writes nothing and moves nothing.
+ * The page can draw a new box during the check, when the tour closes. So this listens to the whole page.
  */
-function watchForPerson(box: HTMLInputElement | null, signal: AbortSignal): () => boolean {
+function watchForPerson(
+  box: RefObject<HTMLInputElement | null>,
+  signal: AbortSignal,
+): () => boolean {
   let isIn = false;
   const note = (event: Event) => {
+    if (event.target !== box.current) return;
     if (!(event instanceof KeyboardEvent && QUIET_KEYS.has(event.key))) isIn = true;
   };
   for (const kind of ["focus", "pointerdown", "keydown"])
-    box?.addEventListener(kind, note, { signal });
+    document.addEventListener(kind, note, { signal, capture: true });
   return () => isIn;
 }
 

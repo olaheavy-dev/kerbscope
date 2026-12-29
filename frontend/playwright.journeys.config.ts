@@ -33,7 +33,8 @@ export default defineConfig({
       timeout: 60_000,
     },
     {
-      command: "cp -R .next/static .next/standalone/.next/ && node .next/standalone/server.js",
+      command:
+        "cp -R .next/static .next/standalone/.next/ && cp -R public .next/standalone/ && node .next/standalone/server.js",
       port: ports.page,
       wait: { stdout: /(?<kerbscope_web_ready>Ready in )/ },
       env: {

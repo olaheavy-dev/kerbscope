@@ -1,5 +1,7 @@
 # Plain car pictures
 
+They are illustrations of a shape or a model, not photos of a real car.
+
 ## Six general shapes
 
 These are still views of the [Kerbscope models](vehicles/3d/LICENCE.md). That file lists the original downloads, authors, licences and changes to the models. The script [`render-cars.mjs`](../../scripts/render-cars.mjs) makes all six again: right hand drive, blank plates, light blue paint, silver wheels, neutral brake callipers, solid dark glass, studio lighting and a transparent background, saved as WebP. The two preview comparisons in the [picture plan](../../../docs/superpowers/plans/2026-12-29-car-picture-options.md) also show the hatchback with the doors partly transparent.
@@ -50,3 +52,5 @@ We used this brief with a transparent background, replacing MODEL with the descr
 | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `example-car.webp`                       | A changed copy of `vehicles/models/ford-fiesta.webp` above, with the same sources and licences. We cut off the empty edges and drew the front left brake disc in amber behind the spokes. No image generator made the change ([plan](../../../docs/superpowers/plans/2026-12-29-follow-one-fault.md)). |
 | `pricing-hero.webp`, `privacy-hero.webp` | Made for Kerbscope with an image generator ([prompts](../../../docs/design-review/2026-review/ILLUSTRATION_PROMPTS.md)). On 29 December 2026 we changed the paint of the small car from sage to light blue by hand.                                                                                    |
+
+A new source here also needs a line in the [credits](../lib/credits/credits.ts) that the site shows.
