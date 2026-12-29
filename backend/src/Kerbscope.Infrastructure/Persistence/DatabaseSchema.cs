@@ -42,8 +42,11 @@ public static class DatabaseSchema
         await db.Database.MigrateAsync(ct);
     }
 
-    /// <summary>What stops the stores from working with this connection. Empty when they are ready.</summary>
-    public static async Task<IReadOnlyList<string>> FindProblemsAsync(string connectionString, CancellationToken ct = default)
+    /// <summary>
+    /// What stops the stores from working with this connection: empty when they are ready. When the database is
+    /// newer than this program, types and empty values are not compared.
+    /// </summary>
+    public static async Task<(IReadOnlyList<string> Problems, bool IsNewer)> FindProblemsAsync(string connectionString, CancellationToken ct = default)
     {
         await using var db = new KerbscopeDbContext(KerbscopeDb.Options(connectionString));
         await db.Database.OpenConnectionAsync(ct);
@@ -53,8 +56,8 @@ public static class DatabaseSchema
         var kinds = wanted.Select(item => item.Kind).ToArray();
         var names = wanted.Select(item => item.Name).ToArray();
         var details = wanted.Select(item => item.Detail).ToArray();
-        // One query for every column, type, key and right. A table that is not there has no oid. A key is named by
-        // its columns in order of name, so their order in the database does not matter.
+        // One query for every column, type, empty value, key and right. A table that is not there has no oid.
+        // A key is named by its columns in order of name, so their order in the database does not matter.
         var missing = await db.Database.SqlQuery<Missing>(
                 $"""
                 SELECT w.table_name AS "Table", w.kind AS "Kind", w.wanted AS "Name", w.detail AS "Detail",
@@ -68,6 +71,8 @@ public static class DatabaseSchema
                     WHEN w.kind = 'right' THEN NOT has_table_privilege(t.oid, w.wanted)
                     WHEN w.kind = 'column' THEN NOT EXISTS (SELECT FROM pg_attribute a WHERE a.attrelid = t.oid
                         AND a.attname = w.wanted AND NOT a.attisdropped AND format_type(a.atttypid, a.atttypmod) = w.detail)
+                    WHEN w.kind = 'empty' THEN EXISTS (SELECT FROM pg_attribute a WHERE a.attrelid = t.oid
+                        AND a.attname = w.wanted AND NOT a.attisdropped AND a.attnotnull = (w.detail = 'yes'))
                     ELSE NOT EXISTS (SELECT FROM pg_constraint k WHERE k.conrelid = t.oid
                         AND k.contype = CASE w.kind WHEN 'primary key' THEN 'p'::"char" ELSE 'f'::"char" END
                         AND (w.kind = 'primary key' OR k.confrelid = to_regclass(quote_ident(w.detail)))
@@ -94,7 +99,23 @@ public static class DatabaseSchema
                 .ToListAsync(ct);
             if (hidden.Count > 0)
             {
-                return [.. hidden.Select(schema => $"this database role may not use the schema {schema}")];
+                return ([.. hidden.Select(schema => $"this database role may not use the schema {schema}")], false);
+            }
+        }
+
+        // Reading the history needs the history.
+        List<string> pending = [];
+        var isNewer = false;
+        if (!missing.Any(item => item.Table == History))
+        {
+            var known = db.Database.GetMigrations().ToList();
+            var applied = (await db.Database.GetAppliedMigrationsAsync(ct)).ToList();
+            pending = [.. known.Except(applied)];
+            // A later release may have widened a type or let a column be empty. A column that is gone is still named.
+            isNewer = applied.Any(migration => string.CompareOrdinal(migration, known.Max(StringComparer.Ordinal)) > 0);
+            if (isNewer)
+            {
+                missing.RemoveAll(item => !item.NoTable && (item.Kind == "empty" || (item.Kind == "column" && item.Found is not null)));
             }
         }
 
@@ -104,22 +125,19 @@ public static class DatabaseSchema
             "right" => $"this database role may not {item.Name} {item.Table}",
             "primary key" => $"the table {item.Table} has no primary key on {item.Name}",
             "foreign key" => $"the table {item.Table} has no foreign key on {item.Name} to {item.Detail}",
+            "empty" when item.Detail == "yes" => $"the column {item.Table}.{item.Name} needs a value, but the app may leave it empty",
+            "empty" => $"the column {item.Table}.{item.Name} may be empty, but the app needs a value",
             _ when item.Found is null => $"the column {item.Table}.{item.Name} is missing",
             _ => $"the column {item.Table}.{item.Name} is {item.Found}, not {item.Detail}"
         }));
 
-        // Reading the history needs the history. A newer database than this program is fine.
-        if (!missing.Any(item => item.Table == History))
-        {
-            problems.AddRange((await db.Database.GetPendingMigrationsAsync(ct))
-                .Select(migration => $"the migration {migration} is not applied"));
-        }
-
-        return problems;
+        problems.AddRange(pending.Select(migration => $"the migration {migration} is not applied"));
+        return (problems, isNewer);
     }
 
     /// <summary>
-    /// Every column of the model with its type, every primary and foreign key, and every right in the list above.
+    /// Every column of the model with its type and if it may be empty, every primary and foreign key, and
+    /// every right in the list above.
     /// </summary>
     private static IEnumerable<(string Table, string Kind, string Name, string Detail)> Wanted(IModel model)
     {
@@ -132,6 +150,7 @@ public static class DatabaseSchema
             foreach (var property in entity.GetProperties())
             {
                 yield return (table.Name, "column", property.GetColumnName(table)!, property.GetColumnType(table));
+                yield return (table.Name, "empty", property.GetColumnName(table)!, property.IsColumnNullable(table) ? "yes" : "no");
             }
 
             yield return (table.Name, "primary key", Columns(entity.FindPrimaryKey()!.Properties), string.Empty);

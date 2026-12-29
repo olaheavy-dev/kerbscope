@@ -232,3 +232,47 @@ test("no line in the console holds the address of a call, and an error is still 
     web.stop();
   }
 });
+
+test("the console says why the API gave no answer, and never its address", async ({}, info) => {
+  test.skip(info.project.name !== "light", "No browser is used, so once is enough.");
+  test.setTimeout(60_000);
+  const patient = { timeout: 30_000 };
+  const call = { method: "POST", body: JSON.stringify({ registrationNumber: "MK15 CLI" }) };
+  // The first answer is cut before it starts, and the second in the middle.
+  const api = await listen((incoming, reply) => {
+    // Read first: a connection that closes with words unread gives another code.
+    incoming.resume().on("end", () => {
+      if (incoming.url?.includes("quote")) incoming.socket.end();
+      else
+        reply.writeHead(200).write("MK15CLI", () => setTimeout(() => incoming.socket.end(), 200));
+    });
+  });
+  const nothing = await freePort();
+  const refused = await startWeb({ API_BASE_URL: `http://127.0.0.1:${nothing}/MK15CLI` });
+  const cut = await startWeb({ API_BASE_URL: `http://127.0.0.1:${api.port}/MK15CLI` });
+
+  try {
+    await expect.poll(refused.output, patient).toContain("Ready in");
+    await expect.poll(cut.output, patient).toContain("Ready in");
+
+    expect(await send(refused.port, "/api/v1/vehicles/audit", call)).toBe(502);
+    await expect.poll(refused.output, patient).toMatch(/^TypeError ECONNREFUSED$/m);
+    expect(await send(cut.port, "/api/v1/verifiers/quote-check", call)).toBe(502);
+    await expect.poll(cut.output, patient).toMatch(/^TypeError UND_ERR_SOCKET$/m);
+    const half = await fetch(`http://127.0.0.1:${cut.port}/api/v1/vehicles/audit`, call);
+    await expect(half.text()).rejects.toThrow();
+    await expect.poll(cut.output, patient).toMatch(/^Error UND_ERR_SOCKET$/m);
+
+    for (const [web, port] of [
+      [refused, nothing],
+      [cut, api.port],
+    ] as const) {
+      expect(web.output()).not.toContain(String(port));
+      expect(web.output().match(PLATE) ?? []).toEqual([]);
+    }
+  } finally {
+    refused.stop();
+    cut.stop();
+    api.server.close();
+  }
+});
