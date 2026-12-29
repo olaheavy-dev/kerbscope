@@ -204,6 +204,7 @@ export function CompareForm({
                   id={`${id}-${index}`}
                   value={plates[index]!}
                   onChange={(value) => setPlate(index, value)}
+                  isWrong={Boolean(problem) && !isLimit}
                   problemId={
                     problem ? (isLimit ? `${id}-limit` : `${id}-${index}-problem`) : undefined
                   }

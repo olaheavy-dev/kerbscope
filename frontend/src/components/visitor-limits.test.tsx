@@ -90,6 +90,11 @@ describe("what a person sees over a limit", () => {
     expect(second).toHaveAccessibleDescription(CHECKS);
     expect(first).toHaveValue("YP17KRI");
     expect(second).toHaveValue("LD21VWI");
+    // The plates are not wrong, so nothing about them is red.
+    for (const box of screen.getAllByRole("textbox", { name: /number plate/i })) {
+      expect(box).not.toHaveAttribute("aria-invalid");
+      expect(box.parentElement).not.toHaveClass("border-status-danger");
+    }
   });
 
   it("shows it under an answer that was rated", async () => {

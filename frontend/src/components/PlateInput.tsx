@@ -35,6 +35,7 @@ export function PlateInput({
   value,
   onChange,
   problemId,
+  isWrong = Boolean(problemId),
   inputRef,
 }: {
   id: string;
@@ -42,17 +43,19 @@ export function PlateInput({
   onChange: (value: string) => void;
   /** The id of the words that say what is wrong, when something is. */
   problemId?: string;
+  /** False when the words are not about the plate, such as a daily limit. */
+  isWrong?: boolean;
   inputRef?: Ref<HTMLInputElement>;
 }) {
   return (
-    <PlateFrame className="min-h-15 flex-[1_1_13rem]" hasProblem={Boolean(problemId)}>
+    <PlateFrame className="min-h-15 flex-[1_1_13rem]" hasProblem={isWrong}>
       <input
         ref={inputRef}
         id={id}
         type="text"
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        aria-invalid={problemId ? true : undefined}
+        aria-invalid={isWrong || undefined}
         aria-describedby={problemId}
         autoCapitalize="characters"
         autoComplete="off"
