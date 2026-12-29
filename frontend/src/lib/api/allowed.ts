@@ -10,6 +10,7 @@ const METHODS = new Map([
   ["/api/v1/assistant/ratings", "POST"],
   ["/api/v1/verifiers/quote-check", "POST"],
   ["/api/v1/verifiers/cra-window", "POST"],
+  ["/api/v1/finance/check", "POST"],
 ]);
 
 /** The paths above, which the traces keep as they are (src/lib/telemetry.ts). */

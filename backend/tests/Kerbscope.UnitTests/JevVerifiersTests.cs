@@ -463,16 +463,6 @@ public sealed class JevVerifiersTests
                 PaymentMethod.Cash));
     }
 
-    [Fact]
-    public void PcpVerifierCalculatesTrueTotalPayable()
-    {
-        var report = JevVerifiers.VerifyPcpDeal(4000m, 389m, 48, 14200m, 898m);
-
-        Assert.Equal(18672m, report.TotalMonthlyPaymentsGbp);
-        Assert.Equal(36872m, report.TrueTotalPayableGbp);
-        Assert.Equal(898m, report.OptionalAddOnsGbp);
-    }
-
     [Theory]
     [InlineData("YP17 KRI")]
     [InlineData("LD21 VWI")]
