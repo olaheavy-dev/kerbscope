@@ -2,6 +2,7 @@ import Image from "next/image";
 import type { ComponentType } from "react";
 
 import { CarDetails } from "@/components/chat/CarDetails";
+import { CarHeadline } from "@/components/chat/CarHeadline";
 import {
   CARD_CLASS,
   CHIP_CLASS,
@@ -23,18 +24,12 @@ import {
   LogbookIcon,
   NotKnownIcon,
   ShieldAlertIcon,
-  ShieldCheckIcon,
   StopIcon,
 } from "@/components/Icons";
 import { NumberPlate } from "@/components/NumberPlate";
 import { sourceNote } from "@/components/OtherChecks";
 import type { VehicleAuditResponse } from "@/lib/vehicles/auditClient";
-import {
-  ANSWER_ICON_CLASS,
-  buyerAnswer,
-  hasUnreadNewerMot,
-  NOT_CHECKED_SENTENCE,
-} from "@/lib/vehicles/buyerAnswer";
+import { buyerAnswer, hasUnreadNewerMot, NOT_CHECKED_SENTENCE } from "@/lib/vehicles/buyerAnswer";
 import { carName } from "@/lib/vehicles/carName";
 import { TFL_CHECKER_URL } from "@/lib/vehicles/checks";
 import { formatDate } from "@/lib/vehicles/dates";
@@ -70,7 +65,6 @@ export function CarResult({
 }) {
   const { vehicle, verification } = audit;
   const { tone, headline, reasons, itemCount } = buyerAnswer(audit);
-  const Icon = tone === "clear" ? ShieldCheckIcon : ShieldAlertIcon;
   const visual = resolveVehicleVisual(vehicle.make, vehicle.model, vehicle.bodyArchetype);
   const faults = latestFaults(audit.motHistory);
   // Every serious item shows here, however many there are.
@@ -110,12 +104,7 @@ export function CarResult({
             <NumberPlate plate={vehicle.registrationNumber} />
             {carName(vehicle)}
           </p>
-          <h2 className="text-text-primary grid grid-cols-[auto_minmax(0,1fr)] gap-2.5 text-xl leading-tight font-bold tracking-tight text-balance sm:text-2xl">
-            <span data-testid="verdict-icon" data-tone={tone}>
-              <Icon className={`mt-0.5 h-6 w-6 ${ANSWER_ICON_CLASS[tone]}`} />
-            </span>
-            {headline}
-          </h2>
+          <CarHeadline tone={tone} headline={headline} />
           {shown.length > 0 ? (
             <ul
               aria-label="Why"

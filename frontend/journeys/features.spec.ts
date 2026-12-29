@@ -83,9 +83,14 @@ test("chat: a garage quote is checked in the conversation", async ({ page }) => 
   await quote.getByRole("button", { name: "Write the message" }).click();
   await expect(quote.getByLabel("Your message")).toHaveValue(/Can you explain the difference/);
 
-  // The conversation is still there after another page.
-  await quote.getByRole("link", { name: "See the MOT items on the car" }).click();
-  await expect(page).toHaveURL(/\/cases\/YP17KRI/);
+  // The car opens in a window over the quote. Back closes it, and the quote stays.
+  await quote.getByRole("button", { name: "See the MOT items on the car" }).click();
+  const car = page.getByRole("dialog", { name: /^2017 Ford Fiesta/ });
+  await expect(car.getByRole("list", { name: "MOT items in full" })).toBeVisible();
+  expect(page.url()).not.toMatch(/YP17/i);
+  await page.goBack();
+  await expect(car).toBeHidden();
+  await expect(quote.getByLabel("Your message")).toHaveValue(/Can you explain the difference/);
   await page.goBack();
   const card = page.getByRole("article", { name: "Garage quote" });
   await expect(card.getByRole("term").filter({ hasText: "The quote" })).toBeVisible();
@@ -117,35 +122,6 @@ test("chat: rights and the letter, in the conversation", async ({ page }) => {
   await expect(copy).toBeEnabled();
 });
 
-test("car page: a question goes on in the chat", async ({ page }) => {
-  await page.goto("/cases/YP17KRI");
-  await page.getByLabel("Your question about this car").fill("What does fault code P2002 mean?");
-  await page.getByRole("button", { name: "Ask", exact: true }).click();
-  // No AI runs in these tests, so the chat asks which kind of help this is.
-  await page.getByRole("button", { name: "Car history and MOT" }).click();
-  await expect(page.getByRole("article", { name: "Answer" })).toContainText(
-    "Diesel Particulate Filter",
-  );
-});
-
-test("car page: every sample car is offered, and another plate can be checked", async ({
-  page,
-}) => {
-  await page.goto("/cases/BD18KMI");
-  const others = page.getByRole("region", { name: "Check another car" });
-  await expect(others.getByRole("link")).toHaveCount(8);
-  await others.getByLabel("Another number plate").fill("ld21 vwi");
-  await others.getByRole("button", { name: "Check" }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Volkswagen Golf/);
-});
-
-test("car page: a plate that nobody has leads back to the chat", async ({ page }) => {
-  await page.goto("/cases/AB12CDI");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("We could not check AB12CDI");
-  await page.getByRole("link", { name: "Check another car" }).click();
-  await expect(page.getByLabel(/number plate$/)).toBeVisible();
-});
-
 test("a wrong address leads to the home page", async ({ page }) => {
   await page.goto("/car/YP17KRI");
   await page.getByRole("link", { name: "Check a car on the home page" }).click();
@@ -158,11 +134,9 @@ test("chat: a plate that nobody has is explained, and stays in the box", async (
   await expect(page.getByLabel(/number plate$/)).toHaveValue("AB12 CDI");
 });
 
-test("car page: your rights open in the chat, and a private sale gets no letter", async ({
-  page,
-}) => {
-  await page.goto("/cases/BD18KMI");
-  await page.getByRole("button", { name: "I bought it and it has a fault" }).click();
+test("a private sale gets no letter", async ({ page }) => {
+  await checkCar(page, "BD18 KMI");
+  await page.getByRole("button", { name: "My rights" }).click();
   const rights = await openTool(page);
   await rights.getByLabel("A private seller").check();
   await rights.getByRole("button", { name: "Check my rights" }).click();
@@ -247,8 +221,9 @@ test("garage quote: each line is compared with the last MOT, and becomes a messa
   await message.pressSequentially("!");
   await expect(copy).toBeDisabled();
 
-  await mot.getByRole("link", { name: "See the MOT items on the car" }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Ford Fiesta/);
+  await mot.getByRole("button", { name: "See the MOT items on the car" }).click();
+  const car = page.getByRole("dialog", { name: /^2017 Ford Fiesta/ });
+  await expect(car.getByRole("list", { name: "MOT items in full" })).toBeVisible();
 });
 
 test("your rights: a dealer sale moves through the time limits, a private sale does not", async ({

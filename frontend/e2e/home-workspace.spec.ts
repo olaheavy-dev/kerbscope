@@ -205,9 +205,8 @@ test("every page has the logo, the main links and the footer, and fits a small p
     route.fulfill({ json: MOCK_AUDIT_PAYLOAD }),
   );
   await page.setViewportSize({ width: 360, height: 740 });
-  for (const path of ["/", "/pricing", "/cases/YP17KRI", "/nothing-here"]) {
+  for (const path of ["/", "/pricing", "/privacy", "/nothing-here"]) {
     await page.goto(path);
-    // The car page changes its whole content once its record arrives.
     await page.waitForLoadState("networkidle");
     const header = page.getByRole("banner");
     await expect(header.getByText("Kerbscope", { exact: true }).locator("svg")).toBeVisible();
@@ -223,8 +222,7 @@ test("every page has the logo, the main links and the footer, and fits a small p
     ]) {
       await expect(footer.getByRole("link", { name })).toBeVisible();
     }
-    // The car page hides what does not fit, so also check where the last button ends. The second
-    // time, the text is twice as large.
+    // Also check where the last button ends. The second time, the text is twice as large.
     for (const size of ["100%", "200%"]) {
       await page.evaluate((fontSize) => {
         document.documentElement.style.fontSize = fontSize;
@@ -506,48 +504,6 @@ test("the first question gets one answer, and a failed one can be tried again", 
   expect(runs).toBe(2);
   // What people type stays out of the address.
   expect(new URL(page.url()).search).toBe("");
-});
-
-test("leaving for the car page and coming back never asks twice or locks the page", async ({
-  page,
-}) => {
-  let runs = 0;
-  let answer = () => {};
-  await page.route("**/api/v1/assistant/stream", async (route) => {
-    runs += 1;
-    if (runs === 1) await new Promise<void>((resolve) => (answer = resolve));
-    await route.fulfill({ json: ANSWER }).catch(() => {});
-  });
-  await checkedCar(page);
-  await askBox(page).fill("Is this a good buy?");
-  await page.keyboard.press("Enter");
-  await expect.poll(() => runs).toBe(1);
-
-  const visit = async () => {
-    await page.getByRole("button", { name: /^View details/ }).click();
-    await page.getByRole("link", { name: "Open this car as a page" }).click();
-    await expect(page).toHaveURL(/\/cases\/YP17KRI$/);
-    await page.goBack();
-    await expect(page.getByRole("article", { name: "Result for YP17KRI" })).toBeVisible();
-  };
-
-  // Leaving while the answer loads keeps the question and offers it again.
-  await visit();
-  answer();
-  const turn = page.getByTestId("chat-turn").last();
-  await expect(turn).toContainText("stopped when you left this page");
-  await turn.getByRole("button", { name: "Try again" }).click();
-  await expect(turn).toContainText(ANSWER.summary);
-  expect(runs).toBe(2);
-
-  // Leaving once it is answered asks nothing more, so the next question is the third run.
-  await visit();
-  await expect(page.getByTestId("chat-turn")).toHaveCount(2);
-  await askBox(page).fill("Has it failed before?");
-  await page.keyboard.press("Enter");
-  await expect(page.getByTestId("chat-turn")).toHaveCount(3);
-  await expect(page.getByTestId("chat-turn").last()).toContainText(ANSWER.summary);
-  expect(runs).toBe(3);
 });
 
 for (const [width, height] of [
