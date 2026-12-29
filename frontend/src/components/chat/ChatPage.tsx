@@ -685,7 +685,7 @@ export function ChatPage() {
   );
 
   const shortcuts = (
-    <div className="flex gap-2 max-sm:*:flex-auto sm:flex-wrap">
+    <div className="flex flex-wrap gap-2 max-sm:*:flex-auto">
       {SHORTCUTS.map(({ topic, label, short, Icon }) => (
         <button
           key={topic}
@@ -693,7 +693,7 @@ export function ChatPage() {
           disabled={busy}
           onClick={() => openTool(topic, carPlate)}
           aria-label={label}
-          className={`${CHIP_CLASS} justify-center whitespace-nowrap max-sm:gap-1.5 max-sm:px-2`}
+          className={`${CHIP_CLASS} justify-center max-sm:gap-1.5 max-sm:px-2`}
         >
           <Icon />
           <span className="sm:hidden">{short}</span>
@@ -969,7 +969,7 @@ export function ChatPage() {
           <div className={`${CHAT_COLUMN_CLASS} flex flex-wrap items-center gap-x-3 gap-y-1 py-1`}>
             {car ? (
               <>
-                <NumberPlate plate={car.vehicle.registrationNumber} isCompact />
+                <NumberPlate plate={car.vehicle.registrationNumber} size="small" />
                 <span className="text-text-primary hidden text-sm font-semibold sm:inline">
                   {carName(car.vehicle)}
                 </span>

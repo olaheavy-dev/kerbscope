@@ -10,6 +10,7 @@ import {
   RecordIcon,
   ShieldCheckIcon,
 } from "@/components/Icons";
+import { IconTile } from "@/components/IconTile";
 import {
   PAGE_TITLE_CLASS,
   PAGE_WIDTH_CLASS,
@@ -161,9 +162,7 @@ export default function AboutPage() {
               key={text}
               className="text-text-primary flex items-center gap-3 text-base leading-snug font-semibold sm:text-lg"
             >
-              <span className="bg-accent-soft text-accent-primary grid h-11 w-11 shrink-0 place-items-center rounded-md">
-                <Icon className="h-5 w-5" />
-              </span>
+              <IconTile Icon={Icon} />
               {text}
             </li>
           ))}
@@ -181,9 +180,7 @@ export default function AboutPage() {
         <ol className="border-border-primary border-b">
           {STEPS.map(({ Icon, title, text }) => (
             <li key={title} className="border-border-primary flex gap-4 border-t py-5">
-              <span className="border-border-primary bg-bg-secondary text-accent-primary flex h-11 w-11 shrink-0 items-center justify-center rounded-md border">
-                <Icon className="h-5 w-5" />
-              </span>
+              <IconTile Icon={Icon} />
               <div className="flex flex-col gap-1">
                 <h3 className="text-text-primary text-lg font-semibold">{title}</h3>
                 <p className="text-text-secondary text-base leading-relaxed">{text}</p>

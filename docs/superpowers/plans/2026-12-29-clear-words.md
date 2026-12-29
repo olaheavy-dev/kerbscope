@@ -28,6 +28,7 @@
 | Nothing worrying on its records | No current problems on its official records |
 | Nothing worrying found, but we could not check everything | No current problems found, but we could not check everything |
 | A seller or garage | Free consumer advice |
+| It is not part of DVLA, DVSA or GOV.UK. Their records | It is not part of DVLA, DVSA, GOV.UK or any car maker. DVLA and DVSA records |
 
 ## Smaller fixes of the same kind
 
@@ -76,7 +77,8 @@
 10. Normal digits, except in columns of money.
 11. The same number plate, with its blue band, in the bar of the chat and in the quote and letter forms.
 12. On a laptop, the report card has "Ask the seller" under the answer, so the left side has no gap. The order to read stays.
-13. Icons on the four "At a glance" cards of the privacy page.
+13. Icon tiles are white on solid blue, from one component (`IconTile`).
+14. Icons on the four "At a glance" cards of the privacy page.
 
 ## Tests
 

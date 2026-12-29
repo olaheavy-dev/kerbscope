@@ -173,8 +173,8 @@ test("the car window fits in light and dark, with 44px targets and no axe violat
   );
   await expect(window.getByTestId("vehicle-illustration-caption")).toContainText(/illustration/i);
 
-  await window.getByText("See all 2 readings").click();
-  await expect(window.getByText("9,150 more than the reading before")).toBeVisible();
+  // The line names both readings, so there is no list of them.
+  await expect(window.getByText(/^See all/)).toHaveCount(0);
 
   expect(await tooWide(page)).toBeLessThanOrEqual(0);
 
@@ -511,7 +511,7 @@ test("a retest on the same day, notes from the tester and an estimated ULEZ stat
   ).toHaveCount(1);
   await expect(window.getByRole("heading", { name: "Notes from the tester" })).toBeVisible();
   await expect(
-    window.getByText("Offside Rear Stop lamp(s) not working", { exact: true }),
+    window.getByText("The tester wrote: Offside Rear Stop lamp(s) not working", { exact: true }),
   ).toBeVisible();
   const link = await window
     .getByRole("link", { name: "Check this car on TfL's website" })

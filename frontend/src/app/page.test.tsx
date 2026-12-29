@@ -1436,7 +1436,7 @@ describe("questions", () => {
       { message: "What did the last MOT find?" },
       { message: "What did the last MOT find?", registrationNumber: "YP17KRI", topic: "History" },
     ]);
-    expect(screen.queryByText(/^Type the number plate/)).toBeNull();
+    expect(screen.queryByText(/^Enter the number plate/)).toBeNull();
   });
 
   it("checks a number plate typed in the question box, then answers what is left", async () => {

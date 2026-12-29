@@ -213,7 +213,9 @@ test("every page has the logo, the main links and the footer, and fits a small p
     await expect(header.getByRole("link", { name: "Garage quote" })).toBeVisible();
     expect((await header.boundingBox())!.height, `one row on ${path}`).toBeLessThan(72);
     const footer = page.getByRole("contentinfo");
-    await expect(footer).toContainText("not part of DVLA, DVSA or GOV.UK");
+    await expect(footer).toContainText(
+      "It is not part of DVLA, DVSA, GOV.UK or any car maker. DVLA and DVSA records are used under the Open Government Licence.",
+    );
     for (const name of [
       "Check a car",
       "Garage quote",
@@ -382,7 +384,7 @@ test("everything on the chat is inside a landmark, with a car and without one", 
   expect(await outside()).toEqual([]);
 
   await page.getByRole("button", { name: "Change car" }).click();
-  await expect(page.getByText("Type the number plate in the box below.")).toBeVisible();
+  await expect(page.getByText("Enter the number plate in the box below.")).toBeVisible();
   expect(await outside()).toEqual([]);
 });
 
@@ -879,9 +881,7 @@ test("a fault without graphics keeps its picture and returns to its own answer o
     if (how === "outside" && page.viewportSize()!.width < 1200) continue;
     await open.click();
     await expect(dialog.getByText(/The 3D view could not open/)).toBeVisible();
-    await expect(
-      dialog.getByText("Illustration: representative image, not this specific car."),
-    ).toBeVisible();
+    await expect(dialog.getByText("An illustration, not this car.")).toBeVisible();
     await expect(dialog.getByRole("button", { name: /^Inspect MOT defect 1,/ })).toHaveAttribute(
       "aria-pressed",
       "true",

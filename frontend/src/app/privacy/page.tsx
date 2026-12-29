@@ -3,6 +3,7 @@ import Image from "next/image";
 
 import privacyPicture from "@/assets/privacy-hero.webp";
 import { FolderIcon, PlateIcon, SettingsIcon, SpeechIcon } from "@/components/Icons";
+import { IconTile } from "@/components/IconTile";
 import {
   MoreRow,
   PAGE_TITLE_CLASS,
@@ -74,9 +75,7 @@ export default function PrivacyPage() {
                 key={title}
                 className="border-border-primary bg-bg-secondary flex flex-col gap-2 rounded-lg border p-5"
               >
-                <span className="bg-accent-soft text-accent-primary mb-1 grid h-11 w-11 place-items-center rounded-md">
-                  <Icon className="h-6 w-6" />
-                </span>
+                <IconTile Icon={Icon} />
                 <h3 className="text-text-primary text-lg font-semibold">{title}</h3>
                 <p className="text-text-secondary text-base leading-relaxed">{text}</p>
               </li>

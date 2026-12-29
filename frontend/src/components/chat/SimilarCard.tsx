@@ -30,6 +30,7 @@ import {
   WheelIcon,
   WrenchIcon,
 } from "@/components/Icons";
+import { IconTile } from "@/components/IconTile";
 import type { FailedPartName, VehicleAuditResponse } from "@/lib/vehicles/auditClient";
 import { hasUnreadNewerMot } from "@/lib/vehicles/buyerAnswer";
 import { carName } from "@/lib/vehicles/carName";
@@ -66,8 +67,6 @@ const PART_ICONS: Record<FailedPartName, Icon> = {
   belts: SeatBeltIcon,
   wheels: WheelIcon,
 };
-const TILE_CLASS =
-  "bg-accent-soft text-accent-primary grid h-11 w-11 place-items-center rounded-md";
 const HEADING_CLASS = "text-text-primary text-lg leading-snug font-bold";
 const NOTE_CLASS = "text-text-secondary text-base leading-snug";
 /** The large window has the rest. */
@@ -102,9 +101,7 @@ export function SimilarCard({ audit, number }: { audit: VehicleAuditResponse; nu
       {similar ? (
         <>
           <header className="grid grid-cols-[auto_minmax(0,1fr)] gap-3.5">
-            <span className={TILE_CLASS}>
-              <CarsIcon className="h-6 w-6" />
-            </span>
+            <IconTile Icon={CarsIcon} />
             <div className="min-w-0">
               <h2 className="text-text-primary text-xl leading-tight font-bold tracking-tight text-balance break-words sm:text-2xl">
                 Cars like this {modelName(similar)}
@@ -212,9 +209,7 @@ function Parts({
         const Icon = PART_ICONS[part] ?? WrenchIcon;
         return (
           <li key={part} className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3">
-            <span className={TILE_CLASS}>
-              <Icon className="h-6 w-6" />
-            </span>
+            <IconTile Icon={Icon} />
             <div className="min-w-0">
               <p className="text-text-primary flex justify-between gap-3 text-base leading-snug font-bold">
                 {PART_NAMES[part] ?? "Other parts"}

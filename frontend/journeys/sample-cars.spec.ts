@@ -65,7 +65,6 @@ const CARS = [
     name: /Ford Transit Custom/,
     answer: "Ask for the safety recall to be fixed before you buy",
     also: [
-      "Shown as: Van",
       "Offside rear tyre worn close to legal limit",
       "DVSA's record shows a safety recall that still needs fixing.",
     ],

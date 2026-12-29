@@ -43,6 +43,7 @@ const OLD_WORDS: readonly RegExp[] = [
   /we take out the number plate/i,
   /they are gone when/i,
   /you can skip this/i,
+  /DVLA, DVSA or GOV\.UK/i,
   /secret score|made-up repair price/i,
   /nearside prescribed|DPF & EXHAUST/i,
 ];
