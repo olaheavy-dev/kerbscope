@@ -82,6 +82,12 @@ it("asks the question that the site asks for this fault, without the date", () =
   expect(within(section()).getByText(question)).toBeVisible();
 });
 
+it("says exactly what decides, and what AI does", () => {
+  render(<FollowOneFault />);
+  const words = "Fixed rules decide. AI only helps choose what to show.";
+  expect(within(section()).getByText(words)).toBeVisible();
+});
+
 it("says what is checked and what is not", () => {
   render(<FollowOneFault />);
   const items = (name: string) =>

@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page, type Route, test } from "@playwright/test";
 
 // The example under the chat (#375). The chat stays first, and the example never gets in its way.
 
@@ -79,6 +79,17 @@ async function lineGaps(page: Page) {
   });
 }
 
+/** False when there is no line. */
+async function expectLineOnCards(page: Page, where: string) {
+  const gaps = await lineGaps(page);
+  for (const { piece, start, end, isOnCard } of gaps ?? []) {
+    expect.soft(Math.abs(start), `${where}: ${piece} starts`).toBeLessThan(0.6);
+    expect.soft(Math.abs(end), `${where}: ${piece} ends`).toBeLessThan(0.6);
+    expect.soft(isOnCard, `${where}: ${piece} is on its card`).toBe(true);
+  }
+  return gaps !== null;
+}
+
 /** Words that the line passes over. Cards that lie on top of it hide it there. */
 const wordsUnderLine = (page: Page) =>
   page.evaluate(() => {
@@ -121,13 +132,7 @@ test("the line meets every card exactly at every width, or is not there", async 
       const where = `${width} px at ${size}`;
       await page.setViewportSize({ width, height: 900 });
       await settle(page);
-      const gaps = await lineGaps(page);
-      if (!gaps) hidden.push(where);
-      for (const { piece, start, end, isOnCard } of gaps ?? []) {
-        expect(Math.abs(start), `${where}: ${piece} starts`).toBeLessThan(0.6);
-        expect(Math.abs(end), `${where}: ${piece} ends`).toBeLessThan(0.6);
-        expect(isOnCard, `${where}: ${piece} is on its card`).toBe(true);
-      }
+      if (!(await expectLineOnCards(page, where))) hidden.push(where);
       expect(await wordsUnderLine(page), where).toEqual([]);
       expect(
         await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
@@ -137,6 +142,128 @@ test("the line meets every card exactly at every width, or is not there", async 
   }
   // At the normal size it is always there.
   expect(hidden.filter((where) => where.endsWith("100%"))).toEqual([]);
+});
+
+// A window that is taller than the page has empty space in it, so cards can move while the page keeps its size.
+for (const [width, height] of [
+  [390, 844],
+  [820, 2400],
+  [1440, 900],
+  [1440, 2560],
+] as const) {
+  test(`the line follows the cards when they move at ${width} x ${height}`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.setViewportSize({ width, height });
+    const hold = async (url: string, answer: (route: Route) => Promise<void>) => {
+      let release = () => {};
+      const released = new Promise<void>((resolve) => (release = resolve));
+      await page.route(url, async (route) => {
+        await released;
+        await answer(route);
+      });
+      return release;
+    };
+    const sendFonts = await hold("**/*.woff2", (route) => route.continue());
+    const sendNotice = await hold("**/api/v1/vehicles/sample-cars", (route) =>
+      route.fulfill({ json: { plates: ["YP17 KRI"] } }),
+    );
+    await page.goto("/", { waitUntil: "commit" });
+    await expect(line(page)).toHaveAttribute("data-fault-line", "drawn");
+    const slipTop = () =>
+      page.evaluate(
+        () =>
+          document.querySelector("[data-line=slip]")!.getBoundingClientRect().top + window.scrollY,
+      );
+
+    const error = page.getByRole("alert").filter({ hasText: "Enter a number plate" });
+    const moves: [name: string, move: () => Promise<unknown>, isSure: boolean][] = [
+      [
+        "a late font",
+        async () => {
+          sendFonts();
+          await page.evaluate(() => document.fonts.ready);
+        },
+        false,
+      ],
+      [
+        "the notice",
+        async () => {
+          sendNotice();
+          await expect(page.getByText("For testing: made-up cars only.")).toBeVisible();
+        },
+        true,
+      ],
+      [
+        "the error",
+        async () => {
+          await page.getByRole("main").getByRole("button", { name: "Go" }).click();
+          await expect(error).toBeVisible();
+        },
+        true,
+      ],
+      [
+        "the error goes",
+        async () => {
+          await box(page).fill("a");
+          await expect(error).toBeHidden();
+        },
+        true,
+      ],
+      ["a taller window", () => page.setViewportSize({ width, height: height + 300 }), false],
+      ["a lower window", () => page.setViewportSize({ width, height: height - 200 }), false],
+      ["very large text", () => setText(page, "200%"), true],
+      ["normal text", () => setText(page, "100%"), true],
+    ];
+    for (const [name, move, isSure] of moves) {
+      const before = await slipTop();
+      await move();
+      await settle(page);
+      if (isSure) expect(await slipTop(), `${name} moves the cards`).not.toBe(before);
+      const isDrawn = await expectLineOnCards(page, name);
+      if (name !== "very large text") expect(isDrawn, `${name}: there is a line`).toBe(true);
+    }
+  });
+}
+
+test("all of the line is there at the end of the page, in any window", async ({ page }) => {
+  for (const [width, height] of [
+    [390, 844],
+    [1440, 900],
+    [820, 2400],
+    [1440, 2560],
+    [2160, 3840],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await page.goto("/");
+    await expect(line(page)).toHaveAttribute("data-fault-line", "drawn");
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    for (const piece of await line(page).locator("g").all())
+      await expect(piece, `${width} x ${height}`).toHaveCSS("opacity", "1");
+  }
+});
+
+test("a taller window shows more of the line without a scroll", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 700 });
+  await page.goto("/");
+  await expect(line(page)).toHaveAttribute("data-fault-line", "drawn");
+  const question = line(page).locator("g").nth(2);
+  await expect(question).toHaveCSS("opacity", "0");
+  await page.setViewportSize({ width: 1440, height: 1300 });
+  await expect(question).toHaveCSS("opacity", "1");
+});
+
+test("the example's grade is marked when a person chooses their own colours", async ({
+  page,
+  browserName,
+}) => {
+  test.skip(browserName === "webkit", "Playwright cannot set forced colours in WebKit.");
+  await page.emulateMedia({ forcedColors: "active" });
+  await page.goto("/");
+  const grade = (name: string) => section(page).getByRole("listitem").filter({ hasText: name });
+  await expect(grade("Advisory")).toHaveCSS("border-top-width", "2px");
+  await expect(grade("Advisory")).toHaveCSS("border-top-style", "solid");
+  for (const name of ["Minor", "Major", "Dangerous"])
+    await expect(grade(name)).toHaveCSS("border-top-width", "0px");
 });
 
 for (const width of [360, 390, 1440]) {

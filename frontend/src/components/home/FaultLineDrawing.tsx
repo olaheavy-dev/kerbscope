@@ -44,6 +44,20 @@ function measure(root: HTMLElement): LineBoxes | null {
   };
 }
 
+/**
+ * Every box that can move a card. A card moves when something above or beside it changes size, and the card and the
+ * page can keep their own size, because empty space takes the change. So this goes from each card up to `root`, and
+ * takes everything beside each step.
+ */
+function boxesThatMoveCards(root: HTMLElement): Set<Element> {
+  const boxes = new Set<Element>([root]);
+  for (const place of root.querySelectorAll("[data-line], [data-line-clear]")) {
+    for (let at = place; at !== root; at = at.parentElement!)
+      for (const beside of at.parentElement!.children) boxes.add(beside);
+  }
+  return boxes;
+}
+
 /** Each piece appears once, when the person has read as far as its end. All of it is there without movement. */
 export function FaultLineDrawing() {
   const svgRef = useRef<SVGSVGElement>(null);
@@ -55,10 +69,7 @@ export function FaultLineDrawing() {
     // An old browser has no ResizeObserver, so it has no line.
     if (!root || typeof ResizeObserver === "undefined") return;
     const onScroll = () => {
-      const { top, bottom } = root.getBoundingClientRect();
-      // The last piece can end near the foot of the page, where nobody can scroll further.
-      const isAtEnd = bottom <= window.innerHeight;
-      const y = isAtEnd ? Number.MAX_SAFE_INTEGER : window.innerHeight * 0.92 - top;
+      const y = window.innerHeight * 0.92 - root.getBoundingClientRect().top;
       setReadTo((before) => Math.max(before, y));
     };
     const draw = () => {
@@ -66,15 +77,15 @@ export function FaultLineDrawing() {
       setPieces(boxes && faultLine(boxes));
       onScroll();
     };
-    // It also runs once at the start, and when a font or a text size changes a card.
+    // It also runs once at the start.
     const watcher = new ResizeObserver(draw);
-    watcher.observe(root);
-    for (const element of root.querySelectorAll("[data-line], [data-line-clear]"))
-      watcher.observe(element);
+    for (const box of boxesThatMoveCards(root)) watcher.observe(box);
     window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll);
     return () => {
       watcher.disconnect();
       window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
     };
   }, []);
 

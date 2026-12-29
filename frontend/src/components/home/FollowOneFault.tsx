@@ -208,11 +208,12 @@ function Grades({
   );
 }
 
+/** A person who chooses their own colours sees no fills, so the example then has a border. */
 function Grade({ isExample, children }: { isExample?: boolean; children: string }) {
   return (
     <li
       data-line={isExample ? "advisory" : undefined}
-      className={`relative z-2 grid min-h-11 items-center rounded-md px-3 py-1 font-semibold wrap-anywhere lg:min-h-16 lg:px-2.5 lg:text-lg ${isExample ? "bg-status-warning text-text-inverse" : "bg-bg-secondary text-text-secondary"}`}
+      className={`relative z-2 grid min-h-11 items-center rounded-md px-3 py-1 font-semibold wrap-anywhere lg:min-h-16 lg:px-2.5 lg:text-lg ${isExample ? "bg-status-warning text-text-inverse forced-colors:border-2 forced-colors:border-[Highlight]" : "bg-bg-secondary text-text-secondary"}`}
     >
       <span>
         <span>{children}</span>
