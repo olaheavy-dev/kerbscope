@@ -383,8 +383,9 @@ export function RightsCard({ plate, number }: { plate?: string; number: number }
               <OpenButton
                 Icon={PencilIcon}
                 onOpen={(event) => {
-                  tool.current?.show("answers");
+                  // The window first: nothing in a closed one can take the focus.
                   open(event);
+                  tool.current?.show("answers");
                 }}
               >
                 Change my answers

@@ -135,6 +135,21 @@ describe("the rights card", () => {
     expect(screen.queryByLabelText("A dealer")).toBeNull();
   });
 
+  it("keeps the focus on the date that the person changes, after the questions were opened twice", async () => {
+    await checkRights("first", "Credit card", "2026-12-11");
+    press("Close");
+    const change = () =>
+      fireEvent.click(screen.getAllByRole("button", { name: "Change my answers" })[0]!);
+    change();
+    press("Close");
+    change();
+    expect(screen.getByLabelText("A dealer")).toHaveFocus();
+    const date = screen.getByLabelText("When did you get the car?");
+    date.focus();
+    fireEvent.change(date, { target: { value: "2026-12-10" } });
+    expect(date).toHaveFocus();
+  });
+
   it("takes the old answer off when an answer changes", async () => {
     await checkRights("first", "Credit card", "2026-12-11");
     fireEvent.click(screen.getAllByRole("button", { name: "Change my answers" }).at(-1)!);

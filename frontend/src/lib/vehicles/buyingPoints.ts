@@ -22,7 +22,7 @@ function rank({ severity }: Fault): number {
   return at === -1 ? GRADES.length : at;
 }
 
-export interface PricePoint extends Pick<Fault, "id" | "name" | "part" | "severity"> {
+export interface PricePoint extends Pick<Fault, "id" | "name" | "part" | "severity" | "label"> {
   isSerious: boolean;
 }
 
@@ -30,11 +30,12 @@ export interface PricePoint extends Pick<Fault, "id" | "name" | "part" | "severi
 export function pricePoints(audit: VehicleAuditResponse): PricePoint[] {
   return openFaults(audit)
     .sort((a, b) => rank(a) - rank(b))
-    .map(({ id, name, part, severity }) => ({
+    .map(({ id, name, part, severity, label }) => ({
       id,
       name,
       part,
       severity,
+      label,
       isSerious: severityTone(severity) === "danger",
     }));
 }
