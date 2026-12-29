@@ -96,7 +96,10 @@ function endIn(zone: string, text: string): End | null {
   const words = endWords(zone, text);
   const front = FRONT.test(words);
   const rear = REAR.test(words);
-  if (front || rear) return front && rear ? null : front ? "front" : "rear";
+  if (front || rear) {
+    const end = front && rear ? null : front ? "front" : "rear";
+    return isAlongTheCar(zone) && end && joinsAnotherPlace(text, end) ? null : end;
+  }
   if (zone === "front_lights" && LAMP_AT_EITHER_END.test(text) && !HEADLAMP.test(text)) return null;
   if (zone.startsWith("front")) return "front";
   return zone.startsWith("rear") ? "rear" : null;
@@ -121,6 +124,36 @@ const isPlace = (part: string, text: string) =>
   partsOf(text).some((words) => isAtFault(part, words)) ||
   new RegExp(`\\b(?:from|at|on|of)\\s+(?:the\\s+)?(?:exhaust\\s+)?${part}`, "i").test(text);
 
+// "Front pipe and rear box" are two places, and one pin cannot stand at both.
+const JOIN = "(?:\\band\\b|&|/|,)\\s*(?:\\w+[\\s-]+){0,2}";
+const PLACE_WORDS = new RegExp(
+  `\\b(?:(?<rear>${TAILPIPE})|(?<centre>${CENTRE})|(?<engine>${AT_ENGINE})|(?<end>${END})\\b(?!\\s+of\\b))`,
+  "gi",
+);
+const AFTER_JOIN = new RegExp(`${JOIN}$`, "i");
+const JOINED = new RegExp(`^(?:\\s+\\w+){0,2}\\s*${JOIN}$`, "i");
+
+/** With no end, only two places beside each other count: "manifold and rear box". */
+function joinsAnotherPlace(text: string, end: End | null): boolean {
+  let last: { place: string; until: number } | null = null;
+  for (const { 0: words, index, groups } of text.matchAll(PLACE_WORDS)) {
+    const place = groups?.centre
+      ? "centre"
+      : groups?.engine || (groups?.end && FRONT.test(words))
+        ? "front"
+        : "rear";
+    const before = text.slice(0, index);
+    // ", engine oil level ok" is a remark and not a second place.
+    const isRemark = groups?.engine !== undefined && /,\s*$/.test(before);
+    if (!isRemark) {
+      if (end && place !== end && AFTER_JOIN.test(before)) return true;
+      if (last && last.place !== place && JOINED.test(before.slice(last.until))) return true;
+    }
+    last = { place, until: index + words.length };
+  }
+  return false;
+}
+
 const SAYS_CENTRE = new RegExp(`\\b${CENTRE}`, "i");
 
 /** A tester measures these at the tailpipe. Smoke from a hole is not a reading. */
@@ -134,8 +167,13 @@ const isReading = (text: string) =>
  * differ from the end in words: "Rear engine mounting" is under the bonnet.
  */
 export function markedEnd(zone: string, text: string): End | null {
+  if (!isAlongTheCar(zone)) return placeOf(zone, text).end;
+  const end = firstPlace(zone, text);
+  return joinsAnotherPlace(text, end) ? null : end;
+}
+
+function firstPlace(zone: string, text: string): End | null {
   const { end } = placeOf(zone, text);
-  if (!isAlongTheCar(zone)) return end;
   for (const [index, words] of partsOf(text).entries()) {
     if (isAtFault(index === 0 ? ENGINE : AT_ENGINE, words)) return "front";
     if (hasEnd(firstWords(words))) return end;
@@ -223,8 +261,10 @@ function notesFor(items: readonly NotedItem[], whereTheyGo: string): string[] {
     // A sill runs along the car, so its middle is a fair place. A sub-frame is at one end.
     const isUnderneath = zone === "chassis_underbody" && !onEachSide;
     if (isUnderMiddle(zone, label)) {
-      if (hasEnd(endWords(zone, label))) noEnd.push(number);
-      else if (hasEnd(label) || !partsOf(label).some((words) => isAtFault(CENTRE, words)))
+      const joins = joinsAnotherPlace(label, null);
+      const namesBoth = FRONT.test(label) && REAR.test(label);
+      if (namesBoth && (joins || hasEnd(endWords(zone, label)))) noEnd.push(number);
+      else if (joins || hasEnd(label) || !partsOf(label).some((words) => isAtFault(CENTRE, words)))
         notSure.push(number);
     } else if ((atEachWheel || (isUnderneath && !SAYS_CENTRE.test(label))) && place.end === null) {
       noEnd.push(number);

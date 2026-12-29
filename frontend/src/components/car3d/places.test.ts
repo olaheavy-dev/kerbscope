@@ -365,6 +365,46 @@ describe.each(VEHICLE_ARCHETYPES)("the end of a part and the end of the car, on 
           for (const remark of REMARKS) expectMiddle(zone, `${fault} ${say}${remark}`, NO_END);
   });
 
+  it("does not pick one place when the text joins two", () => {
+    const PLACES = {
+      front: ["front pipe", "front joint", "manifold"],
+      centre: ["centre section", "middle pipe"],
+      rear: ["rear box", "rear section", "back box", "tailpipe"],
+    };
+    const groups = Object.values(PLACES);
+    for (const ones of groups)
+      for (const others of groups.filter((group) => group !== ones))
+        for (const one of ones)
+          for (const other of others)
+            for (const join of [" and ", " & ", "/", " and nearside "])
+              for (const say of [
+                `Exhaust leaking (6.1.2 (a)) ${one}${join}${other}`,
+                `Exhaust ${one}${join}${other} leaking`,
+                `Exhaust leaking at ${one}${join}${other}`,
+              ]) {
+                const { x, notes } = mark("exhaust_emissions", say);
+                expect(Math.abs(x), say).toBe(0);
+                expect(notes[0], say).toMatch(/^We could not tell|or names both\.$/);
+              }
+    for (const label of [
+      "Exhaust leaking front pipe, rear box",
+      "Rear Exhaust leaking and front pipe",
+    ])
+      expectMiddle("exhaust_emissions", label, NO_END);
+    for (const label of [
+      "Engine oil leak and rear differential leak",
+      "Oil leak from engine and rear axle",
+    ])
+      expectMiddle("engine_bay", label);
+    // Two names for one end are one place.
+    for (const label of [
+      "Exhaust rear box and tailpipe leaking",
+      "Exhaust leaking (6.1.2 (a)) rear box and rear joint",
+    ])
+      expectEnd("exhaust_emissions", label, "rear");
+    expectEnd("engine_bay", "Oil leak from engine and gearbox", "front");
+  });
+
   it("does not take what the engine is doing for a place", () => {
     for (const state of ["start up", "idle", "running", "acceleration", "overrun", "tickover"])
       for (const say of [
