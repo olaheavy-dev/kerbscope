@@ -31,6 +31,9 @@ const nextConfig: NextConfig = {
   // node_modules/next/dist/docs/. Agent feedback, which has agents draft issue reports for
   // Next.js, stays off: create-next-app turns it on, so say so explicitly.
   experimental: { agentFeedback: false },
+  // Only the pictures that the build holds. Next.js prints the address of a picture that it cannot fetch, so
+  // any other address is refused before that (#268). Every next/image here gets an imported file.
+  images: { localPatterns: [{ pathname: "/_next/static/media/**" }] },
   async headers() {
     return [{ source: "/:path*", headers: SECURITY_HEADERS }];
   },

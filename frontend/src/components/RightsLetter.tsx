@@ -208,7 +208,8 @@ export function RightsLetter({
       }
       // Our own testing knows only the made-up cars, so a plate that is not found can still be right.
       const reason =
-        error instanceof VehicleAuditError && error.status === 404
+        // Also the words for a visitor who has checked enough cars today (#62).
+        error instanceof VehicleAuditError && [404, 429].includes(error.status)
           ? error.message
           : "We could not read the car's records just now.";
       carNote = `${reason} The letter has only the number plate, so check it.`;

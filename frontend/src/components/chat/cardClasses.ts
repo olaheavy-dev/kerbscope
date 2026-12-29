@@ -10,7 +10,7 @@ export const MAIN_CHIP_CLASS =
   "bg-cta-bg text-cta-ink hover:bg-cta-hover inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full px-4 text-sm font-bold disabled:cursor-default disabled:opacity-60";
 /** The tinted panel that holds a card's answer. */
 export const PANEL_CLASS: Record<AnswerTone, string> = {
-  clear: "bg-accent-soft",
+  clear: "bg-status-success-soft",
   attention: "bg-status-warning/10",
   warning: "bg-status-danger/10",
   neutral: "bg-bg-tertiary",

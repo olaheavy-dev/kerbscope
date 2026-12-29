@@ -20,6 +20,9 @@ const PANEL = "#eef1f5";
 const GREEN = "#067647";
 const AMBER = "#93530a";
 const RED = "#b42318";
+const PLATE_BLUE = "#23479e";
+/** The line only shows the readings. The words of the row say if they are good. */
+const MILEAGE_BLUE = "#23479e";
 
 const STATUS_COLOUR: Record<CardStatus, string> = {
   good: GREEN,
@@ -45,7 +48,10 @@ const SHIELD = "M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10";
 const TICK = "m9 12 2 2 4-4";
 const ALERT = "M12 8v4 M12 16h.01";
 const NOT_KNOWN = "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18 M8 12h8";
-// The same shapes as LogoSymbol.
+// The same shapes as LogoSymbol, in its light colours.
+const LOGO_BADGE_COLOUR = "#23479e";
+const LOGO_BEAM_COLOUR = "#dbe5fe";
+const LOGO_CAR_COLOUR = "#0a1838";
 const LOGO_BEAM = "M29.8 4.2L33.8 7.6L26.5 31.2H4.8L29.8 4.2Z";
 const LOGO_CAR =
   "M6.8 23.2L10.6 18.2C11.4 17.1 12.7 16.5 14.1 16.5H22.2C23.5 16.5 24.7 17.1 25.6 18.1L28.4 21.2H31.2C32.4 21.2 33.4 22.2 33.4 23.4V25.8C33.4 26.5 32.8 27 32.1 27H30.5C30.1 25 28.4 23.5 26.3 23.5C24.2 23.5 22.5 25 22.1 27H16.2C15.8 25 14.1 23.5 12 23.5C9.9 23.5 8.2 25 7.8 27H6.5C5.8 27 5.3 26.5 5.3 25.8V24.2C5.3 23.7 5.6 23.3 6.1 23.2H6.8ZM13.9 18.9L11.7 21.6H23.2L21.1 18.9H13.9Z";
@@ -171,10 +177,10 @@ function paint(
   ctx.save();
   ctx.translate(PAD, y - 2);
   ctx.scale(30 / 38, 30 / 38);
-  panel(1, 1, 36, 34, 8, "#0f5132");
-  ctx.fillStyle = "#d1fae5";
+  panel(1, 1, 36, 34, 8, LOGO_BADGE_COLOUR);
+  ctx.fillStyle = LOGO_BEAM_COLOUR;
   ctx.fill(new Path2D(LOGO_BEAM));
-  ctx.fillStyle = "#092218";
+  ctx.fillStyle = LOGO_CAR_COLOUR;
   ctx.fill(new Path2D(LOGO_CAR), "evenodd");
   for (const x of [12, 26.3]) {
     ctx.beginPath();
@@ -226,7 +232,7 @@ function paint(
     const width = widthOf(plate, style) + 54;
     panel(right, side + 10, width, 34, 6, "#f5b800");
     // Only the left corners of the blue part are round, so yellow covers its right edge.
-    panel(right, side + 10, 40, 34, 6, "#1d4ed8");
+    panel(right, side + 10, 40, 34, 6, PLATE_BLUE);
     ctx.fillStyle = "#f5b800";
     ctx.fillRect(right + 32, side + 10, 9, 34);
     write("UK", right + 16, side + 31, {
@@ -262,7 +268,7 @@ function paint(
       ctx.beginPath();
       ctx.moveTo(across(readings[index]!.x), up(readings[index]!.y));
       ctx.lineTo(across(point.x), up(point.y));
-      ctx.strokeStyle = point.isDrop ? RED : GREEN;
+      ctx.strokeStyle = point.isDrop ? RED : MILEAGE_BLUE;
       ctx.lineWidth = 3;
       ctx.setLineDash(point.isDrop ? [7, 6] : []);
       ctx.stroke();
@@ -271,7 +277,7 @@ function paint(
     for (const point of dropsLast(readings)) {
       ctx.beginPath();
       ctx.arc(across(point.x), up(point.y), 4.5, 0, Math.PI * 2);
-      ctx.fillStyle = point.isDrop ? RED : GREEN;
+      ctx.fillStyle = point.isDrop ? RED : MILEAGE_BLUE;
       ctx.fill();
     }
     for (const [point, align] of [

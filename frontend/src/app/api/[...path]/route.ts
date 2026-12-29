@@ -2,6 +2,7 @@
 // Owned by house-template-nextjs; the work is in src/lib/api/proxy.ts.
 import { refusal } from "@/lib/api/allowed";
 import { forward } from "@/lib/api/proxy";
+import { visitorHeaders } from "@/lib/api/visitor";
 import { backendCredentials } from "@/lib/auth";
 
 async function handle(request: Request, { params }: RouteContext<"/api/[...path]">) {
@@ -11,7 +12,11 @@ async function handle(request: Request, { params }: RouteContext<"/api/[...path]
   const { path } = await params;
   return forward(request, path, {
     baseUrl: process.env.API_BASE_URL,
-    credentials: await backendCredentials(request.headers),
+    // And a code for the visitor, for the API's limits (src/lib/api/visitor.ts).
+    credentials: {
+      ...(await backendCredentials(request.headers)),
+      ...visitorHeaders(request.headers),
+    },
   });
 }
 

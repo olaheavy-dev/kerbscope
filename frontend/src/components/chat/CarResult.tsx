@@ -285,7 +285,7 @@ function MotItem({ fault, busy, onAsk }: { fault: Fault; busy: boolean; onAsk: (
 }
 
 const MARK = {
-  good: { Icon: CheckIcon, iconClass: "text-accent-primary", valueClass: "text-text-primary" },
+  good: { Icon: CheckIcon, iconClass: "text-status-success", valueClass: "text-text-primary" },
   bad: { Icon: StopIcon, iconClass: "text-status-danger", valueClass: "text-status-danger" },
   unsure: {
     Icon: NotKnownIcon,

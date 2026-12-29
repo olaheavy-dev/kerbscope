@@ -1,6 +1,6 @@
 import { type Ref, useId } from "react";
 
-import { ShieldAlertIcon, ShieldCheckIcon } from "@/components/Icons";
+import { ShieldAlertIcon, ShieldCheckIcon, SumsIcon } from "@/components/Icons";
 import type { components } from "@/lib/api/schema";
 import { formatMoney } from "@/lib/quote/money";
 import type { QuoteCheckRequest } from "@/lib/quote/quoteForm";
@@ -73,6 +73,31 @@ export function describeQuote({ request, report }: CheckedQuote): {
   };
 }
 
+/** Green and a tick need a total that we compared. Without one, there is only our own sum. */
+const RIGHT = {
+  Icon: ShieldCheckIcon,
+  tone: "clear",
+  border: "border-status-success",
+  ink: "text-status-success",
+} as const;
+const WRONG = {
+  Icon: ShieldAlertIcon,
+  tone: "attention",
+  border: "border-status-warning",
+  ink: "text-status-warning",
+} as const;
+export const QUOTE_LOOK = {
+  Matches: RIGHT,
+  WrongVat: WRONG,
+  WrongTotal: WRONG,
+  NoTotalGiven: {
+    Icon: SumsIcon,
+    tone: "neutral",
+    border: "border-border-secondary",
+    ink: "text-text-secondary",
+  },
+} as const satisfies Record<CheckedQuote["report"]["result"], object>;
+
 export function QuoteResult({
   quote,
   headingRef,
@@ -83,8 +108,7 @@ export function QuoteResult({
   const id = useId();
   const { request, report } = quote;
   const { heading, advice, question } = describeQuote(quote);
-  const isWrong = report.result === "WrongVat" || report.result === "WrongTotal";
-  const Icon = isWrong ? ShieldAlertIcon : ShieldCheckIcon;
+  const { Icon, border, ink } = QUOTE_LOOK[report.result];
 
   const rows = [
     { name: "Before VAT", ours: report.subtotalExVatGbp },
@@ -95,12 +119,10 @@ export function QuoteResult({
   return (
     <section
       aria-labelledby={`${id}-title`}
-      className={`bg-bg-secondary flex scroll-mt-16 flex-col gap-5 rounded-lg border-2 p-5 sm:p-6 ${isWrong ? "border-status-warning" : "border-status-success"}`}
+      className={`bg-bg-secondary flex scroll-mt-16 flex-col gap-5 rounded-lg border-2 p-5 sm:p-6 ${border}`}
     >
       <div className="flex items-start gap-3">
-        <Icon
-          className={`mt-1 h-6 w-6 shrink-0 ${isWrong ? "text-status-warning" : "text-status-success"}`}
-        />
+        <Icon className={`mt-1 h-6 w-6 shrink-0 ${ink}`} />
         <h2
           ref={headingRef}
           id={`${id}-title`}

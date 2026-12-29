@@ -12,6 +12,9 @@ const METHODS = new Map([
   ["/api/v1/verifiers/cra-window", "POST"],
 ]);
 
+/** The paths above, which the traces keep as they are (src/lib/telemetry.ts). */
+export const ALLOWED_PATHS = [...METHODS.keys()];
+
 /** The 404 for a call that must not reach the API, or nothing for one that may. */
 export function refusal(request: Request): Response | undefined {
   // Next.js answers HEAD with the handler for GET, so HEAD goes where GET goes.

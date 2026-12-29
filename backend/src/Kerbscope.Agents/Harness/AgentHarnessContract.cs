@@ -96,8 +96,11 @@ public static class AgentRunStatuses
     /// <summary>Only a hello, a thank you or a goodbye, so nothing was checked.</summary>
     public const string Greeting = "Greeting";
 
+    /// <summary>The visitor has no car check left for the car, so the reply only says that (#62).</summary>
+    public const string LimitReached = "LimitReached";
+
     /// <summary>False for the replies that checked nothing. They are not saved to a case.</summary>
-    public static bool IsAnswer(string status) => status is not (TopicNeeded or OffTopic or Greeting);
+    public static bool IsAnswer(string status) => status is not (TopicNeeded or OffTopic or Greeting or LimitReached);
 }
 
 public sealed record AgentRunResult(

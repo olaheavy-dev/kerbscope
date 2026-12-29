@@ -40,12 +40,12 @@ function call(method: Method, address: string) {
 }
 
 describe("the paths that the web server passes on", () => {
-  it.each(PAGES_USE)("passes on %s %s, with its query", async (method, path) => {
+  it.each(PAGES_USE)("passes on %s %s, without its query", async (method, path) => {
     const response = await call(method, `/api/${path}?a=1`);
 
     expect(response.status).toBe(204);
     expect(sent).toHaveBeenCalledTimes(1);
-    expect(String(sent.mock.calls[0]![0])).toBe(`http://api.test/${path}?a=1`);
+    expect(String(sent.mock.calls[0]![0])).toBe(`http://api.test/${path}`);
     expect(sent.mock.calls[0]![1]).toMatchObject({ method });
   });
 

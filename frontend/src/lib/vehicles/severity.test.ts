@@ -14,7 +14,7 @@ describe("severityTone", () => {
     expect(severityTone(severity)).toBe(tone);
   });
 
-  it("never gives a pin the green accent colour", () => {
+  it("never gives a pin the main colour or the green of good news", () => {
     expect(Object.values(SEVERITY_PIN_CLASS).join(" ")).not.toMatch(/accent|success|cta/);
   });
 });

@@ -59,7 +59,9 @@ function Row({ topic, factIds }: { topic: string; factIds: string[] }) {
   /** What the buttons show: the newest choice, which can still be on its way. */
   const [shown, setShown] = useState<Choice | null>(null);
   const [saved, setSaved] = useState<Choice | null>(null);
-  const [hasFailed, setHasFailed] = useState(false);
+  /** What to say when the choice was not saved, and null when nothing is wrong. */
+  const [failure, setFailure] = useState<string | null>(null);
+  const hasFailed = failure !== null;
   /** The focus says "Thank you." for a "Yes", unless the person has moved on. Then a live region does. */
   const [thanksTakesFocus, setThanksTakesFocus] = useState(false);
   const idRef = useRef<string | null>(null);
@@ -99,15 +101,16 @@ function Row({ topic, factIds }: { topic: string; factIds: string[] }) {
 
   function choose(next: Choice) {
     setShown(next);
-    setHasFailed(false);
+    setFailure(null);
     const turn = ++newestRef.current;
     // One at a time, each with everything chosen so far, so a late "No" cannot replace a reason.
     queueRef.current = queueRef.current.then(async () => {
       let isSaved = false;
+      let refusal: string | undefined;
       try {
         // A browser can lack this, for example on an address that is not secure.
         idRef.current ??= crypto.randomUUID();
-        isSaved = await saveRating({ id: idRef.current, topic, factIds, ...next });
+        ({ isSaved, refusal } = await saveRating({ id: idRef.current, topic, factIds, ...next }));
       } catch {
         // Not saved, and the person is told below.
       }
@@ -121,7 +124,7 @@ function Row({ topic, factIds }: { topic: string; factIds: string[] }) {
       setSaved(kept);
       if (isSaved) return;
       if (!kept) focusRef.current = next.isHelpful ? null : "no";
-      setHasFailed(true);
+      setFailure(refusal ?? "We could not save that. Your answer is still here.");
     });
   }
 
@@ -216,7 +219,7 @@ function Row({ topic, factIds }: { topic: string; factIds: string[] }) {
           className="text-status-danger flex scroll-mb-40 items-start gap-2 text-base"
         >
           <WarningIcon className="mt-1 h-4 w-4 shrink-0" />
-          We could not save that. Your answer is still here.
+          {failure}
         </p>
       ) : null}
     </div>

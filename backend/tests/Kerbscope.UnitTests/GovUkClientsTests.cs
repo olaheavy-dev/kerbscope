@@ -570,6 +570,65 @@ public sealed class GovUkClientsTests
         Assert.Equal(TimeSpan.FromMinutes(1), clock.ShortestPeriod);
     }
 
+    /// <summary>The privacy page says "up to 24 hours", so using an answer again must not keep it longer.</summary>
+    [Fact]
+    public async Task AnAnswerUsedAgainJustBeforeTheEndIsStillGoneAfter24Hours()
+    {
+        var clock = new MutableTimeProvider(new DateTimeOffset(2026, 12, 20, 12, 0, 0, TimeSpan.Zero));
+        using var cache = new InMemoryVehicleResponseCache(timeProvider: clock);
+        var records = new MockVehicleDataProvider(clock);
+        var dvla = new CachingDvlaVesClient(records, cache, clock);
+        var dvsa = new CachingDvsaMotClient(records, cache, clock);
+        var fetched = clock.GetUtcNow();
+        await dvla.LookupVehicleAsync("YP17KRI");
+        await dvsa.GetVehicleMotProfileAsync("YP17KRI");
+
+        clock.Advance(TimeSpan.FromHours(24) - TimeSpan.FromMinutes(2));
+        Assert.Equal(fetched, (await dvla.LookupVehicleAsync("YP17KRI"))!.FetchedAtUtc);
+        Assert.Equal(fetched, (await dvsa.GetVehicleMotProfileAsync("YP17KRI"))!.FetchedAtUtc);
+
+        clock.Advance(TimeSpan.FromMinutes(2));
+        Assert.Equal(clock.GetUtcNow(), (await dvla.LookupVehicleAsync("YP17KRI"))!.FetchedAtUtc);
+        Assert.Equal(clock.GetUtcNow(), (await dvsa.GetVehicleMotProfileAsync("YP17KRI"))!.FetchedAtUtc);
+    }
+
+    /// <summary>The timer runs each minute, so an answer that came between two runs must go at the run before its end.</summary>
+    [Fact]
+    public async Task AnAnswerThatCameBetweenTwoTimerRunsIsNeverKeptOver24Hours()
+    {
+        var clock = new MutableTimeProvider(new DateTimeOffset(2026, 12, 20, 12, 0, 0, TimeSpan.Zero));
+        using var cache = new InMemoryVehicleResponseCache(timeProvider: clock);
+        var records = new MockVehicleDataProvider(clock);
+        clock.Advance(TimeSpan.FromSeconds(1));
+        await new CachingDvlaVesClient(records, cache, clock).LookupVehicleAsync("YP17KRI");
+        await new CachingDvsaMotClient(records, cache, clock).GetVehicleMotProfileAsync("YP17KRI");
+        Assert.Equal((1, 1), (cache.DvlaEntryCount, cache.MotEntryCount));
+
+        // The last run before the answers are 24 hours old: they are 23:59:59 old, and the next run is too late.
+        clock.Advance(TimeSpan.FromHours(24) - TimeSpan.FromSeconds(1));
+        clock.FireTimers();
+        Assert.Equal((0, 0), (cache.DvlaEntryCount, cache.MotEntryCount));
+    }
+
+    [Fact]
+    public async Task AnAnswerIsGoneAfter24HoursAlsoWhenTheServersClockGoesBack()
+    {
+        var clock = new MutableTimeProvider(new DateTimeOffset(2026, 12, 20, 12, 0, 0, TimeSpan.Zero));
+        using var cache = new InMemoryVehicleResponseCache(timeProvider: clock);
+        var records = new MockVehicleDataProvider(clock);
+        await new CachingDvlaVesClient(records, cache, clock).LookupVehicleAsync("YP17KRI");
+        await new CachingDvsaMotClient(records, cache, clock).GetVehicleMotProfileAsync("YP17KRI");
+
+        clock.TurnBack(TimeSpan.FromHours(1));
+        clock.Advance(TimeSpan.FromHours(23));
+        clock.FireTimers();
+        Assert.Equal((1, 1), (cache.DvlaEntryCount, cache.MotEntryCount));
+
+        clock.Advance(TimeSpan.FromHours(1));
+        clock.FireTimers();
+        Assert.Equal((0, 0), (cache.DvlaEntryCount, cache.MotEntryCount));
+    }
+
     [Fact]
     public void DvsaMotVehicleDto_ClassifyZonePreservesLocationAndUsesNonSpecificFallback()
     {
@@ -635,7 +694,17 @@ public sealed class GovUkClientsTests
     {
         private DateTimeOffset _now = startUtc;
         public override DateTimeOffset GetUtcNow() => _now;
-        public void Advance(TimeSpan delta) => _now = _now.Add(delta);
+        private TimeSpan _elapsed;
+        public override long TimestampFrequency => TimeSpan.TicksPerSecond;
+        public override long GetTimestamp() => _elapsed.Ticks;
+        public void Advance(TimeSpan delta)
+        {
+            _now = _now.Add(delta);
+            _elapsed += delta;
+        }
+
+        /// <summary>Somebody corrects the server's clock. No time passes.</summary>
+        public void TurnBack(TimeSpan delta) => _now = _now.Subtract(delta);
 
         private readonly List<(Action Fire, TimeSpan Period)> _timers = [];
         public TimeSpan ShortestPeriod => _timers.Min(timer => timer.Period);
