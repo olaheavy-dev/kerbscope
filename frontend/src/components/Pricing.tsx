@@ -66,7 +66,7 @@ function FreePage() {
   return (
     <>
       <Top title="Kerbscope is free">Every check is free, with no account.</Top>
-      <div className="mt-8 grid gap-6 lg:grid-cols-2">
+      <div className="mt-8 grid gap-6 lg:grid-cols-2 lg:items-start">
         <section className="border-border-primary bg-bg-secondary flex flex-col gap-5 rounded-lg border p-[min(1.25rem,5vw)] sm:p-8">
           <h2 className="text-text-primary text-xl font-semibold">What you get</h2>
           <Ticks items={FREE_CHECKS} />
