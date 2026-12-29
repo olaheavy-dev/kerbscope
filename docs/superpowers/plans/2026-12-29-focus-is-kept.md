@@ -4,12 +4,12 @@
 
 ## What was wrong
 
-- **Fields that come next (#413):** the letter, the rights questions and the quote each kept the next field in a ref (a value that React does not draw from), and emptied it after every drawing. A press right after a drawing set the ref before React ran the waiting effect of that drawing. The effect found no field and forgot the wish.
+- **Fields that come next (#413):** the letter, the rights questions, the quote and the message to the garage each kept the next field in a ref (a value that React does not draw from), and emptied it after every drawing. A press right after a drawing set the ref before React ran the waiting effect of that drawing. The effect found no field and forgot the wish.
 - **The question box (#409):** the box moves to the bottom with the first car. It kept the cursor only when its words had changed, so a person who had gone into the box and not typed yet lost it.
 
 ## What we build
 
-- **One small hook, `frontend/src/lib/useFocusNext.ts`,** for the three forms. The wish is state, so it belongs to the drawing that shows the field. An earlier effect cannot use it up. A field that does not come with its drawing never takes the focus later, and coming back to the page does not move the focus again.
+- **One small hook, `frontend/src/lib/useFocusNext.ts`,** for all four. The wish is state, so it belongs to the drawing that shows the field. An earlier effect cannot use it up. A field that does not come with its drawing never takes the focus later, and coming back to the page does not move the focus again.
 - **`checkCar` in `ChatPage.tsx`** listens to the box while a car is checked. A new focus, a press on the box, or a key other than Enter means that the person went into the box, so the box keeps the cursor. After Enter alone, the focus goes to the result, as before.
 
 No words and no pictures change.
@@ -21,6 +21,7 @@ No words and no pictures change.
 | A press as the button appears goes to the letter's first field | `RightsLetter.test.tsx`, "goes to the letter's first field when it is started as soon as the answer appears" |
 | The same for the questions | `RightsTool.test.tsx`, "goes to the first question when the person changes the answers as soon as they can" |
 | The same for a new line of a quote | `QuoteTool.test.tsx`, "goes to a new line that is added as soon as the answer appears" |
+| The same for the message to the garage | `QuoteTool.test.tsx`, "goes to the message when it is written as soon as the answer appears" |
 | A field that never comes does not take the focus later | `useFocusNext.test.tsx`, "gives no focus to a field that did not come, also when it comes later" |
 | Coming back to the page does not move the focus | `useFocusNext.test.tsx`, "does not move the focus again when a person comes back to the page" |
 | Words typed after going into the box are kept, for a first and a second car, with the button and with Enter | `e2e/focus-is-kept.spec.ts`, "words typed after going into the box are kept" |
@@ -32,7 +33,8 @@ The unit tests press from a `MutationObserver`, which runs as soon as the button
 
 - `HelpfulRow.tsx` forgets its wish only when the field is there, so a quick press keeps it.
 - `ChatPage.tsx`, "Start again": its effect waits until the conversation is empty before it uses the wish.
-- `CompareForm.tsx`, `QuoteMessage.tsx`, `AnswerDetails.tsx` and `CompareCard.tsx` keep no wish for a later drawing.
+- `QuoteTool.tsx` also keeps the place of a field on the page after every drawing, but in a layout effect, which never waits.
+- `CompareForm.tsx`, `AnswerDetails.tsx` and `CompareCard.tsx` keep no wish for a later drawing.
 
 ## Left as it is
 

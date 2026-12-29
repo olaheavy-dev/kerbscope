@@ -188,6 +188,17 @@ it("goes to a new line that is added as soon as the answer appears", async () =>
   );
 });
 
+it("goes to the message when it is written as soon as the answer appears", async () => {
+  answer({ totalDifferenceGbp: 94.8, result: "WrongTotal" });
+  render(<QuoteTool />);
+  const pressed = pressAsSoonAsShown("Write the message");
+  type(PRICE, "321");
+  type(TOTAL, "480");
+  press("Check the quote");
+  await waitFor(() => expect(pressed()).toBe(1));
+  await waitFor(() => expect(screen.getByLabelText("Your message")).toHaveFocus());
+});
+
 it("says what is wrong with each field, and goes to the first one", () => {
   render(<QuoteTool />);
   press("Add a line");
