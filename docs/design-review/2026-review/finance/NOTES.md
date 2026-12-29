@@ -18,17 +18,18 @@ The server's checker works out every figure, in whole pence. The page and the AI
 
 | Figure | How |
 | --- | --- |
-| Total amount payable | Deposit + dealer contribution + monthly payments + final balloon payment + fee |
+| Total amount payable | Deposit + dealer contribution + monthly payments + final balloon payment + fee at the end |
 | Above the cash price | Total minus the cash price. Shown only when the person types the cash price |
-| Halfway point | Half of the total price. It counts the deposit, the dealer contribution, the balloon payment and the fee, because [section 189](https://www.legislation.gov.uk/ukpga/1974/39/section/189) counts sums "credited or to be credited" and "any sum payable on the exercise of an option to purchase" |
+| Halfway point | Half of the total price. It counts the deposit, the dealer contribution, the balloon payment and the fee at the end, because [section 189](https://www.legislation.gov.uk/ukpga/1974/39/section/189) counts sums "credited or to be credited" and "any sum payable on the exercise of an option to purchase" |
 | What the person may owe if they end early | Missed payments + the rest up to half ([section 100](https://www.legislation.gov.uk/ukpga/1974/39/section/100)) |
-| Total if the car goes back at the end of a PCP | Total without the balloon payment and the fee |
+| Total if the car goes back at the end of a PCP | Total without the balloon payment and the fee at the end |
 
 - **The printed total:** the person can type the "Total amount payable" from the agreement. When it is the same as our sum, the page says so in green. When it differs, the page says by how much, in amber, and gives half of the printed total too.
 - **When the answer changes:** only when the person presses "Check these figures". Until then a note says that a figure changed.
 - **Charges for late or missed payments** stay out of the total. Section 189 leaves out "any sum payable as a penalty or as compensation or damages for a breach of the agreement".
+- **Fees:** the field is only for a fee at the end. It counts in the total, and never as paid. A fee paid at the start goes into the deposit, so it counts as paid from the first day.
 - **Losing the right to end:** the page always says that the right is lost if the finance company ends the agreement first. In the missed payments state it stands next to the figure.
-- **Nothing left to end:** when every monthly payment is made or was due, and there is no balloon payment, the page does not show "If you end it now". See `?state=all-paid`.
+- **Nothing left to end:** when every monthly payment is made or was due, and there is no balloon payment, the page does not show "If you end it now". This is also so when only the fee at the end is left. See `?state=all-paid`.
 - **Optional extras** stay out of the total.
 - **Dealer contribution:** it counts when the agreement shows it as part of the deposit. The page says which part of the total comes from the person and which from the dealer. The first version left it out of the total, which made the total and the halfway point too low.
 
@@ -48,9 +49,10 @@ The server's checker works out every figure, in whole pence. The page and the AI
 
 ## Worked examples (made up)
 
-1. **PCP:** £2,000 deposit + £500 from the dealer + 48 × £295 (£14,160) + £6,500 balloon + £10 fee = **£23,170**: £22,670 from the person and £500 from the dealer. That is £5,170 above the cash price of £18,000. Half is £11,585, reached with payment 31 of 48. Without the balloon payment and the fee: £16,660. 11.9% APR fits these figures.
-2. **Hire purchase:** £1,500 deposit + 48 × £315 (£15,120) + £10 fee = **£16,630**. That is £2,630 above £14,000. Half is £8,315, reached with payment 22. 10.1% APR fits these figures.
+1. **PCP:** £2,000 deposit + £500 from the dealer + 48 × £295 (£14,160) + £6,500 balloon + £10 fee at the end = **£23,170**: £22,670 from the person and £500 from the dealer. That is £5,170 above the cash price of £18,000. Half is £11,585, reached with payment 31 of 48. Without the balloon payment and the fee at the end: £16,660. 11.9% APR fits these figures.
+2. **Hire purchase:** £1,500 deposit + 48 × £315 (£15,120) + £10 fee at the end = **£16,630**. That is £2,630 above £14,000. Half is £8,315, reached with payment 22. 10.1% APR fits these figures.
 3. **Missed payments:** example 1 after 22 payments, with 2 missed. Paid: £8,990. Missed: £590. The rest up to half: £11,585 less £8,990 and £590 = £2,005. The person may owe **£2,595**, and more for damage.
+4. **Fee paid at the start:** no deposit, 10 × £100 and a £100 fee paid at the start. The person types £100 as the deposit. The total is **£1,100** and half is £550. After 5 payments £600 is paid, so there is nothing more to pay up to half (`?state=fee-at-start`). If the £100 were a fee at the end, £500 would be paid, and £50 would be left to half.
 
 ---
 
@@ -86,5 +88,7 @@ Playwright opened every state at 360, 768 and 1440 px, in light and dark: no sid
 ## Owner decision
 
 The owner chose **Direction A (`Side-by-Side Cost Ledger`)**, for the layout only. On 29 December 2026, asked whether they approved this layout and the layout of the guide page, the owner answered: "Yes, both (Recommended)". An earlier version of this file gave 28 December 2026, but did not record the owner's words.
+
+**Not approved yet:** the words about the fee at the end (its label, its info text and its lines in the answer). They changed after the answer below, and wait for the owner.
 
 **The words:** on 29 December 2026 the owner was sent the changed legal and money words, and answered "Approve as they are". No lawyer has read the page. One line, that a person may owe up to the full amount after the finance company ends the agreement, has only Shelter's guide for debt advisers behind it. The owner knew this and chose "Approve as they are" over "Approve, lawyer before launch (Recommended)". A change of these words needs a new answer.
