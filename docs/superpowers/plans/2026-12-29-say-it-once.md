@@ -37,6 +37,10 @@
 - **Items of mixed grades or dates** each say their own grade and date. A cut list says how many are not shown, as today.
 - **An answer from an API with no card** (during a deploy) shows today's sentences. Answers are not stored, so no old answer can show in the new form.
 - **HP and PCP:** the sentences about the finance company stay open, because it is who the person writes to.
-- **Debit card or a loan:** the closed row is "Who else to ask: your bank or the lender".
+- **Debit card or a loan:** the closed row is "If you paid by debit card or with a loan", with "Who else to ask: your bank or the lender." under it.
+- **A fault with no short name** keeps the tester's words in the questions and the price talk, because there is no shorter true name. The checklist says it once. Every sample fault on a last MOT has a short name.
+- **The seller questions** use the short names on every screen that shows them: the car window, Compare and the report card.
 - **Private sale:** all of it stays open. There is no card row and no letter.
+- **A car that must not be driven** has no insurance line, as today, so its closed row is "Checks for any car (4)".
+- **Time limits** close only after an answer. Their names, dates and "You are here" stay in view.
 - **Early words of a car answer** do not show, because the card takes their place at once.
