@@ -329,3 +329,26 @@ test("F12: phone car action tiles align their icons on one horizontal baseline",
   }
   expect(Math.max(...iconTops) - Math.min(...iconTops)).toBeLessThanOrEqual(2);
 });
+
+for (const width of [360, 390]) {
+  test(`with normal text, the question box keeps its whole pixels at ${width} px`, async ({
+    page,
+  }) => {
+    // A limit for very large letters must not touch normal ones: Safari then cuts a part of a pixel off the box.
+    await stubAudit(page);
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto("/");
+    const input = page.getByLabel(/number plate$/);
+    const sizes = () =>
+      input.evaluate((element) => {
+        const form = element.closest("form")!;
+        return [getComputedStyle(form).columnGap, element.getBoundingClientRect().width % 1];
+      });
+    expect(await sizes()).toEqual(["10px", 0]);
+    const card = await checkCar(page);
+    await expect(card).toBeVisible();
+    expect((await sizes())[0]).toBe("10px");
+    const icon = page.locator("form [data-look] > span").first();
+    expect((await icon.boundingBox())!.width).toBe(40);
+  });
+}
