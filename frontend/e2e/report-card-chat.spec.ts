@@ -90,6 +90,8 @@ const pictureLoaded = (around: Locator) =>
     .toBe(true);
 
 test("the card, its window and the saved picture look as approved", async ({ page }) => {
+  // Tall enough for all of it: a short screen cuts it, or puts the Ask bar over it.
+  await page.setViewportSize({ ...page.viewportSize()!, height: 2200 });
   const card = await openCard(page);
   await pictureLoaded(card);
   await expect(card).toHaveScreenshot("report-card.png", { maxDiffPixelRatio: 0.01 });

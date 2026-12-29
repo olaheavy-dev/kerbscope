@@ -96,6 +96,8 @@ const expectNoAccessProblems = async (page: Page) => {
 };
 
 test("the card, its window and the viewing checklist look as approved", async ({ page }) => {
+  // Tall enough for all of it: a short screen cuts it, or puts the Ask bar over it.
+  await page.setViewportSize({ ...page.viewportSize()!, height: 1800 });
   const card = await openCard(page);
   await expect(card).toHaveScreenshot("similar-cars.png", { maxDiffPixelRatio: 0.01 });
   for (const [name, picture] of [

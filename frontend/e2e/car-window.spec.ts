@@ -673,6 +673,8 @@ test("the window of a car looks as approved", async ({ page }) => {
 // markers have unit tests (car3d.test.ts, ModelCar.test.tsx).
 test("what stands around the 3D car looks as approved", async ({ page }) => {
   test.slow();
+  // Tall enough for all of it: a short screen cuts it, or puts the Ask bar over it.
+  await page.setViewportSize({ ...page.viewportSize()!, height: 1400 });
   const window = await openWindow(page);
   await window.getByRole("button", { name: "View in 3D" }).click();
   await expect3d(window.getByRole("button", { name: /^MOT item 1,/ })).toBeVisible();
