@@ -54,6 +54,15 @@ test("outside testing, the API does not start without keys", () => {
   expect(output).toContain("Kerbscope has no key for DVLA or DVSA");
 });
 
+test("outside testing, the image makes the tables, with no key but the database's", () => {
+  // The release step (#256): the same image, with no web server and no DVLA, DVSA or AI key.
+  const output = composeWithin(
+    60_000,
+    ...["run", "--rm", "--no-deps", "-e", "ASPNETCORE_ENVIRONMENT=Production", "api", "migrate"],
+  );
+  expect(output).toContain("Kerbscope's tables are ready.");
+});
+
 // Last, because it stops the API.
 test("with the API stopped, the page says that it could not check the car", async ({ page }) => {
   await page.goto("/");
