@@ -43,12 +43,21 @@ describe("a printed error", () => {
     expect(text).not.toContain(PLATE);
   });
 
-  it.each([{ code: PLATE }, { digest: PLATE }, { code: `ERR_${PLATE}` }, { code: 15, digest: 15 }])(
-    "leaves out a code or a digest of another form: %j",
-    (fields) => {
-      expect(safe([fault(fields)]).split("\n")[0]).toBe("TypeError");
-    },
-  );
+  it("shows the code of its cause", () => {
+    const cause = Object.assign(new Error(PLATE), { code: "ECONNREFUSED" });
+    expect(safe([fault({ cause })]).split("\n")[0]).toBe("TypeError ECONNREFUSED");
+  });
+
+  it.each([
+    { code: PLATE },
+    { digest: PLATE },
+    { code: `ERR_${PLATE}` },
+    { code: 15, digest: 15 },
+    { cause: { code: PLATE } },
+    { cause: null },
+  ])("leaves out a code or a digest of another form: %j", (fields) => {
+    expect(safe([fault(fields)]).split("\n")[0]).toBe("TypeError");
+  });
 
   it.each([
     `/a\n    at ${PLATE}`,
@@ -65,6 +74,17 @@ describe("a printed error", () => {
   };
   it.each<[string, () => unknown]>([
     ["a getter that throws", () => Object.defineProperty(new Error(), "code", { get: throws })],
+    [
+      "a cause with a getter that throws",
+      () =>
+        fault({
+          cause: {
+            get code() {
+              return throws();
+            },
+          },
+        }),
+    ],
     ["a stack that throws", () => Object.defineProperty(new Error(), "stack", { get: throws })],
     ["a stack that is an object", () => fault({ stack: { toString: throws } })],
     ["no constructor", () => fault({ constructor: null })],

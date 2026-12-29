@@ -15,11 +15,17 @@ const PLACE = /^ {4}at (?:.{1,200} \()?(?:file:\/\/)?(\/[^\s():]{1,300}):(\d{1,7
 
 /** The kind of an error, and where in our own files it happened. Never its message. */
 function describe(error: Error): string {
-  const { code, digest } = error as { code?: unknown; digest?: unknown };
+  const { code, digest, cause } = error as {
+    code?: unknown;
+    digest?: unknown;
+    cause?: { code?: unknown } | null;
+  };
   const allowed = [
     [error.constructor.name, NAME],
     [code, CODE],
     [digest, DIGEST],
+    // Why a call failed, for example ECONNREFUSED.
+    [cause?.code, CODE],
   ] as const;
   const kind = allowed.flatMap(([word, form]) =>
     typeof word === "string" && form.test(word) ? [word] : [],
