@@ -6,22 +6,26 @@ With no arguments it only reads the file, as Compose resolves it, and needs no D
 
 `--images <api image> <web image>` also starts it, with made-up keys and with networks that cannot reach the
 internet, so no real service is asked anything. It proves what only a running server can show: without its keys
-the API stops, and with them no made-up car is offered. It removes everything that it starts.
+the API stops, and with them no made-up car is offered. With a database, the tables are made by one role and the
+API works with another that cannot make any. It removes everything that it starts.
 """
 
 import json
 import os
+import re
 import secrets
 import shutil
 import subprocess
 import sys
 import tempfile
+import uuid
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 FILE = ROOT / "compose.production.yaml"
-API, WEB = "kerbscope-api", "kerbscope-web"
+API, WEB, MIGRATE = "kerbscope-api", "kerbscope-web", "kerbscope-migrate"
 MEMORY = {API: 512 * 1024**2, WEB: 256 * 1024**2}  # the limits in #256
+DATABASE = re.search(r"image: (pgvector/\S+)", (ROOT / "backend/compose.yaml").read_text())[1]
 KEYS = [
     "ConnectionStrings__kerbscope",
     "DvlaVes__ProductionApiKey",
@@ -31,6 +35,8 @@ KEYS = [
     "DvsaMot__TokenUrl",
     "Llm__ApiKey",
 ]
+# The role that owns the tables. Only the step that makes them gets it.
+OWNER = "ConnectionStrings__kerbscope_owner"
 # What a shell could hold by mistake. None of it may change the live settings.
 MISTAKES = {"ASPNETCORE_ENVIRONMENT": "Testing", "KERBSCOPE_ENVIRONMENT": "Testing", "DEBUG": "*"}
 
@@ -52,8 +58,8 @@ def file_problems(config: dict) -> list[str]:
             problems.append(problem)
 
     services, networks = config["services"], config["networks"]
-    if not {API, WEB} <= services.keys():
-        return [f"the services must be named {API} and {WEB}"]
+    if services.keys() != {API, WEB, MIGRATE}:
+        return [f"the services must be {API}, {WEB} and {MIGRATE}"]
     for name, service in services.items():
         environment = service.get("environment") or {}
         need("ports" not in service, f"{name} opens a port on the server")
@@ -64,7 +70,7 @@ def file_problems(config: dict) -> list[str]:
         extra = {"privileged", "user", "network_mode", "pid", "volumes", "env_file"} & service.keys()
         need(not extra, f"{name} has settings that this file must not have: {sorted(extra)}")
         need("DEBUG" not in environment, f"{name} sets DEBUG")
-        need(not set(KEYS) & environment.keys(), f"{name} has a key in its environment")
+        need(not {*KEYS, OWNER} & environment.keys(), f"{name} has a key in its environment")
         limit = int(service.get("mem_limit", 0))
         need(0 < limit == int(service.get("memswap_limit", 0)), f"{name} has no memory limit, or can swap")
         need(name == WEB or "caddy_net" not in service["networks"], f"{name} is on the proxy's network")
@@ -73,9 +79,18 @@ def file_problems(config: dict) -> list[str]:
         asks = json.dumps(services[name].get("healthcheck", {}))
         need("/dev/tcp/127.0.0.1/" in asks, f"{name} has no health check that asks it directly")
 
-    api, web = services[API], services[WEB]
-    given = sorted(secret["target"].removeprefix("/run/secrets/") for secret in api.get("secrets", []))
-    need(given == KEYS, "the API does not get each key as a file")
+    api, web, migrate = services[API], services[WEB], services[MIGRATE]
+
+    def given(service: dict) -> dict[str, str]:
+        return {secret["target"].removeprefix("/run/secrets/"): secret["source"] for secret in service.get("secrets", [])}
+
+    need(given(api) == {key: key for key in KEYS}, "the API does not get each key as a file, and only its own")
+    need(given(migrate) == {"ConnectionStrings__kerbscope": OWNER}, "the database step must get the owner's login only")
+    waits = api.get("depends_on", {}).get(MIGRATE, {})
+    need(waits.get("condition") == "service_completed_successfully" and waits.get("required", True), "the API does not wait for the database step")
+    need(migrate.get("restart") == "no", "the database step runs again after a failure")
+    need(migrate["image"] == api["image"], "the database step and the API are of two releases")
+    need(set(migrate["networks"]) == {"kerbscope"}, "the database step must be on Kerbscope's own network only")
     need("secrets" not in web, "the web server gets a key that it does not need")
     settings = api["environment"]
     need(settings.get("ASPNETCORE_ENVIRONMENT") == "Production", "the API is not set to Production")
@@ -110,9 +125,14 @@ class Live:
         self.keys = self.folder / "keys"
         self.keys.mkdir()
         self.keys.chmod(0o755)
-        # Only the networks change. Neither can reach the internet.
+        # Only the networks change, and a database comes with them. Neither network can reach the internet.
         override = self.folder / "compose.yaml"
-        override.write_text("networks:\n  kerbscope:\n    internal: true\n  caddy_net:\n    external: false\n    internal: true\n")
+        override.write_text(
+            "networks:\n  kerbscope:\n    internal: true\n"
+            "  caddy_net:\n    external: false\n    internal: true\n"
+            f"services:\n  db:\n    image: {DATABASE}\n    environment:\n      POSTGRES_PASSWORD: {self.marker}\n"
+            "    networks: [kerbscope]\n    healthcheck:\n      test: [CMD, pg_isready, --host=127.0.0.1]\n"
+            "      interval: 1s\n      retries: 60\n")
         self.options = ["--project-name", self.project, "--file", str(FILE), "--file", str(override)]
         self.env = {"KERBSCOPE_API_IMAGE": api, "KERBSCOPE_WEB_IMAGE": web, "KERBSCOPE_SECRETS": str(self.keys)}
 
@@ -120,7 +140,7 @@ class Live:
         return compose(*self.options, *args, env=self.env, check=check)
 
     def write_keys(self, values: dict[str, str]) -> None:
-        for name in KEYS:
+        for name in [*KEYS, OWNER]:
             file = self.keys / name
             file.write_text(values.get(name, ""))
             file.chmod(0o644)
@@ -128,14 +148,15 @@ class Live:
     def inside(self, service: str, script: str) -> str:
         return self.compose("exec", "-T", service, "bash", "-c", script).stdout.strip()
 
-    def ask(self, url: str) -> tuple[int, str]:
+    def ask(self, url: str, body: dict | None = None) -> tuple[int, str]:
         """As the server's proxy asks: from the network that only the web server is on. 0 is no answer."""
         script = (
-            "fetch(process.argv[1], { signal: AbortSignal.timeout(20000) }).then(async (r) =>"
+            "const body = process.argv[2]; fetch(process.argv[1], { signal: AbortSignal.timeout(20000),"
+            " ...(body && { method: 'POST', body, headers: { 'content-type': 'application/json' } }) }).then(async (r) =>"
             " console.log(JSON.stringify([r.status, await r.text()])), () => console.log('[0, \"\"]'))"
         )
         result = subprocess.run(
-            ["docker", "run", "--rm", "--network", f"{self.project}_caddy_net", self.web, "node", "--eval", script, url],
+            ["docker", "run", "--rm", "--network", f"{self.project}_caddy_net", self.web, "node", "--eval", script, url, *([json.dumps(body)] if body else [])],
             capture_output=True, text=True, check=True, timeout=60,
         )
         status, body = json.loads(result.stdout)
@@ -199,15 +220,64 @@ def running_problems(live: Live) -> list[str]:
     logs = live.compose("logs", "--no-log-prefix")
     if live.marker in logs.stdout + logs.stderr:
         problems.append("a key is in the logs")
-    if "EROFS" in logs.stdout or "read-only file system" in logs.stdout.lower():
-        problems.append("a server tries to write to its own files")
+    # The web server hides the words of a message (console-lines.ts), so any line past its start is a problem here.
+    said = live.compose("logs", "--no-log-prefix", WEB)
+    if "is hidden here" in said.stdout + said.stderr or "EROFS" in logs.stdout + logs.stderr:
+        problems.append(f"the web server had a fault, or a server tries to write to its own files:\n{said.stderr}")
+    return problems
+
+
+def database_problems(live: Live) -> list[str]:
+    """The release steps of docs/architecture/PRODUCTION.md, with the SQL of docs/DATABASE.md."""
+    def login(user: str, password: str = live.marker) -> str:
+        return f"Host=db;Database=postgres;Username={user};Password={password}"
+
+    def sql(statement: str, user: str = "postgres") -> subprocess.CompletedProcess[str]:
+        signed_in = f"postgresql://{user}:{live.marker}@127.0.0.1/postgres"
+        return live.compose("exec", "-T", "db", "psql", signed_in, "-v", "ON_ERROR_STOP=1", "-tA", "-c", statement, check=False)
+
+    values = {name: live.marker for name in KEYS if name.startswith("Dv")}
+    values["DvsaMot__TokenUrl"] = f"https://localhost/{live.marker}"
+    problems = []
+    live.compose("down", "--timeout", "5")
+    live.compose("up", "--detach", "--wait", "db")
+
+    live.write_keys(values | {OWNER: login("postgres", "wrong"), KEYS[0]: login("kerbscope_app")})
+    if live.compose("up", "--detach", "--wait", WEB, check=False).returncode == 0:
+        problems.append("the site starts although the database step failed")
+    if live.compose("ps", "--status", "running", "--quiet", API).stdout.strip():
+        problems.append("the API runs although the database step failed")
+
+    live.write_keys(values | {OWNER: login("postgres"), KEYS[0]: login("kerbscope_app")})
+    made = live.compose("run", "--rm", MIGRATE)
+    if "Kerbscope's tables are ready." not in made.stdout:
+        problems.append(f"the database step did not make the tables: {made.stdout}")
+    rights = re.search(r"```sql\n(.*?)```", (ROOT / "docs/DATABASE.md").read_text(), re.DOTALL)[1]
+    for name, value in {"<database>": "postgres", "<app_role>": "kerbscope_app", "<app_password>": live.marker}.items():
+        rights = rights.replace(name, value)
+    if (given := sql(rights)).returncode:
+        problems.append(f"the SQL in docs/DATABASE.md does not work: {given.stderr}")
+
+    live.compose("up", "--detach", "--wait", WEB)
+    rating = {"id": str(uuid.uuid4()), "topic": "mot-history-analyst", "factIds": [], "isHelpful": True, "reasons": []}
+    status, said = live.ask(f"http://{WEB}:3000/api/v1/assistant/ratings", rating)
+    if status != 204 or sql("SELECT count(*) FROM answer_ratings").stdout.strip() != "1":
+        problems.append(f"a rating does not reach the database: {status} {said}")
+    if "permission denied" not in sql("CREATE TABLE extra (id int)", "kerbscope_app").stderr:
+        problems.append("the API's role can make a table")
+    owner = live.inside(API, "ls /run/secrets")
+    if OWNER in owner:
+        problems.append("the API can read the owner's login")
+    logs = live.compose("logs", "--no-log-prefix", API, WEB, MIGRATE)
+    if live.marker in logs.stdout + logs.stderr:
+        problems.append("a password is in the logs")
     return problems
 
 
 def check_live(api: str, web: str) -> list[str]:
     live = Live(api, web)
     try:
-        return refusal_problems(live) + running_problems(live)
+        return refusal_problems(live) + running_problems(live) + database_problems(live)
     finally:
         live.remove()
 

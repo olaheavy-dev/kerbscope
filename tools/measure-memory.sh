@@ -62,7 +62,7 @@ docker build --quiet --build-arg "SDK_IMAGE=$sdk" --build-arg "API_IMAGE=$KERBSC
 chmod 755 "$MEASURE_FILES"
 
 mkdir "$KERBSCOPE_SECRETS"
-for key in ConnectionStrings__kerbscope Llm__ApiKey; do : >"$KERBSCOPE_SECRETS/$key"; done
+for key in ConnectionStrings__kerbscope ConnectionStrings__kerbscope_owner Llm__ApiKey; do : >"$KERBSCOPE_SECRETS/$key"; done
 for key in DvlaVes__ProductionApiKey DvsaMot__ApiKey DvsaMot__ClientId DvsaMot__ClientSecret; do
   printf 'made-up' >"$KERBSCOPE_SECRETS/$key"
 done

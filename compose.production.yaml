@@ -14,9 +14,33 @@
 name: kerbscope-production
 
 services:
-  # A step that runs once before a release goes here (#256, item 11: make the database's tables). Give it the
-  # API's image, the kerbscope network, its own secret for the database role that may make tables, and
-  # `restart: "no"`. Then kerbscope-api waits for it: depends_on, condition: service_completed_successfully.
+  # Makes and changes the database's tables, once, before the API starts (docs/DATABASE.md). It has the login of
+  # the role that owns the tables, and the API never sees that login. If it fails, the release stops. With an
+  # empty file there is no database, and it does nothing: the site then has no paid AI and keeps no ratings.
+  kerbscope-migrate:
+    image: ${KERBSCOPE_API_IMAGE:?Set it to the API image of the release, with its digest}
+    entrypoint:
+      - bash
+      - -c
+      - |
+        [ -s /run/secrets/ConnectionStrings__kerbscope ] || { echo "No database login, so there are no tables to make."; exit 0; }
+        exec dotnet Kerbscope.Api.dll migrate
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      DOTNET_gcServer: "0"
+    secrets:
+      - source: ConnectionStrings__kerbscope_owner
+        target: ConnectionStrings__kerbscope
+    networks:
+      - kerbscope
+    mem_limit: 256m
+    memswap_limit: 256m
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: "no"
 
   kerbscope-web:
     image: ${KERBSCOPE_WEB_IMAGE:?Set it to the web image of the release, with its digest}
@@ -70,6 +94,9 @@ services:
       - Llm__ApiKey
     networks:
       - kerbscope
+    depends_on:
+      kerbscope-migrate:
+        condition: service_completed_successfully
     mem_limit: 512m
     memswap_limit: 512m
     read_only: true
@@ -100,9 +127,13 @@ networks:
 
 # Each file holds one key, and its name is the setting's name (backend/.env.example). An empty file is no key:
 # with an empty Llm__ApiKey the paid AI is off and the person picks a topic. A missing file stops the start.
+# ConnectionStrings__kerbscope is for the role that reads and changes rows, and the one that ends in _owner is for
+# the role that owns the tables.
 secrets:
   ConnectionStrings__kerbscope:
     file: ${KERBSCOPE_SECRETS:?Set it to the folder with the key files}/ConnectionStrings__kerbscope
+  ConnectionStrings__kerbscope_owner:
+    file: ${KERBSCOPE_SECRETS}/ConnectionStrings__kerbscope_owner
   DvlaVes__ProductionApiKey:
     file: ${KERBSCOPE_SECRETS}/DvlaVes__ProductionApiKey
   DvsaMot__ApiKey:
