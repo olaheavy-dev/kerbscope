@@ -2,6 +2,7 @@
 
 import itertools
 import unittest
+from pathlib import Path
 
 from check_ci import ON_MAIN, publishing_problems, read_workflows
 
@@ -90,6 +91,21 @@ class Publishing(unittest.TestCase):
         self.assertEqual(allowed, [])
         for case, found in zip(cases[1:], refused, strict=True):
             self.assertTrue(found, case[1])
+
+
+class HookDownloads(unittest.TestCase):
+    def test_git_keeps_the_workflow_limits_for_hook_downloads(self):
+        text = (Path(__file__).resolve().parents[1] / ".github/workflows/ci.yml").read_text()
+        workflow_data = read_workflows([text])[0]
+        steps = workflow_data["jobs"]["checks"]["steps"]
+        check, = (step for step in steps if step.get("run") == "make check-without-browsers")
+        env = check.get("env", {})
+        entries = {
+            env[f"GIT_CONFIG_KEY_{i}"]: env[f"GIT_CONFIG_VALUE_{i}"]
+            for i in range(int(env.get("GIT_CONFIG_COUNT", 0)))
+        }
+        self.assertEqual(entries.get("http.lowSpeedLimit"), "${{ env.GIT_HTTP_LOW_SPEED_LIMIT }}")
+        self.assertEqual(entries.get("http.lowSpeedTime"), "${{ env.GIT_HTTP_LOW_SPEED_TIME }}")
 
 
 if __name__ == "__main__":

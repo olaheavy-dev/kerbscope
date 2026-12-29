@@ -92,6 +92,16 @@ if (!IsOurTesting(builder.Environment))
         throw new InvalidOperationException(
             "Kerbscope is set to DVLA's test service, which has test cars only. Set DvlaVes__Environment to production, and check DvlaVes__BaseUrl and DvlaVes__ProductionBaseUrl.");
     }
+
+    if (!dvlaOptions.IsConfigured)
+    {
+        throw new InvalidOperationException("Set DvlaVes__ProductionApiKey before starting the live server.");
+    }
+
+    if (dvsaOptions.MissingSetting is { } missing)
+    {
+        throw new InvalidOperationException($"Set {missing} before starting the live server.");
+    }
 }
 
 if (dvlaOptions.IsConfigured)
@@ -343,6 +353,7 @@ app.MapPost("/v1/vehicles/audit", async (
     IModelRecalls recalls,
     SimilarCarsTable similarCars,
     IVehicleCaseMemoryStore caseStore,
+    TimeProvider clock,
     IHostEnvironment env,
     CancellationToken ct) =>
 {
@@ -441,7 +452,10 @@ app.MapPost("/v1/vehicles/audit", async (
     return Results.Ok(new VehicleAuditResponse(
         vehicle, motHistory, motProfile is not null, motProfile?.Recall,
         recalls.Find(vehicle), similarCars.Find(vehicle, motProfile), verification, provenance,
-        motHistory.Count == 0 ? motProfile?.MotTestDueDate : null));
+        motHistory.Count == 0
+            ? FirstMotDate.Check(
+                motProfile?.MotTestDueDate, vehicle.MonthOfFirstRegistration, vehicle.YearOfManufacture, JevVerifiers.GetUkToday(clock))
+            : null));
 }).WithName("AuditVehicle")
     .WithMetadata(new VisitorLimit(VisitorAction.CarCheck))
     .Produces<VehicleAuditResponse>();
