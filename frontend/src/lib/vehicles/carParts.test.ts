@@ -110,6 +110,8 @@ describe("damage to the body itself", () => {
   });
 
   it.each<[FaultPart, string, string]>([
+    ["other", "Body modification likely to adversely affect braking or steering", "body"],
+    ["other", "Master cylinder corroded on bulkhead", "other"],
     ["brakes", "Rear brakepipe corroded at chassis", "brakes"],
     ["brakes", "Handbrake cable corroded at floor", "brakes"],
     ["suspension", "Front CV boot split at sub-frame", "shafts"],

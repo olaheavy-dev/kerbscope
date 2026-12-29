@@ -49,9 +49,9 @@ const BODY_PLACES: ReadonlySet<FaultPart> = new Set([
 const BODY_WORDS =
   /\b(?:load[\s-]bearing|structur(?:e|al)|sills?|chassis|floors?|floor ?pan|body(?:work)?|under ?body|sub-?frames?|cab|pillars?|bulkheads?|wings?|wheel ?arch(?:es)?|roof|panels?|doors?|bonnet|boot ?(?:lid|floor)|tailgate|bumpers?)\b/i;
 const OTHER_PART_WORDS =
-  /\b(?:(?:hand|foot)?brak(?:es?|ing)|brakepipes?|calipers?|callipers?|discs?|drums?|abs|servo|steering|track ?rods?|(?:seat)?belts?|airbags?|seats?|horn|lamps?|lights?|control|wheels?(?! ?arch)|t[yi]res?|springs?|shocks?|absorbers?|dampers?|struts?|suspension|(?:wish)?bones?|arms?|(?:anti-?)?roll ?bars?|(?:drop )?links?|linkages?|bush(?:es)?|joints?|cv|(?:drive|prop)?shafts?|gaiters?|batter(?:y|ies)|fuel|exhaust|engine|mirrors?|plates?|mats?)\b/i;
+  /\b(?:(?:hand|foot)?brak(?:es?|ing)|brakepipes?|calipers?|callipers?|discs?|drums?|abs|servo|cylinders?|steering|track ?rods?|(?:seat)?belts?|airbags?|seats?|horn|lamps?|lights?|control|wheels?(?! ?arch)|t[yi]res?|springs?|shocks?|absorbers?|dampers?|struts?|suspension|(?:wish)?bones?|arms?|(?:anti-?)?roll ?bars?|(?:drop )?links?|linkages?|bush(?:es)?|joints?|cv|(?:drive|prop)?shafts?|gaiters?|batter(?:y|ies)|fuel|exhaust|engine|mirrors?|plates?|mats?)\b/i;
 const DAMAGE_WORDS =
-  /corro|\brust|\brot(?:ten|ted)?\b|\bhole|\bfractur|\bcrack|\bweak|\bstrength\b|\bstructur/i;
+  /corro|\brust|\brot(?:ten|ted)?\b|\bhole|\bfractur|\bcrack|\bweak|\bstrength\b|\bstructur|\bmodif/i;
 /** What stands on the other side of these is where the damage is, or what it can harm. */
 const PLACE =
   /\b(?:to the extent|so|such|likely|within|near(?![\s-]?side)|next to|close to|attached to|insecure to|detached from|in the area of|fouling|affecting|at|by|under|beside|behind|below|above|around|adjacent)\b/i;
