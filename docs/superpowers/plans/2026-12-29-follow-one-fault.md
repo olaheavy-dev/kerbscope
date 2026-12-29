@@ -27,7 +27,7 @@
 | The line meets each card from 360 to 1920 px and at 200% text, or is not there | `follow-one-fault.spec.ts` (24 widths, two text sizes), `faultLinePath.test.ts` |
 | Text for screen readers, and axe finds nothing | `FollowOneFault.test.tsx`, `follow-one-fault.spec.ts`, `pages.spec.ts` |
 | The picture comes after the chat, and the chat works without it | `follow-one-fault.spec.ts` (picture held back, then refused) |
-| At 200% text on a phone, the box and the buttons are usable | `follow-one-fault.spec.ts`, 360 and 390 px |
+| At 200% text on a phone, the box and the buttons are usable | `follow-one-fault.spec.ts`, 360, 390 and 1440 px, and the hint on one line at 360 px and normal text |
 | A whole journey | `journeys/follow-one-fault.spec.ts`, with the sample car YP17 KRI, which has this fault |
 
 ## Proof for every sentence
@@ -55,3 +55,17 @@
 - **All of the line or none of it.** A line with a missing piece looks broken.
 - **The blue band uses the site's own band colour** (`brand-band`, as on About), a little lighter than in the drawing.
 - **A picture that does not load** takes its label with it, and the line starts at the tester's words.
+
+## Speed of the first screen
+
+Measured on 29 December 2026 with production builds from before and after this change. Each figure is the middle of nine page loads in Chromium, with 1.6 Mbit/s, 150 ms delay and a processor slowed four times. The times are in milliseconds.
+
+| | Phone, before | Phone, after | Laptop, before | Laptop, after |
+| --- | --- | --- | --- | --- |
+| The chat can be used | 2435 | 2450 | 2406 | 2425 |
+| The car picture is there (largest paint) | 1016 | 2080 | 840 | 1992 |
+| Bytes before the chat can be used | 403,080 | 407,920 | 397,134 | 401,808 |
+
+- The chat is ready at the same time, within 20 ms. The page has about 5 KB more: its words and styles. The code of the line (2 KB) loads after the chat is ready.
+- The car picture was first in the queue. It now has a low priority, as the issue asks, so it comes about one second later on a slow connection. Its space is kept, so nothing moves.
+- `next/image` asked for the picture a second time when `onError` was set (30 KB). `ExampleCar` listens for the error itself, so this does not happen.
