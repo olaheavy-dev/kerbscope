@@ -31,8 +31,8 @@ export function ExampleCar() {
       <Image
         ref={pictureRef}
         src={exampleCar}
-        width={800}
-        height={405}
+        width={882}
+        height={522}
         alt="An example car, with its front left brake disc marked in amber."
         // It is in view from the start, but the code of the chat comes first.
         loading="eager"
@@ -42,16 +42,16 @@ export function ExampleCar() {
       />
       <span
         aria-hidden="true"
-        className="bg-status-warning absolute top-[40%] left-[52.3%] h-[27.5%] w-[2.5px] -translate-x-1/2"
+        className="bg-status-warning absolute top-[56%] left-[50.2%] h-[18.5%] w-[2.5px] -translate-x-1/2"
       />
-      <span className="bg-status-warning text-text-inverse border-bg-primary absolute top-[44%] left-[52.3%] -translate-x-1/2 -translate-y-full rounded-sm border-2 px-2 py-0.5 text-sm leading-tight font-bold whitespace-nowrap">
+      <span className="bg-status-warning text-text-inverse border-bg-primary absolute top-[60%] left-[50.2%] -translate-x-1/2 -translate-y-full rounded-sm border-2 px-2 py-0.5 text-sm leading-tight font-bold whitespace-nowrap">
         Example
       </span>
       {/* Where the line to the tester's words starts: under the marked wheel. */}
       <span
         aria-hidden="true"
         data-line="car"
-        className="absolute bottom-0 left-[52.3%] h-px w-px -translate-x-1/2"
+        className="absolute bottom-0 left-[50.2%] h-px w-px -translate-x-1/2"
       />
     </div>
   );
