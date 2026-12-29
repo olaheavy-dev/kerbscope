@@ -391,6 +391,12 @@ function paint(
     return words.length > 0 ? paragraph(words.join(" "), x, top + step, width, style) : top + step;
   };
 
+  /** The last line of the file. */
+  const credit = (top: number, size: number) =>
+    card.pictureCredit
+      ? paragraph(card.pictureCredit, PAD, top, INNER, { size, colour: SOFT })
+      : top;
+
   let y = hero(kind === "short" ? card.short.pins : card.pins);
   y = answer(y, kind === "short" ? card.short.list : null);
   const checkedOn = `Checked on ${card.checkedOn}.`;
@@ -401,6 +407,7 @@ function paint(
     icon([NOT_KNOWN], PAD, y + 1, 25, SOFT);
     y = lead(NOT_CHECKED_LEAD, NOT_CHECKED_REST, PAD + 38, y, { size: 19, colour: SOFT });
     y = lead(checkedOn, card.short.source, PAD, y + 14, { size: 16, colour: SOFT });
+    y = credit(y + 6, 14);
     return { height: Math.ceil(y + 24), lines };
   }
   y += 12;
@@ -496,6 +503,7 @@ function paint(
     size: 13,
     colour: SOFT,
   });
+  y = credit(y + 5, 13);
   return { height: Math.ceil(y + PAD - 8), lines };
 }
 

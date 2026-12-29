@@ -61,6 +61,7 @@ for (const plate of ["YP17KRI", "MK15CLI", "BD18KMI", "NK25ZTI"]) {
     const file = await save(page, "Save as a PDF", whole);
     const bytes = file.bytes.toString("latin1");
     const saved = wordsIn(bytes);
+    expect(saved).toContain("Car picture: vinish.dev, CC BY 4.0");
     if (plate === "BD18KMI") {
       const pins = card.getByTestId("card-pin");
       await expect(pins.filter({ hasText: "1" })).toHaveCSS("border-top-style", "dashed");
@@ -119,14 +120,16 @@ for (const plate of ALL_PLATES) {
       return { ...file, words: words(written.slice(written.length / 2).join("")) };
     };
     const hidden = await saved();
-    expect(hidden.words).toBe(words((await card.textContent())!));
+    // The credit is only on the saved picture, because that picture leaves our site.
+    const credit = words("Car picture: vinish.dev, CC BY 4.0");
+    expect(hidden.words).toBe(words((await card.textContent())!) + credit);
     for (const text of [hidden.words, hidden.name, hidden.bytes.toString("latin1")]) {
       expect(plain(text)).not.toContain(plain(plate));
     }
 
     await report.getByRole("checkbox", { name: "Show the number plate on the card" }).check();
     const shown = await saved();
-    expect(shown.words).toBe(words((await card.textContent())!));
+    expect(shown.words).toBe(words((await card.textContent())!) + credit);
     expect(shown.words).toContain(words(plate));
     expect(shown.name).toBe(hidden.name);
   });

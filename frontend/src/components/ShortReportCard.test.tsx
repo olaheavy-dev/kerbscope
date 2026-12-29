@@ -64,7 +64,10 @@ describe("the card on the screen and the saved picture", () => {
     const card = reportCard(audit, TODAY);
     for (const showPlate of [false, true]) {
       const { parts, size } = await savedParts(card, "short", showPlate);
-      expect(wordsOf(parts)).toBe(pageWords(card, "short", showPlate));
+      // The credit is only on the saved picture, because that picture leaves our site.
+      expect(wordsOf(parts)).toBe(
+        pageWords(card, "short", showPlate) + noSpaces(card.pictureCredit ?? ""),
+      );
       // The words behind the PDF are the words that were drawn.
       expect(noSpaces(size.lines.map(({ text }) => text).join(""))).toBe(wordsOf(parts));
     }
@@ -127,6 +130,35 @@ describe("the card on the screen and the saved picture", () => {
       const edge = (beamEdge((from[1]! / height) * 100) / 100) * size.width;
       expect(from[0]! + across!, text).toBeLessThan(edge);
     }
+  });
+});
+
+describe("the credit for the car picture", () => {
+  const CREDIT = "Car picture: vinish.dev, CC BY 4.0";
+
+  it.each(["short", "whole"] as const)(
+    "is the last line of the saved %s card, and not on the page",
+    async (kind) => {
+      const card = reportCard(car(), TODAY);
+      const { parts, size } = await savedParts(card, kind);
+      expect(parts.filter(({ text }) => text).at(-1)).toMatchObject({
+        text: CREDIT,
+        from: [36, expect.any(Number)],
+      });
+      // The PDF keeps the words, so a person can find and copy them.
+      expect(size.lines.at(-1)!.text).toBe(CREDIT);
+      expect(pageWords(card, kind)).not.toContain("vinish");
+    },
+  );
+
+  it("is not on a van, which has no part by vinish.dev", async () => {
+    const van = car({
+      vehicle: { ...car().vehicle, make: "FORD", model: "TRANSIT", bodyArchetype: "van" },
+    });
+    const card = reportCard(van, TODAY);
+    expect(card.pictureCredit).toBeNull();
+    for (const kind of ["short", "whole"] as const)
+      expect(wordsOf((await savedParts(card, kind)).parts)).not.toContain("vinish");
   });
 });
 

@@ -55,6 +55,7 @@ async function draw(
     tone,
     headline: "The answer",
     picture: { src: "/car.webp", width: 600, height: 338 },
+    pictureCredit: null,
     pins,
     caption: "An illustration, not this car.",
     rows: [{ ...fact, readings, short: fact }],

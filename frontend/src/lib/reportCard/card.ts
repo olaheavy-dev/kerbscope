@@ -114,6 +114,8 @@ export interface ReportCard {
   tone: AnswerTone;
   headline: string;
   picture: { src: string; width: number; height: number };
+  /** Only for the saved picture and the PDF, which leave our site. Null when the picture needs none. */
+  pictureCredit: string | null;
   pins: CardPin[];
   caption: string;
   rows: CardRow[];
@@ -131,6 +133,12 @@ export interface ReportCard {
 
 export const NOT_CHECKED_TEXT =
   "Money owed on the car, theft and write-offs. See and drive the car, and get a full history check, before you pay.";
+
+/**
+ * The licence of the 3D cars asks for this wherever a picture made from them goes (src/assets/LICENCE.md). On the
+ * site, the Credits window says it in full. The van is the one picture with nothing by vinish.dev in it.
+ */
+const PICTURE_CREDIT = "Car picture: vinish.dev, CC BY 4.0";
 
 const ILLUSTRATION = "The picture is an illustration, not this car.";
 
@@ -686,6 +694,7 @@ export function reportCard(records: VehicleAuditResponse, today = todayInUk()): 
     tone,
     headline,
     picture: { src, width, height },
+    pictureCredit: visual.archetype === "Van" ? null : PICTURE_CREDIT,
     pins,
     caption: [ILLUSTRATION, ...notes].join(" "),
     rows: inOrder,
