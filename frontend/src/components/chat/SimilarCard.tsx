@@ -222,7 +222,10 @@ function Mileage({
   const least = Math.min(low, own ?? low);
   const most = Math.max(high, own ?? high);
   const room = (most - least) * 0.4;
-  const at = (miles: number) => `${((miles - least + room) / (most - least + room * 2)) * 100}%`;
+  const shareOf = (miles: number) => (miles - least + room) / (most - least + room * 2);
+  const at = (miles: number) => `${shareOf(miles) * 100}%`;
+  const lowShare = shareOf(low);
+  const highShare = shareOf(high);
   const strip = (
     <>
       <div aria-hidden="true" className={`relative text-sm ${own === null ? "" : "pt-12"}`}>
@@ -247,9 +250,19 @@ function Mileage({
             />
           )}
         </div>
-        <div className="text-text-secondary mt-1.5 flex justify-between gap-2">
-          <span>{count(low)}</span>
-          <span>{count(high)}</span>
+        {/* Proportional spacers keep both labels aligned with the band endpoints and inside the card at 200% text. */}
+        <div className="text-text-secondary mt-1.5 flex items-baseline">
+          <span style={{ flexGrow: lowShare, flexBasis: 0 }} className="min-w-0" />
+          <span className="shrink-0 pr-2">{count(low)}</span>
+          <span
+            style={{ flexGrow: Math.max(0, highShare - lowShare), flexBasis: 0 }}
+            className="min-w-0"
+          />
+          <span className="shrink-0">{count(high)}</span>
+          <span
+            style={{ flexGrow: Math.max(0, 1 - highShare), flexBasis: 0 }}
+            className="min-w-0"
+          />
         </div>
       </div>
       <p className={`${NOTE_CLASS} mt-2`}>
