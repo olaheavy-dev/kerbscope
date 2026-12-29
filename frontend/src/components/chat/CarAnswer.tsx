@@ -59,6 +59,8 @@ export function CarAnswer({ card }: { card: AnswerCard }) {
 function Line({ line: { id, tone, title, text, items } }: { line: AnswerLine }) {
   const Icon = LINE_ICON[id] ?? RecordIcon;
   const look = toneOf(tone);
+  // One short line sits level with its icon.
+  const isOneLine = !title || (!text && items.length === 0);
   return (
     <li className="flex min-w-0 gap-3">
       <span
@@ -66,7 +68,7 @@ function Line({ line: { id, tone, title, text, items } }: { line: AnswerLine }) 
       >
         <Icon className="h-5 w-5" />
       </span>
-      <div className={`min-w-0 flex-1 text-base break-words ${title ? "" : "self-center"}`}>
+      <div className={`min-w-0 flex-1 text-base break-words ${isOneLine ? "self-center" : ""}`}>
         {title ? <p className="text-text-primary leading-snug font-bold">{title}</p> : null}
         {items.length > 0 ? (
           <ul className="text-text-primary marker:text-text-secondary mt-1 flex list-disc flex-col gap-1.5 pl-4.5 leading-relaxed">

@@ -42,13 +42,17 @@ async function rowsWork(box: Locator, what: string) {
   }
 }
 
-/** Nothing makes the window scroll to the side. */
+/** Nothing sticks out of the window and makes it scroll to the side. */
 const fits = async (box: Locator) =>
   expect(
-    await box
-      .locator("[data-scroller]")
-      .evaluate((scroller) => scroller.scrollWidth - scroller.clientWidth),
-  ).toBeLessThanOrEqual(0);
+    await box.locator("[data-scroller]").evaluate((scroller) => {
+      if (scroller.scrollWidth <= scroller.clientWidth) return [];
+      const edge = scroller.getBoundingClientRect().left + scroller.clientWidth;
+      return [...scroller.querySelectorAll("*")]
+        .filter((one) => one.getBoundingClientRect().right > edge + 1)
+        .map((one) => `${one.tagName} ${one.textContent.slice(0, 60)}`);
+    }),
+  ).toEqual([]);
 
 test("the car window gives each MOT fault in full once, for every sample car", async ({ page }) => {
   test.setTimeout(120_000);

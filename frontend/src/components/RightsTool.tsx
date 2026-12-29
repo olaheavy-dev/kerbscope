@@ -286,13 +286,7 @@ export function RightsTool({
   }
 
   const isPrivate = form.seller === "Private";
-  const result = checked ? <RightsResult checked={checked} headingRef={resultHeading} /> : null;
-  const limits = isPrivate ? null : (
-    <TimeLimits
-      report={checked?.seller === "Dealer" ? checked.report : null}
-      today={checked?.seller === "Dealer" ? checked.today : ""}
-    />
-  );
+  const isFolded = checked !== null && !isEditing;
 
   return (
     <div ref={root} className="flex min-w-0 flex-col gap-6">
@@ -300,19 +294,11 @@ export function RightsTool({
       <p role="status" className="sr-only">
         {checked ? "Your answer is ready." : ""}
       </p>
-      {checked && !isEditing ? (
-        <>
-          <AnswersGiven checked={checked} onChange={changeAnswers} />
-          <div
-            className={`grid min-w-0 grid-cols-1 items-start gap-6 ${isPrivate ? "" : "lg:grid-cols-2"}`}
-          >
-            {result}
-            {limits}
-          </div>
-        </>
-      ) : (
-        <div className="grid min-w-0 grid-cols-1 items-start gap-6 lg:grid-cols-2">
-          <div className="flex min-w-0 flex-col gap-6">
+      {isFolded ? <AnswersGiven checked={checked} onChange={changeAnswers} /> : null}
+      {/* One grid for both looks, so the answer and the letter keep what the person opened and wrote in them. */}
+      <div className="grid min-w-0 grid-cols-1 items-start gap-6 lg:grid-cols-2 lg:grid-rows-[auto_1fr]">
+        {isFolded ? null : (
+          <div key="form" className="flex min-w-0 flex-col gap-6 lg:row-span-2">
             <form
               noValidate
               onSubmit={(event) => {
@@ -375,22 +361,39 @@ export function RightsTool({
               Free, with no account. We do not save your answers.
             </p>
           </div>
-          <div className="flex min-w-0 flex-col gap-6">
-            {result}
-            {limits}
+        )}
+        {checked ? (
+          <div
+            key="result"
+            className={`min-w-0 ${!isFolded ? "lg:col-start-2" : isPrivate ? "lg:col-span-2" : "lg:row-span-2"}`}
+          >
+            <RightsResult checked={checked} headingRef={resultHeading} />
           </div>
-        </div>
-      )}
-      {checked?.seller === "Dealer" ? (
-        <RightsLetter
-          checked={checked}
-          tool={root}
-          words={letter}
-          onWords={setLetter}
-          isOpen={isLetterOpen}
-          onStart={() => setIsLetterOpen(true)}
-        />
-      ) : null}
+        ) : null}
+        {isPrivate ? null : (
+          <div key="limits" className="min-w-0 lg:col-start-2">
+            <TimeLimits
+              report={checked?.seller === "Dealer" ? checked.report : null}
+              today={checked?.seller === "Dealer" ? checked.today : ""}
+            />
+          </div>
+        )}
+        {checked?.seller === "Dealer" ? (
+          <div
+            key="letter"
+            className={`min-w-0 ${isFolded && !isLetterOpen ? "lg:col-start-2" : "lg:col-span-2"}`}
+          >
+            <RightsLetter
+              checked={checked}
+              tool={root}
+              words={letter}
+              onWords={setLetter}
+              isOpen={isLetterOpen}
+              onStart={() => setIsLetterOpen(true)}
+            />
+          </div>
+        ) : null}
+      </div>
       <RightsNotes
         seller={form.seller === "Dealer" ? "dealer" : isPrivate ? "private" : "not-asked"}
         payment={form.seller === "Dealer" ? form.payment || undefined : undefined}

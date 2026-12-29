@@ -1033,7 +1033,7 @@ export function ChatPage() {
                 <h1 className="text-text-primary text-3xl leading-[1.08] font-semibold tracking-[-0.035em] text-balance sm:text-5xl">
                   What do you need help with?
                 </h1>
-                <p className="text-text-secondary mt-3 max-w-[46ch] text-base leading-relaxed sm:text-lg">
+                <p className="text-text-secondary mt-3 max-w-[46ch] text-base leading-relaxed text-balance sm:text-lg">
                   Help with buying, repairing or returning a used car.
                 </p>
               </div>

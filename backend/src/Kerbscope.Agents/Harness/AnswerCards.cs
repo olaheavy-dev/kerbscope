@@ -257,7 +257,7 @@ public static partial class AnswerCards
                 return Line(id, AnswerTones.Neutral, "Mileage could not be checked because no MOT history was available", null);
             }
 
-            var count = AnswerFacts.Count(readings, "reading", "readings");
+            var count = readings == 0 ? "No readings on record" : AnswerFacts.Count(readings, "reading", "readings");
             var report = records.Report!;
             if (report.ClockingDetected)
             {
@@ -327,8 +327,8 @@ public static partial class AnswerCards
             var failed = failedOn switch
             {
                 [] => null,
-                [var only] when only == latest.CompletedDate => $"It failed its MOT on {day}, then passed a retest that day.",
-                _ => $"It failed its MOT on {Days(failedOn)}, then passed on {day}."
+                [var only] when only == latest.CompletedDate => "It failed earlier that day, then passed a retest.",
+                _ => $"Before that, it failed on {Days(failedOn)}."
             };
             var until = latest.ExpiryDate is { } date
                 ? isOver ? $"It ran out on {InWords(date)}."

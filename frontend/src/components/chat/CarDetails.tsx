@@ -169,7 +169,7 @@ function Details({
         </ul>
       </nav>
 
-      <div className="grid items-start gap-6 min-[900px]:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 items-start gap-6 min-[900px]:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
         <div className="min-w-0 min-[900px]:[@media(min-height:640px)]:sticky min-[900px]:[@media(min-height:640px)]:top-4">
           <CaseFileShowroomStage
             id={`${id}-car`}
@@ -244,7 +244,7 @@ function Details({
       <div {...place("mileage")}>
         <MileageOverTime audit={audit} />
       </div>
-      <div className="grid items-start gap-6 min-[900px]:grid-cols-2">
+      <div className="grid grid-cols-1 items-start gap-6 min-[900px]:grid-cols-2">
         <div {...place("ask")}>
           <SellerQuestions audit={audit} />
         </div>
@@ -275,7 +275,7 @@ function Details({
               </a>
             </p>
           </section>
-          <div className="grid items-start gap-6 min-[900px]:grid-cols-2">
+          <div className="grid grid-cols-1 items-start gap-6 min-[900px]:grid-cols-2">
             <PricePoints audit={audit} />
             <div className={faults.length > 0 ? "flex flex-col gap-6" : "contents"}>
               <NextMot audit={audit} />

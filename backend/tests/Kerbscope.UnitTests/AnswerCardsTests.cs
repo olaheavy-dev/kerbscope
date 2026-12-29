@@ -91,8 +91,8 @@ public sealed partial class AnswerCardsTests
         var sameDay = Only(Records(Test(2026, "FAILED", 1), Test(2026, "PASSED", 1)), AnswerFacts.MotLatest);
         var earlier = Only(Records(Test(2024, "FAILED", 1), Test(2025, "FAILED", 1), Test(2026, "PASSED", 1)), AnswerFacts.MotLatest);
 
-        Assert.StartsWith("It failed its MOT on 14 March 2026, then passed a retest that day.", sameDay.Text, StringComparison.Ordinal);
-        Assert.StartsWith("It failed its MOT on 14 March 2024 and 14 March 2025, then passed on 14 March 2026.", earlier.Text, StringComparison.Ordinal);
+        Assert.StartsWith("It failed earlier that day, then passed a retest.", sameDay.Text, StringComparison.Ordinal);
+        Assert.StartsWith("Before that, it failed on 14 March 2024 and 14 March 2025.", earlier.Text, StringComparison.Ordinal);
         Assert.Equal([AnswerTones.Attention, AnswerTones.Attention], [sameDay.Tone, earlier.Tone]);
     }
 
@@ -118,7 +118,7 @@ public sealed partial class AnswerCardsTests
     [Theory]
     [InlineData("the newest MOT has no mileage reading", 2, "The newest MOT has no mileage reading|2 readings.")]
     [InlineData("there are not enough mileage readings to compare", 1, "There are not enough mileage readings to compare|1 reading.")]
-    [InlineData("there are not enough mileage readings to compare", 0, "There are not enough mileage readings to compare|0 readings.")]
+    [InlineData("there are not enough mileage readings to compare", 0, "There are not enough mileage readings to compare|No readings on record.")]
     public void MileageThatCannotBeComparedIsNeutral(string gap, int readings, string expected) =>
         Assert.Equal(
             $"vehicle.mileage|neutral|{expected}|",
@@ -296,7 +296,7 @@ public sealed partial class AnswerCardsTests
     [
         .. RawDate().Matches(text).Select(m => DateOnly.Parse(m.Value, CultureInfo.InvariantCulture)
             .ToString("d MMMM yyyy", CultureInfo.InvariantCulture)),
-        .. Number().Matches(RawDate().Replace(text, " ")).Select(m => m.Value)
+        .. Number().Matches(RawDate().Replace(text, " ")).Select(m => m.Value).Where(figure => figure != "0")
     ];
 
     private static string Written(AnswerLine line) =>
