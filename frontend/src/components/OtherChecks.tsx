@@ -164,7 +164,7 @@ export function OtherChecks({
         The other checks
       </h2>
       {/* The gaps show the colour behind them, so the lines are right with one column or two. */}
-      <ul className="bg-border-primary grid grid-cols-[repeat(auto-fit,minmax(max(9.5rem,40%),1fr))] gap-px">
+      <ul className="bg-border-primary grid grid-cols-[repeat(auto-fit,minmax(min(100%,max(9.5rem,40%)),1fr))] gap-px">
         <Check
           tone={mileage === "no_drop" ? "clear" : mileage === "flagged" ? "warning" : "neutral"}
           title={MILEAGE_LABELS[mileage]}

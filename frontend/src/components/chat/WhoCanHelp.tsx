@@ -221,7 +221,9 @@ function Choice<Place extends string>({
       >
         {legend}
       </legend>
-      <div className={`grid gap-2 sm:flex sm:flex-wrap ${options.length > 2 ? "grid-cols-2" : ""}`}>
+      <div
+        className={`grid gap-2 sm:flex sm:flex-wrap ${options.length > 2 ? "grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))]" : ""}`}
+      >
         {options.map((option) => (
           <label
             key={option}
@@ -248,7 +250,7 @@ function Disclosure({ Icon, title, children }: { Icon: Icon; title: string; chil
     <details className="border-border-primary bg-bg-primary group min-w-0 rounded-md border">
       <summary className="text-text-primary hover:bg-surface-hover flex min-h-12 cursor-pointer list-none items-center gap-3 rounded-md px-4 py-2 text-base leading-snug font-semibold [&::-webkit-details-marker]:hidden">
         <Icon className="text-accent-primary h-5 w-5 shrink-0" />
-        {title}
+        <span className="min-w-0 flex-1 break-words">{title}</span>
         <ChevronDownIcon className="text-text-secondary ml-auto h-5 w-5 shrink-0 group-open:rotate-180" />
       </summary>
       <div className="border-border-primary border-t">{children}</div>

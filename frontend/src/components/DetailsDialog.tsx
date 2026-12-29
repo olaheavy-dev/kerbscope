@@ -232,9 +232,9 @@ export function LargeWindow({
           // The content covers the whole window, so only a press beside it lands on the dialog itself.
           if (beganBesideRef.current && target === currentTarget) close();
         }}
-        className="bg-bg-primary text-text-primary border-border-primary m-0 h-dvh max-h-none w-full max-w-none overflow-clip p-0 backdrop:bg-black/60 sm:m-auto sm:h-[calc(100dvh-3rem)] sm:w-[calc(100%-3rem)] sm:max-w-6xl sm:rounded-lg sm:border"
+        className="bg-bg-primary text-text-primary border-border-primary m-0 max-h-none w-full max-w-none overflow-clip p-0 backdrop:bg-black/60 max-sm:h-dvh sm:m-auto sm:max-h-[calc(100dvh-3rem)] sm:w-[calc(100%-3rem)] sm:max-w-6xl sm:rounded-lg sm:border"
       >
-        <div className="flex h-full flex-col">
+        <div className="flex flex-col max-sm:h-full sm:max-h-[calc(100dvh-3rem)]">
           <div className="border-border-primary bg-bg-tertiary flex flex-wrap items-center gap-x-4 border-b py-1.5 pr-2 pl-4 sm:pl-7">
             {/* It starts as wide as its longest word. With no room for that, Close goes to a line below. */}
             <h2

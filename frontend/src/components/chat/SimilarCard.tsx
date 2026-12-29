@@ -155,7 +155,7 @@ function FailedBars({ similar, track }: { similar: ReadySimilarCars; track: stri
     <ul aria-label="Failed their MOT first time" className="flex flex-col gap-3">
       {bars.map(({ name, failed, tests, isOwn }) => (
         <li key={name}>
-          <p className="text-text-primary flex justify-between gap-3 text-base leading-snug">
+          <p className="text-text-primary flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 text-base leading-snug">
             <span className="min-w-0 break-words">
               {name}, {age}
             </span>
@@ -188,8 +188,8 @@ function Parts({
           <li key={part} className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3">
             <IconTile part={FAILED_PART_ICONS[part] ?? "other"} />
             <div className="min-w-0">
-              <p className="text-text-primary flex justify-between gap-3 text-base leading-snug font-bold">
-                {PART_NAMES[part] ?? "Other parts"}
+              <p className="text-text-primary flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 text-base leading-snug font-bold">
+                <span className="min-w-0 break-words">{PART_NAMES[part] ?? "Other parts"}</span>
                 <span className="shrink-0">{percent(failed, similar.tests)}</span>
               </p>
               <Bar value={share(failed, similar.tests)} track="bg-bg-tertiary" />
@@ -225,7 +225,7 @@ function Mileage({
   const at = (miles: number) => `${((miles - least + room) / (most - least + room * 2)) * 100}%`;
   const strip = (
     <>
-      <div aria-hidden="true" className={`relative pb-7 text-sm ${own === null ? "" : "pt-12"}`}>
+      <div aria-hidden="true" className={`relative text-sm ${own === null ? "" : "pt-12"}`}>
         {own === null ? null : (
           <p
             className="absolute top-0 -translate-x-1/2 text-center leading-tight whitespace-nowrap"
@@ -247,16 +247,10 @@ function Mileage({
             />
           )}
         </div>
-        {/* They stand outside the band, so a narrow band cannot push one onto the other. */}
-        <span
-          className="text-text-secondary absolute bottom-0 -translate-x-full"
-          style={{ left: at(low) }}
-        >
-          {count(low)}
-        </span>
-        <span className="text-text-secondary absolute bottom-0" style={{ left: at(high) }}>
-          {count(high)}
-        </span>
+        <div className="text-text-secondary mt-1.5 flex justify-between gap-2">
+          <span>{count(low)}</span>
+          <span>{count(high)}</span>
+        </div>
       </div>
       <p className={`${NOTE_CLASS} mt-2`}>
         {own === null ? null : <span className="sr-only">This car had {count(own)} miles. </span>}
