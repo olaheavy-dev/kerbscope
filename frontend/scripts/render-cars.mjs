@@ -40,6 +40,8 @@ async function render({ car, view, size }) {
     0.04,
   ).texture;
   scene.environmentIntensity = 0.6;
+  // The saved pictures were made with three.js 0.187. Since 0.188 this light also shines on the paint,
+  // so if you run this again, make all the pictures again and compare them.
   scene.add(new THREE.HemisphereLight("#ffffff", "#8b949c", 0.4));
   for (const [x, y, z, strength] of [
     [4, 6, -5, 1.3],
