@@ -69,7 +69,14 @@ function whereOf({ where, zone, text }: Fault): string | null {
   return spot ? `${spot}. The record does not give the side.` : null;
 }
 
-function RecordedFaults({ faults }: { faults: readonly Fault[] }) {
+/** `onlyDate` is the day of the one test that was compared. It stands above the lines, so not on each item. */
+function RecordedFaults({
+  faults,
+  onlyDate,
+}: {
+  faults: readonly Fault[];
+  onlyDate: string | null;
+}) {
   return (
     <ul className="flex flex-col gap-3">
       {faults.map((fault) => {
@@ -78,7 +85,9 @@ function RecordedFaults({ faults }: { faults: readonly Fault[] }) {
           <li key={fault.id} className="border-border-secondary border-l-2 pl-3">
             <p className="text-text-primary text-base leading-snug break-words">{fault.text}</p>
             <p className="text-text-secondary mt-1 text-sm">
-              {fault.label}, {formatDate(fault.completedDate)}.{where ? ` ${where}` : ""}
+              {fault.label}
+              {fault.completedDate === onlyDate ? "" : `, ${formatDate(fault.completedDate)}`}.
+              {where ? ` ${where}` : ""}
               {isFixedDuringTest(fault) ? " It was put right at the test station." : ""}
             </p>
           </li>
@@ -93,13 +102,16 @@ export function compareQuote({ audit, texts }: { audit: VehicleAuditResponse; te
   const latest = audit.motHistory.at(-1);
   if (!latest) return null;
   const recorded = lastMotFaults(audit.motHistory);
+  const fails = failsBeforePass(audit.motHistory);
   return {
     latest,
     hasRecorded: recorded.length > 0,
     ...compareWithMot(texts, recorded),
     // Such as a child seat that hid a belt: not a fault, but the part was not seen.
     notes: latest.defects.filter((item) => !isFault(item)),
-    fails: failsBeforePass(audit.motHistory),
+    fails,
+    /** Null when the items come from tests on more than one day. Then each item says its own. */
+    onlyDate: fails && !fails.isSameDay ? null : latest.completedDate,
   };
 }
 type Comparison = NonNullable<ReturnType<typeof compareQuote>>;
@@ -113,8 +125,28 @@ const LOOK: Record<MotLine["kind"], { Icon: typeof ShieldAlertIcon; icon: string
   unread: { Icon: WrenchIcon, icon: "text-text-secondary" },
 };
 
+/** Above the lines of the quote, once: which test they are compared with. */
+export function ComparedWith({ comparison: { latest, fails } }: { comparison: Comparison }) {
+  const tone = motResultTone(latest.result);
+  const result = tone === "pass" ? "a pass" : tone === "fail" ? "a fail" : "result not recorded";
+  return (
+    <p className="text-text-secondary text-base leading-relaxed">
+      The last MOT was on {formatDate(latest.completedDate)} ({result}).
+      {fails
+        ? ` ${fails.sentence} We compared ${fails.tests === 1 ? "both" : "all of these"} tests.`
+        : ""}
+    </p>
+  );
+}
+
 /** Under a line of the quote: what the last MOT recorded about it. */
-export function LineMatch({ line, hasRecorded }: { line: MotLine; hasRecorded: boolean }) {
+export function LineMatch({
+  line,
+  comparison: { hasRecorded, onlyDate },
+}: {
+  line: MotLine;
+  comparison: Comparison;
+}) {
   const { kind, faults, maybe } = line;
   const { label, tone, note } = hasRecorded ? KINDS[kind] : NOTHING;
   const { Icon, icon } = LOOK[hasRecorded ? kind : "none"];
@@ -133,35 +165,27 @@ export function LineMatch({ line, hasRecorded }: { line: MotLine; hasRecorded: b
           ) : null}
         </div>
       </div>
-      {faults.length > 0 ? <RecordedFaults faults={faults} /> : null}
+      {faults.length > 0 ? <RecordedFaults faults={faults} onlyDate={onlyDate} /> : null}
       {maybe.length > 0 && faults.length > 0 ? (
         <p className="text-text-secondary text-sm">It may also be about this:</p>
       ) : null}
-      {maybe.length > 0 ? <RecordedFaults faults={maybe} /> : null}
+      {maybe.length > 0 ? <RecordedFaults faults={maybe} onlyDate={onlyDate} /> : null}
     </div>
   );
 }
 
 function Compared({
-  comparison: { latest, hasRecorded, lines, notLinked, notes, fails },
+  comparison: { hasRecorded, lines, notLinked, notes, fails, onlyDate },
   onSeeLines,
 }: {
   comparison: Comparison;
   onSeeLines: () => void;
 }) {
-  const tone = motResultTone(latest.result);
-  const result = tone === "pass" ? "a pass" : tone === "fail" ? "a fail" : "result not recorded";
   const counts = (Object.keys(KINDS) as MotLine["kind"][])
     .map((kind) => ({ kind, count: lines.filter((line) => line.kind === kind).length }))
     .filter(({ count }) => count > 0);
   return (
     <>
-      <p className="text-text-secondary text-base leading-relaxed">
-        The last MOT was on {formatDate(latest.completedDate)} ({result}).{" "}
-        {fails
-          ? `${fails.sentence} We compared ${fails.tests === 1 ? "both" : "all of these"} tests.`
-          : ""}
-      </p>
       {hasRecorded ? (
         <ul className="border-border-primary divide-border-primary divide-y border-y">
           {counts.map(({ kind, count }) => (
@@ -191,7 +215,7 @@ function Compared({
           <h3 className="text-text-primary text-base font-bold">
             Other items on {fails && !fails.isSameDay ? "these MOTs" : "the last MOT"}
           </h3>
-          <RecordedFaults faults={notLinked} />
+          <RecordedFaults faults={notLinked} onlyDate={onlyDate} />
         </div>
       ) : null}
       {notes.length > 0 ? (

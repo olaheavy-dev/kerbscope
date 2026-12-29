@@ -48,7 +48,13 @@ test("each car's name goes with its own check and its own questions", () => {
       .getAllByRole("listitem")
       .map(({ textContent }) => textContent);
   expect(asks("Golf")).toContain("Why is the car marked for export?");
-  expect(asks("Fiesta")).not.toContain("Why is the car marked for export?");
+  // The Fiesta has no question of its own, and every other one is for both sellers.
+  expect(screen.queryByRole("heading", { name: "Ask the seller of the Fiesta" })).toBeNull();
+  expect(
+    within(screen.getByRole("heading", { name: "Ask both sellers" }).parentElement!).getByText(
+      "Is any finance still owed on the car?",
+    ),
+  ).toBeInTheDocument();
 });
 
 afterEach(cleanup);

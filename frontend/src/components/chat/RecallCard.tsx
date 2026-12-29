@@ -10,6 +10,7 @@ import {
   StopIcon,
   WrenchIcon,
 } from "@/components/Icons";
+import { InfoButton } from "@/components/InfoButton";
 import { sourceNote } from "@/components/OtherChecks";
 import type { ModelRecall, VehicleAuditResponse } from "@/lib/vehicles/auditClient";
 import { ANSWER_ICON_CLASS } from "@/lib/vehicles/buyerAnswer";
@@ -22,15 +23,12 @@ import {
   oneOf,
   RECALL_CHECK_URL,
   RECALL_HEADLINES,
-  shortened,
 } from "@/lib/vehicles/recalls";
 
 const UNDER_HEADING_CLASS = "text-text-secondary mt-0.5 pl-7 text-base";
 const HEADING_CLASS =
   "text-text-primary grid grid-cols-[auto_minmax(0,1fr)] gap-2 text-lg leading-snug font-bold";
 const NOTE_CLASS = "text-text-secondary grid grid-cols-[auto_minmax(0,1fr)] gap-1.5";
-/** The large window has the rest. */
-const MOST_RECALLS = 2;
 /** The card gives its room to the fault, because the danger often stands at the end of DVSA's words. */
 const SHORT_FIX = 90;
 
@@ -52,20 +50,25 @@ export function RecallCard({
   const Icon = state === "none" ? ShieldCheckIcon : ShieldAlertIcon;
   const tone = state === "to-fix" ? "warning" : state === "none" ? "clear" : "neutral";
   const isToFix = state === "to-fix";
+  // The words of a recall that says "do not drive" stay on the card. The large window has every recall.
+  const dangers = items.filter((item) => item.saysDoNotDrive);
 
   const details =
     items.length > 0 ? (
       <DetailsDialog title={title} count={items.length} isQuiet>
-        <p className="text-text-secondary text-base leading-relaxed">
-          {isToFix ? "The recall on this car may be one of these. " : ""}
-          Each one covers only some cars.
-        </p>
+        <div data-explained className="flex items-center gap-1">
+          <p className="text-text-secondary text-base leading-relaxed">
+            {isToFix ? "The recall on this car may be one of these. " : ""}
+            Each one covers only some cars, and one may be missing.
+          </p>
+          <HowWeMatch />
+        </div>
         <ul aria-label="All recalls" className="grid gap-3 sm:grid-cols-2">
           {items.map((item) => (
             <Recall key={item.number} item={item} isWhole />
           ))}
         </ul>
-        <SourceLine readOn={modelRecalls?.readOn} />
+        <SourceLine readOn={modelRecalls?.readOn} isWhole />
       </DetailsDialog>
     ) : null;
 
@@ -91,20 +94,20 @@ export function RecallCard({
           <h2 className="text-text-primary text-xl leading-tight font-bold tracking-tight text-balance sm:text-2xl">
             {RECALL_HEADLINES[state]}
           </h2>
-          <p className="text-text-primary mt-1 text-base">
-            {isToFix
-              ? "DVSA's record for this number plate says so."
-              : "Check it on GOV.UK with the number plate. It is free."}
-          </p>
+          {isToFix ? (
+            <p className="text-text-primary mt-1 text-base">
+              DVSA&apos;s record for this number plate says so.
+            </p>
+          ) : null}
         </div>
-        {isToFix && items.some((item) => item.saysDoNotDrive) ? (
+        {isToFix && dangers.length > 0 ? (
           <p className="text-status-danger grid grid-cols-[auto_minmax(0,1fr)] gap-2 text-base leading-snug font-bold">
             <StopIcon className="mt-0.5 h-5 w-5" />
             For some cars like this one, DVSA&apos;s record says: do not drive. Find out which
             recall it is before you drive this car.
           </p>
         ) : null}
-        <div className="flex flex-wrap gap-2.5 sm:pl-15.5">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5 sm:pl-15.5">
           <a
             href={RECALL_CHECK_URL}
             target="_blank"
@@ -114,30 +117,40 @@ export function RecallCard({
             {isToFix ? "See which recall, on GOV.UK" : "Check this car on GOV.UK"}
             <LinkOutIcon />
           </a>
-          {isToFix ? details : null}
+          {isToFix ? (
+            details
+          ) : (
+            <p className="text-text-secondary text-sm">Free, with the number plate.</p>
+          )}
         </div>
       </div>
       {isToFix ? null : (
         <section aria-label="Cars like this one" className="flex flex-col gap-3">
-          <div>
-            <h3 className={HEADING_CLASS}>
-              <CarIcon className="mt-0.5 h-5 w-5" />
-              {title}
-            </h3>
-            {items.length > 0 ? (
-              <p className={UNDER_HEADING_CLASS}>
-                Each one covers only some cars
-                {state === "none" ? ", and may have been fixed already" : ""}.
-              </p>
-            ) : modelRecalls?.status === "Ready" ? (
-              <p className={UNDER_HEADING_CLASS}>
-                There may still be one, because DVSA can write the name or the dates in another way.
-              </p>
-            ) : null}
+          <div data-explained className="flex items-start gap-2">
+            <div className="min-w-0 flex-1">
+              <h3 className={HEADING_CLASS}>
+                <CarIcon className="mt-0.5 h-5 w-5" />
+                {title}
+              </h3>
+              {items.length > 0 ? (
+                <p className={UNDER_HEADING_CLASS}>
+                  {state === "none"
+                    ? "Each one covers only some cars, and may have been fixed already. One may be missing."
+                    : "Each one covers only some cars, and one may be missing."}
+                </p>
+              ) : modelRecalls?.status === "Ready" ? (
+                <p className={UNDER_HEADING_CLASS}>
+                  There may still be one, because DVSA can write the name or the dates in another
+                  way.
+                </p>
+              ) : null}
+            </div>
+            {/* Its circle stands around the icon, so the icon lines up with the heading and the edge. */}
+            {items.length > 0 ? <HowWeMatch className="-mt-2.5 -mr-2.5" /> : null}
           </div>
-          {items.length > 0 ? (
-            <ul aria-label="Recalls" className="grid gap-3 sm:grid-cols-2">
-              {items.slice(0, MOST_RECALLS).map((item) => (
+          {dangers.length > 0 ? (
+            <ul aria-label="Recalls" className="grid gap-3 sm:has-[>:nth-child(2)]:grid-cols-2">
+              {dangers.map((item) => (
                 <Recall key={item.number} item={item} />
               ))}
             </ul>
@@ -180,9 +193,7 @@ function Recall({ item, isWhole = false }: { item: ModelRecall; isWhole?: boolea
           DVSA&apos;s record says: do not drive
         </p>
       ) : null}
-      <p className="text-text-primary text-base leading-snug font-semibold">
-        {isWhole ? item.defect : shortened(item.defect)}
-      </p>
+      <p className="text-text-primary text-base leading-snug font-semibold">{item.defect}</p>
       {item.remedy && (isWhole || item.remedy.length <= SHORT_FIX) ? (
         <p className={`${NOTE_CLASS} text-base leading-snug`}>
           <WrenchIcon className="mt-0.5 h-4 w-4" />
@@ -220,13 +231,21 @@ function Recall({ item, isWhole = false }: { item: ModelRecall; isWhole?: boolea
   );
 }
 
-function SourceLine({ readOn }: { readOn?: string | null }) {
+/** The text opens upwards, so that it does not cover "do not drive" in the list under it. */
+const HowWeMatch = ({ className }: { className?: string }) => (
+  <InfoButton about="How we match recalls" opensUp className={className}>
+    We match the car&apos;s model and build dates with DVSA&apos;s recall file, so some recalls may
+    not fit this car.
+  </InfoButton>
+);
+
+function SourceLine({ readOn, isWhole = false }: { readOn?: string | null; isWhole?: boolean }) {
   if (!readOn) return null;
   return (
     <p className="text-text-secondary text-sm leading-relaxed">
-      The faults and fixes are in DVSA&apos;s own words, from its recall file as we read it on{" "}
-      {formatDate(readOn)}, under the Open Government Licence v3.0. We match the model and the build
-      dates, so some may not fit this car, and one may be missing.
+      {isWhole
+        ? `The faults and fixes are in DVSA's own words, from its recall file as we read it on ${formatDate(readOn)}, under the Open Government Licence v3.0.`
+        : `From DVSA's recall file, read on ${formatDate(readOn)}, under the Open Government Licence v3.0.`}
     </p>
   );
 }

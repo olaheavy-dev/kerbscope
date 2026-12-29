@@ -170,9 +170,15 @@ it.each(["Hire purchase (HP)", "PCP finance"])(
   },
 );
 
-it("closes the time limits after an answer, with their names and dates in view", async () => {
+it("keeps the time limits closed, with their names in view, and their dates after an answer", async () => {
   render(<RightsTool />);
-  expect(section("The three time limits").querySelector("details")).toBeNull();
+  const before = [...section("The three time limits").querySelectorAll("details")];
+  expect(before.map(({ open }) => open)).toEqual([false, false, false]);
+  expect(before.map((row) => row.querySelector("summary")!.textContent)).toEqual([
+    "The first 30 days",
+    "Up to six months",
+    "After six months",
+  ]);
   fillIn();
   check();
   await screen.findByRole("heading", { name: RETURN });
