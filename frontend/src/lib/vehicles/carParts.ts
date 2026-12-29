@@ -49,18 +49,25 @@ const BODY_PLACES: ReadonlySet<FaultPart> = new Set([
 const BODY_WORDS =
   /\b(?:load[\s-]bearing|structur(?:e|al)|sills?|chassis|floors?|floor ?pan|body(?:work)?|under ?body|sub-?frames?|cab|pillars?|bulkheads?|wings?|wheel ?arch(?:es)?|roof|panels?|doors?|bonnet|boot ?(?:lid|floor)|tailgate|bumpers?)\b/i;
 const OTHER_PART_WORDS =
-  /\b(?:brak(?:es?|ing)|steering|track ?rods?|belts?|airbags?|seats?|horn|lamps?|lights?|control|wheels?(?! ?arch)|t[yi]res?|springs?|shocks?|suspension|arms?|bush(?:es)?|ball ?joints?|shafts?|gaiters?|batter(?:y|ies)|fuel|exhaust|engine|mirrors?|plates?|mats?)\b/i;
-/** What follows says where the damage is, or what it can harm. It does not name the damaged part. */
-const REST =
-  /\b(?:to the extent|so|such|likely|within|near|next to|close to|by|beside|behind|below|above|around|adjacent)\b/i;
+  /\b(?:(?:hand|foot)?brak(?:es?|ing)|brakepipes?|calipers?|callipers?|discs?|drums?|abs|servo|steering|track ?rods?|(?:seat)?belts?|airbags?|seats?|horn|lamps?|lights?|control|wheels?(?! ?arch)|t[yi]res?|springs?|shocks?|absorbers?|dampers?|struts?|suspension|(?:wish)?bones?|arms?|(?:anti-?)?roll ?bars?|(?:drop )?links?|linkages?|bush(?:es)?|joints?|cv|(?:drive|prop)?shafts?|gaiters?|batter(?:y|ies)|fuel|exhaust|engine|mirrors?|plates?|mats?)\b/i;
+const DAMAGE_WORDS =
+  /corro|\brust|\brot(?:ten|ted)?\b|\bhole|\bfractur|\bcrack|\bweak|\bstrength\b|\bstructur/i;
+/** What stands on the other side of these is where the damage is, or what it can harm. */
+const PLACE =
+  /\b(?:to the extent|so|such|likely|within|near(?![\s-]?side)|next to|close to|attached to|insecure to|detached from|in the area of|fouling|affecting|at|by|under|beside|behind|below|above|around|adjacent)\b/i;
 
 /**
  * Damage to the body itself. Testers and DVSA say what it is near or what it can harm: "Vehicle structure corroded to
- * the extent that steering or braking is likely to be adversely affected". So only the words before that count.
+ * the extent that steering or braking is likely to be adversely affected". So the first stretch that names a part
+ * decides. In "Anti-roll bar insecure to chassis" that is the bar. In doubt, this says no.
  */
 export function isBodyFault({ part, text }: Pick<Fault, "part" | "text">): boolean {
-  const named = text.split(REST, 1)[0]!;
-  return BODY_PLACES.has(part) && BODY_WORDS.test(named) && !OTHER_PART_WORDS.test(named);
+  if (!BODY_PLACES.has(part) || !DAMAGE_WORDS.test(text)) return false;
+  for (const stretch of text.split(PLACE)) {
+    if (OTHER_PART_WORDS.test(stretch)) return false;
+    if (BODY_WORDS.test(stretch)) return true;
+  }
+  return false;
 }
 
 /**

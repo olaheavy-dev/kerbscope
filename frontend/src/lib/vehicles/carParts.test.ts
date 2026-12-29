@@ -61,6 +61,10 @@ describe("damage to the body itself", () => {
     "Rear sub-frame corroded",
     "Nearside A-pillar corroded",
     "Hole in the front floor",
+    "Near-side sill corroded",
+    "Near side rear chassis rusted",
+    "Corrosion at rear sill",
+    "Rust under the front floor",
   ];
   const nearby = [
     "",
@@ -74,6 +78,10 @@ describe("damage to the body itself", () => {
     " by the drive shaft",
     " so that steering or braking is affected",
     ", next to a seat belt anchorage",
+    " at the seatbelt anchorage",
+    " under the brake servo",
+    " in the area of the steering rack",
+    " affecting the suspension mounting",
   ];
   const places: FaultPart[] = ["body", "suspension", "tyres", "brakes", "other"];
 
@@ -85,7 +93,28 @@ describe("damage to the body itself", () => {
         );
   });
 
+  // DVSA 5.3.3 (a): "insecurely attached to chassis or axle" is about the part, whatever it is.
+  const attached = [
+    ...["Anti-roll bar", "Wishbone", "Damper", "Strut", "Drop link", "Shock absorber", "Arm"],
+    ...["Linkage", "Ball joint", "Control rod", "Leaf spring", "A suspension component"],
+  ];
+  const states = [
+    ...["insecure to chassis", "insecurely attached to chassis or axle", "detached from sub-frame"],
+    ...["fouling the floor", "corroded", "corroded at the chassis mounting", "fractured near sill"],
+  ];
+  it.each(attached)("%s stays with the suspension", (name) => {
+    for (const state of states)
+      expect(carPartOf({ part: "suspension", text: `Front ${name} ${state}` }), state).toBe(
+        "suspension",
+      );
+  });
+
   it.each<[FaultPart, string, string]>([
+    ["brakes", "Rear brakepipe corroded at chassis", "brakes"],
+    ["brakes", "Handbrake cable corroded at floor", "brakes"],
+    ["suspension", "Front CV boot split at sub-frame", "shafts"],
+    ["other", "ABS sensor cable corroded at chassis", "brakes"],
+    ["other", "Rear seatbelt mounting corroded at floor", "belts"],
     ["suspension", "A spring insecurely attached to chassis or axle", "suspension"],
     ["suspension", "Front suspension arm mounting corroded near the sill", "suspension"],
     ["other", "Seat belt anchorage loose", "belts"],
