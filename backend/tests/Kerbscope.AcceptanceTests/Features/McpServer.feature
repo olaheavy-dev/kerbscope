@@ -6,4 +6,4 @@ Feature: Model Context Protocol (MCP) Server Discovery
   Scenario: Query MCP server status and allowlisted tools
     When I request the MCP server status
     Then the API responds with HTTP 200
-    And the MCP server advertises transport "Streamable HTTP" at "/mcp" with 7 allowlisted tools
+    And the MCP server advertises transport "Streamable HTTP" at "/mcp" with 8 allowlisted tools

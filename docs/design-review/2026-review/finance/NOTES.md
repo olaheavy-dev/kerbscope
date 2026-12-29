@@ -61,7 +61,7 @@ The server's checker works out every figure, in whole pence. The page and the AI
 - **In the chat:** a short card with the total first, then four lines with icons, "View details" and "Change the figures".
 - **In the large window:** the form on the left and the answer on the right. On a phone the answer stands below the form.
 - **Extra explanation** stands behind an (i) button next to the field, with its source, as on the rest of the site.
-- **What exists today:** `VerifyPcpDeal` in `backend/src/Kerbscope.Core/Verifiers/JevVerifiers.cs`, with no page. It does not have the dealer contribution, the fee, the printed total, the halfway point or the missed payments yet (`#156`, `#157`).
+- **What exists today:** the calculation (`VerifyPcpDeal` in `backend/src/Kerbscope.Core/Verifiers/JevVerifiers.cs`), its tool in `car-verifier-mcp` and `POST /api/v1/finance/check` (`#156`, `#157`). There is no card or window yet: see the [plan](../../../superpowers/plans/2026-12-29-finance-check.md).
 
 ## Direction B, not chosen: Guided Step-by-Step Deal Breakdown
 

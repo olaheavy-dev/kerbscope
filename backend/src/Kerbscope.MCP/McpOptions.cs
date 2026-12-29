@@ -17,7 +17,8 @@ public sealed class McpOptions
         "search_uk_knowledge",
         "verify_mileage_and_ulez",
         "verify_quote_math",
-        "verify_cra_eligibility"
+        "verify_cra_eligibility",
+        "verify_pcp_deal"
     ];
 
     public bool Enabled { get; set; } = true;
