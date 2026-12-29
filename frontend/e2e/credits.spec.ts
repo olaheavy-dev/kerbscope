@@ -65,7 +65,8 @@ test("the keyboard opens the credits, reads them to the end, and closes them", a
   await expect(credits(page)).toBeVisible();
   const links = credits(page).getByRole("link");
   // Close, the part that scrolls, and then each link in turn.
-  for (let i = 0; i < 40; i++) {
+  const most = (await links.count()) + 5;
+  for (let i = 0; i < most; i++) {
     if (await links.last().evaluate((link) => link === document.activeElement)) break;
     await page.keyboard.press(next);
   }
