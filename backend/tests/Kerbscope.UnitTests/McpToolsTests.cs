@@ -296,4 +296,24 @@ public sealed class McpToolsTests
         var unknownTool = new McpOptions { AllowedTools = ["drop_database"] };
         Assert.Throws<InvalidOperationException>(() => unknownTool.Validate());
     }
+
+    [Fact]
+    public async Task EmptyQuoteCannotGiveAZeroTotal()
+    {
+        var (_, tools) = CreateMockTools();
+        var result = await tools.VerifyQuoteMathAsync([]);
+        Assert.Null(result.Report);
+        Assert.NotNull(result.Error);
+    }
+
+    [Theory]
+    [InlineData("2025-02-29", "2025-03-01", "purchaseDate")]
+    [InlineData("2024-02-29", "2025-02-29", "faultReportedDate")]
+    public async Task ImpossibleDateNamesTheFieldWithoutGivingAdvice(string purchase, string fault, string field)
+    {
+        var (_, tools) = CreateMockTools();
+        var result = await tools.VerifyCraEligibilityAsync(purchase, fault, SellerType.Dealer, PaymentMethod.Cash);
+        Assert.Null(result.Report);
+        Assert.Contains(field, result.Error, StringComparison.Ordinal);
+    }
 }
