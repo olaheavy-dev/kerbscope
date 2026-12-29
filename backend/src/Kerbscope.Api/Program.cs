@@ -37,6 +37,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Configuration.AddKeyPerFile(SecretsFolder.From(builder.Configuration["SecretsDirectory"]), optional: true);
 
 builder.AddServiceDefaults();
+builder.AddBodyLimit();
 builder.Services.AddOpenApi();
 builder.Services.AddExceptionHandler<UnexpectedErrors>();
 // In development too, a request that cannot be read gets the plain 400 that production gives.
@@ -427,13 +428,15 @@ app.MapPost("/v1/vehicles/audit", async (
 
 app.MapPost("/v1/verifiers/quote-math", (IReadOnlyList<QuoteLineItem> items) =>
     Results.Ok(JevVerifiers.VerifyQuoteMath(items)))
-    .WithName("VerifyQuoteMath");
+    .WithName("VerifyQuoteMath")
+    .WithMetadata(BodyLimits.Quote);
 
 app.MapPost("/v1/verifiers/quote-check", (QuoteCheckRequest req) =>
     QuoteCheck.Problem(req) is { } problem
         ? Results.BadRequest(new { error = problem })
         : Results.Ok(QuoteCheck.Check(req)))
     .WithName("CheckQuote")
+    .WithMetadata(BodyLimits.Quote)
     .Produces<QuoteCheckReport>();
 
 app.MapPost("/v1/verifiers/cra-window", (CraCheckRequest req, TimeProvider timeProvider) =>
