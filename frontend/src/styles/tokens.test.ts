@@ -2,6 +2,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
+import { channels, contrast, TEXT } from "./contrast";
+
 // Works out the contrast of the real colours in tokens.css, so a new shade that people cannot read
 // fails here. The sums are from WCAG 2.2: https://www.w3.org/TR/WCAG22/#dfn-contrast-ratio
 
@@ -26,8 +28,6 @@ const light = { ...dark, ...coloursOf(':root[data-theme="light"]') };
 const panel = coloursOf(".dark-panel");
 const band = { ...panel, ...coloursOf(".dark-panel.brand-band") };
 
-const channels = (hex: string) => [1, 3, 5].map((at) => Number.parseInt(hex.slice(at, at + 2), 16));
-
 /** One colour on top of another, as "bg-status-danger/10" shows it. */
 function tint(over: string, under: string, strength: number): string {
   const below = channels(under);
@@ -37,20 +37,6 @@ function tint(over: string, under: string, strength: number): string {
     .join("")}`;
 }
 
-function luminance(hex: string): number {
-  const [red, green, blue] = channels(hex).map((value) => {
-    const part = value / 255;
-    return part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4;
-  });
-  return 0.2126 * red! + 0.7152 * green! + 0.0722 * blue!;
-}
-
-function contrast(one: string, other: string): number {
-  const [low, high] = [luminance(one), luminance(other)].sort((a, b) => a - b);
-  return (high! + 0.05) / (low! + 0.05);
-}
-
-const TEXT = 4.5;
 const SHAPE = 3;
 type Pair = [front: string, back: string, least: number];
 

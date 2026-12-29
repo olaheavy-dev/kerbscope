@@ -10,6 +10,7 @@ export default defineConfig({
     "early-typing.spec.ts",
     "follow-one-fault.spec.ts",
     "home-workspace.spec.ts",
+    "heading-contrast.spec.ts",
     "car-window.spec.ts",
     "quote.spec.ts",
     "rights.spec.ts",
