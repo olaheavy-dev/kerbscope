@@ -11,7 +11,7 @@ const sources = Object.entries(
     import: "default",
     eager: true,
   }),
-).filter(([file]) => !file.endsWith("/colourMeaning.test.ts"));
+).filter(([file]) => !/\/(colourMeaning|designColours)\.test\.ts$/.test(file));
 const code = sources.filter(([file]) => /\.tsx?$/.test(file) && !/\.test\.tsx?$/.test(file));
 
 const GOOD = "clear|good|pass|passed|correct|compliant";

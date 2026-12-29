@@ -34,7 +34,7 @@ The API stops before serving requests if a required DVLA or DVSA setting is miss
 
 ## A release
 
-1. Each push to `main` runs the workflow [Containers](../../.github/workflows/containers.yml). It tests the app in containers, builds both images from that commit, starts this production file with them and made-up keys, and then publishes them. The summary of the run has two lines to copy. A tag is a commit. The digest (`@sha256:...`) is the exact image, so use the digest.
+1. **Choose only a commit with both images.** Check the summary of the [Containers run](https://github.com/olaheavy-dev/kerbscope/actions/workflows/containers.yml) for that commit on `main`. If either image is missing, wait for the run to finish or choose another commit with both images. The workflow tests the app in containers, builds both images from that commit, starts this production file with them and made-up keys, and then publishes them. The summary of the run has two lines to copy. A tag is a commit. The digest (`@sha256:...`) is the exact image, so use the digest.
 2. On the server, take `compose.production.yaml` and `tools/release.sh` from **the same commit as the images**, because a release can change them. Keep the script in a folder named `tools` beside the Compose file. Then:
 
    ```bash
@@ -47,7 +47,7 @@ The API stops before serving requests if a required DVLA or DVSA setting is miss
    The script downloads the images, runs `kerbscope-migrate` with the owner's login, and replaces the servers only if that worked. If it fails, it says why, and the release that was running goes on answering. **Do not use `docker compose up` for a release:** it takes the old servers away before the database step runs, so a wrong password or a database fault would stop the site. Run one release at a time, because two at the same moment can clash on a container's name. While the servers are replaced, the site does not answer for a few seconds.
 3. **The first release, and one that adds a table, has two steps more.** The app's role needs rights on tables that exist. So first run `tools/release.sh tables`, which changes only the tables. Then run the SQL in [The database](../DATABASE.md#the-apps-role), and then `tools/release.sh`. A later release needs only the lines of the SQL for its new table.
 
-   Before the first release, the two packages must be public, which only the owner can do. Until then the server must sign in to GitHub's registry (`docker login ghcr.io`) with a token that can read packages.
+   The two packages are public, so the server downloads them without signing in to GitHub's registry.
 4. To go back, use the two lines, the Compose file and the script of the earlier release. Do this too when the new API does not start, because the old one is gone by then. A database that is newer than the app is fine for the API.
 
 `make check` proves the rules of the file. `make e2e-containers` also starts it, without a database and then with one. It follows the steps of a first release, with the SQL from the database page. Then it proves that a second release with a failing database step leaves the first one answering.

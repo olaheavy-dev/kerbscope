@@ -4,7 +4,7 @@
 # lockfile and the app is built in build stages; only the standalone server, its static assets and
 # public/ reach the final image, which runs as a non-root user. The base image is pinned by digest;
 # Dependabot updates it. Keep its major in step with .node-version (a test checks).
-FROM node:26.12.1-trixie-slim@sha256:36793bcbb160a6a16cede1e62b93f84e26b78a972a8a4c0b879c1c12f22761ec AS base
+FROM node:26.15.1-trixie-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e AS base
 
 FROM base AS build
 ENV NEXT_TELEMETRY_DISABLED=1 \

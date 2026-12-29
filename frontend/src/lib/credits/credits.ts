@@ -61,18 +61,93 @@ const vinish = (work: string): Source => ({
   licence: "by",
 });
 
+const CARS_IN_3D: readonly Credit[] = [
+  {
+    id: "hatchback",
+    name: "Hatchback",
+    sources: [vinish("Hot Hatchback")],
+    changes: "We also removed hidden parts and some fine detail.",
+  },
+  {
+    id: "saloon",
+    name: "Saloon",
+    sources: [vinish("Sport Sedan")],
+    changes: "We also removed hidden parts and some fine detail, and made the wheels silver.",
+  },
+  {
+    id: "estate",
+    name: "Estate",
+    sources: [vinish("Sport Sedan")],
+    changes:
+      "We made it from our saloon, with a longer roof, roof rails, new rear windows and a tailgate.",
+  },
+  {
+    id: "suv",
+    name: "SUV",
+    sources: [
+      {
+        work: "Compact SUV",
+        maker: "Mint",
+        link: "https://mint.gg/free-3d-models/compact-suv",
+        licence: "zero",
+      },
+      vinish("Luxury SUV"),
+    ],
+    changes:
+      "We smoothed Mint’s body and fitted the cabin, wheels and brakes of the Luxury SUV. The windows, lights and grille are ours.",
+  },
+  {
+    id: "coupe",
+    name: "Coupe",
+    sources: [vinish("Grand Tourer")],
+    changes: "We also removed hidden parts and some fine detail, and made the wheels silver.",
+  },
+  {
+    id: "van",
+    name: "Van",
+    sources: [
+      {
+        work: "White Delivery Van",
+        maker: "Mint",
+        link: "https://mint.gg/free-3d-models/white-delivery-van",
+        licence: "zero",
+      },
+      {
+        work: "High-Roof Delivery Van",
+        maker: "Tevy",
+        link: "https://tevy.dev/models/delivery-van",
+        licence: "zero",
+      },
+    ],
+    changes:
+      "We smoothed Mint’s body and fitted Tevy’s cab, wheels and brakes. The windows, lights and doors are ours.",
+  },
+];
+
+/** A car can have the same source as another. Each stands here once. */
+const SOURCES_IN_3D = CARS_IN_3D.flatMap(({ sources }) => sources).filter(
+  ({ work }, index, all) => all.findIndex((one) => one.work === work) === index,
+);
+
 export const CREDIT_GROUPS: readonly CreditGroup[] = [
   {
     id: "pictures",
     title: "Pictures",
-    short: "Made for Kerbscope, some with an AI picture generator",
+    short: "Views of our 3D cars, and some made with an AI picture generator",
     credits: [
       {
-        id: "car-pictures",
-        name: "Cars",
-        sources: [],
+        id: "shape-pictures",
+        name: "Car shapes",
+        sources: SOURCES_IN_3D,
         changes:
-          "Made for Kerbscope, some with an AI picture generator. They are illustrations, not photos of a real car.",
+          "Views of our 3D cars, painted light blue, with small faults repaired. They are illustrations, not photos of a real car.",
+      },
+      {
+        id: "model-pictures",
+        name: "Car models",
+        sources: [vinish("Hot Hatchback")],
+        changes:
+          "Made with an AI picture generator from a view of our 3D car. They are illustrations, not photos of a real car.",
       },
       {
         id: "page-pictures",
@@ -87,68 +162,7 @@ export const CREDIT_GROUPS: readonly CreditGroup[] = [
     title: "3D cars",
     short: "vinish.dev, Mint and Tevy",
     note: "We changed every car. We replaced its textures with plain colours and left its number plates blank. The 3D view mirrors it for right-hand drive and changes its paint.",
-    credits: [
-      {
-        id: "hatchback",
-        name: "Hatchback",
-        sources: [vinish("Hot Hatchback")],
-        changes: "We also removed hidden parts and some fine detail.",
-      },
-      {
-        id: "saloon",
-        name: "Saloon",
-        sources: [vinish("Sport Sedan")],
-        changes: "We also removed hidden parts and some fine detail, and made the wheels silver.",
-      },
-      {
-        id: "estate",
-        name: "Estate",
-        sources: [vinish("Sport Sedan")],
-        changes:
-          "We made it from our saloon, with a longer roof, roof rails, new rear windows and a tailgate.",
-      },
-      {
-        id: "suv",
-        name: "SUV",
-        sources: [
-          {
-            work: "Compact SUV",
-            maker: "Mint",
-            link: "https://mint.gg/free-3d-models/compact-suv",
-            licence: "zero",
-          },
-          vinish("Luxury SUV"),
-        ],
-        changes:
-          "We smoothed Mint’s body and fitted the cabin, wheels and brakes of the Luxury SUV. The windows, lights and grille are ours.",
-      },
-      {
-        id: "coupe",
-        name: "Coupe",
-        sources: [vinish("Grand Tourer")],
-        changes: "We also removed hidden parts and some fine detail, and made the wheels silver.",
-      },
-      {
-        id: "van",
-        name: "Van",
-        sources: [
-          {
-            work: "White Delivery Van",
-            maker: "Mint",
-            link: "https://mint.gg/free-3d-models/white-delivery-van",
-            licence: "zero",
-          },
-          {
-            work: "High-Roof Delivery Van",
-            maker: "Tevy",
-            link: "https://tevy.dev/models/delivery-van",
-            licence: "zero",
-          },
-        ],
-        changes:
-          "We smoothed Mint’s body and fitted Tevy’s cab, wheels and brakes. The windows, lights and doors are ours.",
-      },
-    ],
+    credits: CARS_IN_3D,
   },
   {
     id: "records",

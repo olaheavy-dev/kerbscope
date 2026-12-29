@@ -25,6 +25,7 @@ export function anchorFor(zone: string, place: Place, archetype: VehicleArchetyp
   const axle = end === "rear" ? rearAxle : end === "front" ? frontAxle : 0;
   // Without a side, the part is still at one end of the car.
   const faces = side ?? end;
+  const underneath = (x: number): Anchor => ({ position: [x, sill, lamp], faces });
   const panel = sill + (belt - sill) * 0.56;
 
   const points = MODELS[archetype].points;
@@ -68,6 +69,8 @@ export function anchorFor(zone: string, place: Place, archetype: VehicleArchetyp
         faces: "front",
       };
     case "engine_bay":
+      // An oil leak can be at the rear, and the text can leave the end out.
+      if (end !== "front") return underneath(axle);
       return {
         position: [(cabin.front[0] + halfLength) / 2 - 0.1, belt - 0.03, 0],
         faces: "front",
@@ -75,7 +78,7 @@ export function anchorFor(zone: string, place: Place, archetype: VehicleArchetyp
     case "chassis_underbody":
       return { position: [axle * 0.6, sill, flank], faces };
     case "exhaust_emissions":
-      if (end === "front") return { position: [frontAxle, sill, lamp], faces };
+      if (end !== "rear") return underneath(axle);
       return { position: [-halfLength, sill + 0.12, lamp], faces: "rear" };
     default:
       return { position: [axle * 0.6, panel, flank], faces };

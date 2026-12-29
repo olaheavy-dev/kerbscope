@@ -8,7 +8,8 @@ CONTAINERS_PROJECT := $(or $(KERBSCOPE_CONTAINERS_PROJECT),kerbscope-containers)
 
 .PHONY: check-production check-production-live measure-memory e2e-containers check-images
 
-check-production: ## Fail if compose.production.yaml breaks a rule: no ports, memory limits, keys as files (reads the file only)
+check-production: ## Fail if compose.production.yaml breaks a rule: no ports, memory limits, keys as files (uses a stand-in for the release)
+	@bash tools/test_release.sh
 	@if [ -n "$(CI)" ] || docker compose version >/dev/null 2>&1; then tools/check_production.py; \
 	else echo "check-production: skipped (Docker Compose not found)"; fi
 
