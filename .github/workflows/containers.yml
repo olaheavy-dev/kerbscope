@@ -1,4 +1,5 @@
-# The whole app in containers (#167): `make e2e-containers`. It publishes nothing.
+# The whole app in containers (#167): `make e2e-containers`. After it passes on main, and only there, the
+# second job publishes both images (#274). A pull request publishes nothing, and its job can only read.
 # It runs only when a file that shapes the images or the test changes, and on every push to main, which
 # catches what the paths miss. So it must not be a required check: a required check that a path filter
 # skips is waited for for ever. It is not one, so the merge queue does not wait for it and it needs no
@@ -19,6 +20,7 @@ on:
       - "frontend/containers/**"
       - "frontend/playwright.containers.config.ts"
       - "tools/check_images.py"
+      - "tools/check_production.py"
       - "mk/containers.mk"
       - ".github/workflows/containers.yml"
   push:
@@ -59,3 +61,59 @@ jobs:
 
       - name: Check the images and test the app in containers
         run: make e2e-containers
+
+  # The live server downloads these images. A commit reaches main only through the merge queue, which has run
+  # the required checks on this same commit. The job above has tested the app in containers.
+  # When several commits arrive during one run, GitHub keeps only the newest waiting run, so a commit can have
+  # no image. The next one has.
+  publish:
+    name: Publish the images
+    needs: containers
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write # push the two images to GitHub's registry. The owner's yes: 28 December 2026
+    env:
+      API: ghcr.io/${{ github.repository_owner }}/kerbscope-api
+      WEB: ghcr.io/${{ github.repository_owner }}/kerbscope-web
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # From a clean copy of the commit, and with no key or token at hand: signing in comes later.
+      - name: Build the images
+        run: |
+          label="org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          revision="org.opencontainers.image.revision=$GITHUB_SHA"
+          docker build --label "$label" --label "$revision" --tag "$API:$GITHUB_SHA" backend
+          docker build --label "$label" --label "$revision" --build-arg "GIT_COMMIT=$GITHUB_SHA" --tag "$WEB:$GITHUB_SHA" frontend
+
+      - name: Start the production Compose file with these images and made-up keys
+        run: make check-production-live API_IMAGE="$API:$GITHUB_SHA" WEB_IMAGE="$WEB:$GITHUB_SHA"
+
+      # A tag is a commit, and a digest is the exact image. The server uses the digest.
+      - name: Publish the images
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          trap 'docker logout ghcr.io' EXIT
+          docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<< "$TOKEN"
+          docker push "$API:$GITHUB_SHA"
+          docker push "$WEB:$GITHUB_SHA"
+          digest() { docker image inspect "$1:$GITHUB_SHA" --format '{{range .RepoDigests}}{{println .}}{{end}}' | grep "^$1@sha256:"; }
+          api="$(digest "$API")"
+          web="$(digest "$WEB")"
+          {
+            echo "### Images of $GITHUB_SHA"
+            echo
+            echo "For compose.production.yaml:"
+            echo
+            echo '```'
+            echo "KERBSCOPE_API_IMAGE=$api"
+            echo "KERBSCOPE_WEB_IMAGE=$web"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
