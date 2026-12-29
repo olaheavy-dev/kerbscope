@@ -1,6 +1,6 @@
 # Kerbscope.MCP
 
-Model Context Protocol (MCP) tool servers and capability resources for Kerbscope, following the Streamable HTTP pattern from Rahul Sahay's *Production Agentic AI with .NET & React* course (Module 08) on `.NET 11` with `ModelContextProtocol` `2.3.0`.
+Model Context Protocol (MCP) tool servers and capability resources for Kerbscope, following the Streamable HTTP pattern from Rahul Sahay's *Production Agentic AI with .NET & React* course (Module 08) on `.NET 11` with the `ModelContextProtocol` package.
 
 ## Published Read-Only Tools (Allowlisted)
 
