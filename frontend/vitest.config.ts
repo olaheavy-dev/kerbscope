@@ -1,9 +1,20 @@
 import react from "@vitejs/plugin-react";
 import { fileURLToPath } from "node:url";
-import { defineConfig } from "vitest/config";
+import { defineConfig, type Plugin } from "vitest/config";
+
+/** Next.js gives an imported picture an address and a size, and Vite gives only the address. */
+const pictures: Plugin = {
+  name: "pictures-as-in-nextjs",
+  enforce: "pre",
+  load(id) {
+    if (!id.endsWith(".webp")) return null;
+    const src = id.slice(id.indexOf("/src/"));
+    return `export default ${JSON.stringify({ src, width: 960, height: 540 })}`;
+  },
+};
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), pictures],
   resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
   test: {
     environment: "jsdom",

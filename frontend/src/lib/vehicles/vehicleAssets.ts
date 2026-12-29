@@ -1,47 +1,73 @@
 import type { StaticImageData } from "next/image";
-import heroCarCutout from "@/assets/hero-car-cutout.webp";
-import coupeCutout from "@/assets/vehicles/coupe.webp";
-import estateCutout from "@/assets/vehicles/estate.webp";
-import audiA3Cutout from "@/assets/vehicles/models/audi-a3.webp";
-import bmw3SeriesCutout from "@/assets/vehicles/models/bmw-3-series.webp";
-import fordFiestaCutout from "@/assets/vehicles/models/ford-fiesta.webp";
-import fordFocusCutout from "@/assets/vehicles/models/ford-focus.webp";
-import hondaCrvCutout from "@/assets/vehicles/models/honda-cr-v.webp";
-import miniCooperCutout from "@/assets/vehicles/models/mini-cooper.webp";
-import miniCountrymanCutout from "@/assets/vehicles/models/mini-countryman.webp";
-import nissanQashqaiCutout from "@/assets/vehicles/models/nissan-qashqai.webp";
-import peugeot3008Cutout from "@/assets/vehicles/models/peugeot-3008.webp";
-import toyotaChrCutout from "@/assets/vehicles/models/toyota-c-hr.webp";
-import toyotaYarisCutout from "@/assets/vehicles/models/toyota-yaris.webp";
-import vauxhallAstraCutout from "@/assets/vehicles/models/vauxhall-astra.webp";
-import vauxhallCorsaCutout from "@/assets/vehicles/models/vauxhall-corsa.webp";
-import volkswagenGolfCutout from "@/assets/vehicles/models/volkswagen-golf.webp";
-import volkswagenPoloCutout from "@/assets/vehicles/models/volkswagen-polo.webp";
-import saloonCutout from "@/assets/vehicles/saloon.webp";
-import suvCutout from "@/assets/vehicles/suv.webp";
-import vanCutout from "@/assets/vehicles/van.webp";
+import audiA3Cutout from "@/assets/vehicles/neutral/audi-a3.webp";
+import bmw3SeriesCutout from "@/assets/vehicles/neutral/bmw-3-series.webp";
+import coupeCutout from "@/assets/vehicles/neutral/coupe.webp";
+import estateCutout from "@/assets/vehicles/neutral/estate.webp";
+import fordFiestaCutout from "@/assets/vehicles/neutral/ford-fiesta.webp";
+import fordFocusCutout from "@/assets/vehicles/neutral/ford-focus.webp";
+import hatchbackCutout from "@/assets/vehicles/neutral/hatchback.webp";
+import hondaCrvCutout from "@/assets/vehicles/neutral/honda-cr-v.webp";
+import miniCooperCutout from "@/assets/vehicles/neutral/mini-cooper.webp";
+import miniCountrymanCutout from "@/assets/vehicles/neutral/mini-countryman.webp";
+import nissanQashqaiCutout from "@/assets/vehicles/neutral/nissan-qashqai.webp";
+import peugeot3008Cutout from "@/assets/vehicles/neutral/peugeot-3008.webp";
+import saloonCutout from "@/assets/vehicles/neutral/saloon.webp";
+import suvCutout from "@/assets/vehicles/neutral/suv.webp";
+import toyotaChrCutout from "@/assets/vehicles/neutral/toyota-c-hr.webp";
+import toyotaYarisCutout from "@/assets/vehicles/neutral/toyota-yaris.webp";
+import vanCutout from "@/assets/vehicles/neutral/van.webp";
+import vauxhallAstraCutout from "@/assets/vehicles/neutral/vauxhall-astra.webp";
+import vauxhallCorsaCutout from "@/assets/vehicles/neutral/vauxhall-corsa.webp";
+import volkswagenGolfCutout from "@/assets/vehicles/neutral/volkswagen-golf.webp";
+import volkswagenPoloCutout from "@/assets/vehicles/neutral/volkswagen-polo.webp";
+import audiA3Paint from "@/assets/vehicles/paint/audi-a3.webp";
+import bmw3SeriesPaint from "@/assets/vehicles/paint/bmw-3-series.webp";
+import coupePaint from "@/assets/vehicles/paint/coupe.webp";
+import estatePaint from "@/assets/vehicles/paint/estate.webp";
+import fordFiestaPaint from "@/assets/vehicles/paint/ford-fiesta.webp";
+import fordFocusPaint from "@/assets/vehicles/paint/ford-focus.webp";
+import hatchbackPaint from "@/assets/vehicles/paint/hatchback.webp";
+import hondaCrvPaint from "@/assets/vehicles/paint/honda-cr-v.webp";
+import miniCooperPaint from "@/assets/vehicles/paint/mini-cooper.webp";
+import miniCountrymanPaint from "@/assets/vehicles/paint/mini-countryman.webp";
+import nissanQashqaiPaint from "@/assets/vehicles/paint/nissan-qashqai.webp";
+import peugeot3008Paint from "@/assets/vehicles/paint/peugeot-3008.webp";
+import saloonPaint from "@/assets/vehicles/paint/saloon.webp";
+import suvPaint from "@/assets/vehicles/paint/suv.webp";
+import toyotaChrPaint from "@/assets/vehicles/paint/toyota-c-hr.webp";
+import toyotaYarisPaint from "@/assets/vehicles/paint/toyota-yaris.webp";
+import vanPaint from "@/assets/vehicles/paint/van.webp";
+import vauxhallAstraPaint from "@/assets/vehicles/paint/vauxhall-astra.webp";
+import vauxhallCorsaPaint from "@/assets/vehicles/paint/vauxhall-corsa.webp";
+import volkswagenGolfPaint from "@/assets/vehicles/paint/volkswagen-golf.webp";
+import volkswagenPoloPaint from "@/assets/vehicles/paint/volkswagen-polo.webp";
 
 export const VEHICLE_ARCHETYPES = ["Hatchback", "Saloon", "SUV", "Estate", "Coupe", "Van"] as const;
 
 export type VehicleArchetype = (typeof VEHICLE_ARCHETYPES)[number];
 
-export const VEHICLE_ARCHETYPE_IMAGES: Record<VehicleArchetype, StaticImageData> = {
-  Hatchback: heroCarCutout,
-  Saloon: saloonCutout,
-  SUV: suvCutout,
-  Estate: estateCutout,
-  Coupe: coupeCutout,
-  Van: vanCutout,
+/** A picture of a car in grey, and where its paint is. PaintedCar puts the colour on (#383). */
+export interface CarPicture {
+  image: StaticImageData;
+  paintArea: StaticImageData;
+}
+
+export const VEHICLE_ARCHETYPE_PICTURES: Record<VehicleArchetype, CarPicture> = {
+  Hatchback: { image: hatchbackCutout, paintArea: hatchbackPaint },
+  Saloon: { image: saloonCutout, paintArea: saloonPaint },
+  SUV: { image: suvCutout, paintArea: suvPaint },
+  Estate: { image: estateCutout, paintArea: estatePaint },
+  Coupe: { image: coupeCutout, paintArea: coupePaint },
+  Van: { image: vanCutout, paintArea: vanPaint },
 };
 
-export interface VehicleModelAsset {
+export interface VehicleModelAsset extends CarPicture {
   key: string;
   label: string;
   makes: readonly string[];
   modelTokens: readonly string[];
   excludeModelTokens?: readonly string[];
   archetype: VehicleArchetype;
-  image: StaticImageData;
 }
 
 export const VEHICLE_MODEL_LIBRARY: readonly VehicleModelAsset[] = [
@@ -52,6 +78,7 @@ export const VEHICLE_MODEL_LIBRARY: readonly VehicleModelAsset[] = [
     modelTokens: ["countryman"],
     archetype: "SUV",
     image: miniCountrymanCutout,
+    paintArea: miniCountrymanPaint,
   },
   {
     key: "toyota-c-hr",
@@ -60,6 +87,7 @@ export const VEHICLE_MODEL_LIBRARY: readonly VehicleModelAsset[] = [
     modelTokens: ["c-hr", "chr"],
     archetype: "SUV",
     image: toyotaChrCutout,
+    paintArea: toyotaChrPaint,
   },
   {
     key: "ford-fiesta",
@@ -69,6 +97,7 @@ export const VEHICLE_MODEL_LIBRARY: readonly VehicleModelAsset[] = [
     excludeModelTokens: ["van"],
     archetype: "Hatchback",
     image: fordFiestaCutout,
+    paintArea: fordFiestaPaint,
   },
   {
     key: "volkswagen-golf",
@@ -78,6 +107,7 @@ export const VEHICLE_MODEL_LIBRARY: readonly VehicleModelAsset[] = [
     excludeModelTokens: ["estate", "variant", "cabriolet", "convertible", "sv", "plus", "alltrack"],
     archetype: "Hatchback",
     image: volkswagenGolfCutout,
+    paintArea: volkswagenGolfPaint,
   },
   {
     key: "bmw-3-series",
@@ -115,6 +145,7 @@ export const VEHICLE_MODEL_LIBRARY: readonly VehicleModelAsset[] = [
     ],
     archetype: "Saloon",
     image: bmw3SeriesCutout,
+    paintArea: bmw3SeriesPaint,
   },
   {
     key: "mini-cooper",
@@ -132,6 +163,7 @@ export const VEHICLE_MODEL_LIBRARY: readonly VehicleModelAsset[] = [
     ],
     archetype: "Hatchback",
     image: miniCooperCutout,
+    paintArea: miniCooperPaint,
   },
   {
     key: "volkswagen-polo",
@@ -141,6 +173,7 @@ export const VEHICLE_MODEL_LIBRARY: readonly VehicleModelAsset[] = [
     excludeModelTokens: ["saloon", "sedan", "estate", "van"],
     archetype: "Hatchback",
     image: volkswagenPoloCutout,
+    paintArea: volkswagenPoloPaint,
   },
   {
     key: "vauxhall-astra",
@@ -159,6 +192,7 @@ export const VEHICLE_MODEL_LIBRARY: readonly VehicleModelAsset[] = [
     ],
     archetype: "Hatchback",
     image: vauxhallAstraCutout,
+    paintArea: vauxhallAstraPaint,
   },
   {
     key: "nissan-qashqai",
@@ -167,6 +201,7 @@ export const VEHICLE_MODEL_LIBRARY: readonly VehicleModelAsset[] = [
     modelTokens: ["qashqai"],
     archetype: "SUV",
     image: nissanQashqaiCutout,
+    paintArea: nissanQashqaiPaint,
   },
   {
     key: "ford-focus",
@@ -175,6 +210,7 @@ export const VEHICLE_MODEL_LIBRARY: readonly VehicleModelAsset[] = [
     modelTokens: ["focus"],
     archetype: "Hatchback",
     image: fordFocusCutout,
+    paintArea: fordFocusPaint,
   },
   {
     key: "audi-a3",
@@ -183,6 +219,7 @@ export const VEHICLE_MODEL_LIBRARY: readonly VehicleModelAsset[] = [
     modelTokens: ["a3"],
     archetype: "Hatchback",
     image: audiA3Cutout,
+    paintArea: audiA3Paint,
   },
   {
     key: "peugeot-3008",
@@ -191,6 +228,7 @@ export const VEHICLE_MODEL_LIBRARY: readonly VehicleModelAsset[] = [
     modelTokens: ["3008"],
     archetype: "SUV",
     image: peugeot3008Cutout,
+    paintArea: peugeot3008Paint,
   },
   {
     key: "honda-cr-v",
@@ -199,6 +237,7 @@ export const VEHICLE_MODEL_LIBRARY: readonly VehicleModelAsset[] = [
     modelTokens: ["cr-v", "crv"],
     archetype: "SUV",
     image: hondaCrvCutout,
+    paintArea: hondaCrvPaint,
   },
   {
     key: "toyota-yaris",
@@ -207,6 +246,7 @@ export const VEHICLE_MODEL_LIBRARY: readonly VehicleModelAsset[] = [
     modelTokens: ["yaris"],
     archetype: "Hatchback",
     image: toyotaYarisCutout,
+    paintArea: toyotaYarisPaint,
   },
   {
     key: "vauxhall-corsa",
@@ -215,11 +255,11 @@ export const VEHICLE_MODEL_LIBRARY: readonly VehicleModelAsset[] = [
     modelTokens: ["corsa"],
     archetype: "Hatchback",
     image: vauxhallCorsaCutout,
+    paintArea: vauxhallCorsaPaint,
   },
 ];
 
-export interface ResolvedVehicleVisual {
-  image: StaticImageData;
+export interface ResolvedVehicleVisual extends CarPicture {
   archetype: VehicleArchetype;
   modelKey: string | null;
   label: string;
@@ -277,6 +317,7 @@ export function resolveVehicleVisual(
     if (match) {
       return {
         image: match.image,
+        paintArea: match.paintArea,
         archetype: match.archetype,
         modelKey: match.key,
         label: match.label,
@@ -286,7 +327,7 @@ export function resolveVehicleVisual(
   }
 
   return {
-    image: VEHICLE_ARCHETYPE_IMAGES[archetype],
+    ...VEHICLE_ARCHETYPE_PICTURES[archetype],
     archetype,
     modelKey: null,
     label: archetype,

@@ -149,8 +149,17 @@ it("the icons have the copyright lines of their licences", () => {
 
 /** Every picture of a car: the example on the home page is a changed copy of a model picture. */
 const CAR_PICTURES = MADE.map((file) => relative(join(SRC, "assets"), file)).filter((file) =>
-  /^(hero-car-cutout|example-car|vehicles\/.+)\.webp$/.test(file),
+  /^(hero-car-cutout|example-car|vehicles\/(?!neutral\/|paint\/).+)\.webp$/.test(file),
 );
+
+it("every grey picture and paint area comes from a picture that has a credit", () => {
+  const originals = CAR_PICTURES.map((file) =>
+    file.startsWith("hero") ? "hatchback.webp" : basename(file),
+  );
+  const made = MADE.filter((file) => /vehicles\/(neutral|paint)\//.test(file));
+  expect(made).toHaveLength(42);
+  for (const file of made) expect(originals).toContain(basename(file));
+});
 
 it("every car picture credits the 3D car that it comes from, and says when AI made it", () => {
   const models = CAR_PICTURES.filter((file) => /models\/|example-car/.test(file));

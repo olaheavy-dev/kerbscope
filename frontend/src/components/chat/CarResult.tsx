@@ -1,6 +1,6 @@
-import Image from "next/image";
 import type { ComponentType, ReactNode } from "react";
 
+import { coatFor } from "@/components/car3d/paint";
 import { CarDetails } from "@/components/chat/CarDetails";
 import { CarHeadline } from "@/components/chat/CarHeadline";
 import { WhoCanHelp } from "@/components/chat/WhoCanHelp";
@@ -22,6 +22,7 @@ import {
   StopIcon,
 } from "@/components/Icons";
 import { NumberPlate } from "@/components/NumberPlate";
+import { PaintedCar } from "@/components/PaintedCar";
 import { sourceNote } from "@/components/OtherChecks";
 import { motGap } from "@/lib/help/motGap";
 import type { VehicleAuditResponse } from "@/lib/vehicles/auditClient";
@@ -31,8 +32,9 @@ import { TFL_CHECKER_URL, todayInUk } from "@/lib/vehicles/checks";
 import { formatDate } from "@/lib/vehicles/dates";
 import { type Fault, latestFaults, listDates, worstFirst } from "@/lib/vehicles/faults";
 import { type Glance, glances } from "@/components/chat/glance";
+import { pictureWords } from "@/lib/vehicles/pictureWords";
 import { severityTone } from "@/lib/vehicles/severity";
-import { resolveVehicleVisual, VEHICLE_CUTOUT_IMAGE_CLASS } from "@/lib/vehicles/vehicleAssets";
+import { resolveVehicleVisual } from "@/lib/vehicles/vehicleAssets";
 import { logbookQuestion, newLogbook } from "@/lib/vehicles/viewing";
 
 /** The window lists the rest. */
@@ -85,17 +87,17 @@ export function CarResult({
         className={`flex flex-col gap-3 rounded-md p-4 sm:flex-row sm:items-center sm:gap-6 sm:p-5 ${PANEL_CLASS[tone]}`}
       >
         <figure className="mx-auto w-52 max-w-full shrink-0 sm:mx-0 sm:w-[min(16rem,36%)]">
-          <Image
-            src={visual.image}
-            width={600}
-            height={338}
+          <PaintedCar
+            picture={visual.image}
+            paintArea={visual.paintArea.src}
+            coat={coatFor(vehicle.colour, visual.archetype)}
             alt=""
             loading="eager"
             sizes="16rem"
-            className={VEHICLE_CUTOUT_IMAGE_CLASS}
+            className="drop-shadow-2xl"
           />
           <figcaption className="text-text-secondary text-center text-xs">
-            An illustration, not this car.
+            {pictureWords(vehicle.colour)}
           </figcaption>
         </figure>
         <div className="flex min-w-0 flex-col gap-2.5">

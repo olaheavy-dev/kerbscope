@@ -1,11 +1,10 @@
-import Image from "next/image";
-
 import { PANEL_CLASS } from "@/components/chat/cardClasses";
 import { NotKnownIcon, ShieldAlertIcon, ShieldCheckIcon } from "@/components/Icons";
 import { LOGO_BEAM, LogoSymbol } from "@/components/Logo";
+import { PaintedCar } from "@/components/PaintedCar";
 import { NumberPlate } from "@/components/NumberPlate";
 import type { CardPin, ReportCard, ShortList } from "@/lib/reportCard/card";
-import { BEAM, BEAM_ALONE, CAR, isLongName, NAME_RIGHT } from "@/lib/reportCard/hero";
+import { BEAM, BEAM_ALONE, CAR, CAR_EDGE, isLongName, NAME_RIGHT } from "@/lib/reportCard/hero";
 import { ANSWER_ICON_CLASS, type AnswerTone } from "@/lib/vehicles/buyerAnswer";
 
 // The top of the report card: the car in the light of our logo, then the answer. The saved picture and the PDF draw
@@ -37,15 +36,22 @@ function Beam({ shape, className }: { shape: readonly number[]; className: strin
 
 function Car({ picture, pins }: { picture: ReportCard["picture"]; pins: readonly CardPin[] }) {
   return (
-    <div className="relative">
-      <Image
-        src={picture.src}
-        width={picture.width}
-        height={picture.height}
+    <div
+      className="relative"
+      style={
+        {
+          "--color-edge-dark-paint": CAR_EDGE.light,
+          "--color-edge-pale-paint": CAR_EDGE.dark,
+        } as React.CSSProperties
+      }
+    >
+      <PaintedCar
+        picture={picture}
+        paintArea={picture.paintArea}
+        coat={picture.coat}
         alt=""
         loading="eager"
         sizes="(min-width: 640px) 320px, 80vw"
-        className="h-auto w-full"
       />
       <svg
         aria-hidden="true"

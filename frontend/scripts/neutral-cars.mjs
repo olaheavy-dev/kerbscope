@@ -70,7 +70,8 @@ const NOT_PAINT = {
 function blueArea({ pixels, width, height }, light, blue, isNotPaint) {
   const count = width * height;
   const isIn = new Uint8Array(count);
-  const beside = (at) => [at - 1, at + 1, at - width, at + width].filter((i) => i >= 0 && i < count);
+  const beside = (at) =>
+    [at - 1, at + 1, at - width, at + width].filter((i) => i >= 0 && i < count);
   const allowed = (at) => !isNotPaint?.(at % width, Math.floor(at / width));
   for (let i = 0; i < count; i++)
     isIn[i] = blue[i] > 0.2 && light[i] > 60 && pixels[i * 4 + 3] > 128 && allowed(i) ? 1 : 0;
@@ -137,19 +138,30 @@ for (const [car, file] of cars) {
       let sum = 0;
       for (let down = -1; down <= 1; down++)
         for (let across = -1; across <= 1; across++)
-          sum += isPaint[at + down * width + across] * (2 - Math.abs(down)) * (2 - Math.abs(across));
+          sum +=
+            isPaint[at + down * width + across] * (2 - Math.abs(down)) * (2 - Math.abs(across));
       cover[at] = pixels[at * 4 + 3] > 0 ? sum / 16 : 0;
       if (isPaint[at])
         for (let down = -3; down <= 3; down++)
           for (let across = -3; across <= 3; across++) isNear[at + down * width + across] = 1;
     }
 
-  const tones = light.filter((_, i) => isPaint[i] && pixels[i * 4 + 3] > 200).sort();
-  const middle = tones[tones.length >> 1];
-  const grey = (value) =>
+  // The tone that becomes the middle grey is the one that makes the whole paint middle grey on average. The sheen is
+  // a little weaker than in the picture, or black paint would look grey.
+  const tones = light.filter((_, i) => isPaint[i] && pixels[i * 4 + 3] > 200);
+  const greyFrom = (middle) => (value) =>
     value < middle
       ? 127.5 * (value / middle) ** 1.1
-      : 127.5 + (127.5 * (value - middle)) / (255 - middle);
+      : 127.5 + (100 * (value - middle)) / (255 - middle);
+  let [low, high] = [60, 220];
+  while (high - low > 0.1) {
+    const middle = (low + high) / 2;
+    const grey = greyFrom(middle);
+    const mean = tones.reduce((sum, value) => sum + grey(value), 0) / tones.length;
+    if (mean > 127.5) low = middle;
+    else high = middle;
+  }
+  const grey = greyFrom(low);
 
   const neutral = Buffer.from(pixels);
   const area = Buffer.alloc(count * 4);

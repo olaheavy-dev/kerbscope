@@ -83,7 +83,7 @@ erDiagram
 
 * **Stack:** `three`, `@react-three/fiber` and `@react-three/drei`. All six shapes use model files in `frontend/src/assets/vehicles/3d/`.
 * **6 Unbranded Shapes:** hatchback, SUV, saloon, estate, coupe and van.
-* **DVLA Paint:** The body takes the car's DVLA colour. A colour we do not recognise is shown in silver, and the page says so.
+* **DVLA Paint:** The body takes the car's DVLA colour. A colour we do not recognise is shown in a flat grey, and the page says so.
 * **MOT Item Positions (`anchors.ts`):** Each MOT zone has a position worked out from the shape's measurements. When the MOT text gives no side or axle, the pin sits in the middle and the page says so.
 * **Fallback & Accessibility:** The picture shows first and stays if 3D cannot open. 3D opens only on request, and the car turns without gliding when `prefers-reduced-motion` is on.
 

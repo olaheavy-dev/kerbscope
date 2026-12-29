@@ -12,7 +12,7 @@ import {
   type ShortFact,
   type ShortList,
 } from "@/lib/reportCard/card";
-import { BEAM, CAR, isLongName, NAME_RIGHT } from "@/lib/reportCard/hero";
+import { BEAM, CAR, CAR_EDGE, isLongName, NAME_RIGHT } from "@/lib/reportCard/hero";
 import type { CardPicture, TextLine } from "@/lib/reportCard/pdf";
 import type { AnswerTone } from "@/lib/vehicles/buyerAnswer";
 
@@ -280,7 +280,15 @@ function paint(
     const down = (across * card.picture.height) / card.picture.width;
     const left = WIDTH - (WIDTH * CAR.right) / 100 - across;
     const top = height - (WIDTH * CAR.bottom) / 100 - down;
+    const { edge } = card.picture.coat;
+    ctx.save();
+    if (edge) {
+      // A shadow with no distance is a line round the car. Its size is in real pixels.
+      ctx.shadowColor = CAR_EDGE[edge];
+      ctx.shadowBlur = 2 * SHARPNESS;
+    }
     ctx.drawImage(image, left, top, across, down);
+    ctx.restore();
     const at = (x: number, y: number) =>
       [left + (x / 100) * across, top + (y / 100) * down] as const;
     ctx.strokeStyle = LOGO_CAR_COLOUR;
@@ -520,6 +528,45 @@ function sizedCanvas(height: number): [HTMLCanvasElement, CanvasRenderingContext
   return [canvas, ctx];
 }
 
+async function load(src: string): Promise<HTMLImageElement> {
+  const image = new Image();
+  image.src = src;
+  await image.decode();
+  return image;
+}
+
+/** The car in its colour, as PaintedCar shows it on the page. Without its paint area, it stays grey. */
+async function paintedCar({
+  src,
+  width,
+  height,
+  paintArea,
+  coat,
+}: ReportCard["picture"]): Promise<CanvasImageSource> {
+  const [car, area] = await Promise.all([load(src), load(paintArea).catch(() => null)]);
+  if (!area) return car;
+  const layer = () => {
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("This browser cannot draw the card.");
+    return [canvas, ctx] as const;
+  };
+  const [colour, onColour] = layer();
+  onColour.fillStyle = coat.shade;
+  onColour.fillRect(0, 0, width, height);
+  onColour.globalCompositeOperation = "destination-in";
+  onColour.drawImage(area, 0, 0, width, height);
+
+  const [painted, onPainted] = layer();
+  onPainted.drawImage(car, 0, 0, width, height);
+  onPainted.globalCompositeOperation = coat.blend === "normal" ? "source-over" : coat.blend;
+  onPainted.globalAlpha = coat.strength;
+  onPainted.drawImage(colour, 0, 0);
+  return painted;
+}
+
 export interface DrawnCard {
   canvas: HTMLCanvasElement;
   size: Omit<CardPicture, "jpeg">;
@@ -536,15 +583,14 @@ export async function drawCard(
     sans: page.getPropertyValue("--font-onest").trim() || "sans-serif",
     mono: page.getPropertyValue("--font-jetbrains-mono").trim() || "monospace",
   };
-  const image = new Image();
-  image.src = card.picture.src;
+  const car = paintedCar(card.picture);
   // The font list ends with a stand-in that uses the device's own Arial. Without Arial, as on many
   // Android phones, its load fails. The canvas then uses the next font, so that is no problem.
   await Promise.allSettled([
     ...[400, 600, 700].map((weight) => document.fonts.load(`${weight} 16px ${fonts.sans}`)),
     document.fonts.load(`700 16px ${fonts.mono}`),
   ]);
-  await image.decode();
+  const image = await car;
 
   const plate = showPlate ? card.plate : null;
   // The first time only finds the height.

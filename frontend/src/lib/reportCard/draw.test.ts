@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { coatFor } from "@/components/car3d/paint";
 import type { CardPin, CardStatus, ReportCard } from "@/lib/reportCard/card";
 import { type CardKind, drawCard } from "@/lib/reportCard/draw";
 import { type Drawn, recordCanvas } from "@/lib/reportCard/testing/canvas";
@@ -54,7 +55,13 @@ async function draw(
     plate: "YP17KRI",
     tone,
     headline: "The answer",
-    picture: { src: "/car.webp", width: 600, height: 338 },
+    picture: {
+      src: "/car.webp",
+      width: 600,
+      height: 338,
+      paintArea: "/paint.webp",
+      coat: coatFor("SILVER"),
+    },
     pictureCredit: null,
     pins,
     caption: "An illustration, not this car.",
