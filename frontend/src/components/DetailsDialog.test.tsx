@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, expect, it } from "vitest";
+import { Activity, useInsertionEffect } from "react";
+import { afterEach, expect, it, vi } from "vitest";
 
 import { DetailsDialog, leaveUnusedStep } from "@/components/DetailsDialog";
 
@@ -196,4 +197,74 @@ it("closes both windows when both Close buttons are pressed at once", async () =
   expect(stepNumber()).toBe(0);
   fireEvent.click(button("quote"));
   expect(opened()).toHaveLength(1);
+});
+
+/** Next.js adds the new page's history step in an insertion effect, in the commit that hides the old page. */
+function Link({ isPressed }: { isPressed: boolean }) {
+  useInsertionEffect(() => {
+    if (isPressed) window.history.pushState({}, "", "/privacy");
+  }, [isPressed]);
+  return null;
+}
+
+/** The chat page as Next.js keeps it: hidden, not removed, while another page shows. */
+const chat = (isLeft: boolean) => (
+  <>
+    <Activity mode={isLeft ? "hidden" : "visible"}>
+      <Page />
+    </Activity>
+    <Link isPressed={isLeft} />
+  </>
+);
+
+it("closes a window when its page is hidden, so that the return starts clean", async () => {
+  const page = render(chat(false));
+  fireEvent.click(button("quote"));
+  // A step back asked for before the link's page is added would undo the press. A real browser can do that,
+  // and this one does not show it, so we check that none is asked for.
+  const back = vi.spyOn(window.history, "back");
+  page.rerender(chat(true));
+  await settle();
+  expect(back).not.toHaveBeenCalled();
+  back.mockRestore();
+  expect(opened()).toHaveLength(0);
+  // The page that the link asked for stays: closing the window did not undo the press.
+  expect(window.location.pathname).toBe("/privacy");
+
+  // Back to the chat, over the step that the window left behind.
+  await act(async () => window.history.back());
+  await settle();
+  page.rerender(chat(false));
+  await settle();
+  expect(opened()).toHaveLength(0);
+  expect(document.body).not.toHaveTextContent("Open the car");
+  expect(stepNumber()).toBe(0);
+  fireEvent.click(button("quote"));
+  await settle();
+  window.history.back();
+  await settle();
+  expect(opened()).toHaveLength(0);
+});
+
+it("leaves no step behind when an open window is taken away", async () => {
+  const page = render(<Page />);
+  fireEvent.click(button("quote"));
+  page.rerender(<></>);
+  await settle();
+  expect(stepNumber()).toBe(0);
+});
+
+it("goes on after the browser brings the page back without finishing a step", async () => {
+  render(<Page />);
+  fireEvent.click(button("quote"));
+  // The page went into the back/forward cache, and the step back never reported.
+  const back = vi.spyOn(window.history, "back").mockImplementationOnce(() => {});
+  ACTIONS.close();
+  back.mockRestore();
+  fireEvent(window, Object.assign(new Event("pageshow"), { persisted: true }));
+  await settle();
+  expect(stepNumber()).toBe(0);
+  fireEvent.click(button("other"));
+  await settle();
+  expect(stepNumber()).toBeGreaterThan(0);
 });

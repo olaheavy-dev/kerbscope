@@ -4,8 +4,8 @@ import {
   type ComponentType,
   type MouseEvent,
   type ReactNode,
-  useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
@@ -59,8 +59,17 @@ function takeStepAway(step: OpenStep | null) {
   leaveUnusedStep();
 }
 
+/** From the back/forward cache, a step back that was asked for may never report. */
+function onPageShow({ persisted }: PageTransitionEvent) {
+  if (!persisted) return;
+  isGoingBack = false;
+  leaveUnusedStep();
+  if (!isGoingBack) openSteps.filter(({ isPushed }) => !isPushed).forEach(pushStep);
+}
+
 if (typeof window !== "undefined") {
   window.addEventListener("popstate", onPopState);
+  window.addEventListener("pageshow", onPageShow);
   // A reload keeps the history, and the page comes back with no window, often with no card to hold one.
   leaveUnusedStep();
 }
@@ -119,8 +128,7 @@ const Trigger = ({ render, open }: { render: (open: OpenWindow) => ReactNode; op
  * Esc, a press beside the window and the Back button all close it. The browser's own dialog keeps the focus
  * inside, and gives it back to the button.
  *
- * Do not take this away from the page while it is open: its step in the history would stay, and one press of
- * Back would do nothing.
+ * It closes when its page is hidden or taken away, and its step goes with it.
  */
 export function LargeWindow({
   title,
@@ -148,12 +156,19 @@ export function LargeWindow({
   const beganBesideRef = useRef(false);
   const [isOpen, setIsOpen] = useState(false);
 
-  useEffect(
-    () => () => {
+  // Next.js hides the page that a person leaves and keeps it, with any open window:
+  // node_modules/next/dist/docs/app/guides/preserving-ui-state.md, "Dialog and initialization logic".
+  useLayoutEffect(() => {
+    const dialog = dialogRef.current;
+    return () => {
       openSteps = openSteps.filter((step) => step !== stepRef.current);
-    },
-    [],
-  );
+      dialog?.close();
+      setIsOpen(false);
+      // After this update of the page. A link press adds the new page's step during it, and a step back asked
+      // for before that would undo the press. By then there is no window's step to leave.
+      queueMicrotask(leaveUnusedStep);
+    };
+  }, []);
 
   function open(event: MouseEvent<HTMLButtonElement>, part?: string) {
     if (dialogRef.current?.open) return;
