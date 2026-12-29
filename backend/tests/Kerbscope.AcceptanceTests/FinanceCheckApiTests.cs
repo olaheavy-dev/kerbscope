@@ -26,7 +26,6 @@ public sealed class FinanceCheckApiTests : IClassFixture<WebApplicationFactory<P
     {
         var response = await PostAsync(new
         {
-            kind = "Pcp",
             depositGbp = 2000,
             dealerContributionGbp = 500,
             monthlyPaymentGbp = 295,
@@ -44,7 +43,7 @@ public sealed class FinanceCheckApiTests : IClassFixture<WebApplicationFactory<P
         Assert.Equal(5170m, body.GetProperty("aboveCashPriceGbp").GetDecimal());
         Assert.Equal(11585m, body.GetProperty("halfway").GetProperty("amountGbp").GetDecimal());
         Assert.Equal(31, body.GetProperty("halfway").GetProperty("reachedWithPayment").GetInt32());
-        Assert.Equal(16660m, body.GetProperty("totalIfHandedBackGbp").GetDecimal());
+        Assert.Equal(16660m, body.GetProperty("totalIfPcpHandedBackGbp").GetDecimal());
         Assert.Equal(0m, body.GetProperty("printedTotal").GetProperty("differenceGbp").GetDecimal());
     }
 
@@ -64,6 +63,48 @@ public sealed class FinanceCheckApiTests : IClassFixture<WebApplicationFactory<P
         Assert.Equal(field, Assert.Single(body.GetProperty("errors").EnumerateObject()).Name);
     }
 
+    // The page reads the typed text before it calls, because this answer cannot name a field.
+    [Fact]
+    public async Task TextThatIsNotANumber_IsAPlain400()
+    {
+        var response = await PostAsync(new
+        {
+            depositGbp = "a lot", monthlyPaymentGbp = 295, numberOfPayments = 48, balloonPaymentGbp = 0
+        });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Empty(await response.Content.ReadAsStringAsync());
+    }
+
+    // The page holds money as a double, which must give back every penny.
+    [Fact]
+    public async Task TheLargestFigures_StayExactAsDoubles()
+    {
+        const decimal most = 100_000_000m;
+        var response = await PostAsync(new
+        {
+            depositGbp = most, dealerContributionGbp = most, monthlyPaymentGbp = most - 0.01m, numberOfPayments = 1200,
+            balloonPaymentGbp = most, feeAtEndGbp = most - 0.01m, cashPriceGbp = 0.01m, printedTotalGbp = most
+        });
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(120_399_999_987.99m, body.GetProperty("totalPayableGbp").GetDecimal());
+        var parts = new Queue<JsonElement>([body]);
+        while (parts.TryDequeue(out var part))
+        {
+            if (part.ValueKind == JsonValueKind.Object)
+            {
+                foreach (var property in part.EnumerateObject()) parts.Enqueue(property.Value);
+            }
+            else if (part.ValueKind == JsonValueKind.Number)
+            {
+                Assert.Equal(part.GetDecimal() * 100m, (decimal)Math.Round(part.GetDouble() * 100d));
+                Assert.InRange(Math.Abs(part.GetDecimal() * 100m), 0m, 9_007_199_254_740_991m);
+            }
+        }
+    }
+
     private sealed class Lines : ILoggerProvider, ILogger
     {
         public ConcurrentQueue<string> Written { get; } = new();
@@ -76,12 +117,14 @@ public sealed class FinanceCheckApiTests : IClassFixture<WebApplicationFactory<P
     }
 
     [Fact]
-    public async Task TheTypedFigures_AreNotLogged()
+    public async Task TheTypedFigures_AreNotLoggedOrTraced()
     {
         var lines = new Lines();
         using var client = _factory.WithWebHostBuilder(builder => builder.ConfigureLogging(logging =>
             logging.SetMinimumLevel(LogLevel.Trace).AddFilter((_, _) => true).Services.AddSingleton<ILoggerProvider>(lines)))
             .CreateClient();
+        using var requests = new RequestTraces();
+        client.DefaultRequestHeaders.Add("traceparent", requests.Header);
 
         foreach (var term in (object[])[48, 48.5, "a lot"])
         {
@@ -94,9 +137,10 @@ public sealed class FinanceCheckApiTests : IClassFixture<WebApplicationFactory<P
             });
         }
 
+        var traces = await requests.OfAsync(3);
         Assert.NotEmpty(lines.Written);
         Assert.DoesNotContain(
-            lines.Written,
+            lines.Written.Concat(traces),
             line => line.Contains("7391", StringComparison.Ordinal) || line.Contains("613.29", StringComparison.Ordinal) ||
                     line.Contains("8123", StringComparison.Ordinal));
     }

@@ -1,3 +1,4 @@
+using System.Globalization;
 using Kerbscope.Core.Models;
 using Kerbscope.Core.Verifiers;
 
@@ -11,17 +12,16 @@ public sealed class FinanceCheckTests
 {
     private const string WholeNumber = "Enter a whole number, such as 48.";
     private const string Amount = "Enter an amount of 0 or more, such as 295 or 295.50.";
-    private const string TooLarge = "Enter an amount of £100,000,000 or less.";
 
     /// <summary>Worked example 1.</summary>
     private static readonly FinanceCheckRequest Pcp = new(
-        AgreementKind.Pcp, DepositGbp: 2000m, DealerContributionGbp: 500m, MonthlyPaymentGbp: 295m,
+        DepositGbp: 2000m, DealerContributionGbp: 500m, MonthlyPaymentGbp: 295m,
         NumberOfPayments: 48, BalloonPaymentGbp: 6500m, FeeAtEndGbp: 10m, CashPriceGbp: 18000m,
         PrintedTotalGbp: 23170m);
 
     /// <summary>Worked example 2.</summary>
     private static readonly FinanceCheckRequest HirePurchase = new(
-        AgreementKind.HirePurchase, DepositGbp: 1500m, MonthlyPaymentGbp: 315m, NumberOfPayments: 48,
+        DepositGbp: 1500m, MonthlyPaymentGbp: 315m, NumberOfPayments: 48,
         BalloonPaymentGbp: 0m, FeeAtEndGbp: 10m, CashPriceGbp: 14000m, PrintedTotalGbp: 16630m);
 
     private static FinanceCheckReport Check(FinanceCheckRequest request)
@@ -42,7 +42,7 @@ public sealed class FinanceCheckTests
         Assert.Equal(500m, report.DealerContributionGbp);
         Assert.Equal(5170m, report.AboveCashPriceGbp);
         Assert.Equal(new HalfwayPoint(11585m, 31, 0m), report.Halfway);
-        Assert.Equal(16660m, report.TotalIfHandedBackGbp);
+        Assert.Equal(16660m, report.TotalIfPcpHandedBackGbp);
         Assert.Equal(new PrintedTotalComparison(23170m, 0m, 11585m), report.PrintedTotal);
         Assert.Equal(new EarlyEndPosition(true, 0, 0, 2500m, 0m, 9085m, 9085m), report.EarlyEnd);
     }
@@ -56,7 +56,7 @@ public sealed class FinanceCheckTests
         Assert.Equal(16630m, report.TotalPayableGbp);
         Assert.Equal(2630m, report.AboveCashPriceGbp);
         Assert.Equal(new HalfwayPoint(8315m, 22, 0m), report.Halfway);
-        Assert.Null(report.TotalIfHandedBackGbp);
+        Assert.Null(report.TotalIfPcpHandedBackGbp);
     }
 
     [Fact]
@@ -121,7 +121,7 @@ public sealed class FinanceCheckTests
     {
         var report = Check(HirePurchase with { PaymentsMade = made, PaymentsMissed = missed });
 
-        Assert.False(report.EarlyEnd.CanStillEnd);
+        Assert.False(report.EarlyEnd.PaymentsStillToFallDue);
         Assert.Equal(stillDue, report.EarlyEnd.MissedPaymentsGbp);
         Assert.Null(report.EarlyEnd.ToReachHalfGbp);
         Assert.Null(report.EarlyEnd.MayOweGbp);
@@ -129,15 +129,26 @@ public sealed class FinanceCheckTests
 
     [Fact]
     public void ABalloonPaymentLeft_CanStillBeEnded() =>
-        Assert.True(Check(Pcp with { PaymentsMade = 48 }).EarlyEnd.CanStillEnd);
+        Assert.True(Check(Pcp with { PaymentsMade = 48 }).EarlyEnd.PaymentsStillToFallDue);
 
-    // Hire purchase with a balloon payment has no choice to hand the car back. Without a kind, the balloon decides.
-    [Theory]
-    [InlineData(AgreementKind.Pcp, true)]
-    [InlineData(AgreementKind.HirePurchase, false)]
-    [InlineData(null, true)]
-    public void HandingBack_IsForAPcp(AgreementKind? kind, bool shown) =>
-        Assert.Equal(shown ? 16660m : null, Check(Pcp with { Kind = kind }).TotalIfHandedBackGbp);
+    // Such as 1e-30, which is nothing and must not print with 28 places.
+    [Fact]
+    public void AcceptedAmounts_ComeBackInPence()
+    {
+        var nothing = new decimal(0, 0, 0, false, 28);
+
+        var report = Check(new FinanceCheckRequest(
+            DepositGbp: nothing, DealerContributionGbp: nothing, MonthlyPaymentGbp: nothing, NumberOfPayments: 1,
+            BalloonPaymentGbp: nothing, FeeAtEndGbp: nothing, CashPriceGbp: nothing, PrintedTotalGbp: nothing));
+
+        Assert.Equal(
+            ["0.00", "0.00", "0.00", "0.00", "0.00", "0.00", "0.00"],
+            new[]
+            {
+                report.DepositGbp, report.DealerContributionGbp, report.MonthlyPaymentGbp, report.BalloonPaymentGbp,
+                report.FeeAtEndGbp, report.CashPriceGbp!.Value, report.PrintedTotal!.TotalGbp
+            }.Select(amount => amount.ToString(CultureInfo.InvariantCulture)));
+    }
 
     // The design rounds half a penny up: Math.ceil(total / 2), in pence.
     [Fact]
@@ -211,8 +222,8 @@ public sealed class FinanceCheckTests
         Assert.Empty(FinanceCheck.Problems(With(field, 295.50m)));
         AssertProblem(With(field, -0.01m), field, Amount);
         AssertProblem(With(field, 295.505m), field, Amount);
-        AssertProblem(With(field, 100_000_000.01m), field, TooLarge);
-        AssertProblem(With(field, decimal.MaxValue), field, TooLarge);
+        AssertProblem(With(field, 100_000_000.01m), field, Amount);
+        AssertProblem(With(field, decimal.MaxValue), field, Amount);
     }
 
     [Theory]
@@ -228,11 +239,12 @@ public sealed class FinanceCheckTests
     {
         const string field = nameof(FinanceCheckRequest.NumberOfPayments);
         Assert.Empty(FinanceCheck.Problems(With(field, 1)));
-        Assert.Empty(FinanceCheck.Problems(With(field, int.MaxValue)));
+        Assert.Empty(FinanceCheck.Problems(With(field, 1200)));
         AssertProblem(With(field, 0), field, "Enter at least 1 payment.");
         AssertProblem(With(field, -1), field, WholeNumber);
         AssertProblem(With(field, 48.5m), field, WholeNumber);
-        AssertProblem(With(field, int.MaxValue + 1m), field, WholeNumber);
+        AssertProblem(With(field, 1201), field, WholeNumber);
+        AssertProblem(With(field, decimal.MaxValue), field, WholeNumber);
     }
 
     [Theory]
@@ -272,68 +284,80 @@ public sealed class FinanceCheckTests
             FinanceCheck.Problems(Pcp with { MonthlyPaymentGbp = -295m, NumberOfPayments = 48.5m }).Keys.Order());
 
     /// <summary>
-    /// Made-up agreements, each worked out a second way: in pence as whole numbers, one payment at a time.
+    /// Made-up agreements, each worked out a second way: in pence as whole numbers, one payment at a time, with
+    /// optional figures sometimes left out.
     /// </summary>
     [Fact]
     public void ManyAgreements_AgreeWithASecondCalculation()
     {
         var random = new Random(20261229);
         long Pence(int most) => random.Next(4) == 0 ? 0 : random.NextInt64(most * 100L);
+        long? Optional(long value) => random.Next(4) == 0 ? null : value;
         static decimal Pounds(long pence) => pence / 100m;
+        static decimal? Typed(long? pence) => pence / 100m;
 
         for (var i = 0; i < 20_000; i++)
         {
-            var (deposit, contribution, monthly, balloon, fee) =
-                (Pence(5000), Pence(2000), Pence(600), Pence(12_000), Pence(300));
-            var (cash, printed) = (Pence(40_000), Pence(60_000));
+            var (deposit, monthly, balloon) = (Pence(5000), Pence(600), Pence(12_000));
+            var (contribution, fee) = (Optional(Pence(2000)), Optional(Pence(300)));
+            var (cash, printed) = (Optional(Pence(40_000)), Optional(Pence(60_000)));
             var term = 1 + random.Next(72);
-            var made = random.Next(term + 1);
-            var missed = random.Next(3) == 0 ? random.Next(term - made + 1) : 0;
-            var kind = random.Next(2) == 0 ? AgreementKind.Pcp : AgreementKind.HirePurchase;
+            var madeCount = random.Next(term + 1);
+            int? made = random.Next(4) == 0 ? null : madeCount;
+            int? missed = random.Next(3) == 0 ? random.Next(term - (made ?? 0) + 1) : null;
 
             var report = Check(new FinanceCheckRequest(
-                kind, Pounds(deposit), Pounds(contribution), Pounds(monthly), term, Pounds(balloon), Pounds(fee),
-                Pounds(cash), Pounds(printed), made, missed));
+                Pounds(deposit), Typed(contribution), Pounds(monthly), term, Pounds(balloon), Typed(fee),
+                Typed(cash), Typed(printed), made, missed));
 
-            var total = deposit + contribution + balloon + fee;
-            var paid = deposit + contribution;
-            for (var n = 0; n < term; n++)
-            {
-                total += monthly;
-                if (n < made) paid += monthly;
-            }
-
+            var atStart = deposit + (contribution ?? 0);
+            var total = atStart + balloon + (fee ?? 0);
+            for (var n = 1; n <= term; n++) total += monthly;
             var half = (total + 1) / 2;
-            int? reached = null;
-            var running = deposit + contribution;
-            for (var n = 0; n <= term && reached is null; n++, running += monthly)
+
+            // Payment by payment: the first ones are made, the next are missed, and the rest are not yet due.
+            var (paid, due, stillOwedToHalf) = (atStart, 0L, half - atStart);
+            var isMoreToFallDue = balloon > 0;
+            var running = atStart;
+            int? reached = running >= half ? 0 : null;
+            for (var n = 1; n <= term; n++)
             {
-                if (running >= half) reached = n;
+                if (n <= (made ?? 0))
+                {
+                    paid += monthly;
+                    stillOwedToHalf -= monthly;
+                }
+                else if (n <= (made ?? 0) + (missed ?? 0))
+                {
+                    due += monthly;
+                    stillOwedToHalf -= monthly;
+                }
+                else
+                {
+                    isMoreToFallDue = true;
+                }
+
+                running += monthly;
+                if (running >= half) reached ??= n;
             }
 
-            var due = missed * monthly;
-            var toHalf = Math.Max(0, half - paid - due);
-            var finished = balloon == 0 && made + missed == term;
+            var toHalf = Math.Max(0, stillOwedToHalf);
 
             var why = $"agreement {i}: {deposit} {contribution} {monthly} x {term} {balloon} {fee}, {made} made, {missed} missed";
             Assert.True(report.TotalPayableGbp == Pounds(total), why);
-            Assert.True(report.PaidByYouGbp == Pounds(total - contribution), why);
-            Assert.True(report.AboveCashPriceGbp == Pounds(total - cash), why);
+            Assert.True(report.PaidByYouGbp == Pounds(total - (contribution ?? 0)), why);
+            Assert.True(report.AboveCashPriceGbp == Typed(total - cash), why);
             Assert.True(report.Halfway.AmountGbp == Pounds(half), why);
             Assert.True(report.Halfway.ReachedWithPayment == reached, why);
-            Assert.True(
-                report.Halfway.ShortAfterAllPaymentsGbp ==
-                Pounds(Math.Max(0, half - deposit - contribution - (monthly * term))), why);
+            Assert.True(report.Halfway.ShortAfterAllPaymentsGbp == Pounds(Math.Max(0, half - running)), why);
             Assert.True(report.EarlyEnd.PaidSoFarGbp == Pounds(paid), why);
             Assert.True(report.EarlyEnd.MissedPaymentsGbp == Pounds(due), why);
-            Assert.True(report.EarlyEnd.CanStillEnd == !finished, why);
-            Assert.True(report.EarlyEnd.ToReachHalfGbp == (finished ? null : Pounds(toHalf)), why);
-            Assert.True(report.EarlyEnd.MayOweGbp == (finished ? null : Pounds(due + toHalf)), why);
-            Assert.True(
-                report.TotalIfHandedBackGbp ==
-                (kind == AgreementKind.Pcp && balloon > 0 ? Pounds(total - balloon - fee) : null), why);
-            Assert.True(report.PrintedTotal!.DifferenceGbp == Pounds(printed - total), why);
-            Assert.True(report.PrintedTotal.HalfGbp == Pounds((printed + 1) / 2), why);
+            Assert.True(report.EarlyEnd.PaymentsStillToFallDue == isMoreToFallDue, why);
+            Assert.True(report.EarlyEnd.ToReachHalfGbp == (isMoreToFallDue ? Pounds(toHalf) : null), why);
+            Assert.True(report.EarlyEnd.MayOweGbp == (isMoreToFallDue ? Pounds(due + toHalf) : null), why);
+            Assert.True(report.TotalIfPcpHandedBackGbp == (balloon > 0 ? Pounds(total - balloon - (fee ?? 0)) : null), why);
+            Assert.True(report.PrintedTotal?.DifferenceGbp == Typed(printed - total), why);
+            Assert.True(report.PrintedTotal?.HalfGbp == Typed((printed + 1) / 2), why);
         }
     }
 }

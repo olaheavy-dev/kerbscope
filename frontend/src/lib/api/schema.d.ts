@@ -327,8 +327,6 @@ export interface components {
             /** Format: date-time */
             executedAt: string;
         };
-        /** @enum {unknown} */
-        AgreementKind: "Pcp" | "HirePurchase" | null;
         AnswerCar: {
             registrationNumber: string;
             /** Format: int32 */
@@ -434,7 +432,7 @@ export interface components {
             fetchedAtUtc?: null | string;
         };
         EarlyEndPosition: {
-            canStillEnd: boolean;
+            paymentsStillToFallDue: boolean;
             /** Format: int32 */
             paymentsMade: number | string;
             /** Format: int32 */
@@ -493,11 +491,10 @@ export interface components {
             halfway: components["schemas"]["HalfwayPoint"];
             earlyEnd: components["schemas"]["EarlyEndPosition"];
             /** Format: double */
-            totalIfHandedBackGbp: null | number | string;
+            totalIfPcpHandedBackGbp: null | number | string;
             printedTotal: null | components["schemas"]["PrintedTotalComparison"];
         };
         FinanceCheckRequest: {
-            kind?: null | components["schemas"]["AgreementKind"];
             /** Format: double */
             depositGbp?: null | number | string;
             /** Format: double */

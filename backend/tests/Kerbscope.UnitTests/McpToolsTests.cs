@@ -41,14 +41,14 @@ public sealed class McpToolsTests
         var (_, tools) = CreateMockTools();
 
         var good = await tools.VerifyPcpDealAsync(
-            AgreementKind.Pcp, 2000m, 295m, 48, 6500m, dealerContributionGbp: 500m, feeAtEndGbp: 10m,
+            2000m, 295m, 48, 6500m, dealerContributionGbp: 500m, feeAtEndGbp: 10m,
             cashPriceGbp: 18000m, printedTotalGbp: 23170m, paymentsMade: 22, paymentsMissed: 2);
 
         Assert.Null(good.Error);
         Assert.Equal(23170m, good.Report!.TotalPayableGbp);
         Assert.Equal(2595m, good.Report.EarlyEnd.MayOweGbp);
 
-        var bad = await tools.VerifyPcpDealAsync(AgreementKind.HirePurchase, 1500m, -315m, 48, 0m);
+        var bad = await tools.VerifyPcpDealAsync(1500m, -315m, 48, 0m);
 
         Assert.Null(bad.Report);
         Assert.Equal("MonthlyPaymentGbp: Enter an amount of 0 or more, such as 295 or 295.50.", bad.Error);

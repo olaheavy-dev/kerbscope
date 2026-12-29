@@ -353,14 +353,14 @@ public static class JevVerifiers
     /// </summary>
     public static FinanceCheckReport VerifyPcpDeal(FinanceCheckRequest request)
     {
-        var deposit = request.DepositGbp!.Value;
-        var contribution = request.DealerContributionGbp ?? 0m;
+        var deposit = InPence(request.DepositGbp!.Value);
+        var contribution = InPence(request.DealerContributionGbp ?? 0m);
         var depositWithContribution = deposit + contribution;
-        var monthly = request.MonthlyPaymentGbp!.Value;
+        var monthly = InPence(request.MonthlyPaymentGbp!.Value);
         var term = (int)request.NumberOfPayments!.Value;
         var totalMonthly = monthly * term;
-        var balloon = request.BalloonPaymentGbp!.Value;
-        var fee = request.FeeAtEndGbp ?? 0m;
+        var balloon = InPence(request.BalloonPaymentGbp!.Value);
+        var fee = InPence(request.FeeAtEndGbp ?? 0m);
         // Charges for late or missed payments stay out (Consumer Credit Act 1974 s.189).
         var total = depositWithContribution + totalMonthly + balloon + fee;
 
@@ -376,8 +376,10 @@ public static class JevVerifiers
         var paid = depositWithContribution + (made * monthly);
         var missedAmount = missed * monthly;
         // Every monthly payment is made or was due, and no balloon payment follows: there is no early end left.
-        var canStillEnd = balloon > 0m || made + missed < term;
-        decimal? toReachHalf = canStillEnd ? Math.Max(0m, half - paid - missedAmount) : null;
+        var paymentsStillToFallDue = balloon > 0m || made + missed < term;
+        decimal? toReachHalf = paymentsStillToFallDue ? Math.Max(0m, half - paid - missedAmount) : null;
+
+        decimal? cashPrice = request.CashPriceGbp is { } price ? InPence(price) : null;
 
         return new FinanceCheckReport(
             deposit,
@@ -390,16 +392,19 @@ public static class JevVerifiers
             fee,
             total,
             total - contribution,
-            request.CashPriceGbp,
-            total - request.CashPriceGbp,
+            cashPrice,
+            total - cashPrice,
             new HalfwayPoint(half, reachedWith, Math.Max(0m, leftToHalf - totalMonthly)),
-            new EarlyEndPosition(canStillEnd, made, missed, paid, missedAmount, toReachHalf, missedAmount + toReachHalf),
-            // Hire purchase with a balloon payment has no choice to hand the car back.
-            balloon > 0m && request.Kind != AgreementKind.HirePurchase ? depositWithContribution + totalMonthly : null,
-            request.PrintedTotalGbp is { } printed
+            new EarlyEndPosition(paymentsStillToFallDue, made, missed, paid, missedAmount, toReachHalf, missedAmount + toReachHalf),
+            // Only a PCP gives the choice, and the page says so.
+            balloon > 0m ? depositWithContribution + totalMonthly : null,
+            request.PrintedTotalGbp is { } typed && InPence(typed) is var printed
                 ? new PrintedTotalComparison(printed, printed - total, HalfOf(printed))
                 : null);
     }
+
+    // An accepted amount has no part of a penny, but 1e-30 is read as 0 with 28 places.
+    private static decimal InPence(decimal amount) => Math.Round(amount, 2);
 
     // Half a penny counts as a whole one, as the design's own calculation does (Math.ceil of the pence).
     private static decimal HalfOf(decimal amount) => Math.Round(amount / 2m, 2, MidpointRounding.ToPositiveInfinity);
