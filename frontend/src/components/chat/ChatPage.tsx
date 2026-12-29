@@ -693,7 +693,7 @@ export function ChatPage() {
           disabled={busy}
           onClick={() => openTool(topic, carPlate)}
           aria-label={label}
-          className={`${CHIP_CLASS} justify-center max-sm:gap-1.5 max-sm:px-2`}
+          className={`${CHIP_CLASS} justify-center max-sm:gap-1.5 max-sm:px-2 max-[359px]:[&_svg]:hidden`}
         >
           <Icon />
           <span className="sm:hidden">{short}</span>
