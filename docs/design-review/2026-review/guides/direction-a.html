@@ -876,7 +876,7 @@
       };
       theme.addEventListener("click", () => setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark"));
       const params = new URLSearchParams(location.search);
-      setTheme(params.get("theme") === "dark" ? "dark" : "light");
+      setTheme(params.get("theme") ?? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"));
       show(["guide", "list-5", "list-1"].includes(params.get("view")) ? params.get("view") : "guide");
     </script>
   </body>

@@ -125,6 +125,13 @@ describe("a design that is not built yet", () => {
     expect(wrongGreens(css)).toHaveLength(1);
   });
 
+  it.each(files)("%s follows the light or dark setting of the device", (file) => {
+    // "?theme=dark" is only for the pictures. A builder copies the rest.
+    expect(readFileSync(join(DESIGNS, file), "utf8")).toContain(
+      'params.get("theme") ?? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")',
+    );
+  });
+
   it.each(files)("%s has green only for a good answer", (file) => {
     const html = readFileSync(join(DESIGNS, file), "utf8");
     expect(wrongGreens(html)).toEqual([]);
