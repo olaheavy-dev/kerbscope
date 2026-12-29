@@ -66,6 +66,21 @@ public sealed class RagPipelineTests
     }
 
     [Fact]
+    public async Task Section1114SaysOnlyWhatTheManualSaysAboutBrakeDiscs()
+    {
+        // The manual names no advisory for a disc or drum. A tester's choice of "advisory" is in its introduction (18).
+        var brakes = Assert.Single(await CreateSeedStore().SearchAsync(new RagSearchRequest("brake defect 1.1.14", TopK: 1))).Chunk;
+
+        Assert.Equal("MOT 1.1.14", brakes.SectionRef);
+        Assert.DoesNotContain("advisory", brakes.Content, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("scored", brakes.Content, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("must be significantly worn before", brakes.Content, StringComparison.Ordinal);
+        Assert.Contains("manufacturer's recommended limits is not a reason in itself", brakes.Content, StringComparison.Ordinal);
+        Assert.Contains("significantly and obviously worn is a Major defect", brakes.Content, StringComparison.Ordinal);
+        Assert.Contains("insecure, fractured or otherwise likely to fail is a Dangerous defect", brakes.Content, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Section611LeavesPrescribedAreasToAppendixA()
     {
         var store = CreateSeedStore();
