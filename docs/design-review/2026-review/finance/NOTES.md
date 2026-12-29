@@ -75,6 +75,10 @@ The server's checker works out every figure, in whole pence. The page and the AI
 
 **Left out on purpose:** whether a lender may charge for extra miles after an early end. Sections 99 and 100 do not name it, so the page makes no claim.
 
+## Verification, 29 December 2026
+
+Playwright opened every state at 360, 768 and 1440 px, in light and dark: no sideways scroll, no broken picture, no button or field under 44 px, no page error and no `axe-core` violation. The calculation agreed with a second, separate one for 200,000 made-up agreements. Pictures: `direction-a-{light,dark}-{360,768,1440}.png` show the PCP answer. `direction-a-empty`, `-hire-purchase`, `-missed-payments` and `-error` each have a dark phone and a light laptop.
+
 ## Owner decision
 
 The owner chose **Direction A (`Side-by-Side Cost Ledger`)**, for the layout only. On 29 December 2026, asked whether they approved this layout and the layout of the guide page, the owner answered: "Yes, both (Recommended)". An earlier version of this file gave 28 December 2026, but did not record the owner's words.

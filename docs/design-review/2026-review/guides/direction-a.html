@@ -286,6 +286,9 @@
         font-size: 0.9rem;
         color: var(--muted);
       }
+      .short p.source {
+        font-size: 0.9rem;
+      }
       .contents {
         display: none;
       }
@@ -432,7 +435,7 @@
         }
       }
       .steps strong {
-        align-self: center;
+        padding-top: 2px;
       }
       .steps li > span {
         grid-column: 2;
@@ -440,7 +443,7 @@
       @media (min-width: 640px) {
         .steps li > span {
           grid-column: 3;
-          align-self: center;
+          padding-top: 2px;
         }
       }
 
@@ -603,6 +606,7 @@
       }
       /* One guide only: a wide card with the four shapes, and no empty places. */
       .one .shapes {
+        order: -1;
         display: flex;
         flex-wrap: wrap;
         gap: 14px;
@@ -616,16 +620,26 @@
           padding: 36px;
           display: grid;
           grid-template-columns: 1fr auto;
+          grid-template-rows: 1fr auto auto auto 1fr;
           gap: 10px 56px;
-          align-items: center;
+          align-content: center;
         }
         .one .guide-title {
           font-size: 1.6rem;
           margin: 0;
         }
+        .one .guide .guide-title {
+          grid-row: 2;
+        }
+        .one .guide .guide-title ~ p {
+          grid-row: 3;
+        }
+        .one .guide .read {
+          grid-row: 4;
+        }
         .one .guide .shapes {
           grid-column: 2;
-          grid-row: 1 / 4;
+          grid-row: 1 / 6;
           width: 170px;
         }
         .one .guide .shapes .shape {
@@ -720,7 +734,7 @@
                   <p class="source">Source: <a class="link" href="https://www.gov.uk/getting-an-mot/after-the-test">GOV.UK, MOT test result</a>, checked 29 December 2026.</p>
                 </div>
                 <div class="case">
-                  <h3><svg class="shape major" viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M12 2.5 23 21.5H1Z"/><path class="mark" d="M12 9.5v5M12 18h.01"/></svg> With a Major fault, and the old MOT still valid: yes</h3>
+                  <h3><svg class="shape major" viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M12 2.5 23 21.5H1Z"/><path class="mark" d="M12 9.5v5M12 18h.01"/></svg> With a Major fault, and the old MOT still valid: only if it is roadworthy</h3>
                   <p>You can take the car away if the test lists no Dangerous fault. The car must still meet the minimum standards of roadworthiness at all times.</p>
                   <p class="source">Source: <a class="link" href="https://www.gov.uk/getting-an-mot/after-the-test">GOV.UK, MOT test result</a>, checked 29 December 2026.</p>
                 </div>

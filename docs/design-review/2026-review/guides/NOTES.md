@@ -47,6 +47,10 @@ A reading column of `68ch`. On a wide screen, "On this page" stays beside it. On
 - [Section 8.2.2](https://www.gov.uk/guidance/mot-inspection-manual-for-private-passenger-and-light-commercial-vehicles/8-nuisance#section-8-2-2): the diesel particulate filter and smoke.
 - GOV.UK: [MOT test result](https://www.gov.uk/getting-an-mot/after-the-test), [when to get an MOT](https://www.gov.uk/getting-an-mot) and [retest after a repair](https://www.gov.uk/getting-an-mot/retests).
 
+## Verification, 29 December 2026
+
+Playwright opened every state at 360, 768 and 1440 px, in light and dark: no sideways scroll, no broken picture, no button or field under 44 px, no page error and no `axe-core` violation. Pictures: `direction-a-guide-*`, `direction-a-list-*` (five guides) and `direction-a-list-1-*` (one guide).
+
 ## Owner decision
 
 The owner chose **Direction A (`Editorial Handbook with Quick Contents Rail`)**, for the layout only. On 29 December 2026, asked whether they approved this layout and the layout of the finance check, the owner answered: "Yes, both (Recommended)". An earlier version of this file gave 28 December 2026, but did not record the owner's words.

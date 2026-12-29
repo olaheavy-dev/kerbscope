@@ -1005,7 +1005,7 @@
             ],
             [
               "fee",
-              "Purchase or other fee",
+              "Fees",
               {
                 unit: "£",
                 optional: true,
@@ -1306,7 +1306,7 @@
           <dl class="facts">
             ${fact("pound", "Deposit", gbp(sum.deposit), f.contribution ? `With ${gbp(f.contribution)} from the dealer` : "")}
             ${fact("calendar", "Monthly payments", gbp(sum.monthlyTotal), `${f.term} payments of ${gbp(f.monthly)}`)}
-            ${hasBalloon ? fact("car", "Final balloon payment", gbp(f.balloon), sum.fee ? `And a fee of ${gbp(sum.fee)}` : "") : sum.fee ? fact("car", "Fee", gbp(sum.fee), "Purchase or other fee") : ""}
+            ${hasBalloon ? fact("car", "Final balloon payment", gbp(f.balloon), sum.fee ? `And a fee of ${gbp(sum.fee)}` : "") : sum.fee ? fact("pound", "Fees", gbp(sum.fee), "In the total") : ""}
             ${fact("gauge", "Halfway point", gbp(sum.half), halfwayWords(f, sum))}
           </dl>
           ${f.missedCount ? check("warn", "warning", `If you end it now, you may owe ${gbp(sum.mayOwe)}`, `${gbp(sum.missed)} of it is missed payments.`) : ""}
@@ -1330,7 +1330,7 @@
                 ${f.contribution ? row("Dealer contribution", "Part of the deposit", f.contribution) : ""}
                 ${row("Monthly payments", `${f.term} × ${gbp(f.monthly)}`, sum.monthlyTotal)}
                 ${hasBalloon ? row("Final balloon payment", "", f.balloon) : ""}
-                ${sum.fee ? row("Purchase or other fee", "", sum.fee) : ""}
+                ${sum.fee ? row("Fees", "", sum.fee) : ""}
               </tbody>
               <tfoot>${row("Total", "", sum.total)}</tfoot>
             </table>
