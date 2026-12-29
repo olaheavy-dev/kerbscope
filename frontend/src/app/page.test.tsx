@@ -246,6 +246,13 @@ beforeEach(() => {
 });
 
 describe("the start of the chat", () => {
+  it("says in one short line what it helps with", () => {
+    render(<Home />);
+    expect(
+      screen.getByText("Help with buying, repairing or returning a used car."),
+    ).toBeInTheDocument();
+  });
+
   it("has one main heading, and one box that looks like a number plate", () => {
     render(<Home />);
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
@@ -1086,6 +1093,22 @@ describe("safety recalls", () => {
   const frame = (event: string, data: object) =>
     new TextEncoder().encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
 
+  it("shows no early sentences about a car, because the card takes their place", async () => {
+    let stream!: ReadableStreamDefaultController<Uint8Array>;
+    await openCar(
+      () =>
+        new Response(new ReadableStream<Uint8Array>({ start: (held) => void (stream = held) }), {
+          headers: { "Content-Type": "text/event-stream" },
+        }),
+    );
+    say("Is this a good buy?");
+    await screen.findByTestId("chat-waiting");
+    stream.enqueue(frame("text-delta", { data: { delta: "DVLA (sample data): 2017 FORD" } }));
+    await pause();
+    expect(screen.queryByText(/2017 FORD/)).toBeNull();
+    stream.close();
+  });
+
   it("shows no early words of an answer that the recall card can replace", async () => {
     let stream!: ReadableStreamDefaultController<Uint8Array>;
     await openCar(
@@ -1336,10 +1359,15 @@ describe("similar cars", () => {
 
     fireEvent.click(within(similar).getByRole("button", { name: "Viewing checklist" }));
     const viewing = screen.getByRole("dialog", { name: "Viewing checklist" });
-    expect(within(viewing).getAllByRole("checkbox").length).toBeGreaterThan(3);
+    expect(within(viewing).getAllByRole("checkbox", { hidden: true }).length).toBeGreaterThan(3);
     expect(within(viewing).getAllByText("Viewing checklist")).toHaveLength(1);
     expect(within(viewing).getAllByRole("heading", { level: 2 })).toHaveLength(1);
-    expect(within(viewing).getByRole("heading", { level: 3, name: "For any car" })).toBeVisible();
+    expect(
+      within(viewing).getByRole("heading", {
+        level: 3,
+        name: /^(?:Other checks|Checks) for any car/,
+      }),
+    ).toBeVisible();
     expect(sent(fetchMock, "/stream")).toEqual([]);
   });
 
@@ -1765,6 +1793,7 @@ describe("questions", () => {
     }
     fireEvent.click(rights.getByLabelText("Credit card"));
     fireEvent.click(rights.getByRole("button", { name: "Check your rights" }));
+    await rights.findByRole("region", { name: "Your answers" });
     // Nothing that the full page says is left out.
     for (const name of [
       "The three time limits",
@@ -1774,6 +1803,7 @@ describe("questions", () => {
     ]) {
       expect(await rights.findByRole("heading", { name })).toBeInTheDocument();
     }
+    fireEvent.click(rights.getByRole("button", { name: "Start the letter" }));
     expect(rights.getByLabelText("The car's number plate")).toHaveValue("YP17KRI");
     await closeWindow();
     const card = within(screen.getByRole("article", { name: "Your rights" }));
@@ -1853,7 +1883,10 @@ describe("questions", () => {
 
   /** Fills in the letter, and answers its question about the car when the test says so. */
   async function writeLetter(fetchMock: ReturnType<typeof mockApiFetch>) {
-    fireEvent.click(await screen.findByLabelText("Return the car for a full refund"));
+    await screen.findByRole("heading", { name: "Write to the dealer" });
+    const start = screen.queryByRole("button", { name: "Start the letter" });
+    if (start) fireEvent.click(start);
+    fireEvent.click(screen.getByLabelText("Return the car for a full refund"));
     for (const [label, value] of [
       ["What is wrong with the car?", "The brakes grind."],
       ["The car's number plate", "YP17KRI"],
@@ -2011,7 +2044,10 @@ describe("questions", () => {
     await closeWindow();
     for (const name of ["Your rights", "Your rights 2"]) answerRights(name);
     expect(await screen.findAllByText("You are here")).toHaveLength(2);
-    for (const card of cards) expect(within(card).getByLabelText("A dealer")).toBeChecked();
+    for (const card of cards) {
+      fireEvent.click(within(card).getAllByRole("button", { name: "Change my answers" }).at(-1)!);
+      expect(within(card).getByLabelText("A dealer")).toBeChecked();
+    }
     const ids = [...container.querySelectorAll("[id]")].map(({ id }) => id);
     expect(new Set(ids).size).toBe(ids.length);
   });

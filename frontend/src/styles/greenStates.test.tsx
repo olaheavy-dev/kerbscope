@@ -414,6 +414,8 @@ it("knows every file that uses the green, so that a new one is added here", () =
     "components/ReportCardView.tsx",
     // The ticks that say "Copied".
     "components/SellerQuestions.tsx",
+    // Its own test checks each tone, and AnswerCardsTests.cs which facts are good.
+    "components/chat/CarAnswer.tsx",
     "components/chat/CarResult.tsx",
     "components/chat/CopySummary.tsx",
     "components/chat/cardClasses.ts",

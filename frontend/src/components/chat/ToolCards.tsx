@@ -23,7 +23,7 @@ import {
 import { describeQuote, QUOTE_LOOK } from "@/components/QuoteResult";
 import { type QuoteSummary, QuoteTool } from "@/components/QuoteTool";
 import { SourceLinks } from "@/components/RightsResult";
-import { type RightsSummary, RightsTool } from "@/components/RightsTool";
+import { type RightsSummary, RightsTool, type RightsToolHandle } from "@/components/RightsTool";
 import { formatMoney } from "@/lib/quote/money";
 import { PRIVATE_SALE, rightsAnswer, rightsInShort } from "@/lib/rights/rights";
 import { formatDate } from "@/lib/vehicles/dates";
@@ -336,6 +336,7 @@ export function RightsCard({ plate, number }: { plate?: string; number: number }
     failure: null,
     checked: null,
   });
+  const tool = useRef<RightsToolHandle>(null);
   const answer = describeRights(checked);
   return (
     <ToolCard
@@ -358,15 +359,35 @@ export function RightsCard({ plate, number }: { plate?: string; number: number }
               </div>
             ))}
             <div className={BUTTONS_CLASS}>
-              <OpenButton Icon={ExpandIcon} isMain onOpen={(event) => open(event, "result")}>
+              <OpenButton
+                Icon={ExpandIcon}
+                isMain
+                onOpen={(event) => {
+                  tool.current?.show("result");
+                  open(event, "result");
+                }}
+              >
                 View details
               </OpenButton>
               {checked?.seller === "Dealer" ? (
-                <OpenButton Icon={LetterIcon} onOpen={(event) => open(event, "letter")}>
+                <OpenButton
+                  Icon={LetterIcon}
+                  onOpen={(event) => {
+                    tool.current?.show("letter");
+                    open(event, "letter");
+                  }}
+                >
                   Write the letter
                 </OpenButton>
               ) : null}
-              <OpenButton Icon={PencilIcon} onOpen={(event) => open(event)}>
+              <OpenButton
+                Icon={PencilIcon}
+                onOpen={(event) => {
+                  // The window first: nothing in a closed one can take the focus.
+                  open(event);
+                  tool.current?.show("answers");
+                }}
+              >
                 Change my answers
               </OpenButton>
             </div>
@@ -410,7 +431,7 @@ export function RightsCard({ plate, number }: { plate?: string; number: number }
         )
       }
     >
-      <RightsTool plate={plate} onSummary={setSummary} />
+      <RightsTool ref={tool} plate={plate} onSummary={setSummary} />
     </ToolCard>
   );
 }
