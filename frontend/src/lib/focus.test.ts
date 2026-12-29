@@ -13,19 +13,29 @@ beforeEach(() => {
 
 const at = (id: string) => document.getElementById(id)!;
 
-// Safari on a Mac gives a pressed button no focus. The window around it gets it (#417).
 it.each([
   ["a button inside the part", "inside", false],
-  ["the window around the part", "window", false],
+  ["the window around the part", "window", true],
   ["a button beside the part", "beside", true],
   ["a box outside the window", "outside", true],
 ])("knows if the person is busy elsewhere, with the focus on %s", (_, id, busy) => {
   at(id).focus();
   expect(document.activeElement).toBe(at(id));
-  expect(isBusyElsewhere(at("part"))).toBe(busy);
+  expect(isBusyElsewhere(at("part"), at("inside"))).toBe(busy);
 });
 
 it("is not busy when nothing has the focus", () => {
-  expect(isBusyElsewhere(at("part"))).toBe(false);
-  expect(isBusyElsewhere(null)).toBe(false);
+  expect(isBusyElsewhere(at("part"), at("inside"))).toBe(false);
+  expect(isBusyElsewhere(null, null)).toBe(false);
+});
+
+// Safari on a Mac gives a pressed button no focus. The window around it gets it (#417).
+it("is not busy when the focus is still around the part, as at the press", () => {
+  at("window").focus();
+  expect(isBusyElsewhere(at("part"), at("window"))).toBe(false);
+});
+
+it("is busy after a press on a box outside, even when that box had the focus before", () => {
+  at("outside").focus();
+  expect(isBusyElsewhere(at("part"), at("outside"))).toBe(true);
 });

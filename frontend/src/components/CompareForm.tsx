@@ -5,6 +5,7 @@ import { type FormEvent, useEffect, useEffectEvent, useId, useRef, useState } fr
 import { CHIP_CLASS, SUBMIT_CLASS } from "@/components/chat/ChatCards";
 import { Waiting } from "@/components/chat/Waiting";
 import { PlateInput } from "@/components/PlateInput";
+import { isBusyElsewhere } from "@/lib/focus";
 import type { CarPair } from "@/lib/compare/pair";
 import {
   fetchVehicleAudit,
@@ -45,7 +46,8 @@ export function CompareForm({
   startsFocused?: boolean;
   /** Tells the page while the records are on their way. Must stay the same function. */
   onChecking?: (isChecking: boolean) => void;
-  onCompared: (pair: CarPair) => void;
+  /** The second value is false when the person has moved on to something else. */
+  onCompared: (pair: CarPair, takesFocus: boolean) => void;
 }) {
   const id = useId();
   const labels = first
@@ -125,6 +127,7 @@ export function CompareForm({
 
   async function compare(typed: readonly string[]) {
     if (busy || isChecking) return;
+    const atPress = document.activeElement;
     const wanted = typed.map(plainPlate);
     const all = first ? [plateOf(first), ...wanted] : wanted;
     if (wanted.some((plate) => !plate)) {
@@ -157,7 +160,7 @@ export function CompareForm({
       showProblems(results.slice(-wanted.length).map(({ problem }) => problem ?? null));
       return;
     }
-    onCompared([audits[0]!, audits[1]!]);
+    onCompared([audits[0]!, audits[1]!], !isBusyElsewhere(formRef.current, atPress));
   }
 
   function trySample(sample: string) {

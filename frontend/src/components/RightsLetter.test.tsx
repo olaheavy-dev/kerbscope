@@ -326,6 +326,21 @@ it("can write a letter after the person leaves the page during the wait and retu
   expect(letter().value).toContain("Kerb Cars Ltd");
 });
 
+it.each([
+  ["goes on to read the text around the letter", false, false],
+  ["presses in Safari on a Mac, where the window has the focus from the press on", true, true],
+])("moves to the letter or not when the person %s", async (_, startsAround, moves) => {
+  const { container } = await openLetter("SixMonthRepairOrReplace");
+  container.tabIndex = -1;
+  fillIn();
+  const arrive = slowRecord();
+  (startsAround ? container : screen.getByRole("button", { name: "Write the letter" })).focus();
+  press("Write the letter");
+  container.focus();
+  await arrive();
+  expect(moves ? letter() : container).toHaveFocus();
+});
+
 it("keeps words that the person types while the letter is written again", async () => {
   await openLetter("SixMonthRepairOrReplace");
   fillIn();

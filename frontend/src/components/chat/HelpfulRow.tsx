@@ -66,6 +66,8 @@ function Row({ topic, factIds }: { topic: string; factIds: string[] }) {
   /** Where the keyboard goes once the button that was pressed has gone. */
   const focusRef = useRef<"reasons" | "thanks" | "no" | null>(null);
   const rowRef = useRef<HTMLDivElement>(null);
+  /** What had the focus when the person pressed the button. */
+  const atPressRef = useRef<Element | null>(null);
   const reasonsRef = useRef<HTMLParagraphElement>(null);
   const thanksRef = useRef<HTMLParagraphElement>(null);
   const noRef = useRef<HTMLButtonElement>(null);
@@ -82,19 +84,20 @@ function Row({ topic, factIds }: { topic: string; factIds: string[] }) {
     const element = wanted ? target[wanted].current : null;
     if (!element) return;
     focusRef.current = null;
-    if (isBusyElsewhere(rowRef.current)) return;
+    if (isBusyElsewhere(rowRef.current, atPressRef.current)) return;
     element.focus();
     // All the reasons, not only their heading, clear of the bar at the bottom.
     if (wanted === "reasons") element.parentElement?.scrollIntoView?.({ block: "nearest" });
   }, [isAskingWhy, isDone, hasFailed]);
 
   useEffect(() => {
-    if (hasFailed && !isBusyElsewhere(rowRef.current)) {
+    if (hasFailed && !isBusyElsewhere(rowRef.current, atPressRef.current)) {
       failedRef.current?.scrollIntoView?.({ block: "nearest" });
     }
   }, [hasFailed]);
 
   function choose(next: Choice) {
+    atPressRef.current = document.activeElement;
     setShown(next);
     setFailure(null);
     const turn = ++newestRef.current;
@@ -114,7 +117,8 @@ function Row({ topic, factIds }: { topic: string; factIds: string[] }) {
       const last = savedRef.current;
       // What was saved before can still be true of the buttons, unless "Yes" and "No" differ.
       const kept = last?.isHelpful === next.isHelpful ? last : null;
-      if (kept?.isHelpful) setThanksTakesFocus(!isBusyElsewhere(rowRef.current));
+      if (kept?.isHelpful)
+        setThanksTakesFocus(!isBusyElsewhere(rowRef.current, atPressRef.current));
       setShown(kept);
       setSaved(kept);
       if (isSaved) return;

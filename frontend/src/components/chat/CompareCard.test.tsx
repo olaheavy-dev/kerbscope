@@ -38,7 +38,7 @@ it("takes the focus once, and not again when the person comes back to the page",
   const pair: CarPair = [car("YP17 KRI", "FIESTA"), car("LD21 VWI", "FOCUS")];
   const page = (mode: "visible" | "hidden") => (
     <Activity mode={mode}>
-      <CompareCard pair={pair} busy={false} onOpen={vi.fn()} onChange={vi.fn()} />
+      <CompareCard pair={pair} takesFocus busy={false} onOpen={vi.fn()} onChange={vi.fn()} />
     </Activity>
   );
   const { rerender } = render(page("visible"));
@@ -50,25 +50,12 @@ it("takes the focus once, and not again when the person comes back to the page",
   expect(document.body).toHaveFocus();
 });
 
-it.each([
-  ["around the card, as Safari does after a press", "turn", true],
-  ["in the question box", "box", false],
-])("with the focus %s", (_, place, takesFocus) => {
+it("leaves the focus where it is when the person has moved on", () => {
   const pair: CarPair = [car("YP17 KRI", "FIESTA"), car("LD21 VWI", "FOCUS")];
-  const page = (isCompared: boolean) => (
-    <>
-      <section data-testid="turn" tabIndex={-1}>
-        {isCompared ? (
-          <CompareCard pair={pair} busy={false} onOpen={vi.fn()} onChange={vi.fn()} />
-        ) : null}
-      </section>
-      <input data-testid="box" />
-    </>
+  render(
+    <CompareCard pair={pair} takesFocus={false} busy={false} onOpen={vi.fn()} onChange={vi.fn()} />,
   );
-  const { rerender } = render(page(false));
-  screen.getByTestId(place).focus();
-  rerender(page(true));
-  expect(screen.getByRole("article") === document.activeElement).toBe(takesFocus);
+  expect(document.body).toHaveFocus();
 });
 
 it("closes on a press beside the window, but not when a selection ends there", () => {

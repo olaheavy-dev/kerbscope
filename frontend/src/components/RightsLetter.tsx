@@ -142,9 +142,11 @@ export function RightsLetter({
   const [revision, setRevision] = useState(0);
   const running = useRef<AbortController | null>(null);
   const box = useRef<HTMLTextAreaElement>(null);
+  /** What had the focus when the person pressed the button. */
+  const atPress = useRef<Element | null>(null);
   const focusNext = useFocusNext((id) => {
     // Reading the records takes a moment, so the person can be typing somewhere else by now.
-    if (isBusyElsewhere(tool.current)) return;
+    if (isBusyElsewhere(tool.current, atPress.current)) return;
     if (id === "draft") box.current?.focus();
     else document.getElementById(`${uid}-${id}`)?.focus();
   });
@@ -184,6 +186,7 @@ export function RightsLetter({
   }
 
   async function write() {
+    atPress.current = document.activeElement;
     const found = letterProblems(form, report, payment);
     if (found.size > 0) {
       refuse(found);

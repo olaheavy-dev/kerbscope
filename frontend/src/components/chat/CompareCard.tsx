@@ -14,17 +14,19 @@ import {
 import { DetailsDialog } from "@/components/DetailsDialog";
 import { shortNames } from "@/lib/compare/checks";
 import type { CarPair } from "@/lib/compare/pair";
-import { isBusyElsewhere } from "@/lib/focus";
 import type { VehicleAuditResponse } from "@/lib/vehicles/auditClient";
 
 /** Two cars in the chat: the answer first, and every check in a large window. */
 export function CompareCard({
   pair,
+  takesFocus,
   busy,
   onOpen,
   onChange,
 }: {
   pair: CarPair;
+  /** False when the person has moved on to something else. */
+  takesFocus: boolean;
   busy: boolean;
   onOpen: (audit: VehicleAuditResponse) => void;
   onChange: () => void;
@@ -38,8 +40,8 @@ export function CompareCard({
     // each time the person comes back to the page.
     if (shownRef.current) return;
     shownRef.current = true;
-    if (!isBusyElsewhere(cardRef.current)) cardRef.current?.focus();
-  }, []);
+    if (takesFocus) cardRef.current?.focus();
+  }, [takesFocus]);
 
   return (
     <article

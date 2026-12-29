@@ -140,7 +140,7 @@ type Reply =
   | { kind: "tool"; topic: ToolTopic; plate?: string }
   /** Asks for the cars to compare, or reads the plates that the person typed. */
   | { kind: "compare"; form: CompareStart }
-  | { kind: "compared"; pair: CarPair }
+  | { kind: "compared"; pair: CarPair; takesFocus: boolean }
   | { kind: "which-car"; card?: RecordCard | "history" }
   | {
       kind: "ask";
@@ -877,8 +877,8 @@ export function ChatPage({ below }: { below?: ReactNode }) {
           >
             <CompareForm
               {...reply.form}
-              onCompared={(pair) => {
-                replaceReply(turn.id, { kind: "compared", pair });
+              onCompared={(pair, takesFocus) => {
+                replaceReply(turn.id, { kind: "compared", pair, takesFocus });
                 // The next question is about the open car when it is one of the two, or about the first.
                 setCar((open) => {
                   const plateOf = (audit: VehicleAuditResponse) =>
@@ -896,6 +896,7 @@ export function ChatPage({ below }: { below?: ReactNode }) {
         return (
           <CompareCard
             pair={reply.pair}
+            takesFocus={reply.takesFocus}
             busy={busy}
             onOpen={(audit) => {
               setCar(audit);

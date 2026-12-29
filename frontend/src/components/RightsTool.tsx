@@ -177,6 +177,8 @@ export function RightsTool({
   const focusNext = useFocusNext((id) => document.getElementById(`${uid}-${id}`)?.focus());
   const resultHeading = useRef<HTMLHeadingElement>(null);
   const shown = useRef<CheckedRights | null>(null);
+  /** What had the focus when the person pressed the button. */
+  const atPress = useRef<Element | null>(null);
 
   function changeAnswers() {
     // The questions can be open already, and then nothing changes that would move the focus later.
@@ -209,7 +211,7 @@ export function RightsTool({
     if (!checked || shown.current === checked) return;
     shown.current = checked;
     // In the chat, the person can be typing somewhere else by now. Then the status line tells them.
-    if (isBusyElsewhere(root.current)) return;
+    if (isBusyElsewhere(root.current, atPress.current)) return;
     resultHeading.current?.focus({ preventScroll: true });
     resultHeading.current?.closest("section")?.scrollIntoView?.({ block: "start" });
   }, [checked]);
@@ -259,6 +261,7 @@ export function RightsTool({
   }
 
   async function check() {
+    atPress.current = document.activeElement;
     const today = todayInUk();
     const unfinished = [FIELD.received, FIELD.fault].filter((id) => {
       const field = document.getElementById(idOf(id));

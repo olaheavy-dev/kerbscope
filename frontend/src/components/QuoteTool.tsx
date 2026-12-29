@@ -196,6 +196,8 @@ export function QuoteTool({
   const keepPlace = useRef<{ field: Element; top: number } | null>(null);
   const linesHeading = useRef<HTMLHeadingElement>(null);
   const shown = useRef<CheckedQuote | null>(null);
+  /** What had the focus when the person pressed the button. */
+  const atPress = useRef<Element | null>(null);
 
   // An edit takes the answers away, also those above the field that the person types in.
   useLayoutEffect(() => {
@@ -217,7 +219,7 @@ export function QuoteTool({
     if (!checked || shown.current === checked) return;
     shown.current = checked;
     // In the chat, the person can be typing somewhere else by now. Then the status line tells them.
-    if (isBusyElsewhere(root.current)) return;
+    if (isBusyElsewhere(root.current, atPress.current)) return;
     resultHeading.current?.focus({ preventScroll: true });
     resultHeading.current?.closest("section")?.scrollIntoView?.({
       block: "nearest",
@@ -324,6 +326,7 @@ export function QuoteTool({
   }
 
   async function check() {
+    atPress.current = document.activeElement;
     const found = quoteProblems(form);
     setProblems(found);
     const [firstProblem] = found.keys();
