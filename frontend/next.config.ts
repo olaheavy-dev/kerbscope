@@ -31,6 +31,9 @@ const nextConfig: NextConfig = {
   // node_modules/next/dist/docs/. Agent feedback, which has agents draft issue reports for
   // Next.js, stays off: create-next-app turns it on, so say so explicitly.
   experimental: { agentFeedback: false },
+  // Only the pictures that the build holds. Next.js prints the address of a picture that it cannot fetch, so
+  // any other address is refused before that (#268). Every next/image here gets an imported file.
+  images: { localPatterns: [{ pathname: "/_next/static/media/**" }] },
   async headers() {
     return [{ source: "/:path*", headers: SECURITY_HEADERS }];
   },
@@ -40,6 +43,9 @@ const nextConfig: NextConfig = {
       { source: "/compare", destination: "/", permanent: false },
       { source: "/quote", destination: "/#quote", permanent: false },
       { source: "/rights", destination: "/#rights", permanent: false },
+      // The car page and the report card page are gone. Their old addresses hold a number plate, which
+      // the destination leaves out: Next.js adds no path part to a redirect that does not name it.
+      { source: "/cases/:path*", destination: "/", permanent: false },
     ];
   },
   // Tailwind v4 through Turbopack's loader, as create-next-app 16.4 sets it up.

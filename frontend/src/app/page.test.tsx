@@ -390,20 +390,6 @@ describe("the start of the chat", () => {
     expect(sent(fetchMock, "/stream")).toEqual([]);
   });
 
-  it("drops a plate that failed when another page opens a car", async () => {
-    vi.spyOn(globalThis, "fetch").mockImplementation(() =>
-      Promise.resolve(Response.json({ error: "Not found." }, { status: 404 })),
-    );
-    const { rerender } = render(page("visible"));
-    checkPlate("ZZ99 ZZZ");
-    await screen.findByRole("alert");
-    rerender(page("hidden"));
-    sendToChat({ audit: SAMPLE_AUDIT, topic: "Quote" });
-    rerender(page("visible"));
-    await screen.findByRole("article", { name: /garage quote/i });
-    expect(box()).toHaveValue("");
-  });
-
   it("uses no internal names or shortened law names", () => {
     const { container } = render(<Home />);
     expect(container.textContent).not.toMatch(
@@ -1383,7 +1369,9 @@ describe("questions", () => {
       { message: "Is this a good buy?", registrationNumber: "YP17KRI" },
     ]);
     expect(box()).toHaveValue("");
-    expect(within(lastTurn()).getByRole("heading")).toHaveTextContent("Car history and MOT");
+    expect(within(lastTurn()).getByRole("heading", { level: 2 })).toHaveTextContent(
+      "Car history and MOT",
+    );
     expect(
       screen.getByRole("link", { name: "DVSA MOT Inspection Manual (s.1.1.14)" }),
     ).toBeInTheDocument();
@@ -1800,6 +1788,9 @@ describe("questions", () => {
     rerender(page("hidden"));
     expect((post.mock.calls[0]![1] as unknown as RequestInit).signal!.aborted).toBe(true);
     rerender(page("visible"));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    // The window closed with the page. The card is there, and the window says what happened.
+    openWindow("Your rights");
     expect(screen.getByRole("alert")).toHaveTextContent(
       "This check stopped when you left this page.",
     );
@@ -1909,6 +1900,13 @@ describe("questions", () => {
     await writeLetter(fetchMock);
     rerender(page("hidden"));
     rerender(page("visible"));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    // The window closed with the page. The card is there, and the window says what happened.
+    fireEvent.click(
+      within(screen.getByRole("article", { name: "Your rights" })).getByRole("button", {
+        name: "View details",
+      }),
+    );
     expect(screen.getByRole("alert")).toHaveTextContent("We stopped writing the letter");
   });
 
@@ -1934,96 +1932,22 @@ describe("questions", () => {
     expect(screen.getByRole("heading", { name: "Free help from a person" })).toBeInTheDocument();
   });
 
-  it("goes on with a question from the car page, and asks it once", async () => {
-    const fetchMock = mockApiFetch();
-    sendToChat({ audit: SAMPLE_AUDIT, question: "Is the brake disc serious?" });
-    const { rerender } = render(page("visible"));
-    expect(await screen.findByRole("article", { name: "Answer" })).toHaveTextContent(
-      "major defect",
-    );
-    const turns = screen.getAllByTestId("chat-turn").map((turn) => turn.getAttribute("aria-label"));
-    expect(turns).toEqual(["Check YP17KRI", "Is the brake disc serious?"]);
-    rerender(page("hidden"));
-    rerender(page("visible"));
+  it("opens a card that another page asked for once, however often the chat is drawn", async () => {
+    mockApiFetch();
+    sendToChat({ topic: "Quote" });
+    const { rerender } = render(<StrictMode>{page("visible")}</StrictMode>);
+    expect(await screen.findByRole("article", { name: "Garage quote" })).toBeInTheDocument();
+    rerender(<StrictMode>{page("hidden")}</StrictMode>);
+    rerender(<StrictMode>{page("visible")}</StrictMode>);
     await act(async () => {});
-    expect(sent(fetchMock, "/stream")).toEqual([
-      { message: "Is the brake disc serious?", registrationNumber: "YP17KRI" },
-    ]);
-    // The car page has read the records already.
-    expect(sent(fetchMock, "/audit")).toEqual([]);
+    expect(screen.getAllByTestId("chat-turn")).toHaveLength(1);
   });
 
-  it("asks a question from the car page once when React runs each effect twice", async () => {
-    const fetchMock = mockApiFetch();
-    sendToChat({ audit: SAMPLE_AUDIT, question: "Is the brake disc serious?" });
-    render(<StrictMode>{page("visible")}</StrictMode>);
-    expect(await screen.findByRole("article", { name: "Answer" })).toHaveTextContent(
-      "major defect",
-    );
-    expect(sent(fetchMock, "/stream")).toHaveLength(1);
-  });
-
-  it("goes over to another car, and forgets what was half done", async () => {
-    mockAnswers([
-      () =>
-        Response.json({
-          ...RUN,
-          status: "EvidenceUnavailable",
-          handoff: from("mot-history-analyst"),
-        }),
-    ]);
-    const { rerender } = render(page("visible"));
-    say("What did the last MOT find?");
-    await screen.findByText(/Then we answer/);
-    checkPlate(" ");
-    expect(screen.getByRole("alert")).toBeInTheDocument();
-    rerender(page("hidden"));
-    const other = {
-      ...SAMPLE_AUDIT,
-      vehicle: { ...SAMPLE_AUDIT.vehicle, registrationNumber: "LD21 VWI" },
-    };
-    sendToChat({ audit: other, topic: "Quote" });
-    rerender(page("visible"));
-    expect(await screen.findByRole("article", { name: /garage quote/i })).toBeInTheDocument();
-    expect(screen.queryByText(/Then we answer/)).not.toBeInTheDocument();
-    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-    expect(screen.queryByText(/^Type the number plate/)).not.toBeInTheDocument();
-    expect(turnNames().slice(-2)).toEqual(["Check LD21 VWI", "My garage gave me a quote"]);
-  });
-
-  it("checks another car that a question from the car page names", async () => {
-    const fetchMock = mockApiFetch();
-    sendToChat({ audit: SAMPLE_AUDIT, question: "Is MK15 CLI better?" });
-    render(page("visible"));
-    await waitFor(() => expect(sent(fetchMock, "/audit")).toHaveLength(1));
-    expect(sent(fetchMock, "/audit")[0]).toMatchObject({ registrationNumber: "MK15CLI" });
-  });
-
-  it("does not ask an old question about a car that the car page names", async () => {
-    const fetchMock = mockAnswers([
-      () =>
-        Response.json({
-          ...RUN,
-          status: "EvidenceUnavailable",
-          handoff: from("mot-history-analyst"),
-        }),
-    ]);
-    const { rerender } = render(page("visible"));
-    say("What did the last MOT find?");
-    await screen.findByText(/Then we answer/);
-    rerender(page("hidden"));
-    sendToChat({ audit: SAMPLE_AUDIT, question: "MK15 CLI" });
-    rerender(page("visible"));
-    await waitFor(() => expect(sent(fetchMock, "/audit")).toHaveLength(1));
-    await pause();
-    expect(sent(fetchMock, "/stream")).toEqual([{ message: "What did the last MOT find?" }]);
-  });
-
-  it("moves the focus to a card that the car page opened", async () => {
+  it("moves the focus to a card that a link on another page opened", async () => {
     mockApiFetch();
     const pressed = document.body.appendChild(document.createElement("button"));
     pressed.focus();
-    sendToChat({ audit: SAMPLE_AUDIT, topic: "Quote" });
+    sendToChat({ topic: "Quote" });
     render(page("visible"));
     await screen.findByRole("article", { name: /garage quote/i });
     // The page moves the focus just after it draws the card.
@@ -2032,27 +1956,13 @@ describe("questions", () => {
   });
 
   it("forgets a request when the person went somewhere else first", async () => {
-    const fetchMock = mockApiFetch();
-    sendToChat({ audit: SAMPLE_AUDIT, question: "Is the brake disc serious?" });
+    mockApiFetch();
+    sendToChat({ topic: "Quote" });
     const later = Date.now() + 31_000;
     vi.spyOn(Date, "now").mockReturnValue(later);
     render(page("visible"));
     await act(async () => {});
-    expect(sent(fetchMock, "/stream")).toEqual([]);
     expect(screen.queryAllByTestId("chat-turn")).toEqual([]);
-  });
-
-  it("opens a card from the car page in a conversation about the same car", async () => {
-    mockApiFetch();
-    const { rerender } = render(page("visible"));
-    checkPlate();
-    await screen.findByRole("button", { name: "Change car" });
-    rerender(page("hidden"));
-    sendToChat({ audit: SAMPLE_AUDIT, topic: "Quote" });
-    rerender(page("visible"));
-    expect(await screen.findByRole("article", { name: /garage quote/i })).toBeInTheDocument();
-    const turns = screen.getAllByTestId("chat-turn").map((turn) => turn.getAttribute("aria-label"));
-    expect(turns).toEqual(["Check YP17KRI", "My garage gave me a quote"]);
   });
 
   it("keeps two rights checks apart, also after both have an answer", async () => {
@@ -2144,6 +2054,9 @@ describe("questions", () => {
     rerender(page("hidden"));
     await answer();
     rerender(page("visible"));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    // The window closed with the page. The card is there, and the window says what happened.
+    openWindow("Garage quote");
     expect(screen.getByRole("alert")).toHaveTextContent(
       "This check stopped when you left this page.",
     );
@@ -2604,11 +2517,12 @@ describe("comparing with another car", () => {
     expect(card.queryByRole("heading", { name: "Ask the seller of the Focus" })).toBeNull();
     expect(card.getByRole("heading", { name: "Not checked" })).toBeTruthy();
 
-    const steps = window.history.length;
     fireEvent.click(card.getByRole("button", { name: "View details" }));
     const details = within(screen.getByRole("dialog", { name: "Fiesta and Focus" }));
     expect(details.getByRole("heading", { name: "Ask the seller of the Focus" })).toBeTruthy();
-    expect(window.history.length).toBe(steps + 1);
+    // The window has a step of its own. The history's length does not say so here: an earlier test can leave
+    // the history behind its end, and a new step then takes the place of the ones after it.
+    expect(window.history.state.kerbscopeWindow).toBeGreaterThan(0);
     fireEvent.click(details.getByRole("button", { name: /Close/ }));
     expect(screen.queryByRole("dialog")).toBeNull();
     await waitFor(() => expect(screen.queryByText("Ask the seller of the Focus")).toBeNull());

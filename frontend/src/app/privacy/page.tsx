@@ -90,10 +90,7 @@ export default function PrivacyPage() {
                 We keep their answers in our server&apos;s memory for up to 24 hours, so that we do
                 not ask twice. You do not need to give your name to check a car.
               </p>
-              <p>
-                The address of a car&apos;s page has its number plate in it. So your browser history
-                shows it, and anyone with the link can see it.
-              </p>
+              <p>Kerbscope does not put your number plate in the address of a page.</p>
             </MoreRow>
             <MoreRow title="Asking a question" note="Can go to an AI company">
               <p>

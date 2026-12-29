@@ -250,39 +250,16 @@ export function ChatPage() {
   const restartedRef = useRef(false);
   const openedByOtherPageRef = useRef(false);
 
-  // Another page can send a question or a card here. Next.js can keep this page while the person is on
+  // A link on another page can send a card here. Next.js can keep this page while the person is on
   // the other one, so this runs each time that the chat shows. The wait lets React's checks in
   // development run it twice without losing the request.
   const showRequest = useEffectEvent(() => {
     const request = takeChatRequest() ?? takeAddressRequest();
     if (!request) return;
     openedByOtherPageRef.current = true;
-    if (request.pair) {
-      const [first, second] = shortNames(request.pair);
-      addTurn(`Compare the ${first} with the ${second}`, { kind: "compared", pair: request.pair });
-      setCar(request.pair[0]);
-      setPlateOpen(false);
-      setHeld(null);
-      setProblem(null);
-      return;
-    }
-    if (!request.audit) {
-      openTool(request.topic, carPlate);
-      return;
-    }
-    const { audit, question, topic } = request;
-    setTyped((now) => (failedPlate && plainPlate(now) === failedPlate ? "" : now));
-    setUnclear(null);
-    const wanted = plainPlate(audit.vehicle.registrationNumber);
-    if (wanted !== carPlate) {
-      addTurn(`Check ${audit.vehicle.registrationNumber}`, { kind: "car", audit });
-      setCar(audit);
-    }
-    setPlateOpen(false);
-    setHeld(null);
-    setProblem(null);
-    if (question) askAbout(question, audit, null);
-    if (topic) openTool(topic, wanted);
+    const { topic } = request;
+    const plate = car ? plainPlate(car.vehicle.registrationNumber) : undefined;
+    addTurn(SAYS[topic], { kind: "tool", topic, plate });
   });
   // On a slow phone, somebody can type before React starts, and React does not hear of it. Both in one step:
   // drawing the box again before we have the early words would empty it.

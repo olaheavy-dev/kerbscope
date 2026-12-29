@@ -10,6 +10,54 @@ namespace Kerbscope.UnitTests;
 
 public sealed class GovUkClientsTests
 {
+    [Theory]
+    [InlineData("")]
+    [InlineData(", \"motTests\": []")]
+    public void FirstMotDate_ReadsTheNewRegistrationReply(string history)
+    {
+        var json = $$"""
+            {"registration":"KT26ZZI","make":"TOYOTA","model":"YARIS","motTestDueDate":"2028-02-29","hasOutstandingRecall":"Unknown"{{history}}}
+            """;
+        var profile = JsonSerializer.Deserialize<DvsaMotVehicleDto>(json)!.ToDomain();
+        Assert.Empty(profile.Tests);
+        Assert.Equal(new DateOnly(2028, 2, 29), profile.MotTestDueDate);
+    }
+
+    [Theory]
+    [InlineData("null")]
+    [InlineData("\"\"")]
+    [InlineData("\"2027-02-29\"")]
+    [InlineData("\"2028.06.15\"")]
+    [InlineData("\"15/06/2028\"")]
+    [InlineData("\"2028-06-15T12:00:00Z\"")]
+    [InlineData("\"\\uD800\"")]
+    [InlineData("20280615")]
+    [InlineData("false")]
+    [InlineData("{}")]
+    [InlineData("[]")]
+    public void FirstMotDate_IgnoresAValueOutsideTheSpecification(string date)
+    {
+        var json = $$"""
+            {"registration":"KT26ZZI","model":"YARIS","motTestDueDate":{{date}}}
+            """;
+        var profile = JsonSerializer.Deserialize<DvsaMotVehicleDto>(json)!.ToDomain();
+        Assert.Equal("YARIS", profile.Model);
+        Assert.Null(profile.MotTestDueDate);
+    }
+
+    [Theory]
+    [InlineData("2026-06-14", 1)]
+    [InlineData("unreadable", 0)]
+    public void FirstMotDate_IgnoresTheDateIfTheOriginalRecordHadTests(string completed, int expectedCount)
+    {
+        var json = $$"""
+            {"registration":"KT26ZZI","motTestDueDate":"2029-06-15","motTests":[{"completedDate":"{{completed}}","testResult":"PASSED","motTestNumber":"1","defects":[]}]}
+            """;
+        var profile = JsonSerializer.Deserialize<DvsaMotVehicleDto>(json)!.ToDomain();
+        Assert.Equal(expectedCount, profile.Tests.Count);
+        Assert.Null(profile.MotTestDueDate);
+    }
+
     [Fact]
     public void DvlaVesResponseDto_MapsFullAndOptionalFieldsCleanly()
     {

@@ -1,6 +1,8 @@
 import { expect, test } from "@playwright/test";
 import { originFor, ports } from "../browser-ports";
 
+import { check, openWindow } from "./sample-car";
+
 // One made-up car for each kind of answer. Their dates move with the clock, so no date is named here.
 const CARS = [
   {
@@ -47,10 +49,16 @@ const CARS = [
     plate: "NK25ZTI",
     name: /Kia Picanto/,
     answer: "Nothing worrying found, but we could not check everything",
-    also: [
-      "There are no MOT tests on record for this car.",
-      /The first MOT is due in June 20\d\d in England, Scotland and Wales\./,
-    ],
+    also: ["There are no MOT tests on record for this car."],
+    firstMot:
+      /The first MOT is due in June 20\d\d in England, Scotland and Wales\. We worked this out/,
+  },
+  {
+    plate: "KT26ZZI",
+    name: /Toyota Yaris/,
+    answer: "Nothing worrying found, but we could not check everything",
+    also: ["There are no MOT tests on record for this car."],
+    firstMot: /^DVSA gives 15 June 20\d\d as the first MOT due date\.$/,
   },
   {
     plate: "WN16VDI",
@@ -84,26 +92,34 @@ test("every sample car has a journey, and no live service is used", async ({ req
   );
 });
 
-for (const { plate, name, answer, also } of CARS) {
+for (const { plate, name, answer, also, firstMot } of CARS) {
   test(`${plate}: ${answer}`, async ({ page }) => {
-    await page.goto(`/cases/${plate}`);
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText(name);
-    await expect(page.getByRole("heading", { name: answer })).toBeVisible();
-    await expect(page.getByText("Sample data, not a real car.")).toBeVisible();
+    // The result names the plate as the records write it, with its space.
+    const spaced = `${plate.slice(0, 4)} ${plate.slice(4)}`;
+    const card = await check(page, spaced);
+    await expect(card).toContainText(name);
+    await expect(card.getByRole("heading", { name: answer })).toBeVisible();
+    await expect(card).toContainText("Sample data, not a real car.");
+    await card.getByRole("button", { name: /^View details/ }).click();
     for (const text of also) await expect(page.getByText(text).first()).toBeVisible();
+
+    if (firstMot) {
+      const summary = page.locator("summary").filter({ hasText: "Before the next MOT" });
+      await expect(summary.getByText(firstMot)).toBeVisible();
+    }
 
     // The rule for a first MOT is only for a car that has had none.
     await page.getByRole("heading", { name: "Before the next MOT" }).click();
     await expect(page.getByRole("link", { name: "What an MOT checks, on GOV.UK" })).toBeVisible();
     await expect(
       page.getByRole("link", { name: "When a car needs its first MOT, on GOV.UK" }),
-    ).toHaveCount(plate === "NK25ZTI" ? 1 : 0);
+    ).toHaveCount(firstMot ? 1 : 0);
   });
 }
 
 test("a buyer can switch to a realistic saloon and see the sample MOT items", async ({ page }) => {
   test.slow();
-  await page.goto("/cases/YP17KRI");
+  await openWindow(page, "YP17 KRI");
   await page.getByText("Change the shape").click();
   await page.getByRole("button", { name: "Saloon", exact: true }).click();
   await page.getByRole("button", { name: "View in 3D" }).click();
@@ -113,7 +129,7 @@ test("a buyer can switch to a realistic saloon and see the sample MOT items", as
 
 test("a buyer can inspect the sample van’s rear tyre and switch to an estate", async ({ page }) => {
   test.slow();
-  await page.goto("/cases/WN16VDI");
+  await openWindow(page, "WN16 VDI");
   await page.getByRole("button", { name: "View in 3D" }).click();
   const tyre = page.getByRole("button", { name: /^MOT item .*Offside rear tyre worn/ });
   await expect(tyre).toBeVisible({ timeout: 20000 });

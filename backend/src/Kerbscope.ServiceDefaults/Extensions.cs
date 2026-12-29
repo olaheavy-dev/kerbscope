@@ -1,5 +1,9 @@
+using System.Diagnostics;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Logging;
@@ -64,11 +68,15 @@ public static class Extensions
             {
                 tracing.AddSource(builder.Environment.ApplicationName)
                     .AddAspNetCoreInstrumentation(options =>
+                    {
                         // Exclude health check requests from tracing
                         options.Filter = context =>
                             !context.Request.Path.StartsWithSegments(HealthEndpointPath)
-                            && !context.Request.Path.StartsWithSegments(AlivenessEndpointPath)
-                    )
+                            && !context.Request.Path.StartsWithSegments(AlivenessEndpointPath);
+                        options.EnrichWithHttpRequest = (activity, _) => DropWhatTheCallerWrote(activity);
+                        options.EnrichWithHttpResponse = (activity, response) =>
+                            activity.SetTag("url.path", RouteOrRedacted(response.HttpContext));
+                    })
                     // Uncomment the following line to enable gRPC instrumentation (requires the OpenTelemetry.Instrumentation.GrpcNetClient package)
                     //.AddGrpcClientInstrumentation()
                     .AddHttpClientInstrumentation(http =>
@@ -91,6 +99,31 @@ public static class Extensions
         builder.AddOpenTelemetryExporters();
 
         return builder;
+    }
+
+    /// <summary>
+    /// A caller can put a number plate, or anything else, into these parts of a request, so none of them is
+    /// kept in its trace (#268).
+    /// </summary>
+    private static void DropWhatTheCallerWrote(Activity activity)
+    {
+        activity.TraceStateString = null;
+        foreach (var tag in (string[])
+                 ["url.query", "user_agent.original", "server.address", "server.port", "http.request.method_original"])
+        {
+            activity.SetTag(tag, null);
+        }
+
+        // Until we know that the address is one of ours.
+        activity.SetTag("url.path", "/{redacted}");
+    }
+
+    /// <summary>The address as our code writes it, so that no other spelling of it is kept.</summary>
+    private static string RouteOrRedacted(HttpContext context)
+    {
+        // The error handler clears the endpoint, and keeps it here.
+        var endpoint = context.Features.Get<IExceptionHandlerFeature>()?.Endpoint ?? context.GetEndpoint();
+        return (endpoint as RouteEndpoint)?.RoutePattern.RawText ?? "/{redacted}";
     }
 
     public static string? RedactDvsaRegistrationPath(string path)

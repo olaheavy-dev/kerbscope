@@ -19,7 +19,8 @@ public sealed partial record DvsaMotVehicleDto(
     [property: JsonPropertyName("primaryColour")] string? PrimaryColour,
     [property: JsonPropertyName("motTests")] IReadOnlyList<DvsaMotTestDto>? MotTests,
     // DVSA's own pages do not describe this field, so any kind of value must not break the answer.
-    [property: JsonPropertyName("hasOutstandingRecall")] JsonElement? HasOutstandingRecall = null)
+    [property: JsonPropertyName("hasOutstandingRecall")] JsonElement? HasOutstandingRecall = null,
+    [property: JsonPropertyName("motTestDueDate")] JsonElement? MotTestDueDate = null)
 {
     private const double KmToMilesFactor = 0.621371;
 
@@ -83,7 +84,26 @@ public sealed partial record DvsaMotVehicleDto(
             FirstUsed: DateOnly.TryParseExact(
                 FirstUsedDate?.Trim(), ["yyyy-MM-dd", "yyyy.MM.dd"], CultureInfo.InvariantCulture, DateTimeStyles.None, out var firstUsed)
                 ? firstUsed
-                : null);
+                : null,
+            // Check the original list. An unreadable completed date can hide a test above.
+            MotTestDueDate: MotTests is { Count: > 0 } ? null : ReadFirstMotDate(MotTestDueDate));
+    }
+
+    private static DateOnly? ReadFirstMotDate(JsonElement? value)
+    {
+        if (value is not { ValueKind: JsonValueKind.String } date) return null;
+
+        try
+        {
+            return DateOnly.TryParseExact(date.GetString(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var due)
+                ? due
+                : null;
+        }
+        catch (InvalidOperationException)
+        {
+            // An incomplete Unicode escape can make even a JSON string unreadable.
+            return null;
+        }
     }
 
     private static RecallStatus? ReadRecall(JsonElement? value) => value switch

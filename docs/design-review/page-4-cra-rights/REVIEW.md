@@ -3,7 +3,7 @@
 **Status:** `APPROVED`
 **Scope:** UK Consumer Rights Dispute Shield (`/rights`) featuring a deterministic JEV statutory window calculator (`POST /v1/verifiers/cra-window`), all-visible 3-Tier CRA 2015 Remedy Timeline, layered `<details>` OGL 3.0 statutory clauses (`CRA 2015 s.9(4)`, `CCA 1974 ss.56 & 75`, `CCR 2013 reg.29`), Private Seller exclusion handling, and a Human-in-the-Loop Formal Notice Approval Gate.
 **Target Prototype:** `docs/design-review/page-4-cra-rights/proposed.html`
-**Verified Renders:** `docs/design-review/page-4-cra-rights/renders/` (8 captures across 390, 768, and 1440 px in Dark and Light, plus the Private Seller exclusion state)
+**Verified Renders:** Removed in #180 (replaced by `docs/design-review/2026-review/rights/` and #299; pre-#137 renders showed old sample plates; git keeps the history).
 
 ---
 
