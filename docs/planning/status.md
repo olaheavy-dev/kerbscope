@@ -143,6 +143,8 @@ The quote matching is right on 61 of 120 unseen lines, up from 49, and claimed t
 
 ## Blockers
 
+For a release, choose a commit with both images in the Containers summary. The [release check plan](../superpowers/plans/2026-12-29-release-images.md) covers a missing image before the database step (#405).
+
 The [Safari comparison test (#319)](https://github.com/olaheavy-dev/kerbscope/issues/319) timed out on desktop and iPhone in separate runs of PR #317. No physical phone or Firefox test yet. The public website waits for the points in #256, and About and Privacy wait for the owner's words.
 
 ## Owner to-dos
