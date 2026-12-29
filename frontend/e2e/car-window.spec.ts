@@ -57,7 +57,8 @@ const MOCK_CLEAN_CASE = {
   verification: {
     ulezStatus: "Compliant",
     ulezCompliant: true,
-    ulezReason: "Euro 6 petrol and petrol hybrid cars meet London's ULEZ standard, which needs Euro 4 or newer.",
+    ulezReason:
+      "Euro 6 petrol and petrol hybrid cars meet London's ULEZ standard, which needs Euro 4 or newer.",
     clockingDetected: false,
     clockingFlags: [],
     averageAnnualMiles: 9150,
@@ -121,7 +122,7 @@ const MOCK_CLOCKED_CASE = {
   verification: {
     ulezStatus: "NotCompliant",
     ulezCompliant: false,
-    ulezReason: "EURO 5 diesel does not meet UK ULEZ standard (Euro 6 required).",
+    ulezReason: "Euro 5 diesel cars do not meet London's ULEZ standard, which needs Euro 6.",
     clockingDetected: true,
     clockingFlags: ["Odometer dropped by 23,500 miles between 2024-05-01 and 2025-05-01."],
     averageAnnualMiles: 0,
