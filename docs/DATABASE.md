@@ -1,6 +1,6 @@
 # The database
 
-Kerbscope keeps four things in PostgreSQL: the day's AI cost, the answer ratings, the ratings counted each day, and saved car checks. The app's own role reads and changes rows. It cannot make, change or delete a table. A separate command does that, once before each release ([decision 0008](decisions/0008-tables-in-a-separate-step.md)).
+Kerbscope keeps four things in PostgreSQL: the day's AI cost, the answer ratings, the ratings counted each day, and saved car checks. All access goes through Entity Framework Core. The app's own role reads and changes rows, and cannot make, change or delete a table. A separate command does that, once before each release ([decision 0008](decisions/0008-tables-in-a-separate-step.md)).
 
 ## Before a release
 
@@ -10,10 +10,12 @@ Kerbscope keeps four things in PostgreSQL: the day's AI cost, the answer ratings
    dotnet Kerbscope.Api.dll migrate
    ```
 
-   In a container, the image's entry point is already `dotnet Kerbscope.Api.dll`, so the container's command is `migrate`. It reads `ConnectionStrings__kerbscope` from the environment or from a file in `/run/secrets`, as the server does. It starts no web server. It ends with 0 when the tables are ready, and with 1 and a reason when they are not. It keeps every row, and it is safe to run again or twice at once.
+   In a container, the image's entry point is already `dotnet Kerbscope.Api.dll`, so the container's command is `migrate`. It reads `ConnectionStrings__kerbscope` from the environment or from a file in `/run/secrets`, as the server does. It starts no web server. It applies the migrations that are missing, prints each one, and keeps every row. It is safe to run again or twice at once. Then it checks that no migration is pending and that every column is there: it ends with 0 if so, and with 1 and a reason if not. It runs as the owner, so it cannot check the app role's rights. The server does that when it starts.
 
 2. After the first run, and after a release that adds a table, give the app's role its rights (below).
-3. Start the app with its own role. A live server with a missing table, a missing column or a missing right stops, and the message names what is missing.
+3. Start the app with its own role.
+
+A live server stops at its start when the role or password is refused, the database does not exist, the role may not use the schema, a migration is not applied, or a column or a right is missing. The message names what is wrong. A database that is newer than the app is fine, so an older app can start during a release.
 
 A server that cannot reach the database at its start still starts, and writes an error to its log. Car checks need no database, and no paid AI call is made when the day's total cannot be read.
 
@@ -25,6 +27,7 @@ Run this as the role that owns the tables, after the first `migrate`. Put real n
 CREATE ROLE <app_role> LOGIN PASSWORD '<app_password>';
 GRANT CONNECT ON DATABASE <database> TO <app_role>;
 GRANT USAGE ON SCHEMA public TO <app_role>;
+GRANT SELECT ON public."__EFMigrationsHistory" TO <app_role>;
 GRANT SELECT, INSERT, UPDATE ON public.ai_spend_days TO <app_role>;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.answer_ratings, public.answer_rating_days TO <app_role>;
 GRANT SELECT, INSERT, UPDATE ON public.vehicle_case_files TO <app_role>;
@@ -35,14 +38,32 @@ On Neon, make this role with SQL as above. A role made in Neon's console or API 
 
 The ratings report (`make ratings`) reads `answer_ratings`, so it works with this role.
 
+## Keeping queries fast
+
+- Every store takes a new context from a pooled factory for each call (`KerbscopeDb`). A context is never shared between threads.
+- A read uses `AsNoTracking`, asks only for the columns that it needs, and every list has a limit.
+- One statement does one job. No query runs in a loop: a test counts the commands of each store call.
+- Cancellation tokens are passed on. Nothing is tried again by itself, because a second try could count money or a rating twice.
+- A statement that must be atomic is written as SQL and sent through the context with parameters. Decision 0008 lists each one.
+- A new query gets its plan read with `EXPLAIN` on enough rows. An index comes by a migration, when the plan shows the need.
+
 ## On a developer's computer
 
-Nothing extra. In `Development` and `Testing` (`make dev-aspire`, `docker compose up`, the container test), the server makes the tables itself when it starts, so use a role that owns them.
+Nothing extra. In `Development` and `Testing` (`make dev-aspire`, `docker compose up`, the container test), the server applies the migrations itself when it starts, so use a role that owns the tables.
 
-The database tests are skipped unless `KERBSCOPE_TEST_DATABASE` names a PostgreSQL database with a user who can make schemas and roles.
+The database tests are skipped unless `KERBSCOPE_TEST_DATABASE` names a PostgreSQL database with a user who can make schemas and roles. On GitHub they never skip.
 
 ## Changing a table
 
-All the SQL is in `backend/src/Kerbscope.Infrastructure/Persistence/DatabaseSchema.cs`. Write a change so that it is safe to run again, such as `ADD COLUMN IF NOT EXISTS`, add the column to the list that the app checks at its start, and change the rights here if they change. The last release must still work with the changed table while the new one starts.
+1. Change the model in `backend/src/Kerbscope.Infrastructure/Persistence/KerbscopeDbContext.cs`.
+2. Make the migration, and do not change what the tool writes. A test fails if the model changed and no migration was added.
 
-The `rag_chunks` table in `PgVectorSchemaSql.cs` is not made: nothing uses it yet.
+   ```sh
+   dotnet tool restore
+   dotnet ef migrations add <Name> --project backend/src/Kerbscope.Infrastructure --output-dir Persistence/Migrations
+   ```
+
+3. Change the rights in `DatabaseSchema.cs` and on this page if they change.
+4. The last release must still work with the changed tables while the new one starts. So add first, and remove only in a later release.
+
+The first migration is the one written by hand: it takes over tables that were made before there were migrations. The `rag_chunks` table in `PgVectorSchemaSql.cs` is not made: nothing uses it yet.
