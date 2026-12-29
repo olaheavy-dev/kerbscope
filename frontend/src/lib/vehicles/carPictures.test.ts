@@ -25,8 +25,8 @@ interface Picture {
   pixels: Uint8Array;
 }
 
-async function read(key: string): Promise<Picture> {
-  const file = join(process.cwd(), "src/assets", `${fileOf(key)}.webp`);
+async function read(name: string): Promise<Picture> {
+  const file = join(process.cwd(), "src/assets", `${name}.webp`);
   const { data, info } = await sharp(file)
     .ensureAlpha()
     .raw()
@@ -89,6 +89,10 @@ function middleOfWheel({ at }: Picture, [x, y]: Point): Point {
   return [x + (reach(1, 0, 6) - reach(-1, 0, 6)) / 2, y + (reach(0, 1, 14) - reach(0, -1, 14)) / 2];
 }
 
+/** Only silver, grey or black: a spoke or the hub. The paint of the arch next to the wheel is none of these. */
+const isOnWheel = (picture: Picture, point: Point) =>
+  share(picture, point, (colour) => colour[3]! > 200 && spread(colour) < 45, 0.5) === 1;
+
 const SIDES = ["", "Nearside", "Offside"];
 const ENDS = ["", "front", "rear"];
 /** Every zone that the API can send with a place on the picture, and words that change the place. */
@@ -118,7 +122,7 @@ const FAULTS: readonly (readonly [zone: string, words: string])[] = [
 const keys = Object.keys(PICTURE_POINTS);
 const pictures = new Map<string, Picture>();
 beforeAll(async () => {
-  for (const key of keys) pictures.set(key, await read(key));
+  for (const key of keys) pictures.set(key, await read(fileOf(key)));
 });
 
 describe.each(keys)("the picture of the %s", (key) => {
@@ -143,6 +147,7 @@ describe.each(keys)("the picture of the %s", (key) => {
   it("has the wheel markers in the middle of the wheels, and the tyre markers on rubber", () => {
     const picture = pictures.get(key)!;
     for (const wheel of ["frontWheel", "rearWheel"] as const) {
+      expect(isOnWheel(picture, car[wheel]), `${wheel} on the wheel`).toBe(true);
       const [x, y] = middleOfWheel(picture, car[wheel]);
       expect(Math.abs(x - car[wheel][0]), `${wheel} across, middle ${x}`).toBeLessThanOrEqual(1.5);
       expect(Math.abs(y - car[wheel][1]), `${wheel} down, middle ${y}`).toBeLessThanOrEqual(2);
@@ -206,4 +211,33 @@ describe.each(keys)("the picture of the %s", (key) => {
         // An export can leave one step of alpha, which nobody can see.
         expect(picture.at(px, py)[3], `floor at ${px}, ${py}`).toBeLessThanOrEqual(1);
   });
+});
+
+describe("the check of a wheel marker", () => {
+  it("refuses a marker on the paint over the wheel", () => {
+    expect(isOnWheel(pictures.get("audi-a3")!, [87.5, 53])).toBe(false);
+  });
+});
+
+describe("the paint on the pictures of the pages", () => {
+  // Their page screenshots allow 1 per cent of difference, and the whole car is less than that.
+  it.each(["example-car", "pricing-hero", "privacy-hero"])(
+    "is light blue on %s, with none of the old sage green",
+    async (name) => {
+      const { pixels } = await read(name);
+      let car = 0;
+      let blue = 0;
+      let sage = 0;
+      for (let start = 0; start < pixels.length; start += 4) {
+        const [r, g, b, a] = pixels.subarray(start, start + 4) as unknown as number[];
+        if (a! < 200) continue;
+        car += 1;
+        // The books are a much darker blue.
+        if (b! - r! > 45 && g! > 95) blue += 1;
+        if (g! > r! + 6 && g! > b! + 3) sage += 1;
+      }
+      expect(blue / car, "light blue").toBeGreaterThan(0.1);
+      expect(sage / car, "sage green").toBeLessThan(0.01);
+    },
+  );
 });

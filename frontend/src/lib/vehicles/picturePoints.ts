@@ -32,6 +32,10 @@ export interface PicturePoints {
 /**
  * Measured by eye on each picture against a grid. The cars differ: a van's rear wheel is not where a
  * coupe's is. A new picture needs its own entry, and a test fails without one.
+ *
+ * Three parts are out of sight: `farRearWheel`, `exhaust` and `farExhaust`. On the six general shapes they come from
+ * the 3D model. The 15 illustrations have no model, so there these three are the same distance from the rear wheel
+ * on every car: an estimate, not a measurement.
  */
 export const PICTURE_POINTS: Readonly<Record<string, PicturePoints>> = {
   Hatchback: {
