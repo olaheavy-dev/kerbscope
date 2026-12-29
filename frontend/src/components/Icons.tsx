@@ -691,6 +691,25 @@ export function PictureIcon({ className = DEFAULT_CLASS }: IconProps) {
   );
 }
 
+/** Two letters, large and small, for the fonts. */
+export function FontIcon({ className = DEFAULT_CLASS }: IconProps) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.75}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M2.5 19 7.75 5h.5l5.25 14 M4.4 14h7.2 M21.5 11.5V19" />
+      <circle cx="18.2" cy="15.3" r="3.3" />
+    </svg>
+  );
+}
+
 /** A page with a folded corner and the letters PDF. */
 export function PdfIcon({ className = DEFAULT_CLASS }: IconProps) {
   return (
