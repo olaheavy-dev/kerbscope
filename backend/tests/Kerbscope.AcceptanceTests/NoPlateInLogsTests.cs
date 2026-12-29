@@ -13,6 +13,10 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
+using OpenTelemetry.Logs;
+using OpenTelemetry.Metrics;
+using OpenTelemetry.Trace;
+
 namespace Kerbscope.AcceptanceTests;
 
 /// <summary>
@@ -112,9 +116,13 @@ public sealed partial class NoPlateInLogsTests
 
     private sealed record Sent(string Logs, string OtlpLogs, string OtlpTraces, string OtlpMetrics);
 
-    /// <summary>Runs the app, at the most detailed level unless told otherwise, and returns everything that it wrote after it has stopped.</summary>
+    /// <summary>Words that must have reached the collector before what it holds is searched.</summary>
+    private sealed record Awaited(string[] Traces, string[] Logs, string[] Metrics);
+
+    /// <summary>Runs the app, at the most detailed level unless told otherwise, and returns everything that it wrote.</summary>
     private static async Task<Sent> RunAsync(
-        Dictionary<string, string> settings, Func<WebApplicationFactory<Program>, Task> use, bool mostDetailed = true)
+        Dictionary<string, string> settings, Func<WebApplicationFactory<Program>, Task> use, Awaited awaited,
+        bool mostDetailed = true)
     {
         var logs = new LogLines();
         await using var collector = await Collector.StartAsync();
@@ -153,9 +161,51 @@ public sealed partial class NoPlateInLogsTests
         }))
         {
             await use(factory);
+            await WaitUntilItArrivesAsync(factory.Services, collector, awaited);
         }
 
         return new Sent(string.Join('\n', logs.Lines), collector.All("LogsService"), collector.All("TraceService"), collector.All("MetricsService"));
+    }
+
+    /// <summary>
+    /// Sends what OpenTelemetry still holds, while the app runs, and waits until it is there. Stopping the app
+    /// is not enough: the test host and the app's own thread both dispose it, and the one that comes second
+    /// returns at once, while the first may still be sending.
+    /// </summary>
+    private static async Task WaitUntilItArrivesAsync(IServiceProvider services, Collector collector, Awaited awaited)
+    {
+        const int flushMilliseconds = 30_000;
+        var limit = TimeSpan.FromSeconds(60);
+        var waited = Stopwatch.StartNew();
+        while (true)
+        {
+            // A flush blocks its thread until the collector answers, so it gets a thread of its own.
+            await Task.Factory.StartNew(
+                () =>
+                {
+                    services.GetRequiredService<TracerProvider>().ForceFlush(flushMilliseconds);
+                    services.GetRequiredService<MeterProvider>().ForceFlush(flushMilliseconds);
+                    services.GetRequiredService<LoggerProvider>().ForceFlush(flushMilliseconds);
+                },
+                CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+
+            var missing = new[] { ("TraceService", awaited.Traces), ("LogsService", awaited.Logs), ("MetricsService", awaited.Metrics) }
+                .SelectMany(signal => signal.Item2
+                    .Where(words => !collector.All(signal.Item1).Contains(words, StringComparison.Ordinal))
+                    .Select(words => $"\"{words}\" in {signal.Item1}"))
+                .ToList();
+            if (missing.Count == 0)
+            {
+                return;
+            }
+
+            if (waited.Elapsed > limit)
+            {
+                Assert.Fail($"The collector did not get {string.Join(", ", missing)} within {limit.TotalSeconds} seconds.");
+            }
+
+            await Task.Delay(100);
+        }
     }
 
     /// <summary>Takes what OpenTelemetry sends over gRPC, and keeps the bytes. The words inside stay readable.</summary>
@@ -255,6 +305,16 @@ public sealed partial class NoPlateInLogsTests
     {
         await using var providers = Providers(failing, fault);
 
+        // The calls are in the traces, DVSA's path without the plate, and the log names what failed.
+        var providerPath = failing switch
+        {
+            Provider.Dvla => "/vehicle-enquiry/",
+            Provider.Ai => "/v1/messages",
+            _ => "/registration/{redacted}"
+        };
+        var named = failing switch { Provider.Dvla => "DVLA", Provider.Dvsa => "DVSA", _ => "LLM" };
+        var awaited = new Awaited(["/v1/assistant/stream", providerPath], [named], [RequestMetric]);
+
         var sent = await RunAsync(Settings(providers.Address, failing, fault), async factory =>
         {
             using var client = factory.CreateClient();
@@ -271,21 +331,18 @@ public sealed partial class NoPlateInLogsTests
             }
 
             await Task.WhenAll(requests);
-        });
+        }, awaited);
 
         AssertNothingFound(sent);
-        // The search read something: the calls are in the traces, and DVSA's path is there without the plate.
-        Assert.Contains("/v1/assistant/stream", sent.OtlpTraces, StringComparison.Ordinal);
-        Assert.Contains(
-            failing switch { Provider.Dvla => "/vehicle-enquiry/", Provider.Ai => "/v1/messages", _ => "/registration/{redacted}" },
-            sent.OtlpTraces,
-            StringComparison.Ordinal);
         // This server's own log says that the call failed.
         Assert.Contains(
-            failing switch { Provider.Dvla => "DVLA", Provider.Dvsa => "DVSA", _ => "LLM" },
+            named,
             string.Join('\n', sent.Logs.Split('\n').Where(line => line.StartsWith("Warning", StringComparison.Ordinal))),
             StringComparison.Ordinal);
     }
+
+    /// <summary>ASP.NET Core's own count of requests.</summary>
+    private const string RequestMetric = "http.server.request.duration";
 
     private static void AssertNothingFound(Sent sent)
     {
@@ -321,12 +378,12 @@ public sealed partial class NoPlateInLogsTests
                 request.Headers.Add("tracestate", "car=MK15CLI");
                 await client.SendAsync(request);
             }
-        }, mostDetailed: false);
+        },
+            // The requests are in the traces: a route of ours by its name, and no other path.
+            new Awaited(["/v1/vehicles/sample-cars", "/{redacted}"], ["Application started"], [RequestMetric]),
+            mostDetailed: false);
 
         AssertNothingFound(sent);
-        // The requests are in the traces: a route of ours by its name, and no other path.
-        Assert.Contains("/v1/vehicles/sample-cars", sent.OtlpTraces, StringComparison.Ordinal);
-        Assert.Contains("/{redacted}", sent.OtlpTraces, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -347,7 +404,7 @@ public sealed partial class NoPlateInLogsTests
             }
 
             return Task.CompletedTask;
-        });
+        }, new Awaited([Question], [Question], ["dotnet."]));
 
         foreach (var text in (string[])[sent.Logs, sent.OtlpLogs, sent.OtlpTraces])
         {
