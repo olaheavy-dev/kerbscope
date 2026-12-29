@@ -158,11 +158,45 @@ public sealed partial class NoPlateInLogsTests
             });
         }))
         {
+            if (mostDetailed)
+            {
+                await WaitForLogCollectorAsync(factory.Services, collector);
+            }
+
             await use(factory);
             await WaitUntilItArrivesAsync(factory.Services, collector, awaited);
         }
 
         return new Sent(string.Join('\n', logs.Lines), collector.All("LogsService"), collector.All("TraceService"), collector.All("MetricsService"));
+    }
+
+    // Starting Kestrel says nothing about the app's first log export. Retry only this harmless
+    // marker. A later flush cannot replay a lost batch containing the provider warning.
+    private static async Task WaitForLogCollectorAsync(IServiceProvider services, Collector collector)
+    {
+        const string marker = "test-collector-ready";
+        var logger = services.GetRequiredService<ILogger<NoPlateInLogsTests>>();
+        var exporter = services.GetRequiredService<LoggerProvider>();
+        var waited = Stopwatch.StartNew();
+        while (true)
+        {
+#pragma warning disable CA1848, CA1873 // A fixed test message.
+            logger.LogTrace(marker);
+#pragma warning restore CA1848, CA1873
+            await Task.Factory.StartNew(() => exporter.ForceFlush(5000), CancellationToken.None,
+                TaskCreationOptions.LongRunning, TaskScheduler.Default);
+            if (collector.All("LogsService").Contains(marker, StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            if (waited.Elapsed > TimeSpan.FromSeconds(10))
+            {
+                Assert.Fail("The collector did not receive the readiness log before the test requests.");
+            }
+
+            await Task.Delay(100);
+        }
     }
 
     /// <summary>

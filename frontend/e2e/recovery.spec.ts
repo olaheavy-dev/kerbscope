@@ -1,12 +1,13 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
+import { car } from "../src/lib/reportCard/testing/cars";
 
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
 const PLATE = "YP17 KRI";
 
 /**
- * Not an answer that our server gives: a car with nothing in it breaks the page that draws it. From that moment
+ * Not an answer that our server gives: a car with only a plate in its vehicle details breaks the page that draws it. From that moment
  * every request fails. Gives back what the page asked for after the check.
  */
 async function breakThePage(page: Page, alsoBreak?: () => void): Promise<string[]> {
@@ -22,7 +23,7 @@ async function breakThePage(page: Page, alsoBreak?: () => void): Promise<string[
     return route.abort();
   });
   await page.route("**/api/v1/vehicles/audit", (route) =>
-    route.fulfill({ json: { vehicle: { registrationNumber: PLATE } } }),
+    route.fulfill({ json: { ...car(), vehicle: { registrationNumber: PLATE } } }),
   );
   await page.getByLabel(/number plate$/).fill(PLATE);
   await page.keyboard.press("Enter");
