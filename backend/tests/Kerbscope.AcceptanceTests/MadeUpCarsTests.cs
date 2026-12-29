@@ -1,9 +1,13 @@
 using System.Net;
 using System.Text.Json;
+using Kerbscope.Core.Interfaces;
+using Kerbscope.Core.Models;
+using Kerbscope.Core.Verifiers;
 using Kerbscope.Infrastructure.Providers;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using ModelContextProtocol.Server;
 
@@ -181,6 +185,46 @@ public sealed class MadeUpCarsTests
         {
             Assert.Equal(JsonValueKind.Null, date.ValueKind);
         }
+    }
+
+    /// <summary>A sample car, with a first MOT date that DVSA has never been seen to send.</summary>
+    private sealed class DatedDvsa(DateOnly date) : IDvsaMotClient
+    {
+        public Task<IReadOnlyList<MotTestRecord>> GetMotHistoryAsync(string registrationNumber, CancellationToken ct = default) =>
+            Task.FromResult<IReadOnlyList<MotTestRecord>>([]);
+
+        public Task<DvsaMotProfile?> GetVehicleMotProfileAsync(string registrationNumber, CancellationToken ct = default) =>
+            Task.FromResult<DvsaMotProfile?>(new DvsaMotProfile(registrationNumber, "TOYOTA", "YARIS", [], MotTestDueDate: date));
+    }
+
+    [Theory]
+    [InlineData(-1, false)]
+    [InlineData(0, true)]
+    [InlineData(4, true)]
+    [InlineData(6, false)]
+    public async Task Audit_LeavesOutAFirstMotDateThatCannotBeTrue(int yearsAfterRegistration, bool isKept)
+    {
+        var today = JevVerifiers.GetUkToday();
+        // The made-up car KT26ZZI was first registered in the last June.
+        var date = new DateOnly((today.Month > 6 ? today.Year : today.Year - 1) + yearsAfterRegistration, 6, 15);
+        await using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+        {
+            builder.UseEnvironment("Testing");
+            WithoutKeys(builder);
+            builder.ConfigureServices(services =>
+            {
+                services.RemoveAll<IDvsaMotClient>();
+                services.AddSingleton<IDvsaMotClient>(new DatedDvsa(date));
+            });
+        });
+        using var client = factory.CreateClient();
+        using var response = await client.PostAsJsonAsync("/v1/vehicles/audit", new { registrationNumber = "KT26ZZI" });
+        response.EnsureSuccessStatusCode();
+        var audit = await response.Content.ReadFromJsonAsync<JsonElement>();
+
+        Assert.Equal(
+            FormattableString.Invariant($"{(isKept ? date : null):yyyy-MM-dd}"),
+            audit.GetProperty("motTestDueDate").GetString() ?? "");
     }
 
     [Theory]
