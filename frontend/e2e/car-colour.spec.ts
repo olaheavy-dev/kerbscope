@@ -122,6 +122,8 @@ test("the car stays whole and grey when the file with its paint does not load", 
   await picture.evaluate((image: HTMLImageElement) => image.decode());
   const grey = await bonnetOnPage(picture, MODEL);
   expect(Math.max(...grey) - Math.min(...grey)).toBeLessThan(20);
+  await expect(car).toContainText(WORDS);
+  await expect(car).not.toContainText("The paint is");
   await expect(car).toHaveScreenshot("no-paint-file.png", { maxDiffPixelRatio: 0.005 });
 });
 
@@ -143,6 +145,8 @@ test("a card still saves, with a grey car, when the file with its paint does not
     page.waitForEvent("download"),
     card.getByRole("button", { name: "Save as a picture" }).click(),
   ]);
+  await expect(card).toContainText("The picture is an illustration, not this car.");
+  await expect(card).not.toContainText("The paint is");
   const path = test.info().outputPath("card.png");
   await download.saveAs(path);
   expect(blocked).toBeGreaterThan(0);
@@ -156,6 +160,8 @@ test("no colour shows without the picture", async ({ page }) => {
   const { car, paint } = await openWindow(page, "RED");
   await expect(car.getByRole("button", { name: /^Inspect MOT defect 1/ })).toBeVisible();
   await expect(paint).toBeHidden();
+  await expect(car).toContainText(WORDS);
+  await expect(car).not.toContainText("The paint is");
 });
 
 test("the paint stays with forced colours and in print", async ({ page }) => {
@@ -195,6 +201,19 @@ for (const colour of ["WHITE", "BLACK"]) {
     });
   });
 }
+
+test("the words beside the car fit a small phone with very large letters", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  const { car } = await openWindow(page, "RED");
+  await page.addStyleTag({ content: "html { font-size: 200% }" });
+  const words = car.getByTestId("vehicle-illustration-caption");
+  await expect(words).toHaveText(`${WORDS} ${PAINT_WORDS}`);
+  const fits = await words.evaluate((element) => {
+    const { left, right } = element.getBoundingClientRect();
+    return element.scrollWidth <= element.clientWidth && left >= 0 && right <= window.innerWidth;
+  });
+  expect(fits).toBe(true);
+});
 
 test("the marks and the words have no access problem on a yellow car", async ({ page }) => {
   await openWindow(page, "YELLOW");

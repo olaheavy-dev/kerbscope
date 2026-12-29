@@ -22,7 +22,7 @@ import {
   StopIcon,
 } from "@/components/Icons";
 import { NumberPlate } from "@/components/NumberPlate";
-import { PaintedCar } from "@/components/PaintedCar";
+import { PaintedCar, usePaintWords } from "@/components/PaintedCar";
 import { sourceNote } from "@/components/OtherChecks";
 import { motGap } from "@/lib/help/motGap";
 import type { VehicleAuditResponse } from "@/lib/vehicles/auditClient";
@@ -66,6 +66,7 @@ export function CarResult({
   const { vehicle, verification } = audit;
   const { tone, headline, reasons, itemCount } = buyerAnswer(audit);
   const visual = resolveVehicleVisual(vehicle.make, vehicle.model, vehicle.bodyArchetype);
+  const { onUnpainted, paintWords } = usePaintWords(visual.image.src);
   const faults = latestFaults(audit.motHistory);
   // Every serious item shows here, however many there are.
   const serious = faults.filter(({ severity }) => severityTone(severity) === "danger").length;
@@ -91,13 +92,14 @@ export function CarResult({
             picture={visual.image}
             paintArea={visual.paintArea.src}
             coat={coatFor(vehicle.colour, visual.archetype)}
+            onUnpainted={onUnpainted}
             alt=""
             loading="eager"
             sizes="16rem"
             className="drop-shadow-2xl"
           />
           <figcaption className="text-text-secondary text-center text-xs">
-            {pictureWords(vehicle.colour)}
+            {paintWords(pictureWords(vehicle.colour))}
           </figcaption>
         </figure>
         <div className="flex min-w-0 flex-col gap-2.5">

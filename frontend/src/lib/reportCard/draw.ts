@@ -15,6 +15,7 @@ import {
 import { BEAM, CAR, CAR_EDGE, isLongName, NAME_RIGHT } from "@/lib/reportCard/hero";
 import type { CardPicture, TextLine } from "@/lib/reportCard/pdf";
 import type { AnswerTone } from "@/lib/vehicles/buyerAnswer";
+import { withoutPaintWords } from "@/lib/vehicles/pictureWords";
 
 // Draws the card in the browser, so the car's details never leave the device to make the picture.
 // It is always light, because people print it and send it to others. The colours are the light ones
@@ -542,9 +543,9 @@ async function paintedCar({
   height,
   paintArea,
   coat,
-}: ReportCard["picture"]): Promise<CanvasImageSource> {
+}: ReportCard["picture"]): Promise<{ image: CanvasImageSource; isPainted: boolean }> {
   const [car, area] = await Promise.all([load(src), load(paintArea).catch(() => null)]);
-  if (!area) return car;
+  if (!area) return { image: car, isPainted: false };
   const layer = () => {
     const canvas = document.createElement("canvas");
     canvas.width = width;
@@ -564,7 +565,7 @@ async function paintedCar({
   onPainted.globalCompositeOperation = coat.blend === "normal" ? "source-over" : coat.blend;
   onPainted.globalAlpha = coat.strength;
   onPainted.drawImage(colour, 0, 0);
-  return painted;
+  return { image: painted, isPainted: true };
 }
 
 export interface DrawnCard {
@@ -572,9 +573,16 @@ export interface DrawnCard {
   size: Omit<CardPicture, "jpeg">;
 }
 
+/** The words of a card whose car stays grey. */
+const unpainted = (card: ReportCard): ReportCard => ({
+  ...card,
+  caption: withoutPaintWords(card.caption),
+  short: { ...card.short, source: withoutPaintWords(card.short.source) },
+});
+
 /** Draws the card. The plate is in it only when the person chose to show it. */
 export async function drawCard(
-  card: ReportCard,
+  words: ReportCard,
   kind: CardKind,
   showPlate: boolean,
 ): Promise<DrawnCard> {
@@ -583,14 +591,15 @@ export async function drawCard(
     sans: page.getPropertyValue("--font-onest").trim() || "sans-serif",
     mono: page.getPropertyValue("--font-jetbrains-mono").trim() || "monospace",
   };
-  const car = paintedCar(card.picture);
+  const car = paintedCar(words.picture);
   // The font list ends with a stand-in that uses the device's own Arial. Without Arial, as on many
   // Android phones, its load fails. The canvas then uses the next font, so that is no problem.
   await Promise.allSettled([
     ...[400, 600, 700].map((weight) => document.fonts.load(`${weight} 16px ${fonts.sans}`)),
     document.fonts.load(`700 16px ${fonts.mono}`),
   ]);
-  const image = await car;
+  const { image, isPainted } = await car;
+  const card = isPainted ? words : unpainted(words);
 
   const plate = showPlate ? card.plate : null;
   // The first time only finds the height.

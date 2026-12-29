@@ -7,7 +7,7 @@ import { ChevronDownIcon } from "@/components/Icons";
 import type { VehicleAuditResponse } from "@/lib/vehicles/auditClient";
 import { carName } from "@/lib/vehicles/carName";
 import { DefectPicture } from "@/components/DefectPicture";
-import { PaintedCar } from "@/components/PaintedCar";
+import { PaintedCar, usePaintWords } from "@/components/PaintedCar";
 import type { Fault } from "@/lib/vehicles/faults";
 import { pictureWords } from "@/lib/vehicles/pictureWords";
 import {
@@ -25,11 +25,13 @@ function CarPicture({
   detectedVisual,
   vehicleTitle,
   dvlaColour,
+  onUnpainted,
 }: {
   archetype: VehicleArchetype;
   detectedVisual: ResolvedVehicleVisual;
   vehicleTitle: string;
   dvlaColour: string;
+  onUnpainted: (src: string) => void;
 }) {
   const useExactModel = detectedVisual.isExactModel && archetype === detectedVisual.archetype;
   const { image, paintArea } = useExactModel
@@ -41,6 +43,7 @@ function CarPicture({
       picture={image}
       paintArea={paintArea.src}
       coat={coatFor(dvlaColour, archetype)}
+      onUnpainted={onUnpainted}
       alt={`Picture of a ${visualLabel}, standing in for the ${vehicleTitle}`}
       priority
       data-testid="stage-visual-hero-cutout"
@@ -99,6 +102,7 @@ export function CaseFileShowroomStage({
   const { image: shownImage } = exactModelKey
     ? detectedVisual
     : VEHICLE_ARCHETYPE_PICTURES[archetype];
+  const { onUnpainted, paintWords } = usePaintWords(shownImage.src);
 
   const vehicleTitle = carName(vehicle);
 
@@ -107,7 +111,7 @@ export function CaseFileShowroomStage({
       data-testid="vehicle-illustration-caption"
       className="text-text-secondary relative z-10 text-center text-xs"
     >
-      {pictureWords(vehicle.colour)}
+      {paintWords(pictureWords(vehicle.colour))}
     </p>
   );
 
@@ -124,6 +128,7 @@ export function CaseFileShowroomStage({
         detectedVisual={detectedVisual}
         vehicleTitle={vehicleTitle}
         dvlaColour={vehicle.colour}
+        onUnpainted={onUnpainted}
       />
     </DefectPicture>
   );

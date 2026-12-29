@@ -1,4 +1,5 @@
 import { NotKnownIcon } from "@/components/Icons";
+import { usePaintWords } from "@/components/PaintedCar";
 import { CardAnswer, CarInTheLight, ShortItems } from "@/components/ReportCardTop";
 import { StatusLabel } from "@/components/ReportCardView";
 import {
@@ -43,12 +44,13 @@ function Fact({ fact }: { fact: ShortFact }) {
 /** The card that a person sends to somebody. "Save as a picture" draws the same one (src/lib/reportCard/draw.ts). */
 export function ShortReportCard({ card, showPlate }: { card: ReportCard; showPlate: boolean }) {
   const { list, facts, pins, source } = card.short;
+  const { onUnpainted, paintWords } = usePaintWords(card.picture.src);
   return (
     <section
       aria-label="The card"
       className="border-border-primary bg-bg-secondary @container w-full max-w-120 min-w-0 shrink-0 overflow-hidden rounded-lg border"
     >
-      <CarInTheLight card={card} pins={pins} showPlate={showPlate} />
+      <CarInTheLight card={card} pins={pins} showPlate={showPlate} onUnpainted={onUnpainted} />
       <CardAnswer card={card} list={list} />
       <div className="@container flex flex-col gap-4 px-[min(1.125rem,5cqi)] pt-4 pb-4.5 sm:px-6">
         <ul aria-label="On the card" className="flex flex-col gap-3">
@@ -63,7 +65,8 @@ export function ShortReportCard({ card, showPlate }: { card: ReportCard; showPla
           </span>
         </p>
         <p className="text-text-secondary text-xs leading-normal">
-          <strong className="text-text-primary">Checked on {card.checkedOn}.</strong> {source}
+          <strong className="text-text-primary">Checked on {card.checkedOn}.</strong>{" "}
+          {paintWords(source)}
         </p>
       </div>
     </section>

@@ -64,7 +64,7 @@ function meanPaint({ neutral, area }: { neutral: Pixels; area: Pixels }, colour:
   return sum.map((value) => value / count);
 }
 
-/** The most paint in a small box round a place, from 0 to 1. */
+/** The mean paint in a small box round a place, from 0 to 1. */
 function paintAt({ width, height, data }: Pixels, [x, y]: Point, size: number) {
   let sum = 0;
   let count = 0;

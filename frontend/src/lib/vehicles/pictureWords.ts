@@ -8,3 +8,6 @@ export const pictureWords = (
   dvlaColour: string | null | undefined,
   start = ILLUSTRATION,
 ): string => (paintFor(dvlaColour) ? `${start} ${PAINT}` : start);
+
+/** The same words for a car that stays grey, because a file did not load. They must not speak of its paint. */
+export const withoutPaintWords = (words: string): string => words.replace(` ${PAINT}`, "");

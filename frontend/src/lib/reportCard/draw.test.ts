@@ -6,6 +6,7 @@ import type { CardPin, CardStatus, ReportCard } from "@/lib/reportCard/card";
 import { type CardKind, drawCard } from "@/lib/reportCard/draw";
 import { type Drawn, recordCanvas } from "@/lib/reportCard/testing/canvas";
 import type { AnswerTone } from "@/lib/vehicles/buyerAnswer";
+import { pictureWords } from "@/lib/vehicles/pictureWords";
 
 // Reads the colours that the saved card is really drawn in.
 
@@ -46,6 +47,7 @@ async function draw(
   showPlate = false,
   kind: CardKind = "whole",
   pins: CardPin[] = [],
+  words = "An illustration, not this car.",
 ) {
   const fact = { title: "Mileage", status, text: "The words.", source: null, list: null };
   const card: ReportCard = {
@@ -64,11 +66,11 @@ async function draw(
     },
     pictureCredit: null,
     pins,
-    caption: "An illustration, not this car.",
+    caption: words,
     rows: [{ ...fact, readings, short: fact }],
     questions: ["A question?"],
     source: "The source.",
-    short: { list: null, facts: [fact], pins, source: "The source." },
+    short: { list: null, facts: [fact], pins, source: words },
   };
   canvas.reset();
   await drawCard(card, kind, showPlate);
@@ -162,4 +164,24 @@ describe("the colours of the saved report card", () => {
       light("plate-bg"),
     ]);
   });
+});
+
+describe("the words beside the car", () => {
+  it.each(["short", "whole"] as const)(
+    "speak of the paint on the %s card only when the paint area loads",
+    async (kind) => {
+      const said = async () =>
+        (await draw("unknown", "neutral", RISES, false, kind, [], pictureWords("RED")))
+          .flatMap(({ text }) => text ?? [])
+          .join(" ")
+          .replace(/\s+/g, " ");
+      expect(await said()).toContain("The paint is close to the colour that DVLA records.");
+      HTMLImageElement.prototype.decode = async function () {
+        if (this.src.includes("paint")) throw new Error("No such file");
+      };
+      const without = await said();
+      expect(without).toContain("An illustration, not this car.");
+      expect(without).not.toContain("The paint is");
+    },
+  );
 });

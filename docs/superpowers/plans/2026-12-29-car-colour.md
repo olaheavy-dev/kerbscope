@@ -29,6 +29,7 @@ The shades are those of the 3D car, in `components/car3d/paint.ts`. That file is
 
 - **Colour not known:** when DVLA's colour is unknown, missing or "multi-colour", the car is a flat neutral grey. The words are then only "An illustration, not this car.", because there is no recorded colour to be close to. The 3D view shows the same grey in place of silver.
 - **No wrong colour first:** the picture is grey until it is painted.
+- **A file does not load:** the car stays grey, or does not show. The words are then only "An illustration, not this car.", on the page, on the saved picture and in the PDF. CSS does not tell when a mask fails, so `PaintedCar` also asks for the paint area as an image.
 - **Thin edge:** dark paint has a thin light line round the car on a dark page. Pale paint has a thin dark line on a light page.
 - **Numbered marks:** each has a thin outer line. A mark then always has a light and a dark part, and one of them has a contrast of 3:1 or more with every paint. The colour of a mark alone did not reach that.
 - **Not a checked car:** the example on the home page, About, Pricing and Privacy keep the light blue car.
@@ -44,6 +45,8 @@ The shades are those of the 3D car, in `components/car3d/paint.ts`. That file is
 | No colour before the picture, and none without it | `src/components/PaintedCar.test.tsx`, `e2e/car-colour.spec.ts` |
 | Without the paint area, the car is whole and grey, on the page and on the saved card | `e2e/car-colour.spec.ts` |
 | White, black, silver, yellow, red, green and unknown look right in light, in dark and on a phone | pictures in `e2e/car-colour.spec.ts` |
+| When a file does not load, the words say nothing of the paint | `src/components/PaintedCar.test.tsx`, `src/lib/reportCard/draw.test.ts`, `e2e/car-colour.spec.ts` |
+| The words fit at 360 px with letters of 200% | `e2e/car-colour.spec.ts` |
 | Marks have a contrast of 3:1 or more on every paint | `src/styles/pinContrast.test.ts` |
 | Forced colours and print keep the paint | `e2e/car-colour.spec.ts` |
 | The saved card has the same paint | pictures in `e2e/car-colour.spec.ts` |

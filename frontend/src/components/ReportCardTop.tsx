@@ -34,7 +34,15 @@ function Beam({ shape, className }: { shape: readonly number[]; className: strin
   );
 }
 
-function Car({ picture, pins }: { picture: ReportCard["picture"]; pins: readonly CardPin[] }) {
+function Car({
+  picture,
+  pins,
+  onUnpainted,
+}: {
+  picture: ReportCard["picture"];
+  pins: readonly CardPin[];
+  onUnpainted: (src: string) => void;
+}) {
   return (
     <div
       className="relative"
@@ -49,6 +57,7 @@ function Car({ picture, pins }: { picture: ReportCard["picture"]; pins: readonly
         picture={picture}
         paintArea={picture.paintArea}
         coat={picture.coat}
+        onUnpainted={onUnpainted}
         alt=""
         loading="eager"
         sizes="(min-width: 640px) 320px, 80vw"
@@ -96,10 +105,12 @@ export function CarInTheLight({
   card,
   pins,
   showPlate,
+  onUnpainted,
 }: {
   card: ReportCard;
   pins: readonly CardPin[];
   showPlate: boolean;
+  onUnpainted: (src: string) => void;
 }) {
   return (
     <div className="@container">
@@ -149,7 +160,7 @@ export function CarInTheLight({
             }
             className="relative mx-auto w-[92%] pb-3 @min-[17rem]:absolute @min-[17rem]:right-(--right) @min-[17rem]:bottom-(--bottom) @min-[17rem]:w-(--across) @min-[17rem]:pb-0"
           >
-            <Car picture={card.picture} pins={pins} />
+            <Car picture={card.picture} pins={pins} onUnpainted={onUnpainted} />
           </div>
         </div>
       </div>
