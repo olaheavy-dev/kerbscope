@@ -87,8 +87,8 @@ public sealed class AiCallRecords(string sourceName = AiCallRecords.DefaultSourc
     public string SourceName => _source.Name;
 
     /// <summary>
-    /// True for the first call of this result in this UK day, since the server started. For calls that a limit
-    /// stopped: one visitor could else cause thousands of records in a day.
+    /// True for the first call of this result in this UK day, since the server started. For calls that were
+    /// not made: one visitor could else cause thousands of records in a day.
     /// </summary>
     public bool IsFirstToday(AiResult result, DateOnly ukDay)
     {

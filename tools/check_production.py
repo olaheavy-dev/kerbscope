@@ -38,9 +38,9 @@ KEYS = [
 ]
 # The role that owns the tables. Only the step that makes them gets it.
 OWNER = "ConnectionStrings__kerbscope_owner"
-# What a shell could hold by mistake. None of it may change the live settings.
 # No server has to set these. Empty here, whatever the shell holds, so the file's own values are read.
 NO_LANGFUSE = {"KERBSCOPE_LANGFUSE_KEY_FILE": "", "KERBSCOPE_LANGFUSE_PROJECT_ID": ""}
+# What a shell could hold by mistake. None of it may change the live settings.
 MISTAKES = {"ASPNETCORE_ENVIRONMENT": "Testing", "KERBSCOPE_ENVIRONMENT": "Testing", "DEBUG": "*"}
 
 

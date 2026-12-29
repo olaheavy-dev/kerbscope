@@ -52,7 +52,13 @@ public sealed class MeteredChatClient(
         }
         catch (Exception error)
         {
-            Record(step, model, null, 0m, timeProvider.GetUtcNow(), TimeSpan.Zero, ResultOf(error, person));
+            // No call was made. One visitor could else cause thousands of records in a day.
+            var stopped = ResultOf(error, person);
+            if (records?.IsFirstToday(stopped, JevVerifiers.GetUkToday(timeProvider)) == true)
+            {
+                Record(step, model, null, 0m, timeProvider.GetUtcNow(), TimeSpan.Zero, stopped);
+            }
+
             throw;
         }
 
@@ -117,14 +123,7 @@ public sealed class MeteredChatClient(
         AiStep? step, string model, UsageDetails? usage, decimal pounds, DateTimeOffset startedAt, TimeSpan time,
         AiResult result)
     {
-        if (records is null ||
-            (result is AiResult.DailyLimit or AiResult.Busy or AiResult.VisitorLimit &&
-             !records.IsFirstToday(result, JevVerifiers.GetUkToday(timeProvider))))
-        {
-            return;
-        }
-
-        records.Record(new AiCall(
+        records?.Record(new AiCall(
             step, model, usage?.InputTokenCount, usage?.OutputTokenCount, pounds, pounds * llmOptions.DollarsPerPound,
             startedAt, time, result));
     }

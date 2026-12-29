@@ -136,6 +136,17 @@ public sealed class AiCallRecordTests : IDisposable
         public override DateTimeOffset GetUtcNow() => Now;
     }
 
+    private sealed class BrokenStore : IAiSpendStore
+    {
+        public Task<bool> TryHoldAsync(DateOnly day, decimal pounds, decimal limitPounds, CancellationToken ct = default) =>
+            throw new TimeoutException();
+
+        public Task<AiSpend> SettleAsync(DateOnly day, decimal heldPounds, decimal costPounds, CancellationToken ct = default) =>
+            throw new TimeoutException();
+
+        public Task<AiSpend> ReadAsync(DateOnly day, CancellationToken ct = default) => throw new TimeoutException();
+    }
+
     /// <summary>Other calls have set the money aside, and little of it is spent.</summary>
     private sealed class BusyStore : IAiSpendStore
     {
@@ -273,6 +284,7 @@ public sealed class AiCallRecordTests : IDisposable
     [Theory]
     [InlineData("daily")]
     [InlineData("visitor")]
+    [InlineData("broken")]
     [InlineData("busy")]
     public async Task ACallThatIsStopped_IsRecordedOnceInAUkDay(string stop)
     {
@@ -280,16 +292,17 @@ public sealed class AiCallRecordTests : IDisposable
         {
             "daily" => Client(new MadeUpAi(), limit: 0m),
             "visitor" => Client(new MadeUpAi(), visitor: new Visitor(hasRoom: false)),
+            "broken" => Client(new MadeUpAi(), store: new BrokenStore()),
             _ => Client(new MadeUpAi(), store: new BusyStore())
         };
 
         // A client is made for each request, so a new one asks each time.
-        await Assert.ThrowsAsync<AiLimitReachedException>(() => AskAsync(ForARequest()));
-        await Assert.ThrowsAsync<AiLimitReachedException>(() => AskAsync(ForARequest()));
+        await Assert.ThrowsAnyAsync<Exception>(() => AskAsync(ForARequest()));
+        await Assert.ThrowsAnyAsync<Exception>(() => AskAsync(ForARequest()));
         Assert.Single(_written);
 
         _clock.Now = _clock.Now.AddDays(1);
-        await Assert.ThrowsAsync<AiLimitReachedException>(() => AskAsync(ForARequest()));
+        await Assert.ThrowsAnyAsync<Exception>(() => AskAsync(ForARequest()));
         Assert.Equal(2, _written.Count);
     }
 
