@@ -9,6 +9,8 @@ import Home from "./page";
 import * as viewer from "@/components/car3d/Car3dView";
 import type { SimilarCars, VehicleAuditResponse } from "@/lib/vehicles/auditClient";
 
+vi.mock("@/lib/api/browser", () => import("@/lib/api/browserForTests"));
+
 const push = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/reportCard/save", () => ({ saveCard: vi.fn() }));
 vi.mock("next/navigation", async (original) => ({
@@ -1686,17 +1688,19 @@ describe("questions", () => {
 
   it("checks a garage quote in the chat, with the car already filled in", async () => {
     const { fetchMock } = await startCheck();
-    vi.spyOn(api, "POST").mockResolvedValue({
-      data: {
-        subtotalExVatGbp: 100,
-        vatAmountGbp: 20,
-        totalGbp: 120,
-        vatDifferenceGbp: 0,
-        totalDifferenceGbp: 0,
-        result: "NoTotalGiven",
-      },
-      response: new Response(),
-    } as never);
+    const respond = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (input, init) =>
+      String(input).endsWith("/verifiers/quote-check")
+        ? Response.json({
+            subtotalExVatGbp: 100,
+            vatAmountGbp: 20,
+            totalGbp: 120,
+            vatDifferenceGbp: 0,
+            totalDifferenceGbp: 0,
+            result: "NoTotalGiven",
+          })
+        : respond(input, init),
+    );
     fireEvent.click(screen.getByRole("button", { name: "Garage quote" }));
     const quote = openWindow("Garage quote");
     expect(quote.getByLabelText("Number plate (optional)")).toHaveValue("YP17KRI");
@@ -1890,7 +1894,7 @@ describe("questions", () => {
   function answerRights(name = "Your rights") {
     const rights = openWindow(name);
     const today = todayInUk();
-    vi.mocked(api.POST).mockResolvedValue({
+    vi.mocked(api.POST).mockResolvedValueOnce({
       data: { tier: "ShortTermRightToReject", lastDayToReject: today, lastDayOfSixMonths: today },
       response: new Response(),
     } as never);
@@ -1924,6 +1928,7 @@ describe("questions", () => {
     });
     const dialog = within(screen.getByRole("dialog", { name: "Your rights" }));
     fireEvent.click(dialog.getByRole("button", { name: /^Write (the letter|it again)/ }));
+    await waitFor(() => expect(signal).toBeDefined());
     return {
       settle: (response: Response) => act(async () => settle(response)),
       signal: () => signal!,

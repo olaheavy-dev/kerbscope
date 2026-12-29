@@ -11,6 +11,8 @@ import { api } from "@/lib/api/browser";
 import { saveRating } from "@/lib/assistant/ratings";
 import { type AgentRunResult, isDailyLimit } from "@/lib/vehicles/auditClient";
 
+vi.mock("@/lib/api/browser", () => import("@/lib/api/browserForTests"));
+
 const BUSY = "You have asked a lot in a short time. Wait a moment and try again.";
 const CHECKS =
   "You have reached today's limit for car checks. You can check more cars after midnight.";

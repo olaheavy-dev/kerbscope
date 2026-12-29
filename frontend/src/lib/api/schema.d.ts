@@ -252,6 +252,22 @@ export interface components {
             role: string;
             content: string;
         };
+        AgentHandoff: {
+            fromAgent: string;
+            toAgent: string;
+            toAgentId: string;
+            intent: string;
+            reasonCode: string;
+        };
+        AgentRunEvent: {
+            /** Format: uuid */
+            runId: string;
+            agentName: string;
+            type: string;
+            /** Format: date-time */
+            occurredAt: string;
+            data: Record<string, never>;
+        };
         AgentRunRequest: {
             message: string;
             registrationNumber?: null | string;
@@ -263,6 +279,61 @@ export interface components {
             topic?: null | components["schemas"]["HelpTopic"];
             /** @default false */
             recallQuestion: boolean;
+        };
+        AgentRunResult: {
+            /** Format: uuid */
+            runId: string;
+            handoff: components["schemas"]["AgentHandoff"];
+            status: string;
+            summary: string;
+            effectiveTools: string[];
+            toolReceipts: components["schemas"]["AgentToolReceipt"][];
+            citations: components["schemas"]["RagCitation"][];
+            requiresHumanApproval: boolean;
+            approvalNote: null | string;
+            events: components["schemas"]["AgentRunEvent"][];
+            draftLetter?: null | string;
+            /** @default deterministic-fallback */
+            synthesisMode: string;
+            modelId?: null | string;
+            /** @default true */
+            verificationPassed: boolean;
+            /** @default deterministic-tool-summary */
+            verificationReasonCode: string;
+            factIds?: string[];
+            card?: null | components["schemas"]["AnswerCard"];
+            showsRecallCard?: boolean;
+        };
+        AgentToolReceipt: {
+            toolName: string;
+            succeeded: boolean;
+            summary: string;
+            /** Format: date-time */
+            executedAt: string;
+        };
+        AnswerCar: {
+            registrationNumber: string;
+            /** Format: int32 */
+            yearOfManufacture: null | number | string;
+            make: string;
+            model: string;
+        };
+        AnswerCard: {
+            intro: null | string;
+            car: null | components["schemas"]["AnswerCar"];
+            lines: components["schemas"]["AnswerLine"][];
+            sources: null | string;
+        };
+        AnswerItem: {
+            text: string;
+            note: null | string;
+        };
+        AnswerLine: {
+            id: string;
+            tone: string;
+            title: null | string;
+            text: null | string;
+            items: components["schemas"]["AnswerItem"][];
         };
         AnswerRatingRequest: {
             /** Format: uuid */
@@ -466,6 +537,12 @@ export interface components {
         };
         /** @enum {unknown} */
         QuoteVatMode: "Added" | "Included" | "None" | null;
+        RagCitation: {
+            sectionRef: string;
+            title: string;
+            canonicalUrl: string;
+            licence: string;
+        };
         /** @enum {unknown} */
         RagCollection: "Statutes" | "MotManual" | "Recalls" | "UkRules" | "Playbooks" | null;
         RagSearchRequest: {
@@ -773,7 +850,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["AgentRunResult"];
+                };
             };
         };
     };

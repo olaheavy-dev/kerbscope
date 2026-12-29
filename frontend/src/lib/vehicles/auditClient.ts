@@ -1,3 +1,4 @@
+import { auditRecord, assistantRecord } from "./apiRecords";
 import { api } from "@/lib/api/browser";
 import type { components } from "@/lib/api/schema";
 import type { AnswerCard } from "@/lib/assistant/answerCard";
@@ -25,13 +26,7 @@ export interface DvlaVehicleRecord {
   typeApproval?: string | null;
 }
 
-export interface MotDefect {
-  text: string;
-  severity: string;
-  zone: string;
-  /** Set when the tester wrote a note that is not a fault. Absent from an older API. */
-  note?: "Information" | "PartNotSeen" | null;
-}
+export type MotDefect = components["schemas"]["MotDefect"];
 
 export interface MotTestRecord {
   testNumber: string;
@@ -64,7 +59,7 @@ export interface AuditProvenance {
 }
 
 /** What DVSA says about this car. "Unknown" is the usual answer, and never a clean one. */
-export type RecallStatus = "Unknown" | "Outstanding" | "NoneOutstanding";
+export type RecallStatus = NonNullable<components["schemas"]["RecallStatus"]>;
 
 /** One recall from DVSA's file, in DVSA's own words. */
 export interface ModelRecall {
@@ -140,27 +135,11 @@ export interface VehicleAuditResponse {
   provenance: AuditProvenance;
 }
 
-export interface KnowledgeCitation {
-  sectionRef: string;
-  title: string;
-  canonicalUrl: string;
-  licence: string;
-}
+export type KnowledgeCitation = components["schemas"]["RagCitation"];
 
-export interface AgentHandoff {
-  fromAgent: string;
-  toAgent: string;
-  toAgentId: string;
-  intent: string;
-  reasonCode: string;
-}
+export type AgentHandoff = components["schemas"]["AgentHandoff"];
 
-export interface AgentToolReceipt {
-  toolName: string;
-  succeeded: boolean;
-  summary: string;
-  executedAt: string;
-}
+export type AgentToolReceipt = components["schemas"]["AgentToolReceipt"];
 
 export interface AgentRunEvent {
   runId: string;
@@ -225,84 +204,63 @@ export class VehicleAuditError extends Error {
   }
 }
 
-async function parseErrorMessage(response: Response, fallback: string): Promise<string> {
-  try {
-    const payload = (await response.json()) as {
-      error?: string;
-      title?: string;
-      errors?: Record<string, string[]>;
-    };
-    if (payload.error) {
-      return payload.error;
-    }
-    if (payload.errors) {
-      const firstError = Object.values(payload.errors).flat()[0];
-      if (firstError) {
-        return firstError;
-      }
-    }
-    // A server fault carries a title such as "Bad Gateway", which helps nobody.
-    if (payload.title && response.status < 500) {
-      return payload.title;
-    }
-  } catch {
-    // Keep the fallback message when the response body is not JSON.
+function errorMessage(payload: unknown, status: number, fallback: string): string {
+  if (!payload || typeof payload !== "object") return fallback;
+  if ("error" in payload && typeof payload.error === "string" && payload.error)
+    return payload.error;
+  if ("errors" in payload && payload.errors && typeof payload.errors === "object") {
+    const first = Object.values(payload.errors).flat()[0];
+    if (typeof first === "string" && first) return first;
   }
-
+  if (status < 500 && "title" in payload && typeof payload.title === "string" && payload.title)
+    return payload.title;
   return fallback;
 }
 
 const ASSISTANT_FAILED = "Kerbscope could not answer just now. Your car checks are not affected.";
+const AUDIT_FAILED = "We could not check this car just now. Try again in a few minutes.";
 
 async function assistantErrorMessage(response: Response): Promise<string> {
-  return response.status >= 500 ? ASSISTANT_FAILED : parseErrorMessage(response, ASSISTANT_FAILED);
+  if (response.status >= 500) return ASSISTANT_FAILED;
+  return errorMessage(await response.json().catch(() => null), response.status, ASSISTANT_FAILED);
 }
 
 export async function fetchVehicleAudit(
   registrationNumber: string,
   signal?: AbortSignal,
 ): Promise<VehicleAuditResponse> {
-  const response = await fetch("/api/v1/vehicles/audit", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Accept: "application/json",
-    },
-    body: JSON.stringify({ registrationNumber }),
+  const { data, error, response } = await api.POST("/v1/vehicles/audit", {
+    body: { registrationNumber },
+    headers: { Accept: "application/json" },
     signal,
   });
-
-  if (!response.ok) {
-    const message = await parseErrorMessage(
-      response,
-      "We could not check this car just now. Try again in a few minutes.",
+  if (!response.ok)
+    throw new VehicleAuditError(
+      errorMessage(error, response.status, AUDIT_FAILED),
+      response.status,
     );
-    throw new VehicleAuditError(message, response.status);
-  }
-
-  return (await response.json()) as VehicleAuditResponse;
+  if (!data) throw new VehicleAuditError(AUDIT_FAILED, 502);
+  return auditRecord(data);
 }
 
 export async function runAssistant(
   payload: AgentRunRequestPayload,
   signal?: AbortSignal,
 ): Promise<AgentRunResult> {
-  const response = await fetch("/api/v1/assistant/run", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Accept: "application/json",
-    },
-    body: JSON.stringify(payload),
+  const { data, error, response } = await api.POST("/v1/assistant/run", {
+    body: { dealerLetter: false, recallQuestion: false, ...payload },
+    headers: { Accept: "application/json" },
     signal,
   });
-
   if (!response.ok) {
-    const message = await assistantErrorMessage(response);
+    const message =
+      response.status >= 500
+        ? ASSISTANT_FAILED
+        : errorMessage(error, response.status, ASSISTANT_FAILED);
     throw new VehicleAuditError(message, response.status);
   }
-
-  return (await response.json()) as AgentRunResult;
+  if (!data) throw new VehicleAuditError(ASSISTANT_FAILED, 502);
+  return assistantRecord(data);
 }
 
 export interface AssistantStreamHandlers {
