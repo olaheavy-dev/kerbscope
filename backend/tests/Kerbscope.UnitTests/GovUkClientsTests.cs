@@ -611,6 +611,25 @@ public sealed class GovUkClientsTests
     }
 
     [Fact]
+    public async Task AnAnswerIsGoneAfter24HoursAlsoWhenTheServersClockGoesBack()
+    {
+        var clock = new MutableTimeProvider(new DateTimeOffset(2026, 12, 20, 12, 0, 0, TimeSpan.Zero));
+        using var cache = new InMemoryVehicleResponseCache(timeProvider: clock);
+        var records = new MockVehicleDataProvider(clock);
+        await new CachingDvlaVesClient(records, cache, clock).LookupVehicleAsync("YP17KRI");
+        await new CachingDvsaMotClient(records, cache, clock).GetVehicleMotProfileAsync("YP17KRI");
+
+        clock.TurnBack(TimeSpan.FromHours(1));
+        clock.Advance(TimeSpan.FromHours(23));
+        clock.FireTimers();
+        Assert.Equal((1, 1), (cache.DvlaEntryCount, cache.MotEntryCount));
+
+        clock.Advance(TimeSpan.FromHours(1));
+        clock.FireTimers();
+        Assert.Equal((0, 0), (cache.DvlaEntryCount, cache.MotEntryCount));
+    }
+
+    [Fact]
     public void DvsaMotVehicleDto_ClassifyZonePreservesLocationAndUsesNonSpecificFallback()
     {
         Assert.Equal("front_left_brake", DvsaMotVehicleDto.ClassifyZone("Nearside front brake disc worn"));
@@ -675,7 +694,17 @@ public sealed class GovUkClientsTests
     {
         private DateTimeOffset _now = startUtc;
         public override DateTimeOffset GetUtcNow() => _now;
-        public void Advance(TimeSpan delta) => _now = _now.Add(delta);
+        private TimeSpan _elapsed;
+        public override long TimestampFrequency => TimeSpan.TicksPerSecond;
+        public override long GetTimestamp() => _elapsed.Ticks;
+        public void Advance(TimeSpan delta)
+        {
+            _now = _now.Add(delta);
+            _elapsed += delta;
+        }
+
+        /// <summary>Somebody corrects the server's clock. No time passes.</summary>
+        public void TurnBack(TimeSpan delta) => _now = _now.Subtract(delta);
 
         private readonly List<(Action Fire, TimeSpan Period)> _timers = [];
         public TimeSpan ShortestPeriod => _timers.Min(timer => timer.Period);
