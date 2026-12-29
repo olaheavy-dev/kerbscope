@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import exampleCar from "@/assets/example-car.webp";
 import { VEHICLE_CUTOUT_IMAGE_CLASS } from "@/lib/vehicles/vehicleAssets";
@@ -12,11 +12,24 @@ import { VEHICLE_CUTOUT_IMAGE_CLASS } from "@/lib/vehicles/vehicleAssets";
  */
 export function ExampleCar() {
   const [isMissing, setIsMissing] = useState(false);
+  const pictureRef = useRef<HTMLImageElement>(null);
+  // With `onError`, next/image asks for the picture a second time once the page is ready. This does not.
+  useEffect(() => {
+    const picture = pictureRef.current;
+    if (!picture) return;
+    const onError = () => setIsMissing(true);
+    picture.addEventListener("error", onError);
+    // It can fail before this code runs. `decode` says so, and a good picture passes.
+    if (picture.complete && picture.naturalWidth === 0 && picture.currentSrc)
+      picture.decode?.().catch(onError);
+    return () => picture.removeEventListener("error", onError);
+  }, []);
   // The chat works without it, and a label on an empty space says nothing.
   if (isMissing) return null;
   return (
     <div className="relative mx-auto w-full max-w-64 lg:max-w-none">
       <Image
+        ref={pictureRef}
         src={exampleCar}
         width={800}
         height={405}
@@ -26,7 +39,6 @@ export function ExampleCar() {
         fetchPriority="low"
         sizes="(min-width: 1024px) 28rem, 60vw"
         className={VEHICLE_CUTOUT_IMAGE_CLASS}
-        onError={() => setIsMissing(true)}
       />
       <span
         aria-hidden="true"

@@ -86,7 +86,7 @@ export function AskBox({
         {value === "" ? (
           <span
             aria-hidden="true"
-            className={`pointer-events-none absolute inset-y-0 left-10 flex items-center px-3 text-base sm:left-12 ${isLarge ? "right-0 leading-tight" : "whitespace-nowrap"} ${isPlate ? "text-plate-placeholder font-semibold sm:text-lg" : "text-text-secondary"}`}
+            className={`pointer-events-none absolute inset-y-0 left-10 flex items-center px-3 text-base sm:left-12 ${isLarge ? "right-0 pr-0 leading-tight" : "whitespace-nowrap"} ${isPlate ? "text-plate-placeholder font-semibold sm:text-lg" : "text-text-secondary"}`}
           >
             <span className="sm:hidden">{shortHint}</span>
             <span className="max-sm:hidden">{hint}</span>
