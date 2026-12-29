@@ -1,0 +1,545 @@
+using System.Diagnostics;
+using System.Text.RegularExpressions;
+using Kerbscope.Core.Interfaces;
+using Kerbscope.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
+
+namespace Kerbscope.AcceptanceTests;
+
+/// <summary>The tables are made by "Kerbscope.Api migrate", so the app's own role only reads and changes rows (#256).</summary>
+public sealed partial class DatabaseStepTests
+{
+    private const string Marker = "made-up-marker-9c1d";
+
+    // Nothing listens on port 1.
+    private const string Unreachable = $"Host=127.0.0.1;Port=1;Database=kerbscope;Username=kerbscope;Password={Marker};Timeout=2";
+
+    private static string? Database => Environment.GetEnvironmentVariable("KERBSCOPE_TEST_DATABASE");
+
+    /// <summary>Needs a real database, with a user who can make schemas and roles.</summary>
+    private sealed class DatabaseFactAttribute : FactAttribute
+    {
+        public DatabaseFactAttribute()
+        {
+            // On GitHub a skip would hide them, so there they run, and fail without a database.
+            if (string.IsNullOrEmpty(Database) && Environment.GetEnvironmentVariable("GITHUB_ACTIONS") != "true")
+            {
+                Skip = "Set KERBSCOPE_TEST_DATABASE to a PostgreSQL database.";
+            }
+        }
+    }
+
+    /// <summary>Runs the real program, as a release does.</summary>
+    private static Task<(int Code, string Output)> MigrateAsync(string connectionString) =>
+        RunProgramAsync(connectionString, "migrate");
+
+    private static Task<(int Code, string Output)> RunProgramAsync(string connectionString, params string[] args) =>
+        RunAsync(
+            AppContext.BaseDirectory,
+            [Path.Combine(AppContext.BaseDirectory, "Kerbscope.Api.dll"), .. args],
+            connectionString,
+            TimeSpan.FromSeconds(60));
+
+    private static async Task<(int Code, string Output)> RunAsync(
+        string folder, IEnumerable<string> arguments, string connectionString, TimeSpan most)
+    {
+        var start = new ProcessStartInfo("dotnet", arguments)
+        {
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            WorkingDirectory = folder
+        };
+        // This computer's keys and database must not reach the program.
+        foreach (var name in start.Environment.Keys
+                     .Where(name => SettingName().IsMatch(name))
+                     .ToList())
+        {
+            start.Environment.Remove(name);
+        }
+
+        start.Environment["ASPNETCORE_ENVIRONMENT"] = "Production";
+        start.Environment["ConnectionStrings__kerbscope"] = connectionString;
+        // A build server left running would hold the output open.
+        start.Environment["MSBUILDDISABLENODEREUSE"] = "1";
+        start.Environment["UseSharedCompilation"] = "false";
+
+        using var process = Process.Start(start)!;
+        var output = process.StandardOutput.ReadToEndAsync();
+        var errors = process.StandardError.ReadToEndAsync();
+        using var limit = new CancellationTokenSource(most);
+        try
+        {
+            await process.WaitForExitAsync(limit.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            process.Kill(entireProcessTree: true);
+            Assert.Fail("The command did not end.");
+        }
+
+        return (process.ExitCode, await output + await errors);
+    }
+
+    private static string RepositoryRoot()
+    {
+        var folder = new DirectoryInfo(AppContext.BaseDirectory);
+        while (!File.Exists(Path.Combine(folder.FullName, "docs", "DATABASE.md")))
+        {
+            folder = folder.Parent!;
+        }
+
+        return folder.FullName;
+    }
+
+    /// <summary>The live website, on one database.</summary>
+    private static WebApplicationFactory<Program> Live(string connectionString, string environment = "Production") =>
+        new WebApplicationFactory<Program>().WithWebHostBuilder(builder => MadeUpCarsTests.AsLive(builder)
+            .UseEnvironment(environment)
+            .UseSetting("Llm:ApiKey", string.Empty)
+            .UseSetting("ConnectionStrings:kerbscope", connectionString));
+
+    [Theory]
+    [InlineData("")]
+    [InlineData(Unreachable)]
+    [InlineData($"Host=127.0.0.1;Password=x;{Marker}=1")]
+    public async Task TheCommandThatCannotPrepareTheDatabase_EndsWith1_AndShowsNoPassword(string connectionString)
+    {
+        var (code, output) = await MigrateAsync(connectionString);
+
+        Assert.Equal(1, code);
+        Assert.Contains("could not prepare the database", output, StringComparison.Ordinal);
+        Assert.DoesNotContain(Marker, output, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Theory]
+    [InlineData(Unreachable)]
+    // A name that can never exist, as when a host's name cannot be looked up.
+    [InlineData("Host=database.invalid;Database=kerbscope;Username=kerbscope;Password=x;Timeout=2")]
+    public async Task ALiveServerThatCannotReachTheDatabase_StillStarts(string connectionString)
+    {
+        // A car check needs no database, and a paid call without one is refused.
+        await using var server = Live(connectionString);
+        using var client = server.CreateClient();
+
+        using var health = await client.GetAsync("/health/live");
+
+        Assert.True(health.IsSuccessStatusCode);
+    }
+
+    [Theory]
+    [InlineData("Migrate")]
+    [InlineData("migrate", "--verbose")]
+    [InlineData("--migrate")]
+    [InlineData("serve")]
+    public async Task AnUnknownArgument_EndsWith2_AndNoServerStarts(params string[] args)
+    {
+        var (code, output) = await RunProgramAsync(Unreachable, args);
+
+        Assert.Equal(2, code);
+        Assert.Contains("The only command is \"migrate\"", output, StringComparison.Ordinal);
+    }
+
+    [DatabaseFact]
+    public void ALiveServer_DoesNotStart_WithAWrongPassword_OrADatabaseThatDoesNotExist()
+    {
+        var wrongPassword = new NpgsqlConnectionStringBuilder(Database!) { Password = Marker, Pooling = false };
+        var noDatabase = new NpgsqlConnectionStringBuilder(Database!) { Database = "kerbscope_no_such_database", Pooling = false };
+        foreach (var (connection, state) in (ValueTuple<NpgsqlConnectionStringBuilder, string>[])
+                 [(wrongPassword, "28P01"), (noDatabase, "3D000")])
+        {
+            using var server = Live(connection.ConnectionString);
+
+            var error = Assert.Throws<InvalidOperationException>(() => server.CreateClient());
+
+            Assert.Contains(state, error.Message, StringComparison.Ordinal);
+            Assert.DoesNotContain(Marker, error.ToString(), StringComparison.Ordinal);
+        }
+    }
+
+    [DatabaseFact]
+    public async Task TheCommandMakesTheTables_AndIsSafeToRunAgain_AndByTwoAtOnce()
+    {
+        await using var schema = await Schema.MakeAsync();
+
+        var both = await Task.WhenAll(MigrateAsync(schema.Owner), MigrateAsync(schema.Owner));
+        var again = await MigrateAsync(schema.Owner);
+
+        Assert.All([both[0], both[1], again], run => Assert.True(run.Code == 0, run.Output));
+        Assert.Contains("_InitialCreate.", both[0].Output + both[1].Output, StringComparison.Ordinal);
+        Assert.DoesNotContain("Applying", again.Output, StringComparison.Ordinal);
+        Assert.Equal(
+            "__EFMigrationsHistory,ai_spend_days,answer_rating_days,answer_ratings,vehicle_case_files,vehicle_case_runs",
+            await schema.ReadAsync($"SELECT string_agg(tablename, ',' ORDER BY tablename COLLATE \"C\") FROM pg_tables WHERE schemaname = '{schema.Name}'"));
+    }
+
+    /// <summary>The tables as the app made them before there was a command, with a row in each.</summary>
+    private const string EarlierDatabase = """
+        CREATE TABLE ai_spend_days (
+            day DATE PRIMARY KEY, spent_pounds NUMERIC(14, 8) NOT NULL, held_pounds NUMERIC(14, 8) NOT NULL);
+        CREATE TABLE answer_ratings (
+            id UUID PRIMARY KEY, topic TEXT NOT NULL, fact_ids TEXT[] NOT NULL, is_helpful BOOLEAN NOT NULL,
+            reasons TEXT[] NOT NULL, rated_on DATE NOT NULL);
+        CREATE TABLE answer_rating_days (day DATE PRIMARY KEY, new_ratings INTEGER NOT NULL);
+        CREATE TABLE vehicle_case_files (
+            case_id UUID NOT NULL, owner_id TEXT NOT NULL, registration_number TEXT NOT NULL,
+            vehicle_source TEXT NULL, mot_source TEXT NULL, latest_vehicle_json TEXT NULL,
+            latest_verification_json TEXT NULL, created_at TIMESTAMPTZ NOT NULL, updated_at TIMESTAMPTZ NOT NULL,
+            PRIMARY KEY (owner_id, registration_number));
+        CREATE TABLE vehicle_case_runs (
+            run_id UUID PRIMARY KEY, owner_id TEXT NOT NULL, registration_number TEXT NOT NULL,
+            agent_id TEXT NOT NULL, agent_name TEXT NOT NULL, intent TEXT NOT NULL, reason_code TEXT NOT NULL,
+            status TEXT NOT NULL, user_message TEXT NOT NULL, summary TEXT NOT NULL,
+            requires_human_approval BOOLEAN NOT NULL, draft_letter TEXT NULL, created_at TIMESTAMPTZ NOT NULL,
+            FOREIGN KEY (owner_id, registration_number)
+                REFERENCES vehicle_case_files (owner_id, registration_number) ON DELETE CASCADE);
+        CREATE INDEX ix_vehicle_case_runs_owner_reg_created
+            ON vehicle_case_runs (owner_id, registration_number, created_at ASC);
+        INSERT INTO ai_spend_days VALUES ('2026-12-01', 0.5, 0.01);
+        INSERT INTO answer_ratings VALUES (gen_random_uuid(), 'topic', '{a}', true, '{}', '2026-12-01');
+        INSERT INTO answer_rating_days VALUES ('2026-12-01', 1);
+        INSERT INTO vehicle_case_files VALUES (
+            gen_random_uuid(), 'owner', 'AA19AAA', NULL, NULL, '{}', '{}', now(), now());
+        INSERT INTO vehicle_case_runs VALUES (
+            gen_random_uuid(), 'owner', 'AA19AAA', 'a', 'A', 'i', 'r', 's', 'm', 's', false, NULL, now());
+        """;
+
+    private const string EveryRow = """
+        SELECT concat_ws('|',
+            (SELECT string_agg(t::text, ';') FROM ai_spend_days t),
+            (SELECT string_agg(t::text, ';') FROM answer_ratings t),
+            (SELECT string_agg(t::text, ';') FROM answer_rating_days t),
+            (SELECT string_agg(t::text, ';') FROM vehicle_case_files t),
+            (SELECT string_agg(t::text, ';') FROM vehicle_case_runs t));
+        """;
+
+    [DatabaseFact]
+    public async Task ADatabaseInUse_KeepsEveryRow()
+    {
+        await using var schema = await Schema.MakeAsync();
+        await schema.RunAsync(EarlierDatabase);
+        var before = await schema.ReadAsync(EveryRow);
+
+        var first = await MigrateAsync(schema.Owner);
+        var second = await MigrateAsync(schema.Owner);
+
+        Assert.Equal((0, 0), (first.Code, second.Code));
+        Assert.Equal(before, await schema.ReadAsync(EveryRow));
+        await using var server = Live(schema.Owner);
+        using var client = server.CreateClient();
+    }
+
+    [DatabaseFact]
+    public async Task WithTheRightsInTheDocs_EveryStoreWorks_AndTheRoleCanDoNothingElse()
+    {
+        await using var schema = await Schema.MakeAsync();
+        Assert.Equal(0, (await MigrateAsync(schema.Owner)).Code);
+        var app = await schema.MakeAppRoleAsync();
+
+        await using var server = Live(app);
+        using var client = server.CreateClient();
+        var ratings = server.Services.GetRequiredService<IAnswerRatingStore>();
+        var cases = server.Services.GetRequiredService<IVehicleCaseMemoryStore>();
+        // The live server has no AI key here, so it has no spend store of its own.
+        await using var spend = new PostgresAiSpendStore(app);
+
+        var day = new DateOnly(2026, 12, 1);
+        Assert.True(await spend.TryHoldAsync(day, 0.03m, 1m));
+        Assert.Equal(new AiSpend(0.01m, 0m), await spend.SettleAsync(day, 0.03m, 0.01m));
+        Assert.Equal(new AiSpend(0.01m, 0m), await spend.ReadAsync(day));
+
+        var rating = new AnswerRating(Guid.NewGuid(), "topic", ["fact"], true, [], day);
+        Assert.True(await ratings.TrySaveAsync(rating, 1));
+        Assert.True(await ratings.TrySaveAsync(rating with { IsHelpful = false }, 1));
+        Assert.Single(await ratings.ReadAllAsync());
+        await ratings.DeleteUpToAsync(day);
+        Assert.Empty(await ratings.ReadAllAsync());
+
+        await cases.UpsertAuditSnapshotAsync("owner", "AA19 AAA", "mock", "mock", "{}", "{}");
+        await cases.UpsertAuditSnapshotAsync("owner", "AA19 AAA", "mock", "mock", "{}", "{}");
+        var run = new VehicleCaseRunRecord(
+            Guid.NewGuid(), "owner", "AA19 AAA", "a", "A", "i", "r", "s", "m", "s", false, null, DateTimeOffset.UtcNow);
+        await cases.AppendAgentRunAsync(run);
+        await cases.AppendAgentRunAsync(run);
+        Assert.Single((await cases.GetCaseAsync("owner", "AA19 AAA"))!.Runs);
+        Assert.Single(await cases.ListRecentCasesAsync("owner"));
+
+        foreach (var forbidden in (string[])
+                 [
+                     "CREATE TABLE anything (id int)",
+                     "ALTER TABLE ai_spend_days ADD COLUMN anything int",
+                     "DROP TABLE answer_ratings",
+                     "TRUNCATE ai_spend_days",
+                     "DELETE FROM ai_spend_days",
+                     "DELETE FROM vehicle_case_files",
+                     "UPDATE vehicle_case_runs SET status = 'x'",
+                     "DELETE FROM \"__EFMigrationsHistory\""
+                 ])
+        {
+            var error = await Assert.ThrowsAsync<PostgresException>(() => Schema.RunAsync(app, forbidden));
+            Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, error.SqlState);
+        }
+    }
+
+    [DatabaseFact]
+    public async Task ALiveServer_DoesNotStart_WithAMissingOrOldTable_OrAMissingRight()
+    {
+        await using var schema = await Schema.MakeAsync();
+
+        AssertStops(schema.Owner, "the table ai_spend_days is missing");
+        // It made nothing.
+        Assert.Equal("0", await schema.ReadAsync($"SELECT count(*) FROM pg_tables WHERE schemaname = '{schema.Name}'"));
+
+        Assert.Equal(0, (await MigrateAsync(schema.Owner)).Code);
+        var app = await schema.MakeAppRoleAsync();
+        await schema.RunAsync($"REVOKE UPDATE ON answer_ratings FROM {schema.Role}");
+        AssertStops(app, "may not UPDATE answer_ratings");
+
+        await schema.RunAsync($"REVOKE USAGE ON SCHEMA {schema.Name} FROM {schema.Role}");
+        AssertStops(app, $"this database role may not use the schema {schema.Name}");
+
+        await schema.RunAsync("""DELETE FROM "__EFMigrationsHistory" """);
+        AssertStops(schema.Owner, "_InitialCreate is not applied");
+        Assert.Equal(0, (await MigrateAsync(schema.Owner)).Code);
+
+        await schema.RunAsync("ALTER TABLE answer_ratings DROP COLUMN reasons");
+        var (code, output) = await MigrateAsync(schema.Owner);
+        Assert.True(code == 1, output);
+        Assert.Contains("the column answer_ratings.reasons is missing", output, StringComparison.Ordinal);
+        Assert.DoesNotContain("are ready", output, StringComparison.Ordinal);
+        AssertStops(schema.Owner, "the column answer_ratings.reasons is missing");
+
+        await schema.RunAsync("DROP TABLE answer_ratings");
+        AssertStops(schema.Owner, "the table answer_ratings is missing");
+        return;
+
+        static void AssertStops(string connectionString, string problem)
+        {
+            using var server = Live(connectionString);
+            var error = Assert.Throws<InvalidOperationException>(() => server.CreateClient());
+            Assert.Contains(problem, error.Message, StringComparison.Ordinal);
+            Assert.Contains("Kerbscope.Api.dll migrate", error.Message, StringComparison.Ordinal);
+        }
+    }
+
+    /// <summary>Columns, their types, keys and indexes, from PostgreSQL's own catalogue.</summary>
+    private const string Shape = """
+        SELECT concat_ws('|',
+            (SELECT string_agg(c.relname || '.' || a.attname || ' ' || format_type(a.atttypid, a.atttypmod) || ' ' || a.attnotnull,
+                    ',' ORDER BY c.relname, a.attname)
+                FROM pg_attribute a JOIN pg_class c ON c.oid = a.attrelid
+                WHERE c.relnamespace = current_schema()::regnamespace AND c.relkind = 'r' AND a.attnum > 0
+                    AND c.relname <> '__EFMigrationsHistory'),
+            (SELECT string_agg(conname || ' ' || pg_get_constraintdef(oid), ',' ORDER BY conname) FROM pg_constraint
+                WHERE connamespace = current_schema()::regnamespace AND conname NOT LIKE '%EFMigrations%'
+                    AND contype IN ('p', 'f', 'u')),
+            (SELECT string_agg(indexname, ',' ORDER BY indexname) FROM pg_indexes
+                WHERE schemaname = current_schema() AND tablename <> '__EFMigrationsHistory'));
+        """;
+
+    /// <summary>The first migration is written by hand, so it is held against what EF makes from the model.</summary>
+    [DatabaseFact]
+    public async Task TheFirstMigration_MakesWhatTheModelSays()
+    {
+        await using var migrated = await Schema.MakeAsync();
+        await using var modelled = await Schema.MakeAsync();
+        Assert.Equal(0, (await MigrateAsync(migrated.Owner)).Code);
+        await using (var db = new KerbscopeDbContext(KerbscopeDb.Options(modelled.Owner)))
+        {
+            await modelled.RunAsync(db.Database.GenerateCreateScript());
+        }
+
+        Assert.Equal(await modelled.ReadAsync(Shape), await migrated.ReadAsync(Shape));
+    }
+
+    /// <summary>As during a release, or after going back to the last version of the app.</summary>
+    [DatabaseFact]
+    public async Task AnOlderApp_StartsOnANewerDatabase()
+    {
+        await using var schema = await Schema.MakeAsync();
+        Assert.Equal(0, (await MigrateAsync(schema.Owner)).Code);
+        await schema.RunAsync("""
+            ALTER TABLE ai_spend_days ADD COLUMN added_later int;
+            CREATE TABLE added_later (id int);
+            INSERT INTO "__EFMigrationsHistory" VALUES ('29990101000000_AddedLater', '11.0.0');
+            """);
+
+        await using var server = Live(await schema.MakeAppRoleAsync());
+        using var client = server.CreateClient();
+    }
+
+    [DatabaseFact]
+    public async Task AnAppThatStartsWhileMigrateRuns_StillStarts()
+    {
+        await using var schema = await Schema.MakeAsync();
+        Assert.Equal(0, (await MigrateAsync(schema.Owner)).Code);
+        // What a migration holds while it runs.
+        await using var release = new NpgsqlConnection(
+            new NpgsqlConnectionStringBuilder(schema.Owner) { Pooling = false }.ConnectionString);
+        await release.OpenAsync();
+        await using var transaction = await release.BeginTransactionAsync();
+        await using var hold = new NpgsqlCommand("LOCK TABLE \"__EFMigrationsHistory\" IN ACCESS EXCLUSIVE MODE", release, transaction);
+        await hold.ExecuteNonQueryAsync();
+
+        await using var server = Live(new NpgsqlConnectionStringBuilder(schema.Owner) { CommandTimeout = 2 }.ConnectionString);
+        using var client = server.CreateClient();
+        using var health = await client.GetAsync("/health/live");
+
+        Assert.True(health.IsSuccessStatusCode);
+    }
+
+    /// <summary>"make ratings" is a file-based app, built with other defaults than the server (PublishAot).</summary>
+    [DatabaseFact]
+    public async Task TheRatingsTool_PrintsWhatIsKept()
+    {
+        await using var schema = await Schema.MakeAsync();
+        Assert.Equal(0, (await MigrateAsync(schema.Owner)).Code);
+        await using (var store = new PostgresAnswerRatingStore(schema.Owner))
+        {
+            foreach (var helpful in (bool[])[true, true, false])
+            {
+                await store.TrySaveAsync(
+                    new AnswerRating(Guid.NewGuid(), "made-up-topic", ["a"], helpful, [], new DateOnly(2026, 12, 1)), 10);
+            }
+        }
+
+        var (code, output) = await RunAsync(RepositoryRoot(), ["run", "tools/ratings.cs"], schema.Owner, TimeSpan.FromMinutes(5));
+
+        Assert.True(code == 0, output);
+        await using var same = new PostgresAnswerRatingStore(schema.Owner);
+        Assert.Contains(RatingReport.Write(await same.ReadAllAsync()).Trim(), output, StringComparison.Ordinal);
+        Assert.Contains("made-up-topic", output, StringComparison.Ordinal);
+    }
+
+    /// <summary>A column of another type, or a key that is gone, breaks a store as surely as a missing column.</summary>
+    [DatabaseFact]
+    public async Task TablesWithAnotherTypeOrWithoutAKey_AreNotReady()
+    {
+        await using var schema = await Schema.MakeAsync();
+        Assert.Equal(0, (await MigrateAsync(schema.Owner)).Code);
+        await schema.RunAsync("""
+            ALTER TABLE answer_ratings DROP CONSTRAINT answer_ratings_pkey;
+            ALTER TABLE answer_ratings ALTER COLUMN is_helpful TYPE text;
+            ALTER TABLE ai_spend_days ALTER COLUMN spent_pounds TYPE numeric(14, 2);
+            ALTER TABLE vehicle_case_runs DROP CONSTRAINT vehicle_case_runs_owner_id_registration_number_fkey;
+            """);
+
+        var (code, output) = await MigrateAsync(schema.Owner);
+
+        Assert.True(code == 1, output);
+        foreach (var problem in (string[])
+                 [
+                     "the column answer_ratings.is_helpful is text, not boolean",
+                     "the column ai_spend_days.spent_pounds is numeric(14,2), not numeric(14,8)",
+                     "the table answer_ratings has no primary key on id",
+                     "the table vehicle_case_runs has no foreign key on owner_id, registration_number to vehicle_case_files"
+                 ])
+        {
+            Assert.Contains(problem, output, StringComparison.Ordinal);
+        }
+    }
+
+    /// <summary>The limit that docs/DATABASE.md records.</summary>
+    [DatabaseFact]
+    public async Task ACarWithMoreThan200Runs_GivesTheNewest200_AndTheListCountsThemAll()
+    {
+        await using var schema = await Schema.MakeAsync();
+        Assert.Equal(0, (await MigrateAsync(schema.Owner)).Code);
+        await using var store = new PostgresVehicleCaseMemoryStore(schema.Owner);
+        var start = new DateTimeOffset(2026, 12, 1, 0, 0, 0, TimeSpan.Zero);
+        for (var i = 0; i < 205; i++)
+        {
+            await store.AppendAgentRunAsync(new VehicleCaseRunRecord(
+                Guid.NewGuid(), "owner", "AA19AAA", "a", "A", "i", "r", "s", $"{i}", "s", false, null, start.AddSeconds(i)));
+        }
+
+        var runs = (await store.GetCaseAsync("owner", "AA19AAA"))!.Runs;
+
+        Assert.Equal(Enumerable.Range(5, 200).Select(i => $"{i}"), runs.Select(run => run.UserMessage));
+        Assert.Equal(205, Assert.Single(await store.ListRecentCasesAsync("owner")).RunCount);
+    }
+
+    [DatabaseFact]
+    public async Task InOurOwnTesting_TheServerMakesTheTables()
+    {
+        await using var schema = await Schema.MakeAsync();
+
+        await using var server = Live(schema.Owner, "Testing");
+        using var client = server.CreateClient();
+
+        Assert.Equal("6", await schema.ReadAsync($"SELECT count(*) FROM pg_tables WHERE schemaname = '{schema.Name}'"));
+    }
+
+    /// <summary>A schema and a role of a test's own, so a database in use is not touched.</summary>
+    private sealed class Schema : IAsyncDisposable
+    {
+        public string Name { get; } = $"database_step_{Guid.NewGuid():N}";
+        public string Role => $"{Name}_app";
+        public string Owner => new NpgsqlConnectionStringBuilder(Database!) { SearchPath = Name }.ConnectionString;
+
+        public static async Task<Schema> MakeAsync()
+        {
+            var schema = new Schema();
+            await RunAsync(Database!, $"CREATE SCHEMA {schema.Name}");
+            return schema;
+        }
+
+        /// <summary>A role with the rights that docs/DATABASE.md lists, and no others.</summary>
+        public async Task<string> MakeAppRoleAsync()
+        {
+            var docs = await File.ReadAllTextAsync(Path.Combine(RepositoryRoot(), "docs", "DATABASE.md"));
+            var password = Guid.NewGuid().ToString("N");
+            var database = new NpgsqlConnectionStringBuilder(Database!).Database ?? "postgres";
+            var statements = Grants().Match(docs).Groups[1].Value
+                .Replace("<app_password>", password, StringComparison.Ordinal)
+                .Replace("<app_role>", Role, StringComparison.Ordinal)
+                .Replace("<database>", database, StringComparison.Ordinal)
+                .Replace("public", Name, StringComparison.Ordinal);
+            await RunAsync(statements);
+            return new NpgsqlConnectionStringBuilder(Owner) { Username = Role, Password = password }.ConnectionString;
+        }
+
+        public Task RunAsync(string sql) => RunAsync(Owner, sql);
+
+        public static async Task RunAsync(string connectionString, string sql)
+        {
+            // No pool: each test has its own role and schema, and a hosted database allows few connections.
+            await using var connection = new NpgsqlConnection(
+                new NpgsqlConnectionStringBuilder(connectionString) { Pooling = false }.ConnectionString);
+            await connection.OpenAsync();
+            await using var command = new NpgsqlCommand(sql, connection);
+            await command.ExecuteNonQueryAsync();
+        }
+
+        public async Task<string?> ReadAsync(string sql)
+        {
+            await using var connection = new NpgsqlConnection(
+                new NpgsqlConnectionStringBuilder(Owner) { Pooling = false }.ConnectionString);
+            await connection.OpenAsync();
+            await using var command = new NpgsqlCommand(sql, connection);
+            return (await command.ExecuteScalarAsync())?.ToString();
+        }
+
+        public async ValueTask DisposeAsync()
+        {
+            await RunAsync(Database!, $"DROP SCHEMA {Name} CASCADE");
+            await RunAsync(Database!, $"""
+                DO $$ BEGIN
+                    IF EXISTS (SELECT FROM pg_roles WHERE rolname = '{Role}') THEN
+                        DROP OWNED BY {Role};
+                        DROP ROLE {Role};
+                    END IF;
+                END $$;
+                """);
+        }
+    }
+
+    [GeneratedRegex("```sql\n(.*?)```", RegexOptions.Singleline)]
+    private static partial Regex Grants();
+
+    [GeneratedRegex("^(DvlaVes|DvsaMot|Llm|ConnectionStrings)(__|:)", RegexOptions.IgnoreCase)]
+    private static partial Regex SettingName();
+}

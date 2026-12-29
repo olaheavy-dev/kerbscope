@@ -154,8 +154,14 @@ internal sealed class OldRatingCleanup(IAnswerRatingStore store, TimeProvider cl
             {
                 await store.DeleteUpToAsync(JevVerifiers.GetUkToday(clock).AddDays(-keepDays), stoppingToken);
             }
-            catch (Exception error) when (!stoppingToken.IsCancellationRequested)
+            catch (Exception error)
             {
+                // A database that closes as the server stops is no fault, and must not end the host with one.
+                if (stoppingToken.IsCancellationRequested)
+                {
+                    return;
+                }
+
                 wait = AfterFailure;
                 logger.LogError("Old ratings were not deleted ({ExceptionType}).", error.GetType().Name);
             }
