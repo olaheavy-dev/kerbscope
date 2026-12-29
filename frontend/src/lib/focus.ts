@@ -6,5 +6,6 @@
  */
 export function isBusyElsewhere(part: Element | null): boolean {
   const active = document.activeElement;
-  return active !== null && !part?.contains(active) && !active.contains(part);
+  if (active === null || active === document.body) return false;
+  return !part?.contains(active) && !active.contains(part);
 }

@@ -27,4 +27,5 @@ it.each([
 
 it("is not busy when nothing has the focus", () => {
   expect(isBusyElsewhere(at("part"))).toBe(false);
+  expect(isBusyElsewhere(null)).toBe(false);
 });
