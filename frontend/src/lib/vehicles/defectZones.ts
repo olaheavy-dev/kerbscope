@@ -67,8 +67,9 @@ export function partSpotFor(car: PicturePoints, zone: string, text: string): Par
     );
   }
 
-  // Half way between the two sills, and hidden by the near one.
-  if (isUnderMiddle(zone, text)) return spot(car.sill, true, [-16, 4]);
+  // Below the sill, between the wheels you can see. The true middle is behind the front wheel here,
+  // and a pin on that wheel would say "front".
+  if (isUnderMiddle(zone, text)) return spot(car.sill, true, [0, 4]);
 
   switch (zone) {
     case "windscreen":

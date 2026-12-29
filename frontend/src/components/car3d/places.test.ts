@@ -83,8 +83,9 @@ describe("a marker never says more than the record", () => {
       const notes = placeNotes([itemOf(line)], PICTURE_WHERE);
       expect(notes, line.label).toContain(NO_END);
       if (/engine_bay|exhaust/.test(line.zone)) {
-        expect(spot.x, line.label).toBeGreaterThan(car.farFrontWheel[0]);
-        expect(spot.x, line.label).toBeLessThan(car.rearWheel[0]);
+        // Clear of both wheels, or the pin would seem to be on one.
+        expect(spot.x - car.frontWheel[0], line.label).toBeGreaterThan(15);
+        expect(car.rearWheel[0] - spot.x, line.label).toBeGreaterThan(15);
         expect(spot.hidden, line.label).toBe(true);
         expect(notes.at(-1), line.label).toBe("Those pins are in the middle.");
         expect(notes, line.label).not.toContain(PICTURE_WHERE);
