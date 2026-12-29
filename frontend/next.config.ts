@@ -30,7 +30,10 @@ const nextConfig: NextConfig = {
   // agentRules (on by default) keeps the AGENTS.md block that points coding agents at the docs in
   // node_modules/next/dist/docs/. Agent feedback, which has agents draft issue reports for
   // Next.js, stays off: create-next-app turns it on, so say so explicitly.
-  experimental: { agentFeedback: false },
+  //
+  // For a call that src/proxy.ts sees, Next.js keeps the body in memory, 10 MB of it by default, so 30 calls to a
+  // page could stop the server (#388). No page reads a body. The calls to /api do not go through there.
+  experimental: { agentFeedback: false, proxyClientMaxBodySize: 1024 },
   // Only the pictures that the build holds. Next.js prints the address of a picture that it cannot fetch, so
   // any other address is refused before that (#268). Every next/image here gets an imported file.
   images: { localPatterns: [{ pathname: "/_next/static/media/**" }] },
