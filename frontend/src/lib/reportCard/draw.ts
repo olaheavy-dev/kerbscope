@@ -83,12 +83,13 @@ export function wrap(text: string, width: number, measure: (text: string) => num
   return line ? [...lines, line] : lines;
 }
 
-/** The narrowest width that needs no more lines, so that no word stands alone at the end. */
+/** The narrowest width that needs no more lines and cuts no word, so that no word stands alone at the end. */
 export function balanced(text: string, width: number, measure: (text: string) => number): number {
   const most = wrap(text, width, measure).length;
   if (most < 2) return width;
+  const least = Math.max(width / 2, ...text.split(/\s+/).map(measure));
   let narrow = width;
-  while (narrow > width / 2 && wrap(text, narrow - 4, measure).length === most) narrow -= 4;
+  while (narrow - 4 >= least && wrap(text, narrow - 4, measure).length === most) narrow -= 4;
   return narrow;
 }
 
