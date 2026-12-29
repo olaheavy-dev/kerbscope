@@ -20,6 +20,14 @@ test("similar cars for a sample car, from a question to the way we count", async
   // This car's own last MOT names its suspension, and not its lights.
   const parts = similar(page).getByRole("list", { name: "Parts they failed on" });
   await expect(parts.getByRole("listitem").first()).toContainText("Lights and electrics");
+  // Each part has its own picture beside its name.
+  for (const [name, part] of [
+    ["Lights and electrics", "lights"],
+    ["Suspension", "suspension"],
+  ] as const) {
+    const row = parts.getByRole("listitem").filter({ hasText: name });
+    await expect(row.locator("svg")).toHaveAttribute("data-part", part);
+  }
   await expect(parts.getByRole("listitem").filter({ hasText: "Also on this car" })).toContainText(
     "Suspension",
   );
