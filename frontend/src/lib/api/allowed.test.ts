@@ -14,6 +14,7 @@ const PAGES_USE: [Method, string][] = [
   ["POST", "v1/assistant/ratings"],
   ["POST", "v1/verifiers/quote-check"],
   ["POST", "v1/verifiers/cra-window"],
+  ["POST", "v1/finance/check"],
 ];
 
 const sent = vi.fn<typeof fetch>();
