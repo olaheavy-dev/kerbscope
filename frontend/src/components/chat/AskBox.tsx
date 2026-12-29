@@ -66,7 +66,7 @@ export function AskBox({
         event.preventDefault();
         if (!busy) onSubmit();
       }}
-      className={`flex gap-[min(0.625rem,2.5vw)] ${isLarge ? "flex-wrap" : ""}`}
+      className={`flex gap-[min(0.625rem,2.8vw)] ${isLarge ? "flex-wrap" : ""}`}
     >
       <div
         data-look={isPlate ? "plate" : "text"}
@@ -74,7 +74,7 @@ export function AskBox({
       >
         <span
           aria-hidden="true"
-          className={`flex shrink-0 items-center justify-center text-sm font-bold transition-colors duration-150 motion-reduce:transition-none sm:w-12 ${isLarge ? "w-10" : "w-[min(2.5rem,11vw)]"} ${isPlate ? "bg-plate-blue text-white" : "bg-bg-tertiary text-text-secondary"}`}
+          className={`flex shrink-0 items-center justify-center text-sm font-bold transition-colors duration-150 motion-reduce:transition-none sm:w-12 ${isLarge ? "w-10" : "w-[min(2.5rem,11.2vw)]"} ${isPlate ? "bg-plate-blue text-white" : "bg-bg-tertiary text-text-secondary"}`}
         >
           {isPlate ? "UK" : <ChatIcon />}
         </span>
@@ -86,7 +86,7 @@ export function AskBox({
         {value === "" ? (
           <span
             aria-hidden="true"
-            className={`pointer-events-none absolute inset-y-0 right-0 flex items-center px-3 pr-0 text-base leading-tight sm:left-12 ${isLarge ? "left-10" : "left-[min(2.5rem,11vw)]"} ${isPlate ? "text-plate-placeholder font-semibold sm:text-lg" : "text-text-secondary"}`}
+            className={`pointer-events-none absolute inset-y-0 right-0 flex items-center px-3 pr-0 text-base leading-tight sm:left-12 ${isLarge ? "left-10" : "left-[min(2.5rem,11.2vw)]"} ${isPlate ? "text-plate-placeholder font-semibold sm:text-lg" : "text-text-secondary"}`}
           >
             <span className="sm:hidden">{shortHint}</span>
             <span className="max-sm:hidden">{hint}</span>
