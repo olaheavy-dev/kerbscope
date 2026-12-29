@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { type FormEvent, useLayoutEffect, useRef, useState } from "react";
+import { type FormEvent, useLayoutEffect, useRef, useState, useTransition } from "react";
 
 import { WarningIcon } from "@/components/Icons";
 import { PlateInput } from "@/components/PlateInput";
@@ -17,6 +17,8 @@ export function GuidePlateForm() {
   const [typed, setTyped] = useState("");
   const [isMissing, setIsMissing] = useState(false);
   const [isReady, setIsReady] = useState(false);
+  /** True until the chat is on the screen. The box is empty by then, so a second press must not ask for a plate. */
+  const [isOpening, startOpening] = useTransition();
   const boxRef = useRef<HTMLInputElement>(null);
 
   // On a slow phone, somebody can type before React starts, as in ChatPage.
@@ -28,6 +30,7 @@ export function GuidePlateForm() {
 
   function submit(event: FormEvent) {
     event.preventDefault();
+    if (isOpening) return;
     const plate = plainPlate(typed);
     if (!plate) {
       setIsMissing(true);
@@ -36,7 +39,7 @@ export function GuidePlateForm() {
     }
     sendToChat({ topic: "Check", plate });
     setTyped("");
-    router.push("/");
+    startOpening(() => router.push("/"));
   }
 
   return (

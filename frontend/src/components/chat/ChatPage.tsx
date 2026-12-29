@@ -285,8 +285,9 @@ export function ChatPage({ below }: { below?: ReactNode }) {
     if (!request) return;
     openedByOtherPageRef.current = true;
     if (request.topic === "Check") {
-      // The box shows the plate while we check it, like one that the person typed here. A question stays.
-      setTyped((now) => now || request.plate);
+      // The box shows the plate while we check it, like one that the person typed here. It takes the place of a plate
+      // whose check failed, but never of other words.
+      setTyped((now) => (!now || plainPlate(now) === failedPlate ? request.plate : now));
       void checkCar(request.plate, held);
       return;
     }

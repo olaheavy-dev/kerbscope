@@ -87,6 +87,9 @@ const PANEL_PAIRS: Pair[] = [
   ...every(["text-primary", "text-secondary"], PANEL_SURFACES, TEXT),
   ...every(["text-link", "accent-primary"], ["bg-primary", "bg-secondary"], TEXT),
   ...every(["focus-ring", "border-secondary"], PANEL_SURFACES, SHAPE),
+  // The error border of a number plate box. No colour has 3:1 on both the navy and the yellow of the plate, so
+  // PlateFrame keeps a gap between the border and the yellow.
+  ...every(["status-danger"], ["bg-primary", "bg-secondary"], SHAPE),
   ...BUTTON,
 ];
 

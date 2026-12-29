@@ -26,12 +26,19 @@ const design = new DOMParser().parseFromString(
 );
 const DESIGN_ARTICLE = design.querySelector("#view-guide article")!;
 
-/** Only the space between words differs, because the two files break their lines in other places. */
-const wordsOf = (element: Element) => element.textContent!.replace(/\s+/g, "");
+/** A line break in a file is one space on the page. */
+const wordsOf = (element: Element) => element.textContent!.replace(/\s+/g, " ").trim();
+/** Each heading, paragraph, level, link and button with its own words, so that a lost space shows. */
+const blocksOf = (element: Element) =>
+  [...element.querySelectorAll("h1, h2, h3, h4, p, li > strong, li > span, a, button")].map(
+    (block) => `${block.tagName}: ${wordsOf(block)}`,
+  );
+/** Every word in its order, so that no text outside those blocks is missed. Blocks have no space between them. */
+const lettersOf = (element: Element) => element.textContent!.replace(/\s+/g, "");
 const officialLinks = (element: Element) =>
   [...element.querySelectorAll("a[href^=https]")].map((link) => [
     link.getAttribute("href"),
-    link.textContent!.replace(/\s+/g, " ").trim(),
+    wordsOf(link),
   ]);
 
 beforeEach(() => {
@@ -45,10 +52,15 @@ describe("the guide", () => {
   // The owner approved these words on 29 December 2026. A change needs a new answer.
   it("says exactly the approved words", () => {
     render(<GuidePage />);
-    expect(wordsOf(screen.getByRole("article"))).toBe(wordsOf(DESIGN_ARTICLE));
-    expect(wordsOf(screen.getByRole("navigation", { name: "On this page" }))).toBe(
-      wordsOf(design.querySelector("#view-guide nav.contents")!),
-    );
+    const contents = design.querySelector("#view-guide nav.contents")!;
+    for (const [ours, approved] of [
+      [screen.getByRole("article"), DESIGN_ARTICLE],
+      [screen.getByRole("navigation", { name: "On this page" }), contents],
+    ] as const) {
+      expect(blocksOf(approved).length).toBeGreaterThan(5);
+      expect(blocksOf(ours)).toEqual(blocksOf(approved));
+      expect(lettersOf(ours)).toBe(lettersOf(approved));
+    }
   });
 
   it("links each fact to its source, with the date", () => {

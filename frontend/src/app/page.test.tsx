@@ -2056,6 +2056,58 @@ describe("questions", () => {
     expect(box()).toHaveValue("Is it a good");
   });
 
+  /** Answers for every car but these, whose check fails. */
+  function mockFailing(...failing: string[]) {
+    const fetchMock = mockApiFetch();
+    const respond = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation((input, init) =>
+      String(input).endsWith("/audit") &&
+      failing.some((plate) => String(init?.body).includes(plate))
+        ? Promise.reject(new Error("offline"))
+        : respond(input, init),
+    );
+    return fetchMock;
+  }
+  const arriveWith = (plate: string) => act(() => void sendToChat({ topic: "Check", plate }));
+
+  it("checks a second plate from a guide after the first one failed, and leaves no old plate", async () => {
+    const fetchMock = mockFailing("AB12CDE");
+    render(page("visible"));
+    arriveWith("AB12CDE");
+    await screen.findByRole("button", { name: "Try again" });
+    arriveWith("YP17KRI");
+    await screen.findByRole("article", { name: /^Result for/ });
+    expect(sent(fetchMock, "/audit").at(-1)).toEqual({ registrationNumber: "YP17KRI" });
+    expect(box()).toHaveValue("");
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("shows the second plate from a guide when both checks fail, so that Enter checks that one", async () => {
+    const fetchMock = mockFailing("AB12CDE", "LD21VWI");
+    render(page("visible"));
+    arriveWith("AB12CDE");
+    await screen.findByRole("button", { name: "Try again" });
+    arriveWith("LD21VWI");
+    await waitFor(() => expect(sent(fetchMock, "/audit")).toHaveLength(2));
+    await screen.findByRole("button", { name: "Try again" });
+    expect(box()).toHaveValue("LD21VWI");
+    fireEvent.submit(box().closest("form")!);
+    await waitFor(() => expect(sent(fetchMock, "/audit")).toHaveLength(3));
+    expect(sent(fetchMock, "/audit").at(-1)).toEqual({ registrationNumber: "LD21VWI" });
+    await screen.findByRole("button", { name: "Try again" });
+  });
+
+  it("keeps words that a person types after a failed check when a guide sends a plate", async () => {
+    mockFailing("AB12CDE", "LD21VWI");
+    render(page("visible"));
+    arriveWith("AB12CDE");
+    await screen.findByRole("button", { name: "Try again" });
+    fireEvent.change(box(), { target: { value: "Is AB12 CDE any" } });
+    arriveWith("LD21VWI");
+    await screen.findByRole("button", { name: "Try again" });
+    expect(box()).toHaveValue("Is AB12 CDE any");
+  });
+
   it("keeps the plate in the box when the check that a guide asked for fails", async () => {
     const fetchMock = mockApiFetch();
     const respond = fetchMock.getMockImplementation()!;

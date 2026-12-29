@@ -164,6 +164,44 @@ test("the plate goes to the chat, and into no address, storage or outside reques
   await expect(box).toHaveValue("");
 });
 
+test("a second press while the chat opens does nothing, and Back shows an empty box and no error", async ({
+  page,
+}) => {
+  // The chat's own files wait, as on a slow phone, so there is time for a second press.
+  let release = () => {};
+  const released = new Promise<void>((resolve) => (release = resolve));
+  await page.goto(GUIDE);
+  await page.waitForLoadState("networkidle");
+  await page.route(
+    (url) => url.pathname === "/" || url.pathname.startsWith("/_next/static/"),
+    async (route) => {
+      await released;
+      await route.continue();
+    },
+  );
+  let checks = 0;
+  page.on("request", (request) => {
+    if (request.url().endsWith("/vehicles/audit")) checks += 1;
+  });
+  const box = page.getByRole("textbox", { name: "Number plate" });
+  const button = page.getByRole("button", { name: "Check this car" });
+  const problem = page.getByText("Enter a number plate, so we know which car");
+  await box.fill("YP17 KRI");
+  await button.dblclick();
+  await expect(box).toHaveValue("");
+  await expect(problem).toHaveCount(0);
+  release();
+  await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
+  expect(checks).toBe(1);
+  await page.goBack();
+  await expect(page).toHaveURL(GUIDE);
+  await expect(box).toHaveValue("");
+  await expect(problem).toHaveCount(0);
+  // The box works again.
+  await button.click();
+  await expect(problem).toBeVisible();
+});
+
 test("Enter before the page is ready keeps the plate and does not load the page again", async ({
   page,
 }) => {
