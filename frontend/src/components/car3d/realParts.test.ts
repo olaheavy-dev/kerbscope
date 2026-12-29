@@ -315,6 +315,7 @@ describe.each([
     ["front_left_brake", "Nearside front calliper sticking"],
     ["rear_right_brake", "Offside rear caliper seized"],
     ["exhaust_emissions", "Exhaust has a minor leak"],
+    ["exhaust_emissions", "Rear exhaust has a minor leak"],
     ["rear_right_tyre", "Offside rear tyre worn"],
     ["front_lights", "Offside headlamp aim too low"],
     ["mirrors", "Nearside mirror glass cracked"],
@@ -326,7 +327,9 @@ describe.each([
     if (name === "Van" && /pad|exhaust|spring|shock absorber/i.test(label)) {
       expect(partFor(zone, label)).toBeNull();
       expect(anchor.position.every(Number.isFinite)).toBe(true);
-      expect(Math.sign(anchor.position[0])).toBe(zone.startsWith("front") ? 1 : -1);
+      // This exhaust text gives no end, so its pin is in the middle.
+      const end = label.startsWith("Exhaust") ? 0 : zone.startsWith("front") ? 1 : -1;
+      expect(Math.sign(anchor.position[0])).toBe(end);
       return;
     }
     expect(boxOf(partFor(zone, label)).containsPoint(new Vector3(...anchor.position))).toBe(true);

@@ -184,6 +184,16 @@ describe("latestFaults", () => {
       "chassis_underbody",
       "The left side, as you sit in the car facing forwards.",
     ],
+    [
+      "Nearside Exhaust rear silencer leaking",
+      "exhaust_emissions",
+      "Rear left, as you sit in the car facing forwards.",
+    ],
+    [
+      "Nearside Exhaust mountings perished front and rear",
+      "exhaust_emissions",
+      "The left side, as you sit in the car facing forwards.",
+    ],
     ["Front brake pads wearing thin both", "front_brakes", null],
     ["Front brake disc worn", "front_brakes", null],
     [
