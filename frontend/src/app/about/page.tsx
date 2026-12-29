@@ -114,7 +114,9 @@ const NOT_CHECKED = [
 function Entry({ title, children }: { title: ReactNode; children: ReactNode }) {
   return (
     <li className="border-border-primary flex flex-col gap-1 border-t py-4">
-      <h3 className="text-text-primary text-base font-semibold">{title}</h3>
+      <h3 className="text-text-primary flex min-h-11 items-center text-base font-semibold">
+        {title}
+      </h3>
       <p className="text-text-secondary text-base leading-relaxed">{children}</p>
     </li>
   );
@@ -155,7 +157,7 @@ export default function AboutPage() {
       <div className="border-border-primary bg-bg-secondary border-b">
         <ul
           aria-label="About our checks"
-          className={`${PAGE_WIDTH_CLASS} grid gap-4 py-6 sm:grid-cols-3 sm:gap-6 sm:py-8`}
+          className={`${PAGE_WIDTH_CLASS} grid grid-cols-[repeat(auto-fit,minmax(min(100%,13rem),1fr))] gap-4 py-6 sm:gap-6 sm:py-8`}
         >
           {FACTS.map(({ Icon, text }) => (
             <li

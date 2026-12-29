@@ -245,7 +245,7 @@ export function CarResult({
 }
 
 /** A square with its icon on top on a phone, and a normal button on a wider screen. */
-const ACTION_CLASS = `${CHIP_CLASS} max-sm:border-border-primary max-sm:min-h-17 max-sm:flex-col max-sm:justify-center max-sm:gap-1.5 max-sm:rounded-md max-sm:px-1 max-sm:text-center max-sm:leading-tight sm:px-3.5`;
+const ACTION_CLASS = `${CHIP_CLASS} max-sm:border-border-primary max-sm:min-h-17 max-sm:flex-col max-sm:justify-start max-sm:pt-2.5 max-sm:pb-2 max-sm:gap-1.5 max-sm:rounded-md max-sm:px-1 max-sm:text-center max-sm:leading-tight sm:px-3.5`;
 const ACTION_ICON_CLASS = "h-5 w-5 sm:h-4 sm:w-4";
 
 function MotItem({ fault, busy, onAsk }: { fault: Fault; busy: boolean; onAsk: () => void }) {

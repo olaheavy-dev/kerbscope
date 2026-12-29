@@ -43,7 +43,7 @@ const SUMMARY = [
   },
 ];
 
-const LINK_CLASS = "text-text-link font-semibold underline underline-offset-4";
+const LINK_CLASS = "text-text-link inline py-3 font-semibold underline underline-offset-4";
 
 /** Every sentence here must be true in the code. Change it together with what it describes. */
 export default function PrivacyPage() {
