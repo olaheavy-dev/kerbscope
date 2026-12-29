@@ -1,0 +1,318 @@
+using System.Collections.Concurrent;
+using System.Diagnostics;
+using System.Net;
+using System.Net.Sockets;
+using System.Text;
+using System.Text.RegularExpressions;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Server.Kestrel.Core;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+
+namespace Kerbscope.AcceptanceTests;
+
+/// <summary>
+/// No number plate, question or AI key reaches a log or a trace (#268). DVLA, DVSA and the AI are stand-ins on real
+/// ports, so the .NET HTTP client and its retry library log and trace as they do in production. Logs are read at
+/// their most detailed level, and everything that OpenTelemetry sends goes to a stand-in collector.
+/// </summary>
+public sealed partial class NoPlateInLogsTests
+{
+    private const string Question = "zzquestion7f3a";
+    private const string AiKey = "made-up-ai-key-9c1d";
+
+    /// <summary>The plate in every way that it can be written: MK15CLI, MK15 CLI, mk15cli, MK15%20CLI.</summary>
+    [GeneratedRegex("mk15(?:%20|[ +_-])*cli", RegexOptions.IgnoreCase)]
+    private static partial Regex Plate();
+
+    private static string[] Found(string text) =>
+    [
+        .. Plate().Matches(text).Select(match => match.Value),
+        .. new[] { Question, AiKey }.Where(marker => text.Contains(marker, StringComparison.OrdinalIgnoreCase))
+    ];
+
+    public enum Fault { TimesOut, Refuses, Answers500 }
+
+    public enum Provider { Dvla, Dvsa, Ai }
+
+    /// <summary>A small web server on a free port. ASP.NET Core is not used, so it adds no spans of its own.</summary>
+    private sealed class StandIn : IAsyncDisposable
+    {
+        private readonly HttpListener _listener = new();
+        private readonly CancellationTokenSource _stopped = new();
+
+        public StandIn(Func<string, string, CancellationToken, Task<(int Status, string Body)>> answer)
+        {
+            Address = $"http://127.0.0.1:{FreePort()}";
+            _listener.Prefixes.Add(Address + "/");
+            _listener.Start();
+            _ = Task.Run(async () =>
+            {
+                while (!_stopped.IsCancellationRequested)
+                {
+                    var context = await _listener.GetContextAsync();
+                    _ = Task.Run(async () =>
+                    {
+                        using var body = new MemoryStream();
+                        await context.Request.InputStream.CopyToAsync(body);
+                        // Latin-1 keeps every byte, and the words inside an OTLP message stay readable.
+                        var (status, reply) = await answer(
+                            context.Request.Url!.AbsolutePath, Encoding.Latin1.GetString(body.ToArray()), _stopped.Token);
+                        context.Response.StatusCode = status;
+                        context.Response.ContentType = "application/json";
+                        await context.Response.OutputStream.WriteAsync(Encoding.UTF8.GetBytes(reply));
+                        context.Response.Close();
+                    });
+                }
+            });
+        }
+
+        public string Address { get; }
+
+        public static int FreePort()
+        {
+            using var socket = new TcpListener(IPAddress.Loopback, 0);
+            socket.Start();
+            return ((IPEndPoint)socket.LocalEndpoint).Port;
+        }
+
+        public async ValueTask DisposeAsync()
+        {
+            await _stopped.CancelAsync();
+            _listener.Close();
+        }
+    }
+
+    private sealed class LogLines : ILoggerProvider, ILogger, ISupportExternalScope
+    {
+        private IExternalScopeProvider _scopes = new LoggerExternalScopeProvider();
+        public ConcurrentQueue<string> Lines { get; } = [];
+        public ILogger CreateLogger(string categoryName) => this;
+        public IDisposable BeginScope<TState>(TState state) where TState : notnull => _scopes.Push(state);
+        public bool IsEnabled(LogLevel logLevel) => true;
+        public void SetScopeProvider(IExternalScopeProvider scopeProvider) => _scopes = scopeProvider;
+
+        public void Log<TState>(
+            LogLevel logLevel, EventId eventId, TState state, Exception? exception,
+            Func<TState, Exception?, string> formatter)
+        {
+            var line = new StringBuilder($"{logLevel}: {formatter(state, exception)} {exception}");
+            _scopes.ForEachScope((scope, text) => text.Append(" | ").Append(scope), line);
+            Lines.Enqueue(line.ToString());
+        }
+
+        public void Dispose()
+        {
+        }
+    }
+
+    private sealed record Sent(string Logs, string OtlpLogs, string OtlpTraces);
+
+    /// <summary>Runs the app at the most detailed level, and returns everything that it wrote after it has stopped.</summary>
+    private static async Task<Sent> RunAsync(
+        Dictionary<string, string> settings, Func<WebApplicationFactory<Program>, Task> use)
+    {
+        var logs = new LogLines();
+        await using var collector = await Collector.StartAsync();
+
+        await using (var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+        {
+            builder.UseEnvironment("Testing")
+                .UseSetting("ConnectionStrings:kerbscope", string.Empty)
+                .UseSetting("OTEL_EXPORTER_OTLP_ENDPOINT", collector.Address)
+                // The default. With http/protobuf the app does not start: its log exporter and its HTTP defaults
+                // need each other.
+                .UseSetting("OTEL_EXPORTER_OTLP_PROTOCOL", "grpc");
+            foreach (var (name, value) in settings)
+            {
+                builder.UseSetting(name, value);
+            }
+
+            builder.ConfigureServices(services =>
+            {
+                // With a key this fetches DVSA's recall file, from the real site.
+                foreach (var update in services.Where(service => service.ImplementationType?.Name == "RecallFileUpdates").ToList())
+                {
+                    services.Remove(update);
+                }
+
+                services.AddSingleton<ILoggerProvider>(logs);
+                // The most detailed level. appsettings.json wins over a test's settings, so the rules are added here.
+                services.PostConfigure<LoggerFilterOptions>(options =>
+                {
+                    foreach (var category in (string?[])[null, "Microsoft.AspNetCore"])
+                    {
+                        options.Rules.Add(new LoggerFilterRule(null, category, LogLevel.Trace, null));
+                    }
+                });
+            });
+        }))
+        {
+            await use(factory);
+        }
+
+        return new Sent(string.Join('\n', logs.Lines), collector.All("LogsService"), collector.All("TraceService"));
+    }
+
+    /// <summary>Takes what OpenTelemetry sends over gRPC, and keeps the bytes. The words inside stay readable.</summary>
+    private sealed class Collector : IAsyncDisposable
+    {
+        private readonly ConcurrentQueue<(string Path, string Body)> _received = [];
+        private WebApplication _app = null!;
+
+        public string Address => _app.Urls.Single();
+
+        public string All(string service) => string.Concat(_received
+            .Where(sent => sent.Path.Contains(service, StringComparison.Ordinal))
+            .Select(sent => sent.Body));
+
+        public static async Task<Collector> StartAsync()
+        {
+            var collector = new Collector();
+            var builder = WebApplication.CreateSlimBuilder();
+            builder.Logging.ClearProviders();
+            builder.WebHost.ConfigureKestrel(options =>
+                options.Listen(IPAddress.Loopback, 0, listen => listen.Protocols = HttpProtocols.Http2));
+            collector._app = builder.Build();
+            collector._app.Run(async context =>
+            {
+                using var body = new MemoryStream();
+                await context.Request.Body.CopyToAsync(body);
+                collector._received.Enqueue((context.Request.Path, Encoding.Latin1.GetString(body.ToArray())));
+                // An empty reply that says all went well: https://grpc.io/docs/guides/wire/
+                context.Response.ContentType = "application/grpc";
+                await context.Response.Body.WriteAsync(new byte[5]);
+                context.Response.AppendTrailer("grpc-status", "0");
+            });
+            await collector._app.StartAsync();
+            return collector;
+        }
+
+        public ValueTask DisposeAsync() => _app.DisposeAsync();
+    }
+
+    private const string Vehicle = """{"registrationNumber":"MK15CLI","make":"FORD","yearOfManufacture":2015}""";
+    private const string History = """{"registration":"MK15CLI","make":"FORD","model":"FOCUS","motTests":[]}""";
+
+    /// <summary>What a failing service might send back. None of it may be written down.</summary>
+    private const string Echo = $$"""{"message":"no MK15CLI, {{Question}}, {{AiKey}}"}""";
+
+    /// <summary>Every provider answers, except the one under test.</summary>
+    private static StandIn Providers(Provider failing, Fault fault) => new(async (path, _, stopped) =>
+    {
+        var provider = path == "/v1/messages" ? Provider.Ai
+            : path.StartsWith("/vehicle-enquiry/", StringComparison.Ordinal) ? Provider.Dvla
+            : Provider.Dvsa;
+        if (path == "/token")
+        {
+            return (200, """{"access_token":"made-up-token","expires_in":3600}""");
+        }
+
+        if (provider == failing && fault == Fault.TimesOut)
+        {
+            await Task.Delay(Timeout.Infinite, stopped);
+        }
+
+        return provider == failing ? (500, Echo) : (200, provider == Provider.Dvla ? Vehicle : History);
+    });
+
+    private static Dictionary<string, string> Settings(string providers, Provider failing, Fault fault)
+    {
+        // Nothing listens here.
+        var closed = $"http://127.0.0.1:{StandIn.FreePort()}";
+        string Address(Provider provider) => provider == failing && fault == Fault.Refuses ? closed : providers;
+        return new Dictionary<string, string>
+        {
+            ["DvlaVes:ProductionApiKey"] = "made-up-dvla-key",
+            ["DvlaVes:ProductionBaseUrl"] = Address(Provider.Dvla),
+            ["DvsaMot:ApiKey"] = "made-up-dvsa-key",
+            ["DvsaMot:ClientId"] = "made-up-client",
+            ["DvsaMot:ClientSecret"] = "made-up-secret",
+            ["DvsaMot:BaseUrl"] = Address(Provider.Dvsa),
+            ["DvsaMot:TokenUrl"] = providers + "/token",
+            ["Llm:ApiKey"] = AiKey,
+            ["Llm:BaseUrl"] = Address(Provider.Ai),
+            ["AgentHarness:MaximumRunDurationSeconds"] = "5"
+        };
+    }
+
+    public static TheoryData<Provider, Fault> EveryFailure()
+    {
+        var cases = new TheoryData<Provider, Fault>();
+        foreach (var provider in Enum.GetValues<Provider>())
+        {
+            foreach (var fault in Enum.GetValues<Fault>())
+            {
+                cases.Add(provider, fault);
+            }
+        }
+
+        return cases;
+    }
+
+    [Theory]
+    [MemberData(nameof(EveryFailure))]
+    public async Task AFailedCall_LeavesNoPlateQuestionOrKey_InLogsOrTraces(Provider failing, Fault fault)
+    {
+        await using var providers = Providers(failing, fault);
+
+        var sent = await RunAsync(Settings(providers.Address, failing, fault), async factory =>
+        {
+            using var client = factory.CreateClient();
+            List<Task> requests = [client.PostAsJsonAsync("/v1/vehicles/audit", new { registrationNumber = "mk15 cli" })];
+            // Without a topic the AI chooses who answers. With one, it chooses the facts.
+            foreach (var path in (string[])["/v1/assistant/run", "/v1/assistant/stream"])
+            {
+                foreach (var topic in (string?[])[null, "History"])
+                {
+                    requests.Add(client.PostAsJsonAsync(
+                        path,
+                        new { message = $"Is MK15 CLI, mk15%20cli, safe? {Question}", registrationNumber = "MK15 CLI", topic }));
+                }
+            }
+
+            await Task.WhenAll(requests);
+        });
+
+        Assert.Empty(Found(sent.Logs));
+        Assert.Empty(Found(sent.OtlpLogs));
+        Assert.Empty(Found(sent.OtlpTraces));
+        // The search read something: the calls are in the traces, and DVSA's path is there without the plate.
+        Assert.Contains("/v1/assistant/stream", sent.OtlpTraces, StringComparison.Ordinal);
+        Assert.Contains(
+            failing switch { Provider.Dvla => "/vehicle-enquiry/", Provider.Ai => "/v1/messages", _ => "/registration/{redacted}" },
+            sent.OtlpTraces,
+            StringComparison.Ordinal);
+        Assert.Contains("HTTP", sent.OtlpLogs, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task TheSearch_FindsAPlateQuestionAndKey_ThatArePutInOnPurpose()
+    {
+        var sent = await RunAsync([], factory =>
+        {
+            var logger = factory.Services.GetRequiredService<ILogger<NoPlateInLogsTests>>();
+            var name = factory.Services.GetRequiredService<IHostEnvironment>().ApplicationName;
+            using var source = new ActivitySource(name);
+            using var span = source.StartActivity();
+            span?.SetTag("plate", "mk15%20cli").SetTag("question", Question).SetTag("key", AiKey);
+            using (logger.BeginScope("car {Plate}", "Mk15 Cli"))
+            {
+#pragma warning disable CA1848, CA1873, CA2254 // A test line, written once.
+                logger.LogTrace("{Question} {Key}", Question, AiKey);
+#pragma warning restore CA1848, CA1873, CA2254
+            }
+
+            return Task.CompletedTask;
+        });
+
+        foreach (var text in (string[])[sent.Logs, sent.OtlpLogs, sent.OtlpTraces])
+        {
+            Assert.Equal(3, Found(text).Distinct(StringComparer.OrdinalIgnoreCase).Count());
+        }
+    }
+}
