@@ -92,6 +92,16 @@ if (!IsOurTesting(builder.Environment))
         throw new InvalidOperationException(
             "Kerbscope is set to DVLA's test service, which has test cars only. Set DvlaVes__Environment to production, and check DvlaVes__BaseUrl and DvlaVes__ProductionBaseUrl.");
     }
+
+    if (!dvlaOptions.IsConfigured)
+    {
+        throw new InvalidOperationException("Set DvlaVes__ProductionApiKey before starting the live server.");
+    }
+
+    if (dvsaOptions.MissingSetting is { } missing)
+    {
+        throw new InvalidOperationException($"Set {missing} before starting the live server.");
+    }
 }
 
 if (dvlaOptions.IsConfigured)
