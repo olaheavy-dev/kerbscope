@@ -12,7 +12,7 @@ The layout is Direction A of the [mock-ups](../../design-review/2026-review/guid
 - **The contents list:** beside the article from 1080 px, and it stays there while the person reads.
 - **The number plate box:** `GuidePlateForm`, the only part that runs in the browser. It uses the site's `PlateInput`, whose field has no name, so a browser can never put it in an address.
 - **The hand over:** `handoff.ts` gets one more request, `{ topic: "Check", plate }`. It stays in this tab's memory, is read once and is too old after 30 seconds, like the others. The box is emptied at the same time. The chat then checks the car as if the person had typed the plate there.
-- **How people get there:** a "Guides" link in the header, as in the design. In one row there is room for it from 768 px. On a phone and a small tablet it is hidden, as "Your rights" is on a phone. Where a phone links to the guides is an open choice for the owner.
+- **How people get there:** a "Guides" link in the header, as in the design. In one row there is room for it from 768 px. On a phone and a small tablet it is hidden, as "Your rights" is on a phone. The footer of every page has a "Guides" link too, so a phone also has a way there.
 - **Traces:** the two new addresses join the list of paths that a trace may show. Any other path under `/guides` is still replaced.
 
 ## Tests

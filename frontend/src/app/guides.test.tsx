@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import GuidesPage, { metadata as listMetadata } from "@/app/guides/page";
 import GuidePage, { metadata as guideMetadata } from "@/app/guides/what-each-mot-result-means/page";
+import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { takeChatRequest } from "@/lib/chat/handoff";
 
@@ -161,4 +162,10 @@ it("the header links to the guides, as in the design", () => {
   expect(
     within(screen.getByRole("navigation", { name: "Main" })).getByRole("link", { name: "Guides" }),
   ).toHaveAttribute("href", "/guides");
+});
+
+// The header has no room for the link on a phone, so the footer is the way there.
+it("is linked from the footer of every page", () => {
+  render(<SiteFooter />);
+  expect(screen.getByRole("link", { name: "Guides" })).toHaveAttribute("href", "/guides");
 });

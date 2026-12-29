@@ -24,6 +24,9 @@ export function SiteFooter() {
           <ToolLink topic="Rights" className={LINK_CLASS}>
             Your rights
           </ToolLink>
+          <Link href="/guides" className={LINK_CLASS}>
+            Guides
+          </Link>
           <ToolLink topic="Credits" className={LINK_CLASS}>
             Credits
           </ToolLink>
