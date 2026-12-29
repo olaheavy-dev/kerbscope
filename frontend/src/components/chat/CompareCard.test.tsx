@@ -38,7 +38,7 @@ it("takes the focus once, and not again when the person comes back to the page",
   const pair: CarPair = [car("YP17 KRI", "FIESTA"), car("LD21 VWI", "FOCUS")];
   const page = (mode: "visible" | "hidden") => (
     <Activity mode={mode}>
-      <CompareCard pair={pair} busy={false} onOpen={vi.fn()} onChange={vi.fn()} />
+      <CompareCard pair={pair} takesFocus busy={false} onOpen={vi.fn()} onChange={vi.fn()} />
     </Activity>
   );
   const { rerender } = render(page("visible"));
@@ -47,6 +47,14 @@ it("takes the focus once, and not again when the person comes back to the page",
   card.blur();
   rerender(page("hidden"));
   rerender(page("visible"));
+  expect(document.body).toHaveFocus();
+});
+
+it("leaves the focus where it is when the person has moved on", () => {
+  const pair: CarPair = [car("YP17 KRI", "FIESTA"), car("LD21 VWI", "FOCUS")];
+  render(
+    <CompareCard pair={pair} takesFocus={false} busy={false} onOpen={vi.fn()} onChange={vi.fn()} />,
+  );
   expect(document.body).toHaveFocus();
 });
 
