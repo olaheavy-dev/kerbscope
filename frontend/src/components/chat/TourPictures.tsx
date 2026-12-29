@@ -15,6 +15,8 @@ import { TOUR_STEPS, type TourStepId } from "@/lib/help/tour";
 // screen reader skips them.
 
 const ROAD = 142;
+/** How far the sky and the road go on above and below the picture. */
+const BEYOND = 1000;
 const DASH = 40;
 const GAP = 16;
 const dashAt = (index: number) => 28 + index * (DASH + GAP);
@@ -23,10 +25,13 @@ export function TourPicture({ at }: { at: number }) {
   const { id } = TOUR_STEPS[at]!;
   const Piece = PIECES[id];
   return (
-    <svg viewBox="0 0 320 176" className="h-auto w-full rounded-md" aria-hidden="true">
-      <rect width="320" height="176" className="fill-scene-sky" />
-      <path d={`M150 0H266L306 ${ROAD}H34Z`} className="fill-logo-beam" />
-      <rect y={ROAD} width="320" height={176 - ROAD} className="fill-scene-road" />
+    // Beside tall words, the picture is as high as they are. Its sky, light and road go on past the 176 lines, so
+    // the scene fills that height, and the car and the marks are never cut off at the sides.
+    <svg viewBox="0 0 320 176" className="h-auto w-full rounded-md @2xl:h-full" aria-hidden="true">
+      <rect y={-BEYOND} width="320" height={ROAD + BEYOND} className="fill-scene-sky" />
+      {/* The two edges of the light meet at the top. */}
+      <path d={`M236.4 -105.6L306 ${ROAD}H34Z`} className="fill-logo-beam" />
+      <rect y={ROAD} width="320" height={176 - ROAD + BEYOND} className="fill-scene-road" />
       {TOUR_STEPS.map((step, index) => (
         <rect
           key={step.id}

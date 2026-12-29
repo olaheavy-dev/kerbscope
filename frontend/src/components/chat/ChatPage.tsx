@@ -170,6 +170,12 @@ interface Turn {
 
 const isWaiting = ({ reply }: Turn) => reply.kind === "ask" && !reply.result && !reply.error;
 
+/** Changes with the newest turn, its answer and the car check. */
+function momentOf(turns: readonly Turn[], checking: string | null): string {
+  const turn = turns.at(-1);
+  return [turn?.id, turn?.tries, turn && isWaiting(turn), checking].join("|");
+}
+
 /** How many cards of this kind the conversation has, up to this one. */
 const numberOf = (turns: readonly Turn[], { id, reply }: Turn) =>
   turns.filter(
@@ -262,6 +268,8 @@ export function ChatPage({ below }: { below?: ReactNode }) {
   const restartedRef = useRef(false);
   const tourButtonRef = useRef<HTMLButtonElement>(null);
   const closedTourRef = useRef(false);
+  /** What the chat showed when the tour closed. A screen reader hears about that until something else happens. */
+  const [closedTour, setClosedTour] = useState<string | null>(null);
   const openedByOtherPageRef = useRef(false);
 
   // A link on another page can send a card here. Next.js can keep this page while the person is on
@@ -304,6 +312,11 @@ export function ChatPage({ below }: { below?: ReactNode }) {
   const newest = turns.at(-1);
   const busy = isComparing || checking !== null || turns.some(isWaiting);
   const started = turns.length > 0;
+  // A check that began before the conversation started or ended reads this when it is done.
+  const startedRef = useRef(started);
+  useLayoutEffect(() => {
+    startedRef.current = started;
+  }, [started]);
   const wantsPlate = !started || plateOpen;
 
   // Next.js hides this page when the person leaves and keeps its state, so this also runs then.
@@ -366,7 +379,9 @@ export function ChatPage({ below }: { below?: ReactNode }) {
   useEffect(() => {
     if (started || !closedTourRef.current) return;
     closedTourRef.current = false;
-    tourButtonRef.current?.focus({ preventScroll: true });
+    // During a car check the button cannot be pressed or have the focus, so the person goes on from the wait.
+    const button = tourButtonRef.current;
+    (button?.disabled ? plateNoteRef.current : button)?.focus({ preventScroll: true });
   }, [started]);
 
   useLayoutEffect(() => {
@@ -423,7 +438,9 @@ export function ChatPage({ below }: { below?: ReactNode }) {
       setPlateOpen(false);
       window.scrollTo?.({ top: 0 });
     }
+    const rest = turns.filter((turn) => turn.id !== id);
     setTurns((before) => before.filter((turn) => turn.id !== id));
+    setClosedTour(momentOf(rest, checking));
   }
 
   /** Opens the real feature below the tour, which stays at its step. */
@@ -559,6 +576,7 @@ export function ChatPage({ below }: { below?: ReactNode }) {
       return;
     }
     const { signal } = newRequest();
+    setClosedTour(null);
     setChecking(wanted);
     setProblem(null);
     setUnclear(null);
@@ -571,7 +589,7 @@ export function ChatPage({ below }: { below?: ReactNode }) {
       // The person can have started a question in the meantime. It stays, and they can go on typing.
       const box = boxRef.current;
       keepsBoxRef.current =
-        !started &&
+        !startedRef.current &&
         box !== null &&
         document.activeElement === box &&
         plainPlate(box.value) !== wanted;
@@ -714,6 +732,7 @@ export function ChatPage({ below }: { below?: ReactNode }) {
   }
 
   function startAgain() {
+    setClosedTour(null);
     abortRef.current?.abort();
     restartedRef.current = true;
     setTurns([]);
@@ -1119,7 +1138,7 @@ export function ChatPage({ below }: { below?: ReactNode }) {
           className={`flex flex-col gap-6 pt-6 pb-10 ${started ? `flex-1 ${CHAT_COLUMN_CLASS}` : PAGE_COLUMN_CLASS}`}
         >
           <p role="status" className="sr-only">
-            {announce(turns, checking)}
+            {closedTour === momentOf(turns, checking) ? "Tour closed." : announce(turns, checking)}
           </p>
           {started ? (
             <h1 className="sr-only">Your conversation</h1>
@@ -1148,7 +1167,13 @@ export function ChatPage({ below }: { below?: ReactNode }) {
                     {TOUR_NAME}
                   </button>
                 </div>
-                {plateNote}
+                <div
+                  ref={plateNoteRef}
+                  tabIndex={-1}
+                  className="flex flex-col gap-5 outline-none empty:hidden"
+                >
+                  {plateNote}
+                </div>
                 <p className="text-text-secondary max-w-[60ch] text-sm leading-relaxed">
                   Free, with no account.{" "}
                   {samplePlates === null

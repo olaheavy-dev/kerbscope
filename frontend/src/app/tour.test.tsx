@@ -26,6 +26,12 @@ const car = (registrationNumber: string) =>
   }) as unknown as VehicleAuditResponse;
 
 const fetchMock = vi.fn<typeof fetch>();
+/** The made-up cars that this copy of the site offers. The live site has none. */
+const samples = vi.hoisted(() => vi.fn(async (): Promise<string[]> => []));
+vi.mock("@/lib/vehicles/auditClient", async (original) => ({
+  ...(await original<typeof import("@/lib/vehicles/auditClient")>()),
+  fetchSamplePlates: samples,
+}));
 const requests = () =>
   fetchMock.mock.calls.map(
     ([input]) => new URL(input instanceof Request ? input.url : String(input), "http://x").pathname,
@@ -40,6 +46,7 @@ beforeEach(() => {
   vi.resetModules();
   localStorage.clear();
   sessionStorage.clear();
+  samples.mockResolvedValue([]);
   fetchMock.mockReset();
   fetchMock.mockImplementation(async (input, init) => {
     const url = input instanceof Request ? input.url : String(input);
@@ -73,6 +80,17 @@ const turns = () =>
 function say(text: string) {
   fireEvent.change(box(), { target: { value: text } });
   fireEvent.submit(box().closest("form")!);
+}
+/** Every car check waits until `answer` runs. */
+function holdChecks() {
+  let answer = () => {};
+  const wait = new Promise<void>((resolve) => (answer = resolve));
+  const respond = fetchMock.getMockImplementation()!;
+  fetchMock.mockImplementation(async (input, init) => {
+    if (String(input).endsWith("/audit")) await wait;
+    return respond(input, init);
+  });
+  return () => answer();
 }
 async function check(plate = "YP17 KRI") {
   say(plate);
@@ -251,7 +269,6 @@ describe("the steps", () => {
       expect(box()).toHaveFocus();
       expect(box().closest("[data-look]")).toHaveAttribute("data-look", "plate");
       expect(requests()).toEqual(before);
-      expect(document.body).not.toHaveTextContent(/made-up/i);
       await check();
       expect(step()).toBe(TOUR_STEPS.find((each) => each.id === id)!.title);
     },
@@ -264,7 +281,6 @@ describe("the steps", () => {
     fireEvent.click(inTour("Open the comparison"));
     expect(turns()).toEqual(["Show me around", "Compare two cars"]);
     expect(screen.getByLabelText("First car's number plate")).toHaveFocus();
-    expect(document.body).not.toHaveTextContent(/made-up/i);
   });
 
   it.each([
@@ -300,13 +316,7 @@ describe("the steps", () => {
   });
 
   it("can be read and closed during a check, but opens nothing until it ends", async () => {
-    let answer = () => {};
-    const wait = new Promise<void>((resolve) => (answer = resolve));
-    const respond = fetchMock.getMockImplementation()!;
-    fetchMock.mockImplementation(async (input, init) => {
-      if (String(input).endsWith("/audit")) await wait;
-      return respond(input, init);
-    });
+    const answer = holdChecks();
     await open();
     press("Show me around");
     say("YP17 KRI");
@@ -314,10 +324,107 @@ describe("the steps", () => {
     fireEvent.click(inTour("Next"));
     expect(step()).toBe("See what we found");
     press("Close the tour");
-    expect(screen.getByText(/^Checking the records for YP17KRI/)).toBeInTheDocument();
+    expect(screen.getByText("Checking this car's records")).toBeInTheDocument();
     answer();
     expect(await screen.findByRole("article", { name: "Result for YP17KRI" })).toBeInTheDocument();
   });
+});
+
+describe("Close, in the middle of a car check", () => {
+  async function closeWhileChecking() {
+    const answer = holdChecks();
+    await open();
+    press("Show me around");
+    say("YP17 KRI");
+    press("Close the tour");
+    return async () => {
+      answer();
+      return screen.findByRole("article", { name: "Result for YP17KRI" });
+    };
+  }
+
+  it("puts the focus on the wait, and then on the result", async () => {
+    const finish = await closeWhileChecking();
+    expect(screen.getByRole("button", { name: "Show me around" })).toBeDisabled();
+    expect(document.activeElement).not.toBe(document.body);
+    expect(document.activeElement).toHaveTextContent("Checking this car's records");
+    await finish();
+    expect(screen.getByTestId("chat-turn")).toHaveFocus();
+  });
+
+  it("leaves a person who types in the box there, with their words, when the result arrives", async () => {
+    const finish = await closeWhileChecking();
+    box().focus();
+    fireEvent.change(box(), { target: { value: "Is it cheap to run" } });
+    await finish();
+    expect(box()).toHaveFocus();
+    expect(box()).toHaveValue("Is it cheap to run");
+  });
+});
+
+describe("what a screen reader hears after Close", () => {
+  const said = () => screen.getAllByRole("status").map((status) => status.textContent);
+
+  it("says that the tour closed, and not again what the older card said", async () => {
+    await open();
+    press("Garage quote");
+    say("show me around");
+    press("Close the tour");
+    expect(said()).toContain("Tour closed.");
+    expect(said().join()).not.toContain("Quote card");
+    press("Your rights");
+    expect(said()).not.toContain("Tour closed.");
+    press("Start again");
+    expect(said()).not.toContain("Tour closed.");
+  });
+
+  it("says it on the empty home page, and then the next check", async () => {
+    await open();
+    press("Show me around");
+    press("Close the tour");
+    expect(said()).toContain("Tour closed.");
+    fetchMock.mockImplementation(async () => new Response("{}", { status: 500 }));
+    say("YP17 KRI");
+    expect(said()).toContain("Checking the records for YP17KRI...");
+    await screen.findByRole("alert");
+    expect(said()).not.toContain("Tour closed.");
+  });
+});
+
+describe("a copy of the site for testing, which has made-up cars", () => {
+  beforeEach(() => samples.mockResolvedValue(["YP17KRI", "LD21VWI"]));
+
+  it.each(TOUR_STEPS.map(({ id }) => id))(
+    "step %j names none of them, types none and checks none",
+    async (id) => {
+      await open();
+      // The offer is there for the testers, so this test can fail.
+      expect(screen.getByRole("button", { name: /YP17 ?KRI/ })).toBeInTheDocument();
+      press("Show me around");
+      goTo(id);
+      const { open: name } = TOUR_STEPS.find((each) => each.id === id)!;
+      const before = requests();
+      fireEvent.click(inTour(name));
+      await act(async () => {});
+      expect(tour()).not.toHaveTextContent(/made.up|YP17|LD21/i);
+      expect(screen.getByRole("textbox", { name: /type a number plate$/ })).toHaveValue("");
+      const first = screen.queryByLabelText("First car's number plate");
+      if (id === "compare") expect(first).toHaveValue("");
+      expect(requests()).toEqual(before);
+      expect(turns().join()).not.toMatch(/YP17|LD21/);
+    },
+  );
+});
+
+it("has the picture of a number plate on every button that asks for one", async () => {
+  await open();
+  press("Show me around");
+  const icon = (name: string) => inTour(name).querySelector("svg")!.innerHTML;
+  const plate = icon("Enter a number plate");
+  fireEvent.click(inTour("Next"));
+  expect(icon("Enter a number plate")).toBe(plate);
+  await check();
+  expect(icon("Open this car's card")).not.toBe(plate);
 });
 
 describe("the hints", () => {

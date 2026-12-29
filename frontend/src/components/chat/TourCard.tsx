@@ -44,7 +44,8 @@ export function TourCard({
   const [hasMoved, setHasMoved] = useState(false);
   const wordsRef = useRef<HTMLDivElement>(null);
   const step = TOUR_STEPS[at]!;
-  const Icon = ICON[step.id];
+  const asksForPlate = step.id === "check" || (step.id === "card" && !hasCar);
+  const Icon = asksForPlate ? PlateIcon : ICON[step.id];
 
   function goTo(next: number) {
     setAt(next);
@@ -55,9 +56,9 @@ export function TourCard({
 
   return (
     <article aria-label={TOUR_NAME} className={`${CARD_CLASS} @container`}>
-      <div className="grid items-center gap-4 @2xl:grid-cols-[minmax(0,17rem)_minmax(0,1fr)] @2xl:gap-6">
+      <div className="grid gap-4 @2xl:grid-cols-[minmax(0,17rem)_minmax(0,1fr)] @2xl:gap-6">
         <TourPicture at={at} />
-        <div className="flex min-w-0 flex-col gap-3">
+        <div className="flex min-w-0 flex-col justify-center gap-3">
           <div className="-my-1 flex flex-wrap items-center justify-between gap-x-3">
             <p className="text-text-secondary text-sm font-semibold">{stepOf(at)}</p>
             <button
