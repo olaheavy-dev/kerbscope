@@ -195,6 +195,8 @@ export interface AgentRunResult {
   verificationReasonCode?: string;
   /** The checked facts that the summary shows, by id. */
   factIds?: string[];
+  /** The recall card takes the summary's place. Absent from an older API, which also saves the summary. */
+  showsRecallCard?: boolean;
 }
 
 export interface AgentRunRequestPayload {
@@ -202,6 +204,8 @@ export interface AgentRunRequestPayload {
   registrationNumber?: string;
   /** Set by a button that says what the person needs, so no AI chooses. */
   topic?: HelpTopic;
+  /** The words ask about safety recalls, so the recall card can take the answer's place. */
+  recallQuestion?: boolean;
 }
 
 export class VehicleAuditError extends Error {

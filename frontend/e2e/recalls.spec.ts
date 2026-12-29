@@ -138,6 +138,7 @@ test("a card that the assistant chose says which car it is about", async ({ page
         handoff: { toAgentId: "mot-history-analyst", reasonCode: "ai-chosen" },
         status: "Completed",
         summary: "",
+        showsRecallCard: true,
         toolReceipts: [],
         citations: [],
       },

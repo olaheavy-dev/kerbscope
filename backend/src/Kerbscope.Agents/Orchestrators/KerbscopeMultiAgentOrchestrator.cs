@@ -68,19 +68,36 @@ public sealed class KerbscopeMultiAgentOrchestrator(
                 Intent: "single-agent-fallback",
                 ReasonCode: "multi-agent-disabled");
 
-            return await harness.RunAsync(fallback, handoff, request, onEvent, cancellationToken);
+            return await RunSpecialistAsync(fallback, handoff, request, onEvent, cancellationToken);
         }
 
         var choice = await chooser.ChooseAsync(request, cancellationToken);
         return choice switch
         {
-            { Decision: { } decision } => await harness.RunAsync(
+            { Decision: { } decision } => await RunSpecialistAsync(
                 decision.SelectedAgent, decision.Handoff, request, onEvent, cancellationToken),
             { Kind: RoutingChoiceKind.OffTopic } =>
                 WithoutASpecialist(AgentRunStatuses.OffTopic, "off-topic", SpecialistChooser.AiReasonCode, OffTopicReply),
             { Kind: RoutingChoiceKind.Greeting } =>
                 WithoutASpecialist(AgentRunStatuses.Greeting, "greeting", SpecialistChooser.AiReasonCode, GreetingReply),
             _ => AskForTopic()
+        };
+    }
+
+    private async Task<AgentRunResult> RunSpecialistAsync(
+        AgentDefinition agent,
+        AgentHandoff handoff,
+        AgentRunRequest request,
+        Func<AgentRunEvent, CancellationToken, ValueTask>? onEvent,
+        CancellationToken ct)
+    {
+        var result = await harness.RunAsync(agent, handoff, request, onEvent, ct);
+        // A refusal stays, because the person must see it.
+        return result with
+        {
+            ShowsRecallCard = request.RecallQuestion
+                && agent.Id == KerbscopeAgentCatalog.MotHistoryAnalystId
+                && result.Status != AgentRunStatuses.PolicyBlocked
         };
     }
 }

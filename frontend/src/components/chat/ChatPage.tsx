@@ -397,6 +397,7 @@ export function ChatPage() {
           message: question.text,
           ...(question.plate ? { registrationNumber: question.plate } : {}),
           ...(question.topic ? { topic: question.topic } : {}),
+          ...(isRecallQuestion(question.text) ? { recallQuestion: true } : {}),
         },
         {
           onTextDelta: (delta) => {
@@ -1109,12 +1110,8 @@ function replyFor(question: Question, result: AgentRunResult): Reply {
     return { kind: "tool", topic: "Quote", plate: question.plate };
   if (result.verificationReasonCode === "missing-cra-input")
     return { kind: "tool", topic: "Rights", plate: question.plate };
-  // The assistant says that it is about the car's history, so the recall card answers it. A refusal stays.
-  if (
-    result.handoff.toAgentId === "mot-history-analyst" &&
-    result.status !== "PolicyBlocked" &&
-    isRecallQuestion(question.text)
-  ) {
+  // The API decides, because it saves what the person saw.
+  if (result.showsRecallCard) {
     return question.about
       ? { kind: "recalls", audit: question.about, isChosen: true }
       : { kind: "which-car", card: "recalls" };
