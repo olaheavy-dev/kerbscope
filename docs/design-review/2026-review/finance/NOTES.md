@@ -89,6 +89,6 @@ Playwright opened every state at 360, 768 and 1440 px, in light and dark: no sid
 
 The owner chose **Direction A (`Side-by-Side Cost Ledger`)**, for the layout only. On 29 December 2026, asked whether they approved this layout and the layout of the guide page, the owner answered: "Yes, both (Recommended)". An earlier version of this file gave 28 December 2026, but did not record the owner's words.
 
-**Not approved yet:** the words about the fee at the end (its label, its info text and its lines in the answer). They changed after the answer below, and wait for the owner.
+**The fee at the end** (its label, its info text and its lines in the answer) changed after the answer below. The owner approved the change on 29 December 2026: "Yes, one box for the end fee (Recommended)", over a box for each kind of fee.
 
 **The words:** on 29 December 2026 the owner was sent the changed legal and money words, and answered "Approve as they are". No lawyer has read the page. One line, that a person may owe up to the full amount after the finance company ends the agreement, has only Shelter's guide for debt advisers behind it. The owner knew this and chose "Approve as they are" over "Approve, lawyer before launch (Recommended)". A change of these words needs a new answer.
