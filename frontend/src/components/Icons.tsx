@@ -1017,3 +1017,61 @@ export function PhoneIcon({ className = DEFAULT_CLASS }: IconProps) {
     </svg>
   );
 }
+
+/** Money that is still owed on a car. */
+export function PoundIcon({ className = DEFAULT_CLASS }: IconProps) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.75}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <circle cx="12" cy="12" r="9" />
+      <path d="M15 8.6a2.6 2.6 0 0 0-5 1V16M8.5 12.5H13M8.5 16H15" />
+    </svg>
+  );
+}
+
+/** A lock that somebody opened: theft. */
+export function OpenLockIcon({ className = DEFAULT_CLASS }: IconProps) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.75}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <rect x="5" y="11" width="14" height="9" rx="2" />
+      <path d="M8 11V8a4 4 0 0 1 7.7-1.5M12 14.5v2" />
+    </svg>
+  );
+}
+
+/** A car with its front pushed in. */
+export function WriteOffIcon({ className = DEFAULT_CLASS }: IconProps) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.75}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M3 16v-4l2.5-1 2-4h5L11 10l3 1.5-1 2.5M17 9l1.5 2 2.5 1v4h-2M8 16h8" />
+      <circle cx="6.5" cy="16.5" r="1.8" />
+      <circle cx="17.5" cy="16.5" r="1.8" />
+    </svg>
+  );
+}

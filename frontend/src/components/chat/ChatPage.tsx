@@ -1,8 +1,8 @@
 "use client";
 
-import Image from "next/image";
 import {
   type ComponentProps,
+  type ReactNode,
   useEffect,
   useEffectEvent,
   useLayoutEffect,
@@ -30,6 +30,7 @@ import { CarWaiting, Waiting } from "@/components/chat/Waiting";
 import { ReportCardAnswer } from "@/components/chat/ReportCardAnswer";
 import { SimilarCard } from "@/components/chat/SimilarCard";
 import { ScopeReply } from "@/components/chat/ScopeReply";
+import { ExampleCar } from "@/components/home/ExampleCar";
 import { SiteFooter } from "@/components/SiteFooter";
 import { NumberPlate } from "@/components/NumberPlate";
 import { SiteHeader } from "@/components/SiteHeader";
@@ -67,7 +68,6 @@ import { findPlate, plainPlate, readPlateBox } from "@/lib/vehicles/plate";
 import { isReportCardQuestion } from "@/lib/reportCard/question";
 import { aboutThisCar, isQuickRecallQuestion, isRecallQuestion } from "@/lib/vehicles/recalls";
 import { isSimilarQuestion } from "@/lib/vehicles/similarCars";
-import { resolveVehicleVisual, VEHICLE_CUTOUT_IMAGE_CLASS } from "@/lib/vehicles/vehicleAssets";
 
 const LEFT_PAGE = "left-page";
 const PLATE_NEEDED = "Enter a number plate, so we know which car to check.";
@@ -114,8 +114,6 @@ const SHORTCUTS: readonly {
   { topic: "Rights", label: "Your rights", short: "Your rights", Icon: ScalesIcon },
   { topic: "Letter", label: "Write a letter", short: "Letter", Icon: LetterIcon },
 ];
-
-const START_CAR = resolveVehicleVisual("FORD", "FIESTA", "hatchback");
 
 /** A question for the assistant. It keeps its own car, so a retry never asks about another one. */
 interface Question {
@@ -219,8 +217,11 @@ function announce(turns: readonly Turn[], checking: string | null): string {
     : `Answer: ${spokenAnswer(reply.result)}`;
 }
 
-/** The home page: one conversation, where each answer is a card. */
-export function ChatPage() {
+/**
+ * The home page: one conversation, where each answer is a card. What is `below` the box goes when the conversation
+ * starts, and comes back with "Start again".
+ */
+export function ChatPage({ below }: { below?: ReactNode }) {
   const [turns, setTurns] = useState<Turn[]>([]);
   const [car, setCar] = useState<VehicleAuditResponse | null>(null);
   const [typed, setTyped] = useState("");
@@ -1020,75 +1021,72 @@ export function ChatPage() {
             if (document.activeElement === target) target.scrollIntoView?.({ block: "nearest" });
           });
         }}
-        className={`flex flex-1 flex-col gap-6 pt-6 pb-10 [&_a]:scroll-mt-16 [&_a]:scroll-mb-40 [&_button]:scroll-mt-16 [&_button]:scroll-mb-40 [&_input]:scroll-mt-32 [&_input]:scroll-mb-40 [&_textarea]:scroll-mt-32 [&_textarea]:scroll-mb-40 ${started ? CHAT_COLUMN_CLASS : PAGE_COLUMN_CLASS}`}
+        className="relative flex flex-1 flex-col [&_a]:scroll-mt-16 [&_a]:scroll-mb-40 [&_button]:scroll-mt-16 [&_button]:scroll-mb-40 [&_input]:scroll-mt-32 [&_input]:scroll-mb-40 [&_textarea]:scroll-mt-32 [&_textarea]:scroll-mb-40"
       >
-        <p role="status" className="sr-only">
-          {announce(turns, checking)}
-        </p>
-        {started ? (
-          <h1 className="sr-only">Your conversation</h1>
-        ) : (
-          <div className="grid items-center gap-x-12 gap-y-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,3fr)] lg:pt-6">
-            <div className="flex min-w-0 flex-col gap-5">
-              <div>
-                <h1 className="text-text-primary text-3xl leading-[1.08] font-semibold tracking-[-0.035em] text-balance sm:text-5xl">
-                  What do you need help with?
-                </h1>
-                <p className="text-text-secondary mt-3 max-w-[46ch] text-base leading-relaxed text-balance sm:text-lg">
-                  Help with buying, repairing or returning a used car.
+        <div
+          className={`flex flex-col gap-6 pt-6 pb-10 ${started ? `flex-1 ${CHAT_COLUMN_CLASS}` : PAGE_COLUMN_CLASS}`}
+        >
+          <p role="status" className="sr-only">
+            {announce(turns, checking)}
+          </p>
+          {started ? (
+            <h1 className="sr-only">Your conversation</h1>
+          ) : (
+            <div className="grid items-center gap-x-12 gap-y-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,3fr)] lg:pt-6">
+              <div className="flex min-w-0 flex-col gap-5">
+                <div>
+                  <h1 className="text-text-primary text-3xl leading-[1.08] font-semibold tracking-[-0.035em] text-balance sm:text-5xl">
+                    What do you need help with?
+                  </h1>
+                  <p className="text-text-secondary mt-3 max-w-[46ch] text-base leading-relaxed text-balance sm:text-lg">
+                    Help with buying, repairing or returning a used car.
+                  </p>
+                </div>
+                {askBox}
+                {shortcuts}
+                {plateNote}
+                <p className="text-text-secondary max-w-[60ch] text-sm leading-relaxed">
+                  Free, with no account.{" "}
+                  {samplePlates === null
+                    ? "Each result says where its records come from."
+                    : samplePlates.length > 0
+                      ? "The cars and their records are made up."
+                      : "The records come from DVLA and DVSA."}{" "}
+                  We do not check for money owed on the car, theft or write-offs.
                 </p>
               </div>
-              {askBox}
-              {shortcuts}
-              {plateNote}
-              <p className="text-text-secondary max-w-[60ch] text-sm leading-relaxed">
-                Free, with no account.{" "}
-                {samplePlates === null
-                  ? "Each result says where its records come from."
-                  : samplePlates.length > 0
-                    ? "The cars and their records are made up."
-                    : "The records come from DVLA and DVSA."}{" "}
-                We do not check for money owed on the car, theft or write-offs.
-              </p>
+              <ExampleCar />
             </div>
-            <Image
-              src={START_CAR.image}
-              width={600}
-              height={338}
-              alt=""
-              priority
-              sizes="(min-width: 1024px) 28rem, 60vw"
-              className={`${VEHICLE_CUTOUT_IMAGE_CLASS} mx-auto max-w-64 lg:max-w-none`}
-            />
-          </div>
-        )}
+          )}
 
-        {turns.map((turn) => (
-          <section
-            key={turn.id}
-            ref={turn === newest ? newestRef : undefined}
-            tabIndex={-1}
-            aria-label={turn.says}
-            data-testid="chat-turn"
-            className="flex scroll-mt-16 flex-col gap-3 outline-none"
-          >
-            <p className="bg-bg-tertiary text-text-primary max-w-[85%] self-end rounded-2xl rounded-br-sm px-4 py-2.5 text-base font-semibold break-words">
-              {turn.says}
-            </p>
-            {renderReply(turn)}
-          </section>
-        ))}
-
-        {started && (plateOpen || checking) && hasPlateNote ? (
-          <div ref={plateNoteRef} className={CARD_CLASS}>
-            {checking || asksWhichCar ? null : (
-              <p className="text-text-primary text-base font-bold">
-                Enter the number plate in the box below.
+          {turns.map((turn) => (
+            <section
+              key={turn.id}
+              ref={turn === newest ? newestRef : undefined}
+              tabIndex={-1}
+              aria-label={turn.says}
+              data-testid="chat-turn"
+              className="flex scroll-mt-16 flex-col gap-3 outline-none"
+            >
+              <p className="bg-bg-tertiary text-text-primary max-w-[85%] self-end rounded-2xl rounded-br-sm px-4 py-2.5 text-base font-semibold break-words">
+                {turn.says}
               </p>
-            )}
-            {plateNote}
-          </div>
-        ) : null}
+              {renderReply(turn)}
+            </section>
+          ))}
+
+          {started && (plateOpen || checking) && hasPlateNote ? (
+            <div ref={plateNoteRef} className={CARD_CLASS}>
+              {checking || asksWhichCar ? null : (
+                <p className="text-text-primary text-base font-bold">
+                  Enter the number plate in the box below.
+                </p>
+              )}
+              {plateNote}
+            </div>
+          ) : null}
+        </div>
+        {started ? null : below}
       </main>
 
       {started ? (
