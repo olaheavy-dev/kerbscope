@@ -252,13 +252,14 @@ export function RightsLetter({
       className="border-border-primary bg-bg-secondary flex flex-col gap-6 rounded-lg border p-5 sm:p-6"
     >
       <div>
-        <div className="flex items-center gap-3.5">
+        {/* With large text, the title goes under its icon when its longest word has no room beside it. */}
+        <div className="flex flex-wrap items-center gap-3.5">
           <IconTile Icon={LetterIcon} />
           <h2
             id={`${uid}-title`}
             data-part="letter"
             tabIndex={-1}
-            className="text-text-primary min-w-0 scroll-mt-5 text-xl leading-tight font-bold outline-none sm:text-2xl"
+            className="text-text-primary min-w-min flex-1 scroll-mt-5 text-xl leading-tight font-bold outline-none sm:text-2xl"
           >
             Write to the {onFinance ? "finance company" : "dealer"}
           </h2>

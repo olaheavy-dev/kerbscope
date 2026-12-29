@@ -9,6 +9,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { flushSync } from "react-dom";
 
 import { CHIP_CLASS, SUBMIT_CLASS } from "@/components/chat/cardClasses";
 import { Choices, FieldProblem, describedBy } from "@/components/FormFields";
@@ -169,9 +170,15 @@ export function RightsTool({
   }
   useImperativeHandle(ref, () => ({
     show(part) {
-      if (part === "answers") changeAnswers();
-      else setIsEditing(false);
-      if (part === "letter") setIsLetterOpen(true);
+      if (part === "answers") {
+        changeAnswers();
+        return;
+      }
+      // The letter moves when it opens, so it must stand in its place before the window scrolls to it.
+      flushSync(() => {
+        setIsEditing(false);
+        if (part === "letter") setIsLetterOpen(true);
+      });
     },
   }));
 
