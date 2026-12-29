@@ -1,22 +1,14 @@
 import type { HelpTopic } from "@/lib/assistant/topics";
-import type { CarPair } from "@/lib/compare/pair";
-import type { VehicleAuditResponse } from "@/lib/vehicles/auditClient";
 
 export type ToolTopic = Exclude<HelpTopic, "History">;
 
-/** What another page asks the chat to do about one car: a question, or a card to open. Or two cars to compare. */
-export type ChatRequest =
-  | ({ audit: VehicleAuditResponse; pair?: undefined } & (
-      { question: string; topic?: undefined } | { topic: ToolTopic; question?: undefined }
-    ))
-  | { pair: CarPair }
-  /** From a link that is about no car. The chat uses the car that it knows. */
-  | { audit?: undefined; pair?: undefined; question?: undefined; topic: ToolTopic };
+/** A card that a link on another page asks the chat to open. The chat uses the car that it knows. */
+export type ChatRequest = { topic: ToolTopic };
 
 /** The addresses of the cards that have a link of their own. */
 export const TOOL_ADDRESS = { Quote: "#quote", Rights: "#rights" } as const;
 
-// It stays in this tab's memory, so a question or a plate never goes into an address or into storage.
+// It stays in this tab's memory, not in an address or in storage.
 let waiting: { request: ChatRequest; sentAt: number } | null = null;
 
 /** Older than this, the person went somewhere else first, and no longer expects the chat to ask it. */

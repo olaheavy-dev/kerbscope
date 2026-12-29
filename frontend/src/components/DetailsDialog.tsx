@@ -1,14 +1,11 @@
 "use client";
 
-import Link from "next/link";
 import {
   type ComponentType,
-  createContext,
   type MouseEvent,
   type ReactNode,
-  useContext,
-  useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
@@ -16,29 +13,65 @@ import {
 import { ExpandIcon } from "@/components/Icons";
 import { CHIP_CLASS, MAIN_CHIP_CLASS } from "@/components/chat/ChatCards";
 
-/** Closes the window for a new page, and leaves its step in the history for that page to take. */
-const LeaveContext = createContext(() => {});
+/**
+ * Each open window has its own step in the browser's history, for the Back button. A step has a number,
+ * higher than every earlier one, also after a reload. The windows that are open are listed here, the one on
+ * top last. The one rule: the browser never rests on a step whose window is not open.
+ */
+type OpenStep = { number: number; shut: () => void; isPushed: boolean };
+let openSteps: OpenStep[] = [];
+let lastStep = 0;
+/** We asked the browser to go back, which it does a moment later. A new step has to wait until it has. */
+let isGoingBack = false;
 
-/** A link inside the window to another page of this site. One press of Back then returns to the chat. */
-export function LeaveLink({
-  href,
-  className,
-  prefetch,
-  children,
-}: {
-  href: string;
-  className: string;
-  /** False for an address that holds a number plate, so it is asked for only on a press. */
-  prefetch?: false;
-  children: ReactNode;
-}) {
-  const leave = useContext(LeaveContext);
-  return (
-    // "replace" takes the window's own step.
-    <Link href={href} replace prefetch={prefetch} className={className} onNavigate={leave}>
-      {children}
-    </Link>
-  );
+const stepOf = (state: { kerbscopeWindow?: number } | null) => state?.kerbscopeWindow ?? 0;
+
+/** Leaves a step that has no window: after a close, Forward or a reload. */
+export function leaveUnusedStep() {
+  const step = stepOf(window.history.state);
+  if (isGoingBack || step === 0 || openSteps.some(({ number }) => number === step)) return;
+  isGoingBack = true;
+  window.history.back();
+}
+
+/** The address stays the same, so no number plate goes into it. */
+function pushStep(step: OpenStep) {
+  window.history.pushState({ kerbscopeWindow: step.number }, "");
+  step.isPushed = true;
+}
+
+function onPopState({ state }: PopStateEvent) {
+  isGoingBack = false;
+  // The windows above the step that the browser is on now close, the one on top first.
+  const above = openSteps
+    .filter(({ isPushed, number }) => isPushed && number > stepOf(state))
+    .reverse();
+  openSteps = openSteps.filter((step) => !above.includes(step));
+  above.forEach(({ shut }) => shut());
+  leaveUnusedStep();
+  if (!isGoingBack) openSteps.filter(({ isPushed }) => !isPushed).forEach(pushStep);
+}
+
+/** Takes a window off the list, and its step out of the history. */
+function takeStepAway(step: OpenStep | null) {
+  if (!step || !openSteps.includes(step)) return;
+  openSteps = openSteps.filter((each) => each !== step);
+  leaveUnusedStep();
+}
+
+/** From the back/forward cache, a step back that was asked for may never report. */
+function onPageShow({ persisted }: PageTransitionEvent) {
+  if (!persisted) return;
+  isGoingBack = false;
+  leaveUnusedStep();
+  if (!isGoingBack) openSteps.filter(({ isPushed }) => !isPushed).forEach(pushStep);
+}
+
+if (typeof window !== "undefined") {
+  window.addEventListener("popstate", onPopState);
+  window.addEventListener("pageshow", onPageShow);
+  // A reload keeps the history, and the page comes back with no window, often with no card to hold one.
+  leaveUnusedStep();
 }
 
 /** "View details" on a chat card, with one button. */
@@ -95,8 +128,7 @@ const Trigger = ({ render, open }: { render: (open: OpenWindow) => ReactNode; op
  * Esc, a press beside the window and the Back button all close it. The browser's own dialog keeps the focus
  * inside, and gives it back to the button.
  *
- * Do not take this away from the page while it is open: its step in the history would stay, and one press of
- * Back would do nothing.
+ * It closes when its page is hidden or taken away, and its step goes with it.
  */
 export function LargeWindow({
   title,
@@ -117,30 +149,29 @@ export function LargeWindow({
   children: ReactNode;
 }) {
   const id = useId();
+  const stepRef = useRef<OpenStep | null>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const scrollerRef = useRef<HTMLDivElement>(null);
-  /**
-   * The window has its own step in the browser's history, for the Back button. "leaving" means that we asked
-   * the browser to take the step away, which it does a moment later.
-   */
-  const stepRef = useRef<"none" | "open" | "leaving">("none");
   /** Where the press began: a selection that ends beside the window must not close it. */
   const beganBesideRef = useRef(false);
   const [isOpen, setIsOpen] = useState(false);
 
-  useEffect(() => {
-    if (stepRef.current === "leaving") stepRef.current = "none";
-    const onBack = () => {
-      const wasOpen = stepRef.current === "open";
-      stepRef.current = "none";
-      if (wasOpen) dialogRef.current?.close();
+  // Next.js hides the page that a person leaves and keeps it, with any open window:
+  // node_modules/next/dist/docs/app/guides/preserving-ui-state.md, "Dialog and initialization logic".
+  useLayoutEffect(() => {
+    const dialog = dialogRef.current;
+    return () => {
+      openSteps = openSteps.filter((step) => step !== stepRef.current);
+      dialog?.close();
+      setIsOpen(false);
+      // After this update of the page. A link press adds the new page's step during it, and a step back asked
+      // for before that would undo the press. By then there is no window's step to leave.
+      queueMicrotask(leaveUnusedStep);
     };
-    window.addEventListener("popstate", onBack);
-    return () => window.removeEventListener("popstate", onBack);
   }, []);
 
   function open(event: MouseEvent<HTMLButtonElement>, part?: string) {
-    if (stepRef.current !== "none") return;
+    if (dialogRef.current?.open) return;
     // Safari does not focus a clicked button. Give the dialog a return point.
     event.currentTarget.focus({ preventScroll: true });
     dialogRef.current?.showModal();
@@ -155,17 +186,15 @@ export function LargeWindow({
         scrollerRef.current.scrollTop = 0;
       }
     }
-    // The address stays the same, so no number plate goes into it.
-    window.history.pushState(null, "");
-    stepRef.current = "open";
+    lastStep = Math.max(lastStep + 1, Date.now());
+    stepRef.current = {
+      number: lastStep,
+      shut: () => dialogRef.current?.close(),
+      isPushed: false,
+    };
+    openSteps.push(stepRef.current);
+    if (!isGoingBack) pushStep(stepRef.current);
     setIsOpen(true);
-  }
-
-  /** Takes the window's own step out of the history. */
-  function takeStepAway() {
-    if (stepRef.current !== "open") return;
-    stepRef.current = "leaving";
-    window.history.back();
   }
 
   /**
@@ -173,12 +202,7 @@ export function LargeWindow({
    * Back in that moment would use the step and leave the person here (#320).
    */
   function close() {
-    takeStepAway();
-    dialogRef.current?.close();
-  }
-
-  function leave() {
-    stepRef.current = "none";
+    takeStepAway(stepRef.current);
     dialogRef.current?.close();
   }
 
@@ -194,12 +218,12 @@ export function LargeWindow({
           setIsOpen(false);
           onClosed?.();
           // For a browser that closes the window without asking first.
-          takeStepAway();
+          takeStepAway(stepRef.current);
         }}
         onCancel={({ target, currentTarget }) => {
           // Escape, or the Back gesture of a phone. The browser closes the window itself after this.
           // Nothing may prevent this event, or the window stays open without its step.
-          if (target === currentTarget) takeStepAway();
+          if (target === currentTarget) takeStepAway(stepRef.current);
         }}
         onPointerDown={({ target, currentTarget }) => {
           beganBesideRef.current = target === currentTarget;
@@ -240,7 +264,7 @@ export function LargeWindow({
             className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain -outline-offset-2"
           >
             <div className="mx-auto flex max-w-5xl flex-col gap-6 p-4 sm:p-7">
-              <LeaveContext value={leave}>{keepsContent || isOpen ? children : null}</LeaveContext>
+              {keepsContent || isOpen ? children : null}
             </div>
           </div>
         </div>
