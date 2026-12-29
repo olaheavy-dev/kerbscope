@@ -144,7 +144,8 @@ describe("the error page", () => {
   });
 
   it("stops waiting after five seconds, also in a browser without AbortSignal.timeout", async () => {
-    vi.useFakeTimers();
+    // Only these two. With all of them, the next tests sometimes never get an animation frame.
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     vi.stubGlobal("AbortSignal", { ...AbortSignal, timeout: undefined });
     try {
       answers.mockImplementation(
