@@ -49,14 +49,23 @@ export function pricePoints(audit: VehicleAuditResponse): PricePoint[] {
 /**
  * GOV.UK gives "the third anniversary of its registration" for Great Britain:
  * https://www.gov.uk/getting-an-mot/when-to-get-an-mot
- * Only for a car with no test on record, because other vehicles have other rules. Northern Ireland has
- * its own rule, and no record says where a car is kept. DVLA gives the month and not the day.
+ * Use that estimate only for cars without a date from DVSA. Other vehicles and Northern Ireland
+ * have different rules. DVLA gives the registration month and no record says where a car is kept.
  */
 function firstMotDue(audit: VehicleAuditResponse, today: string): string | null {
   const { typeApproval, monthOfFirstRegistration, motExpiryDate } = audit.vehicle;
   const isUntested = wasMotHistoryRead(audit) && audit.motHistory.length === 0 && !motExpiryDate;
+  if (!isUntested) return null;
+
+  // DVSA can supply the day directly, even for a vehicle outside the estimate's rules.
+  const recorded = audit.motTestDueDate;
+  if (typeof recorded === "string" && /^(?!0000)\d{4}-\d{2}-\d{2}$/.test(recorded)) {
+    const day = formatDate(recorded);
+    if (day !== recorded) return `DVSA gives ${day} as the first MOT due date.`;
+  }
+
   const registered = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(monthOfFirstRegistration ?? "");
-  if (!isUntested || !registered || typeApproval?.trim().toUpperCase() !== "M1") return null;
+  if (!registered || typeApproval?.trim().toUpperCase() !== "M1") return null;
 
   const due = `${Number(registered[1]) + 3}-${registered[2]}`;
   if (due < today.slice(0, 7)) return null;
@@ -82,7 +91,7 @@ function nextMotDue(audit: VehicleAuditResponse, today: string): string {
 
 export interface NextMot {
   due: string;
-  /** The car is too new for an MOT, and we worked out when its first one is due. */
+  /** The date is for a first MOT, whether supplied by DVSA or estimated. */
   isFirst: boolean;
   /** Minor faults and advisories on the latest test, and any fault that an earlier test also had. */
   faults: Fault[];

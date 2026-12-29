@@ -270,6 +270,12 @@ export interface components {
             isHelpful: boolean;
             reasons: components["schemas"]["RatingReason"][];
         };
+        AuditProvenance: {
+            vehicleSource: string;
+            motSource: string;
+            /** Format: date-time */
+            fetchedAtUtc: null | string;
+        };
         CraCheckInput: {
             /** Format: date */
             purchaseDate: string;
@@ -308,6 +314,51 @@ export interface components {
         CraTier: "PrivateSaleExcluded" | "ShortTermRightToReject" | "SixMonthRepairOrReplace" | "BeyondSixMonths";
         /** @enum {unknown} */
         CreditCardLiability: "NotCreditCard" | "DependsOnPrice" | "Applies" | "OutsideLimits" | null;
+        DvlaVehicleRecord: {
+            registrationNumber: string;
+            make: string;
+            model: string;
+            /** Format: int32 */
+            yearOfManufacture: null | number | string;
+            colour: string;
+            fuelType: string;
+            /** Format: int32 */
+            engineCapacityCc: null | number | string;
+            /** Format: int32 */
+            co2Emissions: null | number | string;
+            euroStatus: string;
+            taxStatus: string;
+            motStatus: string;
+            bodyArchetype: string;
+            /** Format: date */
+            taxDueDate?: null | string;
+            /** Format: date */
+            motExpiryDate?: null | string;
+            /** Format: date */
+            dateOfLastV5CIssued?: null | string;
+            markedForExport?: null | boolean;
+            monthOfFirstRegistration?: null | string;
+            typeApproval?: null | string;
+            /** Format: date-time */
+            fetchedAtUtc?: null | string;
+        };
+        FailedAtAge: {
+            /** Format: int32 */
+            age: number | string;
+            /** Format: int32 */
+            tests: number | string;
+            /** Format: int32 */
+            failed: number | string;
+            /** Format: int32 */
+            allTests: number | string;
+            /** Format: int32 */
+            allFailed: number | string;
+        };
+        FailedPart: {
+            part: string;
+            /** Format: int32 */
+            failed: number | string;
+        };
         /** @enum {unknown} */
         HelpTopic: "History" | "Quote" | "Rights" | "Letter" | null;
         HttpValidationProblemDetails: {
@@ -320,6 +371,59 @@ export interface components {
             errors?: {
                 [key: string]: string[];
             };
+        };
+        MileageAndUlezReport: {
+            ulezStatus: components["schemas"]["UlezStatus"];
+            ulezReason: string;
+            clockingDetected: boolean;
+            clockingFlags: string[];
+            /** Format: int32 */
+            averageAnnualMiles: number | string;
+            ulezCompliant?: boolean;
+        };
+        ModelRecall: {
+            number: string;
+            /** Format: date */
+            launchedOn: string;
+            listedFor: string[];
+            defect: string;
+            remedy: string;
+            /** Format: int32 */
+            vehicleCount: null | number | string;
+            saysDoNotDrive: boolean;
+            hasBuildDates: boolean;
+        };
+        ModelRecalls: {
+            status: components["schemas"]["ModelRecallsStatus"];
+            model?: null | string;
+            /** Format: date */
+            readOn?: null | string;
+            items?: null | components["schemas"]["ModelRecall"][];
+        };
+        /** @enum {unknown} */
+        ModelRecallsStatus: "Unavailable" | "ModelNotFound" | "Ready";
+        MotDefect: {
+            text: string;
+            severity: string;
+            zone: string;
+            note?: null | components["schemas"]["TesterNote"];
+        };
+        MotTestRecord: {
+            testNumber: string;
+            /** Format: date */
+            completedDate: string;
+            result: string;
+            /** Format: int32 */
+            odometerMiles: number | string;
+            defects: components["schemas"]["MotDefect"][];
+            /** Format: date */
+            expiryDate?: null | string;
+            /** @default mi */
+            odometerUnit: string;
+            /** @default true */
+            odometerAvailable: boolean;
+            /** Format: date-time */
+            completedAtUtc?: null | string;
         };
         /** @enum {unknown} */
         PaymentMethod: "Cash" | "CreditCard" | "PcpFinance" | "HpFinance";
@@ -373,13 +477,55 @@ export interface components {
         };
         /** @enum {unknown} */
         RatingReason: "NotAnswered" | "LooksWrong" | "HardToUnderstand" | "Missing";
+        /** @enum {unknown} */
+        RecallStatus: "Unknown" | "Outstanding" | "NoneOutstanding" | null;
         SampleCarsResponse: {
             plates: string[];
         };
         /** @enum {unknown} */
         SellerType: "Dealer" | "Private";
+        SimilarCarsResult: {
+            status: components["schemas"]["SimilarCarsStatus"];
+            model?: null | string;
+            /** Format: int32 */
+            age?: null | number | string;
+            /** Format: int32 */
+            year?: null | number | string;
+            /** Format: int32 */
+            tests?: null | number | string;
+            /** Format: int32 */
+            failed?: null | number | string;
+            /** Format: int32 */
+            allTests?: null | number | string;
+            /** Format: int32 */
+            allFailed?: null | number | string;
+            /** Format: int32 */
+            milesLow?: null | number | string;
+            /** Format: int32 */
+            milesHigh?: null | number | string;
+            parts?: null | components["schemas"]["FailedPart"][];
+            byAge?: null | components["schemas"]["FailedAtAge"][];
+        };
+        /** @enum {unknown} */
+        SimilarCarsStatus: "NotRead" | "NoMot" | "AgeNotKnown" | "ModelNotKnown" | "TooFewTests" | "Ready";
+        /** @enum {unknown} */
+        TesterNote: "Information" | "PartNotSeen" | null;
+        /** @enum {unknown} */
+        UlezStatus: "Unknown" | "Compliant" | "NotCompliant" | "ProbablyCompliant" | "ProbablyNotCompliant";
         VehicleAuditRequest: {
             registrationNumber: string;
+        };
+        VehicleAuditResponse: {
+            vehicle: components["schemas"]["DvlaVehicleRecord"];
+            motHistory: components["schemas"]["MotTestRecord"][];
+            motHistoryRead: boolean;
+            recall: null | components["schemas"]["RecallStatus"];
+            modelRecalls: components["schemas"]["ModelRecalls"];
+            similarCars: components["schemas"]["SimilarCarsResult"];
+            verification: components["schemas"]["MileageAndUlezReport"];
+            provenance: components["schemas"]["AuditProvenance"];
+            /** Format: date */
+            motTestDueDate: null | string;
         };
     };
     responses: never;
@@ -446,7 +592,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["VehicleAuditResponse"];
+                };
             };
         };
     };
