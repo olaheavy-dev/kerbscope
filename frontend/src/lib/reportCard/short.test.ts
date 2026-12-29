@@ -187,6 +187,8 @@ const IN_FEWER_WORDS: [whole: RegExp, short: (found: RegExpExecArray) => string]
 
 it("has every fact and warning of the whole report, but for the ones that the plan names", () => {
   let count = 0;
+  // One look at the end, not one for each car: this many of them is slow on a busy computer.
+  const lost: string[] = [];
   for (const [name, audit] of everyCar()) {
     count++;
     const card = reportCard(audit, TODAY);
@@ -246,7 +248,9 @@ it("has every fact and warning of the whole report, but for the ones that the pl
     ))
       if (!shown.some((one) => one.name === fault.name && one.grade === fault.label))
         missing.push(fault.name);
-    expect(missing, name).toEqual([]);
+    if (missing.length > 0) lost.push(`${name}: ${missing.join(", ")}`);
   }
+  expect(lost).toEqual([]);
   expect(count).toBeGreaterThan(5000);
-});
+  // About one second alone. The usual limit of five is too short when other suites run beside it.
+}, 30_000);
