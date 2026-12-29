@@ -23,6 +23,7 @@ import {
   LOSE_THE_RIGHT,
   NOT_ADVICE,
   plural,
+  SMALLER_AMOUNT,
   STILL_THERE,
   totalsDiffer,
   whoPays,
@@ -49,7 +50,7 @@ const SHAPE_CLASS = "bg-border-primary animate-pulse rounded-sm motion-reduce:an
 export const FinanceNote = () => <p className={NOTE_CLASS}>{NOT_ADVICE}</p>;
 
 const Block = ({ title, children }: { title?: string; children: ReactNode }) => (
-  <section className="bg-bg-secondary border-border-primary flex min-w-0 flex-col gap-4 rounded-lg border px-4 py-4.5 sm:px-6 sm:py-5.5">
+  <section className="bg-bg-secondary border-border-primary flex min-w-0 flex-col gap-4 rounded-lg border px-[min(1rem,4vw)] py-4.5 sm:px-6 sm:py-5.5">
     {title ? <h3 className="text-text-primary text-lg leading-tight font-bold">{title}</h3> : null}
     {children}
   </section>
@@ -77,9 +78,12 @@ export function Notice({
   const look = NOTICES[tone];
   const Shown = Icon ?? look.Icon;
   return (
-    <div className={`flex items-start gap-3 rounded-md p-3.5 text-[0.95rem] ${look.panel}`}>
+    // With very large letters on a phone, the words go under the icon.
+    <div
+      className={`flex flex-wrap items-start gap-3 rounded-md p-[min(0.875rem,4vw)] text-[0.95rem] ${look.panel}`}
+    >
       <Shown className={`mt-0.5 h-5 w-5 shrink-0 ${look.icon}`} />
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 flex-1 basis-40">
         <p className="font-semibold">{title}</p>
         {children}
       </div>
@@ -111,8 +115,8 @@ const RoadCar = ({ at, isFaint = false }: { at: number; isFaint?: boolean }) => 
   <svg
     viewBox="5 16 29 14"
     aria-hidden="true"
-    className={`fill-text-primary absolute bottom-[15px] -ml-6 h-6 w-12 ${isFaint ? "opacity-35" : ""}`}
-    style={{ left: `clamp(24px, ${at}%, calc(100% - 24px))` }}
+    className={`fill-text-primary absolute bottom-[calc(0.875rem+1px)] -ml-6 h-6 w-12 ${isFaint ? "opacity-35" : ""}`}
+    style={{ left: `clamp(1.5rem, ${at}%, calc(100% - 1.5rem))` }}
   >
     <path
       fillRule="evenodd"
@@ -261,7 +265,7 @@ function Ledger({ report }: { report: FinanceReport }) {
       <tbody>
         {rows.map(({ name, trace, amount }) => (
           <tr key={name} className="border-border-primary not-last:border-b">
-            <th scope="row" className="py-2.5 align-top font-semibold">
+            <th scope="row" className="py-2.5 align-top font-semibold wrap-anywhere">
               {name}
               {trace ? (
                 <span className="text-text-secondary block text-sm font-normal">{trace}</span>
@@ -286,7 +290,7 @@ function Ledger({ report }: { report: FinanceReport }) {
 function AmountRow({ name, note, amount }: { name: string; note?: string; amount: string }) {
   return (
     <div className="flex flex-wrap justify-between gap-x-4 font-semibold sm:flex-nowrap">
-      <p className="min-w-0">
+      <p className="min-w-0 flex-1 basis-40">
         {name}
         {note ? <span className={`block font-normal ${NOTE_CLASS}`}>{note}</span> : null}
       </p>
@@ -312,7 +316,7 @@ function FullAnswer({ checked: { report, typed } }: { checked: CheckedFinance })
       <Block>
         <div>
           <p className="text-text-secondary font-semibold">Total amount payable</p>
-          <p className="text-[clamp(2.3rem,7vw,2.9rem)] leading-[1.1] font-bold tracking-[-0.03em] break-words">
+          <p className="text-[min(clamp(2.3rem,7vw,2.9rem),15vw)] leading-[1.1] font-bold tracking-[-0.03em] break-words">
             {formatGbp(report.totalPayableGbp)}
           </p>
           <p>{summary.filter(Boolean).join(" ")}</p>
@@ -340,7 +344,7 @@ function FullAnswer({ checked: { report, typed } }: { checked: CheckedFinance })
         <p>
           You may end it at any time before the final payment falls due, by giving notice to the
           finance company. What you may owe depends on the halfway point, which is half of the total
-          price.
+          price.{earlyEnd.paymentsStillToFallDue ? ` ${SMALLER_AMOUNT}` : ""}
         </p>
         <Road report={report} />
         <EndingNow report={report} />

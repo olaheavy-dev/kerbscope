@@ -237,6 +237,10 @@ describe("each answer", () => {
     for (const words of card) expect(cardText()).toContain(words);
     for (const words of window) expect(answerText()).toContain(words);
     for (const words of never) expect(`${cardText()} ${answerText()}`).not.toContain(words);
+    // Section 100(1) lets an agreement set less than half. With nothing left to end, nobody may owe that.
+    const smaller = "which is half of the total price. Your agreement may set a smaller amount.";
+    expect(answerText().includes(smaller)).toBe(name !== "all-paid");
+    expect(cardText()).not.toContain("smaller amount");
     // A rule about losing the right stands in the window once.
     expect(answerText().split(LOSE)).toHaveLength(2);
     // The hand-back figure has no place outside its own heading, and none on the card.

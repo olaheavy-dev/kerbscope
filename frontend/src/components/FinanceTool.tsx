@@ -11,7 +11,7 @@ import type { FinanceCheck } from "@/lib/finance/useFinanceCheck";
 /** The finance words, explained where a person meets them (#158). The owner approved these words and this place. */
 const INFO: Partial<Record<Field, ReactNode>> = {
   contribution: (
-    <InfoButton about="About: Dealer contribution" className="-my-2.5">
+    <InfoButton about="About: Dealer contribution" className="-my-2.5 -mr-3 -ml-2">
       Money from the dealer or lender towards your deposit. If the agreement shows it as part of the
       deposit, enter it here. It then counts in the total price.{" "}
       <LawLink href={FINANCE_LAW.section189} isTall>
@@ -20,7 +20,7 @@ const INFO: Partial<Record<Field, ReactNode>> = {
     </InfoButton>
   ),
   balloon: (
-    <InfoButton about="About: Final balloon payment" className="-my-2.5">
+    <InfoButton about="About: Final balloon payment" className="-my-2.5 -mr-3 -ml-2">
       One larger payment at the end. On a PCP you choose: pay it and keep the car, or hand the car
       back. On hire purchase with a balloon payment, it is not optional.{" "}
       <LawLink href={FINANCE_LAW.hmrcPcp} isTall>
@@ -29,7 +29,7 @@ const INFO: Partial<Record<Field, ReactNode>> = {
     </InfoButton>
   ),
   fee: (
-    <InfoButton about="About: Fee at the end" className="-my-2.5">
+    <InfoButton about="About: Fee at the end" className="-my-2.5 -mr-3 -ml-2">
       A fee due at the end, such as an option to purchase fee. It counts in the total price. If you
       paid a fee at the start, add it to the deposit. Do not include charges for late or missed
       payments.{" "}
@@ -39,7 +39,7 @@ const INFO: Partial<Record<Field, ReactNode>> = {
     </InfoButton>
   ),
   printedTotal: (
-    <InfoButton about="About: Total amount payable" className="-my-2.5">
+    <InfoButton about="About: Total amount payable" className="-my-2.5 -mr-3 -ml-2">
       The agreement must state this total. It includes the deposit and the cost of the credit.{" "}
       <LawLink href={FINANCE_LAW.agreements} isTall>
         Consumer Credit (Agreements) Regulations 2010, schedule 1
@@ -47,7 +47,7 @@ const INFO: Partial<Record<Field, ReactNode>> = {
     </InfoButton>
   ),
   apr: (
-    <InfoButton about="About: APR" className="-my-2.5">
+    <InfoButton about="About: APR" className="-my-2.5 -mr-3 -ml-2">
       The annual percentage rate of charge: what the credit costs for a year, as a percentage. Use
       it to compare offers.{" "}
       <LawLink href={FINANCE_LAW.apr} isTall>
@@ -70,7 +70,10 @@ function FigureField({ field, check }: { field: Field; check: FinanceCheck }) {
     // An explanation opens above or under the whole field, so it never covers what it explains.
     <div data-explained className="flex min-w-0 flex-col gap-1.5">
       <div className="flex min-h-6 flex-wrap items-center gap-x-0.5">
-        <label htmlFor={id} className="text-text-primary text-[0.95rem] font-semibold">
+        <label
+          htmlFor={id}
+          className={`text-text-primary text-[0.95rem] font-semibold ${INFO[field] ? "max-w-[calc(100%-2.375rem)]" : ""}`}
+        >
           {label}
           {isOptional ? <Optional /> : null}
         </label>
@@ -105,7 +108,7 @@ function FigureField({ field, check }: { field: Field; check: FinanceCheck }) {
         </p>
       ) : null}
       {hint ? (
-        <p id={`${id}-hint`} className="text-text-secondary text-sm">
+        <p id={`${id}-hint`} className="text-text-secondary text-sm text-pretty">
           {hint}
         </p>
       ) : null}
@@ -121,7 +124,7 @@ export function FinanceTool({ check }: { check: FinanceCheck }) {
   const { view } = check;
   const isWaiting = view.kind === "waiting";
   return (
-    <div className="grid min-w-0 grid-cols-1 gap-8 lg:grid-cols-2 lg:items-start lg:gap-10">
+    <div className="grid min-w-0 grid-cols-1 gap-8 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start xl:grid-cols-[minmax(0,4fr)_minmax(0,3fr)]">
       <form
         noValidate
         onSubmit={(event) => {

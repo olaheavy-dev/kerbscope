@@ -47,7 +47,8 @@ function Head({
   isWrong?: boolean;
 }) {
   return (
-    <div className="flex items-center gap-3.5">
+    // With very large letters on a phone, the words go under the icon.
+    <div className="flex flex-wrap items-center gap-3.5">
       {isWrong ? (
         <span className="bg-status-danger/10 text-status-danger grid h-11 w-11 shrink-0 place-items-center rounded-md">
           <WarningIcon className="h-6 w-6" />
@@ -55,7 +56,7 @@ function Head({
       ) : (
         <IconTile Icon={SumsIcon} />
       )}
-      <div className="min-w-0">
+      <div className="min-w-0 flex-1 basis-40">
         <h2 className="text-text-primary text-xl leading-tight font-bold">{title}</h2>
         {text ? <p className="text-text-secondary text-base">{text}</p> : null}
       </div>

@@ -8,6 +8,8 @@ export const NOT_ADVICE =
   "This is not financial advice. We check the sums. We do not say if a deal is good or bad.";
 export const LOSE_THE_RIGHT =
   "You lose this right if the finance company ends the agreement first. It can do that after a default notice expires. You may then owe more, up to the full amount.";
+/** Consumer Credit Act 1974, section 100(1). It has no place when nothing is left to end. */
+export const SMALLER_AMOUNT = "Your agreement may set a smaller amount.";
 export const CHECKING = {
   title: "Checking your figures",
   text: "The total, and the halfway point.",

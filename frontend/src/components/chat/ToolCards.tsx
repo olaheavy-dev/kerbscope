@@ -191,7 +191,9 @@ export function ToolCard({
         onClosed={() => {
           // The button that opened the window can be gone, because the card has a result now.
           const field = document.activeElement;
-          if (!field || field === document.body) ref.current?.focus({ preventScroll: true });
+          // Chrome can still name a part of the closed window here.
+          const isLost = !field || field === document.body || field.closest("dialog:not([open])");
+          if (isLost) ref.current?.focus({ preventScroll: true });
         }}
       >
         {children}
