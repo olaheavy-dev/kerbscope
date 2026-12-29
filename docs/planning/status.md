@@ -90,6 +90,8 @@
 
 ## Next, in order
 
+For [#428](https://github.com/olaheavy-dev/kerbscope/issues/428), see the [defensive checks](https://github.com/olaheavy-dev/kerbscope/issues/423#issuecomment-8186231814) and [driver checks](https://github.com/olaheavy-dev/kerbscope/issues/424#issuecomment-8186522146). The independent security review remains open. The [#377 plan](../superpowers/plans/2026-12-29-http-telemetry.md) covers HTTP and gRPC, including a separate destination for logs.
+
 The owner chose on 25 December 2026 to do the car page and the home page before the C# checks and the Safari tests. The owner approved the next five batches together the same day: the real data fixes, #111 part 3 and the question box (#123, #125, #87) (all merged), the home page (#124, merged), then the checks (#117, #84, #120), the sample plate and Dependabot. The same day the owner approved merging #117, #120 and Dependabot #11 and #15 without another question, as long as the checks pass.
 
 The owner also chose cartoon stories with AI voices that end in the real app, to explain MOTs and market Kerbscope. They use made-up cars, no government logos and facts from GOV.UK. Posting starts when the public website is online.
@@ -133,7 +135,7 @@ On 28 December 2026 the owner asked for work in batches, and chose to start with
 6. **Batch 6, extras:** a quote from a photo or PDF (#145), running costs (#289), buying a full check (#233, needs a data supplier) and videos (#171).
 7. **Launch:** the speed and accessibility check (#169), five people try it (#170), then open the site.
 
-On 28 December 2026 the owner said "we can do all before launch", after a plan that left batches 5 and 6 until later. So every batch now comes before launch. The same day the owner chose to run CI's browser tests side by side, to merge through a queue, and to make the backend check required (#340). All three are on. Merge with `tools/queue-pr.sh`. The first pull request in the queue was taken out twice by a stuck `git fetch`, so Git now gives up after 30 seconds and the job tries again (#345). The owner's own steps for batches 3 and 4 are also listed in the infra repository.
+On 28 December 2026 the owner said "we can do all before launch", after a plan that left batches 5 and 6 until later. So every batch now comes before launch. The same day the owner chose to run CI's browser tests side by side, to merge through a queue, and to make the backend check required (#340). All three are on. Merge with `tools/queue-pr.sh`. The first pull request in the queue was taken out twice by a stuck `git fetch`, so Git now gives up after 30 seconds and the job tries again (#345). The [hook download plan](../superpowers/plans/2026-12-29-hook-downloads.md) covers the same limit inside pre-commit (#346). The owner's own steps for batches 3 and 4 are also listed in the infra repository.
 
 Waiting for the owner: the words for About and Privacy, and a photo or PDF of a quote (#145), because it needs paid AI calls. When the words arrive, fill the marked boxes, link the pages in the footer, and take away `robots` so that search engines can find them.
 
@@ -144,6 +146,8 @@ The quote matching is right on 61 of 120 unseen lines, up from 49, and claimed t
 ## Blockers
 
 The [Safari comparison test (#319)](https://github.com/olaheavy-dev/kerbscope/issues/319) timed out on desktop and iPhone in separate runs of PR #317. No physical phone or Firefox test yet. The public website waits for the points in #256, and About and Privacy wait for the owner's words.
+
+The [icon colour trial](../superpowers/plans/2026-12-29-icon-colours.md) checks the icon sheet separately from pages with photos and blur (#389).
 
 ## Owner to-dos
 

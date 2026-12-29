@@ -122,19 +122,17 @@ public sealed partial class NoPlateInLogsTests
     /// <summary>Runs the app, at the most detailed level unless told otherwise, and returns everything that it wrote.</summary>
     private static async Task<Sent> RunAsync(
         Dictionary<string, string> settings, Func<WebApplicationFactory<Program>, Task> use, Awaited awaited,
-        bool mostDetailed = true)
+        string protocol, bool mostDetailed = true)
     {
         var logs = new LogLines();
-        await using var collector = await Collector.StartAsync();
+        await using var collector = await Collector.StartAsync(protocol);
 
         await using (var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
         {
             builder.UseEnvironment("Testing")
                 .UseSetting("ConnectionStrings:kerbscope", string.Empty)
                 .UseSetting("OTEL_EXPORTER_OTLP_ENDPOINT", collector.Address)
-                // The default. With http/protobuf the app does not start: its log exporter and its HTTP defaults
-                // need each other.
-                .UseSetting("OTEL_EXPORTER_OTLP_PROTOCOL", "grpc");
+                .UseSetting("OTEL_EXPORTER_OTLP_PROTOCOL", protocol);
             foreach (var (name, value) in settings)
             {
                 builder.UseSetting(name, value);
@@ -208,7 +206,7 @@ public sealed partial class NoPlateInLogsTests
         }
     }
 
-    /// <summary>Takes what OpenTelemetry sends over gRPC, and keeps the bytes. The words inside stay readable.</summary>
+    /// <summary>Takes what OpenTelemetry sends over gRPC or HTTP, and keeps the bytes. The words inside stay readable.</summary>
     private sealed class Collector : IAsyncDisposable
     {
         private readonly ConcurrentQueue<(string Path, string Body)> _received = [];
@@ -216,23 +214,43 @@ public sealed partial class NoPlateInLogsTests
 
         public string Address => _app.Urls.Single();
 
+        public bool ReceivedLogHeader { get; private set; }
+
         public string All(string service) => string.Concat(_received
             .Where(sent => sent.Path.Contains(service, StringComparison.Ordinal))
             .Select(sent => sent.Body));
 
-        public static async Task<Collector> StartAsync()
+        public static async Task<Collector> StartAsync(string protocol)
         {
             var collector = new Collector();
             var builder = WebApplication.CreateSlimBuilder();
             builder.Logging.ClearProviders();
             builder.WebHost.ConfigureKestrel(options =>
-                options.Listen(IPAddress.Loopback, 0, listen => listen.Protocols = HttpProtocols.Http2));
+                options.Listen(IPAddress.Loopback, 0, listen => listen.Protocols = protocol == "grpc" ? HttpProtocols.Http2 : HttpProtocols.Http1));
             collector._app = builder.Build();
             collector._app.Run(async context =>
             {
                 using var body = new MemoryStream();
                 await context.Request.Body.CopyToAsync(body);
-                collector._received.Enqueue((context.Request.Path, Encoding.Latin1.GetString(body.ToArray())));
+                if (context.Request.Path == "/v1/logs" && context.Request.Headers["X-Test-Log"] == "present")
+                {
+                    collector.ReceivedLogHeader = true;
+                }
+
+                var service = context.Request.Path.Value switch
+                {
+                    "/v1/logs" => "LogsService",
+                    "/v1/traces" => "TraceService",
+                    "/v1/metrics" => "MetricsService",
+                    var path => path ?? string.Empty
+                };
+                collector._received.Enqueue((service, Encoding.Latin1.GetString(body.ToArray())));
+                if (protocol != "grpc")
+                {
+                    context.Response.ContentType = "application/x-protobuf";
+                    return;
+                }
+
                 // An empty reply that says all went well: https://grpc.io/docs/guides/wire/
                 context.Response.ContentType = "application/grpc";
                 await context.Response.Body.WriteAsync(new byte[5]);
@@ -295,13 +313,16 @@ public sealed partial class NoPlateInLogsTests
     /// 15 seconds. Each server sends the others' spans too, which only gives the search more to read.
     /// </summary>
     [Theory]
-    [InlineData(Fault.TimesOut)]
-    [InlineData(Fault.Refuses)]
-    [InlineData(Fault.Answers500)]
-    public Task AFailedCall_LeavesNoPlateQuestionOrKey_InLogsOrTraces(Fault fault) =>
-        Task.WhenAll(Enum.GetValues<Provider>().Select(failing => CheckFailureAsync(failing, fault)));
+    [InlineData(Fault.TimesOut, "grpc")]
+    [InlineData(Fault.TimesOut, "http/protobuf")]
+    [InlineData(Fault.Refuses, "grpc")]
+    [InlineData(Fault.Refuses, "http/protobuf")]
+    [InlineData(Fault.Answers500, "grpc")]
+    [InlineData(Fault.Answers500, "http/protobuf")]
+    public Task AFailedCall_LeavesNoPlateQuestionOrKey_InLogsOrTraces(Fault fault, string protocol) =>
+        Task.WhenAll(Enum.GetValues<Provider>().Select(failing => CheckFailureAsync(failing, fault, protocol)));
 
-    private static async Task CheckFailureAsync(Provider failing, Fault fault)
+    private static async Task CheckFailureAsync(Provider failing, Fault fault, string protocol)
     {
         await using var providers = Providers(failing, fault);
 
@@ -331,7 +352,7 @@ public sealed partial class NoPlateInLogsTests
             }
 
             await Task.WhenAll(requests);
-        }, awaited);
+        }, awaited, protocol);
 
         AssertNothingFound(sent);
         // This server's own log says that the call failed.
@@ -356,8 +377,10 @@ public sealed partial class NoPlateInLogsTests
     /// A caller can reach the API without the website, with a plate anywhere in the request. Logs are read at the
     /// levels that the app ships with: at a more detailed level ASP.NET Core writes every address that is asked for.
     /// </summary>
-    [Fact]
-    public async Task ADirectRequest_WithAPlateAnywhere_LeavesNoneInLogsOrTraces()
+    [Theory]
+    [InlineData("grpc")]
+    [InlineData("http/protobuf")]
+    public async Task ADirectRequest_WithAPlateAnywhere_LeavesNoneInLogsOrTraces(string protocol)
     {
         var sent = await RunAsync([], async factory =>
         {
@@ -381,13 +404,35 @@ public sealed partial class NoPlateInLogsTests
         },
             // The requests are in the traces: a route of ours by its name, and no other path.
             new Awaited(["/v1/vehicles/sample-cars", "/{redacted}"], ["Application started"], [RequestMetric]),
-            mostDetailed: false);
+            protocol, mostDetailed: false);
 
         AssertNothingFound(sent);
     }
 
     [Fact]
-    public async Task TheSearch_FindsAPlateQuestionAndKey_ThatArePutInOnPurpose()
+    public async Task LogsWithTheirOwnAddressAndHeader_DoNotGoToTheSharedCollector()
+    {
+        await using var logs = await Collector.StartAsync("http/protobuf");
+        var sent = await RunAsync(new Dictionary<string, string>
+        {
+            ["OTEL_EXPORTER_OTLP_LOGS_ENDPOINT"] = logs.Address + "/v1/logs",
+            ["OTEL_EXPORTER_OTLP_LOGS_HEADERS"] = "X-Test-Log=present"
+        }, async factory =>
+        {
+            using var client = factory.CreateClient();
+            using var response = await client.GetAsync("/v1/vehicles/sample-cars");
+            response.EnsureSuccessStatusCode();
+        }, new Awaited(["/v1/vehicles/sample-cars"], [], [RequestMetric]), "http/protobuf", mostDetailed: false);
+
+        Assert.Empty(sent.OtlpLogs);
+        Assert.Contains("Application started", logs.All("LogsService"), StringComparison.Ordinal);
+        Assert.True(logs.ReceivedLogHeader);
+    }
+
+    [Theory]
+    [InlineData("grpc")]
+    [InlineData("http/protobuf")]
+    public async Task TheSearch_FindsAPlateQuestionAndKey_ThatArePutInOnPurpose(string protocol)
     {
         var sent = await RunAsync([], factory =>
         {
@@ -404,7 +449,7 @@ public sealed partial class NoPlateInLogsTests
             }
 
             return Task.CompletedTask;
-        }, new Awaited([Question], [Question], ["dotnet."]));
+        }, new Awaited([Question], [Question], ["dotnet."]), protocol);
 
         foreach (var text in (string[])[sent.Logs, sent.OtlpLogs, sent.OtlpTraces])
         {

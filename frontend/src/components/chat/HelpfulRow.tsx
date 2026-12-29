@@ -1,6 +1,6 @@
 "use client";
 
-import { type RefObject, useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 import { CHIP_CLASS } from "@/components/chat/cardClasses";
 import {
@@ -14,6 +14,7 @@ import {
   WarningIcon,
 } from "@/components/Icons";
 import { REASONS, saveRating, type RatingReason } from "@/lib/assistant/ratings";
+import { isBusyElsewhere } from "@/lib/focus";
 import type { AgentRunResult } from "@/lib/vehicles/auditClient";
 
 /** Finished answers. A new status, such as a reply that is not about cars, has no row until it is added. */
@@ -41,12 +42,6 @@ const THANKS = (
   </>
 );
 
-/** True when the person has not gone on to type, or to use something else. */
-function isStillAt(row: RefObject<HTMLElement | null>): boolean {
-  const now = document.activeElement;
-  return now === null || now === document.body || Boolean(row.current?.contains(now));
-}
-
 /** "Was this helpful?" under an answer (#281). */
 export function HelpfulRow({ result }: { result: AgentRunResult }) {
   return RATED.includes(result.status) ? (
@@ -71,6 +66,8 @@ function Row({ topic, factIds }: { topic: string; factIds: string[] }) {
   /** Where the keyboard goes once the button that was pressed has gone. */
   const focusRef = useRef<"reasons" | "thanks" | "no" | null>(null);
   const rowRef = useRef<HTMLDivElement>(null);
+  /** What had the focus when the person pressed the button. */
+  const atPressRef = useRef<Element | null>(null);
   const reasonsRef = useRef<HTMLParagraphElement>(null);
   const thanksRef = useRef<HTMLParagraphElement>(null);
   const noRef = useRef<HTMLButtonElement>(null);
@@ -87,19 +84,20 @@ function Row({ topic, factIds }: { topic: string; factIds: string[] }) {
     const element = wanted ? target[wanted].current : null;
     if (!element) return;
     focusRef.current = null;
-    if (!isStillAt(rowRef)) return;
+    if (isBusyElsewhere(rowRef.current, atPressRef.current)) return;
     element.focus();
     // All the reasons, not only their heading, clear of the bar at the bottom.
     if (wanted === "reasons") element.parentElement?.scrollIntoView?.({ block: "nearest" });
   }, [isAskingWhy, isDone, hasFailed]);
 
   useEffect(() => {
-    if (hasFailed && isStillAt(rowRef)) {
+    if (hasFailed && !isBusyElsewhere(rowRef.current, atPressRef.current)) {
       failedRef.current?.scrollIntoView?.({ block: "nearest" });
     }
   }, [hasFailed]);
 
   function choose(next: Choice) {
+    atPressRef.current = document.activeElement;
     setShown(next);
     setFailure(null);
     const turn = ++newestRef.current;
@@ -119,7 +117,8 @@ function Row({ topic, factIds }: { topic: string; factIds: string[] }) {
       const last = savedRef.current;
       // What was saved before can still be true of the buttons, unless "Yes" and "No" differ.
       const kept = last?.isHelpful === next.isHelpful ? last : null;
-      if (kept?.isHelpful) setThanksTakesFocus(isStillAt(rowRef));
+      if (kept?.isHelpful)
+        setThanksTakesFocus(!isBusyElsewhere(rowRef.current, atPressRef.current));
       setShown(kept);
       setSaved(kept);
       if (isSaved) return;
