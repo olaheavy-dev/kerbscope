@@ -58,7 +58,7 @@ export function firstMot(audit: VehicleAuditResponse, today: string): FirstMot |
   const isUntested = wasMotHistoryRead(audit) && audit.motHistory.length === 0 && !motExpiryDate;
   if (!isUntested) return null;
 
-  const registered = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(monthOfFirstRegistration ?? "");
+  const registered = /^((?!0000)\d{4})-(0[1-9]|1[0-2])$/.exec(monthOfFirstRegistration ?? "");
 
   // DVSA can supply the day directly, even for a vehicle outside the estimate's rules.
   const recorded = audit.motTestDueDate;

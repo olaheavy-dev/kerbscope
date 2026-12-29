@@ -154,6 +154,10 @@ describe("a first MOT date from DVSA that cannot be true", () => {
     expect(read("2026-09", "2026-08-31", made)).toEqual(estimate);
   });
 
+  it("does not use year 0000", () => {
+    expect(read("0000-05", "0000-06-01", null)).toBeNull();
+  });
+
   it("counts whole months, so 29 February is no exception", () => {
     const leapDay = "2028-02-29";
     for (const recorded of ["2023-02-01", "2033-02-28"])

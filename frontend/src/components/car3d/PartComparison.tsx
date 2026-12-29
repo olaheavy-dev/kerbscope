@@ -87,22 +87,25 @@ function ComparisonViewer({ part }: { part: ExamplePart }) {
   const words = examples[part];
   const canvas = useRef<HTMLCanvasElement>(null);
   const drawing = useRef<Drawing | null>(null);
-  const isRetry = useRef(false);
+  const retry = useRef<HTMLButtonElement>(null);
+  // The part with the focus goes away, on a retry and when a retry fails. The one that comes takes it.
+  const movesFocus = useRef(false);
   const drag = useRef<{ id: number; x: number; y: number } | null>(null);
   const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
   const [zoom, setZoom] = useState(false);
   const failed = state === "failed";
   useEffect(() => {
     const element = canvas.current;
+    if (movesFocus.current) (failed ? retry : canvas).current?.focus({ preventScroll: true });
+    movesFocus.current = false;
     if (!element || failed) return;
-    // The button that was pressed has gone.
-    if (isRetry.current) element.focus({ preventScroll: true });
-    isRetry.current = false;
     let closed = false;
     let errored = false;
     const fail = () => {
       errored = true;
-      if (!closed) setState("failed");
+      if (closed) return;
+      movesFocus.current = document.activeElement === element;
+      setState("failed");
     };
     void Promise.all([import("./examples/draw"), load[part]()])
       .then(([{ draw }, shape]) => {
@@ -130,10 +133,11 @@ function ComparisonViewer({ part }: { part: ExamplePart }) {
           {part === "bush" ? "bushes" : part + "s"} using the descriptions.
         </p>
         <button
+          ref={retry}
           type="button"
           className={CHIP_CLASS}
           onClick={() => {
-            isRetry.current = true;
+            movesFocus.current = true;
             setZoom(false);
             setState("loading");
           }}

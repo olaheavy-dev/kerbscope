@@ -26,9 +26,15 @@ it("moves the focus to the drawing when someone tries again", async () => {
   fireEvent.click(screen.getByRole("button", { name: "See what this looks like" }));
   const retry = await screen.findByRole("button", { name: "Try 3D again" });
 
-  drawing.breaks = false;
+  // It fails again: the drawing goes away, so the focus comes back to the button.
   retry.focus();
   fireEvent.click(retry);
+  expect(screen.getByRole("application")).toHaveFocus();
+  const again = await screen.findByRole("button", { name: "Try 3D again" });
+  expect(again).toHaveFocus();
+
+  drawing.breaks = false;
+  fireEvent.click(again);
   expect(screen.getByRole("application")).toHaveFocus();
   expect(await screen.findByRole("button", { name: "Turn left" })).toBeVisible();
 });
