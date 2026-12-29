@@ -1,6 +1,8 @@
 # 0008. Make the tables in a separate step, with plain SQL
 
-Status: Accepted
+Status: Proposed
+
+The owner chose Entity Framework Core on 29 December 2026, so this record is rewritten with that work. Until then it describes the code as it is.
 
 ## Context
 
