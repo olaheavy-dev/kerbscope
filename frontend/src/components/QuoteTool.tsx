@@ -3,6 +3,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 
 import {
+  ComparedWith,
   LineMatch,
   type MotComparison,
   QuoteMotLines,
@@ -445,6 +446,7 @@ export function QuoteTool({
             >
               Lines on your quote
             </h2>
+            {comparison ? <ComparedWith comparison={comparison} /> : null}
             {lines.map(({ id, kind, description, amount, noVat }, index) => {
               const answer = answers.get(id);
               return (
@@ -509,7 +511,7 @@ export function QuoteTool({
                     </div>
                   ) : null}
                   {answer && comparison ? (
-                    <LineMatch line={answer} hasRecorded={comparison.hasRecorded} />
+                    <LineMatch line={answer} comparison={comparison} />
                   ) : null}
                 </fieldset>
               );

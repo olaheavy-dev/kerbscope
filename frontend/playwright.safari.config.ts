@@ -2,7 +2,7 @@ import { defineConfig, devices } from "@playwright/test";
 
 import base from "./playwright.config";
 
-// The home page and its example, the car window, the quote and rights windows, the report card, the two cars compared and the replies to other questions in WebKit, the engine
+// The home page and its example, the car window, the quote and rights windows, the report card, the two cars compared, the info button and the replies to other questions in WebKit, the engine
 // behind Safari and every browser on an iPhone in the UK. Pictures are compared in Chromium only (playwright.config.ts).
 export default defineConfig({
   ...base,
@@ -17,6 +17,7 @@ export default defineConfig({
     "report-card-chat.spec.ts",
     "compare.spec.ts",
     "scope.spec.ts",
+    "info-button.spec.ts",
   ],
   ignoreSnapshots: true,
   projects: [

@@ -59,6 +59,25 @@ afterEach(() => {
 
 const RETURN = "If the car is faulty, you can return it for a full refund until 9 April 2026";
 
+it.each([false, true])(
+  "checks the rights without the popover, explanation open: %s",
+  async (opened) => {
+    const { showPopover, hidePopover } = HTMLElement.prototype;
+    Reflect.deleteProperty(HTMLElement.prototype, "showPopover");
+    Reflect.deleteProperty(HTMLElement.prototype, "hidePopover");
+    try {
+      const { unmount } = render(<RightsTool />);
+      if (opened) fireEvent.click(screen.getByRole("button", { name: "About dealers" }));
+      fillIn();
+      check();
+      expect(await screen.findByRole("heading", { name: RETURN })).toBeInTheDocument();
+      unmount();
+    } finally {
+      Object.assign(HTMLElement.prototype, { showPopover, hidePopover });
+    }
+  },
+);
+
 it("shows the person's place in words, with the dates from the API", async () => {
   render(<RightsTool />);
   fillIn();
@@ -171,9 +190,15 @@ it.each(["Hire purchase (HP)", "PCP finance"])(
   },
 );
 
-it("closes the time limits after an answer, with their names and dates in view", async () => {
+it("keeps the time limits closed, with their names in view, and their dates after an answer", async () => {
   render(<RightsTool />);
-  expect(section("The three time limits").querySelector("details")).toBeNull();
+  const before = [...section("The three time limits").querySelectorAll("details")];
+  expect(before.map(({ open }) => open)).toEqual([false, false, false]);
+  expect(before.map((row) => row.querySelector("summary")!.textContent)).toEqual([
+    "The first 30 days",
+    "Up to six months",
+    "After six months",
+  ]);
   fillIn();
   check();
   await screen.findByRole("heading", { name: RETURN });

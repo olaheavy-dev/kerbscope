@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { resolveVehicleVisual } from "./vehicleAssets";
+import { resolveVehicleVisual, VEHICLE_ARCHETYPES } from "./vehicleAssets";
 
 describe("resolveVehicleVisual", () => {
   it("resolves exact UK model 3D renders when make, model, and body archetype match", () => {
@@ -123,5 +123,17 @@ describe("resolveVehicleVisual", () => {
     expect(tucson.isExactModel).toBe(false);
     expect(tucson.modelKey).toBeNull();
     expect(tucson.archetype).toBe("SUV");
+  });
+
+  it("gives the beam a hatchback with no floor and no dots, and every other car as it is", () => {
+    const usual = resolveVehicleVisual("KIA", "PICANTO", "hatchback");
+    expect(String(usual.beamImage)).toContain("vehicles/hatchback.webp");
+    expect(usual.beamImage).not.toBe(usual.image);
+    for (const body of VEHICLE_ARCHETYPES.filter((one) => one !== "Hatchback")) {
+      const { image, beamImage } = resolveVehicleVisual("", "", body);
+      expect(beamImage).toBe(image);
+    }
+    const fiesta = resolveVehicleVisual("FORD", "FIESTA", "hatchback");
+    expect(fiesta.beamImage).toBe(fiesta.image);
   });
 });

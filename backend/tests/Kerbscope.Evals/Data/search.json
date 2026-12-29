@@ -29,7 +29,7 @@
   {"id": "search-28", "question": "How much can the dealer take off my refund for miles I drove?", "expected": "CRA 2015 s.24"},
   {"id": "search-29", "question": "I bought a car over the phone and changed my mind", "expected": "CCR 2013 reg.29"},
   {"id": "search-30", "question": "My brake discs are worn, is that a fail?", "expected": "MOT 1.1.14"},
-  {"id": "search-31", "question": "There is rust under the car near the suspension mounts", "expected": "MOT 6.1.1"},
+  {"id": "search-31", "question": "There is rust under the car near the suspension mounts", "expected": "MOT Appendix A"},
   {"id": "search-32", "question": "My diesel is smoking, will it pass?", "expected": "MOT 8.2.2"},
   {"id": "search-33", "question": "Someone removed the DPF", "expected": "MOT 8.2.2"},
   {"id": "search-34", "question": "There is a bulge in my tyre", "expected": "MOT 5.2.3"},
@@ -39,5 +39,6 @@
   {"id": "search-38", "question": "How much is road tax for a car over 40 thousand pounds?", "expected": "UK-VED-V149"},
   {"id": "search-39", "question": "Is road tax higher for an expensive electric car?", "expected": "UK-VED-V149"},
   {"id": "search-40", "question": "What should a garage quote include?", "expected": "PLAYBOOK-02"},
-  {"id": "search-41", "question": "The dealer ignores my complaint, who do I go to next?", "expected": "PLAYBOOK-01"}
+  {"id": "search-41", "question": "The dealer ignores my complaint, who do I go to next?", "expected": "PLAYBOOK-01"},
+  {"id": "search-42", "question": "My chassis is corroded, is that a fail?", "expected": "MOT 6.1.1"}
 ]

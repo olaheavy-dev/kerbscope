@@ -4,6 +4,7 @@ import { type Context, ROOT_CONTEXT, SpanKind, TraceFlags, trace } from "@opente
 import { AlwaysOnSampler, SamplingDecision } from "@opentelemetry/sdk-trace-base";
 import type { ReadableSpan, Span } from "@opentelemetry/sdk-trace-base";
 import { KeepOurPaths, keepOurPaths, SkipHealthChecks, telemetryConfig } from "./telemetry";
+import { plainPlate } from "./vehicles/plate";
 
 function decide(
   sampler: { shouldSample: SkipHealthChecks["shouldSample"] },
@@ -141,7 +142,7 @@ describe("telemetry", () => {
       events: [{ attributes: { "exception.type": "Error" } }],
       links: [{ attributes: { "http.url": "/{redacted}" } }],
     });
-    expect(JSON.stringify(span)).not.toContain("MK15CLI");
+    expect(plainPlate(JSON.stringify(span))).not.toContain("MK15CLI");
   });
 
   it("lets through only the attributes that are allowed by name", () => {

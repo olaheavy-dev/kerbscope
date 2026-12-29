@@ -285,7 +285,8 @@ const PAYMENT_ROW: Record<"CreditCard" | "Cash", { title: string; hint: string; 
   {
     CreditCard: {
       title: "You paid by credit card",
-      hint: "You may also be able to claim from the card company.",
+      // The row is closed, so the line says that waiting can cost this chance.
+      hint: "You may also be able to claim from the card company. A chargeback has a time limit.",
       isOpen: false,
     },
     Cash: {

@@ -58,15 +58,6 @@ export function modelRecallsTitle(recalls: ModelRecalls | null | undefined): str
   return `${count} ${count === 1 ? "recall" : "recalls"} may apply to ${car}`;
 }
 
-/** Cuts at a word. The whole text stands in the large window. */
-export function shortened(text: string, most = 320): string {
-  if (text.length <= most) return text;
-  return `${text
-    .slice(0, most)
-    .replace(/\s+\S*$/, "")
-    .replace(/[\s.,;:]+$/, "")}...`;
-}
-
 /**
  * A question about recalls. "What is a recall?" and "I can't recall" are not.
  * A question about rights, money back or the MOT needs more than this card, so it goes to the assistant.

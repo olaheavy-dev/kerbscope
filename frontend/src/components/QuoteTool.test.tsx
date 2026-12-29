@@ -404,14 +404,18 @@ it("shows which lines the last MOT recorded, with the date and the place", async
   press("Check the quote");
 
   const region = await mot();
-  await within(region).findByText(/The last MOT was on 14 March 2026 \(a pass\)/);
+  // The date stands once, above the lines.
+  const tested = await screen.findByText(/^The last MOT was on 14 March 2026 \(a pass\)\.$/);
+  const [first] = screen.getAllByRole("group", { name: /^Line \d+$/ });
+  expect(tested.compareDocumentPosition(first!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  expect(document.body.textContent.split("14 March 2026")).toHaveLength(2);
   expect(lookup.mock.calls[0]![1]!.body).toBe('{"registrationNumber":"YP17KRI"}');
   const [discs, discount, tyre, screenLine, labour] = answers();
   // A discount is not work, so nothing is said about it.
   expect(discount).toBeNull();
   expect(discs).toHaveTextContent("Looks like this MOT item");
   expect(discs).toHaveTextContent(
-    "Nearside front brake disc wornAdvisory, 14 March 2026. Front left, as you sit in the car",
+    "Nearside front brake disc wornAdvisory. Front left, as you sit in the car",
   );
   expect(tyre).toHaveTextContent("Not clear");
   expect(tyre).toHaveTextContent("Offside rear tyre worn");
@@ -561,7 +565,7 @@ it("shows the rest of the record: partly, may also be, other items and a same-da
   type(PRICE, "321");
   press("Check the quote");
   const region = await mot();
-  await within(region).findByText(/then passed a retest that day\. We compared both tests\./);
+  await screen.findByText(/then passed a retest that day\. We compared both tests\./);
   const [line] = answers();
   expect(line).toHaveTextContent("Partly looks like this MOT item");
   expect(line).toHaveTextContent("We cannot say that the rest does");
@@ -569,6 +573,28 @@ it("shows the rest of the record: partly, may also be, other items and a same-da
   expect(line).toHaveTextContent(/It may also be about this:Nearside front tyre worn/);
   const others = within(region).getByText("Other items on the last MOT");
   expect(others.parentElement).toHaveTextContent("Horn not working");
+});
+
+it("gives each item its own date when the items come from tests on two days", async () => {
+  const failed = {
+    ...MOT_TEST,
+    testNumber: "0",
+    completedDate: "2026-03-10",
+    result: "FAILED",
+    defects: [{ text: "Horn not working", severity: "MAJOR", zone: "general" }],
+  };
+  vi.spyOn(globalThis, "fetch").mockResolvedValue(
+    Response.json(audit({ motHistory: [failed, MOT_TEST] })),
+  );
+  render(<QuoteTool />);
+  type(PLATE, "YP17KRI");
+  type("What is it for? (optional)", "Front brake discs");
+  type(PRICE, "321");
+  press("Check the quote");
+  const region = await mot();
+  await screen.findByText(/^The last MOT was on 14 March 2026.*10 March 2026/);
+  expect(answers()[0]).toHaveTextContent("Advisory, 14 March 2026.");
+  expect(region).toHaveTextContent("Major, 10 March 2026.");
 });
 
 it("writes a message to change, confirm and copy, and never copies unread words", async () => {
