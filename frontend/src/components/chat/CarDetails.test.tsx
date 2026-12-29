@@ -345,6 +345,7 @@ describe("the car details window", () => {
     const price = screen.getByRole("region", { name: "Negotiating the price" });
     expect(price).toHaveTextContent("Rear right tyre worn below the legal limit");
     expect(price.querySelectorAll("li svg")).toHaveLength(3);
+    expect(price).toHaveTextContent("that these were put right, it is fair to bring them up.");
   });
 
   it("says once what an advisory means, and a warning on each serious fault", () => {
@@ -607,6 +608,7 @@ describe("the car details window", () => {
     expect(within(points).getByRole("listitem")).toHaveTextContent(
       "Nearside front brake disc worn, pitted or scored",
     );
+    expect(points).toHaveTextContent("that this was put right, it is fair to bring it up.");
     expect(points).not.toHaveTextContent("£");
     expect(points).toHaveTextContent("We do not suggest an amount");
   });

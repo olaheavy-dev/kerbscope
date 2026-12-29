@@ -12,6 +12,7 @@ export function PricePoints({ audit }: { audit: VehicleAuditResponse }) {
   const points = pricePoints(audit);
   if (points.length === 0) return null;
   const hasNewerTest = hasUnreadNewerMot(audit);
+  const isOne = points.length === 1;
 
   return (
     <section
@@ -23,8 +24,13 @@ export function PricePoints({ audit }: { audit: VehicleAuditResponse }) {
           Negotiating the price
         </h2>
         <p className="text-text-secondary text-base leading-relaxed">
-          {hasNewerTest ? `${NEWER_TEST_SENTENCE} These are on the latest MOT we could read. ` : ""}
-          If the seller cannot show that these were put right, it is fair to bring them up.
+          {hasNewerTest
+            ? `${NEWER_TEST_SENTENCE} ${isOne ? "This is" : "These are"} on the latest MOT we could read. `
+            : ""}
+          If the seller cannot show that{" "}
+          {isOne
+            ? "this was put right, it is fair to bring it up."
+            : "these were put right, it is fair to bring them up."}
         </p>
       </div>
       <ul className="flex flex-col gap-2.5">
