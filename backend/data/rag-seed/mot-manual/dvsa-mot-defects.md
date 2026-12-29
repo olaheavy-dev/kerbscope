@@ -12,7 +12,7 @@ DVSA MOT Inspection Manual Section 1.1.14 classifies brake disc and drum defects
 
 ## [MOT 6.1.1] Chassis, subframe, and prescribed-area corrosion
 
-DVSA MOT Inspection Manual Section 6.1.1 covers corrosion and structural integrity of the chassis, sills, and subframes. Excessive corrosion within 30 cm of a load-bearing suspension, steering, or braking mounting point (prescribed area) is a Major defect, or a Dangerous defect if structural rigidity is seriously reduced so that component failure is likely.
+DVSA MOT Inspection Manual Section 6.1.1 covers the general condition of the vehicle structure, such as the chassis, sills, and subframes, but not prescribed areas. Corrosion there is a Major defect if the rigidity of the assembly is significantly reduced, or a Dangerous defect if steering or braking is likely to be adversely affected. Prescribed areas are load-bearing parts to which testable items are mounted, and any load-bearing or supporting structure or panelling within 30 cm of the mounting. Appendix A of the manual says to reject corrosion in a prescribed area if it has caused a hole in the metal, if the area does not feel firm when pressed with finger and thumb, or if a finger, thumb, or corrosion assessment tool creates a hole. Sections 1.1.21, 2.1.2, and 5.3.6 make it a Major defect if the strength or continuity of the load-bearing structure within 30 cm of a braking, steering, or suspension mounting is significantly reduced. It is a Dangerous defect if the structure is so weakened that the braking system no longer works as it should, or that control of the vehicle is likely to be adversely affected.
 
 ## [MOT 8.2.2] Diesel particulate filter (DPF) and exhaust emissions
 

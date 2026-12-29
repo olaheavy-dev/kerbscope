@@ -66,6 +66,19 @@ public sealed class RagPipelineTests
     }
 
     [Fact]
+    public async Task TheCorrosionPassageKeepsPrescribedAreasApartFromSection611()
+    {
+        var store = CreateSeedStore();
+
+        var hits = await store.SearchAsync(new RagSearchRequest("chassis 6.1.1", TopK: 1));
+
+        var content = Assert.Single(hits).Chunk.Content;
+        Assert.Contains("but not prescribed areas", content, StringComparison.Ordinal);
+        Assert.Contains("Appendix A", content, StringComparison.Ordinal);
+        Assert.Contains("control of the vehicle is likely to be adversely affected", content, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void EveryPassageNamesItsSourceAndAnApprovedLicence()
     {
         // Decision 0004 allows only OGL sources and our own playbooks. Which passage a question
