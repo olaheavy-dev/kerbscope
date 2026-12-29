@@ -122,6 +122,18 @@ describe("Was this helpful?", () => {
     expect(screen.queryByText("Was this helpful?")).not.toBeInTheDocument();
   });
 
+  it("moves on in Safari on a Mac too, where a press puts the focus around the button", async () => {
+    const save = saves();
+    const { container } = show();
+    container.tabIndex = -1;
+    await act(async () => {
+      container.focus();
+      fireEvent.click(button("Yes"));
+    });
+    await save.answer();
+    expect(screen.getByText("Thank you.")).toHaveFocus();
+  });
+
   it("saves No at once, moves to the reasons, and loses none pressed while it saves", async () => {
     const save = saves();
     show();

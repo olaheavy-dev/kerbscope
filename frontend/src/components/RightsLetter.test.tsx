@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { api } from "@/lib/api/browser";
 import type { RightsReport } from "@/lib/rights/rightsForm";
 import { VehicleAuditError, fetchVehicleAudit } from "@/lib/vehicles/auditClient";
+import { pressAsSoonAsShown } from "@/testing/pressAsSoonAsShown";
 
 import { RightsTool } from "./RightsTool";
 
@@ -45,6 +46,7 @@ async function openLetter(
   tier: RightsReport["tier"] = "ShortTermRightToReject",
   payment = "Debit card, bank transfer, cash or a bank loan",
   page = <RightsTool />,
+  starts = true,
 ) {
   apiAnswers(tier);
   const view = render(page);
@@ -54,7 +56,7 @@ async function openLetter(
   choose(payment);
   press("Check your rights");
   await screen.findByRole("heading", { name: /^Write to the/ });
-  press("Start the letter");
+  if (starts) press("Start the letter");
   return view;
 }
 
@@ -138,17 +140,26 @@ it("asks for every missing detail and makes none up", async () => {
   expect(audit).not.toHaveBeenCalled();
 });
 
-it("keeps the focus in the letter when it is pressed as soon as the answer appears", async () => {
-  // The observer runs right after the answer is on the page, before React runs its later effects.
-  const observer = new MutationObserver(() => {
-    const button = screen.queryByRole("button", { name: "Write the letter" });
-    if (!button) return;
-    observer.disconnect();
-    button.click();
-  });
-  observer.observe(document.body, { childList: true, subtree: true });
-  await openLetter();
-  const wish = screen.getByRole("radio", { name: "Return the car for a full refund" });
+it("goes to the letter's first field when it is started as soon as the answer appears", async () => {
+  apiAnswers("ShortTermRightToReject");
+  render(<RightsTool />);
+  const pressed = pressAsSoonAsShown("Start the letter");
+  choose("A dealer");
+  type("When did you get the car?", "2026-03-10");
+  type("When did you first notice the fault?", "2026-03-15");
+  choose("Debit card, bank transfer, cash or a bank loan");
+  press("Check your rights");
+  const wish = await screen.findByRole("radio", { name: "Return the car for a full refund" });
+  await waitFor(() => expect(wish).toHaveFocus());
+  expect(pressed()).toBe(1);
+});
+
+it("goes to the first field in Safari on a Mac too, where the press leaves the focus around it", async () => {
+  const { container } = await openLetter("ShortTermRightToReject", undefined, undefined, false);
+  container.tabIndex = -1;
+  container.focus();
+  press("Start the letter");
+  const wish = await screen.findByRole("radio", { name: "Return the car for a full refund" });
   await waitFor(() => expect(wish).toHaveFocus());
 });
 
@@ -323,6 +334,21 @@ it("can write a letter after the person leaves the page during the wait and retu
   press("Write the letter");
   await arrive();
   expect(letter().value).toContain("Kerb Cars Ltd");
+});
+
+it.each([
+  ["goes on to read the text around the letter", false, false],
+  ["presses in Safari on a Mac, where the window has the focus from the press on", true, true],
+])("moves to the letter or not when the person %s", async (_, startsAround, moves) => {
+  const { container } = await openLetter("SixMonthRepairOrReplace");
+  container.tabIndex = -1;
+  fillIn();
+  const arrive = slowRecord();
+  (startsAround ? container : screen.getByRole("button", { name: "Write the letter" })).focus();
+  press("Write the letter");
+  container.focus();
+  await arrive();
+  expect(moves ? letter() : container).toHaveFocus();
 });
 
 it("keeps words that the person types while the letter is written again", async () => {
