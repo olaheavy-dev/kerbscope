@@ -2032,6 +2032,45 @@ describe("questions", () => {
     expect(screen.getAllByTestId("chat-turn")).toHaveLength(1);
   });
 
+  it("checks the number plate that a guide sent, once", async () => {
+    const fetchMock = mockApiFetch();
+    sendToChat({ topic: "Check", plate: "YP17KRI" });
+    const { rerender } = render(<StrictMode>{page("visible")}</StrictMode>);
+    await screen.findByRole("article", { name: /^Result for/ });
+    rerender(<StrictMode>{page("hidden")}</StrictMode>);
+    rerender(<StrictMode>{page("visible")}</StrictMode>);
+    await pause();
+    expect(sent(fetchMock, "/audit")).toEqual([{ registrationNumber: "YP17KRI" }]);
+    expect(turnNames()).toHaveLength(1);
+    expect(lastTurn()).toHaveFocus();
+    expect(box()).toHaveValue("");
+    expect(window.location.href).not.toMatch(/YP17/i);
+  });
+
+  it("adds the car that a guide sent to the conversation, and keeps words in the box", async () => {
+    const { fetchMock } = await startCheck();
+    fireEvent.change(box(), { target: { value: "Is it a good" } });
+    act(() => void sendToChat({ topic: "Check", plate: "LD21VWI" }));
+    await waitFor(() => expect(turnNames()).toHaveLength(2));
+    expect(sent(fetchMock, "/audit").at(-1)).toEqual({ registrationNumber: "LD21VWI" });
+    expect(box()).toHaveValue("Is it a good");
+  });
+
+  it("keeps the plate in the box when the check that a guide asked for fails", async () => {
+    const fetchMock = mockApiFetch();
+    const respond = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation((input, init) =>
+      String(input).endsWith("/audit")
+        ? Promise.reject(new Error("offline"))
+        : respond(input, init),
+    );
+    sendToChat({ topic: "Check", plate: "YP17KRI" });
+    render(page("visible"));
+    expect(await screen.findByRole("button", { name: "Try again" })).toBeEnabled();
+    expect(box()).toHaveValue("YP17KRI");
+    expect(box()).toHaveFocus();
+  });
+
   it("moves the focus to a card that a link on another page opened", async () => {
     mockApiFetch();
     const pressed = document.body.appendChild(document.createElement("button"));

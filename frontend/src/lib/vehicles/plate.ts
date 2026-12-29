@@ -1,3 +1,6 @@
+/** What a box for a number plate says when it is empty. */
+export const PLATE_NEEDED = "Enter a number plate, so we know which car to check.";
+
 export const plainPlate = (text: string) => text.replace(/[^a-z0-9]/gi, "").toUpperCase();
 
 // The styles since 1963: "AB12 CDE", "A123 BCD" and "ABC 123D", and "ABZ 1234" from Northern Ireland,
