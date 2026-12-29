@@ -176,6 +176,16 @@ it.each([
   ["Offside front wheel slightly distorted", "front_right_tyre", null],
   ["Windscreen has damage", "windscreen", "view"],
   ["Child seat fitted", "general", null],
+  [
+    "Vehicle structure corroded to the extent that steering or braking is likely to be adversely affected",
+    "general",
+    "body",
+  ],
+  [
+    "Nearside rear sill corroded within 30cm of a seat belt anchorage",
+    "chassis_underbody",
+    "belts",
+  ],
 ])("puts %s under the part that DVSA counts it in", (text, zone, part) => {
   const defects = [{ text, zone, severity: "ADVISORY", note: null }];
   expect([...partsOnLastMot(withLast({ defects }))]).toEqual(part ? [part] : []);
