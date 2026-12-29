@@ -25,6 +25,17 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: read
+    services:
+      # For the database tests, which fail here without it. The password is for this job's own throwaway server.
+      postgres:
+        image: pgvector/pgvector:0.8.7-pg17-trixie@sha256:89947206f52eac3a9df9b663df7e76987cbdc623be6576b3a524953d568700d7
+        env:
+          POSTGRES_PASSWORD: throwaway-for-this-job
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 20
     steps:
       - name: Check out the repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -40,6 +51,8 @@ jobs:
         run: dotnet build backend/Kerbscope.slnx --configuration Release
 
       - name: Run .NET 11 unit tests
+        env:
+          KERBSCOPE_TEST_DATABASE: Host=127.0.0.1;Port=5432;Database=postgres;Username=postgres;Password=throwaway-for-this-job
         run: dotnet test backend/Kerbscope.slnx --configuration Release --no-build
 
       - name: Check the C# code with ReSharper

@@ -22,7 +22,7 @@ import { motResultTone, severityTone } from "@/lib/vehicles/severity";
 export type AnswerTone = "clear" | "attention" | "warning" | "neutral";
 
 export const ANSWER_ICON_CLASS: Record<AnswerTone, string> = {
-  clear: "text-accent-primary",
+  clear: "text-status-success",
   attention: "text-status-warning",
   warning: "text-status-danger",
   neutral: "text-text-secondary",
