@@ -55,7 +55,7 @@ const CLEAN_AUDIT: VehicleAuditResponse = {
   ],
   verification: {
     ulezCompliant: true,
-    ulezReason: "EURO 6 petrol/hybrid meets UK ULEZ standard (Euro 4+).",
+    ulezReason: "Euro 6 petrol cars meet London's ULEZ standard, which needs Euro 4 or newer.",
     clockingDetected: false,
     clockingFlags: [],
     averageAnnualMiles: 9150,
@@ -113,9 +113,9 @@ const CLOCKED_AUDIT: VehicleAuditResponse = {
   verification: {
     ulezStatus: "NotCompliant",
     ulezCompliant: false,
-    ulezReason: "EURO 5 diesel does not meet UK ULEZ standard (Euro 6 required).",
+    ulezReason: "Euro 5 diesel cars do not meet London's ULEZ standard, which needs Euro 6.",
     clockingDetected: true,
-    clockingFlags: ["Odometer dropped by 23,500 miles between 2024-05-01 and 2025-05-01."],
+    clockingFlags: ["The mileage went down from 98,500 on 2024-05-01 to 75,000 on 2025-05-01."],
     averageAnnualMiles: 0,
   },
 };
@@ -140,30 +140,14 @@ function openDetails(audit: VehicleAuditResponse) {
 const lastMot = () => screen.getByRole("region", { name: /^On the last MOT/ });
 
 describe("the car details window", () => {
-  it("switches shapes and camera angles, names no internal things, and copies a summary", async () => {
+  it("names no internal things, and copies a summary", async () => {
     openDetails(CLEAN_AUDIT);
     const notChecked = screen.getByRole("region", { name: "What we did not check" });
-    expect(notChecked).toHaveTextContent(/Money owed on it.*Stolen or written off/);
+    expect(notChecked).toHaveTextContent(/Outstanding finance.*Stolen or written off/);
     expect(screen.getByText(/Sample data, not a real car/)).toBeInTheDocument();
     // Words for people who build the site, not for people who buy cars.
     expect(document.body.textContent).not.toMatch(/JEV odometer|ledger|3\/4|Durable|archetype/i);
 
-    const suvButton = screen.getByRole("button", { name: "SUV" });
-    fireEvent.click(suvButton);
-    expect(suvButton).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByTestId("stage-visual-hero-cutout")).toHaveAttribute("data-archetype", "SUV");
-    expect(screen.getByTestId("stage-visual-hero-cutout")).toHaveAttribute("data-view", "hero");
-
-    const xrayButton = screen.getByRole("button", { name: "Underneath" });
-    fireEvent.click(xrayButton);
-    expect(xrayButton).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByTestId("stage-visual-schematic")).toHaveAttribute("data-view", "underbody");
-    // Section 6.1.1 does not include prescribed areas, so the drawing must not call them that.
-    for (const side of ["NEARSIDE", "OFFSIDE"]) {
-      expect(screen.getByText(`${side} SILL (MOT 6.1.1)`)).toBeInTheDocument();
-    }
-
-    expect(screen.getByText(/Shown as: SUV/)).toBeInTheDocument();
     expect(
       within(screen.getByRole("dialog")).getByText("Open Government Licence v3.0"),
     ).toBeInTheDocument();
@@ -181,10 +165,10 @@ describe("the car details window", () => {
     expect(copied).not.toMatch(/mock|live-production/);
     expect(copied).toContain("Sample data, not a real car.");
     expect(copied).toContain(
-      "Worth a look, but ask about 1 thing from the last MOT\n- The latest MOT",
+      "Worth viewing, but ask about 1 item from the last MOT\n- The latest MOT",
     );
     expect(copied).toContain("We did not check for money owed on the car, theft or write-offs.");
-    expect(copied).toContain("Odometer check: No mileage drop found");
+    expect(copied).toContain("Mileage check: No mileage drop found");
     expect(screen.getByRole("button", { name: "Summary copied" })).toBeInTheDocument();
   });
 
@@ -245,7 +229,7 @@ describe("the car details window", () => {
         "data-tone",
         "neutral",
       );
-      expect(await copiedCaseSummary()).toContain("ULEZ: Unknown (check via TfL)");
+      expect(await copiedCaseSummary()).toContain("ULEZ: Not known (check with TfL)");
     },
   );
 
@@ -261,7 +245,7 @@ describe("the car details window", () => {
     expect(screen.queryByText(/No faults are recorded|There are no MOT tests/)).toBeNull();
 
     const copied = await copiedCaseSummary();
-    expect(copied).toContain("Odometer check: Mileage could not be checked");
+    expect(copied).toContain("Mileage check: Mileage could not be checked");
     expect(copied).toContain("MOT tests on file: Not checked");
   });
 
@@ -270,7 +254,6 @@ describe("the car details window", () => {
 
     const mileage = screen.getByRole("region", { name: "Mileage over time" });
     expect(mileage).toHaveTextContent("The mileage went down.");
-    expect(mileage).toHaveTextContent("23,500 fewer than the reading before");
     expect(mileage.querySelectorAll("line[stroke*='danger']")).toHaveLength(1);
   });
 
@@ -459,8 +442,8 @@ describe("the car details window", () => {
     });
     const list = lastMot();
     expect(list).toHaveTextContent("On the failed tests on 2 March 2026 and 12 March 2026");
-    expect(list).toHaveTextContent("Front brake pads wornMajor, 12 March 2026");
-    expect(list).toHaveTextContent("Front brake disc wornMajor, 2 March 2026");
+    expect(list).toHaveTextContent("Front brake pads wornMajorOn the MOT of 12 March 2026");
+    expect(list).toHaveTextContent("Front brake disc wornMajorOn the MOT of 2 March 2026");
   });
 
   it("links an estimated ULEZ status to TfL's checker, and shows no warning colour", async () => {
@@ -497,7 +480,7 @@ describe("the car details window", () => {
     expect(
       screen.getByText("From live DVLA and DVSA records, fetched 20 March 2026, 9:15am."),
     ).toBeInTheDocument();
-    for (const name of ["MOT history", "Mileage over time", "Car details"]) {
+    for (const name of ["MOT history", "Car details"]) {
       expect(screen.getByRole("region", { name }).querySelector("details")).not.toHaveAttribute(
         "open",
       );
@@ -550,7 +533,7 @@ describe("the car details window", () => {
 
   it("gives points for the price talk, with the test date and no amount", async () => {
     openDetails(CLEAN_AUDIT);
-    const points = screen.getByRole("region", { name: "When you talk about the price" });
+    const points = screen.getByRole("region", { name: "Negotiating the price" });
     expect(within(points).getByRole("listitem")).toHaveTextContent(
       "Nearside front brake disc worn, pitted or scoredAdvisory. Recorded at the MOT on 14 March 2026.",
     );
@@ -560,7 +543,7 @@ describe("the car details window", () => {
 
   it("shows no price points for a car with nothing recorded", async () => {
     openDetails(withFaults([], []));
-    expect(screen.queryByText("When you talk about the price")).toBeNull();
+    expect(screen.queryByText("Negotiating the price")).toBeNull();
     expect(
       screen.getByText(/The latest MOT we could read has no minor faults/),
     ).toBeInTheDocument();
@@ -570,16 +553,14 @@ describe("the car details window", () => {
     openDetails(CLEAN_AUDIT);
     const box = screen.getByRole("heading", { name: "Before the next MOT" }).closest("details")!;
     expect(box).not.toHaveAttribute("open");
-    expect(box).toHaveTextContent(
-      "The next MOT is due by 13 March 2027. 1 thing to have looked at.",
-    );
+    expect(box).toHaveTextContent("The next MOT is due by 13 March 2027. 1 item to have checked.");
     expect(within(box).getByRole("listitem")).toHaveTextContent("Nearside front brake disc worn");
     expect(box).toHaveTextContent("It is not a full inspection");
   });
 
   it("puts a serious fault first in the price talk, and never leaves it out of the MOT box", async () => {
     openDetails(withFaults([], [defect("Brake pipe leaking", "DANGEROUS", "front_brakes")]));
-    const points = screen.getByRole("region", { name: "When you talk about the price" });
+    const points = screen.getByRole("region", { name: "Negotiating the price" });
     expect(points).toHaveTextContent("fixed before you buy, whatever the price");
     const box = screen.getByRole("heading", { name: "Before the next MOT" }).closest("details")!;
     expect(box).toHaveTextContent("That MOT also recorded 1 other fault");
@@ -630,14 +611,6 @@ describe("the car details window", () => {
     expect(screen.getByRole("region", { name: "The car" })).toHaveFocus();
   });
 
-  it("names the chosen part on the car", () => {
-    openDetails(CLEAN_AUDIT);
-    // The tests give the photo no size, so this uses a drawing.
-    fireEvent.click(screen.getByRole("button", { name: "Front wheels" }));
-    fireEvent.click(screen.getByRole("button", { name: /^See it on the car/ }));
-    expect(screen.getByTestId("chosen-part")).toHaveTextContent("Front brake");
-  });
-
   it.each([
     ["refuses", vi.fn().mockRejectedValue(new Error("refused"))],
     ["has no clipboard", undefined],
@@ -656,15 +629,113 @@ describe("the car details window", () => {
   it("shows the mileage without opening anything, and each reading behind it", async () => {
     openDetails(CLEAN_AUDIT);
     const mileage = screen.getByRole("region", { name: "Mileage over time" });
-    expect(mileage).toHaveTextContent("No mileage drop found. About 9,150 miles a year.");
+    expect(mileage).toHaveTextContent("No mileage drop found. About 9,200 miles a year.");
     expect(
       within(mileage).getByRole("img", {
         name: "Mileage from 42,100 to 51,250 miles across 2 readings",
       }),
     ).toBeInTheDocument();
-    expect(within(mileage).getAllByRole("listitem", { hidden: true })[1]).toHaveTextContent(
+    expect(mileage).toHaveTextContent("42,100 miles14 March 202551,250 miles14 March 2026");
+    // The line already shows both readings.
+    expect(within(mileage).queryByText(/^See/)).toBeNull();
+  });
+
+  it("lists every reading when there are three", () => {
+    const [first] = CLEAN_AUDIT.motHistory;
+    const older = { ...first!, completedDate: "2024-03-14", odometerMiles: 50_000 };
+    openDetails({ ...CLEAN_AUDIT, motHistory: [older, ...CLEAN_AUDIT.motHistory] });
+    const mileage = screen.getByRole("region", { name: "Mileage over time" });
+    expect(within(mileage).getByText("See all 3 readings")).toBeInTheDocument();
+    const items = within(mileage).getAllByRole("listitem", { hidden: true });
+    expect(items[1]).toHaveTextContent("7,900 fewer than the reading before");
+    expect(items[2]).toHaveTextContent(
       "14 March 202651,250 miles9,150 more than the reading before",
     );
+  });
+
+  it.each([
+    ["Ford", "Fiesta", "hatchback", false],
+    ["Ford", "Fiesta", "unknown", false],
+    ["Rover", "75", "saloon", false],
+    ["Rover", "Something", "unknown", true],
+    ["Rover", "Something", "", true],
+  ])("asks for the shape only when it guessed: %s %s, %s", (make, model, bodyArchetype, asks) => {
+    openDetails({
+      ...CLEAN_AUDIT,
+      vehicle: { ...CLEAN_AUDIT.vehicle, make, model, bodyArchetype },
+    });
+    expect(screen.queryByText("Wrong body shape? Change it") !== null).toBe(asks);
+    if (!asks) return;
+    const suv = screen.getByRole("button", { name: "SUV" });
+    fireEvent.click(suv);
+    expect(suv).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByTestId("stage-visual-hero-cutout")).toHaveAttribute("data-archetype", "SUV");
+  });
+
+  it("has no rough drawings, only the car and the 3D car", () => {
+    openDetails(CLOCKED_AUDIT);
+    const car = within(screen.getByRole("region", { name: "The car" }));
+    const names = car.getAllByRole("button").map((button) => button.textContent);
+    expect(names).toEqual(["1", "View in 3D"]);
+    expect(car.queryByRole("img", { name: /Drawing/ })).toBeNull();
+  });
+
+  it("gives a fault from a failed test the look of its severity", () => {
+    const [first, latest] = CLEAN_AUDIT.motHistory;
+    const fail = {
+      ...latest!,
+      testNumber: "am",
+      result: "FAILED",
+      defects: [defect("Nearside front tyre worn", "DANGEROUS", "front_left_tyre")],
+    };
+    openDetails({ ...CLEAN_AUDIT, motHistory: [first!, fail, { ...latest!, defects: [] }] });
+    const label = within(lastMot()).getByText("Dangerous");
+    expect(label).toHaveClass("text-status-danger");
+    expect(label.closest("li")!.querySelector("svg")).not.toBeNull();
+  });
+
+  it("names what DVLA left out in one line, with no empty rows", () => {
+    openDetails({
+      ...CLEAN_AUDIT,
+      vehicle: {
+        ...CLEAN_AUDIT.vehicle,
+        dateOfLastV5CIssued: null,
+        monthOfFirstRegistration: null,
+        markedForExport: null,
+      },
+    });
+    const details = screen.getByRole("region", { name: "Car details" });
+    expect(details).not.toHaveTextContent("Not recorded");
+    expect(details).toHaveTextContent(
+      "Not on the DVLA record: last logbook date, first registration, export marker.",
+    );
+  });
+
+  it("shows the MOT history in plain words, without our own names for the parts", () => {
+    openDetails(CLEAN_AUDIT);
+    const history = screen.getByRole("region", { name: "MOT history" });
+    expect(history).toHaveTextContent("51,250 miles");
+    expect(history).toHaveTextContent("No faults recorded.");
+    expect(history).not.toHaveTextContent(/front left brake/i);
+  });
+
+  it("says when the first MOT is due, and does not ask for a valid one", () => {
+    openDetails({
+      ...CLEAN_AUDIT,
+      vehicle: {
+        ...CLEAN_AUDIT.vehicle,
+        motStatus: "No details held by DVLA",
+        motExpiryDate: null,
+        monthOfFirstRegistration: "2025-06",
+        typeApproval: "M1",
+      },
+      motHistory: [],
+      motHistoryRead: true,
+    });
+    const check = screen.getByText("First MOT due").closest("li")!;
+    expect(check).toHaveTextContent("In June 2028 in England, Scotland and Wales.");
+    expect(check).toHaveAttribute("data-tone", "neutral");
+    expect(screen.queryByText(/valid MOT/)).toBeNull();
   });
 
   it.each([

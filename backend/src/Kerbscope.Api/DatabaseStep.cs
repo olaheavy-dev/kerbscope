@@ -60,14 +60,17 @@ public static class DatabaseStep
             {
                 await DatabaseSchema.MigrateAsync(connectionString, Console.WriteLine);
                 // This role owns the tables, so this checks the migrations and columns. The app's rights are its own.
-                var problems = await DatabaseSchema.FindProblemsAsync(connectionString);
+                var (problems, isNewer) = await DatabaseSchema.FindProblemsAsync(connectionString);
+                var note = isNewer
+                    ? " The database is newer than this app, so types and empty values were not compared."
+                    : string.Empty;
                 if (problems.Count == 0)
                 {
-                    Console.WriteLine("Kerbscope's tables are ready.");
+                    Console.WriteLine($"Kerbscope's tables are ready.{note}");
                     return 0;
                 }
 
-                problem = $"The tables are not as this release needs: {string.Join(", ", problems)}.";
+                problem = $"The tables are not as this release needs: {string.Join(", ", problems)}.{note}";
             }
             catch (NpgsqlException error)
             {
@@ -103,7 +106,7 @@ public static class DatabaseStep
                 await DatabaseSchema.MigrateAsync(connectionString);
             }
 
-            problems = await DatabaseSchema.FindProblemsAsync(connectionString);
+            (problems, _) = await DatabaseSchema.FindProblemsAsync(connectionString);
         }
         // A wrong password or a database that does not exist does not mend itself.
         catch (PostgresException error) when (IsWrongSetting(error.SqlState))

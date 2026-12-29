@@ -56,7 +56,7 @@ test("a wrong total is explained, in view, on every screen size", async ({ page 
 test("every control is big enough to tap, and mistakes are named", async ({ page }) => {
   await openQuote(page);
   await inWindow(page).getByRole("button", { name: "Add a discount" }).click();
-  await inWindow(page).getByRole("button", { name: "Check the sums" }).click();
+  await inWindow(page).getByRole("button", { name: "Check the quote" }).click();
   await expect(inWindow(page).getByText("Enter the price.")).toBeVisible();
   await expect(inWindow(page).getByText("Enter the discount.")).toBeVisible();
   await expect(inWindow(page).getByLabel("Price, in pounds")).toBeFocused();
@@ -149,7 +149,7 @@ async function compareLines(page: Page) {
     await inWindow(page).getByLabel("What is it for? (optional)").nth(index).fill(text);
     await inWindow(page).getByLabel("Price, in pounds").nth(index).fill("80.25");
   }
-  await inWindow(page).getByRole("button", { name: "Check the sums and the MOT" }).click();
+  await inWindow(page).getByRole("button", { name: "Check the quote" }).click();
   await expect(inWindow(page).getByTestId("line-match")).toHaveCount(4);
 }
 
@@ -170,7 +170,7 @@ test("the last MOT comparison and the message fit every screen size", async ({ p
   await expect(mot.getByText("Looks like an MOT item")).toBeVisible();
   const lines = inWindow(page).getByRole("group", { name: /^Line \d$/ });
   await expect(lines.first().getByText("Looks like this MOT item")).toBeVisible();
-  await mot.getByRole("button", { name: "See the answer under each line" }).click();
+  await mot.getByRole("button", { name: "See the result for each line" }).click();
   const heading = inWindow(page).getByRole("heading", { name: "Lines on your quote" });
   await expect(heading).toBeFocused();
   await expect(heading).toBeInViewport();

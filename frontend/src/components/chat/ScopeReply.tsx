@@ -2,6 +2,7 @@ import { TOPIC_ICON } from "@/components/AnswerDetails";
 import { CarIcon, ChatIcon } from "@/components/Icons";
 import { CARD_CLASS, CHIP_CLASS } from "@/components/chat/ChatCards";
 import { isOffTopic, TOPICS, type HelpTopic } from "@/lib/assistant/topics";
+import { IconTile } from "@/components/IconTile";
 import type { AgentRunResult } from "@/lib/vehicles/auditClient";
 
 /**
@@ -22,9 +23,7 @@ export function ScopeReply({
   return (
     <article aria-label="Answer" className={CARD_CLASS}>
       <div className="flex items-start gap-3">
-        <span className="bg-accent-soft text-accent-primary grid h-9 w-9 shrink-0 place-items-center rounded-md">
-          <Tile className="h-5 w-5" />
-        </span>
+        <IconTile Icon={Tile} size="small" />
         <p className="text-text-primary min-h-9 content-center text-base leading-relaxed text-pretty">
           {result.summary}
         </p>

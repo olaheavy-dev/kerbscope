@@ -17,7 +17,7 @@ test("with the AI off, a question about something else gets the four topics and 
   await expect(choices.getByRole("button")).toHaveText([
     "Car history and MOT",
     "A garage quote",
-    "My rights",
+    "Your rights",
     "Write a letter",
   ]);
   await expect(page.getByRole("article", { name: "Answer" })).toHaveCount(0);

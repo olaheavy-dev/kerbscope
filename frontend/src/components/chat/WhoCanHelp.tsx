@@ -30,7 +30,8 @@ import { dealerOnlyEntries, type Seller } from "@/lib/help/entries";
 import type { PaymentMethod } from "@/lib/rights/rightsForm";
 
 // The words are the owner's, approved on 28 December 2026 (plan "Batch 2: safe to go online").
-// Change them only with the owner's yes.
+// Change them only with the owner's yes. #392 is the owner's yes to the consumer advice, the names on the
+// links and "logbook (V5C)", on 29 December 2026.
 
 type Icon = ComponentType<{ className?: string }>;
 
@@ -69,8 +70,8 @@ export function WhoCanHelp({
         <ul>
           <Entry
             Icon={ChatIcon}
-            title="A seller or garage"
-            text="They can explain your rights and what to do next. Choose where you live."
+            title="Free consumer advice"
+            text="An adviser can explain your rights with a seller or garage, and what to do next. Choose where you live."
             contact={nation ? CONSUMER_SERVICE[nation] : undefined}
             isAnnounced
           >
@@ -121,6 +122,7 @@ export function WhoCanHelp({
                   Icon={NotKnownIcon}
                   text="Is an MOT test missing? You can report it on GOV.UK."
                   contact={CONTACTS.motRecordMistake}
+                  action="Report an MOT mistake"
                 />
               ) : null}
               <Entry
@@ -128,18 +130,21 @@ export function WhoCanHelp({
                 title="A failed MOT"
                 text="Do you think the car should have passed? Talk to the test centre first, and do not repair the car yet. Then you can appeal to DVSA. There is a time limit."
                 contact={CONTACTS.motProblems}
+                action="Appeal an MOT result"
               />
               <Entry
                 Icon={CheckIcon}
                 title="A passed MOT"
                 text="Do you think the car should not have passed? You can complain to DVSA. There is a time limit."
                 contact={CONTACTS.motProblems}
+                action="Complain about an MOT result"
               />
               <Entry
                 Icon={GaugeIcon}
                 title="The mileage on an MOT"
                 text="Is the mileage on an MOT wrong? For a test in the last 28 days, ask the test centre. For an older one, report it on GOV.UK."
                 contact={CONTACTS.motRecordMistake}
+                action="Report an MOT mistake"
               />
             </>
           ) : null}
@@ -150,6 +155,7 @@ export function WhoCanHelp({
                 title="An MOT in Northern Ireland"
                 text="Do you think the MOT result is wrong? You have 14 days to appeal. Read how first, because a decision at the test centre can be final."
                 contact={CONTACTS.motNorthernIreland}
+                action="Appeal an MOT result"
               />
               <Entry
                 Icon={GaugeIcon}
@@ -162,8 +168,9 @@ export function WhoCanHelp({
           <Entry
             Icon={LogbookIcon}
             title="A DVLA record"
-            text="Is the colour, engine or another detail wrong? DVLA can correct the log book."
+            text="Is the colour, engine or another detail wrong? DVLA can correct the logbook (V5C)."
             contact={CONTACTS.dvla}
+            action="Correct a DVLA record"
           />
         </ul>
       </div>
@@ -225,7 +232,7 @@ function Choice<Place extends string>({
               name={name}
               checked={value === option}
               onChange={() => onChange(option)}
-              className="accent-accent-primary h-4 w-4 shrink-0"
+              className="h-4 w-4 shrink-0"
             />
             {option}
           </label>
@@ -278,7 +285,16 @@ function Row({
   );
 }
 
-function ContactLinks({ contact, describedBy }: { contact: Contact; describedBy: string }) {
+function ContactLinks({
+  contact,
+  action,
+  describedBy,
+}: {
+  contact: Contact;
+  /** What the person does there. Without it, the link has the name of the service. */
+  action?: string;
+  describedBy: string;
+}) {
   return (
     <>
       <a
@@ -288,14 +304,14 @@ function ContactLinks({ contact, describedBy }: { contact: Contact; describedBy:
         aria-describedby={describedBy}
         className={`${CHIP_CLASS} py-2`}
       >
-        {contact.name}
+        {action ? `${action} on ${contact.name}` : contact.name}
         <LinkOutIcon />
       </a>
       {contact.phone ? (
         <a
           href={`tel:${contact.phone.replaceAll(" ", "")}`}
           aria-label={`${contact.phone}, ${contact.name}`}
-          className={`${CHIP_CLASS} tabular-nums`}
+          className={CHIP_CLASS}
         >
           <PhoneIcon />
           {contact.phone}
@@ -310,6 +326,7 @@ function Entry({
   title,
   text,
   contact,
+  action,
   isAnnounced = false,
   children,
 }: {
@@ -318,6 +335,7 @@ function Entry({
   title?: string;
   text: string;
   contact?: Contact;
+  action?: string;
   /** The links arrive with a choice, so a screen reader is told of them. */
   isAnnounced?: boolean;
   children?: ReactNode;
@@ -351,7 +369,7 @@ function Entry({
           aria-live={isAnnounced ? "polite" : undefined}
           className={`flex flex-wrap gap-2 ${contact ? "sm:mt-2" : "-mt-2 sm:mt-0"} ${wide}`}
         >
-          {contact ? <ContactLinks contact={contact} describedBy={id} /> : null}
+          {contact ? <ContactLinks contact={contact} action={action} describedBy={id} /> : null}
         </div>
       ) : null}
     </li>

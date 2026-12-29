@@ -268,7 +268,7 @@ test("one of the two cars can be changed", async ({ page }) => {
 test("the checks stand side by side at 360 px", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 });
   await openDetails(page);
-  const cells = details(page).locator('[data-check="Last MOT"] .grid > div');
+  const cells = details(page).locator('[data-check="Last MOT result"] .grid > div');
   await expect(cells).toHaveCount(2);
   const [first, second] = [
     (await cells.nth(0).boundingBox())!,

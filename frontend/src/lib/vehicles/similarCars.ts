@@ -49,14 +49,29 @@ const FRACTIONS = [
   [3, 4],
 ] as const;
 
-/** "About 1 in 3 failed at first" */
+/** "About 1 in 3 failed their MOT first time" */
 export function failedHeadline(failed: number, tests: number): string {
   const value = share(failed, tests) / 100;
-  if (value < 0.095) return "Fewer than 1 in 10 failed at first";
-  if (value > 0.775) return "More than 3 in 4 failed at first";
+  if (value < 0.095) return "Fewer than 1 in 10 failed their MOT first time";
+  if (value > 0.775) return "More than 3 in 4 failed their MOT first time";
   const gap = ([some, many]: readonly [number, number]) => Math.abs(some / many - value);
   const [some, many] = FRACTIONS.reduce((best, one) => (gap(one) < gap(best) ? one : best));
-  return `About ${some} in ${many} failed at first`;
+  return `About ${some} in ${many} failed their MOT first time`;
+}
+
+/** "Fiestas". A name that ends in a figure or an "s" gets no letter: "Yaris cars". */
+function many(name: string): string {
+  return /[a-z]$/i.test(name) && !/[sxz]$/i.test(name) ? `${name}s` : `${name} cars`;
+}
+
+/** Where the figures come from: how many tests, of which cars, and when. */
+export function basedOn(similar: ReadySimilarCars): string {
+  const { age, tests, year } = similar;
+  const cars =
+    age === 0
+      ? `${many(modelName(similar))} less than 1 year old`
+      : `${age} year old ${many(modelName(similar))}`;
+  return `Based on ${tests.toLocaleString("en-GB")} full MOT tests of ${cars} in ${year}.`;
 }
 
 export function yearsOld(age: number): string {

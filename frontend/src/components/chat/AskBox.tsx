@@ -22,6 +22,7 @@ export function AskBox({
   busy,
   isReady,
   problemId,
+  isWrong = Boolean(problemId),
   isLarge = false,
   inputRef,
 }: {
@@ -44,6 +45,8 @@ export function AskBox({
   isReady: boolean;
   /** The id of the words that say what is wrong, when something is. */
   problemId?: string;
+  /** False when the words are not about what was typed, such as a daily limit. */
+  isWrong?: boolean;
   isLarge?: boolean;
   inputRef?: Ref<HTMLInputElement>;
 }) {
@@ -52,7 +55,7 @@ export function AskBox({
     ? readPlateBox(value)?.kind === "plate"
     : findPlate(value)?.question === "";
   const isPlate = isWhole || (wantsPlate && (isEmpty || canBecomePlate(value)));
-  const action = busy ? "Reading" : isWhole ? "Check" : isPlate ? "Go" : "Ask";
+  const action = busy ? "Checking" : isWhole ? "Check" : isPlate ? "Go" : "Ask";
   const height = isLarge ? "min-h-15" : "min-h-13";
 
   return (
@@ -66,7 +69,7 @@ export function AskBox({
     >
       <div
         data-look={isPlate ? "plate" : "text"}
-        className={`focus-within:outline-focus-ring relative flex min-w-0 flex-1 items-stretch overflow-hidden rounded-md border outline-2 outline-offset-2 outline-transparent transition-colors duration-150 motion-reduce:transition-none ${height} ${isPlate ? "bg-plate-bg border-plate-bg" : "bg-bg-secondary border-border-secondary"}`}
+        className={`focus-within:outline-focus-ring relative flex min-w-0 flex-1 items-stretch overflow-hidden rounded-md border transition-colors duration-150 focus-within:outline-2 focus-within:outline-offset-2 motion-reduce:transition-none ${height} ${isPlate ? "bg-plate-bg border-plate-bg" : "bg-bg-secondary border-border-secondary"}`}
       >
         <span
           aria-hidden="true"
@@ -94,7 +97,7 @@ export function AskBox({
           value={value}
           onChange={(event) => onChange(event.target.value)}
           aria-label={label}
-          aria-invalid={problemId ? true : undefined}
+          aria-invalid={isWrong || undefined}
           aria-describedby={problemId}
           autoComplete="off"
           spellCheck={!isPlate}
@@ -114,9 +117,10 @@ export function AskBox({
         <AskCar
           isLit={!isEmpty || busy}
           isMoving={busy}
-          className="h-auto w-8 shrink-0 max-[359px]:hidden"
+          className={`h-auto shrink-0 max-[359px]:hidden ${busy ? "w-12" : "w-8"}`}
         />
-        {action}
+        {/* While it works, the car moves on its own. A narrow phone has no car, so it keeps the word. */}
+        <span className={busy ? "text-sm min-[360px]:sr-only" : undefined}>{action}</span>
       </button>
     </form>
   );

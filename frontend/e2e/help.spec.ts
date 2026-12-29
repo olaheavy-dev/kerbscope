@@ -87,14 +87,14 @@ test("closed under a car, as one quiet row", async ({ page }) => {
 
 test("open after a rights answer, with the answer first", async ({ page }) => {
   await open(page);
-  await page.getByRole("button", { name: "My rights" }).click();
+  await page.getByRole("button", { name: "Your rights" }).click();
   await page.getByRole("button", { name: "Answer four questions" }).click();
   const questions = page.getByRole("dialog");
   await questions.getByLabel("A dealer").check();
   await questions.getByLabel("When did you get the car?").fill("2026-12-21");
   await questions.getByLabel("When did you first notice the fault?").fill("2026-12-27");
   await questions.getByLabel("PCP finance").check();
-  await questions.getByRole("button", { name: "Check my rights" }).click();
+  await questions.getByRole("button", { name: "Check your rights" }).click();
   const card = page.getByRole("article", { name: "Your rights" });
   await expect(card.getByText("Who to ask")).toBeVisible();
   await page.goBack();

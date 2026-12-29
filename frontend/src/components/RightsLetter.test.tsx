@@ -52,7 +52,7 @@ async function openLetter(
   type("When did you get the car?", "2026-03-10");
   type("When did you first notice the fault?", "2026-03-15");
   choose(payment);
-  press("Check my rights");
+  press("Check your rights");
   await screen.findByRole("heading", { name: /^Write to the/ });
   return view;
 }
@@ -230,6 +230,9 @@ it("explains a number plate that cannot be real", async () => {
   expect(screen.getByLabelText("The car's number plate")).toHaveAccessibleDescription(
     "That is not a UK number plate.",
   );
+  expect(screen.getByLabelText("The car's number plate").parentElement).toHaveClass(
+    "border-status-danger",
+  );
   expect(screen.queryByLabelText("Your letter")).toBeNull();
 });
 
@@ -242,8 +245,8 @@ it.each([
   [503, "down", /We could not read the car's records just now\. The letter has only/],
   [
     429,
-    "You have reached today's limit for car checks. It starts again at midnight.",
-    /today's limit for car checks\. It starts again at midnight\. The letter has only/,
+    "You have reached today's limit for car checks. You can check more cars after midnight.",
+    /today's limit for car checks\. You can check more cars after midnight\. The letter has only/,
   ],
 ])(
   "still writes the letter without the records (%i), and says so",
@@ -267,7 +270,7 @@ it("keeps the person's words when a date changes, and asks them to read them aga
   fireEvent.click(confirm());
   type("When did you first notice the fault?", "2026-03-16");
   expect(screen.queryByLabelText("Your letter")).toBeNull();
-  press("Check my rights");
+  press("Check your rights");
   await screen.findByLabelText("Your letter");
   expect(letter()).toHaveValue("My own words");
   expect(letter()).toHaveAccessibleDescription(/You wrote this before your last check/);
@@ -294,7 +297,7 @@ it("writes no letter from old dates when one changes during the wait", async () 
   fillIn();
   press("Write the letter");
   await act(async () => type("When did you first notice the fault?", "2026-03-16"));
-  press("Check my rights");
+  press("Check your rights");
   await screen.findByRole("heading", { name: "Write to the dealer" });
   expect(screen.queryByLabelText("Your letter")).toBeNull();
   expect(screen.getByRole("button", { name: "Write the letter" })).toBeInTheDocument();

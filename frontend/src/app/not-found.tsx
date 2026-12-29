@@ -5,7 +5,7 @@ import { MAIN_ACTION_CLASS, Recovery } from "@/components/Recovery";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 
-export const metadata: Metadata = { title: "Page not found" };
+export const metadata: Metadata = { title: "Page not found | Kerbscope" };
 
 export default function NotFound() {
   return (

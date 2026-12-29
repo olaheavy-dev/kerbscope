@@ -1,0 +1,51 @@
+# Merged over compose.production.yaml by tools/measure-memory.sh, so the measured servers have the limits, the
+# rights and the health checks of the live ones. No network here can reach the internet.
+services:
+  kerbscope-web:
+    cpus: ${MEASURE_CPUS}
+
+  kerbscope-api:
+    cpus: ${MEASURE_CPUS}
+    environment:
+      DvlaVes__ProductionBaseUrl: http://standin:8080
+      DvsaMot__BaseUrl: http://standin:8080
+      DOTNET_STARTUP_HOOKS: /measure/Hook.dll
+      SSL_CERT_FILE: /measure/standin.crt
+    volumes:
+      - ${MEASURE_FILES}:/measure:ro
+    depends_on:
+      standin:
+        condition: service_healthy
+
+  # DVLA, DVSA and DVSA's recall file. It runs in the web image, only because that has Node.js.
+  standin:
+    image: ${KERBSCOPE_WEB_IMAGE}
+    command: [node, /measure/standin.mjs]
+    environment:
+      MEASURE_TESTS: ${MEASURE_TESTS}
+      MEASURE_FAULTS: ${MEASURE_FAULTS}
+    volumes:
+      - ${MEASURE_FILES}:/measure:ro
+    networks:
+      kerbscope:
+        aliases: [www.check-vehicle-recalls.service.gov.uk]
+    healthcheck:
+      test: [CMD, bash, -c, "exec 3<>/dev/tcp/127.0.0.1/8080"]
+      interval: 1s
+      retries: 30
+
+  # The visitors. It is where the server's proxy is, and sends what the proxy sends.
+  load:
+    profiles: [load]
+    image: ${KERBSCOPE_WEB_IMAGE}
+    entrypoint: [node, /measure/load.mjs]
+    volumes:
+      - ${MEASURE_FILES}:/measure:ro
+    networks: [caddy_net]
+
+networks:
+  kerbscope:
+    internal: true
+  caddy_net:
+    external: false
+    internal: true

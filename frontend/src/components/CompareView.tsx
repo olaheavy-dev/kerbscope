@@ -195,7 +195,7 @@ function CarColumn({
         />
       </div>
       <div>
-        <NumberPlate plate={vehicle.registrationNumber} isCompact />
+        <NumberPlate plate={vehicle.registrationNumber} size="compact" />
       </div>
       <h3 className="min-w-0 text-lg leading-tight font-bold break-words sm:text-2xl">
         {onOpen ? (

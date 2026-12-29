@@ -1,4 +1,33 @@
-import type { Ref } from "react";
+import type { ReactNode, Ref } from "react";
+
+/** The yellow plate with its blue band. Every box for a number plate stands in it, so they all look the same. */
+export function PlateFrame({
+  className = "min-h-12",
+  hasProblem = false,
+  children,
+}: {
+  className?: string;
+  hasProblem?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <div
+      className={`focus-within:outline-focus-ring bg-plate-bg flex min-w-0 items-stretch overflow-hidden rounded-md focus-within:outline-2 focus-within:outline-offset-2 forced-colors:border ${hasProblem ? "border-status-danger border-2" : ""} ${className}`}
+    >
+      <span
+        aria-hidden="true"
+        className="bg-plate-blue flex items-center px-3 text-sm font-bold text-white"
+      >
+        UK
+      </span>
+      {children}
+    </div>
+  );
+}
+
+/** For an input inside the frame. */
+export const PLATE_FIELD_CLASS =
+  "text-plate-ink min-h-12 w-full min-w-0 flex-1 bg-transparent px-3 font-mono text-xl font-bold tracking-wider uppercase focus:outline-none";
 
 /** The box that looks like a number plate. */
 export function PlateInput({
@@ -6,6 +35,7 @@ export function PlateInput({
   value,
   onChange,
   problemId,
+  isWrong = Boolean(problemId),
   inputRef,
 }: {
   id: string;
@@ -13,31 +43,27 @@ export function PlateInput({
   onChange: (value: string) => void;
   /** The id of the words that say what is wrong, when something is. */
   problemId?: string;
+  /** False when the words are not about the plate, such as a daily limit. */
+  isWrong?: boolean;
   inputRef?: Ref<HTMLInputElement>;
 }) {
   return (
-    <div className="focus-within:outline-focus-ring bg-plate-bg flex min-h-15 min-w-0 flex-[1_1_13rem] items-stretch overflow-hidden rounded-md outline-2 outline-offset-2 outline-transparent">
-      <span
-        aria-hidden="true"
-        className="bg-plate-blue flex items-center px-3 text-sm font-bold text-white"
-      >
-        UK
-      </span>
+    <PlateFrame className="min-h-15 flex-[1_1_13rem]" hasProblem={isWrong}>
       <input
         ref={inputRef}
         id={id}
         type="text"
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        aria-invalid={problemId ? true : undefined}
+        aria-invalid={isWrong || undefined}
         aria-describedby={problemId}
         autoCapitalize="characters"
         autoComplete="off"
         spellCheck={false}
         maxLength={10}
-        placeholder="Enter reg"
-        className="text-plate-ink placeholder:text-plate-placeholder min-w-0 flex-1 bg-transparent px-3 font-mono text-2xl font-bold tracking-wider uppercase placeholder:font-medium placeholder:tracking-normal placeholder:normal-case focus:outline-none sm:text-3xl"
+        placeholder="Number plate"
+        className="text-plate-ink placeholder:text-plate-placeholder min-w-0 flex-1 bg-transparent px-3 font-mono text-2xl font-bold tracking-wider uppercase placeholder:font-sans placeholder:text-lg placeholder:font-semibold placeholder:tracking-normal placeholder:normal-case focus:outline-none sm:text-3xl"
       />
-    </div>
+    </PlateFrame>
   );
 }

@@ -10,7 +10,7 @@ The owner chose on 25 December 2026: "New look, keep features", then "Shared loo
 - **Colours:** the site follows the device. The Light and Dark switch then keeps the person's choice
 - **Main button in dark:** green (`#34D399`) in place of white
 - **Header:** the same on the home, car, quote and not found pages. One row at 360 px
-- **Footer:** says that Kerbscope is not part of DVLA, DVSA or GOV.UK, and names the licence
+- **Footer:** says that Kerbscope is not part of DVLA, DVSA, GOV.UK or any car maker, and names the licence
 - **Car page:** its number plate moves from the header to the top of the page
 
 The questions screen keeps its own bar until #194. About, Pricing, Privacy and Sign in join the links when those pages exist.

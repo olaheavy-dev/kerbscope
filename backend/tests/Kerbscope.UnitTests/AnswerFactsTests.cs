@@ -128,13 +128,13 @@ public sealed class AnswerFactsTests
         var report = Mileage() with
         {
             ClockingDetected = true,
-            ClockingFlags = ["Odometer dropped from 82,400 mi (2023-06-12) to 58,900 mi (2024-06-18)."]
+            ClockingFlags = ["The mileage went down from 82,400 on 2023-06-12 to 58,900 on 2024-06-18."]
         };
 
         var fact = AnswerFacts.FromMileage(report, 2, null, "mock", "live")[0];
 
         Assert.Equal(
-            "DVSA mileage check: the mileage went down between tests (2 readings). Odometer dropped from 82,400 mi (2023-06-12) to 58,900 mi (2024-06-18).",
+            "DVSA mileage check: The mileage went down from 82,400 on 2023-06-12 to 58,900 on 2024-06-18. We compared 2 readings.",
             fact.Text);
         Assert.True(fact.AlwaysShow);
     }
@@ -164,7 +164,7 @@ public sealed class AnswerFactsTests
 
         Assert.Equal("mot.latest", latest.Id);
         Assert.Equal(
-            $"DVSA (sample data): FORD FIESTA, 1 MOT test. Latest test: 2025-03-14, {words}, 54,120 mi, expires 2026-03-13.",
+            $"DVSA (sample data): FORD FIESTA, 1 MOT test. Latest test: 2025-03-14, {words}, 54,120 miles, expires 2026-03-13.",
             latest.Text);
         Assert.Equal(alwaysShow, latest.AlwaysShow);
     }
@@ -179,7 +179,7 @@ public sealed class AnswerFactsTests
         var latest = AnswerFacts.FromMot(Profile(Test(2024, "PASSED", 45_080), Test(2025, result, 54_120)), "live")[0];
 
         Assert.Equal(
-            $"DVSA: FORD FIESTA, 2 MOT tests. Latest test: 2025-03-14, {words}, 54,120 mi, expires 2026-03-13.",
+            $"DVSA: FORD FIESTA, 2 MOT tests. Latest test: 2025-03-14, {words}, 54,120 miles, expires 2026-03-13.",
             latest.Text);
         Assert.True(latest.AlwaysShow);
     }
@@ -223,7 +223,7 @@ public sealed class AnswerFactsTests
 
         var fact = AnswerFacts.FromMot(profile, "mock").Single(f => f.Id == "mot.progression");
 
-        Assert.Equal("DVSA (sample data) mileage progression: 36,210 mi (2023-03-14) to 54,120 mi (2025-03-14).", fact.Text);
+        Assert.Equal("DVSA (sample data) mileage progression: 36,210 miles (2023-03-14) to 54,120 miles (2025-03-14).", fact.Text);
         Assert.False(fact.AlwaysShow);
     }
 
@@ -363,7 +363,7 @@ public sealed class AnswerFactsTests
     }
 
     [Theory]
-    [InlineData(1, "DVSA (sample data): 1 MOT test. Latest test: 2025-03-14, passed, 54,120 mi, expires 2026-03-13.")]
+    [InlineData(1, "DVSA (sample data): 1 MOT test. Latest test: 2025-03-14, passed, 54,120 miles, expires 2026-03-13.")]
     [InlineData(0, "DVSA (sample data): no MOT tests recorded.")]
     public void LatestMot_LeavesOutAMakeAndModelThatAreNotRecorded(int tests, string text)
     {

@@ -17,7 +17,7 @@ export default function GlobalError({ error, retry }: { error: unknown; retry: (
   return (
     <html lang="en" className={FONT_CLASS}>
       <body className="bg-bg-primary text-text-primary flex min-h-dvh flex-col antialiased">
-        <title>Something went wrong</title>
+        <title>Something went wrong | Kerbscope</title>
         <ErrorMessage error={error} retry={retry} />
       </body>
     </html>

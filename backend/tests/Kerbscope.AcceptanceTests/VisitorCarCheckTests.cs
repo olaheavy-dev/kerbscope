@@ -20,7 +20,7 @@ namespace Kerbscope.AcceptanceTests;
 /// </summary>
 public sealed class VisitorCarCheckTests
 {
-    private const string Words = "You have reached today's limit for car checks. It starts again at midnight.";
+    private const string Words = "You have reached today's limit for car checks. You can check more cars after midnight.";
     private const string AiChoosesHistory = "ai:mot-history-analyst";
     private const string AiChoosesLetter = "ai:advocate-letter-drafter";
     private const string DealerLetter = "dealer-letter";

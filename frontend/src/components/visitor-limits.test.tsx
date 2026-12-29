@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
 import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -6,11 +9,13 @@ import { ChatPage } from "@/components/chat/ChatPage";
 import { CompareForm } from "@/components/CompareForm";
 import { api } from "@/lib/api/browser";
 import { saveRating } from "@/lib/assistant/ratings";
-import type { AgentRunResult } from "@/lib/vehicles/auditClient";
+import { type AgentRunResult, isDailyLimit } from "@/lib/vehicles/auditClient";
 
 const BUSY = "You have asked a lot in a short time. Wait a moment and try again.";
-const CHECKS = "You have reached today's limit for car checks. It starts again at midnight.";
-const RATINGS = "You have reached today's limit for ratings. It starts again at midnight.";
+const CHECKS =
+  "You have reached today's limit for car checks. You can check more cars after midnight.";
+const RATINGS =
+  "You have reached today's limit for ratings. You can rate more answers after midnight.";
 
 /** What the API says over a limit (backend VisitorLimits.cs). */
 const refusal = (error: string) =>
@@ -33,6 +38,32 @@ describe("what a person sees over a limit", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent(CHECKS);
     expect(box()).toHaveValue("YP17 KRI");
+    // The plate is not wrong.
+    expect(box()).not.toHaveAttribute("aria-invalid");
+    expect(box()).toHaveAccessibleDescription(CHECKS);
+    // Another try cannot work before midnight.
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+  });
+
+  it("offers no other try for a question over the limit of the day", async () => {
+    vi.stubGlobal("fetch", async () => refusal(CHECKS));
+    render(<ChatPage />);
+
+    fireEvent.change(box(), { target: { value: "Can I get my money back?" } });
+    fireEvent.submit(box().closest("form")!);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(CHECKS);
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+  });
+
+  it("knows every limit of the day by the words of the API", () => {
+    const words = ["Core/Interfaces/ProviderException.cs", "Api/VisitorLimits.cs"]
+      .map((file) => readFileSync(join(process.cwd(), "../backend/src/Kerbscope." + file), "utf8"))
+      .flatMap((code) => code.match(/"[^"\n]*after midnight[^"\n]*"/g) ?? [])
+      .map((text) => text.slice(1, -1));
+    expect(words.length).toBeGreaterThan(1);
+    expect(words.filter((text) => !isDailyLimit(text))).toEqual([]);
+    expect(isDailyLimit(BUSY)).toBe(false);
   });
 
   it("shows it in the chat, under the question that stays there", async () => {
@@ -56,9 +87,17 @@ describe("what a person sees over a limit", () => {
     fireEvent.change(second!, { target: { value: "LD21VWI" } });
     fireEvent.click(screen.getByRole("button", { name: /^Compare/ }));
 
-    expect(await screen.findAllByText(CHECKS)).toHaveLength(2);
+    // It is about the person, so it stands once for both cars.
+    expect(await screen.findAllByText(CHECKS)).toHaveLength(1);
+    expect(first).toHaveAccessibleDescription(CHECKS);
+    expect(second).toHaveAccessibleDescription(CHECKS);
     expect(first).toHaveValue("YP17KRI");
     expect(second).toHaveValue("LD21VWI");
+    // The plates are not wrong, so nothing about them is red.
+    for (const box of screen.getAllByRole("textbox", { name: /number plate/i })) {
+      expect(box).not.toHaveAttribute("aria-invalid");
+      expect(box.parentElement).not.toHaveClass("border-status-danger");
+    }
   });
 
   it("shows it under an answer that was rated", async () => {

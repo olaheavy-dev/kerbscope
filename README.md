@@ -28,7 +28,7 @@ Built alongside **Production Agentic AI with .NET 10 & React**:
 
 ## Getting Started (Week 0)
 
-1. Copy `.env.example` to `.env` (never commit real secrets).
+1. Copy `backend/.env.example` to `backend/.env` and `frontend/.env.example` to `frontend/.env.local` (never commit real secrets).
 2. Apply for free UK government API keys:
    * **DVLA Vehicle Enquiry Service (VES):** https://register-for-ves.driver-vehicle-licensing.api.gov.uk
    * **DVSA MOT History API:** https://documentation.history.mot.api.gov.uk/
@@ -36,4 +36,4 @@ Built alongside **Production Agentic AI with .NET 10 & React**:
 
 ## The whole app in containers
 
-`docker compose up --build --wait` starts the pages, the API and Postgres, and the pages open at http://127.0.0.1:3000. `make up-frontend` now starts the API and the database too. There are no keys, so it shows made-up sample cars only, for testing. `make e2e-containers` starts the same containers and tests them in a browser. A live server is set up separately (#274). Its tables are made before each release by a command of its own ([the database](docs/DATABASE.md)).
+`docker compose up --build --wait` starts the pages, the API and Postgres, and the pages open at http://127.0.0.1:3000. `make up-frontend` now starts the API and the database too. There are no keys, so it shows made-up sample cars only, for testing. `make e2e-containers` starts the same containers and tests them in a browser. The live website uses [`compose.production.yaml`](compose.production.yaml): see [The live website](docs/architecture/PRODUCTION.md). Its tables are made before each release by a command of its own: see [The database](docs/DATABASE.md).

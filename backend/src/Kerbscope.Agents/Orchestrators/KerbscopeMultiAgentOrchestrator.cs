@@ -18,8 +18,8 @@ public sealed class KerbscopeMultiAgentOrchestrator(
     public const string OffTopicReply =
         "We can only help with used cars. You can ask about a car's MOT, a garage quote, your rights or a letter.";
 
-    /// <summary>The owner approved these words on 28 December 2026 (#288).</summary>
-    public const string GreetingReply = "Happy to help. Enter a number plate, or ask a question about a used car.";
+    /// <summary>The owner approved these words on 28 December 2026 (#288), and left out "Happy to help." a day later (#392).</summary>
+    public const string GreetingReply = "Enter a number plate, or ask a question about a used car.";
 
     /// <summary>
     /// Asks instead of guessing. The page shows a button for each topic; the summary tells someone who

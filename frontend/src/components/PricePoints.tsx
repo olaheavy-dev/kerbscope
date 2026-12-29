@@ -18,7 +18,7 @@ export function PricePoints({ audit }: { audit: VehicleAuditResponse }) {
     >
       <div className="flex flex-col gap-1.5">
         <h2 id="price-points" className="text-text-primary text-xl font-bold">
-          When you talk about the price
+          Negotiating the price
         </h2>
         <p className="text-text-secondary text-base leading-relaxed">
           {hasNewerTest
