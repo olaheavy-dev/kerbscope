@@ -125,11 +125,29 @@ test("the car stays whole and grey when the file with its paint does not load", 
   await expect(car).toHaveScreenshot("no-paint-file.png", { maxDiffPixelRatio: 0.005 });
 });
 
+test("a card still saves, with a grey car, when the file with its paint does not load", async ({
+  page,
+}) => {
+  await page.route("**/_next/static/media/ford-fiesta*", (route) => route.abort());
+  const result = await check(page, "RED");
+  await result.getByRole("button", { name: "Report card" }).click();
+  const card = page.getByRole("article", { name: "Report card for YP17 KRI" });
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    card.getByRole("button", { name: "Save as a picture" }).click(),
+  ]);
+  const path = test.info().outputPath("card.png");
+  await download.saveAs(path);
+  expect(await readFile(path)).toMatchSnapshot("saved-card-no-paint.png", {
+    maxDiffPixelRatio: 0.01,
+  });
+});
+
 test("no colour shows without the picture", async ({ page }) => {
   await page.route("**/_next/image*", (route) => route.abort());
   const { car, paint } = await openWindow(page, "RED");
   await expect(car.getByRole("button", { name: /^Inspect MOT defect 1/ })).toBeVisible();
-  await expect(paint).toHaveCount(0);
+  await expect(paint).toBeHidden();
 });
 
 test("the paint stays with forced colours and in print", async ({ page }) => {

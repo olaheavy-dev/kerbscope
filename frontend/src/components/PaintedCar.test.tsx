@@ -17,9 +17,9 @@ const paint = () => screen.queryByTestId("car-paint");
 
 it("puts the colour on only when the grey picture is there", async () => {
   render(car("RED"));
-  expect(paint()).toBeNull();
+  expect(paint()).not.toBeVisible();
   fireEvent.load(screen.getByRole("img"));
-  await waitFor(() => expect(paint()).not.toBeNull());
+  await waitFor(() => expect(paint()).toBeVisible());
   expect(paint()).toHaveStyle({ backgroundColor: coatFor("RED").shade, mixBlendMode: "overlay" });
   expect(paint()!.style.maskImage).toContain("/area.webp");
 });
@@ -27,21 +27,21 @@ it("puts the colour on only when the grey picture is there", async () => {
 it("has no colour without the picture", () => {
   render(car("RED"));
   fireEvent.error(screen.getByRole("img"));
-  expect(paint()).toBeNull();
+  expect(paint()).not.toBeVisible();
 });
 
 it("waits again when the picture changes", async () => {
   const { rerender } = render(car("RED"));
   fireEvent.load(screen.getByRole("img"));
-  await waitFor(() => expect(paint()).not.toBeNull());
+  await waitFor(() => expect(paint()).toBeVisible());
   rerender(car("RED", "/other.webp"));
-  expect(paint()).toBeNull();
+  expect(paint()).not.toBeVisible();
 });
 
 it.each(["UNKNOWN", "MULTI-COLOUR", ""])("is a flat grey for %s", async (colour) => {
   render(car(colour));
   fireEvent.load(screen.getByRole("img"));
-  await waitFor(() => expect(paint()).not.toBeNull());
+  await waitFor(() => expect(paint()).toBeVisible());
   expect(paint()).toHaveStyle({ mixBlendMode: "normal", opacity: "0.5" });
 });
 

@@ -49,21 +49,21 @@ export function PaintedCar({
           onLoad={() => setShown(picture.src)}
           className="h-auto w-full"
         />
-        {shown === picture.src ? (
-          <span
-            aria-hidden="true"
-            data-testid="car-paint"
-            // Forced colours and most printers leave a background out, and the words speak of the paint.
-            className="pointer-events-none absolute inset-0 forced-color-adjust-none [print-color-adjust:exact]"
-            style={{
-              backgroundColor: coat.shade,
-              mixBlendMode: coat.blend,
-              opacity: coat.strength,
-              maskImage: `url("${paintArea}")`,
-              maskSize: "100% 100%",
-            }}
-          />
-        ) : null}
+        {/* It is there but hidden from the start, so that both files load together. */}
+        <span
+          aria-hidden="true"
+          data-testid="car-paint"
+          // Forced colours and most printers leave a background out, and the words speak of the paint.
+          className="pointer-events-none absolute inset-0 forced-color-adjust-none [print-color-adjust:exact]"
+          style={{
+            visibility: shown === picture.src ? "visible" : "hidden",
+            backgroundColor: coat.shade,
+            mixBlendMode: coat.blend,
+            opacity: coat.strength,
+            maskImage: `url("${paintArea}")`,
+            maskSize: "100% 100%",
+          }}
+        />
       </span>
     </span>
   );
