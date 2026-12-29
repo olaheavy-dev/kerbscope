@@ -153,7 +153,7 @@ export function ShortItems({ list, className }: { list: ShortList; className: st
     <div className={className}>
       <ul className="flex flex-col gap-1.5">
         {list.items.map(({ number, name, grade, isSerious }, index) => (
-          <li key={index} className="flex gap-2.5">
+          <li key={index} className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-2.5">
             {number === null ? (
               <span
                 aria-hidden="true"
@@ -164,14 +164,15 @@ export function ShortItems({ list, className }: { list: ShortList; className: st
             )}
             <span className="text-text-primary min-w-0 text-[0.9375rem] leading-normal break-words">
               {name}
-              {grade ? (
-                <strong
-                  className={`block text-sm leading-snug ${isSerious ? "text-status-danger" : "text-text-secondary"}`}
-                >
-                  {grade}
-                </strong>
-              ) : null}
             </span>
+            {/* On a very narrow card the grade has the full width, so that "Dangerous" is never cut in two. */}
+            {grade ? (
+              <strong
+                className={`col-span-full text-sm leading-snug @min-[13rem]:col-span-1 @min-[13rem]:col-start-2 ${isSerious ? "text-status-danger" : "text-text-secondary"}`}
+              >
+                {grade}
+              </strong>
+            ) : null}
           </li>
         ))}
       </ul>

@@ -189,10 +189,12 @@ const list = (parts: readonly string[]) => new Intl.ListFormat("en-GB").format(p
 
 type Graded = { number?: number; name: string; severity: string; label: string };
 
-function shortList(found: readonly Graded[]): ShortList | null {
+/** No grades when every item is an advisory: the words beside the list then say "to watch". */
+function shortList(found: readonly Graded[], keepsGrades = false): ShortList | null {
   if (found.length === 0) return null;
   const all = worstFirst(found);
-  const hasGrades = all.some(({ severity }) => severity.toUpperCase() !== "ADVISORY");
+  const hasGrades =
+    keepsGrades || all.some(({ severity }) => severity.toUpperCase() !== "ADVISORY");
   const rest = all.slice(MAX_ITEMS);
   const grades = [...new Set(rest.map(({ label }) => label))].map(
     (grade) => `${rest.filter(({ label }) => label === grade).length} ${grade.toLowerCase()}`,
@@ -417,7 +419,8 @@ function failedTestRow(audit: VehicleAuditResponse, sources: Sources): CardRow |
         failed.dates.length === 1
           ? sources.test(failed.dates[0]!)
           : `${sources.test(failed.dates[0]!).replace(/ test, .*/, "")} tests, ${listDates(failed.dates)}`,
-      list: shortList(failed.items.map(namedItem)),
+      // Nothing else in this row says how bad they were.
+      list: shortList(failed.items.map(namedItem), true),
     },
     items: failed.items.map(({ text, severity }) => ({
       number: null,
@@ -698,6 +701,10 @@ export function reportCard(records: VehicleAuditResponse, today = todayInUk()): 
 }
 
 /** Never has the number plate in it. */
+/** The title of the PDF, which a reader shows above the page. */
+export const cardFileTitle = ({ name }: Pick<ReportCard, "name">) =>
+  `Kerbscope car report card: ${name}`;
+
 export function cardFileName({ name }: Pick<ReportCard, "name">, type: "png" | "pdf"): string {
   const car = name
     .toLowerCase()

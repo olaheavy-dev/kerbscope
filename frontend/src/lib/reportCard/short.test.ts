@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { reportCard, STATUS_WORDS, type ShortFact } from "@/lib/reportCard/card";
-import { car, type Changes, everyCar, KINDS, TODAY } from "@/lib/reportCard/testing/cars";
+import {
+  ARM,
+  car,
+  type Changes,
+  DISC,
+  everyCar,
+  KINDS,
+  motTest,
+  TODAY,
+} from "@/lib/reportCard/testing/cars";
 import { isFixedDuringTest, latestFaults, failsBeforePass, namedItem } from "@/lib/vehicles/faults";
 import { severityTone } from "@/lib/vehicles/severity";
 
@@ -43,6 +52,17 @@ describe("the short card", () => {
     expect(ulez("live-uat")).toBe(
       "Worked out from DVLA's record (test data), checked on 28 December 2026",
     );
+  });
+
+  it("keeps the grade of each item of a failed test, also when all of them are advisories", () => {
+    const { facts } = shortOf({
+      motHistory: [
+        motTest("2026-03-12", { result: "FAILED", defects: [DISC, ARM] }),
+        motTest("2026-03-14", { defects: [] }),
+      ],
+    });
+    const failed = facts.find(({ title }) => title === "Failed test")!;
+    expect(failed.list!.items.map(({ grade }) => grade)).toEqual(["Advisory", "Advisory"]);
   });
 
   it("lists the items under the answer that asks about them, by their short names", () => {

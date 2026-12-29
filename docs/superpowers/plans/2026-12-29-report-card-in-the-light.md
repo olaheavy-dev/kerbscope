@@ -32,7 +32,7 @@ The drawing said "DVLA, read 29 December 2026" for most facts. The code knows mo
 
 ## What is only in the whole report
 
-- the tester's own words, and the word "Advisory" when every item is one (the fact then says "to watch")
+- the tester's own words, and the word "Advisory" when every item of the last test is one (the fact then says "to watch"). An earlier failed test always gives the grades
 - "This also came up on (date)"
 - how many tests the car passed, its miles a year, and the mileage line
 - the day that tax is due, when that day is still to come
@@ -62,7 +62,7 @@ The drawing said "DVLA, read 29 December 2026" for most facts. The code knows mo
 | One clear answer, the car, the plate, the main facts and the logo | `report-card-chat.spec.ts`, pictures of the screen and of five saved cards |
 | Each fact keeps its source and day, and the card says what we did not check | `short.test.ts`, "gives each fact ... its own source and day" and the tests of the MOT's source |
 | Nothing that matters is lost | `short.test.ts`, "has every fact and warning of the whole report", over more than 5,000 made cars |
-| The plate is off at first, and is nowhere in the picture, its name or its data | `ShortReportCard.test.tsx` "the number plate"; `report-card.spec.ts` (journey) reads the bytes of the file for every sample car |
+| The plate is off at first, and is nowhere in the picture, its name or its data | `ShortReportCard.test.tsx` "the number plate", by letters and digits only, because a file name has hyphens; `report-card.spec.ts` (journey) reads the bytes of the file for every sample car |
 | The card on the screen and the saved picture are the same | `ShortReportCard.test.tsx` compares their words, in order, and the colour of the answer's panel. The journey does it in a real browser for every sample car |
 | Clean, faults, many faults, a drop, no MOT, no answer from DVSA, long names, unknown make | `testing/cars.ts` has each one, and both tests above use them all |
 | The owner reviews pictures | Phone and laptop, light and dark, given with the pull request |

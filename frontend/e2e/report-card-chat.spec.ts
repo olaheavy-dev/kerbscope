@@ -276,13 +276,21 @@ for (const width of [320, 360, 390, 1280]) {
       page,
     }) => {
       await page.setViewportSize({ width, height: 2600 });
-      for (const audit of [AUDIT, KINDS["mileage-drop"]!]) {
+      for (const audit of [AUDIT, KINDS["mileage-drop"]!, KINDS["many-faults"]!]) {
         const card = await openCard(page, audit);
         await card.getByRole("checkbox", { name: /^Show the number plate/ }).check();
         await page.addStyleTag({ content: `html { font-size: ${size} }` });
         await card.scrollIntoViewIfNeeded();
         expect(await wordsOnTheLight(card)).toEqual([]);
         expect(await wordsCutOrCovered(card)).toEqual([]);
+        for (const grade of await card.locator("section li strong").all()) {
+          const lines = await grade.evaluate((one) => {
+            const range = document.createRange();
+            range.selectNodeContents(one);
+            return new Set([...range.getClientRects()].map(({ top }) => top)).size;
+          });
+          expect(lines, `"${await grade.textContent()}" is on one line`).toBe(1);
+        }
         // The card's own content, not the page: with 200% letters the plate of the car card above is wider than 360 px.
         // The beam goes past the edge on purpose, and is cut there.
         const right = await card

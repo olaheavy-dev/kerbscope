@@ -1,4 +1,4 @@
-import { cardFileName, type ReportCard } from "@/lib/reportCard/card";
+import { cardFileName, cardFileTitle, type ReportCard } from "@/lib/reportCard/card";
 import { drawCard } from "@/lib/reportCard/draw";
 import { makePdf } from "@/lib/reportCard/pdf";
 
@@ -20,7 +20,7 @@ export async function saveCard(card: ReportCard, type: "png" | "pdf", showPlate:
     file = await toBlob(canvas, "image/png");
   } else {
     const jpeg = new Uint8Array(await (await toBlob(canvas, "image/jpeg")).arrayBuffer());
-    const pdf = makePdf({ ...size, jpeg }, `Kerbscope car report card: ${card.name}`);
+    const pdf = makePdf({ ...size, jpeg }, cardFileTitle(card));
     file = new Blob([pdf], { type: "application/pdf" });
   }
   const url = URL.createObjectURL(file);

@@ -5,11 +5,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ReportCardView } from "@/components/ReportCardView";
 import { ShortReportCard } from "@/components/ShortReportCard";
-import { cardFileName, reportCard } from "@/lib/reportCard/card";
+import { cardFileName, cardFileTitle, reportCard } from "@/lib/reportCard/card";
 import { type CardKind, drawCard } from "@/lib/reportCard/draw";
 import { beamEdge } from "@/lib/reportCard/hero";
 import { recordCanvas } from "@/lib/reportCard/testing/canvas";
 import { car, everyCar, KINDS, PLATE, TODAY } from "@/lib/reportCard/testing/cars";
+import { plainPlate } from "@/lib/vehicles/plate";
 
 // Vitest gives an imported picture as an address, with no size.
 vi.mock("@/lib/vehicles/vehicleAssets", async (original) => {
@@ -134,14 +135,17 @@ describe("the number plate", () => {
     "is nowhere on the card, in the file or in its name when it is off: %s",
     async (_, audit) => {
       const card = reportCard(audit, TODAY);
-      const secret = noSpaces(PLATE);
+      // A file name has hyphens, so every text is compared by its letters and digits only.
+      const secret = plainPlate(PLATE);
+      const hasNoPlate = (text: string) => expect(plainPlate(text)).not.toContain(secret);
       for (const kind of ["short", "whole"] as const) {
         const { parts, size } = await savedParts(card, kind);
-        expect(wordsOf(parts).toUpperCase()).not.toContain(secret);
-        expect(noSpaces(JSON.stringify(size)).toUpperCase()).not.toContain(secret);
-        expect(pageWords(card, kind).toUpperCase()).not.toContain(secret);
+        hasNoPlate(wordsOf(parts));
+        hasNoPlate(JSON.stringify(size));
+        hasNoPlate(pageWords(card, kind));
       }
-      expect(cardFileName(card, "png").toUpperCase()).not.toContain(secret);
+      for (const type of ["png", "pdf"] as const) hasNoPlate(cardFileName(card, type));
+      hasNoPlate(cardFileTitle(card));
     },
   );
 

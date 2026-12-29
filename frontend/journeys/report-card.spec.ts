@@ -4,6 +4,9 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import { check } from "./sample-car";
 
+/** A file name has hyphens, so a plate is looked for by its letters and digits only. */
+const plain = (text: string) => text.replace(/[^a-z0-9]/gi, "").toUpperCase();
+
 /** Every sample car: MockVehicleDataProvider.cs has the same list. */
 const ALL_PLATES = [
   "YP17 KRI",
@@ -55,9 +58,12 @@ for (const plate of ["YP17KRI", "MK15CLI", "BD18KMI", "NK25ZTI"]) {
       return words.filter(Boolean);
     });
     expect(shown.length).toBeGreaterThan(20);
-    const saved = wordsIn((await save(page, "Save as a PDF", whole)).bytes.toString("latin1"));
+    const file = await save(page, "Save as a PDF", whole);
+    const bytes = file.bytes.toString("latin1");
+    const saved = wordsIn(bytes);
     expect(shown.filter((words) => !saved.includes(words))).toEqual([]);
-    expect(saved.replace(/\s/g, "")).not.toContain(plate);
+    // The title is in the bytes too.
+    for (const text of [saved, file.name, bytes]) expect(plain(text)).not.toContain(plate);
   });
 }
 
@@ -109,7 +115,7 @@ for (const plate of ALL_PLATES) {
     const hidden = await saved();
     expect(hidden.words).toBe(words((await card.textContent())!));
     for (const text of [hidden.words, hidden.name, hidden.bytes.toString("latin1")]) {
-      expect(words(text).toUpperCase()).not.toContain(words(plate));
+      expect(plain(text)).not.toContain(plain(plate));
     }
 
     await report.getByRole("checkbox", { name: "Show the number plate on the card" }).check();
@@ -144,7 +150,7 @@ test("the report card in the chat: look at it, save it, and stay in the chat", a
   await expect(whole).toContainText("Money owed on the car, theft and write-offs.");
   const hidden = (await save(page, "Save as a PDF", whole)).bytes.toString("latin1");
   expect(hidden).toContain("Money owed on the car");
-  expect(hidden).not.toContain("YP17");
+  expect(plain(hidden)).not.toContain("YP17KRI");
   await whole.getByRole("checkbox", { name: "Show the number plate on the card" }).check();
   const pdf = await save(page, "Save as a PDF", whole);
   expect(pdf.name).not.toMatch(/yp17/i);
