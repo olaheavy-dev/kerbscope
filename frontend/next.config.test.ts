@@ -37,3 +37,10 @@ describe("the coding-agent settings", () => {
     expect(nextConfig.experimental?.agentFeedback).toBe(false);
   });
 });
+
+describe("the memory for a body", () => {
+  it("is small for a call to a page", async () => {
+    const { default: nextConfig } = await import("./next.config");
+    expect(nextConfig.experimental?.proxyClientMaxBodySize).toBe(1024);
+  });
+});
