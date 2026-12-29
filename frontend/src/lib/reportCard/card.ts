@@ -700,11 +700,11 @@ export function reportCard(records: VehicleAuditResponse, today = todayInUk()): 
   };
 }
 
-/** Never has the number plate in it. */
 /** The title of the PDF, which a reader shows above the page. */
 export const cardFileTitle = ({ name }: Pick<ReportCard, "name">) =>
   `Kerbscope car report card: ${name}`;
 
+/** Never has the number plate in it. */
 export function cardFileName({ name }: Pick<ReportCard, "name">, type: "png" | "pdf"): string {
   const car = name
     .toLowerCase()
