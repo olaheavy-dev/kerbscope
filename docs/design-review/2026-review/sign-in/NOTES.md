@@ -4,6 +4,7 @@
 **Status:** Owner approved **Direction A (3-Car Comparison Grid + Illustrated Passwordless Sign-in with `signin-hero.webp` and `my-cars-empty.webp`)** on 25 December 2026
 **Issue:** [#211](https://github.com/olaheavy-dev/kerbscope/issues/211) (under Epic [#198](https://github.com/olaheavy-dev/kerbscope/issues/198))
 **Mock-ups:** [direction-a.html](direction-a.html) (all 7 pages/states interactive) and [direction-b.html](direction-b.html)
+**Colour, 29 December 2026 ([#420](https://github.com/olaheavy-dev/kerbscope/issues/420)):** Direction A, its two illustrations and its pictures are now royal blue. The layout and the words did not change. `direction-b.html` and its pictures are history and keep the old green: do not build from them.
 
 ## Requirements met
 - Checking a car, asking a question and checking a garage quote stay 100% free with no sign-in wall and no pop-ups.

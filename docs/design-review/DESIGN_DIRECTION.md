@@ -1,6 +1,6 @@
 # Kerbscope Shared Design Direction (2026 Locked)
 
-**Last updated:** 25 December 2026 (Epic [#198](https://github.com/olaheavy-dev/kerbscope/issues/198) / [#197](https://github.com/olaheavy-dev/kerbscope/issues/197))
+**Last updated:** 29 December 2026 (Epic [#198](https://github.com/olaheavy-dev/kerbscope/issues/198) / [#197](https://github.com/olaheavy-dev/kerbscope/issues/197))
 
 This document records every locked-in visual rule, brand asset, and approved page direction for **Kerbscope**. Every page and implementation PR inherits these rules unless a new decision is explicitly approved by the owner.
 
@@ -12,7 +12,7 @@ This document records every locked-in visual rule, brand asset, and approved pag
 ## 1. Locked Brand, Theme & Navigation Rules (25 December 2026)
 
 1. **Unified Logo (#206):** **Direction A (`Spotlight Reveal Badge`)**, a side-profile British hatchback illuminated by a diagonal spotlight cone inside a royal blue (`#23479E` light / `#2F63D8` dark) rounded badge, paired with the `"Kerbscope"` wordmark outlined from **Onest Bold** (SIL Open Font License 1.1). Replaces both the mini-plate icon on Home and the `K` square on the Car page across web headers, `16 px` favicon, `180 px` phone icon, social avatars, and video end-cards.
-   - The logo in use: `frontend/src/components/Logo.tsx` and `frontend/src/app/icon.svg`. The files `docs/design-review/2026-review/logo/direction-a-*.svg` show the first version, in green. The owner chose royal blue on 29 December 2026: "Royal blue and yellow are the plate number colors so it makes sense to build around it". Those are the blue band and the yellow of a UK number plate ([0009](../decisions/0009-royal-blue-main-colour.md)).
+   - The logo in use: `frontend/src/components/Logo.tsx` and `frontend/src/app/icon.svg`. The files `docs/design-review/2026-review/logo/direction-a-*.svg` show the first version, in green. The files `lockup-royal-blue-light.svg` and `lockup-royal-blue-dark.svg` beside them are for mock-ups. The owner chose royal blue on 29 December 2026: "Royal blue and yellow are the plate number colors so it makes sense to build around it". Those are the blue band and the yellow of a UK number plate ([0009](../decisions/0009-royal-blue-main-colour.md)).
 2. **Theme Default & Primary CTA:** Automatically follow the user's phone/OS preference (`prefers-color-scheme`) on first visit, with a simple 2-way **Light / Dark** toggle in the header (no separate "System" option). In Dark mode, primary CTA buttons use **royal blue (`#2F63D8` with white text, 5.4:1 contrast)** instead of flat white. Links and icons there use `#6CB2FF`.
 3. **Chat first:** the home page is one chat (`#193`, `#194`). Below it, until a chat starts, one example shows what the site does with a fault (`#375`, [mock-ups](2026-review/home-one-fault/NOTES.md)). A number plate check, a question, a garage quote, the rights check and a letter each answer with a card in it. The detail opens in a large window over the chat. The garage quote, rights, car and report card pages are gone (#299, #61), so no address holds a number plate ([0007](../decisions/0007-no-number-plate-in-page-addresses.md)). The owner chose the chat on 25 December 2026, in place of going from Home straight to the Car page, and the window on 26 December 2026.
 4. **Optional Sign-In Slot (#211):** Checking a car, asking a question, and checking a garage quote stay 100% free with no account and no sign-in walls. Reserve one quiet `Sign in` button (signed out) or `My cars` + account menu (signed in) in the header, and a `Save car` button in the car window.
@@ -21,7 +21,9 @@ This document records every locked-in visual rule, brand asset, and approved pag
 
 ---
 
-## 2. Approved Page-by-Page Index (Epic #198)
+## 2. Approved Page-by-Page Index (Epics #198 and #350)
+
+**Old green in a mock-up is history.** The owner chose royal blue on 29 December 2026 ([0009](../decisions/0009-royal-blue-main-colour.md)). Mock-ups of pages that were already built, and every "Direction B", keep the green of their day, and nobody builds from those colours. The designs that are not built yet, finance (`#351`), guides (`#352`) and sign-in (`#211`), are in royal blue. `frontend/src/styles/designColours.test.ts` fails when one of them has an old green.
 
 | Issue | Page | Approved Direction | Mock-up & Notes |
 | :--- | :--- | :--- | :--- |
@@ -37,6 +39,8 @@ This document records every locked-in visual rule, brand asset, and approved pag
 | `#194` | Questions & Answers | **Chat first** (replaces Direction A, see rule 3) | [Plan](../superpowers/plans/2026-12-25-chat-home.md) |
 | `#195` | Rights & Complaint Letter | **Direction A:** 3-Tier CRA 2015 Timeline + HITL-Gated Draft Letter (`rights-hero.webp`) | [direction-a.html](2026-review/rights/direction-a.html), [NOTES.md](2026-review/rights/NOTES.md) |
 | `#196` | Not Found, Error & Loading | **Direction A** for loading: Zero-CLS Car Skeleton. On 29 December 2026, #386 replaced the model car and the `404 ERR` plate with "In the light": our logo's car in the beam, drawn in code | [direction-a.html](2026-review/recovery/direction-a.html), [NOTES.md](2026-review/recovery/NOTES.md) |
+| `#351` | Finance Check | **Direction A:** Side-by-Side Cost Ledger: a card in the chat, and a large window with the form beside the cost list. On 29 December 2026 the owner confirmed the layout of `#351` and `#352`: "Yes, both (Recommended)". The changed legal and money words wait for the owner | [direction-a.html](2026-review/finance/direction-a.html), [NOTES.md](2026-review/finance/NOTES.md) |
+| `#352` | Guides | **Direction A:** Editorial Handbook with Quick Contents Rail: an article with a contents list at the side, and a list page. Same answer from the owner, for the layout only. The changed legal and safety words wait for the owner | [direction-a.html](2026-review/guides/direction-a.html), [NOTES.md](2026-review/guides/NOTES.md) |
 
 ---
 

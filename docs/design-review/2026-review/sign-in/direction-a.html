@@ -5,6 +5,20 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Kerbscope: Sign in, saving &amp; My cars (Direction A)</title>
     <style>
+      @font-face {
+        font-family: "Onest";
+        src: url("../../../../frontend/src/fonts/onest.woff2") format("woff2");
+        font-weight: 100 900;
+        font-display: swap;
+      }
+      @font-face {
+        font-family: "JetBrains Mono";
+        src: url("../../../../frontend/src/fonts/jetbrains-mono.woff2") format("woff2");
+        font-weight: 100 800;
+        font-display: swap;
+      }
+
+      /* The colours are copied from frontend/src/styles/tokens.css. Green (--ok) only means "checked and good". */
       :root {
         --bg: #f6f7f9;
         --surface: #ffffff;
@@ -13,12 +27,12 @@
         --line-strong: #64748b;
         --text: #0f172a;
         --muted: #475569;
-        --accent: #0f5132;
-        --accent-hover: #0a3c24;
+        --accent: #23479e;
+        --accent-hover: #193678;
         --accent-ink: #ffffff;
-        --accent-soft: #e6f4ec;
+        --accent-soft: #e6ecfb;
         --plate-bg: #f5b800;
-        --plate-blue: #1d4ed8;
+        --plate-blue: #23479e;
         --plate-ink: #111827;
         --ok: #067647;
         --ok-bg: #e6f4ec;
@@ -26,7 +40,7 @@
         --warn-bg: #fef3c7;
         --danger: #b42318;
         --danger-bg: #fee2e2;
-        --focus: #0f5132;
+        --focus: #23479e;
         --font-sans: "Onest", ui-sans-serif, system-ui, -apple-system, sans-serif;
         --font-mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
       }
@@ -38,17 +52,18 @@
         --line-strong: #6b7689;
         --text: #f8fafc;
         --muted: #c7cdd8;
-        --accent: #34d399;
-        --accent-hover: #22c58b;
-        --accent-ink: #092218;
-        --accent-soft: #132a23;
+        --accent: #2f63d8;
+        --accent-hover: #3b6cdf;
+        --accent-ink: #ffffff;
+        --accent-soft: #16233f;
+        --plate-blue: #2f63d8;
         --ok: #47cd89;
         --ok-bg: #132a23;
         --warn: #fdb022;
         --warn-bg: #2f230b;
         --danger: #f97066;
         --danger-bg: #351717;
-        --focus: #34d399;
+        --focus: #6cb2ff;
       }
 
       * { box-sizing: border-box; }
@@ -160,8 +175,8 @@
           : `<a href="../garage-quote/direction-a.html" class="nav-link">Garage quote</a><button type="button" class="btn-secondary">Sign in</button>`;
         el.innerHTML = `
           <a href="../home/direction-b.html" class="brand-link" aria-label="Kerbscope home">
-            <img class="logo-light" src="../logo/direction-a-lockup-light.svg" alt="Kerbscope" height="30" />
-            <img class="logo-dark" src="../logo/direction-a-lockup-dark.svg" alt="Kerbscope" height="30" />
+            <img class="logo-light" src="../logo/lockup-royal-blue-light.svg" alt="Kerbscope" height="30" />
+            <img class="logo-dark" src="../logo/lockup-royal-blue-dark.svg" alt="Kerbscope" height="30" />
           </a>
           <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
             ${nav}
@@ -265,7 +280,7 @@
                 <p style="margin:0;font-size:0.84rem;color:var(--muted);">After signing in you return straight to <strong>YP17 KRI</strong> and it is saved automatically. You never type anything twice.</p>
               </div>
               <div>
-                <img class="illus-float" src="signin-hero.webp" alt="Miniature forest-green garage tray holding two parked British hatchbacks with a brass key and blank envelope" />
+                <img class="illus-float" src="signin-hero.webp" alt="Miniature royal blue garage tray with two parked hatchbacks, a brass key and a blank envelope" />
               </div>
             </section>
           `;
