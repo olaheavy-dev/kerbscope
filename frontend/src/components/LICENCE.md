@@ -2,7 +2,7 @@
 
 ## Icons
 
-Most icons are our own drawings, and so are all the car parts in `partDrawings.ts`. These have the same shapes as icons of [Lucide](https://lucide.dev/), and some of them began in [Feather](https://feathericons.com/). We changed the thickness of the lines.
+Most icons are our own drawings, and so are all the car parts in `partDrawings.ts`. These have the same shapes as icons of [Lucide](https://lucide.dev/), and some of them began in [Feather](https://feathericons.com/). We changed the thickness of most lines.
 
 | Our icon             | Lucide           | Where                                                                 |
 | -------------------- | ---------------- | --------------------------------------------------------------------- |
@@ -16,6 +16,7 @@ Most icons are our own drawings, and so are all the car parts in `partDrawings.t
 | `CheckIcon`          | `check`          | `Icons.tsx`                                                           |
 | `ChevronDownIcon`    | `chevron-down`   | `Icons.tsx`                                                           |
 | `PlusIcon`           | `plus`           | `Icons.tsx`                                                           |
+| `CloseIcon`          | `x`              | `DetailsDialog.tsx`                                                   |
 | The sun and the moon | `sun`, `moon`    | `ThemeToggle.tsx`                                                     |
 
 ## Part pictures
@@ -25,6 +26,8 @@ These are still pictures of our own 3D drawings in `car3d/examples/`, for a brow
 A new source here also needs a line in the [credits](../lib/credits/credits.ts) that the site shows.
 
 ## The licences of Lucide and Feather
+
+The site serves this text in `public/licences.txt`. `credits.test.ts` keeps the two the same.
 
 ```text
 ISC License

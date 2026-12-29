@@ -1,3 +1,6 @@
+/** These three licences ask that their whole text goes with the fonts and icons, so this site serves it. */
+const LICENCE_TEXTS = "/licences.txt";
+
 /**
  * Who made what this site uses. The Credits window shows this list, and nothing else.
  *
@@ -6,12 +9,9 @@
 export const LICENCES = {
   by: { name: "CC BY 4.0", link: "https://creativecommons.org/licenses/by/4.0/" },
   zero: { name: "CC0 1.0", link: "https://creativecommons.org/publicdomain/zero/1.0/" },
-  ofl: { name: "SIL Open Font License 1.1", link: "https://openfontlicense.org/" },
-  isc: { name: "ISC licence", link: "https://lucide.dev/license" },
-  mit: {
-    name: "MIT licence",
-    link: "https://github.com/feathericons/feather/blob/main/LICENSE",
-  },
+  ofl: { name: "SIL Open Font License 1.1", link: LICENCE_TEXTS },
+  isc: { name: "ISC licence", link: LICENCE_TEXTS },
+  mit: { name: "MIT licence", link: LICENCE_TEXTS },
   ogl: {
     name: "Open Government Licence v3.0",
     link: "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/",
@@ -219,7 +219,7 @@ export const CREDIT_GROUPS: readonly CreditGroup[] = [
           {
             work: "Onest",
             maker: "The Onest Project Authors",
-            link: "https://github.com/googlefonts/onest",
+            link: "https://github.com/simpals/onest",
             licence: "ofl",
             copyright: "Copyright 2021 The Onest Project Authors",
           },
@@ -265,7 +265,7 @@ export const CREDIT_GROUPS: readonly CreditGroup[] = [
           },
         ],
         changes:
-          "We changed the thickness of the lines. The car parts and most others are our own.",
+          "We changed the thickness of most lines. The car parts and most others are our own.",
       },
     ],
   },

@@ -52,7 +52,12 @@ test("the address opens the credits, and a reload does not open them again", asy
   await expect(credits(page)).toHaveCount(0);
 });
 
-test("the keyboard opens the credits, reads them to the end, and closes them", async ({ page }) => {
+test("the keyboard opens the credits, reads them to the end, and closes them", async ({
+  page,
+  browserName,
+}) => {
+  // Safari's Tab goes past links unless a person turns that on, and Alt with Tab reaches them.
+  const next = browserName === "webkit" ? "Alt+Tab" : "Tab";
   await page.goto("/");
   await page.waitForLoadState("networkidle");
   await footerLink(page).focus();
@@ -62,7 +67,7 @@ test("the keyboard opens the credits, reads them to the end, and closes them", a
   // Close, the part that scrolls, and then each link in turn.
   for (let i = 0; i < 40; i++) {
     if (await links.last().evaluate((link) => link === document.activeElement)) break;
-    await page.keyboard.press("Tab");
+    await page.keyboard.press(next);
   }
   await expect(links.last()).toBeFocused();
   await expect(links.last()).toBeInViewport();
@@ -88,6 +93,55 @@ test("a typed question opens the credits with no call to the assistant", async (
   await expect(page.getByTestId("chat-turn")).toContainText("Who made the car pictures?");
   expect(asked).toEqual([]);
 });
+
+test("the site serves the licence texts that the credits link to", async ({ page }) => {
+  await page.goto("/#credits");
+  for (const name of ["SIL Open Font License 1.1", "ISC licence", "MIT licence"]) {
+    const link = credits(page).getByRole("link", { name }).first();
+    await expect(link).toHaveAttribute("href", "/licences.txt");
+  }
+  const answer = await page.request.get("/licences.txt");
+  expect(answer.status()).toBe(200);
+  expect(answer.headers()["content-type"]).toContain("text/plain");
+  const text = await answer.text();
+  expect(text).toContain("SIL OPEN FONT LICENSE");
+  expect(text).toContain("Lucide Icons and Contributors");
+  expect(text).toContain("Cole Bemis");
+});
+
+for (const [address, title, opens] of [
+  ["/#credits", "Credits", null],
+  ["/#rights", "Your rights", "Answer four questions"],
+] as const) {
+  test(`a window's bar keeps the words of "${title}" whole with very large text`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 360, height: 740 });
+    await page.goto(address);
+    if (opens) await page.getByRole("button", { name: opens }).click();
+    const dialog = page.getByRole("dialog", { name: title });
+    await expect(dialog).toBeVisible();
+    for (const size of ["100%", "200%"]) {
+      await largeText(page, size);
+      const split = await dialog.getByRole("heading", { name: title }).evaluate((heading) => {
+        const text = document.createTreeWalker(heading, NodeFilter.SHOW_TEXT).nextNode()!;
+        return [...text.nodeValue!.matchAll(/\S+/g)]
+          .filter(({ 0: word, index }) => {
+            const range = document.createRange();
+            range.setStart(text, index);
+            range.setEnd(text, index + word.length);
+            return new Set([...range.getClientRects()].map(({ top }) => top)).size > 1;
+          })
+          .map(([word]) => word);
+      });
+      expect(split, size).toEqual([]);
+      const close = dialog.getByRole("button", { name: "Close" });
+      await expect(close).toHaveText("Close");
+      await expect(close).toBeInViewport({ ratio: 1 });
+      expect(await tooWide(page), size).toEqual([]);
+    }
+  });
+}
 
 for (const width of [360, 768, 1440]) {
   test(`the credits fit, are easy to press and are accessible at ${width}px`, async ({ page }) => {

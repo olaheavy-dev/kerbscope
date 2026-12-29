@@ -119,10 +119,26 @@ it.each(MADE.filter((file) => file.endsWith(".woff2")).map((file) => basename(fi
   (id) => {
     const [line] = readFileSync(join(SRC, "fonts", `${id}-OFL.txt`), "utf8").split("\n");
     const [source] = creditOf(id)?.sources ?? [];
-    expect(line).toBe(`${source?.copyright} (${source?.link})`);
+    // Only the words: the address in the published text of Onest does not answer any more.
+    expect(line?.replace(/ \(https?:.*\)$/, "")).toBe(source?.copyright);
     expect(source?.licence).toBe("ofl");
   },
 );
+
+it("the site serves the whole text of each licence that asks for it", () => {
+  const icons = readFileSync(join(SRC, "components/LICENCE.md"), "utf8");
+  const texts = [
+    readFileSync(join(SRC, "fonts/onest-OFL.txt"), "utf8"),
+    readFileSync(join(SRC, "fonts/jetbrains-mono-OFL.txt"), "utf8"),
+    /```text\n([\s\S]*?)```/.exec(icons)![1]!,
+  ].map((text) => text.trim());
+  const served = readFileSync(join(SRC, "../public/licences.txt"), "utf8");
+  expect(served.split(/^=+ .+ =+$/m).map((text) => text.trim())).toEqual([
+    "The licences of the fonts and icons on Kerbscope.",
+    ...texts,
+  ]);
+  for (const id of ["ofl", "isc", "mit"] as const) expect(LICENCES[id].link).toBe("/licences.txt");
+});
 
 it("the icons have the copyright lines of their licences", () => {
   const words = readFileSync(join(SRC, "components/LICENCE.md"), "utf8");
