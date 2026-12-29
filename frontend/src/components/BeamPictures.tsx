@@ -24,11 +24,26 @@ function Scene({ beam, children }: { beam: string; children: ReactNode }) {
   );
 }
 
-/** Stands on the road, with its back wheel near `x`. */
-function Car({ x, body, children }: { x: number; body: string; children?: ReactNode }) {
+/** The top of the road in a scene, in the same units as `x`. */
+const ROAD = 121;
+
+/** Stands on the road, with its back wheel near `x`. The tour in the chat has a smaller one. */
+export function Car({
+  x,
+  body = LOGO_CAR_BODY,
+  scale = 4.7,
+  road = ROAD,
+  children,
+}: {
+  x: number;
+  body?: string;
+  scale?: number;
+  road?: number;
+  children?: ReactNode;
+}) {
   return (
     <g
-      transform={`translate(${x - 25} -16.2) scale(4.7)`}
+      transform={`translate(${x - 5.32 * scale} ${road + 0.98 - 29.4 * scale}) scale(${scale})`}
       className="fill-logo-car stroke-logo-car"
       strokeLinecap="round"
     >
@@ -46,7 +61,7 @@ function Car({ x, body, children }: { x: number; body: string; children?: ReactN
 export function DeadEndPicture() {
   return (
     <Scene beam="M196 0H241L206 121H22Z">
-      <Car x={46} body={LOGO_CAR_BODY} />
+      <Car x={46} />
       <g transform="translate(250 42) scale(0.92)">
         <path d="M22 46V88" strokeWidth="4" strokeLinecap="round" className="stroke-white" />
         <rect
