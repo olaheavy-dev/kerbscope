@@ -138,7 +138,7 @@ test("the details open over the chat, and every way to close them leads back", a
   await openDetails(page);
   const opener = card(page).getByRole("button", { name: "View details" });
   await expect(details(page).getByRole("button", { name: "Close" })).toBeFocused();
-  await expect(details(page)).toContainText("Ask the seller of the Golf Life");
+  await expect(details(page)).toContainText("Ask both sellers");
   await expectNoAccessProblems(page);
   await expect(page).toHaveScreenshot("compare-details.png", { maxDiffPixelRatio: 0.01 });
 
@@ -208,7 +208,7 @@ test("the details can open again before the browser says that they closed", asyn
       window.addEventListener("popstate", () => opener.click(), { once: true }),
     );
   await details(page).getByRole("button", { name: "Close" }).click();
-  await expect(details(page)).toContainText("Ask the seller of the Golf Life");
+  await expect(details(page)).toContainText("Ask both sellers");
   await page.goBack();
   await expect(details(page)).toBeHidden();
   await expect(card(page)).toBeVisible();

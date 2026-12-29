@@ -412,6 +412,24 @@ export function HelpIcon({ className = DEFAULT_CLASS }: IconProps) {
   );
 }
 
+export function InfoIcon({ className = DEFAULT_CLASS }: IconProps) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.75}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 11.500v5 M12 7.800h.01" />
+    </svg>
+  );
+}
+
 export function SpeechIcon({ className = DEFAULT_CLASS }: IconProps) {
   return (
     <svg

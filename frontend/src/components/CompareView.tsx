@@ -103,15 +103,25 @@ export function CompareRows({ pair }: { pair: CarPair }) {
   ));
 }
 
+/** A question for both sellers stands once. */
 export function CompareQuestions({ pair }: { pair: CarPair }) {
   const names = shortNames(pair);
+  const [first, second] = [sellerQuestions(pair[0]), sellerQuestions(pair[1])];
+  const both = first.filter((question) => second.includes(question));
+  const parts = [
+    ...[first, second].map((questions, index) => ({
+      title: `Ask the seller of the ${names[index]}`,
+      questions: questions.filter((question) => !both.includes(question)),
+    })),
+    { title: "Ask both sellers", questions: both },
+  ].filter(({ questions }) => questions.length > 0);
   return (
     <div className="grid gap-x-8 gap-y-6 sm:grid-cols-2">
-      {pair.map((audit, index) => (
-        <section key={audit.vehicle.registrationNumber} className="min-w-0">
-          <h3 className={HEADING_CLASS}>Ask the seller of the {names[index]}</h3>
+      {parts.map(({ title, questions }) => (
+        <section key={title} className="min-w-0">
+          <h3 className={HEADING_CLASS}>{title}</h3>
           <ul className="text-text-primary mt-2 flex list-disc flex-col gap-2 pl-5 break-words">
-            {sellerQuestions(audit).map((question) => (
+            {questions.map((question) => (
               <li key={question}>{question}</li>
             ))}
           </ul>
