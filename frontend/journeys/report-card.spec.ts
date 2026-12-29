@@ -4,6 +4,22 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import { check } from "./sample-car";
 
+/** A file name has hyphens, so a plate is looked for by its letters and digits only. */
+const plain = (text: string) => text.replace(/[^a-z0-9]/gi, "").toUpperCase();
+
+/** Every sample car: MockVehicleDataProvider.cs has the same list. */
+const ALL_PLATES = [
+  "YP17 KRI",
+  "LD21 VWI",
+  "MK15 CLI",
+  "BD18 KMI",
+  "SF14 HTI",
+  "NK25 ZTI",
+  "KT26 ZZI",
+  "WN16 VDI",
+  "LB20 EVI",
+];
+
 /** Clicks a save button and reads the file that comes. */
 async function save(page: Page, button: string, inside: Page | Locator = page) {
   const [download] = await Promise.all([
@@ -42,9 +58,12 @@ for (const plate of ["YP17KRI", "MK15CLI", "BD18KMI", "NK25ZTI"]) {
       return words.filter(Boolean);
     });
     expect(shown.length).toBeGreaterThan(20);
-    const saved = wordsIn((await save(page, "Save as a PDF", whole)).bytes.toString("latin1"));
+    const file = await save(page, "Save as a PDF", whole);
+    const bytes = file.bytes.toString("latin1");
+    const saved = wordsIn(bytes);
     expect(shown.filter((words) => !saved.includes(words))).toEqual([]);
-    expect(saved.replace(/\s/g, "")).not.toContain(plate);
+    // The title is in the bytes too.
+    for (const text of [saved, file.name, bytes]) expect(plain(text)).not.toContain(plate);
   });
 }
 
@@ -59,6 +78,51 @@ for (const { plate, first, status } of [
     const row = whole.getByRole("article").locator("section[data-status]").first();
     await expect(row).toContainText(first);
     await expect(row).toContainText(status);
+  });
+}
+
+for (const plate of ALL_PLATES) {
+  test(`${plate}: the saved picture shows the card on the screen, and no number plate`, async ({
+    page,
+  }) => {
+    // The browser writes each word on the picture with this call, so this is what the picture says.
+    await page.addInitScript(() => {
+      const written: string[] = [];
+      Object.assign(window, { written });
+      const { fillText } = CanvasRenderingContext2D.prototype;
+      CanvasRenderingContext2D.prototype.fillText = function (text, ...place) {
+        written.push(text);
+        return fillText.call(this, text, ...place);
+      };
+    });
+    const car = await check(page, plate);
+    const answer = (await car.getByRole("heading").first().textContent())!;
+    await car.getByRole("button", { name: "Report card" }).click();
+    const report = page.getByRole("article", { name: `Report card for ${plate}` });
+    const card = report.getByRole("region", { name: "The card" });
+    await expect(card).toContainText(answer);
+
+    const words = (text: string) => text.replace(/\s/g, "");
+    const saved = async () => {
+      await page.evaluate(() => ((window as unknown as { written: string[] }).written.length = 0));
+      const file = await save(page, "Save as a picture", report);
+      const written = await page.evaluate(
+        () => (window as unknown as { written: string[] }).written,
+      );
+      // The first half only finds how tall the picture is.
+      return { ...file, words: words(written.slice(written.length / 2).join("")) };
+    };
+    const hidden = await saved();
+    expect(hidden.words).toBe(words((await card.textContent())!));
+    for (const text of [hidden.words, hidden.name, hidden.bytes.toString("latin1")]) {
+      expect(plain(text)).not.toContain(plain(plate));
+    }
+
+    await report.getByRole("checkbox", { name: "Show the number plate on the card" }).check();
+    const shown = await saved();
+    expect(shown.words).toBe(words((await card.textContent())!));
+    expect(shown.words).toContain(words(plate));
+    expect(shown.name).toBe(hidden.name);
   });
 }
 
@@ -86,7 +150,7 @@ test("the report card in the chat: look at it, save it, and stay in the chat", a
   await expect(whole).toContainText("Money owed on the car, theft and write-offs.");
   const hidden = (await save(page, "Save as a PDF", whole)).bytes.toString("latin1");
   expect(hidden).toContain("Money owed on the car");
-  expect(hidden).not.toContain("YP17");
+  expect(plain(hidden)).not.toContain("YP17KRI");
   await whole.getByRole("checkbox", { name: "Show the number plate on the card" }).check();
   const pdf = await save(page, "Save as a PDF", whole);
   expect(pdf.name).not.toMatch(/yp17/i);

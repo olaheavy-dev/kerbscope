@@ -2,6 +2,7 @@ import type { StaticImageData } from "next/image";
 import heroCarCutout from "@/assets/hero-car-cutout.webp";
 import coupeCutout from "@/assets/vehicles/coupe.webp";
 import estateCutout from "@/assets/vehicles/estate.webp";
+import hatchbackCutout from "@/assets/vehicles/hatchback.webp";
 import audiA3Cutout from "@/assets/vehicles/models/audi-a3.webp";
 import bmw3SeriesCutout from "@/assets/vehicles/models/bmw-3-series.webp";
 import fordFiestaCutout from "@/assets/vehicles/models/ford-fiesta.webp";
@@ -220,6 +221,11 @@ export const VEHICLE_MODEL_LIBRARY: readonly VehicleModelAsset[] = [
 
 export interface ResolvedVehicleVisual {
   image: StaticImageData;
+  /**
+   * For the beam of the report card. The usual hatchback stands on a floor and has three coloured dots, which would
+   * look like a patch on the beam and like faults. So its copy has neither. Every other picture is the same.
+   */
+  beamImage: StaticImageData;
   archetype: VehicleArchetype;
   modelKey: string | null;
   label: string;
@@ -278,6 +284,7 @@ export function resolveVehicleVisual(
     if (match) {
       return {
         image: match.image,
+        beamImage: match.image,
         archetype: match.archetype,
         modelKey: match.key,
         label: match.label,
@@ -289,6 +296,7 @@ export function resolveVehicleVisual(
 
   return {
     image: VEHICLE_ARCHETYPE_IMAGES[archetype],
+    beamImage: archetype === "Hatchback" ? hatchbackCutout : VEHICLE_ARCHETYPE_IMAGES[archetype],
     archetype,
     modelKey: null,
     label: archetype,

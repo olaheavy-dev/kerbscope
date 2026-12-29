@@ -23,17 +23,19 @@ export function withoutRuleNumber(text: string): string {
   return text.slice(0, found.index) || text;
 }
 
-export type FaultPart =
-  | "brakes"
-  | "tyres"
-  | "suspension"
-  | "lights"
-  | "glass"
-  | "mirrors"
-  | "engine"
-  | "exhaust"
-  | "body"
-  | "other";
+export const FAULT_PARTS = [
+  "brakes",
+  "tyres",
+  "suspension",
+  "lights",
+  "glass",
+  "mirrors",
+  "engine",
+  "exhaust",
+  "body",
+  "other",
+] as const;
+export type FaultPart = (typeof FAULT_PARTS)[number];
 
 export interface Fault {
   /** The same id as its pin on the car. */
@@ -93,8 +95,8 @@ function explain(severity: string): { label: string; meaning: string } {
 const SEVERITY_ORDER = ["DANGEROUS", "MAJOR", "FAIL", "MINOR", "ADVISORY"];
 
 /** The most serious first. Items of one kind stay in the tester's order. */
-export function worstFirst(faults: readonly Fault[]): Fault[] {
-  const rank = (fault: Fault) => {
+export function worstFirst<T extends Pick<Fault, "severity">>(faults: readonly T[]): T[] {
+  const rank = (fault: T) => {
     if (isFixedDuringTest(fault)) return SEVERITY_ORDER.length + 1;
     const place = SEVERITY_ORDER.indexOf(fault.severity.toUpperCase());
     return place === -1 ? SEVERITY_ORDER.length : place;

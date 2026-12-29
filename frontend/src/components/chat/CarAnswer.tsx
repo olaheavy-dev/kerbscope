@@ -4,7 +4,6 @@ import { PANEL_CLASS } from "@/components/chat/cardClasses";
 import {
   CalendarCheckIcon,
   CarIcon,
-  EngineIcon,
   GaugeIcon,
   LeafIcon,
   RecordIcon,
@@ -12,6 +11,7 @@ import {
   ShieldAlertIcon,
   WrenchIcon,
 } from "@/components/Icons";
+import { PartIcon } from "@/components/PartIcon";
 import type { AnswerCard, AnswerLine } from "@/lib/assistant/answerCard";
 import type { AnswerTone } from "@/lib/vehicles/buyerAnswer";
 
@@ -23,7 +23,7 @@ const LINE_ICON: Record<string, ComponentType<{ className?: string }>> = {
   "vehicle.mileage": GaugeIcon,
   "vehicle.identity": CarIcon,
   "vehicle.ulez": LeafIcon,
-  "obd.code": EngineIcon,
+  "obd.code": (props) => <PartIcon part="engine" {...props} />,
   "rights.window": ScalesIcon,
   "rights.lender": ScalesIcon,
 };

@@ -12,6 +12,7 @@ import {
   mileageGap,
   MILEAGE_GAP_SENTENCES,
   MOT_NOT_CHECKED_SENTENCE,
+  motProblem,
   resolveMileageStatus,
   resolveUlezStatus,
   todayInUk,
@@ -25,8 +26,10 @@ import {
   isFixedDuringTest,
   latestFaults,
   listDates,
+  namedItem,
   severityLabel,
   withoutRuleNumber,
+  worstFirst,
 } from "@/lib/vehicles/faults";
 import { firstMotWords } from "@/lib/vehicles/firstMot";
 import { plainPlate } from "@/lib/vehicles/plate";
@@ -36,7 +39,8 @@ import { sellerQuestions } from "@/lib/vehicles/sellerQuestions";
 import { motResultTone, severityTone } from "@/lib/vehicles/severity";
 import { resolveVehicleVisual } from "@/lib/vehicles/vehicleAssets";
 
-// What the report card says. The page, the chat, the picture and the PDF all read this, so they always agree.
+// What the report card says. The short card in the chat and the saved picture read "short". The window and the PDF
+// read the rest, which is the whole report. So a card and its file always agree.
 
 export type CardStatus = "good" | "ask" | "cost" | "problem" | "unknown";
 
@@ -55,15 +59,49 @@ export interface CardItem {
   seenBefore: string | null;
 }
 
+/** One item on the short card. */
+export interface ShortItem {
+  /** The number on the car. An item from an older test has none. */
+  number: number | null;
+  name: string;
+  /** Left out when every item on the list is an advisory. */
+  grade: string | null;
+  isSerious: boolean;
+}
+
+/** The worst first. "more" says how many are not on the card, and how serious they are. */
+export interface ShortList {
+  items: ShortItem[];
+  more: string | null;
+}
+
+/** What the short card says about one check. */
+export interface ShortFact {
+  title: string;
+  status: CardStatus;
+  text: string;
+  /** Whose record it is and its day. Null when there is no record. */
+  source: string | null;
+  list: ShortList | null;
+}
+
 export interface CardRow {
   title: string;
   status: CardStatus;
   text: string;
-  /** What a short copy of the row, with no items, must still say. */
-  aside?: string;
   items?: CardItem[];
   /** Mileage only: each reading, placed from 0 to 1 across and up. */
   readings?: { date: string; miles: string; x: number; y: number; isDrop: boolean }[];
+  short: Omit<ShortFact, "title" | "status">;
+}
+
+/** Per cent of the picture: the part, and the pin that stands on it or near it. */
+export interface CardPin {
+  number: number;
+  x: number;
+  y: number;
+  partX: number;
+  partY: number;
 }
 
 export interface ReportCard {
@@ -74,19 +112,34 @@ export interface ReportCard {
   tone: AnswerTone;
   headline: string;
   picture: { src: string; width: number; height: number };
-  /** Per cent of the picture: the part, and the pin that stands on it or near it. */
-  pins: { number: number; x: number; y: number; partX: number; partY: number }[];
+  pins: CardPin[];
   caption: string;
   rows: CardRow[];
   questions: string[];
   source: string;
+  short: {
+    /** What the headline asks about. Null when the headline is about something else. */
+    list: ShortList | null;
+    facts: ShortFact[];
+    /** Only for the items that the short card lists. */
+    pins: CardPin[];
+    source: string;
+  };
 }
 
 export const NOT_CHECKED_TEXT =
   "Money owed on the car, theft and write-offs. See and drive the car, and get a full history check, before you pay.";
 
+const ILLUSTRATION = "The picture is an illustration, not this car.";
+
+/** The same words after a bold start, on the short card. */
+export const NOT_CHECKED_LEAD = "Not checked:";
+export const NOT_CHECKED_REST = NOT_CHECKED_TEXT.replace(/^M/, "m");
+
 /** More pins than this cover each other. The list still has every item. */
 const MAX_PINS = 6;
+/** More items than this make the short card too long to read in a message. It then says how many are missing. */
+const MAX_ITEMS = 6;
 const UNKNOWN = /^(?:unknown|)$/i;
 
 /** Two readings can be days apart. The dot for a drop then goes on top, so it is never hidden. */
@@ -126,7 +179,102 @@ function withoutPlate(audit: VehicleAuditResponse): VehicleAuditResponse {
   };
 }
 
-function motRow(audit: VehicleAuditResponse, today: string): CardRow {
+/** Joins the sentences. A single one stands without its full stop, as a value beside its title. */
+function phrase(...parts: (string | null | undefined | false)[]): string {
+  const text = parts.filter(Boolean).join(" ");
+  return /[.!?]\s/.test(text) ? text : text.replace(/\.$/, "");
+}
+
+const list = (parts: readonly string[]) => new Intl.ListFormat("en-GB").format(parts);
+
+type Graded = { number?: number; name: string; severity: string; label: string };
+
+/** No grades when every item is an advisory: the words beside the list then say "to watch". */
+function shortList(found: readonly Graded[], keepsGrades = false): ShortList | null {
+  if (found.length === 0) return null;
+  const all = worstFirst(found);
+  const hasGrades =
+    keepsGrades || all.some(({ severity }) => severity.toUpperCase() !== "ADVISORY");
+  const rest = all.slice(MAX_ITEMS);
+  const grades = [...new Set(rest.map(({ label }) => label))].map(
+    (grade) => `${rest.filter(({ label }) => label === grade).length} ${grade.toLowerCase()}`,
+  );
+  return {
+    items: all.slice(0, MAX_ITEMS).map(({ number, name, severity, label }) => ({
+      number: number ?? null,
+      name,
+      grade: hasGrades ? label : null,
+      isSerious: severityTone(severity) === "danger",
+    })),
+    more:
+      rest.length > 0
+        ? `${rest.length} more ${rest.length === 1 ? "item is" : "items are"} not shown here: ${list(grades)}.`
+        : null,
+  };
+}
+
+/** The day the records came. The API gives the older of the two, so neither is newer than this says. */
+function checkedDay({ provenance }: VehicleAuditResponse, today: string): string {
+  const fetched = provenance.fetchedAtUtc ? new Date(provenance.fetchedAtUtc) : null;
+  return formatDate(fetched && !Number.isNaN(fetched.getTime()) ? todayInUk(fetched) : today);
+}
+
+/**
+ * Whose record a fact comes from. Only a record that is not live says so, as in AnswerCards.cs. When both are
+ * sample data, the last line of the card says it for the whole card.
+ */
+function sourcesOf(audit: VehicleAuditResponse, today: string) {
+  const { vehicleSource, motSource } = audit.provenance;
+  const mark = (source: string, other: string) => {
+    if (source === "live-production" || source === "live") return "";
+    if (source === "mock") return other === "mock" ? "" : " (sample data)";
+    return source === "live-uat" ? " (test data)" : " (source not known)";
+  };
+  const DVLA = `DVLA${mark(vehicleSource, motSource)}`;
+  const DVSA = `DVSA${mark(motSource, vehicleSource)}`;
+  const day = `checked on ${checkedDay(audit, today)}`;
+  return {
+    /** The day is the day that we read the record. */
+    from: (hasDvla: boolean, hasDvsa: boolean) =>
+      `${[hasDvla && DVLA, hasDvsa && DVSA].filter(Boolean).join(" and ")}, ${day}`,
+    /** The day is the day of the test. */
+    test: (completedDate: string) => `${DVSA} test, ${formatDate(completedDate)}`,
+  };
+}
+type Sources = ReturnType<typeof sourcesOf>;
+
+/** Which records the row about the MOT rests on. DVLA and DVSA can each give the last day. */
+function motSourceOf(audit: VehicleAuditResponse, today: string, sources: Sources): string {
+  const { vehicle, motHistory } = audit;
+  const { title, until, first, lead } = motCheck(audit, today);
+  const latest = motHistory.at(-1);
+  if (
+    lead ||
+    failsBeforePass(motHistory) ||
+    hasUnreadNewerMot(audit) ||
+    title.includes("disagree")
+  ) {
+    return sources.from(true, true);
+  }
+  // The day that ran out is the later of the two, as in motProblem.
+  const day =
+    until ??
+    (motProblem(audit, today)?.includes("ran out")
+      ? [vehicle.motExpiryDate, latest?.expiryDate].filter(Boolean).sort().at(-1)
+      : null);
+  if (day && latest) {
+    const isDvla = vehicle.motExpiryDate === day;
+    const isDvsa = latest.expiryDate === day;
+    return isDvsa && !isDvla
+      ? sources.test(latest.completedDate)
+      : sources.from(isDvla, isDvsa || !isDvla);
+  }
+  // With no test, the words also say what DVSA's record has.
+  const saysNoTests = wasMotHistoryRead(audit) && !latest;
+  return first?.isRecorded ? sources.from(false, true) : sources.from(true, saysNoTests);
+}
+
+function motRow(audit: VehicleAuditResponse, today: string, sources: Sources): CardRow {
   const { motHistory } = audit;
   const mot = motCheck(audit, today);
   const failed = failsBeforePass(motHistory);
@@ -158,6 +306,11 @@ function motRow(audit: VehicleAuditResponse, today: string): CardRow {
           : isClear
             ? "good"
             : "unknown";
+  const short = {
+    text: phrase(...parts),
+    source: motSourceOf(audit, today, sources),
+    list: null,
+  };
   const passedAll =
     motHistory.length > 1 && motHistory.every(({ result }) => motResultTone(result) === "pass");
   if (status === "good" && passedAll) {
@@ -167,13 +320,14 @@ function motRow(audit: VehicleAuditResponse, today: string): CardRow {
         : `It passed all ${motHistory.length} tests on record.`,
     );
   }
-  return { title: "MOT validity", status, text: parts.join(" ") };
+  return { title: "MOT validity", status, text: parts.join(" "), short };
 }
 
-function lastMotRow(audit: VehicleAuditResponse): CardRow | null {
+function lastMotRow(audit: VehicleAuditResponse, sources: Sources): CardRow | null {
   const title = "Last MOT result";
   if (!wasMotHistoryRead(audit)) {
-    return { title, status: "unknown", text: `${MOT_NOT_CHECKED_SENTENCE} It may list faults.` };
+    const text = `${MOT_NOT_CHECKED_SENTENCE} It may list faults.`;
+    return { title, status: "unknown", text, short: { text, source: null, list: null } };
   }
   const latest = audit.motHistory.at(-1);
   if (!latest) return null;
@@ -189,16 +343,25 @@ function lastMotRow(audit: VehicleAuditResponse): CardRow | null {
       : result === "fail"
         ? `It failed on ${date}.`
         : `The result of the test on ${date} is not recorded.`;
+  const isWatched = tones.every((tone) => tone === "warning");
   const count = `${open.length} ${open.length === 1 ? "item" : "items"}`;
   const found =
     open.length === 0
       ? "The tester listed no faults that were still there."
-      : tones.every((tone) => tone === "warning")
+      : isWatched
         ? `The tester noted ${count} to watch.`
         : `The tester recorded ${count}.`;
 
+  const withWhat =
+    faults.length === 0
+      ? "no faults listed"
+      : open.length === 0
+        ? "no faults that were still there"
+        : `${count} ${isWatched ? "to watch" : "recorded"}`;
+
   const notSeen = latest.defects.filter(({ note }) => note === "PartNotSeen");
   const fixed = faults.length - open.length;
+  /** Not faults that are open, but a "Good" beside them must not hide them. */
   const aside = [
     fixed > 0 ? `${fixed} ${fixed === 1 ? "fault was" : "faults were"} fixed during the test.` : "",
     notSeen.length > 0
@@ -219,7 +382,14 @@ function lastMotRow(audit: VehicleAuditResponse): CardRow | null {
     title,
     status,
     text: `${start} ${faults.length === 0 ? "The tester listed no faults." : found}`,
-    ...(aside ? { aside } : {}),
+    short: {
+      text: phrase(
+        `${result === "pass" ? "Passed" : result === "fail" ? "Failed" : "Result not recorded"}, with ${withWhat}.`,
+        aside,
+      ),
+      source: sources.test(latest.completedDate),
+      list: shortList(open),
+    },
     items: [
       ...faults.map(({ number, text, label, seenBefore }) => ({
         number,
@@ -235,13 +405,23 @@ function lastMotRow(audit: VehicleAuditResponse): CardRow | null {
   };
 }
 
-function failedTestRow(audit: VehicleAuditResponse): CardRow | null {
+function failedTestRow(audit: VehicleAuditResponse, sources: Sources): CardRow | null {
   const failed = failsBeforePass(audit.motHistory);
   if (!failed || failed.items.length === 0) return null;
+  const notListed = `The MOT that it passed does not list ${failed.items.length === 1 ? "this" : "these"}.`;
   return {
     title: failed.tests === 1 ? "Failed test" : "Failed tests",
     status: "ask",
-    text: `From ${listDates(failed.dates)}. The MOT that it passed does not list ${failed.items.length === 1 ? "this" : "these"}.`,
+    text: `From ${listDates(failed.dates)}. ${notListed}`,
+    short: {
+      text: phrase(notListed),
+      source:
+        failed.dates.length === 1
+          ? sources.test(failed.dates[0]!)
+          : `${sources.test(failed.dates[0]!).replace(/ test, .*/, "")} tests, ${listDates(failed.dates)}`,
+      // Nothing else in this row says how bad they were.
+      list: shortList(failed.items.map(namedItem), true),
+    },
     items: failed.items.map(({ text, severity }) => ({
       number: null,
       text: `${withStop(withoutRuleNumber(text))} ${severityLabel(severity)}.`,
@@ -250,7 +430,7 @@ function failedTestRow(audit: VehicleAuditResponse): CardRow | null {
   };
 }
 
-function mileageRow(audit: VehicleAuditResponse): CardRow {
+function mileageRow(audit: VehicleAuditResponse, sources: Sources): CardRow {
   const title = "Mileage";
   const points = audit.motHistory.filter((test) => test.odometerAvailable);
   const last = points.at(-1);
@@ -273,35 +453,58 @@ function mileageRow(audit: VehicleAuditResponse): CardRow {
         }))
       : undefined;
 
+  const short = (text: string, source: string | null = sources.from(false, true)) => ({
+    text: phrase(text),
+    source,
+    list: null,
+  });
   switch (status) {
-    case "flagged":
-      return { title, status: "problem", text: mileageProblem(audit.verification), readings };
-    case "not_checked":
-      return {
-        title,
-        status: "unknown",
-        text: "It could not be checked, because the MOT history could not be read.",
-      };
-    case "not_enough":
+    case "flagged": {
+      const text = mileageProblem(audit.verification);
+      return { title, status: "problem", text, readings, short: short(text) };
+    }
+    case "not_checked": {
+      const text = "It could not be checked, because the MOT history could not be read.";
+      return { title, status: "unknown", text, short: short(text, null) };
+    }
+    case "not_enough": {
+      const why = MILEAGE_GAP_SENTENCES[mileageGap(audit) ?? "too_few"];
+      const none = "There are no mileage readings on record.";
       return {
         title,
         status: "unknown",
         text: last
-          ? `${miles(last.odometerMiles)} miles on ${formatDate(last.completedDate)}. ${MILEAGE_GAP_SENTENCES[mileageGap(audit) ?? "too_few"]}`
-          : "There are no mileage readings on record.",
+          ? `${miles(last.odometerMiles)} miles on ${formatDate(last.completedDate)}. ${why}`
+          : none,
         readings,
+        short: last
+          ? short(`${miles(last.odometerMiles)} miles. ${why}`, sources.test(last.completedDate))
+          : short(none),
       };
+    }
     default:
       return {
         title,
         status: "good",
         text: `${miles(last!.odometerMiles)} miles at the last reading.${yearly > 0 ? ` About ${miles(yearly)} miles a year, with no drop.` : " No drop found."}`,
         readings,
+        short: short(
+          `${miles(last!.odometerMiles)} miles, no drop found`,
+          sources.test(last!.completedDate),
+        ),
       };
   }
 }
 
-function costRows(audit: VehicleAuditResponse, today: string): { tax: CardRow; ulez: CardRow } {
+/** GOV.UK's rule in OtherChecks, in fewer words. */
+const TAX_STAYS_SHORT = "Tax does not come with the car.";
+const MEETS_ULEZ = "Meets the ULEZ standard.";
+
+function costRows(
+  audit: VehicleAuditResponse,
+  today: string,
+  sources: Sources,
+): { tax: CardRow; ulez: CardRow } {
   const { vehicle, verification } = audit;
   const tax = taxCheck(vehicle, today);
   const isSorn = vehicle.taxStatus.toLowerCase() === "sorn";
@@ -316,12 +519,23 @@ function costRows(audit: VehicleAuditResponse, today: string): { tax: CardRow; u
             ? "ask"
             : "cost",
     text: [withStop(tax.title), tax.text, tax.note].filter(Boolean).join(" "),
+    short: {
+      // A day that is still to come is in the whole report. One that has passed is a warning.
+      text: phrase(
+        withStop(tax.title),
+        tax.tone === "clear" ? null : tax.text,
+        tax.note && TAX_STAYS_SHORT,
+      ),
+      source: sources.from(true, false),
+      list: null,
+    },
   };
 
   const zone = "London's Ultra Low Emission Zone";
   const reason = verification.ulezReason;
-  const ulezRow: CardRow = { title: "ULEZ", status: "unknown", text: "" };
-  switch (resolveUlezStatus(verification)) {
+  const ulezStatus = resolveUlezStatus(verification);
+  const ulezRow = { title: "ULEZ", status: "unknown" as CardStatus, text: "" };
+  switch (ulezStatus) {
     case "compliant":
       ulezRow.status = "good";
       ulezRow.text = `The car meets the standard for ${zone}.`;
@@ -338,46 +552,78 @@ function costRows(audit: VehicleAuditResponse, today: string): { tax: CardRow; u
       ulezRow.text = reason || `We do not know if it meets the standard for ${zone}.`;
   }
 
-  return { tax: taxRow, ulez: ulezRow };
+  const shortUlez =
+    ulezStatus === "compliant"
+      ? MEETS_ULEZ
+      : ulezStatus === "unknown"
+        ? "We do not know if it meets the ULEZ standard. Check with TfL."
+        : ulezRow.text;
+  return {
+    tax: taxRow,
+    ulez: {
+      ...ulezRow,
+      short: {
+        text: phrase(shortUlez),
+        source: sources.from(true, false).replace("DVLA", "Worked out from DVLA's record"),
+        list: null,
+      },
+    },
+  };
 }
 
 /** Each check on its own. The report card and the page with two cars both use these. */
 export function carRows(records: VehicleAuditResponse, today = todayInUk()) {
   const audit = withoutPlate(records);
+  const sources = sourcesOf(audit, today);
+  const plain = (
+    title: string,
+    status: CardStatus,
+    text: string,
+    source: string,
+  ): CardRow | null => ({ title, status, text, short: { text: phrase(text), source, list: null } });
   return {
-    mot: motRow(audit, today),
-    lastMot: lastMotRow(audit),
-    failed: failedTestRow(audit),
-    mileage: mileageRow(audit),
-    ...costRows(audit, today),
+    mot: motRow(audit, today, sources),
+    lastMot: lastMotRow(audit, sources),
+    failed: failedTestRow(audit, sources),
+    mileage: mileageRow(audit, sources),
+    ...costRows(audit, today, sources),
     recall:
       audit.recall === "Outstanding"
-        ? ({ title: "Recall", status: "problem", text: RECALL_LINES["to-fix"] } as CardRow)
+        ? plain("Recall", "problem", RECALL_LINES["to-fix"], sources.from(false, true))
         : null,
     marked: audit.vehicle.markedForExport
-      ? ({ title: "Export", status: "ask", text: "DVLA has it marked for export." } as CardRow)
+      ? plain("Export", "ask", "DVLA has it marked for export.", sources.from(true, false))
       : null,
   };
 }
 
 export function reportCard(records: VehicleAuditResponse, today = todayInUk()): ReportCard {
   const audit = withoutPlate(records);
-  const { vehicle, provenance } = audit;
-  const { tone, headline } = buyerAnswer(audit, today);
+  const { vehicle } = audit;
+  const { rule, tone, headline } = buyerAnswer(audit, today);
   const visual = resolveVehicleVisual(vehicle.make, vehicle.model, vehicle.bodyArchetype);
-  const { src, width, height } = visual.image;
+  const { src, width, height } = visual.beamImage;
 
   const points = PICTURE_POINTS[visual.modelKey ?? visual.archetype] ?? PICTURE_POINTS.Hatchback!;
-  const placed = latestFaults(audit.motHistory)
-    .slice(0, MAX_PINS)
-    .flatMap(({ number, zone, text }) => {
+  const faults = latestFaults(audit.motHistory);
+  const place = (some: typeof faults) => {
+    const placed = some.slice(0, MAX_PINS).flatMap(({ number, zone, text }) => {
       const part = partSpotFor(points, zone, text);
       return part ? [{ number, zone, text, part }] : [];
     });
-  const spots = layOutPins(
-    placed.map(({ part }) => part),
-    height / width,
-  );
+    const spots = layOutPins(
+      placed.map(({ part }) => part),
+      height / width,
+    );
+    const pins = placed.map(({ number, part }, index): CardPin => ({
+      number,
+      ...spots[index]!,
+      partX: part.x,
+      partY: part.y,
+    }));
+    return { placed, pins };
+  };
+  const { placed, pins } = place(faults);
   const notes = placeNotes(
     placed.map(({ number, zone, text }) => ({
       number,
@@ -393,7 +639,18 @@ export function reportCard(records: VehicleAuditResponse, today = todayInUk()): 
   const isAfterFail = lastMot?.status === "good" && failsBeforePass(audit.motHistory);
   const costs: CardRow[] =
     tax.status === "good" && ulez.status === "good"
-      ? [{ title: "Tax and ULEZ", status: "good", text: `${tax.text} ${ulez.text}` }]
+      ? [
+          {
+            title: "Tax and ULEZ",
+            status: "good",
+            text: `${tax.text} ${ulez.text}`,
+            short: {
+              text: `Taxed. ${MEETS_ULEZ} ${TAX_STAYS_SHORT}`,
+              source: `${tax.short.source} (ULEZ worked out)`,
+              list: null,
+            },
+          },
+        ]
       : [ulez, tax];
   const rows = [
     mot,
@@ -405,12 +662,17 @@ export function reportCard(records: VehicleAuditResponse, today = todayInUk()): 
     marked,
   ].filter((row) => row !== null);
   const isProblem = ({ status }: CardRow) => status === "problem";
-
-  const fetched = provenance.fetchedAtUtc ? new Date(provenance.fetchedAtUtc) : null;
-  const checked = fetched && !Number.isNaN(fetched.getTime()) ? todayInUk(fetched) : today;
+  const inOrder = [...rows.filter(isProblem), ...rows.filter((row) => !isProblem(row))];
+  // The items stand under the headline that asks about them, or else beside the test that has them.
+  const isAboutItems = rule === "items" || rule === "faults";
+  const listed = new Set(lastMot?.short.list?.items.map(({ number }) => number));
+  // A saved card is read later, so it never says "today": the old date makes it write the day.
+  const whose = sourceNote(audit, new Date(0));
+  const limits =
+    "Records can change after the date on this card. Contains public sector information licensed under the Open Government Licence v3.0.";
 
   return {
-    checkedOn: formatDate(checked),
+    checkedOn: checkedDay(audit, today),
     name: carName(vehicle),
     details: sentenceCase(
       [vehicle.fuelType, vehicle.colour].filter((word) => !UNKNOWN.test(word.trim())).join(", "),
@@ -419,25 +681,35 @@ export function reportCard(records: VehicleAuditResponse, today = todayInUk()): 
     tone,
     headline,
     picture: { src, width, height },
-    pins: placed.map(({ number, part }, index) => ({
-      number,
-      ...spots[index]!,
-      partX: part.x,
-      partY: part.y,
-    })),
-    caption: ["An illustration, not this car.", ...notes].join(" "),
-    rows: [...rows.filter(isProblem), ...rows.filter((row) => !isProblem(row))],
+    pins,
+    caption: [ILLUSTRATION, ...notes].join(" "),
+    rows: inOrder,
     questions: sellerQuestions(audit, today),
-    // A saved card is read later, so it never says "today": the old date makes it write the day.
-    source: `${sourceNote(audit, new Date(0))} Records can change after the date on this card. Contains public sector information licensed under the Open Government Licence v3.0.`,
+    source: `${whose} ${limits}`,
+    short: {
+      list: isAboutItems ? (lastMot?.short.list ?? null) : null,
+      facts: inOrder.map((row) => ({
+        title: row.title,
+        status: row.status,
+        ...row.short,
+        list: isAboutItems && row === lastMot ? null : row.short.list,
+      })),
+      pins: place(faults.filter(({ number }) => listed.has(number))).pins,
+      source: `${whose} ${ILLUSTRATION} ${limits}`,
+    },
   };
 }
+
+/** The title of the PDF, which a reader shows above the page. */
+export const cardFileTitle = ({ name }: Pick<ReportCard, "name">) =>
+  `Kerbscope car report card: ${name}`;
 
 /** Never has the number plate in it. */
 export function cardFileName({ name }: Pick<ReportCard, "name">, type: "png" | "pdf"): string {
   const car = name
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
+    .slice(0, 80)
     .replace(/^-|-$/g, "");
   return `report-card-${car}.${type}`;
 }

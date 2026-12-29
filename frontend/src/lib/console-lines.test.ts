@@ -2,6 +2,7 @@
 import { EventEmitter } from "node:events";
 
 import { guardConsole, HIDDEN, safe } from "./console-lines";
+import { plainPlate } from "./vehicles/plate";
 
 const PLATE = "MK15CLI";
 const HERE = /^ {4}at \/.+console-lines\.test\.ts:\d+:\d+$/m;
@@ -40,7 +41,7 @@ describe("a printed error", () => {
     const text = safe(["⨯", fault({ code: "ERR_INVALID_URL", digest: "123", input: `*${PLATE}` })]);
     expect(text.split("\n")[0]).toBe("TypeError ERR_INVALID_URL 123");
     expect(text).toMatch(HERE);
-    expect(text).not.toContain(PLATE);
+    expect(plainPlate(text)).not.toContain(PLATE);
   });
 
   it.each(["ECONNREFUSED", "UND_ERR_SOCKET", "UND_ERR_HEADERS_TIMEOUT"])(
@@ -76,7 +77,7 @@ describe("a printed error", () => {
     `/a\n    at ${process.cwd()}/../${PLATE}:1:1`,
     `/a\n    at node:${PLATE}:1:1`,
   ])("is not fooled by a message that looks like a place: %j", (message) => {
-    expect(safe([fault({}, message)])).not.toContain(PLATE);
+    expect(plainPlate(safe([fault({}, message)]))).not.toContain(PLATE);
   });
 
   const throws = () => {

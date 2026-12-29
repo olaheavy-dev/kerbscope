@@ -27,7 +27,7 @@ Every external source in this corpus is public, authoritative, and published und
 - **Source:** [GOV.UK Content API](https://www.gov.uk/api/content/guidance/mot-inspection-manual-for-private-passenger-and-light-commercial-vehicles) (JSON with structured HTML sections)
 - **Licence:** Open Government Licence v3.0
 - **Scope:** Private passenger and light commercial vehicles (Classes 3, 4, 5, and 7):
-  - Section 1 (Brakes), Section 2 (Steering), Section 3 (Visibility), Section 4 (Lamps, reflectors and electrical equipment), Section 5 (Axles, wheels, tyres and suspension), Section 6 (Body, structure and attachments, including prescribed corrosion zones), Section 8 (Nuisance, exhaust emissions, DPF and catalytic converter checks).
+  - Section 1 (Brakes), Section 2 (Steering), Section 3 (Visibility), Section 4 (Lamps, reflectors and electrical equipment), Section 5 (Axles, wheels, tyres and suspension), Section 6 (Body, structure and attachments), Section 8 (Nuisance, exhaust emissions, DPF and catalytic converter checks), and Appendix A (Structural integrity and corrosion). Prescribed areas are in Appendix A and Sections 1, 2, 5 and 7.
 - **Kerbscope use:** Translating cryptic MOT advisories and failures into plain English, clarifying **Minor vs Major vs Dangerous** defect classifications, and citing the exact inspection clause.
 
 ### Collection 3: DVSA Vehicle Safety Recalls

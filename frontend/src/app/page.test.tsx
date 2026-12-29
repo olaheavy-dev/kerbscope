@@ -899,10 +899,10 @@ describe("safety recalls", () => {
     );
     expect(recalls).toHaveTextContent("3 recalls may apply to a Fiesta of this age");
     const shown = within(recalls).getByRole("list", { name: "Recalls" });
-    expect(shown.children).toHaveLength(2);
-    expect(shown.children[0]).toHaveTextContent(/^DVSA's record says: do not drive/);
-    expect(shown.children[0]).toHaveTextContent(/\.\.\..*1 vehicle/);
-    expect(shown.children[1]).not.toHaveTextContent("do not drive");
+    // Only the one that says "do not drive", with all its words. The window has the others.
+    expect(shown.children).toHaveLength(1);
+    expect(shown.children[0]).toHaveTextContent(/^DVSA's record says: do not drive.*1 vehicle/);
+    expect(shown).not.toHaveTextContent("...");
 
     fireEvent.click(within(recalls).getByRole("button", { name: "View details (3)" }));
     const all = within(screen.getByRole("dialog")).getByRole("list", { name: "All recalls" });
@@ -911,6 +911,27 @@ describe("safety recalls", () => {
     expect(all.children[2]).toHaveTextContent("DVSA lists it for: Fiesta, Fiesta ST.");
     expect(all.children[2]).toHaveTextContent("DVSA gives no build dates");
     expect(sent(fetchMock, "/stream")).toEqual([]);
+  });
+
+  it("starts again with a recalls card open, also in a browser without the popover", async () => {
+    const { showPopover, hidePopover } = HTMLElement.prototype;
+    Reflect.deleteProperty(HTMLElement.prototype, "showPopover");
+    Reflect.deleteProperty(HTMLElement.prototype, "hidePopover");
+    try {
+      const { card } = await startCheck({
+        ...SAMPLE_AUDIT,
+        recall: "Unknown",
+        modelRecalls: RECALLS,
+      });
+      fireEvent.click(within(card).getByRole("button", { name: "Safety recalls" }));
+      const recalls = await recallCard();
+      const explain = within(recalls).getAllByRole("button", { name: "How we match recalls" });
+      fireEvent.click(explain.at(-1)!);
+      fireEvent.click(screen.getByRole("button", { name: "Start again" }));
+      expect(screen.queryByRole("article", { name: /^Recalls for/ })).toBeNull();
+    } finally {
+      Object.assign(HTMLElement.prototype, { showPopover, hidePopover });
+    }
   });
 
   it("puts a recall on this car first, in the result and on the card", async () => {
@@ -1289,7 +1310,7 @@ describe("report card", () => {
     fireEvent.click(within(card).getByRole("button", { name: "Report card" }));
     const report = await reportCard();
     expect(report).toHaveTextContent(
-      /Last MOT result\s*Good\s*1 fault was fixed during the test\. The tester could not see 1 part\./,
+      /Last MOT result\s*Good\s*Passed, with no faults that were still there\. 1 fault was fixed during the test\. The tester could not see 1 part\./,
     );
     expect(report).toHaveTextContent(/Checked on .*\d{4}\. From live DVLA and DVSA records\./);
   });
@@ -2580,18 +2601,18 @@ describe("comparing with another car", () => {
     const card = within(await comparison());
     expect(screen.queryByRole("article", { name: "Compare form" })).toBeNull();
     expect(status()).toMatch(/^Comparison of Fiesta and Focus is ready/);
-    expect(card.queryByRole("heading", { name: "Ask the seller of the Focus" })).toBeNull();
+    expect(card.queryByRole("heading", { name: "Ask both sellers" })).toBeNull();
     expect(card.getByRole("heading", { name: "Not checked" })).toBeTruthy();
 
     fireEvent.click(card.getByRole("button", { name: "View details" }));
     const details = within(screen.getByRole("dialog", { name: "Fiesta and Focus" }));
-    expect(details.getByRole("heading", { name: "Ask the seller of the Focus" })).toBeTruthy();
+    expect(details.getByRole("heading", { name: "Ask both sellers" })).toBeTruthy();
     // The window has a step of its own. The history's length does not say so here: an earlier test can leave
     // the history behind its end, and a new step then takes the place of the ones after it.
     expect(window.history.state.kerbscopeWindow).toBeGreaterThan(0);
     fireEvent.click(details.getByRole("button", { name: /Close/ }));
     expect(screen.queryByRole("dialog")).toBeNull();
-    await waitFor(() => expect(screen.queryByText("Ask the seller of the Focus")).toBeNull());
+    await waitFor(() => expect(screen.queryByText("Ask both sellers")).toBeNull());
   });
 
   it("closes the details with the Back button", async () => {

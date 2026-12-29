@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { wrap } from "@/lib/reportCard/draw";
+import { balanced, wrap } from "@/lib/reportCard/draw";
 import { makePdf } from "@/lib/reportCard/pdf";
 
 const CARD = {
@@ -50,5 +50,14 @@ describe("wrap", () => {
     expect(wrap("the front brake disc", 10, measure)).toEqual(["the front", "brake disc"]);
     expect(wrap("a abcdefghijklmno b", 6, measure)).toEqual(["a", "abcdef", "ghijkl", "mno b"]);
     expect(wrap("", 6, measure)).toEqual([]);
+  });
+
+  it("leaves no word alone when a narrower width needs no more lines", () => {
+    const words = "ask about two items from the last MOT";
+    expect(wrap(words, 34, measure)).toEqual(["ask about two items from the last", "MOT"]);
+    expect(wrap(words, balanced(words, 34, measure), measure)).toEqual([
+      "ask about two items",
+      "from the last MOT",
+    ]);
   });
 });
