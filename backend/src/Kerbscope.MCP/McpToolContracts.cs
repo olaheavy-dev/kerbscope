@@ -67,3 +67,7 @@ public sealed record QuoteMathToolResult(
 public sealed record CraEligibilityToolResult(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] CraEligibilityReport? Report,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Error);
+
+public sealed record FinanceToolResult(
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] FinanceCheckReport? Report,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Error);

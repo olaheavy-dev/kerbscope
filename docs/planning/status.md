@@ -83,7 +83,7 @@
 - **[3D car in chat (#302)](https://github.com/olaheavy-dev/kerbscope/pull/325)** merged in PR #325. “See it on the car” opens the original car facing the chosen MOT item. “View details” still opens the picture first. See the [plan and screenshots](../superpowers/plans/2026-12-27-chat-car.md).
 - **[Part comparisons (#303)](https://github.com/olaheavy-dev/kerbscope/pull/363)** completed [#300](https://github.com/olaheavy-dev/kerbscope/issues/300). The owner approved the [pictures and wording](../superpowers/plans/2026-12-28-part-comparisons.md) for brake discs, tyres, coil springs and suspension bushes.
 - **[Separate servers for browser tests (#93)](https://github.com/olaheavy-dev/kerbscope/pull/367)** merged as the first step of [#349](https://github.com/olaheavy-dev/kerbscope/issues/349). Two worktrees passed the full checks at the same time on different ports.
-- **Finance check mock-ups (#351, under Epic #350):** **Direction A (`Side-by-Side Cost Ledger`)**. The owner confirmed the layout on 29 December 2026: "Yes, both (Recommended)". #420 made it royal blue and corrected its figures and facts. Build from `docs/design-review/2026-review/finance/direction-a.html` and its `NOTES.md`, which has worked examples for the tests. The owner approved the legal and money words on the same day: "Approve as they are". Ready for `#156`, `#157` and `#158`.
+- **Finance check mock-ups (#351, under Epic #350):** **Direction A (`Side-by-Side Cost Ledger`)**. The owner confirmed the layout on 29 December 2026: "Yes, both (Recommended)". #420 made it royal blue and corrected its figures and facts. Build from `docs/design-review/2026-review/finance/direction-a.html` and its `NOTES.md`, which has worked examples for the tests. The owner approved the legal and money words on the same day: "Approve as they are". The calculation and the API are built (`#156`, `#157`). The card and the window are next (`#156` to `#158`): [plan](../superpowers/plans/2026-12-29-finance-check.md).
 - **Guide page mock-ups (#352, under Epic #350):** **Direction A (`Editorial Handbook with Quick Contents Rail`)**. The owner confirmed the layout on 29 December 2026: "Yes, both (Recommended)". #420 made it royal blue and corrected its facts. Build from `docs/design-review/2026-review/guides/direction-a.html` and its `NOTES.md`. The owner approved the words of the first guide on the same day. Ready for `#292`.
 - **Old design pictures (#180, under Epic #350):** Removed the 3 superseded pre-redesign JPGs in `docs/design/` and the 60 superseded pre-#137 PNG renders under `docs/design-review/page-1-home/renders/` to `page-5-recovery-loading/renders/`, updated all five `REVIEW.md` files, and verified every kept picture in `docs/design-review/2026-review/` and `hero-car-cutout.webp` shows no plate that could belong to a real car. Epic #350 is complete.
 - **[MOT part examples (#326)](https://github.com/olaheavy-dev/kerbscope/pull/330)** merged in PR #330. They extend the #302 tests. The [plan](../superpowers/plans/2026-12-27-mot-part-examples.md) covers the shared examples, the response reader and all six models. The tests run offline. Keep private lookups local. The [front exhaust fix (#327)](https://github.com/olaheavy-dev/kerbscope/issues/327) puts the pin at the front in all three views and leaves the rear pipe unlit.
@@ -104,13 +104,13 @@ The [coverage report](../superpowers/plans/2026-12-29-coverage.md) ranks ten gap
 ## Open pull requests
 
 - **Held back ([#187](https://github.com/olaheavy-dev/kerbscope/pull/187), [#452](https://github.com/olaheavy-dev/kerbscope/pull/452)):** ESLint 10, TypeScript 7 and the OpenTelemetry updates. The packages that use them do not support them yet. #186 lists what each waits for.
-- **Update proposals #450, #453, #456 and #458:** they wait, each for its own reason (#460). #453 does not build, because one project gets a newer EF Core than the others. It needs the owner's yes to name a package that we already use indirectly. #456 waits for #453. #450 (pgvector 1.0) needs a trial of the upgrade and of the way back. #458 needs a comparison of the tests that it finds. #455 and #457 merged on 29 December 2026.
+- **Update proposals (#460):** #455 and #457 merged on 29 December 2026. One pull request takes #450, #453, #456, #458 and #470 together, and names the EF Core relational package (the owner: "Yes, name it (Recommended)"). #474 takes three.js and the React plugin out of #452. The rest of #452 waits for `@vercel/otel` (#186). #460 stays open for the Dependabot titles, and for a setting that keeps the held tracing update out of the group. The owner merges changes to that file.
 
 ## Start of the next session
 
 1. **Close batch 2** with one short summary for the owner: what merged, the pictures (the painted cars of #383 are for the owner to look at: "You choose, I review (Recommended)"), the new lines to read, and the choices that are left.
 2. **Plan batch 3.** The owner's Langfuse account exists since 29 December 2026. Before any code, ask the owner what may be recorded, and read the notes in the infra repository, issue 250: the Privacy page must name Langfuse first, and infra asks for the names of the settings that our code will read. No question, answer or number plate is sent. A new package needs the owner's yes.
-3. **Small repairs:** #432 (the quote window jumps in Safari), #459 (an engine leak at the rear), #431 (tests can run on an old build), #447 (a picture test misses a small change), #442, #462, #463, #467 and #471.
+3. **Small repairs:** #432 (the quote window jumps in Safari), #459 (an engine leak at the rear), #431 (tests can run on an old build), #447 (a picture test misses a small change), #442, #462, #463 and #471.
 
 ## Next, in order
 
@@ -121,7 +121,7 @@ On 28 December 2026 the owner said "we can do all before launch", so every batch
 3. **Batch 3, watch it, and add finance and guides:**
    - Alerts (#263): #269, then #266 with #355.
    - AI time and cost with Langfuse (#267).
-   - Finance check (#155): #156 to #158. Build from the approved [design](../design-review/2026-review/finance/NOTES.md). The owner approved its words on 29 December 2026 ("Approve as they are"). No lawyer has read them.
+   - Finance check (#155): #156 to #158. Build from the approved [design](../design-review/2026-review/finance/NOTES.md). The owner approved its words on 29 December 2026 ("Approve as they are"). No lawyer has read them. The calculation and the API are built, and the card and the window are next: [plan](../superpowers/plans/2026-12-29-finance-check.md).
    - Guides (#297): #292 to #296. The layout and the words of #292 are approved. The owner approves the words of the others.
 4. **Batch 4, accounts:** #270 first, with a small trial of its package, then sign-in and saved cars (#160, #161). When sign-in opens, put this promise back on the Privacy page (#168): "the cars and questions that we save will stay until you delete them". #161 must settle what a saved car keeps, because records are kept for 24 hours at most.
 5. **Batch 5, conversation:** #63, then #283, then #284, and the trial of two ways to write answers (#278, with #282 and #285), about 100 questions for under £10. The owner says yes before any paid call.
@@ -130,7 +130,7 @@ On 28 December 2026 the owner said "we can do all before launch", so every batch
 
 **Work for any agent.** Take an issue that nobody has claimed, and comment first.
 
-- **Epic #428, faults before launch** (suggested for Codex): #460, #467 (two tests of the part comparison fail now and then) and the security review #423, which is still open. See its [first report](https://github.com/olaheavy-dev/kerbscope/issues/423#issuecomment-8186231814).
+- **Epic #428, faults before launch** (suggested for Codex): #460 and the security review #423, which is still open. See its [first report](https://github.com/olaheavy-dev/kerbscope/issues/423#issuecomment-8186231814).
 - **Epic #429, even spacing** (Antigravity): step 1 of #427 merged (#466). Step 2 is F10, F11 and F13 of the [report](../design-review/spacing-audit/REPORT.md), and it can start now. It changes most pictures, so start from the newest `main` and let nobody else change pages at the same time.
 
 **Rules that stay in force**

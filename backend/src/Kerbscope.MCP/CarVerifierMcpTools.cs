@@ -166,4 +166,38 @@ public sealed class CarVerifierMcpTools(
         var report = JevVerifiers.VerifyCraEligibility(parsedPurchase, parsedFault, sellerType, paymentMethod, today, cashPriceGbp);
         return Task.FromResult(new CraEligibilityToolResult(report, null));
     }
+
+    [McpServerTool(
+        Name = "verify_pcp_deal",
+        Title = "Work out a UK PCP or hire purchase agreement",
+        ReadOnly = true,
+        Destructive = false,
+        Idempotent = true,
+        OpenWorld = false,
+        UseStructuredContent = true)]
+    [Description("Deterministically work out a regulated car finance agreement from typed figures, in pounds and pence: the total amount payable in parts, the halfway point of Consumer Credit Act 1974 s.100 and the payment that reaches it, what may be owed on ending early (without damage), and how the total printed on the agreement compares. The right to end early (s.99) is lost if the finance company ends the agreement first; the total price is as in s.189; s.100 says what may be owed. Without paymentsMade and paymentsMissed, the early end figures assume that no payment has fallen due. totalIfPcpHandedBackGbp applies to a PCP only: only a PCP lets the person hand the car back instead of paying the balloon; on a hire purchase, conditional sale or lease purchase with a balloon it is not optional. It is not financial advice and does not say whether a deal is good.")]
+    [System.Diagnostics.CodeAnalysis.SuppressMessage(
+        "Performance",
+        "CA1822:Mark members as static",
+        Justification = "McpServerToolRegistry offers instance methods only; a static one would disappear.")]
+    public Task<FinanceToolResult> VerifyPcpDealAsync(
+        [Description("Deposit: cash and part exchange, and any fee paid at the start. 0 if none.")] decimal depositGbp,
+        [Description("Monthly payment.")] decimal monthlyPaymentGbp,
+        [Description("Number of monthly payments.")] int numberOfPayments,
+        [Description("Final balloon payment. 0 if none.")] decimal balloonPaymentGbp,
+        [Description("Money from the dealer or lender that the agreement shows as part of the deposit.")] decimal? dealerContributionGbp = null,
+        [Description("Fee due at the end, such as an option to purchase fee. Not charges for late or missed payments.")] decimal? feeAtEndGbp = null,
+        [Description("Cash price of the car.")] decimal? cashPriceGbp = null,
+        [Description("Total amount payable as printed on the agreement.")] decimal? printedTotalGbp = null,
+        [Description("Monthly payments made so far.")] int? paymentsMade = null,
+        [Description("Monthly payments missed so far.")] int? paymentsMissed = null)
+    {
+        var request = new FinanceCheckRequest(
+            depositGbp, dealerContributionGbp, monthlyPaymentGbp, numberOfPayments, balloonPaymentGbp,
+            feeAtEndGbp, cashPriceGbp, printedTotalGbp, paymentsMade, paymentsMissed);
+        var problems = FinanceCheck.Problems(request);
+        return Task.FromResult(problems.Count == 0
+            ? new FinanceToolResult(JevVerifiers.VerifyPcpDeal(request), null)
+            : new FinanceToolResult(null, string.Join(' ', problems.Select(p => $"{p.Key}: {p.Value[0]}"))));
+    }
 }

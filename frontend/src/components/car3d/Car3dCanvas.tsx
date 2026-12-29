@@ -222,7 +222,8 @@ export default function Car3dCanvas({
         camera={{ position: [4.1, 2.0, -4.6], fov: 32 }}
         gl={{ antialias: true, alpha: true }}
       >
-        <hemisphereLight args={["#ffffff", "#59616a", 1.1]} />
+        {/* Low, because since three.js r188 this light also shines on the paint. More makes a black car grey. */}
+        <hemisphereLight args={["#ffffff", "#59616a", 0.4]} />
         <directionalLight position={[4, 5, -6]} intensity={2.2} />
         <directionalLight position={[-4, 5, 6]} intensity={1.6} />
         {/* Studio lights made in code: no image is fetched from another site. */}

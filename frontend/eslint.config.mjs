@@ -2,9 +2,26 @@ import { defineConfig, globalIgnores } from "eslint/config";
 import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
 
+// The slash is written as \u002F, because a selector ends its pattern at a slash.
+const E2E = "(^|\\u002F)e2e(\\u002F|$)";
+const LEFT_OUT = "The image build leaves e2e/ out.";
+
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
+  {
+    // The image is built without e2e/ (.dockerignore), and its build reads the types of all other files (#476).
+    files: ["**/*.{ts,tsx,mts}"],
+    ignores: ["e2e/**"],
+    rules: {
+      "no-restricted-imports": ["error", { patterns: [{ regex: E2E, message: LEFT_OUT }] }],
+      "no-restricted-syntax": [
+        "error",
+        { selector: `ImportExpression > Literal[value=/${E2E}/]`, message: LEFT_OUT },
+        { selector: `TSImportType Literal[value=/${E2E}/]`, message: LEFT_OUT },
+      ],
+    },
+  },
   globalIgnores([
     // Defaults of eslint-config-next.
     ".next/**",

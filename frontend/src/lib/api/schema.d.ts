@@ -84,6 +84,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/finance/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CheckFinance"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/verifiers/cra-window": {
         parameters: {
             query?: never;
@@ -415,6 +431,21 @@ export interface components {
             /** Format: date-time */
             fetchedAtUtc?: null | string;
         };
+        EarlyEndPosition: {
+            paymentsStillToFallDue: boolean;
+            /** Format: int32 */
+            paymentsMade: number | string;
+            /** Format: int32 */
+            paymentsMissed: number | string;
+            /** Format: double */
+            paidSoFarGbp: number | string;
+            /** Format: double */
+            missedPaymentsGbp: number | string;
+            /** Format: double */
+            toReachHalfGbp: null | number | string;
+            /** Format: double */
+            mayOweGbp: null | number | string;
+        };
         FailedAtAge: {
             /** Format: int32 */
             age: number | string;
@@ -431,6 +462,67 @@ export interface components {
             part: string;
             /** Format: int32 */
             failed: number | string;
+        };
+        FinanceCheckReport: {
+            /** Format: double */
+            depositGbp: number | string;
+            /** Format: double */
+            dealerContributionGbp: number | string;
+            /** Format: double */
+            depositWithContributionGbp: number | string;
+            /** Format: double */
+            monthlyPaymentGbp: number | string;
+            /** Format: int32 */
+            numberOfPayments: number | string;
+            /** Format: double */
+            totalMonthlyPaymentsGbp: number | string;
+            /** Format: double */
+            balloonPaymentGbp: number | string;
+            /** Format: double */
+            feeAtEndGbp: number | string;
+            /** Format: double */
+            totalPayableGbp: number | string;
+            /** Format: double */
+            paidByYouGbp: number | string;
+            /** Format: double */
+            cashPriceGbp: null | number | string;
+            /** Format: double */
+            aboveCashPriceGbp: null | number | string;
+            halfway: components["schemas"]["HalfwayPoint"];
+            earlyEnd: components["schemas"]["EarlyEndPosition"];
+            /** Format: double */
+            totalIfPcpHandedBackGbp: null | number | string;
+            printedTotal: null | components["schemas"]["PrintedTotalComparison"];
+        };
+        FinanceCheckRequest: {
+            /** Format: double */
+            depositGbp?: null | number | string;
+            /** Format: double */
+            dealerContributionGbp?: null | number | string;
+            /** Format: double */
+            monthlyPaymentGbp?: null | number | string;
+            /** Format: double */
+            numberOfPayments?: null | number | string;
+            /** Format: double */
+            balloonPaymentGbp?: null | number | string;
+            /** Format: double */
+            feeAtEndGbp?: null | number | string;
+            /** Format: double */
+            cashPriceGbp?: null | number | string;
+            /** Format: double */
+            printedTotalGbp?: null | number | string;
+            /** Format: double */
+            paymentsMade?: null | number | string;
+            /** Format: double */
+            paymentsMissed?: null | number | string;
+        };
+        HalfwayPoint: {
+            /** Format: double */
+            amountGbp: number | string;
+            /** Format: int32 */
+            reachedWithPayment: null | number | string;
+            /** Format: double */
+            shortAfterAllPaymentsGbp: number | string;
         };
         /** @enum {unknown} */
         HelpTopic: "History" | "Quote" | "Rights" | "Letter" | null;
@@ -500,6 +592,14 @@ export interface components {
         };
         /** @enum {unknown} */
         PaymentMethod: "Cash" | "CreditCard" | "PcpFinance" | "HpFinance";
+        PrintedTotalComparison: {
+            /** Format: double */
+            totalGbp: number | string;
+            /** Format: double */
+            differenceGbp: number | string;
+            /** Format: double */
+            halfGbp: number | string;
+        };
         QuoteCheckLine: {
             description: null | string;
             /** Format: double */
@@ -719,6 +819,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["QuoteCheckReport"];
+                };
+            };
+        };
+    };
+    CheckFinance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FinanceCheckRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinanceCheckReport"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
                 };
             };
         };
