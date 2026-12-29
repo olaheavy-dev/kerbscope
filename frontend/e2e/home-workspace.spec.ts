@@ -345,7 +345,7 @@ for (const colorScheme of ["light", "dark"] as const) {
   test(`the chat passes axe and looks right in ${colorScheme}`, async ({ page }) => {
     await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
     // Tall enough that the bar at the bottom covers nothing: axe measures only what is not covered.
-    await page.setViewportSize({ width: page.viewportSize()!.width, height: 3000 });
+    await page.setViewportSize({ width: page.viewportSize()!.width, height: 4000 });
     await page.route("**/api/v1/assistant/stream", (route) => route.fulfill({ json: ANSWER }));
     await checkedCar(page);
     await noViolations(page);
