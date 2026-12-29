@@ -171,6 +171,7 @@ public sealed partial class DatabaseStepTests
         Assert.All([both[0], both[1], again], run => Assert.True(run.Code == 0, run.Output));
         Assert.Contains("_InitialCreate.", both[0].Output + both[1].Output, StringComparison.Ordinal);
         Assert.DoesNotContain("Applying", again.Output, StringComparison.Ordinal);
+        Assert.EndsWith("Kerbscope's tables are ready.", again.Output.TrimEnd(), StringComparison.Ordinal);
         Assert.Equal(
             "__EFMigrationsHistory,ai_spend_days,answer_rating_days,answer_ratings,vehicle_case_files,vehicle_case_runs",
             await schema.ReadAsync($"SELECT string_agg(tablename, ',' ORDER BY tablename COLLATE \"C\") FROM pg_tables WHERE schemaname = '{schema.Name}'"));
@@ -369,6 +370,14 @@ public sealed partial class DatabaseStepTests
             INSERT INTO "__EFMigrationsHistory" VALUES ('29990101000000_AddedLater', '11.0.0');
             """);
 
+        var (code, output) = await MigrateAsync(schema.Owner);
+
+        Assert.True(code == 0, output);
+        Assert.EndsWith(
+            "are ready. The database is newer than this app, so types and empty values were not compared.",
+            output.TrimEnd(),
+            StringComparison.Ordinal);
+
         await using var server = Live(await schema.MakeAppRoleAsync());
         using var client = server.CreateClient();
     }
@@ -478,11 +487,11 @@ public sealed partial class DatabaseStepTests
         const string noColumn = "the column answer_ratings.reasons is missing";
         const string noKey = "the table answer_ratings has no primary key on id";
 
-        Assert.Equal([anotherType, noColumn, noKey], await DatabaseSchema.FindProblemsAsync(schema.Owner));
+        Assert.Equal([anotherType, noColumn, noKey], (await DatabaseSchema.FindProblemsAsync(schema.Owner)).Problems);
 
         await schema.RunAsync("""INSERT INTO "__EFMigrationsHistory" VALUES ('29990101000000_AddedLater', '11.0.0')""");
 
-        Assert.Equal([noColumn, noKey], await DatabaseSchema.FindProblemsAsync(schema.Owner));
+        Assert.Equal([noColumn, noKey], (await DatabaseSchema.FindProblemsAsync(schema.Owner)).Problems);
     }
 
     /// <summary>The limit that docs/DATABASE.md records.</summary>

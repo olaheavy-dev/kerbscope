@@ -42,8 +42,11 @@ public static class DatabaseSchema
         await db.Database.MigrateAsync(ct);
     }
 
-    /// <summary>What stops the stores from working with this connection. Empty when they are ready.</summary>
-    public static async Task<IReadOnlyList<string>> FindProblemsAsync(string connectionString, CancellationToken ct = default)
+    /// <summary>
+    /// What stops the stores from working with this connection: empty when they are ready. When the database is
+    /// newer than this program, types and empty values are not compared.
+    /// </summary>
+    public static async Task<(IReadOnlyList<string> Problems, bool IsNewer)> FindProblemsAsync(string connectionString, CancellationToken ct = default)
     {
         await using var db = new KerbscopeDbContext(KerbscopeDb.Options(connectionString));
         await db.Database.OpenConnectionAsync(ct);
@@ -96,19 +99,21 @@ public static class DatabaseSchema
                 .ToListAsync(ct);
             if (hidden.Count > 0)
             {
-                return [.. hidden.Select(schema => $"this database role may not use the schema {schema}")];
+                return ([.. hidden.Select(schema => $"this database role may not use the schema {schema}")], false);
             }
         }
 
         // Reading the history needs the history.
         List<string> pending = [];
+        var isNewer = false;
         if (!missing.Any(item => item.Table == History))
         {
             var known = db.Database.GetMigrations().ToList();
             var applied = (await db.Database.GetAppliedMigrationsAsync(ct)).ToList();
             pending = [.. known.Except(applied)];
             // A later release may have widened a type or let a column be empty. A column that is gone is still named.
-            if (applied.Any(migration => string.CompareOrdinal(migration, known.Max(StringComparer.Ordinal)) > 0))
+            isNewer = applied.Any(migration => string.CompareOrdinal(migration, known.Max(StringComparer.Ordinal)) > 0);
+            if (isNewer)
             {
                 missing.RemoveAll(item => !item.NoTable && (item.Kind == "empty" || (item.Kind == "column" && item.Found is not null)));
             }
@@ -127,7 +132,7 @@ public static class DatabaseSchema
         }));
 
         problems.AddRange(pending.Select(migration => $"the migration {migration} is not applied"));
-        return problems;
+        return (problems, isNewer);
     }
 
     /// <summary>
