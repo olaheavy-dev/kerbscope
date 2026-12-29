@@ -46,15 +46,21 @@ const BODY_PLACES: ReadonlySet<FaultPart> = new Set([
   "brakes",
   "other",
 ]);
-const BODY_FIRST =
-  /^(?:(?:the|an?|nearside|offside|left|right|front|rear|centre|inner|outer|upper|lower|both|sides?|[no]\/s|[fr]|and|corrosion|damage|rust|to|of|on|in|excessively|corroded|rusted)\b[\s,/&]*)*(?:strength or continuity|load[\s-]bearing|vehicle structure|structur(?:e|al)|sills?|chassis|floor(?: ?pan)?|body(?!\s+control)|bodywork|cab\b|bulkheads?|wings?|wheel ?arch|roof|panels?|doors?|bonnet|boot ?(?:lid|floor)|tailgate|bumpers?)/i;
+const BODY_WORDS =
+  /\b(?:load[\s-]bearing|structur(?:e|al)|sills?|chassis|floors?|floor ?pan|body(?:work)?|under ?body|sub-?frames?|cab|pillars?|bulkheads?|wings?|wheel ?arch(?:es)?|roof|panels?|doors?|bonnet|boot ?(?:lid|floor)|tailgate|bumpers?)\b/i;
+const OTHER_PART_WORDS =
+  /\b(?:brak(?:es?|ing)|steering|track ?rods?|belts?|airbags?|seats?|horn|lamps?|lights?|control|wheels?(?! ?arch)|t[yi]res?|springs?|shocks?|suspension|arms?|bush(?:es)?|ball ?joints?|shafts?|gaiters?|batter(?:y|ies)|fuel|exhaust|engine|mirrors?|plates?|mats?)\b/i;
+/** What follows says where the damage is, or what it can harm. It does not name the damaged part. */
+const REST =
+  /\b(?:to the extent|so|such|likely|within|near|next to|close to|by|beside|behind|below|above|around|adjacent)\b/i;
 
 /**
  * Damage to the body itself. Testers and DVSA say what it is near or what it can harm: "Vehicle structure corroded to
- * the extent that steering or braking is likely to be adversely affected". So the first thing named is the part.
+ * the extent that steering or braking is likely to be adversely affected". So only the words before that count.
  */
 export function isBodyFault({ part, text }: Pick<Fault, "part" | "text">): boolean {
-  return BODY_PLACES.has(part) && BODY_FIRST.test(text.trim());
+  const named = text.split(REST, 1)[0]!;
+  return BODY_PLACES.has(part) && BODY_WORDS.test(named) && !OTHER_PART_WORDS.test(named);
 }
 
 /**

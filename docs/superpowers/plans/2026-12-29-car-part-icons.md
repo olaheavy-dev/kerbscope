@@ -9,7 +9,7 @@
 - `lib/vehicles/carParts.ts` is the only place that says which part has which icon.
 - The 14 icons that these replace are gone from `Icons.tsx`.
 - An MOT item's part comes from its place on the car. Some places hold more than one part, so there the tester's words choose the icon. A track rod has the steering wheel, a wheel nut has the road wheel, and a seat belt has the person with a belt.
-- **Damage to the body itself** has the car body, whatever part the text also names. DVSA describes it by what it can harm: "Vehicle structure corroded to the extent that steering or braking is likely to be adversely affected" ([inspection manual, 6.1.1](https://www.gov.uk/guidance/mot-inspection-manual-for-private-passenger-and-light-commercial-vehicles/6-body-structure-and-attachments)). So the first thing that the text names decides. The similar cars card now counts that text as body too. It was steering before. Damage within 30cm of a seat belt or suspension mounting stays with that part there, as DVSA counts it (5.3.6 and 7.1.1).
+- **Damage to the body itself** has the car body, whatever part the text also names. DVSA describes it by what it can harm: "Vehicle structure corroded to the extent that steering or braking is likely to be adversely affected" ([inspection manual, 6.1.1](https://www.gov.uk/guidance/mot-inspection-manual-for-private-passenger-and-light-commercial-vehicles/6-body-structure-and-attachments)). So only the words before "to the extent", "within" or "near" decide. The similar cars card now counts that text as body too. It was steering before. Damage within 30cm of a seat belt or suspension mounting stays with that part there, as DVSA counts it (5.3.6 and 7.1.1).
 
 ## The table
 

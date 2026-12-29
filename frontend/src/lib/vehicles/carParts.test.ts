@@ -52,6 +52,15 @@ describe("damage to the body itself", () => {
     "A structural member corroded",
     "Rear floor corroded",
     "Nearside front wheel arch corroded",
+    "A main load-bearing structural member fractured",
+    "Excessive corrosion to nearside inner sill",
+    "Heavily corroded rear chassis",
+    "NSR sill rusted through",
+    "O/S/F inner wing holed",
+    "Slight corrosion to underbody",
+    "Rear sub-frame corroded",
+    "Nearside A-pillar corroded",
+    "Hole in the front floor",
   ];
   const nearby = [
     "",
@@ -63,6 +72,8 @@ describe("damage to the body itself", () => {
     " behind the battery",
     " near the parking brake cable",
     " by the drive shaft",
+    " so that steering or braking is affected",
+    ", next to a seat belt anchorage",
   ];
   const places: FaultPart[] = ["body", "suspension", "tyres", "brakes", "other"];
 
@@ -80,6 +91,14 @@ describe("damage to the body itself", () => {
     ["other", "Seat belt anchorage loose", "belts"],
     ["brakes", "Nearside rear brake pipe corroded near the chassis", "brakes"],
     ["other", "Fuel tank corroded", "fuel"],
+    ["other", "Rear door seat belt not working", "belts"],
+    ["other", "Bumper mounted horn insecure", "horn"],
+    ["other", "Body mounted steering damper worn", "steering"],
+    ["other", "Chassis control warning lamp on", "other"],
+    ["other", "Rear body control module fault", "other"],
+    ["other", "Driver's seat has a defective structure", "other"],
+    ["tyres", "Tyres on the same axle of different structure", "tyres"],
+    ["suspension", "Rear sub-frame mounting bush worn", "suspension"],
   ])("%s, %s: still %s", (part, text, icon) => {
     expect(carPartOf({ part, text })).toBe(icon);
   });
