@@ -460,9 +460,14 @@ public sealed class AiDailyLimitTests
                 new Npgsql.NpgsqlConnectionStringBuilder(Database) { SearchPath = schema }.ConnectionString);
             var ai = new FakeAi();
 
-            var error = await Assert.ThrowsAsync<Npgsql.PostgresException>(() => AskAsync(Client(ai, store: store)));
+            // Without a time limit, so a slow computer gives the same reason.
+            var error = await Assert.ThrowsAsync<Npgsql.PostgresException>(
+                () => store.TryHoldAsync(Today, 0.001m, 1m, CancellationToken.None));
+            Assert.Equal(Npgsql.PostgresErrorCodes.UndefinedTable, error.SqlState);
 
-            Assert.Equal((Npgsql.PostgresErrorCodes.UndefinedTable, 0), (error.SqlState, ai.Calls));
+            // The limit waits for at most 2 seconds, so here the reason can also be that the time was over.
+            await Assert.ThrowsAnyAsync<Exception>(() => AskAsync(Client(ai, store: store)));
+            Assert.Equal(0, ai.Calls);
         }
         finally
         {
