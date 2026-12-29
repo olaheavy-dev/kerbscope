@@ -55,7 +55,7 @@ export function TourCard({
 
   return (
     <article aria-label={TOUR_NAME} className={`${CARD_CLASS} @container`}>
-      <div className="grid items-center gap-4 @2xl:grid-cols-[minmax(0,19rem)_minmax(0,1fr)] @2xl:gap-6">
+      <div className="grid items-center gap-4 @2xl:grid-cols-[minmax(0,17rem)_minmax(0,1fr)] @2xl:gap-6">
         <TourPicture at={at} />
         <div className="flex min-w-0 flex-col gap-3">
           <div className="-my-1 flex flex-wrap items-center justify-between gap-x-3">
@@ -93,7 +93,7 @@ export function TourCard({
               type="button"
               disabled={busy}
               onClick={() => onOpen(step.id)}
-              className={`${MAIN_CHIP_CLASS} justify-center max-sm:w-full`}
+              className={`${MAIN_CHIP_CLASS} justify-center max-sm:w-full forced-colors:border`}
             >
               <Icon />
               {(hasCar && step.openWithCar) || step.open}
