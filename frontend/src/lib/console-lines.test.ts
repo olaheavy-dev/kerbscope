@@ -43,17 +43,27 @@ describe("a printed error", () => {
     expect(text).not.toContain(PLATE);
   });
 
-  it("shows the code of its cause", () => {
-    const cause = Object.assign(new Error(PLATE), { code: "ECONNREFUSED" });
-    expect(safe([fault({ cause })]).split("\n")[0]).toBe("TypeError ECONNREFUSED");
+  it.each(["ECONNREFUSED", "UND_ERR_SOCKET", "UND_ERR_HEADERS_TIMEOUT"])(
+    "shows the code of its cause: %s",
+    (code) => {
+      const cause = Object.assign(new Error(PLATE), { code });
+      expect(safe([fault({ cause })]).split("\n")[0]).toBe(`TypeError ${code}`);
+    },
+  );
+
+  it("shows the code when Next.js has wrapped the error once more, as for an answer that is cut", () => {
+    const cause = fault({ cause: { code: "UND_ERR_SOCKET" } });
+    expect(safe([fault({ cause })]).split("\n")[0]).toBe("TypeError UND_ERR_SOCKET");
   });
 
   it.each([
     { code: PLATE },
     { digest: PLATE },
     { code: `ERR_${PLATE}` },
+    { code: `UND_ERR_${PLATE}` },
     { code: 15, digest: 15 },
     { cause: { code: PLATE } },
+    { cause: { cause: { code: PLATE } } },
     { cause: null },
   ])("leaves out a code or a digest of another form: %j", (fields) => {
     expect(safe([fault(fields)]).split("\n")[0]).toBe("TypeError");

@@ -9,7 +9,7 @@ export const HIDDEN =
 const START_UP =
   /^(?:|▲ Next\.js [\d.]{1,20}|✓ (?:Ready in|Running next\.config took) [\d.]{1,9}m?s|- (?:Local|Network): +http:\/\/[\d.:]{1,30})\n?$/;
 const NAME = /^[A-Za-z]{1,40}$/;
-const CODE = /^(?:ERR_[A-Z_]{1,60}|E[A-Z]{2,20})$/;
+const CODE = /^(?:(?:UND_)?ERR_[A-Z_]{1,60}|E[A-Z]{2,20})$/;
 const DIGEST = /^\d{1,20}$/;
 const PLACE = /^ {4}at (?:.{1,200} \()?(?:file:\/\/)?(\/[^\s():]{1,300}):(\d{1,7}):(\d{1,7})\)?$/;
 
@@ -18,7 +18,7 @@ function describe(error: Error): string {
   const { code, digest, cause } = error as {
     code?: unknown;
     digest?: unknown;
-    cause?: { code?: unknown } | null;
+    cause?: { code?: unknown; cause?: { code?: unknown } | null } | null;
   };
   const allowed = [
     [error.constructor.name, NAME],
@@ -26,6 +26,8 @@ function describe(error: Error): string {
     [digest, DIGEST],
     // Why a call failed, for example ECONNREFUSED.
     [cause?.code, CODE],
+    // Next.js wraps the error of an answer that was cut.
+    [cause?.cause?.code, CODE],
   ] as const;
   const kind = allowed.flatMap(([word, form]) =>
     typeof word === "string" && form.test(word) ? [word] : [],
