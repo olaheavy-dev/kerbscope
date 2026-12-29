@@ -274,7 +274,7 @@ describe("the car details window", () => {
     openDetails(CLOCKED_AUDIT);
 
     expect(screen.getByText("Failed")).toHaveClass("text-status-danger");
-    expect(screen.getByText("Passed")).toHaveClass("text-accent-primary");
+    expect(screen.getByText("Passed")).toHaveClass("text-status-success");
     const pin = screen.getByRole("button", { name: /Inspect MOT defect 1, major/ });
     fireEvent.click(pin);
     expect(pin).toHaveAttribute("aria-pressed", "true");

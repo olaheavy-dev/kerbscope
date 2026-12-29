@@ -28,7 +28,7 @@ const STATUS_ICON = {
   unknown: NotKnownIcon,
 };
 export const ANSWER_CLASS: Record<AnswerTone, string> = {
-  clear: "bg-accent-soft",
+  clear: "bg-status-success-soft",
   attention: "bg-status-warning/10",
   warning: "bg-status-danger/10",
   neutral: "bg-bg-tertiary",
@@ -46,7 +46,8 @@ function MileageLine({ readings }: { readings: NonNullable<CardRow["readings"]> 
   const dots = readings.map(({ x, y, isDrop }) => ({
     x: 10 + x * (CHART_WIDTH - 20),
     y: CHART_HEIGHT - 10 - y * (CHART_HEIGHT - 20),
-    colour: isDrop ? "var(--color-status-danger)" : "var(--color-status-success)",
+    // The line only shows the readings. The words of the row say if they are good.
+    colour: isDrop ? "var(--color-status-danger)" : "var(--color-accent-primary)",
     isDrop,
   }));
   return (

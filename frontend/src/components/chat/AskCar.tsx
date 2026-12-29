@@ -21,7 +21,9 @@ export function AskCar({
         cx={31.8}
         cy={23.7}
         r={1.6}
-        className={`transition-colors duration-200 motion-reduce:transition-none ${isLit ? "fill-logo-beam" : "fill-cta-bg"}`}
+        // The car and the light are both pale, so the light that is on has an edge.
+        strokeWidth={0.9}
+        className={`transition-colors duration-200 motion-reduce:transition-none ${isLit ? "fill-logo-beam stroke-cta-bg" : "fill-cta-bg"}`}
       />
       {WHEELS.map((x) => (
         <g
