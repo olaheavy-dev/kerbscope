@@ -106,6 +106,7 @@ const AUDIT = {
     ulezReason: "",
     clockingDetected: false,
     clockingFlags: [],
+    averageAnnualMiles: 9040,
   },
   provenance: {
     vehicleSource: "mock",
