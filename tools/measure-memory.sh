@@ -2,8 +2,8 @@
 # Measures the memory of the API and the web server inside the limits of compose.production.yaml (#274).
 # docs/architecture/PRODUCTION.md has the figures and says what they do not cover.
 #
-# It builds both images, starts the production Compose file with stand-ins for DVLA, DVSA and the recall file
-# (tools/measure-memory/), and then: keeps as many cars as the API keeps, counts 50,000 visitors, and sends new
+# It builds both images, starts the production Compose file with stand-ins for DVLA, DVSA, Langfuse and the recall file
+# (tools/measure-memory/), and then, while made-up records of AI calls go to a stand-in for Langfuse: keeps as many cars as the API keeps, counts 50,000 visitors, and sends new
 # visitors as fast as the servers answer while the API reads the recall file again. Nothing reaches the internet
 # while it measures, and it opens no port. It takes a few minutes, and removes the containers, networks and images
 # that it made, also after a failure. The build cache and the base images stay.
@@ -62,12 +62,15 @@ docker build --quiet --build-arg "SDK_IMAGE=$sdk" --build-arg "API_IMAGE=$KERBSC
 chmod 755 "$MEASURE_FILES"
 
 mkdir "$KERBSCOPE_SECRETS"
-for key in ConnectionStrings__kerbscope ConnectionStrings__kerbscope_owner Llm__ApiKey \
-  Langfuse__BaseUrl Langfuse__ProjectId Langfuse__SecretKey; do : >"$KERBSCOPE_SECRETS/$key"; done
+for key in ConnectionStrings__kerbscope ConnectionStrings__kerbscope_owner Llm__ApiKey; do : >"$KERBSCOPE_SECRETS/$key"; done
 for key in DvlaVes__ProductionApiKey DvsaMot__ApiKey DvsaMot__ClientId DvsaMot__ClientSecret; do
   printf 'made-up' >"$KERBSCOPE_SECRETS/$key"
 done
 printf 'http://standin:8080/token' >"$KERBSCOPE_SECRETS/DvsaMot__TokenUrl"
+# Sending to Langfuse is on, to the stand-in, with made-up records from the hook: the most that it can hold (#267).
+export KERBSCOPE_LANGFUSE_KEY_FILE="$work/langfuse-key" KERBSCOPE_LANGFUSE_PROJECT_ID=made-up
+printf 'made-up' >"$KERBSCOPE_LANGFUSE_KEY_FILE"
+chmod 644 "$KERBSCOPE_LANGFUSE_KEY_FILE"
 
 compose up --detach --wait kerbscope-web
 api="$(compose ps --quiet kerbscope-api)"
@@ -145,6 +148,8 @@ for server in "$api:API" "$web:web"; do
   grep -q "stopped for memory 0 times" "$work/end" || failed=1
   [ "$(docker inspect --format '{{.RestartCount}}' "$id")" = 0 ] || { echo "${server##*:}: it stopped and started again" >&2; failed=1; }
 done
+compose logs --no-log-prefix standin | grep -q "records of AI calls received" ||
+  { echo "No record of an AI call reached the stand-in." >&2; failed=1; }
 [ "$full" = "MEASURE cars=$cars histories=$cars visitors=$visitors" ] || { echo "The memory was not as full as it should be." >&2; failed=1; }
 finished=1
 [ "$failed" = 0 ] || echo "FAILED: a server stopped, gave a wrong answer, or was not full." >&2

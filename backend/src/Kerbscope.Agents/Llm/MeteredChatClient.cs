@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using System.Text;
+using Kerbscope.Core.Verifiers;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Logging;
 
@@ -43,6 +44,7 @@ public sealed class MeteredChatClient(
 
         var mostOut = options?.MaxOutputTokens ?? llmOptions.MaxOutputTokens;
         var step = options?.AdditionalProperties?.GetValueOrDefault(AiStep.Property) as AiStep;
+        var person = options?.AdditionalProperties?.GetValueOrDefault(AiStep.PersonTokenProperty) as CancellationToken?;
         AiHold hold;
         try
         {
@@ -50,7 +52,7 @@ public sealed class MeteredChatClient(
         }
         catch (Exception error)
         {
-            Record(step, model, null, 0m, timeProvider.GetUtcNow(), TimeSpan.Zero, ResultOf(error));
+            Record(step, model, null, 0m, timeProvider.GetUtcNow(), TimeSpan.Zero, ResultOf(error, person));
             throw;
         }
 
@@ -77,7 +79,7 @@ public sealed class MeteredChatClient(
                 catch (Exception error)
                 {
                     wasRefused = error is HttpRequestException unanswered && NothingToPay(unanswered);
-                    result = ResultOf(error);
+                    result = ResultOf(error, person);
                     throw;
                 }
 
@@ -113,16 +115,31 @@ public sealed class MeteredChatClient(
 
     private void Record(
         AiStep? step, string model, UsageDetails? usage, decimal pounds, DateTimeOffset startedAt, TimeSpan time,
-        AiResult result) =>
-        records?.Record(new AiCall(
+        AiResult result)
+    {
+        if (records is null ||
+            (result is AiResult.DailyLimit or AiResult.Busy or AiResult.VisitorLimit &&
+             !records.IsFirstToday(result, JevVerifiers.GetUkToday(timeProvider))))
+        {
+            return;
+        }
+
+        records.Record(new AiCall(
             step, model, usage?.InputTokenCount, usage?.OutputTokenCount, pounds, pounds * llmOptions.DollarsPerPound,
             startedAt, time, result));
+    }
 
     /// <summary>Only the kind of an error is read, never its words.</summary>
-    private static AiResult ResultOf(Exception error) => error switch
+    private static AiResult ResultOf(Exception error, CancellationToken? person) => error switch
     {
-        AiLimitReachedException limit => limit.IsVisitorsOwn ? AiResult.VisitorLimit : AiResult.DailyLimit,
-        OperationCanceledException => AiResult.Cancelled,
+        AiLimitReachedException limit => limit.Stop switch
+        {
+            AiStop.Visitor => AiResult.VisitorLimit,
+            AiStop.Busy => AiResult.Busy,
+            _ => AiResult.DailyLimit
+        },
+        // Without the person's token, the two cannot be told apart.
+        OperationCanceledException => person is { IsCancellationRequested: false } ? AiResult.TimedOut : AiResult.Cancelled,
         _ => error.Data[AnthropicChatClient.StopReasonKey] switch
         {
             "refusal" => AiResult.Refused,
@@ -140,7 +157,7 @@ public sealed class MeteredChatClient(
         var wasCounted = visitorCount?.IsCounted ?? false;
         if (visitorCount?.TryCount() == false)
         {
-            throw new AiLimitReachedException(isVisitorsOwn: true);
+            throw new AiLimitReachedException(AiStop.Visitor);
         }
 
         var isHeld = false;

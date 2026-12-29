@@ -18,7 +18,7 @@ None of them opens a port on the server. All run as a normal user on a read-only
 2. **The network `caddy_net`.** The proxy sends visitors to `http://kerbscope-web:3000`. Other containers on this network can reach the web server too, so only trusted ones may join it.
 3. **No number plates in the proxy's log.** Old links can hold a plate in the address (#61).
 4. **A processor of the type amd64 (x86-64).** The images are built for that type only.
-5. **Eleven key files,** in one folder, each with one value. An empty file counts as no key. A missing file stops the start. Compose does not change who may read them, so user 1654 (the API's user) must be able to. No key is needed for the web server.
+5. **Eight key files,** in one folder, each with one value. An empty file counts as no key. A missing file stops the start. Compose does not change who may read them, so user 1654 (the API's user) must be able to. No key is needed for the web server.
 
 | File | What it holds |
 | --- | --- |
@@ -27,7 +27,6 @@ None of them opens a port on the server. All run as a normal user on a read-only
 | `ConnectionStrings__kerbscope` | The database, with the app's role. It reads and changes rows, and cannot make a table. The AI needs it, because the daily cost is kept there |
 | `ConnectionStrings__kerbscope_owner` | The same database, with the role that owns the tables. Only `kerbscope-migrate` can read it |
 | `Llm__ApiKey` | The AI's key. Empty turns the paid AI off |
-| `Langfuse__BaseUrl`, `Langfuse__ProjectId`, `Langfuse__SecretKey` | Where the records of AI calls go. All three empty sends nothing. See [Records of AI calls](#records-of-ai-calls) |
 
 **The database is optional.** With both database files empty, `kerbscope-migrate` does nothing and the site works, but it keeps no ratings and `Llm__ApiKey` must be empty too: the API does not start with the AI and no database. Never fill only one of the two.
 
@@ -35,21 +34,24 @@ The API stops before serving requests if a required DVLA or DVSA setting is miss
 
 ## Records of AI calls
 
-The API can send one record for each AI call to [Langfuse](https://langfuse.com/integrations/native/opentelemetry), so that we see how long calls take, how often they fail and what they cost (#267). It is off until the three files are filled.
+The API can send one record for each AI call to [Langfuse](https://langfuse.com/integrations/native/opentelemetry), so that we see how long calls take, how often they fail and what they cost (#267). It is off until you give it a key, and a release needs no new file for it.
 
-**Before you fill them:** the Privacy page must name Langfuse, and the owner must approve its words.
+**Before you turn it on:** the Privacy page must name Langfuse, and the owner must approve its words.
 
-| File | What to put in it |
-| --- | --- |
-| `Langfuse__BaseUrl` | The address of the region of the account. The owner chose EU storage: `https://cloud.langfuse.com` |
-| `Langfuse__ProjectId` | The project's id |
-| `Langfuse__SecretKey` | The project's secret key |
+To turn it on, put the project's secret key in a file that user 1654 can read, and set both of these before **every** `tools/release.sh`. A release without them turns the records off again.
 
-With only one or two of them filled, the API stops at the start and says so. A release from before this change had no such files, so **make all three, empty, before the next release:** a missing file stops the start.
+```bash
+export KERBSCOPE_LANGFUSE_KEY_FILE=/folder/with/the/key/files/Langfuse__SecretKey
+export KERBSCOPE_LANGFUSE_PROJECT_ID=the-id-of-the-project
+```
 
-A record holds only: the name of the step, the version of its instruction text, the model, the tokens in and out, the cost in dollars and in pounds, the start and end time, and how it ended (`answered`, `refused`, `stopped_early`, `cancelled`, `failed`, `daily_limit` or `visitor_limit`). It also carries random ids of its own and the name `kerbscope-api`. It holds no question, reply, number plate, error text or address of a visitor, and a test holds the list. A call that was cut off has no token count, so its cost is the most that it could have cost, as in our own daily total. `answered` means that the whole reply arrived, even if we then could not use it.
+The Compose file sends to `https://cloud.langfuse.com`, the EU region, which the owner chose. With a key and no project id, the API stops at the start and says so. With no key file, or an empty one, nothing is sent.
 
-Langfuse cannot slow an answer. At most 256 records wait to be sent. When Langfuse is slow, down or refuses the key, records are lost and nothing is written to the log, so look in Langfuse after you turn it on. Our own daily total of the cost stays the one that stops the paid AI.
+A record holds only: the name of the step, the version of its instruction text, the model, the tokens in and out, the cost in dollars and in pounds, the start and end time, and how it ended (`answered`, `refused`, `stopped_early`, `cancelled` when the person left, `timed_out` when our time limit ended the call, `failed`, or, for a call that was not made, `daily_limit`, `busy` when other calls had set the money aside, or `visitor_limit`). It also carries random ids of its own and the name `kerbscope-api`. It holds no question, reply, number plate, error text or address of a visitor, and a test holds the list. A call that was cut off has no token count, so its cost is the most that it could have cost, as in our own daily total. `answered` means that the whole reply arrived, even if we then could not use it.
+
+A call that was not made is recorded once in a UK day for each of the three reasons, so one visitor cannot use up Langfuse's monthly allowance. So the records do not say how many calls a limit stopped. A restart starts this again.
+
+Langfuse cannot slow an answer. At most 256 records wait to be sent. When Langfuse is slow, down or refuses the key, records are lost. The API's log then says so once, with only the status code or the kind of error (`401` is a wrong key), and says when sending works again. Look for that line, and in Langfuse, after you turn it on. Our own daily total of the cost stays the one that stops the paid AI.
 
 ## A release
 
@@ -83,7 +85,7 @@ Docker keeps at most 3 files of 10 MB for each container. That is 90 MB for the 
 2. counts 50,000 visitors, the most that it counts, through the web server, with the header that the proxy sets
 3. sends new visitors for 40 seconds, as fast as the servers answer, with 100 requests at once, while the API reads a recall file of about 8 MB again
 
-DVLA, DVSA and the recall file are stand-ins, and nothing reaches the internet. One thing in the API is changed while it measures: more than 2 requests a second may go to DVLA, or step 1 would take over 30 minutes.
+DVLA, DVSA, Langfuse and the recall file are stand-ins, and nothing reaches the internet. One thing in the API is changed while it measures: more than 2 requests a second may go to DVLA, or step 1 would take over 30 minutes.
 
 Measured on 29 December 2026, on a Mac with Docker (arm64). Each row is one run, and every call was answered as it should be. The figure is the most that `docker stats` showed, which leaves out files that Linux can drop. The figure in brackets is Linux's own peak, with those files.
 
@@ -92,8 +94,17 @@ Measured on 29 December 2026, on a Mac with Docker (arm64). Each row is one run,
 | 2 | 1,925 | 436 (437) | 145 (150) |
 | 8 | 2,169 | 458 (463) | 155 (158) |
 
+**With records of AI calls being sent** (#267), `make measure-memory` now sends to a stand-in for Langfuse, and writes 1,000 made-up records a second, so the queue is full. One run each on 29 December 2026:
+
+| Processors for each server | New visitors a second in step 3 | API, of 512 MB | Web server, of 256 MB |
+| --- | --- | --- | --- |
+| 2 | 1,360 | 437 (443) | 156 (158) |
+| 8 | 458 | 413 (433) | 149 (152) |
+
+Neither server reached its limit. These figures do not show what the sending itself costs: the computer was busy, so fewer new visitors came each second than in the table above, and two runs can differ by more than the sender holds. Measure again on a quiet computer before you compare.
+
 **The API is inside its limit, but close to it:** 90% with 8 processors. `DOTNET_gcServer: "0"` in the Compose file is part of this ([Microsoft's page](https://learn.microsoft.com/dotnet/core/runtime-config/garbage-collector)). With .NET's usual setting for servers, the API went over the limit in an earlier run with 8 processors. Measure again before something new is kept in its memory.
 
 Two faults that this measurement found were mended first (#388): finished calls stayed in the web server's memory for 130 seconds, and very large calls stopped the API.
 
-**Not measured:** the AI, connections to the database, sending traces or the records of AI calls, a processor of the type amd64, and many hours of use. The number of tests and faults for each car is our assumption of an old car with many faults, and not a figure from DVSA.
+**Not measured:** the AI, connections to the database, sending traces, a processor of the type amd64, and many hours of use. The number of tests and faults for each car is our assumption of an old car with many faults, and not a figure from DVSA.

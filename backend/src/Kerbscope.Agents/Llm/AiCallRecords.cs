@@ -12,6 +12,9 @@ public sealed record AiStep
 {
     public const string Property = "step";
 
+    /// <summary>The person's own cancellation token, which tells their leaving from our time limit.</summary>
+    public const string PersonTokenProperty = "person";
+
     private AiStep(string name, int instructionsVersion) => (Name, InstructionsVersion) = (name, instructionsVersion);
 
     /// <summary>Raise the version when you change the text: <c>AiCallRecordTests</c> fails until you do.</summary>
@@ -37,14 +40,20 @@ public enum AiResult
     /// <summary>The model stopped before the end of its reply, for example at its token limit.</summary>
     StoppedEarly,
 
-    /// <summary>We stopped waiting, or the person left.</summary>
+    /// <summary>The person left, or the reply was no longer read.</summary>
     Cancelled,
+
+    /// <summary>We stopped waiting: our own time limit ended the call.</summary>
+    TimedOut,
 
     /// <summary>The AI service or the way to it failed, or the daily total could not be read.</summary>
     Failed,
 
-    /// <summary>The money for today had no room, so no call was made.</summary>
+    /// <summary>The money for today is spent, so no call was made.</summary>
     DailyLimit,
+
+    /// <summary>Money remains, but other calls had set it aside, so no call was made.</summary>
+    Busy,
 
     /// <summary>This visitor's questions for today were used up, so no call was made.</summary>
     VisitorLimit
@@ -72,8 +81,28 @@ public sealed class AiCallRecords(string sourceName = AiCallRecords.DefaultSourc
     public const string DefaultSourceName = "Kerbscope.AiCalls";
 
     private readonly ActivitySource _source = new(sourceName);
+    private readonly Lock _lock = new();
+    private readonly Dictionary<AiResult, DateOnly> _recordedOn = [];
 
     public string SourceName => _source.Name;
+
+    /// <summary>
+    /// True for the first call of this result in this UK day, since the server started. For calls that a limit
+    /// stopped: one visitor could else cause thousands of records in a day.
+    /// </summary>
+    public bool IsFirstToday(AiResult result, DateOnly ukDay)
+    {
+        lock (_lock)
+        {
+            if (_recordedOn.TryGetValue(result, out var last) && last >= ukDay)
+            {
+                return false;
+            }
+
+            _recordedOn[result] = ukDay;
+            return true;
+        }
+    }
 
     public void Record(AiCall call)
     {
@@ -127,8 +156,10 @@ public sealed class AiCallRecords(string sourceName = AiCallRecords.DefaultSourc
         AiResult.Refused => "refused",
         AiResult.StoppedEarly => "stopped_early",
         AiResult.Cancelled => "cancelled",
+        AiResult.TimedOut => "timed_out",
         AiResult.Failed => "failed",
         AiResult.DailyLimit => "daily_limit",
+        AiResult.Busy => "busy",
         AiResult.VisitorLimit => "visitor_limit",
         _ => throw new ArgumentOutOfRangeException(nameof(result))
     };

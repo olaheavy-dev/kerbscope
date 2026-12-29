@@ -167,7 +167,8 @@ public sealed class SpecialistChooser(
             AdditionalProperties = new()
             {
                 [AnthropicChatClient.EffortProperty] = "low",
-                [AiStep.Property] = AiStep.ChooseSpecialist
+                [AiStep.Property] = AiStep.ChooseSpecialist,
+                [AiStep.PersonTokenProperty] = ct
             }
         };
 

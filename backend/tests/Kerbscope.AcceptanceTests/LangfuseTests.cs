@@ -11,6 +11,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Kerbscope.AcceptanceTests;
 
@@ -91,6 +92,8 @@ public sealed class LangfuseTests
             return standIn;
         }
 
+        public Task StopAsync() => _app.StopAsync();
+
         public async ValueTask DisposeAsync()
         {
             Held?.TrySetResult();
@@ -148,6 +151,8 @@ public sealed class LangfuseTests
     private sealed class Lines : ILoggerProvider, ILogger
     {
         public ConcurrentQueue<string> Written { get; } = [];
+
+        public string[] AboutLangfuse => [.. Written.Where(line => line.Contains("Langfuse", StringComparison.Ordinal))];
 
         public ILogger CreateLogger(string categoryName) => this;
 
@@ -291,6 +296,13 @@ public sealed class LangfuseTests
         // With a slow Langfuse, the first send is still waiting when the next question comes.
         var export = server.Services.GetRequiredService<LangfuseExport>();
         var flush = Task.Run(() => export.Flush(30_000));
+        var sending = Stopwatch.StartNew();
+        while (langfuse.Requests.IsEmpty && sending.Elapsed < TimeSpan.FromSeconds(30))
+        {
+            await Task.Delay(20);
+        }
+
+        Assert.NotEmpty(langfuse.Requests);
 
         var waited = Stopwatch.StartNew();
         await AskAsync(client);
@@ -341,7 +353,7 @@ public sealed class LangfuseTests
             Environment.SetEnvironmentVariable(before[0], "x-otlp-api-key=made-up-collector-key");
             Environment.SetEnvironmentVariable(before[1], "host.name=made-up-host");
             export = new LangfuseExport(
-                records.SourceName, new Uri(langfuse.Address + "/api/public/otel/v1/traces"), ProjectId, SecretKey);
+                records.SourceName, new Uri(langfuse.Address + "/api/public/otel/v1/traces"), ProjectId, SecretKey, NullLogger.Instance);
         }
         finally
         {
@@ -361,6 +373,78 @@ public sealed class LangfuseTests
         Assert.DoesNotContain("made-up-host", langfuse.Text, StringComparison.Ordinal);
     }
 
+    private static AiCall MadeUpCall() => new(
+        AiStep.ChooseFacts, "claude-haiku-5-5", 1, 1, 0m, 0m, DateTimeOffset.UtcNow, TimeSpan.Zero, AiResult.Answered);
+
+    [Fact]
+    public async Task AWrongKey_IsSaidOnce_AndSoIsTheFirstSendThatWorksAgain()
+    {
+        await using var langfuse = await StandIn.StartAsync();
+        langfuse.Status = 401;
+        var logs = new Lines();
+        using var ai = new StandInAi(Ai.Answers);
+        await using var server = Server(ai, langfuse, logs: logs);
+        using var client = server.CreateClient();
+        var records = server.Services.GetRequiredService<AiCallRecords>();
+        void Send()
+        {
+            records.Record(MadeUpCall());
+            server.Services.GetRequiredService<LangfuseExport>().Flush(30_000);
+        }
+
+        Send();
+        Send();
+        var warning = Assert.Single(logs.AboutLangfuse);
+        Assert.Contains("401", warning, StringComparison.Ordinal);
+
+        langfuse.Status = 200;
+        Send();
+        Send();
+
+        Assert.Equal(2, logs.AboutLangfuse.Length);
+        Assert.Contains("again", logs.AboutLangfuse[1], StringComparison.Ordinal);
+        Assert.Equal(4, langfuse.Requests.Count);
+        var written = string.Join('\n', logs.AboutLangfuse);
+        Assert.DoesNotContain(SecretKey, written, StringComparison.Ordinal);
+        Assert.DoesNotContain(langfuse.Address, written, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ALangfuseThatCannotBeReached_IsSaidByTheKindOfErrorOnly()
+    {
+        await using var langfuse = await StandIn.StartAsync();
+        var address = langfuse.Address;
+        var logs = new Lines();
+        using var ai = new StandInAi(Ai.Answers);
+        await using var server = Server(ai, langfuse, logs: logs);
+        using var client = server.CreateClient();
+        // Nothing listens at the address now.
+        await langfuse.StopAsync();
+
+        server.Services.GetRequiredService<AiCallRecords>().Record(MadeUpCall());
+        server.Services.GetRequiredService<LangfuseExport>().Flush(30_000);
+
+        var warning = Assert.Single(logs.AboutLangfuse);
+        Assert.Contains(nameof(HttpRequestException), warning, StringComparison.Ordinal);
+        Assert.DoesNotContain(new Uri(address).Authority, warning, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("", "", "")]
+    [InlineData("https://cloud.langfuse.com", "", "")]
+    [InlineData("", ProjectId, "")]
+    [InlineData("https://cloud.langfuse.com", ProjectId, "  ")]
+    public async Task WithNoKey_ItIsOff_WhateverTheOtherSettingsSay(string address, string project, string key)
+    {
+        await using var server = new WebApplicationFactory<Program>().WithWebHostBuilder(builder => builder
+            .UseSetting("Langfuse:BaseUrl", address)
+            .UseSetting("Langfuse:ProjectId", project)
+            .UseSetting("Langfuse:SecretKey", key));
+        using var client = server.CreateClient();
+
+        Assert.Null(server.Services.GetService<LangfuseExport>());
+    }
+
     [Fact]
     public async Task WithNoSettings_ThereIsNoSender_AndNoRecord()
     {
@@ -375,14 +459,15 @@ public sealed class LangfuseTests
     }
 
     [Theory]
-    [InlineData("https://example.invalid", "", "")]
-    [InlineData("", ProjectId, "")]
     [InlineData("", "", SecretKey)]
-    [InlineData("https://example.invalid", ProjectId, "")]
     [InlineData("https://example.invalid", "", SecretKey)]
     [InlineData("", ProjectId, SecretKey)]
     [InlineData("http://example.invalid", ProjectId, SecretKey)]
     [InlineData("not an address", ProjectId, SecretKey)]
+    [InlineData("https://example.invalid/api/public/otel", ProjectId, SecretKey)]
+    [InlineData("https://example.invalid?region=eu", ProjectId, SecretKey)]
+    [InlineData("https://example.invalid#eu", ProjectId, SecretKey)]
+    [InlineData("https://someone@example.invalid", ProjectId, SecretKey)]
     [InlineData("https://example.invalid", ProjectId, "made-up two words")]
     public async Task SomeOfTheSettings_OrWrongOnes_StopTheStart_WithoutPrintingAValue(string address, string project, string key)
     {

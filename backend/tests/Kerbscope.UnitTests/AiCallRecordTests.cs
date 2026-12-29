@@ -6,6 +6,7 @@ using System.Text;
 using Kerbscope.Agents.Harness;
 using Kerbscope.Agents.Llm;
 using Kerbscope.Agents.Orchestrators;
+using Kerbscope.Core.Interfaces;
 using Kerbscope.Infrastructure.Persistence;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -103,6 +104,8 @@ public sealed class AiCallRecordTests : IDisposable
 
         public object? Step { get; private set; }
 
+        public object? Person { get; private set; }
+
         public async IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(
             IEnumerable<ChatMessage> messages,
             ChatOptions? options = null,
@@ -111,6 +114,7 @@ public sealed class AiCallRecordTests : IDisposable
             await Task.Yield();
             Instructions = messages.First().Text;
             Step = options?.AdditionalProperties?.GetValueOrDefault(AiStep.Property);
+            Person = options?.AdditionalProperties?.GetValueOrDefault(AiStep.PersonTokenProperty);
             yield return new ChatResponseUpdate(ChatRole.Assistant, """{"specialist":"greeting"}""");
         }
 
@@ -125,12 +129,34 @@ public sealed class AiCallRecordTests : IDisposable
         }
     }
 
-    private MeteredChatClient Client(IChatClient ai, decimal limit = 1m, IPaidQuestionCount? visitor = null)
+    private sealed class Clock : TimeProvider
+    {
+        public DateTimeOffset Now { get; set; } = new(2026, 12, 29, 12, 0, 0, TimeSpan.Zero);
+
+        public override DateTimeOffset GetUtcNow() => Now;
+    }
+
+    /// <summary>Other calls have set the money aside, and little of it is spent.</summary>
+    private sealed class BusyStore : IAiSpendStore
+    {
+        public Task<bool> TryHoldAsync(DateOnly day, decimal pounds, decimal limitPounds, CancellationToken ct = default) =>
+            Task.FromResult(false);
+
+        public Task<AiSpend> SettleAsync(DateOnly day, decimal heldPounds, decimal costPounds, CancellationToken ct = default) =>
+            Task.FromResult(new AiSpend(0m, 0m));
+
+        public Task<AiSpend> ReadAsync(DateOnly day, CancellationToken ct = default) => Task.FromResult(new AiSpend(0m, 1m));
+    }
+
+    private readonly Clock _clock = new();
+
+    private MeteredChatClient Client(
+        IChatClient ai, decimal limit = 1m, IPaidQuestionCount? visitor = null, IAiSpendStore? store = null)
     {
         var options = new LlmOptions { ApiKey = "test", DailyLimitPounds = limit };
-        var daily = new AiDailyLimit(new InMemoryAiSpendStore(), options, TimeProvider.System, NullLogger<AiDailyLimit>.Instance);
+        var daily = new AiDailyLimit(store ?? new InMemoryAiSpendStore(), options, _clock, NullLogger<AiDailyLimit>.Instance);
         return new MeteredChatClient(
-            ai, daily, options, TimeProvider.System, NullLogger<MeteredChatClient>.Instance, visitor, _records);
+            ai, daily, options, _clock, NullLogger<MeteredChatClient>.Instance, visitor, _records);
     }
 
     private static ChatOptions Options(AiStep? step = null) => new()
@@ -191,8 +217,7 @@ public sealed class AiCallRecordTests : IDisposable
         { "refusal", "refused" },
         { "max_tokens", "stopped_early" },
         { "service", "failed" },
-        { "broken", "failed" },
-        { "time", "cancelled" }
+        { "broken", "failed" }
     };
 
     [Theory]
@@ -203,7 +228,6 @@ public sealed class AiCallRecordTests : IDisposable
         {
             "service" => new HttpRequestException(Secret, null, HttpStatusCode.InternalServerError),
             "broken" => new InvalidOperationException(Secret),
-            "time" => new OperationCanceledException(Secret),
             _ => Stopped(end)
         };
 
@@ -211,6 +235,62 @@ public sealed class AiCallRecordTests : IDisposable
 
         AssertOnlyAllowed();
         Assert.Equal(result, Tag("langfuse.observation.metadata.result"));
+    }
+
+    [Theory]
+    [InlineData(false, "timed_out")]
+    [InlineData(true, "cancelled")]
+    public async Task ACallThatWeStopWaitingFor_IsTimedOut_UnlessThePersonLeft(bool hasLeft, string result)
+    {
+        using var person = new CancellationTokenSource();
+        if (hasLeft)
+        {
+            await person.CancelAsync();
+        }
+
+        var options = Options();
+        options.AdditionalProperties![AiStep.PersonTokenProperty] = person.Token;
+
+        await Assert.ThrowsAnyAsync<Exception>(() =>
+            AskAsync(Client(new MadeUpAi(new OperationCanceledException(Secret))), options));
+
+        AssertOnlyAllowed();
+        Assert.Equal(result, Tag("langfuse.observation.metadata.result"));
+    }
+
+    [Fact]
+    public async Task AReaderThatStopsEarly_IsRecordedAsCancelled()
+    {
+        await foreach (var _ in Client(new MadeUpAi()).GetStreamingResponseAsync([new(ChatRole.User, Secret)], Options()))
+        {
+            break;
+        }
+
+        AssertOnlyAllowed();
+        Assert.Equal("cancelled", Tag("langfuse.observation.metadata.result"));
+    }
+
+    [Theory]
+    [InlineData("daily")]
+    [InlineData("visitor")]
+    [InlineData("busy")]
+    public async Task ACallThatIsStopped_IsRecordedOnceInAUkDay(string stop)
+    {
+        MeteredChatClient ForARequest() => stop switch
+        {
+            "daily" => Client(new MadeUpAi(), limit: 0m),
+            "visitor" => Client(new MadeUpAi(), visitor: new Visitor(hasRoom: false)),
+            _ => Client(new MadeUpAi(), store: new BusyStore())
+        };
+
+        // A client is made for each request, so a new one asks each time.
+        await Assert.ThrowsAsync<AiLimitReachedException>(() => AskAsync(ForARequest()));
+        await Assert.ThrowsAsync<AiLimitReachedException>(() => AskAsync(ForARequest()));
+        Assert.Single(_written);
+
+        _clock.Now = _clock.Now.AddDays(1);
+        await Assert.ThrowsAsync<AiLimitReachedException>(() => AskAsync(ForARequest()));
+        Assert.Equal(2, _written.Count);
     }
 
     [Fact]
@@ -239,6 +319,15 @@ public sealed class AiCallRecordTests : IDisposable
         Assert.Equal(result, Tag("langfuse.observation.metadata.result"));
         Assert.Null(Tag("langfuse.observation.usage_details"));
         Assert.Equal("""{"total":0}""", Tag("langfuse.observation.cost_details"));
+    }
+
+    [Fact]
+    public async Task ACallThatABusyMomentStops_IsNotCalledTheDailyLimit()
+    {
+        await Assert.ThrowsAsync<AiLimitReachedException>(() => AskAsync(Client(new MadeUpAi(), store: new BusyStore())));
+
+        AssertOnlyAllowed();
+        Assert.Equal("busy", Tag("langfuse.observation.metadata.result"));
     }
 
     [Fact]
@@ -278,12 +367,15 @@ public sealed class AiCallRecordTests : IDisposable
     {
         var ai = new ListeningAi();
         var chooser = new SpecialistChooser(new(), new(), ai, new LlmOptions { ApiKey = "test" });
-        await chooser.ChooseAsync(new AgentRunRequest("Is it safe?"), CancellationToken.None);
+        using var person = new CancellationTokenSource();
+        await chooser.ChooseAsync(new AgentRunRequest("Is it safe?"), person.Token);
 
         var facts = LlmOptions.FactInstructionsFor(Model, []) + LlmOptions.FactInstructionsFor("claude-haiku-4-5", []);
 
         Assert.Equal((1, "08C0AD6D09C44E95"), (AiStep.ChooseSpecialist.InstructionsVersion, Hash(ai.Instructions)));
         Assert.Equal((1, "AD3B9E0F2BAAC29E"), (AiStep.ChooseFacts.InstructionsVersion, Hash(facts)));
         Assert.Same(AiStep.ChooseSpecialist, ai.Step);
+        // The person's own token, and not the one with our time limit.
+        Assert.Equal(person.Token, ai.Person);
     }
 }

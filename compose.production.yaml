@@ -11,6 +11,9 @@
 #   KERBSCOPE_API_IMAGE, KERBSCOPE_WEB_IMAGE   both images of one release, with their digests. The summary of
 #                                              the publishing run on GitHub has the two lines to copy
 #   KERBSCOPE_SECRETS                          the folder with the key files
+# and, only to record AI calls (docs/architecture/PRODUCTION.md):
+#   KERBSCOPE_LANGFUSE_KEY_FILE                the file with Langfuse's secret key
+#   KERBSCOPE_LANGFUSE_PROJECT_ID              the id of the Langfuse project
 #
 # Put a release online with tools/release.sh, not with `docker compose up`: `up` takes the old servers away before
 # the database step runs, so a failure there would stop the site.
@@ -96,6 +99,9 @@ services:
       # .NET's way of clearing memory for small computers. The usual one for servers keeps more for each
       # processor: in our measurement it went over the limit with 8 processors.
       DOTNET_gcServer: "0"
+      # Records of AI calls (#267) go to Langfuse's EU region, only when there is a key.
+      Langfuse__BaseUrl: https://cloud.langfuse.com
+      Langfuse__ProjectId: ${KERBSCOPE_LANGFUSE_PROJECT_ID:-}
     secrets:
       - ConnectionStrings__kerbscope
       - DvlaVes__ProductionApiKey
@@ -103,8 +109,6 @@ services:
       - DvsaMot__ClientId
       - DvsaMot__ClientSecret
       - DvsaMot__TokenUrl
-      - Langfuse__BaseUrl
-      - Langfuse__ProjectId
       - Langfuse__SecretKey
       - Llm__ApiKey
     networks:
@@ -143,7 +147,8 @@ networks:
 
 # Each file holds one key, and its name is the setting's name (backend/.env.example). An empty file is no key:
 # with an empty Llm__ApiKey the paid AI is off and the person picks a topic. A missing file stops the start.
-# The three Langfuse files stay empty until the Privacy page names Langfuse: empty, nothing is sent there (#267).
+# Langfuse's key file is the one that a server need not have: without KERBSCOPE_LANGFUSE_KEY_FILE there is no key, and
+# nothing is sent there. Set it only when the Privacy page names Langfuse (#267).
 # ConnectionStrings__kerbscope is for the role that reads and changes rows, and the one that ends in _owner is for
 # the role that owns the tables.
 secrets:
@@ -161,11 +166,7 @@ secrets:
     file: ${KERBSCOPE_SECRETS}/DvsaMot__ClientSecret
   DvsaMot__TokenUrl:
     file: ${KERBSCOPE_SECRETS}/DvsaMot__TokenUrl
-  Langfuse__BaseUrl:
-    file: ${KERBSCOPE_SECRETS}/Langfuse__BaseUrl
-  Langfuse__ProjectId:
-    file: ${KERBSCOPE_SECRETS}/Langfuse__ProjectId
   Langfuse__SecretKey:
-    file: ${KERBSCOPE_SECRETS}/Langfuse__SecretKey
+    file: ${KERBSCOPE_LANGFUSE_KEY_FILE:-/dev/null}
   Llm__ApiKey:
     file: ${KERBSCOPE_SECRETS}/Llm__ApiKey

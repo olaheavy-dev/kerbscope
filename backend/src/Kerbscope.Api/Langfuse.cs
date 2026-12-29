@@ -17,23 +17,26 @@ public static class Langfuse
         var address = Setting(builder.Configuration, "BaseUrl");
         var project = Setting(builder.Configuration, "ProjectId");
         var key = Setting(builder.Configuration, "SecretKey");
-        if (address.Length == 0 && project.Length == 0 && key.Length == 0)
+        // No key is off, whatever the other two say: the live server's file sets the address.
+        if (key.Length == 0)
         {
             return;
         }
 
         // No message here holds a value: a key typed in the wrong place would be written to the log.
-        if (address.Length == 0 || project.Length == 0 || key.Length == 0)
+        if (address.Length == 0 || project.Length == 0)
         {
             throw new InvalidOperationException(
-                "Langfuse needs Langfuse__BaseUrl, Langfuse__ProjectId and Langfuse__SecretKey. Set all three, or none to send nothing.");
+                "Langfuse__SecretKey is set, so Langfuse__BaseUrl and Langfuse__ProjectId must be too. An empty key sends nothing.");
         }
 
         // The key goes with every send, so only this computer may be asked without encryption.
         if (!Uri.TryCreate(address, UriKind.Absolute, out var uri) ||
-            !(uri.Scheme == Uri.UriSchemeHttps || (uri.Scheme == Uri.UriSchemeHttp && uri.IsLoopback)))
+            !(uri.Scheme == Uri.UriSchemeHttps || (uri.Scheme == Uri.UriSchemeHttp && uri.IsLoopback)) ||
+            uri.PathAndQuery != "/" || uri.Fragment.Length > 0 || uri.UserInfo.Length > 0)
         {
-            throw new InvalidOperationException("Langfuse__BaseUrl must be an address that starts with https://.");
+            throw new InvalidOperationException(
+                "Langfuse__BaseUrl must be https:// and a host, with no path, query or user name.");
         }
 
         if (!IsOneWord(project) || !IsOneWord(key))
@@ -44,7 +47,8 @@ public static class Langfuse
         var traces = new Uri($"{address.TrimEnd('/')}/api/public/otel/v1/traces");
         builder.Services.AddSingleton(new AiCallRecords());
         builder.Services.AddSingleton(services => new LangfuseExport(
-            services.GetRequiredService<AiCallRecords>().SourceName, traces, project, key));
+            services.GetRequiredService<AiCallRecords>().SourceName, traces, project, key,
+            services.GetRequiredService<ILogger<LangfuseExport>>()));
     }
 
     /// <summary>Starts the sender before the first call, because a record made earlier would be lost.</summary>
@@ -62,7 +66,8 @@ public static class Langfuse
 /// address or database query can go there. It cannot slow an answer: a record is put in a queue of a fixed size,
 /// another thread sends it, and when the queue is full the record is dropped.
 /// </summary>
-public sealed class LangfuseExport(string sourceName, Uri traces, string projectId, string secretKey) : IDisposable
+public sealed class LangfuseExport(string sourceName, Uri traces, string projectId, string secretKey, ILogger logger)
+    : IDisposable
 {
     private const int SendMilliseconds = 10_000;
 
@@ -90,7 +95,7 @@ public sealed class LangfuseExport(string sourceName, Uri traces, string project
             };
             options.HttpClientFactory = () =>
             {
-                var client = new HttpClient(new SocketsHttpHandler { AllowAutoRedirect = false })
+                var client = new HttpClient(new SendingWatch(logger))
                 {
                     Timeout = TimeSpan.FromMilliseconds(SendMilliseconds)
                 };
@@ -107,4 +112,64 @@ public sealed class LangfuseExport(string sourceName, Uri traces, string project
 
     /// <summary>Sends what waits, and gives up after 5 seconds, so a slow Langfuse does not hold up a stop.</summary>
     public void Dispose() => _provider.Dispose();
+
+    /// <summary>
+    /// The exporter says nothing when a send fails, so a wrong key would go unseen. This says so once when sending
+    /// stops working, and once when it works again. Only the status code or the kind of error is written.
+    /// </summary>
+    private sealed class SendingWatch(ILogger logger) : DelegatingHandler(new SocketsHttpHandler { AllowAutoRedirect = false })
+    {
+        private int _isFailing;
+
+        // Exporter 1.22 sends with Send on .NET, and with SendAsync where Send is not there:
+        // https://github.com/open-telemetry/opentelemetry-dotnet/blob/core-1.22.0/src/OpenTelemetry.Exporter.OpenTelemetryProtocol/Implementation/ExportClient/OtlpExportClient.cs
+        protected override HttpResponseMessage Send(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            try
+            {
+                return Note(base.Send(request, cancellationToken));
+            }
+            catch (Exception error)
+            {
+                Failed(error.GetType().Name);
+                throw;
+            }
+        }
+
+        protected override async Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            try
+            {
+                return Note(await base.SendAsync(request, cancellationToken));
+            }
+            catch (Exception error)
+            {
+                Failed(error.GetType().Name);
+                throw;
+            }
+        }
+
+        private HttpResponseMessage Note(HttpResponseMessage response)
+        {
+            if (!response.IsSuccessStatusCode)
+            {
+                Failed($"status {(int)response.StatusCode}");
+            }
+            else if (Interlocked.Exchange(ref _isFailing, 0) == 1)
+            {
+                logger.LogInformation("Records of AI calls are reaching Langfuse again.");
+            }
+
+            return response;
+        }
+
+        private void Failed(string reason)
+        {
+            if (Interlocked.Exchange(ref _isFailing, 1) == 0)
+            {
+                logger.LogWarning("Records of AI calls are not reaching Langfuse ({Reason}), and are lost.", reason);
+            }
+        }
+    }
 }
