@@ -352,6 +352,7 @@
         }
       }
       .fact {
+        align-content: start;
         display: grid;
         grid-template-columns: 24px 1fr auto;
         gap: 2px 12px;
@@ -1323,7 +1324,7 @@
             sum.finished
               ? endingNow(f, sum)
               : f.missedCount
-                ? check("warn", "warning", `If you end it now, you may owe ${gbp(sum.mayOwe)}`, `${gbp(sum.missed)} of it is missed payments. You lose this right if the finance company ends the agreement first.`)
+                ? check("warn", "warning", `If you end it now, you may owe ${gbp(sum.mayOwe)}`, `${gbp(sum.missed)} of it is missed payments. You lose the right to end it if the finance company ends the agreement first.`)
                 : ""
           }
           ${sum.difference ? check("warn", "warning", "The total on your agreement is different", `It says ${gbp(f.printedTotal)}.`) : ""}
