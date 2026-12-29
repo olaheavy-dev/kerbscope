@@ -574,28 +574,9 @@ app.MapPost("/v1/assistant/run", async (
     var result = await orchestrator.RunAsync(req, cancellationToken: ct);
 
     var ownerId = ResolveAuthenticatedOwnerId(httpContext, env);
-    // A reply that checked nothing is not an answer, so it is not saved to the case.
-    if (ownerId is not null && AgentRunStatuses.IsAnswer(result.Status))
+    if (ownerId is not null)
     {
-        await CaseSaving.TrySaveAsync(
-            limit => caseStore.AppendAgentRunAsync(
-                new VehicleCaseRunRecord(
-                    result.RunId,
-                    ownerId,
-                    req.RegistrationNumber ?? string.Empty,
-                    result.Handoff.ToAgentId,
-                    result.Handoff.ToAgent,
-                    result.Handoff.Intent,
-                    result.Handoff.ReasonCode,
-                    result.Status,
-                    req.Message.Trim(),
-                    result.Summary,
-                    result.RequiresHumanApproval,
-                    result.DraftLetter,
-                    DateTimeOffset.UtcNow),
-                limit),
-            app.Logger,
-            ct);
+        await CaseSaving.TrySaveAnswerAsync(caseStore, ownerId, req, result, app.Logger, ct);
     }
 
     return Results.Ok(result);
@@ -644,28 +625,9 @@ app.MapPost("/v1/assistant/stream", async (
             ct);
 
         var ownerId = ResolveAuthenticatedOwnerId(httpContext, env);
-        // A reply that checked nothing is not an answer, so it is not saved to the case.
-        if (ownerId is not null && AgentRunStatuses.IsAnswer(result.Status))
+        if (ownerId is not null)
         {
-            await CaseSaving.TrySaveAsync(
-                limit => caseStore.AppendAgentRunAsync(
-                    new VehicleCaseRunRecord(
-                        result.RunId,
-                        ownerId,
-                        req.RegistrationNumber ?? string.Empty,
-                        result.Handoff.ToAgentId,
-                        result.Handoff.ToAgent,
-                        result.Handoff.Intent,
-                        result.Handoff.ReasonCode,
-                        result.Status,
-                        req.Message.Trim(),
-                        result.Summary,
-                        result.RequiresHumanApproval,
-                        result.DraftLetter,
-                        DateTimeOffset.UtcNow),
-                    limit),
-                app.Logger,
-                ct);
+            await CaseSaving.TrySaveAnswerAsync(caseStore, ownerId, req, result, app.Logger, ct);
         }
 
         await WriteSseAsync("final-result", result, ct);

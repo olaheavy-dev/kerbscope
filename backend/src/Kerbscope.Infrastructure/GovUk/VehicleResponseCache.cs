@@ -67,21 +67,8 @@ public sealed class InMemoryVehicleResponseCache : IVehicleResponseCache, IDispo
     public int DvlaEntryCount => _dvla.Count;
     public int MotEntryCount => _mot.Count;
 
-    public bool TryGetDvla(string normalisedReg, out DvlaVehicleRecord? record)
-    {
-        var now = Now;
-        SweepExpiredIfDue(now);
-
-        if (_dvla.TryGetValue(normalisedReg, out var entry) && now < entry.ExpiresAt)
-        {
-            record = entry.Value;
-            return true;
-        }
-
-        _dvla.TryRemove(normalisedReg, out _);
-        record = null;
-        return false;
-    }
+    public bool TryGetDvla(string normalisedReg, out DvlaVehicleRecord? record) =>
+        TryGet(_dvla, normalisedReg, out record);
 
     public void SetDvla(string normalisedReg, DvlaVehicleRecord? record)
     {
@@ -91,21 +78,8 @@ public sealed class InMemoryVehicleResponseCache : IVehicleResponseCache, IDispo
         _dvla[normalisedReg] = new CacheEntry<DvlaVehicleRecord?>(record, now.Add(record is null ? UnknownTtl : _ttl));
     }
 
-    public bool TryGetMotProfile(string normalisedReg, out DvsaMotProfile? profile)
-    {
-        var now = Now;
-        SweepExpiredIfDue(now);
-
-        if (_mot.TryGetValue(normalisedReg, out var entry) && now < entry.ExpiresAt)
-        {
-            profile = entry.Value;
-            return true;
-        }
-
-        _mot.TryRemove(normalisedReg, out _);
-        profile = null;
-        return false;
-    }
+    public bool TryGetMotProfile(string normalisedReg, out DvsaMotProfile? profile) =>
+        TryGet(_mot, normalisedReg, out profile);
 
     public void SetMotProfile(string normalisedReg, DvsaMotProfile? profile)
     {
@@ -113,6 +87,29 @@ public sealed class InMemoryVehicleResponseCache : IVehicleResponseCache, IDispo
         SweepExpiredIfDue(now);
         EnforceCapacity(_mot, normalisedReg, now);
         _mot[normalisedReg] = new CacheEntry<DvsaMotProfile?>(profile, now.Add(profile is null ? UnknownTtl : _ttl));
+    }
+
+    private bool TryGet<T>(ConcurrentDictionary<string, CacheEntry<T?>> store, string key, out T? value)
+        where T : class
+    {
+        var isKept = store.TryGetValue(key, out var entry);
+        var now = Now;
+        SweepExpiredIfDue(now);
+
+        if (isKept && now < entry!.ExpiresAt)
+        {
+            value = entry.Value;
+            return true;
+        }
+
+        if (isKept)
+        {
+            // Only the entry read above, because another request can have saved a new answer since then (#353).
+            store.TryRemove(KeyValuePair.Create(key, entry!));
+        }
+
+        value = null;
+        return false;
     }
 
     private void SweepExpiredIfDue(TimeSpan now)
@@ -155,7 +152,7 @@ public sealed class InMemoryVehicleResponseCache : IVehicleResponseCache, IDispo
         var overflow = store.Count - _maxEntriesPerStore + 1;
         foreach (var oldest in store.OrderBy(kv => kv.Value.ExpiresAt).Take(overflow).ToList())
         {
-            store.TryRemove(oldest.Key, out _);
+            store.TryRemove(oldest);
         }
     }
 
@@ -165,7 +162,7 @@ public sealed class InMemoryVehicleResponseCache : IVehicleResponseCache, IDispo
         {
             if (pair.Value.ExpiresAt <= now)
             {
-                store.TryRemove(pair.Key, out _);
+                store.TryRemove(pair);
             }
         }
     }

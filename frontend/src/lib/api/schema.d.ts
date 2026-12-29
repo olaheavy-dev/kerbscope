@@ -261,6 +261,8 @@ export interface components {
             /** @default false */
             dealerLetter: boolean;
             topic?: null | components["schemas"]["HelpTopic"];
+            /** @default false */
+            recallQuestion: boolean;
         };
         AnswerRatingRequest: {
             /** Format: uuid */
