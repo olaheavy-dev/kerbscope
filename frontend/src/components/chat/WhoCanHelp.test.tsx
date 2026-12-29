@@ -190,6 +190,8 @@ describe("where the chat offers a person", () => {
     ["a refusal that is not about sending", "mot-history-analyst", "PolicyBlocked"],
     ["a letter", "advocate-letter-drafter", "Completed"],
     ["a choice of topic", "mot-history-analyst", "TopicNeeded"],
+    ["a limit on questions or car checks", "mot-history-analyst", "LimitReached"],
+    ["a status that is new to this page", "mot-history-analyst", "SomethingNew"],
   ])("not after %s", (_case, agent, status) => {
     reply(agent, status);
     expect(person()).toBeNull();
