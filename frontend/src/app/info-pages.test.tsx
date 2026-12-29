@@ -89,7 +89,7 @@ describe("about and privacy, before the owner's words", () => {
       "We keep their answers in our server's memory for up to 24 hours, so that we do not ask twice.",
     );
     expect(text).toContain(
-      "sign-in is not open yet. When it opens, a car that you save will stay until you delete it.",
+      "sign-in is not open yet. When it opens, the cars and questions that we save will stay until you delete them.",
     );
     expect(text).not.toContain("how long saved checks are kept");
   });

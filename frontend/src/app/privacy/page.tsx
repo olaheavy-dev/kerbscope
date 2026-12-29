@@ -33,7 +33,7 @@ const SUMMARY = [
   },
   {
     title: "Saved checks",
-    text: "There are none. We save checks and questions only for a person who is signed in, and sign-in is not open yet. When it opens, a car that you save will stay until you delete it.",
+    text: "There are none. We save checks and questions only for a person who is signed in, and sign-in is not open yet. When it opens, the cars and questions that we save will stay until you delete them.",
   },
 ];
 
