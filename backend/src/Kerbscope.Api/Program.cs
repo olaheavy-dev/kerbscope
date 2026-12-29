@@ -90,7 +90,8 @@ if (dvlaOptions.IsConfigured)
             sp.GetRequiredService<LiveDvlaVesClient>(),
             sp.GetRequiredService<IVehicleResponseCache>(),
             sp.GetRequiredService<TimeProvider>(),
-            sp.GetRequiredService<SharedLookups<DvlaVehicleRecord>>()));
+            sp.GetRequiredService<SharedLookups<DvlaVehicleRecord>>(),
+            sp.GetRequiredService<ILookupCount>()));
 }
 else if (anyLiveConfigured)
 {
@@ -124,7 +125,8 @@ if (dvsaOptions.IsConfigured)
             sp.GetRequiredService<LiveDvsaMotClient>(),
             sp.GetRequiredService<IVehicleResponseCache>(),
             sp.GetRequiredService<TimeProvider>(),
-            sp.GetRequiredService<SharedLookups<DvsaMotProfile>>()));
+            sp.GetRequiredService<SharedLookups<DvsaMotProfile>>(),
+            sp.GetRequiredService<ILookupCount>()));
 }
 else if (anyLiveConfigured)
 {
@@ -202,6 +204,7 @@ multiAgentOptions.Validate();
 var llmOptions = new LlmOptions();
 builder.Configuration.GetSection(LlmOptions.SectionName).Bind(llmOptions);
 
+builder.AddVisitorLimits();
 builder.Services.AddSingleton(harnessOptions);
 builder.Services.AddSingleton(multiAgentOptions);
 builder.Services.AddSingleton(llmOptions);
@@ -235,7 +238,8 @@ if (llmOptions.IsAnthropicConfigured)
         sp.GetRequiredService<AiDailyLimit>(),
         llmOptions,
         sp.GetRequiredService<TimeProvider>(),
-        sp.GetRequiredService<ILogger<MeteredChatClient>>()));
+        sp.GetRequiredService<ILogger<MeteredChatClient>>(),
+        sp.GetRequiredService<IPaidQuestionCount>()));
 }
 builder.Services.AddSingleton<IAgentRunObserver, LoggingAgentRunObserver>();
 builder.Services.AddScoped<KerbscopeAgentHarness>();
@@ -280,6 +284,7 @@ var app = builder.Build();
 app.UseExceptionHandler(new ExceptionHandlerOptions { ExceptionHandler = _ => Task.CompletedTask });
 
 app.MapDefaultEndpoints();
+app.UseRateLimiter();
 
 if (app.Environment.IsDevelopment())
 {
@@ -417,6 +422,7 @@ app.MapPost("/v1/vehicles/audit", async (
         recalls.Find(vehicle), similarCars.Find(vehicle, motProfile), verification, provenance,
         motHistory.Count == 0 ? motProfile?.MotTestDueDate : null));
 }).WithName("AuditVehicle")
+    .WithMetadata(new VisitorLimit(VisitorAction.CarCheck))
     .Produces<VehicleAuditResponse>();
 
 app.MapPost("/v1/verifiers/quote-math", (IReadOnlyList<QuoteLineItem> items) =>
@@ -570,7 +576,7 @@ app.MapPost("/v1/assistant/run", async (
     }
 
     return Results.Ok(result);
-}).WithName("RunAssistant");
+}).WithName("RunAssistant").WithMetadata(new VisitorLimit(VisitorAction.Question));
 
 var sseJsonOptions = new JsonSerializerOptions(JsonSerializerDefaults.Web);
 sseJsonOptions.Converters.Add(new JsonStringEnumConverter(allowIntegerValues: false));
@@ -648,7 +654,7 @@ app.MapPost("/v1/assistant/stream", async (
     }
 
     return Results.Empty;
-}).WithName("StreamAssistant");
+}).WithName("StreamAssistant").WithMetadata(new VisitorLimit(VisitorAction.Question));
 
 app.MapAnswerRatings();
 

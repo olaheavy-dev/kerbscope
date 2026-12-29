@@ -24,7 +24,7 @@ public sealed record AnswerRatingRequest(
 /// <summary>Takes ratings (#281) and deletes the old ones.</summary>
 internal static class AnswerRatings
 {
-    /// <summary>For everybody together, until each visitor has a limit (#62).</summary>
+    /// <summary>For everybody together. Each visitor has a limit too (VisitorLimits.cs).</summary>
     private const int MostNewInADay = 2_000;
 
     /// <summary>The privacy page promises this, so a setting can only make it shorter.</summary>
@@ -108,6 +108,7 @@ internal static class AnswerRatings
             }
         })
         .WithName("RateAnswer")
+        .WithMetadata(new VisitorLimit(VisitorAction.Rating))
         .WithMetadata(new RequestSizeLimitAttribute(MostBodyBytes))
         .Produces(StatusCodes.Status204NoContent)
         .ProducesValidationProblem()

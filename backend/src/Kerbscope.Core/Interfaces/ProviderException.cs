@@ -2,6 +2,9 @@ namespace Kerbscope.Core.Interfaces;
 
 public enum ProviderFailure
 {
+    /// <summary>The visitor has used the day's car checks, so this request was not sent.</summary>
+    DailyLimit,
+
     /// <summary>The provider refused the registration number, for example because it is mistyped.</summary>
     InvalidRegistration,
 
@@ -25,6 +28,8 @@ public enum ProviderFailure
 public sealed class ProviderException(string provider, ProviderFailure failure, TimeSpan? retryAfter = null)
     : Exception(Describe(provider, failure))
 {
+    public const string NoMoreCarChecks = "You have reached today's limit for car checks. It starts again at midnight.";
+
     public string Provider { get; } = provider;
 
     public ProviderFailure Failure { get; } = failure;
@@ -33,6 +38,7 @@ public sealed class ProviderException(string provider, ProviderFailure failure, 
 
     private static string Describe(string provider, ProviderFailure failure) => failure switch
     {
+        ProviderFailure.DailyLimit => NoMoreCarChecks,
         ProviderFailure.InvalidRegistration => $"{provider} did not accept that registration number. Check it and try again.",
         ProviderFailure.RateLimited => $"{provider} is getting too many requests. Wait a minute, then try again.",
         ProviderFailure.Busy => "We cannot check this car just yet. Wait a few seconds, then try again.",

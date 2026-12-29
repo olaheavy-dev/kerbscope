@@ -142,6 +142,7 @@ public sealed class ProviderErrorTests
     private static WebApplicationFactory<Program> WithLiveDvla(Stub stub) =>
         new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
         {
+            builder.WithRoomForManyRequests();
             builder.UseSetting("DvlaVes:ProductionApiKey", "test-key");
             builder.ConfigureServices(services =>
             {

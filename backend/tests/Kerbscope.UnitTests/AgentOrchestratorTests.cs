@@ -119,6 +119,7 @@ public sealed class AgentOrchestratorTests
     [InlineData(AgentRunStatuses.Completed, true)]
     [InlineData(AgentRunStatuses.PolicyBlocked, true)]
     [InlineData(AgentRunStatuses.EvidenceUnavailable, true)]
+    [InlineData("LimitReached", false)]
     public void OnlyAnswersAreSavedToACase(string status, bool isAnswer) =>
         Assert.Equal(isAnswer, AgentRunStatuses.IsAnswer(status));
 
