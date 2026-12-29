@@ -14,18 +14,26 @@ export interface Glance {
 
 const ULEZ = {
   compliant: ["Meets the standard", "good"],
-  non_compliant: ["You pay to drive there", "bad"],
+  non_compliant: ["Daily charge applies", "bad"],
   probably_compliant: ["Probably meets the standard", "unsure"],
-  probably_non_compliant: ["You probably pay to drive there", "unsure"],
+  probably_non_compliant: ["Daily charge probably applies", "unsure"],
   unknown: ["Not known", "unsure"],
 } as const;
 
 const RECALL: Record<CarRecall, readonly [string, Glance["mark"]]> = {
   "to-fix": ["Yes, on DVSA's record", "bad"],
   none: ["None on DVSA's record", "good"],
-  "not-said": ["DVSA does not say", "unsure"],
+  "not-said": ["Not stated by DVSA", "unsure"],
   "not-read": ["Not checked", "unsure"],
 };
+
+/** "MOT: The MOT is not valid" says the word twice. */
+const motValue = (title: string) =>
+  title
+    .replace(/^The MOT is not valid$/, "Not valid")
+    .replace(/^The MOT ran out/, "Ran out")
+    .replace(/^MOT status/, "Status")
+    .replace(/ about the MOT$/, "");
 
 /** Four facts, each in a few words. A tick is only for what a record says. */
 export function glances(audit: VehicleAuditResponse, today = todayInUk()) {
@@ -47,7 +55,9 @@ export function glances(audit: VehicleAuditResponse, today = todayInUk()) {
     mot:
       mot.tone === "clear" && mot.until
         ? fact("MOT valid until", [formatDate(mot.until), "good"])
-        : fact("MOT", [mot.title, mot.tone === "warning" || isFail ? "bad" : "unsure"]),
+        : mot.first
+          ? fact("First MOT due", [mot.first.when, "unsure"])
+          : fact("MOT", [motValue(mot.title), mot.tone === "warning" || isFail ? "bad" : "unsure"]),
     mileage:
       mileage === "no_drop"
         ? fact("Mileage, no drop found", [miles, "good"])
@@ -57,7 +67,7 @@ export function glances(audit: VehicleAuditResponse, today = todayInUk()) {
               mileage === "not_checked" ? "Not checked" : miles,
               "unsure",
             ]),
-    recall: fact("Safety recall to fix", RECALL[carRecall(audit)]),
+    recall: fact("Outstanding recall", RECALL[carRecall(audit)]),
     ulez: {
       ...fact("London's ULEZ", ULEZ[ulez]),
       isSure: ulez === "compliant" || ulez === "non_compliant",

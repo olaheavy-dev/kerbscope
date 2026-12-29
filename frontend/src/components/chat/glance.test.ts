@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { glances } from "@/components/chat/glance";
 import type { VehicleAuditResponse } from "@/lib/vehicles/auditClient";
@@ -37,7 +37,11 @@ it("ticks only what a record says", () => {
   const { mot, mileage, recall, ulez } = glances(car(), TODAY);
   expect(mot).toEqual({ label: "MOT valid until", value: "13 March 2027", mark: "good" });
   expect(mileage).toMatchObject({ value: "50,000 miles", mark: "good" });
-  expect(recall).toMatchObject({ value: "DVSA does not say", mark: "unsure" });
+  expect(recall).toMatchObject({
+    label: "Outstanding recall",
+    value: "Not stated by DVSA",
+    mark: "unsure",
+  });
   expect(ulez).toMatchObject({ value: "Meets the standard", mark: "good", isSure: true });
 });
 
@@ -58,12 +62,14 @@ it("gives a drop, a recall and a charge the stop sign, and an estimate a dash", 
   expect(bad.recall).toMatchObject({ value: "Yes, on DVSA's record", mark: "bad" });
   expect(bad.mileage).toMatchObject({ label: "Mileage, after a drop", mark: "bad" });
   expect(bad.ulez).toMatchObject({
-    value: "You pay to drive there",
+    value: "Daily charge applies",
     mark: "bad",
     isSure: true,
   });
   const guess = glances(car({}, {}, { ulezStatus: "ProbablyCompliant" }), TODAY);
   expect(guess.ulez).toMatchObject({ mark: "unsure", isSure: false });
+  const charge = glances(car({}, {}, { ulezStatus: "ProbablyNotCompliant" }), TODAY);
+  expect(charge.ulez).toMatchObject({ value: "Daily charge probably applies", mark: "unsure" });
 });
 
 it("does not call one reading a check of the mileage", () => {
@@ -84,5 +90,40 @@ it("never gives an older reading as the one from the last MOT", () => {
     label: "Last mileage on record",
     value: "40,000 miles",
     mark: "unsure",
+  });
+});
+
+it("does not say MOT twice when it is not valid", () => {
+  const old = test("2025-03-14", 50_000, { expiryDate: "2026-03-13" });
+  const { mot } = glances(car({ motHistory: [old] }, { motStatus: "Not valid" }), TODAY);
+  expect(mot).toEqual({ label: "MOT", value: "Not valid", mark: "bad" });
+});
+
+describe("a car that is too new for an MOT", () => {
+  const NEW = {
+    motStatus: "No details held by DVLA",
+    motExpiryDate: null,
+    monthOfFirstRegistration: "2025-06",
+    typeApproval: "M1",
+  };
+  const tile = (vehicle: object = {}, more: object = {}) =>
+    glances(car({ motHistory: [], ...more }, { ...NEW, ...vehicle }), TODAY).mot;
+
+  it("shows when the first MOT is due", () => {
+    expect(tile()).toEqual({ label: "First MOT due", value: "June 2028", mark: "unsure" });
+    expect(tile({}, { motTestDueDate: "2028-06-15" }).value).toBe("15 June 2028");
+  });
+
+  it.each([
+    ["it is a van", { typeApproval: "N1" }, {}],
+    ["there is no month", { monthOfFirstRegistration: null }, {}],
+    ["the date has passed", {}, { motTestDueDate: "2026-06-15" }],
+    ["the history was not read", {}, { motHistoryRead: false }],
+  ])("gives no date when %s", (_, vehicle, more) => {
+    expect(tile(vehicle, more)).toEqual({
+      label: "MOT",
+      value: "Status not known",
+      mark: "unsure",
+    });
   });
 });
