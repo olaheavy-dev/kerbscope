@@ -218,6 +218,7 @@ public sealed class RagPipelineTests
     [InlineData("brake defect 1.1.14", "MOT 1.1.14")]
     [InlineData("tyre 5.2.3", "MOT 5.2.3")]
     [InlineData("chassis 6.1.1", "MOT 6.1.1")]
+    [InlineData("corroded subframe", "MOT 6.1.1")]
     [InlineData("MOT item 8.2.2", "MOT 8.2.2")]
     [InlineData("What does the CRA 2015 say?", "CRA 2015 s.22")]
     [InlineData("How does CRA 2015 protect me?", "CRA 2015 s.22")]

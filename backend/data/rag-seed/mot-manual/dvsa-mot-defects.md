@@ -12,7 +12,7 @@ DVSA MOT Inspection Manual Section 1.1.14 classifies brake disc and drum defects
 
 ## [MOT 6.1.1] Chassis and structure corrosion outside prescribed areas
 
-DVSA MOT Inspection Manual Section 6.1.1 covers the general condition of the vehicle structure, but not prescribed areas. Corrosion is a Major defect if the rigidity of the assembly is significantly reduced, and a Dangerous defect if steering or braking is likely to be adversely affected.
+DVSA MOT Inspection Manual Section 6.1.1 covers the general condition of the vehicle structure, but not prescribed areas. A corroded structure, such as the chassis, a sill, or a subframe, is a Major defect (MOT failure) if the rigidity of the assembly is significantly reduced, and a Dangerous defect if steering or braking is likely to be adversely affected.
 
 ## [MOT Appendix A] Corrosion in prescribed areas near mountings
 
