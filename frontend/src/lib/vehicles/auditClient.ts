@@ -1,5 +1,6 @@
 import { api } from "@/lib/api/browser";
 import type { components } from "@/lib/api/schema";
+import type { AnswerCard } from "@/lib/assistant/answerCard";
 import type { HelpTopic } from "@/lib/assistant/topics";
 
 export interface DvlaVehicleRecord {
@@ -195,6 +196,8 @@ export interface AgentRunResult {
   verificationReasonCode?: string;
   /** The checked facts that the summary shows, by id. */
   factIds?: string[];
+  /** The same facts for the page to draw. Missing for an answer that is not about a car, or from an older API. */
+  card?: AnswerCard | null;
 }
 
 export interface AgentRunRequestPayload {

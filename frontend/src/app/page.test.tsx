@@ -246,6 +246,13 @@ beforeEach(() => {
 });
 
 describe("the start of the chat", () => {
+  it("says in one short line what it helps with", () => {
+    render(<Home />);
+    expect(
+      screen.getByText("Help with buying, repairing or returning a used car."),
+    ).toBeInTheDocument();
+  });
+
   it("has one main heading, and one box that looks like a number plate", () => {
     render(<Home />);
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
@@ -1073,6 +1080,22 @@ describe("safety recalls", () => {
 
   const frame = (event: string, data: object) =>
     new TextEncoder().encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+
+  it("shows no early sentences about a car, because the card takes their place", async () => {
+    let stream!: ReadableStreamDefaultController<Uint8Array>;
+    await openCar(
+      () =>
+        new Response(new ReadableStream<Uint8Array>({ start: (held) => void (stream = held) }), {
+          headers: { "Content-Type": "text/event-stream" },
+        }),
+    );
+    say("Is this a good buy?");
+    await screen.findByTestId("chat-waiting");
+    stream.enqueue(frame("text-delta", { data: { delta: "DVLA (sample data): 2017 FORD" } }));
+    await pause();
+    expect(screen.queryByText(/2017 FORD/)).toBeNull();
+    stream.close();
+  });
 
   it("shows no early words of an answer that the recall card can replace", async () => {
     let stream!: ReadableStreamDefaultController<Uint8Array>;

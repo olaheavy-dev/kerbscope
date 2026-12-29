@@ -31,6 +31,7 @@ describe("the meaning of colours", () => {
   it("finds the looks of good answers", () => {
     const coloured = goodLooks.filter(({ look }) => look.includes("status-success"));
     expect(coloured.map(({ file }) => file.split("/").at(-1)).sort()).toEqual([
+      "CarAnswer.tsx",
       "CarRecords.tsx",
       "CarResult.tsx",
       "CopySummary.tsx",

@@ -33,6 +33,7 @@ import { ScopeReply } from "@/components/chat/ScopeReply";
 import { SiteFooter } from "@/components/SiteFooter";
 import { NumberPlate } from "@/components/NumberPlate";
 import { SiteHeader } from "@/components/SiteHeader";
+import { spokenAnswer } from "@/lib/assistant/answerCard";
 import { isScopeReply, isTopicNeeded, TOPICS, type HelpTopic } from "@/lib/assistant/topics";
 import {
   type AgentRunResult,
@@ -215,7 +216,7 @@ function announce(turns: readonly Turn[], checking: string | null): string {
   if (isScopeReply(reply.result)) return reply.result.summary;
   return isTopicNeeded(reply.result)
     ? "Choose what you need help with."
-    : `Answer: ${reply.result.summary}`;
+    : `Answer: ${spokenAnswer(reply.result)}`;
 }
 
 /** The home page: one conversation, where each answer is a card. */
@@ -401,8 +402,8 @@ export function ChatPage() {
         },
         {
           onTextDelta: (delta) => {
-            // The recall card can take the answer's place, so no words of it show first.
-            if (isRecallQuestion(question.text)) return;
+            // A card with these facts, or the recall card, takes the place of these sentences at once.
+            if (question.plate || isRecallQuestion(question.text)) return;
             early += delta;
             if (!signal.aborted) update({ kind: "ask", question, early });
           },
@@ -1033,8 +1034,7 @@ export function ChatPage() {
                   What do you need help with?
                 </h1>
                 <p className="text-text-secondary mt-3 max-w-[46ch] text-base leading-relaxed sm:text-lg">
-                  Buying a used car, paying a garage, or stuck with a faulty car? Start with a
-                  number plate, or ask.
+                  Help with buying, repairing or returning a used car.
                 </p>
               </div>
               {askBox}
