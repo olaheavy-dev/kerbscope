@@ -19,7 +19,7 @@
 | Criterion | Test |
 | --- | --- |
 | No raw record lines, dates in words, facts and figures unchanged | `AnswerCardsTests`: each line, and each choice of facts for every sample car |
-| No fact of the summary is missing from the card, for every grade, result, status, date and source | `AnswerCardsMatchSummaryTests` |
+| The card says what the records say, no less and no more, in the right colour, for every fact that the harness can make | `AnswerCardsMatchSummaryTests` (see "How that test is proved") |
 | Each source once, with the sample or test note | `AnswerCardsTests.EachSourceStandsOnce` and the same loop |
 | Each MOT fault in full once in the car window | `say-it-once.spec.ts` (journey) over every sample car |
 | Always visible: the answer, "do not drive", private sale limits, "not checked", prices, sources with dates, the sample note | `say-it-once.spec.ts`, `RightsTool.test.tsx` |
@@ -35,9 +35,10 @@
 
 - **Facts that share a line** do so only when both are in the answer, because the AI may leave out an ordinary fact. Tax and ULEZ share one only when both are good.
 - **A failed MOT, no MOT, or a history that was not read** each have their own title. Only a passed test with a date that has not run out is green.
-- **A grade that is not a known one** stands beside its item, as the record writes it. No grade says "Not graded", as in the car window. The same words twice in one test count as two items.
+- **A grade that is not a known one** stands beside its item, as the record writes it. No grade says "Not graded", as in the car window. The same words twice in one test count as two items ("Recorded twice in this test."). A fail and its retest on one day count once.
 - **A dangerous or major grade** stands out in the MOT answer, by colour and weight. The price talk writes the grade as a word.
-- **DVLA's "Valid"** is left out only when a passed test gives the same last day.
+- **DVLA's "Valid"** names its source: "DVLA says that the MOT is valid until (date)." It is left out only when a passed test gives the same last day.
+- **A line is green only when every fact on it is good.** The tax line is not green when DVSA's last test is not a pass, or when DVLA's date has passed.
 - **Items of mixed grades or dates** each say their own grade and date. A cut list says how many are not shown, as today.
 - **An answer from an API with no card** (during a deploy) shows today's sentences. Answers are not stored, so no old answer can show in the new form.
 - **HP and PCP:** the sentences about the finance company stay open, because it is who the person writes to.
@@ -48,3 +49,20 @@
 - **A car that must not be driven** has no insurance line, as today, so its closed row is "Checks for any car (4)".
 - **Time limits** close only after an answer. Their names, dates and "You are here" stay in view.
 - **Early words of a car answer** do not show, because the card takes their place at once.
+
+## How that test is proved
+
+`AnswerCardsMatchSummaryTests` works out from the records alone which sentences the card must have, and in which colour. It then compares both ways, for all the facts, each one alone and each one left out. It fails for a fact id, a maker of facts, a record or a value in a sentence that it does not know.
+
+Each of these changes to the code was made in a copy, and each made the test fail:
+
+- **Car:** colour, fuel or Euro number dropped.
+- **ULEZ:** "Meets" and "Does not meet" swapped, an estimate shown as a pass, the reason dropped.
+- **Tax status:** each one dropped (taxed, SORN, untaxed, unknown, any other).
+- **MOT status at DVLA:** each one dropped (valid, valid until, ran out, not valid, no details, unknown, any other), and the last day dropped.
+- **Colour of the line:** green beside a failed last test, green after DVLA's date has passed.
+- **Sources:** DVSA, DVLA, "emissions", the sample note or "source not known" dropped.
+- **Mileage:** a drop shown as no drop, the two readings swapped, the number of readings dropped.
+- **Last test:** "Passed" and "Failed" swapped, the last day, an earlier fail or the recall dropped.
+- **MOT items:** the grade, a repeat or the count of a cut list dropped, a fail and its retest counted as two.
+- **Something new:** a made-up fact id, fact, maker of facts, or value in a sentence.
