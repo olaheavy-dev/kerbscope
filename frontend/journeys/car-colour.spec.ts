@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { bonnetOnPage } from "../e2e/paint-pixels";
+import { bonnetOnPage } from "./paint-pixels";
 import { check, openWindow } from "./sample-car";
 
 // The real API gives the colour, and the picture takes it (#383).

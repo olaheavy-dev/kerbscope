@@ -104,14 +104,13 @@ The [coverage report](../superpowers/plans/2026-12-29-coverage.md) ranks ten gap
 ## Open pull requests
 
 - **Held back ([#187](https://github.com/olaheavy-dev/kerbscope/pull/187), [#452](https://github.com/olaheavy-dev/kerbscope/pull/452)):** ESLint 10, TypeScript 7 and the OpenTelemetry updates. The packages that use them do not support them yet. #186 lists what each waits for.
-- **Update proposals #450, #453, #455, #456, #457 and #458:** wait for #460. The titles of the NuGet ones fail the title check, #458 too, and each major needs its own review.
+- **Update proposals #450, #453, #456 and #458:** they wait, each for its own reason (#460). #453 does not build, because one project gets a newer EF Core than the others. It needs the owner's yes to name a package that we already use indirectly. #456 waits for #453. #450 (pgvector 1.0) needs a trial of the upgrade and of the way back. #458 needs a comparison of the tests that it finds. #455 and #457 merged on 29 December 2026.
 
 ## Start of the next session
 
-1. **Finish the car in its recorded colour (#383)** on `feat/car-colour`. The [plan](https://github.com/olaheavy-dev/kerbscope/blob/feat/car-colour/docs/superpowers/plans/2026-12-29-car-colour.md) is on that branch. The owner chose "A: paint the picture (Recommended)", with the words "An illustration, not this car. The paint is close to the colour that DVLA records." The owner chose the drawing, and it may merge when every check passes ("You choose, I review (Recommended)"). It is built and committed. Left: a fresh review, the full check on the last commit, the pull request, and pictures for the owner to look at. One point for the review: when the paint file fails to load, the car is grey but the sentence about the paint stays.
-2. **Close batch 2** with one short summary for the owner: what merged, the pictures, the new lines to read, and the choices that are left.
-3. **Plan batch 3.** The owner's Langfuse account exists since 29 December 2026. Before any code, ask the owner what may be recorded, and read the notes in the infra repository, issue 250: the Privacy page must name Langfuse first, and infra asks for the names of the settings that our code will read. No question, answer or number plate is sent. A new package needs the owner's yes.
-4. **Small repairs:** #432 (the quote window jumps in Safari), #459 (an engine leak at the rear), #431 (tests can run on an old build), #447 (a picture test misses a small change), #442, #462, #463 and [typed calls (#182)](../superpowers/plans/2026-12-29-typed-calls.md).
+1. **Close batch 2** with one short summary for the owner: what merged, the pictures (the painted cars of #383 are for the owner to look at: "You choose, I review (Recommended)"), the new lines to read, and the choices that are left.
+2. **Plan batch 3.** The owner's Langfuse account exists since 29 December 2026. Before any code, ask the owner what may be recorded, and read the notes in the infra repository, issue 250: the Privacy page must name Langfuse first, and infra asks for the names of the settings that our code will read. No question, answer or number plate is sent. A new package needs the owner's yes.
+3. **Small repairs:** #432 (the quote window jumps in Safari), #459 (an engine leak at the rear), #431 (tests can run on an old build), #447 (a picture test misses a small change), #442, #462, #463 and #471.
 
 ## Next, in order
 
@@ -131,9 +130,8 @@ On 28 December 2026 the owner said "we can do all before launch", so every batch
 
 **Work for any agent.** Take an issue that nobody has claimed, and comment first.
 
-- **Epic #428, faults before launch** (suggested for Codex): #460, the [log collector trial for #461](../superpowers/plans/2026-12-29-log-collector.md) and the security review #423, which is still open. See its [first report](https://github.com/olaheavy-dev/kerbscope/issues/423#issuecomment-8186231814).
-- **Epic #429, even spacing** (Antigravity): in work, so do not start it. #427 has two steps, and the [report](../design-review/spacing-audit/REPORT.md) explains F1 to F13. Step 1 is F1 to F9, F12 and #402, on `fix/spacing-broken-427`, which is only on the owner's Mac so far. Step 2 is F10, F11 and F13. Repair the car window and the report card after #383.
-- **Not now:** `feat/car-colour` changes the car pictures, `carPictures.test.ts`, the car window and the report card.
+- **Epic #428, faults before launch** (suggested for Codex): #460 and the security review #423, which is still open. See its [first report](https://github.com/olaheavy-dev/kerbscope/issues/423#issuecomment-8186231814).
+- **Epic #429, even spacing** (Antigravity): step 1 of #427 merged (#466). Step 2 is F10, F11 and F13 of the [report](../design-review/spacing-audit/REPORT.md), and it can start now. It changes most pictures, so start from the newest `main` and let nobody else change pages at the same time.
 
 **Rules that stay in force**
 
