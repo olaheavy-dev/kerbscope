@@ -25,15 +25,15 @@ const SUMMARY = [
   },
   {
     title: "Your question",
-    text: "Can go to Anthropic, an AI company, which chooses the topic and which facts to show. We take out the number plate of the car you checked.",
+    text: "Can go to an AI provider, which chooses the topic and which facts to show. We remove the number plate of the car you checked.",
   },
   {
-    title: "Your browser",
-    text: "We store two things in it: whether you chose light or dark, and your ticks on the viewing list for the last 10 cars, with their number plates. We set no cookies.",
+    title: "Your preferences",
+    text: "Your browser keeps your display setting and your progress on viewing checklists, with the number plates of those cars. We do not use cookies.",
   },
   {
     title: "Saved checks",
-    text: "There are none. We save checks and questions only for a person who is signed in, and sign-in is not open yet.",
+    text: "There are none. We save checks and questions only for a person who is signed in, and sign-in is not open yet. When it opens, the cars and questions that we save will stay until you delete them.",
   },
 ];
 
@@ -92,12 +92,12 @@ export default function PrivacyPage() {
               </p>
               <p>Kerbscope does not put your number plate in the address of a page.</p>
             </MoreRow>
-            <MoreRow title="Asking a question" note="Can go to an AI company">
+            <MoreRow title="Asking a question" note="Can go to an AI provider">
               <p>
-                Anthropic can get your question and the facts that we checked for it. These are, for
-                example, the car&apos;s make and model, its MOT dates, mileage and faults, and parts
-                of our guides. Its AI chooses the topic and which facts to show. It does not write
-                the answer.
+                An AI provider can get your question and the facts that we checked for it. These
+                are, for example, the car&apos;s make and model, its MOT dates, mileage and faults,
+                and parts of our guides. Its AI chooses the topic and which facts to show. It does
+                not write the answer.
               </p>
               <p>
                 Before that, we take out the number plate of the car you checked, and most other
@@ -141,23 +141,23 @@ export default function PrivacyPage() {
                 a question that a signed in person saved.
               </p>
             </MoreRow>
-            <MoreRow title="Your browser" note="Light or dark, and your ticks">
+            <MoreRow title="Your preferences" note="Kept in your browser">
               <p>
-                If you press the light or dark button, your browser keeps that choice, so that the
-                next page looks the same. To remove it, clear this site&apos;s data in your browser.
+                If you choose the light or dark display, your browser keeps that setting for your
+                next visit. To remove it, clear this site&apos;s data in your browser.
               </p>
               <p>
-                If you tick the list for viewing a car, your browser keeps the ticks with the
-                car&apos;s number plate and the date of its last MOT, for the last 10 cars. We do
-                not get them. To remove them, take the ticks away or clear this site&apos;s data.
+                If you use a viewing checklist, your browser keeps your progress for the last 10
+                cars, with each car&apos;s number plate and the date of its last MOT. We do not
+                receive this information. To remove it, untick the items or clear this site&apos;s
+                data.
               </p>
             </MoreRow>
             <MoreRow title="Not settled yet" note="To write before launch">
               <ToWrite>
                 the company that hosts Kerbscope, where its servers are, and what its logs keep.
               </ToWrite>
-              <ToWrite>how long saved checks are kept, once people can sign in.</ToWrite>
-              <ToWrite>how long Anthropic keeps a question.</ToWrite>
+              <ToWrite>how long the AI provider keeps a question.</ToWrite>
               <ToWrite>
                 the lawful reason for each use of your data, and the rights that depend on it, such
                 as taking your data to another service.
