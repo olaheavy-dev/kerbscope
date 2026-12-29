@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { cardFileName, reportCard, type CardRow } from "@/lib/reportCard/card";
 import type { MotDefect, MotTestRecord, VehicleAuditResponse } from "@/lib/vehicles/auditClient";
+import { plainPlate } from "@/lib/vehicles/plate";
 
 const TODAY = "2026-12-26";
 
@@ -331,7 +332,7 @@ describe("reportCard", () => {
       ],
     });
     expect(plate).toBe("YP17 KRI");
-    expect(JSON.stringify(rest)).not.toMatch(/yp17/i);
+    expect(plainPlate(JSON.stringify(rest))).not.toContain("YP17KRI");
     expect(rest.questions.join(" ")).toContain("Rear plate (number plate) deteriorated");
   });
 
@@ -425,7 +426,7 @@ describe("reportCard", () => {
   it("has no plate in the words or the file name", () => {
     const { plate, ...rest } = cardOf();
     expect(plate).toBe("YP17 KRI");
-    expect(JSON.stringify(rest)).not.toMatch(/YP17/);
+    expect(plainPlate(JSON.stringify(rest))).not.toContain("YP17KRI");
     expect(cardFileName(rest, "pdf")).toBe("report-card-2017-ford-fiesta.pdf");
     expect(cardFileName({ name: "This car" }, "png")).toBe("report-card-this-car.png");
   });
