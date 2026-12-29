@@ -1,5 +1,5 @@
 import Image from "next/image";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { DetailsDialog } from "@/components/DetailsDialog";
 import { SpeechIcon, RetryIcon } from "@/components/Icons";
 import { CHIP_CLASS } from "@/components/chat/cardClasses";
@@ -94,10 +94,14 @@ function ComparisonViewer({ part }: { part: ExamplePart }) {
   const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
   const [zoom, setZoom] = useState(false);
   const failed = state === "failed";
-  useEffect(() => {
-    const element = canvas.current;
+  // In a layout effect, which runs before anyone can press the new button. A later one took the mark of
+  // that press, and the focus was lost (#467).
+  useLayoutEffect(() => {
     if (movesFocus.current) (failed ? retry : canvas).current?.focus({ preventScroll: true });
     movesFocus.current = false;
+  }, [part, failed]);
+  useEffect(() => {
+    const element = canvas.current;
     if (!element || failed) return;
     let closed = false;
     let errored = false;

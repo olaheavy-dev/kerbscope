@@ -110,7 +110,7 @@ The [coverage report](../superpowers/plans/2026-12-29-coverage.md) ranks ten gap
 
 1. **Close batch 2** with one short summary for the owner: what merged, the pictures (the painted cars of #383 are for the owner to look at: "You choose, I review (Recommended)"), the new lines to read, and the choices that are left.
 2. **Plan batch 3.** The owner's Langfuse account exists since 29 December 2026. Before any code, ask the owner what may be recorded, and read the notes in the infra repository, issue 250: the Privacy page must name Langfuse first, and infra asks for the names of the settings that our code will read. No question, answer or number plate is sent. A new package needs the owner's yes.
-3. **Small repairs:** #432 (the quote window jumps in Safari), #459 (an engine leak at the rear), #431 (tests can run on an old build), #447 (a picture test misses a small change), #442, #462, #463, #467 and #471.
+3. **Small repairs:** #432 (the quote window jumps in Safari), #459 (an engine leak at the rear), #431 (tests can run on an old build), #447 (a picture test misses a small change), #442, #462, #463 and #471.
 
 ## Next, in order
 
@@ -130,7 +130,7 @@ On 28 December 2026 the owner said "we can do all before launch", so every batch
 
 **Work for any agent.** Take an issue that nobody has claimed, and comment first.
 
-- **Epic #428, faults before launch** (suggested for Codex): #460, #467 (two tests of the part comparison fail now and then) and the security review #423, which is still open. See its [first report](https://github.com/olaheavy-dev/kerbscope/issues/423#issuecomment-8186231814).
+- **Epic #428, faults before launch** (suggested for Codex): #460 and the security review #423, which is still open. See its [first report](https://github.com/olaheavy-dev/kerbscope/issues/423#issuecomment-8186231814).
 - **Epic #429, even spacing** (Antigravity): step 1 of #427 merged (#466). Step 2 is F10, F11 and F13 of the [report](../design-review/spacing-audit/REPORT.md), and it can start now. It changes most pictures, so start from the newest `main` and let nobody else change pages at the same time.
 
 **Rules that stay in force**
