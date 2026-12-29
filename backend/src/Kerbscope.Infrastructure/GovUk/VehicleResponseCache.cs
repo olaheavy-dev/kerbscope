@@ -49,7 +49,8 @@ public sealed class InMemoryVehicleResponseCache : IVehicleResponseCache, IDispo
             throw new ArgumentOutOfRangeException(nameof(maxEntriesPerStore), "Cache capacity must be at least 1.");
         }
 
-        _ttl = ttl ?? DefaultTtl;
+        // One timer run early, because an answer that ends just after a run stays until the next one.
+        _ttl = (ttl ?? DefaultTtl) - SweepInterval;
         _maxEntriesPerStore = maxEntriesPerStore;
         _timeProvider = timeProvider ?? TimeProvider.System;
         _nextSweepTicksUtc = _timeProvider.GetUtcNow().Add(SweepInterval).UtcTicks;
