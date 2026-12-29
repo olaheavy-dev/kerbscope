@@ -61,6 +61,9 @@
   /* The marker sits over dark rubber in both themes. */
   --color-stage-marker: #ffffff;
   --color-stage-shadow: #000000;
+  /* The thin line round a painted car. Each shows only on the page where that paint is hard to see. */
+  --color-edge-dark-paint: rgb(255 255 255 / 0.75);
+  --color-edge-pale-paint: transparent;
 
   /* Text */
   --color-text-primary: #f8fafc;
@@ -120,6 +123,8 @@
   --color-bg-inverse: #111215;
   --color-surface-hover: #e7ebf0;
   --color-stage-bg: #e9edf3;
+  --color-edge-dark-paint: transparent;
+  --color-edge-pale-paint: rgb(15 23 42 / 0.6);
 
   /* Text */
   --color-text-primary: #0f172a;

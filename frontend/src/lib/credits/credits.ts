@@ -140,7 +140,7 @@ export const CREDIT_GROUPS: readonly CreditGroup[] = [
         name: "Car shapes",
         sources: SOURCES_IN_3D,
         changes:
-          "Views of our 3D cars, painted light blue, with small faults repaired. They are illustrations, not photos of a real car.",
+          "Views of our 3D cars, with new paint and small faults repaired. They are illustrations, not photos of a real car.",
       },
       {
         id: "model-pictures",

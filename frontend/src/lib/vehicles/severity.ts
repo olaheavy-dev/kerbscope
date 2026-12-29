@@ -24,9 +24,9 @@ export const SEVERITY_BADGE_CLASS: Record<SeverityTone, string> = {
 };
 
 export const SEVERITY_PIN_CLASS: Record<SeverityTone, string> = {
-  danger: "border-bg-primary bg-status-danger text-text-inverse",
-  warning: "border-bg-primary bg-status-warning text-text-inverse",
-  neutral: "border-bg-primary bg-text-secondary text-text-inverse",
+  danger: "border-bg-primary bg-status-danger text-text-inverse ring-1 ring-text-primary",
+  warning: "border-bg-primary bg-status-warning text-text-inverse ring-1 ring-text-primary",
+  neutral: "border-bg-primary bg-text-secondary text-text-inverse ring-1 ring-text-primary",
 };
 
 /** A pin on the far side of the 3D car is hollow, with its severity colour on the outline. */

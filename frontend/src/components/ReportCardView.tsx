@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { NotKnownIcon, ShieldAlertIcon, ShieldCheckIcon } from "@/components/Icons";
+import { usePaintWords } from "@/components/PaintedCar";
 import { BADGE_CLASS, CardAnswer, CarInTheLight } from "@/components/ReportCardTop";
 import {
   dropsLast,
@@ -150,6 +151,7 @@ const Panel = ({ children, className }: { children: ReactNode; className: string
 
 /** The whole report, in the chat's window. The PDF shows the same words (src/lib/reportCard/draw.ts). */
 export function ReportCardView({ card, showPlate }: { card: ReportCard; showPlate: boolean }) {
+  const { onUnpainted, paintWords } = usePaintWords(card.picture.src);
   return (
     <article
       aria-label="Report card"
@@ -158,7 +160,12 @@ export function ReportCardView({ card, showPlate }: { card: ReportCard; showPlat
       {/* On a laptop the questions stand under the headline, beside the results. The order to read stays. */}
       <div className="grid gap-x-9 gap-y-5 min-[900px]:grid-cols-2 min-[900px]:grid-rows-[auto_1fr]">
         <div className="min-w-0 self-start overflow-hidden rounded-lg">
-          <CarInTheLight card={card} pins={card.pins} showPlate={showPlate} />
+          <CarInTheLight
+            card={card}
+            pins={card.pins}
+            showPlate={showPlate}
+            onUnpainted={onUnpainted}
+          />
           <CardAnswer card={card} list={null} />
         </div>
         <div className="min-w-0 max-sm:px-1.5 min-[900px]:col-start-2 min-[900px]:row-span-2 min-[900px]:row-start-1">
@@ -185,8 +192,8 @@ export function ReportCardView({ card, showPlate }: { card: ReportCard; showPlat
         </section>
       </div>
       <p className="text-text-secondary text-[0.8125rem] leading-normal max-sm:px-1.5">
-        <strong className="text-text-primary">Checked on {card.checkedOn}.</strong> {card.caption}{" "}
-        {card.source}
+        <strong className="text-text-primary">Checked on {card.checkedOn}.</strong>{" "}
+        {paintWords(card.caption)} {card.source}
       </p>
     </article>
   );

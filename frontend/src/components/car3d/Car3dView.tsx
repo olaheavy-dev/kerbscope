@@ -14,7 +14,7 @@ import { UnplacedPins } from "@/components/UnplacedPins";
 import type { VehicleArchetype } from "@/lib/vehicles/vehicleAssets";
 import type { CarPin } from "./Car3dCanvas";
 import { MODELS } from "./shapes";
-import { paintFor } from "./paint";
+import { NEUTRAL_PAINT, paintFor } from "./paint";
 import { placeNotes, placeOf } from "./place";
 
 /**
@@ -42,7 +42,6 @@ let latestCanvas = downloadCanvas();
 const COULD_NOT_OPEN = "The 3D view could not open, so this is the picture.";
 const CREDIT_LINK =
   "inline-flex min-h-11 min-w-11 cursor-pointer items-center underline hover:no-underline focus-visible:outline-2 active:no-underline";
-const NEUTRAL_PAINT = "#b9bfc4";
 const MOTION_QUERY = "(prefers-reduced-motion: reduce)";
 
 function useReducedMotion(): boolean {
@@ -226,7 +225,7 @@ export function Car3dView({
       <p className="text-text-secondary mt-2 text-center text-xs">
         {paint
           ? `${SHAPE_NAMES[archetype]} in the colour DVLA records, not this exact model.`
-          : `${SHAPE_NAMES[archetype]}, not this exact model. DVLA gives no colour we recognise, so it is shown in silver.`}
+          : `${SHAPE_NAMES[archetype]}, not this exact model. DVLA gives no colour we recognise, so it is shown in grey.`}
         {SHAPE_NOTES[shapeSource]}
         {pins.length > 0
           ? " A dashed circle marks an item you cannot see from this angle, or one the MOT text does not place."

@@ -18,6 +18,9 @@ export const beamEdge = (down: number) => {
 /** Per cent of the panel's width. */
 export const CAR = { width: 57, right: 6.5, bottom: 2.6 };
 
+/** The thin line round the car. The panel is royal blue and pale blue in both themes, so both lines always show. */
+export const CAR_EDGE = { light: "rgb(255 255 255 / 0.85)", dark: "rgb(10 24 56 / 0.6)" } as const;
+
 /** Per cent of the panel's width. The name of the car ends here, before the mirror on the far side of the picture. */
 export const NAME_RIGHT = 47;
 
