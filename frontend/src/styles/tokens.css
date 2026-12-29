@@ -72,7 +72,8 @@
   --color-logo-beam: #dbe5fe;
   --color-logo-car: #0a1838;
   --color-plate-bg: #f5b800;
-  --color-plate-blue: #1d4ed8;
+  /* The band is the blue of the main button in both themes, on purpose. */
+  --color-plate-blue: #2f63d8;
   --color-plate-ink: #111827;
   --color-plate-placeholder: #3b2f00;
   --color-status-success: #47cd89;
@@ -120,6 +121,7 @@
   --color-logo-badge: #23479e;
   --color-logo-beam: #dbe5fe;
   --color-logo-car: #0a1838;
+  --color-plate-blue: #23479e;
   --color-status-success: #067647;
   --color-status-success-soft: #e6f4ec;
   --color-status-warning: #93530a;

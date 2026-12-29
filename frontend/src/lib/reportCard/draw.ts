@@ -20,6 +20,7 @@ const PANEL = "#eef1f5";
 const GREEN = "#067647";
 const AMBER = "#93530a";
 const RED = "#b42318";
+const PLATE_BLUE = "#23479e";
 
 const STATUS_COLOUR: Record<CardStatus, string> = {
   good: GREEN,
@@ -229,7 +230,7 @@ function paint(
     const width = widthOf(plate, style) + 54;
     panel(right, side + 10, width, 34, 6, "#f5b800");
     // Only the left corners of the blue part are round, so yellow covers its right edge.
-    panel(right, side + 10, 40, 34, 6, "#1d4ed8");
+    panel(right, side + 10, 40, 34, 6, PLATE_BLUE);
     ctx.fillStyle = "#f5b800";
     ctx.fillRect(right + 32, side + 10, 9, 34);
     write("UK", right + 16, side + 31, {

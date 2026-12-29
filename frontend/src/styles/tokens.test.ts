@@ -127,6 +127,11 @@ describe.each([
   it("shows white letters on the blue of the number plate", () => {
     expect(contrast("#ffffff", colours["plate-blue"]!)).toBeGreaterThanOrEqual(TEXT);
   });
+
+  // Two blues that are almost the same look like a mistake (docs/decisions/0009).
+  it("gives the number plate and the main button one blue", () => {
+    expect(colours["plate-blue"]).toBe(colours["cta-bg"]);
+  });
 });
 
 /** The place on the colour wheel, in degrees: green is near 150 and blue is near 220. */

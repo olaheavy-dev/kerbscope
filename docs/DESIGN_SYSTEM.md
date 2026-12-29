@@ -42,7 +42,7 @@ The owner chose "New look, keep features" on 25 December 2026. So each page:
 
 ## Parts
 
-- **Number plate:** yellow (`#F5B800`) with black letters and a blue band. Yellow is for plates only.
+- **Number plate:** yellow (`#F5B800`) with black letters and a band in the same blue as the main button. The yellow keeps the two apart, so do not put the band beside a button. Yellow is for plates only.
 - **Main colour:** royal blue, for the logo, the main button, links, icons, the focus ring and a chosen item. On a dark page, links and icons use a lighter blue than the button. The reasons are in [0009](decisions/0009-royal-blue-main-colour.md).
 - **Green:** only for good news, such as a pass, a check that found nothing, a right sum or "Copied". It uses `status-success` and `status-success-soft`. `frontend/src/styles/colourMeaning.test.ts` fails if a good answer uses the main colour.
 - **Dark panels:** `dark-panel` in `tokens.css` stays dark in both themes, focus ring included. It sets only the colours that a panel uses today. `brand-band` makes it a deep royal blue, for the top of About. Its main button is white, because a blue button is hard to see on it.

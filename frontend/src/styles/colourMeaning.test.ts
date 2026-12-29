@@ -74,6 +74,12 @@ describe("the logo", () => {
     expect(colours).toEqual(logo);
   });
 
+  it("draws the band of the number plate on the saved report card in the blue of the page", () => {
+    const band = /const PLATE_BLUE = "(#[0-9a-f]{6})"/.exec(read("lib/reportCard/draw.ts"))?.[1];
+    expect(band).toBe(lightToken("plate-blue"));
+    expect(band).toBe(lightToken("cta-bg"));
+  });
+
   it("shows a good answer on the saved report card in the green of the page", () => {
     const drawn = read("lib/reportCard/draw.ts");
     expect(drawn).toContain(`GREEN = "${lightToken("status-success")}"`);
