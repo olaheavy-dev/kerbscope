@@ -6,23 +6,6 @@ namespace Kerbscope.Infrastructure.Persistence;
 /// <summary>Keeps the ratings in PostgreSQL, so several servers share the day's limit.</summary>
 public sealed class PostgresAnswerRatingStore(string connectionString) : IAnswerRatingStore, IAsyncDisposable, IDisposable
 {
-    // PostgreSQL can fail when two servers create the same table at once, so they take turns (281 is the issue).
-    private const string SchemaSql = """
-        SELECT pg_advisory_xact_lock(281);
-        CREATE TABLE IF NOT EXISTS answer_ratings (
-            id UUID PRIMARY KEY,
-            topic TEXT NOT NULL,
-            fact_ids TEXT[] NOT NULL,
-            is_helpful BOOLEAN NOT NULL,
-            reasons TEXT[] NOT NULL,
-            rated_on DATE NOT NULL
-        );
-        CREATE TABLE IF NOT EXISTS answer_rating_days (
-            day DATE PRIMARY KEY,
-            new_ratings INTEGER NOT NULL
-        );
-        """;
-
     // Locks the day's row before anything looks for the id, so requests for one day take turns. Two at once
     // then cannot both be the last, and one rating never counts twice.
     // The timeout frees the row if this server disappears before it commits.
@@ -59,11 +42,10 @@ public sealed class PostgresAnswerRatingStore(string connectionString) : IAnswer
     // Each save needs a connection for a moment only, and a hosted database allows few. The rest wait their turn.
     private readonly NpgsqlDataSource _dataSource = NpgsqlDataSource.Create(
         new NpgsqlConnectionStringBuilder(connectionString) { MaxPoolSize = 5 });
-    private volatile bool _schemaReady;
 
     public async Task<bool> TrySaveAsync(AnswerRating rating, int mostNewInADay, CancellationToken ct = default)
     {
-        await using var connection = await OpenAsync(ct);
+        await using var connection = await _dataSource.OpenConnectionAsync(ct);
         // Anything that returns before the commit is undone.
         await using var transaction = await connection.BeginTransactionAsync(ct);
 
@@ -97,7 +79,7 @@ public sealed class PostgresAnswerRatingStore(string connectionString) : IAnswer
 
     public async Task<IReadOnlyList<AnswerRating>> ReadAllAsync(CancellationToken ct = default)
     {
-        await using var connection = await OpenAsync(ct);
+        await using var connection = await _dataSource.OpenConnectionAsync(ct);
         await using var command = new NpgsqlCommand(ReadSql, connection);
         await using var row = await command.ExecuteReaderAsync(ct);
         var ratings = new List<AnswerRating>();
@@ -117,22 +99,10 @@ public sealed class PostgresAnswerRatingStore(string connectionString) : IAnswer
 
     public async Task DeleteUpToAsync(DateOnly day, CancellationToken ct = default)
     {
-        await using var connection = await OpenAsync(ct);
+        await using var connection = await _dataSource.OpenConnectionAsync(ct);
         await using var command = new NpgsqlCommand(DeleteSql, connection);
         command.Parameters.AddWithValue("day", day);
         await command.ExecuteNonQueryAsync(ct);
-    }
-
-    private async Task<NpgsqlConnection> OpenAsync(CancellationToken ct)
-    {
-        if (!_schemaReady)
-        {
-            await using var schema = _dataSource.CreateCommand(SchemaSql);
-            await schema.ExecuteNonQueryAsync(ct);
-            _schemaReady = true;
-        }
-
-        return await _dataSource.OpenConnectionAsync(ct);
     }
 
     public ValueTask DisposeAsync() => _dataSource.DisposeAsync();

@@ -10,46 +10,7 @@ namespace Kerbscope.Infrastructure.Persistence;
 /// </summary>
 public sealed class PostgresVehicleCaseMemoryStore : IVehicleCaseMemoryStore, IAsyncDisposable, IDisposable
 {
-    private const string SchemaSql = """
-        CREATE TABLE IF NOT EXISTS vehicle_case_files (
-            case_id UUID NOT NULL,
-            owner_id TEXT NOT NULL,
-            registration_number TEXT NOT NULL,
-            vehicle_source TEXT NULL,
-            mot_source TEXT NULL,
-            latest_vehicle_json TEXT NULL,
-            latest_verification_json TEXT NULL,
-            created_at TIMESTAMPTZ NOT NULL,
-            updated_at TIMESTAMPTZ NOT NULL,
-            PRIMARY KEY (owner_id, registration_number)
-        );
-
-        CREATE TABLE IF NOT EXISTS vehicle_case_runs (
-            run_id UUID PRIMARY KEY,
-            owner_id TEXT NOT NULL,
-            registration_number TEXT NOT NULL,
-            agent_id TEXT NOT NULL,
-            agent_name TEXT NOT NULL,
-            intent TEXT NOT NULL,
-            reason_code TEXT NOT NULL,
-            status TEXT NOT NULL,
-            user_message TEXT NOT NULL,
-            summary TEXT NOT NULL,
-            requires_human_approval BOOLEAN NOT NULL,
-            draft_letter TEXT NULL,
-            created_at TIMESTAMPTZ NOT NULL,
-            FOREIGN KEY (owner_id, registration_number)
-                REFERENCES vehicle_case_files (owner_id, registration_number)
-                ON DELETE CASCADE
-        );
-
-        CREATE INDEX IF NOT EXISTS ix_vehicle_case_runs_owner_reg_created
-            ON vehicle_case_runs (owner_id, registration_number, created_at ASC);
-        """;
-
     private readonly NpgsqlDataSource _dataSource;
-    private readonly SemaphoreSlim _schemaLock = new(1, 1);
-    private volatile bool _schemaReady;
 
     public PostgresVehicleCaseMemoryStore(string connectionString)
     {
@@ -63,32 +24,6 @@ public sealed class PostgresVehicleCaseMemoryStore : IVehicleCaseMemoryStore, IA
 
     public string StorageMode => "postgres";
 
-    private async Task EnsureSchemaAsync(CancellationToken ct)
-    {
-        if (_schemaReady)
-        {
-            return;
-        }
-
-        await _schemaLock.WaitAsync(ct);
-        try
-        {
-            if (_schemaReady)
-            {
-                return;
-            }
-
-            await using var conn = await _dataSource.OpenConnectionAsync(ct);
-            await using var cmd = new NpgsqlCommand(SchemaSql, conn);
-            await cmd.ExecuteNonQueryAsync(ct);
-            _schemaReady = true;
-        }
-        finally
-        {
-            _schemaLock.Release();
-        }
-    }
-
     public async Task<VehicleCaseFileRecord> UpsertAuditSnapshotAsync(
         string ownerId,
         string registrationNumber,
@@ -100,7 +35,6 @@ public sealed class PostgresVehicleCaseMemoryStore : IVehicleCaseMemoryStore, IA
         CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(ownerId);
-        await EnsureSchemaAsync(cancellationToken);
         var trimmedOwner = ownerId.Trim();
         var reg = JevVerifiers.NormaliseRegistration(registrationNumber);
         var now = DateTimeOffset.UtcNow;
@@ -151,7 +85,6 @@ public sealed class PostgresVehicleCaseMemoryStore : IVehicleCaseMemoryStore, IA
     {
         ArgumentNullException.ThrowIfNull(run);
         ArgumentException.ThrowIfNullOrWhiteSpace(run.OwnerId);
-        await EnsureSchemaAsync(cancellationToken);
 
         var trimmedOwner = run.OwnerId.Trim();
         var reg = JevVerifiers.NormaliseRegistration(run.RegistrationNumber);
@@ -229,7 +162,6 @@ public sealed class PostgresVehicleCaseMemoryStore : IVehicleCaseMemoryStore, IA
             return null;
         }
 
-        await EnsureSchemaAsync(cancellationToken);
         var reg = JevVerifiers.NormaliseRegistration(registrationNumber);
         if (string.IsNullOrWhiteSpace(reg))
         {
@@ -350,7 +282,6 @@ public sealed class PostgresVehicleCaseMemoryStore : IVehicleCaseMemoryStore, IA
             return [];
         }
 
-        await EnsureSchemaAsync(cancellationToken);
         var bounded = Math.Clamp(limit, 1, 50);
 
         const string sql = """
@@ -391,15 +322,7 @@ public sealed class PostgresVehicleCaseMemoryStore : IVehicleCaseMemoryStore, IA
         return results;
     }
 
-    public ValueTask DisposeAsync()
-    {
-        _schemaLock.Dispose();
-        return _dataSource.DisposeAsync();
-    }
+    public ValueTask DisposeAsync() => _dataSource.DisposeAsync();
 
-    public void Dispose()
-    {
-        _schemaLock.Dispose();
-        _dataSource.Dispose();
-    }
+    public void Dispose() => _dataSource.Dispose();
 }

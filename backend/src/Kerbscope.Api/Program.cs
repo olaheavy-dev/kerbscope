@@ -36,6 +36,13 @@ var builder = WebApplication.CreateBuilder(args);
 // Linux a Windows line ending leaves a "\r": the options that hold a key trim it.
 builder.Configuration.AddKeyPerFile(SecretsFolder.From(builder.Configuration["SecretsDirectory"]), optional: true);
 
+// "Kerbscope.Api migrate" makes the tables before a release, and ends. No web server starts (#256).
+if (args is ["migrate"])
+{
+    Environment.ExitCode = await DatabaseStep.MigrateCommandAsync(builder.Configuration);
+    return;
+}
+
 builder.AddServiceDefaults();
 builder.Services.AddOpenApi();
 builder.Services.AddExceptionHandler<UnexpectedErrors>();
@@ -173,9 +180,7 @@ else
 builder.Services.AddSingleton<IRagKnowledgeStore>(_ =>
     new SeedCorpusKnowledgeStore(Path.Combine(AppContext.BaseDirectory, "data", "rag-seed")));
 
-var postgresConnectionString =
-    builder.Configuration.GetConnectionString("kerbscope") ??
-    builder.Configuration.GetConnectionString("DefaultConnection");
+var postgresConnectionString = DatabaseStep.ConnectionString(builder.Configuration);
 
 if (!string.IsNullOrWhiteSpace(postgresConnectionString))
 {
@@ -278,6 +283,11 @@ if (mcpEndpointOn && mcpNeedsSignIn)
 }
 
 var app = builder.Build();
+
+if (!string.IsNullOrWhiteSpace(postgresConnectionString))
+{
+    await DatabaseStep.CheckAtStartAsync(postgresConnectionString, IsOurTesting(app.Environment), app.Logger);
+}
 
 // UnexpectedErrors handles every error, so the fallback that this needs does nothing. AddProblemDetails would
 // also work, but it adds the JSON reader's own text to a 400, and the page would show that to people.
