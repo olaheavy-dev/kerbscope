@@ -66,7 +66,7 @@ export function AskBox({
         event.preventDefault();
         if (!busy) onSubmit();
       }}
-      className={`flex gap-2.5 ${isLarge ? "flex-wrap" : ""}`}
+      className={`flex gap-[min(0.625rem,2.8vw)] ${isLarge ? "flex-wrap" : ""}`}
     >
       <div
         data-look={isPlate ? "plate" : "text"}
@@ -74,7 +74,7 @@ export function AskBox({
       >
         <span
           aria-hidden="true"
-          className={`flex w-10 shrink-0 items-center justify-center text-sm font-bold transition-colors duration-150 motion-reduce:transition-none sm:w-12 ${isPlate ? "bg-plate-blue text-white" : "bg-bg-tertiary text-text-secondary"}`}
+          className={`flex shrink-0 items-center justify-center text-sm font-bold transition-colors duration-150 motion-reduce:transition-none sm:w-12 ${isLarge ? "w-10" : "w-[min(2.5rem,11.2vw)]"} ${isPlate ? "bg-plate-blue text-white" : "bg-bg-tertiary text-text-secondary"}`}
         >
           {isPlate ? "UK" : <ChatIcon />}
         </span>
@@ -86,7 +86,7 @@ export function AskBox({
         {value === "" ? (
           <span
             aria-hidden="true"
-            className={`pointer-events-none absolute inset-y-0 left-10 flex items-center px-3 text-base sm:left-12 ${isLarge ? "right-0 pr-0 leading-tight" : "whitespace-nowrap"} ${isPlate ? "text-plate-placeholder font-semibold sm:text-lg" : "text-text-secondary"}`}
+            className={`pointer-events-none absolute inset-y-0 right-0 flex items-center px-3 pr-0 text-base leading-tight sm:left-12 ${isLarge ? "left-10" : "left-[min(2.5rem,11.2vw)]"} ${isPlate ? "text-plate-placeholder font-semibold sm:text-lg" : "text-text-secondary"}`}
           >
             <span className="sm:hidden">{shortHint}</span>
             <span className="max-sm:hidden">{hint}</span>
@@ -113,12 +113,12 @@ export function AskBox({
         // Firefox keeps a button's old state after a reload, unless this is off. React's types do not know it:
         // https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/button#autocomplete
         {...{ autoComplete: "off" }}
-        className={`bg-cta-bg text-cta-ink hover:bg-cta-hover inline-flex w-21 shrink-0 cursor-pointer ${isLarge ? "grow" : ""} items-center justify-center gap-1.5 rounded-md text-base font-bold disabled:cursor-wait min-[360px]:w-30 min-[360px]:gap-2 ${height}`}
+        className={`bg-cta-bg text-cta-ink hover:bg-cta-hover inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-md text-base font-bold disabled:cursor-wait min-[360px]:gap-2 ${isLarge ? "w-21 grow min-[360px]:w-30" : "w-21 px-[min(0.75rem,3vw)] min-[360px]:w-auto min-[360px]:min-w-[min(7.5rem,34vw)]"} ${height}`}
       >
         <AskCar
           isLit={!isEmpty || busy}
           isMoving={busy}
-          className={`h-auto shrink-0 max-[359px]:hidden ${busy ? "w-12" : "w-8"}`}
+          className={`h-auto shrink-0 max-[359px]:hidden ${busy ? "w-12" : isLarge ? "w-8" : "w-[min(2rem,8.9vw)]"}`}
         />
         {/* While it works, the car moves on its own. A narrow phone has no car, so it keeps the word. */}
         <span className={busy ? "text-sm min-[360px]:sr-only" : undefined}>{action}</span>
