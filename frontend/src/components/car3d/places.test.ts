@@ -334,6 +334,43 @@ describe.each(VEHICLE_ARCHETYPES)("the end of a part and the end of the car, on 
     expectEnd("exhaust_emissions", "Rear Exhaust manifold leaking", "front");
   });
 
+  it("does not take an end that follows a part for the end of the car", () => {
+    for (const [zone, fault] of FAULTS)
+      for (const part of [...UNKNOWN_PARTS, "gearbox", "radiator", "silencer"])
+        for (const end of ["front", "rear"])
+          for (const say of [`${fault} ${part} ${end}`, `${fault} (8.4.1 (a) (i)) ${part} ${end}`])
+            expectMiddle(zone, say);
+    for (const end of ["front", "rear"]) expectMiddle("engine_bay", `Oil leak engine ${end}`);
+  });
+
+  it("does not pick one end when the text names both", () => {
+    for (const [zone, fault] of [
+      ...FAULTS,
+      ["exhaust_emissions", "Exhaust mountings perished"],
+    ] as const)
+      for (const pair of [
+        "front and rear",
+        "rear and front",
+        "front to rear",
+        "front & rear",
+        "front/rear",
+      ])
+        for (const say of [
+          pair,
+          `at ${pair}`,
+          `from ${pair}`,
+          `${pair} of vehicle`,
+          `at the ${pair}`,
+        ])
+          for (const remark of REMARKS) expectMiddle(zone, `${fault} ${say}${remark}`, NO_END);
+  });
+
+  it("does not take what the engine is doing for a place", () => {
+    for (const state of ["start up", "idle", "running", "acceleration", "overrun", "tickover"])
+      for (const say of [`on engine ${state}`, `at engine ${state}`, `(6.1.2 (a)) engine ${state}`])
+        expectMiddle("exhaust_emissions", `Exhaust leaking ${say}`);
+  });
+
   it("reads the wordings from the review", () => {
     for (const [label, end] of [
       ["Rear Exhaust leaking when engine running", "rear"],
@@ -369,6 +406,7 @@ describe.each(VEHICLE_ARCHETYPES)("the end of a part and the end of the car, on 
       ["exhaust_emissions", `${gases} (6.1.2 (a)) manifold gasket`, "front"],
       ["engine_bay", "Oil leak, but not excessive (8.4.1 (a) (i)) engine sump", "front"],
       ["engine_bay", "Oil leak, but not excessive (8.4.1 (a) (i)) - engine oil from sump", "front"],
+      ["engine_bay", "Fluid leaking excessively (8.4.1 (a) (i)) engine area", "front"],
       // The leading words of the record win.
       ["engine_bay", "Rear Oil leak (8.4.1 (a) (i)) engine sump", "rear"],
       ["exhaust_emissions", `Front ${gases} (6.1.2 (a)) rear silencer`, "front"],

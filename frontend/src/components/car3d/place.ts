@@ -50,7 +50,7 @@ function sideIn(text: string): Place["side"] {
 const isAlongTheCar = (zone: string) => zone === "engine_bay" || zone === "exhaust_emissions";
 
 // These texts name many parts, so for them an end counts only where it is clearly the car's: in the
-// first words, in "rear of vehicle", in "at the rear", or alone ("Exhaust leaking rear").
+// first words, in "rear of vehicle", in "at the rear", or straight after the fault ("leaking rear").
 const FIRST_WORDS =
   /^(?:(?:(?:near|off)[\s-]?side|[no]\/side|[no][./]?s(?:[./]?[fr])?|front|rear|left|right|hand|side|both|inner|outer|upper|lower|and|to)\b(?!\s+of\b)[\s,/&-]*)+/i;
 const END = "(?:front|rear|[no][./]?s[./]?[fr])";
@@ -58,11 +58,15 @@ const END_OF_CAR = new RegExp(
   [
     `\\b${END}\\s+of\\s+(?:the\\s+)?(?:vehicle|car|underside|(?:exhaust\\s+)?system)\\b`,
     `\\b(?:at|on|to|towards)\\s+(?:the\\s+)?(?:(?:near|off)[\\s-]?side\\s+)?${END}(?=\\s*(?:[,.;()]|$))`,
-    // "From gearbox rear" is the rear of the gearbox.
-    `(?<!\\b(?:from|at|on)\\s[^,.;()]*)\\b${END}(?=\\s*(?:[,.;()]|$))`,
+    // "Gearbox rear" is the rear of the gearbox.
+    `(?:[,.;)]|\\b(?:leak\\w*|blow\\w*|holed|corroded|insecure|excessive))\\s*(?:(?:near|off)[\\s-]?side\\s+)?\\b${END}(?=\\s*(?:[,.;()]|$))`,
+    // The rear silencer is the last one.
+    "\\brear[\\s-]?(?:box(?:es)?|silencers?)\\b",
   ].join("|"),
   "gi",
 );
+
+const BOTH_ENDS = new RegExp(`\\b${END}\\s*(?:and|or|to|&|/)\\s*(?:the\\s+)?${END}\\b`, "i");
 
 const hasEnd = (words: string) => FRONT.test(words) || REAR.test(words);
 const firstWords = (text: string) => FIRST_WORDS.exec(text)?.[0] ?? "";
@@ -81,7 +85,11 @@ function partsOf(text: string): string[] {
 /** The words that can give the end of the car. The first words win. */
 function endWords(zone: string, text: string): string {
   if (!isAlongTheCar(zone)) return text;
-  return partsOf(text).map(firstWords).find(hasEnd) ?? (text.match(END_OF_CAR) ?? []).join(" ");
+  return (
+    partsOf(text).map(firstWords).find(hasEnd) ??
+    BOTH_ENDS.exec(text)?.[0] ??
+    (text.match(END_OF_CAR) ?? []).join(" ")
+  );
 }
 
 function endIn(zone: string, text: string): End | null {
@@ -101,6 +109,8 @@ export function placeOf(zone: string, text: string): Place {
 // A manifold is bolted to the engine, and the engine is under the bonnet of all our shapes.
 const ENGINE =
   "(?:manifolds?|engine(?!(?:\\s*(?:/|&|and)\\s*\\w+)?\\s+(?:under[\\s-]?)?(?:covers?|trays?)\\b))\\b";
+// "On engine start up" is a time, so after "on" the engine must end the phrase or name its own part.
+const AT_ENGINE = `(?:manifolds?\\b|${ENGINE}(?=\\s*(?:[,.;()/&-]|$|(?:and|to|front|rear|back|block|sump|oil|gasket|joint|mount\\w*|bay|area|compartment|side|end)\\b)))`;
 const TAILPIPE = "(?:tail[\\s-]?pipes?|(?:back|rear)[\\s-]?(?:box(?:es)?|silencers?))\\b";
 const CENTRE = "(?:cent(?:re|er|ral)|middle|mid)\\b";
 
@@ -126,11 +136,11 @@ const isReading = (text: string) =>
 export function markedEnd(zone: string, text: string): End | null {
   const { end } = placeOf(zone, text);
   if (!isAlongTheCar(zone)) return end;
-  for (const words of partsOf(text)) {
-    if (isAtFault(ENGINE, words)) return "front";
+  for (const [index, words] of partsOf(text).entries()) {
+    if (isAtFault(index === 0 ? ENGINE : AT_ENGINE, words)) return "front";
     if (hasEnd(firstWords(words))) return end;
   }
-  if (isPlace(ENGINE, text)) return "front";
+  if (isPlace(AT_ENGINE, text)) return "front";
   if (zone === "engine_bay" || hasEnd(endWords(zone, text))) return end;
   return isPlace(TAILPIPE, text) || isReading(text) ? "rear" : null;
 }
