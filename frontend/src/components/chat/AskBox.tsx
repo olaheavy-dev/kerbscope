@@ -47,6 +47,7 @@ export function AskBox({
   problemId?: string;
   /** False when the words are not about what was typed, such as a daily limit. */
   isWrong?: boolean;
+  /** The box at the start. With very large text, its button goes to the next line and the box keeps its width. */
   isLarge?: boolean;
   inputRef?: Ref<HTMLInputElement>;
 }) {
@@ -65,11 +66,11 @@ export function AskBox({
         event.preventDefault();
         if (!busy) onSubmit();
       }}
-      className="flex gap-2.5"
+      className={`flex gap-2.5 ${isLarge ? "flex-wrap" : ""}`}
     >
       <div
         data-look={isPlate ? "plate" : "text"}
-        className={`focus-within:outline-focus-ring relative flex min-w-0 flex-1 items-stretch overflow-hidden rounded-md border transition-colors duration-150 focus-within:outline-2 focus-within:outline-offset-2 motion-reduce:transition-none ${height} ${isPlate ? "bg-plate-bg border-plate-bg" : "bg-bg-secondary border-border-secondary"}`}
+        className={`focus-within:outline-focus-ring relative flex items-stretch overflow-hidden rounded-md border transition-colors duration-150 focus-within:outline-2 focus-within:outline-offset-2 motion-reduce:transition-none ${height} ${isLarge ? "min-w-0 flex-[9999_1_11rem] sm:flex-[9999_1_16rem]" : "min-w-0 flex-1"} ${isPlate ? "bg-plate-bg border-plate-bg" : "bg-bg-secondary border-border-secondary"}`}
       >
         <span
           aria-hidden="true"
@@ -85,7 +86,7 @@ export function AskBox({
         {value === "" ? (
           <span
             aria-hidden="true"
-            className={`pointer-events-none absolute inset-y-0 left-10 flex items-center px-3 text-base whitespace-nowrap sm:left-12 ${isPlate ? "text-plate-placeholder font-semibold sm:text-lg" : "text-text-secondary"}`}
+            className={`pointer-events-none absolute inset-y-0 left-10 flex items-center px-3 text-base sm:left-12 ${isLarge ? "right-0 leading-tight" : "whitespace-nowrap"} ${isPlate ? "text-plate-placeholder font-semibold sm:text-lg" : "text-text-secondary"}`}
           >
             <span className="sm:hidden">{shortHint}</span>
             <span className="max-sm:hidden">{hint}</span>
@@ -112,7 +113,7 @@ export function AskBox({
         // Firefox keeps a button's old state after a reload, unless this is off. React's types do not know it:
         // https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/button#autocomplete
         {...{ autoComplete: "off" }}
-        className={`bg-cta-bg text-cta-ink hover:bg-cta-hover inline-flex w-21 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-md text-base font-bold disabled:cursor-wait min-[360px]:w-30 min-[360px]:gap-2 ${height}`}
+        className={`bg-cta-bg text-cta-ink hover:bg-cta-hover inline-flex w-21 shrink-0 cursor-pointer ${isLarge ? "grow" : ""} items-center justify-center gap-1.5 rounded-md text-base font-bold disabled:cursor-wait min-[360px]:w-30 min-[360px]:gap-2 ${height}`}
       >
         <AskCar
           isLit={!isEmpty || busy}
