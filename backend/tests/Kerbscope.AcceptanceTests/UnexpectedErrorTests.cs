@@ -125,7 +125,7 @@ public sealed class UnexpectedErrorTests
                 services.AddSingleton<ILoggerProvider>(logs);
             })))
         {
-            factory.UseKestrel(options => options.Listen(IPAddress.Loopback, 0));
+            factory.UseRealServer();
             using var address = factory.CreateClient();
             using var person = new TcpClient();
             await person.ConnectAsync(IPAddress.Loopback, address.BaseAddress!.Port);

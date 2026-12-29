@@ -83,6 +83,7 @@ public sealed class AnswerRatingTests
     {
         // Its own day, so that runs do not share a count.
         var day = new DateOnly(2100, 1, 1).AddDays(Random.Shared.Next(100_000));
+        await DatabaseSchema.MigrateAsync(Database!);
         await using var first = new PostgresAnswerRatingStore(Database!);
         await using var second = new PostgresAnswerRatingStore(Database!);
         try
@@ -115,6 +116,7 @@ public sealed class AnswerRatingTests
     {
         // Long ago, so that no other rating is as old.
         var old = new DateOnly(1900, 1, 1);
+        await DatabaseSchema.MigrateAsync(Database!);
         await using var store = new PostgresAnswerRatingStore(Database!);
         var newer = Guid.NewGuid();
         try
@@ -140,6 +142,7 @@ public sealed class AnswerRatingTests
     public async Task PostgreSql_OneIdOnTwoDays_IsOneRow()
     {
         var day = new DateOnly(2500, 1, 1).AddDays(Random.Shared.Next(100_000));
+        await DatabaseSchema.MigrateAsync(Database!);
         await using var first = new PostgresAnswerRatingStore(Database!);
         await using var second = new PostgresAnswerRatingStore(Database!);
         try
@@ -169,40 +172,6 @@ public sealed class AnswerRatingTests
         }
     }
 
-    [DatabaseFact]
-    public async Task PostgreSql_TwoServersCanMakeTheMissingTablesAtOnce()
-    {
-        for (var tries = 0; tries < 5; tries++)
-        {
-            var schema = $"ratings_{Guid.NewGuid():N}";
-            await ExecuteAsync($"CREATE SCHEMA {schema};");
-            try
-            {
-                var inSchema = new Npgsql.NpgsqlConnectionStringBuilder(Database!) { SearchPath = schema }.ConnectionString;
-                await using var first = new PostgresAnswerRatingStore(inSchema);
-                await using var second = new PostgresAnswerRatingStore(inSchema);
-                // A pooler that drops the search path would send the rows to the real table.
-                await using (var connection = new Npgsql.NpgsqlConnection(inSchema))
-                {
-                    await connection.OpenAsync();
-                    await using var command = new Npgsql.NpgsqlCommand("SELECT current_schema();", connection);
-                    Assert.Equal(schema, await command.ExecuteScalarAsync());
-                }
-
-                var both = await Task.WhenAll(
-                    first.TrySaveAsync(Rating(), 10),
-                    second.TrySaveAsync(Rating(), 10));
-
-                Assert.Equal([true, true], both);
-                Assert.Equal(2, (await first.ReadAllAsync()).Count);
-            }
-            finally
-            {
-                await ExecuteAsync($"DROP SCHEMA {schema} CASCADE;");
-            }
-        }
-    }
-
     private static async Task ExecuteAsync(string sql)
     {
         await using var connection = new Npgsql.NpgsqlConnection(Database!);
@@ -214,12 +183,13 @@ public sealed class AnswerRatingTests
     private static Task RemoveAsync(DateOnly from, DateOnly to) => ExecuteAsync(FormattableString.Invariant(
         $"DELETE FROM answer_ratings WHERE rated_on BETWEEN '{from:yyyy-MM-dd}' AND '{to:yyyy-MM-dd}'; DELETE FROM answer_rating_days WHERE day BETWEEN '{from:yyyy-MM-dd}' AND '{to:yyyy-MM-dd}';"));
 
-    /// <summary>Needs a real database: "Host=localhost;Port=...;Username=postgres;Password=...". CI has none.</summary>
+    /// <summary>Needs a real database: "Host=localhost;Port=...;Username=postgres;Password=...".</summary>
     private sealed class DatabaseFactAttribute : FactAttribute
     {
         public DatabaseFactAttribute()
         {
-            if (string.IsNullOrEmpty(Database))
+            // On GitHub a skip would hide them, so there they run, and fail without a database.
+            if (string.IsNullOrEmpty(Database) && Environment.GetEnvironmentVariable("GITHUB_ACTIONS") != "true")
             {
                 Skip = "Set KERBSCOPE_TEST_DATABASE to a PostgreSQL database.";
             }

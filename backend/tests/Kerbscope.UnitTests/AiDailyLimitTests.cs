@@ -140,12 +140,13 @@ public sealed class AiDailyLimitTests
         public Task<AiSpend> ReadAsync(DateOnly day, CancellationToken ct = default) => inner.ReadAsync(day, ct);
     }
 
-    /// <summary>Needs a real database: "Host=localhost;Port=...;Username=postgres;Password=...". CI has none.</summary>
+    /// <summary>Needs a real database: "Host=localhost;Port=...;Username=postgres;Password=...".</summary>
     private sealed class DatabaseFactAttribute : FactAttribute
     {
         public DatabaseFactAttribute()
         {
-            if (string.IsNullOrEmpty(Database))
+            // On GitHub a skip would hide them, so there they run, and fail without a database.
+            if (string.IsNullOrEmpty(Database) && Environment.GetEnvironmentVariable("GITHUB_ACTIONS") != "true")
             {
                 Skip = "Set KERBSCOPE_TEST_DATABASE to a PostgreSQL database.";
             }
@@ -444,10 +445,8 @@ public sealed class AiDailyLimitTests
     }
 
     [DatabaseFact]
-    public async Task InPostgres_ManyServersAtOnceNeverPassTheLimit_AndARestartKeepsTheTotal()
+    public async Task InPostgres_WithoutItsTable_NoPaidCallIsMade()
     {
-        var day = DateOnly.FromDayNumber(Random.Shared.Next(1, 700_000));
-        // Its own schema, so a database in use keeps its totals. Both servers find no table, and create it at once.
         var schema = $"ai_limit_test_{Guid.NewGuid():N}";
         await using var admin = Npgsql.NpgsqlDataSource.Create(Database!);
         await using (var create = admin.CreateCommand($"CREATE SCHEMA {schema}"))
@@ -457,7 +456,38 @@ public sealed class AiDailyLimitTests
 
         try
         {
-            await CheckPostgresAsync(day, new Npgsql.NpgsqlConnectionStringBuilder(Database) { SearchPath = schema }.ConnectionString);
+            await using var store = new PostgresAiSpendStore(
+                new Npgsql.NpgsqlConnectionStringBuilder(Database) { SearchPath = schema }.ConnectionString);
+            var ai = new FakeAi();
+
+            var error = await Assert.ThrowsAsync<Npgsql.PostgresException>(() => AskAsync(Client(ai, store: store)));
+
+            Assert.Equal((Npgsql.PostgresErrorCodes.UndefinedTable, 0), (error.SqlState, ai.Calls));
+        }
+        finally
+        {
+            await using var drop = admin.CreateCommand($"DROP SCHEMA {schema} CASCADE");
+            await drop.ExecuteNonQueryAsync();
+        }
+    }
+
+    [DatabaseFact]
+    public async Task InPostgres_ManyServersAtOnceNeverPassTheLimit_AndARestartKeepsTheTotal()
+    {
+        var day = DateOnly.FromDayNumber(Random.Shared.Next(1, 700_000));
+        // Its own schema, so a database in use keeps its totals. Two releases make the tables at once.
+        var schema = $"ai_limit_test_{Guid.NewGuid():N}";
+        await using var admin = Npgsql.NpgsqlDataSource.Create(Database!);
+        await using (var create = admin.CreateCommand($"CREATE SCHEMA {schema}"))
+        {
+            await create.ExecuteNonQueryAsync();
+        }
+
+        try
+        {
+            var inSchema = new Npgsql.NpgsqlConnectionStringBuilder(Database) { SearchPath = schema }.ConnectionString;
+            await Task.WhenAll(DatabaseSchema.MigrateAsync(inSchema), DatabaseSchema.MigrateAsync(inSchema));
+            await CheckPostgresAsync(day, inSchema);
         }
         finally
         {

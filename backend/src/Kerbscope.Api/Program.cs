@@ -20,6 +20,16 @@ using Kerbscope.Infrastructure.Rag;
 using Kerbscope.MCP;
 using Microsoft.AspNetCore.Authentication;
 
+// The argument itself is not printed: it could be a connection string, typed in the wrong place.
+if (DatabaseStep.HasUnknownArgument(args))
+{
+    await Console.Error.WriteLineAsync(
+        "Kerbscope could not read its arguments. The only command is \"migrate\", with nothing after it. " +
+        "Settings are given as --name value or name=value.");
+    Environment.ExitCode = 2;
+    return;
+}
+
 // Load git-ignored backend/.env for local development before ASP.NET Core builds configuration.
 var aspnetEnv = Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT");
 if (string.IsNullOrEmpty(aspnetEnv) || string.Equals(aspnetEnv, "Development", StringComparison.OrdinalIgnoreCase))
@@ -36,7 +46,15 @@ var builder = WebApplication.CreateBuilder(args);
 // Linux a Windows line ending leaves a "\r": the options that hold a key trim it.
 builder.Configuration.AddKeyPerFile(SecretsFolder.From(builder.Configuration["SecretsDirectory"]), optional: true);
 
+// "Kerbscope.Api migrate" makes the tables before a release, and ends. No web server starts (#256).
+if (args is ["migrate"])
+{
+    Environment.ExitCode = await DatabaseStep.MigrateCommandAsync(builder.Configuration);
+    return;
+}
+
 builder.AddServiceDefaults();
+builder.AddBodyLimit();
 builder.Services.AddOpenApi();
 builder.Services.AddExceptionHandler<UnexpectedErrors>();
 // In development too, a request that cannot be read gets the plain 400 that production gives.
@@ -173,9 +191,7 @@ else
 builder.Services.AddSingleton<IRagKnowledgeStore>(_ =>
     new SeedCorpusKnowledgeStore(Path.Combine(AppContext.BaseDirectory, "data", "rag-seed")));
 
-var postgresConnectionString =
-    builder.Configuration.GetConnectionString("kerbscope") ??
-    builder.Configuration.GetConnectionString("DefaultConnection");
+var postgresConnectionString = DatabaseStep.ConnectionString(builder.Configuration);
 
 if (!string.IsNullOrWhiteSpace(postgresConnectionString))
 {
@@ -278,6 +294,11 @@ if (mcpEndpointOn && mcpNeedsSignIn)
 }
 
 var app = builder.Build();
+
+if (!string.IsNullOrWhiteSpace(postgresConnectionString))
+{
+    await DatabaseStep.CheckAtStartAsync(postgresConnectionString, IsOurTesting(app.Environment), app.Logger);
+}
 
 // UnexpectedErrors handles every error, so the fallback that this needs does nothing. AddProblemDetails would
 // also work, but it adds the JSON reader's own text to a 400, and the page would show that to people.
@@ -427,13 +448,15 @@ app.MapPost("/v1/vehicles/audit", async (
 
 app.MapPost("/v1/verifiers/quote-math", (IReadOnlyList<QuoteLineItem> items) =>
     Results.Ok(JevVerifiers.VerifyQuoteMath(items)))
-    .WithName("VerifyQuoteMath");
+    .WithName("VerifyQuoteMath")
+    .WithMetadata(BodyLimits.Quote);
 
 app.MapPost("/v1/verifiers/quote-check", (QuoteCheckRequest req) =>
     QuoteCheck.Problem(req) is { } problem
         ? Results.BadRequest(new { error = problem })
         : Results.Ok(QuoteCheck.Check(req)))
     .WithName("CheckQuote")
+    .WithMetadata(BodyLimits.Quote)
     .Produces<QuoteCheckReport>();
 
 app.MapPost("/v1/verifiers/cra-window", (CraCheckRequest req, TimeProvider timeProvider) =>

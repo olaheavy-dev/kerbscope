@@ -11,7 +11,7 @@ Project-specific rules layered on top of `AGENTS.md` (owned by `house-template-b
 - Current handover: `docs/planning/status.md`
 
 ## Domain & Engineering Guardrails
-1. **Backend runtime (.NET 11):** Target `.NET 11` (`global.json` pins `11.0.100`), ASP.NET Core Minimal APIs, EF Core 11, `Npgsql.EntityFrameworkCore.PostgreSQL` v11, and `Pgvector.EntityFrameworkCore` 0.3.0+ (see `docs/decisions/0003-use-dotnet-11-backend.md`).
+1. **Backend runtime (.NET 11):** Target `.NET 11` (`global.json` pins `11.0.100`), ASP.NET Core Minimal APIs, EF Core 11, `Npgsql.EntityFrameworkCore.PostgreSQL` v11, and `Pgvector.EntityFrameworkCore` 0.3.0+ (see `docs/decisions/0003-use-dotnet-11-backend.md`). All database access goes through EF Core, with queries kept fast as in `docs/DATABASE.md`; a test fails on a direct route.
 2. **UK legal & factual accuracy (JEV first):** Never let an LLM guess odometer clocking, ULEZ compliance, 20% UK VAT / quote arithmetic, PCP totals, or Consumer Rights Act 2015 eligibility windows. Every deterministic check runs through `car-verifier-mcp`. Never claim CRA 2015 dealer remedies apply to private sales.
 3. **Grounded citations & HITL:** Every MOT warning and legal claim carries an explicit source citation (MOT test date + defect text, or exact CRA 2015 / Motor Ombudsman section). Every external letter, negotiation offer, or quote dispute pauses at a Human-in-the-Loop approval gate.
 4. **GOV.UK OGL & rate limits:** Cache DVLA VES and DVSA MOT History responses (24-hour TTL), pass registration numbers in POST bodies on Kerbscope APIs and DVLA VES (never in Kerbscope URLs), redact the mandatory DVSA v6 registration path segment in outgoing OpenTelemetry traces, and include Open Government Licence v3.0 attribution.

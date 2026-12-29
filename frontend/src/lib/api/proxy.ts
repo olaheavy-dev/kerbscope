@@ -40,6 +40,12 @@ const DROPPED_RESPONSE_HEADERS = [
 // so the backend's own answer arrives first.
 export const TIMEOUT_MS = 130_000;
 
+/**
+ * The largest body that an endpoint of the backend takes (BodyLimits.cs there). The backend refuses one too, but
+ * it can close the connection while this still sends, and then its 413 is lost.
+ */
+export const MOST_BODY_BYTES = 64 * 1024;
+
 export type ProxyOptions = {
   /** Where the backend is, e.g. http://api:8000; unset answers 503. */
   baseUrl: string | undefined;
@@ -65,6 +71,11 @@ function unsafe(segment: string): boolean {
   return segment === "" || segment === "." || segment === ".." || /[/\\]/.test(segment);
 }
 
+/** No words, like the backend's own 413: a page shows a problem's title, and it has better words. */
+function tooLarge(): Response {
+  return new Response(null, { status: 413, headers: { "cache-control": "no-store" } });
+}
+
 export async function forward(
   request: Request,
   path: string[],
@@ -78,6 +89,12 @@ export async function forward(
     return problem(404, "Not Found", "No such API path.");
   }
 
+  if (Number(request.headers.get("content-length")) > MOST_BODY_BYTES) {
+    // Read and thrown away, because a browser waits for the answer until it has sent everything.
+    request.body?.pipeTo(new WritableStream()).catch(() => {});
+    return tooLarge();
+  }
+
   const base = baseUrl.endsWith("/") ? baseUrl : `${baseUrl}/`;
   // Without the request's query: no page call has one, and a caller's can hold anything, a number plate too.
   const target = new URL(path.map(encodeURIComponent).join("/"), base);
@@ -89,22 +106,43 @@ export async function forward(
   }
   for (const [name, value] of Object.entries(credentials)) headers.set(name, value);
 
+  // Not AbortSignal.timeout: that keeps the call in memory until its time is over, also when the answer came
+  // long before.
+  const limit = new AbortController();
+  const timer = setTimeout(
+    () => limit.abort(new DOMException("The API took too long.", "TimeoutError")),
+    timeoutMs,
+  );
+  const stopTimer = () => clearTimeout(timer);
+
+  // A body need not give its length, so it is counted too.
+  let sent = 0;
+  const counted = new TransformStream<Uint8Array, Uint8Array>({
+    transform(chunk, controller) {
+      sent += chunk.byteLength;
+      if (sent > MOST_BODY_BYTES) controller.error(new RangeError("The body is too large."));
+      else controller.enqueue(chunk);
+    },
+  });
+
   const hasBody = request.method !== "GET" && request.method !== "HEAD";
   const init: RequestInit & { duplex?: "half" } = {
     method: request.method,
     headers,
-    body: hasBody ? request.body : undefined,
+    body: hasBody ? request.body?.pipeThrough(counted) : undefined,
     // A streamed request body needs half-duplex (the Fetch standard; Node's fetch insists).
     duplex: hasBody ? "half" : undefined,
     // A redirect goes back to the browser as it is, never followed with the user's credentials.
     redirect: "manual",
-    signal: AbortSignal.any([request.signal, AbortSignal.timeout(timeoutMs)]),
+    signal: AbortSignal.any([request.signal, limit.signal]),
   };
 
   let upstream: Response;
   try {
     upstream = await send(target, init);
   } catch (error) {
+    stopTimer();
+    if (sent > MOST_BODY_BYTES) return tooLarge();
     if (error instanceof DOMException && error.name === "TimeoutError") {
       return problem(504, "Gateway Timeout", "The API took too long to answer.");
     }
@@ -113,7 +151,12 @@ export async function forward(
 
   const responseHeaders = new Headers(upstream.headers);
   for (const name of DROPPED_RESPONSE_HEADERS) responseHeaders.delete(name);
-  return new Response(upstream.body, {
+  if (!upstream.body) stopTimer();
+  // One of the two runs however the answer ends: in full, broken off, too slow, or because the person left.
+  // TypeScript's types leave out "cancel" (https://streams.spec.whatwg.org/#transformer-api).
+  const ending = { flush: stopTimer, cancel: stopTimer } as Transformer<Uint8Array, Uint8Array>;
+  const body = upstream.body?.pipeThrough(new TransformStream(ending));
+  return new Response(body, {
     status: upstream.status,
     statusText: upstream.statusText,
     headers: responseHeaders,

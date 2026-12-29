@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
 namespace Kerbscope.AcceptanceTests;
@@ -253,7 +254,7 @@ public sealed class AnswerRatingApiTests
         });
         // The real web server: the test server runs a request under xUnit's synchronisation context, which
         // puts off what follows the wait, and that hid the fault in the code before this test.
-        server.UseKestrel(0);
+        server.UseRealServer();
         using var client = server.CreateClient();
         using var leave = new CancellationTokenSource();
 
@@ -274,7 +275,7 @@ public sealed class AnswerRatingApiTests
     public async Task ABodyOver4096BytesIsRefused(int bytes, bool isChunked, HttpStatusCode expected)
     {
         await using var server = Server();
-        server.UseKestrel(0);
+        server.UseRealServer();
         using var client = server.CreateClient();
         var json = "{" + Good.Trim() + "}";
         // Spaces make the body longer and change nothing in it.
@@ -380,6 +381,48 @@ public sealed class AnswerRatingApiTests
             _now = _now.AddHours(24);
             Interlocked.Exchange(ref _fire, null)!();
         }
+    }
+
+    /// <summary>Its delete fails as the server stops, as a closing database can.</summary>
+    private sealed class ClosingStore : IAnswerRatingStore
+    {
+        public TaskCompletionSource Deleting { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public async Task DeleteUpToAsync(DateOnly day, CancellationToken ct = default)
+        {
+            var stopped = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            await using var registration = ct.Register(() => stopped.TrySetResult());
+            Deleting.TrySetResult();
+            await stopped.Task;
+            throw new InvalidOperationException("The connection closed.");
+        }
+
+        public Task<bool> TrySaveAsync(AnswerRating rating, int mostNewInADay, CancellationToken ct = default) =>
+            Task.FromResult(true);
+
+        public Task<IReadOnlyList<AnswerRating>> ReadAllAsync(CancellationToken ct = default) =>
+            Task.FromResult<IReadOnlyList<AnswerRating>>([]);
+    }
+
+    [Fact]
+    public async Task ACleanupThatFailsAsTheServerStops_DoesNotFaultIt()
+    {
+        var store = new ClosingStore();
+        await using var server = new WebApplicationFactory<Program>().WithWebHostBuilder(builder => builder
+            .UseSetting("ConnectionStrings:kerbscope", string.Empty)
+            .ConfigureServices(services =>
+            {
+                services.RemoveAll<IAnswerRatingStore>();
+                services.AddSingleton<IAnswerRatingStore>(store);
+            }));
+        using var client = server.CreateClient();
+        var cleanup = server.Services.GetServices<IHostedService>().OfType<BackgroundService>()
+            .Single(service => service.GetType().Name == "OldRatingCleanup");
+        await store.Deleting.Task.WaitAsync(TimeSpan.FromSeconds(10));
+
+        await cleanup.StopAsync(CancellationToken.None);
+
+        Assert.False(cleanup.ExecuteTask!.IsFaulted, cleanup.ExecuteTask.Exception?.Message);
     }
 
     private sealed class SlowStore : IAnswerRatingStore
