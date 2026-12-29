@@ -197,7 +197,8 @@ public sealed class CachingDvlaVesClient(
     IDvlaVesClient inner,
     IVehicleResponseCache cache,
     TimeProvider? timeProvider = null,
-    SharedLookups<DvlaVehicleRecord>? shared = null) : IDvlaVesClient
+    SharedLookups<DvlaVehicleRecord>? shared = null,
+    ILookupCount? visitor = null) : IDvlaVesClient
 {
     public async Task<DvlaVehicleRecord?> LookupVehicleAsync(string registrationNumber, CancellationToken ct = default)
     {
@@ -210,6 +211,12 @@ public sealed class CachingDvlaVesClient(
         if (cache.TryGetDvla(key, out var cached))
         {
             return cached;
+        }
+
+        // Before joining others, so that each visitor who asks for a car that is not kept has it counted.
+        if (visitor?.TryCount(key) == false)
+        {
+            throw new ProviderException("DVLA", ProviderFailure.DailyLimit);
         }
 
         return await _shared.GetAsync(key, () => ReadAsync(key), ct);
@@ -237,7 +244,8 @@ public sealed class CachingDvsaMotClient(
     IDvsaMotClient inner,
     IVehicleResponseCache cache,
     TimeProvider? timeProvider = null,
-    SharedLookups<DvsaMotProfile>? shared = null) : IDvsaMotClient
+    SharedLookups<DvsaMotProfile>? shared = null,
+    ILookupCount? visitor = null) : IDvsaMotClient
 {
     public async Task<IReadOnlyList<MotTestRecord>> GetMotHistoryAsync(string registrationNumber, CancellationToken ct = default)
     {
@@ -256,6 +264,12 @@ public sealed class CachingDvsaMotClient(
         if (cache.TryGetMotProfile(key, out var cached))
         {
             return cached;
+        }
+
+        // Before joining others, so that each visitor who asks for a car that is not kept has it counted.
+        if (visitor?.TryCount(key) == false)
+        {
+            throw new ProviderException("DVSA", ProviderFailure.DailyLimit);
         }
 
         return await _shared.GetAsync(key, () => ReadAsync(key), ct);

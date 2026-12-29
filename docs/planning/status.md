@@ -1,6 +1,6 @@
 # Status & Handover
 
-**Last updated:** 2026-12-28
+**Last updated:** 2026-12-29
 **Repository:** https://github.com/olaheavy-dev/kerbscope (public)
 **Current `main`:** see `git log origin/main`
 
@@ -25,7 +25,7 @@
 - **Quote lines and the last MOT (#143, PR #212):** with a number plate, the quote check shows which lines look like items on the last MOT, and says when a match is not clear or not found.
 - **Message to the garage (#144, PR #214):** the quote check drafts a message about the lines that the person picks. Copy works only after they confirm the words. Kerbscope never sends it.
 - **Fail before a pass (#217, PR #218):** when a car failed and then passed, on the same day or later, the car page, the quote check and the AI answers show what the failed test found, with its date.
-- **Whole journeys (#209, PR #210):** `make e2e-journeys` runs a browser against the real API with 8 made-up cars. Every new feature adds one.
+- **Whole journeys (#209, PR #210):** `make e2e-journeys` runs a browser against the real API with [9 made-up cars](../../backend/src/Kerbscope.Infrastructure/Providers/MockVehicleDataProvider.cs). Every new feature adds a journey.
 - **Page design review (Epic #198, PR #215):** All 11 review and mock-up issues (`#190`, `#206`, `#191` to `#197`, `#199` to `#201`, `#211`) are reviewed, verified across `360`, `390`, `768`, and `1440 px` in light and dark mode (`0` overflow, `0` WCAG 2.2 AA violations), and approved by the owner. Locked rules and the 8 bespoke true-alpha WebP illustrations are registered in [DESIGN_DIRECTION.md](../design-review/DESIGN_DIRECTION.md). Ready for Claude Code fact/accessibility audit and implementation.
 - **Shared look (#206, #197, PR #220):** every page has the approved logo, header and footer. The colours follow the device until the person chooses. A picture for shared links waits for the site's address (#219).
 - **Your rights (#146, #147, PR #222):** the rights check (a card in the chat since #299) asks who sold the car, two dates and how the person paid. It shows which of the three time limits applies, in words, with a link to the law for each statement. A private sale never shows dealer rights.
@@ -44,7 +44,7 @@
 - **Keyboard focus after "Try again" (#231):** after "Try again" works, the focus goes to the new page's heading. While the page loads, its main part has the focus.
 - **Enough mileage readings (#246):** the pages and the AI answers say that no mileage drop was found only when the readings are at least 330 days apart and the newest MOT has one. Otherwise they say why, and the main answer is never "Nothing worrying on its records".
 - **Scotland's time limit in the chat answer (#221):** the rights answer in the chat says that the court time limit is usually six years, or five in Scotland, and names the law for each.
-- **When a new car's first MOT is due (#203):** a car that is too new for an MOT shows the month its first one is due, and says that we worked it out.
+- **When a new car's first MOT is due (#203):** when DVSA supplies no usable date, an eligible new car shows an estimated month and says how we worked it out.
 - **A press on a choice near the bottom bar (#250):** the chat page no longer moves while a mouse button is down on a choice, so the press always counts.
 - **Car tax on the car page (#247):** a taxed car says that the tax does not come with the car, as the report card does.
 - **Compare two cars (#151: #152, #153, #154):** the chat and the car page can put a second car beside the first, in the chat since #259. It shows each car's picture, plate, name and main answer, then the same checks in the same order, with the most serious first. The words come from the report card's rules, so the two pages agree. The plates are not in the address (#61) and a reload clears them. At the top, a short text says how the cars differ. Code writes it, and it never says which car to buy. Plan: `docs/superpowers/plans/2026-12-26-compare-two-cars.md`.
@@ -76,8 +76,9 @@
 - **Real data check:** 8 real cars with 88 MOT tests, on 25 December 2026. It led to #127, #128, #129 and #130. No plates are in the project. All four are fixed (PR #133): worn pads are on the brakes, tester notes are apart from faults, a fail and a pass on the same day are both named, and ULEZ says "probably" from the car's age when DVLA gives no Euro status (not for vans).
 - **Better 3D ([#300](https://github.com/olaheavy-dev/kerbscope/issues/300), [#301](https://github.com/olaheavy-dev/kerbscope/issues/301)):** The owner chose the saloon, coupe and smoothed Mint Compact SUV. The SUV combines Mint’s body with the Luxury SUV cabin, wheels and brakes. All three models use the hatchback viewer with right-hand drive, blank UK plates and MOT highlights. The [plan](../superpowers/plans/2026-12-26-realistic-cars.md) covers the tests and [the model credits](../../frontend/src/assets/vehicles/3d/LICENCE.md) explain how to rebuild the files. [PR #312](https://github.com/olaheavy-dev/kerbscope/pull/312) merged.
 - **[Estate and van (#304)](https://github.com/olaheavy-dev/kerbscope/issues/304#issuecomment-8104239674)** replaced the last two drawings in [PR #317](https://github.com/olaheavy-dev/kerbscope/pull/317). The [estate](../assets/304/estate-a.png) uses the Sport Sedan with the revised roof, rear windows and tailgate. The [van](../assets/304/tail.png) uses the Mint body with Tevy wheels, discs, callipers and cab. The owner chose the revised glass, lights, panels, sliding door, grille, rear doors and bumper. Both files have blank UK plates and right-hand drive. Windscreen pins use points on the glass on all six shapes. A missing van part keeps its MOT pin without a glow. See the [plan](../superpowers/plans/2026-12-26-estate-van.md) and [rebuild steps](../../frontend/src/assets/vehicles/3d/LICENCE.md). The owner approved Codex for implementation and review of #304.
-- **[3D car in chat (#302)](https://github.com/olaheavy-dev/kerbscope/pull/325)** merged in PR #325. “See it on the car” opens the original car facing the chosen MOT item. “View details” still opens the picture first. See the [plan and screenshots](../superpowers/plans/2026-12-27-chat-car.md). The owner approved the [four comparisons and wording](../superpowers/plans/2026-12-28-part-comparisons.md) for #303, the last step in #300.
-- **After #300** the owner wants [#349](https://github.com/olaheavy-dev/kerbscope/issues/349) in this order. Isolate the browser tests (#93), then handle #241. Show picture options for #240 and #248 before making the full set. Wait for #61 before changing picture tests.
+- **[3D car in chat (#302)](https://github.com/olaheavy-dev/kerbscope/pull/325)** merged in PR #325. “See it on the car” opens the original car facing the chosen MOT item. “View details” still opens the picture first. See the [plan and screenshots](../superpowers/plans/2026-12-27-chat-car.md).
+- **[Part comparisons (#303)](https://github.com/olaheavy-dev/kerbscope/pull/363)** completed [#300](https://github.com/olaheavy-dev/kerbscope/issues/300). The owner approved the [pictures and wording](../superpowers/plans/2026-12-28-part-comparisons.md) for brake discs, tyres, coil springs and suspension bushes.
+- **[Separate servers for browser tests (#93)](https://github.com/olaheavy-dev/kerbscope/pull/367)** merged as the first step of [#349](https://github.com/olaheavy-dev/kerbscope/issues/349). Two worktrees passed the full checks at the same time on different ports.
 - **Finance check mock-ups (#351, under Epic #350):** Owner approved **Direction A (`Side-by-Side Cost Ledger`)** on 28 December 2026. Both directions, 12 screenshots (`360`, `768`, and `1440 px` in light and dark), rival check (28 December 2026), and decision notes are in `docs/design-review/2026-review/finance/`. Ready for `#156`, `#157`, and `#158`.
 - **Guide page mock-ups (#352, under Epic #350):** Owner approved **Direction A (`Editorial Handbook with Quick Contents Rail`)** on 28 December 2026. Both directions (guide page `#292`, 5-guide list, 1-guide list), 24 screenshots (`360`, `768`, and `1440 px` in light and dark), rival check (28 December 2026), and decision notes are in `docs/design-review/2026-review/guides/`. Ready for `#292` to `#296`.
 - **Old design pictures (#180, under Epic #350):** Removed the 3 superseded pre-redesign JPGs in `docs/design/` and the 60 superseded pre-#137 PNG renders under `docs/design-review/page-1-home/renders/` to `page-5-recovery-loading/renders/`, updated all five `REVIEW.md` files, and verified every kept picture in `docs/design-review/2026-review/` and `hero-car-cutout.webp` shows no plate that could belong to a real car. Epic #350 is complete.
@@ -98,7 +99,7 @@ The same day the owner said "yes, start on them and merge each when clean" to th
 On 28 December 2026 the owner asked for work that other agents can take, and for rules that are "not locked into just" Claude's models (#348). Any agent can take any issue that nobody has claimed. These two epics overlap little with batch 2, and each says what must wait:
 
 - **Browser tests ([#93 plan](../superpowers/plans/2026-12-28-browser-ports.md))** use `make check E2E_DOCKER=1 E2E_PORT=7100` in one worktree and the same command with `E2E_PORT=7200` in the other. This moves all three ports together. Without the setting, the browser, journey page and journey API keep 3100, 3101 and 5101. A busy port stops the run. Choose another starting number instead of reusing a server.
-- **Safer tests and honest car pictures (#349),** suggested for Codex: #93 first, then #241. #240 with #248 start now, but their picture tests wait until the car page is removed (#61). Codex also has #303 in the Better 3D epic (#300).
+- **Safer tests and honest car pictures (#349)** continues with [the first MOT date from DVSA (#241)](../superpowers/plans/2026-12-28-first-mot-date.md) on `feat/first-mot-date-241`. The owner approved the wording and the change to the audit response in `Program.cs` after [notice to batch 2](https://github.com/olaheavy-dev/kerbscope/issues/241#issuecomment-8166531623). Then show the owner options for #240 and #248 on a phone and desktop in light and dark before making the full set. The car page was removed in [#372](https://github.com/olaheavy-dev/kerbscope/pull/372), so picture tests can now use the chat window.
 - **Designs ready to build (#350),** suggested for Antigravity: done (#351 finance check mock-ups, #352 guide page mock-ups, and #180 old design pictures).
 - **Batch 2 (#256)** stays with Claude Code. Its lanes change `Program.cs`, `ChatPage.tsx`, `ChatCards.tsx`, `CarDetails.tsx`, `recalls.ts`, `telemetry.ts`, `instrumentation.ts`, the privacy page, the Compose files, the tests of the car page, and the routes under `frontend/src/app/cases/` and `frontend/src/app/api/`.
 
@@ -120,7 +121,7 @@ On 28 December 2026 the owner asked for work in batches, and chose to start with
 2. **Batch 2, safe to go online** (#256, [plan](../superpowers/plans/2026-12-28-batch-2-safe-online.md)), in lanes that can be built at the same time. The plan has the order inside and between the lanes, and the owner's seven choices of 28 December 2026.
    - Access: #271, #272, #62.
    - Server: #273, #167, #274, and tables in a separate step (#256, item 11).
-   - Privacy: #61, #268, #168.
+   - Privacy: #268, #168.
    - Chat: #334 with #336, then #286, and #282. #335 (two lookups at once could fail) is done. The error pages meet the criteria of #162 and #163, so both are closed.
 3. **Batch 3, watch it, and add finance:**
    - Alerts (#263): #269 → #266.
@@ -136,7 +137,7 @@ On 28 December 2026 the owner said "we can do all before launch", after a plan t
 
 Waiting for the owner: the words for About and Privacy, and a photo or PDF of a quote (#145), because it needs paid AI calls. When the words arrive, fill the marked boxes, link the pages in the footer, and take away `robots` so that search engines can find them.
 
-Small fixes with an issue: #240, #241, #248, #236 and #237. For #237, CI must keep the pictures of a failed run. That changes a workflow, so it waits for the owner.
+Other small fixes are #236 and #237. For #237, CI must keep the pictures of a failed run. That changes a workflow, so it waits for the owner.
 
 The quote matching is right on 61 of 120 unseen lines, up from 49, and claimed too much on none of them (#216). Longer word lists add less each time, so a better score needs AI.
 
@@ -146,6 +147,7 @@ The [Safari comparison test (#319)](https://github.com/olaheavy-dev/kerbscope/is
 
 ## Owner to-dos
 
+- For #241, try one real new car privately once the update is available. Keep its registration and the response out of the project.
 - If your own settings still set `Llm__Model` to Haiku 4.5, remove that line, so that Claude Haiku 5.5 chooses the facts (#329).
 - The owner bought kerbscope.com and kerbscope.co.uk on 25 December 2026. Still to do: check the name on the [trade mark register](https://www.gov.uk/search-for-trademark).
 - If your local settings name the database, `ConnectionStrings:kerbside` is now `ConnectionStrings:kerbscope`.
@@ -155,4 +157,3 @@ The [Safari comparison test (#319)](https://github.com/olaheavy-dev/kerbscope/is
 - Set a monthly spending limit of about $45 (£34) in the Anthropic account, as a second guard behind the £1 a day.
 - Choose the service that sends sign-in emails, and set up sign-in with Google (#160).
 - Add about 5 more plates to the private list: an electric car, a van, one under 3 years old, one from before 2006, and one off the road or untaxed.
-- Decide whether registration numbers may appear in case file URLs (#61).

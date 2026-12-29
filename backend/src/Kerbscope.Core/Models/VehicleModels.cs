@@ -61,7 +61,9 @@ public sealed record DvsaMotProfile(
     /// <summary>Null when DVSA's answer says nothing about recalls.</summary>
     RecallStatus? Recall = null,
     /// <summary>The day of the car's first use, which gives its age at a test.</summary>
-    DateOnly? FirstUsed = null)
+    DateOnly? FirstUsed = null,
+    /// <summary>The first MOT date supplied by DVSA for a newly registered vehicle.</summary>
+    DateOnly? MotTestDueDate = null)
 {
     /// <summary>
     /// When the older of the two records was fetched, so the page never says that a kept answer is newer

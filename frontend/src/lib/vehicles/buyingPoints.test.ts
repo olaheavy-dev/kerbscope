@@ -162,6 +162,49 @@ describe("beforeNextMot", () => {
     const due = (vehicle = {}, tests: MotTestRecord[] = [], isRead = true) =>
       beforeNextMot(car(tests, { ...newCar, ...vehicle }, isRead), TODAY).due;
 
+    function withFirstDate(value: unknown, audit = car([], newCar)) {
+      // The API response is read as JSON. An odd value must not break the whole answer.
+      return beforeNextMot({ ...audit, motTestDueDate: value } as VehicleAuditResponse, TODAY);
+    }
+
+    it("uses the full DVSA date without applying the estimate's car and month rules", () => {
+      for (const vehicle of [newCar, { typeApproval: "N1", motStatus: newCar.motStatus }]) {
+        const result = withFirstDate("2027-02-15", car([], vehicle));
+        expect(result.isFirst).toBe(true);
+        expect(result.due).toBe("DVSA gives 15 February 2027 as the first MOT due date.");
+      }
+    });
+
+    it("keeps the recorded date when it has passed", () => {
+      expect(withFirstDate("2026-06-15").due).toContain("15 June 2026");
+    });
+
+    it.each([
+      null,
+      "",
+      "2028-02-30",
+      "2026-08",
+      "2028.06.15",
+      "0000-01-01",
+      "unknown",
+      20280615,
+      [],
+      {},
+    ])("keeps the estimate when the date is %j", (value) => {
+      expect(withFirstDate(value).due).toBe(due());
+    });
+
+    it("keeps existing tests, unread history and DVLA warnings ahead of a first date", () => {
+      for (const audit of [
+        car([mot("2026-06-01", [], "UNKNOWN")], newCar),
+        car([], newCar, false),
+        car([], { ...newCar, motStatus: "Not valid" }),
+        car([], { ...newCar, motExpiryDate: "2027-05-14" }),
+      ]) {
+        expect(withFirstDate("2028-06-15", audit)).toEqual(beforeNextMot(audit, TODAY));
+      }
+    });
+
     it("works out the month of the first MOT, and says so", () => {
       expect(due()).toBe(
         "The first MOT is due in June 2028 in England, Scotland and Wales. We worked this out from the month the car was first registered. A taxi needs one sooner, and Northern Ireland has a different rule.",

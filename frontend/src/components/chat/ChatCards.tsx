@@ -130,7 +130,9 @@ function PersonAfter({ result }: { result: AgentRunResult }) {
   const isRights = agent === "consumer-rights-specialist" && status === "Completed";
   // Words typed in the chat never tell us that the seller is a dealer.
   if (wantsUsToSend || isRights) return <WhoCanHelp about="seller" />;
-  if (agent !== "mot-history-analyst" || status === "PolicyBlocked") return null;
+  // Other endings, such as a limit on car checks, say nothing about the car's records.
+  const isAboutRecords = status === "Completed" || status === "EvidenceUnavailable";
+  if (agent !== "mot-history-analyst" || !isAboutRecords) return null;
   return <WhoCanHelp about="records" isClosed={status === "Completed"} />;
 }
 

@@ -21,6 +21,9 @@ export default defineConfig({
     {
       command: [
         'env -i PATH="$PATH" HOME="$HOME" DOTNET_ROOT="$DOTNET_ROOT" ASPNETCORE_ENVIRONMENT=Testing',
+        // Every journey comes from this computer, so together they are one visitor (#62). journeys/limits.spec.ts
+        // comes from its own address and reaches a limit that stays as it is, the day's ratings.
+        "VisitorLimits__Burst=10000 VisitorLimits__AtOnce=100 VisitorLimits__CarChecksPerDay=10000",
         `ASPNETCORE_URLS=${originFor(ports.api)}`,
         "dotnet ../backend/src/Kerbscope.Api/bin/Release/net11.0/Kerbscope.Api.dll",
       ].join(" "),

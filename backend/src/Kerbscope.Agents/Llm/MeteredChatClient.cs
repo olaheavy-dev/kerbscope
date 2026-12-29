@@ -11,7 +11,8 @@ public sealed class MeteredChatClient(
     AiDailyLimit dailyLimit,
     LlmOptions llmOptions,
     TimeProvider timeProvider,
-    ILogger<MeteredChatClient> logger) : DelegatingChatClient(innerClient)
+    ILogger<MeteredChatClient> logger,
+    IPaidQuestionCount? visitorCount = null) : DelegatingChatClient(innerClient)
 {
     /// <summary>For the words that the AI service adds to a request, such as its rules for JSON answers.</summary>
     private const int ExtraTokensIn = 1_000;
@@ -37,7 +38,7 @@ public sealed class MeteredChatClient(
         }
 
         var mostOut = options?.MaxOutputTokens ?? llmOptions.MaxOutputTokens;
-        var hold = await dailyLimit.HoldAsync(price.Pounds(mostIn, mostOut, llmOptions.DollarsPerPound), cancellationToken);
+        var hold = await HoldAsync(price.Pounds(mostIn, mostOut, llmOptions.DollarsPerPound), cancellationToken);
 
         var started = timeProvider.GetTimestamp();
         UsageDetails? usage = null;
@@ -85,6 +86,34 @@ public sealed class MeteredChatClient(
                     pounds,
                     timeProvider.GetElapsedTime(started).TotalMilliseconds,
                     usage is not null || wasRefused);
+            }
+        }
+    }
+
+    /// <summary>
+    /// A visitor at today's limit (#62) is treated as the money limit is: no call, and the same fallback. The
+    /// visitor's place is taken first, and given back when there is no money for the call.
+    /// </summary>
+    private async Task<AiHold> HoldAsync(decimal pounds, CancellationToken ct)
+    {
+        var wasCounted = visitorCount?.IsCounted ?? false;
+        if (visitorCount?.TryCount() == false)
+        {
+            throw new AiLimitReachedException();
+        }
+
+        var isHeld = false;
+        try
+        {
+            var hold = await dailyLimit.HoldAsync(pounds, ct);
+            isHeld = true;
+            return hold;
+        }
+        finally
+        {
+            if (!isHeld && !wasCounted)
+            {
+                visitorCount?.Uncount();
             }
         }
     }
