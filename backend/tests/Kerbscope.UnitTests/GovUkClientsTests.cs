@@ -761,4 +761,26 @@ public sealed class GovUkClientsTests
             public ValueTask DisposeAsync() => ValueTask.CompletedTask;
         }
     }
+
+    [Fact]
+    public void MissingDateDoesNotInventAnEarlierTest()
+    {
+        const string json = """
+            {"registration":"YP17KRI","motTests":[{"completedDate":" ","testResult":"FAILED"}]}
+            """;
+        Assert.Empty(JsonSerializer.Deserialize<DvsaMotVehicleDto>(json)!.ToDomain().Tests);
+    }
+
+    [Fact]
+    public void DamagedTimeKeepsTheKnownDayAndFault()
+    {
+        const string json = """
+            {"registration":"YP17KRI","motTests":[{"completedDate":"2024-02-29Tbad","testResult":"FAILED",
+              "defects":[{"type":"MAJOR","text":"Test fault"}]}]}
+            """;
+        var test = Assert.Single(JsonSerializer.Deserialize<DvsaMotVehicleDto>(json)!.ToDomain().Tests);
+        Assert.Equal(new DateOnly(2024, 2, 29), test.CompletedDate);
+        Assert.Null(test.CompletedAtUtc);
+        Assert.Equal("Test fault", Assert.Single(test.Defects).Text);
+    }
 }
