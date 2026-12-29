@@ -94,6 +94,7 @@ const LISTS: Record<string, Partial<ModelRecall>[]> = {
   "one recall": [{}],
   "one recall for one car, with no fix": [{ vehicleCount: 1, remedy: undefined }],
   "one that says do not drive": [DANGER],
+  "one that says do not drive, with no build dates": [{ ...DANGER, hasBuildDates: false }],
   "one that says do not drive, in many words": [{ ...DANGER, defect: LONG }],
   "one of three that says do not drive": [DANGER, {}, { hasBuildDates: false }],
   "all of four that say do not drive": [DANGER, DANGER, DANGER, { ...DANGER, defect: LONG }],
