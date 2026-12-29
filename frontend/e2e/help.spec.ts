@@ -1,11 +1,12 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import { car, motTest } from "../src/lib/reportCard/testing/cars";
 
 // "Talk to a person" (#286), closed under a car and open after a rights answer. The answers are prepared.
 
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
-const AUDIT = {
+const AUDIT = car({
   vehicle: {
     registrationNumber: "LD21 VWI",
     make: "VOLKSWAGEN",
@@ -20,16 +21,15 @@ const AUDIT = {
     markedForExport: false,
   },
   motHistory: [
-    {
+    motTest("2026-04-05", {
       testNumber: "1",
-      completedDate: "2026-04-05",
       expiryDate: "2027-04-04",
       result: "PASSED",
       odometerMiles: 26_890,
       odometerUnit: "mi",
       odometerAvailable: true,
       defects: [],
-    },
+    }),
   ],
   motHistoryRead: true,
   verification: {
@@ -38,10 +38,9 @@ const AUDIT = {
     ulezReason: "",
     clockingDetected: false,
     clockingFlags: [],
-    averageAnnualMiles: null,
   },
   provenance: { vehicleSource: "mock", motSource: "mock" },
-};
+});
 
 async function open(page: Page) {
   // Tall enough that the bars that stick to the window never lie over a picture.
