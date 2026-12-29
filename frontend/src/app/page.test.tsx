@@ -2699,3 +2699,19 @@ describe("comparing with another car", () => {
     await comparison();
   });
 });
+
+describe("the pictures under the chat", () => {
+  const pictures = () => screen.queryByRole("region", { name: "Follow one fault" });
+
+  it("go when a chat starts, and come back with Start again", async () => {
+    render(<Home />);
+    expect(pictures()).toBeVisible();
+    expect(screen.getByRole("img", { name: /^An example car/ })).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Garage quote" }));
+    expect(await screen.findByTestId("chat-turn")).toBeVisible();
+    expect(pictures()).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Start again" }));
+    expect(pictures()).toBeVisible();
+    expect(box()).toHaveFocus();
+  });
+});
