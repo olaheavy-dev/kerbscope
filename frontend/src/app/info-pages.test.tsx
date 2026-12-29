@@ -63,7 +63,7 @@ describe("about and privacy, before the owner's words", () => {
     expect(screen.getByText(/who made Kerbscope, why/)).toHaveTextContent("To write before launch");
     about.unmount();
     render(<PrivacyPage />);
-    expect(screen.getAllByText("To write before launch:")).toHaveLength(7);
+    expect(screen.getAllByText("To write before launch:")).toHaveLength(6);
     for (const { robots } of [aboutMetadata, privacyMetadata]) {
       expect(robots).toEqual({ index: false });
     }
@@ -81,6 +81,17 @@ describe("about and privacy, before the owner's words", () => {
       "We save the rating with a random reference that our page makes, so that it never counts twice. We delete the rating and its reference after 90 days.",
     );
     expect(text).not.toMatch(/anonymous|cannot be (linked|traced|matched)/i);
+  });
+
+  it("says how long records and saved cars stay, and that nobody can save one yet", () => {
+    const text = render(<PrivacyPage />).container.textContent;
+    expect(text).toContain(
+      "We keep their answers in our server's memory for up to 24 hours, so that we do not ask twice.",
+    );
+    expect(text).toContain(
+      "sign-in is not open yet. When it opens, the cars and questions that we save will stay until you delete them.",
+    );
+    expect(text).not.toContain("how long saved checks are kept");
   });
 
   it("have no link from the header or the footer", () => {
@@ -106,7 +117,9 @@ describe("what the privacy page says about the browser", () => {
     expect(using(/localStorage/)).toEqual(["/src/lib/theme.ts", "/src/lib/vehicles/viewing.ts"]);
     expect(THEME_SCRIPT).toContain("localStorage");
     const privacy = sources["/src/app/privacy/page.tsx"];
-    expect(privacy).toMatch(/We store two things in it: .*light or dark, and your ticks/);
+    expect(privacy).toMatch(
+      /Your browser keeps your display setting and your progress on viewing checklists, with the number plates/,
+    );
     expect(using(/sessionStorage|indexedDB|document\.cookie|\bcookies\(\)/)).toEqual([]);
   });
 });
