@@ -5,7 +5,7 @@ import { NotKnownIcon, ShieldAlertIcon, ShieldCheckIcon } from "@/components/Ico
 import { LOGO_BEAM, LogoSymbol } from "@/components/Logo";
 import { NumberPlate } from "@/components/NumberPlate";
 import type { CardPin, ReportCard, ShortList } from "@/lib/reportCard/card";
-import { BEAM, BEAM_ALONE, CAR, isLongName } from "@/lib/reportCard/hero";
+import { BEAM, BEAM_ALONE, CAR, isLongName, NAME_RIGHT } from "@/lib/reportCard/hero";
 import { ANSWER_ICON_CLASS, type AnswerTone } from "@/lib/vehicles/buyerAnswer";
 
 // The top of the report card: the car in the light of our logo, then the answer. The saved picture and the PDF draw
@@ -66,13 +66,14 @@ function Car({ picture, pins }: { picture: ReportCard["picture"]; pins: readonly
           />
         ))}
       </svg>
-      {pins.map(({ number, x, y }) => (
+      {pins.map(({ number, x, y, hidden }) => (
         <span
           key={number}
           aria-hidden="true"
           data-testid="card-pin"
+          data-hidden={hidden}
           style={{ left: `${x}%`, top: `${y}%` }}
-          className={`${BADGE_CLASS} bg-logo-car absolute -translate-x-1/2 -translate-y-1/2 border-2 border-white text-white`}
+          className={`${BADGE_CLASS} bg-logo-car absolute -translate-x-1/2 -translate-y-1/2 border-2 border-white text-white data-[hidden=true]:border-dashed`}
         >
           {number}
         </span>
@@ -101,7 +102,10 @@ export function CarInTheLight({
         className="bg-logo-badge relative overflow-hidden text-white @min-[17rem]:grid @min-[17rem]:min-h-[51.4cqi] @min-[17rem]:grid-rows-[1fr_1fr]"
       >
         <Beam shape={BEAM} className="hidden @min-[17rem]:block" />
-        <div className="relative flex min-w-0 flex-col justify-between gap-3 px-[5cqi] pt-[4cqi] @min-[17rem]:max-w-[53cqi] @min-[17rem]:pr-0">
+        <div
+          style={{ "--name-right": `${NAME_RIGHT}cqi` } as React.CSSProperties}
+          className="relative flex min-w-0 flex-col justify-between gap-3 px-[5cqi] pt-[4cqi] @min-[17rem]:max-w-(--name-right) @min-[17rem]:pr-0"
+        >
           <p className="flex items-center gap-2 text-[min(1rem,9cqi)] leading-none font-bold">
             <LogoSymbol className="h-7 w-auto shrink-0 [--color-logo-badge:var(--color-logo-car)]" />
             Kerbscope

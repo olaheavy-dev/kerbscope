@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
+import { PICTURE_CREDIT } from "../src/lib/reportCard/credit";
 import { check } from "./sample-car";
 
 /** A file name has hyphens, so a plate is looked for by its letters and digits only. */
@@ -61,6 +62,13 @@ for (const plate of ["YP17KRI", "MK15CLI", "BD18KMI", "NK25ZTI"]) {
     const file = await save(page, "Save as a PDF", whole);
     const bytes = file.bytes.toString("latin1");
     const saved = wordsIn(bytes);
+    expect(saved).toContain(PICTURE_CREDIT);
+    if (plate === "BD18KMI") {
+      const pins = card.getByTestId("card-pin");
+      await expect(pins.filter({ hasText: "1" })).toHaveCSS("border-top-style", "dashed");
+      await expect(pins.filter({ hasText: "2" })).toHaveCSS("border-top-style", "solid");
+      expect(saved).toContain("A dashed pin marks a part the car hides in this picture.");
+    }
     expect(shown.filter((words) => !saved.includes(words))).toEqual([]);
     // The title is in the bytes too.
     for (const text of [saved, file.name, bytes]) expect(plain(text)).not.toContain(plate);
@@ -113,14 +121,18 @@ for (const plate of ALL_PLATES) {
       return { ...file, words: words(written.slice(written.length / 2).join("")) };
     };
     const hidden = await saved();
-    expect(hidden.words).toBe(words((await card.textContent())!));
+    // The credit is only on the saved picture, because that picture leaves our site.
+    // The van is the one car with nothing by vinish.dev in it.
+    const isVan = /van/.test((await card.locator("img").getAttribute("src"))!);
+    const credit = isVan ? "" : words(PICTURE_CREDIT);
+    expect(hidden.words).toBe(words((await card.textContent())!) + credit);
     for (const text of [hidden.words, hidden.name, hidden.bytes.toString("latin1")]) {
       expect(plain(text)).not.toContain(plain(plate));
     }
 
     await report.getByRole("checkbox", { name: "Show the number plate on the card" }).check();
     const shown = await saved();
-    expect(shown.words).toBe(words((await card.textContent())!));
+    expect(shown.words).toBe(words((await card.textContent())!) + credit);
     expect(shown.words).toContain(words(plate));
     expect(shown.name).toBe(hidden.name);
   });

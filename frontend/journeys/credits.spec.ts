@@ -15,7 +15,10 @@ test("a person with a checked car asks who made the pictures, and goes on with t
   await page.getByLabel(/^Ask about/).fill("Who made the 3D cars?");
   await page.getByRole("button", { name: "Ask", exact: true }).click();
   const credits = page.getByRole("dialog", { name: "Credits" });
-  const hatchback = credits.getByRole("link", { name: "“Hot Hatchback” by vinish.dev" });
+  // The car pictures come from the same 3D car, so their credits name it too.
+  const hatchback = credits
+    .getByRole("region", { name: "3D cars" })
+    .getByRole("link", { name: "“Hot Hatchback” by vinish.dev" });
   await expect(hatchback).toBeVisible();
   await expect(hatchback).toHaveAttribute(
     "href",

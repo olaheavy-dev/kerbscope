@@ -50,7 +50,7 @@ The drawing said "DVLA, read 29 December 2026" for most facts. The code knows mo
 - **"Tax does not come with the car."** stays on the card, in fewer words, because a "Good" beside "Taxed" could mislead a buyer. The drawing did not have it.
 - **A long name** gets smaller letters, and the blue panel grows with it. White words never reach the light.
 - **A very narrow card, or very large letters:** the car goes under the words, the icon stands above the answer, and a result goes under the name of its fact. The buttons stand beside the card only where both have room.
-- **The usual hatchback,** for a small car that we have no drawing of, has a cream floor and three coloured dots. On the beam they look like a patch and like faults. The card uses a copy without them (`assets/vehicles/hatchback.webp`), made from the same picture with `sharp`, which Next.js already brings. All 20 other cars were looked at on the beam and stay as they are.
+- **The usual hatchback,** for a small car that we have no drawing of, had a cream floor and three coloured dots, so the card first used a cleaned copy. The plain pictures of [#248](2026-12-29-car-picture-options.md) replaced the picture and the copy. The card now shows the same picture as the chat and the car window. All 21 were looked at on the beam.
 - **The number plate** has a thin white edge, because its blue part has the colour of the panel.
 - **Neutral answers** have the "not known" icon, not the warning shield.
 - **The file name** has at most 80 letters of the car's name.

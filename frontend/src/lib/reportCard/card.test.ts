@@ -129,6 +129,27 @@ describe("reportCard", () => {
     expect(card.pins.map(({ number }) => number)).toEqual([1]);
   });
 
+  it("marks the tyre behind the bumper as hidden and keeps the visible brake solid", () => {
+    const tyre = { ...BRAKE, zone: "front_right_tyre", text: "Offside front tyre worn" };
+    const card = cardOf({ motHistory: [test("2026-03-14", { defects: [tyre, BRAKE] })] });
+    expect(card.pins).toMatchObject([
+      { number: 1, hidden: true },
+      { number: 2, hidden: false },
+    ]);
+    expect(card.caption).toContain("A dashed pin marks a part the car hides in this picture.");
+    expect(cardOf().caption).not.toContain("dashed");
+  });
+
+  it("explains a dashed pin on the short card only when that card has one", () => {
+    const tyre = { ...BRAKE, zone: "front_right_tyre", text: "Offside front tyre worn" };
+    const shortOf = (...defects: (typeof BRAKE)[]) =>
+      cardOf({ motHistory: [test("2026-03-14", { defects })] }).short;
+    const hidden = shortOf(tyre, BRAKE);
+    expect(hidden.pins.some((pin) => pin.hidden)).toBe(true);
+    expect(hidden.source).toContain("A dashed pin marks a part the car hides in this picture.");
+    expect(shortOf(BRAKE).source).not.toContain("dashed");
+  });
+
   it("puts problems first", () => {
     const { rows } = cardOf({
       motHistory: [

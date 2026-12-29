@@ -147,6 +147,34 @@ it("the icons have the copyright lines of their licences", () => {
   for (const { copyright } of icons) expect(words).toContain(copyright);
 });
 
+/** Every picture of a car: the example on the home page is a changed copy of a model picture. */
+const CAR_PICTURES = MADE.map((file) => relative(join(SRC, "assets"), file)).filter((file) =>
+  /^(hero-car-cutout|example-car|vehicles\/.+)\.webp$/.test(file),
+);
+
+it("every car picture credits the 3D car that it comes from, and says when AI made it", () => {
+  const models = CAR_PICTURES.filter((file) => /models\/|example-car/.test(file));
+  const shapes = CAR_PICTURES.filter((file) => !models.includes(file));
+  expect(models).toHaveLength(16);
+  expect(shapes).toHaveLength(6);
+
+  const shown = creditOf("shape-pictures")!.sources;
+  for (const file of shapes) {
+    const id = file.startsWith("hero") ? "hatchback" : basename(file, ".webp");
+    const { sources } = creditOf(id)!;
+    expect(sources.length, id).toBeGreaterThan(0);
+    expect(shown, id).toEqual(expect.arrayContaining([...sources]));
+  }
+  const model = creditOf("model-pictures")!;
+  expect(model.sources).toEqual(creditOf("hatchback")!.sources);
+  expect(model.changes).toMatch(/AI picture generator/);
+});
+
+it("every picture has a source, or a note that AI made it", () => {
+  for (const { id, sources, changes } of CREDIT_GROUPS.find(({ id }) => id === "pictures")!.credits)
+    expect(sources.length > 0 || /AI picture generator/.test(changes ?? ""), id).toBe(true);
+});
+
 it("says that an AI picture generator was used, and names no AI company", () => {
   const words = JSON.stringify(CREDIT_GROUPS);
   expect(readFileSync(join(SRC, "assets/LICENCE.md"), "utf8")).toMatch(/image generator/);
