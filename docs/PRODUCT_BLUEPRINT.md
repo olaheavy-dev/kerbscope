@@ -8,7 +8,7 @@
 
 ## 1. Visual Concept Showcase (Warm 3D Automotive Direction)
 
-The visual identity blends **warm, approachable everyday consumer design (bright alabaster studio, soft sage, pearl cream, and UK plate amber)** with **tactile 3D X-ray clarity**. Instead of generic chat bubbles, cars are the hero of the experience: friendly frosted-glass cutaways, illuminated mechanical callouts, and clear verification overlays make invisible AI reasoning feel instantly trustworthy.
+The visual identity blends **warm, approachable everyday consumer design (bright alabaster studio, light blue, pearl cream, and UK plate amber)** with **tactile 3D X-ray clarity**. Instead of generic chat bubbles, cars are the hero of the experience: friendly frosted-glass cutaways, illuminated mechanical callouts, and clear verification overlays make invisible AI reasoning feel instantly trustworthy.
 
 ### Warm Studio 3D Hero (Light Mode Default)
 ![Kerbscope Warm Studio 3D Hero](assets/hero-car-warm-3d.jpg)

@@ -8,7 +8,7 @@ effective_date: 2026-01-01
 
 ## [MOT 1.1.14] Brake discs and drums wear and weakening
 
-DVSA MOT Inspection Manual Section 1.1.14 classifies brake disc and drum defects by severity. A brake disc or drum that is slightly worn or scored may be noted as an advisory. A disc or drum that is significantly and obviously worn is classified as a Major defect (MOT failure). A disc or drum that is insecure, fractured, or otherwise likely to fail is classified as a Dangerous defect, meaning the vehicle must not be driven on the road until repaired.
+DVSA MOT Inspection Manual Section 1.1.14 says that a brake disc or drum must be significantly worn before a tester rejects it. Being worn below the manufacturer's recommended limits is not a reason in itself. A disc or drum that is significantly and obviously worn is a Major defect (MOT failure). A disc or drum that is insecure, fractured or otherwise likely to fail is a Dangerous defect. A missing one is Dangerous too. One that is contaminated with oil or grease is Major. The GOV.UK page about MOT results says that a car with a dangerous problem must be repaired before you can drive it.
 
 ## [MOT 6.1.1] Chassis and structure corrosion outside prescribed areas
 

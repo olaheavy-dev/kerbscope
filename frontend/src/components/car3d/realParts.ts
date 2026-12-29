@@ -7,7 +7,7 @@ import {
   Vector3,
   type Object3D,
 } from "three";
-import { placeOf, type Place } from "./place";
+import { markedEnd, type Place } from "./place";
 import type { VehicleArchetype } from "@/lib/vehicles/vehicleAssets";
 import { anchorFor, type Anchor } from "./anchors";
 import { MODELS, type Model } from "./shapes";
@@ -59,7 +59,7 @@ export function realPartFor(zone: string, label: string, parts: PartNames): Real
   if (
     zone === "exhaust_emissions" &&
     // No model has a separate front pipe. A front fault must not light the tailpipe.
-    placeOf(zone, label).end !== "front" &&
+    markedEnd(zone, label) !== "front" &&
     names(/\bexhaust\b/) &&
     names(
       /\b(?:leak(?:s|ing|age)?|corro(?:ded|sion)|damaged|fractured|insecure|broken|perforated|missing|detached|cracked)\b/,
@@ -75,6 +75,10 @@ export function realPartFor(zone: string, label: string, parts: PartNames): Real
   return null;
 }
 
+/** Parts of an exhaust that are ahead of its tailpipe. */
+const AHEAD_OF_TAILPIPE =
+  /\b(?:manifolds?|catalysts?|catalytic|convert[eo]rs?|dpf|particulate|cent(?:re|er|ral)|middle|mid)\b/i;
+
 type Fault = { zone: string; label: string; place: Place };
 
 /** Use the same part names for the line, camera target and glow. */
@@ -82,16 +86,22 @@ export function pinAnchor(archetype: VehicleArchetype, { zone, label, place }: F
   const model = MODELS[archetype];
   const materials = realPartFor(zone, label, model)?.materials;
   const side = place.side === "both" ? null : place.side;
+  const end = markedEnd(zone, label);
   const sign = side === null ? 0 : side === "offside" ? 1 : -1;
   if (place.end && (materials?.includes("Pad") || materials?.includes(model.caliper))) {
     const [x, y, z] = place.end === "front" ? model.points.frontPad : model.points.rearPad;
     return { position: [x, y, sign * z], faces: side ?? place.end };
   }
-  if (model.points.exhaust && materials?.includes("Exhaust")) {
+  if (zone === "exhaust_emissions" && end === "rear" && AHEAD_OF_TAILPIPE.test(label)) {
+    // A pin under the rear axle says "rear" and keeps off the tailpipe.
+    const [, y, z] = anchorFor(zone, { side, end: null }, archetype).position;
+    return { position: [model.measures.rearAxle, y, z], faces: side ?? "rear" };
+  }
+  if (end === "rear" && model.points.exhaust && materials?.includes("Exhaust")) {
     const [x, y, z] = model.points.exhaust;
     return { position: [x, y, sign * z], faces: "rear" };
   }
-  return anchorFor(zone, place, archetype);
+  return anchorFor(zone, { side, end }, archetype);
 }
 
 /** Keep the button clear of the lit parts. For both sides the line still points to the middle. */

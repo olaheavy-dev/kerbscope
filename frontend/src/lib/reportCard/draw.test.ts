@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { CardStatus, ReportCard } from "@/lib/reportCard/card";
+import type { CardPin, CardStatus, ReportCard } from "@/lib/reportCard/card";
 import { type CardKind, drawCard } from "@/lib/reportCard/draw";
 import { type Drawn, recordCanvas } from "@/lib/reportCard/testing/canvas";
 import type { AnswerTone } from "@/lib/vehicles/buyerAnswer";
@@ -44,6 +44,7 @@ async function draw(
   readings = RISES,
   showPlate = false,
   kind: CardKind = "whole",
+  pins: CardPin[] = [],
 ) {
   const fact = { title: "Mileage", status, text: "The words.", source: null, list: null };
   const card: ReportCard = {
@@ -54,12 +55,13 @@ async function draw(
     tone,
     headline: "The answer",
     picture: { src: "/car.webp", width: 600, height: 338 },
-    pins: [],
+    pictureCredit: null,
+    pins,
     caption: "An illustration, not this car.",
     rows: [{ ...fact, readings, short: fact }],
     questions: ["A question?"],
     source: "The source.",
-    short: { list: null, facts: [fact], pins: [], source: "The source." },
+    short: { list: null, facts: [fact], pins, source: "The source." },
   };
   canvas.reset();
   await drawCard(card, kind, showPlate);
@@ -81,6 +83,18 @@ const TONES = {
 } satisfies Record<AnswerTone, boolean>;
 
 describe("the colours of the saved report card", () => {
+  it.each(["short", "whole"] as const)(
+    "draws a dashed ring only around the hidden pin on the %s card",
+    async (kind) => {
+      const all = await draw("ask", "neutral", RISES, false, kind, [
+        { number: 1, x: 15, y: 85, partX: 15, partY: 85, hidden: true },
+        { number: 2, x: 46, y: 82, partX: 46, partY: 82, hidden: false },
+      ]);
+      const rings = all.filter((one) => one.kind === "stroke" && one.colour === "#ffffff");
+      expect(rings.map(({ isDashed }) => isDashed)).toEqual([true, false]);
+    },
+  );
+
   it.each(Object.entries(STATUSES))(
     "uses green for a row that is %s: %s",
     async (status, isGood) => {

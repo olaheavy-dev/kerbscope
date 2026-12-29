@@ -1,5 +1,5 @@
 import Image from "next/image";
-import type { ComponentType } from "react";
+import type { ComponentType, ReactNode } from "react";
 
 import { CarDetails } from "@/components/chat/CarDetails";
 import { CarHeadline } from "@/components/chat/CarHeadline";
@@ -50,6 +50,7 @@ export function CarResult({
   onRecalls,
   onSimilar,
   onReportCard,
+  hint,
 }: {
   audit: VehicleAuditResponse;
   busy: boolean;
@@ -58,6 +59,7 @@ export function CarResult({
   onRecalls: () => void;
   onSimilar: () => void;
   onReportCard: () => void;
+  hint?: ReactNode;
 }) {
   const { vehicle, verification } = audit;
   const { tone, headline, reasons, itemCount } = buyerAnswer(audit);
@@ -230,6 +232,7 @@ export function CarResult({
           Report card
         </button>
       </div>
+      {hint}
 
       {/* Open when there is no history to show, so the person still has a next step. */}
       <WhoCanHelp

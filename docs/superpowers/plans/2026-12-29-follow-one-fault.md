@@ -52,7 +52,7 @@
 ## Decided while building
 
 - **"Money owed", not "Outstanding finance".** The first screen says "money owed on the car" just above, and so do About and Compare. "Outstanding finance" stays in the car window (#392).
-- **The disc is behind the spokes,** so the picture looks like one photograph. The drawing had a flat disc on top of the wheel. The clean part of the wheel comes from the rear wheel of the same picture. No AI made it.
+- **The disc is behind the spokes,** so the picture looks like one photograph. The drawing had a flat disc on top of the wheel. No AI made the change. When the car pictures became light blue (#248), we made this one again from the new Fiesta, whose front wheel has no X-ray parts to take away.
 - **Only the line moves.** In the drawing, the cards also came up as a person scrolled. A card that waits for a scroll can stay empty when code fails, so the words are always there.
 - **All of the line or none of it.** A line with a missing piece looks broken.
 - **The blue band uses the site's own band colour** (`brand-band`, as on About), a little lighter than in the drawing.

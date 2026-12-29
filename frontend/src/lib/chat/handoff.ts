@@ -3,10 +3,10 @@ import type { HelpTopic } from "@/lib/assistant/topics";
 export type ToolTopic = Exclude<HelpTopic, "History">;
 
 /** A card that a link on another page asks the chat to open. The chat uses the car that it knows. */
-export type ChatRequest = { topic: ToolTopic };
+export type ChatRequest = { topic: ToolTopic | "Credits" };
 
 /** The addresses of the cards that have a link of their own. */
-export const TOOL_ADDRESS = { Quote: "#quote", Rights: "#rights" } as const;
+export const TOOL_ADDRESS = { Quote: "#quote", Rights: "#rights", Credits: "#credits" } as const;
 
 // It stays in this tab's memory, not in an address or in storage.
 let waiting: { request: ChatRequest; sentAt: number } | null = null;

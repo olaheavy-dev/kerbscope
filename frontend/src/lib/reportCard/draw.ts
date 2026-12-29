@@ -12,7 +12,7 @@ import {
   type ShortFact,
   type ShortList,
 } from "@/lib/reportCard/card";
-import { BEAM, CAR, isLongName } from "@/lib/reportCard/hero";
+import { BEAM, CAR, isLongName, NAME_RIGHT } from "@/lib/reportCard/hero";
 import type { CardPicture, TextLine } from "@/lib/reportCard/pdf";
 import type { AnswerTone } from "@/lib/vehicles/buyerAnswer";
 
@@ -83,12 +83,13 @@ export function wrap(text: string, width: number, measure: (text: string) => num
   return line ? [...lines, line] : lines;
 }
 
-/** The narrowest width that needs no more lines, so that no word stands alone at the end. */
+/** The narrowest width that needs no more lines and cuts no word, so that no word stands alone at the end. */
 export function balanced(text: string, width: number, measure: (text: string) => number): number {
   const most = wrap(text, width, measure).length;
   if (most < 2) return width;
+  const least = Math.max(width / 2, ...text.split(/\s+/).map(measure));
   let narrow = width;
-  while (narrow > width / 2 && wrap(text, narrow - 4, measure).length === most) narrow -= 4;
+  while (narrow - 4 >= least && wrap(text, narrow - 4, measure).length === most) narrow -= 4;
   return narrow;
 }
 
@@ -184,7 +185,13 @@ function paint(
     for (const path of paths) ctx.stroke(new Path2D(path));
     ctx.restore();
   };
-  const badge = (number: number, x: number, y: number, radius: number, ring: boolean) => {
+  const badge = (
+    number: number,
+    x: number,
+    y: number,
+    radius: number,
+    ring: "solid" | "dashed" | null,
+  ) => {
     if (isMeasuring) return;
     ctx.beginPath();
     ctx.arc(x, y, radius, 0, Math.PI * 2);
@@ -192,8 +199,10 @@ function paint(
     ctx.fill();
     if (ring) {
       ctx.lineWidth = 2;
-      ctx.strokeStyle = "#ffffff";
+      ctx.strokeStyle = WHITE;
+      if (ring === "dashed") ctx.setLineDash([5, 4]);
       ctx.stroke();
+      ctx.setLineDash([]);
     }
     const size = Math.max(12.5, radius);
     write(String(number), x, y + size * 0.36, {
@@ -206,9 +215,11 @@ function paint(
 
   /** The car in the logo's beam of light. Gives back the bottom edge. */
   const hero = (pins: readonly CardPin[]) => {
-    const name = { size: isLongName(card.name) ? 29 : 37, weight: 700, colour: WHITE } as const;
+    const name = { size: isLongName(card.name) ? 29 : 36, weight: 700, colour: WHITE } as const;
     const details = { size: 21, colour: WHITE } as const;
-    const nameWidth = balanced(card.name, WIDTH * 0.48, (part) => widthOf(part, name));
+    const nameWidth = balanced(card.name, (WIDTH * NAME_RIGHT) / 100 - PAD, (part) =>
+      widthOf(part, name),
+    );
     const detailsWidth = WIDTH * 0.38;
     const linesOf = (text: string, width: number, style: TextStyle) =>
       text ? wrap(text, width, (part) => widthOf(part, style)).length : 0;
@@ -280,7 +291,9 @@ function paint(
       ctx.lineTo(...at(pin.x, pin.y));
       ctx.stroke();
     }
-    for (const pin of pins) badge(pin.number, ...at(pin.x, pin.y), 17, true);
+    for (const pin of pins) {
+      badge(pin.number, ...at(pin.x, pin.y), 17, pin.hidden ? "dashed" : "solid");
+    }
     return height;
   };
 
@@ -298,7 +311,7 @@ function paint(
         ctx.arc(x + 13, y + 14, 3, 0, Math.PI * 2);
         ctx.fill();
       } else if (number !== null) {
-        badge(number, x + 13, y + 14, 13, false);
+        badge(number, x + 13, y + 14, 13, null);
       }
       y = paragraph(name, x + 38, y, width - 38, { size: 20 });
       if (grade) {
@@ -381,6 +394,12 @@ function paint(
     return words.length > 0 ? paragraph(words.join(" "), x, top + step, width, style) : top + step;
   };
 
+  /** The last line of the file. */
+  const credit = (top: number, size: number) =>
+    card.pictureCredit
+      ? paragraph(card.pictureCredit, PAD, top, INNER, { size, colour: SOFT })
+      : top;
+
   let y = hero(kind === "short" ? card.short.pins : card.pins);
   y = answer(y, kind === "short" ? card.short.list : null);
   const checkedOn = `Checked on ${card.checkedOn}.`;
@@ -391,6 +410,7 @@ function paint(
     icon([NOT_KNOWN], PAD, y + 1, 25, SOFT);
     y = lead(NOT_CHECKED_LEAD, NOT_CHECKED_REST, PAD + 38, y, { size: 19, colour: SOFT });
     y = lead(checkedOn, card.short.source, PAD, y + 14, { size: 16, colour: SOFT });
+    y = credit(y + 6, 14);
     return { height: Math.ceil(y + 24), lines };
   }
   y += 12;
@@ -452,7 +472,7 @@ function paint(
         ctx.arc(PAD + 11, y + 11, 2.5, 0, Math.PI * 2);
         ctx.fill();
       } else {
-        badge(item.number, PAD + 11, y + 11, 11, false);
+        badge(item.number, PAD + 11, y + 11, 11, null);
       }
       y = paragraph(item.text, PAD + 32, y, INNER - 32, { size: 15, colour: SOFT });
       if (item.seenBefore) {
@@ -486,6 +506,7 @@ function paint(
     size: 13,
     colour: SOFT,
   });
+  y = credit(y + 5, 13);
   return { height: Math.ceil(y + PAD - 8), lines };
 }
 

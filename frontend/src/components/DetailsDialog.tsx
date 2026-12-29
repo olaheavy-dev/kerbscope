@@ -10,7 +10,7 @@ import {
   useState,
 } from "react";
 
-import { ExpandIcon } from "@/components/Icons";
+import { CloseIcon, ExpandIcon } from "@/components/Icons";
 import { CHIP_CLASS, MAIN_CHIP_CLASS } from "@/components/chat/ChatCards";
 
 /**
@@ -235,14 +235,18 @@ export function LargeWindow({
         className="bg-bg-primary text-text-primary border-border-primary m-0 h-dvh max-h-none w-full max-w-none overflow-clip p-0 backdrop:bg-black/60 sm:m-auto sm:h-[calc(100dvh-3rem)] sm:w-[calc(100%-3rem)] sm:max-w-6xl sm:rounded-lg sm:border"
       >
         <div className="flex h-full flex-col">
-          <div className="border-border-primary bg-bg-tertiary flex items-center justify-between gap-4 border-b py-1.5 pr-2 pl-4 sm:pl-7">
-            <h2 id={`${id}-title`} className="min-w-0 text-lg leading-tight font-bold break-words">
+          <div className="border-border-primary bg-bg-tertiary flex flex-wrap items-center gap-x-4 border-b py-1.5 pr-2 pl-4 sm:pl-7">
+            {/* It starts as wide as its longest word. With no room for that, Close goes to a line below. */}
+            <h2
+              id={`${id}-title`}
+              className="min-w-0 grow basis-[min-content] text-lg leading-tight font-bold break-words"
+            >
               {title}
             </h2>
             <button
               type="button"
               onClick={close}
-              className="hover:bg-surface-hover inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2 rounded-md px-3 text-base font-semibold"
+              className="hover:bg-surface-hover ml-auto inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2 rounded-md px-3 text-base font-semibold"
             >
               Close
               <CloseIcon className="h-5 w-5" />
@@ -272,17 +276,3 @@ export function LargeWindow({
     </>
   );
 }
-
-const CloseIcon = ({ className }: { className: string }) => (
-  <svg
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={2}
-    strokeLinecap="round"
-    aria-hidden="true"
-    className={className}
-  >
-    <path d="M6 6l12 12M18 6L6 18" />
-  </svg>
-);
