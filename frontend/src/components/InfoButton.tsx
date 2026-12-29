@@ -63,7 +63,8 @@ function isInSight(button: HTMLElement) {
  * Only for what a person can do without. The answer, a warning, a limit, a price, a date, a source, and what
  * somebody needs in order to fill in a field stay on the page (src/components/infoButtons.test.tsx).
  *
- * The text is the browser's own popover, so it lies over a large window too:
+ * The text is the browser's own popover, so it lies over a large window too, and Escape or a press outside
+ * closes it and not the window:
  * https://developer.mozilla.org/en-US/docs/Web/API/Popover_API. It is "auto" and not "hint", because Safari
  * has "hint" only from version 27.3. Our code gives it its place, because Safari has anchors only from 26.
  */
@@ -96,21 +97,15 @@ export function InfoButton({
   useEffect(() => {
     if (!isOpen) return;
     const text = textRef.current;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      // One Escape closes one thing. After a mouse opened the text, a browser may close the window too.
-    };
     const onMove = (event: Event) => {
       if (!buttonRef.current || !text) return;
       if (event.target instanceof Node && text.contains(event.target)) return;
       if (isInSight(buttonRef.current)) place(buttonRef.current, text, opensUp);
       else text.hidePopover();
     };
-    document.addEventListener("keydown", onKeyDown, true);
     window.addEventListener("scroll", onMove, true);
     window.addEventListener("resize", onMove);
     return () => {
-      document.removeEventListener("keydown", onKeyDown, true);
       window.removeEventListener("scroll", onMove, true);
       window.removeEventListener("resize", onMove);
     };
@@ -121,6 +116,7 @@ export function InfoButton({
     const text = textRef.current;
     return () => {
       window.clearTimeout(timer.current);
+      text?.hidePopover();
     };
   }, []);
 

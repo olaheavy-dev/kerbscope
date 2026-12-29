@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { InfoButton } from "@/components/InfoButton";
 
-// What the button does in real browsers, with its place on the screen, is in e2e/info-button.spec.ts.
+// Escape, a press outside and the place on the screen need a real browser: e2e/info-button.spec.ts.
 
 beforeEach(() => void vi.useFakeTimers());
 afterEach(() => {
@@ -78,20 +78,6 @@ it("does not open twice for a finger, which also sends pointer events", () => {
   expect(isOpen()).toBe(false);
   fireEvent.click(button());
   expect(isOpen()).toBe(true);
-});
-
-it("closes with Escape, and keeps that press from the window behind it", () => {
-  show();
-  const behind = vi.fn();
-  document.addEventListener("keydown", behind);
-  fireEvent.click(button());
-  const wasLeftAlone = fireEvent.keyDown(button(), { key: "Escape" });
-  expect(isOpen()).toBe(false);
-  expect(wasLeftAlone).toBe(false);
-  // With nothing open, Escape belongs to the window again.
-  expect(fireEvent.keyDown(button(), { key: "Escape" })).toBe(true);
-  expect(behind).toHaveBeenCalledTimes(1);
-  document.removeEventListener("keydown", behind);
 });
 
 it("closes when the keyboard moves on", () => {
