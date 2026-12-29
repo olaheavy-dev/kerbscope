@@ -86,6 +86,10 @@ const THEME_PAIRS: Pair[] = [
   ["logo-car", "logo-beam", SHAPE],
   // White words and numbers on the blue of the report card, and on its dark pins.
   ...every(["cta-ink"], ["logo-badge", "logo-car"], TEXT),
+  // The pictures of the wrong address page and the error page.
+  ["logo-beam", "scene-sky", SHAPE],
+  ["logo-beam", "scene-road", SHAPE],
+  ["logo-beam", "scene-red", SHAPE],
   // The light of the car on the button: its edge, between the light and the white car.
   ["logo-beam", "cta-bg", SHAPE],
 ];
@@ -164,6 +168,9 @@ describe.each([
       "cta-hover",
       "logo-badge",
       "logo-beam",
+      "scene-sky",
+      "scene-road",
+      "scene-sign",
     ]),
   )("keeps %s blue", (name) => {
     expect(hue(colours[name]!)).toBeGreaterThan(200);
