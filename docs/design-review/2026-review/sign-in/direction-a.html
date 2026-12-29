@@ -5,6 +5,20 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Kerbscope: Sign in, saving &amp; My cars (Direction A)</title>
     <style>
+      @font-face {
+        font-family: "Onest";
+        src: url("../../../../frontend/src/fonts/onest.woff2") format("woff2");
+        font-weight: 100 900;
+        font-display: swap;
+      }
+      @font-face {
+        font-family: "JetBrains Mono";
+        src: url("../../../../frontend/src/fonts/jetbrains-mono.woff2") format("woff2");
+        font-weight: 100 800;
+        font-display: swap;
+      }
+
+      /* The colours are copied from frontend/src/styles/tokens.css. Green (--ok) only means "checked and good". */
       :root {
         --bg: #f6f7f9;
         --surface: #ffffff;
@@ -13,12 +27,12 @@
         --line-strong: #64748b;
         --text: #0f172a;
         --muted: #475569;
-        --accent: #0f5132;
-        --accent-hover: #0a3c24;
+        --accent: #23479e;
+        --accent-hover: #193678;
         --accent-ink: #ffffff;
-        --accent-soft: #e6f4ec;
+        --accent-soft: #e6ecfb;
         --plate-bg: #f5b800;
-        --plate-blue: #1d4ed8;
+        --plate-blue: #23479e;
         --plate-ink: #111827;
         --ok: #067647;
         --ok-bg: #e6f4ec;
@@ -26,7 +40,7 @@
         --warn-bg: #fef3c7;
         --danger: #b42318;
         --danger-bg: #fee2e2;
-        --focus: #0f5132;
+        --focus: #23479e;
         --font-sans: "Onest", ui-sans-serif, system-ui, -apple-system, sans-serif;
         --font-mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
       }
@@ -38,17 +52,18 @@
         --line-strong: #6b7689;
         --text: #f8fafc;
         --muted: #c7cdd8;
-        --accent: #34d399;
-        --accent-hover: #22c58b;
-        --accent-ink: #092218;
-        --accent-soft: #132a23;
+        --accent: #2f63d8;
+        --accent-hover: #3b6cdf;
+        --accent-ink: #ffffff;
+        --accent-soft: #16233f;
+        --plate-blue: #2f63d8;
         --ok: #47cd89;
         --ok-bg: #132a23;
         --warn: #fdb022;
         --warn-bg: #2f230b;
         --danger: #f97066;
         --danger-bg: #351717;
-        --focus: #34d399;
+        --focus: #6cb2ff;
       }
 
       * { box-sizing: border-box; }
@@ -121,7 +136,6 @@
       .tone-warn { color: var(--warn); font-weight: 700; }
       .tone-danger { color: var(--danger); font-weight: 700; }
       .stale-note { font-size: 0.82rem; color: var(--muted); padding: 8px 10px; border-radius: 8px; background: var(--subtle); }
-      .later-box { margin-top: 28px; padding: 16px 20px; border-radius: 12px; border: 1.5px dashed var(--line-strong); background: var(--subtle); font-size: 0.9rem; color: var(--muted); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; }
 
       .alert { border-radius: 12px; padding: 14px 16px; border: 1.5px solid var(--line); margin-bottom: 14px; font-size: 0.92rem; }
       .alert.ok { border-color: var(--ok); background: var(--ok-bg); }
@@ -157,11 +171,11 @@
         const el = document.getElementById("headerInner");
         const nav = signedIn
           ? `<a href="#" class="nav-link">${BOOKMARK} My cars (3)</a><button type="button" class="btn-secondary">alex@example.com ▾</button>`
-          : `<a href="../garage-quote/direction-a.html" class="nav-link">Garage quote</a><button type="button" class="btn-secondary">Sign in</button>`;
+          : `<a href="#" class="nav-link">Garage quote</a><button type="button" class="btn-secondary">Sign in</button>`;
         el.innerHTML = `
-          <a href="../home/direction-b.html" class="brand-link" aria-label="Kerbscope home">
-            <img class="logo-light" src="../logo/direction-a-lockup-light.svg" alt="Kerbscope" height="30" />
-            <img class="logo-dark" src="../logo/direction-a-lockup-dark.svg" alt="Kerbscope" height="30" />
+          <a href="#" class="brand-link" aria-label="Kerbscope home">
+            <img class="logo-light" src="../logo/lockup-royal-blue-light.svg" alt="Kerbscope" height="30" />
+            <img class="logo-dark" src="../logo/lockup-royal-blue-dark.svg" alt="Kerbscope" height="30" />
           </a>
           <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
             ${nav}
@@ -189,7 +203,7 @@
                 <h1>My cars</h1>
                 <p class="sub">Compare the cars you saved side by side. Saved results show the day they were checked and can go out of date.</p>
               </div>
-              <a href="../home/direction-b.html" class="btn-primary">Check another car</a>
+              <a href="#" class="btn-primary">Check another car</a>
             </div>
 
             <div class="cars-grid">
@@ -200,7 +214,7 @@
                   <span style="font-size:0.8rem;color:var(--muted);">Checked 25 Dec 2026</span>
                 </div>
                 <strong style="font-size:1.05rem;">2021 Volkswagen Golf Life</strong>
-                <div class="tone-ok">Nothing worrying on its records</div>
+                <div class="tone-ok">No current problems on its official records</div>
                 <div style="font-size:0.86rem;color:var(--muted);">MOT valid until 4 April 2027. 1 saved conversation.</div>
                 <div class="stale-note">Saved records do not update automatically.</div>
                 <div style="display:flex;gap:8px;margin-top:auto;">
@@ -216,7 +230,7 @@
                   <span style="font-size:0.8rem;color:var(--muted);">Checked 22 Dec 2026</span>
                 </div>
                 <strong style="font-size:1.05rem;">2017 Ford Fiesta Zetec</strong>
-                <div class="tone-warn">Worth a look, ask about 2 MOT items</div>
+                <div class="tone-warn">Worth viewing, but ask about 2 items from the last MOT</div>
                 <div style="font-size:0.86rem;color:var(--muted);">MOT valid until 13 March 2027. 2 saved conversations.</div>
                 <div class="stale-note">Checked 3 days ago. May be out of date.</div>
                 <div style="display:flex;gap:8px;margin-top:auto;">
@@ -232,7 +246,7 @@
                   <span style="font-size:0.8rem;color:var(--muted);">Checked 20 Dec 2026</span>
                 </div>
                 <strong style="font-size:1.05rem;">2015 Vauxhall Corsa</strong>
-                <div class="tone-danger">Walk away unless mileage drop is explained</div>
+                <div class="tone-danger">Walk away unless the seller can explain the mileage</div>
                 <div style="font-size:0.86rem;color:var(--muted);">MOT valid until 19 June 2027 (after sill retest).</div>
                 <div class="stale-note">Checked 5 days ago. May be out of date.</div>
                 <div style="display:flex;gap:8px;margin-top:auto;">
@@ -242,10 +256,7 @@
               </article>
             </div>
 
-            <div class="later-box">
-              <span><strong>Planned for later:</strong> MOT expiry reminders (only if you opt in) and remaining full-check bundle credits (#200).</span>
-              <span>Retention period: [To be settled in #168]</span>
-            </div>
+            <p class="sub" style="margin-top:28px;">A saved car stays until you delete it. We keep the answers from DVLA and DVSA in our server's memory for up to 24 hours.</p>
           `;
         } else if (view === "sign-in") {
           main.innerHTML = `
@@ -265,7 +276,7 @@
                 <p style="margin:0;font-size:0.84rem;color:var(--muted);">After signing in you return straight to <strong>YP17 KRI</strong> and it is saved automatically. You never type anything twice.</p>
               </div>
               <div>
-                <img class="illus-float" src="signin-hero.webp" alt="Miniature forest-green garage tray holding two parked British hatchbacks with a brass key and blank envelope" />
+                <img class="illus-float" src="signin-hero.webp" alt="Miniature royal blue garage tray with two parked hatchbacks, a brass key and a blank envelope" />
               </div>
             </section>
           `;
@@ -282,7 +293,7 @@
         } else if (view === "save-states") {
           main.innerHTML = `
             <div style="max-width:740px;display:flex;flex-direction:column;gap:16px;">
-              <h1>Save button states (on Car page &amp; conversations)</h1>
+              <h1>Save button states (car window and conversations)</h1>
               <div class="card" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;">
                 <div><strong>Signed out:</strong> <span style="color:var(--muted);">Sign in with an email link or Google so YP17 KRI stays saved for you.</span></div>
                 <button type="button" class="btn-secondary">${BOOKMARK} Save car</button>
@@ -333,7 +344,7 @@
               <img src="my-cars-empty.webp" alt="" style="max-width:300px;width:100%;height:auto;" />
               <h1 style="font-size:1.75rem;">No saved cars yet</h1>
               <p class="sub">Check any UK car for free and press Save to keep its MOT findings and conversations here.</p>
-              <a href="../home/direction-b.html" class="btn-primary">Check a car now</a>
+              <a href="#" class="btn-primary">Check a car now</a>
             </div>
           `;
         } else if (view === "account") {
@@ -346,7 +357,7 @@
               </div>
               <div class="card" style="border-color:var(--danger);">
                 <h2 style="color:var(--danger);">Delete account and all saved data</h2>
-                <p class="sub" style="margin-bottom:14px;">Deletes your email address, all 3 saved cars and all saved conversations permanently. This cannot be undone. [Retention rule to be settled in #168.]</p>
+                <p class="sub" style="margin-bottom:14px;">Deletes your email address, all 3 saved cars and all saved conversations permanently. This cannot be undone.</p>
                 <button type="button" class="btn-danger">Delete my account permanently</button>
               </div>
             </div>
@@ -356,7 +367,7 @@
 
       document.querySelectorAll(".state-btn").forEach((b) => b.addEventListener("click", () => render(b.dataset.view)));
       const params = new URLSearchParams(location.search);
-      if (params.get("theme") === "dark") document.documentElement.dataset.theme = "dark";
+      document.documentElement.dataset.theme = params.get("theme") ?? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
       render(params.get("view") || "my-cars");
     </script>
   </body>

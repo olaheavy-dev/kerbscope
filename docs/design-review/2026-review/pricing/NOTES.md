@@ -2,6 +2,7 @@
 
 **Date:** 25 December 2026
 **Status:** Owner approved **Direction A (Elevated Neutral Canvas + Obsidian Flagship Card)** on 25 December 2026
+**Colour:** this mock-up is history and keeps the green of its day. The site is royal blue ([0009](../../../decisions/0009-royal-blue-main-colour.md))
 **Issue:** [#200](https://github.com/olaheavy-dev/kerbscope/issues/200) (under Epic [#198](https://github.com/olaheavy-dev/kerbscope/issues/198))
 **Mock-ups:** [direction-a.html](direction-a.html) (all 6 states interactive) and [direction-b.html](direction-b.html)
 

@@ -2,6 +2,7 @@
 
 **Date:** 25 December 2026
 **Status:** Owner approved **Hybrid (Direction A + B docked 4-metric bar, preserving all existing `Icons.tsx` part icons, `View in 3D`, and view tabs)** on 25 December 2026
+**Colour:** this mock-up is history and keeps the green of its day. The site is royal blue ([0009](../../../decisions/0009-royal-blue-main-colour.md))
 **Issue:** [#192](https://github.com/olaheavy-dev/kerbscope/issues/192) (under Epic [#198](https://github.com/olaheavy-dev/kerbscope/issues/198))
 **Mock-ups:** [direction-a.html](direction-a.html) and [direction-b.html](direction-b.html) (interactive across all 8 required states and both light/dark themes, using the approved **Direction A Spotlight Reveal Badge** logo).
 
