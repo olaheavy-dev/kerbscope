@@ -175,13 +175,29 @@ for (const width of [360, 390, 1440]) {
       const hint = [...input.parentElement!.querySelectorAll("span span")].find(
         (span) => (span as HTMLElement).offsetWidth > 0,
       )!;
-      return (
-        hint.getBoundingClientRect().right > input.parentElement!.getBoundingClientRect().right
-      );
+      const words = document.createRange();
+      words.selectNodeContents(hint);
+      const inner = words.getBoundingClientRect();
+      const outer = input.parentElement!.getBoundingClientRect();
+      return inner.right > outer.right || inner.top < outer.top || inner.bottom > outer.bottom;
     });
     expect(isHintCut).toBe(false);
   });
 }
+
+test("the hint stays on one line on a small phone", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto("/");
+  const rows = await box(page).evaluate((input) => {
+    const hint = [...input.parentElement!.querySelectorAll("span span")].find(
+      (span) => (span as HTMLElement).offsetWidth > 0,
+    )!;
+    const words = document.createRange();
+    words.selectNodeContents(hint);
+    return new Set([...words.getClientRects()].map((row) => Math.round(row.top))).size;
+  });
+  expect(rows).toBe(1);
+});
 
 test("the pictures go when a chat starts, and the person goes on from the new answer", async ({
   page,

@@ -44,7 +44,7 @@ test("a car check over the limit says so under the box, which keeps the plate", 
 
   const alert = page.getByRole("alert").filter({ hasText: CHECKS });
   await expect(box(page)).toHaveValue("YP17 KRI");
-  await check(page, alert, "car-box.png", page.getByRole("main"));
+  await check(page, alert, "car-box.png", page.getByRole("main").locator("> div").first());
 });
 
 test("a question over the limit says so under it", async ({ page }) => {

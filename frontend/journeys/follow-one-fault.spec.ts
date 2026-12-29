@@ -28,12 +28,16 @@ test("a person reads the example, checks a car, and gets what the example promis
   await expect(details.getByRole("button", { name: /brake disc/i }).first()).toBeVisible();
   // We do not guess: an advisory is not a fail.
   await expect(details).toContainText(/An advisory does not make a car fail its MOT\./);
-  // Know what to ask.
-  await expect(details).toContainText(
-    /Has this been checked or put right since [^?]+\? Can I see the bill\?/,
-  );
   // We say what we do not check.
   await expect(details).toContainText("What we did not check");
   await expect(details).toContainText("Outstanding finance");
   await expect(details).toContainText("Stolen or written off");
+
+  // Know what to ask: the answer about this one fault has the question.
+  await page.keyboard.press("Escape");
+  await expect(details).toBeHidden();
+  await page.getByRole("button", { name: /^What does this mean\? .*front brake disc/i }).click();
+  await expect(page.getByTestId("chat-turn").last()).toContainText(
+    /Has this been checked or put right since [^?]+\? Can I see the bill\?/,
+  );
 });
