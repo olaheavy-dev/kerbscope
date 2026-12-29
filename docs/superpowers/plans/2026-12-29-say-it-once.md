@@ -1,0 +1,42 @@
+# Say each thing once (#373)
+
+**Goal:** the MOT answer, the car window and the rights window say each thing once, so a first-time visitor finds the point without reading the same words again.
+
+**Starts from:** `feat/clear-words` (#392), and keeps its wording.
+
+**Rules that stay:** the facts, the figures, the tester's words and the law's words do not change. Only where they stand, and how our own sentences around them read. A new sentence never claims more than the code checked. Info buttons are a later piece (#374).
+
+## What changes
+
+1. **MOT answer.** The API adds a `card` to an answer about a car: a car, lines (id, tone, title, text, MOT items) and one source line. The page draws it with an icon for each line. The AI still reads and chooses the same sentences (`AnswerFacts`), so its paid checks stay valid.
+2. **Car window.** Each MOT fault stands in full once, under "On the last MOT". The questions and the price talk use its short name.
+3. **Viewing checklist.** The insurance check stays in view. The other checks for any car start closed.
+4. **Rights window.** After an answer the form becomes one line with "Change my answers". What a card provider may owe is one closed row. The letter form opens from a button.
+5. **Home page.** One shorter line under the heading.
+
+## Acceptance criteria and their tests
+
+| Criterion | Test |
+| --- | --- |
+| No raw record lines, dates in words, facts and figures unchanged | `AnswerCardsTests`: each line, and each choice of facts for every sample car |
+| Each source once, with the sample or test note | `AnswerCardsTests.EachSourceStandsOnce` and the same loop |
+| Each MOT fault in full once in the car window | `say-it-once.spec.ts` (journey) over every sample car |
+| Always visible: the answer, "do not drive", private sale limits, "not checked", prices, sources with dates, the sample note | `say-it-once.spec.ts`, `RightsTool.test.tsx` |
+| The insurance check is in view and the other checks start closed | `ViewingChecklist.test.tsx` |
+| Rights: one line after an answer, closed card row, letter on request | `RightsTool.test.tsx`, `rights.spec.ts` |
+| The law's words do not change | `rights.test.ts`: the same set of sentences for each case |
+| Closed rows: keyboard, 44 px, 360 px, 200% text | `say-it-once.spec.ts` |
+| Green only for "checked and good" | `AnswerCardsTests` tones, `greenStates.test.tsx` |
+| Empty and error states keep their words | `AnswerCardsTests`, and the present tests of each window |
+| Home page line | `page.test.tsx` |
+
+## Decided for the cases that were not drawn
+
+- **Facts that share a line** do so only when both are in the answer, because the AI may leave out an ordinary fact. Tax and ULEZ share one only when both are good.
+- **A failed MOT, no MOT, or a history that was not read** each have their own title. Only a passed test with a date that has not run out is green.
+- **Items of mixed grades or dates** each say their own grade and date. A cut list says how many are not shown, as today.
+- **An answer from an API with no card** (during a deploy) shows today's sentences. Answers are not stored, so no old answer can show in the new form.
+- **HP and PCP:** the sentences about the finance company stay open, because it is who the person writes to.
+- **Debit card or a loan:** the closed row is "Who else to ask: your bank or the lender".
+- **Private sale:** all of it stays open. There is no card row and no letter.
+- **Early words of a car answer** do not show, because the card takes their place at once.
