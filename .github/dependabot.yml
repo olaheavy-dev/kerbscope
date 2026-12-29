@@ -1,7 +1,7 @@
 # Owned by house-template-base. Weekly updates with a 7-day cooldown (new releases wait a week, so
 # a compromised release is usually caught before it lands), minor and patch updates grouped, majors
 # separate. Security updates skip the cooldown. Stack directories follow the layer conventions:
-# backend/ (fastapi), frontend/ (nextjs).
+# backend/ (.NET), frontend/ (nextjs).
 # https://docs.github.com/en/code-security/dependabot/working-with-dependabot/dependabot-options-reference
 version: 2
 
@@ -49,3 +49,45 @@ updates:
         update-types: [minor, patch]
       npm-major:
         update-types: [major]
+
+  - package-ecosystem: docker
+    directories: ["/frontend", "/backend"]
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    labels: [dependencies]
+    commit-message:
+      prefix: chore
+      include: scope
+    groups:
+      docker-minor-and-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: docker-compose
+    directories: ["/", "/backend", "/frontend", "/tools/measure-memory"]
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    labels: [dependencies]
+    commit-message:
+      prefix: chore
+      include: scope
+    groups:
+      docker-compose-minor-and-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: nuget
+    directories: ["/", "/backend"]
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    labels: [dependencies]
+    commit-message:
+      prefix: chore
+      include: scope
+    groups:
+      nuget-minor-and-patch:
+        update-types: [minor, patch]
