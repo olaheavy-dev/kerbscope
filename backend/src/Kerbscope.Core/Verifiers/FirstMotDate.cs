@@ -12,14 +12,31 @@ public static class FirstMotDate
     /// </summary>
     private const int MostYears = 5;
 
-    /// <summary>Without a usable month of registration, the date must be within the same years of today.</summary>
-    public static DateOnly? Check(DateOnly? date, string? monthOfFirstRegistration, DateOnly today)
+    /// <summary>
+    /// A car used on roads anywhere before it was registered here is due from three years after the last day
+    /// of the year it was made: https://www.legislation.gov.uk/ukpga/1988/52/section/47 (2)(b) and (8).
+    /// </summary>
+    private const int YearsAfterMade = 3;
+
+    /// <summary>
+    /// Whole months count, because DVLA gives no day. Without a usable month of registration, the date can go
+    /// back to the year the car was made, and without that year, to the same number of years before today.
+    /// </summary>
+    public static DateOnly? Check(DateOnly? date, string? monthOfFirstRegistration, int? yearOfManufacture, DateOnly today)
     {
         var hasMonth = DateOnly.TryParseExact(
             monthOfFirstRegistration, "yyyy-MM", CultureInfo.InvariantCulture, DateTimeStyles.None, out var month) && month <= today;
-        var earliest = hasMonth ? month : today.AddYears(-MostYears);
-        // The month has no day, so all of the last month counts.
-        var latest = hasMonth ? month.AddYears(MostYears).AddMonths(1).AddDays(-1) : today.AddYears(MostYears);
+        var thisMonth = new DateOnly(today.Year, today.Month, 1);
+        int? made = yearOfManufacture >= 1900 && yearOfManufacture <= today.Year ? yearOfManufacture : null;
+
+        var earliest = hasMonth ? month : thisMonth.AddYears(-MostYears);
+        if (made is { } year)
+        {
+            var usedAbroadFirst = new DateOnly(year + YearsAfterMade, 12, 1);
+            earliest = !hasMonth ? new DateOnly(year, 1, 1) : usedAbroadFirst < month ? usedAbroadFirst : month;
+        }
+
+        var latest = (hasMonth ? month : thisMonth).AddYears(MostYears).AddMonths(1).AddDays(-1);
         return date >= earliest && date <= latest ? date : null;
     }
 }

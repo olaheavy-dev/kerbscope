@@ -17,15 +17,33 @@ export interface FirstMot {
  */
 const MOST_YEARS = 5;
 
-/** An impossible date counts as missing. With no month to use, it must be within the same years of today. */
-function canBeTrue(date: string, month: string | null, today: string): boolean {
-  const add = (day: string, years: number) =>
-    `${String(Number(day.slice(0, 4)) + years).padStart(4, "0")}${day.slice(4)}`;
-  if (!month || month > today.slice(0, 7)) {
-    return date >= add(today, -MOST_YEARS) && date <= add(today, MOST_YEARS);
+/**
+ * A car used on roads anywhere before it was registered here is due from three years after the last day of
+ * the year it was made: https://www.legislation.gov.uk/ukpga/1988/52/section/47 (2)(b) and (8).
+ */
+const YEARS_AFTER_MADE = 3;
+
+const inMonth = (year: number, month: string) => `${String(year).padStart(4, "0")}-${month}`;
+const addYears = (month: string, years: number) =>
+  inMonth(Number(month.slice(0, 4)) + years, month.slice(5, 7));
+
+/**
+ * An impossible date counts as missing. Whole months count, because DVLA gives no day. With no month to use,
+ * the date can go back to the year the car was made, or to the same number of years before today.
+ */
+function canBeTrue(date: string, month: string | null, made: number | null, today: string) {
+  const thisMonth = today.slice(0, 7);
+  const registered = month && month <= thisMonth ? month : null;
+  const year = made && made >= 1900 && made <= Number(today.slice(0, 4)) ? made : null;
+
+  let earliest = registered ?? addYears(thisMonth, -MOST_YEARS);
+  if (year) {
+    const usedAbroadFirst = inMonth(year + YEARS_AFTER_MADE, "12");
+    if (!registered) earliest = inMonth(year, "01");
+    else if (usedAbroadFirst < registered) earliest = usedAbroadFirst;
   }
   const due = date.slice(0, 7);
-  return due >= month && due <= add(month, MOST_YEARS);
+  return due >= earliest && due <= addYears(registered ?? thisMonth, MOST_YEARS);
 }
 
 /**
@@ -35,7 +53,8 @@ function canBeTrue(date: string, month: string | null, today: string): boolean {
  * have different rules. DVLA gives the registration month and no record says where a car is kept.
  */
 export function firstMot(audit: VehicleAuditResponse, today: string): FirstMot | null {
-  const { typeApproval, monthOfFirstRegistration, motExpiryDate } = audit.vehicle;
+  const { typeApproval, monthOfFirstRegistration, motExpiryDate, yearOfManufacture } =
+    audit.vehicle;
   const isUntested = wasMotHistoryRead(audit) && audit.motHistory.length === 0 && !motExpiryDate;
   if (!isUntested) return null;
 
@@ -45,7 +64,10 @@ export function firstMot(audit: VehicleAuditResponse, today: string): FirstMot |
   const recorded = audit.motTestDueDate;
   if (typeof recorded === "string" && /^\d{4}-\d{2}-\d{2}$/.test(recorded)) {
     const day = formatDate(recorded);
-    if (day !== recorded && canBeTrue(recorded, registered?.[0] ?? null, today)) {
+    if (
+      day !== recorded &&
+      canBeTrue(recorded, registered?.[0] ?? null, yearOfManufacture, today)
+    ) {
       return { when: day, isRecorded: true, isPast: recorded < today };
     }
   }

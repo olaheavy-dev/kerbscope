@@ -443,7 +443,8 @@ app.MapPost("/v1/vehicles/audit", async (
         vehicle, motHistory, motProfile is not null, motProfile?.Recall,
         recalls.Find(vehicle), similarCars.Find(vehicle, motProfile), verification, provenance,
         motHistory.Count == 0
-            ? FirstMotDate.Check(motProfile?.MotTestDueDate, vehicle.MonthOfFirstRegistration, JevVerifiers.GetUkToday(clock))
+            ? FirstMotDate.Check(
+                motProfile?.MotTestDueDate, vehicle.MonthOfFirstRegistration, vehicle.YearOfManufacture, JevVerifiers.GetUkToday(clock))
             : null));
 }).WithName("AuditVehicle")
     .WithMetadata(new VisitorLimit(VisitorAction.CarCheck))

@@ -87,6 +87,7 @@ function ComparisonViewer({ part }: { part: ExamplePart }) {
   const words = examples[part];
   const canvas = useRef<HTMLCanvasElement>(null);
   const drawing = useRef<Drawing | null>(null);
+  const isRetry = useRef(false);
   const drag = useRef<{ id: number; x: number; y: number } | null>(null);
   const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
   const [zoom, setZoom] = useState(false);
@@ -94,6 +95,9 @@ function ComparisonViewer({ part }: { part: ExamplePart }) {
   useEffect(() => {
     const element = canvas.current;
     if (!element || failed) return;
+    // The button that was pressed has gone.
+    if (isRetry.current) element.focus({ preventScroll: true });
+    isRetry.current = false;
     let closed = false;
     let errored = false;
     const fail = () => {
@@ -129,6 +133,7 @@ function ComparisonViewer({ part }: { part: ExamplePart }) {
           type="button"
           className={CHIP_CLASS}
           onClick={() => {
+            isRetry.current = true;
             setZoom(false);
             setState("loading");
           }}

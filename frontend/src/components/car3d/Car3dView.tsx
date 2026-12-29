@@ -5,6 +5,7 @@ import {
   Component,
   useCallback,
   useMemo,
+  useRef,
   useState,
   useSyncExternalStore,
   type ReactNode,
@@ -121,6 +122,7 @@ export function Car3dView({
   onSelect: (id: string) => void;
   picture: ReactNode;
 }) {
+  const view = useRef<HTMLDivElement>(null);
   const [canDraw] = useState(supportsWebGl);
   // Kept with its body shape: if one file fails, the other shapes still open.
   const [problem, setProblem] = useState<{ archetype: VehicleArchetype; text: string } | null>(
@@ -163,7 +165,11 @@ export function Car3dView({
       {lost ? (
         <button
           type="button"
-          onClick={() => setProblem(null)}
+          onClick={() => {
+            // This button goes away, so the focus moves to what stays.
+            view.current?.focus({ preventScroll: true });
+            setProblem(null);
+          }}
           className="border-border-primary bg-bg-tertiary text-text-secondary hover:text-text-primary mx-auto mt-2 block min-h-11 cursor-pointer rounded-full border px-3.5 text-xs font-semibold"
         >
           Try 3D again
@@ -171,9 +177,7 @@ export function Car3dView({
       ) : null}
     </>
   );
-  if (!canDraw || lost) return fallback;
-
-  return (
+  const car = (
     <PictureOnFailure key={archetype} picture={fallback} onFailure={onOpenFailure}>
       <div className="h-[260px] w-full sm:h-[400px]">
         <Car3dCanvas
@@ -266,5 +270,11 @@ export function Car3dView({
         , changed by us.
       </p>
     </PictureOnFailure>
+  );
+
+  return (
+    <div ref={view} tabIndex={-1} role="group" aria-label="3D car" className="outline-none">
+      {!canDraw || lost ? fallback : car}
+    </div>
   );
 }

@@ -46,7 +46,10 @@ it("shows the picture when drawing fails, and tries again when asked", async () 
   );
 
   // Still broken: the picture and the button come back.
+  retry.focus();
   fireEvent.click(retry);
+  // The button goes away. The focus stays on the car, not at the top of the page.
+  expect(screen.getByRole("group", { name: "3D car" })).toHaveFocus();
   expect(await screen.findByRole("button", { name: "Try 3D again" })).toBeVisible();
 
   canvas.breaks = false;
