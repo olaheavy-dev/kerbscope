@@ -11,11 +11,21 @@
 #   KERBSCOPE_API_IMAGE, KERBSCOPE_WEB_IMAGE   both images of one release, with their digests. The summary of
 #                                              the publishing run on GitHub has the two lines to copy
 #   KERBSCOPE_SECRETS                          the folder with the key files
+#
+# Put a release online with tools/release.sh, not with `docker compose up`: `up` takes the old servers away before
+# the database step runs, so a failure there would stop the site.
 name: kerbscope-production
+
+# At most 3 files of 10 MB for each container: 90 MB for the three, and 30 MB more while a release runs.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "3"
 
 services:
   # Makes and changes the database's tables, once, before the API starts (docs/DATABASE.md). It has the login of
-  # the role that owns the tables, and the API never sees that login. If it fails, the release stops. With an
+  # the role that owns the tables, and the API never sees that login. tools/release.sh runs it before it replaces anything. With an
   # empty file there is no database, and it does nothing: the site then has no paid AI and keeps no ratings.
   kerbscope-migrate:
     image: ${KERBSCOPE_API_IMAGE:?Set it to the API image of the release, with its digest}
@@ -40,6 +50,7 @@ services:
       - /tmp:size=16m
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
+    logging: *logging
     restart: "no"
 
   kerbscope-web:
@@ -58,6 +69,7 @@ services:
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
+    logging: *logging
     restart: unless-stopped
     stop_grace_period: 30s
     healthcheck:
@@ -105,6 +117,7 @@ services:
       - /tmp:size=16m
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
+    logging: *logging
     restart: unless-stopped
     stop_grace_period: 30s
     healthcheck:

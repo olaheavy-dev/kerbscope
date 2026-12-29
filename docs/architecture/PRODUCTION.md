@@ -35,25 +35,26 @@ The API stops when the keys for both DVLA and DVSA are missing. With only one of
 ## A release
 
 1. Each push to `main` runs the workflow [Containers](../../.github/workflows/containers.yml). It tests the app in containers, builds both images from that commit, starts this production file with them and made-up keys, and then publishes them. The summary of the run has two lines to copy. A tag is a commit. The digest (`@sha256:...`) is the exact image, so use the digest.
-2. On the server:
+2. On the server, take `compose.production.yaml` and `tools/release.sh` from **the same commit as the images**, because a release can change them. Keep the script in a folder named `tools` beside the Compose file. Then:
 
    ```bash
    export KERBSCOPE_API_IMAGE=ghcr.io/olaheavy-dev/kerbscope-api@sha256:...
    export KERBSCOPE_WEB_IMAGE=ghcr.io/olaheavy-dev/kerbscope-web@sha256:...
    export KERBSCOPE_SECRETS=/folder/with/the/key/files
-   docker compose --file compose.production.yaml up --detach --wait kerbscope-web
+   tools/release.sh
    ```
 
-   This runs `kerbscope-migrate` first, with the owner's login. If it fails, the API does not start, and `docker compose --file compose.production.yaml logs kerbscope-migrate` says why. Then the API starts with its own role.
-3. **The first release, and one that adds a table, has two steps more.** The app's role needs rights on tables that exist. So first run only the database step, then the SQL in [The database](../DATABASE.md#the-apps-role), then the command above. A later release needs only the lines of the SQL for its new table:
+   The script downloads the images, runs `kerbscope-migrate` with the owner's login, and replaces the servers only if that worked. If it fails, it says why, and the release that was running goes on answering. **Do not use `docker compose up` for a release:** it takes the old servers away before the database step runs, so a wrong password or a database fault would stop the site. Run one release at a time, because two at the same moment can clash on a container's name. While the servers are replaced, the site does not answer for a few seconds.
+3. **The first release, and one that adds a table, has two steps more.** The app's role needs rights on tables that exist. So first run `tools/release.sh tables`, which changes only the tables. Then run the SQL in [The database](../DATABASE.md#the-apps-role), and then `tools/release.sh`. A later release needs only the lines of the SQL for its new table.
 
-   ```bash
-   docker compose --file compose.production.yaml run --rm kerbscope-migrate
-   ```
+   Before the first release, the two packages must be public, which only the owner can do. Until then the server must sign in to GitHub's registry (`docker login ghcr.io`) with a token that can read packages.
+4. To go back, use the two lines, the Compose file and the script of the earlier release. Do this too when the new API does not start, because the old one is gone by then. A database that is newer than the app is fine for the API.
 
-4. To go back, use the two lines of the earlier release. A database that is newer than the app is fine for the API.
+`make check` proves the rules of the file. `make e2e-containers` also starts it, without a database and then with one. It follows the steps of a first release, with the SQL from the database page. Then it proves that a second release with a failing database step leaves the first one answering.
 
-`make check` proves the rules of the file. `make e2e-containers` also starts it, without a database and then with one. It follows the steps of a first release, with the SQL from the database page.
+## Logs
+
+Docker keeps at most 3 files of 10 MB for each container. That is 90 MB for the three, and 30 MB more while a release runs. The oldest lines go first.
 
 ## Memory
 

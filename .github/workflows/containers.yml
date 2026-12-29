@@ -21,6 +21,7 @@ on:
       - "frontend/playwright.containers.config.ts"
       - "tools/check_images.py"
       - "tools/check_production.py"
+      - "tools/release.sh"
       - "mk/containers.mk"
       - ".github/workflows/containers.yml"
   push:

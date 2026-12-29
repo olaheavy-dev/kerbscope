@@ -73,6 +73,9 @@ def file_problems(config: dict) -> list[str]:
         need(not {*KEYS, OWNER} & environment.keys(), f"{name} has a key in its environment")
         limit = int(service.get("mem_limit", 0))
         need(0 < limit == int(service.get("memswap_limit", 0)), f"{name} has no memory limit, or can swap")
+        logging = service.get("logging", {})
+        logs = {"driver": "json-file", "options": {"max-size": "10m", "max-file": "3"}}
+        need(logging == logs, f"the log of {name} has no limit, or not the one in the guide")
         need(name == WEB or "caddy_net" not in service["networks"], f"{name} is on the proxy's network")
     for name, limit in MEMORY.items():
         need(int(services[name].get("mem_limit", 0)) == limit, f"{name} does not have the memory limit in #256")
@@ -135,6 +138,12 @@ class Live:
             "      interval: 1s\n      retries: 60\n")
         self.options = ["--project-name", self.project, "--file", str(FILE), "--file", str(override)]
         self.env = {"KERBSCOPE_API_IMAGE": api, "KERBSCOPE_WEB_IMAGE": web, "KERBSCOPE_SECRETS": str(self.keys)}
+
+    def release(self, *args: str, **images: str) -> subprocess.CompletedProcess[str]:
+        """tools/release.sh, as a server runs it."""
+        files = os.pathsep.join(self.options[3::2])
+        env = self.env | images | {"COMPOSE_FILE": files, "COMPOSE_PROJECT_NAME": self.project, "COMPOSE_ENV_FILES": os.devnull}
+        return subprocess.run([str(ROOT / "tools/release.sh"), *args], env=os.environ | env, capture_output=True, text=True, timeout=180)
 
     def compose(self, *args: str, check: bool = True) -> subprocess.CompletedProcess[str]:
         return compose(*self.options, *args, env=self.env, check=check)
@@ -249,7 +258,8 @@ def database_problems(live: Live) -> list[str]:
         problems.append("the API runs although the database step failed")
 
     live.write_keys(values | {OWNER: login("postgres"), KEYS[0]: login("kerbscope_app")})
-    made = live.compose("run", "--rm", MIGRATE)
+    live.compose("rm", "--stop", "--force", API, WEB, MIGRATE)
+    made = live.release("tables")
     if "Kerbscope's tables are ready." not in made.stdout:
         problems.append(f"the database step did not make the tables: {made.stdout}")
     rights = re.search(r"```sql\n(.*?)```", (ROOT / "docs/DATABASE.md").read_text(), re.DOTALL)[1]
@@ -258,7 +268,8 @@ def database_problems(live: Live) -> list[str]:
     if (given := sql(rights)).returncode:
         problems.append(f"the SQL in docs/DATABASE.md does not work: {given.stderr}")
 
-    live.compose("up", "--detach", "--wait", WEB)
+    if (released := live.release()).returncode:
+        return [*problems, f"a first release does not start:\n{released.stderr[-1500:]}"]
     rating = {"id": str(uuid.uuid4()), "topic": "mot-history-analyst", "factIds": [], "isHelpful": True, "reasons": []}
     status, said = live.ask(f"http://{WEB}:3000/api/v1/assistant/ratings", rating)
     if status != 204 or sql("SELECT count(*) FROM answer_ratings").stdout.strip() != "1":
@@ -271,6 +282,38 @@ def database_problems(live: Live) -> list[str]:
     logs = live.compose("logs", "--no-log-prefix", API, WEB, MIGRATE)
     if live.marker in logs.stdout + logs.stderr:
         problems.append("a password is in the logs")
+    return problems + next_release_problems(live, values)
+
+
+def next_release_problems(live: Live, values: dict[str, str]) -> list[str]:
+    """Release 1 runs. Release 2 cannot change the tables, so release 1 must go on answering. Then it can."""
+    def servers() -> str:
+        return live.compose("ps", "--status", "running", "--quiet", "--no-trunc", API, WEB).stdout
+
+    def answers() -> bool:
+        return live.ask(f"http://{WEB}:3000/api/v1/vehicles/sample-cars")[0] == 200
+
+    # Release 2 is the same two images with new names. Compose then replaces the servers, as for any new release.
+    second = {name: f"{live.project}-{name.lower()}:2" for name in ("KERBSCOPE_API_IMAGE", "KERBSCOPE_WEB_IMAGE")}
+    problems = []
+    first = servers()
+    try:
+        for name, image in second.items():
+            subprocess.run(["docker", "tag", live.env[name], image], check=True)
+        live.write_keys(values | {OWNER: f"Host=db;Database=postgres;Username=postgres;Password=wrong-{live.marker}"})
+        if live.release(**second).returncode == 0:
+            problems.append("a release says that it worked, although the database step failed")
+        if servers() != first or not answers():
+            problems.append("a failed database step takes the running site down")
+
+        live.write_keys(values | {OWNER: f"Host=db;Database=postgres;Username=postgres;Password={live.marker}"})
+        if (released := live.release(**second)).returncode:
+            problems.append(f"the second release does not start:\n{released.stderr[-1500:]}")
+        elif servers() == first or not answers():
+            problems.append("the second release did not replace the servers, or does not answer")
+    finally:
+        live.compose("rm", "--stop", "--force", API, WEB, MIGRATE, check=False)
+        subprocess.run(["docker", "image", "rm", *second.values()], capture_output=True)
     return problems
 
 
