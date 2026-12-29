@@ -23,6 +23,7 @@ import {
 import { PartComparison } from "@/components/car3d/PartComparison";
 import { CarDetails } from "@/components/chat/CarDetails";
 import { CarResult } from "@/components/chat/CarResult";
+import { CreditsCard } from "@/components/chat/CreditsCard";
 import { CompareForm } from "@/components/CompareForm";
 import { QuoteCard, RightsCard } from "@/components/chat/ToolCards";
 import { AskBox } from "@/components/chat/AskBox";
@@ -61,6 +62,7 @@ import {
   WrenchIcon,
 } from "@/components/Icons";
 import { findComparison } from "@/lib/compare/request";
+import { CREDITS_SAYS, isCreditsQuestion } from "@/lib/credits/question";
 import {
   takeAddressRequest,
   takeChatRequest,
@@ -143,6 +145,8 @@ type Reply =
   | { kind: "recalls"; audit: VehicleAuditResponse; isChosen?: boolean }
   | { kind: "similar"; audit: VehicleAuditResponse }
   | { kind: "report-card"; audit: VehicleAuditResponse }
+  /** Who made the pictures and the rest. The conversation has one of these at most. */
+  | { kind: "credits" }
   /** The plate is the car that the chat was about when it opened. */
   | { kind: "tool"; topic: ToolTopic; plate?: string }
   /** Asks for the cars to compare, or reads the plates that the person typed. */
@@ -211,6 +215,7 @@ function announce(turns: readonly Turn[], checking: string | null): string {
     const state = reply.kind === "tool" ? "ready" : "open";
     return `${name}${number > 1 ? ` ${number}` : ""} is ${state}, above the question box.`;
   }
+  if (reply.kind === "credits") return "The credits are above the question box.";
   if (reply.kind === "compared") {
     const number = numberOf(turns, turn);
     return `Comparison${number > 1 ? ` ${number}` : ""} of ${shortNames(reply.pair).join(" and ")} is ready, above the question box.`;
@@ -281,6 +286,10 @@ export function ChatPage({ below }: { below?: ReactNode }) {
     if (!request) return;
     openedByOtherPageRef.current = true;
     const { topic } = request;
+    if (topic === "Credits") {
+      openCredits(CREDITS_SAYS);
+      return;
+    }
     const plate = car ? plainPlate(car.vehicle.registrationNumber) : undefined;
     addTurn(SAYS[topic], { kind: "tool", topic, plate });
   });
@@ -399,6 +408,11 @@ export function ChatPage({ below }: { below?: ReactNode }) {
 
   const openTool = (topic: ToolTopic, toolPlate?: string) =>
     addTurn(SAYS[topic], { kind: "tool", topic, plate: toolPlate });
+
+  function openCredits(says: string) {
+    setTurns((before) => before.filter(({ reply }) => reply.kind !== "credits"));
+    addTurn(says, { kind: "credits" });
+  }
 
   /** A topic under an off-topic reply opens its tool. The question is not about it, so it is not asked again. */
   function openTopic(topic: HelpTopic) {
@@ -658,6 +672,10 @@ export function ChatPage({ below }: { below?: ReactNode }) {
       // The person went on with something else, so the box is for questions again.
       setPlateOpen(false);
       setProblem(null);
+    }
+    if (isCreditsQuestion(text)) {
+      openCredits(text);
+      return;
     }
     keepsBoxRef.current = !started && document.activeElement === boxRef.current;
     if (isQuestion) answerAbout({ text }, car);
@@ -953,6 +971,8 @@ export function ChatPage({ below }: { below?: ReactNode }) {
         return <SimilarCard audit={reply.audit} number={numberOf(turns, turn)} />;
       case "report-card":
         return <ReportCardAnswer audit={reply.audit} number={numberOf(turns, turn)} />;
+      case "credits":
+        return <CreditsCard />;
       case "tool":
         if (reply.topic === "Quote")
           return (
