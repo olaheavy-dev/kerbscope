@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { type Page, expect, test } from "@playwright/test";
+import { car, motTest } from "../src/lib/reportCard/testing/cars";
 
 const WRONG_TOTAL = {
   subtotalExVatGbp: 321,
@@ -109,7 +110,7 @@ async function compareLines(page: Page) {
   await page.route("**/api/v1/vehicles/audit", (route) =>
     route.fulfill({
       status: 200,
-      json: {
+      json: car({
         vehicle: {
           registrationNumber: "YP17 KRI",
           make: "FORD",
@@ -118,9 +119,8 @@ async function compareLines(page: Page) {
           bodyArchetype: "Hatchback",
         },
         motHistory: [
-          {
+          motTest("2026-03-14", {
             testNumber: "1",
-            completedDate: "2026-03-14",
             result: "PASSED",
             odometerMiles: 54120,
             defects: [
@@ -131,12 +131,11 @@ async function compareLines(page: Page) {
               },
               { text: "Offside rear tyre worn", severity: "MAJOR", zone: "rear_right_tyre" },
             ],
-          },
+          }),
         ],
         motHistoryRead: true,
-        verification: {},
         provenance: { vehicleSource: "mock", motSource: "mock" },
-      },
+      }),
     }),
   );
   await page.route("**/api/v1/verifiers/quote-check", (route) =>

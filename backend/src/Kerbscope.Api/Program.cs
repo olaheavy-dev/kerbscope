@@ -594,7 +594,8 @@ app.MapPost("/v1/assistant/run", async (
     }
 
     return Results.Ok(result);
-}).WithName("RunAssistant").WithMetadata(new VisitorLimit(VisitorAction.Question));
+}).WithName("RunAssistant").WithMetadata(new VisitorLimit(VisitorAction.Question))
+    .Produces<AgentRunResult>();
 
 var sseJsonOptions = new JsonSerializerOptions(JsonSerializerDefaults.Web);
 sseJsonOptions.Converters.Add(new JsonStringEnumConverter(allowIntegerValues: false));

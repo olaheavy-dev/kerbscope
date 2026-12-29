@@ -21,10 +21,16 @@ const car = (registrationNumber: string) =>
     },
     motHistory: [],
     motHistoryRead: true,
-    verification: { ulezStatus: "Compliant", clockingDetected: false, clockingFlags: [] },
+    verification: {
+      averageAnnualMiles: 6000,
+      ulezStatus: "Compliant",
+      clockingDetected: false,
+      clockingFlags: [],
+    },
     provenance: { vehicleSource: "live-production", motSource: "live" },
   }) as unknown as VehicleAuditResponse;
 
+vi.mock("@/lib/api/browser", () => import("@/lib/api/browserForTests"));
 const fetchMock = vi.fn<typeof fetch>();
 /** The made-up cars that this copy of the site offers. The live site has none. */
 const samples = vi.hoisted(() => vi.fn(async (): Promise<string[]> => []));

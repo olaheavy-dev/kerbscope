@@ -3,16 +3,24 @@ import { Activity } from "react";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 
-import { api } from "@/lib/api/browser";
+import type { api } from "@/lib/api/browser";
 import type { VehicleAuditResponse } from "@/lib/vehicles/auditClient";
 import { buyerAnswer } from "@/lib/vehicles/buyerAnswer";
 import { pressAsSoonAsShown } from "@/testing/pressAsSoonAsShown";
 
 import { QuoteTool } from "./QuoteTool";
 
-vi.mock("@/lib/api/browser", () => ({ api: { GET: vi.fn(), POST: vi.fn() } }));
-
-const post = vi.mocked(api.POST);
+const post = vi.hoisted(() => vi.fn<typeof api.POST>());
+vi.mock("@/lib/api/browser", async () => {
+  const { api: client } = await import("@/lib/api/browserForTests");
+  return {
+    api: {
+      ...client,
+      POST: (...args: Parameters<typeof api.POST>) =>
+        args[0] === "/v1/verifiers/quote-check" ? post(...args) : client.POST(...args),
+    },
+  };
+});
 
 const REPORT = {
   subtotalExVatGbp: 321,
@@ -373,7 +381,12 @@ const audit = (over: object = {}) => ({
   },
   motHistory: [MOT_TEST],
   motHistoryRead: true,
-  verification: { ulezReason: "", clockingDetected: false, clockingFlags: [] },
+  verification: {
+    averageAnnualMiles: 6000,
+    ulezReason: "",
+    clockingDetected: false,
+    clockingFlags: [],
+  },
   provenance: { vehicleSource: "mock", motSource: "mock" },
   ...over,
 });
