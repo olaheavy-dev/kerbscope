@@ -48,7 +48,7 @@ export function SellerQuestions({ audit }: { audit: VehicleAuditResponse }) {
         className="border-border-primary bg-bg-tertiary text-text-primary hover:border-border-secondary hover:bg-surface-hover inline-flex min-h-11 cursor-pointer items-center gap-2 self-start rounded-full border px-4 text-sm font-semibold"
       >
         {state === "copied" ? (
-          <CheckIcon className="text-accent-primary h-4 w-4 shrink-0" />
+          <CheckIcon className="text-status-success h-4 w-4 shrink-0" />
         ) : (
           <CopyIcon className="h-4 w-4 shrink-0" />
         )}

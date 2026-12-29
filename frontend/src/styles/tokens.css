@@ -50,28 +50,34 @@
   --color-text-secondary: #c7cdd8;
   --color-text-tertiary: #9aa3b2;
   --color-text-inverse: #0f1115;
-  --color-text-link: #34d399;
+  --color-text-link: #6cb2ff;
 
   /* Borders and focus */
   --color-border-primary: #2a2f3a;
   --color-border-secondary: #6b7689;
-  --color-focus-ring: #34d399;
+  --color-focus-ring: #6cb2ff;
 
-  /* Accent, CTA, UK Plate, and Status */
-  --color-accent-primary: #34d399;
-  --color-accent-primary-hover: #6ee7b7;
-  --color-accent-soft: #132a23;
-  --color-cta-bg: #34d399;
-  --color-cta-ink: #092218;
-  --color-cta-hover: #6ee7b7;
-  --color-logo-badge: #34d399;
-  --color-logo-beam: #ecfdf5;
-  --color-logo-car: #092218;
+  /*
+   * Accent, CTA, UK Plate, and Status. The accent is royal blue, and it never means "good": only
+   * status-success is green. On a dark page the blue of a button is too dark for words and icons, so
+   * the accent and the links are a lighter blue.
+   */
+  --color-accent-primary: #6cb2ff;
+  --color-accent-primary-hover: #9bcbff;
+  --color-accent-soft: #16233f;
+  --color-cta-bg: #2f63d8;
+  --color-cta-ink: #ffffff;
+  --color-cta-hover: #3b6cdf;
+  --color-logo-badge: #2f63d8;
+  --color-logo-beam: #dbe5fe;
+  --color-logo-car: #0a1838;
   --color-plate-bg: #f5b800;
-  --color-plate-blue: #1d4ed8;
+  /* The band is the blue of the main button in both themes, on purpose. */
+  --color-plate-blue: #2f63d8;
   --color-plate-ink: #111827;
   --color-plate-placeholder: #3b2f00;
   --color-status-success: #47cd89;
+  --color-status-success-soft: #132a23;
   --color-status-warning: #fdb022;
   --color-status-danger: #f97066;
 
@@ -98,31 +104,34 @@
   --color-text-secondary: #475569;
   --color-text-tertiary: #526071;
   --color-text-inverse: #ffffff;
-  --color-text-link: #0f5132;
+  --color-text-link: #23479e;
 
   /* Borders and focus */
   --color-border-primary: #d8dee6;
   --color-border-secondary: #64748b;
-  --color-focus-ring: #0f5132;
+  --color-focus-ring: #23479e;
 
   /* Accent, CTA, and Status */
-  --color-accent-primary: #0f5132;
-  --color-accent-primary-hover: #0a3c24;
-  --color-accent-soft: #e6f4ec;
-  --color-cta-bg: #0f5132;
+  --color-accent-primary: #23479e;
+  --color-accent-primary-hover: #193678;
+  --color-accent-soft: #e6ecfb;
+  --color-cta-bg: #23479e;
   --color-cta-ink: #ffffff;
-  --color-cta-hover: #0a3c24;
-  --color-logo-badge: #0f5132;
-  --color-logo-beam: #d1fae5;
-  --color-logo-car: #092218;
+  --color-cta-hover: #193678;
+  --color-logo-badge: #23479e;
+  --color-logo-beam: #dbe5fe;
+  --color-logo-car: #0a1838;
+  --color-plate-blue: #23479e;
   --color-status-success: #067647;
+  --color-status-success-soft: #e6f4ec;
   --color-status-warning: #93530a;
   --color-status-danger: #b42318;
 }
 
 /*
  * A panel that stays dark in both themes, focus ring included. It sets the colours that such a panel
- * uses today: add one here before a panel uses it. `brand-band` is the same in the logo's green.
+ * uses today: add one here before a panel uses it. `brand-band` is the same in a deep royal
+ * blue. A blue button is hard to see on it, so its buttons are white.
  */
 .dark-panel {
   --color-bg-primary: #111215;
@@ -130,21 +139,24 @@
   --color-surface-hover: #242830;
   --color-text-primary: #f8fafc;
   --color-text-secondary: #c7cdd8;
-  --color-text-link: #34d399;
+  --color-text-link: #6cb2ff;
   --color-border-primary: #2a2f3a;
   --color-border-secondary: #6b7689;
-  --color-focus-ring: #34d399;
-  --color-accent-primary: #34d399;
-  --color-accent-soft: #132a23;
-  --color-cta-bg: #34d399;
-  --color-cta-ink: #092218;
-  --color-cta-hover: #6ee7b7;
+  --color-focus-ring: #6cb2ff;
+  --color-accent-primary: #6cb2ff;
+  --color-accent-soft: #16233f;
+  --color-cta-bg: #2f63d8;
+  --color-cta-ink: #ffffff;
+  --color-cta-hover: #3b6cdf;
 }
 
 .dark-panel.brand-band {
-  --color-bg-primary: #0c3b26;
-  --color-bg-secondary: #0c3b26;
-  --color-surface-hover: #145236;
-  --color-text-secondary: #d5e6dc;
-  --color-border-secondary: #8fb8a2;
+  --color-bg-primary: #172f6b;
+  --color-bg-secondary: #172f6b;
+  --color-surface-hover: #223f86;
+  --color-text-secondary: #d5dff5;
+  --color-border-secondary: #8fa5da;
+  --color-cta-bg: #ffffff;
+  --color-cta-ink: #23479e;
+  --color-cta-hover: #dbe5fe;
 }
