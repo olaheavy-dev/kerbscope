@@ -45,6 +45,7 @@ const CREDITS = [
   "photo credits",
   "the image sources",
   "the credits and sources",
+  "the credits page",
 ];
 const WAYS_TO_SEE = [
   "*",
@@ -82,6 +83,10 @@ const NOT_OURS = [
   "the car in the picture",
   "the pictures of the damage",
   "the pictures in the advert",
+  // A seller's own photos.
+  "the photos of the car",
+  "the pictures of a car",
+  "the images of your car",
   "the report",
   "the seller",
 ];
@@ -112,6 +117,7 @@ describe("the questions that open the credits", () => {
     "Who was the designer of the icons?",
     "Are the car pictures real?",
     "What font is this?",
+    "What is the font?",
   ])("%s", (text) => expect(isCreditsQuestion(text)).toBe(true));
 });
 
@@ -125,6 +131,8 @@ describe("the questions that are for the rest of the chat", () => {
     "Can I buy a car on credit?",
     "Can I get credits back from the garage?",
     "Is the car in the picture real?",
+    "Are the photos of the car real?",
+    "Who took the photos of the car?",
     "Are the MOT records real?",
     "Where do the records say it was tested?",
     "What licence do I need to drive a van?",

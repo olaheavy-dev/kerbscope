@@ -9,15 +9,15 @@ const ASK = [
 const WHOSE = "(?:(?:the|these|your|those|this) )?";
 const ON_SITE = / (?:on|in) (?:this|the|your) (?:site|website|page|app|chat)\b/;
 const PICTURE = "(?:pictures?|images?|photos?|illustrations?|drawings?|artwork)";
-/** Not "of this car" or "of the damage": those can be somebody's own photos. */
-const OF_CARS = "(?: of (?:(?:the|a|your) )?cars?)?";
+/** Not "of the car" or "of the damage": those can be a seller's own photos. */
+const OF_CARS = "(?: of (?:(?:the|your) )?cars)?";
 /** "Model" alone can be the model of a car, so it needs "3D". */
-const ART = `(?:(?:car )?${PICTURE}${OF_CARS}|3d (?:cars?|models?|pictures?)${OF_CARS}|icons?|fonts?)`;
+const ART = `(?:(?:car )?${PICTURE}${OF_CARS}|3d (?:cars?|models?|pictures?)(?: of (?:(?:the|a|your) )?cars?)?|icons?|fonts?)`;
 const RECORDS =
   "(?:(?:car|mot|vehicle|dvla|dvsa|tax) )*(?:data|records|information)(?: about (?:the|my|this) car)?";
 const OF_ART = `(?:(?:car )?${PICTURE}|icon|font)`;
 /** "Credit" and "car credits" can be about money, so one credit needs a picture beside it. */
-const CREDITS = `(?:(?:${OF_ART} |site )?credits(?: and sources)?|${OF_ART} (?:credit|sources?))`;
+const CREDITS = `(?:(?:${OF_ART} |site )?credits(?: and sources| page)?|${OF_ART} (?:credit|sources?))`;
 const PERSON = "(?:artist|illustrator|designer)";
 const MADE = "(?:made|created|drawn|generated)";
 
@@ -34,7 +34,7 @@ const CREDITS_QUESTIONS = [
   `did (?:you|kerbscope|(?:an )?ai) (?:make|draw|create|design|generate) ${WHOSE}${ART}`,
   `(?:what|which) (?:${OF_ART}s?|sources) do you use`,
   "what are your sources",
-  "(?:what|which) fonts? (?:is this|are these|does this (?:site|page) use)",
+  "(?:what|which) (?:fonts? (?:is this|are these|does this (?:site|page) use)|is the font)",
   `(?:what|which) licen[cs]es? (?:are|is|do) ${WHOSE}${ART} (?:under|have)`,
 ].join("|");
 
