@@ -116,11 +116,27 @@ for (const width of [360, 768, 1440]) {
   });
 }
 
+test("on a wide screen the footer keeps its links beside its words", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/privacy");
+  const words = (await page
+    .getByRole("contentinfo")
+    .getByText(/^Kerbscope is independent/)
+    .boundingBox())!;
+  const link = (await footerLink(page).boundingBox())!;
+  expect(link.y).toBeLessThan(words.y + words.height);
+  expect(link.x).toBeGreaterThan(words.x + words.width);
+});
+
 test("the credits look right", async ({ page }) => {
   await page.goto("/#credits");
   await expect(credits(page)).toBeVisible();
   // Tall enough to show every credit in one picture.
-  await page.setViewportSize({ width: page.viewportSize()!.width, height: 3000 });
+  const hidden = await credits(page)
+    .locator("[data-scroller]")
+    .evaluate((scroller) => scroller.scrollHeight - scroller.clientHeight);
+  const { width, height } = page.viewportSize()!;
+  await page.setViewportSize({ width, height: height + hidden });
   await expect(credits(page)).toHaveScreenshot("credits-window.png", { maxDiffPixelRatio: 0.01 });
   await credits(page).getByRole("button", { name: "Close" }).click();
   await expect(card(page)).toHaveScreenshot("credits-card.png", { maxDiffPixelRatio: 0.01 });

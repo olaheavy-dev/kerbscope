@@ -59,7 +59,9 @@ describe("the credits in the chat", () => {
             .getAllByRole("link")
             .map((each) => each.getAttribute("href"));
           expect(links).toContain(link);
-          expect(links).toContain(LICENCES[licence].link);
+          const licenceLink = LICENCES[licence].link;
+          if (!group.licence) expect(links).toContain(licenceLink);
+          else expect(section.querySelector(`a[href="${licenceLink}"]`)).toBeInTheDocument();
           expect(row).toHaveTextContent(work);
           expect(row).toHaveTextContent(copyright ?? `by ${maker}`);
         }

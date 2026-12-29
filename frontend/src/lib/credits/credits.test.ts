@@ -144,6 +144,7 @@ it("credits DVLA and DVSA under the Open Government Licence, in the words that i
   expect(new Set(sources.map(({ maker }) => maker))).toEqual(new Set(["DVLA", "DVSA"]));
   expect(sources.every(({ licence }) => licence === "ogl")).toBe(true);
   expect(records.note).toBe(OGL_STATEMENT);
+  expect(records.licence).toBe("ogl");
   expect(OGL_STATEMENT).toBe(
     "Contains public sector information licensed under the Open Government Licence v3.0.",
   );

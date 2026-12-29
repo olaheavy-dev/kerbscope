@@ -49,6 +49,8 @@ export interface CreditGroup {
   short: string;
   /** For every credit in the group. */
   note?: string;
+  /** One licence for the whole group. The note links to it. */
+  licence?: keyof typeof LICENCES;
   credits: readonly Credit[];
 }
 
@@ -118,7 +120,7 @@ export const CREDIT_GROUPS: readonly CreditGroup[] = [
           vinish("Luxury SUV"),
         ],
         changes:
-          "We smoothed the body of the first and fitted the cabin, wheels and brakes of the second. The windows, lights and grille are ours.",
+          "We smoothed Mint’s body and fitted the cabin, wheels and brakes of the Luxury SUV. The windows, lights and grille are ours.",
       },
       {
         id: "coupe",
@@ -144,7 +146,7 @@ export const CREDIT_GROUPS: readonly CreditGroup[] = [
           },
         ],
         changes:
-          "We smoothed the body of the first and fitted the cab, wheels and brakes of the second. The windows, lights and doors are ours.",
+          "We smoothed Mint’s body and fitted Tevy’s cab, wheels and brakes. The windows, lights and doors are ours.",
       },
     ],
   },
@@ -153,6 +155,7 @@ export const CREDIT_GROUPS: readonly CreditGroup[] = [
     title: "Car records",
     short: "DVLA and DVSA",
     note: OGL_STATEMENT,
+    licence: "ogl",
     credits: [
       {
         id: "vehicle",
@@ -244,7 +247,7 @@ export const CREDIT_GROUPS: readonly CreditGroup[] = [
     credits: [
       {
         id: "icons",
-        name: "Small drawings",
+        name: "Buttons and labels",
         sources: [
           {
             work: "Lucide",

@@ -9,12 +9,12 @@ const LINK_CLASS =
 export function SiteFooter() {
   return (
     <footer className="border-border-primary bg-bg-secondary border-t">
-      <div className="mx-auto flex max-w-[1320px] flex-col gap-3 px-4 py-6 text-sm sm:px-8 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between lg:gap-x-10">
+      <div className="mx-auto flex max-w-[1320px] flex-col gap-3 px-4 py-6 text-sm sm:px-8 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between lg:gap-x-8">
         <p className="text-text-secondary max-w-[60ch] leading-relaxed">
           Kerbscope is independent. It is not part of DVLA, DVSA, GOV.UK or any car maker. DVLA and
           DVSA records are used under the Open Government Licence.
         </p>
-        <nav aria-label="Footer" className="flex flex-wrap gap-x-6">
+        <nav aria-label="Footer" className="flex flex-wrap gap-x-6 lg:gap-x-5">
           <Link href="/" className={LINK_CLASS}>
             Check a car
           </Link>

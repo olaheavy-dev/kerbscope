@@ -1,4 +1,4 @@
-import { type ComponentType, useEffect, useId, useRef } from "react";
+import { type ComponentType, type ReactNode, useEffect, useId, useRef } from "react";
 
 import { CARD_CLASS, LINK_CLASS, MAIN_CHIP_CLASS } from "@/components/chat/cardClasses";
 import { LargeWindow } from "@/components/DetailsDialog";
@@ -49,7 +49,7 @@ export function CreditsCard() {
   return (
     <article aria-label="Credits" className={CARD_CLASS}>
       <h2 className="text-text-primary text-xl leading-tight font-bold sm:text-2xl">
-        Who made what you see here
+        Credits and sources
       </h2>
       <ul className="flex flex-col gap-3">
         {CREDIT_GROUPS.map(({ id, title, short }) => {
@@ -107,7 +107,7 @@ function Credits() {
   );
 }
 
-function Group({ group: { id, title, note, credits } }: { group: CreditGroup }) {
+function Group({ group: { id, title, note, licence, credits } }: { group: CreditGroup }) {
   const headingId = useId();
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-5">
@@ -124,19 +124,31 @@ function Group({ group: { id, title, note, credits } }: { group: CreditGroup }) 
       </div>
       {note ? (
         <div className={ROW_CLASS}>
-          <p className={`${TEXT_CLASS} sm:col-start-2`}>{note}</p>
+          <div className="sm:col-start-2">
+            {licence ? (
+              <LicenceLink licence={licence}>{note}</LicenceLink>
+            ) : (
+              <p className={TEXT_CLASS}>{note}</p>
+            )}
+          </div>
         </div>
       ) : null}
       <dl className="flex flex-col gap-5">
         {credits.map((credit) => (
-          <Row key={credit.id} credit={credit} />
+          <Row key={credit.id} credit={credit} hasOwnLicence={!licence} />
         ))}
       </dl>
     </section>
   );
 }
 
-function Row({ credit: { name, sources, changes } }: { credit: Credit }) {
+function Row({
+  credit: { name, sources, changes },
+  hasOwnLicence,
+}: {
+  credit: Credit;
+  hasOwnLicence: boolean;
+}) {
   return (
     <div className={ROW_CLASS}>
       <dt
@@ -146,7 +158,7 @@ function Row({ credit: { name, sources, changes } }: { credit: Credit }) {
       </dt>
       <dd className="min-w-0">
         {sources.map((source) => (
-          <SourceLine key={source.work} source={source} />
+          <SourceLine key={source.work} source={source} hasOwnLicence={hasOwnLicence} />
         ))}
         {changes ? <p className={TEXT_CLASS}>{changes}</p> : null}
       </dd>
@@ -154,24 +166,44 @@ function Row({ credit: { name, sources, changes } }: { credit: Credit }) {
   );
 }
 
-function SourceLine({ source: { work, maker, link, licence, copyright } }: { source: Source }) {
+function SourceLine({
+  source: { work, maker, link, licence, copyright },
+  hasOwnLicence,
+}: {
+  source: Source;
+  hasOwnLicence: boolean;
+}) {
   return (
-    <div>
+    <div className={copyright ? "pb-2" : undefined}>
       <p className="flex flex-wrap items-center gap-x-5">
         <a href={link} target="_blank" rel="noopener noreferrer" className={LINK_CLASS}>
           {copyright ? work : `“${work}” by ${maker}`}
           <LinkOutIcon />
         </a>
-        <a
-          href={LICENCES[licence].link}
-          target="_blank"
-          rel="noopener noreferrer"
-          className={`${LINK_CLASS} text-sm`}
-        >
-          {LICENCES[licence].name}
-        </a>
+        {hasOwnLicence ? (
+          <LicenceLink licence={licence}>{LICENCES[licence].name}</LicenceLink>
+        ) : null}
       </p>
       {copyright ? <p className="text-text-secondary text-sm">{copyright}</p> : null}
     </div>
+  );
+}
+
+function LicenceLink({
+  licence,
+  children,
+}: {
+  licence: keyof typeof LICENCES;
+  children: ReactNode;
+}) {
+  return (
+    <a
+      href={LICENCES[licence].link}
+      target="_blank"
+      rel="noopener noreferrer"
+      className={`${LINK_CLASS} text-sm`}
+    >
+      {children}
+    </a>
   );
 }
