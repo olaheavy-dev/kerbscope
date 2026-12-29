@@ -1,0 +1,80 @@
+# The live website
+
+How the live website gets its images, how to run it, and what the server must have. The file is [`compose.production.yaml`](../../compose.production.yaml) in the root folder. Nothing about the server itself, such as its name or address, belongs in this public repository.
+
+## The parts
+
+| Service | Reached by | Reaches | Memory limit |
+| --- | --- | --- | --- |
+| `kerbscope-web` | The server's proxy only, on the network `caddy_net` | `kerbscope-api` | 256 MB |
+| `kerbscope-api` | `kerbscope-web` only | DVLA, DVSA, the AI and the database | 512 MB |
+| `kerbscope-migrate` | Nobody. It runs once in each release and ends | The database | 256 MB |
+
+None of them opens a port on the server. All run as a normal user on a read-only file system, with no added rights. The API is always in Production mode: it has no made-up cars, and stops at the start when it has no key for DVLA or DVSA.
+
+## What the server must have
+
+1. **The proxy is the only way in.** The limits for each visitor (#62) trust the last address in the header `X-Forwarded-For`. So the proxy must put there the address that it sees itself, on every request, and only the proxy may reach `kerbscope-web`. Without the header, all visitors share one limit. If a visitor can write the last address, one person can pretend to be many. Caddy ignores the visitor's own header [by default](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy#defaults). If another service, such as Cloudflare, stands in front of the proxy, the proxy must be told which addresses belong to that service, or every visitor has the address of that service.
+2. **The network `caddy_net`.** The proxy sends visitors to `http://kerbscope-web:3000`. Other containers on this network can reach the web server too, so only trusted ones may join it.
+3. **No number plates in the proxy's log.** Old links can hold a plate in the address (#61).
+4. **A processor of the type amd64 (x86-64).** The images are built for that type only.
+5. **Eight key files,** in one folder, each with one value. An empty file counts as no key. A missing file stops the start. Compose does not change who may read them, so user 1654 (the API's user) must be able to. No key is needed for the web server.
+
+| File | What it holds |
+| --- | --- |
+| `DvlaVes__ProductionApiKey` | DVLA's key |
+| `DvsaMot__ApiKey`, `DvsaMot__ClientId`, `DvsaMot__ClientSecret`, `DvsaMot__TokenUrl` | DVSA's four values |
+| `ConnectionStrings__kerbscope` | The database, with the app's role. It reads and changes rows, and cannot make a table. The AI needs it, because the daily cost is kept there |
+| `ConnectionStrings__kerbscope_owner` | The same database, with the role that owns the tables. Only `kerbscope-migrate` can read it |
+| `Llm__ApiKey` | The AI's key. Empty turns the paid AI off |
+
+**The database is optional.** With both database files empty, `kerbscope-migrate` does nothing and the site works, but it keeps no ratings and `Llm__ApiKey` must be empty too: the API does not start with the AI and no database. Never fill only one of the two.
+
+The API stops when the keys for both DVLA and DVSA are missing. With only one of the two it starts, and the other's records are not shown, so check that both are there.
+
+## A release
+
+1. Each push to `main` runs the workflow [Containers](../../.github/workflows/containers.yml). It tests the app in containers, builds both images from that commit, starts this production file with them and made-up keys, and then publishes them. The summary of the run has two lines to copy. A tag is a commit. The digest (`@sha256:...`) is the exact image, so use the digest.
+2. On the server, take `compose.production.yaml` and `tools/release.sh` from **the same commit as the images**, because a release can change them. Keep the script in a folder named `tools` beside the Compose file. Then:
+
+   ```bash
+   export KERBSCOPE_API_IMAGE=ghcr.io/olaheavy-dev/kerbscope-api@sha256:...
+   export KERBSCOPE_WEB_IMAGE=ghcr.io/olaheavy-dev/kerbscope-web@sha256:...
+   export KERBSCOPE_SECRETS=/folder/with/the/key/files
+   tools/release.sh
+   ```
+
+   The script downloads the images, runs `kerbscope-migrate` with the owner's login, and replaces the servers only if that worked. If it fails, it says why, and the release that was running goes on answering. **Do not use `docker compose up` for a release:** it takes the old servers away before the database step runs, so a wrong password or a database fault would stop the site. Run one release at a time, because two at the same moment can clash on a container's name. While the servers are replaced, the site does not answer for a few seconds.
+3. **The first release, and one that adds a table, has two steps more.** The app's role needs rights on tables that exist. So first run `tools/release.sh tables`, which changes only the tables. Then run the SQL in [The database](../DATABASE.md#the-apps-role), and then `tools/release.sh`. A later release needs only the lines of the SQL for its new table.
+
+   Before the first release, the two packages must be public, which only the owner can do. Until then the server must sign in to GitHub's registry (`docker login ghcr.io`) with a token that can read packages.
+4. To go back, use the two lines, the Compose file and the script of the earlier release. Do this too when the new API does not start, because the old one is gone by then. A database that is newer than the app is fine for the API.
+
+`make check` proves the rules of the file. `make e2e-containers` also starts it, without a database and then with one. It follows the steps of a first release, with the SQL from the database page. Then it proves that a second release with a failing database step leaves the first one answering.
+
+## Logs
+
+Docker keeps at most 3 files of 10 MB for each container. That is 90 MB for the three, and 30 MB more while a release runs. The oldest lines go first.
+
+## Memory
+
+`make measure-memory` measures both servers inside their limits in about three minutes, and removes what it started. It runs the production file with no swap, and:
+
+1. fills the API's memory with 4,096 cars, the most that it keeps, each with 15 MOT tests and 90 faults
+2. counts 50,000 visitors, the most that it counts, through the web server, with the header that the proxy sets
+3. sends new visitors for 40 seconds, as fast as the servers answer, with 100 requests at once, while the API reads a recall file of about 8 MB again
+
+DVLA, DVSA and the recall file are stand-ins, and nothing reaches the internet. One thing in the API is changed while it measures: more than 2 requests a second may go to DVLA, or step 1 would take over 30 minutes.
+
+Measured on 29 December 2026, on a Mac with Docker (arm64). Each row is one run, and every call was answered as it should be. The figure is the most that `docker stats` showed, which leaves out files that Linux can drop. The figure in brackets is Linux's own peak, with those files.
+
+| Processors for each server | New visitors a second in step 3 | API, of 512 MB | Web server, of 256 MB |
+| --- | --- | --- | --- |
+| 2 | 1,925 | 436 (437) | 145 (150) |
+| 8 | 2,169 | 458 (463) | 155 (158) |
+
+**The API is inside its limit, but close to it:** 90% with 8 processors. `DOTNET_gcServer: "0"` in the Compose file is part of this ([Microsoft's page](https://learn.microsoft.com/dotnet/core/runtime-config/garbage-collector)). With .NET's usual setting for servers, the API went over the limit in an earlier run with 8 processors. Measure again before something new is kept in its memory.
+
+Two faults that this measurement found were mended first (#388): finished calls stayed in the web server's memory for 130 seconds, and very large calls stopped the API.
+
+**Not measured:** the AI, connections to the database, sending traces, a processor of the type amd64, and many hours of use. The number of tests and faults for each car is our assumption of an old car with many faults, and not a figure from DVSA.
