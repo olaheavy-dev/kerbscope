@@ -79,9 +79,11 @@
 
 ## 5. Open Issues & Recommended Next Steps
 
+These were the next steps on 22 December 2026. The page folders below hold those designs; newer ones are in `docs/design-review/2026-review/`.
+
 1. **Build `Kerbscope.MCP` deterministic MCP tools (Recommended next, Issue #5):** Wrap live DVLA VES, DVSA MOT History, `JevVerifiers`, and `SeedCorpusKnowledgeStore` as MCP tools with unit tests so they are plug-and-play when starting the course's agentic orchestration modules.
-2. **Page 2 (Issue #25):** Implement Vehicle Case File & 6-Archetype 3D Stage (`docs/design-review/page-2-vehicle-case/`).
-3. **Page 3 (Issue #27):** Implement Mechanic Quote & PCP Document X-Ray + HITL Gate (`docs/design-review/page-3-quote-pcp/`).
-4. **Page 4 (Issue #29):** Implement UK Consumer Rights Act 2015 Dispute Shield (`docs/design-review/page-4-cra-dispute/`).
-5. **Page 5 (Issue #31):** Implement Recovery, Empty & Zero-CLS Loading States (`docs/design-review/page-5-states/`).
+2. **Page 2 (Issue #25):** Implement Vehicle Case File & 6-Archetype 3D Stage (`docs/design-review/page-2-case-file/`).
+3. **Page 3 (Issue #27):** Implement Mechanic Quote & PCP Document X-Ray + HITL Gate (`docs/design-review/page-3-quote-hitl/`).
+4. **Page 4 (Issue #29):** Implement UK Consumer Rights Act 2015 Dispute Shield (`docs/design-review/page-4-cra-rights/`).
+5. **Page 5 (Issue #31):** Implement Recovery, Empty & Zero-CLS Loading States (`docs/design-review/page-5-recovery-loading/`).
 6. **Course Agentic Layer (`Kerbscope.Agents`):** The router, specialist agents and fact answers are built. See `docs/planning/status.md` for what is next.
