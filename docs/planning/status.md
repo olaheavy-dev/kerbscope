@@ -84,15 +84,19 @@
 - **Old design pictures (#180, under Epic #350):** Removed the 3 superseded pre-redesign JPGs in `docs/design/` and the 60 superseded pre-#137 PNG renders under `docs/design-review/page-1-home/renders/` to `page-5-recovery-loading/renders/`, updated all five `REVIEW.md` files, and verified every kept picture in `docs/design-review/2026-review/` and `hero-car-cutout.webp` shows no plate that could belong to a real car. Epic #350 is complete.
 - **[MOT part examples (#326)](https://github.com/olaheavy-dev/kerbscope/pull/330)** merged in PR #330. They extend the #302 tests. The [plan](../superpowers/plans/2026-12-27-mot-part-examples.md) covers the shared examples, the response reader and all six models. The tests run offline. Keep private lookups local. The [front exhaust fix (#327)](https://github.com/olaheavy-dev/kerbscope/issues/327) puts the pin at the front in all three views and leaves the rear pipe unlit.
 
+**Launch checks (#428).** The [driver report](https://github.com/olaheavy-dev/kerbscope/issues/424#issuecomment-8186522146) closed #424 with no confirmed driver fault. The merged repairs cover HTTP telemetry (#433), Git download limits (#435), icon colours (#438), live startup (#440) and the quick format check (#441). [The heading test](https://github.com/olaheavy-dev/kerbscope/pull/443) checks contrast even when axe cannot decide.
+
 The [coverage report](../superpowers/plans/2026-12-29-coverage.md) ranks ten gaps and records how the tests caught each trial fault (#425). Run `make coverage-frontend` or `make coverage-backend` to see untested lines.
 
 ## Open pull requests
+
+- **Owner merges for #428:** [release guidance (#434)](https://github.com/olaheavy-dev/kerbscope/pull/434) and [weekly update proposals (#444)](https://github.com/olaheavy-dev/kerbscope/pull/444). Check the first Docker, Compose and NuGet runs after the settings merge.
 
 - **Held back ([#187](https://github.com/olaheavy-dev/kerbscope/pull/187), [#188](https://github.com/olaheavy-dev/kerbscope/pull/188)):** ESLint 10, TypeScript 7 and the OpenTelemetry updates. The packages that use them do not support them yet (`@vercel/otel`, the ESLint plugins, `eslint-config-next` and `openapi-typescript`). #186 lists what each waits for.
 
 ## Next, in order
 
-For [#428](https://github.com/olaheavy-dev/kerbscope/issues/428), see the [defensive checks](https://github.com/olaheavy-dev/kerbscope/issues/423#issuecomment-8186231814) and [driver checks](https://github.com/olaheavy-dev/kerbscope/issues/424#issuecomment-8186522146). The independent security review remains open. The [#377 plan](../superpowers/plans/2026-12-29-http-telemetry.md) covers HTTP and gRPC, including a separate destination for logs.
+For [#428](https://github.com/olaheavy-dev/kerbscope/issues/428), see the [defensive checks](https://github.com/olaheavy-dev/kerbscope/issues/423#issuecomment-8186231814). The independent security review remains open. Keep #428 open for it. Build #355 with #266 when batch 2 can change the chat. Coordinate #182 with batch 2 before changing endpoint types in `Program.cs`. The approval for #404 covered only the startup check. The [#377 plan](../superpowers/plans/2026-12-29-http-telemetry.md) covers HTTP and gRPC, including a separate destination for logs.
 
 The owner chose on 25 December 2026 to do the car page and the home page before the C# checks and the Safari tests. The owner approved the next five batches together the same day: the real data fixes, #111 part 3 and the question box (#123, #125, #87) (all merged), the home page (#124, merged), then the checks (#117, #84, #120), the sample plate and Dependabot. The same day the owner approved merging #117, #120 and Dependabot #11 and #15 without another question, as long as the checks pass.
 
