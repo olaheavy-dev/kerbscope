@@ -2,13 +2,13 @@
 
 import { type FormEvent, useEffect, useEffectEvent, useId, useRef, useState } from "react";
 
-import { CHIP_CLASS } from "@/components/chat/ChatCards";
+import { CHIP_CLASS, SUBMIT_CLASS } from "@/components/chat/ChatCards";
 import { Waiting } from "@/components/chat/Waiting";
 import { PlateInput } from "@/components/PlateInput";
-import { MAIN_ACTION_CLASS } from "@/components/Recovery";
 import type { CarPair } from "@/lib/compare/pair";
 import {
   fetchVehicleAudit,
+  isDailyLimit,
   VehicleAuditError,
   type VehicleAuditResponse,
 } from "@/lib/vehicles/auditClient";
@@ -173,6 +173,8 @@ export function CompareForm({
     inputRefs.current[next === -1 ? index : next]?.focus();
   }
 
+  // It is about the person and not about one car, so it stands once for both.
+  const limit = problems.find((problem) => problem && isDailyLimit(problem));
   const used = [...plates.map(plainPlate), first ? plateOf(first) : ""];
   const samples = samplePlates.filter((sample) => !used.includes(plainPlate(sample)));
 
@@ -190,6 +192,7 @@ export function CompareForm({
       <div className={`grid gap-4 ${first ? "max-w-xl" : "sm:grid-cols-2"}`}>
         {labels.map((label, index) => {
           const problem = problems[index];
+          const isLimit = problem === limit;
           const audit = foundFor(plates[index]!);
           return (
             <div key={label} className="flex min-w-0 flex-col gap-2">
@@ -201,14 +204,16 @@ export function CompareForm({
                   id={`${id}-${index}`}
                   value={plates[index]!}
                   onChange={(value) => setPlate(index, value)}
-                  problemId={problem ? `${id}-${index}-problem` : undefined}
+                  problemId={
+                    problem ? (isLimit ? `${id}-limit` : `${id}-${index}-problem`) : undefined
+                  }
                   inputRef={(input) => {
                     inputRefs.current[index] = input;
                   }}
                 />
                 {first ? <CompareButton isBusy={busy || isChecking} /> : null}
               </div>
-              {problem ? (
+              {problem && !isLimit ? (
                 <p
                   id={`${id}-${index}-problem`}
                   role="alert"
@@ -223,6 +228,15 @@ export function CompareForm({
           );
         })}
       </div>
+      {limit ? (
+        <p
+          id={`${id}-limit`}
+          role="alert"
+          className="border-border-primary bg-bg-tertiary text-text-primary rounded-md border px-4 py-3 text-base"
+        >
+          {limit}
+        </p>
+      ) : null}
       {first ? null : <CompareButton isBusy={busy || isChecking} />}
       {isChecking ? (
         <Waiting
@@ -231,13 +245,9 @@ export function CompareForm({
           text="MOT history, mileage, tax and recalls."
         />
       ) : null}
-      {/* The car above says it to people who can see, so while we check this is for a screen reader. */}
-      <p role="status" className={isChecking ? "sr-only" : "text-text-secondary text-base"}>
-        {isChecking
-          ? `Checking the records for ${checking.join(" and ")}...`
-          : first
-            ? "The first car stays as it is. If we cannot find the other car, you can try another plate."
-            : "The cars are not saved, so a reload clears them."}
+      {/* The car above says it to people who can see. */}
+      <p role="status" className="sr-only">
+        {isChecking ? `Checking the records for ${checking.join(" and ")}...` : ""}
       </p>
       {samples.length > 0 ? (
         <div className="flex flex-col gap-2">
@@ -267,7 +277,7 @@ const CompareButton = ({ isBusy }: { isBusy: boolean }) => (
   <button
     type="submit"
     aria-disabled={isBusy}
-    className={`${MAIN_ACTION_CLASS} min-h-15! justify-center self-start max-sm:w-full`}
+    className={`${SUBMIT_CLASS} self-center max-sm:w-full sm:min-h-15 sm:self-start`}
   >
     Compare
   </button>

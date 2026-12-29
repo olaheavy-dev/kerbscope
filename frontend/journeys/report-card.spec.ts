@@ -78,7 +78,7 @@ test("the report card in the chat: look at it, save it, and stay in the chat", a
   expect(picture.name).toBe("report-card-2017-ford-fiesta-zetec.png");
   expect(picture.bytes.subarray(1, 4).toString()).toBe("PNG");
   expect(picture.bytes.readUInt32BE(16)).toBe(1440);
-  await expect(card).toContainText("Your card is ready, without the number plate.");
+  await expect(card).toContainText("Your report card is ready, without the number plate.");
 
   await card.getByRole("button", { name: "View details" }).click();
   const whole = page.getByRole("dialog");

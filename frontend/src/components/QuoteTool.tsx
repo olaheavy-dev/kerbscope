@@ -8,6 +8,8 @@ import {
   QuoteMotLines,
   compareQuote,
 } from "@/components/QuoteMotLines";
+import { CHIP_CLASS, SUBMIT_CLASS } from "@/components/chat/cardClasses";
+import { PlusIcon, SumsIcon } from "@/components/Icons";
 import { QuoteCar } from "@/components/QuoteCar";
 import { QuoteMessage } from "@/components/QuoteMessage";
 import { type CheckedQuote, QuoteResult, describeQuote } from "@/components/QuoteResult";
@@ -34,7 +36,7 @@ import {
   fetchVehicleAudit,
 } from "@/lib/vehicles/auditClient";
 
-const FAILED = "We could not check the sums just now. Your figures are still here. Try again.";
+const FAILED = "We could not check the quote just now. Your figures are still here. Try again.";
 
 const STOPPED = "This check stopped when you left this page.";
 const MOT_FAILED = "We could not read the last MOT just now. Try again in a few minutes.";
@@ -47,8 +49,6 @@ const VAT_MODES: { mode: VatMode; label: string }[] = [
 
 const FIELD_CLASS =
   "border-border-secondary bg-bg-primary text-text-primary min-h-12 w-full rounded-md border px-3 text-base";
-const SECOND_BUTTON_CLASS =
-  "border-border-secondary text-text-primary hover:bg-surface-hover min-h-11 cursor-pointer rounded-md border px-4 text-sm font-semibold";
 
 const newLine = (id: number, kind: QuoteLine["kind"]): QuoteLine => ({
   id,
@@ -133,7 +133,7 @@ interface MotSummary {
 function motSummary(mot: MotComparison | null): MotSummary | null {
   if (!mot) return null;
   const name = "Last MOT";
-  if (mot.status === "loading") return { name, value: "Reading...", isReading: true };
+  if (mot.status === "loading") return { name, value: "Checking...", isReading: true };
   if (mot.status === "failed") return { name, value: "Not compared", problem: mot.message };
   const comparison = compareQuote(mot);
   if (!comparison) return { name, value: "Not compared" };
@@ -388,7 +388,7 @@ export function QuoteTool({
             event.preventDefault();
             if (!checking) void check();
           }}
-          className="border-border-secondary bg-bg-secondary flex flex-col gap-6 rounded-lg border px-[min(1rem,4vw)] py-4 sm:p-6"
+          className="border-border-primary bg-bg-secondary flex flex-col gap-6 rounded-lg border px-[min(1rem,4vw)] py-4 sm:p-6"
         >
           <div className="flex flex-col gap-1.5">
             <label htmlFor={idOf("plate")} className="text-text-primary text-lg font-bold">
@@ -431,7 +431,7 @@ export function QuoteTool({
                     name={idOf("vat-mode")}
                     checked={vatMode === mode}
                     onChange={() => change({ vatMode: mode }, VAT_FIELD)}
-                    className="accent-accent-primary h-5 w-5"
+                    className="h-5 w-5"
                   />
                   {label}
                 </label>
@@ -491,7 +491,7 @@ export function QuoteTool({
                             type="checkbox"
                             checked={noVat}
                             onChange={(event) => changeLine(id, { noVat: event.target.checked })}
-                            className="accent-accent-primary h-5 w-5"
+                            className="h-5 w-5"
                           />
                           {kind === "discount"
                             ? "No VAT on this discount, such as money off the final total"
@@ -522,16 +522,18 @@ export function QuoteTool({
                 type="button"
                 disabled={isFull}
                 onClick={() => addLine("work")}
-                className={`${SECOND_BUTTON_CLASS} disabled:cursor-default disabled:opacity-60`}
+                className={CHIP_CLASS}
               >
+                <PlusIcon />
                 Add a line
               </button>
               <button
                 type="button"
                 disabled={isFull}
                 onClick={() => addLine("discount")}
-                className={`${SECOND_BUTTON_CLASS} disabled:cursor-default disabled:opacity-60`}
+                className={CHIP_CLASS}
               >
+                <PlusIcon />
                 Add a discount
               </button>
             </div>
@@ -569,15 +571,12 @@ export function QuoteTool({
               {failure}
             </p>
           ) : null}
-          <button
-            type="submit"
-            aria-disabled={checking}
-            className="bg-cta-bg text-cta-ink hover:bg-cta-hover min-h-13 cursor-pointer rounded-md px-6 text-base font-bold transition-colors aria-disabled:cursor-wait aria-disabled:opacity-60"
-          >
-            {registration ? "Check the sums and the MOT" : "Check the sums"}
+          <button type="submit" aria-disabled={checking} className={SUBMIT_CLASS}>
+            <SumsIcon className="h-5 w-5 shrink-0" />
+            Check the quote
           </button>
           <p role="status" className="sr-only">
-            {checking ? "Checking the sums..." : checked ? describeQuote(checked).heading : ""}
+            {checking ? "Checking the quote..." : checked ? describeQuote(checked).heading : ""}
           </p>
         </form>
         <p className="text-text-secondary text-sm leading-relaxed">

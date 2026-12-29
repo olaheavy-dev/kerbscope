@@ -35,8 +35,8 @@ export function PlateInput({
         autoComplete="off"
         spellCheck={false}
         maxLength={10}
-        placeholder="Enter reg"
-        className="text-plate-ink placeholder:text-plate-placeholder min-w-0 flex-1 bg-transparent px-3 font-mono text-2xl font-bold tracking-wider uppercase placeholder:font-medium placeholder:tracking-normal placeholder:normal-case focus:outline-none sm:text-3xl"
+        placeholder="Number plate"
+        className="text-plate-ink placeholder:text-plate-placeholder min-w-0 flex-1 bg-transparent px-3 font-mono text-2xl font-bold tracking-wider uppercase placeholder:font-sans placeholder:text-lg placeholder:font-semibold placeholder:tracking-normal placeholder:normal-case focus:outline-none sm:text-3xl"
       />
     </div>
   );

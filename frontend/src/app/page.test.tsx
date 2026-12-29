@@ -208,7 +208,7 @@ async function closeWindow() {
 }
 
 /** Its words say what a press does. */
-const goButton = () => screen.getByRole("button", { name: /^(?:Go|Check|Ask|Reading)$/ });
+const goButton = () => screen.getByRole("button", { name: /^(?:Go|Check|Ask|Checking)$/ });
 /** True when the box looks like a number plate. */
 const looksLikePlate = () => box().closest("[data-look]")!.getAttribute("data-look") === "plate";
 
@@ -548,15 +548,11 @@ describe("the car result", () => {
     fireEvent.click(within(card).getByRole("button", { name: "View details (7)" }));
     const details = within(screen.getByRole("dialog"));
     expect(details.getByRole("list", { name: "MOT items in full" }).children).toHaveLength(7);
-    for (const name of [
-      "Mileage over time",
-      "Before you pay, ask the seller",
-      "The records behind this",
-    ])
+    for (const name of ["Mileage over time", "Questions for the seller", "Full records"])
       expect(details.getByRole("heading", { name })).toBeInTheDocument();
     expect(details.getByText(/^Why did DVLA issue a new logbook on/)).toBeInTheDocument();
 
-    fireEvent.click(details.getByRole("button", { name: "Viewing" }));
+    fireEvent.click(details.getByRole("button", { name: "Checklist" }));
     const vin = details.getByRole("checkbox", { name: "The VIN on the car matches the logbook." });
     fireEvent.click(vin);
     expect(vin).toBeChecked();
@@ -825,7 +821,7 @@ describe("the car result", () => {
         ulezReason: "It does not meet the ULEZ standard.",
       },
     });
-    expect(card).toHaveTextContent("Worth a look, but check the running costs");
+    expect(card).toHaveTextContent("Worth viewing, but check the running costs");
     expect(card).toHaveTextContent("It does not meet the ULEZ standard.");
   });
 
@@ -882,7 +878,7 @@ describe("safety recalls", () => {
       modelRecalls: RECALLS,
     });
     expect(within(card).getByRole("list", { name: "At a glance" })).toHaveTextContent(
-      "Safety recall to fixDVSA does not say",
+      "Outstanding recallNot stated by DVSA",
     );
     fireEvent.click(within(card).getByRole("button", { name: "Safety recalls" }));
     const recalls = await recallCard();
@@ -974,7 +970,7 @@ describe("safety recalls", () => {
     render(<Home />);
     say("Does it have any recalls?");
     expect(await screen.findByRole("article", { name: "Answer" })).toHaveTextContent(
-      "Which car is it? Enter its number plate, and we read what DVSA says about its recalls.",
+      "Which car is it? Enter its number plate below, and we will check its recalls.",
     );
     checkPlate();
     expect(await recallCard()).toHaveTextContent("3 recalls may apply");
@@ -1060,7 +1056,7 @@ describe("safety recalls", () => {
     render(<Home />);
     say("Any recalls on my Fiesta?");
     expect(await screen.findByRole("article", { name: "Answer" })).toHaveTextContent(
-      "we read what DVSA says about its recalls",
+      "we will check its recalls",
     );
     checkPlate();
     expect(await recallCard()).toBeInTheDocument();
@@ -1171,7 +1167,7 @@ describe("report card", () => {
     expect(report).not.toHaveTextContent("YP17");
 
     fireEvent.click(within(report).getByRole("button", { name: "Save as a picture" }));
-    await within(report).findByText(/^Your card is ready/);
+    await within(report).findByText(/^Your report card is ready/);
     expect(saveCard).toHaveBeenLastCalledWith(expect.anything(), "png", false);
 
     fireEvent.click(within(report).getByRole("button", { name: "View details" }));
@@ -1201,8 +1197,10 @@ describe("report card", () => {
     await waitFor(() => expect(saveCard).toHaveBeenCalled());
     expect(button).toHaveAttribute("aria-disabled", "true");
     fail();
-    expect(await within(whole).findByText(/^We could not make the card/)).toBeInTheDocument();
-    expect(within(report).getAllByText(/^We could not make the card/)).toHaveLength(2);
+    expect(
+      await within(whole).findByText(/^We could not make the report card/),
+    ).toBeInTheDocument();
+    expect(within(report).getAllByText(/^We could not make the report card/)).toHaveLength(2);
     expect(saveCard).toHaveBeenCalledTimes(1);
   });
 
@@ -1248,7 +1246,7 @@ describe("report card", () => {
     fireEvent.click(within(card).getByRole("button", { name: "Report card" }));
     const report = await reportCard();
     expect(report).toHaveTextContent(
-      /Last MOT\s*Good\s*1 fault was fixed during the test\. The tester could not see 1 part\./,
+      /Last MOT result\s*Good\s*1 fault was fixed during the test\. The tester could not see 1 part\./,
     );
     expect(report).toHaveTextContent(/Checked on .*\d{4}\. From live DVLA and DVSA records\./);
   });
@@ -1265,7 +1263,7 @@ describe("report card", () => {
     render(<Home />);
     say("Make me a report card");
     expect(await screen.findByRole("article", { name: "Answer" })).toHaveTextContent(
-      "we make a report card that you can save",
+      "we will make a report card that you can save",
     );
     checkPlate();
     expect(await reportCard()).toBeInTheDocument();
@@ -1282,16 +1280,25 @@ describe("similar cars", () => {
       "Cars like this Fiesta",
     );
     expect(similar).toHaveTextContent(
-      "9 years old, as this car was at its last MOT. From 116,198 of DVSA's full MOT tests in 2025.",
+      "Based on 116,198 full MOT tests of 9 year old Fiestas in 2025.",
     );
-    expect(similar).toHaveTextContent("About 1 in 3 failed at first");
-    expect(within(similar).getByRole("list", { name: "Failed at first" })).toHaveTextContent(
-      "Fiesta, 9 years old34%All cars, 9 years old27%",
-    );
+    expect(similar).toHaveTextContent("About 1 in 3 failed their MOT first time");
+    expect(
+      within(similar).getByRole("list", { name: "Failed their MOT first time" }),
+    ).toHaveTextContent("Fiesta, 9 years old34%All cars, 9 years old27%");
     expect(similar).toHaveTextContent("It does not say that this car has these faults.");
     expect(
       within(similar).getByRole("list", { name: "Parts they failed on" }).children,
     ).toHaveLength(3);
+
+    // One scale: the length of every bar is its share of a hundred, so 16% is never longer than 34%.
+    const bars = [...similar.querySelectorAll<HTMLElement>("[data-bar]")];
+    expect(bars).toHaveLength(5);
+    for (const bar of bars) {
+      const shown = Number(/(\d+)%/.exec(bar.closest("li")!.textContent)![1]);
+      const { width } = (bar.firstElementChild as HTMLElement).style;
+      expect(Math.round(Number.parseFloat(width))).toBe(shown);
+    }
 
     fireEvent.click(within(similar).getByRole("button", { name: "View details" }));
     const details = screen.getByRole("dialog");
@@ -1301,13 +1308,15 @@ describe("similar cars", () => {
     expect(
       within(details).getByRole("img", { name: /At 10: Fiesta 37%, all cars 30%/ }),
     ).toBeInTheDocument();
-    expect(details).toHaveTextContent("At 10 years old, 37% of these cars failed at first.");
+    expect(details).toHaveTextContent(
+      "At 10 years old, 37% of these cars failed their MOT first time.",
+    );
     expect(details).toHaveTextContent("Open Government Licence v3.0");
     fireEvent.click(within(details).getByRole("button", { name: "Close" }));
 
-    fireEvent.click(within(similar).getByRole("button", { name: "What to check" }));
+    fireEvent.click(within(similar).getByRole("button", { name: "Viewing checklist" }));
     expect(
-      within(screen.getByRole("dialog", { name: "When you go to see it" })).getAllByRole("checkbox")
+      within(screen.getByRole("dialog", { name: "Viewing checklist" })).getAllByRole("checkbox")
         .length,
     ).toBeGreaterThan(3);
     expect(sent(fetchMock, "/stream")).toEqual([]);
@@ -1342,7 +1351,7 @@ describe("similar cars", () => {
     const similar = await similarCard();
     expect(within(similar).getByRole("heading", { level: 2 })).toHaveTextContent(heading);
     expect(similar).not.toHaveTextContent("%");
-    expect(within(similar).getByRole("button", { name: "What to check" })).toBeInTheDocument();
+    expect(within(similar).getByRole("button", { name: "Viewing checklist" })).toBeInTheDocument();
   });
 
   it("asks which car, then answers without an AI", async () => {
@@ -1350,10 +1359,10 @@ describe("similar cars", () => {
     render(<Home />);
     say("What do cars like this fail on?");
     expect(await screen.findByRole("article", { name: "Answer" })).toHaveTextContent(
-      "Which car is it? Enter its number plate, and we show what cars of the same model and age fail their MOT on.",
+      "Which car is it? Enter its number plate below, and we will show what similar cars fail their MOT on.",
     );
     checkPlate();
-    expect(await similarCard()).toHaveTextContent("About 1 in 3 failed at first");
+    expect(await similarCard()).toHaveTextContent("About 1 in 3 failed their MOT first time");
     expect(sent(fetchMock, "/stream")).toEqual([]);
   });
 });
@@ -1375,7 +1384,7 @@ describe("questions", () => {
     expect(
       screen.getByRole("link", { name: "DVSA MOT Inspection Manual (s.1.1.14)" }),
     ).toBeInTheDocument();
-    expect(lastTurn()).toHaveTextContent(/An AI \(claude-haiku-4-5-20251001\) chose/);
+    expect(lastTurn()).toHaveTextContent(/AI \(claude-haiku-4-5-20251001\) chose/);
     expect(document.body.textContent).not.toMatch(/verified|JEV|AG-UI|\bagents?\b/i);
   });
 
@@ -1595,7 +1604,7 @@ describe("questions", () => {
 
   it.each([
     ["Garage quote", "Garage quote"],
-    ["My rights", "Your rights"],
+    ["Your rights", "Your rights"],
     ["Write a letter", "Answer"],
   ])("answers the %s button without a request", (name, article) => {
     const fetchMock = mockApiFetch();
@@ -1625,7 +1634,7 @@ describe("questions", () => {
       target: { value: "Front brake discs" },
     });
     fireEvent.change(quote.getByLabelText("Price, in pounds"), { target: { value: "100" } });
-    fireEvent.click(quote.getByRole("button", { name: "Check the sums and the MOT" }));
+    fireEvent.click(quote.getByRole("button", { name: "Check the quote" }));
     expect(
       await quote.findByRole("heading", { name: "The total should be £120.00" }),
     ).toBeInTheDocument();
@@ -1641,7 +1650,7 @@ describe("questions", () => {
     expect(
       card.getByText("Looks like an MOT item", { selector: "dt" }).closest("div"),
     ).toHaveTextContent("1 of 1 line");
-    fireEvent.click(card.getByRole("button", { name: "Message the garage" }));
+    fireEvent.click(card.getByRole("button", { name: "Write a message" }));
     expect(card.getByRole("heading", { name: "Ask the garage" })).toHaveFocus();
     await closeWindow();
     fireEvent.click(card.getByRole("button", { name: "Change the quote" }));
@@ -1711,7 +1720,7 @@ describe("questions", () => {
     const ids = [...container.querySelectorAll("[id]")].map(({ id }) => id);
     expect(new Set(ids).size).toBe(ids.length);
     // An error moves the focus inside its own form.
-    fireEvent.click(screen.getAllByRole("button", { name: "Check the sums" })[0]!);
+    fireEvent.click(screen.getAllByRole("button", { name: "Check the quote" })[0]!);
     expect(first).toHaveFocus();
   });
 
@@ -1727,19 +1736,19 @@ describe("questions", () => {
       },
       response: new Response(),
     } as never);
-    fireEvent.click(screen.getByRole("button", { name: "My rights" }));
+    fireEvent.click(screen.getByRole("button", { name: "Your rights" }));
     const rights = openWindow("Your rights");
     fireEvent.click(rights.getByLabelText("A dealer"));
     for (const label of ["When did you get the car?", "When did you first notice the fault?"]) {
       fireEvent.change(rights.getByLabelText(label), { target: { value: today } });
     }
     fireEvent.click(rights.getByLabelText("Credit card"));
-    fireEvent.click(rights.getByRole("button", { name: "Check my rights" }));
+    fireEvent.click(rights.getByRole("button", { name: "Check your rights" }));
     // Nothing that the full page says is left out.
     for (const name of [
       "The three time limits",
       "When these rules may not help",
-      "Free help from a person",
+      "Talk to a person",
       "Write to the dealer",
     ]) {
       expect(await rights.findByRole("heading", { name })).toBeInTheDocument();
@@ -1763,8 +1772,8 @@ describe("questions", () => {
     );
     const rights = openWindow("Your rights");
     fireEvent.click(rights.getByLabelText("A private seller"));
-    fireEvent.click(rights.getByRole("button", { name: "Check my rights" }));
-    expect(rights.getByRole("heading", { name: "Free help from a person" })).toBeInTheDocument();
+    fireEvent.click(rights.getByRole("button", { name: "Check your rights" }));
+    expect(rights.getByRole("heading", { name: "Talk to a person" })).toBeInTheDocument();
     expect(
       rights.getByRole("heading", { name: "The dealer rules do not cover a private sale" }),
     ).toBeInTheDocument();
@@ -1776,7 +1785,7 @@ describe("questions", () => {
     mockApiFetch();
     const post = vi.spyOn(api, "POST").mockReturnValue(new Promise(() => {}) as never);
     const { rerender } = render(page("visible"));
-    fireEvent.click(screen.getByRole("button", { name: "My rights" }));
+    fireEvent.click(screen.getByRole("button", { name: "Your rights" }));
     openWindow("Your rights");
     const today = todayInUk();
     fireEvent.click(screen.getByLabelText("A dealer"));
@@ -1784,7 +1793,7 @@ describe("questions", () => {
       fireEvent.change(screen.getByLabelText(label), { target: { value: today } });
     }
     fireEvent.click(screen.getByLabelText("Credit card"));
-    fireEvent.click(screen.getByRole("button", { name: "Check my rights" }));
+    fireEvent.click(screen.getByRole("button", { name: "Check your rights" }));
     rerender(page("hidden"));
     expect((post.mock.calls[0]![1] as unknown as RequestInit).signal!.aborted).toBe(true);
     rerender(page("visible"));
@@ -1798,7 +1807,7 @@ describe("questions", () => {
       data: { tier: "ShortTermRightToReject", lastDayToReject: today, lastDayOfSixMonths: today },
       response: new Response(),
     } as never);
-    fireEvent.click(screen.getByRole("button", { name: "Check my rights" }));
+    fireEvent.click(screen.getByRole("button", { name: "Check your rights" }));
     const question = box();
     question.focus();
     expect(await screen.findByText("You are here")).toBeInTheDocument();
@@ -1818,7 +1827,7 @@ describe("questions", () => {
       fireEvent.change(rights.getByLabelText(label), { target: { value: today } });
     }
     fireEvent.click(rights.getByLabelText("Credit card"));
-    fireEvent.click(rights.getByRole("button", { name: "Check my rights" }));
+    fireEvent.click(rights.getByRole("button", { name: "Check your rights" }));
   }
 
   /** Fills in the letter, and answers its question about the car when the test says so. */
@@ -1859,7 +1868,7 @@ describe("questions", () => {
     const fetchMock = mockApiFetch();
     vi.spyOn(api, "POST");
     render(<Home />);
-    fireEvent.click(screen.getByRole("button", { name: "My rights" }));
+    fireEvent.click(screen.getByRole("button", { name: "Your rights" }));
     const question = box();
     answerRights();
     const { settle } = await writeLetter(fetchMock);
@@ -1878,7 +1887,7 @@ describe("questions", () => {
     const fetchMock = mockApiFetch();
     vi.spyOn(api, "POST");
     render(<Home />);
-    fireEvent.click(screen.getByRole("button", { name: "My rights" }));
+    fireEvent.click(screen.getByRole("button", { name: "Your rights" }));
     answerRights();
     const { signal } = await writeLetter(fetchMock);
     fireEvent.click(screen.getByRole("button", { name: "Start again" }));
@@ -1889,7 +1898,7 @@ describe("questions", () => {
     const fetchMock = mockApiFetch();
     vi.spyOn(api, "POST");
     const { rerender } = render(page("visible"));
-    fireEvent.click(screen.getByRole("button", { name: "My rights" }));
+    fireEvent.click(screen.getByRole("button", { name: "Your rights" }));
     answerRights();
     const { settle } = await writeLetter(fetchMock);
     await settle(Response.json(SAMPLE_AUDIT));
@@ -1917,7 +1926,7 @@ describe("questions", () => {
     mockApiFetch();
     vi.spyOn(api, "POST").mockRejectedValue(new Error("offline"));
     render(<Home />);
-    fireEvent.click(screen.getByRole("button", { name: "My rights" }));
+    fireEvent.click(screen.getByRole("button", { name: "Your rights" }));
     openWindow("Your rights");
     fireEvent.click(screen.getByLabelText("A dealer"));
     const dates = ["When did you get the car?", "When did you first notice the fault?"];
@@ -1927,9 +1936,9 @@ describe("questions", () => {
       });
     }
     fireEvent.click(screen.getByLabelText("Credit card"));
-    fireEvent.click(screen.getByRole("button", { name: "Check my rights" }));
+    fireEvent.click(screen.getByRole("button", { name: "Check your rights" }));
     expect(await screen.findByText(new RegExp(message))).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Free help from a person" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Talk to a person" })).toBeInTheDocument();
   });
 
   it("opens a card that another page asked for once, however often the chat is drawn", async () => {
@@ -1970,13 +1979,13 @@ describe("questions", () => {
     vi.spyOn(api, "POST");
     const { container } = render(<Home />);
     // The shortcuts move to the bottom with the first card.
-    fireEvent.click(screen.getByRole("button", { name: "My rights" }));
-    fireEvent.click(screen.getByRole("button", { name: "My rights" }));
+    fireEvent.click(screen.getByRole("button", { name: "Your rights" }));
+    fireEvent.click(screen.getByRole("button", { name: "Your rights" }));
     const cards = ["Your rights", "Your rights 2"].map((name) =>
       screen.getByRole("article", { name }),
     );
     const second = openWindow("Your rights 2");
-    fireEvent.click(second.getByRole("button", { name: "Check my rights" }));
+    fireEvent.click(second.getByRole("button", { name: "Check your rights" }));
     expect(second.getByLabelText("A dealer")).toHaveFocus();
     await closeWindow();
     for (const name of ["Your rights", "Your rights 2"]) answerRights(name);
@@ -2012,7 +2021,7 @@ describe("questions", () => {
     fireEvent.click(screen.getByRole("button", { name: "Garage quote" }));
     openWindow("Garage quote");
     fireEvent.change(screen.getByLabelText("Price, in pounds"), { target: { value: "100" } });
-    const button = screen.getByRole("button", { name: /^Check the sums/ });
+    const button = screen.getByRole("button", { name: /^Check the quote/ });
     button.focus();
     fireEvent.click(button);
   }
@@ -2030,8 +2039,8 @@ describe("questions", () => {
     expect(screen.getAllByRole("status").map((status) => status.textContent)).toContain(
       "The total should be £120.00",
     );
-    fireEvent.click(screen.getByRole("button", { name: "Check the sums" }));
-    screen.getByRole("button", { name: "Check the sums" }).focus();
+    fireEvent.click(screen.getByRole("button", { name: "Check the quote" }));
+    screen.getByRole("button", { name: "Check the quote" }).focus();
     await answer();
     expect(heading).not.toBeInTheDocument();
     expect(inWindow.getByRole("heading", { name: "The total should be £120.00" })).toHaveFocus();
@@ -2061,7 +2070,7 @@ describe("questions", () => {
       "This check stopped when you left this page.",
     );
     expect(screen.getByLabelText("Price, in pounds")).toHaveValue("100");
-    fireEvent.click(screen.getByRole("button", { name: "Check the sums" }));
+    fireEvent.click(screen.getByRole("button", { name: "Check the quote" }));
     await answer();
     expect(
       screen.getAllByRole("heading", { name: "The total should be £120.00" })[0],
@@ -2194,7 +2203,7 @@ describe("questions", () => {
     expect(waiting).toHaveTextContent("Answer ready");
     expect(waiting).not.toHaveTextContent(/streaming|haiku/i);
     expect(goButton()).toBeDisabled();
-    expect(goButton()).toHaveAccessibleName("Reading");
+    expect(goButton()).toHaveAccessibleName("Checking");
   });
 
   it("shows a draft letter with its warning, and why Kerbscope will not send one", async () => {
@@ -2371,7 +2380,7 @@ describe("a question that is not about used cars", () => {
       within(reply)
         .getAllByRole("button")
         .map((button) => button.textContent),
-    ).toEqual(["Car history and MOT", "A garage quote", "My rights", "Write a letter"]);
+    ).toEqual(["Car history and MOT", "A garage quote", "Your rights", "Write a letter"]);
     expect(within(reply).queryByRole("heading")).toBeNull();
     expect(within(reply).queryByText("How Kerbscope worked this out")).toBeNull();
     expect(screen.getByRole("status")).toHaveTextContent(OFF_TOPIC);
@@ -2379,7 +2388,7 @@ describe("a question that is not about used cars", () => {
 
   it.each([
     ["A garage quote", "Garage quote"],
-    ["My rights", "Your rights"],
+    ["Your rights", "Your rights"],
     ["Write a letter", "Answer"],
   ])("%s opens its tool, and never sends the question again", async (button, card) => {
     const fetchMock = mockAnswers([offTopic]);
@@ -2396,7 +2405,7 @@ describe("a question that is not about used cars", () => {
     await askPizza();
     press("Car history and MOT");
     expect(within(lastTurn()).getByRole("article", { name: "Answer" })).toHaveTextContent(
-      "Which car is it? Enter its number plate, and we read its records.",
+      "Which car is it? Enter its number plate below, and we will check its records.",
     );
     expect(lastTurn()).not.toHaveTextContent("no general answer");
     checkPlate();

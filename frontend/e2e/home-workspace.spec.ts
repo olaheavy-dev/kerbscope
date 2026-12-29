@@ -301,7 +301,7 @@ async function answerRights(page: Page) {
   await inWindow(page).getByLabel("When did you get the car?").fill(today);
   await inWindow(page).getByLabel("When did you first notice the fault?").fill(today);
   await inWindow(page).getByLabel("Hire purchase (HP)").check();
-  await inWindow(page).getByRole("button", { name: "Check my rights" }).click();
+  await inWindow(page).getByRole("button", { name: "Check your rights" }).click();
   await expect(inWindow(page).getByText("You are here")).toBeVisible();
 }
 
@@ -324,7 +324,7 @@ async function answerQuote(page: Page) {
   await quote.getByLabel("What is it for? (optional)").first().fill("Front brake discs");
   await quote.getByLabel("Price, in pounds").first().fill("12345.67");
   await quote.getByLabel("Total on the quote, in pounds (optional)").fill("14914.80");
-  await quote.getByRole("button", { name: "Check the sums and the MOT" }).click();
+  await quote.getByRole("button", { name: "Check the quote" }).click();
   const heading = quote.getByRole("heading", { name: /^The total is £100.00 more/ });
   await expect(heading).toBeFocused();
   await expect(heading).toBeInViewport({ ratio: 1 });
@@ -346,7 +346,7 @@ for (const colorScheme of ["light", "dark"] as const) {
     await checkedCar(page);
     await noViolations(page);
     await page.getByRole("button", { name: "View details" }).click();
-    await expect(page.getByRole("heading", { name: "When you go to see it" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Viewing checklist" })).toBeVisible();
     await noViolations(page);
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog")).toBeHidden();
@@ -468,7 +468,7 @@ for (const [width, height] of [
     await answerQuote(page);
     await fits("the quote's window");
     await closeWindow(page);
-    await page.getByRole("button", { name: "My rights" }).click();
+    await page.getByRole("button", { name: "Your rights" }).click();
     await answerRights(page);
     await fits("the rights window");
     await closeWindow(page);
@@ -579,7 +579,7 @@ test("a slow press on a choice at the bottom of a short screen still chooses it"
 }) => {
   await page.setViewportSize({ width: 844, height: 390 });
   await checkedCar(page);
-  await page.getByRole("button", { name: "My rights" }).click();
+  await page.getByRole("button", { name: "Your rights" }).click();
   await page.getByRole("button", { name: "Answer four questions" }).click();
   const choice = inWindow(page).getByLabel("Hire purchase (HP)");
   // As low as it can be, where a scroll to the choice would move it away from the pointer.
@@ -611,7 +611,7 @@ for (const [width, height] of [
   test(`going back up to a date shows all of it at ${width} x ${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await checkedCar(page);
-    await page.getByRole("button", { name: "My rights" }).click();
+    await page.getByRole("button", { name: "Your rights" }).click();
     await page.getByRole("button", { name: "Answer four questions" }).click();
     for (const [name, next] of [
       [
@@ -707,7 +707,7 @@ for (const size of ["100%", "200%"]) {
       page.locator(selector).evaluate((el) => el.scrollWidth - el.clientWidth);
     expect(await tooWide("html")).toBe(0);
     await page.getByRole("button", { name: "View details" }).click();
-    await expect(page.getByRole("heading", { name: "When you go to see it" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Viewing checklist" })).toBeVisible();
     expect(await tooWide("dialog [role=region][tabindex]")).toBe(0);
   });
 }
@@ -732,7 +732,7 @@ for (const width of [320, 390, 768, 1024, 1440, 1920]) {
       );
       expect(new Set((await Promise.all(tops)).map(Math.round)).size, names.join()).toBe(1);
     };
-    await isOneRow(["Garage quote", "My rights", "Write a letter"]);
+    await isOneRow(["Garage quote", "Your rights", "Write a letter"]);
 
     await checkedCar(page);
     const card = page.getByRole("article", { name: "Result for YP17KRI" });

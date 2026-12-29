@@ -34,10 +34,9 @@ const result = (
 describe("howItWasMade", () => {
   it("says what the AI did and what code did", () => {
     expect(howItWasMade(result())).toEqual([
-      "An AI read your question and chose the topic: Your rights.",
-      "Dates for your buyer rights: done.",
-      "Search of guidance and law: no result.",
-      "An AI (claude-haiku-4-5) chose what to show. Kerbscope's code put the answer together from the records and sources, so no AI wrote any of it.",
+      "AI read your question and chose the topic: Your rights.",
+      "Checks done: dates for your buyer rights.",
+      "AI (claude-haiku-4-5) chose which facts to show. Fixed rules put this answer together. AI did not write it.",
     ]);
   });
 
@@ -45,10 +44,28 @@ describe("howItWasMade", () => {
     const steps = howItWasMade(
       result({ synthesisMode: "deterministic-fallback", modelId: null }, "topic-chosen"),
     );
-    expect(steps[0]).toBe("Your button chose the topic: Your rights.");
-    expect(steps.at(-1)).toBe(
-      "Kerbscope's code put the answer together from the records and sources. No AI wrote or ordered it.",
+    expect(steps[0]).toBe("You chose the topic: Your rights.");
+    expect(steps.at(-1)).toBe("Fixed rules put this answer together. AI did not write it.");
+  });
+
+  it("names the records in one line, and a record that gave nothing in another", () => {
+    const receipt = (toolName: string, succeeded: boolean) => ({
+      toolName,
+      succeeded,
+      summary: "",
+      executedAt: "",
+    });
+    const steps = howItWasMade(
+      result({
+        toolReceipts: [
+          receipt("dvla_ves_lookup", true),
+          receipt("dvsa_mot_history", true),
+          receipt("verify_mileage_and_ulez", false),
+        ],
+      }),
     );
+    expect(steps).toContain("Records used: DVLA vehicle record, DVSA MOT history.");
+    expect(steps).toContain("No result from: mileage and ULEZ.");
   });
 
   it("never shows a developer name, even for a check or a specialist it does not know", () => {

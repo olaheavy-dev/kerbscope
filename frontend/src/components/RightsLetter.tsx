@@ -1,5 +1,7 @@
 import { type RefObject, useEffect, useId, useRef, useState } from "react";
 
+import { CHIP_CLASS } from "@/components/chat/cardClasses";
+import { PencilIcon } from "@/components/Icons";
 import { DraftToCopy } from "@/components/DraftToCopy";
 import { Choices, FieldProblem } from "@/components/FormFields";
 import type { CheckedRights } from "@/components/RightsResult";
@@ -236,7 +238,7 @@ export function RightsLetter({
   return (
     <section
       aria-labelledby={`${uid}-title`}
-      className="border-border-secondary bg-bg-secondary flex flex-col gap-6 rounded-lg border p-5 sm:p-6"
+      className="border-border-primary bg-bg-secondary flex flex-col gap-6 rounded-lg border p-5 sm:p-6"
     >
       <div>
         <h2
@@ -331,10 +333,8 @@ export function RightsLetter({
             maxLength={100}
           />
         </div>
-        <button
-          type="submit"
-          className="border-border-secondary text-text-primary hover:bg-surface-hover min-h-12 cursor-pointer rounded-md border px-5 text-base font-semibold"
-        >
+        <button type="submit" className={`${CHIP_CLASS} min-h-12! justify-center text-base!`}>
+          <PencilIcon />
           {writing
             ? "Writing..."
             : draft === null

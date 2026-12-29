@@ -10,7 +10,8 @@ import type { Fault } from "@/lib/vehicles/faults";
 
 const choose = (nation: string) => fireEvent.click(screen.getByRole("radio", { name: nation }));
 const hrefs = () => screen.getAllByRole("link").map((link) => link.getAttribute("href"));
-const SELLER = "They can explain your rights and what to do next. Choose where you live.";
+const SELLER =
+  "An adviser can explain your rights with a seller or garage, and what to do next. Choose where you live.";
 
 describe("talk to a person", () => {
   it("waits for a nation before it shows a service for one", () => {
@@ -52,6 +53,21 @@ describe("talk to a person", () => {
     choose(nation);
     expect(hrefs()).toEqual([contact.link, `tel:${contact.phone!.replaceAll(" ", "")}`]);
     expect(screen.getByRole("link", { name: contact.name })).toBeTruthy();
+  });
+
+  it("names on each link what the person can do there", () => {
+    render(<WhoCanHelp about="records" />);
+    choose("England, Scotland or Wales");
+    const links = screen.getAllByRole("link").map((link) => link.textContent);
+    expect(links).toEqual(
+      expect.arrayContaining([
+        "Appeal an MOT result on GOV.UK",
+        "Complain about an MOT result on GOV.UK",
+        "Report an MOT mistake on GOV.UK",
+        "Correct a DVLA record on GOV.UK",
+      ]),
+    );
+    expect(new Set(links).size).toBe(links.length);
   });
 
   it("is closed under a record, and asks where the MOT was done", () => {
@@ -198,7 +214,7 @@ describe("where the chat offers a person", () => {
     expect(wrongRecord()).toBeNull();
   });
 
-  it("closed under one MOT item", () => {
+  it("not under one MOT item, because the car's own card has it", () => {
     render(
       <FaultAnswer
         fault={
@@ -213,7 +229,7 @@ describe("where the chat offers a person", () => {
         {null}
       </FaultAnswer>,
     );
-    expect(wrongRecord()).not.toBeNull();
+    expect(wrongRecord()).toBeNull();
   });
 
   const car = (motHistory: object[], motHistoryRead = true, motSource = "mock", made = 2021) =>

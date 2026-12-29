@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 
 import privacyPicture from "@/assets/privacy-hero.webp";
+import { FolderIcon, PlateIcon, SettingsIcon, SpeechIcon } from "@/components/Icons";
 import {
   MoreRow,
   PAGE_TITLE_CLASS,
@@ -13,27 +14,31 @@ import {
 
 export const metadata: Metadata = {
   title: "Privacy policy | Kerbscope",
-  description: "What happens to your number plate and your question.",
+  description: "How Kerbscope uses your information.",
   // A draft until the owner fills in the marked places (#201).
   robots: { index: false },
 };
 
 const SUMMARY = [
   {
+    Icon: PlateIcon,
     title: "Your number plate",
     text: "Goes to DVLA and DVSA, to get the car's records. We keep their answers in memory for up to 24 hours.",
   },
   {
+    Icon: SpeechIcon,
     title: "Your question",
     text: "Can go to an AI provider, which chooses the topic and which facts to show. We remove the number plate of the car you checked.",
   },
   {
+    Icon: SettingsIcon,
     title: "Your preferences",
     text: "Your browser keeps your display setting and your progress on viewing checklists, with the number plates of those cars. We do not use cookies.",
   },
   {
+    Icon: FolderIcon,
     title: "Saved checks",
-    text: "There are none. We save checks and questions only for a person who is signed in, and sign-in is not open yet. When it opens, the cars and questions that we save will stay until you delete them.",
+    text: "We do not save your checks or questions today. When sign-in opens, the cars and questions that we save will stay until you delete them.",
   },
 ];
 
@@ -48,15 +53,15 @@ export default function PrivacyPage() {
           <Image
             src={privacyPicture}
             alt=""
-            sizes="(min-width: 1024px) 520px, 220px"
-            className="h-auto w-44 lg:order-last lg:w-full"
+            sizes="(min-width: 1024px) 520px, 288px"
+            className="mx-auto h-auto w-72 max-w-full lg:order-last lg:w-full"
             preload
           />
           <div>
             <h1 className={PAGE_TITLE_CLASS}>Privacy policy</h1>
             <p className="text-text-secondary mt-3 max-w-[56ch] text-base leading-relaxed sm:text-lg">
-              The short answer first, then the details. This page is a draft: the marked places are
-              not settled yet.
+              How Kerbscope uses your information. This page is a draft: the marked places are still
+              to be completed.
             </p>
           </div>
         </div>
@@ -64,11 +69,14 @@ export default function PrivacyPage() {
         <section className="mt-10">
           <h2 className={SECTION_TITLE_CLASS}>At a glance</h2>
           <ul className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {SUMMARY.map(({ title, text }) => (
+            {SUMMARY.map(({ Icon, title, text }) => (
               <li
                 key={title}
                 className="border-border-primary bg-bg-secondary flex flex-col gap-2 rounded-lg border p-5"
               >
+                <span className="bg-accent-soft text-accent-primary mb-1 grid h-11 w-11 place-items-center rounded-md">
+                  <Icon className="h-6 w-6" />
+                </span>
                 <h3 className="text-text-primary text-lg font-semibold">{title}</h3>
                 <p className="text-text-secondary text-base leading-relaxed">{text}</p>
               </li>
@@ -98,17 +106,17 @@ export default function PrivacyPage() {
                 not write the answer.
               </p>
               <p>
-                Before that, we take out the number plate of the car you checked, and most other
-                text that looks like one. We can miss some, and we cannot find every personal
-                detail. So please do not type your name, address or phone number.
+                Before that, we remove the number plate of the car you checked, and most other text
+                that looks like one. We can miss some, and we cannot find every personal detail. So
+                please do not type your name, address or phone number.
               </p>
             </MoreRow>
-            <MoreRow title="Your internet address" note="Used for limits">
+            <MoreRow title="Your IP address" note="Used for limits">
               <p>
-                We use your internet address to limit how much one visitor can check, ask and rate.
-                We turn it into a code, and our server counts against the code in its memory. The
-                counts start again each day. We do not save the address or the code. People who
-                share an internet address share these limits.
+                Your IP address is the number of your internet connection. We use it to limit how
+                much one visitor can check, ask and rate. We turn it into a code, and our server
+                counts against the code in its memory. The counts start again each day. We do not
+                save the address or the code. People who share an IP address share these limits.
               </p>
             </MoreRow>
             <MoreRow title="Quotes, rights and letters" note="Not saved">
@@ -119,11 +127,11 @@ export default function PrivacyPage() {
               </p>
               <p>
                 The names and addresses in a letter to a dealer stay in your browser, which writes
-                the letter. They are gone when you close the page. We never send a letter or a
+                the letter. They are cleared when you close the page. We never send a letter or a
                 message for you.
               </p>
             </MoreRow>
-            <MoreRow title="Was this helpful?" note="Kept for 90 days">
+            <MoreRow title="Your ratings" note="Kept for 90 days">
               <p>
                 If you press Yes or No under an answer, we save the topic, your choice, any reasons
                 that you pick and the day. We also save which kinds of fact the answer showed, such
@@ -135,8 +143,8 @@ export default function PrivacyPage() {
                 that it never counts twice. We delete the rating and its reference after 90 days.
               </p>
               <p>
-                We keep no name or account with it. Even so, on a quiet day it could be matched with
-                a question that a signed in person saved.
+                We keep no name or account with it. Even so, when few people use the site, it could
+                be matched with a question that a signed in person saved.
               </p>
             </MoreRow>
             <MoreRow title="Your preferences" note="Kept in your browser">
@@ -151,7 +159,7 @@ export default function PrivacyPage() {
                 data.
               </p>
             </MoreRow>
-            <MoreRow title="Not settled yet" note="To write before launch">
+            <MoreRow title="Still to be completed" note="To write before launch">
               <ToWrite>
                 the company that hosts Kerbscope, where its servers are, and what its logs keep.
               </ToWrite>

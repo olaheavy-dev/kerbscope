@@ -3,7 +3,13 @@ import Image, { type StaticImageData } from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-import { CalendarCheckIcon, CheckIcon, ShieldCheckIcon } from "@/components/Icons";
+import {
+  CalendarCheckIcon,
+  CheckIcon,
+  PencilIcon,
+  RecordIcon,
+  ShieldCheckIcon,
+} from "@/components/Icons";
 import {
   PAGE_TITLE_CLASS,
   PAGE_WIDTH_CLASS,
@@ -17,12 +23,7 @@ import fiesta from "@/assets/vehicles/models/ford-fiesta.webp";
 import qashqai from "@/assets/vehicles/models/nissan-qashqai.webp";
 import golf from "@/assets/vehicles/models/volkswagen-golf.webp";
 import van from "@/assets/vehicles/van.webp";
-import {
-  VEHICLE_ARCHETYPES,
-  VEHICLE_MODEL_LIBRARY,
-  type VehicleArchetype,
-} from "@/lib/vehicles/vehicleAssets";
-import { PRICES } from "@/lib/pricing";
+import { VEHICLE_MODEL_LIBRARY, type VehicleArchetype } from "@/lib/vehicles/vehicleAssets";
 
 export const metadata: Metadata = {
   title: "About | Kerbscope",
@@ -31,11 +32,10 @@ export const metadata: Metadata = {
   robots: { index: false },
 };
 
-const FIGURES = [
-  { figure: PRICES.free, label: "for every check, with no account" },
-  { figure: String(VEHICLE_MODEL_LIBRARY.length), label: "car models with their own picture" },
-  { figure: String(VEHICLE_ARCHETYPES.length), label: "body shapes that you can turn in 3D" },
-  { figure: "0", label: "words or figures in an answer about a car written by AI" },
+const FACTS = [
+  { Icon: CheckIcon, text: "Free, with no account" },
+  { Icon: RecordIcon, text: "Official DVLA and DVSA records" },
+  { Icon: PencilIcon, text: "Answers not written by AI" },
 ];
 
 const STEPS = [
@@ -51,7 +51,7 @@ const STEPS = [
   },
   {
     Icon: CheckIcon,
-    title: "3. AI only helps to choose",
+    title: "3. AI selects, it does not write",
     text: "If you type a question, AI can choose the topic and which checked facts to show. It does not write the answer.",
   },
 ];
@@ -102,7 +102,7 @@ const NOT_CHECKED = [
   },
   {
     title: "Whether a repair price is fair",
-    text: "We check the sums and the VAT on a quote, and compare its lines with the last MOT. We do not guess what a job should cost.",
+    text: "We check the total and the VAT on a quote, and compare its lines with the last MOT. We do not guess what a job should cost.",
   },
   {
     title: "How the car is today",
@@ -129,8 +129,8 @@ export default function AboutPage() {
           <Image
             src={golf}
             alt=""
-            sizes="(min-width: 1024px) 620px, 260px"
-            className="h-auto w-56 lg:order-last lg:w-full"
+            sizes="(min-width: 1024px) 620px, 288px"
+            className="mx-auto h-auto w-72 max-w-full lg:order-last lg:w-full"
             preload
           />
           <div>
@@ -153,14 +153,18 @@ export default function AboutPage() {
 
       <div className="border-border-primary bg-bg-secondary border-b">
         <ul
-          className={`${PAGE_WIDTH_CLASS} grid grid-cols-1 gap-6 py-8 min-[360px]:grid-cols-2 lg:grid-cols-4`}
+          aria-label="About our checks"
+          className={`${PAGE_WIDTH_CLASS} grid gap-4 py-6 sm:grid-cols-3 sm:gap-6 sm:py-8`}
         >
-          {FIGURES.map(({ figure, label }) => (
-            <li key={label} className="flex flex-col gap-1">
-              <span className="text-accent-primary text-4xl font-semibold tracking-tight tabular-nums">
-                {figure}
+          {FACTS.map(({ Icon, text }) => (
+            <li
+              key={text}
+              className="text-text-primary flex items-center gap-3 text-base leading-snug font-semibold sm:text-lg"
+            >
+              <span className="bg-accent-soft text-accent-primary grid h-11 w-11 shrink-0 place-items-center rounded-md">
+                <Icon className="h-5 w-5" />
               </span>
-              <span className="text-text-secondary text-sm leading-relaxed">{label}</span>
+              {text}
             </li>
           ))}
         </ul>
@@ -170,8 +174,8 @@ export default function AboutPage() {
         <div>
           <h2 className={SECTION_TITLE_CLASS}>How answers are made</h2>
           <p className="text-text-secondary mt-3 max-w-[48ch] text-base leading-relaxed">
-            There is no secret score and no made-up repair price. A check of a car starts with its
-            official records. A quote or a rights check starts with what you type.
+            We do not give the car a score, and we do not estimate repair prices. A check of a car
+            starts with its official records. A quote or a rights check starts with what you type.
           </p>
         </div>
         <ol className="border-border-primary border-b">
@@ -189,9 +193,9 @@ export default function AboutPage() {
         </ol>
       </section>
 
-      <section className="dark-panel bg-bg-primary text-text-primary">
+      <section className="dark-panel brand-band bg-bg-primary text-text-primary">
         <div className={`${PAGE_WIDTH_CLASS} py-12 lg:py-16`}>
-          <h2 className={SECTION_TITLE_CLASS}>See the fault on the part it names</h2>
+          <h2 className={SECTION_TITLE_CLASS}>See where the faults are</h2>
           <p className="text-text-secondary mt-3 max-w-[56ch] text-base leading-relaxed">
             Kerbscope marks up to six items from the last MOT on a picture of the car, and lists
             them all. If a tester&apos;s words do not say where a fault is, we say so.
@@ -215,7 +219,7 @@ export default function AboutPage() {
 
       <div className={`${PAGE_WIDTH_CLASS} grid gap-10 py-12 lg:grid-cols-2 lg:py-16`}>
         <section>
-          <h2 className={`${SECTION_TITLE_CLASS} mb-5`}>The main sources</h2>
+          <h2 className={`${SECTION_TITLE_CLASS} mb-5`}>Our main sources</h2>
           <ul>
             {SOURCES.map(({ name, href, text }) => (
               <Entry

@@ -621,7 +621,7 @@ async function openFromQuote(page: Page) {
   await quote.getByLabel("Number plate (optional)").fill("MK15CLI");
   await quote.getByLabel("What is it for? (optional)").fill("Sill repair");
   await quote.getByLabel("Price, in pounds").fill("321");
-  await quote.getByRole("button", { name: "Check the sums and the MOT" }).click();
+  await quote.getByRole("button", { name: "Check the quote" }).click();
   const open = quote.getByRole("button", { name: "See the MOT items on the car" });
   await open.click();
   const car = page.getByRole("dialog", { name: /MK15CLI/ });

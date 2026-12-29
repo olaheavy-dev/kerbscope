@@ -34,7 +34,7 @@ const FAULT = "When did you first notice the fault?";
 const choose = (name: string) => fireEvent.click(screen.getByRole("radio", { name }));
 const setDate = (label: string, value: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
-const check = () => fireEvent.click(screen.getByRole("button", { name: "Check my rights" }));
+const check = () => fireEvent.click(screen.getByRole("button", { name: "Check your rights" }));
 
 function fillIn({ received = "2026-03-10", fault = "2026-03-15", payment = "Credit card" } = {}) {
   choose("A dealer");

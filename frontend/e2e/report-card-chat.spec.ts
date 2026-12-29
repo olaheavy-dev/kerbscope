@@ -120,7 +120,7 @@ for (const [button, start] of [
     expect(bytes.slice(0, 4)).toBe(start);
     // An empty picture is far smaller. The journeys check the words.
     expect(bytes.length).toBeGreaterThan(100_000);
-    await expect(card.getByRole("status")).toContainText("Your card is ready");
+    await expect(card.getByRole("status")).toContainText("Your report card is ready");
   });
 }
 
@@ -151,5 +151,5 @@ test("a card saves from the window as well as from the chat", async ({ page }) =
   const name = await saved(whole.getByRole("button", { name: "Save as a PDF" }));
   expect(name).toMatch(/\.pdf$/);
   expect(name).not.toMatch(/ld21/i);
-  await expect(whole).toContainText("Your card is ready, without the number plate.");
+  await expect(whole).toContainText("Your report card is ready, without the number plate.");
 });

@@ -52,7 +52,7 @@ export function AskBox({
     ? readPlateBox(value)?.kind === "plate"
     : findPlate(value)?.question === "";
   const isPlate = isWhole || (wantsPlate && (isEmpty || canBecomePlate(value)));
-  const action = busy ? "Reading" : isWhole ? "Check" : isPlate ? "Go" : "Ask";
+  const action = busy ? "Checking" : isWhole ? "Check" : isPlate ? "Go" : "Ask";
   const height = isLarge ? "min-h-15" : "min-h-13";
 
   return (
@@ -114,9 +114,10 @@ export function AskBox({
         <AskCar
           isLit={!isEmpty || busy}
           isMoving={busy}
-          className="h-auto w-8 shrink-0 max-[359px]:hidden"
+          className={`h-auto shrink-0 max-[359px]:hidden ${busy ? "w-12" : "w-8"}`}
         />
-        {action}
+        {/* While it works, the car moves on its own. A narrow phone has no car, so it keeps the word. */}
+        <span className={busy ? "text-sm min-[360px]:sr-only" : undefined}>{action}</span>
       </button>
     </form>
   );

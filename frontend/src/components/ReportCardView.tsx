@@ -78,9 +78,7 @@ function MileageLine({ readings }: { readings: NonNullable<CardRow["readings"]> 
       <div aria-hidden="true" className="flex flex-wrap justify-between gap-x-6 text-sm">
         {[first, last].map(({ date, miles }, index) => (
           <p key={index} className={index === 1 ? "text-right" : ""}>
-            <span className="text-text-primary block font-semibold tabular-nums">
-              {miles} miles
-            </span>
+            <span className="text-text-primary block font-semibold">{miles} miles</span>
             <span className="text-text-secondary block">{date}</span>
           </p>
         ))}

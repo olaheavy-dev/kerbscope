@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { CarResult } from "@/components/chat/CarResult";
@@ -127,8 +127,9 @@ describe("the rights card", () => {
       }
       fireEvent.click(screen.getByLabelText(LABEL[payment]));
     }
-    press("Check my rights");
-    await screen.findByText("Talk to a person");
+    press("Check your rights");
+    // The card and the window next to it offer the same people.
+    await waitFor(() => expect(screen.getAllByText("Talk to a person")).toHaveLength(2));
     const isDealer = seller === "A dealer";
     expect(shown()).toEqual({
       ombudsman: isDealer,
@@ -155,7 +156,7 @@ describe("the other cards", () => {
     press("Type in the quote");
     fireEvent.change(screen.getByLabelText("Price, in pounds"), { target: { value: "100" } });
     fireEvent.change(screen.getByLabelText(/^Total on the quote/), { target: { value: "168" } });
-    press("Check the sums");
+    press("Check the quote");
     await screen.findByText("Talk to a person");
     expect(shown()).toEqual({ ombudsman: true, finance: false });
     cleanup();

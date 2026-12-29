@@ -165,7 +165,7 @@ test("a letter over the limit says so above it, and keeps what was typed", async
   await window.getByLabel("When did you get the car?").fill("2026-03-10");
   await window.getByLabel("When did you first notice the fault?").fill("2026-07-01");
   await window.getByLabel("Hire purchase (HP)").check();
-  await window.getByRole("button", { name: "Check my rights" }).click();
+  await window.getByRole("button", { name: "Check your rights" }).click();
   await window.getByLabel("What is wrong with the car?").fill("The gearbox slips.");
   await window.getByLabel("The car's number plate").fill("yp17 kri");
   await window.getByLabel("The finance company's name").fill("Kerb Finance Ltd");

@@ -27,10 +27,11 @@ vi.mock("@/assets/privacy-hero.webp", () => ({
 }));
 
 describe("pricing", () => {
-  it("shows no price but £0, and what is not checked, while paid checks are off", () => {
+  it("shows no price, and what is not checked, while paid checks are off", () => {
     const { container } = render(<PricingPage />);
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Kerbscope is free");
-    expect(container.textContent?.match(/£[\d.]+/g)).toEqual(["£0"]);
+    expect(screen.getByText("Every check is free, with no account.")).toBeVisible();
+    expect(container.textContent).not.toMatch(/£[\d.]+/);
     expect(screen.getByRole("heading", { name: "What we do not check" })).toBeVisible();
   });
 
@@ -89,7 +90,7 @@ describe("about and privacy, before the owner's words", () => {
       "We keep their answers in our server's memory for up to 24 hours, so that we do not ask twice.",
     );
     expect(text).toContain(
-      "sign-in is not open yet. When it opens, the cars and questions that we save will stay until you delete them.",
+      "We do not save your checks or questions today. When sign-in opens, the cars and questions that we save will stay until you delete them.",
     );
     expect(text).not.toContain("how long saved checks are kept");
   });

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef } from "react";
+import { CHIP_CLASS } from "@/components/chat/cardClasses";
 import {
   CarIcon,
   ChevronDownIcon,
@@ -52,7 +53,7 @@ export function TopicChoices({
       aria-labelledby={`${id}-title`}
       aria-describedby={`${id}-question`}
       data-testid="topic-choices"
-      className="border-border-secondary bg-bg-primary flex flex-col gap-3 rounded-lg border p-4"
+      className="border-border-primary bg-bg-primary flex flex-col gap-3 rounded-lg border p-4"
     >
       <div>
         <p id={`${id}-title`} className="text-text-primary text-base font-bold">
@@ -71,7 +72,7 @@ export function TopicChoices({
               type="button"
               disabled={disabled}
               onClick={() => onChoose(topic)}
-              className="border-border-secondary bg-bg-tertiary text-text-primary hover:bg-surface-hover inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-md border px-4 py-2 text-left text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60"
+              className={`${CHIP_CLASS} py-2 text-left`}
             >
               <Icon />
               {label}

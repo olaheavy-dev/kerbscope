@@ -52,7 +52,7 @@ async function openLetter(
   type("When did you get the car?", "2026-03-10");
   type("When did you first notice the fault?", "2026-03-15");
   choose(payment);
-  press("Check my rights");
+  press("Check your rights");
   await screen.findByRole("heading", { name: /^Write to the/ });
   return view;
 }
@@ -267,7 +267,7 @@ it("keeps the person's words when a date changes, and asks them to read them aga
   fireEvent.click(confirm());
   type("When did you first notice the fault?", "2026-03-16");
   expect(screen.queryByLabelText("Your letter")).toBeNull();
-  press("Check my rights");
+  press("Check your rights");
   await screen.findByLabelText("Your letter");
   expect(letter()).toHaveValue("My own words");
   expect(letter()).toHaveAccessibleDescription(/You wrote this before your last check/);
@@ -294,7 +294,7 @@ it("writes no letter from old dates when one changes during the wait", async () 
   fillIn();
   press("Write the letter");
   await act(async () => type("When did you first notice the fault?", "2026-03-16"));
-  press("Check my rights");
+  press("Check your rights");
   await screen.findByRole("heading", { name: "Write to the dealer" });
   expect(screen.queryByLabelText("Your letter")).toBeNull();
   expect(screen.getByRole("button", { name: "Write the letter" })).toBeInTheDocument();

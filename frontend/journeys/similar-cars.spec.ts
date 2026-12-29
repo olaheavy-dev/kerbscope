@@ -10,8 +10,10 @@ test("similar cars for a sample car, from a question to the way we count", async
   // DVSA's own open results for 2025, so these figures change only with a new year's file.
   await expect(similar(page)).toContainText("Cars like this Fiesta");
   await expect(similar(page)).toContainText("From 116,198 of DVSA's full MOT tests in 2025.");
-  await expect(similar(page)).toContainText("About 1 in 3 failed at first");
-  await expect(similar(page).getByRole("list", { name: "Failed at first" })).toContainText("34%");
+  await expect(similar(page)).toContainText("About 1 in 3 failed their MOT first time");
+  await expect(
+    similar(page).getByRole("list", { name: "Failed their MOT first time" }),
+  ).toContainText("34%");
   await expect(similar(page)).toContainText("Mileage: normal for its age");
   // This car's own last MOT names its suspension, and not its lights.
   const parts = similar(page).getByRole("list", { name: "Parts they failed on" });
@@ -26,8 +28,8 @@ test("similar cars for a sample car, from a question to the way we count", async
   await page.goBack();
   await expect(page.getByRole("dialog")).toBeHidden();
 
-  await similar(page).getByRole("button", { name: "What to check" }).click();
-  await expect(page.getByRole("dialog", { name: "When you go to see it" })).toBeVisible();
+  await similar(page).getByRole("button", { name: "Viewing checklist" }).click();
+  await expect(page.getByRole("dialog", { name: "Viewing checklist" })).toBeVisible();
   await page.goBack();
   expect(page.url()).not.toMatch(/YP17/i);
 });

@@ -63,7 +63,7 @@ test("after a rights answer, a person is offered for the nation that the buyer c
   page,
 }) => {
   await checkGolf(page);
-  await page.getByRole("button", { name: "My rights" }).click();
+  await page.getByRole("button", { name: "Your rights" }).click();
   await page.getByRole("button", { name: "Answer four questions" }).click();
   const questions = page.getByRole("dialog");
   await questions.getByLabel("A dealer").check();
@@ -71,7 +71,7 @@ test("after a rights answer, a person is offered for the nation that the buyer c
   await questions.getByLabel("When did you get the car?").fill(lastWeek);
   await questions.getByLabel("When did you first notice the fault?").fill(lastWeek);
   await questions.getByLabel("PCP finance").check();
-  await questions.getByRole("button", { name: "Check my rights" }).click();
+  await questions.getByRole("button", { name: "Check your rights" }).click();
   const card = page.getByRole("article", { name: "Your rights" });
   await expect(card.getByText("Who to ask")).toBeVisible();
   await page.goBack();

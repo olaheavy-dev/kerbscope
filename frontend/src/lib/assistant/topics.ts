@@ -6,7 +6,7 @@ export type HelpTopic = "History" | "Quote" | "Rights" | "Letter";
 export const TOPICS: readonly { topic: HelpTopic; label: string }[] = [
   { topic: "History", label: "Car history and MOT" },
   { topic: "Quote", label: "A garage quote" },
-  { topic: "Rights", label: "My rights" },
+  { topic: "Rights", label: "Your rights" },
   { topic: "Letter", label: "Write a letter" },
 ];
 
@@ -17,15 +17,20 @@ const LABEL_BY_SPECIALIST: Record<string, string> = {
   "advocate-letter-drafter": "Letter",
 };
 
-const CHECK_LABELS: Record<string, string> = {
+const RECORDS: Record<string, string> = {
   dvla_ves_lookup: "DVLA vehicle record",
   dvsa_mot_history: "DVSA MOT history",
-  verify_mileage_and_ulez: "Mileage and ULEZ check",
-  verify_quote_math: "Quote total and VAT",
-  verify_cra_eligibility: "Dates for your buyer rights",
-  lookup_obd_code: "Fault code list",
-  search_uk_knowledge: "Search of guidance and law",
 };
+
+const CHECKS: Record<string, string> = {
+  verify_mileage_and_ulez: "mileage and ULEZ",
+  verify_quote_math: "quote total and VAT",
+  verify_cra_eligibility: "dates for your buyer rights",
+  lookup_obd_code: "fault code",
+};
+
+/** A search only finds the sources that the answer already lists. */
+const SEARCH = "search_uk_knowledge";
 
 export const isTopicNeeded = (result: AgentRunResult) => result.status === "TopicNeeded";
 
@@ -45,19 +50,31 @@ export function howItWasMade(result: AgentRunResult): string[] {
   const { reasonCode } = result.handoff;
   const steps: string[] = [];
   if (reasonCode === "ai-chosen") {
-    steps.push(`An AI read your question and chose the topic: ${topic}.`);
+    steps.push(`AI read your question and chose the topic: ${topic}.`);
   } else if (reasonCode === "topic-chosen" || reasonCode === "letter-button-pressed") {
-    steps.push(`Your button chose the topic: ${topic}.`);
+    steps.push(`You chose the topic: ${topic}.`);
   }
-  for (const { toolName, succeeded } of result.toolReceipts) {
-    steps.push(
-      `${CHECK_LABELS[toolName] ?? "Another check"}: ${succeeded ? "done" : "no result"}.`,
-    );
+  const receipts = result.toolReceipts.filter(({ toolName }) => toolName !== SEARCH);
+  const named = (labels: Record<string, string>, isDone: boolean) => [
+    ...new Set(
+      receipts.flatMap(({ toolName, succeeded }) =>
+        succeeded === isDone && labels[toolName] ? [labels[toolName]] : [],
+      ),
+    ),
+  ];
+  const line = (start: string, names: string[]) => {
+    if (names.length > 0) steps.push(`${start}: ${names.join(", ")}.`);
+  };
+  line("Records used", named(RECORDS, true));
+  line("Checks done", named(CHECKS, true));
+  line("No result from", named({ ...RECORDS, ...CHECKS }, false));
+  if (receipts.some(({ toolName }) => !RECORDS[toolName] && !CHECKS[toolName])) {
+    steps.push("Another check was done.");
   }
   steps.push(
     result.synthesisMode?.startsWith("llm-")
-      ? `An AI${result.modelId ? ` (${result.modelId})` : ""} chose what to show. Kerbscope's code put the answer together from the records and sources, so no AI wrote any of it.`
-      : "Kerbscope's code put the answer together from the records and sources. No AI wrote or ordered it.",
+      ? `AI${result.modelId ? ` (${result.modelId})` : ""} chose which facts to show. Fixed rules put this answer together. AI did not write it.`
+      : "Fixed rules put this answer together. AI did not write it.",
   );
   return steps;
 }

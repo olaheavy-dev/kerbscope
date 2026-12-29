@@ -6,7 +6,7 @@ import { expect, type Page, test } from "@playwright/test";
 const OFF_TOPIC =
   "We can only help with used cars. You can ask about a car's MOT, a garage quote, your rights or a letter.";
 const GREETING = "Happy to help. Enter a number plate, or ask a question about a used car.";
-const TOPICS = ["Car history and MOT", "A garage quote", "My rights", "Write a letter"];
+const TOPICS = ["Car history and MOT", "A garage quote", "Your rights", "Write a letter"];
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
 async function ask(page: Page, words: string, status: string, summary: string) {

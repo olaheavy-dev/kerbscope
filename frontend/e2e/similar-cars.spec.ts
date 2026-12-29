@@ -99,9 +99,9 @@ for (const theme of ["light", "dark"] as const) {
   test(`the card and its windows have no access problems (${theme})`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: theme });
     const card = await openCard(page);
-    await expect(card).toContainText("About 1 in 8 failed at first");
+    await expect(card).toContainText("About 1 in 8 failed their MOT first time");
     await expectNoAccessProblems(page);
-    for (const name of ["View details", "What to check"]) {
+    for (const name of ["View details", "Viewing checklist"]) {
       await card.getByRole("button", { name }).click();
       await expect(page.getByRole("dialog")).toBeVisible();
       await expectNoAccessProblems(page);

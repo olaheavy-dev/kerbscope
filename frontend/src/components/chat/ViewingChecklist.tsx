@@ -43,7 +43,7 @@ export function ViewingChecklist({ audit }: { audit: VehicleAuditResponse }) {
                   onChange={() => toggle(id)}
                   aria-describedby={`${domId}-${all.findIndex((check) => check.id === id)}`}
                   aria-label={text}
-                  className="accent-accent-primary mt-0.5 h-5 w-5 shrink-0 cursor-pointer"
+                  className="mt-0.5 h-5 w-5 shrink-0 cursor-pointer"
                 />
                 <span className="min-w-0">
                   <span className="text-text-primary block text-base leading-snug font-semibold">

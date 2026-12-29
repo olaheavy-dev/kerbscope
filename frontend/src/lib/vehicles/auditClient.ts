@@ -204,6 +204,10 @@ export interface AgentRunRequestPayload {
   topic?: HelpTopic;
 }
 
+/** The API's words over a limit for the day. A short burst of requests also gives a 429, but can be tried again. */
+export const isDailyLimit = (message: string) =>
+  message.startsWith("You have reached today's limit");
+
 export class VehicleAuditError extends Error {
   readonly status: number;
 
