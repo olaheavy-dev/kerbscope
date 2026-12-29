@@ -65,6 +65,11 @@ class Publishing(unittest.TestCase):
         for case, found in zip(cases, self.problems(cases), strict=True):
             self.assertTrue(found, case[1])
 
+    def test_words_that_make_compose_drop_a_value_stop_the_check(self):
+        for word in ("!reset", "!override"):
+            with self.subTest(word), self.assertRaises(SystemExit):
+                read_workflows([f"jobs:\n  a:\n    permissions: {word} {{packages: write}}\n"])
+
     def test_a_job_that_cannot_write_packages_passes(self):
         cases = [(file, workflow(None, form)) for file, form in itertools.product(FILES, CANNOT_WRITE)]
         cases += [(file, workflow(form, None)) for file, form in itertools.product(FILES, CANNOT_WRITE)]

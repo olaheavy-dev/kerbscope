@@ -45,6 +45,9 @@ def missing_limits(name: str, workflow: str) -> list[str]:
 def read_workflows(texts: list[str]) -> list[dict]:
     """The files as data. Docker Compose reads YAML and keeps any part whose name starts with "x-" as it is, so
     no package is needed. A file that it cannot read stops this check."""
+    # Compose takes these two words as its own and drops the value beside them, so a right could hide there.
+    if any(word in text for text in texts for word in ("!reset", "!override")):
+        sys.exit("A workflow may not contain !reset or !override")
     parts = "".join(f"x-{at}:\n{textwrap.indent(text, '  ')}\n" for at, text in enumerate(texts))
     read = subprocess.run(
         ["docker", "compose", "--env-file", os.devnull, "--project-name", "workflows", "--file", "-",
