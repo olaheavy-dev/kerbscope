@@ -25,6 +25,8 @@
 | Every sentence is true | The proof below. `FollowOneFault.test.tsx` compares the grades and the question with the rules in `faults.ts` |
 | Movement is gentle, stops when a person turns it off, and hides no words | `follow-one-fault.spec.ts` |
 | The line meets each card from 360 to 1920 px and at 200% text, or is not there | `follow-one-fault.spec.ts` (24 widths, two text sizes), `faultLinePath.test.ts` |
+| The line follows its cards when anything moves them | `follow-one-fault.spec.ts`: a late font, the notice, the error, the window height and the text size, in normal and tall windows |
+| "Advisory" is marked when a person chooses their own colours | `follow-one-fault.spec.ts`, with forced colours |
 | Text for screen readers, and axe finds nothing | `FollowOneFault.test.tsx`, `follow-one-fault.spec.ts`, `pages.spec.ts` |
 | The picture comes after the chat, and the chat works without it | `follow-one-fault.spec.ts` (picture held back, then refused) |
 | At 200% text on a phone, the box and the buttons are usable | `follow-one-fault.spec.ts`, 360, 390 and 1440 px, and the hint on one line at 360 px and normal text |
