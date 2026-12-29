@@ -80,7 +80,7 @@ Lanes run at the same time. Inside a lane, the order is fixed.
 
 #### B4 design: EF Core migrations (approved)
 
-The owner chose "Entity Framework Core now" on 29 December 2026. Packages: `Npgsql.EntityFrameworkCore.PostgreSQL` 11.0.0, `Microsoft.EntityFrameworkCore.Design` 11.0.0 (`PrivateAssets=all`; 11.0.1 does not build with the provider, error CS1705) and the local tool `dotnet-ef` 11.0.1. B4 also adds a PostgreSQL service to `.github/workflows/backend-dotnet.yml`.
+The owner chose "Entity Framework Core now" on 29 December 2026. Packages: `Npgsql.EntityFrameworkCore.PostgreSQL` 11.0.0, `Microsoft.EntityFrameworkCore.Design` 11.0.0 (`PrivateAssets=all`; 11.0.1 does not build with the provider, error CS1705) and the local tool `dotnet-ef` 11.0.1. Since #460 the design package is 11.0.1 too, and it builds, because `Microsoft.EntityFrameworkCore.Relational` 11.0.1 is named beside it. B4 also adds a PostgreSQL service to `.github/workflows/backend-dotnet.yml`.
 
 1. **Model.** `KerbscopeDbContext` in Infrastructure maps the five tables with today's names, types, keys, the foreign key and the index. It names the keys as PostgreSQL does today (`ai_spend_days_pkey` and so on), so old and new databases match. The tool makes the first migration.
 2. **Command.** `migrate` opens the connection first, because `MigrateAsync` [creates a missing database](https://github.com/dotnet/efcore/blob/v11.0.0/src/EFCore.Relational/Migrations/Internal/Migrator.cs). `MigrateAsync` takes a [database lock](https://learn.microsoft.com/ef/core/managing-schemas/migrations/applying#migration-locking) (Npgsql locks the history table). It prints each migration from EF's "applying" event, then checks that none is pending and every column of the model exists: exit 0 or 1.
