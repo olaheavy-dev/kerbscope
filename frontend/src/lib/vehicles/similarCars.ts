@@ -1,6 +1,7 @@
 import type { FailedPartName, SimilarCars, VehicleAuditResponse } from "@/lib/vehicles/auditClient";
 import { hasUnreadNewerMot } from "@/lib/vehicles/buyerAnswer";
 import { plainName } from "@/lib/vehicles/carName";
+import { SHAFT_WORDS, STEERING_WORDS } from "@/lib/vehicles/carParts";
 import { resolveMileageStatus } from "@/lib/vehicles/checks";
 import { type Fault, latestFaults } from "@/lib/vehicles/faults";
 
@@ -85,8 +86,8 @@ export function yearsOld(age: number): string {
  */
 const TEXT_PARTS: ReadonlyArray<readonly [RegExp, FailedPartName]> = [
   [/\bseat ?belts?\b|\bair ?bags?\b|\bSRS\b/i, "belts"],
-  [/\bconstant velocity\b|\bCV\b|\b(?:drive|prop|propeller|half) ?shafts?\b/i, "shafts"],
-  [/\bsteering\b|\btrack ?rods?\b/i, "steering"],
+  [SHAFT_WORDS, "shafts"],
+  [STEERING_WORDS, "steering"],
   [/\bengine\b.*\b(?:malfunction|MIL|management)\b|\boil leak/i, "leaks"],
 ];
 

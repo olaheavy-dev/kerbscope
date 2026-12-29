@@ -17,7 +17,6 @@ import {
   emptyMessage,
   hasPlace,
   OtherMotItems,
-  PART_ICON,
   SEVERITY_TEXT_CLASS,
 } from "@/components/FaultCards";
 import {
@@ -32,11 +31,13 @@ import {
 import { MileageOverTime } from "@/components/MileageOverTime";
 import { NextMot } from "@/components/NextMot";
 import { OtherChecks, sourceNote } from "@/components/OtherChecks";
+import { PartIcon } from "@/components/PartIcon";
 import { PricePoints } from "@/components/PricePoints";
 import { SellerQuestions } from "@/components/SellerQuestions";
 import type { VehicleAuditResponse } from "@/lib/vehicles/auditClient";
 import { buyerAnswer, hasUnreadNewerMot } from "@/lib/vehicles/buyerAnswer";
 import { carName } from "@/lib/vehicles/carName";
+import { carPartOf } from "@/lib/vehicles/carParts";
 import { formatDate } from "@/lib/vehicles/dates";
 import {
   type Fault,
@@ -305,7 +306,6 @@ function WholeItem({
   /** Missing when the item has no number on the car. */
   onShow?: () => void;
 }) {
-  const Icon = PART_ICON[fault.part];
   const tone = severityTone(fault.severity);
   const details = cardDetails(fault);
   return (
@@ -318,7 +318,7 @@ function WholeItem({
         <span
           className={`grid h-12 w-12 shrink-0 place-items-center rounded-md ${SEVERITY_TILE_CLASS[tone]} ${SEVERITY_TEXT_CLASS[tone]}`}
         >
-          <Icon className="h-6 w-6" />
+          <PartIcon part={carPartOf(fault)} className="h-6 w-6" />
         </span>
         <div className="min-w-0">
           <h3 className="text-text-primary text-base leading-snug font-bold break-words">
