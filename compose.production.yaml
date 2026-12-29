@@ -103,6 +103,9 @@ services:
       - DvsaMot__ClientId
       - DvsaMot__ClientSecret
       - DvsaMot__TokenUrl
+      - Langfuse__BaseUrl
+      - Langfuse__ProjectId
+      - Langfuse__SecretKey
       - Llm__ApiKey
     networks:
       - kerbscope
@@ -140,6 +143,7 @@ networks:
 
 # Each file holds one key, and its name is the setting's name (backend/.env.example). An empty file is no key:
 # with an empty Llm__ApiKey the paid AI is off and the person picks a topic. A missing file stops the start.
+# The three Langfuse files stay empty until the Privacy page names Langfuse: empty, nothing is sent there (#267).
 # ConnectionStrings__kerbscope is for the role that reads and changes rows, and the one that ends in _owner is for
 # the role that owns the tables.
 secrets:
@@ -157,5 +161,11 @@ secrets:
     file: ${KERBSCOPE_SECRETS}/DvsaMot__ClientSecret
   DvsaMot__TokenUrl:
     file: ${KERBSCOPE_SECRETS}/DvsaMot__TokenUrl
+  Langfuse__BaseUrl:
+    file: ${KERBSCOPE_SECRETS}/Langfuse__BaseUrl
+  Langfuse__ProjectId:
+    file: ${KERBSCOPE_SECRETS}/Langfuse__ProjectId
+  Langfuse__SecretKey:
+    file: ${KERBSCOPE_SECRETS}/Langfuse__SecretKey
   Llm__ApiKey:
     file: ${KERBSCOPE_SECRETS}/Llm__ApiKey

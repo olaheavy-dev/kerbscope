@@ -18,7 +18,7 @@ None of them opens a port on the server. All run as a normal user on a read-only
 2. **The network `caddy_net`.** The proxy sends visitors to `http://kerbscope-web:3000`. Other containers on this network can reach the web server too, so only trusted ones may join it.
 3. **No number plates in the proxy's log.** Old links can hold a plate in the address (#61).
 4. **A processor of the type amd64 (x86-64).** The images are built for that type only.
-5. **Eight key files,** in one folder, each with one value. An empty file counts as no key. A missing file stops the start. Compose does not change who may read them, so user 1654 (the API's user) must be able to. No key is needed for the web server.
+5. **Eleven key files,** in one folder, each with one value. An empty file counts as no key. A missing file stops the start. Compose does not change who may read them, so user 1654 (the API's user) must be able to. No key is needed for the web server.
 
 | File | What it holds |
 | --- | --- |
@@ -27,10 +27,29 @@ None of them opens a port on the server. All run as a normal user on a read-only
 | `ConnectionStrings__kerbscope` | The database, with the app's role. It reads and changes rows, and cannot make a table. The AI needs it, because the daily cost is kept there |
 | `ConnectionStrings__kerbscope_owner` | The same database, with the role that owns the tables. Only `kerbscope-migrate` can read it |
 | `Llm__ApiKey` | The AI's key. Empty turns the paid AI off |
+| `Langfuse__BaseUrl`, `Langfuse__ProjectId`, `Langfuse__SecretKey` | Where the records of AI calls go. All three empty sends nothing. See [Records of AI calls](#records-of-ai-calls) |
 
 **The database is optional.** With both database files empty, `kerbscope-migrate` does nothing and the site works, but it keeps no ratings and `Llm__ApiKey` must be empty too: the API does not start with the AI and no database. Never fill only one of the two.
 
 The API stops before serving requests if a required DVLA or DVSA setting is missing, empty or contains only spaces. The error names the setting without printing its value. The startup check cannot tell whether the services will accept a key.
+
+## Records of AI calls
+
+The API can send one record for each AI call to [Langfuse](https://langfuse.com/integrations/native/opentelemetry), so that we see how long calls take, how often they fail and what they cost (#267). It is off until the three files are filled.
+
+**Before you fill them:** the Privacy page must name Langfuse, and the owner must approve its words.
+
+| File | What to put in it |
+| --- | --- |
+| `Langfuse__BaseUrl` | The address of the region of the account. The owner chose EU storage: `https://cloud.langfuse.com` |
+| `Langfuse__ProjectId` | The project's id |
+| `Langfuse__SecretKey` | The project's secret key |
+
+With only one or two of them filled, the API stops at the start and says so. A release from before this change had no such files, so **make all three, empty, before the next release:** a missing file stops the start.
+
+A record holds only: the name of the step, the version of its instruction text, the model, the tokens in and out, the cost in dollars and in pounds, the start and end time, and how it ended (`answered`, `refused`, `stopped_early`, `cancelled`, `failed`, `daily_limit` or `visitor_limit`). It also carries random ids of its own and the name `kerbscope-api`. It holds no question, reply, number plate, error text or address of a visitor, and a test holds the list. A call that was cut off has no token count, so its cost is the most that it could have cost, as in our own daily total. `answered` means that the whole reply arrived, even if we then could not use it.
+
+Langfuse cannot slow an answer. At most 256 records wait to be sent. When Langfuse is slow, down or refuses the key, records are lost and nothing is written to the log, so look in Langfuse after you turn it on. Our own daily total of the cost stays the one that stops the paid AI.
 
 ## A release
 
@@ -77,4 +96,4 @@ Measured on 29 December 2026, on a Mac with Docker (arm64). Each row is one run,
 
 Two faults that this measurement found were mended first (#388): finished calls stayed in the web server's memory for 130 seconds, and very large calls stopped the API.
 
-**Not measured:** the AI, connections to the database, sending traces, a processor of the type amd64, and many hours of use. The number of tests and faults for each car is our assumption of an old car with many faults, and not a figure from DVSA.
+**Not measured:** the AI, connections to the database, sending traces or the records of AI calls, a processor of the type amd64, and many hours of use. The number of tests and faults for each car is our assumption of an old car with many faults, and not a figure from DVSA.

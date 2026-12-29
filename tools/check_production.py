@@ -34,6 +34,9 @@ KEYS = [
     "DvsaMot__ClientSecret",
     "DvsaMot__TokenUrl",
     "Llm__ApiKey",
+    "Langfuse__BaseUrl",
+    "Langfuse__ProjectId",
+    "Langfuse__SecretKey",
 ]
 # The role that owns the tables. Only the step that makes them gets it.
 OWNER = "ConnectionStrings__kerbscope_owner"
