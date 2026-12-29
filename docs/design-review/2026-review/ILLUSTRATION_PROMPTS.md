@@ -39,7 +39,7 @@
 
 ## 4. Questions & Answers Page (#194)
 - **Page direction:** The [review decision](REVIEW.md#5-owner-decisions-locked-on-25-december-2026) keeps “Ask about this car” on the Car page.
-- **Artwork:** [Hatchback on a speech bubble](qa/qa-hero.webp)
+- **Artwork:** [Hatchback on a speech bubble](questions/qa-hero.webp)
 - **Role:** Previewed beside the question form in the [Car page mock-up](car-page/direction-a.html) on desktop.
 - **Prompt:**
   > Tactile editorial studio illustration in a warm British architectural papercraft and miniature diorama style, subtle matte paper and clay grain, crisp studio lighting. Subject: a miniature sage-grey British hatchback parked along a short sandstone kerb resting atop a solid forest-green (#0F5132) oval speech-bubble plinth, with a blank cream note card marked only with two neat abstract green lines and a small terracotta dot sliding out from a slot in the side of the plinth. Pure flat solid #FFFFFF white background with generous white margin all around, no floor gradient, no vignette, no border. Zero text, zero letters, zero numbers, zero logos anywhere in the image. Wide 16:9 composition, centred cleanly.
