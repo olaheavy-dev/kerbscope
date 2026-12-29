@@ -346,6 +346,25 @@ describe.each(VEHICLE_ARCHETYPES)("the end of a part and the end of the car, on 
     expectEnd("exhaust_emissions", "Rear Exhaust manifold leaking", "front");
   });
 
+  it("does not mark an engine fault at the front when the text puts it at the rear of the car", () => {
+    // In the middle with the note, or at the rear.
+    const expectNotFront = (zone: string, label: string) => {
+      if (mark(zone, label).x === 0) expectMiddle(zone, label);
+      else expectEnd(zone, label, "rear");
+    };
+    for (const [zone, fault] of [
+      ["engine_bay", "Engine oil leak"],
+      ["engine_bay", "Oil leak from engine"],
+      ["exhaust_emissions", "Exhaust manifold leaking"],
+    ] as const)
+      for (const whole of ["vehicle", "the vehicle", "car", "the car", "underside"])
+        for (const say of ["to rear of", "at rear of", "towards the rear of", ", rear of"])
+          for (const remark of REMARKS) expectNotFront(zone, `${fault} ${say} ${whole}${remark}`);
+    expectMiddle("engine_bay", "Engine oil leak to rear of vehicle");
+    // The picture has one more note for the offside.
+    expect(mark("engine_bay", "Engine oil leak to offside rear of vehicle").x).toBe(0);
+  });
+
   it("does not take an end that follows a part for the end of the car", () => {
     for (const [zone, fault] of FAULTS)
       for (const part of [...UNKNOWN_PARTS, "gearbox", "radiator", "silencer"])
