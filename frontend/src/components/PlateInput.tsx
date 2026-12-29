@@ -32,6 +32,7 @@ export const PLATE_FIELD_CLASS =
 /** The box that looks like a number plate. */
 export function PlateInput({
   id,
+  label,
   value,
   onChange,
   problemId,
@@ -39,6 +40,8 @@ export function PlateInput({
   inputRef,
 }: {
   id: string;
+  /** Its name, when no label on the page gives it one. */
+  label?: string;
   value: string;
   onChange: (value: string) => void;
   /** The id of the words that say what is wrong, when something is. */
@@ -52,6 +55,7 @@ export function PlateInput({
       <input
         ref={inputRef}
         id={id}
+        aria-label={label}
         type="text"
         value={value}
         onChange={(event) => onChange(event.target.value)}
