@@ -52,7 +52,7 @@ export function PaintedCar({
   const [shown, setShown] = useState<string | null>(null);
 
   // CSS does not tell when a mask fails, so an image asks for the same file. "anonymous" is how CSS asks for a mask,
-  // so the browser uses one download for both.
+  // so a browser can use one download for both (measured in Chromium).
   useEffect(() => {
     if (!onUnpainted) return;
     const probe = new window.Image();
