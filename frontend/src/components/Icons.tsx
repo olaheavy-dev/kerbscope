@@ -770,6 +770,40 @@ export function ChecklistIcon({ className = DEFAULT_CLASS }: IconProps) {
   );
 }
 
+/** An arm on a post: a way to go. For the tour and its hints. */
+export function SignpostIcon({ className = DEFAULT_CLASS }: IconProps) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.75}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M12 3v2 M12 12.5V21 M8.5 21h7 M4.5 5H16l4 3.75-4 3.75H4.5Z" />
+    </svg>
+  );
+}
+
+export function CloseIcon({ className = DEFAULT_CLASS }: IconProps) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      aria-hidden="true"
+    >
+      <path d="M6 6l12 12M18 6L6 18" />
+    </svg>
+  );
+}
+
 export function CarsIcon({ className = DEFAULT_CLASS }: IconProps) {
   return (
     <svg

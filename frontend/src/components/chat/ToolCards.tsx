@@ -205,7 +205,16 @@ const CHECKING_QUOTE = "Checking the quote";
 const CHECKING_RIGHTS = "Checking your rights";
 
 /** The quote check: a short card, and the form in the large window. It starts with the chat's car. */
-export function QuoteCard({ plate, number }: { plate?: string; number: number }) {
+export function QuoteCard({
+  plate,
+  number,
+  hint,
+}: {
+  plate?: string;
+  number: number;
+  /** Shows until there is a result. */
+  hint?: ReactNode;
+}) {
   const [{ isStarted, checking, failure, checked, mot }, setSummary] = useState<QuoteSummary>({
     isStarted: false,
     checking: false,
@@ -281,6 +290,7 @@ export function QuoteCard({ plate, number }: { plate?: string; number: number })
                 {isStarted ? "Go on with the quote" : "Type in the quote"}
               </OpenButton>
             </div>
+            {hint}
             <p className={NOTE_CLASS}>
               We cannot tell you if a price is fair, because we have no trusted source for repair
               prices. We do not save your quote.
@@ -329,7 +339,16 @@ function describeRights(checked: RightsSummary["checked"]) {
 }
 
 /** The rights check and the letter: a short card, and the questions in the large window. */
-export function RightsCard({ plate, number }: { plate?: string; number: number }) {
+export function RightsCard({
+  plate,
+  number,
+  hint,
+}: {
+  plate?: string;
+  number: number;
+  /** Shows until there is a result. */
+  hint?: ReactNode;
+}) {
   const [{ isStarted, checking, failure, checked }, setSummary] = useState<RightsSummary>({
     isStarted: false,
     checking: false,
@@ -423,6 +442,7 @@ export function RightsCard({ plate, number }: { plate?: string; number: number }
                 {isStarted ? "Go on with the questions" : "Answer four questions"}
               </OpenButton>
             </div>
+            {hint}
             <p className={NOTE_CLASS}>
               From the Consumer Rights Act 2015. General information, not legal advice. We do not
               save your answers.

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { type ReactNode, useEffect, useRef } from "react";
 
 import { CompareIcon } from "@/components/Icons";
 import { CARD_CLASS, CHIP_CLASS } from "@/components/chat/ChatCards";
@@ -22,11 +22,13 @@ export function CompareCard({
   busy,
   onOpen,
   onChange,
+  hint,
 }: {
   pair: CarPair;
   busy: boolean;
   onOpen: (audit: VehicleAuditResponse) => void;
   onChange: () => void;
+  hint?: ReactNode;
 }) {
   const cardRef = useRef<HTMLElement>(null);
   const shownRef = useRef(false);
@@ -66,6 +68,7 @@ export function CompareCard({
           Change a car
         </button>
       </div>
+      {hint}
       <CompareLimits pair={pair} />
     </article>
   );
