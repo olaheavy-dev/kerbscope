@@ -50,6 +50,27 @@ it("takes the focus once, and not again when the person comes back to the page",
   expect(document.body).toHaveFocus();
 });
 
+it.each([
+  ["around the card, as Safari does after a press", "turn", true],
+  ["in the question box", "box", false],
+])("with the focus %s", (_, place, takesFocus) => {
+  const pair: CarPair = [car("YP17 KRI", "FIESTA"), car("LD21 VWI", "FOCUS")];
+  const page = (isCompared: boolean) => (
+    <>
+      <section data-testid="turn" tabIndex={-1}>
+        {isCompared ? (
+          <CompareCard pair={pair} busy={false} onOpen={vi.fn()} onChange={vi.fn()} />
+        ) : null}
+      </section>
+      <input data-testid="box" />
+    </>
+  );
+  const { rerender } = render(page(false));
+  screen.getByTestId(place).focus();
+  rerender(page(true));
+  expect(screen.getByRole("article") === document.activeElement).toBe(takesFocus);
+});
+
 it("closes on a press beside the window, but not when a selection ends there", () => {
   render(
     <DetailsDialog title="Two cars">

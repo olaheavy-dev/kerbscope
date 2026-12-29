@@ -7,7 +7,7 @@
 - **Fields that come next (#413):** the letter, the rights questions, the quote and the message to the garage each kept the next field in a ref (a value that React does not draw from), and emptied it after every drawing. A press right after a drawing set the ref before React ran the waiting effect of that drawing. The effect found no field and forgot the wish.
 - **The question box (#409):** the box moves to the bottom with the first car. It kept the cursor only when its words had changed, so a person who had gone into the box and not typed yet lost it.
 
-- **Safari on a Mac (#417):** a pressed button gets no focus there. The window around the form gets it, and our rule took that for a person who had moved on. So the answer about their rights and the checked quote never got the focus.
+- **Safari on a Mac (#417):** a pressed button gets no focus there. The window around the form gets it, and our rule took that for a person who had moved on. So the answer about their rights, the checked quote, a changed comparison and the thanks under an answer never got the focus.
 
 ## What we build
 
@@ -30,7 +30,7 @@ No words and no pictures change.
 | Coming back to the page does not move the focus | `useFocusNext.test.tsx`, "does not move the focus again when a person comes back to the page" |
 | Words typed after going into the box are kept, for a first and a second car, with the button and with Enter | `e2e/focus-is-kept.spec.ts`, "words typed after going into the box are kept" |
 | A key that writes nothing, such as Ctrl, does not count as going into the box | `e2e/focus-is-kept.spec.ts`, "a key that writes nothing does not count as going into the box" |
-| The window around the form is not "elsewhere" (#417), and other places still are | `lib/focus.test.ts`, and `rights.spec.ts` and `compare.spec.ts` in Safari's engine directly on a Mac |
+| The window around the form is not "elsewhere" (#417), and other places still are | `lib/focus.test.ts`, `CompareCard.test.tsx`, `HelpfulRow.test.tsx`, and `rights.spec.ts` and `compare.spec.ts` in Safari's engine directly on a Mac |
 | After Enter or the button alone, the focus goes to the result | `e2e/focus-is-kept.spec.ts`, "the focus goes to the result when the person only started the check" |
 
 The unit tests press from a `MutationObserver`, which runs as soon as the button is in the page. An older letter test did this too, but it looked for the button's old name, so it no longer tested a quick press. The new one replaces it.
