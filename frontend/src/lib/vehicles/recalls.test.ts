@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 
-import { isQuickRecallQuestion, isRecallQuestion, oneOf, shortened } from "@/lib/vehicles/recalls";
+import { isQuickRecallQuestion, isRecallQuestion, oneOf } from "@/lib/vehicles/recalls";
 
 const PLAIN = [
   "Any recalls on this car?",
@@ -264,9 +264,3 @@ it.each([
   ["MG 4", "an MG 4"],
   ["FIESTA", "a Fiesta"],
 ])("writes %s as %s", (model, text) => expect(oneOf(model)).toBe(text));
-
-it("cuts a long text at a word, and leaves a short one", () => {
-  expect(shortened("Short.", 20)).toBe("Short.");
-  expect(shortened("The steering, may fail at speed", 14)).toBe("The steering...");
-  expect(shortened("The steering, may fail at speed", 19)).toBe("The steering, may...");
-});

@@ -1,9 +1,10 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 
 import { CHIP_CLASS } from "@/components/chat/cardClasses";
 import { PencilIcon } from "@/components/Icons";
 import { DraftToCopy } from "@/components/DraftToCopy";
 import { type AskAbout, garageMessage } from "@/lib/quote/garageMessage";
+import { useFocusNext } from "@/lib/useFocusNext";
 
 const BOX_CLASS = "mt-0.5 h-5 w-5 shrink-0";
 
@@ -30,13 +31,7 @@ export function QuoteMessage({
   // A new number asks the person to confirm the words again.
   const [revision, setRevision] = useState(0);
   const box = useRef<HTMLTextAreaElement>(null);
-  const focusBox = useRef(false);
-
-  useEffect(() => {
-    if (!focusBox.current) return;
-    focusBox.current = false;
-    box.current?.focus();
-  });
+  const focusNext = useFocusNext(() => box.current?.focus());
 
   const changed = () => setRevision((current) => current + 1);
 
@@ -50,7 +45,7 @@ export function QuoteMessage({
     setWritten(text);
     setIsFromBefore(false);
     onOwnWords(null);
-    focusBox.current = true;
+    focusNext("draft");
     changed();
   }
 

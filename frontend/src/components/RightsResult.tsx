@@ -61,7 +61,7 @@ const CHEVRON_CLASS =
 const SUMMARY_CLASS =
   "flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 [&::-webkit-details-marker]:hidden";
 
-/** The three time limits. After a check, the person's own place says so in words, and the rest is closed. */
+/** The three time limits, closed. After a check, the person's own place says so in words. */
 export function TimeLimits({ report, today }: { report: RightsReport | null; today: string }) {
   const id = useId();
   const { lastDayToReject, lastDayOfSixMonths } = report ?? {};
@@ -82,9 +82,6 @@ export function TimeLimits({ report, today }: { report: RightsReport | null; tod
       <ol className="mt-4 grid gap-4">
         {STAGES.map(({ tier, name, text, sources }, index) => {
           const isHere = report?.tier === tier;
-          const look = `bg-bg-secondary rounded-lg ${
-            isHere ? "outline-accent-primary outline-2" : "outline-border-primary outline-1"
-          }`;
           const top = (
             // The heading holds the whole top, because a summary may hold a heading, but a span may not.
             <h3 className="flex min-w-0 flex-1 flex-col gap-1">
@@ -101,14 +98,14 @@ export function TimeLimits({ report, today }: { report: RightsReport | null; tod
               ) : null}
             </h3>
           );
-          const rest = (
-            <>
-              <p className="text-text-secondary text-base leading-relaxed">{text}</p>
-              <SourceLinks sources={sources} />
-            </>
-          );
-          return report ? (
-            <li key={tier} aria-current={isHere ? "step" : undefined} className={look}>
+          return (
+            <li
+              key={tier}
+              aria-current={isHere ? "step" : undefined}
+              className={`bg-bg-secondary rounded-lg ${
+                isHere ? "outline-accent-primary outline-2" : "outline-border-primary outline-1"
+              }`}
+            >
               <details className="group">
                 <summary
                   className={`${SUMMARY_CLASS} hover:bg-surface-hover rounded-lg px-5 py-3.5`}
@@ -116,13 +113,11 @@ export function TimeLimits({ report, today }: { report: RightsReport | null; tod
                   {top}
                   <ChevronDownIcon className={CHEVRON_CLASS} />
                 </summary>
-                <div className="flex flex-col gap-1 px-5 pb-3">{rest}</div>
+                <div className="flex flex-col gap-1 px-5 pb-3">
+                  <p className="text-text-secondary text-base leading-relaxed">{text}</p>
+                  <SourceLinks sources={sources} />
+                </div>
               </details>
-            </li>
-          ) : (
-            <li key={tier} className={`${look} flex flex-col gap-2 p-5`}>
-              {top}
-              {rest}
             </li>
           );
         })}

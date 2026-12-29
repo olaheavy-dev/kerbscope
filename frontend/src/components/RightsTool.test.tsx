@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { api } from "@/lib/api/browser";
 import type { RightsReport } from "@/lib/rights/rightsForm";
+import { pressAsSoonAsShown } from "@/testing/pressAsSoonAsShown";
 
 import { RightsTool } from "./RightsTool";
 
@@ -57,6 +58,25 @@ afterEach(() => {
 });
 
 const RETURN = "If the car is faulty, you can return it for a full refund until 9 April 2026";
+
+it.each([false, true])(
+  "checks the rights without the popover, explanation open: %s",
+  async (opened) => {
+    const { showPopover, hidePopover } = HTMLElement.prototype;
+    Reflect.deleteProperty(HTMLElement.prototype, "showPopover");
+    Reflect.deleteProperty(HTMLElement.prototype, "hidePopover");
+    try {
+      const { unmount } = render(<RightsTool />);
+      if (opened) fireEvent.click(screen.getByRole("button", { name: "About dealers" }));
+      fillIn();
+      check();
+      expect(await screen.findByRole("heading", { name: RETURN })).toBeInTheDocument();
+      unmount();
+    } finally {
+      Object.assign(HTMLElement.prototype, { showPopover, hidePopover });
+    }
+  },
+);
 
 it("shows the person's place in words, with the dates from the API", async () => {
   render(<RightsTool />);
@@ -170,9 +190,15 @@ it.each(["Hire purchase (HP)", "PCP finance"])(
   },
 );
 
-it("closes the time limits after an answer, with their names and dates in view", async () => {
+it("keeps the time limits closed, with their names in view, and their dates after an answer", async () => {
   render(<RightsTool />);
-  expect(section("The three time limits").querySelector("details")).toBeNull();
+  const before = [...section("The three time limits").querySelectorAll("details")];
+  expect(before.map(({ open }) => open)).toEqual([false, false, false]);
+  expect(before.map((row) => row.querySelector("summary")!.textContent)).toEqual([
+    "The first 30 days",
+    "Up to six months",
+    "After six months",
+  ]);
   fillIn();
   check();
   await screen.findByRole("heading", { name: RETURN });
@@ -183,6 +209,15 @@ it("closes the time limits after an answer, with their names and dates in view",
     "Up to six monthsFor a fault that shows by 9 September 2026",
     "After six monthsFor a fault that shows after 9 September 2026",
   ]);
+});
+
+it("goes to the first question when the person changes the answers as soon as they can", async () => {
+  render(<RightsTool />);
+  const pressed = pressAsSoonAsShown(CHANGE);
+  fillIn();
+  check();
+  await waitFor(() => expect(pressed()).toBe(1));
+  await waitFor(() => expect(screen.getByRole("radio", { name: "A dealer" })).toHaveFocus());
 });
 
 it("opens the letter form when the person asks, and keeps it open", async () => {

@@ -3,6 +3,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 
 import {
+  ComparedWith,
   LineMatch,
   type MotComparison,
   QuoteMotLines,
@@ -17,6 +18,7 @@ import { type CheckedQuote, QuoteResult, describeQuote } from "@/components/Quot
 import { VatHelp } from "@/components/VatHelp";
 import { api } from "@/lib/api/browser";
 import { isBusyElsewhere } from "@/lib/focus";
+import { useFocusNext } from "@/lib/useFocusNext";
 import { thingsToAsk } from "@/lib/quote/garageMessage";
 import { parseMoney } from "@/lib/quote/money";
 import {
@@ -189,11 +191,13 @@ export function QuoteTool({
   const root = useRef<HTMLDivElement>(null);
   const running = useRef<AbortController | null>(null);
   const waitsForSums = useRef(false);
-  const focusNext = useRef<string | null>(null);
+  const focusNext = useFocusNext((id) => document.getElementById(`${uid}-${id}`)?.focus());
   const resultHeading = useRef<HTMLHeadingElement>(null);
   const keepPlace = useRef<{ field: Element; top: number } | null>(null);
   const linesHeading = useRef<HTMLHeadingElement>(null);
   const shown = useRef<CheckedQuote | null>(null);
+  /** What had the focus when the person pressed the button. */
+  const atPress = useRef<Element | null>(null);
 
   // An edit takes the answers away, also those above the field that the person types in.
   useLayoutEffect(() => {
@@ -211,17 +215,11 @@ export function QuoteTool({
   });
 
   useEffect(() => {
-    if (!focusNext.current) return;
-    document.getElementById(`${uid}-${focusNext.current}`)?.focus();
-    focusNext.current = null;
-  });
-
-  useEffect(() => {
     // Next.js runs this again when a person comes back to the page, so each result moves the focus once.
     if (!checked || shown.current === checked) return;
     shown.current = checked;
     // In the chat, the person can be typing somewhere else by now. Then the status line tells them.
-    if (isBusyElsewhere(root.current)) return;
+    if (isBusyElsewhere(root.current, atPress.current)) return;
     resultHeading.current?.focus({ preventScroll: true });
     resultHeading.current?.closest("section")?.scrollIntoView?.({
       block: "nearest",
@@ -282,13 +280,13 @@ export function QuoteTool({
 
   function addLine(kind: QuoteLine["kind"]) {
     change({ lines: [...form.lines, newLine(nextId, kind)] });
-    focusNext.current = `description-${nextId}`;
+    focusNext(`description-${nextId}`);
     setNextId(nextId + 1);
   }
 
   function removeLine(id: number) {
     change({ lines: form.lines.filter((line) => line.id !== id) }, priceField(id));
-    focusNext.current = "add-line";
+    focusNext("add-line");
   }
 
   const registration = plate.replace(/[^a-z0-9]/gi, "").toUpperCase();
@@ -328,11 +326,12 @@ export function QuoteTool({
   }
 
   async function check() {
+    atPress.current = document.activeElement;
     const found = quoteProblems(form);
     setProblems(found);
     const [firstProblem] = found.keys();
     if (firstProblem) {
-      focusNext.current = firstProblem;
+      focusNext(firstProblem);
       return;
     }
 
@@ -450,6 +449,7 @@ export function QuoteTool({
             >
               Lines on your quote
             </h2>
+            {comparison ? <ComparedWith comparison={comparison} /> : null}
             {lines.map(({ id, kind, description, amount, noVat }, index) => {
               const answer = answers.get(id);
               return (
@@ -514,7 +514,7 @@ export function QuoteTool({
                     </div>
                   ) : null}
                   {answer && comparison ? (
-                    <LineMatch line={answer} hasRecorded={comparison.hasRecorded} />
+                    <LineMatch line={answer} comparison={comparison} />
                   ) : null}
                 </fieldset>
               );

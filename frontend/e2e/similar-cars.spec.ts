@@ -200,7 +200,8 @@ test("the family of car part icons, at each size in use", async ({ page }) => {
     }
     document.body.replaceChildren(family);
   }, PART_DRAWINGS);
+  // A change to one small icon used to fit inside the allowance for the whole sheet (#389).
   await expect(page.locator("#family")).toHaveScreenshot("car-part-icons.png", {
-    maxDiffPixelRatio: 0.001,
+    maxDiffPixels: 0,
   });
 });

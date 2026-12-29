@@ -2,20 +2,23 @@ import { defineConfig, devices } from "@playwright/test";
 
 import base from "./playwright.config";
 
-// The home page and its example, the car window, the quote and rights windows, the report card, the two cars compared and the replies to other questions in WebKit, the engine
+// The home page and its example, the car window, the quote and rights windows, the report card, the two cars compared, the info button and the replies to other questions in WebKit, the engine
 // behind Safari and every browser on an iPhone in the UK. Pictures are compared in Chromium only (playwright.config.ts).
 export default defineConfig({
   ...base,
   testMatch: [
     "early-typing.spec.ts",
+    "focus-is-kept.spec.ts",
     "follow-one-fault.spec.ts",
     "home-workspace.spec.ts",
+    "heading-contrast.spec.ts",
     "car-window.spec.ts",
     "quote.spec.ts",
     "rights.spec.ts",
     "report-card-chat.spec.ts",
     "compare.spec.ts",
     "scope.spec.ts",
+    "info-button.spec.ts",
   ],
   ignoreSnapshots: true,
   projects: [

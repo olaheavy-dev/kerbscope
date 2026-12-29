@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  type ReactNode,
   type Ref,
   useEffect,
   useId,
@@ -14,6 +15,7 @@ import { flushSync } from "react-dom";
 import { CHIP_CLASS, SUBMIT_CLASS } from "@/components/chat/cardClasses";
 import { Choices, FieldProblem, describedBy } from "@/components/FormFields";
 import { IconTile } from "@/components/IconTile";
+import { InfoButton } from "@/components/InfoButton";
 import { ChecklistIcon, PencilIcon, ScalesIcon } from "@/components/Icons";
 import { type LetterWords, NO_WORDS, RightsLetter } from "@/components/RightsLetter";
 import {
@@ -24,6 +26,7 @@ import {
 } from "@/components/RightsResult";
 import { api } from "@/lib/api/browser";
 import { isBusyElsewhere } from "@/lib/focus";
+import { useFocusNext } from "@/lib/useFocusNext";
 import {
   EMPTY_FORM,
   FIELD,
@@ -39,8 +42,19 @@ const FAILED = "We could not check your dates just now. They are still here. Try
 const STOPPED = "This check stopped when you left this page.";
 const REFUSED = "We could not use these dates. Check them, and check the date on your device.";
 
-const SELLERS: { value: SellerType; label: string }[] = [
-  { value: "Dealer", label: "A dealer" },
+const SELLERS: { value: SellerType; label: string; hint?: string; info?: ReactNode }[] = [
+  {
+    value: "Dealer",
+    label: "A dealer",
+    // It stays in view: a person who buys from somebody's home could choose the wrong answer.
+    hint: "Anyone who sells cars as a business.",
+    info: (
+      <InfoButton about="About dealers">
+        A dealer is anyone who sells cars as a business, even from home or online, and even if the
+        advert says private.
+      </InfoButton>
+    ),
+  },
   { value: "Private", label: "A private seller" },
 ];
 
@@ -160,9 +174,11 @@ export function RightsTool({
   const [isLetterOpen, setIsLetterOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const running = useRef<AbortController | null>(null);
-  const focusNext = useRef<string | null>(null);
+  const focusNext = useFocusNext((id) => document.getElementById(`${uid}-${id}`)?.focus());
   const resultHeading = useRef<HTMLHeadingElement>(null);
   const shown = useRef<CheckedRights | null>(null);
+  /** What had the focus when the person pressed the button. */
+  const atPress = useRef<Element | null>(null);
 
   function changeAnswers() {
     // The questions can be open already, and then nothing changes that would move the focus later.
@@ -171,7 +187,7 @@ export function RightsTool({
       field.focus();
       return;
     }
-    focusNext.current = FIELD.seller;
+    focusNext(FIELD.seller);
     setIsEditing(true);
   }
   useImperativeHandle(ref, () => ({
@@ -188,12 +204,6 @@ export function RightsTool({
     },
   }));
 
-  useEffect(() => {
-    if (!focusNext.current) return;
-    document.getElementById(`${uid}-${focusNext.current}`)?.focus();
-    focusNext.current = null;
-  });
-
   // A layout effect runs as the answer appears. With a later one, a quick press on "Write the letter"
   // could move the focus first, and the answer would then take it back.
   useLayoutEffect(() => {
@@ -201,7 +211,7 @@ export function RightsTool({
     if (!checked || shown.current === checked) return;
     shown.current = checked;
     // In the chat, the person can be typing somewhere else by now. Then the status line tells them.
-    if (isBusyElsewhere(root.current)) return;
+    if (isBusyElsewhere(root.current, atPress.current)) return;
     resultHeading.current?.focus({ preventScroll: true });
     resultHeading.current?.closest("section")?.scrollIntoView?.({ block: "start" });
   }, [checked]);
@@ -251,6 +261,7 @@ export function RightsTool({
   }
 
   async function check() {
+    atPress.current = document.activeElement;
     const today = todayInUk();
     const unfinished = [FIELD.received, FIELD.fault].filter((id) => {
       const field = document.getElementById(idOf(id));
@@ -260,7 +271,7 @@ export function RightsTool({
     setProblems(found);
     const [firstProblem] = found.keys();
     if (firstProblem) {
-      focusNext.current = firstProblem;
+      focusNext(firstProblem);
       return;
     }
     const { seller, received, fault, payment } = form;
@@ -326,7 +337,6 @@ export function RightsTool({
               <Choices
                 id={idOf(FIELD.seller)}
                 legend="Who sold you the car?"
-                hint="A dealer is anyone who sells cars as a business, even from home or online."
                 options={SELLERS}
                 value={form.seller}
                 problem={problems.get(FIELD.seller)}

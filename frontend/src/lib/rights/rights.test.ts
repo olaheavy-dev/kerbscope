@@ -68,3 +68,39 @@ it.each([
   const statement = (answer.payment ?? answer).statements.find(({ text }) => words.test(text))!;
   expect(statement.sources[0]!.href).toContain(law);
 });
+
+it.each(["CreditCard", "Cash"] as const)(
+  "paid by %s: the deadline is never out of sight",
+  (payment) => {
+    const { hint, isOpen } = rightsAnswer(
+      {
+        tier: "ShortTermRightToReject",
+        daysSincePurchase: 0,
+        daysRemainingInCurrentWindow: 0,
+        creditCardLiability: null,
+        statutoryCitation: "",
+        summary: "",
+        lastDayToReject: "2026-04-09",
+        lastDayOfSixMonths: "2026-09-09",
+      },
+      "2026-03-10",
+      payment,
+      "2026-03-11",
+    )!.payment!;
+    expect(isOpen || hint.includes("A chargeback has a time limit.")).toBe(true);
+  },
+);
+
+it("does not give a private buyer a dealer answer even if the response contains dates", () => {
+  const report = {
+    tier: "PrivateSaleExcluded" as const,
+    daysSincePurchase: 1,
+    daysRemainingInCurrentWindow: 0,
+    creditCardLiability: null,
+    statutoryCitation: "",
+    summary: "",
+    lastDayToReject: "2020-04-09",
+    lastDayOfSixMonths: "2020-09-09",
+  };
+  expect(rightsAnswer(report, "2020-03-10", "Cash", "2020-03-11")).toBeNull();
+});

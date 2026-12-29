@@ -1,9 +1,13 @@
 using System.Net;
 using System.Text.Json;
+using Kerbscope.Core.Interfaces;
+using Kerbscope.Core.Models;
+using Kerbscope.Core.Verifiers;
 using Kerbscope.Infrastructure.Providers;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using ModelContextProtocol.Server;
 
@@ -14,10 +18,17 @@ public sealed class MadeUpCarsTests
 {
     private const string Key = "test-value";
 
-    /// <summary>A server with one key, as the live website has. It never calls DVLA or DVSA.</summary>
+    /// <summary>A server with both providers configured. It never calls DVLA or DVSA.</summary>
     internal static IWebHostBuilder AsLive(IWebHostBuilder builder, string environment = "Production") => builder
         .UseEnvironment(environment)
-        .UseSetting("DvlaVes:ApiKey", Key)
+        .UseSetting("DvlaVes:ApiKey", "")
+        .UseSetting("DvlaVes:Environment", "production")
+        .UseSetting("DvlaVes:ProductionApiKey", Key)
+        .UseSetting("DvsaMot:ApiKey", Key)
+        .UseSetting("DvsaMot:ClientId", Key)
+        .UseSetting("DvsaMot:ClientSecret", Key)
+        .UseSetting("DvsaMot:TokenUrl", "http://localhost:1/token")
+        .UseSetting("DvsaMot:BaseUrl", "http://localhost:1")
         .UseSetting("DvlaVes:BaseUrl", "http://localhost:1")
         .ConfigureServices(services =>
         {
@@ -51,6 +62,30 @@ public sealed class MadeUpCarsTests
             configure(builder);
         });
         return Assert.Throws<InvalidOperationException>(() => factory.CreateClient()).Message;
+    }
+
+    public static TheoryData<string, string?> MissingSettings()
+    {
+        var cases = new TheoryData<string, string?>();
+        foreach (var name in (string[])["DvlaVes:ProductionApiKey", "DvsaMot:ApiKey", "DvsaMot:ClientId", "DvsaMot:ClientSecret", "DvsaMot:TokenUrl"])
+        {
+            foreach (var value in (string?[])[null, "", "   "])
+            {
+                cases.Add(name, value);
+            }
+        }
+
+        return cases;
+    }
+
+    [Theory]
+    [MemberData(nameof(MissingSettings))]
+    public async Task WithOneSettingMissing_TheLiveServerNamesItWithoutShowingValues(string name, string? value)
+    {
+        var reason = await WhyItStopsAsync(builder => AsLive(builder).UseSetting(name, value));
+        Assert.Contains(name.Replace(":", "__", StringComparison.Ordinal), reason, StringComparison.Ordinal);
+        Assert.DoesNotContain(Key, reason, StringComparison.Ordinal);
+        Assert.DoesNotContain("localhost", reason, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -117,7 +152,7 @@ public sealed class MadeUpCarsTests
     }
 
     [Fact]
-    public async Task WithAKey_TheLiveServerStarts_AndOffersNoMadeUpCar() =>
+    public async Task WithBothKeys_TheLiveServerStarts_AndOffersNoMadeUpCar() =>
         Assert.Equal(0, await CountSampleCarsAsync(builder => AsLive(builder)));
 
     [Theory]
@@ -150,6 +185,46 @@ public sealed class MadeUpCarsTests
         {
             Assert.Equal(JsonValueKind.Null, date.ValueKind);
         }
+    }
+
+    /// <summary>A sample car, with a first MOT date that DVSA has never been seen to send.</summary>
+    private sealed class DatedDvsa(DateOnly date) : IDvsaMotClient
+    {
+        public Task<IReadOnlyList<MotTestRecord>> GetMotHistoryAsync(string registrationNumber, CancellationToken ct = default) =>
+            Task.FromResult<IReadOnlyList<MotTestRecord>>([]);
+
+        public Task<DvsaMotProfile?> GetVehicleMotProfileAsync(string registrationNumber, CancellationToken ct = default) =>
+            Task.FromResult<DvsaMotProfile?>(new DvsaMotProfile(registrationNumber, "TOYOTA", "YARIS", [], MotTestDueDate: date));
+    }
+
+    [Theory]
+    [InlineData(-1, false)]
+    [InlineData(0, true)]
+    [InlineData(4, true)]
+    [InlineData(6, false)]
+    public async Task Audit_LeavesOutAFirstMotDateThatCannotBeTrue(int yearsAfterRegistration, bool isKept)
+    {
+        var today = JevVerifiers.GetUkToday();
+        // The made-up car KT26ZZI was first registered in the last June.
+        var date = new DateOnly((today.Month > 6 ? today.Year : today.Year - 1) + yearsAfterRegistration, 6, 15);
+        await using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+        {
+            builder.UseEnvironment("Testing");
+            WithoutKeys(builder);
+            builder.ConfigureServices(services =>
+            {
+                services.RemoveAll<IDvsaMotClient>();
+                services.AddSingleton<IDvsaMotClient>(new DatedDvsa(date));
+            });
+        });
+        using var client = factory.CreateClient();
+        using var response = await client.PostAsJsonAsync("/v1/vehicles/audit", new { registrationNumber = "KT26ZZI" });
+        response.EnsureSuccessStatusCode();
+        var audit = await response.Content.ReadFromJsonAsync<JsonElement>();
+
+        Assert.Equal(
+            FormattableString.Invariant($"{(isKept ? date : null):yyyy-MM-dd}"),
+            audit.GetProperty("motTestDueDate").GetString() ?? "");
     }
 
     [Theory]
