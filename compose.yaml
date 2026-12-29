@@ -10,4 +10,8 @@
 name: kerbscope
 
 include:
-  - frontend/compose.yaml
+  # backend/compose.web.yaml is merged over the pages' file, to give them the API's address.
+  - path:
+      - frontend/compose.yaml
+      - backend/compose.web.yaml
+  - backend/compose.yaml

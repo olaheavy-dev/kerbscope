@@ -2,6 +2,7 @@
 # and build output (the image installs and builds its own), and what the image doesn't run.
 .env
 .env.*
+**/.env*
 node_modules/
 .next/
 out/

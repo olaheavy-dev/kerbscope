@@ -1,3 +1,5 @@
+import { readFile } from "node:fs/promises";
+
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
@@ -100,6 +102,41 @@ test("nothing is wider than a small phone", async ({ page }) => {
   await card.getByRole("button", { name: "View details" }).click();
   const region = page.getByRole("region", { name: "Details" });
   expect(await region.evaluate((box) => box.scrollWidth - box.clientWidth)).toBeLessThanOrEqual(0);
+});
+
+for (const [button, start] of [
+  ["Save as a picture", "\x89PNG"],
+  ["Save as a PDF", "%PDF"],
+] as const) {
+  test(`"${button}" gives a whole file`, async ({ page }) => {
+    const card = await openCard(page);
+    const [download] = await Promise.all([
+      page.waitForEvent("download"),
+      card.getByRole("button", { name: button }).click(),
+    ]);
+    const file = test.info().outputPath(download.suggestedFilename());
+    await download.saveAs(file);
+    const bytes = (await readFile(file)).toString("latin1");
+    expect(bytes.slice(0, 4)).toBe(start);
+    // An empty picture is far smaller. The journeys check the words.
+    expect(bytes.length).toBeGreaterThan(100_000);
+    await expect(card.getByRole("status")).toContainText("Your card is ready");
+  });
+}
+
+test("the window stays on a narrow screen with very large text", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  const card = await openCard(page);
+  await card.getByRole("button", { name: "View details" }).click();
+  await page.addStyleTag({ content: "html { font-size: 200% }" });
+  await page
+    .getByRole("dialog")
+    .getByRole("checkbox", { name: /^Show the number plate/ })
+    .check();
+  const right = await page
+    .locator("dialog[open] article *")
+    .evaluateAll((all) => Math.max(...all.map((one) => one.getBoundingClientRect().right)));
+  expect(right).toBeLessThanOrEqual(360);
 });
 
 test("a card saves from the window as well as from the chat", async ({ page }) => {

@@ -28,13 +28,13 @@ flowchart LR
 | Feature | State on 25 December 2026 |
 | --- | --- |
 | Tax, MOT, mileage and ULEZ check from a number plate | Works |
-| Consumer rights check and complaint letter | Works. The check (#146, #147) and its letter (#148) open in the chat, in a large window (#299), also from the car page (#192). A typed question never gets a letter (#116) |
+| Consumer rights check and complaint letter | Works. The check (#146, #147) and its letter (#148) open in the chat, in a large window (#299), also from the menu. A typed question never gets a letter (#116) |
 | Garage quote check | People can type in a quote in the chat (#299), and we check its sums and its VAT (#142). With a number plate, it shows which lines look like items on the last MOT (#143). It drafts a polite message to the garage, which the person changes, confirms and sends (#144) |
 | PCP or finance deal check | The calculation is written, but no page uses it (#155) |
 | Saved cars | Stored by the API, with no sign in or list to come back to (#62, #63) |
-| "Should I buy it?" | Works on the car page and in the chat on the home page: one plain answer, each fault on the car, and questions for the seller. It also gives points for the price talk (#140), and a short list before the next MOT (#141) |
+| "Should I buy it?" | Works in the chat on the home page: one plain answer, each fault on the car, and questions for the seller. It also gives points for the price talk (#140), and a short list before the next MOT (#141) |
 | Notes for negotiating with the seller | Works: recorded faults with their dates, never an amount (#140) |
-| 3D car | A general car of the right body shape opens from the chat or the car page (see "The car in 3D") |
+| 3D car | A general car of the right body shape opens from the chat (see "The car in 3D") |
 
 Kerbscope is not deployed, so nobody outside the project can use it yet.
 
@@ -150,7 +150,7 @@ A public website that recruiters can try matters as much as any single feature. 
 
 ### What we have
 
-The car page and "View details" in the chat show a flat WebP picture first. The colour in the picture does not change to match the DVLA record.
+"View details" in the chat shows a flat WebP picture first. The colour in the picture does not change to match the DVLA record.
 
 "View in 3D" opens a 3D car of the same body shape, in the DVLA colour. When a side matters and the MOT text gives none, the pin sits in the middle and the viewer says so.
 

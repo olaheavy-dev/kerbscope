@@ -307,6 +307,7 @@ function StageVisualCanvas({
 }
 
 interface CaseFileShowroomStageProps {
+  id?: string;
   audit: VehicleAuditResponse;
   /** Each pin keeps its number from the full list. */
   faults: readonly Fault[];
@@ -318,6 +319,7 @@ interface CaseFileShowroomStageProps {
 }
 
 export function CaseFileShowroomStage({
+  id,
   audit,
   faults,
   selectedDefectId,
@@ -383,8 +385,11 @@ export function CaseFileShowroomStage({
 
   return (
     <section
+      id={id}
+      // The window's list moves the focus here.
+      tabIndex={-1}
       aria-label="The car"
-      className="border-border-primary bg-stage-bg overflow-hidden rounded-lg border"
+      className="border-border-primary bg-stage-bg scroll-mt-4 overflow-hidden rounded-lg border"
     >
       {/* The picture or the 3D car, with nothing over it. */}
       <div className="relative flex min-h-[260px] flex-col items-center justify-center gap-4 px-4 py-6 sm:min-h-[320px]">

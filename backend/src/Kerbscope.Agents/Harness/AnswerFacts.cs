@@ -215,7 +215,7 @@ public static partial class AnswerFacts
 
     /// <summary>
     /// The days of the fails since the last pass on an earlier day than the latest test. failsBeforePass
-    /// in faults.ts does the same for the car page: change both together.
+    /// in faults.ts does the same for the car window: change both together.
     /// </summary>
     private static DateOnly[] FailsSinceEarlierPass(MotTestRecord[] oldestFirst) =>
     [

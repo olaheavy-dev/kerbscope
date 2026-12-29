@@ -5,7 +5,7 @@ For a new vehicle, prefer DVSA's first MOT date to the estimate from the registr
 1. In `GovUkClientsTests`, read a made-up newly registered vehicle with no test list, an empty list and a real calendar date. Try missing, empty, impossible, incorrectly typed and malformed dates. If DVSA sends tests, ignore the first date even when a test cannot be read.
 2. Carry a nullable date through the MOT profile and the audit response. Refresh the types with `make api-types`. Keep the response readable during a deployment with an older API.
 3. In `buyingPoints.test.ts`, check a full date with its source, an absent or broken date, an earlier date, an unread record and a car with tests. Keep the estimate and its wording where the date is absent. The existing `NextMot` window consumes the answer without a change to its props.
-4. Use the made-up Toyota Yaris KT26 ZZI for the official date and the Kia Picanto NK25 ZTI for the estimate. In `journeys/car-card.spec.ts`, “a buyer checks the first MOT date in the car window” uses both through the real sample API. Check the sample list, the phone and desktop views, then run the full checks and independent review.
+4. Use the made-up Toyota Yaris KT26 ZZI for the official date and the Kia Picanto NK25 ZTI for the estimate. In `journeys/sample-cars.spec.ts`, the “KT26ZZI” and “NK25ZTI” journeys check the wording and GOV.UK link in chat. “every sample car has a journey, and no live service is used” compares all nine entries with the API. Check the sample list, the phone and desktop views, then run the full checks and independent review.
 
 ## Docs checked
 

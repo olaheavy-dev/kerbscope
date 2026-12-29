@@ -9,11 +9,11 @@
 | Case | Test |
 |---|---|
 | No live service or AI key can be used | "every sample car has a journey, and no live service is used" |
-| Every sample car gives its answer | `sample-cars.spec.ts` and the [first MOT journeys](2026-12-28-first-mot-date.md) in `car-card.spec.ts` |
+| Every sample car gives its answer | `sample-cars.spec.ts`, including the [first MOT journeys](2026-12-28-first-mot-date.md) |
 | A question from the home page, with a choice of topic, then a follow-up | "home page: check a car, ask a question" |
 | The repair price calculator | "home page: taking a repair off the quote changes the total" |
 | A fault code | "car page: a fault code is explained" |
-| Every sample car is offered on the car page, and another plate can be checked | "car page: every sample car is offered" |
+| The API lists every sample car tested in chat | "every sample car has a journey, and no live service is used" |
 | A plate that is not a sample | "home page: a plate that nobody has is explained" |
 | A dealer sale gets a draft letter, a private sale does not | Two "car page" tests in `features.spec.ts` |
 | A garage quote, wrong and then right, and one that is refused | Two "garage quote" tests |
