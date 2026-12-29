@@ -7,7 +7,8 @@
 ## Where we are
 
 - **Pages:** Page 1 (the home page, which is now a chat, with Claude Haiku choosing the specialist and which checked facts an answer shows) and Page 2 (vehicle case file, 6 car shapes, each with "View in 3D" from PR #96, a realistic hatchback (PR #104) the saloon, SUV and coupe (PR #312), the estate and van (#304), and 15 specific UK models from PR #98) are built. Pages 3 to 5 have approved designs only.
-- **Car pictures (#240, #248):** every car is a plain light blue picture, and only the MOT record adds numbered markers. The [plan](../superpowers/plans/2026-12-29-car-picture-options.md) has the choices, the repairs and the tests.
+- **Car pictures (#240, #248):** every car is a plain picture, and only the MOT record adds numbered markers. The [plan](../superpowers/plans/2026-12-29-car-picture-options.md) has the choices, the repairs and the tests.
+- **Car colour (#383):** the picture of a checked car takes the colour that DVLA records, in the chat, the car window, the comparison, the quote and the report card. An unknown colour gives a flat grey car. The [plan](../superpowers/plans/2026-12-29-car-colour.md) has the method, the sizes and the tests.
 - **Backend:** .NET 11 API with live DVLA and DVSA clients, deterministic checks (`JevVerifiers`, `VehicleArchetypeClassifier`), MCP tool servers, a router with 4 specialist agents, and case files saved in Postgres.
 - **Reviews:** a full code review, a visual review and a comparison with the course repository were done in December. Their findings are issues #52 to #65.
 - **Trust fixes:** the plan is `docs/superpowers/plans/2026-12-24-trust-fixes.md`. #52 (PR #80, answers built from checked facts, which replaced PR #73), #53 with #70 (PR #76), #54 (PR #67), #55 (PR #68), #56 (PR #66), #57 with #77 (PR #88), #81 (PR #89), the small fixes #78, #79 and #82 (PR #90), the payment form #75 (PR #97), the YamlDotNet fix #71 (PR #83), 3D cars #3 (PR #96), and DVLA/DVSA errors #60 (PR #99) are merged, and so are the honest colours #58, #85 and #101 (PR #108), the first question #59 (PR #109) and the pins #94 (PR #110). Follow-up fixes from their review are merged too (PR #74).
@@ -103,14 +104,13 @@ The [coverage report](../superpowers/plans/2026-12-29-coverage.md) ranks ten gap
 ## Open pull requests
 
 - **Held back ([#187](https://github.com/olaheavy-dev/kerbscope/pull/187), [#452](https://github.com/olaheavy-dev/kerbscope/pull/452)):** ESLint 10, TypeScript 7 and the OpenTelemetry updates. The packages that use them do not support them yet. #186 lists what each waits for.
-- **Update proposals #450, #453, #455, #456, #457 and #458:** wait for #460. The titles of the NuGet ones fail the title check, #458 too, and each major needs its own review.
+- **Update proposals (#460):** #455 and #457 merged on 29 December 2026. One pull request takes #450, #453, #456, #458 and #470 together, and names the EF Core relational package (the owner: "Yes, name it (Recommended)"). #474 takes three.js and the React plugin out of #452. The rest of #452 waits for `@vercel/otel` (#186). #460 stays open for the Dependabot titles, and for a setting that keeps the held tracing update out of the group. The owner merges changes to that file.
 
 ## Start of the next session
 
-1. **Finish the car in its recorded colour (#383)** on `feat/car-colour`. The [plan](https://github.com/olaheavy-dev/kerbscope/blob/feat/car-colour/docs/superpowers/plans/2026-12-29-car-colour.md) is on that branch. The owner chose "A: paint the picture (Recommended)", with the words "An illustration, not this car. The paint is close to the colour that DVLA records." The owner chose the drawing, and it may merge when every check passes ("You choose, I review (Recommended)"). It is built and committed. Left: a fresh review, the full check on the last commit, the pull request, and pictures for the owner to look at. One point for the review: when the paint file fails to load, the car is grey but the sentence about the paint stays.
-2. **Close batch 2** with one short summary for the owner: what merged, the pictures, the new lines to read, and the choices that are left.
-3. **Plan batch 3.** The owner's Langfuse account exists since 29 December 2026. Before any code, ask the owner what may be recorded, and read the notes in the infra repository, issue 250: the Privacy page must name Langfuse first, and infra asks for the names of the settings that our code will read. No question, answer or number plate is sent. A new package needs the owner's yes.
-4. **Small repairs:** #432 (the quote window jumps in Safari), #459 (an engine leak at the rear), #431 (tests can run on an old build), #447 (a picture test misses a small change), #442, #462, #463 and [typed calls (#182)](../superpowers/plans/2026-12-29-typed-calls.md).
+1. **Close batch 2** with one short summary for the owner: what merged, the pictures (the painted cars of #383 are for the owner to look at: "You choose, I review (Recommended)"), the new lines to read, and the choices that are left.
+2. **Plan batch 3.** The owner's Langfuse account exists since 29 December 2026. Before any code, ask the owner what may be recorded, and read the notes in the infra repository, issue 250: the Privacy page must name Langfuse first, and infra asks for the names of the settings that our code will read. No question, answer or number plate is sent. A new package needs the owner's yes.
+3. **Small repairs:** #432 (the quote window jumps in Safari), #459 (an engine leak at the rear), #431 (tests can run on an old build), #447 (a picture test misses a small change), #442, #462, #463, #467 and #471.
 
 ## Next, in order
 
@@ -130,9 +130,8 @@ On 28 December 2026 the owner said "we can do all before launch", so every batch
 
 **Work for any agent.** Take an issue that nobody has claimed, and comment first.
 
-- **Epic #428, faults before launch** (suggested for Codex): #460, the [log collector trial for #461](../superpowers/plans/2026-12-29-log-collector.md) and the security review #423, which is still open. See its [first report](https://github.com/olaheavy-dev/kerbscope/issues/423#issuecomment-8186231814).
-- **Epic #429, even spacing** (Antigravity): in work, so do not start it. #427 has two steps, and the [report](../design-review/spacing-audit/REPORT.md) explains F1 to F13. Step 1 is F1 to F9, F12 and #402, on `fix/spacing-broken-427`, which is only on the owner's Mac so far. Step 2 is F10, F11 and F13. Repair the car window and the report card after #383.
-- **Not now:** `feat/car-colour` changes the car pictures, `carPictures.test.ts`, the car window and the report card.
+- **Epic #428, faults before launch** (suggested for Codex): #460, #467 (two tests of the part comparison fail now and then) and the security review #423, which is still open. See its [first report](https://github.com/olaheavy-dev/kerbscope/issues/423#issuecomment-8186231814).
+- **Epic #429, even spacing** (Antigravity): step 1 of #427 merged (#466). Step 2 is F10, F11 and F13 of the [report](../design-review/spacing-audit/REPORT.md), and it can start now. It changes most pictures, so start from the newest `main` and let nobody else change pages at the same time.
 
 **Rules that stay in force**
 

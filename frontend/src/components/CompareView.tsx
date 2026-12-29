@@ -1,8 +1,8 @@
-import Image from "next/image";
-
+import { coatFor } from "@/components/car3d/paint";
 import { NotKnownIcon, ShieldAlertIcon, ShieldCheckIcon } from "@/components/Icons";
 import { NumberPlate } from "@/components/NumberPlate";
 import { sourceNote } from "@/components/OtherChecks";
+import { PaintedCar } from "@/components/PaintedCar";
 import { ANSWER_CLASS, ItemList, StatusLabel } from "@/components/ReportCardView";
 import { type CompareCell, compareChecks, shortNames } from "@/lib/compare/checks";
 import { differenceLines } from "@/lib/compare/difference";
@@ -182,11 +182,11 @@ function CarColumn({
   const { vehicle } = audit;
   const { tone, headline } = buyerAnswer(audit);
   const Icon = tone === "clear" ? ShieldCheckIcon : ShieldAlertIcon;
-  const { src, width, height } = resolveVehicleVisual(
+  const { image, paintArea, archetype } = resolveVehicleVisual(
     vehicle.make,
     vehicle.model,
     vehicle.bodyArchetype,
-  ).image;
+  );
   return (
     <section
       aria-label={carName(vehicle)}
@@ -194,14 +194,14 @@ function CarColumn({
       className="row-span-4 grid min-w-0 grid-rows-subgrid gap-y-2.5"
     >
       <div className="bg-stage-bg flex items-center rounded-lg p-2 sm:p-4">
-        <Image
-          src={src}
-          width={width}
-          height={height}
+        <PaintedCar
+          picture={image}
+          paintArea={paintArea.src}
+          coat={coatFor(vehicle.colour, archetype)}
           alt=""
           loading="eager"
           sizes="(min-width: 640px) 420px, 45vw"
-          className="mx-auto h-auto w-full max-w-md"
+          className="mx-auto w-full max-w-md"
         />
       </div>
       <div>

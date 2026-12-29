@@ -697,7 +697,7 @@ test("a hatchback with no MOT items has a plain picture in the chat and window",
   });
   const preview = result.locator("figure img");
   await expect(preview).toBeVisible();
-  await expect(preview).toHaveAttribute("src", /hero-car-cutout/);
+  await expect(preview).toHaveAttribute("src", /hatchback/);
   await result.getByRole("button", { name: /^View details/ }).click();
   const car = page.getByRole("dialog").getByRole("region", { name: "The car", exact: true });
   const picture = car.getByTestId("stage-visual-hero-cutout");

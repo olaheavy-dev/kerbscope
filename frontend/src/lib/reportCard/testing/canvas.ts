@@ -19,8 +19,11 @@ export interface Drawn {
 const widthOf = (text: string, size: number) => text.length * size * 0.56;
 
 export function recordCanvas(): { drawn: () => Drawn[]; reset: () => void } {
+  /** The drawing on the newest canvas. The card is the last one that the code makes. */
   let all: Drawn[] = [];
   function recorder(): CanvasRenderingContext2D {
+    const mine: Drawn[] = [];
+    all = mine;
     let dash: number[] = [];
     let from: number[] = [];
     const pen = { fillStyle: "", strokeStyle: "", lineWidth: 1, font: "" } as Record<
@@ -29,7 +32,7 @@ export function recordCanvas(): { drawn: () => Drawn[]; reset: () => void } {
     >;
     const size = () => Number(/(\d+(?:\.\d+)?)px/.exec(String(pen.font))?.[1] ?? 12);
     const add = (kind: Drawn["kind"], colour: unknown, more: Partial<Drawn> = {}) =>
-      all.push({
+      mine.push({
         kind,
         colour: String(colour).toLowerCase(),
         width: Number(pen.lineWidth),
@@ -63,8 +66,7 @@ export function recordCanvas(): { drawn: () => Drawn[]; reset: () => void } {
   HTMLImageElement.prototype.decode = async () => {};
   Object.defineProperty(document, "fonts", { configurable: true, value: { load: async () => [] } });
   return {
-    // The first time only finds the height, so the second half is the real drawing.
-    drawn: () => all.slice(all.length / 2),
+    drawn: () => all,
     reset: () => (all = []),
   };
 }
