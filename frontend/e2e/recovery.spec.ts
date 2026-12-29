@@ -154,8 +154,8 @@ for (const { name, open } of [
     });
     expect(font).toBe("loaded");
     await expect(page.locator("body")).not.toContainText(/YP17|KRI|TypeError|broke|undefined/);
-    expect(await page.title()).not.toMatch(/YP17/);
-    expect(page.url()).not.toMatch(/YP17/);
+    expect(await page.title()).not.toMatch(/YP17/i);
+    expect(page.url()).not.toMatch(/YP17/i);
     expect(asked.filter((each) => /YP17|KRI|TypeError/i.test(each))).toEqual([]);
   });
 

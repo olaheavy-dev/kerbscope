@@ -75,6 +75,8 @@ export const HEADLINES: Record<Exclude<Rule, "items">, { tone: AnswerTone; headl
 };
 
 export interface BuyerAnswer {
+  /** The rule that gave the headline, or null when nothing was found. */
+  rule: Rule | null;
   tone: AnswerTone;
   headline: string;
   /** Every finding, most important first. */
@@ -234,6 +236,7 @@ export function buyerAnswer(audit: AnswerAudit, today = todayInUk()): BuyerAnswe
   const rule = findings[0]?.rule;
   if (!rule) {
     return {
+      rule: null,
       tone: "clear",
       headline: "No current problems on its official records",
       reasons: [
@@ -244,11 +247,12 @@ export function buyerAnswer(audit: AnswerAudit, today = todayInUk()): BuyerAnswe
   }
   if (rule === "items") {
     return {
+      rule,
       tone: "attention",
       headline: `Worth viewing, but ask about ${openItems} ${openItems === 1 ? "item" : "items"} from the last MOT`,
       reasons,
       itemCount,
     };
   }
-  return { ...HEADLINES[rule], reasons, itemCount };
+  return { rule, ...HEADLINES[rule], reasons, itemCount };
 }
