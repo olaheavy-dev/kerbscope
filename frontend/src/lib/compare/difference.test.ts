@@ -87,13 +87,13 @@ it.each<[string, Changes, Changes, string]>([
     "newer, with fewer miles and a clean MOT",
     { last: TWO },
     { vehicle: { yearOfManufacture: 2021 }, last: { odometerMiles: 46_000 } },
-    "The Golf is 4 years newer and has 8,120 fewer miles on record. The last MOT noted 2 things to ask about on the Fiesta, and none on the Golf.",
+    "The Golf is 4 years newer and has 8,120 fewer miles on record. The last MOT noted 2 items to ask about on the Fiesta, and none on the Golf.",
   ],
   [
     "the first car is newer, and the second has fewer miles",
     { vehicle: { yearOfManufacture: 2019 }, last: { defects: [item("Bush worn")] } },
     { last: { ...TWO, odometerMiles: 46_000 } },
-    "The Fiesta is 2 years newer. The Golf has 8,120 fewer miles on record. The last MOT noted 2 things to ask about on the Golf, and 1 thing on the Fiesta.",
+    "The Fiesta is 2 years newer. The Golf has 8,120 fewer miles on record. The last MOT noted 2 items to ask about on the Golf, and 1 item on the Fiesta.",
   ],
   [
     "one year apart, which can be one month",
@@ -139,10 +139,10 @@ it.each<[string, Changes, Changes, string]>([
   ["nothing known about recalls", { recall: "Unknown" }, {}, `${SAME_AGE} ${NOTHING}`],
   // The last MOT.
   [
-    "the same number of things",
+    "the same number of items",
     { last: TWO },
     { last: TWO },
-    `${SAME_AGE} The last MOT noted 2 things to ask about on each car.`,
+    `${SAME_AGE} The last MOT noted 2 items to ask about on each car.`,
   ],
   [
     "an item fixed during the test, which is not there any more",
@@ -176,13 +176,13 @@ it.each<[string, Changes, Changes, string]>([
     "a serious fault on one of two expired MOTs",
     { ...EXPIRED, motHistory: [test("2024-03-14"), { ...FIRST, defects: [HOSE] }] },
     EXPIRED,
-    "Neither car has a valid MOT. The Fiesta has a serious fault on its last MOT. The last MOT noted 1 thing to ask about on the Fiesta.",
+    "Neither car has a valid MOT. The Fiesta has a serious fault on its last MOT. The last MOT noted 1 item to ask about on the Fiesta.",
   ],
   [
     "a serious fault on both",
     { last: { defects: [HOSE] } },
     { last: { defects: [HOSE] } },
-    "Both cars have a serious fault on their last MOT. The last MOT noted 1 thing to ask about on the Fiesta. The last MOT noted 1 thing to ask about on the Golf.",
+    "Both cars have a serious fault on their last MOT. The last MOT noted 1 item to ask about on the Fiesta. The last MOT noted 1 item to ask about on the Golf.",
   ],
   [
     "a fail that a newer MOT may have put right",
@@ -225,19 +225,19 @@ it.each<[string, Changes, Changes, string]>([
     "a drop beside a fault with no grade",
     DROP,
     { last: { defects: [item("Brake pipe", "UNKNOWN")] } },
-    "The mileage of the Fiesta went down between two MOTs. The record does not say how serious a fault on the Golf is. The last MOT noted 1 thing to ask about on the Golf.",
+    "The mileage of the Fiesta went down between two MOTs. The record does not say how serious a fault on the Golf is. The last MOT noted 1 item to ask about on the Golf.",
   ],
   [
     "a drop beside things to ask about",
     DROP,
     { last: TWO },
-    "The mileage of the Fiesta went down between two MOTs. The last MOT noted 2 things to ask about on the Golf. We found nothing that serious on the Golf.",
+    "The mileage of the Fiesta went down between two MOTs. The last MOT noted 2 items to ask about on the Golf. We found nothing that serious on the Golf.",
   ],
   [
     "a serious fault on the last MOT that we could read",
     { ...NEWER, last: { defects: [HOSE] } },
     {},
-    "The Fiesta has a serious fault on its last MOT that we could read. DVLA shows a newer MOT for the Fiesta that we could not read. The last MOT that we could read noted 1 thing to ask about on the Fiesta. We found nothing that serious on the Golf.",
+    "The Fiesta has a serious fault on its last MOT that we could read. DVLA shows a newer MOT for the Fiesta that we could not read. The last MOT that we could read noted 1 item to ask about on the Fiesta. We found nothing that serious on the Golf.",
   ],
   [
     "a fail, and an MOT status that is not known",
@@ -256,13 +256,13 @@ it.each<[string, Changes, Changes, string]>([
     "tests that we could not read",
     UNREAD,
     { last: TWO },
-    `${SAME_AGE} The last MOT noted 2 things to ask about on the Golf. We could not read the MOT tests of the Fiesta.`,
+    `${SAME_AGE} The last MOT noted 2 items to ask about on the Golf. We could not read the MOT tests of the Fiesta.`,
   ],
   [
     "a result that is not recorded, with things to ask about",
     { last: { ...TWO, result: "ABANDONED" } },
     {},
-    `${SAME_AGE} The last MOT noted 2 things to ask about on the Fiesta. The last MOT noted nothing to ask about on the Golf. The result of the last MOT of the Fiesta is not recorded.`,
+    `${SAME_AGE} The last MOT noted 2 items to ask about on the Fiesta. The last MOT noted nothing to ask about on the Golf. The result of the last MOT of the Fiesta is not recorded.`,
   ],
   [
     "a newer MOT that we could not read, so the miles are not compared",
@@ -423,12 +423,12 @@ it("gives one line for what is about both cars, and one for each car, the worst 
   expect(differenceLines([car("FIESTA", FAILED_BEFORE), golf], TODAY)).toEqual({
     both: "",
     each: [
-      "The mileage of the Golf went down between two MOTs. The last MOT noted 2 things to ask about on the Golf.",
+      "The mileage of the Golf went down between two MOTs. The last MOT noted 2 items to ask about on the Golf.",
       "The Fiesta failed a test before it passed.",
     ],
   });
   expect(differenceLines([car("FIESTA", { last: TWO }), car("GOLF")], TODAY)).toEqual({
-    both: `${SAME_AGE} The last MOT noted 2 things to ask about on the Fiesta, and none on the Golf.`,
+    both: `${SAME_AGE} The last MOT noted 2 items to ask about on the Fiesta, and none on the Golf.`,
     each: [],
   });
 });
@@ -439,8 +439,8 @@ it("says how many faults each car has when both failed", () => {
   expect(differenceLines([one, two], TODAY)).toEqual({
     both: "Both cars failed their last MOT.",
     each: [
-      "The last MOT noted 2 things to ask about on the Fiesta.",
-      "The last MOT noted 1 thing to ask about on the Golf.",
+      "The last MOT noted 2 items to ask about on the Fiesta.",
+      "The last MOT noted 1 item to ask about on the Golf.",
     ],
   });
 });

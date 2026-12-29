@@ -44,6 +44,7 @@ const OLD_WORDS: readonly RegExp[] = [
   /they are gone when/i,
   /you can skip this/i,
   /DVLA, DVSA or GOV\.UK/i,
+  /\bthings? to ask about/i,
   /secret score|made-up repair price/i,
   /nearside prescribed|DPF & EXHAUST/i,
 ];

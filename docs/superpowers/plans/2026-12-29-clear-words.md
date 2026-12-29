@@ -44,7 +44,7 @@
 | Safety recall to fix / DVSA does not say | Outstanding recall / Not stated by DVSA |
 | Odometer dropped from 82,400 mi (date) to 58,900 mi (date) | The mileage went down from 82,400 on (date) to 58,900 on (date) |
 | a changed dial | a replaced dial |
-| EURO 6 petrol/hybrid meets UK ULEZ standard (Euro 4+). | Euro 6 petrol and hybrid cars meet London's ULEZ standard, which is Euro 4 or higher. |
+| EURO 6 petrol/hybrid meets UK ULEZ standard (Euro 4+). | Euro 6 petrol and petrol hybrid cars meet London's ULEZ standard, which needs Euro 4 or newer. |
 | GOV.UK, nidirect (three equal buttons) | Appeal an MOT result, Report an MOT mistake, Correct a DVLA record, each with its site |
 | log book | logbook (V5C) |
 | Message the garage | Write a message |

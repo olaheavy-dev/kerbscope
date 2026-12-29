@@ -47,10 +47,9 @@ test("under a car, help with a wrong record waits to be opened, and asks where t
 
   await expect(help).toContainText("You have 14 days to appeal.");
   await expect(help).not.toContainText("appeal to DVSA");
-  await expect(help.getByRole("link", { name: "Appeal an MOT result on nidirect" })).toHaveAttribute(
-    "href",
-    "https://www.nidirect.gov.uk/articles/after-mot-vehicle-test",
-  );
+  await expect(
+    help.getByRole("link", { name: "Appeal an MOT result on nidirect" }),
+  ).toHaveAttribute("href", "https://www.nidirect.gov.uk/articles/after-mot-vehicle-test");
   await expect(help.getByRole("link", { name: "Ask DVA" })).toHaveAttribute(
     "href",
     "https://www.nidirect.gov.uk/ask-dva",
