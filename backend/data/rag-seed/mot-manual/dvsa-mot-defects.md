@@ -10,9 +10,13 @@ effective_date: 2026-01-01
 
 DVSA MOT Inspection Manual Section 1.1.14 classifies brake disc and drum defects by severity. A brake disc or drum that is slightly worn or scored may be noted as an advisory. A disc or drum that is significantly and obviously worn is classified as a Major defect (MOT failure). A disc or drum that is insecure, fractured, or otherwise likely to fail is classified as a Dangerous defect, meaning the vehicle must not be driven on the road until repaired.
 
-## [MOT 6.1.1] Chassis, subframe, and prescribed-area corrosion
+## [MOT 6.1.1] Chassis and structure corrosion outside prescribed areas
 
-DVSA MOT Inspection Manual Section 6.1.1 covers the general condition of the vehicle structure, such as the chassis, sills, and subframes, but not prescribed areas. Corrosion there is a Major defect if the rigidity of the assembly is significantly reduced, or a Dangerous defect if steering or braking is likely to be adversely affected. Prescribed areas are load-bearing parts to which testable items are mounted, and any load-bearing or supporting structure or panelling within 30 cm of the mounting. Appendix A of the manual says to reject corrosion in a prescribed area if it has caused a hole in the metal, if the area does not feel firm when pressed with finger and thumb, or if a finger, thumb, or corrosion assessment tool creates a hole. Sections 1.1.21, 2.1.2, and 5.3.6 make it a Major defect if the strength or continuity of the load-bearing structure within 30 cm of a braking, steering, or suspension mounting is significantly reduced. It is a Dangerous defect if the structure is so weakened that the braking system no longer works as it should, or that control of the vehicle is likely to be adversely affected.
+DVSA MOT Inspection Manual Section 6.1.1 covers the general condition of the vehicle structure, but not prescribed areas. Corrosion is a Major defect if the rigidity of the assembly is significantly reduced, and a Dangerous defect if steering or braking is likely to be adversely affected.
+
+## [MOT Appendix A] Corrosion in prescribed areas near mountings
+
+Appendix A of the DVSA MOT Inspection Manual defines prescribed areas: load-bearing parts to which testable items in sections 1, 2, 5, and 7 are mounted, and any load-bearing or supporting structure or panelling within 30 cm of the mounting. Reject corrosion there if it has caused a hole, the area does not feel firm when pressed, or pressure or the assessment tool makes a hole. Reject a fracture or inadequate repair there too. Near a braking system actuation component mounting (1.1.21), or a steering, sub-frame, spring, or suspension component mounting (2.1.2 and 5.3.6), significantly reduced strength or continuity is a Major defect. It is Dangerous if so weakened that the functionality of the braking system is affected, or that control of the vehicle is likely to be adversely affected.
 
 ## [MOT 8.2.2] Diesel particulate filter (DPF) and exhaust emissions
 

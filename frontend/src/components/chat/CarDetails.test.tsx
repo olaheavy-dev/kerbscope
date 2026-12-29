@@ -158,6 +158,10 @@ describe("the car details window", () => {
     fireEvent.click(xrayButton);
     expect(xrayButton).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByTestId("stage-visual-schematic")).toHaveAttribute("data-view", "underbody");
+    // Section 6.1.1 does not include prescribed areas, so the drawing must not call them that.
+    for (const side of ["NEARSIDE", "OFFSIDE"]) {
+      expect(screen.getByText(`${side} SILL (MOT 6.1.1)`)).toBeInTheDocument();
+    }
 
     expect(screen.getByText(/Shown as: SUV/)).toBeInTheDocument();
     expect(

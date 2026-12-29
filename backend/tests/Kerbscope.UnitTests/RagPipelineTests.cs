@@ -66,16 +66,35 @@ public sealed class RagPipelineTests
     }
 
     [Fact]
-    public async Task TheCorrosionPassageKeepsPrescribedAreasApartFromSection611()
+    public async Task Section611LeavesPrescribedAreasToAppendixA()
     {
         var store = CreateSeedStore();
 
-        var hits = await store.SearchAsync(new RagSearchRequest("chassis 6.1.1", TopK: 1));
+        var general = Assert.Single(await store.SearchAsync(new RagSearchRequest("chassis 6.1.1", TopK: 1))).Chunk;
+        var prescribed = Assert.Single(await store.SearchAsync(new RagSearchRequest("MOT Appendix A", TopK: 1))).Chunk;
 
-        var content = Assert.Single(hits).Chunk.Content;
-        Assert.Contains("but not prescribed areas", content, StringComparison.Ordinal);
-        Assert.Contains("Appendix A", content, StringComparison.Ordinal);
-        Assert.Contains("control of the vehicle is likely to be adversely affected", content, StringComparison.Ordinal);
+        Assert.Equal("MOT 6.1.1", general.SectionRef);
+        Assert.Contains("but not prescribed areas", general.Content, StringComparison.Ordinal);
+        Assert.DoesNotContain("30 cm", general.Content, StringComparison.Ordinal);
+        Assert.Equal("MOT Appendix A", prescribed.SectionRef);
+        Assert.Contains("within 30 cm of the mounting", prescribed.Content, StringComparison.Ordinal);
+        Assert.Contains("braking system actuation component mounting", prescribed.Content, StringComparison.Ordinal);
+        Assert.Contains("functionality of the braking system is affected", prescribed.Content, StringComparison.Ordinal);
+        Assert.Contains("control of the vehicle is likely to be adversely affected", prescribed.Content, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("my car no longer works")]
+    [InlineData("finger and thumb pain")]
+    [InlineData("how strong is a metal hole punch")]
+    public async Task EverydayWordsDoNotBringUpCorrosionFirst(string query)
+    {
+        var hits = await CreateSeedStore().SearchAsync(new RagSearchRequest(query, TopK: 3));
+
+        // A car that has stopped working is a question about the buyer's rights, if about anything.
+        Assert.DoesNotContain(
+            hits.TakeWhile(h => h.Chunk.SectionRef != "CRA 2015 s.22"),
+            h => h.Chunk.SectionRef is "MOT 6.1.1" or "MOT Appendix A");
     }
 
     [Fact]

@@ -196,7 +196,7 @@ function StageVisualCanvas({
           strokeWidth="2.5"
           strokeDasharray="8 5"
         />
-        {/* Prescribed Sill Rails */}
+        {/* Sill Rails */}
         <line
           x1="140"
           y1="74"
@@ -260,7 +260,7 @@ function StageVisualCanvas({
           fontSize="11"
           fontFamily="monospace"
         >
-          NEARSIDE PRESCRIBED SILL RAIL (MOT 6.1.1)
+          NEARSIDE SILL (MOT 6.1.1)
         </text>
         <text
           x="300"
@@ -280,7 +280,7 @@ function StageVisualCanvas({
           fontSize="11"
           fontFamily="monospace"
         >
-          OFFSIDE PRESCRIBED SILL RAIL (MOT 6.1.1)
+          OFFSIDE SILL (MOT 6.1.1)
         </text>
       </svg>
     );
