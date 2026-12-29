@@ -45,6 +45,44 @@ public sealed class FactAnswerHarnessTests
     }
 
     [Fact]
+    public async Task AnAnswerAboutACarHasACardWithOnlyTheFactsShown()
+    {
+        var request = new AgentRunRequest("Is it ULEZ compliant?", RegistrationNumber: "LD21 VWI", Topic: HelpTopic.History);
+
+        var (chosen, _) = await RunAsync(StubChatClient.Returning("""{"facts":["vehicle.ulez"]}"""), request);
+        // The card compares dates with today, so this car's dates do too.
+        var cars = new MockVehicleDataProvider();
+        var (everything, _) = await RunAsync(null, request, dvla: cars, dvsa: cars);
+
+        Assert.Equal(["Meets the ULEZ standard"], chosen.Card!.Lines.Select(l => l.Title));
+        Assert.Equal("Car and emissions from DVLA. Sample data, not a real car.", chosen.Card.Sources);
+        Assert.Equal(new AnswerCar("LD21 VWI", 2021, "VOLKSWAGEN", "GOLF LIFE"), everything.Card!.Car);
+        Assert.Equal(["vehicle.identity", "vehicle.mileage", "mot.latest", "mot.defects"], everything.Card.Lines.Select(l => l.Id));
+        Assert.Null(everything.Card.Intro);
+    }
+
+    [Fact]
+    public async Task AnAnswerWithNoCarHasNoCard()
+    {
+        var (rights, _) = await RunAsync(null, new AgentRunRequest("Can I return it?", Topic: HelpTopic.Rights));
+
+        Assert.Null(rights.Card);
+    }
+
+    [Fact]
+    public async Task ALetterAboutACarSaysThatItIsReadyFirst()
+    {
+        var (result, _) = await RunAsync(null, LetterRequest(SellerType.Dealer));
+
+        Assert.Equal("A draft letter is ready for you to review.", result.Card!.Intro);
+        // The legal lines keep their own words.
+        Assert.All(
+            result.Card.Lines.Where(l => l.Id.StartsWith("rights.", StringComparison.Ordinal)),
+            l => Assert.Contains(l.Text!, result.Summary.Split('\n')));
+        Assert.Contains(result.Card.Lines, l => l.Id == "rights.window");
+    }
+
+    [Fact]
     public async Task TheFactIdsAreTheOnesThatTheAnswerShows()
     {
         var request = new AgentRunRequest("Is it ULEZ compliant?", RegistrationNumber: "LD21 VWI", Topic: HelpTopic.History);

@@ -123,6 +123,12 @@ public sealed record AgentRunResult(
     /// <summary>The ids of the facts that <see cref="Summary"/> shows. A rating keeps these, never the words.</summary>
     public IReadOnlyList<string> FactIds { get; init; } = [];
 
+    /// <summary>
+    /// The same facts for the page to draw. Null when the answer is not about a car, and then the page shows
+    /// <see cref="Summary"/>.
+    /// </summary>
+    public AnswerCard? Card { get; init; }
+
     /// <summary>Why the AI's choice of facts could not be used, for the log and our own checks. Never sent to a browser.</summary>
     [JsonIgnore]
     public string? UnusableReply { get; init; }
