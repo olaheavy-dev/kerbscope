@@ -52,5 +52,4 @@ test("only the home page's box is a form before the page is ready", async ({ req
     return ((await response.text()).match(/<form[\s>]/g) ?? []).length;
   };
   expect(await formsIn("/")).toBe(1);
-  expect(await formsIn("/cases/YP17KRI")).toBe(0);
 });

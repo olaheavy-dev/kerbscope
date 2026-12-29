@@ -1,8 +1,7 @@
 import { useId } from "react";
 
 import { placeOf } from "@/components/car3d/place";
-import { LeaveLink } from "@/components/DetailsDialog";
-import { CAR_ID } from "@/components/FaultCards";
+import { CarDetails } from "@/components/chat/CarDetails";
 import { RecordIcon, ShieldAlertIcon, WrenchIcon } from "@/components/Icons";
 import { type MotLine, compareWithMot, lastMotFaults } from "@/lib/quote/motLines";
 import type { VehicleAuditResponse } from "@/lib/vehicles/auditClient";
@@ -259,14 +258,14 @@ export function QuoteMotLines({
                 : "The MOT history could not be checked, so we could not compare your lines."}
             </p>
           )}
-          <LeaveLink
-            href={`/cases/${state.audit.vehicle.registrationNumber.replace(/\s/g, "")}#${CAR_ID}`}
-            // The address holds the plate, so it is asked for only on a press.
-            prefetch={false}
-            className="text-text-link inline-flex min-h-11 items-center self-start text-base underline underline-offset-4"
-          >
-            See the MOT items on the car
-          </LeaveLink>
+          <div className="self-start">
+            <CarDetails
+              audit={state.audit}
+              label="See the MOT items on the car"
+              isQuiet
+              showsAnswer
+            />
+          </div>
           <p className="text-text-tertiary text-sm">
             Contains public sector information from DVLA and DVSA licensed under the{" "}
             <a
