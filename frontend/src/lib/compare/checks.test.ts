@@ -77,7 +77,7 @@ describe("compareChecks", () => {
   });
 
   it("keeps one order, and puts the most serious check first whichever car has it", () => {
-    const usual = ["Last MOT", "Mileage", "MOT", "Age and fuel", "Tax", "ULEZ"];
+    const usual = ["Last MOT result", "Mileage", "MOT validity", "Age and fuel", "Tax", "ULEZ"];
     expect(titles({})).toEqual(usual);
     const drop: Changes = { verification: { clockingDetected: true, clockingFlags: ["Drop"] } };
     expect(titles(drop)[0]).toBe("Mileage");
@@ -110,7 +110,7 @@ describe("compareChecks", () => {
       },
       verification: { ulezStatus: "Unknown", ulezCompliant: false },
     };
-    for (const title of ["Last MOT", "Mileage", "MOT", "Tax", "ULEZ"]) {
+    for (const title of ["Last MOT result", "Mileage", "MOT validity", "Tax", "ULEZ"]) {
       expect([title, statuses(title, unread)?.[0]]).toEqual([title, "unknown"]);
       expect([title, statuses(title, unread, unread)]).toEqual([title, ["unknown", "unknown"]]);
     }
@@ -121,7 +121,7 @@ describe("compareChecks", () => {
   });
 
   it("says that a car has no tests, when the other one has", () => {
-    const [cell] = row("Last MOT", { motHistory: [] }).cells!;
+    const [cell] = row("Last MOT result", { motHistory: [] }).cells!;
     expect(cell).toEqual({
       status: "unknown",
       text: "There are no MOT tests on record for this car.",
@@ -130,7 +130,7 @@ describe("compareChecks", () => {
 
   it("lists the faults of each car", () => {
     const faulty = { motHistory: [FIRST, { ...LAST, defects: [BRAKE] }] };
-    const { cells } = row("Last MOT", faulty);
+    const { cells } = row("Last MOT result", faulty);
     expect(cells?.[0]).toMatchObject({
       status: "ask",
       items: [{ text: "Front brake disc worn. Advisory." }],
@@ -141,12 +141,14 @@ describe("compareChecks", () => {
   it("shows a failed test beside the other car's true state", () => {
     const failed = { motHistory: [FIRST, FAIL, LAST] };
     expect(titles({})).not.toContain("Failed test");
-    expect(row("Last MOT", failed).cells?.[0]).toMatchObject({
+    expect(row("Last MOT result", failed).cells?.[0]).toMatchObject({
       status: "ask",
       text: "It passed on 14 March 2026. The tester listed no faults. It failed a test before that.",
     });
     const twice = { motHistory: [FIRST, FAIL, { ...FAIL, testNumber: "2" }, LAST] };
-    expect(row("Last MOT", twice).cells?.[0].text).toMatch(/It failed 2 tests before that\.$/);
+    expect(row("Last MOT result", twice).cells?.[0].text).toMatch(
+      /It failed 2 tests before that\.$/,
+    );
     expect(titles(failed, twice)).toContain("Failed tests");
     const beside = (other: Changes) => row("Failed test", failed, other).cells![1];
     expect(row("Failed test", failed).cells?.[0]?.items?.[0]?.text).toContain("Rear sill corroded");
@@ -186,7 +188,7 @@ describe("compareChecks", () => {
 
   it("keeps the items of a pass that came after a fail", () => {
     const fixed = { ...LAST, defects: [{ ...BRAKE, severity: "PRS" }] };
-    const [cell] = row("Last MOT", { motHistory: [FIRST, FAIL, fixed] }).cells!;
+    const [cell] = row("Last MOT result", { motHistory: [FIRST, FAIL, fixed] }).cells!;
     expect(cell.status).toBe("ask");
     expect(cell.items?.[0]?.text).toContain("Front brake disc worn");
   });

@@ -49,7 +49,7 @@ export function Choices<Value extends string>({
               name={id}
               checked={value === option.value}
               onChange={() => onChange(option.value)}
-              className="accent-accent-primary h-5 w-5 shrink-0"
+              className="h-5 w-5 shrink-0"
             />
             {option.label}
           </label>

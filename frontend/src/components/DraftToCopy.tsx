@@ -1,5 +1,6 @@
 import { type Ref, type ReactNode, useId, useState } from "react";
 
+import { SUBMIT_CLASS } from "@/components/chat/cardClasses";
 import { CheckIcon, CopyIcon } from "@/components/Icons";
 
 /**
@@ -76,7 +77,7 @@ export function DraftToCopy({
           checked={isConfirmed}
           disabled={!value.trim()}
           onChange={(event) => setConfirmed(event.target.checked ? { value, revision } : null)}
-          className="accent-accent-primary mt-0.5 h-5 w-5 shrink-0"
+          className="mt-0.5 h-5 w-5 shrink-0"
         />
         I have read this {noun}, and it says what I want to say
       </label>
@@ -84,7 +85,7 @@ export function DraftToCopy({
         type="button"
         disabled={!isConfirmed}
         onClick={() => void copyWords()}
-        className="bg-cta-bg text-cta-ink hover:bg-cta-hover inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-md px-5 text-base font-bold disabled:cursor-default disabled:opacity-60"
+        className={SUBMIT_CLASS}
       >
         {result?.worked ? (
           <CheckIcon className="h-4 w-4 shrink-0" />

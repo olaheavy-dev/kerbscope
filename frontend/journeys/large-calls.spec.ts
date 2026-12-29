@@ -47,11 +47,11 @@ test("a quote that is too large says so, and keeps what was typed", async ({ pag
   await quote.getByLabel("What is it for? (optional)").fill("Front brake discs");
   await quote.getByLabel("Price, in pounds").fill("100");
   await enlarge(page, "verifiers/quote-check", 5_000_000);
-  await quote.getByRole("button", { name: "Check the sums" }).click();
+  await quote.getByRole("button", { name: "Check the quote" }).click();
 
   await expect(
     quote.getByText(
-      "We could not check the sums just now. Your figures are still here. Try again.",
+      "We could not check the quote just now. Your figures are still here. Try again.",
     ),
   ).toBeVisible();
   await expect(quote.getByLabel("What is it for? (optional)")).toHaveValue("Front brake discs");

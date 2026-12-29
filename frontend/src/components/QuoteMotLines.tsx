@@ -170,7 +170,7 @@ function Compared({
               className="text-text-primary flex justify-between gap-4 py-2.5 text-base"
             >
               <span>{KINDS[kind].summary ?? KINDS[kind].label}</span>
-              <span className="font-semibold tabular-nums">
+              <span className="font-semibold">
                 {count} {count === 1 ? "line" : "lines"}
               </span>
             </li>
@@ -184,13 +184,12 @@ function Compared({
         onClick={onSeeLines}
         className="text-text-link min-h-11 cursor-pointer self-start text-base underline underline-offset-4"
       >
-        See the answer under each line
+        See the result for each line
       </button>
       {notLinked.length > 0 ? (
         <div className="flex flex-col gap-3">
           <h3 className="text-text-primary text-base font-bold">
-            {fails && !fails.isSameDay ? "Also on these MOTs" : "Also on the last MOT"}. We did not
-            link these to a line
+            Other items on {fails && !fails.isSameDay ? "these MOTs" : "the last MOT"}
           </h3>
           <RecordedFaults faults={notLinked} />
         </div>
@@ -213,7 +212,7 @@ function Compared({
   );
 }
 
-/** The last MOT beside the sums: how many lines it is about, and what no line is about. */
+/** The last MOT beside our calculation: how many lines it is about, and what no line is about. */
 export function QuoteMotLines({
   state,
   comparison,
@@ -228,7 +227,7 @@ export function QuoteMotLines({
   return (
     <section
       aria-labelledby={`${id}-title`}
-      className="border-border-secondary bg-bg-secondary flex flex-col gap-4 rounded-lg border p-5 sm:p-6"
+      className="border-border-primary bg-bg-secondary flex flex-col gap-4 rounded-lg border p-5 sm:p-6"
     >
       <div>
         <h2 id={`${id}-title`} className="text-text-primary text-xl font-bold">
@@ -237,7 +236,7 @@ export function QuoteMotLines({
       </div>
       <p role="status" className={state.status === "loading" ? "text-text-secondary" : "sr-only"}>
         {state.status === "loading"
-          ? "Reading the last MOT..."
+          ? "Checking the last MOT..."
           : state.status === "done"
             ? "Compared with the last MOT."
             : ""}

@@ -166,3 +166,10 @@ export function motValidUntil(audit: DatedAudit, today = todayInUk()): string | 
       .at(-1) ?? null
   );
 }
+
+/** "About 8,900 miles a year": to the nearest hundred, because "about" and an exact figure do not fit. */
+export const yearlyMiles = ({
+  verification,
+}: {
+  verification: { averageAnnualMiles: number };
+}): number => Math.round(verification.averageAnnualMiles / 100) * 100;

@@ -13,7 +13,14 @@ import {
 } from "@/lib/vehicles/viewing";
 
 /** What to look at when the buyer goes to see the car. The ticks stay in this browser. */
-export function ViewingChecklist({ audit }: { audit: VehicleAuditResponse }) {
+export function ViewingChecklist({
+  audit,
+  isTitled = true,
+}: {
+  audit: VehicleAuditResponse;
+  /** False where the window already has this title: a second one is then only the name of the card. */
+  isTitled?: boolean;
+}) {
   const { registrationNumber } = audit.vehicle;
   const domId = useId();
   const { own, any } = viewingChecks(audit, noDriveReason(audit));
@@ -43,7 +50,7 @@ export function ViewingChecklist({ audit }: { audit: VehicleAuditResponse }) {
                   onChange={() => toggle(id)}
                   aria-describedby={`${domId}-${all.findIndex((check) => check.id === id)}`}
                   aria-label={text}
-                  className="accent-accent-primary mt-0.5 h-5 w-5 shrink-0 cursor-pointer"
+                  className="mt-0.5 h-5 w-5 shrink-0 cursor-pointer"
                 />
                 <span className="min-w-0">
                   <span className="text-text-primary block text-base leading-snug font-semibold">
@@ -65,14 +72,17 @@ export function ViewingChecklist({ audit }: { audit: VehicleAuditResponse }) {
 
   return (
     <section
-      aria-labelledby="viewing"
+      aria-labelledby={isTitled ? "viewing" : undefined}
+      aria-label={isTitled ? undefined : "Viewing checklist"}
       className="border-border-primary bg-bg-secondary flex flex-col gap-4 rounded-lg border p-5"
     >
       <div>
-        <h2 id="viewing" className="text-text-primary text-xl font-bold">
-          When you go to see it
-        </h2>
-        <p role="status" className="text-text-secondary mt-0.5 text-base">
+        {isTitled ? (
+          <h2 id="viewing" className="text-text-primary mb-0.5 text-xl font-bold">
+            Viewing checklist
+          </h2>
+        ) : null}
+        <p role="status" className="text-text-secondary text-base">
           {done} of {all.length} done.
         </p>
       </div>
@@ -80,8 +90,8 @@ export function ViewingChecklist({ audit }: { audit: VehicleAuditResponse }) {
       {list("For any car", any)}
       <p className="text-text-secondary text-sm leading-relaxed">
         {isKept
-          ? "Your ticks stay on this device. We do not get them."
-          : "This browser cannot keep your ticks, so they go when you close the page."}{" "}
+          ? "Your progress is saved in this browser only."
+          : "This browser cannot save your progress, so it is cleared when you close the page."}{" "}
         <a
           href={BUYING_CHECKS_URL}
           target="_blank"

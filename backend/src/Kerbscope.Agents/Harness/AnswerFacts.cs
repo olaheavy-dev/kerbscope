@@ -121,7 +121,9 @@ public static partial class AnswerFacts
         var usableReadings = readingsInHistory ?? 0;
         var readings = Count(usableReadings, "reading", "readings");
         var mileage = report.ClockingDetected
-            ? $"the mileage went down between tests ({readings}). {string.Join(" ", report.ClockingFlags)}".TrimEnd()
+            ? report.ClockingFlags.Count > 0
+                ? $"{string.Join(" ", report.ClockingFlags)} We compared {readings}."
+                : $"the mileage went down between tests ({readings})."
             : gap is null
                 ? $"the mileage did not go down between tests ({readings})."
                 : $"{gap} ({readings}).";
@@ -172,7 +174,7 @@ public static partial class AnswerFacts
             .ToArray();
         var latest = oldestFirst[^1];
         var passed = latest.Result.ToUpperInvariant() is "PASS" or "PASSED";
-        var odometer = latest.OdometerAvailable ? Invariant($", {latest.OdometerMiles:N0} mi") : string.Empty;
+        var odometer = latest.OdometerAvailable ? Invariant($", {latest.OdometerMiles:N0} miles") : string.Empty;
         var expiry = latest.ExpiryDate is { } date ? Invariant($", expires {date:yyyy-MM-dd}") : string.Empty;
         var failedOn = passed ? FailsSinceEarlierPass(oldestFirst) : [];
         var failed = failedOn switch
@@ -199,7 +201,7 @@ public static partial class AnswerFacts
             var last = readings[^1];
             facts.Add(new AnswerFact(
                 MotProgression,
-                Invariant($"{Record("DVSA", source)} mileage progression: {first.OdometerMiles:N0} mi ({first.CompletedDate:yyyy-MM-dd}) to {last.OdometerMiles:N0} mi ({last.CompletedDate:yyyy-MM-dd})."),
+                Invariant($"{Record("DVSA", source)} mileage progression: {first.OdometerMiles:N0} miles ({first.CompletedDate:yyyy-MM-dd}) to {last.OdometerMiles:N0} miles ({last.CompletedDate:yyyy-MM-dd})."),
                 AlwaysShow: false));
         }
 

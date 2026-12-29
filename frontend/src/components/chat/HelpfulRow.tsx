@@ -155,7 +155,7 @@ function Row({ topic, factIds }: { topic: string; factIds: string[] }) {
           className="flex scroll-mt-16 scroll-mb-40 flex-col gap-2.5"
         >
           <p ref={reasonsRef} id={headingId} tabIndex={-1} className="text-text-primary text-base">
-            What was wrong? You can skip this.
+            What was wrong? (optional)
           </p>
           <div className="grid gap-2 sm:grid-cols-2">
             {REASONS.map(({ reason, label }) => {

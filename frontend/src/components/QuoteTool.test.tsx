@@ -47,9 +47,9 @@ it("says when the sums add up, and sends only what was typed", async () => {
   type("What is it for? (optional)", "Front brake pads");
   type(PRICE, "£321");
   type(TOTAL, "385.20");
-  press("Check the sums");
+  press("Check the quote");
 
-  const heading = await screen.findByRole("heading", { name: "The sums add up" });
+  const heading = await screen.findByRole("heading", { name: "The total is correct" });
   await waitFor(() => expect(heading).toHaveFocus());
   expect(post).toHaveBeenCalledWith(
     "/v1/verifiers/quote-check",
@@ -69,7 +69,7 @@ it("leads with the difference, and gives a question to ask", async () => {
   render(<QuoteTool />);
   type(PRICE, "321");
   type(TOTAL, "480");
-  press("Check the sums");
+  press("Check the quote");
 
   expect(
     await screen.findByRole("heading", { name: "The total is £94.80 more than it should be" }),
@@ -86,7 +86,7 @@ it("says when the total is less than it should be", async () => {
   render(<QuoteTool />);
   type(PRICE, "321");
   type(TOTAL, "300");
-  press("Check the sums");
+  press("Check the quote");
 
   expect(
     await screen.findByRole("heading", { name: "The total is £85.20 less than it should be" }),
@@ -99,7 +99,7 @@ it("names a wrong VAT amount, and says that the total is wrong too", async () =>
   type(PRICE, "321");
   type(VAT, "74.20");
   type(TOTAL, "395.20");
-  press("Check the sums");
+  press("Check the quote");
 
   expect(
     await screen.findByRole("heading", { name: "The VAT is £10.00 more than it should be" }),
@@ -117,9 +117,9 @@ it("calls a small difference rounding", async () => {
   render(<QuoteTool />);
   type(PRICE, "321");
   type(TOTAL, "385.19");
-  press("Check the sums");
+  press("Check the quote");
 
-  await screen.findByRole("heading", { name: "The sums add up" });
+  await screen.findByRole("heading", { name: "The total is correct" });
   expect(screen.getByText(/a difference this small is normal/i)).toBeInTheDocument();
 });
 
@@ -127,7 +127,7 @@ it("says what the total should be when none was typed", async () => {
   answer({ totalDifferenceGbp: null, result: "NoTotalGiven" });
   render(<QuoteTool />);
   type(PRICE, "321");
-  press("Check the sums");
+  press("Check the quote");
 
   expect(
     await screen.findByRole("heading", { name: "The total should be £385.20" }),
@@ -142,7 +142,7 @@ it("asks for no VAT when there is none", async () => {
   expect(screen.queryByLabelText(VAT)).not.toBeInTheDocument();
   expect(screen.queryByLabelText("No VAT on this line, such as an MOT fee")).toBeNull();
   type(PRICE, "50");
-  press("Check the sums");
+  press("Check the quote");
 
   await waitFor(() => expect(post).toHaveBeenCalled());
   expect(post.mock.calls[0]?.[1]).toMatchObject({ body: { vatMode: "None", statedVatGbp: null } });
@@ -158,14 +158,14 @@ it("adds, changes and removes lines, and drops an old result", async () => {
   type(PRICE, "20", 1);
   press("Add a discount");
   type("Discount, in pounds", "10");
-  press("Check the sums");
-  await screen.findByRole("heading", { name: "The sums add up" });
+  press("Check the quote");
+  await screen.findByRole("heading", { name: "The total is correct" });
   expect(post.mock.calls[0]?.[1]).toMatchObject({
     body: { lines: [{ amountGbp: 100 }, { amountGbp: 20 }, { amountGbp: -10 }] },
   });
 
   type(PRICE, "30", 1);
-  expect(screen.queryByRole("heading", { name: "The sums add up" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("heading", { name: "The total is correct" })).not.toBeInTheDocument();
 
   press("Remove line 2");
   expect(screen.getAllByLabelText(PRICE)).toHaveLength(1);
@@ -179,7 +179,7 @@ it("says what is wrong with each field, and goes to the first one", () => {
   press("Add a line");
   type(PRICE, "45.555", 1);
   type(TOTAL, "-5");
-  press("Check the sums");
+  press("Check the quote");
 
   const [first, second] = screen.getAllByLabelText(PRICE);
   expect(first).toHaveFocus();
@@ -199,7 +199,7 @@ it.each([
 ])("refuses a price of %s", (price, problem) => {
   render(<QuoteTool />);
   type(PRICE, price);
-  press("Check the sums");
+  press("Check the quote");
   expect(screen.getByLabelText(PRICE)).toHaveAccessibleDescription(new RegExp(problem));
 });
 
@@ -207,14 +207,14 @@ it("keeps the figures when the check fails, and can try again", async () => {
   post.mockRejectedValueOnce(new TypeError("Failed to fetch"));
   render(<QuoteTool />);
   type(PRICE, "321");
-  press("Check the sums");
+  press("Check the quote");
 
   expect(await screen.findByRole("alert")).toHaveTextContent(
-    "We could not check the sums just now. Your figures are still here.",
+    "We could not check the quote just now. Your figures are still here.",
   );
   expect(screen.getByLabelText(PRICE)).toHaveValue("321");
-  press("Check the sums");
-  await screen.findByRole("heading", { name: "The sums add up" });
+  press("Check the quote");
+  await screen.findByRole("heading", { name: "The total is correct" });
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 });
 
@@ -225,7 +225,7 @@ it("shows the reason when the figures are refused", async () => {
   } as never);
   render(<QuoteTool />);
   type(PRICE, "-5");
-  press("Check the sums");
+  press("Check the quote");
   expect(await screen.findByRole("alert")).toHaveTextContent(
     "The discounts are more than the prices.",
   );
@@ -236,13 +236,13 @@ it("ignores an answer to figures that have changed since", async () => {
   post.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)) as never);
   render(<QuoteTool />);
   type(PRICE, "321");
-  press("Check the sums");
+  press("Check the quote");
   type(PRICE, "400");
   finish({ data: REPORT, response: new Response(null, { status: 200 }) });
 
   await act(() => new Promise((resolve) => setTimeout(resolve)));
-  expect(screen.queryByRole("heading", { name: "The sums add up" })).not.toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Check the sums" })).toBeEnabled();
+  expect(screen.queryByRole("heading", { name: "The total is correct" })).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Check the quote" })).toBeEnabled();
 });
 
 it("says what it cannot tell, and links to the official VAT pages", () => {
@@ -259,7 +259,7 @@ it("asks about the VAT choice when the lines alone make the total", async () => 
   render(<QuoteTool />);
   type(PRICE, "321");
   type(TOTAL, "321");
-  press("Check the sums");
+  press("Check the quote");
 
   expect(
     await screen.findByRole("heading", { name: "Check how the quote shows VAT" }),
@@ -276,7 +276,7 @@ it.each([
   type(PRICE, "321");
   type(VAT, example.stated);
   type(TOTAL, "385.25");
-  press("Check the sums");
+  press("Check the quote");
 
   await screen.findByRole("heading", { name: "The total is £0.05 more than it should be" });
   expect(screen.queryAllByText(/this may only be rounding/)).toHaveLength(example.mentions ? 1 : 0);
@@ -290,8 +290,8 @@ it("does not move the focus again when a person comes back to the page", async (
   );
   const { rerender } = render(page("visible"));
   type(PRICE, "321");
-  press("Check the sums");
-  const heading = await screen.findByRole("heading", { name: "The sums add up" });
+  press("Check the quote");
+  const heading = await screen.findByRole("heading", { name: "The total is correct" });
   // The page moves the focus just after the heading arrives, so wait for that first.
   await waitFor(() => expect(heading).toHaveFocus());
   heading.blur();
@@ -306,8 +306,8 @@ it("sends one check at a time", () => {
   post.mockReturnValue(new Promise(() => {}) as never);
   render(<QuoteTool />);
   type(PRICE, "321");
-  press("Check the sums");
-  press("Check the sums");
+  press("Check the quote");
+  press("Check the quote");
   expect(post).toHaveBeenCalledTimes(1);
 });
 
@@ -376,7 +376,7 @@ it("shows which lines the last MOT recorded, with the date and the place", async
     type("What is it for? (optional)", text, index + 1);
     type(PRICE, "10", index);
   }
-  press("Check the sums and the MOT");
+  press("Check the quote");
 
   const region = await mot();
   await within(region).findByText(/The last MOT was on 14 March 2026 \(a pass\)/);
@@ -394,9 +394,7 @@ it("shows which lines the last MOT recorded, with the date and the place", async
     /No match found.*This does not mean that the work is not needed/,
   );
   expect(labour).toHaveTextContent("Not compared");
-  expect(
-    within(region).queryByText("Also on the last MOT. We did not link these to a line"),
-  ).toBeNull();
+  expect(within(region).queryByText("Other items on the last MOT")).toBeNull();
   expect(
     within(region)
       .getAllByRole("listitem")
@@ -408,7 +406,7 @@ it("shows which lines the last MOT recorded, with the date and the place", async
     "Not compared1 line",
   ]);
   expect(screen.getByTestId("quote-car")).toHaveTextContent(/Sample data, not a real car/);
-  fireEvent.click(within(region).getByRole("button", { name: "See the answer under each line" }));
+  fireEvent.click(within(region).getByRole("button", { name: "See the result for each line" }));
   expect(screen.getByRole("heading", { name: "Lines on your quote" })).toHaveFocus();
   // The car opens in a window over this one. No address holds its plate.
   expect(within(region).queryByRole("link", { name: /on the car/ })).toBeNull();
@@ -429,7 +427,7 @@ it.each([
   render(<QuoteTool />);
   type(PLATE, "YP17KRI");
   type(PRICE, "321");
-  press("Check the sums and the MOT");
+  press("Check the quote");
   expect(await screen.findByText(reason)).toBeVisible();
 });
 
@@ -440,15 +438,15 @@ it("still checks the sums when the plate is not found, and drops the answer on a
   render(<QuoteTool />);
   type(PLATE, "AB12CDI");
   type(PRICE, "321");
-  press("Check the sums and the MOT");
+  press("Check the quote");
   expect(await screen.findByText("We could not find that number plate.")).toBeVisible();
   expect(screen.queryByTestId("quote-car")).toBeNull();
-  expect(await screen.findByRole("heading", { name: "The sums add up" })).toBeVisible();
+  expect(await screen.findByRole("heading", { name: "The total is correct" })).toBeVisible();
 
   type(PLATE, "");
   expect(screen.queryByText("We could not find that number plate.")).toBeNull();
-  press("Check the sums");
-  await screen.findByRole("heading", { name: "The sums add up" });
+  press("Check the quote");
+  await screen.findByRole("heading", { name: "The total is correct" });
   expect(screen.queryByRole("region", { name: "Your quote and the last MOT" })).toBeNull();
 });
 
@@ -466,7 +464,7 @@ it.each([
   type(PRICE, "321");
   press("Add a line");
   type(PRICE, "10", 1);
-  press("Check the sums and the MOT");
+  press("Check the quote");
   expect(screen.queryByTestId("quote-car")).toBeNull();
   expect(await screen.findAllByTestId("line-match")).toHaveLength(2);
   expect(screen.getByTestId("quote-car")).toBeVisible();
@@ -482,8 +480,8 @@ it("ignores a late MOT answer to lines that have changed since", async () => {
   render(<QuoteTool />);
   type(PLATE, "YP17KRI");
   type(PRICE, "321");
-  press("Check the sums and the MOT");
-  expect(await screen.findByText("Reading the last MOT...")).toBeVisible();
+  press("Check the quote");
+  expect(await screen.findByText("Checking the last MOT...")).toBeVisible();
 
   type("What is it for? (optional)", "Rear tyre");
   await act(async () => reply(Response.json(audit())));
@@ -508,7 +506,7 @@ it("still compares the lines when the sums are refused, and shows the tester's n
   type(PLATE, "YP17KRI");
   type("What is it for? (optional)", "Seat belt");
   type(PRICE, "321");
-  press("Check the sums and the MOT");
+  press("Check the quote");
   expect(await screen.findByText("The discounts are more than the prices.")).toBeVisible();
   const region = await mot();
   expect(await within(region).findByText(/The last MOT recorded no faults/)).toBeVisible();
@@ -536,7 +534,7 @@ it("shows the rest of the record: partly, may also be, other items and a same-da
   type(PLATE, "YP17KRI");
   type("What is it for? (optional)", "Front brake disc and tyre");
   type(PRICE, "321");
-  press("Check the sums and the MOT");
+  press("Check the quote");
   const region = await mot();
   await within(region).findByText(/then passed a retest that day\. We compared both tests\./);
   const [line] = answers();
@@ -544,7 +542,7 @@ it("shows the rest of the record: partly, may also be, other items and a same-da
   expect(line).toHaveTextContent("We cannot say that the rest does");
   expect(line).toHaveTextContent(/It was put right at the test station\./);
   expect(line).toHaveTextContent(/It may also be about this:Nearside front tyre worn/);
-  const others = within(region).getByText("Also on the last MOT. We did not link these to a line");
+  const others = within(region).getByText("Other items on the last MOT");
   expect(others.parentElement).toHaveTextContent("Horn not working");
 });
 
@@ -561,12 +559,12 @@ it("writes a message to change, confirm and copy, and never copies unread words"
   type("What is it for? (optional)", "Rear tyre", 1);
   type(PRICE, "60", 1);
   type(TOTAL, "480");
-  press("Check the sums and the MOT");
+  press("Check the quote");
 
   // What the MOT recorded is not ticked: it needs no question unless the driver wants one.
   expect(await screen.findByRole("checkbox", { name: "Front brake discs" })).not.toBeChecked();
   expect(screen.getByRole("checkbox", { name: "Rear tyre" })).toBeChecked();
-  expect(screen.getByRole("checkbox", { name: "The sums" })).toBeChecked();
+  expect(screen.getByRole("checkbox", { name: "The VAT and the total" })).toBeChecked();
   fireEvent.click(screen.getByRole("checkbox", { name: "Front brake discs" }));
   press("Write the message");
 
@@ -597,7 +595,7 @@ it("writes a message to change, confirm and copy, and never copies unread words"
   expect(confirm()).not.toBeChecked();
   expect(copy()).toBeDisabled();
   fireEvent.click(confirm());
-  fireEvent.click(screen.getByRole("checkbox", { name: "The sums" }));
+  fireEvent.click(screen.getByRole("checkbox", { name: "The VAT and the total" }));
   expect(copy()).toBeDisabled();
   expect(box).toHaveValue("Hi, one question.");
 
@@ -617,7 +615,7 @@ it("asks about any line when there is no plate, and says when the copy fails", a
   vi.stubGlobal("navigator", { ...navigator, clipboard: undefined });
   render(<QuoteTool />);
   type(PRICE, "321");
-  press("Check the sums");
+  press("Check the quote");
   const line = await screen.findByRole("checkbox", { name: "The line for £321.00" });
   expect(line).not.toBeChecked();
   expect(screen.getByRole("button", { name: "Write the message" })).toBeDisabled();
@@ -641,7 +639,7 @@ it("asks about any line when there is no plate, and says when the copy fails", a
 it("keeps the person's own words when the quote changes, and asks for a new yes", async () => {
   render(<QuoteTool />);
   type(PRICE, "321");
-  press("Check the sums");
+  press("Check the quote");
   fireEvent.click(await screen.findByRole("checkbox", { name: "The line for £321.00" }));
   press("Write the message");
   type("Your message", "My own words.");
@@ -649,7 +647,7 @@ it("keeps the person's own words when the quote changes, and asks for a new yes"
 
   type(PRICE, "300");
   expect(screen.queryByLabelText("Your message")).toBeNull();
-  press("Check the sums");
+  press("Check the quote");
   expect(await screen.findByLabelText("Your message")).toHaveValue("My own words.");
   expect(screen.getByText(/You wrote this before the quote was last checked/)).toBeVisible();
   expect(screen.getByRole("button", { name: "Copy the message" })).toBeDisabled();
@@ -665,7 +663,7 @@ it("does not say that new words are copied when an old copy finishes late", asyn
   vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
   render(<QuoteTool />);
   type(PRICE, "321");
-  press("Check the sums");
+  press("Check the quote");
   fireEvent.click(await screen.findByRole("checkbox", { name: "The line for £321.00" }));
   press("Write the message");
   fireEvent.click(screen.getByRole("checkbox", { name: /^I have read this message/ }));
@@ -684,8 +682,8 @@ it("waits for the MOT before it offers a message", async () => {
   type(PLATE, "YP17KRI");
   type("What is it for? (optional)", "Rear tyre");
   type(PRICE, "60");
-  press("Check the sums and the MOT");
-  await screen.findByRole("heading", { name: "The sums add up" });
+  press("Check the quote");
+  await screen.findByRole("heading", { name: "The total is correct" });
   expect(screen.queryByRole("region", { name: "Ask the garage" })).toBeNull();
   await act(async () => reply(Response.json(audit())));
   expect(await screen.findByRole("checkbox", { name: "Rear tyre" })).toBeChecked();

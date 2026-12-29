@@ -8,6 +8,9 @@ export const CHIP_CLASS =
   "border-border-secondary bg-bg-secondary text-text-primary hover:bg-surface-hover inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border px-4 text-sm font-semibold disabled:cursor-default disabled:opacity-60";
 export const MAIN_CHIP_CLASS =
   "bg-cta-bg text-cta-ink hover:bg-cta-hover inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full px-4 text-sm font-bold disabled:cursor-default disabled:opacity-60";
+/** The main button of a form in the chat or in a large window. */
+export const SUBMIT_CLASS =
+  "bg-cta-bg text-cta-ink hover:bg-cta-hover inline-flex min-h-13 cursor-pointer items-center justify-center gap-2 rounded-full px-6 text-base font-bold disabled:cursor-default disabled:opacity-60 aria-disabled:cursor-wait aria-disabled:opacity-60";
 /** The tinted panel that holds a card's answer. */
 export const PANEL_CLASS: Record<AnswerTone, string> = {
   clear: "bg-status-success-soft",
@@ -15,6 +18,8 @@ export const PANEL_CLASS: Record<AnswerTone, string> = {
   warning: "bg-status-danger/10",
   neutral: "bg-bg-tertiary",
 };
+/** An answer about what a person may ask for. Green is only for "checked and good". */
+export const RIGHT_PANEL_CLASS = "bg-accent-soft";
 export const SEVERITY_TILE_CLASS: Record<SeverityTone, string> = {
   danger: "bg-status-danger/10",
   warning: "bg-status-warning/10",

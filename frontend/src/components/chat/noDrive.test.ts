@@ -55,6 +55,25 @@ it.each([
     "mot-unclear",
   ],
   ["a new car with no MOT yet", car({}, {}, { motHistory: [] }), null],
+  [
+    "a car that is too new for an MOT, with no word from DVLA",
+    car(
+      {
+        motStatus: "No details held by DVLA",
+        motExpiryDate: null,
+        monthOfFirstRegistration: "2025-06",
+        typeApproval: "M1",
+      },
+      {},
+      { motHistory: [] },
+    ),
+    null,
+  ],
+  [
+    "a car with no MOT and no date for its first one",
+    car({ motStatus: "No details held by DVLA", motExpiryDate: null }, {}, { motHistory: [] }),
+    "mot-unclear",
+  ],
   ["SORN with a valid MOT", car({ taxStatus: "SORN" }), "not-taxed"],
   ["no tax", car({ taxStatus: "Untaxed" }), "not-taxed"],
   ["tax not known", car({ taxStatus: "" }), "tax-unclear"],

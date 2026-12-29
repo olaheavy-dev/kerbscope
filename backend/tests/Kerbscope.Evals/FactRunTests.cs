@@ -93,7 +93,7 @@ public sealed class FactRunTests(ITestOutputHelper output)
             "quote.totals" or "rights.window" or "rights.lender" or "obd.code" => true,
             "vehicle.identity" => !Says("tax status Taxed") || !Says("MOT status Valid"),
             "vehicle.mileage" => !Says("the mileage did not go down between tests"),
-            "vehicle.ulez" => Says("Probably") || !(Says("meets ") || Says("is ULEZ exempt")),
+            "vehicle.ulez" => Says("Probably") || !Says(" cars meet "),
             "mot.latest" => !Says(", passed") || Says("It failed its MOT") || Says("safety recall"),
             "mot.defects" => Says("Recorded MOT items"),
             _ => false

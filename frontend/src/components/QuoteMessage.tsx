@@ -1,9 +1,11 @@
 import { useEffect, useId, useRef, useState } from "react";
 
+import { CHIP_CLASS } from "@/components/chat/cardClasses";
+import { PencilIcon } from "@/components/Icons";
 import { DraftToCopy } from "@/components/DraftToCopy";
 import { type AskAbout, garageMessage } from "@/lib/quote/garageMessage";
 
-const BOX_CLASS = "accent-accent-primary mt-0.5 h-5 w-5 shrink-0";
+const BOX_CLASS = "mt-0.5 h-5 w-5 shrink-0";
 
 /** The driver picks what to ask, changes the draft, confirms it and copies it. Nothing is sent. */
 export function QuoteMessage({
@@ -56,7 +58,7 @@ export function QuoteMessage({
   return (
     <section
       aria-labelledby={`${id}-title`}
-      className="border-border-secondary bg-bg-secondary flex flex-col gap-4 rounded-lg border p-5 sm:p-6"
+      className="border-border-primary bg-bg-secondary flex flex-col gap-4 rounded-lg border p-5 sm:p-6"
     >
       <div>
         <h2
@@ -99,8 +101,9 @@ export function QuoteMessage({
         type="button"
         disabled={picked.size === 0}
         onClick={write}
-        className="border-border-secondary text-text-primary hover:bg-surface-hover min-h-11 cursor-pointer rounded-md border px-4 text-base font-semibold disabled:cursor-default disabled:opacity-60"
+        className={`${CHIP_CLASS} justify-center`}
       >
+        <PencilIcon />
         {draft === null
           ? "Write the message"
           : isEdited
@@ -108,7 +111,7 @@ export function QuoteMessage({
             : "Write it again"}
       </button>
       {picked.size === 0 ? (
-        <p className="text-text-secondary text-sm">Tick at least one thing to ask about.</p>
+        <p className="text-text-secondary text-sm">Choose at least one item to ask about.</p>
       ) : null}
 
       {draft === null ? null : (

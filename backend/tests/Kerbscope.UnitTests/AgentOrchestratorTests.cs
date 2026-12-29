@@ -93,7 +93,7 @@ public sealed class AgentOrchestratorTests
     [InlineData("off-topic", "OffTopic",
         "We can only help with used cars. You can ask about a car's MOT, a garage quote, your rights or a letter.")]
     [InlineData("greeting", "Greeting",
-        "Happy to help. Enter a number plate, or ask a question about a used car.")]
+        "Enter a number plate, or ask a question about a used car.")]
     public async Task Orchestrator_RepliesInOurOwnWords_AndChecksNothing(string id, string status, string words)
     {
         var chooser = new SpecialistChooser(new MultiAgentOptions(), new AgentHarnessOptions(), new ChoosingAi(id));
@@ -183,8 +183,7 @@ public sealed class AgentOrchestratorTests
         Assert.Equal(KerbscopeAgentCatalog.MotHistoryAnalystId, result.Handoff.ToAgentId);
         Assert.Contains(result.ToolReceipts, r => r.ToolName == "dvla_ves_lookup" && r.Succeeded);
         Assert.Contains(result.ToolReceipts, r => r.ToolName == "verify_mileage_and_ulez" && r.Succeeded);
-        Assert.Contains("DVSA (sample data) mileage check: the mileage went down between tests", result.Summary);
-        Assert.Contains("Odometer dropped from 82,400 mi", result.Summary);
+        Assert.Contains("DVSA (sample data) mileage check: The mileage went down from 82,400 on", result.Summary);
         Assert.DoesNotContain("ClockingFlagged", result.Summary);
         Assert.False(result.RequiresHumanApproval);
         Assert.NotEmpty(observer.Events);

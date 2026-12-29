@@ -22,7 +22,7 @@ test("was this helpful: the real API takes a No, then a reason, for one rating",
   const no = accepted(page);
   await answer.getByRole("button", { name: "No", exact: true }).press("Enter");
   const first = (await no).request().postDataJSON() as { id: string; factIds: string[] };
-  await expect(answer.getByText("What was wrong? You can skip this.")).toBeFocused();
+  await expect(answer.getByText("What was wrong? (optional)")).toBeFocused();
   await expect(answer.getByText("Thank you.")).toBeVisible();
   expect(first.factIds.length).toBeGreaterThan(0);
 

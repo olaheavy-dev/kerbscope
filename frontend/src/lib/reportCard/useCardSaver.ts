@@ -4,12 +4,10 @@ import type { ReportCard } from "@/lib/reportCard/card";
 
 const MESSAGES = {
   ready: "",
-  busy: "Making your card.",
-  saved:
-    "Your card is ready, without the number plate. Your browser saves it with your downloads, or asks you where to put it.",
-  savedWithPlate:
-    "Your card is ready, with the number plate. Your browser saves it with your downloads, or asks you where to put it.",
-  failed: "We could not make the card. Check your connection and try again.",
+  busy: "Making your report card.",
+  saved: "Your report card is ready, without the number plate. Look in your downloads.",
+  savedWithPlate: "Your report card is ready, with the number plate. Look in your downloads.",
+  failed: "We could not make the report card. Check your connection and try again.",
 };
 
 export type CardSaver = ReturnType<typeof useCardSaver>;

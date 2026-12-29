@@ -33,7 +33,7 @@ export function describeQuote({ request, report }: CheckedQuote): {
     const note = gaps.some(Boolean)
       ? `${ROUNDING}, so a difference this small is normal.`
       : undefined;
-    return { heading: "The sums add up", advice: note, note };
+    return { heading: "The total is correct", advice: note, note };
   }
 
   // The lines alone make the total, so the likely cause is the choice at the top of the form.
@@ -134,15 +134,20 @@ export function QuoteResult({
         </h2>
       </div>
 
-      {/* With very large text, the sums are wider than a phone, so they scroll in their own box. */}
-      <div role="group" aria-label="Sums" tabIndex={0} className="relative overflow-x-auto">
+      {/* With very large text, the figures are wider than a phone, so they scroll in their own box. */}
+      <div
+        role="group"
+        aria-label="Our calculation"
+        tabIndex={0}
+        className="relative overflow-x-auto"
+      >
         <table className="text-text-primary w-full text-base tabular-nums">
-          <caption className="sr-only">Our sums, next to the quote</caption>
+          <caption className="sr-only">Our calculation, next to the quote</caption>
           <thead>
             <tr className="text-text-secondary text-sm">
               <td />
               <th scope="col" className="pb-2 text-right font-medium">
-                Our sums
+                Our calculation
               </th>
               <th scope="col" className="pb-2 pl-3 text-right font-medium">
                 The quote
@@ -181,7 +186,8 @@ export function QuoteResult({
         </div>
       ) : null}
       <p className="text-text-secondary text-sm leading-relaxed">
-        This checks the sums only. It does not say if the work is needed or if the price is fair.
+        This checks the arithmetic only. It does not say if the work is needed or if the price is
+        fair.
       </p>
     </section>
   );

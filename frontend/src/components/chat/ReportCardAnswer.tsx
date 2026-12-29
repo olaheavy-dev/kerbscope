@@ -118,7 +118,7 @@ function SaveControls({ saver, children }: { saver: CardSaver; children?: ReactN
           type="checkbox"
           checked={showPlate}
           onChange={(event) => setShowPlate(event.target.checked)}
-          className="accent-accent-primary h-5.5 w-5.5 shrink-0 cursor-pointer"
+          className="h-5.5 w-5.5 shrink-0 cursor-pointer"
         />
         Show the number plate on the card
       </label>

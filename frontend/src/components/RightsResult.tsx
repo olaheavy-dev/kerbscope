@@ -1,6 +1,8 @@
 import { type Ref, useId } from "react";
 
+import { WhoCanHelp } from "@/components/chat/WhoCanHelp";
 import { ChevronDownIcon } from "@/components/Icons";
+import type { Seller } from "@/lib/help/entries";
 import {
   LAW_WORDS,
   LIMITS,
@@ -170,7 +172,7 @@ export function RightsResult({
 }
 
 /** When the dealer rules may not help, and who to ask. Always there, also when we have no answer. */
-export function RightsNotes() {
+export function RightsNotes({ seller, payment }: { seller: Seller; payment?: PaymentMethod }) {
   const id = useId();
   return (
     <div className="grid items-start gap-6 lg:grid-cols-2 lg:gap-10">
@@ -180,36 +182,12 @@ export function RightsNotes() {
         </h2>
         <Statements statements={LIMITS} />
       </section>
-      <section aria-labelledby={`${id}-help`}>
-        <h2 id={`${id}-help`} className="text-text-primary mb-3 text-xl font-bold">
-          Free help from a person
-        </h2>
+      <div className="flex min-w-0 flex-col gap-3">
+        <WhoCanHelp about="seller" seller={seller} payment={payment} />
         <p className="text-text-secondary text-base leading-relaxed">
           This is general information. It is not legal advice, and we do not know your full story.
         </p>
-        <ul className="mt-2 flex flex-col text-base">
-          {[
-            {
-              name: "Citizens Advice, for England and Wales",
-              href: "https://www.citizensadvice.org.uk/consumer/",
-            },
-            { name: "Advice Direct Scotland", href: "https://www.consumeradvice.scot/" },
-            {
-              name: "Consumerline, for Northern Ireland",
-              href: "https://www.nidirect.gov.uk/contacts/consumerline",
-            },
-          ].map(({ name, href }) => (
-            <li key={href}>
-              <a
-                href={href}
-                className="text-text-link inline-flex min-h-11 items-center underline underline-offset-4"
-              >
-                {name}
-              </a>
-            </li>
-          ))}
-        </ul>
-      </section>
+      </div>
     </div>
   );
 }

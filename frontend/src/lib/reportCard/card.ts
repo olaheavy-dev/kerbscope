@@ -16,6 +16,7 @@ import {
   resolveUlezStatus,
   todayInUk,
   wasMotHistoryRead,
+  yearlyMiles,
 } from "@/lib/vehicles/checks";
 import { formatDate } from "@/lib/vehicles/dates";
 import { layOutPins, partSpotFor } from "@/lib/vehicles/defectZones";
@@ -27,6 +28,7 @@ import {
   severityLabel,
   withoutRuleNumber,
 } from "@/lib/vehicles/faults";
+import { firstMotWords } from "@/lib/vehicles/firstMot";
 import { plainPlate } from "@/lib/vehicles/plate";
 import { PICTURE_POINTS } from "@/lib/vehicles/picturePoints";
 import { RECALL_LINES } from "@/lib/vehicles/recalls";
@@ -136,7 +138,7 @@ function motRow(audit: VehicleAuditResponse, today: string): CardRow {
     mot.lead
       ? `${mot.title}. ${mot.lead}${until ? `, until ${until}` : ""}.`
       : !until
-        ? withStop(mot.title)
+        ? withStop(mot.first ? `First MOT due ${firstMotWords(mot.first)}` : mot.title)
         : motHistory.length === 0
           ? `DVLA says that it is valid until ${until}.`
           : `Valid until ${until}.`,
@@ -159,13 +161,17 @@ function motRow(audit: VehicleAuditResponse, today: string): CardRow {
   const passedAll =
     motHistory.length > 1 && motHistory.every(({ result }) => motResultTone(result) === "pass");
   if (status === "good" && passedAll) {
-    parts.push(`It passed all ${motHistory.length} tests on record.`);
+    parts.push(
+      motHistory.length === 2
+        ? "It passed both tests on record."
+        : `It passed all ${motHistory.length} tests on record.`,
+    );
   }
-  return { title: "MOT", status, text: parts.join(" ") };
+  return { title: "MOT validity", status, text: parts.join(" ") };
 }
 
 function lastMotRow(audit: VehicleAuditResponse): CardRow | null {
-  const title = "Last MOT";
+  const title = "Last MOT result";
   if (!wasMotHistoryRead(audit)) {
     return { title, status: "unknown", text: `${MOT_NOT_CHECKED_SENTENCE} It may list faults.` };
   }
@@ -183,7 +189,7 @@ function lastMotRow(audit: VehicleAuditResponse): CardRow | null {
       : result === "fail"
         ? `It failed on ${date}.`
         : `The result of the test on ${date} is not recorded.`;
-  const count = `${open.length} ${open.length === 1 ? "thing" : "things"}`;
+  const count = `${open.length} ${open.length === 1 ? "item" : "items"}`;
   const found =
     open.length === 0
       ? "The tester listed no faults that were still there."
@@ -249,7 +255,7 @@ function mileageRow(audit: VehicleAuditResponse): CardRow {
   const points = audit.motHistory.filter((test) => test.odometerAvailable);
   const last = points.at(-1);
   const status = resolveMileageStatus(audit);
-  const yearly = audit.verification.averageAnnualMiles;
+  const yearly = yearlyMiles(audit);
 
   const days = points.map(({ completedDate }) => Date.parse(completedDate));
   const values = points.map(({ odometerMiles }) => odometerMiles);
@@ -365,7 +371,7 @@ export function reportCard(records: VehicleAuditResponse, today = todayInUk()): 
   const placed = latestFaults(audit.motHistory)
     .slice(0, MAX_PINS)
     .flatMap(({ number, zone, text }) => {
-      const part = partSpotFor("hero", points, zone, text);
+      const part = partSpotFor(points, zone, text);
       return part ? [{ number, zone, text, part }] : [];
     });
   const spots = layOutPins(

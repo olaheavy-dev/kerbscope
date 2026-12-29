@@ -27,10 +27,11 @@ vi.mock("@/assets/privacy-hero.webp", () => ({
 }));
 
 describe("pricing", () => {
-  it("shows no price but £0, and what is not checked, while paid checks are off", () => {
+  it("shows no price, and what is not checked, while paid checks are off", () => {
     const { container } = render(<PricingPage />);
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Kerbscope is free");
-    expect(container.textContent?.match(/£[\d.]+/g)).toEqual(["£0"]);
+    expect(screen.getByText("Every check is free, with no account.")).toBeVisible();
+    expect(container.textContent).not.toMatch(/£[\d.]+/);
     expect(screen.getByRole("heading", { name: "What we do not check" })).toBeVisible();
   });
 
@@ -58,6 +59,23 @@ describe("pricing", () => {
 });
 
 describe("about and privacy, before the owner's words", () => {
+  // The owner approves this page word for word (#392).
+  it("says on the privacy page only what the owner approved", () => {
+    const { container } = render(<PrivacyPage />);
+    const text = container.textContent!.replace(/\s+/g, " ");
+    expect(screen.getByRole("heading", { name: "Your data rights" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "Saved checks" }).nextSibling).toHaveTextContent(
+      /^We do not save your checks or questions\.$/,
+    );
+    expect(text).toContain(
+      "We use your IP address to limit how much one visitor can check, ask and rate. We turn it into a code,",
+    );
+    expect(text).not.toContain("number of your internet connection");
+    expect(privacyMetadata.description).toBe(
+      "What happens to your number plate and your question.",
+    );
+  });
+
   it("mark what is still to write, and stay out of search engines", () => {
     const about = render(<AboutPage />);
     expect(screen.getByText(/who made Kerbscope, why/)).toHaveTextContent("To write before launch");
@@ -83,14 +101,12 @@ describe("about and privacy, before the owner's words", () => {
     expect(text).not.toMatch(/anonymous|cannot be (linked|traced|matched)/i);
   });
 
-  it("says how long records and saved cars stay, and that nobody can save one yet", () => {
+  it("says how long records stay, and that no check or question is saved", () => {
     const text = render(<PrivacyPage />).container.textContent;
     expect(text).toContain(
       "We keep their answers in our server's memory for up to 24 hours, so that we do not ask twice.",
     );
-    expect(text).toContain(
-      "sign-in is not open yet. When it opens, the cars and questions that we save will stay until you delete them.",
-    );
+    expect(text).toContain("We do not save your checks or questions.");
     expect(text).not.toContain("how long saved checks are kept");
   });
 

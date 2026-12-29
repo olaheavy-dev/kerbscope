@@ -31,12 +31,14 @@ import { ReportCardAnswer } from "@/components/chat/ReportCardAnswer";
 import { SimilarCard } from "@/components/chat/SimilarCard";
 import { ScopeReply } from "@/components/chat/ScopeReply";
 import { SiteFooter } from "@/components/SiteFooter";
+import { NumberPlate } from "@/components/NumberPlate";
 import { SiteHeader } from "@/components/SiteHeader";
 import { isScopeReply, isTopicNeeded, TOPICS, type HelpTopic } from "@/lib/assistant/topics";
 import {
   type AgentRunResult,
   fetchSamplePlates,
   fetchVehicleAudit,
+  isDailyLimit,
   runAssistantStream,
   type VehicleAuditResponse,
   VehicleAuditError,
@@ -70,17 +72,16 @@ const LEFT_PAGE = "left-page";
 const PLATE_NEEDED = "Enter a number plate, so we know which car to check.";
 const NOTHING_TYPED = "Enter a number plate, or ask a question.";
 const WHICH_CAR =
-  "Which car is it? Enter its number plate, and we read its records. We found no general answer to this.";
+  "We found no general answer to this. Which car is it? Enter its number plate below, and we will check its records.";
 /** The cards that our own code fills. Each one is about a car, so a question without one asks for its plate. */
 type RecordCard = "recalls" | "similar" | "report-card";
 const WHICH_CAR_FOR: Record<RecordCard | "history", string> = {
-  history: "Which car is it? Enter its number plate, and we read its records.",
-  recalls:
-    "Which car is it? Enter its number plate, and we read what DVSA says about its recalls. You do not usually have to pay for a recall repair.",
+  history: "Which car is it? Enter its number plate below, and we will check its records.",
+  recalls: "Which car is it? Enter its number plate below, and we will check its recalls.",
   similar:
-    "Which car is it? Enter its number plate, and we show what cars of the same model and age fail their MOT on.",
+    "Which car is it? Enter its number plate below, and we will show what similar cars fail their MOT on.",
   "report-card":
-    "Which car is it? Enter its number plate, and we make a report card that you can save.",
+    "Which car is it? Enter its number plate below, and we will make a report card that you can save.",
 };
 const REPORT_CARD_SAYS = "Make a report card for this car";
 const SIMILAR_SAYS = "What do cars like this fail on?";
@@ -91,7 +92,7 @@ const CHECK_FAILED = "We could not check this car just now. Try again in a few m
 /** What a screen reader calls each card. */
 const TOOL_NAMES: Record<ToolTopic, string> = {
   Quote: "Quote card",
-  Rights: "Rights card",
+  Rights: "Your rights card",
   Letter: "Letter card",
 };
 
@@ -109,7 +110,7 @@ const SHORTCUTS: readonly {
   Icon: typeof WrenchIcon;
 }[] = [
   { topic: "Quote", label: "Garage quote", short: "Quote", Icon: WrenchIcon },
-  { topic: "Rights", label: "My rights", short: "Rights", Icon: ScalesIcon },
+  { topic: "Rights", label: "Your rights", short: "Your rights", Icon: ScalesIcon },
   { topic: "Letter", label: "Write a letter", short: "Letter", Icon: LetterIcon },
 ];
 
@@ -664,27 +665,28 @@ export function ChatPage() {
       }
       hint={
         !started
-          ? "Enter reg, or ask a question"
+          ? "Enter a number plate, or ask a question"
           : plateOpen
-            ? "Enter reg"
+            ? "Enter a number plate"
             : car
               ? "Ask about this car"
               : "Ask a question"
       }
-      shortHint={!started ? "Reg or question" : car && !plateOpen ? "Your question" : undefined}
+      shortHint={!started ? "Plate or question" : car && !plateOpen ? "Your question" : undefined}
       wantsPlate={wantsPlate}
       busy={busy}
       isReady={isReady}
       problemId={
         problem && (!failedPlate || plainPlate(typed) === failedPlate) ? "plate-problem" : undefined
       }
+      isWrong={problem && isDailyLimit(problem) ? false : undefined}
       isLarge={!started}
       inputRef={boxRef}
     />
   );
 
   const shortcuts = (
-    <div className="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap">
+    <div className="flex flex-wrap gap-2 max-sm:*:flex-auto">
       {SHORTCUTS.map(({ topic, label, short, Icon }) => (
         <button
           key={topic}
@@ -692,7 +694,7 @@ export function ChatPage() {
           disabled={busy}
           onClick={() => openTool(topic, carPlate)}
           aria-label={label}
-          className={`${CHIP_CLASS} justify-center max-sm:px-2`}
+          className={`${CHIP_CLASS} justify-center max-sm:gap-1.5 max-sm:px-2 max-[359px]:[&_svg]:hidden`}
         >
           <Icon />
           <span className="sm:hidden">{short}</span>
@@ -702,18 +704,31 @@ export function ChatPage() {
     </div>
   );
 
+  /** The newest card asks for the number plate already, so the card below it does not ask again. */
+  const asksWhichCar = newest?.reply.kind === "which-car";
+  const hasPlateNote =
+    !asksWhichCar ||
+    problem !== null ||
+    unclear !== null ||
+    checking !== null ||
+    !!samplePlates?.length;
+
   /** What goes with a number plate: the wait, what is wrong, and the made-up cars to try. */
   const plateNote = (
     <>
       {problem ? (
         <div
           role="alert"
-          className="border-status-danger/50 bg-bg-primary flex flex-wrap items-center justify-between gap-2 rounded-md border px-4 py-3"
+          className={`flex flex-wrap items-center justify-between gap-2 rounded-md border px-4 py-3 ${isDailyLimit(problem) ? "border-border-primary bg-bg-tertiary" : "border-status-danger/50 bg-bg-primary"}`}
         >
-          <span id="plate-problem" className="text-status-danger text-base">
+          <span
+            id="plate-problem"
+            className={`text-base ${isDailyLimit(problem) ? "text-text-primary" : "text-status-danger"}`}
+          >
             {problem}
           </span>
-          {problem === PLATE_NEEDED || problem === NOTHING_TYPED ? null : (
+          {/* Another try cannot work before midnight. */}
+          {problem === PLATE_NEEDED || problem === NOTHING_TYPED || isDailyLimit(problem) ? null : (
             <button
               type="button"
               onClick={() => void checkCar(failedPlate ?? typed, held)}
@@ -761,7 +776,7 @@ export function ChatPage() {
         </div>
       ) : null}
       {checking ? <CarWaiting /> : null}
-      {held && !checking ? (
+      {held && !checking && !asksWhichCar ? (
         <p className="text-text-secondary text-base break-words">Then we answer: “{held.text}”</p>
       ) : null}
       {samplePlates?.length && !checking ? (
@@ -900,11 +915,7 @@ export function ChatPage() {
         );
       case "ask":
         if (reply.error) {
-          return (
-            <FailedAnswer busy={busy} onRetry={() => askAgain(turn)}>
-              {reply.error}
-            </FailedAnswer>
-          );
+          return <FailedAnswer message={reply.error} busy={busy} onRetry={() => askAgain(turn)} />;
         }
         if (!reply.result) {
           if (!reply.early) {
@@ -959,9 +970,7 @@ export function ChatPage() {
           <div className={`${CHAT_COLUMN_CLASS} flex flex-wrap items-center gap-x-3 gap-y-1 py-1`}>
             {car ? (
               <>
-                <span className="bg-plate-bg text-plate-ink rounded-sm px-2 py-0.5 font-mono text-sm font-bold tracking-wider">
-                  {car.vehicle.registrationNumber}
-                </span>
+                <NumberPlate plate={car.vehicle.registrationNumber} size="small" />
                 <span className="text-text-primary hidden text-sm font-semibold sm:inline">
                   {carName(car.vehicle)}
                 </span>
@@ -1069,11 +1078,11 @@ export function ChatPage() {
           </section>
         ))}
 
-        {started && (plateOpen || checking) ? (
+        {started && (plateOpen || checking) && hasPlateNote ? (
           <div ref={plateNoteRef} className={CARD_CLASS}>
-            {checking ? null : (
+            {checking || asksWhichCar ? null : (
               <p className="text-text-primary text-base font-bold">
-                Type the number plate in the box below.
+                Enter the number plate in the box below.
               </p>
             )}
             {plateNote}

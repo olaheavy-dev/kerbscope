@@ -37,7 +37,7 @@ async function checkRights(page: Page) {
   await inWindow(page).getByLabel("When did you get the car?").fill("2026-03-10");
   await inWindow(page).getByLabel("When did you first notice the fault?").fill("2026-07-01");
   await inWindow(page).getByLabel("Hire purchase (HP)").check();
-  await inWindow(page).getByRole("button", { name: "Check my rights" }).click();
+  await inWindow(page).getByRole("button", { name: "Check your rights" }).click();
 }
 
 for (const width of [360, 768, 1440]) {

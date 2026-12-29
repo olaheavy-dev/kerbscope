@@ -92,7 +92,7 @@ export function thingsToAsk({
     ? [
         {
           id: "sums",
-          label: "The sums",
+          label: "The VAT and the total",
           question: sums.question,
           isSuggested: !sums.mayBeRounding,
         },
