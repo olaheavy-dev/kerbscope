@@ -43,7 +43,7 @@
 | Safety recall to fix / DVSA does not say | Outstanding recall / Not stated by DVSA |
 | Odometer dropped from 82,400 mi (date) to 58,900 mi (date) | The mileage went down from 82,400 on (date) to 58,900 on (date) |
 | a changed dial | a replaced dial |
-| EURO 6 petrol/hybrid meets UK ULEZ standard (Euro 4+). | Euro 6 petrol and hybrid cars meet London's ULEZ standard, which needs Euro 4 or newer. |
+| EURO 6 petrol/hybrid meets UK ULEZ standard (Euro 4+). | Euro 6 petrol and hybrid cars meet London's ULEZ standard, which is Euro 4 or higher. |
 | GOV.UK, nidirect (three equal buttons) | Appeal an MOT result, Report an MOT mistake, Correct a DVLA record, each with its site |
 | log book | logbook (V5C) |
 | Message the garage | Write a message |
@@ -72,17 +72,22 @@
 6. The band on About is royal blue, with three short facts.
 7. The daily limit has a calm panel, no "Try again", and shows once.
 8. A fault from a failed test has the same card as an advisory.
-9. One button shape and one card outline. Tick boxes and circles use the site's colours in dark mode.
+9. One button shape and one card outline in the chat, quote and rights windows. Tick boxes and circles use the site's colours in dark mode.
 10. Normal digits, except in columns of money.
-11. Icons on the four "At a glance" cards of the privacy page.
+11. The same number plate, with its blue band, in the bar of the chat and in the quote and letter forms.
+12. On a laptop, the report card has "Ask the seller" under the answer, so the left side has no gap. The order to read stays.
+13. Icons on the four "At a glance" cards of the privacy page.
 
 ## Tests
 
 - `src/styles/clearWords.test.ts` reads every text in the code of the pages, and every text in the API's code, and fails on an old phrase.
 - `buyerAnswer.test.ts` has one case for each rule, with its exact headline.
 - Each look item has a unit test. The browser tests and the journeys use the new words.
+- New pictures in light, dark and phone for the screens that had none: similar cars, the report card and its saved picture, the 3D view (without the moving car), "Something went wrong", loading, and the viewing checklist.
 - The words that code matches on (the questions that buttons put in the chat, "#rights") stay, and the tests press the buttons.
 
 ## Left out
+
+No sample car has an unknown shape, so the shape chooser has a browser test (`e2e/car-window.spec.ts`) and no journey.
 
 Law or official words: 27. Other issues: 7, 8, 16, 25, 28, 51, 64, 65.

@@ -95,6 +95,25 @@ const expectNoAccessProblems = async (page: Page) => {
   expect(violations).toEqual([]);
 };
 
+test("the card, its window and the viewing checklist look as approved", async ({ page }) => {
+  const card = await openCard(page);
+  await expect(card).toHaveScreenshot("similar-cars.png", { maxDiffPixelRatio: 0.01 });
+  for (const [name, picture] of [
+    ["View details", "similar-cars-window.png"],
+    ["Viewing checklist", "viewing-checklist.png"],
+  ] as const) {
+    await card.getByRole("button", { name }).click();
+    if (name === "Viewing checklist") {
+      // One box with a tick, and the others empty.
+      await page.getByRole("dialog").getByRole("checkbox").first().check();
+      await page.mouse.move(0, 0);
+    }
+    await expect(page).toHaveScreenshot(picture, { maxDiffPixelRatio: 0.01 });
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toBeHidden();
+  }
+});
+
 for (const theme of ["light", "dark"] as const) {
   test(`the card and its windows have no access problems (${theme})`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: theme });

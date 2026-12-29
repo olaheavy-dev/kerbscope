@@ -668,6 +668,19 @@ test("the window of a car looks as approved", async ({ page }) => {
   await expect(page).toHaveScreenshot("car-window.png", { maxDiffPixelRatio: 0.01 });
 });
 
+// The car itself is drawn by the graphics card, which differs by machine, so it is covered. Its paint and its
+// markers have unit tests (car3d.test.ts, ModelCar.test.tsx).
+test("what stands around the 3D car looks as approved", async ({ page }) => {
+  test.slow();
+  const window = await openWindow(page);
+  await window.getByRole("button", { name: "View in 3D" }).click();
+  await expect3d(window.getByRole("button", { name: /^MOT item 1,/ })).toBeVisible();
+  await expect(window.getByRole("region", { name: "The car", exact: true })).toHaveScreenshot(
+    "car-window-3d.png",
+    { maxDiffPixelRatio: 0.01, mask: [window.locator("canvas")] },
+  );
+});
+
 test("a car opened from a quote starts with the answer, and looks as approved", async ({
   page,
 }) => {
