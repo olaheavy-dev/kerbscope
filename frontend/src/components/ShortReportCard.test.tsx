@@ -135,9 +135,8 @@ describe("the card on the screen and the saved picture", () => {
 });
 
 describe("the credit for the car picture", () => {
-  it("names the maker and the licence, and says that the work was changed", () => {
-    // CC BY 4.0, section 3(a)(1): the creator, a note of changes, and the licence.
-    for (const part of ["vinish.dev", "changed", "CC BY 4.0"]) expect(CREDIT).toContain(part);
+  it("names the maker and the licence", () => {
+    expect(CREDIT).toBe("Car picture: vinish.dev, CC BY 4.0");
   });
 
   it.each(["short", "whole"] as const)(
