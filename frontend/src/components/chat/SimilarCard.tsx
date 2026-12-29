@@ -10,31 +10,21 @@ import { ViewingChecklist } from "@/components/chat/ViewingChecklist";
 import { DetailsDialog } from "@/components/DetailsDialog";
 import { SEVERITY_TEXT_CLASS } from "@/components/FaultCards";
 import {
-  BrakeDiscIcon,
-  CarBodyIcon,
   CarsIcon,
   ChecklistIcon,
   ChevronDownIcon,
-  DriveShaftIcon,
-  ExhaustIcon,
   GaugeIcon,
-  GlassIcon,
-  LampIcon,
   LinkOutIcon,
   NotKnownIcon,
   RecordIcon,
-  SeatBeltIcon,
-  SpringIcon,
-  SteeringIcon,
   TrendIcon,
-  TyreIcon,
-  WheelIcon,
   WrenchIcon,
 } from "@/components/Icons";
 import { IconTile } from "@/components/IconTile";
-import type { FailedPartName, VehicleAuditResponse } from "@/lib/vehicles/auditClient";
+import type { VehicleAuditResponse } from "@/lib/vehicles/auditClient";
 import { hasUnreadNewerMot } from "@/lib/vehicles/buyerAnswer";
 import { carName } from "@/lib/vehicles/carName";
+import { FAILED_PART_ICONS } from "@/lib/vehicles/carParts";
 import {
   basedOn,
   failedHeadline,
@@ -55,19 +45,6 @@ import {
 
 type Icon = ComponentType<{ className?: string }>;
 
-const PART_ICONS: Record<FailedPartName, Icon> = {
-  lights: LampIcon,
-  suspension: SpringIcon,
-  tyres: TyreIcon,
-  brakes: BrakeDiscIcon,
-  view: GlassIcon,
-  leaks: ExhaustIcon,
-  shafts: DriveShaftIcon,
-  steering: SteeringIcon,
-  body: CarBodyIcon,
-  belts: SeatBeltIcon,
-  wheels: WheelIcon,
-};
 const HEADING_CLASS = "text-text-primary text-lg leading-snug font-bold";
 const NOTE_CLASS = "text-text-secondary text-base leading-snug";
 /** The large window has the rest. */
@@ -207,10 +184,9 @@ function Parts({
   return (
     <ul aria-label="Parts they failed on" className="flex flex-col gap-4">
       {similar.parts.slice(0, most).map(({ part, failed }) => {
-        const Icon = PART_ICONS[part] ?? WrenchIcon;
         return (
           <li key={part} className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3">
-            <IconTile Icon={Icon} />
+            <IconTile part={FAILED_PART_ICONS[part] ?? "other"} />
             <div className="min-w-0">
               <p className="text-text-primary flex justify-between gap-3 text-base leading-snug font-bold">
                 {PART_NAMES[part] ?? "Other parts"}

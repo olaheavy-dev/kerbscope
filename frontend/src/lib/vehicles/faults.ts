@@ -23,17 +23,19 @@ export function withoutRuleNumber(text: string): string {
   return text.slice(0, found.index) || text;
 }
 
-export type FaultPart =
-  | "brakes"
-  | "tyres"
-  | "suspension"
-  | "lights"
-  | "glass"
-  | "mirrors"
-  | "engine"
-  | "exhaust"
-  | "body"
-  | "other";
+export const FAULT_PARTS = [
+  "brakes",
+  "tyres",
+  "suspension",
+  "lights",
+  "glass",
+  "mirrors",
+  "engine",
+  "exhaust",
+  "body",
+  "other",
+] as const;
+export type FaultPart = (typeof FAULT_PARTS)[number];
 
 export interface Fault {
   /** The same id as its pin on the car. */

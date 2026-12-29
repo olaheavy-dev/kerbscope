@@ -1,7 +1,9 @@
-import { PART_ICON, SEVERITY_TEXT_CLASS } from "@/components/FaultCards";
+import { SEVERITY_TEXT_CLASS } from "@/components/FaultCards";
+import { PartIcon } from "@/components/PartIcon";
 import type { VehicleAuditResponse } from "@/lib/vehicles/auditClient";
 import { hasUnreadNewerMot } from "@/lib/vehicles/buyerAnswer";
 import { pricePoints } from "@/lib/vehicles/buyingPoints";
+import { carPartOf } from "@/lib/vehicles/carParts";
 import { severityTone } from "@/lib/vehicles/severity";
 
 export const NEWER_TEST_SENTENCE =
@@ -34,12 +36,14 @@ export function PricePoints({ audit }: { audit: VehicleAuditResponse }) {
         </p>
       </div>
       <ul className="flex flex-col gap-2.5">
-        {points.map(({ id, name, part, severity, label }) => {
-          const Icon = PART_ICON[part];
+        {points.map(({ id, name, part, text, severity, label }) => {
           const look = SEVERITY_TEXT_CLASS[severityTone(severity)];
           return (
             <li key={id} className="text-text-primary flex gap-3 text-base leading-snug">
-              <Icon className={`h-5.5 w-5.5 shrink-0 ${look}`} />
+              <PartIcon
+                part={carPartOf({ part, text })}
+                className={`h-5.5 w-5.5 shrink-0 ${look}`}
+              />
               <span className="min-w-0 break-words">
                 {name}
                 <span className={`mt-0.5 block text-sm font-bold ${look}`}>{label}</span>

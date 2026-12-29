@@ -1,19 +1,9 @@
-import type { ComponentType, ReactNode } from "react";
+import type { ReactNode } from "react";
 
 import { SEVERITY_TILE_CLASS } from "@/components/chat/cardClasses";
-import {
-  BrakeDiscIcon,
-  CarBodyIcon,
-  EngineIcon,
-  ExhaustIcon,
-  GlassIcon,
-  LampIcon,
-  MirrorIcon,
-  SpringIcon,
-  TyreIcon,
-  WrenchIcon,
-} from "@/components/Icons";
+import { PartIcon } from "@/components/PartIcon";
 import type { MotDefect, VehicleAuditResponse } from "@/lib/vehicles/auditClient";
+import { carPartOf } from "@/lib/vehicles/carParts";
 import { MOT_NOT_CHECKED_SENTENCE, wasMotHistoryRead } from "@/lib/vehicles/checks";
 import { formatDate } from "@/lib/vehicles/dates";
 import { partSpotFor } from "@/lib/vehicles/defectZones";
@@ -25,23 +15,9 @@ import {
   namedItem,
   withoutRuleNumber,
   type Fault,
-  type FaultPart,
 } from "@/lib/vehicles/faults";
 import { PICTURE_POINTS } from "@/lib/vehicles/picturePoints";
 import { motResultTone, severityTone, type SeverityTone } from "@/lib/vehicles/severity";
-
-export const PART_ICON: Record<FaultPart, ComponentType<{ className?: string }>> = {
-  brakes: BrakeDiscIcon,
-  tyres: TyreIcon,
-  suspension: SpringIcon,
-  lights: LampIcon,
-  glass: GlassIcon,
-  mirrors: MirrorIcon,
-  engine: EngineIcon,
-  exhaust: ExhaustIcon,
-  body: CarBodyIcon,
-  other: WrenchIcon,
-};
 
 export const SEVERITY_TEXT_CLASS: Record<SeverityTone, string> = {
   danger: "text-status-danger",
@@ -81,17 +57,16 @@ export function MotItemCard({
   item,
   children,
 }: {
-  item: Pick<Fault, "part" | "severity" | "name" | "label">;
+  item: Pick<Fault, "part" | "text" | "severity" | "name" | "label">;
   children?: ReactNode;
 }) {
-  const Icon = PART_ICON[item.part];
   const tone = severityTone(item.severity);
   return (
     <li className="border-border-primary flex min-w-0 flex-wrap gap-3.5 rounded-md border p-3.5">
       <span
         className={`grid h-12 w-12 shrink-0 place-items-center rounded-md ${SEVERITY_TILE_CLASS[tone]} ${SEVERITY_TEXT_CLASS[tone]}`}
       >
-        <Icon className="h-6 w-6" />
+        <PartIcon part={carPartOf(item)} className="h-6 w-6" />
       </span>
       <div className="flex min-w-0 flex-1 basis-40 flex-col items-start">
         <p className="text-text-primary text-base leading-snug font-bold break-words">
