@@ -47,11 +47,11 @@ function call(path: string[], init?: RequestInit, credentials: Record<string, st
 }
 
 describe("the API proxy", () => {
-  it("forwards the path and query and returns the backend's answer", async () => {
+  it("forwards the path, without any query, and returns the backend's answer", async () => {
     const response = await call(["v1", "me"]);
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ id: "u_1" });
-    expect(seen[0]).toMatchObject({ method: "GET", url: "/v1/me?after=abc&limit=2" });
+    expect(seen[0]).toMatchObject({ method: "GET", url: "/v1/me" });
   });
 
   it("keeps the base URL's own path", async () => {

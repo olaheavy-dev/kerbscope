@@ -73,19 +73,59 @@ export function keepOurPaths(text: string): string {
   return before + (OUR_PATHS.has(path) ? path : "/{redacted}");
 }
 
+// The attributes that a span may hold, by name. Any other is dropped, so a new one from Next.js or
+// @vercel/otel is not sent until somebody has looked at what it holds and added it here.
+const ALLOWED_ATTRIBUTES = new Set([
+  "error.type",
+  "exception.type",
+  "http.client.name",
+  "http.host",
+  "http.method",
+  "http.response_content_length_uncompressed",
+  "http.response_time",
+  "http.route",
+  "http.scheme",
+  "http.status_code",
+  "http.target",
+  "http.url",
+  "net.peer.name",
+  "net.peer.port",
+  "next.bubble",
+  "next.clientComponentLoadCount",
+  "next.page",
+  "next.route",
+  "next.rsc",
+  "next.segment",
+  "next.span_category",
+  "next.span_name",
+  "next.span_type",
+  "operation.name",
+  "resource.name",
+]);
+
 type Values = Record<string, unknown>;
 
 function clean(attributes: Values | undefined) {
   if (!attributes) return;
   const one = (value: unknown) => (typeof value === "string" ? keepOurPaths(value) : value);
   for (const [key, value] of Object.entries(attributes)) {
-    attributes[key] = Array.isArray(value) ? value.map(one) : one(value);
+    if (!ALLOWED_ATTRIBUTES.has(key)) delete attributes[key];
+    else attributes[key] = Array.isArray(value) ? value.map(one) : one(value);
   }
   // The address that was asked for. Anything but a path, such as a full address, is not ours.
   const target = attributes["http.target"];
   if (typeof target === "string" && !target.startsWith("/")) {
     attributes["http.target"] = "/{redacted}";
   }
+}
+
+function cleanSpan(span: ReadableSpan) {
+  // The fields are read-only in the type, and this is the one place that rewrites them.
+  (span as { name: string }).name = keepOurPaths(span.name);
+  clean(span.attributes);
+  delete span.status.message;
+  for (const event of span.events) clean(event.attributes);
+  for (const link of span.links) clean(link.attributes);
 }
 
 /**
@@ -99,16 +139,18 @@ export class KeepOurPaths implements SpanProcessor {
   }
 
   onEnd(span: ReadableSpan): void {
-    // The fields are read-only in the type, and this is the one place that rewrites them.
-    (span as { name: string }).name = keepOurPaths(span.name);
-    clean(span.attributes);
-    delete span.status.message;
-    for (const event of span.events) {
-      delete event.attributes?.["exception.message"];
-      delete event.attributes?.["exception.stacktrace"];
-      clean(event.attributes);
+    try {
+      cleanSpan(span);
+    } catch {
+      // An error here would break the request. Send the span's times and ids, and nothing else.
+      Object.assign(span, {
+        name: "",
+        attributes: {},
+        status: { code: span.status.code },
+        events: [],
+        links: [],
+      });
     }
-    for (const link of span.links) clean(link.attributes);
   }
 
   async forceFlush(): Promise<void> {}

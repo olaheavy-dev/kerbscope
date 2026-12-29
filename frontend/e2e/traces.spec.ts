@@ -48,8 +48,10 @@ test("old links, a missing page and failed API calls leave no number plate behin
     incoming.on("end", () => reply.writeHead(200).end());
   });
   const received: IncomingHttpHeaders[] = [];
+  const addresses: string[] = [];
   const api = await listen((incoming, reply) => {
     received.push(incoming.headers);
+    addresses.push(incoming.url ?? "");
     // A quote check gets no answer at all, and everything else gets an error that names the car.
     if (incoming.url?.includes("quote")) incoming.socket.destroy();
     else reply.writeHead(500, { "content-type": "application/json" }).end('{"error":"MK15CLI"}');
@@ -87,6 +89,11 @@ test("old links, a missing page and failed API calls leave no number plate behin
       headers: { "content-type": "application/json", ...fromOutside },
       body: JSON.stringify({ registrationNumber: "MK15 CLI" }),
     };
+    const action = {
+      method: "POST",
+      headers: { "next-action": "MK15CLI", "content-type": "text/plain" },
+      body: "[]",
+    };
     const calls: [string, number, Call?][] = [
       // An old car link and an old card link, as typed and as the router asks for them.
       ["/cases/MK15CLI", 307],
@@ -99,6 +106,13 @@ test("old links, a missing page and failed API calls leave no number plate behin
       ["//MK15CLI", 308],
       ["/about?reg=MK15CLI", 200, { headers: fromOutside }],
       ["/_next/static/MK15CLI.js", 404],
+      // Made by hand: a picture that is not ours, and a server action that does not exist.
+      ["/_next/image?url=%2FMK15CLI&w=64&q=75", 400],
+      ["/_next/image?url=http%3A%2F%2Fmk15cli%2F&w=64&q=75", 400],
+      ["/MK15CLI", 404, action],
+      ["/about", 404, action],
+      ["/favicon.ico", 404, action],
+      ["/about", 404, { ...action, headers: { ...action.headers, "next-router-prefetch": "1" } }],
       // API calls that are refused, or that fail.
       ["/api/v1/vehicles/MK15CLI", 404],
       ["/api/v1/vehicles/audit?reg=MK15CLI", 500, json],
@@ -107,6 +121,17 @@ test("old links, a missing page and failed API calls leave no number plate behin
     for (const [path, status, call] of calls) {
       expect(await send(port, path, call), path).toBe(status);
     }
+
+    // The pictures on our pages still load.
+    let pictures = 0;
+    for (const page of ["/", "/about", "/pricing", "/privacy"]) {
+      const html = await (await fetch(`http://127.0.0.1:${port}${page}`)).text();
+      for (const [address] of html.matchAll(/\/_next\/image\?url=[^"\s]+/g)) {
+        expect(await send(port, address.replaceAll("&amp;", "&")), address).toBe(200);
+        pictures += 1;
+      }
+    }
+    expect(pictures).toBeGreaterThan(0);
 
     // Spans are sent in the order that they end, so this one arrives after all the others.
     await send(port, "/privacy");
@@ -117,6 +142,9 @@ test("old links, a missing page and failed API calls leave no number plate behin
     // The search read something: our own paths are kept, and others are replaced.
     expect(traces).toContain("/api/v1/verifiers/quote-check");
     expect(traces).toContain("/{redacted}");
+
+    // No query goes on to the API: no page call has one.
+    expect(addresses).toEqual(["/v1/vehicles/audit", "/v1/verifiers/quote-check"]);
 
     // The API gets the trace that it belongs to, and none of what the caller put beside it.
     expect(received).toHaveLength(2);
