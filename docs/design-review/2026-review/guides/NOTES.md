@@ -15,6 +15,7 @@
 
 1. **Guide page (filled with `#292`: What each MOT result means):**
    - Draft wording grounded in `backend/data/rag-seed/mot-manual/dvsa-mot-defects.md` and the official DVSA MOT inspection manual (Appendix A and sections `1.1.14`, `6.1.1`, `8.2.2`) plus `gov.uk/getting-an-mot/after-the-test`, checked 28 December 2026.
+   - Corrected on 29 December 2026 (#371): the corrosion sentence in both mock-ups and their pictures is out of date. Prescribed areas are not part of section `6.1.1`, and the manual's Dangerous test is different. Write `#292` from the seed file, not from the mock-ups.
    - Short answer right under the title, visible on a `360 px` phone without scrolling (once the review switcher bar is not present in production).
    - Four fault levels separated by **word and geometric shape**, not colour alone: `Dangerous` (Octagon, Fail: do not drive), `Major` (Triangle, Fail: repair unless old MOT is valid and car is roadworthy), `Minor` (Diamond, Pass: repair soon), `Advisory` (Circle, Pass: watch and plan).
    - Quiet official source links with checked date (`28 Dec 2026`) and Open Government Licence v3.0 footer attribution.
