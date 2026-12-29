@@ -27,7 +27,7 @@ describe("the short card", () => {
         "Tax and ULEZ",
         "Good",
         "Taxed. Meets the ULEZ standard. Tax does not come with the car.",
-        "DVLA, checked on 28 December 2026. ULEZ worked out from it",
+        "DVLA, checked on 28 December 2026 (ULEZ worked out)",
       ],
     ]);
     expect(short.source).toContain("The picture is an illustration, not this car.");

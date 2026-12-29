@@ -132,9 +132,10 @@ describe("the colours of the saved report card", () => {
       all.filter(({ kind }) => kind === "fill").map(({ colour }) => colour);
     const without = fills(await draw("unknown", "neutral"));
     const withPlate = fills(await draw("unknown", "neutral", RISES, true));
-    // The plate comes after the panel of the car, and is three shapes: yellow, the band, yellow.
+    // The plate comes after the panel of the car, and is four shapes: a white edge, yellow, the band, yellow.
     const at = withPlate.findIndex((colour, index) => colour !== without[index]);
-    expect(withPlate.slice(at, at + 3)).toEqual([
+    expect(withPlate.slice(at, at + 4)).toEqual([
+      "#ffffff",
       light("plate-bg"),
       light("plate-blue"),
       light("plate-bg"),

@@ -102,15 +102,15 @@ export function CarInTheLight({
       >
         <Beam shape={BEAM} className="hidden @min-[17rem]:block" />
         <div className="relative flex min-w-0 flex-col justify-between gap-3 px-[5cqi] pt-[4cqi] @min-[17rem]:max-w-[53cqi] @min-[17rem]:pr-0">
-          <p className="flex items-center gap-2 text-base leading-none font-bold">
+          <p className="flex items-center gap-2 text-[min(1rem,9cqi)] leading-none font-bold">
             <LogoSymbol className="h-7 w-auto shrink-0 [--color-logo-badge:var(--color-logo-car)]" />
             Kerbscope
           </p>
           <h3
-            className={`leading-[1.15] font-bold break-words ${
+            className={`leading-[1.15] font-bold text-balance break-words ${
               isLongName(card.name)
                 ? "text-[max(1rem,4cqi)]"
-                : "text-[max(1.1875rem,5.1cqi)] tracking-tight"
+                : "text-[max(min(1.1875rem,13cqi),5.1cqi)] tracking-tight"
             }`}
           >
             {card.name}
@@ -120,7 +120,12 @@ export function CarInTheLight({
           {card.details ? (
             <p className="text-[max(0.875rem,2.9cqi)] leading-snug break-words">{card.details}</p>
           ) : null}
-          {showPlate ? <NumberPlate plate={card.plate} size="compact" /> : null}
+          {showPlate ? (
+            // The blue part has the colour of the panel, so a thin white edge shows where the plate starts.
+            <span className="flex rounded-sm ring-1 ring-white">
+              <NumberPlate plate={card.plate} size="card" />
+            </span>
+          ) : null}
         </div>
         <div className="relative @min-[17rem]:contents">
           <Beam shape={BEAM_ALONE} className="@min-[17rem]:hidden" />
@@ -152,7 +157,7 @@ export function ShortItems({ list, className }: { list: ShortList; className: st
             {number === null ? (
               <span
                 aria-hidden="true"
-                className="bg-text-secondary mx-2 mt-2.5 h-1.5 w-1.5 shrink-0 rounded-full"
+                className="bg-text-secondary mt-2.5 h-1.5 w-1.5 shrink-0 rounded-full @min-[13rem]:mx-2"
               />
             ) : (
               <span className={`${BADGE_CLASS} bg-text-primary text-text-inverse`}>{number}</span>
@@ -183,13 +188,16 @@ export function CardAnswer({ card, list }: { card: ReportCard; list: ShortList |
     <div
       data-testid="card-answer"
       // The border shows only in forced colours, where the tint is gone.
-      className={`grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 border-y border-transparent px-4.5 py-3.5 sm:px-6 ${PANEL_CLASS[card.tone]}`}
+      className={`@container border-y border-transparent ${PANEL_CLASS[card.tone]}`}
     >
-      <Icon className={`h-7 w-7 shrink-0 ${ANSWER_ICON_CLASS[card.tone]}`} />
-      <p className="text-text-primary text-lg leading-snug font-bold sm:text-xl sm:leading-snug">
-        {card.headline}
-      </p>
-      {list ? <ShortItems list={list} className="col-start-2 mt-2.5" /> : null}
+      {/* With very large letters the icon stands above the words, so that no word is cut. */}
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-x-3 px-[min(1.125rem,5cqi)] py-3.5 sm:px-6 @min-[13rem]:grid-cols-[auto_minmax(0,1fr)]">
+        <Icon className={`h-7 w-7 shrink-0 ${ANSWER_ICON_CLASS[card.tone]}`} />
+        <p className="text-text-primary text-lg leading-snug font-bold text-balance sm:text-xl sm:leading-snug">
+          {card.headline}
+        </p>
+        {list ? <ShortItems list={list} className="mt-2.5 @min-[13rem]:col-start-2" /> : null}
+      </div>
     </div>
   );
 }

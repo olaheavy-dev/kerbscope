@@ -36,14 +36,17 @@ export function ReportCardAnswer({
         </p>
       </div>
 
-      <div className="flex flex-col gap-4 min-[860px]:flex-row min-[860px]:gap-6">
-        <ShortReportCard card={card} showPlate={saver.showPlate} />
-        <SaveControls saver={saver} isBeside>
-          <DetailsDialog title="Car report card" isQuiet>
-            <SaveControls saver={saver} />
-            <ReportCardView card={card} showPlate={saver.showPlate} />
-          </DetailsDialog>
-        </SaveControls>
+      {/* The controls stand beside the card only where both have room, with large letters too. */}
+      <div className="@container">
+        <div className="flex flex-col gap-4 @min-[44rem]:flex-row @min-[44rem]:gap-6">
+          <ShortReportCard card={card} showPlate={saver.showPlate} />
+          <SaveControls saver={saver} isBeside>
+            <DetailsDialog title="Car report card" isQuiet>
+              <SaveControls saver={saver} />
+              <ReportCardView card={card} showPlate={saver.showPlate} />
+            </DetailsDialog>
+          </SaveControls>
+        </div>
       </div>
     </article>
   );
@@ -73,7 +76,7 @@ function SaveControls({
         Show the number plate on the card
       </label>
       <div
-        className={`grid gap-2.5 *:justify-center sm:flex sm:flex-wrap ${isBeside ? "min-[860px]:grid" : ""}`}
+        className={`grid gap-2.5 *:justify-center sm:flex sm:flex-wrap ${isBeside ? "@min-[44rem]:grid" : ""}`}
       >
         {/* Not "disabled" while it works: that would take the keyboard focus away. */}
         <button

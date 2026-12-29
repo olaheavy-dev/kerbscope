@@ -23,7 +23,7 @@ The drawing said "DVLA, read 29 December 2026" for most facts. The code knows mo
 | Failed test | "DVSA test" with its day. Two days when there are two |
 | A mileage drop | DVSA. The words give both readings with their days |
 | Tax, export | DVLA |
-| ULEZ | "Worked out from" DVLA, because our code works it out from the fuel, the Euro number or the age |
+| ULEZ | "Worked out from DVLA", or "(ULEZ worked out)" when it shares a line with the tax, because our code works it out from the fuel, the Euro number or the age |
 | Recall | DVSA |
 | MOT history that we could not read | None, because there is no record |
 
@@ -49,7 +49,8 @@ The drawing said "DVLA, read 29 December 2026" for most facts. The code knows mo
 - **Numbers** are the same as in the whole report, so the worst item can be number 5. Only items on the card have a pin.
 - **"Tax does not come with the car."** stays on the card, in fewer words, because a "Good" beside "Taxed" could mislead a buyer. The drawing did not have it.
 - **A long name** gets smaller letters, and the blue panel grows with it. White words never reach the light.
-- **A very narrow card, or very large letters:** the car goes under the words, and each fact takes the full width.
+- **A very narrow card, or very large letters:** the car goes under the words, the icon stands above the answer, and a result goes under the name of its fact. The buttons stand beside the card only where both have room.
+- **The number plate** has a thin white edge, because its blue part has the colour of the panel.
 - **Neutral answers** have the "not known" icon, not the warning shield.
 - **The file name** has at most 80 letters of the car's name.
 
@@ -61,9 +62,9 @@ The drawing said "DVLA, read 29 December 2026" for most facts. The code knows mo
 | Each fact keeps its source and day, and the card says what we did not check | `short.test.ts`, "gives each fact ... its own source and day" and the tests of the MOT's source |
 | Nothing that matters is lost | `short.test.ts`, "has every fact and warning of the whole report", over more than 5,000 made cars |
 | The plate is off at first, and is nowhere in the picture, its name or its data | `ShortReportCard.test.tsx` "the number plate"; `report-card.spec.ts` (journey) reads the bytes of the file for every sample car |
-| The card on the screen and the saved picture are the same | `ShortReportCard.test.tsx` compares their words, in order, and the colours of the answer; the journey does it in a real browser for every sample car |
+| The card on the screen and the saved picture are the same | `ShortReportCard.test.tsx` compares their words, in order, and the colour of the answer's panel. The journey does it in a real browser for every sample car |
 | Clean, faults, many faults, a drop, no MOT, no answer from DVSA, long names, unknown make | `testing/cars.ts` has each one, and both tests above use them all |
 | The owner reviews pictures | Phone and laptop, light and dark, given with the pull request |
 | Contrast | `tokens.test.ts`: white on the blue is 8.5 to 1 (light) and 5.4 to 1 (dark). White on the light would be 1.3 to 1, so `ShortReportCard.test.tsx` and `report-card-chat.spec.ts` check that no white word touches it |
-| 360 px, 200% letters, forced colours, reduced motion, 44 px | `report-card-chat.spec.ts` |
+| 360 px, 200% letters, forced colours, reduced motion, 44 px | `report-card-chat.spec.ts`. "Every word can be read" finds words that a box cuts or that lie on other words, at 320, 360, 390 and 1280 px, with letters at 100% and 200% |
 | A journey saves the picture | `journeys/report-card.spec.ts` |

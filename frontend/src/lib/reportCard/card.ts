@@ -130,6 +130,8 @@ export interface ReportCard {
 export const NOT_CHECKED_TEXT =
   "Money owed on the car, theft and write-offs. See and drive the car, and get a full history check, before you pay.";
 
+const ILLUSTRATION = "The picture is an illustration, not this car.";
+
 /** The same words after a bold start, on the short card. */
 export const NOT_CHECKED_LEAD = "Not checked:";
 export const NOT_CHECKED_REST = NOT_CHECKED_TEXT.replace(/^M/, "m");
@@ -641,7 +643,7 @@ export function reportCard(records: VehicleAuditResponse, today = todayInUk()): 
             text: `${tax.text} ${ulez.text}`,
             short: {
               text: `Taxed. ${MEETS_ULEZ} ${TAX_STAYS_SHORT}`,
-              source: `${tax.short.source}. ULEZ worked out from it`,
+              source: `${tax.short.source} (ULEZ worked out)`,
               list: null,
             },
           },
@@ -677,7 +679,7 @@ export function reportCard(records: VehicleAuditResponse, today = todayInUk()): 
     headline,
     picture: { src, width, height },
     pins,
-    caption: ["An illustration, not this car.", ...notes].join(" "),
+    caption: [ILLUSTRATION, ...notes].join(" "),
     rows: inOrder,
     questions: sellerQuestions(audit, today),
     source: `${whose} ${limits}`,
@@ -690,7 +692,7 @@ export function reportCard(records: VehicleAuditResponse, today = todayInUk()): 
         list: isAboutItems && row === lastMot ? null : row.short.list,
       })),
       pins: place(faults.filter(({ number }) => listed.has(number))).pins,
-      source: `${whose} The picture is an illustration, not this car. ${limits}`,
+      source: `${whose} ${ILLUSTRATION} ${limits}`,
     },
   };
 }

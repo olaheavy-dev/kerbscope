@@ -4,7 +4,7 @@
  * Makes the logo's beam large: a transform from the logo's own units to per cent of the panel. The panel can be any
  * height, and the beam stretches with it.
  */
-export const BEAM = [3.02, 0, 0, 4.11, 6.8, -27.3] as const;
+export const BEAM = [3.02, 0, 0, 4.11, 9.8, -27.3] as const;
 /** For a panel that has only the car, under the words, on a very narrow card. The light comes from the right edge. */
 export const BEAM_ALONE = [4.09, 0, 0, 4.11, -12.5, -27.3] as const;
 
@@ -16,7 +16,7 @@ export const beamEdge = (down: number) => {
 };
 
 /** Per cent of the panel's width. */
-export const CAR = { width: 60, right: 2.8, bottom: 2.4 };
+export const CAR = { width: 57, right: 6.5, bottom: 2.6 };
 
 /** A long name gets smaller letters, so that it stays beside the light. */
 export const isLongName = (name: string) => name.length > 26;

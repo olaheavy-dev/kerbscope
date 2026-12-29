@@ -83,6 +83,15 @@ export function wrap(text: string, width: number, measure: (text: string) => num
   return line ? [...lines, line] : lines;
 }
 
+/** The narrowest width that needs no more lines, so that no word stands alone at the end. */
+export function balanced(text: string, width: number, measure: (text: string) => number): number {
+  const most = wrap(text, width, measure).length;
+  if (most < 2) return width;
+  let narrow = width;
+  while (narrow > width / 2 && wrap(text, narrow - 4, measure).length === most) narrow -= 4;
+  return narrow;
+}
+
 interface Fonts {
   sans: string;
   mono: string;
@@ -199,7 +208,7 @@ function paint(
   const hero = (pins: readonly CardPin[]) => {
     const name = { size: isLongName(card.name) ? 29 : 37, weight: 700, colour: WHITE } as const;
     const details = { size: 21, colour: WHITE } as const;
-    const nameWidth = WIDTH * 0.48;
+    const nameWidth = balanced(card.name, WIDTH * 0.48, (part) => widthOf(part, name));
     const detailsWidth = WIDTH * 0.38;
     const linesOf = (text: string, width: number, style: TextStyle) =>
       text ? wrap(text, width, (part) => widthOf(part, style)).length : 0;
@@ -245,6 +254,8 @@ function paint(
       const style = { size: 22, weight: 700, font: fonts.mono, colour: "#111827" } as const;
       const width = widthOf(plate, style) + 66;
       y += 14;
+      // The blue part has the colour of the panel, so a thin white edge shows where the plate starts.
+      panel(PAD - 1, y - 1, width + 2, 42, 8, WHITE);
       panel(PAD, y, width, 40, 7, "#f5b800");
       // Only the left corners of the blue part are round, so yellow covers its right edge.
       panel(PAD, y, 48, 40, 7, PLATE_BLUE);
@@ -304,8 +315,10 @@ function paint(
   const answer = (top: number, list: ShortList | null) => {
     const x = PAD + 52;
     const width = WIDTH - PAD - x;
+    const style = { size: 29, weight: 700 } as const;
+    const headlineWidth = balanced(card.headline, width, (part) => widthOf(part, style));
     const draw = () => {
-      const bottom = paragraph(card.headline, x, top + 20, width, { size: 29, weight: 700 }, 1.22);
+      const bottom = paragraph(card.headline, x, top + 20, headlineWidth, style, 1.22);
       return (list ? listItems(list, x, bottom + 4, width) : bottom) + 22;
     };
     // The panel is under the words, so its height comes first.
@@ -333,7 +346,16 @@ function paint(
       25,
       colour,
     );
-    let y = paragraph(text, x, top, WIDTH - PAD - x - statusWidth - 16, { size: 21 }, 1.3);
+    const body = { size: 21 };
+    const width = WIDTH - PAD - x - statusWidth - 16;
+    let y = paragraph(
+      text,
+      x,
+      top,
+      balanced(text, width, (part) => widthOf(part, body)),
+      body,
+      1.3,
+    );
     if (list) y = listItems(list, x, y, WIDTH - PAD - x) + 6;
     if (source) y = paragraph(source, x, y + 1, WIDTH - PAD - x, { size: 17, colour: SOFT }, 1.35);
     return y;
