@@ -163,6 +163,8 @@ The [icon colour trial](../superpowers/plans/2026-12-29-icon-colours.md) checks 
 
 ## Owner to-dos
 
+Review and merge the [weekly update settings](../superpowers/plans/2026-12-29-weekly-updates.md) for #365 and #114. Check the first runs in GitHub.
+
 - For #241, try one real new car privately once the update is available. Keep its registration and the response out of the project.
 - If your own settings still set `Llm__Model` to Haiku 4.5, remove that line, so that Claude Haiku 5.5 chooses the facts (#329).
 - The owner bought kerbscope.com and kerbscope.co.uk on 25 December 2026. Still to do: check the name on the [trade mark register](https://www.gov.uk/search-for-trademark).
