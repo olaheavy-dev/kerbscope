@@ -39,3 +39,4 @@ The unit tests press from a `MutationObserver`, which runs as soon as the button
 ## Left as it is
 
 - For a second car, the box is at the bottom already and does not move, so it keeps the cursor, as before.
+- A person who presses Enter, goes to another app and comes back during the check counts as going into the box, because the browser gives the box the focus again. The result still comes into view.

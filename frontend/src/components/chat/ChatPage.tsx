@@ -492,17 +492,18 @@ export function ChatPage() {
     setUnclear(null);
     setFailedPlate(null);
     setHeld(question);
+    const wentIntoBox = watchForPerson(boxRef.current, signal);
     try {
       const audit = await fetchVehicleAudit(wanted, signal);
       if (signal.aborted) return;
       setCar(audit);
-      // The person can have started a question in the meantime. It stays, and they can go on typing.
+      // The person can have gone into the box in the meantime. Their words stay, and they can go on typing.
       const box = boxRef.current;
       keepsBoxRef.current =
         !started &&
         box !== null &&
         document.activeElement === box &&
-        plainPlate(box.value) !== wanted;
+        (wentIntoBox() || plainPlate(box.value) !== wanted);
       setTyped((now) => (plainPlate(now) === wanted ? "" : now));
       setPlateOpen(false);
       setHeld(null);
@@ -1105,6 +1106,20 @@ export function ChatPage() {
       <SiteFooter />
     </div>
   );
+}
+
+/**
+ * Says if the person goes into the box from now on. The focus alone cannot tell: after Enter, it is still in the
+ * box. A held Enter key repeats, so Enter does not count.
+ */
+function watchForPerson(box: HTMLInputElement | null, signal: AbortSignal): () => boolean {
+  let isIn = false;
+  const note = (event: Event) => {
+    if (!(event instanceof KeyboardEvent && event.key === "Enter")) isIn = true;
+  };
+  for (const kind of ["focus", "pointerdown", "keydown"])
+    box?.addEventListener(kind, note, { signal });
+  return () => isIn;
 }
 
 /** The same sides as the header and the footer. */
