@@ -1,54 +1,123 @@
 // @vitest-environment node
-import { cleanConsole, withoutAddresses } from "./console-lines";
+import { EventEmitter } from "node:events";
 
-describe("a text for the console", () => {
+import { guardConsole, HIDDEN, safe } from "./console-lines";
+
+const PLATE = "MK15CLI";
+const HERE = /^ {4}at \/.+console-lines\.test\.ts:\d+:\d+$/m;
+
+/** An error with other fields, as a library makes it. */
+const fault = (fields: object, message = PLATE) =>
+  Object.assign(new TypeError(message, { cause: new Error(PLATE) }), fields);
+
+describe("a printed text", () => {
   it.each([
-    ["Body too large for /MK15CLI. See the docs.\n", "Body too large for {address}\n"],
-    ["Cannot read '/about?reg=MK15CLI', sorry", "Cannot read '{address}"],
-    ["fetch http://127.0.0.1:1/MK15CLI failed", "fetch {address}"],
-    ["GET mk15cli://car", "GET {address}"],
-    ["\u001b[31m/MK15CLI\u001b[39m", "\u001b[31m{address}"],
-    // Decoded, an address can hold a space or a new line.
-    ["No image at /a\nMK15 CLI 404\n", "No image at {address}\n"],
-  ])("loses an address and what follows it: %j", (text, expected) => {
-    expect(withoutAddresses(text)).toBe(expected);
+    ["✓ Ready in 81ms"],
+    ["✓ Ready in 1.2s\n"],
+    ["▲ Next.js 16.5.3"],
+    ["- Local:         http://127.0.0.1:3000"],
+    [""],
+  ])("shows a start-up line: %j", (text) => {
+    expect(safe([text])).toBe(text.trimEnd());
   });
 
-  it.each(["✓ Ready in 81ms\n", "text/html and 1/2, at 12:30\n", "\n", ""])(
-    "stays as it is with no address: %j",
-    (text) => {
-      expect(withoutAddresses(text)).toBe(text);
-    },
-  );
-
-  it("keeps an error's words, its place and its code", () => {
-    const text = [
-      "Error: The quote has no lines",
-      "    at check (/app/.next/server/chunks/quote.js:12:7)",
-      "    at async file:///app/server.js:3:1 {",
-      "  code: 'ECONNRESET',",
-      "  digest: '123'",
-      "}",
-      "",
-    ].join("\n");
-    expect(withoutAddresses(text)).toBe(text);
-    expect(withoutAddresses(text.replace("no lines", "no lines at /MK15CLI\nMK15CLI"))).toBe(
-      text.replace("no lines", "no lines at {address}"),
-    );
+  it.each<[string, unknown[]]>([
+    ["any other words", [`Request body exceeded 1KB for /${PLATE}`]],
+    ["a start-up line with more", [`✓ Ready in 81ms ${PLATE}`]],
+    ["a start-up line and a new line", [`✓ Ready in 81ms\n${PLATE}`]],
+    ["more than one part", ["✓ Ready in 81ms", PLATE]],
+    ["bytes", [Buffer.from("✓ Ready in 81ms")]],
+    ["an object", [{ input: `*${PLATE}` }]],
+    ["a symbol", [Symbol(PLATE)]],
+    ["an object with no parent", [Object.create(null)]],
+  ])("hides %s", (_, parts) => {
+    expect(safe(parts)).toBe(HIDDEN);
   });
 });
 
-describe("the console", () => {
-  it("cleans text and bytes, and passes the rest on", () => {
-    const write = vi.fn(() => true);
-    const stream = { write } as unknown as NodeJS.WriteStream;
-    cleanConsole([stream]);
-    const done = () => {};
-
-    expect(stream.write("at /MK15CLI", "utf8", done)).toBe(true);
-    stream.write(Buffer.from("at /MK15CLI"));
-
-    expect(write).toHaveBeenNthCalledWith(1, "at {address}", "utf8", done);
-    expect(write).toHaveBeenNthCalledWith(2, "at {address}");
+describe("a printed error", () => {
+  it("shows its kind, its code, its digest and where it happened, and nothing else", () => {
+    const text = safe(["⨯", fault({ code: "ERR_INVALID_URL", digest: "123", input: `*${PLATE}` })]);
+    expect(text.split("\n")[0]).toBe("TypeError ERR_INVALID_URL 123");
+    expect(text).toMatch(HERE);
+    expect(text).not.toContain(PLATE);
   });
+
+  it.each([{ code: PLATE }, { digest: PLATE }, { code: `ERR_${PLATE}` }, { code: 15, digest: 15 }])(
+    "leaves out a code or a digest of another form: %j",
+    (fields) => {
+      expect(safe([fault(fields)]).split("\n")[0]).toBe("TypeError");
+    },
+  );
+
+  it.each([
+    `/a\n    at ${PLATE}`,
+    `/a\n    at ${PLATE} (${process.cwd()}/package.json:1:1)`,
+    `/a\n    at ${process.cwd()}/${PLATE}:1:1`,
+    `/a\n    at ${process.cwd()}/../${PLATE}:1:1`,
+    `/a\n    at node:${PLATE}:1:1`,
+  ])("is not fooled by a message that looks like a place: %j", (message) => {
+    expect(safe([fault({}, message)])).not.toContain(PLATE);
+  });
+
+  const throws = () => {
+    throw new Error(PLATE);
+  };
+  it.each<[string, () => unknown]>([
+    ["a getter that throws", () => Object.defineProperty(new Error(), "code", { get: throws })],
+    ["a stack that throws", () => Object.defineProperty(new Error(), "stack", { get: throws })],
+    ["a stack that is an object", () => fault({ stack: { toString: throws } })],
+    ["no constructor", () => fault({ constructor: null })],
+    ["a proxy that throws", () => new Proxy(new Error(), { getPrototypeOf: throws })],
+  ])("never throws: %s", (_, make) => {
+    expect(safe([make()])).toBe(HIDDEN);
+  });
+
+  it("with no stack still shows its kind", () => {
+    expect(safe([fault({ stack: undefined })])).toBe("TypeError");
+  });
+
+  it("does not call itself", () => {
+    let calls = 0;
+    const error: Error = Object.defineProperty(new Error(), "code", {
+      get: () => {
+        calls += 1;
+        return safe([error]);
+      },
+    });
+    expect(safe([error])).toMatch(/^Error\n/);
+    expect(calls).toBe(1);
+  });
+});
+
+it.each<[string, () => unknown]>([
+  ["a text", () => "a-".repeat(32_768)],
+  ["an error", () => new Error("a-".repeat(32_768))],
+  ["an error with many lines", () => new Error("\n    at a (".repeat(6_000))],
+])("%s of 64 KB takes under 50 ms", (_, make) => {
+  const part = make();
+  const start = performance.now();
+  safe([part]);
+  expect(performance.now() - start).toBeLessThan(50);
+});
+
+it("guards the console, both streams, and Node's own warnings", () => {
+  const stream = () => ({ write: vi.fn<(...parts: unknown[]) => boolean>(() => true) });
+  const [stdout, stderr, target] = [stream(), stream(), {} as Console];
+  const [out, err] = [stdout.write, stderr.write];
+  const server = Object.assign(new EventEmitter(), { stdout, stderr });
+  const nodesOwn = vi.fn();
+  server.on("warning", nodesOwn);
+  guardConsole(server as unknown as NodeJS.Process, target);
+  const done = () => {};
+
+  target.log(PLATE);
+  target.error(PLATE);
+  expect(stdout.write(PLATE, "utf8", done)).toBe(true);
+  server.emit("warning", fault({}));
+
+  expect(out.mock.calls).toEqual([[`${HIDDEN}\n`], [`${HIDDEN}\n`, "utf8", done]]);
+  expect(err.mock.calls[0]).toEqual([`${HIDDEN}\n`]);
+  expect(err.mock.calls[1]![0]).toMatch(HERE);
+  expect(nodesOwn).not.toHaveBeenCalled();
 });

@@ -1,43 +1,72 @@
-// No line that the web server prints holds the address of a call, because an address can hold a number plate
-// (#268, #388). Next.js prints addresses in several of its messages, so this looks at the text and not at which
-// message it is.
+// After start-up, the web server prints only what is known to be safe, because a message can hold the address of a
+// call, and that can hold a number plate (#268, #388). `next dev` prints every message in full.
+import { existsSync } from "node:fs";
+import { sep } from "node:path";
 
-// A "/" that does not follow a letter or a number, with the "http:" before it: "text/html" is not an address. A
-// colour code ends in a letter, and an address can follow it.
-const ADDRESS = /(?<=^|[^\w]|\u001b\[[\d;]*m)(?:[a-z][a-z\d+.-]*:)?\//i;
+export const HIDDEN =
+  "A message is hidden here, because it can hold an address. Use `next dev` to see it.";
 
-// A line of an error that says where in the code it happened. It holds a file's path, and no address.
-const PLACE_IN_CODE = /^ {2,}at /;
+const START_UP =
+  /^(?:|▲ Next\.js [\d.]{1,20}|✓ (?:Ready in|Running next\.config took) [\d.]{1,9}m?s|- (?:Local|Network): +http:\/\/[\d.:]{1,30})\n?$/;
+const NAME = /^[A-Za-z]{1,40}$/;
+const CODE = /^(?:ERR_[A-Z_]{1,60}|E[A-Z]{2,20})$/;
+const DIGEST = /^\d{1,20}$/;
+const PLACE = /^ {4}at (?:.{1,200} \()?(?:file:\/\/)?(\/[^\s():]{1,300}):(\d{1,7}):(\d{1,7})\)?$/;
 
-/**
- * Takes out each address, and what follows it up to the next place in the code. An address that is printed
- * decoded can hold spaces and new lines, so nothing shows where it ends.
- */
-export function withoutAddresses(text: string): string {
-  const kept: string[] = [];
-  let isAfterAddress = false;
-  for (const line of text.split("\n")) {
-    if (PLACE_IN_CODE.test(line)) {
-      isAfterAddress = false;
-      kept.push(line);
-    } else if (!isAfterAddress) {
-      const start = line.search(ADDRESS);
-      isAfterAddress = start >= 0;
-      kept.push(isAfterAddress ? `${line.slice(0, start)}{address}` : line);
-    }
-  }
-  if (isAfterAddress && text.endsWith("\n")) kept.push("");
-  return kept.join("\n");
+/** The kind of an error, and where in our own files it happened. Never its message. */
+function describe(error: Error): string {
+  const { code, digest } = error as { code?: unknown; digest?: unknown };
+  const allowed = [
+    [error.constructor.name, NAME],
+    [code, CODE],
+    [digest, DIGEST],
+  ] as const;
+  const kind = allowed.flatMap(([word, form]) =>
+    typeof word === "string" && form.test(word) ? [word] : [],
+  );
+  // The places come last, after the message.
+  const lines = String(error.stack).slice(-8_000).split("\n");
+  const places = lines.flatMap((line) => {
+    const [, file = "", row, column] = PLACE.exec(line) ?? [];
+    // A message can hold a line that looks like a place, so the file has to be there. The comment stops the build
+    // copying the whole project into the server, as in secrets.ts.
+    const isOurs =
+      file.startsWith(process.cwd() + sep) && existsSync(/*turbopackIgnore: true*/ file);
+    return isOurs ? [`    at ${file}:${row}:${column}`] : [];
+  });
+  return [kind.join(" "), ...places].join("\n");
 }
 
-/** Everything that is printed goes through these two streams, Next.js's own messages too. */
-export function cleanConsole(streams: NodeJS.WriteStream[] = [process.stdout, process.stderr]) {
-  for (const stream of streams) {
-    const write = stream.write.bind(stream) as (...parts: unknown[]) => boolean;
-    stream.write = (text: string | Uint8Array, ...rest: unknown[]) =>
-      write(
-        withoutAddresses(typeof text === "string" ? text : Buffer.from(text).toString()),
-        ...rest,
-      );
+let isBusy = false;
+
+/** What may be printed of these parts. It never throws, and an error that prints while it is read gets HIDDEN. */
+export function safe(parts: unknown[]): string {
+  if (isBusy) return HIDDEN;
+  isBusy = true;
+  try {
+    const error = parts.find((part) => part instanceof Error);
+    if (error) return describe(error);
+    const [text = ""] = parts;
+    const isStartUp = parts.length < 2 && typeof text === "string" && START_UP.test(text);
+    return isStartUp ? text.trimEnd() : HIDDEN;
+  } catch {
+    return HIDDEN;
+  } finally {
+    isBusy = false;
   }
+}
+
+export function guardConsole(server = process, target = console) {
+  for (const [stream, methods] of [
+    [server.stdout, ["log", "info", "debug", "dir", "table"]],
+    [server.stderr, ["error", "warn", "trace"]],
+  ] as const) {
+    const write = stream.write.bind(stream) as (...parts: unknown[]) => boolean;
+    for (const method of methods) {
+      target[method] = (...parts: unknown[]) => void write(`${safe(parts)}\n`);
+    }
+    stream.write = (text: unknown, ...rest: unknown[]) => write(`${safe([text])}\n`, ...rest);
+  }
+  // Node.js prints its own warnings past the console, and one about a bad address holds it.
+  server.removeAllListeners("warning").on("warning", (warning) => target.warn(warning));
 }

@@ -33,7 +33,7 @@ const nextConfig: NextConfig = {
   //
   // For a call that src/proxy.ts sees, Next.js keeps the body in memory, 10 MB of it by default, so 30 calls to a
   // page could stop the server (#388). No page reads a body. The calls to /api do not go through there.
-  // Its warning about a larger body names the address, which src/lib/console-lines.ts takes out.
+  // Its warning about a larger body names the address, which src/lib/console-lines.ts hides.
   experimental: { agentFeedback: false, proxyClientMaxBodySize: 1024 },
   // Only the pictures that the build holds. Next.js prints the address of a picture that it cannot fetch, so
   // any other address is refused before that (#268). Every next/image here gets an imported file.

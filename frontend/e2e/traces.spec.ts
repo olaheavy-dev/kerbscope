@@ -173,7 +173,8 @@ test("no line in the console holds the address of a call, and an error is still 
   test.skip(info.project.name !== "light", "No browser is used, so once is enough.");
   test.setTimeout(60_000);
   const patient = { timeout: 30_000 };
-  const web = await startWeb();
+  // Not an address, so our own code fails when it calls the API.
+  const web = await startWeb({ API_BASE_URL: "MK15CLI" });
   const starts = ["", "/", "/about", "/cases", "/%5Fnext", "/api%2Fv1", "/\\", "/_next/image"];
   for (const name of ["api", "_next", "_next/data/x", "_next/static", "_next/static/media"]) {
     starts.push(`/${name}`, `/${name.toUpperCase()}`, `//${name}`);
@@ -203,19 +204,28 @@ test("no line in the console holds the address of a call, and an error is still 
       );
     }
 
-    // A person who leaves in the middle of a call: a real error, printed by the same server.
-    const leaving = request({
-      host: "127.0.0.1",
-      port: web.port,
-      path: "/about?reg=MK15CLI",
-      method: "POST",
-      headers: { "content-length": "2048" },
-    });
-    leaving.on("error", () => {});
-    leaving.write("x", () => setTimeout(() => leaving.destroy(), 200));
-    await expect.poll(web.output, patient).toMatch(/Error: aborted\n +at .+[\s\S]+ECONNRESET/);
+    // Not addresses at all, which make other messages. Some get no answer.
+    for (const path of [
+      "*MK15CLI",
+      "*?reg=MK15CLI",
+      "http://x:MK15CLI/",
+      "//x:MK15CLI/",
+      "x:/MK15CLI",
+    ]) {
+      await send(web.port, path).catch(() => {});
+    }
+    const forged = "/_next/static/media/x\n    at MK15CLI\n    at x (/MK15CLI:1:1)";
+    await send(web.port, `/_next/image?url=${encodeURIComponent(forged)}&w=64&q=75`);
+    await send(web.port, `/${"a-".repeat(3_000)}MK15CLI`);
 
-    expect(web.output()).toContain("Request body exceeded");
+    // A fault in our own code still shows its kind, and where it happened.
+    expect(await send(web.port, "/api/v1/vehicles/audit", { method: "POST", body: "{}" })).toBe(
+      500,
+    );
+    await expect
+      .poll(web.output, patient)
+      .toMatch(/^TypeError ERR_INVALID_URL\n {4}at \/.+\/\.next\/server\/.+:\d+:\d+$/m);
+    expect(web.output()).toContain("A message is hidden here");
     const lines = web.output().split("\n");
     expect(new Set(lines.filter((line) => line.match(PLATE)))).toEqual(new Set());
   } finally {
