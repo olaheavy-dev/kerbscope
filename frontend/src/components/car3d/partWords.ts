@@ -8,7 +8,7 @@ import { severityTone } from "@/lib/vehicles/severity";
 export const OTHER_PART: Record<"brake" | "tyre" | "suspension" | "headlamp" | "exhaust", RegExp> =
   {
     brake:
-      /\b(?:hoses?|pipes?|cables?|ferrules?|unions?|back ?plates?|shields?|guards?|covers?|levers?|mountings?|brackets?|sensors?|valves?|cylinders?)\b/,
+      /\b(?:hoses?|pipes?|cables?|ferrules?|unions?|back(?:ing)?[ -]?plates?|(?:(?:splash|dust)[ -]?)?(?:guards?|shields?|covers?)|levers?|mountings?|brackets?|sensors?|valves?|cylinders?)\b/,
     tyre: /\b(?:pressure|monitoring|tpms|valves?|sensors?)\b/,
     suspension:
       /\b(?:mountings?|seats?|prescribed|bush(?:es)?|pins?|shackles?|brackets?|links?|arms?)\b/,

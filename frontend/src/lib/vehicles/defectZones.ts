@@ -4,6 +4,7 @@ import {
   isInteriorMirror,
   isPlateLamp,
   isUnderMiddle,
+  markedEnd,
   placeOf,
 } from "@/components/car3d/place";
 import type { PicturePoints, Point } from "./picturePoints";
@@ -32,7 +33,8 @@ const spot = ([x, y]: Point, hidden = false, [dx, dy]: Point = [0, 0]): PartSpot
 
 /** The part an MOT item names, or null when it has no one place on the picture. */
 export function partSpotFor(car: PicturePoints, zone: string, text: string): PartSpot | null {
-  const { side, end } = placeOf(zone, text);
+  const { side } = placeOf(zone, text);
+  const end = markedEnd(zone, text);
   // With no side, or both, the pin goes on the side you can see. The page says so in words.
   const far = side === "offside";
   const rear = end === "rear";
@@ -145,9 +147,13 @@ export function layOutPins(
 /** A short name for the marked part, with no side: the MOT text can name both, and its card says which. */
 export function partNameOf(zone: string, text = ""): string {
   if (zone === "chassis_underbody") return /\bsills?\b/i.test(text) ? "Sill" : "Underneath";
-  // Oil at the rear, or with no end given, is not in the engine bay.
-  if (zone === "engine_bay" && (isUnderMiddle(zone, text) || placeOf(zone, text).end === "rear")) {
-    return "Underneath";
+  if (zone === "engine_bay") {
+    const isOil = /\boil\b/i.test(text);
+    // These can be anywhere on a car, so the name is only what the record names.
+    if (!isOil && /\bbattery\b/i.test(text)) return "Battery";
+    if (!isOil && /\bcoolant\b/i.test(text)) return "Coolant";
+    // Oil at the rear, or with no end given, is not in the engine bay.
+    if (text && markedEnd(zone, text) !== "front") return "Underneath";
   }
   return sentenceCase(formatDefectZoneLabel(zone).replace(/\b(left|right) /, ""));
 }

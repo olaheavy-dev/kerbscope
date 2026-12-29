@@ -1,3 +1,5 @@
+import { sentenceCase } from "@/lib/vehicles/carName";
+
 export type Side = "nearside" | "offside";
 export type End = "front" | "rear";
 
@@ -46,9 +48,22 @@ function sideIn(text: string): Place["side"] {
   return BOTH.test(words) ? "both" : null;
 }
 
+const isLeakOrExhaust = (zone: string) => zone === "engine_bay" || zone === "exhaust_emissions";
+
+// "Rear of engine" and "silencer rear" are the rear of a part. The car and its exhaust run from end to
+// end, so "rear of vehicle" and "rear of exhaust" are the rear of the car.
+const END_OF_PART =
+  /\b(?:front|rear|back)\s+of\s+(?!(?:(?:the|this)\s+)?(?:car|vehicle|exhaust(?!\s+\w*(?:manifold|silencer|box|flexi)))\b)/gi;
+const PART_THEN_END =
+  /\b(gearbox|transmission|sump|battery|radiator|silencer|resonator|convert[eo]r|catalyst|dpf|filter)\s+(?:front|rear|back)\b/gi;
+const withoutPartEnds = (text: string) =>
+  text.replace(END_OF_PART, "").replace(PART_THEN_END, "$1");
+
 function endIn(zone: string, text: string): End | null {
-  const front = FRONT.test(text);
-  const rear = REAR.test(text);
+  if (isOnEngine(zone, text)) return null;
+  const words = isLeakOrExhaust(zone) ? withoutPartEnds(text) : text;
+  const front = FRONT.test(words);
+  const rear = REAR.test(words);
   if (front || rear) return front && rear ? null : front ? "front" : "rear";
   if (zone === "front_lights" && LAMP_AT_EITHER_END.test(text) && !HEADLAMP.test(text)) return null;
   if (zone === "exhaust_emissions" && TAILPIPE.test(text)) return "rear";
@@ -60,15 +75,39 @@ export function placeOf(zone: string, text: string): Place {
   return { side: sideIn(text), end: endIn(zone, text) };
 }
 
-export const namesEngine = (text: string): boolean => /\bengine\b/i.test(text);
+const ENGINE_COVER =
+  /\bengine\s+(?:(?:under|lower|upper|top|splash)[\s-]?)?(?:covers?|trays?|shields?|guards?)\b/gi;
+
+/** An engine cover "fitted" beside a leak does not say where the leak is. */
+const namesEngine = (text: string) =>
+  /\bengine\b/i.test(/\bleak/i.test(text) ? text.replace(ENGINE_COVER, "") : text);
+
+/** A tester measures these at the tailpipe. A leak or a loose part is not a reading. */
+const isReading = (zone: string, text: string) =>
+  zone === "exhaust_emissions" &&
+  /\b(?:monoxide|co|hydrocarbons?|content|analysis|smoke|opacity|readings?|emits?|emissions? (?:tests?|levels?|limits?|readings?|exceeds?))\b/i.test(
+    text,
+  ) &&
+  !/\b(?:leak\w*|insecure|missing)\b/i.test(text);
+
+/** The engine is under the bonnet of all our shapes, and a manifold is bolted to it. */
+const isOnEngine = (zone: string, text: string) =>
+  isLeakOrExhaust(zone) &&
+  !isReading(zone, text) &&
+  (namesEngine(text) || (zone === "exhaust_emissions" && /\bmanifolds?\b/i.test(text)));
+
+/** The end of the car that the pin goes to. A part can have one place without the text saying it. */
+export function markedEnd(zone: string, text: string): End | null {
+  if (isOnEngine(zone, text)) return "front";
+  return placeOf(zone, text).end ?? (isReading(zone, text) ? "rear" : null);
+}
 
 /**
  * An exhaust runs along the car, and oil can leak at either end. With no front or rear in the text,
  * the pin goes under the middle of the car and not on the tailpipe or the engine.
  */
 export const isUnderMiddle = (zone: string, text: string): boolean =>
-  placeOf(zone, text).end === null &&
-  (zone === "exhaust_emissions" || (zone === "engine_bay" && !namesEngine(text)));
+  isLeakOrExhaust(zone) && markedEnd(zone, text) === null;
 
 const CENTRE = /\b(?:cent(?:re|er|ral)|middle|mid)\b/i;
 
@@ -116,13 +155,23 @@ export function placeNotes(items: readonly NotedItem[], whereTheyGo = IN_THE_MID
       whereTheyGo,
     ),
     ...notesFor(items.filter(inMiddle), IN_THE_MIDDLE),
+    ...hiddenNote(items.filter((item) => inMiddle(item) && item.place.side === "offside")),
   ];
 }
+
+/** Its true place is behind the front wheel, where the pin would seem to be on the wheel. */
+const hiddenNote = (items: readonly NotedItem[]): string[] =>
+  items.length === 0
+    ? []
+    : [
+        `${sentenceCase(list(items.map(({ number }) => String(number))))} ${items.length > 1 ? "are" : "is"} on the offside, which this picture hides.`,
+      ];
 
 function notesFor(items: readonly NotedItem[], whereTheyGo: string): string[] {
   const noSide: string[] = [];
   const bothSides: string[] = [];
   const noEnd: string[] = [];
+  const endOfPart: string[] = [];
   items.forEach(({ number: value, zone, label, place }) => {
     if (hasOnlyOne(zone, label)) return;
     const number = String(value);
@@ -134,7 +183,8 @@ function notesFor(items: readonly NotedItem[], whereTheyGo: string): string[] {
     const isUnderneath = zone === "chassis_underbody" && !onEachSide;
     const atEitherEnd = atEachWheel || isUnderneath || isUnderMiddle(zone, label);
     if (atEitherEnd && place.end === null && !(CENTRE.test(label) && !atEachWheel)) {
-      noEnd.push(number);
+      const isEndOfPart = isUnderMiddle(zone, label) && withoutPartEnds(label) !== label;
+      (isEndOfPart ? endOfPart : noEnd).push(number);
     }
   });
   const notes: string[] = [];
@@ -142,6 +192,10 @@ function notesFor(items: readonly NotedItem[], whereTheyGo: string): string[] {
   if (bothSides.length > 0) notes.push(`The MOT text names both sides for ${list(bothSides)}.`);
   if (noEnd.length > 0) {
     notes.push(`The MOT text does not say front or rear for ${list(noEnd)}, or names both.`);
+  }
+  if (endOfPart.length > 0) {
+    const verb = endOfPart.length > 1 ? "are" : "is";
+    notes.push(`The MOT text does not say which end of the car ${list(endOfPart)} ${verb} at.`);
   }
   if (notes.length > 0) notes.push(whereTheyGo);
   return notes;
