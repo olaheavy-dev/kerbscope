@@ -998,6 +998,8 @@ describe("safety recalls", () => {
 
   const history = (change: object = {}) =>
     Response.json({ ...RUN, handoff: from("mot-history-analyst"), ...change });
+  /** The API's answer when it chooses the recall card. */
+  const recallAnswer = (change: object = {}) => history({ showsRecallCard: true, ...change });
   const offTopic = () =>
     Response.json({ ...RUN, status: "OffTopic", summary: "I can only help with used cars." });
 
@@ -1022,7 +1024,7 @@ describe("safety recalls", () => {
   const NOTE = "This is about the Ford Fiesta, YP17KRI. For another car, type its number plate.";
 
   it("says which car the card is about when the assistant chose it, and reads that out", async () => {
-    await openCar(() => history());
+    await openCar(() => recallAnswer());
     say("Any recalls on my Golf?");
     expect(await recallCard()).toHaveTextContent(NOTE);
     expect(screen.getByRole("status")).toHaveTextContent(`above the question box. ${NOTE}`);
@@ -1036,11 +1038,21 @@ describe("safety recalls", () => {
   });
 
   it("shows the recall card when the assistant says that the question is about the car", async () => {
-    const fetchMock = await openCar(() => history({ summary: "MOT sentence." }));
+    const fetchMock = await openCar(() => recallAnswer({ summary: "MOT sentence." }));
     say("Any recalls on thsi car?");
     expect(await recallCard()).toBeInTheDocument();
     expect(screen.queryByText("MOT sentence.")).toBeNull();
-    expect(sent(fetchMock, "/stream")).toHaveLength(1);
+    expect(sent(fetchMock, "/stream")).toEqual([
+      { message: "Any recalls on thsi car?", registrationNumber: "YP17KRI", recallQuestion: true },
+    ]);
+  });
+
+  it("shows the answer when the API does not choose the recall card", async () => {
+    // The API saves this answer to a saved car, so the page must not put the card in its place.
+    await openCar(() => history({ summary: "MOT sentence." }));
+    say("Any recalls on thsi car?");
+    expect(await screen.findByText("MOT sentence.")).toBeInTheDocument();
+    expect(screen.queryByRole("article", { name: /^Recalls for/ })).toBeNull();
   });
 
   it("shows the recall card after the person chooses the car's history", async () => {
@@ -1060,7 +1072,7 @@ describe("safety recalls", () => {
   });
 
   it("asks which car when the assistant says that it is a car question", async () => {
-    const fetchMock = mockAnswers([() => history({ status: "EvidenceUnavailable" })]);
+    const fetchMock = mockAnswers([() => recallAnswer({ status: "EvidenceUnavailable" })]);
     render(<Home />);
     say("Any recalls on my Fiesta?");
     expect(await screen.findByRole("article", { name: "Answer" })).toHaveTextContent(
@@ -1110,18 +1122,25 @@ describe("safety recalls", () => {
     stream.enqueue(frame("text-delta", { data: { delta: "Early MOT words." } }));
     await pause();
     expect(screen.queryByText(/Early MOT words/)).toBeNull();
-    stream.enqueue(frame("final-result", { ...RUN, handoff: from("mot-history-analyst") }));
+    stream.enqueue(
+      frame("final-result", {
+        ...RUN,
+        handoff: from("mot-history-analyst"),
+        showsRecallCard: true,
+      }),
+    );
     stream.close();
     expect(await recallCard()).toBeInTheDocument();
   });
 
   it("leaves a history answer to another question as it is", async () => {
-    await openCar(() => history({ summary: "It passed its last MOT." }));
+    const fetchMock = await openCar(() => history({ summary: "It passed its last MOT." }));
     say("Is this a good buy?");
     expect(await screen.findByRole("article", { name: "Answer" })).toHaveTextContent(
       "It passed its last MOT.",
     );
     expect(screen.queryByRole("article", { name: /^Recalls for/ })).toBeNull();
+    expect(sent(fetchMock, "/stream")[0]).not.toHaveProperty("recallQuestion");
   });
 
   it("shows no card for a question that leaving the page stopped, until it is asked again", async () => {
@@ -1130,7 +1149,7 @@ describe("safety recalls", () => {
     const respond = fetchMock.getMockImplementation()!;
     fetchMock.mockImplementation((input, init) => {
       if (!String(input).endsWith("/assistant/stream")) return respond(input, init);
-      if (asked++) return Promise.resolve(history());
+      if (asked++) return Promise.resolve(recallAnswer());
       return new Promise<Response>((_resolve, reject) =>
         init?.signal?.addEventListener("abort", () => reject(new Error("stopped"))),
       );

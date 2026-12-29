@@ -198,6 +198,8 @@ export interface AgentRunResult {
   factIds?: string[];
   /** The same facts for the page to draw. Missing for an answer that is not about a car, or from an older API. */
   card?: AnswerCard | null;
+  /** The recall card takes the summary's place. Absent from an older API, which also saves the summary. */
+  showsRecallCard?: boolean;
 }
 
 export interface AgentRunRequestPayload {
@@ -205,6 +207,8 @@ export interface AgentRunRequestPayload {
   registrationNumber?: string;
   /** Set by a button that says what the person needs, so no AI chooses. */
   topic?: HelpTopic;
+  /** The words ask about safety recalls, so the recall card can take the answer's place. */
+  recallQuestion?: boolean;
 }
 
 /** The API's words over a limit for the day. A short burst of requests also gives a 429, but can be tried again. */
