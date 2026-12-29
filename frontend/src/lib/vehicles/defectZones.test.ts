@@ -35,20 +35,44 @@ describe("the part each MOT item names", () => {
     });
   });
 
+  it("points to the projected front hub on the plain hatchback", () => {
+    expect(on("Hatchback", "front_left_brake", "Nearside front brake disc worn")).toEqual({
+      x: 46,
+      y: 81.7,
+      hidden: false,
+    });
+  });
+
+  it.each(pictures)(
+    "keeps tyres below the hubs and fog lamps below the headlights on %s",
+    (key) => {
+      const car = PICTURE_POINTS[key]!;
+      expect(on(key, "front_left_tyre", "Nearside front tyre worn")!.y).toBeGreaterThan(
+        car.frontWheel[1],
+      );
+      expect(on(key, "rear_left_tyre", "Nearside rear tyre worn")!.y).toBeGreaterThan(
+        car.rearWheel[1],
+      );
+      const fog = on(key, "front_lights", "Nearside front fog lamp missing")!;
+      expect(fog.y).toBeGreaterThan(car.headlamp[1]);
+      expect(fog.x).toBeLessThan(car.frontWheel[0]);
+    },
+  );
+
   it("tells the two headlamps and the two mirrors apart", () => {
     const near = on("ford-fiesta", "front_lights", "Nearside Headlamp aim too low");
     const far = on("ford-fiesta", "front_lights", "Offside Headlamp aim too low");
-    expect(near).toMatchObject({ x: 37, y: 51 });
-    expect(far).toMatchObject({ x: 4, y: 47 });
+    expect(near).toMatchObject({ x: 35, y: 60 });
+    expect(far).toMatchObject({ x: 8, y: 55 });
     expect(on("ford-fiesta", "mirrors", "Offside mirror cracked")).toMatchObject({ hidden: true });
     expect(on("ford-fiesta", "mirrors", "Nearside mirror cracked")).toMatchObject({
-      x: 67,
+      x: 64,
       hidden: false,
     });
   });
 
   it("puts a rear lamp at the back, whatever short code the tester used", () => {
-    expect(on("Van", "rear_lights", "N/S/R position lamp out")).toMatchObject({ x: 99 });
+    expect(on("Van", "rear_lights", "N/S/R position lamp out")).toMatchObject({ x: 91 });
     expect(on("Van", "tyres", "N/S/R tyre worn")).toMatchObject({ x: van.rearWheel[0] });
   });
 
@@ -65,6 +89,12 @@ describe("the part each MOT item names", () => {
     const pipe = (text: string) => partSpotFor("underbody", van, "exhaust_emissions", text)!;
     expect(pipe("Front exhaust mounting defective").x).toBeLessThan(50);
     expect(pipe("Rear exhaust leaking").x).toBeGreaterThan(50);
+  });
+
+  it("marks the tyre behind the hatchback bumper as hidden", () => {
+    expect(on("Hatchback", "front_right_tyre", "Offside front tyre worn")).toMatchObject({
+      hidden: true,
+    });
   });
 
   it("marks parts the car hides", () => {
@@ -86,7 +116,7 @@ describe("the part each MOT item names", () => {
   });
 
   it("puts only a sill on the sill, and a sub-frame only where a drawing shows it", () => {
-    expect(on("SUV", "chassis_underbody", "Nearside sill corroded")).toMatchObject({ x: 75 });
+    expect(on("SUV", "chassis_underbody", "Nearside sill corroded")).toMatchObject({ x: 69 });
     expect(on("SUV", "chassis_underbody", "Front Sub-frame corroded")).toBeNull();
     expect(
       partSpotFor("front-axle", van, "chassis_underbody", "Front Sub-frame corroded"),
@@ -95,7 +125,7 @@ describe("the part each MOT item names", () => {
 
   it("keeps a headlamp at the front when the text says centre", () => {
     const text = "Nearside Headlamp beam image centre too high";
-    expect(on("ford-fiesta", "front_lights", text)).toMatchObject({ x: 37, y: 51, hidden: false });
+    expect(on("ford-fiesta", "front_lights", text)).toMatchObject({ x: 35, y: 60, hidden: false });
   });
 
   it("puts a high level stop lamp at the top of the back, not in a side lamp", () => {

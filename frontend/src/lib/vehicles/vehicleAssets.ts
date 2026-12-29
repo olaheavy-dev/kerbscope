@@ -224,7 +224,6 @@ export interface ResolvedVehicleVisual {
   modelKey: string | null;
   label: string;
   isExactModel: boolean;
-  isLegacyTransparentCutout: boolean;
 }
 
 export const VEHICLE_CUTOUT_IMAGE_CLASS = "h-auto w-full object-contain drop-shadow-2xl";
@@ -282,7 +281,6 @@ export function resolveVehicleVisual(
         modelKey: match.key,
         label: match.label,
         isExactModel: true,
-        isLegacyTransparentCutout: false,
       };
     }
   }
@@ -293,6 +291,5 @@ export function resolveVehicleVisual(
     modelKey: null,
     label: archetype,
     isExactModel: false,
-    isLegacyTransparentCutout: archetype === "Hatchback",
   };
 }

@@ -4,6 +4,7 @@ import { UnplacedPins } from "@/components/UnplacedPins";
 import type { MotDefect } from "@/lib/vehicles/auditClient";
 import {
   formatDefectZoneLabel,
+  HIDDEN_PIN_NOTE,
   layOutPins,
   nameSideFor,
   partNameOf,
@@ -77,7 +78,7 @@ export function DefectPicture({
       : "Those pins are on the nearside, or at the front.",
   );
   if (placed.some(({ part }) => part.hidden)) {
-    notes.push("A dashed pin marks a part the car hides in this picture.");
+    notes.push(HIDDEN_PIN_NOTE);
   }
 
   const chosen = placed.findIndex(({ defect }) => defect.id === selectedId);

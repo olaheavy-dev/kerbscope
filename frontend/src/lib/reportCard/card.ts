@@ -18,7 +18,7 @@ import {
   wasMotHistoryRead,
 } from "@/lib/vehicles/checks";
 import { formatDate } from "@/lib/vehicles/dates";
-import { layOutPins, partSpotFor } from "@/lib/vehicles/defectZones";
+import { HIDDEN_PIN_NOTE, layOutPins, partSpotFor } from "@/lib/vehicles/defectZones";
 import {
   failsBeforePass,
   isFixedDuringTest,
@@ -73,7 +73,7 @@ export interface ReportCard {
   headline: string;
   picture: { src: string; width: number; height: number };
   /** Per cent of the picture: the part, and the pin that stands on it or near it. */
-  pins: { number: number; x: number; y: number; partX: number; partY: number }[];
+  pins: { number: number; x: number; y: number; partX: number; partY: number; hidden: boolean }[];
   caption: string;
   rows: CardRow[];
   questions: string[];
@@ -382,6 +382,8 @@ export function reportCard(records: VehicleAuditResponse, today = todayInUk()): 
     "Those pins are on the side, or at the end, that you can see best.",
   );
 
+  if (placed.some(({ part }) => part.hidden)) notes.push(HIDDEN_PIN_NOTE);
+
   const { mot, lastMot, failed, mileage, tax, ulez, marked, recall } = carRows(records, today);
   // The MOT row tells of the fail, and "Good" beside them would sound wrong.
   const isAfterFail = lastMot?.status === "good" && failsBeforePass(audit.motHistory);
@@ -418,6 +420,7 @@ export function reportCard(records: VehicleAuditResponse, today = todayInUk()): 
       ...spots[index]!,
       partX: part.x,
       partY: part.y,
+      hidden: part.hidden,
     })),
     caption: ["An illustration, not this car.", ...notes].join(" "),
     rows: [...rows.filter(isProblem), ...rows.filter((row) => !isProblem(row))],

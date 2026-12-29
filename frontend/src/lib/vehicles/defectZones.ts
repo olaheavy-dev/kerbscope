@@ -12,6 +12,8 @@ export interface PartSpot {
   hidden: boolean;
 }
 
+export const HIDDEN_PIN_NOTE = "A dashed pin marks a part the car hides in this picture.";
+
 const MIN_PIN_SEPARATION_PX = 46;
 const PIN_EDGE_PADDING_PX = 4;
 /** A narrow phone. Pins that clear each other here clear each other on every wider screen. */
@@ -42,10 +44,9 @@ function heroSpot(car: PicturePoints, zone: string, text: string): PartSpot | nu
     return spot(far ? car.farFrontWheel : car.frontWheel, far);
   }
   if (/tyres?$/.test(zone)) {
-    if (rear) return spot(car.rearWheel, far, far ? [-30, 18] : [0, 12]);
-    // The bottom of the far front tyre shows under the bumper.
-    if (far) return spot(car.farFrontWheel);
-    return spot(car.frontWheel, false, [0, (100 - car.frontWheel[1]) * 0.6]);
+    if (rear) return far ? spot(car.rearWheel, true, [-30, 18]) : spot(car.rearTyre);
+    // The front bumper obscures the tyre on the far side.
+    return far ? spot(car.farFrontWheel, true) : spot(car.frontTyre);
   }
   if (/suspension$/.test(zone)) {
     if (rear) return spot(car.rearWheel, far, far ? [-30, -8] : [-1, -17]);
@@ -57,11 +58,8 @@ function heroSpot(car: PicturePoints, zone: string, text: string): PartSpot | nu
       return spot(car.rearGlass, true);
     }
     if (rear) return spot(car.tailLamp, far, far ? [-26, 4] : undefined);
-    return spot(
-      far ? car.farHeadlamp : car.headlamp,
-      false,
-      /\bfog\b/i.test(text) ? [0, 24] : [0, 0],
-    );
+    if (/\bfog\b/i.test(text)) return spot(far ? car.farFogLamp : car.fogLamp);
+    return spot(far ? car.farHeadlamp : car.headlamp);
   }
 
   switch (zone) {

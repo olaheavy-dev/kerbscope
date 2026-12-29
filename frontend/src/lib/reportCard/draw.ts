@@ -154,7 +154,13 @@ function paint(
     for (const path of paths) ctx.stroke(new Path2D(path));
     ctx.restore();
   };
-  const badge = (number: number, x: number, y: number, radius: number, ring: boolean) => {
+  const badge = (
+    number: number,
+    x: number,
+    y: number,
+    radius: number,
+    ring: "solid" | "dashed" | null,
+  ) => {
     ctx.beginPath();
     ctx.arc(x, y, radius, 0, Math.PI * 2);
     ctx.fillStyle = INK;
@@ -162,7 +168,9 @@ function paint(
     if (ring) {
       ctx.lineWidth = 2;
       ctx.strokeStyle = "#ffffff";
+      if (ring === "dashed") ctx.setLineDash([4, 3]);
       ctx.stroke();
+      ctx.setLineDash([]);
     }
     write(String(number), x, y + 4.5, {
       size: 12.5,
@@ -218,7 +226,13 @@ function paint(
     ctx.stroke();
   }
   for (const pin of card.pins)
-    badge(pin.number, onCar(pin.x, shownWidth), downCar(pin.y), 12, true);
+    badge(
+      pin.number,
+      onCar(pin.x, shownWidth),
+      downCar(pin.y),
+      12,
+      pin.hidden ? "dashed" : "solid",
+    );
   paragraph(card.caption, PAD + inset, top + inset + shownHeight + 10, shownWidth, caption);
 
   const right = PAD + pictureWidth + 24;
@@ -317,7 +331,7 @@ function paint(
         ctx.arc(PAD + 11, y + 11, 2.5, 0, Math.PI * 2);
         ctx.fill();
       } else {
-        badge(item.number, PAD + 11, y + 11, 11, false);
+        badge(item.number, PAD + 11, y + 11, 11, null);
       }
       y = paragraph(item.text, PAD + 32, y, INNER - 32, { size: 15, colour: SOFT });
       if (item.seenBefore) {

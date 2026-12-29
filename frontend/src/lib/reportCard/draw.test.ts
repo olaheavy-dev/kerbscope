@@ -79,7 +79,13 @@ const RISES = [point(0, 0), point(0.5, 0.5), point(1, 1)];
 const DROPS = [point(0, 0), point(0.5, 1), point(1, 0.5, true)];
 
 /** Draws one row in this state, and gives back all that the second, real drawing did. */
-async function draw(status: CardStatus, tone: AnswerTone, readings = RISES, showPlate = false) {
+async function draw(
+  status: CardStatus,
+  tone: AnswerTone,
+  readings = RISES,
+  showPlate = false,
+  pins: ReportCard["pins"] = [],
+) {
   const card: ReportCard = {
     checkedOn: "27 December 2026",
     name: "2017 Ford Fiesta",
@@ -88,7 +94,7 @@ async function draw(status: CardStatus, tone: AnswerTone, readings = RISES, show
     tone,
     headline: "The answer",
     picture: { src: "/car.webp", width: 600, height: 338 },
-    pins: [],
+    pins,
     caption: "An illustration, not this car.",
     rows: [{ title: "Mileage", status, text: "The words.", readings }],
     questions: ["A question?"],
@@ -115,6 +121,15 @@ const TONES = {
 } satisfies Record<AnswerTone, boolean>;
 
 describe("the colours of the saved report card", () => {
+  it("draws a dashed ring only around the hidden pin in the saved picture", async () => {
+    const all = await draw("ask", "neutral", RISES, false, [
+      { number: 1, x: 15, y: 85, partX: 15, partY: 85, hidden: true },
+      { number: 2, x: 46, y: 82, partX: 46, partY: 82, hidden: false },
+    ]);
+    const rings = all.filter(({ kind, colour }) => kind === "stroke" && colour === "#ffffff");
+    expect(rings.slice(0, 2).map(({ isDashed }) => isDashed)).toEqual([true, false]);
+  });
+
   it.each(Object.entries(STATUSES))(
     "uses green for a row that is %s: %s",
     async (status, isGood) => {

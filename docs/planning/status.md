@@ -87,7 +87,6 @@
 
 ## Open pull requests
 
-- [Visitor limits (#381)](https://github.com/olaheavy-dev/kerbscope/pull/381) is open for #62.
 - **Held back ([#187](https://github.com/olaheavy-dev/kerbscope/pull/187), [#188](https://github.com/olaheavy-dev/kerbscope/pull/188)):** ESLint 10, TypeScript 7 and the OpenTelemetry updates. The packages that use them do not support them yet (`@vercel/otel`, the ESLint plugins, `eslint-config-next` and `openapi-typescript`). #186 lists what each waits for.
 
 ## Next, in order
@@ -101,7 +100,7 @@ The same day the owner said "yes, start on them and merge each when clean" to th
 On 28 December 2026 the owner asked for work that other agents can take, and for rules that are "not locked into just" Claude's models (#348). Any agent can take any issue that nobody has claimed. These two epics overlap little with batch 2, and each says what must wait:
 
 - **Browser tests ([#93 plan](../superpowers/plans/2026-12-28-browser-ports.md))** use `make check E2E_DOCKER=1 E2E_PORT=7100` in one worktree and the same command with `E2E_PORT=7200` in the other. This moves all three ports together. Without the setting, the browser, journey page and journey API keep 3100, 3101 and 5101. A busy port stops the run. Choose another starting number instead of reusing a server.
-- **Safer tests and honest car pictures (#349)** now has #240 and #248 left. The [one-car preview](../superpowers/plans/2026-12-29-car-picture-options.md) compares plain and cutaway pictures. The owner chooses before the full set. [#372](https://github.com/olaheavy-dev/kerbscope/pull/372) removed the car page, so check pictures in chat and the report window.
+- **Safer tests and honest car pictures (#349)** has #240 and #248 together on `feat/car-picture-options-248`. The owner chose [plain pictures](../superpowers/plans/2026-12-29-car-picture-options.md) for all 21 cars. The pictures, markers and saved reports have been checked on phone and desktop. The review found one remaining issue. The website and saved reports need to credit the picture sources. Confirm the wording, check the credits in the downloads, then run the full checks and finish review before closing the epic.
 - **Designs ready to build (#350),** suggested for Antigravity: done (#351 finance check mock-ups, #352 guide page mock-ups, and #180 old design pictures).
 - **Batch 2 (#256)** stays with Claude Code. Its lanes change `Program.cs`, `ChatPage.tsx`, `ChatCards.tsx`, `CarDetails.tsx`, `recalls.ts`, `telemetry.ts`, `instrumentation.ts`, the privacy page, the Compose files, the tests of the car page, and the routes under `frontend/src/app/cases/` and `frontend/src/app/api/`.
 
@@ -149,7 +148,7 @@ The [Safari comparison test (#319)](https://github.com/olaheavy-dev/kerbscope/is
 
 ## Owner to-dos
 
-- Choose the plain or cutaway hatchback for #248 and #240 before the remaining pictures are made.
+- For #240 and #248, choose a short credit linked to the [picture sources](../../frontend/src/assets/LICENCE.md) or the full credit beside each picture. Both options will also credit the source on saved reports.
 - For #241, try one real new car privately. Keep its registration and the response out of the project.
 - If your own settings still set `Llm__Model` to Haiku 4.5, remove that line, so that Claude Haiku 5.5 chooses the facts (#329).
 - The owner bought kerbscope.com and kerbscope.co.uk on 25 December 2026. Still to do: check the name on the [trade mark register](https://www.gov.uk/search-for-trademark).

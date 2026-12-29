@@ -46,7 +46,7 @@ describe("DefectPicture", () => {
     expect(list).toHaveTextContent("Not placed on the picture:2");
     fireEvent.click(within(list).getByRole("button"));
     expect(onSelect).toHaveBeenCalledWith("b");
-    expect(pin(1).style.left).toBe("52%");
+    expect(pin(1).style.left).toBe("50.5%");
   });
 
   it("says when the MOT text gives no side, or names both", () => {

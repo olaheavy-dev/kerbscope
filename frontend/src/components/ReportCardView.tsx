@@ -183,13 +183,14 @@ function CarPicture({ card }: { card: ReportCard }) {
             />
           ))}
         </svg>
-        {card.pins.map(({ number, x, y }) => (
+        {card.pins.map(({ number, x, y, hidden }) => (
           <span
             key={number}
             aria-hidden="true"
             data-testid="card-pin"
+            data-hidden={hidden}
             style={{ left: `${x}%`, top: `${y}%` }}
-            className={`${BADGE_CLASS} border-bg-secondary absolute h-7 w-7 -translate-x-1/2 -translate-y-1/2 border-2`}
+            className={`${BADGE_CLASS} border-bg-secondary absolute h-7 w-7 -translate-x-1/2 -translate-y-1/2 border-2 data-[hidden=true]:border-dashed`}
           >
             {number}
           </span>

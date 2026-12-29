@@ -43,6 +43,12 @@ for (const plate of ["YP17KRI", "MK15CLI", "BD18KMI", "NK25ZTI"]) {
     });
     expect(shown.length).toBeGreaterThan(20);
     const saved = wordsIn((await save(page, "Save as a PDF", whole)).bytes.toString("latin1"));
+    if (plate === "BD18KMI") {
+      const pins = card.getByTestId("card-pin");
+      await expect(pins.filter({ hasText: "1" })).toHaveCSS("border-top-style", "dashed");
+      await expect(pins.filter({ hasText: "2" })).toHaveCSS("border-top-style", "solid");
+      expect(saved).toContain("A dashed pin marks a part the car hides in this picture.");
+    }
     expect(shown.filter((words) => !saved.includes(words))).toEqual([]);
     expect(saved.replace(/\s/g, "")).not.toContain(plate);
   });
