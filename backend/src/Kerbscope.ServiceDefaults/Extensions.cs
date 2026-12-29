@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
+using Microsoft.Extensions.Http;
 using Microsoft.Extensions.Logging;
 using OpenTelemetry;
 using OpenTelemetry.Metrics;
@@ -39,6 +40,13 @@ public static class Extensions
             // Turn on service discovery by default
             http.AddServiceDiscovery();
         });
+
+        // OpenTelemetry builds its log client while the logger is still starting. Our default
+        // handlers need that logger, so leave them off this client only (#377).
+        const string logClient = "OtlpLogExporter";
+        builder.Services.AddHttpClient(logClient).RemoveAllLoggers();
+        builder.Services.Configure<HttpClientFactoryOptions>(logClient,
+            options => options.HttpMessageHandlerBuilderActions.Clear());
 
         // Uncomment the following to restrict the allowed schemes for service discovery.
         // builder.Services.Configure<ServiceDiscoveryOptions>(options =>
