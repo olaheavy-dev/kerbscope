@@ -1,7 +1,7 @@
 import type { FailedPartName, SimilarCars, VehicleAuditResponse } from "@/lib/vehicles/auditClient";
 import { hasUnreadNewerMot } from "@/lib/vehicles/buyerAnswer";
 import { plainName } from "@/lib/vehicles/carName";
-import { SHAFT_WORDS, STEERING_WORDS } from "@/lib/vehicles/carParts";
+import { isBodyFault, SHAFT_WORDS, STEERING_WORDS } from "@/lib/vehicles/carParts";
 import { resolveMileageStatus } from "@/lib/vehicles/checks";
 import { type Fault, latestFaults } from "@/lib/vehicles/faults";
 
@@ -91,8 +91,15 @@ const TEXT_PARTS: ReadonlyArray<readonly [RegExp, FailedPartName]> = [
   [/\bengine\b.*\b(?:malfunction|MIL|management)\b|\boil leak/i, "leaks"],
 ];
 
+/**
+ * DVSA counts a weak body within 30cm of a seat belt or suspension mounting with that part, not with the body: its
+ * inspection manual, 5.3.6 and 7.1.1.
+ */
+const NEAR_ANOTHER_PART = /\b30 ?cm\b|\bprescribed area\b/i;
+
 /** Only a part that the words name. An item that we cannot place gets no label. */
 function partOfFault({ part, text }: Fault): FailedPartName | null {
+  if (isBodyFault({ part, text }) && !NEAR_ANOTHER_PART.test(text)) return "body";
   const named = TEXT_PARTS.find(([words]) => words.test(text))?.[1];
   if (named) return named;
   switch (part) {

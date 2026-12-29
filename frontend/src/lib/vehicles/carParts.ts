@@ -34,7 +34,28 @@ const FAULT_PART_ICONS: Record<FaultPart, CarPart> = {
 
 export const SHAFT_WORDS =
   /\bconstant velocity\b|\bCV\b|\b(?:drive|prop|propeller|half) ?shafts?\b/i;
+/** It tells the anti-lock brakes how fast each wheel turns. */
+const WHEEL_SENSOR = /\bwheel ?speed sensors?\b/i;
 export const STEERING_WORDS = /\bsteering\b|\btrack ?rods?\b/i;
+
+/** The places that a body fault can come from. A cracked door mirror is a mirror, whatever its first word is. */
+const BODY_PLACES: ReadonlySet<FaultPart> = new Set([
+  "body",
+  "suspension",
+  "tyres",
+  "brakes",
+  "other",
+]);
+const BODY_FIRST =
+  /^(?:(?:the|an?|nearside|offside|left|right|front|rear|centre|inner|outer|upper|lower|both|sides?|[no]\/s|[fr]|and|corrosion|damage|rust|to|of|on|in|excessively|corroded|rusted)\b[\s,/&]*)*(?:strength or continuity|load[\s-]bearing|vehicle structure|structur(?:e|al)|sills?|chassis|floor(?: ?pan)?|body(?!\s+control)|bodywork|cab\b|bulkheads?|wings?|wheel ?arch|roof|panels?|doors?|bonnet|boot ?(?:lid|floor)|tailgate|bumpers?)/i;
+
+/**
+ * Damage to the body itself. Testers and DVSA say what it is near or what it can harm: "Vehicle structure corroded to
+ * the extent that steering or braking is likely to be adversely affected". So the first thing named is the part.
+ */
+export function isBodyFault({ part, text }: Pick<Fault, "part" | "text">): boolean {
+  return BODY_PLACES.has(part) && BODY_FIRST.test(text.trim());
+}
 
 /**
  * An MOT item's part comes from its place on the car, and some places hold more than one part. There the tester's
@@ -46,12 +67,14 @@ const NAMED_PARTS: Partial<Record<FaultPart, readonly (readonly [RegExp, CarPart
     [STEERING_WORDS, "steering"],
   ],
   tyres: [
+    [WHEEL_SENSOR, "brakes"],
     [/\bt[yi]res?\b/i, "tyres"],
     [/\bwheels?\b/i, "wheels"],
   ],
   engine: [[/\bbatter(?:y|ies)\b/i, "battery"]],
   // No one place on the car, so there are only the words.
   other: [
+    [WHEEL_SENSOR, "brakes"],
     [/\bseat[\s-]?belts?\b/i, "belts"],
     [/\bhorns?\b|\baudible warning\b/i, "horn"],
     [SHAFT_WORDS, "shafts"],
@@ -70,6 +93,7 @@ const NAMED_PARTS: Partial<Record<FaultPart, readonly (readonly [RegExp, CarPart
 
 /** The picture for one MOT item. */
 export function carPartOf({ part, text }: Pick<Fault, "part" | "text">): CarPart {
+  if (isBodyFault({ part, text })) return "body";
   const named = NAMED_PARTS[part]?.find(([words]) => words.test(text));
   return named?.[1] ?? FAULT_PART_ICONS[part];
 }

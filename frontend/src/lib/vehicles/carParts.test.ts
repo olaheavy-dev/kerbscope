@@ -1,6 +1,6 @@
-import { expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
-import { carPartOf } from "./carParts";
+import { carPartOf, FAILED_PART_ICONS } from "./carParts";
 import type { FaultPart } from "./faults";
 
 it.each<[FaultPart, string, string]>([
@@ -24,6 +24,9 @@ it.each<[FaultPart, string, string]>([
   ["other", "Parking brake efficiency below requirements", "brakes"],
   ["other", "Tyre pressure monitoring system malfunction", "tyres"],
   ["other", "Spare wheel insecure", "wheels"],
+  // A part of the anti-lock brakes, though our pins keep it with the wheel.
+  ["tyres", "Nearside front wheel speed sensor damaged", "brakes"],
+  ["other", "Wheel speed sensors missing or damaged", "brakes"],
   ["other", "Nearside front door will not open", "body"],
   // No fair picture. A person with a seat belt would say the wrong part about an airbag.
   ["other", "Airbag warning lamp indicates a fault", "other"],
@@ -33,4 +36,71 @@ it.each<[FaultPart, string, string]>([
   ["lights", "Nearside stop lamp not working", "lights"],
 ])("%s, %s: %s", (part, text, icon) => {
   expect(carPartOf({ part, text })).toBe(icon);
+});
+
+// Rust in the body is described by what it is near, or by what it can harm. The words come from DVSA's inspection
+// manual (6.1.1, 6.2.2, 5.3.6 and 7.1.1) and from how testers write them. The icon must be the body, never the part nearby.
+describe("damage to the body itself", () => {
+  const subjects = [
+    "Vehicle structure corroded",
+    "Nearside rear sill excessively corroded",
+    "Offside front inner wing corroded",
+    "Front chassis leg corroded",
+    "Body, cab or chassis corroded at mounting points",
+    "Corrosion to offside rear sill",
+    "The strength or continuity of the load bearing structure is significantly reduced",
+    "A structural member corroded",
+    "Rear floor corroded",
+    "Nearside front wheel arch corroded",
+  ];
+  const nearby = [
+    "",
+    " to the extent that steering or braking is likely to be adversely affected",
+    " within 30cm of a seat belt mounting",
+    " within 30cm of any sub-frame, spring or suspension component mounting",
+    " near the fuel tank",
+    " beside the wheel",
+    " behind the battery",
+    " near the parking brake cable",
+    " by the drive shaft",
+  ];
+  const places: FaultPart[] = ["body", "suspension", "tyres", "brakes", "other"];
+
+  it.each(subjects)("%s", (subject) => {
+    for (const near of nearby)
+      for (const part of places)
+        expect(carPartOf({ part, text: subject + near }), `${part}: ${subject}${near}`).toBe(
+          "body",
+        );
+  });
+
+  it.each<[FaultPart, string, string]>([
+    ["suspension", "A spring insecurely attached to chassis or axle", "suspension"],
+    ["suspension", "Front suspension arm mounting corroded near the sill", "suspension"],
+    ["other", "Seat belt anchorage loose", "belts"],
+    ["brakes", "Nearside rear brake pipe corroded near the chassis", "brakes"],
+    ["other", "Fuel tank corroded", "fuel"],
+  ])("%s, %s: still %s", (part, text, icon) => {
+    expect(carPartOf({ part, text })).toBe(icon);
+  });
+});
+
+it("gives each place and each of DVSA's groups the picture of that part", () => {
+  const places: FaultPart[] = [
+    ...(["brakes", "tyres", "suspension", "lights", "glass"] as const),
+    ...(["mirrors", "engine", "exhaust", "body", "other"] as const),
+  ];
+  expect(places.map((part) => `${part}: ${carPartOf({ part, text: "" })}`)).toEqual([
+    ...["brakes: brakes", "tyres: tyres", "suspension: suspension", "lights: lights"],
+    ...["glass: windscreen", "mirrors: mirrors", "engine: engine", "exhaust: exhaust"],
+    ...["body: body", "other: other"],
+  ]);
+  const others = Object.entries(FAILED_PART_ICONS).filter(([group, icon]) => group !== icon);
+  expect(Object.fromEntries(others)).toEqual({ view: "windscreen", leaks: "exhaust" });
+});
+
+it("reads a very long text at once", () => {
+  const started = performance.now();
+  carPartOf({ part: "other", text: "front nearside corroded ".repeat(2000) });
+  expect(performance.now() - started).toBeLessThan(200);
 });
