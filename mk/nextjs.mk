@@ -33,7 +33,8 @@ check-nextjs: ## Frontend: peer dependencies, lint, format, types, unit tests, a
 	$(FRONTEND) build
 	$(E2E)
 
-check-fast-nextjs: ## Frontend: lint and types (the pre-push and stop-hook checks)
+check-fast-nextjs: ## Frontend: formatting, lint and types (the pre-push and stop-hook checks)
+	$(FRONTEND) format:check
 	$(FRONTEND) lint
 	$(FRONTEND) typecheck
 

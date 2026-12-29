@@ -5,6 +5,7 @@ import {
   Component,
   useCallback,
   useMemo,
+  useRef,
   useState,
   useSyncExternalStore,
   type ReactNode,
@@ -16,16 +17,29 @@ import { MODELS } from "./shapes";
 import { paintFor } from "./paint";
 import { placeNotes, placeOf } from "./place";
 
-// The 3D code is downloaded only when someone opens this view.
-const Car3dCanvas = dynamic(() => import("./Car3dCanvas"), {
-  ssr: false,
-  loading: () => (
-    <p role="status" className="text-text-secondary p-6 text-center text-sm">
-      Loading the 3D car
-    </p>
-  ),
-});
+/**
+ * The 3D code is downloaded only when someone opens this view. React remembers a failed download for
+ * good (https://react.dev/reference/react/lazy), so each failure leaves a new component to try with.
+ */
+const downloadCanvas = () =>
+  dynamic(
+    () =>
+      import("./Car3dCanvas").catch((error: unknown) => {
+        latestCanvas = downloadCanvas();
+        throw error;
+      }),
+    {
+      ssr: false,
+      loading: () => (
+        <p role="status" className="text-text-secondary p-6 text-center text-sm">
+          Loading the 3D car
+        </p>
+      ),
+    },
+  );
+let latestCanvas = downloadCanvas();
 
+const COULD_NOT_OPEN = "The 3D view could not open, so this is the picture.";
 const CREDIT_LINK =
   "inline-flex min-h-11 min-w-11 cursor-pointer items-center underline hover:no-underline focus-visible:outline-2 active:no-underline";
 const NEUTRAL_PAINT = "#b9bfc4";
@@ -55,13 +69,17 @@ function supportsWebGl(): boolean {
 
 /** If the 3D view cannot load or draw, the page shows the picture instead. */
 class PictureOnFailure extends Component<
-  { children: ReactNode; picture: ReactNode },
+  { children: ReactNode; picture: ReactNode; onFailure: () => void },
   { failed: boolean }
 > {
   override state = { failed: false };
 
   static getDerivedStateFromError() {
     return { failed: true };
+  }
+
+  override componentDidCatch() {
+    this.props.onFailure();
   }
 
   override render() {
@@ -104,6 +122,7 @@ export function Car3dView({
   onSelect: (id: string) => void;
   picture: ReactNode;
 }) {
+  const view = useRef<HTMLDivElement>(null);
   const [canDraw] = useState(supportsWebGl);
   // Kept with its body shape: if one file fails, the other shapes still open.
   const [problem, setProblem] = useState<{ archetype: VehicleArchetype; text: string } | null>(
@@ -119,6 +138,11 @@ export function Car3dView({
     () => setProblem({ archetype, text: "The 3D car could not load, so this is the picture." }),
     [archetype],
   );
+  const [Car3dCanvas, setCar3dCanvas] = useState(() => latestCanvas);
+  const onOpenFailure = useCallback(() => {
+    setCar3dCanvas(() => latestCanvas);
+    setProblem({ archetype, text: COULD_NOT_OPEN });
+  }, [archetype]);
   const reducedMotion = useReducedMotion();
   const paint = paintFor(dvlaColour, archetype);
   const numbered = useMemo(
@@ -136,12 +160,16 @@ export function Car3dView({
     <>
       {picture}
       <p role="status" className="text-text-secondary mt-3 text-center text-sm">
-        {lost?.text ?? "The 3D view could not open, so this is the picture."}
+        {lost?.text ?? COULD_NOT_OPEN}
       </p>
       {lost ? (
         <button
           type="button"
-          onClick={() => setProblem(null)}
+          onClick={() => {
+            // This button goes away, so the focus moves to what stays.
+            view.current?.focus({ preventScroll: true });
+            setProblem(null);
+          }}
           className="border-border-primary bg-bg-tertiary text-text-secondary hover:text-text-primary mx-auto mt-2 block min-h-11 cursor-pointer rounded-full border px-3.5 text-xs font-semibold"
         >
           Try 3D again
@@ -149,10 +177,8 @@ export function Car3dView({
       ) : null}
     </>
   );
-  if (!canDraw || lost) return fallback;
-
-  return (
-    <PictureOnFailure key={archetype} picture={fallback}>
+  const car = (
+    <PictureOnFailure key={archetype} picture={fallback} onFailure={onOpenFailure}>
       <div className="h-[260px] w-full sm:h-[400px]">
         <Car3dCanvas
           key={archetype}
@@ -244,5 +270,11 @@ export function Car3dView({
         , changed by us.
       </p>
     </PictureOnFailure>
+  );
+
+  return (
+    <div ref={view} tabIndex={-1} role="group" aria-label="3D car" className="outline-none">
+      {!canDraw || lost ? fallback : car}
+    </div>
   );
 }
