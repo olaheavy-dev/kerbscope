@@ -92,6 +92,7 @@ for (const width of [360, 1440]) {
     );
     await page.setViewportSize({ width, height: 900 });
     await checkRights(page);
+    await inWindow(page).getByRole("button", { name: "Start the letter" }).click();
     await inWindow(page).getByLabel("What is wrong with the car?").fill("The gearbox slips.");
     await inWindow(page).getByLabel("The car's number plate").fill("yp17 kri");
     await inWindow(page).getByLabel("The finance company's name").fill("Kerb Finance Ltd");

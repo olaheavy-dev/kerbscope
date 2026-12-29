@@ -56,7 +56,12 @@ function Statements({ statements }: { statements: readonly Statement[] }) {
   );
 }
 
-/** The three time limits. After a check, the person's own place says so in words. */
+const CHEVRON_CLASS =
+  "text-text-secondary h-5 w-5 shrink-0 transition-transform group-open:rotate-180 motion-reduce:transition-none";
+const SUMMARY_CLASS =
+  "flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 [&::-webkit-details-marker]:hidden";
+
+/** The three time limits. After a check, the person's own place says so in words, and the rest is closed. */
 export function TimeLimits({ report, today }: { report: RightsReport | null; today: string }) {
   const id = useId();
   const { lastDayToReject, lastDayOfSixMonths } = report ?? {};
@@ -77,29 +82,46 @@ export function TimeLimits({ report, today }: { report: RightsReport | null; tod
       <ol className="mt-4 grid gap-4">
         {STAGES.map(({ tier, name, text, sources }, index) => {
           const isHere = report?.tier === tier;
-          return (
-            <li
-              key={tier}
-              aria-current={isHere ? "step" : undefined}
-              className={`bg-bg-secondary flex flex-col gap-2 rounded-lg p-5 ${
-                isHere ? "outline-accent-primary outline-2" : "outline-border-primary outline-1"
-              }`}
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2">
+          const look = `bg-bg-secondary rounded-lg ${
+            isHere ? "outline-accent-primary outline-2" : "outline-border-primary outline-1"
+          }`;
+          const top = (
+            <span className="flex min-w-0 flex-1 flex-col gap-1">
+              <span className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="text-text-primary text-lg font-bold">{name}</h3>
                 {isHere ? (
                   <span className="bg-accent-primary text-text-inverse rounded-full px-3 py-1 text-sm font-bold">
                     {isLate ? "Your fault is covered here" : "You are here"}
                   </span>
                 ) : null}
-              </div>
+              </span>
               {limits[index] ? (
-                <p className="text-text-primary text-sm font-semibold">{limits[index]}</p>
+                <span className="text-text-primary text-sm font-semibold">{limits[index]}</span>
               ) : null}
+            </span>
+          );
+          const rest = (
+            <>
               <p className="text-text-secondary text-base leading-relaxed">{text}</p>
-              <div className="mt-auto pt-1">
-                <SourceLinks sources={sources} />
-              </div>
+              <SourceLinks sources={sources} />
+            </>
+          );
+          return report ? (
+            <li key={tier} aria-current={isHere ? "step" : undefined} className={look}>
+              <details className="group">
+                <summary
+                  className={`${SUMMARY_CLASS} hover:bg-surface-hover rounded-lg px-5 py-3.5`}
+                >
+                  {top}
+                  <ChevronDownIcon className={CHEVRON_CLASS} />
+                </summary>
+                <div className="flex flex-col gap-1 px-5 pb-3">{rest}</div>
+              </details>
+            </li>
+          ) : (
+            <li key={tier} className={`${look} flex flex-col gap-2 p-5`}>
+              {top}
+              {rest}
             </li>
           );
         })}
@@ -110,10 +132,10 @@ export function TimeLimits({ report, today }: { report: RightsReport | null; tod
 
 function LawWords({ tier }: { tier: keyof typeof LAW_WORDS }) {
   return (
-    <details className="border-border-primary group border-t pt-2">
-      <summary className="text-text-primary flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 text-base font-semibold [&::-webkit-details-marker]:hidden">
+    <details className="border-border-primary group border-t">
+      <summary className={`text-text-primary text-base font-bold ${SUMMARY_CLASS} py-2`}>
         Read the words of the law
-        <ChevronDownIcon className="text-text-secondary h-4 w-4 shrink-0 transition-transform group-open:rotate-180 motion-reduce:transition-none" />
+        <ChevronDownIcon className={CHEVRON_CLASS} />
       </summary>
       <div className="flex flex-col gap-4 py-2">
         {LAW_WORDS[tier].map(({ name, href, words }) => (
@@ -132,6 +154,22 @@ function LawWords({ tier }: { tier: keyof typeof LAW_WORDS }) {
           </figure>
         ))}
       </div>
+    </details>
+  );
+}
+
+/** Who else can owe the person money, by how they paid. */
+function PaymentRow({ title, hint, statements }: NonNullable<RightsAnswer["payment"]>) {
+  return (
+    <details className="border-border-primary group border-t">
+      <summary className={`${SUMMARY_CLASS} py-2.5`}>
+        <span className="min-w-0">
+          <span className="text-text-primary block text-base font-bold">{title}</span>
+          <span className="text-text-secondary mt-0.5 block text-sm">{hint}</span>
+        </span>
+        <ChevronDownIcon className={CHEVRON_CLASS} />
+      </summary>
+      <Statements statements={statements} />
     </details>
   );
 }
@@ -166,7 +204,12 @@ export function RightsResult({
         {answer.headline}
       </h2>
       <Statements statements={answer.statements} />
-      {tier && tier !== "PrivateSaleExcluded" ? <LawWords tier={tier} /> : null}
+      {tier && tier !== "PrivateSaleExcluded" ? (
+        <div>
+          {answer.payment ? <PaymentRow {...answer.payment} /> : null}
+          <LawWords tier={tier} />
+        </div>
+      ) : null}
     </section>
   );
 }

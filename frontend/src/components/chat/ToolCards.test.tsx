@@ -121,8 +121,23 @@ describe("the rights card", () => {
     expect(cardText()).not.toContain("Write the letter");
   });
 
+  it("opens the letter form, or the questions, straight from the card", async () => {
+    await checkRights("first", "Credit card", "2026-12-11");
+    press("Close");
+    press("Write the letter");
+    expect(screen.getByRole("heading", { name: "Write to the dealer" })).toHaveFocus();
+    expect(screen.getByLabelText("What is wrong with the car?")).toBeInTheDocument();
+    press("Close");
+    fireEvent.click(screen.getAllByRole("button", { name: "Change my answers" })[0]!);
+    expect(screen.getByLabelText("A dealer")).toHaveFocus();
+    press("Close");
+    press("View details");
+    expect(screen.queryByLabelText("A dealer")).toBeNull();
+  });
+
   it("takes the old answer off when an answer changes", async () => {
     await checkRights("first", "Credit card", "2026-12-11");
+    fireEvent.click(screen.getAllByRole("button", { name: "Change my answers" }).at(-1)!);
     fireEvent.click(screen.getByLabelText("PCP finance"));
     expect(cardText()).not.toContain("Who to ask");
     expect(cardText()).toContain("Go on with the questions");

@@ -400,6 +400,7 @@ for (const colorScheme of ["light", "dark"] as const) {
     const answer = page.locator("h2:focus");
     await expect(answer).toHaveText(/return/i);
     await expect(answer).toBeInViewport({ ratio: 1 });
+    await inWindow(page).getByRole("button", { name: "Start the letter" }).click();
     await inWindow(page).getByLabel("Return the car and get back what you have paid").check();
     await inWindow(page).getByLabel("What is wrong with the car?").fill("The brakes grind.");
     await inWindow(page).getByLabel("The finance company's name").fill("Sample Finance");
