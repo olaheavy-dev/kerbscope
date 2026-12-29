@@ -215,7 +215,7 @@ function paint(
 
   /** The car in the logo's beam of light. Gives back the bottom edge. */
   const hero = (pins: readonly CardPin[]) => {
-    const name = { size: isLongName(card.name) ? 29 : 37, weight: 700, colour: WHITE } as const;
+    const name = { size: isLongName(card.name) ? 29 : 36, weight: 700, colour: WHITE } as const;
     const details = { size: 21, colour: WHITE } as const;
     const nameWidth = balanced(card.name, (WIDTH * NAME_RIGHT) / 100 - PAD, (part) =>
       widthOf(part, name),

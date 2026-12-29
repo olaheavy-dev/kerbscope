@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ReportCardView } from "@/components/ReportCardView";
 import { ShortReportCard } from "@/components/ShortReportCard";
 import { cardFileName, cardFileTitle, reportCard } from "@/lib/reportCard/card";
+import { PICTURE_CREDIT as CREDIT } from "@/lib/reportCard/credit";
 import { type CardKind, drawCard } from "@/lib/reportCard/draw";
 import { beamEdge } from "@/lib/reportCard/hero";
 import { recordCanvas } from "@/lib/reportCard/testing/canvas";
@@ -134,7 +135,10 @@ describe("the card on the screen and the saved picture", () => {
 });
 
 describe("the credit for the car picture", () => {
-  const CREDIT = "Car picture: vinish.dev, CC BY 4.0";
+  it("names the maker and the licence, and says that the work was changed", () => {
+    // CC BY 4.0, section 3(a)(1): the creator, a note of changes, and the licence.
+    for (const part of ["vinish.dev", "changed", "CC BY 4.0"]) expect(CREDIT).toContain(part);
+  });
 
   it.each(["short", "whole"] as const)(
     "is the last line of the saved %s card, and not on the page",

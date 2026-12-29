@@ -140,6 +140,16 @@ describe("reportCard", () => {
     expect(cardOf().caption).not.toContain("dashed");
   });
 
+  it("explains a dashed pin on the short card only when that card has one", () => {
+    const tyre = { ...BRAKE, zone: "front_right_tyre", text: "Offside front tyre worn" };
+    const shortOf = (...defects: (typeof BRAKE)[]) =>
+      cardOf({ motHistory: [test("2026-03-14", { defects })] }).short;
+    const hidden = shortOf(tyre, BRAKE);
+    expect(hidden.pins.some((pin) => pin.hidden)).toBe(true);
+    expect(hidden.source).toContain("A dashed pin marks a part the car hides in this picture.");
+    expect(shortOf(BRAKE).source).not.toContain("dashed");
+  });
+
   it("puts problems first", () => {
     const { rows } = cardOf({
       motHistory: [

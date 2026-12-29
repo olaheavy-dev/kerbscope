@@ -20,6 +20,7 @@ import {
   yearlyMiles,
 } from "@/lib/vehicles/checks";
 import { formatDate } from "@/lib/vehicles/dates";
+import { PICTURE_CREDIT } from "@/lib/reportCard/credit";
 import { HIDDEN_PIN_NOTE, layOutPins, partSpotFor } from "@/lib/vehicles/defectZones";
 import {
   failsBeforePass,
@@ -133,12 +134,6 @@ export interface ReportCard {
 
 export const NOT_CHECKED_TEXT =
   "Money owed on the car, theft and write-offs. See and drive the car, and get a full history check, before you pay.";
-
-/**
- * The licence of the 3D cars asks for this wherever a picture made from them goes (src/assets/LICENCE.md). On the
- * site, the Credits window says it in full. The van is the one picture with nothing by vinish.dev in it.
- */
-const PICTURE_CREDIT = "Car picture: vinish.dev, CC BY 4.0";
 
 const ILLUSTRATION = "The picture is an illustration, not this car.";
 
@@ -679,6 +674,7 @@ export function reportCard(records: VehicleAuditResponse, today = todayInUk()): 
   // The items stand under the headline that asks about them, or else beside the test that has them.
   const isAboutItems = rule === "items" || rule === "faults";
   const listed = new Set(lastMot?.short.list?.items.map(({ number }) => number));
+  const shortPins = place(faults.filter(({ number }) => listed.has(number))).pins;
   // A saved card is read later, so it never says "today": the old date makes it write the day.
   const whose = sourceNote(audit, new Date(0));
   const limits =
@@ -694,6 +690,7 @@ export function reportCard(records: VehicleAuditResponse, today = todayInUk()): 
     tone,
     headline,
     picture: { src, width, height },
+    // The van is the one picture with nothing by vinish.dev in it.
     pictureCredit: visual.archetype === "Van" ? null : PICTURE_CREDIT,
     pins,
     caption: [ILLUSTRATION, ...notes].join(" "),
@@ -708,8 +705,13 @@ export function reportCard(records: VehicleAuditResponse, today = todayInUk()): 
         ...row.short,
         list: isAboutItems && row === lastMot ? null : row.short.list,
       })),
-      pins: place(faults.filter(({ number }) => listed.has(number))).pins,
-      source: `${whose} ${ILLUSTRATION} ${limits}`,
+      pins: shortPins,
+      source: [
+        whose,
+        ILLUSTRATION,
+        ...(shortPins.some(({ hidden }) => hidden) ? [HIDDEN_PIN_NOTE] : []),
+        limits,
+      ].join(" "),
     },
   };
 }

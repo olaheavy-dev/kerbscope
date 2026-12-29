@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
+import { PICTURE_CREDIT } from "../src/lib/reportCard/credit";
 import { check } from "./sample-car";
 
 /** A file name has hyphens, so a plate is looked for by its letters and digits only. */
@@ -61,7 +62,7 @@ for (const plate of ["YP17KRI", "MK15CLI", "BD18KMI", "NK25ZTI"]) {
     const file = await save(page, "Save as a PDF", whole);
     const bytes = file.bytes.toString("latin1");
     const saved = wordsIn(bytes);
-    expect(saved).toContain("Car picture: vinish.dev, CC BY 4.0");
+    expect(saved).toContain(PICTURE_CREDIT);
     if (plate === "BD18KMI") {
       const pins = card.getByTestId("card-pin");
       await expect(pins.filter({ hasText: "1" })).toHaveCSS("border-top-style", "dashed");
@@ -123,7 +124,7 @@ for (const plate of ALL_PLATES) {
     // The credit is only on the saved picture, because that picture leaves our site.
     // The van is the one car with nothing by vinish.dev in it.
     const isVan = /van/.test((await card.locator("img").getAttribute("src"))!);
-    const credit = isVan ? "" : words("Car picture: vinish.dev, CC BY 4.0");
+    const credit = isVan ? "" : words(PICTURE_CREDIT);
     expect(hidden.words).toBe(words((await card.textContent())!) + credit);
     for (const text of [hidden.words, hidden.name, hidden.bytes.toString("latin1")]) {
       expect(plain(text)).not.toContain(plain(plate));
