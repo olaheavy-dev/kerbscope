@@ -70,7 +70,7 @@ public sealed partial class DatabaseAccessTests
     [InlineData("db.Database.GetDbConnection()")]
     public void TheCheckSeesADirectRoute(string code) => Assert.Matches(DirectRoute(), code);
 
-    /// <summary>EF's own strategy would put a passing error like this one inside an InvalidOperationException.</summary>
+    /// <summary>Callers catch the database's own error, so EF Core must not hand it on inside another.</summary>
     [DatabaseFact]
     public async Task AStoreThatWaitsTooLong_GivesTheDatabasesOwnError()
     {
