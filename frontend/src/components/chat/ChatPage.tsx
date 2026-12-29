@@ -140,7 +140,7 @@ type Reply =
   | { kind: "tool"; topic: ToolTopic; plate?: string }
   /** Asks for the cars to compare, or reads the plates that the person typed. */
   | { kind: "compare"; form: CompareStart }
-  | { kind: "compared"; pair: CarPair }
+  | { kind: "compared"; pair: CarPair; takesFocus: boolean }
   | { kind: "which-car"; card?: RecordCard | "history" }
   | {
       kind: "ask";
@@ -493,17 +493,18 @@ export function ChatPage({ below }: { below?: ReactNode }) {
     setUnclear(null);
     setFailedPlate(null);
     setHeld(question);
+    const wentIntoBox = watchForPerson(boxRef.current, signal);
     try {
       const audit = await fetchVehicleAudit(wanted, signal);
       if (signal.aborted) return;
       setCar(audit);
-      // The person can have started a question in the meantime. It stays, and they can go on typing.
+      // The person can have gone into the box in the meantime. Their words stay, and they can go on typing.
       const box = boxRef.current;
       keepsBoxRef.current =
         !started &&
         box !== null &&
         document.activeElement === box &&
-        plainPlate(box.value) !== wanted;
+        (wentIntoBox() || plainPlate(box.value) !== wanted);
       setTyped((now) => (plainPlate(now) === wanted ? "" : now));
       setPlateOpen(false);
       setHeld(null);
@@ -876,8 +877,8 @@ export function ChatPage({ below }: { below?: ReactNode }) {
           >
             <CompareForm
               {...reply.form}
-              onCompared={(pair) => {
-                replaceReply(turn.id, { kind: "compared", pair });
+              onCompared={(pair, takesFocus) => {
+                replaceReply(turn.id, { kind: "compared", pair, takesFocus });
                 // The next question is about the open car when it is one of the two, or about the first.
                 setCar((open) => {
                   const plateOf = (audit: VehicleAuditResponse) =>
@@ -895,6 +896,7 @@ export function ChatPage({ below }: { below?: ReactNode }) {
         return (
           <CompareCard
             pair={reply.pair}
+            takesFocus={reply.takesFocus}
             busy={busy}
             onOpen={(audit) => {
               setCar(audit);
@@ -1103,6 +1105,22 @@ export function ChatPage({ below }: { below?: ReactNode }) {
       <SiteFooter />
     </div>
   );
+}
+
+const QUIET_KEYS = new Set(["Enter", "Escape", "Control", "Shift", "Alt", "Meta", "CapsLock"]);
+
+/**
+ * Says if the person goes into the box from now on. The focus alone cannot tell: after Enter, it is still in the
+ * box. A held Enter key repeats, so Enter does not count. Nor does a key that writes nothing and moves nothing.
+ */
+function watchForPerson(box: HTMLInputElement | null, signal: AbortSignal): () => boolean {
+  let isIn = false;
+  const note = (event: Event) => {
+    if (!(event instanceof KeyboardEvent && QUIET_KEYS.has(event.key))) isIn = true;
+  };
+  for (const kind of ["focus", "pointerdown", "keydown"])
+    box?.addEventListener(kind, note, { signal });
+  return () => isIn;
 }
 
 /** The same sides as the header and the footer. */
