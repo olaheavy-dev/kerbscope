@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { InfoButton } from "@/components/InfoButton";
 
@@ -86,4 +86,62 @@ it("closes when the keyboard moves on", () => {
   fireEvent.click(button());
   act(() => screen.getByRole("link").focus());
   expect(isOpen()).toBe(false);
+});
+
+// Next.js 16 runs from Safari 16.4, and Safari has the popover from version 17.
+describe("in a browser without the popover", () => {
+  const { showPopover, hidePopover } = HTMLElement.prototype;
+  beforeEach(() => {
+    Reflect.deleteProperty(HTMLElement.prototype, "showPopover");
+    Reflect.deleteProperty(HTMLElement.prototype, "hidePopover");
+  });
+  afterEach(() => {
+    cleanup();
+    Object.assign(HTMLElement.prototype, { showPopover, hidePopover });
+  });
+
+  it("keeps the text closed at first, with the same names for a screen reader", () => {
+    show();
+    expect(screen.getByText(WORDS)).not.toBeVisible();
+    expect(isOpen()).toBe(false);
+    expect(button()).toHaveAccessibleDescription(WORDS);
+  });
+
+  it("opens in the page with a press, and closes with a second one", () => {
+    show();
+    for (let time = 0; time < 2; time++) {
+      fireEvent.click(button());
+      expect(isOpen()).toBe(true);
+      expect(screen.getByText(WORDS)).toBeVisible();
+      fireEvent.click(button());
+      expect(isOpen()).toBe(false);
+      expect(screen.getByText(WORDS)).not.toBeVisible();
+    }
+  });
+
+  it("closes with Escape, and only then leaves Escape to the window", () => {
+    show();
+    fireEvent.click(button());
+    // false: the browser may not close the window with this press.
+    expect(fireEvent.keyDown(button(), { key: "Escape" })).toBe(false);
+    expect(screen.getByText(WORDS)).not.toBeVisible();
+    expect(fireEvent.keyDown(button(), { key: "Escape" })).toBe(true);
+  });
+
+  it("moves nothing on the page when a mouse passes or the keyboard goes on", () => {
+    show();
+    enter(button());
+    later();
+    expect(isOpen()).toBe(false);
+    act(() => button().focus());
+    fireEvent.click(button());
+    act(() => screen.getByRole("link").focus());
+    expect(isOpen()).toBe(true);
+  });
+
+  it.each([false, true])("goes with its card, open: %s", (opened) => {
+    const { unmount } = show();
+    if (opened) fireEvent.click(button());
+    expect(unmount).not.toThrow();
+  });
 });

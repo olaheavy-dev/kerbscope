@@ -68,7 +68,7 @@ export function Choices<Value extends string>({
           return (
             // The explanation opens under the hint, so both can be read together.
             <div key={option.value} data-explained>
-              <div className="flex items-center gap-1">
+              <div className="flex flex-wrap items-center gap-1">
                 {answer}
                 {option.info}
               </div>

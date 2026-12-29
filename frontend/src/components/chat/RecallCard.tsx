@@ -56,8 +56,8 @@ export function RecallCard({
   const details =
     items.length > 0 ? (
       <DetailsDialog title={title} count={items.length} isQuiet>
-        <div data-explained className="flex items-center gap-1">
-          <p className="text-text-secondary text-base leading-relaxed">
+        <div data-explained className="flex flex-wrap items-center gap-1">
+          <p className="text-text-secondary max-w-[calc(100%-3rem)] text-base leading-relaxed">
             {isToFix ? "The recall on this car may be one of these. " : ""}
             Each one covers only some cars, and one may be missing.
           </p>
@@ -126,7 +126,7 @@ export function RecallCard({
       </div>
       {isToFix ? null : (
         <section aria-label="Cars like this one" className="flex flex-col gap-3">
-          <div data-explained className="flex items-start gap-2">
+          <div data-explained className="flex flex-wrap items-start gap-2">
             <div className="min-w-0 flex-1">
               <h3 className={HEADING_CLASS}>
                 <CarIcon className="mt-0.5 h-5 w-5" />

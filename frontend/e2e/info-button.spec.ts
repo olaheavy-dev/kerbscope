@@ -223,3 +223,56 @@ test("it does not move with reduced motion, and has an edge in forced colours", 
   expect(look).toEqual({ borderTopWidth: "1px", isSame: false });
   await expect(button(page).locator("svg")).toBeVisible();
 });
+
+test("without the popover, as in Safari 16, the text opens in the page under its line", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    for (const name of ["showPopover", "hidePopover", "togglePopover", "popover"]) {
+      Reflect.deleteProperty(HTMLElement.prototype, name);
+    }
+  });
+  await page.clock.setFixedTime(new Date("2026-07-08T12:00:00Z"));
+  await page.route("**/api/v1/verifiers/cra-window", (route) =>
+    route.fulfill({
+      json: {
+        tier: "SixMonthRepairOrReplace",
+        daysSincePurchase: 120,
+        daysRemainingInCurrentWindow: 62,
+        creditCardLiability: "NotCreditCard",
+        statutoryCitation: "",
+        summary: "",
+        lastDayToReject: "2026-04-09",
+        lastDayOfSixMonths: "2026-09-09",
+      },
+    }),
+  );
+  await page.setViewportSize({ width: 360, height: 740 });
+  await openRights(page);
+  await expect(words(page)).toBeHidden();
+
+  await button(page).click();
+  await expect(words(page)).toBeVisible();
+  const text = (await words(page).boundingBox())!;
+  const line = (await button(page).boundingBox())!;
+  expect(text.y).toBeGreaterThanOrEqual(line.y + line.height);
+  expect(text.x + text.width).toBeLessThanOrEqual(360);
+  for (const other of ["Anyone who sells cars as a business.", "A private seller"]) {
+    const box = (await dialog(page).getByText(other, { exact: true }).boundingBox())!;
+    expect(covers(text, box), other).toBe(false);
+  }
+  const { violations } = await new AxeBuilder({ page }).analyze();
+  expect(violations).toEqual([]);
+
+  await page.keyboard.press("Escape");
+  await expect(words(page)).toBeHidden();
+  await expect(dialog(page)).toBeVisible();
+
+  await button(page).click();
+  await dialog(page).getByRole("radio", { name: "A dealer" }).check();
+  await dialog(page).getByLabel("When did you get the car?").fill("2026-03-10");
+  await dialog(page).getByLabel("When did you first notice the fault?").fill("2026-07-01");
+  await dialog(page).getByLabel("Hire purchase (HP)").check();
+  await dialog(page).getByRole("button", { name: "Check your rights" }).click();
+  await expect(dialog(page).getByText("You are here")).toBeVisible();
+});

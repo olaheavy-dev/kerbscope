@@ -1,6 +1,14 @@
 "use client";
 
-import { type PointerEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
+import {
+  type PointerEvent,
+  type ReactNode,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 
 import { InfoIcon } from "@/components/Icons";
 
@@ -10,6 +18,10 @@ const GAP = 6;
 /** Long enough that a mouse on its way to something else opens nothing, and that it can reach the text. */
 const OPEN_AFTER = 120;
 const CLOSE_AFTER = 300;
+
+/** Next.js 16 runs from Safari 16.4, and Safari has the popover from version 17. */
+const canPopOver = () => "showPopover" in HTMLElement.prototype;
+const neverChanges = () => () => {};
 
 /** The nearest part of the page that scrolls, or null for the page itself. */
 const scrollerOf = (element: Element) => element.closest("[data-scroller]");
@@ -67,6 +79,9 @@ function isInSight(button: HTMLElement) {
  * closes it and not the window:
  * https://developer.mozilla.org/en-US/docs/Web/API/Popover_API. It is "auto" and not "hint", because Safari
  * has "hint" only from version 27.3. Our code gives it its place, because Safari has anchors only from 26.
+ *
+ * In a browser without the popover, a press opens and closes the text in the page, under its line. So the line
+ * has to wrap. A mouse opens nothing there, because the page would move under it.
  */
 export function InfoButton({
   about,
@@ -88,14 +103,36 @@ export function InfoButton({
   /** The person pressed the button, so the text does not go when the mouse does. */
   const isKept = useRef(false);
   const [isOpen, setIsOpen] = useState(false);
+  const isPopover = useSyncExternalStore(neverChanges, canPopOver, () => true);
 
   function show() {
+    if (!isPopover) {
+      setIsOpen(true);
+      return;
+    }
     textRef.current?.showPopover();
     if (buttonRef.current && textRef.current) place(buttonRef.current, textRef.current, opensUp);
   }
 
+  function hide() {
+    if (isPopover) textRef.current?.hidePopover();
+    else setIsOpen(false);
+  }
+
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen || isPopover) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      // This press closes the text, and not the window around it.
+      event.preventDefault();
+      setIsOpen(false);
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [isOpen, isPopover]);
+
+  useEffect(() => {
+    if (!isOpen || !isPopover) return;
     const text = textRef.current;
     const onMove = (event: Event) => {
       if (!buttonRef.current || !text) return;
@@ -109,19 +146,20 @@ export function InfoButton({
       window.removeEventListener("scroll", onMove, true);
       window.removeEventListener("resize", onMove);
     };
-  }, [isOpen, opensUp]);
+  }, [isOpen, isPopover, opensUp]);
 
   // Also when Next.js hides the page and keeps it.
   useEffect(() => {
     const text = textRef.current;
     return () => {
       window.clearTimeout(timer.current);
-      text?.hidePopover();
+      if (canPopOver()) text?.hidePopover();
+      else setIsOpen(false);
     };
   }, []);
 
   function onPointerEnter({ pointerType, target }: PointerEvent) {
-    if (pointerType === "touch") return;
+    if (pointerType === "touch" || !isPopover) return;
     window.clearTimeout(timer.current);
     if (!isOpen && buttonRef.current?.contains(target as Node)) {
       timer.current = window.setTimeout(show, OPEN_AFTER);
@@ -129,19 +167,20 @@ export function InfoButton({
   }
 
   function onPointerLeave({ pointerType }: PointerEvent) {
-    if (pointerType === "touch") return;
+    if (pointerType === "touch" || !isPopover) return;
     window.clearTimeout(timer.current);
     if (isKept.current) return;
-    timer.current = window.setTimeout(() => textRef.current?.hidePopover(), CLOSE_AFTER);
+    timer.current = window.setTimeout(hide, CLOSE_AFTER);
   }
 
   return (
     <div
-      className={`inline-flex shrink-0 ${className}`}
+      // Without a box of its own, the text can take a whole line of the row around it.
+      className={isPopover ? "inline-flex shrink-0" : "contents"}
       onBlur={({ relatedTarget, currentTarget }) => {
         // A press on the text gives the focus to the window around both, and then the text stays.
-        if (!relatedTarget || relatedTarget.contains(currentTarget)) return;
-        if (!currentTarget.contains(relatedTarget)) textRef.current?.hidePopover();
+        if (!isPopover || !relatedTarget || relatedTarget.contains(currentTarget)) return;
+        if (!currentTarget.contains(relatedTarget)) hide();
       }}
     >
       <button
@@ -155,39 +194,44 @@ export function InfoButton({
         onClick={(event) => {
           event.preventDefault();
           window.clearTimeout(timer.current);
-          if (isOpen && isKept.current) {
-            textRef.current?.hidePopover();
+          if (isOpen && (isKept.current || !isPopover)) {
+            hide();
             return;
           }
           if (!isOpen) show();
-          isKept.current = true;
+          isKept.current = isPopover;
         }}
         onPointerEnter={onPointerEnter}
         onPointerLeave={onPointerLeave}
-        className="text-text-secondary hover:bg-surface-hover hover:text-text-primary aria-expanded:bg-accent-soft aria-expanded:text-accent-primary grid min-h-11 min-w-11 cursor-pointer place-items-center rounded-full transition-colors"
+        className={`text-text-secondary hover:bg-surface-hover hover:text-text-primary aria-expanded:bg-accent-soft aria-expanded:text-accent-primary grid min-h-11 min-w-11 shrink-0 cursor-pointer place-items-center rounded-full transition-colors ${className}`}
       >
         <InfoIcon className="h-5 w-5" />
       </button>
       <div
         ref={textRef}
         id={id}
-        popover="auto"
+        popover={isPopover ? "auto" : undefined}
+        hidden={!isPopover && !isOpen}
         onBeforeToggle={({ newState }) => {
           if (newState === "closed") isKept.current = false;
           setIsOpen(newState === "open");
         }}
         onPointerEnter={onPointerEnter}
         onPointerLeave={onPointerLeave}
-        className="group/info border-border-secondary bg-bg-secondary text-text-primary fixed inset-auto m-0 w-[min(18.5rem,calc(100vw-1.5rem))] overflow-visible rounded-md border text-left text-[0.9375rem] leading-normal font-normal shadow-lg transition-opacity duration-150 starting:opacity-0"
+        className={`border-border-secondary bg-bg-secondary text-text-primary rounded-md border text-left text-[0.9375rem] leading-normal font-normal ${isPopover ? "group/info fixed inset-auto m-0 w-[min(18.5rem,calc(100vw-1.5rem))] overflow-visible shadow-lg transition-opacity duration-150 starting:opacity-0" : "mb-2 basis-full"}`}
       >
-        <span
-          aria-hidden="true"
-          className="absolute bottom-full group-data-[side=up]/info:top-full group-data-[side=up]/info:bottom-auto"
-        />
-        <span
-          aria-hidden="true"
-          className="border-border-secondary bg-bg-secondary absolute -top-[7px] h-3 w-3 rotate-45 border-t border-l group-data-[side=up]/info:top-auto group-data-[side=up]/info:-bottom-[7px] group-data-[side=up]/info:rotate-225"
-        />
+        {isPopover ? (
+          <>
+            <span
+              aria-hidden="true"
+              className="absolute bottom-full group-data-[side=up]/info:top-full group-data-[side=up]/info:bottom-auto"
+            />
+            <span
+              aria-hidden="true"
+              className="border-border-secondary bg-bg-secondary absolute -top-[7px] h-3 w-3 rotate-45 border-t border-l group-data-[side=up]/info:top-auto group-data-[side=up]/info:-bottom-[7px] group-data-[side=up]/info:rotate-225"
+            />
+          </>
+        ) : null}
         <span className="block overflow-y-auto px-3.5 py-3 break-words">{children}</span>
       </div>
     </div>

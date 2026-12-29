@@ -13,7 +13,8 @@
 - **`popover="auto"`, not `"hint"`.** Safari has "auto" from version 17, and "hint" only from 27.3 ([MDN data](https://github.com/mdn/browser-compat-data/blob/main/html/global_attributes.json)).
 - **Our code gives the text its place.** Safari has CSS anchors only from 26 ([MDN data](https://github.com/mdn/browser-compat-data/blob/main/css/properties/anchor-name.json)), so an older iPhone would show the text in the wrong place.
 - **It opens above or under the words that it explains,** which the nearest `data-explained` element holds. With very large letters it scrolls in its own box.
-- **The browser closes it** with Escape or a press outside, and leaves the window open. No code of ours takes the key.
+- **The browser closes it** with Escape or a press outside, and leaves the window open.
+- **Without the popover, the text opens in the page.** Next.js 16 [runs from Safari 16.4](https://nextjs.org/docs/app/getting-started/installation#system-requirements), and Safari has the popover from version 17. In such a browser the same button opens and closes the text under its line, closed at first, with the same names for a screen reader. Escape closes it, and there our code takes the key. A mouse that passes and a press elsewhere do nothing, because the page would move.
 - **A screen reader** gets the text as the button's description, without a press.
 
 ## What changes
@@ -38,6 +39,7 @@
 | Smaller repeats | `infoButtons.test.tsx` (compare: 20 pairs; similar cars), `QuoteTool.test.tsx` |
 | Never behind the button, and at most two on a card | `infoButtons.test.tsx`: it also holds the name of every info button, so a new one fails until somebody weighs it |
 | A visitor opens an explanation | `journeys/info-buttons.spec.ts` |
+| A browser without the popover | `InfoButton.test.tsx`, `RightsTool.test.tsx` (check your rights), `page.test.tsx` (start again), `e2e/info-button.spec.ts` |
 | Pictures | Reference pictures of the recalls card, the compare window and the similar cars window |
 
 ## Words before and after

@@ -913,6 +913,27 @@ describe("safety recalls", () => {
     expect(sent(fetchMock, "/stream")).toEqual([]);
   });
 
+  it("starts again with a recalls card open, also in a browser without the popover", async () => {
+    const { showPopover, hidePopover } = HTMLElement.prototype;
+    Reflect.deleteProperty(HTMLElement.prototype, "showPopover");
+    Reflect.deleteProperty(HTMLElement.prototype, "hidePopover");
+    try {
+      const { card } = await startCheck({
+        ...SAMPLE_AUDIT,
+        recall: "Unknown",
+        modelRecalls: RECALLS,
+      });
+      fireEvent.click(within(card).getByRole("button", { name: "Safety recalls" }));
+      const recalls = await recallCard();
+      const explain = within(recalls).getAllByRole("button", { name: "How we match recalls" });
+      fireEvent.click(explain.at(-1)!);
+      fireEvent.click(screen.getByRole("button", { name: "Start again" }));
+      expect(screen.queryByRole("article", { name: /^Recalls for/ })).toBeNull();
+    } finally {
+      Object.assign(HTMLElement.prototype, { showPopover, hidePopover });
+    }
+  });
+
   it("puts a recall on this car first, in the result and on the card", async () => {
     const { card } = await startCheck({
       ...SAMPLE_AUDIT,

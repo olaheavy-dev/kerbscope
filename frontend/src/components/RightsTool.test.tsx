@@ -58,6 +58,25 @@ afterEach(() => {
 
 const RETURN = "If the car is faulty, you can return it for a full refund until 9 April 2026";
 
+it.each([false, true])(
+  "checks the rights without the popover, explanation open: %s",
+  async (opened) => {
+    const { showPopover, hidePopover } = HTMLElement.prototype;
+    Reflect.deleteProperty(HTMLElement.prototype, "showPopover");
+    Reflect.deleteProperty(HTMLElement.prototype, "hidePopover");
+    try {
+      const { unmount } = render(<RightsTool />);
+      if (opened) fireEvent.click(screen.getByRole("button", { name: "About dealers" }));
+      fillIn();
+      check();
+      expect(await screen.findByRole("heading", { name: RETURN })).toBeInTheDocument();
+      unmount();
+    } finally {
+      Object.assign(HTMLElement.prototype, { showPopover, hidePopover });
+    }
+  },
+);
+
 it("shows the person's place in words, with the dates from the API", async () => {
   render(<RightsTool />);
   fillIn();
