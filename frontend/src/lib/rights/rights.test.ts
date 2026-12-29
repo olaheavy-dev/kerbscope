@@ -90,3 +90,17 @@ it.each(["CreditCard", "Cash"] as const)(
     expect(isOpen || hint.includes("A chargeback has a time limit.")).toBe(true);
   },
 );
+
+it("does not give a private buyer a dealer answer even if the response contains dates", () => {
+  const report = {
+    tier: "PrivateSaleExcluded" as const,
+    daysSincePurchase: 1,
+    daysRemainingInCurrentWindow: 0,
+    creditCardLiability: null,
+    statutoryCitation: "",
+    summary: "",
+    lastDayToReject: "2020-04-09",
+    lastDayOfSixMonths: "2020-09-09",
+  };
+  expect(rightsAnswer(report, "2020-03-10", "Cash", "2020-03-11")).toBeNull();
+});
