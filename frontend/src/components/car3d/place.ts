@@ -29,6 +29,8 @@ const DIRECTION =
 const BOTH = /\bboth\s*(?:$|[(.,;])|\bboth\s+(?:sides|(?:front|rear)(?!\s*(?:and|&|\/)))\b/i;
 // Cars have these lamps at both ends, so the zone alone does not say which.
 const LAMP_AT_EITHER_END = /\b(?:indicators?|fog lamps?|position lamps?)\b/i;
+/** These parts are the rear end of an exhaust, so naming one says where it is. */
+const TAILPIPE = /\bback[\s-]?box(?:es)?\b|\btail[\s-]?pipes?\b/i;
 const HEADLAMP = /\b(?:headlamps?|headlights?|dipped beam|main beam)\b/i;
 
 /**
@@ -49,6 +51,7 @@ function endIn(zone: string, text: string): End | null {
   const rear = REAR.test(text);
   if (front || rear) return front && rear ? null : front ? "front" : "rear";
   if (zone === "front_lights" && LAMP_AT_EITHER_END.test(text) && !HEADLAMP.test(text)) return null;
+  if (zone === "exhaust_emissions" && TAILPIPE.test(text)) return "rear";
   if (zone.startsWith("front")) return "front";
   return zone.startsWith("rear") ? "rear" : null;
 }
@@ -56,6 +59,18 @@ function endIn(zone: string, text: string): End | null {
 export function placeOf(zone: string, text: string): Place {
   return { side: sideIn(text), end: endIn(zone, text) };
 }
+
+export const namesEngine = (text: string): boolean => /\bengine\b/i.test(text);
+
+/**
+ * An exhaust runs along the car, and oil can leak at either end. With no front or rear in the text,
+ * the pin goes under the middle of the car and not on the tailpipe or the engine.
+ */
+export const isUnderMiddle = (zone: string, text: string): boolean =>
+  placeOf(zone, text).end === null &&
+  (zone === "exhaust_emissions" || (zone === "engine_bay" && !namesEngine(text)));
+
+const CENTRE = /\b(?:cent(?:re|er|ral)|middle|mid)\b/i;
 
 const list = (numbers: readonly string[]) =>
   `${numbers.length > 1 ? "items" : "item"} ${new Intl.ListFormat("en-GB").format(numbers)}`;
@@ -81,11 +96,30 @@ export const isHighStopLamp = (zone: string, text: string): boolean =>
 const hasOnlyOne = (zone: string, text: string) =>
   isInteriorMirror(zone, text) || isPlateLamp(zone, text) || isHighStopLamp(zone, text);
 
-/** Says which details the MOT text leaves out, for parts a car has more than one of. */
-export function placeNotes(
-  items: readonly { number: number; zone: string; label: string; place: Place }[],
-  whereTheyGo = "Those pins are in the middle.",
-): string[] {
+const IN_THE_MIDDLE = "Those pins are in the middle.";
+
+interface NotedItem {
+  number: number;
+  zone: string;
+  label: string;
+  place: Place;
+}
+
+/** Says which details the MOT text leaves out, for parts that can be in more than one place. */
+export function placeNotes(items: readonly NotedItem[], whereTheyGo = IN_THE_MIDDLE): string[] {
+  if (whereTheyGo === IN_THE_MIDDLE) return notesFor(items, whereTheyGo);
+  // A picture shows most pins at the end you can see, but these are in the middle there too.
+  const inMiddle = ({ zone, label }: NotedItem) => isUnderMiddle(zone, label);
+  return [
+    ...notesFor(
+      items.filter((item) => !inMiddle(item)),
+      whereTheyGo,
+    ),
+    ...notesFor(items.filter(inMiddle), IN_THE_MIDDLE),
+  ];
+}
+
+function notesFor(items: readonly NotedItem[], whereTheyGo: string): string[] {
   const noSide: string[] = [];
   const bothSides: string[] = [];
   const noEnd: string[] = [];
@@ -96,7 +130,12 @@ export function placeNotes(
     const onEachSide = atEachWheel || zone === "mirrors" || /\bsills?\b/i.test(label);
     if (onEachSide && place.side === null) noSide.push(number);
     if (onEachSide && place.side === "both") bothSides.push(number);
-    if (atEachWheel && place.end === null) noEnd.push(number);
+    // A sill runs along the car, so its middle is a fair place. A sub-frame is at one end.
+    const isUnderneath = zone === "chassis_underbody" && !onEachSide;
+    const atEitherEnd = atEachWheel || isUnderneath || isUnderMiddle(zone, label);
+    if (atEitherEnd && place.end === null && !(CENTRE.test(label) && !atEachWheel)) {
+      noEnd.push(number);
+    }
   });
   const notes: string[] = [];
   if (noSide.length > 0) notes.push(`The MOT text does not give the side for ${list(noSide)}.`);

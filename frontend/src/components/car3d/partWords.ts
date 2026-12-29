@@ -8,13 +8,13 @@ import { severityTone } from "@/lib/vehicles/severity";
 export const OTHER_PART: Record<"brake" | "tyre" | "suspension" | "headlamp" | "exhaust", RegExp> =
   {
     brake:
-      /\b(?:hoses?|pipes?|cables?|ferrules?|unions?|back ?plates?|shields?|levers?|mountings?|brackets?|sensors?|valves?|cylinders?)\b/,
+      /\b(?:hoses?|pipes?|cables?|ferrules?|unions?|back ?plates?|shields?|guards?|covers?|levers?|mountings?|brackets?|sensors?|valves?|cylinders?)\b/,
     tyre: /\b(?:pressure|monitoring|tpms|valves?|sensors?)\b/,
     suspension:
       /\b(?:mountings?|seats?|prescribed|bush(?:es)?|pins?|shackles?|brackets?|links?|arms?)\b/,
     headlamp: /\b(?:washers?|wipers?|cleaning|level(?:l?ing|l?er)|switch(?:es)?|wiring)\b/,
     exhaust:
-      /\b(?:emissions?|heat[ -]?shields?|shields?|mounts?|hangers?|rubbers?|clamps?|catalysts?|catalytic|dpf|filters?|springs?|recirculation|valves?|opacity|readings?|analysis|levels?|test|content|concentrations?|limits?|co|hc|monoxide|hydrocarbons?|lambda|smoke|mountings?|brackets?|sensors?)\b/,
+      /\b(?:emissions?|heat[ -]?shields?|shields?|mounts?|hangers?|rubbers?|clamps?|catalysts?|catalytic|dpf|filters?|springs?|manifolds?|recirculation|valves?|opacity|readings?|analysis|levels?|test|content|concentrations?|limits?|co|hc|monoxide|hydrocarbons?|lambda|smoke|mountings?|brackets?|sensors?)\b/,
   };
 
 // These names also select the materials on the car. Keep Three.js out of the chat bundle.
