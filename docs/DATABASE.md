@@ -10,12 +10,14 @@ Kerbscope keeps four things in PostgreSQL: the day's AI cost, the answer ratings
    dotnet Kerbscope.Api.dll migrate
    ```
 
-   In a container, the image's entry point is already `dotnet Kerbscope.Api.dll`, so the container's command is `migrate`. It reads `ConnectionStrings__kerbscope` from the environment or from a file in `/run/secrets`, as the server does. It starts no web server. It applies the migrations that are missing, prints each one, and keeps every row. It is safe to run again or twice at once. Then it checks that no migration is pending, and that every column has its type and every table its keys: it ends with 0 if so, and with 1 and a reason if not. It runs as the owner, so it cannot check the app role's rights. The server does that when it starts.
+   In a container, the image's entry point is already `dotnet Kerbscope.Api.dll`, so the container's command is `migrate`. It reads `ConnectionStrings__kerbscope` from the environment or from a file in `/run/secrets`, as the server does. It starts no web server. It applies the migrations that are missing, prints each one, and keeps every row. It is safe to run again or twice at once. Then it checks that no migration is pending, and that every column has its type and may be empty only where the app allows it, and that every table has its keys: it ends with 0 if so, and with 1 and a reason if not. It runs as the owner, so it cannot check the app role's rights. The server does that when it starts.
 
 2. After the first run, and after a release that adds a table, give the app's role its rights (below).
 3. Start the app with its own role.
 
-A live server stops at its start when the role or password is refused, the database does not exist, the role may not use the schema, a migration is not applied, or a column, a key or a right is missing, or a column has another type. The message names what is wrong. A database that is newer than the app is fine, so an older app can start during a release.
+On the live site, `tools/release.sh` does step 1 in every release, before it replaces anything ([The live website](architecture/PRODUCTION.md#a-release)).
+
+A live server stops at its start when the role or password is refused, the database does not exist, the role may not use the schema, a migration is not applied, or a column, a key or a right is missing, or a column has another type, may be empty where the app needs a value, or needs a value where the app may leave it empty. The message names what is wrong. A database that is newer than the app is fine, so an older app can start during a release. When the database has a later migration than the app knows, the app does not compare types or empty values, so a release may widen a type. `migrate` says so in its last line. It still stops when a table, a column, a key or a right is missing.
 
 A server that cannot reach the database at its start still starts, and writes an error to its log. Car checks need no database, and no paid AI call is made when the day's total cannot be read.
 

@@ -1,0 +1,80 @@
+using System.Diagnostics;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+using Kerbscope.Api;
+using Kerbscope.Infrastructure.GovUk;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+
+/// <summary>
+/// Runs inside the API while tools/measure-memory.sh measures it, and never on a live server. .NET loads it
+/// because of DOTNET_STARTUP_HOOKS (https://github.com/dotnet/runtime/blob/main/docs/design/features/host-startup-hook.md),
+/// so the image itself is not changed. It does three things:
+/// it lets more than 2 requests a second go to the stand-in for DVLA, or filling the memory with cars would take
+/// over 30 minutes; on the signal USR1 it writes how much is kept; and on USR2 it reads the recall file again, which
+/// the API does once a day.
+/// </summary>
+internal static class StartupHook
+{
+    private const int AskedForCounts = 10;
+    private const int AskedForRecallFile = 12;
+
+    // Kept here, because a registration that is thrown away stops listening.
+    private static readonly List<PosixSignalRegistration> Signals = [];
+
+    public static void Initialize() => DiagnosticListener.AllListeners.Subscribe(new Watcher<DiagnosticListener>(source =>
+    {
+        if (source.Name == "Microsoft.Extensions.Hosting")
+        {
+            source.Subscribe(new Watcher<KeyValuePair<string, object?>>(step =>
+            {
+                if (step is { Key: "HostBuilt", Value: IHost host })
+                {
+                    Start(host.Services);
+                }
+            }));
+        }
+    }));
+
+    private static void Start(IServiceProvider services)
+    {
+        foreach (var provider in (string[])["DVLA", "DVSA"])
+        {
+            TurnsOf(services.GetRequiredKeyedService<ProviderTurns>(provider)) = new SemaphoreSlim(10_000, 10_000);
+        }
+
+        Signals.Add(PosixSignalRegistration.Create((PosixSignal)AskedForCounts, signal =>
+        {
+            signal.Cancel = true;
+            var cars = (InMemoryVehicleResponseCache)services.GetRequiredService<IVehicleResponseCache>();
+            Console.WriteLine($"MEASURE cars={cars.DvlaEntryCount} histories={cars.MotEntryCount} visitors={services.GetRequiredService<VisitorDays>().Counted}");
+        }));
+        Signals.Add(PosixSignalRegistration.Create((PosixSignal)AskedForRecallFile, signal =>
+        {
+            signal.Cancel = true;
+            _ = ReadRecallFileAsync(services);
+        }));
+    }
+
+    private static async Task ReadRecallFileAsync(IServiceProvider services)
+    {
+        var isRead = await services.GetRequiredService<DvsaRecallFile>().RefreshAsync(CancellationToken.None);
+        Console.WriteLine($"MEASURE recall file {(isRead ? "read again" : "NOT read")}");
+    }
+
+    [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_turns")]
+    private static extern ref SemaphoreSlim TurnsOf(ProviderTurns turns);
+
+    private sealed class Watcher<T>(Action<T> next) : IObserver<T>
+    {
+        public void OnNext(T value) => next(value);
+
+        public void OnCompleted()
+        {
+        }
+
+        public void OnError(Exception error)
+        {
+        }
+    }
+}
