@@ -121,7 +121,9 @@ for (const plate of ALL_PLATES) {
     };
     const hidden = await saved();
     // The credit is only on the saved picture, because that picture leaves our site.
-    const credit = words("Car picture: vinish.dev, CC BY 4.0");
+    // The van is the one car with nothing by vinish.dev in it.
+    const isVan = /van/.test((await card.locator("img").getAttribute("src"))!);
+    const credit = isVan ? "" : words("Car picture: vinish.dev, CC BY 4.0");
     expect(hidden.words).toBe(words((await card.textContent())!) + credit);
     for (const text of [hidden.words, hidden.name, hidden.bytes.toString("latin1")]) {
       expect(plain(text)).not.toContain(plain(plate));

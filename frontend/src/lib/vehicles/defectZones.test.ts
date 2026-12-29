@@ -37,8 +37,8 @@ describe("the part each MOT item names", () => {
 
   it("points to the projected front hub on the plain hatchback", () => {
     expect(on("Hatchback", "front_left_brake", "Nearside front brake disc worn")).toEqual({
-      x: 46,
-      y: 81.7,
+      x: 45.6,
+      y: 80.5,
       hidden: false,
     });
   });
@@ -72,7 +72,7 @@ describe("the part each MOT item names", () => {
   });
 
   it("puts a rear lamp at the back, whatever short code the tester used", () => {
-    expect(on("Van", "rear_lights", "N/S/R position lamp out")).toMatchObject({ x: 91 });
+    expect(on("Van", "rear_lights", "N/S/R position lamp out")).toMatchObject({ x: 87.2 });
     expect(on("Van", "tyres", "N/S/R tyre worn")).toMatchObject({ x: van.rearWheel[0] });
   });
 
@@ -110,7 +110,7 @@ describe("the part each MOT item names", () => {
   });
 
   it("puts only a sill on the sill, and no pin for a sub-frame, which the picture hides", () => {
-    expect(on("SUV", "chassis_underbody", "Nearside sill corroded")).toMatchObject({ x: 69 });
+    expect(on("SUV", "chassis_underbody", "Nearside sill corroded")).toMatchObject({ x: 70 });
     expect(on("SUV", "chassis_underbody", "Front Sub-frame corroded")).toBeNull();
   });
 

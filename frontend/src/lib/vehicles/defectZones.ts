@@ -32,20 +32,19 @@ export function partSpotFor(car: PicturePoints, zone: string, text: string): Par
   // With no side, or both, the pin goes on the side you can see. The page says so in words.
   const far = side === "offside";
   const rear = end === "rear";
-  // The far rear corner is behind the car, about this far from the near one.
-  const across: Point = [-30, 8];
 
   if (/brakes?$/.test(zone)) {
-    if (rear) return spot(car.rearWheel, far, far ? across : undefined);
+    if (rear) return spot(far ? car.farRearWheel : car.rearWheel, far);
     return spot(far ? car.farFrontWheel : car.frontWheel, far);
   }
   if (/tyres?$/.test(zone)) {
-    if (rear) return far ? spot(car.rearWheel, true, [-30, 18]) : spot(car.rearTyre);
+    if (rear) return far ? spot(car.farRearWheel, true, [0, 10]) : spot(car.rearTyre);
     // The front bumper obscures the tyre on the far side.
     return far ? spot(car.farFrontWheel, true) : spot(car.frontTyre);
   }
   if (/suspension$/.test(zone)) {
-    if (rear) return spot(car.rearWheel, far, far ? [-30, -8] : [-1, -17]);
+    if (rear)
+      return far ? spot(car.farRearWheel, true, [0, -8]) : spot(car.rearWheel, false, [-1, -17]);
     return far ? spot(car.farFrontWheel, true, [0, -22]) : spot(car.frontStrut);
   }
   if (/lights$/.test(zone)) {
@@ -73,7 +72,7 @@ export function partSpotFor(car: PicturePoints, zone: string, text: string): Par
     case "chassis_underbody": {
       // Only a sill has a place on the photo. A sub-frame or a floor is under the car.
       if (!/\bsills?\b/i.test(text)) return null;
-      const along: Point = end === "front" ? [-12, 4] : rear ? [9, -3] : [0, 0];
+      const along: Point = end === "front" ? [-12, 5] : rear ? [9, -4.5] : [0, 0];
       return spot(car.sill, far, far ? [along[0] - 32, along[1] + 8] : along);
     }
     case "exhaust_emissions":
@@ -83,7 +82,7 @@ export function partSpotFor(car: PicturePoints, zone: string, text: string): Par
         const [farX, farY] = car.farFrontWheel;
         return spot([(x + farX) / 2, (y + farY) / 2], true);
       }
-      return spot(car.rearWheel, true, far ? [-20, 14] : [4, 9]);
+      return spot(far ? car.farExhaust : car.exhaust, true);
     default:
       return null;
   }

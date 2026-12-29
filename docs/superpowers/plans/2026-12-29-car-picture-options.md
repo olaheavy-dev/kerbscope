@@ -22,7 +22,7 @@ Measured from the original file and the two local preview exports. Both exports 
 
 ## Choice and rollout
 
-The owner said “let's go with A and continue with #240 and #248”. The general hatchback is the exact 59,060 byte file from A. We checked it beside the Fiesta before making the other cars. The [sources, licences and image brief](../../../frontend/src/assets/LICENCE.md) cover the six body shapes and fifteen model pictures. Compare [all 21 on light](../../assets/248/cars-light.webp) and [on dark](../../assets/248/cars-dark.webp).
+The owner said “let's go with A and continue with #240 and #248”. We checked the hatchback beside the Fiesta before making the other cars. The [sources, licences and image brief](../../../frontend/src/assets/LICENCE.md) cover the six body shapes and fifteen model pictures. Compare [all 21 on light](../../assets/248/cars-light.webp) and [on dark](../../assets/248/cars-dark.webp).
 
 1. Replace the 21 shared pictures once. The chat, car window and saved report use the same library. The vehicle and MOT data stay the same. Changing the 3D view is outside this work.
 2. Measure the positions on each picture. Use the hub for brakes, the rubber for tyres and each front lamp's own position. The far front tyre is obscured by the bumper. Show its marker as hidden. Check the positions against the picture, including the mirrors and the sill.
@@ -30,9 +30,9 @@ The owner said “let's go with A and continue with #240 and #248”. The genera
 
 | What this proves | Check in `frontend/` |
 | --- | --- |
-| The old hatchback floor is gone and each measured point falls on the car | `e2e/car-pictures.spec.ts` reads the actual WebP pixels. The old hatchback failed under its doors. Allow one step out of 255 for near transparent pixels left by encoding. |
-| The hub stays neutral | The same test samples the centre of the front wheel. At half percentage point intervals, the largest difference between red, green and blue was 20 across the new files and 48 on the old Fiesta. The test allows 32 to leave room for small colour changes. The two full sheets above also check the whole car by eye. |
-| Each MOT item uses its own part, with the far tyre hidden | `src/lib/vehicles/defectZones.test.ts`, including the projected hatchback hub and the Fiesta lamps. The old hatchback marker was at 50%, 74%. The new one is at 46%, 81.7%. |
+| The floor is gone, no tyre or side is cut flat, and every marker falls on the car | `src/lib/vehicles/carPictures.test.ts` reads the pixels of all 21 files. It asks for the marker of each part on each side and end, and checks that wheels, tyres, lamps, sills and exhausts are near the right part. Before the repairs, 73 of its checks failed. It allows one step out of 255 for near transparent pixels left by encoding. |
+| The hub stays neutral | The same test samples the centre of the front wheel at half percentage point intervals. The largest difference between red, green and blue was 48 on the old Fiesta, and the test allows 32. The two full sheets above also check the whole car by eye. |
+| Each MOT item uses its own part, with the far tyre hidden | `src/lib/vehicles/defectZones.test.ts`, including the projected hatchback hub and the Fiesta lamps. The old hatchback marker was at 50%, 74%. The new one is at 45.6%, 80.5%. |
 | Empty history and a brake advisory from the sample API | `journeys/sample-cars.spec.ts` checks NK25 ZTI and YP17 KRI. `e2e/car-window.spec.ts` captures both an unmarked hatchback and a Fiesta with a brake marker. |
 | The report opens and saves | `journeys/report-card.spec.ts` and `e2e/report-card-chat.spec.ts` check downloads. Inspect the two saved sample pictures alongside the window. |
 
@@ -40,4 +40,11 @@ The owner said “let's go with A and continue with #240 and #248”. The genera
 
 The report now carries the same dashed ring and explanation as the car window when a part is hidden. The test for BD18 KMI checks that the hidden brake hose and visible tyre have different rings and the PDF includes the explanation. The drawing test checks that a dashed ring never carries over to the next visible part.
 
-The [creator asks for credit](https://vinish.dev/free-3d-models/realistic-cars) and a note about changes. Include the picture source on the site and in both file formats. [CC BY 4.0, section 3](https://creativecommons.org/licenses/by/4.0/legalcode.en#s3a) describes how to link to credits. Check the chosen placement on a narrow phone and verify that a downloaded card carries its credit without a visit to the 3D view.
+The [creator asks for credit](https://vinish.dev/free-3d-models/realistic-cars) and a note about changes. The owner chose where it goes on 29 December 2026: "Credits window (Recommended)", a window in the chat with the full credits, built in its own change. The page shows no credit beside the cars. The saved report card leaves our site, so its last line says "Car picture: vinish.dev, CC BY 4.0", in the PNG and in the PDF. The van has no such line, because nothing in it comes from vinish.dev. `ShortReportCard.test.tsx` checks both files, and `journeys/report-card.spec.ts` checks a real download.
+
+## Repairs after the review
+
+- **Six general shapes:** made again with [`render-cars.mjs`](../../../frontend/scripts/render-cars.mjs), which keeps the scene in the repository. The hatchback has no white slivers round its wheels. The SUV has no grey strip above its roof and no speck or dent in its front bumper. The van has no torn patch over its front wheel, a smooth roof edge and a plain front door handle. These changes are in the picture only: the 3D view still draws the models as they are.
+- **Five illustrations:** repaired by hand, with no image generator. The front tyre of the Peugeot 3008 is round again. The marks on the wheel caps of the Golf, Corsa, Countryman, C-HR and 3008 are plain.
+- **Exhaust and far rear wheel:** each picture has its own measured points for them. Both are out of sight, so their markers are dashed.
+- **No sage green car is left on the site:** the example on the home page comes from the new Fiesta, and the small car on the Pricing and Privacy pictures is light blue. The picture at the top of the README changed too. Old mock-ups keep their colours, because they show what was approved at the time.
