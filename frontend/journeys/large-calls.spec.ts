@@ -22,7 +22,9 @@ for (const [server, bytes] of [
   }) => {
     await page.goto("/");
     await enlarge(page, "assistant/stream", bytes);
-    const refused = page.waitForResponse("**/api/v1/assistant/stream");
+    const refused = page.waitForResponse("**/api/v1/assistant/stream", {
+      timeout: 3_000, // Without this, a wait for the browser to send the rest would pass.
+    });
     await ask(page, "Can I get my money back?");
     expect((await refused).status()).toBe(413);
     const answer = page.getByRole("article", { name: "Answer" });
@@ -45,7 +47,7 @@ test("a quote that is too large says so, and keeps what was typed", async ({ pag
   await quote.getByLabel("What is it for? (optional)").fill("Front brake discs");
   await quote.getByLabel("Price, in pounds").fill("100");
   await enlarge(page, "verifiers/quote-check", 5_000_000);
-  await quote.getByRole("button", { name: "Check the sums and the MOT" }).click();
+  await quote.getByRole("button", { name: "Check the sums" }).click();
 
   await expect(
     quote.getByText(

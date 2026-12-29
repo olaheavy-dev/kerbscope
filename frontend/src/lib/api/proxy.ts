@@ -89,7 +89,11 @@ export async function forward(
     return problem(404, "Not Found", "No such API path.");
   }
 
-  if (Number(request.headers.get("content-length")) > MOST_BODY_BYTES) return tooLarge();
+  if (Number(request.headers.get("content-length")) > MOST_BODY_BYTES) {
+    // Read and thrown away, because a browser waits for the answer until it has sent everything.
+    request.body?.pipeTo(new WritableStream()).catch(() => {});
+    return tooLarge();
+  }
 
   const base = baseUrl.endsWith("/") ? baseUrl : `${baseUrl}/`;
   // Without the request's query: no page call has one, and a caller's can hold anything, a number plate too.
