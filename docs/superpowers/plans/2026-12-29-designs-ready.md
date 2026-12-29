@@ -2,7 +2,7 @@
 
 **Goal:** a builder can copy the three designs that are not built yet, and get the right colours, figures and facts.
 
-**Not in this plan:** new layouts, and any page of the site. The owner confirmed the finance and guide layouts on 29 December 2026. The changed legal, money and safety words still wait for the owner.
+**Not in this plan:** new layouts, and any page of the site. The owner confirmed the finance and guide layouts on 29 December 2026. They approved the changed legal, money and safety words later that day.
 
 ## What changes
 

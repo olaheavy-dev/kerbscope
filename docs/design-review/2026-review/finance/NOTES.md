@@ -1,7 +1,7 @@
 # Finance Check Mock-ups (#351)
 
 **Date:** 28 December 2026
-**Status:** The layout is **Direction A (`Side-by-Side Cost Ledger`)**, confirmed by the owner on 29 December 2026. The changed legal and money words wait for the owner
+**Status:** The layout is **Direction A (`Side-by-Side Cost Ledger`)**, confirmed by the owner on 29 December 2026. The owner approved the legal and money words on the same day
 **Corrected:** 29 December 2026 ([#420](https://github.com/olaheavy-dev/kerbscope/issues/420))
 **Issue:** [#351](https://github.com/olaheavy-dev/kerbscope/issues/351) (under Epic [#350](https://github.com/olaheavy-dev/kerbscope/issues/350))
 **Build from:** [direction-a.html](direction-a.html). [direction-b.html](direction-b.html) and its pictures are history. They were not chosen, and they keep the old green, the old figures and the old facts. Do not build from them.
@@ -87,4 +87,4 @@ Playwright opened every state at 360, 768 and 1440 px, in light and dark: no sid
 
 The owner chose **Direction A (`Side-by-Side Cost Ledger`)**, for the layout only. On 29 December 2026, asked whether they approved this layout and the layout of the guide page, the owner answered: "Yes, both (Recommended)". An earlier version of this file gave 28 December 2026, but did not record the owner's words.
 
-**The changed legal and money words still wait for the owner.** The answer above does not cover them.
+**The words:** on 29 December 2026 the owner was sent the changed legal and money words, and answered "Approve as they are". No lawyer has read the page. One line, that a person may owe up to the full amount after the finance company ends the agreement, has only Shelter's guide for debt advisers behind it. The owner knew this and chose "Approve as they are" over "Approve, lawyer before launch (Recommended)". A change of these words needs a new answer.

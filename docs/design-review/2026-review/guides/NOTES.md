@@ -1,7 +1,7 @@
 # Guide Page Mock-ups (#352)
 
 **Date:** 28 December 2026
-**Status:** The layout is **Direction A (`Editorial Handbook with Quick Contents Rail`)**, confirmed by the owner on 29 December 2026. The changed legal and safety words wait for the owner
+**Status:** The layout is **Direction A (`Editorial Handbook with Quick Contents Rail`)**, confirmed by the owner on 29 December 2026. The owner approved the legal and safety words on the same day
 **Corrected:** 29 December 2026 ([#420](https://github.com/olaheavy-dev/kerbscope/issues/420))
 **Issue:** [#352](https://github.com/olaheavy-dev/kerbscope/issues/352) (under Epic [#350](https://github.com/olaheavy-dev/kerbscope/issues/350), for Epic [#297](https://github.com/olaheavy-dev/kerbscope/issues/297))
 **Build from:** [direction-a.html](direction-a.html). [direction-b.html](direction-b.html) and its pictures are history. They were not chosen, and they keep the old green, the old figures and the old facts. Do not build from them.
@@ -56,4 +56,4 @@ Playwright opened every state at 360, 768 and 1440 px, in light and dark: no sid
 
 The owner chose **Direction A (`Editorial Handbook with Quick Contents Rail`)**, for the layout only. On 29 December 2026, asked whether they approved this layout and the layout of the finance check, the owner answered: "Yes, both (Recommended)". An earlier version of this file gave 28 December 2026, but did not record the owner's words.
 
-**The changed legal and safety words still wait for the owner.** The answer above does not cover them.
+**The words:** on 29 December 2026 the owner answered "Approve (Recommended)" for the words of the guide "What each MOT result means". The other guides (#293 to #296) bring their own words and sources. A change of these words needs a new answer.
