@@ -31,6 +31,7 @@ import { ReportCardAnswer } from "@/components/chat/ReportCardAnswer";
 import { SimilarCard } from "@/components/chat/SimilarCard";
 import { ScopeReply } from "@/components/chat/ScopeReply";
 import { SiteFooter } from "@/components/SiteFooter";
+import { NumberPlate } from "@/components/NumberPlate";
 import { SiteHeader } from "@/components/SiteHeader";
 import { isScopeReply, isTopicNeeded, TOPICS, type HelpTopic } from "@/lib/assistant/topics";
 import {
@@ -968,9 +969,7 @@ export function ChatPage() {
           <div className={`${CHAT_COLUMN_CLASS} flex flex-wrap items-center gap-x-3 gap-y-1 py-1`}>
             {car ? (
               <>
-                <span className="bg-plate-bg text-plate-ink rounded-sm px-2 py-0.5 font-mono text-sm font-bold tracking-wider">
-                  {car.vehicle.registrationNumber}
-                </span>
+                <NumberPlate plate={car.vehicle.registrationNumber} isCompact />
                 <span className="text-text-primary hidden text-sm font-semibold sm:inline">
                   {carName(car.vehicle)}
                 </span>

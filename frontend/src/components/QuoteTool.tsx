@@ -10,6 +10,7 @@ import {
 } from "@/components/QuoteMotLines";
 import { CHIP_CLASS, SUBMIT_CLASS } from "@/components/chat/cardClasses";
 import { PlusIcon, SumsIcon } from "@/components/Icons";
+import { PLATE_FIELD_CLASS, PlateFrame } from "@/components/PlateInput";
 import { QuoteCar } from "@/components/QuoteCar";
 import { QuoteMessage } from "@/components/QuoteMessage";
 import { type CheckedQuote, QuoteResult, describeQuote } from "@/components/QuoteResult";
@@ -397,22 +398,24 @@ export function QuoteTool({
             <p id={idOf("plate-hint")} className="text-text-secondary text-sm">
               Add it to compare your quote with the last MOT.
             </p>
-            <input
-              id={idOf("plate")}
-              type="text"
-              autoComplete="off"
-              autoCapitalize="characters"
-              spellCheck={false}
-              maxLength={10}
-              value={plate}
-              aria-describedby={idOf("plate-hint")}
-              onChange={(event) => {
-                change({});
-                setCar(null);
-                setPlate(event.target.value);
-              }}
-              className="bg-plate-bg text-plate-ink border-border-secondary min-h-12 w-full max-w-56 rounded-md border px-4 font-mono text-xl font-bold tracking-wider uppercase"
-            />
+            <PlateFrame className="w-full max-w-56">
+              <input
+                id={idOf("plate")}
+                type="text"
+                autoComplete="off"
+                autoCapitalize="characters"
+                spellCheck={false}
+                maxLength={10}
+                value={plate}
+                aria-describedby={idOf("plate-hint")}
+                onChange={(event) => {
+                  change({});
+                  setCar(null);
+                  setPlate(event.target.value);
+                }}
+                className={PLATE_FIELD_CLASS}
+              />
+            </PlateFrame>
             {car ? <QuoteCar audit={car} /> : null}
           </div>
 

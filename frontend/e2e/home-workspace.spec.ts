@@ -62,7 +62,7 @@ const MOCK_AUDIT_PAYLOAD = {
   verification: {
     ulezStatus: "Compliant",
     ulezCompliant: true,
-    ulezReason: "EURO 6 petrol/hybrid meets UK ULEZ standard (Euro 4+).",
+    ulezReason: "Euro 6 petrol cars meet London's ULEZ standard, which is Euro 4 or higher.",
     clockingDetected: false,
     clockingFlags: [],
     averageAnnualMiles: 9150,

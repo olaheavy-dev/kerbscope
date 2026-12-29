@@ -15,7 +15,7 @@ test("two sample cars, compared in the chat", async ({ page }) => {
   await cars.getByRole("button", { name: "View details" }).click();
   const details = page.getByRole("dialog", { name: "Fiesta Zetec and Corsa" });
   await expect(details.getByRole("region", { name: "2017 Ford Fiesta Zetec" })).toContainText(
-    "Worth a look, but ask about 2 things from the last MOT",
+    "Worth viewing, but ask about 2 items from the last MOT",
   );
   await expect(details.getByRole("region", { name: /Vauxhall Corsa/ })).toContainText("mileage");
   // The drop in the mileage is the most serious thing, so it comes before the MOT.

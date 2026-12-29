@@ -2,6 +2,7 @@ import { type RefObject, useEffect, useId, useRef, useState } from "react";
 
 import { CHIP_CLASS } from "@/components/chat/cardClasses";
 import { PencilIcon } from "@/components/Icons";
+import { PLATE_FIELD_CLASS, PlateFrame } from "@/components/PlateInput";
 import { DraftToCopy } from "@/components/DraftToCopy";
 import { Choices, FieldProblem } from "@/components/FormFields";
 import type { CheckedRights } from "@/components/RightsResult";
@@ -54,9 +55,9 @@ function TextField({
   value,
   problem,
   isLong = false,
+  isPlate = false,
   maxLength,
   autoComplete = "off",
-  className = "",
   onChange,
 }: {
   id: string;
@@ -65,9 +66,9 @@ function TextField({
   value: string;
   problem: string | undefined;
   isLong?: boolean;
+  isPlate?: boolean;
   maxLength?: number;
   autoComplete?: "name" | "off";
-  className?: string;
   onChange: (value: string) => void;
 }) {
   const props = {
@@ -79,7 +80,7 @@ function TextField({
       [problem ? `${id}-problem` : null, hint ? `${id}-hint` : null].filter(Boolean).join(" ") ||
       undefined,
     onChange: (event: { target: { value: string } }) => onChange(event.target.value),
-    className: `${FIELD_CLASS} ${problem ? "border-status-danger" : ""} ${className}`,
+    className: `${FIELD_CLASS} ${problem ? "border-status-danger" : ""}`,
   };
   return (
     <div className="flex flex-col gap-1.5">
@@ -94,6 +95,10 @@ function TextField({
       <FieldProblem id={id}>{problem}</FieldProblem>
       {isLong ? (
         <textarea {...props} rows={3} className={`${props.className} py-2.5 leading-relaxed`} />
+      ) : isPlate ? (
+        <PlateFrame>
+          <input {...props} type="text" autoComplete="off" className={PLATE_FIELD_CLASS} />
+        </PlateFrame>
       ) : (
         <input {...props} type="text" autoComplete={autoComplete} />
       )}
@@ -301,7 +306,7 @@ export function RightsLetter({
             onChange={(value) => change("plate", value)}
             label="The car's number plate"
             maxLength={10}
-            className="bg-plate-bg! text-plate-ink! font-mono text-xl font-bold tracking-wider uppercase"
+            isPlate
           />
           <TextField
             {...field("to")}
