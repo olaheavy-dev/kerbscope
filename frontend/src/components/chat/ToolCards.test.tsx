@@ -121,8 +121,38 @@ describe("the rights card", () => {
     expect(cardText()).not.toContain("Write the letter");
   });
 
+  it("opens the letter form, or the questions, straight from the card", async () => {
+    await checkRights("first", "Credit card", "2026-12-11");
+    press("Close");
+    press("Write the letter");
+    expect(screen.getByRole("heading", { name: "Write to the dealer" })).toHaveFocus();
+    expect(screen.getByLabelText("What is wrong with the car?")).toBeInTheDocument();
+    press("Close");
+    fireEvent.click(screen.getAllByRole("button", { name: "Change my answers" })[0]!);
+    expect(screen.getByLabelText("A dealer")).toHaveFocus();
+    press("Close");
+    press("View details");
+    expect(screen.queryByLabelText("A dealer")).toBeNull();
+  });
+
+  it("keeps the focus on the date that the person changes, after the questions were opened twice", async () => {
+    await checkRights("first", "Credit card", "2026-12-11");
+    press("Close");
+    const change = () =>
+      fireEvent.click(screen.getAllByRole("button", { name: "Change my answers" })[0]!);
+    change();
+    press("Close");
+    change();
+    expect(screen.getByLabelText("A dealer")).toHaveFocus();
+    const date = screen.getByLabelText("When did you get the car?");
+    date.focus();
+    fireEvent.change(date, { target: { value: "2026-12-10" } });
+    expect(date).toHaveFocus();
+  });
+
   it("takes the old answer off when an answer changes", async () => {
     await checkRights("first", "Credit card", "2026-12-11");
+    fireEvent.click(screen.getAllByRole("button", { name: "Change my answers" }).at(-1)!);
     fireEvent.click(screen.getByLabelText("PCP finance"));
     expect(cardText()).not.toContain("Who to ask");
     expect(cardText()).toContain("Go on with the questions");

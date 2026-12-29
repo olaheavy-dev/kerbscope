@@ -104,7 +104,12 @@ export function viewingChecks(
     // The ticks stay in the browser, so an id has a place in the list and no words of the record.
     const place = `${latest!.completedDate}-${part}`;
     if (part === "other") {
-      own.push({ id: `${place}-${index}`, text: `Ask to see this: ${name}.`, why });
+      // The name is in the line itself, so the reason does not say it again.
+      own.push({
+        id: `${place}-${index}`,
+        text: `Ask to see this: ${name.replace(/\.$/, "")}.`,
+        why: "It is on the last MOT.",
+      });
       return;
     }
     const isAsked = noDrive !== null && (part === "brakes" || part === "suspension");

@@ -54,6 +54,7 @@ async function openLetter(
   choose(payment);
   press("Check your rights");
   await screen.findByRole("heading", { name: /^Write to the/ });
+  press("Start the letter");
   return view;
 }
 
@@ -268,6 +269,7 @@ it("keeps the person's words when a date changes, and asks them to read them aga
   await screen.findByLabelText("Your letter");
   type("Your letter", "My own words");
   fireEvent.click(confirm());
+  press("Change my answers");
   type("When did you first notice the fault?", "2026-03-16");
   expect(screen.queryByLabelText("Your letter")).toBeNull();
   press("Check your rights");
@@ -296,6 +298,7 @@ it("writes no letter from old dates when one changes during the wait", async () 
   await openLetter("SixMonthRepairOrReplace");
   fillIn();
   press("Write the letter");
+  press("Change my answers");
   await act(async () => type("When did you first notice the fault?", "2026-03-16"));
   press("Check your rights");
   await screen.findByRole("heading", { name: "Write to the dealer" });

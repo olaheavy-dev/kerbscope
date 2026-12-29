@@ -128,6 +128,34 @@ export function fullDetails(fault: Fault): [title: string, text: string][] {
   ];
 }
 
+/**
+ * What a card says about one item on the last MOT. Its short name stands above, and one sentence above the list
+ * says what a minor fault or an advisory means (watchSentence), so neither stands here again.
+ */
+export function cardDetails(fault: Fault): [title: string, text: string][] {
+  const { name, text, about, meaning, where } = fault;
+  const means = [about, isWatched(fault) ? null : meaning].filter(Boolean).join(" ");
+  return [
+    ...(name === text ? [] : [["The tester wrote", text] as [string, string]]),
+    ...(means ? [["What it means", means] as [string, string]] : []),
+    ...(where && !/\b(?:left|right)\b/i.test(name)
+      ? [["Where it is", where] as [string, string]]
+      : []),
+  ];
+}
+
+const isWatched = ({ severity }: Pick<Fault, "severity">) =>
+  ["MINOR", "ADVISORY"].includes(severity.toUpperCase());
+
+/** What the grades on a list that do not fail an MOT mean, or null when it has none. */
+export function watchSentence(faults: readonly Pick<Fault, "severity">[]): string | null {
+  const grades = new Set(faults.filter(isWatched).map(({ severity }) => severity.toUpperCase()));
+  if (grades.size === 0) return null;
+  return grades.size === 2
+    ? "Minor faults and advisories do not make a car fail its MOT. They are something to watch, or to fix in the future."
+    : `${grades.has("MINOR") ? "A minor fault" : "An advisory"} does not make a car fail its MOT. It is something to watch, or to fix in the future.`;
+}
+
 export const severityLabel = (severity: string) => explain(severity).label;
 
 function partOf(zone: string): FaultPart {

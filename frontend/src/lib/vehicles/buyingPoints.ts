@@ -15,8 +15,6 @@ import { motResultTone, severityTone } from "@/lib/vehicles/severity";
 const openFaults = (audit: VehicleAuditResponse) =>
   latestFaults(audit.motHistory).filter((fault) => !isFixedDuringTest(fault));
 
-const LIST = new Intl.ListFormat("en-GB", { type: "conjunction" });
-
 const GRADES = ["DANGEROUS", "MAJOR", "FAIL", "MINOR", "ADVISORY"];
 /** A grade that the record does not give goes last. */
 function rank({ severity }: Fault): number {
@@ -24,25 +22,21 @@ function rank({ severity }: Fault): number {
   return at === -1 ? GRADES.length : at;
 }
 
-export interface PricePoint {
-  id: string;
-  text: string;
+export interface PricePoint extends Pick<Fault, "id" | "name" | "part" | "severity" | "label"> {
   isSerious: boolean;
-  /** Its grade, and the date of each test that recorded it. */
-  recorded: string;
 }
 
-/** What is fair to raise about the price: only faults on the latest MOT, each with its dates. */
+/** What is fair to raise about the price: only faults on the latest MOT, by their short names. */
 export function pricePoints(audit: VehicleAuditResponse): PricePoint[] {
   return openFaults(audit)
     .sort((a, b) => rank(a) - rank(b))
-    .map(({ id, text, label, severity, completedDate, seenBefore }) => ({
+    .map(({ id, name, part, severity, label }) => ({
       id,
-      text,
+      name,
+      part,
+      severity,
+      label,
       isSerious: severityTone(severity) === "danger",
-      recorded: `${label}. Recorded at the MOT on ${formatDate(completedDate)}${
-        seenBefore.length > 0 ? `, and on ${LIST.format(seenBefore.map(formatDate))}` : ""
-      }.`,
     }));
 }
 

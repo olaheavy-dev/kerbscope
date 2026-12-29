@@ -1,10 +1,12 @@
 import type { ReactNode } from "react";
 
 import { AnswerDetails, TopicChoices } from "@/components/AnswerDetails";
+import { CarAnswer } from "@/components/chat/CarAnswer";
 import { CARD_CLASS, CHIP_CLASS, LINK_CLASS } from "@/components/chat/cardClasses";
 import { HelpfulRow } from "@/components/chat/HelpfulRow";
 import { WhoCanHelp } from "@/components/chat/WhoCanHelp";
 import { LinkOutIcon, RetryIcon, ScalesIcon, WrenchIcon } from "@/components/Icons";
+import { answerCar } from "@/lib/assistant/answerCard";
 import { answerTitle, isTopicNeeded, type HelpTopic } from "@/lib/assistant/topics";
 import { type AgentRunResult, isDailyLimit } from "@/lib/vehicles/auditClient";
 import { formatDate } from "@/lib/vehicles/dates";
@@ -87,16 +89,25 @@ export function AssistantAnswer({
   if (isTopicNeeded(result)) {
     return <TopicChoices question={question} disabled={busy} onChoose={onChoose} />;
   }
+  const { card } = result;
   return (
     <article aria-label="Answer" className={CARD_CLASS}>
       <div>
         <h2 className="text-text-primary text-lg font-bold">{answerTitle(result)}</h2>
         {/* A question can name another car, so the answer always says which one it is about. */}
-        {plate ? <p className="text-text-secondary text-sm">About {plate}</p> : null}
+        {card?.car ? (
+          <p className="text-text-secondary text-sm">{answerCar(card.car)}</p>
+        ) : plate ? (
+          <p className="text-text-secondary text-sm">About {plate}</p>
+        ) : null}
       </div>
-      <p className="text-text-primary text-base leading-relaxed break-words whitespace-pre-line">
-        {result.summary}
-      </p>
+      {card ? (
+        <CarAnswer card={card} />
+      ) : (
+        <p className="text-text-primary text-base leading-relaxed break-words whitespace-pre-line">
+          {result.summary}
+        </p>
+      )}
       {result.draftLetter ? (
         <div className="border-status-warning/50 bg-bg-primary rounded-md border p-3.5">
           <p className="text-status-warning text-base font-bold">
