@@ -49,10 +49,16 @@ const CARS = [
     plate: "NK25ZTI",
     name: /Kia Picanto/,
     answer: "Nothing worrying found, but we could not check everything",
-    also: [
-      "There are no MOT tests on record for this car.",
-      /The first MOT is due in June 20\d\d in England, Scotland and Wales\./,
-    ],
+    also: ["There are no MOT tests on record for this car."],
+    firstMot:
+      /The first MOT is due in June 20\d\d in England, Scotland and Wales\. We worked this out/,
+  },
+  {
+    plate: "KT26ZZI",
+    name: /Toyota Yaris/,
+    answer: "Nothing worrying found, but we could not check everything",
+    also: ["There are no MOT tests on record for this car."],
+    firstMot: /^DVSA gives 15 June 20\d\d as the first MOT due date\.$/,
   },
   {
     plate: "WN16VDI",
@@ -86,7 +92,7 @@ test("every sample car has a journey, and no live service is used", async ({ req
   );
 });
 
-for (const { plate, name, answer, also } of CARS) {
+for (const { plate, name, answer, also, firstMot } of CARS) {
   test(`${plate}: ${answer}`, async ({ page }) => {
     // The result names the plate as the records write it, with its space.
     const spaced = `${plate.slice(0, 4)} ${plate.slice(4)}`;
@@ -97,12 +103,17 @@ for (const { plate, name, answer, also } of CARS) {
     await card.getByRole("button", { name: /^View details/ }).click();
     for (const text of also) await expect(page.getByText(text).first()).toBeVisible();
 
+    if (firstMot) {
+      const summary = page.locator("summary").filter({ hasText: "Before the next MOT" });
+      await expect(summary.getByText(firstMot)).toBeVisible();
+    }
+
     // The rule for a first MOT is only for a car that has had none.
     await page.getByRole("heading", { name: "Before the next MOT" }).click();
     await expect(page.getByRole("link", { name: "What an MOT checks, on GOV.UK" })).toBeVisible();
     await expect(
       page.getByRole("link", { name: "When a car needs its first MOT, on GOV.UK" }),
-    ).toHaveCount(plate === "NK25ZTI" ? 1 : 0);
+    ).toHaveCount(firstMot ? 1 : 0);
   });
 }
 

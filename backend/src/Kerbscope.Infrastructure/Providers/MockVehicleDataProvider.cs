@@ -16,11 +16,14 @@ public sealed class MockVehicleDataProvider(TimeProvider? clock = null) : IDvlaV
 {
     private const string ExpiredMotKey = "SF14HTI";
     private const string NewCarKey = "NK25ZTI";
+    private const string OfficialDateKey = "KT26ZZI";
     private const string NewLogbookKey = ExpiredMotKey;
     private const string RecallKey = "WN16VDI";
     private const string NoRecallKey = "LB20EVI";
 
     private readonly TimeProvider _clock = clock ?? TimeProvider.System;
+
+    private static int LastJuneYear(DateOnly today) => today.Month < 6 ? today.Year - 1 : today.Year;
 
     private static readonly Dictionary<string, DvlaVehicleRecord> Vehicles = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -44,6 +47,10 @@ public sealed class MockVehicleDataProvider(TimeProvider? clock = null) : IDvlaV
         [NewCarKey] = new DvlaVehicleRecord(
             "NK25 ZTI", "KIA", "PICANTO", null, "RED", "PETROL",
             998, 110, "EURO 6", "Taxed", "No details held by DVLA", "hatchback", TypeApproval: "M1"),
+        // A new registration with a first MOT date from the sample DVSA reply.
+        [OfficialDateKey] = new DvlaVehicleRecord(
+            "KT26 ZZI", "TOYOTA", "YARIS", null, "BLUE", "PETROL",
+            1490, 98, "EURO 6", "Taxed", "No details held by DVLA", "hatchback", TypeApproval: "M1"),
         [RecallKey] = new DvlaVehicleRecord(
             "WN16 VDI", "FORD", "TRANSIT CUSTOM", 2016, "WHITE", "DIESEL",
             1995, 157, "EURO 6", "Taxed", "Valid", "van"),
@@ -127,14 +134,20 @@ public sealed class MockVehicleDataProvider(TimeProvider? clock = null) : IDvlaV
     {
         var key = JevVerifiers.NormaliseRegistration(registrationNumber);
         var vehicle = Vehicles.GetValueOrDefault(key);
-        var newCarYear = Math.Max(2025, JevVerifiers.GetUkToday(_clock).Year - 2);
+        var today = JevVerifiers.GetUkToday(_clock);
+        int? newCarYear = key switch
+        {
+            NewCarKey => Math.Max(2025, today.Year - 2),
+            OfficialDateKey => LastJuneYear(today),
+            _ => null,
+        };
         return Task.FromResult(vehicle is null
             ? null
             : vehicle with
             {
-                YearOfManufacture = key == NewCarKey ? newCarYear : vehicle.YearOfManufacture,
-                MonthOfFirstRegistration = key == NewCarKey ? Invariant($"{newCarYear}-06") : null,
-                DateOfLastV5CIssued = key == NewLogbookKey ? JevVerifiers.GetUkToday(_clock).AddDays(-21) : null,
+                YearOfManufacture = newCarYear ?? vehicle.YearOfManufacture,
+                MonthOfFirstRegistration = newCarYear is null ? null : Invariant($"{newCarYear}-06"),
+                DateOfLastV5CIssued = key == NewLogbookKey ? today.AddDays(-21) : null,
                 MotExpiryDate = CurrentHistory(key) is [.., var latest] ? latest.ExpiryDate : null
             });
     }
@@ -152,7 +165,8 @@ public sealed class MockVehicleDataProvider(TimeProvider? clock = null) : IDvlaV
         var history = CurrentHistory(key);
         return Task.FromResult(Vehicles.TryGetValue(key, out var vehicle)
             ? new DvsaMotProfile(vehicle.RegistrationNumber, vehicle.Make, vehicle.Model, history, Recall: RecallOf(key),
-                FirstUsed: AgesAtLastMot.TryGetValue(key, out var age) ? history[^1].CompletedDate.AddYears(-age).AddDays(-5) : null)
+                FirstUsed: AgesAtLastMot.TryGetValue(key, out var age) ? history[^1].CompletedDate.AddYears(-age).AddDays(-5) : null,
+                MotTestDueDate: key == OfficialDateKey ? new DateOnly(LastJuneYear(JevVerifiers.GetUkToday(_clock)) + 1, 6, 15) : null)
             : null);
     }
 
