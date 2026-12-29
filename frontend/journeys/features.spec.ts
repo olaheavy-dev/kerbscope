@@ -300,7 +300,8 @@ test("the pricing, about and privacy pages open, and lead back to a car check", 
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Kerbscope is free");
   await expect(page.getByText("£9.99")).toHaveCount(0);
   await page.goto("/privacy");
-  await expect(page.getByRole("heading", { name: "In one minute" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Privacy policy", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "At a glance" })).toBeVisible();
   await page.goto("/about");
   await page.getByRole("main").getByRole("link", { name: "Check a car", exact: true }).click();
   await page.getByLabel(/number plate$/).fill("LD21 VWI");

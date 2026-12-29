@@ -12,7 +12,7 @@ import {
 } from "@/components/PageParts";
 
 export const metadata: Metadata = {
-  title: "Privacy | Kerbscope",
+  title: "Privacy policy | Kerbscope",
   description: "What happens to your number plate and your question.",
   // A draft until the owner fills in the marked places (#201).
   robots: { index: false },
@@ -53,9 +53,7 @@ export default function PrivacyPage() {
             preload
           />
           <div>
-            <h1 className={PAGE_TITLE_CLASS}>
-              What happens to your number plate and your question
-            </h1>
+            <h1 className={PAGE_TITLE_CLASS}>Privacy policy</h1>
             <p className="text-text-secondary mt-3 max-w-[56ch] text-base leading-relaxed sm:text-lg">
               The short answer first, then the details. This page is a draft: the marked places are
               not settled yet.
@@ -64,7 +62,7 @@ export default function PrivacyPage() {
         </div>
 
         <section className="mt-10">
-          <h2 className={SECTION_TITLE_CLASS}>In one minute</h2>
+          <h2 className={SECTION_TITLE_CLASS}>At a glance</h2>
           <ul className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {SUMMARY.map(({ title, text }) => (
               <li
