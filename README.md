@@ -36,4 +36,4 @@ Built alongside **Production Agentic AI with .NET 10 & React**:
 
 ## The whole app in containers
 
-`docker compose up --build --wait` starts the pages, the API and Postgres, and the pages open at http://127.0.0.1:3000. `make up-frontend` now starts the API and the database too. There are no keys, so it shows made-up sample cars only, for testing. `make e2e-containers` starts the same containers and tests them in a browser. A live server is set up separately (#274).
+`docker compose up --build --wait` starts the pages, the API and Postgres, and the pages open at http://127.0.0.1:3000. `make up-frontend` now starts the API and the database too. There are no keys, so it shows made-up sample cars only, for testing. `make e2e-containers` starts the same containers and tests them in a browser. The live website uses [`compose.production.yaml`](compose.production.yaml): see [The live website](docs/architecture/PRODUCTION.md).

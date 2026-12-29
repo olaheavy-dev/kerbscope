@@ -112,7 +112,7 @@ class Live:
         self.keys.chmod(0o755)
         # Only the networks change. Neither can reach the internet.
         override = self.folder / "compose.yaml"
-        override.write_text("networks:\n  kerbscope:\n    internal: true\n  caddy_net: !override\n    internal: true\n")
+        override.write_text("networks:\n  kerbscope:\n    internal: true\n  caddy_net:\n    external: false\n    internal: true\n")
         self.options = ["--project-name", self.project, "--file", str(FILE), "--file", str(override)]
         self.env = {"KERBSCOPE_API_IMAGE": api, "KERBSCOPE_WEB_IMAGE": web, "KERBSCOPE_SECRETS": str(self.keys)}
 

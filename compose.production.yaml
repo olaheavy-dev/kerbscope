@@ -57,6 +57,9 @@ services:
       # Fixed, so the made-up cars can never show here (#314). Without its keys the API stops.
       ASPNETCORE_ENVIRONMENT: Production
       DvlaVes__Environment: production
+      # .NET's way of clearing memory for small computers. The usual one for servers keeps more for each
+      # processor: in our measurement it went over the limit with 8 processors.
+      DOTNET_gcServer: "0"
     secrets:
       - ConnectionStrings__kerbscope
       - DvlaVes__ProductionApiKey
