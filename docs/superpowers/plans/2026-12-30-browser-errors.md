@@ -23,7 +23,7 @@ Nothing goes to an outside service. There is no new package and no cookie, and n
 
 The browser sends only a kind and a page. The server compares both with its lists and drops every other field. The guard on the console (`console-lines.ts`) checks the whole line once more before it prints it.
 
-**Failed** means a status of 500 or more, no answer, or an answer that stopped halfway. A wrong plate (400), a car that is not found (404) and a limit (429) are normal answers. **Slow** means 10 seconds, or 30 seconds for a question to the assistant, also when the person gave up after that time. A person who leaves earlier makes no line. Both times are our own choice.
+**Failed** means a status of 500 or more, no answer, an answer that stopped halfway, or an answer from the assistant that ended without its result. A wrong plate (400), a car that is not found (404) and a limit (429) are normal answers. **Slow** means 10 seconds, or 30 seconds for a question to the assistant, also when the person gave up after that time. A person who leaves earlier makes no line. Both times are our own choice.
 
 ## Limits
 
@@ -38,11 +38,13 @@ The browser sends only a kind and a page. The server compares both with its list
 
 ## Reference (#355)
 
+The assistant's answer is a stream, so an error after its start cannot change the status 200. The API then sends a last event, `error`, with only the reference: `{"traceId":"..."}`. The page shows it, and the proxy reads it for our line.
+
 Under the message for a car check, a question, a comparison, a quote check and a rights check. It uses the words and the look of the error page, with a button of 44 px to copy it. It stands outside the alert, so a screen reader says the message first and does not read 32 characters aloud unasked.
 
 ## Tests
 
-- Unit: each kind once, a secret and a plate in every field, the limits, wrong shapes, a call that fails, stops halfway, is slow or is left.
+- Unit: each kind once, a secret and a plate in every field, the limits, wrong shapes, a call that fails, stops halfway, is slow or is left, and a stream that ends without its result.
 - Browser, with our own copy of the built server: the same with traces on, and the API down.
 - Journey `frontend/journeys/reference.spec.ts`: the real API with a wrong DVLA address, so a car check breaks. The page, the web server's line and the API's log have the same reference.
 

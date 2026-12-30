@@ -300,6 +300,7 @@ export async function runAssistantStream(
   const decoder = new TextDecoder();
   let buffer = "";
   let finalResult: AgentRunResult | null = null;
+  let reference: string | undefined;
 
   const processBlock = (block: string) => {
     const lines = block.split(/\r?\n/);
@@ -321,6 +322,12 @@ export async function runAssistantStream(
       const parsed = JSON.parse(rawData) as unknown;
       if (eventName === "final-result") {
         finalResult = parsed as AgentRunResult;
+        return;
+      }
+
+      // The answer broke after it had started. This event has only the reference.
+      if (eventName === "error") {
+        reference = referenceOf(parsed);
         return;
       }
 
@@ -350,7 +357,7 @@ export async function runAssistantStream(
   }
 
   if (!finalResult) {
-    throw new VehicleAuditError(ASSISTANT_FAILED, 502);
+    throw new VehicleAuditError(ASSISTANT_FAILED, 502, reference);
   }
 
   return finalResult;

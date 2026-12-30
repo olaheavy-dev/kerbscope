@@ -65,6 +65,19 @@ describe("the reference under an error", () => {
     await expectReference(/^Kerbscope could not answer just now/);
   });
 
+  it("shows for an answer that breaks after it has started", async () => {
+    answers.mockImplementation(
+      async () =>
+        new Response(
+          `event: run-started\ndata: {}\n\nevent: error\ndata: {"traceId":"${REFERENCE}"}\n\n`,
+          { headers: { "content-type": "text/event-stream" } },
+        ),
+    );
+    render(<ChatPage />);
+    type("Can I get my money back?");
+    await expectReference(/^Kerbscope could not answer just now/);
+  });
+
   it("shows for a question when the answer is not streamed", async () => {
     answers.mockImplementation(async (address) =>
       String(address).endsWith("/stream") ? new Response(null, { status: 404 }) : broken(),
@@ -84,6 +97,10 @@ describe("the reference under an error", () => {
     fireEvent.click(screen.getByRole("button", { name: /^Compare/ }));
     expect(await screen.findByText(REFERENCE)).toBeInTheDocument();
     expect(screen.getByText(OTHER)).toBeInTheDocument();
+    for (const plate of ["YP17KRI", "LD21VWI"])
+      expect(
+        screen.getByRole("button", { name: `Copy the reference for ${plate}` }),
+      ).toBeInTheDocument();
     fireEvent.change(first!, { target: { value: "YP17KR" } });
     expect(screen.queryByText(/Reference/)).toBeNull();
   });

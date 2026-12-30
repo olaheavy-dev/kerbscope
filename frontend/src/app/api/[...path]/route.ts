@@ -10,7 +10,7 @@ async function handle(request: Request, { params }: RouteContext<"/api/[...path]
   // Only the calls in src/lib/api/allowed.ts, which is this project's own file.
   const refused = refusal(request);
   if (refused) return refused;
-  const onEnd = watchCall(new URL(request.url).pathname, visitorCode(request.headers));
+  const watch = watchCall(new URL(request.url).pathname, visitorCode(request.headers));
   const { path } = await params;
   try {
     return await forward(request, path, {
@@ -20,11 +20,11 @@ async function handle(request: Request, { params }: RouteContext<"/api/[...path]
         ...(await backendCredentials(request.headers)),
         ...visitorHeaders(request.headers),
       },
-      onEnd,
+      watch,
     });
   } catch (error) {
     // Our own code broke. Next.js answers with a 500 and prints the error.
-    onEnd({ status: 500, how: "answered" });
+    watch.onEnd(500, "answered");
     throw error;
   }
 }

@@ -117,6 +117,73 @@ describe("a call to the API", () => {
     expect(lines).toMatchObject([{ kind: "api-failed", status: 200 }]);
   });
 
+  const stream = { "content-type": "text/event-stream; charset=utf-8" };
+  const START = `event: run-started\ndata: {"message":"event: final-result"}\n\n`;
+  const FINAL = `event: final-result\ndata: {"summary":"${"x".repeat(5_000)}"}\n\n`;
+  const ERROR = `event: error\ndata: {"traceId":"${REFERENCE}"}\n\n`;
+
+  it.each([
+    ["with a last event that says so", START + ERROR, REFERENCE],
+    ["with nothing after its start", START, null],
+    ["with nothing at all", "", null],
+    ["with a reference of another form", START + ERROR.replace(REFERENCE, PLATE), null],
+  ])(
+    "whose stream ends cleanly without a result makes one line: %s",
+    async (_, text, reference) => {
+      // In small pieces, because a name can arrive in two.
+      answer = async (_, response) => {
+        response.writeHead(200, stream);
+        for (let at = 0; at < text.length; at += 7) {
+          response.write(text.slice(at, at + 7));
+          await new Promise((done) => setImmediate(done));
+        }
+        response.end();
+      };
+      expect(await (await call("assistant/stream")).text()).toBe(text);
+      expect(lines).toMatchObject([
+        { kind: "api-failed", place: "/api/v1/assistant/stream", status: 200, reference },
+      ]);
+      expect(lines).toHaveLength(1);
+    },
+  );
+
+  it("whose stream has its result makes none", async () => {
+    answer = (_, response) => void response.writeHead(200, stream).end(START + FINAL);
+    expect(await (await call("assistant/stream")).text()).toBe(START + FINAL);
+    expect(lines).toEqual([]);
+  });
+
+  it("whose stream is cut after its first part makes one line", async () => {
+    answer = (_, response) => {
+      response.writeHead(200, stream).write(START, () => setTimeout(() => response.destroy(), 20));
+    };
+    await expect((await call("assistant/stream")).text()).rejects.toThrow();
+    await settled();
+    expect(lines).toMatchObject([{ kind: "api-failed", status: 200, reference: null }]);
+  });
+
+  it("whose reader stops on purpose makes none", async () => {
+    answer = (_, response) => void response.writeHead(200, stream).write(START);
+    const reader = (await call("assistant/stream")).body!.getReader();
+    await reader.read();
+    await reader.cancel();
+    await settled();
+    expect(lines).toEqual([]);
+  });
+
+  it("with fast headers and a body that stays open too long makes one slow line", async () => {
+    answer = (_, response) => {
+      response.writeHead(200, stream).write(START);
+      setTimeout(() => {
+        pass(30_000);
+        response.end(FINAL);
+      }, 20);
+    };
+    await (await call("assistant/stream")).text();
+    expect(lines).toMatchObject([{ kind: "api-slow", status: 200 }]);
+    expect(lines).toHaveLength(1);
+  });
+
   it.each([
     ["vehicles/audit", 10_000],
     ["assistant/stream", 30_000],
