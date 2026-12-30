@@ -172,7 +172,7 @@ test("the car moves smoothly for a person who did not ask for less motion", asyn
   const car = list.locator("[data-car]");
   await expect(car).toHaveCSS("transition-duration", "0.7s");
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await expect(car).toHaveCSS("transition-property", "none");
+  await expect(car).toHaveCSS("transition-duration", "0s");
 });
 
 test("the car stands still while the window opens on a narrow phone, and moves with a check", async ({

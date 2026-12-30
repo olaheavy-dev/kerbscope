@@ -14,14 +14,16 @@ export function ChecklistRoad({ done, total }: { done: number; total: number }) 
   // The car stands between two posts, before the first one or after the last one.
   const places = total + 1;
   const road = useRef<HTMLDivElement>(null);
-  const [hasRoom, setHasRoom] = useState(true);
+  /** Null until the road has a width: a window that is still closed has none. */
+  const [measured, setMeasured] = useState<"posts" | "marks" | null>(null);
+  const hasRoom = measured !== "marks";
   useLayoutEffect(() => {
     const element = road.current;
     if (!element) return;
     const measure = () => {
       const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
-      // A window that is still closed has no width.
-      if (element.clientWidth > 0) setHasRoom(element.clientWidth >= places * ROOM_REM * rem);
+      if (element.clientWidth > 0)
+        setMeasured(element.clientWidth >= places * ROOM_REM * rem ? "posts" : "marks");
     };
     measure();
     if (typeof ResizeObserver === "undefined") return;
@@ -30,6 +32,16 @@ export function ChecklistRoad({ done, total }: { done: number; total: number }) 
     watcher.observe(element);
     return () => watcher.disconnect();
   }, [places]);
+
+  // The first measure can change the size and the place of the car, which is no progress. So the car goes there at once,
+  // and only what comes after it is a drive.
+  const car = useRef<SVGSVGElement>(null);
+  useLayoutEffect(() => {
+    if (measured === null || !car.current) return;
+    // Reading its place makes the browser put it there now, before it has a transition.
+    car.current.getBoundingClientRect();
+    car.current.dataset.drives = "";
+  }, [measured]);
 
   const checks = Array.from({ length: total }, (_, index) => ({
     isDone: index < done,
@@ -41,7 +53,8 @@ export function ChecklistRoad({ done, total }: { done: number; total: number }) 
       ref={road}
       data-road={hasRoom ? "posts" : "marks"}
       aria-hidden="true"
-      className={`relative overflow-hidden forced-color-adjust-none ${hasRoom ? "h-24" : "h-16"}`}
+      // The sky is here and not only behind the words, because forced colours would take it from under the posts.
+      className={`bg-scene-sky relative overflow-hidden forced-color-adjust-none ${hasRoom ? "h-24" : "h-16"}`}
     >
       <div className="bg-scene-road absolute inset-x-0 bottom-0 h-6">
         {hasRoom ? (
@@ -68,13 +81,14 @@ export function ChecklistRoad({ done, total }: { done: number; total: number }) 
         )}
       </div>
       <svg
+        ref={car}
         data-car
         viewBox="5 16.4 28.8 13"
         style={{
           width: carWidth,
           left: `clamp(0%, ${((done + 0.5) / places) * 100}% - ${carWidth} / 2, 100% - ${carWidth})`,
         }}
-        className="absolute bottom-6 h-auto overflow-visible transition-[left] duration-700 ease-out motion-reduce:transition-none"
+        className="absolute bottom-6 h-auto overflow-visible motion-safe:data-drives:transition-[left] motion-safe:data-drives:duration-700 motion-safe:data-drives:ease-out"
       >
         <path d="M33 24L86 17.500V29.400H33Z" className="fill-logo-beam/80" />
         <g className="fill-logo-car">
