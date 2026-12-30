@@ -40,9 +40,6 @@
         --danger: #b42318;
         --danger-bg: #fbeceb;
         --major: #b93815;
-        --plate: #f5b800;
-        --plate-ink: #111827;
-        --plate-blue: #23479e;
         --font-sans: "Onest", ui-sans-serif, system-ui, -apple-system, sans-serif;
         --font-mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
       }
@@ -68,7 +65,6 @@
         --danger: #f97066;
         --danger-bg: #341d1f;
         --major: #f38744;
-        --plate-blue: #2f63d8;
       }
 
       * {
@@ -392,7 +388,7 @@
         color: var(--warn);
       }
       .advisory {
-        color: var(--accent);
+        color: var(--warn);
       }
       .result {
         display: grid;
@@ -493,7 +489,7 @@
         }
       }
 
-      /* The person's own number plate. The guide offers no sample cars. */
+      /* The way to the home page. The guide has no box for a number plate, and offers no sample cars. */
       .try {
         background: #172f6b;
         color: #f8fafc;
@@ -511,65 +507,19 @@
       .try p {
         color: #d5dff5;
       }
-      .plate-form {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 12px;
-      }
-      .plate {
-        display: flex;
-        flex: 1 1 13rem;
-        min-width: 0;
-        max-width: 24rem;
-        min-height: 60px;
-        border-radius: 10px;
-        overflow: hidden;
-        background: var(--plate);
-        color: var(--plate-ink);
-      }
-      .plate:focus-within {
-        outline: 2px solid #ffffff;
-        outline-offset: 2px;
-      }
-      .plate span {
-        display: flex;
+      .try a {
+        display: inline-flex;
+        align-self: flex-start;
         align-items: center;
-        padding: 0 12px;
-        background: var(--plate-blue);
-        color: #ffffff;
-        font-size: 0.9rem;
-        font-weight: 700;
-      }
-      .plate input {
-        flex: 1;
-        width: 100%;
-        min-width: 0;
-        border: 0;
-        outline: 0;
-        padding: 0 12px;
-        background: none;
-        font: 700 1.5rem var(--font-mono);
-        letter-spacing: 0.05em;
-        text-transform: uppercase;
-      }
-      .plate input::placeholder {
-        color: #3b2f00;
-        opacity: 1;
-        font: 600 1.1rem var(--font-sans);
-        letter-spacing: 0;
-        text-transform: none;
-      }
-      .try button {
         min-height: 60px;
         padding: 0 28px;
-        border: 0;
         border-radius: 999px;
         background: #ffffff;
         color: #23479e;
         font-weight: 700;
-        cursor: pointer;
+        text-decoration: none;
       }
-      .try button:hover {
+      .try a:hover {
         background: #dbe5fe;
       }
 
@@ -841,14 +791,8 @@
 
             <section class="try" id="check" aria-labelledby="check-h">
               <h2 id="check-h">See the MOT history of your car</h2>
-              <p>Type its number plate. The answer opens in the chat, with the tester's own words for each fault.</p>
-              <form class="plate-form" onsubmit="event.preventDefault()">
-                <div class="plate">
-                  <span aria-hidden="true">UK</span>
-                  <input type="text" aria-label="Number plate" placeholder="Number plate" maxlength="10" autocomplete="off" autocapitalize="characters" spellcheck="false" />
-                </div>
-                <button type="submit">Check this car</button>
-              </form>
+              <p>You see the tester's own words for each fault.</p>
+              <a href="/">Check a car</a>
             </section>
           </article>
 

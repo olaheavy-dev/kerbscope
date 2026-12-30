@@ -72,12 +72,13 @@ import {
 import { isTourRequest } from "@/lib/help/tourRequest";
 import { TOUR_NAME, type TourStepId } from "@/lib/help/tour";
 import type { Fault } from "@/lib/vehicles/faults";
-import { findPlate, plainPlate, PLATE_NEEDED, readPlateBox } from "@/lib/vehicles/plate";
+import { findPlate, plainPlate, readPlateBox } from "@/lib/vehicles/plate";
 import { isReportCardQuestion } from "@/lib/reportCard/question";
 import { aboutThisCar, isQuickRecallQuestion, isRecallQuestion } from "@/lib/vehicles/recalls";
 import { isSimilarQuestion } from "@/lib/vehicles/similarCars";
 
 const LEFT_PAGE = "left-page";
+const PLATE_NEEDED = "Enter a number plate, so we know which car to check.";
 const NOTHING_TYPED = "Enter a number plate, or ask a question.";
 const WHICH_CAR =
   "We found no general answer to this. Which car is it? Enter its number plate below, and we will check its records.";
@@ -284,13 +285,6 @@ export function ChatPage({ below }: { below?: ReactNode }) {
     const request = takeChatRequest() ?? takeAddressRequest();
     if (!request) return;
     openedByOtherPageRef.current = true;
-    if (request.topic === "Check") {
-      // The box shows the plate while we check it, like one that the person typed here. It takes the place of a plate
-      // whose check failed, but never of other words.
-      setTyped((now) => (!now || plainPlate(now) === failedPlate ? request.plate : now));
-      void checkCar(request.plate, held);
-      return;
-    }
     const { topic } = request;
     if (topic === "Credits") {
       openCredits(CREDITS_SAYS);
@@ -632,11 +626,6 @@ export function ChatPage({ below }: { below?: ReactNode }) {
       setProblem(error instanceof VehicleAuditError ? error.message : CHECK_FAILED);
       setFailedPlate(wanted);
       setPlateOpen(true);
-      if (openedByOtherPageRef.current) {
-        // The focus is still on the other page's hidden button. The person goes on from the box.
-        openedByOtherPageRef.current = false;
-        boxRef.current?.focus({ preventScroll: true });
-      }
     } finally {
       // Also after leaving the page, which cancels the check: Next.js can show this page again.
       if (abortRef.current?.signal === signal || signal.reason === LEFT_PAGE) setChecking(null);

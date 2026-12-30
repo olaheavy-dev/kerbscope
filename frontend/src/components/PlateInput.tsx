@@ -1,12 +1,5 @@
 import type { ReactNode, Ref } from "react";
 
-/**
- * On a dark panel the border is a light red, which is hard to see beside yellow. There a gap shows the panel between
- * the two.
- */
-const PROBLEM_CLASS =
-  "border-status-danger border-2 in-[.dark-panel]:bg-clip-content in-[.dark-panel]:p-0.5";
-
 /** The yellow plate with its blue band. Every box for a number plate stands in it, so they all look the same. */
 export function PlateFrame({
   className = "min-h-12",
@@ -19,7 +12,7 @@ export function PlateFrame({
 }) {
   return (
     <div
-      className={`focus-within:outline-focus-ring bg-plate-bg flex min-w-0 items-stretch overflow-hidden rounded-md focus-within:outline-2 focus-within:outline-offset-2 forced-colors:border ${hasProblem ? PROBLEM_CLASS : ""} ${className}`}
+      className={`focus-within:outline-focus-ring bg-plate-bg flex min-w-0 items-stretch overflow-hidden rounded-md focus-within:outline-2 focus-within:outline-offset-2 forced-colors:border ${hasProblem ? "border-status-danger border-2" : ""} ${className}`}
     >
       <span
         aria-hidden="true"
@@ -39,7 +32,6 @@ export const PLATE_FIELD_CLASS =
 /** The box that looks like a number plate. */
 export function PlateInput({
   id,
-  label,
   value,
   onChange,
   problemId,
@@ -47,8 +39,6 @@ export function PlateInput({
   inputRef,
 }: {
   id: string;
-  /** Its name, when no label on the page gives it one. */
-  label?: string;
   value: string;
   onChange: (value: string) => void;
   /** The id of the words that say what is wrong, when something is. */
@@ -62,7 +52,6 @@ export function PlateInput({
       <input
         ref={inputRef}
         id={id}
-        aria-label={label}
         type="text"
         value={value}
         onChange={(event) => onChange(event.target.value)}

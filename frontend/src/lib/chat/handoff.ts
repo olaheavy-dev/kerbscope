@@ -2,11 +2,8 @@ import type { HelpTopic } from "@/lib/assistant/topics";
 
 export type ToolTopic = Exclude<HelpTopic, "History">;
 
-/**
- * A card that another page asks the chat to open, for the car that the chat knows. "Check" is for a number plate that
- * the person typed on that page.
- */
-export type ChatRequest = { topic: ToolTopic | "Credits" } | { topic: "Check"; plate: string };
+/** A card that a link on another page asks the chat to open. The chat uses the car that it knows. */
+export type ChatRequest = { topic: ToolTopic | "Credits" };
 
 /** The addresses of the cards that have a link of their own. */
 export const TOOL_ADDRESS = { Quote: "#quote", Rights: "#rights", Credits: "#credits" } as const;

@@ -1,19 +1,14 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { render, screen, within } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
 
 import GuidesPage, { metadata as listMetadata } from "@/app/guides/page";
 import GuidePage, { metadata as guideMetadata } from "@/app/guides/what-each-mot-result-means/page";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
-import { takeChatRequest } from "@/lib/chat/handoff";
-
-const push = vi.hoisted(() => vi.fn());
-vi.mock("next/navigation", async (original) => ({
-  ...(await original<object>()),
-  useRouter: () => ({ push }),
-}));
+import { FAULT_LEVELS, FaultLevelShape } from "@/components/guides/FaultLevelShape";
+import { severityTone } from "@/lib/vehicles/severity";
 
 const GUIDE = "/guides/what-each-mot-result-means";
 
@@ -40,13 +35,6 @@ const officialLinks = (element: Element) =>
     link.getAttribute("href"),
     wordsOf(link),
   ]);
-
-beforeEach(() => {
-  push.mockReset();
-  takeChatRequest();
-  window.localStorage.clear();
-  window.sessionStorage.clear();
-});
 
 describe("the guide", () => {
   // The owner approved these words on 29 December 2026. A change needs a new answer.
@@ -133,44 +121,30 @@ describe("the guide", () => {
   });
 });
 
-describe("the number plate box at the end of the guide", () => {
-  const box = () => screen.getByRole("textbox", { name: "Number plate" });
-  const press = () => fireEvent.click(screen.getByRole("button", { name: "Check this car" }));
+// The owner, 29 December 2026: "Should the guide not just link to the home page instead of another text box".
+it("ends the guide with a link to the home page, and no box for a number plate", () => {
+  const { container } = render(<GuidePage />);
+  const panel = screen.getByRole("region", { name: "See the MOT history of your car" });
+  expect(panel).toHaveTextContent("You see the tester's own words for each fault.");
+  expect(within(panel).getByRole("link", { name: "Check a car" })).toHaveAttribute("href", "/");
+  expect(container.querySelector("input, form")).toBeNull();
+  // No made-up car either.
+  expect(container.textContent).not.toMatch(/\b[A-Z]{2}\d{2} ?[A-Z]{3}\b|testing/);
+});
 
-  it("hands the plate to the chat, once, and in no address or storage", () => {
-    render(<GuidePage />);
-    fireEvent.change(box(), { target: { value: "yp17 kri" } });
-    press();
-    expect(push.mock.calls).toEqual([["/"]]);
-    expect(box()).toHaveValue("");
-    expect(window.location.href).not.toMatch(/yp17/i);
-    expect(window.localStorage).toHaveLength(0);
-    expect(window.sessionStorage).toHaveLength(0);
-    expect(takeChatRequest()).toEqual({ topic: "Check", plate: "YP17KRI" });
-    expect(takeChatRequest()).toBeNull();
-  });
-
-  it("has no name, so a browser that sends the form itself sends no plate", () => {
-    render(<GuidePage />);
-    expect(box()).not.toHaveAttribute("name");
-  });
-
-  it.each(["", "  ", "--"])("asks for a number plate when the box holds %j", (typed) => {
-    render(<GuidePage />);
-    fireEvent.change(box(), { target: { value: typed } });
-    press();
-    expect(screen.getByRole("alert")).toHaveTextContent("Enter a number plate");
-    expect(box()).toHaveFocus();
-    expect(box()).toHaveAccessibleDescription(/Enter a number plate/);
-    expect(push).not.toHaveBeenCalled();
-    act(() => void fireEvent.change(box(), { target: { value: "Y" } }));
-    expect(screen.queryByRole("alert")).toBeNull();
-  });
-
-  it("offers no made-up car", () => {
-    const { container } = render(<GuidePage />);
-    expect(container.textContent).not.toMatch(/\b[A-Z]{2}\d{2} ?[A-Z]{3}\b|testing/);
-  });
+// The chat and the reports colour a fault by severityTone, so a level has one colour on the whole site.
+it.each(FAULT_LEVELS)("colours %s as the rest of the site does", (level) => {
+  const { container } = render(<FaultLevelShape level={level} />);
+  const colours = [...container.querySelector("svg")!.classList].filter((name) =>
+    name.startsWith("text-"),
+  );
+  const allowed = {
+    danger: ["text-status-danger", "text-status-major"],
+    warning: ["text-status-warning"],
+    neutral: [],
+  }[severityTone(level)];
+  expect(colours).toHaveLength(1);
+  expect(allowed).toContain(colours[0]);
 });
 
 describe("the list of guides", () => {

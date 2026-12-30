@@ -1,6 +1,7 @@
 /**
  * One shape for each level of fault, so that colour is never the only sign. The word always stands beside it, so a
- * screen reader does not hear the shape.
+ * screen reader does not hear the shape. Minor and advisory have one colour, as in the chat and the reports
+ * (severityTone), and differ by shape.
  */
 const LEVELS = {
   dangerous: {
@@ -19,7 +20,7 @@ const LEVELS = {
     mark: "M12 7v6M12 16.5h.01",
   },
   advisory: {
-    colour: "text-accent-primary",
+    colour: "text-status-warning",
     fill: "M1.5 12a10.5 10.5 0 1 0 21 0a10.5 10.5 0 1 0-21 0Z",
     mark: "M12 11v6M12 7.2h.01",
   },

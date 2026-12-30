@@ -10,7 +10,6 @@ import {
   SENTENCE_LINK_CLASS,
   Source,
 } from "@/components/guides/GuideParts";
-import { GuidePlateForm } from "@/components/guides/GuidePlateForm";
 import { InfoButton } from "@/components/InfoButton";
 import { IconTile } from "@/components/IconTile";
 import { PAGE_TITLE_CLASS, PageFrame, SECTION_TITLE_CLASS } from "@/components/PageParts";
@@ -392,10 +391,14 @@ export default function MotResultsGuidePage() {
                 See the MOT history of your car
               </h2>
               <p className="text-text-secondary max-w-[68ch] text-base leading-normal">
-                Type its number plate. The answer opens in the chat, with the tester&apos;s own
-                words for each fault.
+                You see the tester&apos;s own words for each fault.
               </p>
-              <GuidePlateForm />
+              <Link
+                href="/"
+                className="bg-cta-bg text-cta-ink hover:bg-cta-hover inline-flex min-h-15 items-center justify-center self-start rounded-full px-7 text-base font-bold transition-colors active:scale-[0.98] motion-reduce:transition-none forced-colors:border"
+              >
+                Check a car
+              </Link>
             </section>
           </article>
 
