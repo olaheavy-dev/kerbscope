@@ -21,7 +21,7 @@ The owner decided to use the framework, which covers points 1 to 4. Point 5 is o
 
 ## Consequences
 
-- All 58 recordings stayed the same, with two AI calls for a question as before. A recording compares every request, event, record and log line of ours, with these exceptions: run ids, times and durations are made alike, spaces at the end of a line are cut, the `traceparent` header is left out, and the instructions are kept as their length and SHA-256.
+- All recordings stayed the same (58 in the trial, 59 now), with two AI calls for a question as before. A recording compares every request, event, record and log line of ours, with these exceptions: run ids, times and durations are made alike, spaces at the end of a line are cut, the `traceparent` header is left out, and the instructions are kept as their length and SHA-256.
 - A question allocates about 1,953 KB of memory in place of 1,890 KB (3% more). The time did not change by more than the noise, at about 1 ms without the AI's own time.
 - The published API grows from 14.2 MB to 17.3 MB. The package brings in parts that we do not use, such as a tokenizer and an evaluation library. Their licences are MIT, and BSD 3-Clause for `Google.Protobuf`.
 - **Nobody may add `UseOpenTelemetry` to these agents.** With it, and with `OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT=true` on the server, the question went into a trace. Without it, the same setting changed nothing. `TheFrameworkWritesNoTraceAndNoLog` fails when anybody adds the framework's tracing, or its logging of messages, whatever the settings are.

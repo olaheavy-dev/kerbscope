@@ -48,11 +48,16 @@ We also listened to every log at its most detailed level and to every trace, wit
 
 We broke each of these on purpose once, and saw the test fail.
 
-The last repair of the chat memory (#63) changed the tool events in three recordings: `follow-up-finds-nothing-alone`, `follow-up-in-a-row` and `follow-up-no-car-open`. We recorded them again on the chat memory alone, with no framework, and the code with the framework gives the same. No request to the AI changed.
+The chat memory (#63) changed after the first recordings, so we recorded again on the chat memory alone, with no framework. The code with the framework gives the same. What the memory changed:
+
+- Every answer now has `goesOnFrom`, the number of the earlier question that it went on from, or null. That is the only change in 51 recordings.
+- In `follow-up-linked`, `follow-up-finds-a-guide-alone`, `follow-up-finds-nothing-alone` and `follow-up-no-car-open`, `goesOnFrom` is 1. In the last two and in `follow-up-in-a-row`, the search of our guides now also comes before the fault code.
+- In `follow-up-in-a-row`, the request that chooses the facts changed. The page did not say where the chain started, so the AI gets the question before, and not the first one. `follow-up-in-a-row-with-its-start` is new, and says it.
+- No request that chooses the specialist changed.
 
 | What must stay true | Test |
 | --- | --- |
-| The requests and the page's events are the same, for 58 kinds of question | `AiRecordingTests`, with no recording changed by the framework |
+| The requests and the page's events are the same, for 59 kinds of question | `AiRecordingTests`, with no recording changed by the framework |
 | An agent's instructions are sent | `AnAgentsInstructionsAreSentAsTheSystemText` |
 | An agent's instructions are counted in the cost | `AnAgentsInstructionsCostAsMuchAsTheSameWordsInAMessage` |
 | The framework writes no trace and no log, whatever the settings are | `TheFrameworkWritesNoTraceAndNoLog` |
@@ -61,7 +66,7 @@ The last repair of the chat memory (#63) changed the tool events in three record
 
 The recordings alone could not show the last two. Our client does not send tools to the AI, and with no tool the framework's own loop does the same as ours.
 
-Stand-ins for the AI in the tests and the evals now also give a whole reply (15 places). Those that look at the instructions read them from the options. The expected text is the same. Two of those tests would have passed while they checked the wrong text: the AI that repeats its instructions, and the one that compares the instructions with the test questions.
+Stand-ins for the AI in the tests and the evals now also give a whole reply (16 places). Those that look at the instructions read them from the options. The expected text is the same. Two of those tests would have passed while they checked the wrong text: the AI that repeats its instructions, and the one that compares the instructions with the test questions.
 
 ## Not in this change
 

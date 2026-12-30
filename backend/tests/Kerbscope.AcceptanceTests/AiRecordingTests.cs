@@ -143,7 +143,7 @@ public sealed partial class AiRecordingTests
         ["follow-up-linked-by-mistake"] = new(Asks("what about the mileage?", Car, history: AboutACode), [Follows("1", Mot), Facts("vehicle.mileage")]),
         ["follow-up-in-a-row"] = new(
             Asks("is it an easy fix?", Car, history: [.. AboutACode, new { question = "is that serious?", topic = "History", factIds = (string[])["obd.code"], registrationNumber = Car }]),
-            [Follows("2", Mot), Facts("obd.code")]),
+            [Follows("2", Mot), Facts("mot.latest")]),
         ["follow-up-in-a-row-with-its-start"] = new(
             Asks("is it an easy fix?", Car, history:
             [
