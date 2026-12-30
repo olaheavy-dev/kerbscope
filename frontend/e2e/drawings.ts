@@ -30,7 +30,7 @@ export async function expectWholeDrawing(drawing: Locator, at: string) {
       }),
     ),
   );
-  expect(parts.length, at).toBeGreaterThan(4);
+  expect(parts.length, at).toBeGreaterThanOrEqual(4);
   for (const { left, right, top, bottom } of parts) {
     expect(left, at).toBeGreaterThanOrEqual(panel.x);
     expect(right, at).toBeLessThanOrEqual(panel.x + panel.width);

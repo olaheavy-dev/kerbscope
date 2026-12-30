@@ -176,7 +176,7 @@ function WordsPanel({ result, plate }: { result: AgentRunResult; plate?: string 
         <p className="text-text-primary max-w-[60ch] text-lg leading-normal font-semibold text-pretty sm:text-xl sm:leading-normal">
           {lead}
         </p>
-      ) : null}
+      ) : null}{" "}
       {rest ? (
         <p className="text-text-primary max-w-[68ch] text-base leading-relaxed whitespace-pre-line">
           {rest}

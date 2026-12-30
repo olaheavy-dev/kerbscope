@@ -22,7 +22,7 @@ const GAP = 16;
 /** The place of a mark on the road. */
 export const dashAt = (index: number) => 28 + index * (DASH + GAP);
 
-export const BEAM = `M236.4 -105.6L306 ${ROAD}H34Z`;
+const BEAM = `M236.4 -105.6L306 ${ROAD}H34Z`;
 
 export function TourPicture({ at }: { at: number }) {
   const { id } = TOUR_STEPS[at]!;

@@ -122,6 +122,7 @@ export function ScenePanel({
   side,
   road = ROAD,
   beam,
+  sideBeam = beam,
   behind,
   children,
 }: {
@@ -130,8 +131,9 @@ export function ScenePanel({
   side: string;
   /** The top of the road. */
   road?: number;
-  /** The light. A night has none. */
+  /** The light, which goes on far above the picture. A night has none. */
   beam?: string;
+  sideBeam?: string;
   /** What may go on past the edges. */
   behind?: ReactNode;
   children: ReactNode;
@@ -143,16 +145,16 @@ export function ScenePanel({
       className="bg-scene-sky relative h-33 shrink-0 overflow-hidden rounded-t-[calc(var(--radius-lg)-1px)] @xl:h-auto @xl:min-h-37 @xl:w-67 @xl:rounded-l-[calc(var(--radius-lg)-1px)] @xl:rounded-tr-none"
     >
       {[
-        [band, "@xl:hidden"],
-        [side, "hidden @xl:block"],
-      ].map(([viewBox, shown]) => (
+        [band, "@xl:hidden", beam],
+        [side, "hidden @xl:block", sideBeam],
+      ].map(([viewBox, shown, light]) => (
         <svg
           key={shown}
           viewBox={viewBox}
           preserveAspectRatio="xMidYMax meet"
           className={`absolute inset-x-0 bottom-0 max-h-full w-full overflow-visible ${shown}`}
         >
-          {beam ? <path d={beam} className="fill-logo-beam" /> : null}
+          {light ? <path d={light} className="fill-logo-beam" /> : null}
           <rect x="-1000" y={road} width="2320" height="1000" className="fill-scene-road" />
           {behind}
           <g data-whole>{children}</g>
@@ -165,7 +167,11 @@ export function ScenePanel({
 /** For something that Kerbscope could not do. */
 export function BonnetUpPanel() {
   return (
-    <ScenePanel band="-32 8 380 134" side="52 -52 246 196" beam="M280 -39L284 121H6Z">
+    <ScenePanel
+      band="-32 8 380 134"
+      side="52 -52 246 196"
+      beam="M244 -1000V-58L6 121H284L280 -58V-1000Z"
+    >
       <BrokenDownCar />
     </ScenePanel>
   );
@@ -174,7 +180,11 @@ export function BonnetUpPanel() {
 /** For "wait a moment": the car stands at an amber light. */
 export function AmberLightPanel() {
   return (
-    <ScenePanel band="-32 8 380 134" side="16 -6 288 152" beam="M196 -60H262L286 121H36Z">
+    <ScenePanel
+      band="-32 8 380 134"
+      side="16 -6 288 152"
+      beam="M196 -1000V-60L36 121H286L262 -60V-1000Z"
+    >
       <Car x={74} scale={4.2} />
       <path d="M254 80V121" strokeWidth="5" className="stroke-logo-car" />
       <rect x="240" y="22" width="28" height="64" rx="8" className="fill-logo-car" />
