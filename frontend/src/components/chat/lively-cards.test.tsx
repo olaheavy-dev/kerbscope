@@ -79,6 +79,58 @@ describe("the card before a check", () => {
     expect(alert).toHaveTextContent("You have asked a lot in a short time. Wait a moment");
     expect(alert.closest("[class*=status-danger]")).toBeNull();
   });
+
+  it.each([
+    ["a limit", "You have asked a lot in a short time. Wait a moment and try again.", false],
+    ["an error", "The quote has too many lines.", true],
+  ])(
+    "keeps the old answer without the drawing after %s on a second check",
+    async (_, said, isRed) => {
+      const post = vi.spyOn(api, "POST").mockResolvedValue({
+        data: {
+          subtotalExVatGbp: 100,
+          vatAmountGbp: 0,
+          totalGbp: 100,
+          vatDifferenceGbp: null,
+          totalDifferenceGbp: null,
+          result: "NoTotalGiven",
+        },
+        response: Response.json({}),
+      } as never);
+      render(<QuoteCard number={1} />);
+      fireEvent.click(screen.getByRole("button", { name: "Type in the quote" }));
+      const check = () =>
+        act(async () => fireEvent.click(screen.getByRole("button", { name: "Check the quote" })));
+      fireEvent.click(screen.getByLabelText("There is no VAT"));
+      fireEvent.change(screen.getByLabelText("Price, in pounds"), { target: { value: "100" } });
+      await check();
+      expect(drawing()).toBeNull();
+
+      post.mockResolvedValue({
+        error: { error: said },
+        response: Response.json({}, { status: 429 }),
+      } as never);
+      fireEvent.change(screen.getByLabelText("Price, in pounds"), { target: { value: "150" } });
+      await check();
+      expect(drawing()).toBeNull();
+
+      // In the window, and in the card outside it: what happened, then the mark, then the old total.
+      const window = document.querySelector("dialog")!.textContent;
+      const all = screen.getByRole("article", { name: "Garage quote" }).textContent;
+      for (const words of [window, all.replace(window, "")]) {
+        const places = [said, "You changed the quote", "£100.00"].map((part) =>
+          words.indexOf(part),
+        );
+        expect(places).not.toContain(-1);
+        expect(places).toEqual(places.toSorted((one, other) => one - other));
+      }
+      expect(screen.queryByRole("button", { name: "Write a message" })).toBeNull();
+      const isShownRed = [...document.querySelectorAll("p[class*=text-status-danger]")].some(
+        ({ textContent }) => textContent === said,
+      );
+      expect(isShownRed).toBe(isRed);
+    },
+  );
 });
 
 describe("an answer in words", () => {

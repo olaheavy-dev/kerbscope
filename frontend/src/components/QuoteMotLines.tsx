@@ -1,9 +1,8 @@
-import { LimitLine } from "@/components/ErrorBox";
-import { limitOf } from "@/lib/vehicles/limits";
-import { useId } from "react";
+import { type ReactNode, useId } from "react";
 
 import { placeOf } from "@/components/car3d/place";
 import { CarDetails } from "@/components/chat/CarDetails";
+import { LimitLine } from "@/components/ErrorBox";
 import { ErrorReference } from "@/components/ErrorReference";
 import { RecordIcon, ShieldAlertIcon, WrenchIcon } from "@/components/Icons";
 import { type MotLine, compareWithMot, lastMotFaults } from "@/lib/quote/motLines";
@@ -17,6 +16,7 @@ import {
   isFixedDuringTest,
   withoutRuleNumber,
 } from "@/lib/vehicles/faults";
+import { limitOf } from "@/lib/vehicles/limits";
 import { motResultTone } from "@/lib/vehicles/severity";
 
 export type MotComparison =
@@ -76,9 +76,11 @@ function whereOf({ where, zone, text }: Fault): string | null {
 function RecordedFaults({
   faults,
   onlyDate,
+  isQuiet = false,
 }: {
   faults: readonly Fault[];
   onlyDate: string | null;
+  isQuiet?: boolean;
 }) {
   return (
     <ul className="flex flex-col gap-3">
@@ -86,7 +88,11 @@ function RecordedFaults({
         const where = whereOf(fault);
         return (
           <li key={fault.id} className="border-border-secondary border-l-2 pl-3">
-            <p className="text-text-primary text-base leading-snug break-words">{fault.text}</p>
+            <p
+              className={`${isQuiet ? "text-text-secondary" : "text-text-primary"} text-base leading-snug break-words`}
+            >
+              {fault.text}
+            </p>
             <p className="text-text-secondary mt-1 text-sm">
               {fault.label}
               {fault.completedDate === onlyDate ? "" : `, ${formatDate(fault.completedDate)}`}.
@@ -128,17 +134,55 @@ const LOOK: Record<MotLine["kind"], { Icon: typeof ShieldAlertIcon; icon: string
   unread: { Icon: WrenchIcon, icon: "text-text-secondary" },
 };
 
+const FROM_BEFORE = "From before your change";
+
+/**
+ * Words about what was in the form before. The mark takes their place, and they stay unseen and unread under
+ * it, so that nothing below moves.
+ */
+function Marked({
+  isOld,
+  markClass,
+  className,
+  children,
+}: {
+  isOld: boolean;
+  markClass?: string;
+  className: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="grid">
+      <p className={`${className} col-start-1 row-start-1 ${isOld ? "invisible" : ""}`}>
+        {children}
+      </p>
+      {isOld ? <p className={`${markClass} col-start-1 row-start-1`}>{FROM_BEFORE}</p> : null}
+    </div>
+  );
+}
+
 /** Above the lines of the quote, once: which test they are compared with. */
-export function ComparedWith({ comparison: { latest, fails } }: { comparison: Comparison }) {
+export function ComparedWith({
+  comparison: { latest, fails },
+  isOld,
+}: {
+  comparison: Comparison;
+  /** The number plate changed, so this is about another car. */
+  isOld: boolean;
+}) {
   const tone = motResultTone(latest.result);
   const result = tone === "pass" ? "a pass" : tone === "fail" ? "a fail" : "result not recorded";
   return (
-    <p className="text-text-secondary text-base leading-relaxed">
+    <Marked
+      isOld={isOld}
+      className="text-text-secondary text-base leading-relaxed"
+      markClass="text-text-secondary text-base leading-relaxed font-bold"
+    >
       The last MOT was on {formatDate(latest.completedDate)} ({result}).
       {fails
         ? ` ${fails.sentence} We compared ${fails.tests === 1 ? "both" : "all of these"} tests.`
         : ""}
-    </p>
+    </Marked>
   );
 }
 
@@ -146,9 +190,12 @@ export function ComparedWith({ comparison: { latest, fails } }: { comparison: Co
 export function LineMatch({
   line,
   comparison: { hasRecorded, onlyDate },
+  isOld,
 }: {
   line: MotLine;
   comparison: Comparison;
+  /** The words of this line or the number plate changed, so this is about something else. */
+  isOld: boolean;
 }) {
   const { kind, faults, maybe } = line;
   const { label, tone, note } = hasRecorded ? KINDS[kind] : NOTHING;
@@ -160,19 +207,29 @@ export function LineMatch({
     >
       {/* With very large text, the words go under the icon. */}
       <div className="flex flex-wrap items-start gap-x-2.5 gap-y-1">
-        <Icon className={`mt-0.5 h-5 w-5 shrink-0 ${icon}`} />
+        <Icon className={`mt-0.5 h-5 w-5 shrink-0 ${isOld ? "text-text-secondary" : icon}`} />
         <div className="min-w-0 flex-[1_1_11rem]">
-          <p className={`text-base font-bold ${tone}`}>{label}</p>
+          <Marked
+            isOld={isOld}
+            className={`text-base font-bold ${tone}`}
+            markClass="text-text-secondary text-base font-bold"
+          >
+            {label}
+          </Marked>
           {note ? (
             <p className="text-text-secondary mt-0.5 text-sm leading-relaxed">{note}</p>
           ) : null}
         </div>
       </div>
-      {faults.length > 0 ? <RecordedFaults faults={faults} onlyDate={onlyDate} /> : null}
+      {faults.length > 0 ? (
+        <RecordedFaults faults={faults} onlyDate={onlyDate} isQuiet={isOld} />
+      ) : null}
       {maybe.length > 0 && faults.length > 0 ? (
         <p className="text-text-secondary text-sm">It may also be about this:</p>
       ) : null}
-      {maybe.length > 0 ? <RecordedFaults faults={maybe} onlyDate={onlyDate} /> : null}
+      {maybe.length > 0 ? (
+        <RecordedFaults faults={maybe} onlyDate={onlyDate} isQuiet={isOld} />
+      ) : null}
     </div>
   );
 }
