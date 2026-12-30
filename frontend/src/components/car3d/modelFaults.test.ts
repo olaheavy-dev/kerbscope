@@ -1,6 +1,14 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { Mesh, MeshStandardMaterial, Raycaster, Vector3, type Object3D } from "three";
+import {
+  Mesh,
+  MeshStandardMaterial,
+  Raycaster,
+  Triangle,
+  Vector3,
+  type BufferAttribute,
+  type Object3D,
+} from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { beforeAll, describe, expect, it } from "vitest";
 import { MODEL_TO_CAR } from "./realParts";
@@ -27,6 +35,80 @@ function seen(car: Object3D, from: readonly number[], to: readonly number[]): st
 
 const steps = (from: number, to: number, count: number) =>
   Array.from({ length: count }, (_, i) => from + ((to - from) * i) / (count - 1));
+
+interface Face {
+  corners: Vector3[];
+  /** How each corner takes the light. */
+  light: Vector3[];
+  /** Which way the triangle itself faces. */
+  way: Vector3;
+  middle: Vector3;
+}
+
+/** The painted triangles, in metres on the car: x to the front, y up. Those with no clear direction are left out. */
+function paint(car: Object3D): Face[] {
+  const faces: Face[] = [];
+  car.traverse((part) => {
+    if (!(part instanceof Mesh) || part.material.name !== "Paint_Pearl") return;
+    const { position, normal } = part.geometry.attributes as Record<string, BufferAttribute>;
+    const index = part.geometry.index!;
+    for (let i = 0; i < index.count; i += 3) {
+      const at = [0, 1, 2].map((k) => index.getX(i + k));
+      const corners = at.map((k) =>
+        new Vector3().fromBufferAttribute(position, k).applyMatrix4(part.matrixWorld),
+      );
+      const light = at.map((k) =>
+        new Vector3().fromBufferAttribute(normal, k).transformDirection(part.matrixWorld),
+      );
+      const [a, b, c] = corners;
+      const large = b.clone().sub(a).cross(c.clone().sub(a));
+      // The model is a mirror image of the car, so its triangles run the other way round.
+      if (part.matrixWorld.determinant() < 0) large.negate();
+      if (large.length() < 2e-6) continue;
+      const middle = a.clone().add(b).add(c).divideScalar(3);
+      faces.push({ corners, light, way: large.normalize(), middle });
+    }
+  });
+  return faces;
+}
+
+const degrees = (a: Vector3, b: Vector3) => (a.angleTo(b) * 180) / Math.PI;
+
+/** The largest angle at the edges that triangles share: between the triangles, or between their light. */
+function largestAngle(faces: Face[], of: "way" | "light"): number {
+  const edges = new Map<string, Vector3[][]>();
+  const keyOf = (at: Vector3) =>
+    at
+      .toArray()
+      .map((value) => Math.round(value * 2000))
+      .join();
+  for (const { corners, light, way } of faces) {
+    const keys = corners.map(keyOf);
+    for (const [k, next] of [
+      [0, 1],
+      [1, 2],
+      [2, 0],
+    ]) {
+      // Both triangles name the two ends of an edge in the same order.
+      const ends = keys[k] < keys[next] ? [k, next] : [next, k];
+      const edge = ends.map((end) => keys[end]).join("|");
+      const sides = edges.get(edge) ?? [];
+      sides.push(of === "way" ? [way] : ends.map((end) => light[end]));
+      edges.set(edge, sides);
+    }
+  }
+  const angles = [...edges.values()].flatMap(([first, ...others]) =>
+    others.flatMap((other) => other.map((one, i) => degrees(one, first[i]))),
+  );
+  expect(angles.length).toBeGreaterThan(0);
+  return Math.max(...angles);
+}
+
+/** The painted triangles near a place, on both sides of the car. */
+const near = (car: Object3D, x: number, y: number, out: number, size: number) =>
+  paint(car).filter(
+    ({ middle }) => Math.hypot(middle.x - x, middle.y - y, Math.abs(middle.z) - out) < size,
+  );
 
 describe("the hatchback", () => {
   it("is dark inside its wings, with no white slivers round the wheels", async () => {
@@ -56,6 +138,10 @@ describe("the SUV", () => {
       }
     });
     expect(bare).toBe(0);
+  });
+
+  it("has no dent in its front bumper", () => {
+    expect(largestAngle(near(car, 2, 0.62, 0.7, 0.1), "way")).toBeLessThan(10);
   });
 
   it("shows no red lamp through the glass from the inside", () => {
@@ -100,31 +186,64 @@ describe("the van", () => {
     expect(torn).toBe(0);
   });
 
-  it("takes the light on its roof as its own surface does, with no dark edge", () => {
-    let wrong = 0;
+  it("has no torn edge behind its front wheels", () => {
+    // Lower down, the paint ends at the black trim.
+    const edge = near(car, 1.5, 0.82, 1.06, 0.1).filter(({ middle }) => middle.y > 0.8);
+    expect(largestAngle(edge, "way")).toBeLessThan(10);
+  });
+
+  it("has no dark speck above its windscreen", () => {
+    // Its triangles faced the wrong way, so their light came from behind.
+    const wrong = paint(car).filter(
+      ({ middle, light, way }) => middle.y > 2.1 && light.every((one) => one.dot(way) < 0),
+    );
+    expect(wrong).toHaveLength(0);
+  });
+
+  it("shows no hard line in the light on its roof and the sides above its doors", () => {
+    const top = paint(car).filter(({ middle }) => middle.y > 2.1 && middle.x > -2.4);
+    expect(largestAngle(top, "light")).toBeLessThan(10);
+  });
+
+  it("shows no dark line at the far edge of its roof", () => {
+    // Where the light of the paint points away from the eye, the edge is black. We measure how wide that is, from both
+    // sides of the van, a little above it.
+    const body: Mesh[] = [];
     car.traverse((part) => {
-      if (!(part instanceof Mesh) || part.material.name !== "Paint_Pearl") return;
-      const { position, normal } = part.geometry.attributes;
-      const index = part.geometry.index!;
-      const place = (i: number) => new Vector3().fromBufferAttribute(position, index.getX(i));
-      for (let i = 0; i < index.count; i += 3) {
-        const a = place(i);
-        const at = a.clone().applyMatrix4(part.matrixWorld);
-        // The back is not part of it. The bodywork above the rear doors is uneven, and its smooth light hides that.
-        if (at.y < 2.4 || at.x < -2.4) continue;
-        const face = place(i + 1)
-          .sub(a)
-          .cross(place(i + 2).sub(a))
-          .normalize();
-        // Very thin triangles have no clear direction in the small numbers of the file.
-        const isThin = place(i + 1).distanceTo(a) < 0.003 || place(i + 2).distanceTo(a) < 0.003;
-        if (isThin) continue;
-        for (const k of [0, 1, 2])
-          if (new Vector3().fromBufferAttribute(normal, index.getX(i + k)).dot(face) < 0.6)
-            wrong += 1;
-      }
+      if (part instanceof Mesh && part.material.name === "Paint_Pearl") body.push(part);
     });
-    expect(wrong).toBe(0);
+    const STEP = 0.0005;
+    const widths = [-1, 1].flatMap((side) => {
+      const angle = (8 * Math.PI) / 180;
+      const sight = new Vector3(0, -Math.sin(angle), -side * Math.cos(angle));
+      const up = new Vector3(0, Math.cos(angle), -side * Math.sin(angle));
+      return steps(-2, 1, 7).map((x) => {
+        const eye = new Vector3(x, 2.3, 0).addScaledVector(sight, -5);
+        const hit = (height: number) =>
+          new Raycaster(eye.clone().addScaledVector(up, height), sight).intersectObjects(body)[0];
+        let [low, high] = [0, 0.7];
+        while (high - low > STEP / 5) {
+          const half = (low + high) / 2;
+          if (hit(half)) low = half;
+          else high = half;
+        }
+        let dark = 0;
+        for (let down = STEP / 2; down < 0.008; down += STEP) {
+          const { object, face, barycoord } = hit(low - down);
+          const light = Triangle.getInterpolatedAttribute(
+            (object as Mesh).geometry.attributes.normal as BufferAttribute,
+            face!.a,
+            face!.b,
+            face!.c,
+            barycoord!,
+            new Vector3(),
+          );
+          if (light.transformDirection(object.matrixWorld).dot(sight) > 0) dark += STEP;
+        }
+        return dark;
+      });
+    });
+    expect(widths.reduce((sum, width) => sum + width, 0) / widths.length).toBeLessThan(0.0012);
   });
 
   it("has a plain dark handle on both front doors", () => {
