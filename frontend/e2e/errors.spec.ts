@@ -70,7 +70,7 @@ test("each kind of error makes one line, with nothing private in the log or the 
     await expect.poll(web.output, patient).toContain("Ready in");
     await context.addCookies([{ name: "car", value: "MK15CLI", url: origin }]);
 
-    await page.goto(`${origin}/pricing?reg=MK15CLI#MK15CLI`);
+    await page.goto(`${origin}/about?reg=MK15CLI#MK15CLI`);
     await page.waitForLoadState("networkidle");
     for (let time = 0; time < 5; time++) {
       await run(page, 'setTimeout(() => { throw new Error("MK15 CLI"); })');
@@ -78,8 +78,8 @@ test("each kind of error makes one line, with nothing private in the log or the 
     }
     const version = "1c6f7bc7";
     const expected: object[] = [
-      line({ kind: "page-error", place: "/pricing", version }),
-      line({ kind: "unhandled-rejection", place: "/pricing", version }),
+      line({ kind: "page-error", place: "/about", version }),
+      line({ kind: "unhandled-rejection", place: "/about", version }),
     ];
     await expect.poll(() => linesOf(web).length, patient).toBe(2);
     expect(linesOf(web)).toEqual(expect.arrayContaining(expected));
@@ -120,7 +120,7 @@ test("each kind of error makes one line, with nothing private in the log or the 
       baggage: "car=MK15CLI",
     };
     const path = "/api/page-errors?reg=MK15CLI";
-    const good = { kind: "page-error", page: "/about", message: "MK15CLI", stack: "MK15CLI" };
+    const good = { kind: "page-error", page: "/privacy", message: "MK15CLI", stack: "MK15CLI" };
     for (const [body, status] of [
       [JSON.stringify(good), 204],
       [JSON.stringify({ ...good, page: "/MK15CLI" }), 400],
@@ -249,7 +249,7 @@ test("a flood of reports and of failed calls writes only a few lines", async ({}
         ),
       );
   };
-  const pages = ["/", "/about", "/pricing", "/privacy", "/_not-found"];
+  const pages = ["/", "/about", "/guides", "/privacy", "/_not-found"];
   const report = (at: number) =>
     JSON.stringify({
       kind: at % 2 ? "page-error" : "unhandled-rejection",

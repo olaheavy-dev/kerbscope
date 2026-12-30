@@ -1,6 +1,8 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, type Route, test } from "@playwright/test";
 
+import { loadPicturesBelow } from "./late-pictures";
+
 // The example under the chat (#375). The chat stays first, and the example never gets in its way.
 
 // No backend runs here, so answer for it, as the live site does: there are no made-up cars.
@@ -398,8 +400,9 @@ test("nothing new is asked for before the chat is ready, and the picture waits f
   await expect(car(page)).toHaveJSProperty("complete", true);
   expect(await page.locator("link[rel=preload][as=image]").count()).toBe(0);
   await expect(car(page)).toHaveAttribute("fetchpriority", "low");
-  // One picture on the page. Every icon is part of the page itself.
-  await expect(page.locator("img")).toHaveCount(1);
+  // Two pictures on the page. Every icon is part of the page itself. The second is far down, by the price.
+  await expect(page.locator("img")).toHaveCount(2);
+  await expect(page.locator("#pricing img")).toHaveAttribute("loading", "lazy");
 });
 
 test("the line appears as a person reads, and stands still when movement is off", async ({
@@ -446,6 +449,7 @@ for (const width of [360, 768, 1440]) {
     await page.goto("/");
     await expect(car(page)).toHaveJSProperty("complete", true);
     await expect(line(page)).toHaveAttribute("data-fault-line", "drawn");
+    await loadPicturesBelow(page);
     await expect(page).toHaveScreenshot(`page-${width}.png`, {
       fullPage: true,
       maxDiffPixelRatio: 0.01,
@@ -458,6 +462,7 @@ test("the page with very large text on a phone", async ({ page }, testInfo) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
   await setText(page, "200%");
+  await loadPicturesBelow(page);
   await settle(page);
   await expect(page).toHaveScreenshot("page-large-text.png", {
     fullPage: true,

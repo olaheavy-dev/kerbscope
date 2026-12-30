@@ -4,7 +4,7 @@ import { forgetForTests } from "@/lib/errors/log";
 import { POST } from "./route";
 
 const PLATE = "MK15CLI";
-const GOOD = { kind: "page-error", page: "/pricing" };
+const GOOD = { kind: "page-error", page: "/about" };
 
 let printed: string;
 beforeEach(() => {
@@ -34,11 +34,11 @@ const send = (body: BodyInit, headers: Record<string, string> = {}, query = "") 
 
 describe("a browser's report", () => {
   it.each(["page-error", "unhandled-rejection"])("makes one line: %s", async (kind) => {
-    const answer = await send(JSON.stringify({ kind, page: "/pricing" }));
+    const answer = await send(JSON.stringify({ kind, page: "/about" }));
     expect(answer.status).toBe(204);
     expect(answer.headers.get("cache-control")).toBe("no-store");
     expect(printed).toBe(
-      `{"event":"kerbscope-error","kind":"${kind}","place":"/pricing","status":null,"ms":null,"reference":null,"version":null}\n`,
+      `{"event":"kerbscope-error","kind":"${kind}","place":"/about","status":null,"ms":null,"reference":null,"version":null}\n`,
     );
   });
 
@@ -60,7 +60,7 @@ describe("a browser's report", () => {
       `?reg=${PLATE}`,
     );
     expect(answer.status).toBe(204);
-    expect(printed).toContain('"place":"/pricing"');
+    expect(printed).toContain('"place":"/about"');
     expect(printed).not.toMatch(/MK15|203\.0/);
   });
 
@@ -72,7 +72,7 @@ describe("a browser's report", () => {
     ["another kind", JSON.stringify({ ...GOOD, kind: PLATE })],
     ["another page", JSON.stringify({ ...GOOD, page: `/cases/${PLATE}` })],
     ["a call as the page", JSON.stringify({ ...GOOD, page: "/api/v1/vehicles/audit" })],
-    ["a page that is a list", JSON.stringify({ ...GOOD, page: ["/pricing"] })],
+    ["a page that is a list", JSON.stringify({ ...GOOD, page: ["/about"] })],
     ["no page", JSON.stringify({ kind: "page-error" })],
   ])("is refused, with nothing written: %s", async (_, body) => {
     const answer = await send(body);
@@ -109,7 +109,7 @@ describe("a browser's report", () => {
 
   it("is counted by the visitor's address, and a made-up one before it does not help", async () => {
     const kinds = ["page-error", "unhandled-rejection"];
-    const pages = ["/", "/about", "/pricing", "/privacy"];
+    const pages = ["/", "/about", "/privacy"];
     for (const kind of kinds)
       for (const page of pages)
         await send(JSON.stringify({ kind, page }), {

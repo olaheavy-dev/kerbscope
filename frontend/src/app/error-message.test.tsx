@@ -205,7 +205,7 @@ describe("the error page", () => {
         return (
           <Page>
             {isLoaded ? <h1>2025 Kia Picanto</h1> : <p>Getting the records</p>}
-            <a href="/pricing">Pricing</a>
+            <a href="/about">About</a>
           </Page>
         );
       }

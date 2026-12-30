@@ -302,11 +302,10 @@ test("your rights: the letter holds the car's own record", async ({ page }) => {
   await expect(tool.getByRole("button", { name: "Copy the letter" })).toBeEnabled();
 });
 
-test("the pricing, about and privacy pages open, and lead back to a car check", async ({
-  page,
-}) => {
+test("the price, about and privacy open, and lead back to a car check", async ({ page }) => {
   await page.goto("/pricing");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Kerbscope is free");
+  await expect(page).toHaveURL(/\/#pricing$/);
+  await expect(page.getByRole("heading", { name: "Kerbscope is free" })).toBeInViewport();
   await expect(page.getByText("£9.99")).toHaveCount(0);
   await page.goto("/privacy");
   await expect(page.getByRole("heading", { name: "Privacy policy", level: 1 })).toBeVisible();
