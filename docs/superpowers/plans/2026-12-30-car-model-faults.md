@@ -1,28 +1,27 @@
-# Repair small faults of the cars (#462, #463, #471)
+# Repair small faults of the cars (#463, #471)
 
-**Goal:** the README picture, the SUV's pictures and the 3D view look clean, with no wrong plate, strip or torn panel. No words on a page change.
+**Goal:** the SUV's pictures and the 3D view look clean, with no strip or torn panel. No words on a page change.
 
 ## What causes each fault
 
-| Fault                                      | Cause                                                                                                                                                                             | Repair                                                                                                                                                 |
-| ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Yellow front plate on the README car       | The picture was made that way                                                                                                                                                     | Paint the plate white with code. In the UK the front plate is white and the rear one is yellow ([GOV.UK](https://www.gov.uk/displaying-number-plates)) |
-| White slivers round the hatchback's wheels | The inside of the wings has no colour in the file, and [glTF](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html#reference-material-pbrmetallicroughness) then means white | Give that material a dark colour. It also lines the cabin, so the frame seen through the windows is dark too                                           |
-| Grey strip above the SUV's roof            | The roof lining stands above the roof                                                                                                                                             | Lower the lining and make it a little smaller                                                                                                          |
-| Speck and dent in the SUV's front bumper   | A dent in the body mesh                                                                                                                                                           | Smooth the points in the dent. The edge at the black trim stays                                                                                        |
-| Magenta strip in the SUV's rear window     | The inside of the red tail lamp band shows through the glass                                                                                                                      | Cover it from the inside with bodywork, three millimetres further in. In the two saved pictures, paint the strip in the colour of the glass            |
-| Torn patch over the van's front wheel      | Loose painted triangles in the wheel arch                                                                                                                                         | Make those in the arch dark, as in a real one, and smooth the torn edge                                                                                |
-| Rough edge of the van's roof               | The directions of the surface at the edge are wrong                                                                                                                               | Work them out again from the surface, but not at the back, where the bodywork above the doors is uneven                                                |
-| Wrong handle on the van's front doors      | A torn lump in the body mesh                                                                                                                                                      | Smooth the lump and put a plain handle there, on both sides                                                                                            |
+| Fault                                       | Cause                                                                                                                                                                             | Repair                                                                                                                                                                                                 |
+| ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| White slivers round the hatchback's wheels  | The inside of the wings has no colour in the file, and [glTF](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html#reference-material-pbrmetallicroughness) then means white | Give that material a dark colour. It also lines the cabin, so the frame seen through the windows is dark too                                                                                           |
+| Grey strip above the SUV's roof             | The roof lining stands above the roof                                                                                                                                             | Lower the lining and make it a little smaller                                                                                                                                                          |
+| Speck and dent in the SUV's front bumper    | A dent in the body mesh                                                                                                                                                           | Smooth the points in the dent. The edge at the black trim stays                                                                                                                                        |
+| Magenta strip in the SUV's rear window      | The inside of the red tail lamp band shows through the glass                                                                                                                      | Cover it from the inside with bodywork, three millimetres further in. In the two saved pictures, paint the strip in the colour of the glass                                                            |
+| Torn patch over the van's front wheel       | Loose painted triangles in the wheel arch                                                                                                                                         | Make those in the arch dark, as in a real one, and smooth the torn edge                                                                                                                                |
+| Dark speck above the van's windscreen       | Nine triangles face the wrong way, so their light comes from behind                                                                                                               | Turn them round                                                                                                                                                                                        |
+| Dark line at the far edge of the van's roof | The light directions at the edge point away from the eye                                                                                                                          | Work them out again from the surface, for the top of the roof only. Lower down and at the back, the smooth light of the file hides uneven bodywork. New light there showed a hard line above the doors |
+| Wrong handle on the van's front doors       | A torn lump in the body mesh                                                                                                                                                      | Smooth the lump and put a plain handle there, on both sides                                                                                                                                            |
 
 ## How
 
 1. Write the tests first and see them fail on the present files.
 2. [`repair-cars.mjs`](../../../frontend/scripts/repair-cars.mjs) repairs the three 3D files. It needs no download. The repairs that [`render-cars.mjs`](../../../frontend/scripts/render-cars.mjs) did for the pictures move there, so there is one copy.
 3. It also joins corners that are the same in the file, and leaves out triangles with no surface. Nothing that shows changes, and each file gets smaller.
-4. The README picture is a JPEG. Only the blocks round the plate are encoded again, and [`jpegtran -drop`](https://github.com/libjpeg-turbo/libjpeg-turbo/blob/main/doc/usage.txt) puts them back, so every other pixel stays the same.
-5. The two SUV pictures are repaired by hand with code. We do not render them again, because the light has changed since three.js 0.187 and the six cars would no longer match. The paint area file does not change.
-6. Look at each repair before and after, in light and dark.
+4. The two SUV pictures are repaired by hand with code. We do not render them again, because the light has changed since three.js 0.187 and the six cars would no longer match. The paint area file does not change.
+5. Look at each repair before and after, in light and dark.
 
 ## The pale blue SUV stays
 
@@ -32,7 +31,6 @@ The last comment on #471 says that the general SUV is pale blue when DVLA record
 
 | Criterion                                                  | Test in `frontend/`                                           |
 | ---------------------------------------------------------- | ------------------------------------------------------------- |
-| The README's front plate is white and blank                | `src/lib/vehicles/readmePicture.test.ts`                      |
 | The strip has the colour of the glass in both SUV pictures | `src/lib/vehicles/carPaint.test.ts`                           |
 | The paint area does not change                             | `carPaint.test.ts`, and the file `paint/suv.webp` is the same |
 | Each 3D fault is gone                                      | `src/components/car3d/modelFaults.test.ts`                    |
@@ -46,7 +44,6 @@ The test of the SUV's profile measured the roof by the lining, which reached fur
 | --------------------------- | -------------: | ------------: |
 | `3d/hatchback.glb`          |      1,037,072 |     1,016,040 |
 | `3d/suv.glb`                |        767,228 |       731,736 |
-| `3d/van.glb`                |        950,292 |       884,392 |
+| `3d/van.glb`                |        950,292 |       883,216 |
 | `vehicles/suv.webp`         |         56,606 |        54,734 |
 | `vehicles/neutral/suv.webp` |         38,856 |        38,422 |
-| `hero-car-warm-3d.jpg`      |        132,466 |       132,208 |
