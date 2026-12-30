@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { partNameOf, partSpotFor } from "@/lib/vehicles/defectZones";
 import { PICTURE_POINTS } from "@/lib/vehicles/picturePoints";
 import { VEHICLE_ARCHETYPES } from "@/lib/vehicles/vehicleAssets";
-import { placeNotes, placeOf } from "./place";
+import { markedEnd, placeNotes, placeOf } from "./place";
 import { pinAnchor, realPartFor } from "./realParts";
 import { MODELS, measuresOf } from "./shapes";
 
@@ -346,6 +346,25 @@ describe.each(VEHICLE_ARCHETYPES)("the end of a part and the end of the car, on 
     expectEnd("exhaust_emissions", "Rear Exhaust manifold leaking", "front");
   });
 
+  it("does not mark an engine fault at the front when the text puts it at the rear of the car", () => {
+    // In the middle with the note, or at the rear.
+    const expectNotFront = (zone: string, label: string) => {
+      if (mark(zone, label).x === 0) expectMiddle(zone, label);
+      else expectEnd(zone, label, "rear");
+    };
+    for (const [zone, fault] of [
+      ["engine_bay", "Engine oil leak"],
+      ["engine_bay", "Oil leak from engine"],
+      ["exhaust_emissions", "Exhaust manifold leaking"],
+    ] as const)
+      for (const whole of ["vehicle", "the vehicle", "car", "the car", "underside"])
+        for (const say of ["to rear of", "at rear of", "towards the rear of", ", rear of"])
+          for (const remark of REMARKS) expectNotFront(zone, `${fault} ${say} ${whole}${remark}`);
+    expectMiddle("engine_bay", "Engine oil leak to rear of vehicle");
+    // The picture has one more note for the offside.
+    expect(mark("engine_bay", "Engine oil leak to offside rear of vehicle").x).toBe(0);
+  });
+
   it("does not take an end that follows a part for the end of the car", () => {
     for (const [zone, fault] of FAULTS)
       for (const part of [...UNKNOWN_PARTS, "gearbox", "radiator", "silencer"])
@@ -552,4 +571,162 @@ it("keeps the written end for the words, and marks the manifold at the engine", 
 it("lights the pipe for a rear leak with the engine running", () => {
   const label = "Rear Exhaust leaking when engine running";
   expect(realPartFor("exhaust_emissions", label, MODELS.Hatchback)).not.toBeNull();
+});
+
+// The engine has one place, which must not win over words that put the fault elsewhere on the car (#459).
+describe("a mark never stands at an end that the words deny", () => {
+  const samples = (
+    JSON.parse(
+      readFileSync(
+        join(process.cwd(), "../backend/tests/Kerbscope.UnitTests/Data/mot-parts.json"),
+        "utf8",
+      ),
+    ) as { text: string; zone: string }[]
+  )
+    .filter(({ zone }) => /engine_bay|exhaust|chassis/.test(zone))
+    .map(({ text, zone }) => [zone, text.replace(/^(?:Front|Rear) /, "")] as const);
+  const faults = [
+    ...new Map(
+      [
+        ...samples,
+        ["engine_bay", "Engine oil leak"],
+        ["engine_bay", "Oil leak from engine"],
+        ["engine_bay", "Coolant leak"],
+        ["engine_bay", "Battery insecure"],
+        ["engine_bay", "Fluid leaking excessively (8.4.1 (a) (i)) engine area"],
+        ["engine_bay", "Oil leak, but not excessive (8.4.1 (a) (i)) - rocker cover gasket"],
+        ["exhaust_emissions", "Exhaust manifold leaking"],
+        ["exhaust_emissions", "Exhaust has a minor leak of exhaust gases (6.1.2 (a))"],
+        ["exhaust_emissions", "Exhaust mounting insecure rubbers perished (6.1.2 (b))"],
+        ["exhaust_emissions", "Exhaust emissions exceed limits (8.2.1.2 (b))"],
+        ["exhaust_emissions", "Catalytic converter insecure"],
+        ["chassis_underbody", "Sub-frame corroded"],
+        ["chassis_underbody", "Floor panel corroded"],
+        ["chassis_underbody", "Sill corroded"],
+      ].map(([zone, text]) => [text!, zone!] as const),
+    ),
+  ];
+  const WORDS = {
+    front: ["front"],
+    rear: ["rear", "back", "rear end", "back end"],
+    middle: ["middle", "centre"],
+  };
+  const SIDES = ["nearside", "offside", "n/s", "o/s", "near side"];
+  const AFTER: readonly ((words: string) => string)[] = [
+    ...["vehicle", "the vehicle", "the car", "underside"].flatMap((whole) =>
+      ["", "to ", "at the ", "towards the ", ", "].map(
+        (say) => (words: string) => ` ${say}${words} of ${whole}`,
+      ),
+    ),
+    ...["at", "at the", "to", "to the", "towards the", "from the"].map(
+      (say) => (words: string) => ` ${say} ${words}`,
+    ),
+    ...SIDES.flatMap((side) => [
+      (words: string) => ` to ${side} ${words} of vehicle`,
+      (words: string) => ` to ${words} ${side} of vehicle`,
+      (words: string) => ` at the ${words} ${side}`,
+      (words: string) => ` at ${side} ${words}, noisy`,
+    ]),
+  ];
+  const denies = (place: string, x: number) =>
+    place === "front" ? x < 0 : place === "rear" ? x > 0 : x !== 0;
+  const wrongMarks = (lines: readonly (readonly [string, string, string])[]) =>
+    VEHICLE_ARCHETYPES.flatMap((name) =>
+      lines
+        .filter(([zone, label, place]) =>
+          denies(place, pinAnchor(name, itemOf({ zone, label })).position[0]),
+        )
+        .map(([, label]) => label),
+    );
+
+  it("when they follow the part", () => {
+    const lines = faults.flatMap(([fault, zone]) =>
+      Object.entries(WORDS).flatMap(([place, all]) =>
+        all.flatMap((words) => AFTER.map((say) => [zone, fault + say(words), place] as const)),
+      ),
+    );
+    expect([...new Set(wrongMarks(lines))].slice(0, 20)).toEqual([]);
+  });
+
+  it("when they come before the part, or end a leak", () => {
+    const lines = faults.flatMap(([fault, zone]) =>
+      Object.entries(WORDS).flatMap(([place, all]) =>
+        all.flatMap((words) => [
+          [zone, `At the ${words} of vehicle, ${fault}`, place] as const,
+          // "Rear engine mounting" is the engine's own end, and "middle" alone is not said first.
+          ...(/engine|manifold/i.test(fault) || place === "middle"
+            ? []
+            : [
+                [zone, `${words} ${fault}`, place] as const,
+                [zone, `Nearside ${words} ${fault}`, place] as const,
+              ]),
+          ...(/leak/i.test(fault) && !/mount/i.test(fault)
+            ? ["", ", noisy"].flatMap((remark) => [
+                [zone, `${fault}, ${words}${remark}`, place] as const,
+                [zone, `${fault}, nearside ${words}${remark}`, place] as const,
+              ])
+            : []),
+        ]),
+      ),
+    );
+    expect([...new Set(wrongMarks(lines))].slice(0, 20)).toEqual([]);
+  });
+
+  it("keeps the place of words that name no end", () => {
+    for (const name of VEHICLE_ARCHETYPES)
+      for (const [label, zone] of faults) {
+        const at = (text: string) => pinAnchor(name, itemOf({ zone, label: text })).position[0];
+        for (const side of SIDES) expect(at(`${label} to ${side}`), label).toBe(at(label));
+      }
+  });
+
+  it("keeps the engine's own ends, and says why a mark is in the middle", () => {
+    for (const label of [
+      "Engine mounting excessively worn (6.1.6 (a) (i)) rear",
+      "Engine mounting insecure, rear",
+      "Oil leak from back of engine",
+      "Engine oil leak at the rear of the engine",
+      "Engine oil leak at rear of vehicle engine bay",
+      "Engine oil leak at rear of car engine",
+    ])
+      expect(markedEnd("engine_bay", label), label).toBe("front");
+    for (const label of [
+      "Engine oil leak at the rear",
+      "Engine oil leak to rear",
+      "Engine oil leak at rear end of vehicle",
+      "Engine oil leak to NSR of vehicle",
+      "Engine oil leak at the back of the car",
+      "Engine oil leak, but not excessive (8.4.1 (a) (i)) at the rear",
+    ])
+      expect(placeNotes([itemOf({ zone: "engine_bay", label })]).join(" "), label).toContain(
+        "which end",
+      );
+  });
+
+  // A second part has its own place, which says nothing about the first.
+  it("is not denied by the place of another part", () => {
+    // An underbody part and a smoke or gas reading take their end from any words, as before.
+    const ownPlace = faults.filter(
+      ([fault, zone]) => zone !== "chassis_underbody" && !/emissions/i.test(fault),
+    );
+    const lines = ownPlace.flatMap(([fault, zone]) =>
+      ["", "Front ", "Rear "].flatMap((first) =>
+        ["front", "rear", "back"].flatMap((other) =>
+          [
+            `, ${other} of vehicle corroded`,
+            `, ${other} of the car has corrosion`,
+            ` and ${other} of underside damaged`,
+            `. ${other} of vehicle sill corroded`,
+          ].map((more) => ({ zone, alone: first + fault, label: first + fault + more })),
+        ),
+      ),
+    );
+    expect(
+      lines
+        .filter(({ zone, alone }) => markedEnd(zone, alone) !== null)
+        .filter(({ zone, alone, label }) => markedEnd(zone, label) !== markedEnd(zone, alone))
+        .map(({ label }) => label)
+        .slice(0, 20),
+    ).toEqual([]);
+  });
 });

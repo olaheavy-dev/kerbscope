@@ -1,14 +1,15 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import type { Fault } from "@/lib/vehicles/faults";
 import { PartComparison } from "./PartComparison";
 
 const turn = vi.hoisted(() => vi.fn());
-const drawing = vi.hoisted(() => ({ breaks: false }));
+const drawing = vi.hoisted(() => ({ breaks: false, fail: () => {} }));
 // A picture that a test imports has no size.
 vi.mock("next/image", () => ({ default: () => null }));
 vi.mock("./examples/draw", () => ({
-  draw: () => {
+  draw: (_canvas: unknown, _part: unknown, _shape: unknown, fail: () => void) => {
+    drawing.fail = fail;
     if (drawing.breaks) throw new Error("The drawing failed");
     return { turn, zoom: vi.fn(), dispose: vi.fn() };
   },
@@ -78,4 +79,35 @@ it("gives the drawing that takes the arrow keys a role and a name", async () => 
   expect(canvas).toHaveAttribute("tabindex", "0");
   fireEvent.keyDown(canvas, { key: "ArrowLeft" });
   expect(turn).toHaveBeenCalledOnce();
+});
+
+/** Opens the drawing, puts the focus on a control, and then the browser drops the drawing. */
+async function failUnder(control: () => HTMLElement) {
+  render(<PartComparison fault={WORN_DISC} />);
+  fireEvent.click(screen.getByRole("button", { name: "See what this looks like" }));
+  await screen.findByRole("button", { name: "Turn left" });
+  control().focus();
+  expect(control()).toHaveFocus();
+  act(() => drawing.fail());
+  return screen.getByRole("button", { name: "Try 3D again" });
+}
+
+it.each(["Turn left", "Turn right", "Zoom in", "Reset view"])(
+  "moves the focus to try again when the drawing fails under %s",
+  async (name) => {
+    const retry = await failUnder(() => screen.getByRole("button", { name }));
+    expect(retry).toHaveFocus();
+  },
+);
+
+it("moves the focus to try again when the drawing that had it fails", async () => {
+  const retry = await failUnder(() => screen.getByRole("application"));
+  expect(retry).toHaveFocus();
+});
+
+it("leaves the focus of someone who is outside the 3D view", async () => {
+  const close = () => screen.getByRole("button", { name: /close/i });
+  const retry = await failUnder(close);
+  expect(retry).not.toHaveFocus();
+  expect(close()).toHaveFocus();
 });

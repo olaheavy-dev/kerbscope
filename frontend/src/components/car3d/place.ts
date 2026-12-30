@@ -178,19 +178,75 @@ const isReading = (text: string) =>
  */
 export function markedEnd(zone: string, text: string): End | null {
   if (!isAlongTheCar(zone)) return placeOf(zone, text).end;
-  const end = firstPlace(zone, text);
+  const { end, isAssumed } = firstPlace(zone, text);
+  // An end that we took from the part gives way to the tester's words. An end that the words give stays (#459).
+  if (isAssumed && end && isDenied(text, end)) return null;
   return joinsAnotherPlace(text, end) ? null : end;
 }
 
-function firstPlace(zone: string, text: string): End | null {
+// Where on the car a tester says the fault is.
+const WHERE = "(?:front|rear|back|middle|cent(?:re|er)|mid|[no][./]?s[./]?[fr])\\b";
+const SIDE = "(?:(?:near|off)[\\s-]?side|[no]\\/side|[no]\\/?s|left|right)";
+const AT = `${WHERE}(?:[\\s-]+(?:end|${SIDE})\\b)*`;
+const PREPOSITION = "(?:at|on|in|to|towards?|from|under(?:neath)?)\\s+(?:the\\s+)?";
+// "Rear of vehicle engine bay" is a place at the engine.
+const OF_THE_CAR = `\\s+of\\s+(?:the\\s+)?(?:vehicle|car|underside|(?:exhaust\\s+)?system)\\b(?!\\s+engine\\b)`;
+/** Nothing but a place: "at the rear", "back of vehicle". */
+const ONLY_A_PLACE = new RegExp(
+  `^\\s*(?:${PREPOSITION})?(?:${SIDE}\\s+)?${AT}(?:${OF_THE_CAR})?(?:\\s+${SIDE})?\\s*$`,
+  "i",
+);
+// In the words about the fault itself. After a mounting, a bare "rear" is the mounting at the rear.
+const OF_THE_FAULT = [`\\b${AT}${OF_THE_CAR}`, `\\b${PREPOSITION}(?:${SIDE}\\s+)?${AT}\\s*$`];
+const AFTER_THE_FAULT = `\\b(?:leak\\w*|blow\\w*|holed|corroded|excessive)\\s+(?:${SIDE}\\s+)?${AT}\\s*$`;
+
+// A rule number and DVSA's "but not excessive" say nothing about a place.
+const NO_PLACE = /\(\d+(?:\.\d+)+\s*(?:\([a-z]+\)\s*)*\)|,?\s*but not excessive/gi;
+// Where the words about one part end and the next begin. The dots of "n.s.r" end nothing.
+// "Front and rear" is one pair of words.
+const NEXT_PART =
+  /[,;.](?!\w)|[()]|\s-\s|(?:[&+]|\band\b)(?!\s*(?:front|rear|back)\s*(?:$|[,.;()]))/i;
+
+/**
+ * The text puts the fault at another end of the car, or in its middle. Only the words about the fault count,
+ * and a place that stands alone: "rear of vehicle corroded" is about another part.
+ */
+function isDenied(text: string, end: End): boolean {
+  const isMounting = /\bmount/i.test(text);
+  const [fault = "", ...others] = text.replace(NO_PLACE, " ").split(NEXT_PART);
+  const patterns = isMounting ? OF_THE_FAULT : [...OF_THE_FAULT, AFTER_THE_FAULT];
+  const said = [
+    ...(fault.trim().match(new RegExp(patterns.join("|"), "gi")) ?? []),
+    ...others.filter(
+      (words) => ONLY_A_PLACE.test(words) && !(isMounting && /^\s*rear\s*$/i.test(words)),
+    ),
+  ];
+  return said.some((words) => {
+    const isFront = FRONT.test(words);
+    const isRear = REAR.test(words) || /\bback\b/i.test(words);
+    return end === "front" ? isRear || !isFront : isFront || !isRear;
+  });
+}
+
+interface FirstPlace {
+  end: End | null;
+  /** The words give no end: it is where the part is on most cars. */
+  isAssumed: boolean;
+}
+
+function firstPlace(zone: string, text: string): FirstPlace {
   const { end } = placeOf(zone, text);
+  const written = { end, isAssumed: false };
+  const atEngine: FirstPlace = { end: "front", isAssumed: true };
   for (const [index, words] of partsOf(text).entries()) {
-    if (isAtFault(index === 0 ? ENGINE : AT_ENGINE, words)) return "front";
-    if (hasEnd(firstWords(words))) return end;
+    if (isAtFault(index === 0 ? ENGINE : AT_ENGINE, words)) return atEngine;
+    if (hasEnd(firstWords(words))) return written;
   }
-  if (isPlace(AT_ENGINE, text)) return "front";
-  if (zone === "engine_bay" || hasEnd(endWords(zone, text))) return end;
-  return isPlace(TAILPIPE, text) || isReading(text) ? "rear" : null;
+  if (isPlace(AT_ENGINE, text)) return atEngine;
+  if (zone === "engine_bay" || hasEnd(endWords(zone, text))) return written;
+  return isPlace(TAILPIPE, text) || isReading(text)
+    ? { end: "rear", isAssumed: true }
+    : { end: null, isAssumed: false };
 }
 
 /**
