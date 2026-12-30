@@ -153,7 +153,11 @@ describe("the list of guides", () => {
       return group.getAllByRole("link").map((link) => link.textContent);
     });
     expect(groups).toEqual([
-      ["What each MOT result means", "How to read a used car's MOT history"],
+      [
+        "What each MOT result means",
+        "How to read a used car's MOT history",
+        "What to check when you view a used car",
+      ],
     ]);
   });
 
