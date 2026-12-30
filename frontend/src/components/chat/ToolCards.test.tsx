@@ -252,11 +252,48 @@ describe("the quote card", () => {
     expect(heading!.parentElement).toHaveClass(panel);
   });
 
-  it("takes the old answer off when a line changes", async () => {
+  it("keeps the main button the same element when the result comes, for the focus to go back to", async () => {
+    answer(REPORT);
+    render(<QuoteCard number={1} />);
+    const button = screen.getByRole("button", { name: "Type in the quote" });
+    press("Type in the quote");
+    fireEvent.change(screen.getByLabelText("Price, in pounds"), { target: { value: "100" } });
+    press("Check the quote");
+    await screen.findByRole("button", { name: "Write a message" });
+    expect(screen.getByRole("button", { name: "View details" })).toBe(button);
+  });
+
+  it("says on the card that its answer is old, and offers no message from it", async () => {
     await checkQuote({}, {});
+    expect(cardText()).not.toContain("You changed the quote");
     fireEvent.change(screen.getByLabelText("Price, in pounds"), { target: { value: "90" } });
-    expect(cardText()).not.toContain("Our total");
-    expect(cardText()).toContain("Go on with the quote");
+    const how = 'Choose "Change the quote", then press "Check the quote".';
+    expect(cardText()).toContain(`You changed the quote${how}The total is correct`);
+    expect(screen.queryByRole("button", { name: "Write a message" })).toBeNull();
+    // For a screen reader too: the old heading alone would sound like the answer to what is there now.
+    const card = screen.getByRole("article");
+    const said = [...card.querySelectorAll("[role=status]")].find((one) => !one.closest("dialog"));
+    expect(said).toHaveTextContent(`You changed the quote. ${how}`);
+  });
+
+  it("shows a second check that runs or fails, above the old answer", async () => {
+    await checkQuote({}, {});
+    let refuse = () => {};
+    vi.spyOn(api, "POST").mockReturnValue(
+      new Promise((resolve) => {
+        refuse = () =>
+          resolve({ error: { error: "Too many checks." }, response: new Response(null) });
+      }) as never,
+    );
+    fireEvent.change(screen.getByLabelText("Price, in pounds"), { target: { value: "90" } });
+    press("Check the quote");
+    expect(cardText()).toMatch(/Checking the quote.*The total is correct/);
+    await act(async () => refuse());
+    // The form in the window has the reason too.
+    expect(cardText().indexOf("Too many checks.")).toBeLessThan(
+      cardText().indexOf("You changed the quote"),
+    );
+    expect(cardText()).toContain("Too many checks.");
   });
 
   it("offers the message once the MOT is read, and says why an MOT could not be", async () => {

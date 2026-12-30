@@ -14,12 +14,15 @@ export function QuoteMessage({
   plate,
   ownWords,
   onOwnWords,
+  isOld,
 }: {
   things: readonly AskAbout[];
   plate: string;
   /** What the person wrote before the quote changed, or null. */
   ownWords: string | null;
   onOwnWords: (words: string | null) => void;
+  /** The quote changed since this was checked, so it cannot be copied. */
+  isOld: boolean;
 }) {
   const id = useId();
   const [picked, setPicked] = useState(
@@ -113,6 +116,7 @@ export function QuoteMessage({
         <div className="border-border-primary flex flex-col gap-3 border-t pt-4">
           <DraftToCopy
             noun="message"
+            isOld={isOld}
             value={draft}
             boxRef={box}
             revision={revision}

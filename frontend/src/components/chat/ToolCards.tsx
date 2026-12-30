@@ -22,7 +22,8 @@ import {
   WrenchIcon,
 } from "@/components/Icons";
 import { describeQuote, QUOTE_LOOK } from "@/components/QuoteResult";
-import { type QuoteSummary, QuoteTool } from "@/components/QuoteTool";
+import { CHANGED_QUOTE, type QuoteSummary, QuoteTool } from "@/components/QuoteTool";
+import { Notice } from "@/components/FinanceAnswer";
 import { SourceLinks } from "@/components/RightsResult";
 import { type RightsSummary, RightsTool, type RightsToolHandle } from "@/components/RightsTool";
 import { formatMoney } from "@/lib/quote/money";
@@ -249,24 +250,44 @@ export function QuoteCard({
   /** Shows until there is a result. */
   hint?: ReactNode;
 }) {
-  const [{ isStarted, checking, failure, checked, mot }, setSummary] = useState<QuoteSummary>({
-    isStarted: false,
-    checking: false,
-    failure: null,
-    checked: null,
-    mot: null,
-  });
+  const [{ isStarted, checking, failure, checked, isOld, mot }, setSummary] =
+    useState<QuoteSummary>({
+      isStarted: false,
+      checking: false,
+      failure: null,
+      checked: null,
+      isOld: false,
+      mot: null,
+    });
   const look = checked ? QUOTE_LOOK[checked.report.result] : null;
   const words = checked ? describeQuote(checked) : null;
   return (
     <ToolCard
       name="Garage quote"
       number={number}
-      said={checking ? CHECKING_QUOTE : (failure ?? words?.heading ?? "")}
+      said={
+        checking
+          ? CHECKING_QUOTE
+          : (failure ??
+            (isOld ? `${CHANGED_QUOTE.title}. ${CHANGED_QUOTE.cardText}` : (words?.heading ?? "")))
+      }
+      // An old answer is still a result, so the drawing of an empty card does not come back.
       picture={checked && words && look ? null : <QuotePanel />}
       card={(open) =>
         checked && words && look ? (
           <>
+            {/* A second check that still runs, or gave no answer, shows above the old one. */}
+            <CheckState
+              checking={checking}
+              failure={failure}
+              title={CHECKING_QUOTE}
+              text="The lines, the VAT and the total."
+            />
+            {isOld ? (
+              <Notice tone="plain" title={CHANGED_QUOTE.title}>
+                <p>{CHANGED_QUOTE.cardText}</p>
+              </Notice>
+            ) : null}
             <Answer
               Icon={look.Icon}
               panelClass={PANEL_CLASS[words.mayBeRounding ? "neutral" : look.tone]}
@@ -286,12 +307,15 @@ export function QuoteCard({
                 </p>
               );
             })}
-            <div className={BUTTONS_CLASS}>
+            {/* The same key before and after the result, so that the main button stays the same element. A window that
+                opened from it then gives it the focus back. */}
+            <div key="buttons" className={BUTTONS_CLASS}>
               <OpenButton Icon={ExpandIcon} isMain onOpen={(event) => open(event, "result")}>
                 View details
               </OpenButton>
               {/* What to ask depends on the last MOT, so the message comes after it. */}
-              {mot?.isReading ? null : (
+              {/* An old answer offers no message: it would be about figures that have changed. */}
+              {mot?.isReading || isOld ? null : (
                 <OpenButton Icon={LetterIcon} onOpen={(event) => open(event, "message")}>
                   Write a message
                 </OpenButton>
@@ -325,7 +349,7 @@ export function QuoteCard({
               title={CHECKING_QUOTE}
               text="The lines, the VAT and the total."
             />
-            <div className={BUTTONS_CLASS}>
+            <div key="buttons" className={BUTTONS_CLASS}>
               <OpenButton Icon={WrenchIcon} isMain onOpen={(event) => open(event)}>
                 {isStarted ? "Go on with the quote" : "Type in the quote"}
               </OpenButton>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 import {
   ComparedWith,
@@ -12,6 +12,7 @@ import {
 import { CHIP_CLASS, SUBMIT_CLASS } from "@/components/chat/cardClasses";
 import { LimitLine } from "@/components/ErrorBox";
 import { ErrorReference } from "@/components/ErrorReference";
+import { Notice } from "@/components/FinanceAnswer";
 import { PlusIcon, SumsIcon } from "@/components/Icons";
 import { PLATE_FIELD_CLASS, PlateFrame } from "@/components/PlateInput";
 import { QuoteCar } from "@/components/QuoteCar";
@@ -36,11 +37,7 @@ import {
   quoteProblems,
   toRequest,
 } from "@/lib/quote/quoteForm";
-import {
-  VehicleAuditError,
-  type VehicleAuditResponse,
-  fetchVehicleAudit,
-} from "@/lib/vehicles/auditClient";
+import { VehicleAuditError, fetchVehicleAudit } from "@/lib/vehicles/auditClient";
 import { limitOf } from "@/lib/vehicles/limits";
 
 const FAILED = "We could not check the quote just now. Your figures are still here. Try again.";
@@ -116,6 +113,24 @@ function AmountField({
   );
 }
 
+/** What one press of "Check the quote" asked about. Each answer on the page keeps the one that made it. */
+interface Asked {
+  run: number;
+  /** Every figure and the number plate, to tell if the person changed one since. */
+  key: string;
+  plate: string;
+  /** The work lines, so that each answer about the MOT stays beside its own line. */
+  ids: number[];
+  work: { text: string; amount: number }[];
+}
+
+export const CHANGED_QUOTE = {
+  title: "You changed the quote",
+  text: 'Press "Check the quote" for a new answer.',
+  /** The card in the chat has no button to check with: the form is in its window. */
+  cardText: 'Choose "Change the quote", then press "Check the quote".',
+};
+
 /** What the card in the chat says about the quote. */
 export interface QuoteSummary {
   /** The person typed something that is worth keeping. */
@@ -124,6 +139,8 @@ export interface QuoteSummary {
   /** Why the last check gave no answer. */
   failure: string | null;
   checked: CheckedQuote | null;
+  /** The person changed the quote after this answer. */
+  isOld: boolean;
   /** The answer about the last MOT, or null when there was no number plate. */
   mot: MotSummary | null;
 }
@@ -182,10 +199,8 @@ export function QuoteTool({
     total: "",
   });
   const [plate, setPlate] = useState(firstPlate);
-  const [mot, setMot] = useState<MotComparison | null>(null);
-  // Belongs to the number plate, so it stays when only the lines change.
-  const [car, setCar] = useState<VehicleAuditResponse | null>(null);
-  // A result goes when the figures change, but words that a person wrote do not.
+  const [mot, setMot] = useState<{ state: MotComparison; from: Asked } | null>(null);
+  // Kept apart from the drafts that the message writes, so that a new check does not lose them.
   const [ownWords, setOwnWords] = useState<string | null>(null);
   const [nextId, setNextId] = useState(2);
   const [problems, setProblems] = useState(new Map<string, string>());
@@ -195,31 +210,20 @@ export function QuoteTool({
   const [reference, setReference] = useState<string>();
   const limit = failure ? limitOf(failure) : null;
   const [checking, setChecking] = useState(false);
+  /** The figures that the sums on the page were worked out from, or null. */
+  const [asked, setAsked] = useState<Asked | null>(null);
+  const runs = useRef(0);
   const root = useRef<HTMLDivElement>(null);
   const running = useRef<AbortController | null>(null);
+  /** A read of the MOT that shows when it arrives, whatever the sums do. An edit does not stop it. */
+  const reading = useRef<AbortController | null>(null);
   const waitsForSums = useRef(false);
   const focusNext = useFocusNext((id) => document.getElementById(`${uid}-${id}`)?.focus());
   const resultHeading = useRef<HTMLHeadingElement>(null);
-  const keepPlace = useRef<{ field: Element; top: number } | null>(null);
   const linesHeading = useRef<HTMLHeadingElement>(null);
   const shown = useRef<CheckedQuote | null>(null);
   /** What had the focus when the person pressed the button. */
   const atPress = useRef<Element | null>(null);
-
-  // An edit takes the answers away, also those above the field that the person types in.
-  useLayoutEffect(() => {
-    if (!keepPlace.current) return;
-    const { field, top } = keepPlace.current;
-    keepPlace.current = null;
-    const stay = () => {
-      const moved = field.getBoundingClientRect().top - top;
-      if (!field.isConnected || moved === 0) return;
-      (field.closest("[data-scroller]") ?? window).scrollBy(0, moved);
-    };
-    stay();
-    // Safari puts the old scroll position back after a key press, so once more after that.
-    requestAnimationFrame(stay);
-  });
 
   useEffect(() => {
     // Next.js runs this again when a person comes back to the page, so each result moves the focus once.
@@ -239,17 +243,37 @@ export function QuoteTool({
     [form.vat, form.total].some(Boolean) ||
     form.lines.length > 1 ||
     form.lines.some(({ description, amount }) => description || amount);
+  const registration = plate.replace(/[^a-z0-9]/gi, "").toUpperCase();
+  const key = JSON.stringify([form.lines, form.vatMode, form.vat, form.total, registration]);
+  // One rule for every answer (#517): it is old when what made it differs from what is in the form now. An old
+  // answer stays where it is, with a mark, and nothing from it can be copied. Under a line and above the lines,
+  // only the words and the plate make the note, so a new price leaves them as they are.
+  const isOld = (checked !== null && asked?.key !== key) || (mot !== null && mot.from.key !== key);
+  const isOtherPlate = mot !== null && mot.from.plate !== registration;
+  const car = mot?.state.status === "done" && !isOtherPlate ? mot.state.audit : null;
+
   useEffect(() => {
-    onSummary?.({ isStarted, checking, failure, checked, mot: motSummary(mot) });
-  }, [onSummary, isStarted, checking, failure, checked, mot]);
+    onSummary?.({
+      isStarted,
+      checking,
+      failure,
+      checked,
+      isOld,
+      mot: motSummary(mot?.state ?? null),
+    });
+  }, [onSummary, isStarted, checking, failure, checked, isOld, mot]);
 
   // Runs when the person starts again, and when Next.js hides the page because they left it.
   useEffect(
     () => () => {
       running.current?.abort();
       running.current = null;
+      reading.current?.abort();
+      reading.current = null;
       setMot((current) =>
-        current?.status === "loading" ? { status: "failed", message: STOPPED } : current,
+        current?.state.status === "loading"
+          ? { ...current, state: { status: "failed", message: STOPPED } }
+          : current,
       );
       if (!waitsForSums.current) return;
       waitsForSums.current = false;
@@ -259,19 +283,12 @@ export function QuoteTool({
     [],
   );
 
-  // A result belongs to the figures it was worked out from, so any change takes it away.
-  function change(next: Partial<QuoteForm>, field?: string, pressed?: Element) {
-    // Safari on a Mac gives a pressed box no focus, so a box says itself that it was pressed (#432).
-    const held = pressed ?? document.activeElement;
-    if (mot && held && root.current?.contains(held)) {
-      keepPlace.current = { field: held, top: held.getBoundingClientRect().top };
-    }
+  // The answers stay after a change, and the page says that they are old. So nothing moves (#517).
+  function change(next: Partial<QuoteForm>, field?: string) {
     running.current?.abort();
     running.current = null;
     waitsForSums.current = false;
     setChecking(false);
-    setChecked(null);
-    setMot(null);
     setFailure(null);
     setForm((current) => ({ ...current, ...next }));
     if (field) {
@@ -279,11 +296,10 @@ export function QuoteTool({
     }
   }
 
-  function changeLine(id: number, next: Partial<QuoteLine>, pressed?: Element) {
+  function changeLine(id: number, next: Partial<QuoteLine>) {
     change(
       { lines: form.lines.map((line) => (line.id === id ? { ...line, ...next } : line)) },
       "amount" in next ? priceField(id) : undefined,
-      pressed,
     );
   }
 
@@ -298,8 +314,6 @@ export function QuoteTool({
     focusNext("add-line");
   }
 
-  const registration = plate.replace(/[^a-z0-9]/gi, "").toUpperCase();
-
   // A discount is not work, so there is nothing to compare or to ask.
   const workLines = form.lines
     .filter(({ kind }) => kind === "work")
@@ -312,28 +326,21 @@ export function QuoteTool({
   function toAsk(quote: CheckedQuote) {
     const { question, mayBeRounding = false } = describeQuote(quote);
     return thingsToAsk({
-      lines: workLines,
-      history: mot?.status === "done" ? mot.audit.motHistory : [],
+      lines: asked?.work ?? [],
+      history: mot?.state.status === "done" ? mot.state.audit.motHistory : [],
       sums: question ? { question, mayBeRounding } : null,
     });
   }
 
-  async function compareLines(run: AbortController) {
-    setMot({ status: "loading" });
+  /** What the last MOT says about these lines. */
+  async function compareLines(run: AbortController): Promise<MotComparison> {
     try {
       const audit = await fetchVehicleAudit(registration, run.signal);
-      if (running.current === run) {
-        setCar(audit);
-        setMot({ status: "done", audit, texts: workLines.map(({ text }) => text) });
-      }
+      return { status: "done", audit, texts: workLines.map(({ text }) => text) };
     } catch (error) {
-      if (running.current !== run) return;
-      setCar(null);
-      setMot(
-        error instanceof VehicleAuditError
-          ? { status: "failed", message: error.message, reference: error.reference }
-          : { status: "failed", message: MOT_FAILED },
-      );
+      return error instanceof VehicleAuditError
+        ? { status: "failed", message: error.message, reference: error.reference }
+        : { status: "failed", message: MOT_FAILED };
     }
   }
 
@@ -354,9 +361,32 @@ export function QuoteTool({
     setChecking(true);
     setFailure(null);
     setReference(undefined);
-    setChecked(null);
-    setMot(null);
-    if (registration) void compareLines(run);
+    runs.current += 1;
+    const from: Asked = {
+      run: runs.current,
+      key,
+      plate: registration,
+      ids: form.lines.filter(({ kind }) => kind === "work").map(({ id }) => id),
+      work: workLines,
+    };
+    // With old answers on the page, the new ones take their place together, when all have come. A MOT that
+    // is still being read is not an old answer: it is read again, and shows when it arrives.
+    reading.current?.abort();
+    reading.current = null;
+    const isHeld = mot ? mot.state.status !== "loading" : checked !== null;
+    let held: Promise<MotComparison> | null = null;
+    if (isHeld) {
+      held = registration ? compareLines(run) : null;
+    } else if (registration) {
+      const reader = new AbortController();
+      reading.current = reader;
+      setMot({ state: { status: "loading" }, from });
+      void compareLines(reader).then((state) => {
+        if (reading.current === reader) setMot({ state, from });
+      });
+    } else {
+      setMot(null);
+    }
     const request = toRequest(form);
     try {
       const { data, error } = await api.POST("/v1/verifiers/quote-check", {
@@ -364,8 +394,15 @@ export function QuoteTool({
         signal: run.signal,
       });
       if (running.current !== run) return;
-      if (data) setChecked({ request, report: data });
-      else {
+      if (data) {
+        if (isHeld) {
+          const state = held ? await held : null;
+          if (running.current !== run) return;
+          setMot(state ? { state, from } : null);
+        }
+        setAsked(from);
+        setChecked({ request, report: data });
+      } else {
         setFailure(reasonFrom(error));
         setReference(referenceOf(error));
       }
@@ -379,12 +416,13 @@ export function QuoteTool({
 
   const { lines, vatMode, vat, total } = form;
   const isFull = lines.length >= MAX_LINES;
-  const comparison = mot?.status === "done" ? compareQuote(mot) : null;
-  // A discount is not compared, so the answers are in the order of the other lines.
+  const comparison = mot?.state.status === "done" ? compareQuote(mot.state) : null;
+  // By line, not by place: a line that was added has no answer, and no answer moves to another line.
   const answers = new Map(
-    lines
-      .filter(({ kind }) => kind === "work")
-      .map(({ id }, index) => [id, comparison?.lines[index]]),
+    mot?.from.ids.map((id, index) => [
+      id,
+      { answer: comparison?.lines[index], words: mot.from.work[index]!.text },
+    ]),
   );
 
   function seeLines() {
@@ -425,7 +463,6 @@ export function QuoteTool({
                 aria-describedby={idOf("plate-hint")}
                 onChange={(event) => {
                   change({});
-                  setCar(null);
                   setPlate(event.target.value);
                 }}
                 className={PLATE_FIELD_CLASS}
@@ -465,9 +502,9 @@ export function QuoteTool({
             >
               Lines on your quote
             </h2>
-            {comparison ? <ComparedWith comparison={comparison} /> : null}
+            {comparison ? <ComparedWith comparison={comparison} isOld={isOtherPlate} /> : null}
             {lines.map(({ id, kind, description, amount, noVat }, index) => {
-              const answer = answers.get(id);
+              const made = answers.get(id);
               return (
                 <fieldset
                   key={id}
@@ -509,9 +546,7 @@ export function QuoteTool({
                           <input
                             type="checkbox"
                             checked={noVat}
-                            onChange={({ target }) =>
-                              changeLine(id, { noVat: target.checked }, target)
-                            }
+                            onChange={(event) => changeLine(id, { noVat: event.target.checked })}
                             className="h-5 w-5"
                           />
                           {kind === "discount"
@@ -531,8 +566,12 @@ export function QuoteTool({
                       ) : null}
                     </div>
                   ) : null}
-                  {answer && comparison ? (
-                    <LineMatch line={answer} comparison={comparison} />
+                  {made?.answer && comparison ? (
+                    <LineMatch
+                      line={made.answer}
+                      comparison={comparison}
+                      isOld={isOtherPlate || made.words !== description.trim()}
+                    />
                   ) : null}
                 </fieldset>
               );
@@ -599,7 +638,13 @@ export function QuoteTool({
             Check the quote
           </button>
           <p role="status" className="sr-only">
-            {checking ? "Checking the quote..." : checked ? describeQuote(checked).heading : ""}
+            {checking
+              ? "Checking the quote..."
+              : isOld
+                ? `${CHANGED_QUOTE.title}. ${CHANGED_QUOTE.text}`
+                : checked
+                  ? describeQuote(checked).heading
+                  : ""}
           </p>
         </form>
         <p className="text-text-secondary text-sm leading-relaxed">
@@ -608,14 +653,24 @@ export function QuoteTool({
       </div>
 
       <div className="flex min-w-0 flex-col gap-6">
+        {isOld ? (
+          <Notice tone="plain" title={CHANGED_QUOTE.title}>
+            <p>{CHANGED_QUOTE.text}</p>
+          </Notice>
+        ) : null}
         {checked ? <QuoteResult quote={checked} headingRef={resultHeading} /> : null}
-        {mot ? <QuoteMotLines state={mot} comparison={comparison} onSeeLines={seeLines} /> : null}
-        {checked && mot?.status !== "loading" ? (
+        {mot ? (
+          <QuoteMotLines state={mot.state} comparison={comparison} onSeeLines={seeLines} />
+        ) : null}
+        {checked && mot?.state.status !== "loading" ? (
           <QuoteMessage
+            // A new check starts the message again.
+            key={asked?.run}
+            isOld={isOld}
             things={toAsk(checked)}
             ownWords={ownWords}
             onOwnWords={setOwnWords}
-            plate={mot?.status === "done" ? mot.audit.vehicle.registrationNumber : ""}
+            plate={mot?.state.status === "done" ? mot.state.audit.vehicle.registrationNumber : ""}
           />
         ) : null}
         <VatHelp isOpen={!checked} />
