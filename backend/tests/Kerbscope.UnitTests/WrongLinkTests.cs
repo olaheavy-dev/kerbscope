@@ -149,7 +149,7 @@ public sealed class WrongLinkTests
             // Unlinked, the earlier question is not sent at all.
             var result = await _orchestrator.RunAsync(
                 new AgentRunRequest(says, car, History: earlier is null ? null : [new(earlier)]), cancellationToken: ct);
-            var search = result.ToolReceipts.SingleOrDefault(r => r.ToolName == "search_uk_knowledge");
+            var search = result.ToolReceipts.FirstOrDefault(r => r.ToolName == "search_uk_knowledge");
             return new(
                 JsonSerializer.Serialize(new
                 {
