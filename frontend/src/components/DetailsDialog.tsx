@@ -235,11 +235,11 @@ export function LargeWindow({
         className="bg-bg-primary text-text-primary border-border-primary m-0 max-h-none w-full max-w-none overflow-clip p-0 backdrop:bg-black/60 max-sm:h-dvh sm:m-auto sm:max-h-[calc(100dvh-3rem)] sm:w-[calc(100%-3rem)] sm:max-w-6xl sm:rounded-lg sm:border"
       >
         <div className="flex flex-col max-sm:h-full sm:max-h-[calc(100dvh-3rem)]">
-          <div className="border-border-primary bg-bg-tertiary flex flex-wrap items-center gap-x-4 border-b py-1.5 pr-2 pl-4 sm:pl-7">
+          <div className="border-border-primary bg-bg-tertiary flex flex-wrap items-center gap-x-4 border-b py-1.5 pr-2 pl-4 sm:pl-6">
             {/* It starts as wide as its longest word. With no room for that, Close goes to a line below. */}
             <h2
               id={`${id}-title`}
-              className="min-w-0 grow basis-[min-content] text-lg leading-tight font-bold break-words"
+              className="min-w-0 grow basis-[min-content] text-lg leading-tight font-bold text-balance break-words"
             >
               {title}
             </h2>
@@ -267,7 +267,7 @@ export function LargeWindow({
             // "relative" keeps hidden text for screen readers inside, or the whole window could scroll away from its bar.
             className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain -outline-offset-2"
           >
-            <div className="mx-auto flex max-w-5xl flex-col gap-6 p-4 sm:p-7">
+            <div className="mx-auto flex max-w-5xl flex-col gap-6 p-4 sm:p-6">
               {keepsContent || isOpen ? children : null}
             </div>
           </div>

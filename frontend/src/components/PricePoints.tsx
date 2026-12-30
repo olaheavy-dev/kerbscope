@@ -19,7 +19,7 @@ export function PricePoints({ audit }: { audit: VehicleAuditResponse }) {
   return (
     <section
       aria-labelledby="price-points"
-      className="border-border-primary bg-bg-secondary flex flex-col gap-4 rounded-lg border p-5"
+      className="border-border-primary bg-bg-secondary flex flex-col gap-4 rounded-lg border p-4 sm:p-6"
     >
       <div className="flex flex-col gap-1.5">
         <h2 id="price-points" className="text-text-primary text-xl font-bold">
