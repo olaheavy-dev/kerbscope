@@ -60,3 +60,20 @@ test("a person reads about MOT history, and sees the mileage of a car go down", 
   await mileage.getByText(/^See all \d+ readings$/).click();
   await expect(mileage).toContainText("fewer than the reading before");
 });
+
+// The Ford Fiesta YP17 KRI has an MOT item about its brakes (#294).
+test("a person reads what to check, and ticks this car's own checklist", async ({ page }) => {
+  await openGuide(page, "What to check when you view a used car");
+  await checkCar(page, "YP17 KRI");
+  // The two presses that the guide names.
+  const result = page.getByRole("article", { name: "Result for YP17 KRI" });
+  await result.getByRole("button", { name: /^View details/ }).click();
+  const details = page.getByRole("dialog");
+  await details.getByRole("button", { name: "Checklist", exact: true }).click();
+  const checklist = details.getByRole("region", { name: "Viewing checklist" });
+  await expect(checklist).toBeInViewport();
+  const own = checklist.getByRole("list", { name: "For this car" });
+  await expect(own).toContainText("On the last MOT");
+  await own.getByRole("checkbox").first().check();
+  await expect(checklist.getByRole("status")).toHaveText(/^1 of \d+ done\.$/);
+});

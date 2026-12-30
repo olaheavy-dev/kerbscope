@@ -25,13 +25,22 @@ export interface CheckedFinance {
   report: FinanceReport;
 }
 
+interface Failed {
+  kind: "failed";
+  /** What the API said, such as a limit. */
+  reason: string | null;
+  /** Finds the fault in our logs. */
+  reference?: string;
+  /** The person was busy with something else, so the focus did not go to the message. */
+  isAside?: boolean;
+}
+
 export type FinanceView =
   | { kind: "empty" }
   | { kind: "missing"; missing: readonly NeededField[] }
   | { kind: "wrong"; problems: Problems }
   | { kind: "waiting" }
-  /** `reason` is what the API said, such as a limit. `reference` finds the fault in our logs. */
-  | { kind: "failed"; reason: string | null; reference?: string }
+  | Failed
   | { kind: "answer"; checked: CheckedFinance; isChanged: boolean };
 
 type Outcome =
@@ -39,7 +48,7 @@ type Outcome =
   /** The person pressed the button, and something was wrong or missing. */
   | { kind: "refused" }
   | { kind: "waiting" }
-  | { kind: "failed"; reason: string | null; reference?: string }
+  | Failed
   | { kind: "answer"; checked: CheckedFinance };
 
 interface Run {
@@ -57,6 +66,9 @@ function reasonOf(error: unknown): string | null {
   const reason = (error as { error?: unknown } | null | undefined)?.error;
   return typeof reason === "string" ? reason : null;
 }
+
+const aside = (outcome: Outcome): Outcome =>
+  outcome.kind === "failed" ? { ...outcome, isAside: true } : outcome;
 
 /**
  * The state of one finance check, for its card and its window. The API works out every figure. The typed ones stay in
@@ -82,7 +94,10 @@ export function useFinanceCheck() {
         active !== document.body &&
         active !== atPress.current &&
         !target?.contains(active);
-      if (isElsewhere) return;
+      if (isElsewhere) {
+        setOutcome(aside);
+        return;
+      }
     }
     target?.focus({ preventScroll: true });
     target?.scrollIntoView?.({ block: part === "answer" ? "start" : "center" });
@@ -157,7 +172,7 @@ export function useFinanceCheck() {
       setOutcome({ kind: "none" });
       return;
     }
-    setOutcome(next);
+    setOutcome(run.isOld ? aside(next) : next);
     if (refused.size > 0) setProblems(refused);
     if (run.isOld) return;
     const [firstRefused] = refused.keys();
