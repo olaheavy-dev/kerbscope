@@ -148,7 +148,7 @@ class InAFolder(unittest.TestCase):
             self.assertNotIn(part.lower(), output.lower())
 
 
-class TrackedFiles(InAFolder):
+class InARepository(InAFolder):
     def add(self, name: str, content: bytes) -> None:
         path = self.folder / name
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -160,8 +160,16 @@ class TrackedFiles(InAFolder):
         # A git hook sets GIT_DIR. With it, the commands below would change the project's own repository.
         for name in [name for name in os.environ if name.startswith("GIT_")]:
             self.addCleanup(os.environ.__setitem__, name, os.environ.pop(name))
+        settings = {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
+        for person in ("AUTHOR", "COMMITTER"):
+            settings |= {f"GIT_{person}_NAME": "A", f"GIT_{person}_EMAIL": "a@example.com"}
+        change = mock.patch.dict(os.environ, settings)
+        change.start()
+        self.addCleanup(change.stop)
         subprocess.run(["git", "init", "--quiet"], check=True)
 
+
+class TrackedFiles(InARepository):
     def test_the_file_and_line_are_named_and_the_plate_is_not(self):
         self.add("notes/a car.md", f"First\nIt is {SPACED}.\n".encode())
         self.assert_refused(run(), "notes/a car.md:2")
@@ -198,8 +206,7 @@ class TrackedFiles(InAFolder):
         self.assertEqual(run()[0], 0)
 
     def commit(self, message: str) -> None:
-        subprocess.run(["git", "-c", "user.name=A", "-c", "user.email=a@example.com", "-c", "commit.gpgsign=false", "commit",
-                        "--quiet", "--allow-empty", "--no-verify", "--cleanup=verbatim", "--message", message], check=True)
+        subprocess.run(["git", "commit", "--quiet", "--allow-empty", "--cleanup=verbatim", "--message", message], check=True)
 
     def test_each_commit_message_in_a_range(self):
         self.commit(f"old: {SPACED}")
@@ -215,26 +222,10 @@ class TrackedFiles(InAFolder):
 
 
 class CommitMessage(InAFolder):
-    def setUp(self):
-        super().setUp()
-        self.config("#")
-        self.editor("vi")
-
-    def config(self, mark: str) -> None:
-        settings = {"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "core.commentChar", "GIT_CONFIG_VALUE_0": mark}
-        change = mock.patch.dict(os.environ, settings)
-        change.start()
-        self.addCleanup(change.stop)
-
-    def editor(self, command: str) -> None:
-        """Git sets GIT_EDITOR to ":" for its hooks when it opened no editor."""
-        change = mock.patch.dict(os.environ, {"GIT_EDITOR": command})
-        change.start()
-        self.addCleanup(change.stop)
-
-    def check(self, text: str) -> tuple[int, str]:
+    def check(self, text: str, editor: str = "vi") -> tuple[int, str]:
         Path("MESSAGE").write_text(text, encoding="utf-8")
-        return run("--commit-message", "MESSAGE")
+        with mock.patch.dict(os.environ, {"GIT_EDITOR": editor}):
+            return run("--commit-message", "MESSAGE")
 
     def test_a_plate_is_refused_with_its_line(self):
         self.assert_refused(self.check(f"fix: a fault\n\nSeen on {SPACED}\n"), "commit message, line 3")
@@ -242,22 +233,67 @@ class CommitMessage(InAFolder):
     def test_a_sample_passes(self):
         self.assertEqual(self.check("fix: a fault on YP17 KRI\n")[0], 0)
 
-    def test_the_lines_that_git_adds_in_the_editor_are_not_part_of_the_message(self):
-        for config, mark in (("#", "#"), (";", ";"), ("auto", "%")):
-            with self.subTest(config):
-                self.config(config)
-                status = f"\n{mark} Changes to be committed:\n{mark}\tdeleted:  {JOINED}.md\n{mark}\n"
+    def test_the_lines_that_git_adds_are_not_part_of_the_message(self):
+        for mark in ("#", ";", "%", "//"):
+            with self.subTest(mark):
+                status = f"\n{mark} Changes to be committed:\n{mark}\tdeleted:    {JOINED}.md\n{mark}\n"
                 diff = f"{mark} ------------------------ >8 ------------------------\n{mark} Do not modify\n-{JOINED}\n"
                 self.assertEqual(self.check("fix: remove it\n" + status)[0], 0)
                 self.assertEqual(self.check("fix: remove it\n" + status + diff)[0], 0)
                 self.assert_refused(self.check(f"fix: {SPACED}\n" + status + diff), "line 1")
+                self.assert_refused(self.check("fix: one\n" + status + f"{mark} {SPACED}\n" + diff), "line 6")
 
-    def test_a_marked_line_inside_the_message_is_checked(self):
-        self.assert_refused(self.check(f"fix: a fault\n# {SPACED}\nMore\n# Git\n"), "line 2")
+    def test_a_listed_file_that_git_does_not_follow(self):
+        Path(f"{JOINED}.md").touch()
+        self.assertEqual(self.check(f"fix: one\n\n# Untracked files:\n#\t{JOINED}.md\n")[0], 0)
+        self.assert_refused(self.check(f"fix: one\n\n#\t{SPACED}\n"), "line 3")
+
+    def test_every_other_marked_line_is_checked(self):
+        for line in (f"# {SPACED}", f"#{SPACED}", f"# deleted: {SPACED}", f"\tdeleted:    {JOINED}", f"; {SPACED}"):
+            with self.subTest(line):
+                self.assert_refused(self.check(f"fix: a fault\n\n{line}\n# Git\n"), "line 3")
 
     def test_every_line_is_checked_when_git_opened_no_editor(self):
-        self.editor(":")
-        self.assert_refused(self.check(f"fix: a fault\n\n# {SPACED}\n"), "line 3")
+        self.assert_refused(self.check(f"fix: a fault\n\n#\tdeleted:    {JOINED}\n", editor=":"), "line 3")
+
+
+class CommitMessageHook(InARepository):
+    """Real commits, with the script as Git's commit-msg hook."""
+
+    def setUp(self):
+        super().setUp()
+        self.add(f"{JOINED}.md", b"Text")
+        self.add("other.md", b"Text")
+        subprocess.run(["git", "commit", "--quiet", "--message", "first"], check=True)
+        hook = Path(".git/hooks/commit-msg")
+        hook.parent.mkdir(exist_ok=True)
+        hook.write_text(f'#!/bin/sh\nexec "{sys.executable}" -B "{check_plates.__file__}" --commit-message "$1"\n')
+        hook.chmod(0o755)
+
+    def commits(self, line: str, *options: str) -> tuple[int, str]:
+        """Commit with an editor that writes a title, and the line above what Git has put there."""
+        editor = Path(".git/editor")
+        editor.write_text('#!/bin/sh\n{ printf "fix: one\\n\\n%s\\n" "$LINE"; cat "$1"; } > "$1.new" && mv "$1.new" "$1"\n')
+        editor.chmod(0o755)
+        with mock.patch.dict(os.environ, {"GIT_EDITOR": str(editor.resolve()), "LINE": line}):
+            done = subprocess.run(["git", *options[:-1], "commit", "--allow-empty", options[-1]], capture_output=True, text=True)
+        return done.returncode, done.stdout + done.stderr
+
+    def test_a_plate_in_a_marked_line_is_refused_in_each_clean_up_mode(self):
+        for options in (["--cleanup=verbatim"], ["-c", "commit.cleanup=whitespace", "--quiet"], ["--quiet"], ["--verbose"]):
+            with self.subTest(options):
+                self.assert_refused(self.commits(f"# {SPACED}", *options), "commit message, line 3")
+
+    def test_a_plate_in_a_marked_line_of_a_message_option_is_refused(self):
+        done = subprocess.run(["git", "commit", "--allow-empty", "--message", f"fix: one\n\n# {SPACED}"], capture_output=True, text=True)
+        self.assert_refused((done.returncode, done.stdout + done.stderr), "commit message, line 3")
+
+    def test_a_commit_that_deletes_a_file_with_a_plate_in_its_name_passes(self):
+        for options in (["--quiet"], ["--verbose"], ["-c", "core.commentChar=;", "--verbose"], ["-c", "core.commentChar=auto", "--quiet"]):
+            with self.subTest(options):
+                subprocess.run(["git", "rm", "--quiet", f"{JOINED}.md"], check=True)
+                self.assertEqual(self.commits("Text", *options)[0], 0)
+                subprocess.run(["git", "reset", "--quiet", "--hard", "HEAD~1"], check=True)
 
 
 class PullRequest(InAFolder):

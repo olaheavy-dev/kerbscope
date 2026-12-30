@@ -46,6 +46,11 @@ WORDS = set(
 )
 # Git puts this line above the changes that `git commit --verbose` shows, and removes all that follows.
 SCISSORS = re.compile(r"\S+ -{24} >8 -{24}")
+# How `git status` lists a file in the editor, after any comment character: "#<tab>deleted:    a.md".
+LISTED_FILE = re.compile(
+    r"[^\w\s]+\t(?P<label>(?:new file|modified|deleted|renamed|copied|typechange|unmerged"
+    r"|both (?:added|modified|deleted)|(?:added|deleted) by (?:us|them)): +)?(?P<name>\S.*)"
+)
 
 
 def is_real_looking(match: re.Match[str]) -> bool:
@@ -122,22 +127,21 @@ def in_tracked_files() -> list[str]:
 
 
 def without_git_lines(message: str) -> str:
-    """Remove what Git adds below the message in the editor. It names files, and Git removes it later."""
-    # Git sets this for its hooks when it opened no editor. Then it keeps each line, also one with a "#".
+    """Empty the lines that are surely Git's own, so that the others keep their numbers.
+
+    A hook cannot see `git commit --cleanup`, which can keep each line with a "#". So those are checked too.
+    """
+    # Git sets this for its hooks when it opened no editor. Then it adds nothing.
     if os.environ.get("GIT_EDITOR") == ":":
         return message
     lines = message.split("\n")
-    cut = next((number for number, line in enumerate(lines) if SCISSORS.fullmatch(line.rstrip("\r"))), len(lines))
-    lines = "\n".join(lines[:cut]).rstrip().split("\n")
-    setting = subprocess.run(
-        ["git", "config", "--get-regexp", r"^core\.comment(char|string)$"], capture_output=True, text=True
-    ).stdout.splitlines()
-    mark = setting[-1].partition(" ")[2] if setting else ""
-    mark = mark or "#"
-    if mark == "auto":  # Git chose a mark that starts no line of the message.
-        mark = lines[-1][:1] if lines[-1][:1] in tuple("#;@!$%^&|:") else "#"
-    while lines and (not lines[-1].strip() or lines[-1].startswith(mark)):
-        lines.pop()
+    for number, line in enumerate(lines):
+        if SCISSORS.fullmatch(line.rstrip("\r")):
+            return "\n".join(lines[:number])
+        listed = LISTED_FILE.fullmatch(line)
+        # Git gives a file that it does not follow no label, so that file must be there.
+        if listed and (listed["label"] or os.path.lexists(listed["name"])):
+            lines[number] = ""
     return "\n".join(lines)
 
 
