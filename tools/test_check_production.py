@@ -1,4 +1,4 @@
-"""compose.production.yaml needs no Langfuse file, so an ordinary release needs nothing new (#267)."""
+"""Check the production file using example settings only."""
 
 import copy
 import json
@@ -13,6 +13,20 @@ SETTINGS = {"KERBSCOPE_API_IMAGE": "api:example", "KERBSCOPE_WEB_IMAGE": "web:ex
 def resolved(**settings: str) -> dict:
     env = SETTINGS | NO_LANGFUSE | settings
     return json.loads(compose("--file", str(FILE), "config", "--format", "json", env=env).stdout)
+
+
+class ServiceLimits(unittest.TestCase):
+    def test_each_service_keeps_its_documented_memory_limit(self):
+        config = resolved()
+        self.assertEqual(file_problems(config), [])
+        for name, service in config["services"].items():
+            limit = int(service["mem_limit"])
+            for changed in (limit // 2, limit * 2):
+                with self.subTest(service=name, limit=changed):
+                    trial = copy.deepcopy(config)
+                    trial["services"][name].update(mem_limit=changed, memswap_limit=changed)
+                    self.assertTrue(any(name in problem and "memory limit" in problem
+                                        for problem in file_problems(trial)))
 
 
 class LangfuseKey(unittest.TestCase):
