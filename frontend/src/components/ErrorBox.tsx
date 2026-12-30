@@ -4,10 +4,14 @@ import { RetryIcon } from "@/components/Icons";
 import { MAIN_ACTION_CLASS } from "@/components/Recovery";
 import type { Failure } from "@/lib/vehicles/auditClient";
 
+/** The name of a "Try again" button beside others. It begins with the words that the button shows. */
+export const againName = (subject?: string) => (subject ? `Try again for ${subject}` : undefined);
+
 /** Something that Kerbscope could not do, with the car of the full-page error (#513). Not for what a person typed. */
 export function ErrorBox({
   failed,
   reference,
+  subject,
   id,
   isAlert = true,
   busy = false,
@@ -16,6 +20,8 @@ export function ErrorBox({
   failed: Failure;
   /** From the API, when it sent one. */
   reference?: string;
+  /** What it is about, when the page can show two of these. It goes into the buttons' names. */
+  subject?: string;
   /** For the words, when a field is described by them. */
   id?: string;
   /** False where the page says it in its own way, such as by moving the focus to it. */
@@ -38,6 +44,7 @@ export function ErrorBox({
           </div>
           <button
             type="button"
+            aria-label={againName(subject)}
             onClick={onRetry}
             disabled={busy}
             className={`${MAIN_ACTION_CLASS} gap-2 disabled:cursor-default disabled:opacity-60`}
@@ -45,7 +52,7 @@ export function ErrorBox({
             <RetryIcon />
             Try again
           </button>
-          {reference ? <ErrorReference value={reference} isQuiet /> : null}
+          {reference ? <ErrorReference value={reference} subject={subject} isQuiet /> : null}
         </div>
       </div>
     </div>

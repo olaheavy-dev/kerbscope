@@ -466,5 +466,8 @@ test.describe("the reference under a message", () => {
     await page.emulateMedia({ forcedColors: "active" });
     const again = page.getByRole("button", { name: "Try again" }).last();
     await expect(again).toHaveCSS("border-top-style", "solid");
+    // The box still has an edge, and the drawing still shows.
+    await expect(errorBox(page).last()).toHaveCSS("border-top-style", "solid");
+    await expect(card.locator("svg:visible")).toHaveCount(1);
   });
 });

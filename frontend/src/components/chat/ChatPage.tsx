@@ -36,7 +36,7 @@ import { ScopeReply } from "@/components/chat/ScopeReply";
 import { Hint } from "@/components/chat/Hint";
 import { TourCard } from "@/components/chat/TourCard";
 import { ExampleCar } from "@/components/home/ExampleCar";
-import { ErrorBox } from "@/components/ErrorBox";
+import { againName, ErrorBox } from "@/components/ErrorBox";
 import { ErrorReference } from "@/components/ErrorReference";
 import { SiteFooter } from "@/components/SiteFooter";
 import { NumberPlate } from "@/components/NumberPlate";
@@ -305,14 +305,18 @@ export function ChatPage({ below }: { below?: ReactNode }) {
   /** A question that needs a car first. */
   const [held, setHeld] = useState<Omit<Question, "plate"> | null>(null);
   const [checking, setChecking] = useState<string | null>(null);
-  const [failure, setFailure] = useState<{ words: Problem; reference?: string } | null>(null);
+  const [failure, setFailure] = useState<{
+    words: Problem;
+    reference?: string;
+    isWrongPlate: boolean;
+  } | null>(null);
   /** What the person has to change, or a limit. */
   const problem = typeof failure?.words === "string" ? failure.words : null;
   /** What Kerbscope could not do. */
   const failed = typeof failure?.words === "object" ? failure.words : null;
   /** The reference is the API's, when it sent one. */
-  const setProblem = (words: Problem | null, reference?: string) =>
-    setFailure(words === null ? null : { words, reference });
+  const setProblem = (words: Problem | null, reference?: string, isWrongPlate = false) =>
+    setFailure(words === null ? null : { words, reference, isWrongPlate });
   /** Nothing else may start while a comparison reads its records. */
   const [isComparing, setIsComparing] = useState(false);
   // Null until we know whether this copy uses real records or made-up cars.
@@ -658,7 +662,7 @@ export function ChatPage({ below }: { below?: ReactNode }) {
   async function checkCar(text: string, question: Omit<Question, "plate"> | null) {
     const wanted = plainPlate(text);
     if (!wanted) {
-      setProblem(PLATE_NEEDED);
+      setProblem(PLATE_NEEDED, undefined, true);
       setFailedPlate(null);
       boxRef.current?.focus();
       return;
@@ -697,7 +701,12 @@ export function ChatPage({ below }: { below?: ReactNode }) {
         return;
       }
       if (error instanceof VehicleAuditError)
-        setProblem(error.failure ?? error.message, error.reference);
+        // The API refuses a number plate with one of these two. A limit is not about what was typed.
+        setProblem(
+          error.failure ?? error.message,
+          error.reference,
+          !error.failure && [400, 404].includes(error.status),
+        );
       else setProblem(AUDIT_FAILED);
       setFailedPlate(wanted);
       setPlateOpen(true);
@@ -707,12 +716,19 @@ export function ChatPage({ below }: { below?: ReactNode }) {
     }
   }
 
+  /** The button goes away with its message, so the person goes on from the box. */
+  function checkAgain() {
+    // Before the check, which looks at who goes into the box from then on.
+    boxRef.current?.focus({ preventScroll: true });
+    void checkCar(failedPlate ?? typed, held);
+  }
+
   function submitTyped() {
     const text = typed.trim();
     if (busy) return;
     if (!text) {
       if (!wantsPlate) return;
-      setProblem(started ? PLATE_NEEDED : NOTHING_TYPED);
+      setProblem(started ? PLATE_NEEDED : NOTHING_TYPED, undefined, true);
       setFailedPlate(null);
       boxRef.current?.focus();
       return;
@@ -845,6 +861,9 @@ export function ChatPage({ below }: { below?: ReactNode }) {
     window.scrollTo?.({ top: 0 });
   }
 
+  /** The message is about what the box holds now. The person can have typed other words during the check. */
+  const isAboutBox = failure !== null && (!failedPlate || plainPlate(typed) === failedPlate);
+
   const askBox = (
     <AskBox
       value={typed}
@@ -872,10 +891,8 @@ export function ChatPage({ below }: { below?: ReactNode }) {
       wantsPlate={wantsPlate}
       busy={busy}
       isReady={isReady}
-      problemId={
-        failure && (!failedPlate || plainPlate(typed) === failedPlate) ? "plate-problem" : undefined
-      }
-      isWrong={problem && isDailyLimit(problem) ? false : undefined}
+      problemId={isAboutBox ? "plate-problem" : undefined}
+      isWrong={isAboutBox && failure.isWrongPlate}
       isLarge={!started}
       inputRef={boxRef}
     />
@@ -918,7 +935,8 @@ export function ChatPage({ below }: { below?: ReactNode }) {
           reference={failure?.reference}
           id="plate-problem"
           busy={busy}
-          onRetry={() => void checkCar(failedPlate ?? typed, held)}
+          subject={failedPlate ?? undefined}
+          onRetry={checkAgain}
         />
       ) : null}
       {problem ? (
@@ -938,7 +956,8 @@ export function ChatPage({ below }: { below?: ReactNode }) {
             isDailyLimit(problem) ? null : (
               <button
                 type="button"
-                onClick={() => void checkCar(failedPlate ?? typed, held)}
+                aria-label={againName(failedPlate ?? undefined)}
+                onClick={checkAgain}
                 disabled={busy}
                 className={CHIP_CLASS}
               >
@@ -947,7 +966,9 @@ export function ChatPage({ below }: { below?: ReactNode }) {
               </button>
             )}
           </div>
-          {failure?.reference ? <ErrorReference value={failure.reference} /> : null}
+          {failure?.reference ? (
+            <ErrorReference value={failure.reference} subject={failedPlate ?? undefined} />
+          ) : null}
         </div>
       ) : null}
       {unclear ? (
@@ -1153,6 +1174,7 @@ export function ChatPage({ below }: { below?: ReactNode }) {
         if (reply.error) {
           return (
             <FailedAnswer
+              question={reply.question.text}
               failed={reply.error}
               reference={reply.reference}
               busy={busy}

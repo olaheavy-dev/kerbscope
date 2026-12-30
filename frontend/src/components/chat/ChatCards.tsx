@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { AnswerDetails, TopicChoices } from "@/components/AnswerDetails";
 import { CarAnswer } from "@/components/chat/CarAnswer";
 import { CARD_CLASS, CHIP_CLASS, LINK_CLASS } from "@/components/chat/cardClasses";
-import { ErrorBox } from "@/components/ErrorBox";
+import { againName, ErrorBox } from "@/components/ErrorBox";
 import { ErrorReference } from "@/components/ErrorReference";
 import { HelpfulRow } from "@/components/chat/HelpfulRow";
 import { WhoCanHelp } from "@/components/chat/WhoCanHelp";
@@ -148,21 +148,41 @@ function PersonAfter({ result }: { result: AgentRunResult }) {
   return <WhoCanHelp about="records" isClosed={status === "Completed"} />;
 }
 
-function RetryButton({ busy, onRetry }: { busy: boolean; onRetry: () => void }) {
+function RetryButton({
+  subject,
+  busy,
+  onRetry,
+}: {
+  subject?: string;
+  busy: boolean;
+  onRetry: () => void;
+}) {
   return (
-    <button type="button" onClick={onRetry} disabled={busy} className={`${CHIP_CLASS} self-start`}>
+    <button
+      type="button"
+      aria-label={againName(subject)}
+      onClick={onRetry}
+      disabled={busy}
+      className={`${CHIP_CLASS} self-start`}
+    >
       <RetryIcon />
       Try again
     </button>
   );
 }
 
+/** A question in the name of a button. A long one is cut, because a screen reader reads all of a name. */
+const quoted = (question: string) =>
+  `“${question.length > 60 ? `${question.slice(0, 60).trimEnd()}…` : question}”`;
+
 export function FailedAnswer({
+  question,
   failed,
   reference,
   busy,
   onRetry,
 }: {
+  question: string;
   /** Words alone are the API's refusal, such as a limit. */
   failed: Failure | string;
   /** From the API, when it sent one. */
@@ -170,10 +190,17 @@ export function FailedAnswer({
   busy: boolean;
   onRetry: () => void;
 }) {
+  const subject = quoted(question);
   if (typeof failed !== "string")
     return (
       <article aria-label="Answer">
-        <ErrorBox failed={failed} reference={reference} busy={busy} onRetry={onRetry} />
+        <ErrorBox
+          failed={failed}
+          reference={reference}
+          subject={subject}
+          busy={busy}
+          onRetry={onRetry}
+        />
       </article>
     );
   return (
@@ -181,9 +208,11 @@ export function FailedAnswer({
       <p role="alert" className="text-text-primary text-base">
         {failed}
       </p>
-      {reference ? <ErrorReference value={reference} /> : null}
+      {reference ? <ErrorReference value={reference} subject={subject} /> : null}
       {/* Another try cannot work before midnight, so it is not offered. */}
-      {isDailyLimit(failed) ? null : <RetryButton busy={busy} onRetry={onRetry} />}
+      {isDailyLimit(failed) ? null : (
+        <RetryButton subject={subject} busy={busy} onRetry={onRetry} />
+      )}
     </article>
   );
 }
