@@ -572,4 +572,35 @@ public sealed class JevVerifiersTests
 
         Assert.Equal(expected, JevVerifiers.MileageGap(tests));
     }
+
+    /// <summary>The same date as "MOT valid until" on the page, or none.</summary>
+    [Theory]
+    [InlineData("Valid", "2027-03-13", null, null, "2027-03-13")]
+    // DVSA has the renewal before DVLA does, and the other way round.
+    [InlineData("Valid", "2027-01-05", "PASSED", "2027-03-13", "2027-03-13")]
+    [InlineData("Valid", "2027-03-13", "PASSED", "2027-01-05", "2027-03-13")]
+    [InlineData("Valid", null, "PASS", "2027-03-13", "2027-03-13")]
+    [InlineData("No details held by DVLA", null, "PASSED", "2027-03-13", "2027-03-13")]
+    [InlineData("No details held by DVLA", "2027-03-13", null, null, null)]
+    // They disagree, so it is not known.
+    [InlineData("Not valid", null, "PASSED", "2027-03-13", null)]
+    // It has run out.
+    [InlineData("Valid", "2026-12-29", null, null, null)]
+    [InlineData("Valid", null, "PASSED", "2026-12-29", null)]
+    [InlineData("Valid", null, "FAILED", "2027-03-13", null)]
+    // The latest test is a fail, so DVLA's date alone is not shown as "valid until".
+    [InlineData("Valid", "2027-03-13", "FAILED", null, null)]
+    [InlineData("Valid", "2027-03-13", "FAIL", null, null)]
+    [InlineData("Unknown", null, null, null, null)]
+    public void MotValidUntil_GivesADateOnlyWhenTheRecordsDo(
+        string status, string? dvla, string? result, string? testExpiry, string? expected)
+    {
+        static DateOnly? Date(string? value) =>
+            value is null ? null : DateOnly.ParseExact(value, "yyyy-MM-dd", CultureInfo.InvariantCulture);
+        MotTestRecord[] tests = result is null
+            ? []
+            : [new MotTestRecord("1", new DateOnly(2026, 3, 14), result, 40_000, [], Date(testExpiry))];
+
+        Assert.Equal(Date(expected), JevVerifiers.MotValidUntil(status, Date(dvla), tests, new DateOnly(2026, 12, 30)));
+    }
 }

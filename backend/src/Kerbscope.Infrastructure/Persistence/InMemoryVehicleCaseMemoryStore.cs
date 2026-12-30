@@ -17,8 +17,8 @@ public sealed class InMemoryVehicleCaseMemoryStore : IVehicleCaseMemoryStore
         public required string RegistrationNumber { get; init; }
         public string? VehicleSource { get; set; }
         public string? MotSource { get; set; }
-        public string? LatestVehicleJson { get; set; }
-        public string? LatestVerificationJson { get; set; }
+        /// <summary>Null until the car itself is saved. A saved conversation alone leaves it so.</summary>
+        public SavedCar? Car { get; set; }
         public DateTimeOffset CreatedAt { get; init; }
         public DateTimeOffset UpdatedAt { get; set; }
         public List<VehicleCaseRunRecord> Runs { get; } = [];
@@ -30,19 +30,16 @@ public sealed class InMemoryVehicleCaseMemoryStore : IVehicleCaseMemoryStore
 
     private static string MakeKey(string ownerId, string reg) => $"{ownerId}\u001f{reg}";
 
-    public Task<VehicleCaseFileRecord> UpsertAuditSnapshotAsync(
+    public Task<SaveCarResult> SaveCarAsync(
         string ownerId,
-        string registrationNumber,
-        string vehicleSource,
-        string motSource,
-        string vehicleJson,
-        string verificationJson,
+        SavedCar car,
         bool keepSavedCheck = false,
         CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(ownerId);
+        ArgumentNullException.ThrowIfNull(car);
         var trimmedOwner = ownerId.Trim();
-        var reg = JevVerifiers.NormaliseRegistration(registrationNumber);
+        var reg = JevVerifiers.NormaliseRegistration(car.RegistrationNumber);
         var now = DateTimeOffset.UtcNow;
 
         var entry = _cases.GetOrAdd(MakeKey(trimmedOwner, reg), _ => new MutableCase
@@ -56,17 +53,16 @@ public sealed class InMemoryVehicleCaseMemoryStore : IVehicleCaseMemoryStore
 
         lock (entry)
         {
-            if (keepSavedCheck && entry.LatestVerificationJson is not null)
+            if (keepSavedCheck && entry.Car is { MotSource: not "unavailable" } kept)
             {
-                return Task.FromResult(ToRecord(entry));
+                return Task.FromResult(new SaveCarResult(kept, KeptEarlier: true));
             }
 
-            entry.VehicleSource = vehicleSource;
-            entry.MotSource = motSource;
-            entry.LatestVehicleJson = vehicleJson;
-            entry.LatestVerificationJson = verificationJson;
+            entry.Car = car with { RegistrationNumber = reg };
+            entry.VehicleSource = car.VehicleSource;
+            entry.MotSource = car.MotSource;
             entry.UpdatedAt = now;
-            return Task.FromResult(ToRecord(entry));
+            return Task.FromResult(new SaveCarResult(entry.Car, KeptEarlier: false));
         }
     }
 
@@ -151,7 +147,11 @@ public sealed class InMemoryVehicleCaseMemoryStore : IVehicleCaseMemoryStore
                     entry.VehicleSource,
                     entry.MotSource,
                     entry.Runs.Count,
-                    entry.UpdatedAt));
+                    entry.UpdatedAt,
+                    entry.Car?.Make,
+                    entry.Car?.Model,
+                    entry.Car?.MotExpiryDate,
+                    entry.Car?.CheckedOn));
             }
         }
 
@@ -170,8 +170,10 @@ public sealed class InMemoryVehicleCaseMemoryStore : IVehicleCaseMemoryStore
             entry.RegistrationNumber,
             entry.VehicleSource,
             entry.MotSource,
-            entry.LatestVehicleJson,
-            entry.LatestVerificationJson,
+            entry.Car?.Make,
+            entry.Car?.Model,
+            entry.Car?.MotExpiryDate,
+            entry.Car?.CheckedOn,
             entry.CreatedAt,
             entry.UpdatedAt,
             entry.Runs.ToArray());

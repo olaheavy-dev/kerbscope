@@ -1,6 +1,6 @@
 # The database
 
-Kerbscope keeps four things in PostgreSQL: the day's AI cost, the answer ratings, the ratings counted each day, and saved car checks. All access goes through Entity Framework Core. The app's own role reads and changes rows, and cannot make, change or delete a table. A separate command does that, once before each release ([decision 0008](decisions/0008-tables-in-a-separate-step.md)).
+Kerbscope keeps four things in PostgreSQL: the day's AI cost, the answer ratings, the ratings counted each day, and saved cars. All access goes through Entity Framework Core. The app's own role reads and changes rows, and cannot make, change or delete a table. A separate command does that, once before each release ([decision 0008](decisions/0008-tables-in-a-separate-step.md)).
 
 ## Before a release
 
@@ -10,7 +10,7 @@ Kerbscope keeps four things in PostgreSQL: the day's AI cost, the answer ratings
    dotnet Kerbscope.Api.dll migrate
    ```
 
-   In a container, the image's entry point is already `dotnet Kerbscope.Api.dll`, so the container's command is `migrate`. It reads `ConnectionStrings__kerbscope` from the environment or from a file in `/run/secrets`, as the server does. It starts no web server. It applies the migrations that are missing, prints each one, and keeps every row. It is safe to run again or twice at once. Then it checks that no migration is pending, and that every column has its type and may be empty only where the app allows it, and that every table has its keys: it ends with 0 if so, and with 1 and a reason if not. It runs as the owner, so it cannot check the app role's rights. The server does that when it starts.
+   In a container, the image's entry point is already `dotnet Kerbscope.Api.dll`, so the container's command is `migrate`. It reads `ConnectionStrings__kerbscope` from the environment or from a file in `/run/secrets`, as the server does. It starts no web server. It applies the migrations that are missing, prints each one, and keeps every row. It is safe to run again or twice at once, and it needs one connection. A second run waits for the first, for up to 5 minutes. If the first has not ended then, the second changes nothing, ends with 1, and says "Another run of migrate did not end in time": run it again after the first. A limit of the database on how long a statement or a lock may wait (`statement_timeout`, `lock_timeout`) can end the wait sooner, with the same message. The migrations that are missing are applied together: if one fails, none is kept. Then it checks that no migration is pending, and that every column has its type and may be empty only where the app allows it, and that every table has its keys: it ends with 0 if so, and with 1 and a reason if not. It runs as the owner, so it cannot check the app role's rights. The server does that when it starts.
 
 2. After the first run, and after a release that adds a table, give the app's role its rights (below).
 3. Start the app with its own role.
@@ -46,8 +46,14 @@ The ratings report (`make ratings`) reads `answer_ratings`, so it works with thi
 - A read uses `AsNoTracking`, asks only for the columns that it needs, and every list has a limit.
 - One statement does one job. No query runs in a loop: a test counts the commands of each store call.
 - Cancellation tokens are passed on. Nothing is tried again by itself, because a second try could count money or a rating twice.
-- A statement that must be atomic is written as SQL and sent through the context with parameters. Decision 0008 lists each one.
+- A statement that must be atomic is written as SQL and sent through the context with parameters. Decision 0008 lists the first ones. Since then, `SaveCarAsync` took the place of `UpsertAuditSnapshotAsync`, as an upsert that keeps a saved car when asked, and `MigrateAsync` takes a PostgreSQL advisory lock for its whole run, because EF Core's own lock ends after each migration.
 - A new query gets its plan read with `EXPLAIN` on enough rows. An index comes by a migration, when the plan shows the need.
+
+### What a saved car keeps
+
+A car is saved only when a signed-in person asks, with `POST /v1/cases/save-car` (#559). A check or a question saves nothing. A row of `vehicle_case_files` then holds the number plate, make, model, the MOT's last day and the UK day of the check, and where the records came from. The records of DVLA and DVSA are not written. The columns `latest_vehicle_json` and `latest_verification_json` are no longer read, and a save empties them for its row: they stay until a later release, because the last one still writes them. The column `short_answer` is empty, because the server has no short answer yet.
+
+A save while DVSA does not answer leaves a car that was saved with DVSA as it was, and replaces one that was saved without it. A save that fails or takes more than 5 seconds answers 503.
 
 ### Limits and indexes
 

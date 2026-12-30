@@ -355,108 +355,22 @@ app.MapPost("/v1/vehicles/audit", async (
     DvsaMotOptions dvsaOpts,
     IModelRecalls recalls,
     SimilarCarsTable similarCars,
-    IVehicleCaseMemoryStore caseStore,
     TimeProvider clock,
-    IHostEnvironment env,
     CancellationToken ct) =>
 {
-    if (string.IsNullOrWhiteSpace(req.RegistrationNumber))
+    var (car, refusal) = await CarLookup.CheckAsync(httpContext, req, dvla, dvsa, dvlaOpts, dvsaOpts, ct);
+    if (car is null)
     {
-        return Results.ValidationProblem(new Dictionary<string, string[]>
-        {
-            [nameof(req.RegistrationNumber)] = ["A UK vehicle registration number is required."]
-        });
+        return refusal!;
     }
 
-    DvlaVehicleRecord? vehicle;
-    try
-    {
-        vehicle = await dvla.LookupVehicleAsync(req.RegistrationNumber, ct);
-    }
-    catch (ProviderException error) when (error.Failure == ProviderFailure.InvalidRegistration)
-    {
-        return Results.BadRequest(new { error = error.Message });
-    }
-    catch (ProviderException error)
-    {
-        var wait = error.RetryAfter ?? TimeSpan.FromMinutes(1);
-        httpContext.Response.Headers.RetryAfter = Math.Ceiling(wait.TotalSeconds).ToString(CultureInfo.InvariantCulture);
-        return Results.Json(
-            new { error = error.Message, title = error.Title, line = error.Line },
-            statusCode: StatusCodes.Status503ServiceUnavailable);
-    }
-
-    if (vehicle is null)
-    {
-        // Without a DVLA key nobody asked DVLA, so the plate itself may be right.
-        // The sample cars are there only when neither service has a key.
-        return Results.NotFound(new
-        {
-            error = dvlaOpts.IsConfigured
-                ? "We could not find that number plate. Check it and try again."
-                : dvsaOpts.IsConfigured
-                    ? "This copy of Kerbscope is not connected to DVLA, so it cannot look up any car."
-                    : "This copy of Kerbscope has only a few sample cars, and that number plate is not one of them."
-        });
-    }
-
-    // The car still shows without DVSA, and the page says that its MOT history was not checked.
-    DvsaMotProfile? motProfile = null;
-    var motUnavailable = false;
-    try
-    {
-        motProfile = await dvsa.GetVehicleMotProfileAsync(req.RegistrationNumber, ct);
-    }
-    catch (ProviderException)
-    {
-        motUnavailable = true;
-    }
-
-    if (string.Equals(vehicle.Model, "Unknown", StringComparison.OrdinalIgnoreCase) &&
-        !string.IsNullOrWhiteSpace(motProfile?.Model))
-    {
-        vehicle = vehicle with { Model = motProfile.Model };
-    }
-
-    if (string.Equals(vehicle.BodyArchetype, "unknown", StringComparison.OrdinalIgnoreCase))
-    {
-        var classifiedArchetype = VehicleArchetypeClassifier.Classify(vehicle.Make, vehicle.Model);
-        if (!string.Equals(classifiedArchetype, "unknown", StringComparison.OrdinalIgnoreCase))
-        {
-            vehicle = vehicle with { BodyArchetype = classifiedArchetype };
-        }
-    }
-
+    var (vehicle, motProfile) = (car.Vehicle, car.MotProfile);
     var motHistory = motProfile?.Tests ?? [];
-    var verification = JevVerifiers.VerifyMileageAndUlez(motHistory, vehicle);
-    var anyLive = dvlaOpts.IsConfigured || dvsaOpts.IsConfigured;
-    var vehicleSource = dvlaOpts.IsConfigured ? (dvlaOpts.UsesTestCars ? "live-uat" : "live-production") : (anyLive ? "unconfigured" : "mock");
-    var motSource = motUnavailable ? "unavailable" : dvsaOpts.IsConfigured ? "live" : (anyLive ? "unconfigured" : "mock");
-    var fetchedAtUtc = DvsaMotProfile.OlderFetch(vehicle, motProfile);
-    var provenance = new AuditProvenance(vehicleSource, motSource, fetchedAtUtc);
-
-    var ownerId = ResolveAuthenticatedOwnerId(httpContext, env);
-    if (ownerId is not null)
-    {
-        await CaseSaving.TrySaveAsync(
-            limit => caseStore.UpsertAuditSnapshotAsync(
-                ownerId,
-                vehicle.RegistrationNumber,
-                vehicleSource,
-                motSource,
-                JsonSerializer.Serialize(vehicle),
-                JsonSerializer.Serialize(verification),
-                // An outage must not replace a full check that was saved earlier.
-                keepSavedCheck: motUnavailable,
-                cancellationToken: limit),
-            app.Logger,
-            ct);
-    }
 
     // An empty history can mean no tests or that nothing was read, so the page is told which.
     return Results.Ok(new VehicleAuditResponse(
         vehicle, motHistory, motProfile is not null, motProfile?.Recall,
-        recalls.Find(vehicle), similarCars.Find(vehicle, motProfile), verification, provenance,
+        recalls.Find(vehicle), similarCars.Find(vehicle, motProfile), car.Verification, car.Provenance,
         motHistory.Count == 0
             ? FirstMotDate.Check(
                 motProfile?.MotTestDueDate, vehicle.MonthOfFirstRegistration, vehicle.YearOfManufacture, JevVerifiers.GetUkToday(clock))
@@ -582,11 +496,8 @@ app.MapGet("/v1/assistant/agents", (MultiAgentOptions multiAgent, KerbscopeAgent
 })).WithName("AssistantAgents");
 
 app.MapPost("/v1/assistant/run", async (
-    HttpContext httpContext,
     AgentRunRequest req,
     KerbscopeMultiAgentOrchestrator orchestrator,
-    IVehicleCaseMemoryStore caseStore,
-    IHostEnvironment env,
     TimeProvider timeProvider,
     CancellationToken ct) =>
 {
@@ -607,13 +518,6 @@ app.MapPost("/v1/assistant/run", async (
     }
 
     var result = await orchestrator.RunAsync(req, cancellationToken: ct);
-
-    var ownerId = ResolveAuthenticatedOwnerId(httpContext, env);
-    if (ownerId is not null)
-    {
-        await CaseSaving.TrySaveAnswerAsync(caseStore, ownerId, req, result, app.Logger, ct);
-    }
-
     return Results.Ok(result);
 }).WithName("RunAssistant").WithMetadata(new VisitorLimit(VisitorAction.Question), BodyLimits.Question)
     .Produces<AgentRunResult>();
@@ -625,8 +529,6 @@ app.MapPost("/v1/assistant/stream", async (
     HttpContext httpContext,
     AgentRunRequest req,
     KerbscopeMultiAgentOrchestrator orchestrator,
-    IVehicleCaseMemoryStore caseStore,
-    IHostEnvironment env,
     TimeProvider timeProvider,
     CancellationToken ct) =>
 {
@@ -665,12 +567,6 @@ app.MapPost("/v1/assistant/stream", async (
             (evt, token) => WriteSseAsync(evt.Type, evt, token),
             ct);
 
-        var ownerId = ResolveAuthenticatedOwnerId(httpContext, env);
-        if (ownerId is not null)
-        {
-            await CaseSaving.TrySaveAnswerAsync(caseStore, ownerId, req, result, app.Logger, ct);
-        }
-
         await WriteSseAsync("final-result", result, ct);
     }
     // Too late for an error reply once the stream has started. So its last event has the reference, and nothing else.
@@ -688,6 +584,34 @@ app.MapPost("/v1/assistant/stream", async (
 }).WithName("StreamAssistant").WithMetadata(new VisitorLimit(VisitorAction.Question), BodyLimits.Question);
 
 app.MapAnswerRatings();
+
+// The only call that saves a car (#559). The browser names the car, and the server works out the result itself.
+app.MapPost("/v1/cases/save-car", async (
+    HttpContext httpContext,
+    VehicleAuditRequest req,
+    IDvlaVesClient dvla,
+    IDvsaMotClient dvsa,
+    DvlaVesOptions dvlaOpts,
+    DvsaMotOptions dvsaOpts,
+    IVehicleCaseMemoryStore caseStore,
+    TimeProvider clock,
+    IHostEnvironment env,
+    CancellationToken ct) =>
+{
+    // Before the lookup, so a caller who is not signed in makes none.
+    var ownerId = ResolveAuthenticatedOwnerId(httpContext, env);
+    if (ownerId is null)
+    {
+        return Results.Unauthorized();
+    }
+
+    var (car, refusal) = await CarLookup.CheckAsync(httpContext, req, dvla, dvsa, dvlaOpts, dvsaOpts, ct);
+    return car is null
+        ? refusal!
+        : await CaseSaving.SaveAsync(caseStore, ownerId, car, clock, app.Logger, ct);
+}).WithName("SaveCar")
+    .WithMetadata(new VisitorLimit(VisitorAction.Save))
+    .Produces<SaveCarResponse>();
 
 app.MapGet("/v1/cases/status", async (
     HttpContext httpContext,

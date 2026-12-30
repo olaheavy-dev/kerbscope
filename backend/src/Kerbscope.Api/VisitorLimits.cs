@@ -57,7 +57,12 @@ public enum VisitorAction
 {
     CarCheck,
     Question,
-    Rating
+    Rating,
+    /// <summary>
+    /// Saving a car. It has the limits on how fast, and no daily refusal of its own: a car that is kept in
+    /// memory is free, and a new lookup counts as a car check (<see cref="VisitorLookups"/>).
+    /// </summary>
+    Save
 }
 
 /// <summary>Put on an endpoint to count its requests against the visitor's limits.</summary>
@@ -351,7 +356,7 @@ internal static class VisitorLimits
                 new DailyLimit(days, takes: true)));
     }
 
-    /// <summary>A question or a car check, or nothing to limit.</summary>
+    /// <summary>A question, a car check or a save, or nothing to limit.</summary>
     private static bool IsAskedOften(HttpContext context) =>
         context.GetEndpoint()?.Metadata.GetMetadata<VisitorLimit>() is { Action: not VisitorAction.Rating };
 
@@ -418,7 +423,7 @@ internal static class VisitorLimits
 
             var key = VisitorCode.KeyOf(resource);
             days.Touch(key);
-            if (action is VisitorAction.Question)
+            if (action is VisitorAction.Question or VisitorAction.Save)
             {
                 return Lease.Given;
             }

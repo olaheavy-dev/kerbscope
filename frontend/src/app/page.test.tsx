@@ -1086,7 +1086,7 @@ describe("safety recalls", () => {
   });
 
   it("shows the answer when the API does not choose the recall card", async () => {
-    // The API saves this answer to a saved car, so the page must not put the card in its place.
+    // The API chooses, so the page must not put the card in place of its answer.
     await openCar(() => history({ summary: "MOT sentence." }));
     say("Any recalls on thsi car?");
     expect(await screen.findByText("MOT sentence.")).toBeInTheDocument();

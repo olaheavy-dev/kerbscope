@@ -11,7 +11,10 @@ using Microsoft.Extensions.Logging;
 
 namespace Kerbscope.AcceptanceTests;
 
-/// <summary>A signed-in person still gets the result when the database does not work (#264).</summary>
+/// <summary>
+/// A save that does not work says so (#559), and nothing else needs the database, so checking a car and asking
+/// go on without it (#264).
+/// </summary>
 public sealed class SaveFailureTests
 {
     private const string Plate = "YP17KRI";
@@ -22,9 +25,8 @@ public sealed class SaveFailureTests
     {
         public string StorageMode => "broken";
 
-        public async Task<VehicleCaseFileRecord> UpsertAuditSnapshotAsync(
-            string ownerId, string registrationNumber, string vehicleSource, string motSource, string vehicleJson,
-            string verificationJson, bool keepSavedCheck = false, CancellationToken cancellationToken = default)
+        public async Task<SaveCarResult> SaveCarAsync(
+            string ownerId, SavedCar car, bool keepSavedCheck = false, CancellationToken cancellationToken = default)
         {
             await fail(cancellationToken);
             throw new InvalidOperationException(Secret);
@@ -76,80 +78,66 @@ public sealed class SaveFailureTests
         return (response.StatusCode, await response.Content.ReadAsStringAsync(), logs);
     }
 
-    private static void AssertLoggedWithoutPrivateData(LogLines logs, string? answer = null)
+    private static void AssertLoggedWithoutPrivateData(LogLines logs)
     {
         Assert.Contains(logs.Lines, line => line.StartsWith("Error:", StringComparison.Ordinal)
             && line.Contains("may not have been saved", StringComparison.Ordinal));
         Assert.DoesNotContain(logs.Lines, line => line.Contains(Plate, StringComparison.OrdinalIgnoreCase)
             || line.Contains(Question, StringComparison.Ordinal)
-            || line.Contains(Secret, StringComparison.Ordinal)
-            || (answer is not null && line.Contains(answer, StringComparison.Ordinal)));
+            || line.Contains(Secret, StringComparison.Ordinal));
     }
 
     private static Task Refuse(CancellationToken _) => throw new InvalidOperationException(Secret);
 
-    [Fact]
-    public async Task CarCheck_IsShown_WhenItCannotBeSaved()
+    private static void AssertSaysItFailed(HttpStatusCode status, string body)
     {
-        var (status, body, logs) = await PostAsync("/v1/vehicles/audit", new { registrationNumber = Plate }, Refuse);
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, status);
+        Assert.Equal("Could not save just now. Try again.", JsonElement.Parse(body).GetProperty("error").GetString());
+        Assert.DoesNotContain(Secret, body, StringComparison.Ordinal);
+    }
 
-        Assert.Equal(HttpStatusCode.OK, status);
-        using var json = JsonDocument.Parse(body);
-        Assert.Equal("FORD", json.RootElement.GetProperty("vehicle").GetProperty("make").GetString());
+    [Fact]
+    public async Task ASaveThatIsRefused_SaysSo()
+    {
+        var (status, body, logs) = await PostAsync("/v1/cases/save-car", new { registrationNumber = Plate }, Refuse);
+
+        AssertSaysItFailed(status, body);
         AssertLoggedWithoutPrivateData(logs);
     }
 
     /// <summary>A frozen database does not react to the token either, so this save does not.</summary>
     [Fact]
-    public async Task EveryResult_IsShownInTime_WhenTheDatabaseFreezes()
+    public async Task ASaveThatFreezes_SaysSoInTime()
     {
-        var question = new { message = Question, registrationNumber = Plate, topic = "History" };
-        await Task.WhenAll(
-            ShowsInTimeAsync("/v1/vehicles/audit", new { registrationNumber = Plate }, "FORD"),
-            ShowsInTimeAsync("/v1/assistant/run", question, "summary"),
-            ShowsInTimeAsync("/v1/assistant/stream", question, "event: final-result"));
-
-        static async Task ShowsInTimeAsync(string path, object request, string expected)
+        var toldToStop = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var waited = new Stopwatch();
+        var (status, body, logs) = await PostAsync("/v1/cases/save-car", new { registrationNumber = Plate }, async token =>
         {
-            var toldToStop = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-            var waited = new Stopwatch();
-            var (status, body, logs) = await PostAsync(path, request, async token =>
-            {
-                waited.Start();
-                await using var stop = token.Register(() => toldToStop.TrySetResult());
-                await Task.Delay(TimeSpan.FromSeconds(40), CancellationToken.None);
-            });
+            waited.Start();
+            await using var stop = token.Register(() => toldToStop.TrySetResult());
+            await Task.Delay(TimeSpan.FromSeconds(40), CancellationToken.None);
+        });
 
-            Assert.InRange(waited.Elapsed, TimeSpan.FromSeconds(4), TimeSpan.FromSeconds(20));
-            Assert.Equal(HttpStatusCode.OK, status);
-            Assert.Contains(expected, body, StringComparison.Ordinal);
-            AssertLoggedWithoutPrivateData(logs);
-            await toldToStop.Task.WaitAsync(TimeSpan.FromSeconds(10));
-        }
-    }
-
-    [Fact]
-    public async Task Answer_IsShown_WhenItCannotBeSaved()
-    {
-        var (status, body, logs) = await PostAsync(
-            "/v1/assistant/run", new { message = Question, registrationNumber = Plate, topic = "History" }, Refuse);
-
-        Assert.Equal(HttpStatusCode.OK, status);
-        using var json = JsonDocument.Parse(body);
-        var answer = json.RootElement.GetProperty("summary").GetString();
-        Assert.False(string.IsNullOrWhiteSpace(answer));
-        AssertLoggedWithoutPrivateData(logs, answer);
-    }
-
-    [Fact]
-    public async Task StreamedAnswer_IsFinished_WhenItCannotBeSaved()
-    {
-        var (status, body, logs) = await PostAsync(
-            "/v1/assistant/stream", new { message = Question, registrationNumber = Plate, topic = "History" }, Refuse);
-
-        Assert.Equal(HttpStatusCode.OK, status);
-        Assert.Contains("event: final-result", body, StringComparison.Ordinal);
+        Assert.InRange(waited.Elapsed, TimeSpan.FromSeconds(4), TimeSpan.FromSeconds(20));
+        AssertSaysItFailed(status, body);
         AssertLoggedWithoutPrivateData(logs);
+        await toldToStop.Task.WaitAsync(TimeSpan.FromSeconds(10));
+    }
+
+    /// <summary>No check or question reaches the database, so a broken one changes nothing for them.</summary>
+    [Theory]
+    [InlineData("/v1/vehicles/audit", "FORD")]
+    [InlineData("/v1/assistant/run", "summary")]
+    [InlineData("/v1/assistant/stream", "event: final-result")]
+    public async Task AResult_DoesNotWaitForABrokenDatabase(string path, string expected)
+    {
+        var (status, body, logs) = await PostAsync(
+            path, new { message = Question, registrationNumber = Plate, topic = "History" },
+            _ => Task.Delay(TimeSpan.FromSeconds(40), CancellationToken.None));
+
+        Assert.Equal(HttpStatusCode.OK, status);
+        Assert.Contains(expected, body, StringComparison.Ordinal);
+        Assert.DoesNotContain(logs.Lines, line => line.Contains("may not have been saved", StringComparison.Ordinal));
     }
 
     [Theory]
@@ -159,7 +147,7 @@ public sealed class SaveFailureTests
     {
         using var cancelled = new CancellationTokenSource();
         var logs = new LogLines();
-        var saving = CaseSaving.TrySaveAsync(
+        var saving = CaseSaving.TrySaveAsync<string>(
             async token =>
             {
                 if (!failsAfterwards)

@@ -11,18 +11,10 @@ public sealed class VehicleCaseMemoryStoreTests
         var store = new InMemoryVehicleCaseMemoryStore();
         Assert.Equal("in-memory", store.StorageMode);
 
-        var snapshot = await store.UpsertAuditSnapshotAsync(
-            "owner-alice",
-            "yp17 kri",
-            "mock",
-            "mock",
-            "{\"make\":\"FORD\"}",
-            "{\"ulezCompliant\":true}");
+        var saved = await store.SaveCarAsync("owner-alice", Car("yp17 kri"));
 
-        Assert.Equal("owner-alice", snapshot.OwnerId);
-        Assert.Equal("YP17KRI", snapshot.RegistrationNumber);
-        Assert.Equal("mock", snapshot.VehicleSource);
-        Assert.Empty(snapshot.Runs);
+        Assert.False(saved.KeptEarlier);
+        Assert.Equal("YP17KRI", saved.Car.RegistrationNumber);
 
         var run1 = new VehicleCaseRunRecord(
             Guid.NewGuid(),
@@ -43,7 +35,8 @@ public sealed class VehicleCaseMemoryStoreTests
 
         var loaded = await store.GetCaseAsync("owner-alice", "YP17 KRI");
         Assert.NotNull(loaded);
-        Assert.Equal(snapshot.CaseId, loaded.CaseId);
+        Assert.Equal(("owner-alice", "mock", "FORD"), (loaded.OwnerId, loaded.VehicleSource, loaded.Make));
+        Assert.Equal((new DateOnly(2027, 3, 13), new DateOnly(2026, 12, 22)), (loaded.MotExpiryDate, loaded.CheckedOn));
         Assert.Single(loaded.Runs);
         Assert.Equal(run1.RunId, loaded.Runs[0].RunId);
 
@@ -54,6 +47,7 @@ public sealed class VehicleCaseMemoryStoreTests
         var recent = await store.ListRecentCasesAsync("owner-alice");
         Assert.Single(recent);
         Assert.Equal(1, recent[0].RunCount);
+        Assert.Equal((loaded.CaseId, "FORD", loaded.MotExpiryDate), (recent[0].CaseId, recent[0].Make, recent[0].MotExpiryDate));
 
         Assert.Null(await store.GetCaseAsync("owner-alice", "ZZ99 ZZZ"));
     }
@@ -76,11 +70,42 @@ public sealed class VehicleCaseMemoryStoreTests
         {
             var reg = $"AB12{i:D3}";
             Task Save(string motSource, bool keepSavedCheck) => Task.Run(
-                () => store.UpsertAuditSnapshotAsync("owner", reg, "live", motSource, "{}", "{}", keepSavedCheck, ct), ct);
+                () => store.SaveCarAsync("owner", Car(reg) with { MotSource = motSource }, keepSavedCheck, ct), ct);
 
             await Task.WhenAll(Save("unavailable", true), Save("live", false), Save("unavailable", true));
 
             Assert.Equal("live", (await store.GetCaseAsync("owner", reg, ct))!.MotSource);
         });
     }
+
+    /// <summary>A saved conversation can make the car's row first. It holds no car yet, so any save fills it.</summary>
+    [Fact]
+    public async Task ASaveWithoutDvsa_FillsACarThatOnlyHasAConversation()
+    {
+        var store = new InMemoryVehicleCaseMemoryStore();
+        await store.AppendAgentRunAsync(new VehicleCaseRunRecord(
+            Guid.NewGuid(), "owner", "YP17 KRI", "a", "A", "i", "r", "s", "m", "s", false, null, DateTimeOffset.UtcNow));
+
+        var saved = await store.SaveCarAsync("owner", Car("YP17 KRI"), keepSavedCheck: true);
+
+        Assert.False(saved.KeptEarlier);
+        Assert.Equal("FORD", (await store.GetCaseAsync("owner", "YP17 KRI"))!.Make);
+    }
+
+    /// <summary>Only a fuller save is worth keeping over one made without DVSA.</summary>
+    [Fact]
+    public async Task ASaveWithoutDvsa_ReplacesOneThatWasMadeWithoutDvsaToo()
+    {
+        var store = new InMemoryVehicleCaseMemoryStore();
+        var without = Car("YP17 KRI") with { MotSource = "unavailable" };
+        await store.SaveCarAsync("owner", without with { CheckedOn = new DateOnly(2026, 12, 1) }, keepSavedCheck: true);
+
+        var newer = await store.SaveCarAsync("owner", without, keepSavedCheck: true);
+
+        Assert.False(newer.KeptEarlier);
+        Assert.Equal(without.CheckedOn, (await store.GetCaseAsync("owner", "YP17 KRI"))!.CheckedOn);
+    }
+
+    private static SavedCar Car(string plate) =>
+        new(plate, "mock", "mock", "FORD", "FIESTA", new DateOnly(2027, 3, 13), new DateOnly(2026, 12, 22));
 }

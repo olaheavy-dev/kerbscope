@@ -132,6 +132,64 @@ public sealed partial class DatabaseAccessTests
         }
     }
 
+    /// <summary>The real store keeps our short result, and writes neither column of the records.</summary>
+    [DatabaseFact]
+    public async Task ASavedCar_IsKeptWithoutTheRecords_AndAnOutageKeepsTheEarlierSave()
+    {
+        var schema = $"saved_{Guid.NewGuid():N}";
+        await using var admin = NpgsqlDataSource.Create(Database!);
+        await using (var create = admin.CreateCommand($"CREATE SCHEMA {schema}"))
+        {
+            await create.ExecuteNonQueryAsync();
+        }
+
+        try
+        {
+            var database = new NpgsqlConnectionStringBuilder(Database!) { SearchPath = schema }.ConnectionString;
+            await DatabaseSchema.MigrateAsync(database);
+            await using var cases = new PostgresVehicleCaseMemoryStore(database);
+            await cases.AppendAgentRunAsync(Run("YP17KRI"));
+
+            // A row that the last release saved, with the full records of DVLA and DVSA.
+            await using var old = admin.CreateCommand(
+                $"UPDATE {schema}.vehicle_case_files SET latest_vehicle_json = '{{}}', latest_verification_json = '{{}}'");
+            await old.ExecuteNonQueryAsync();
+
+            // The row of a saved conversation holds no car yet, so even a save without DVSA fills it.
+            var first = await cases.SaveCarAsync("owner", Car("YP17 KRI") with { MotSource = "unavailable", MotExpiryDate = null }, keepSavedCheck: true);
+            // Neither of the two was made with DVSA, so the newer one replaces the older one.
+            var newer = await cases.SaveCarAsync(
+                "owner", Car("YP17 KRI") with { MotSource = "unavailable", CheckedOn = new DateOnly(2026, 12, 23) }, keepSavedCheck: true);
+            Assert.Equal((false, new DateOnly(2026, 12, 23)), (newer.KeptEarlier, (await cases.GetCaseAsync("owner", "YP17 KRI"))!.CheckedOn));
+            var full = await cases.SaveCarAsync("owner", Car("YP17 KRI"));
+            var kept = await cases.SaveCarAsync("owner", Car("YP17 KRI") with { MotSource = "unavailable", Make = null }, keepSavedCheck: true);
+
+            Assert.Equal((false, false, true), (first.KeptEarlier, full.KeptEarlier, kept.KeptEarlier));
+            Assert.Equal(full.Car, kept.Car);
+            var read = (await cases.GetCaseAsync("owner", "YP17 KRI"))!;
+            Assert.Equal(
+                ("mock", "FORD", "FIESTA", new DateOnly(2027, 3, 13), new DateOnly(2026, 12, 22)),
+                (read.MotSource, read.Make, read.Model, read.MotExpiryDate, read.CheckedOn));
+            var summary = Assert.Single(await cases.ListRecentCasesAsync("owner"));
+            Assert.Equal(("FORD", read.MotExpiryDate, read.CheckedOn), (summary.Make, summary.MotExpiryDate, summary.CheckedOn));
+
+            await using var records = admin.CreateCommand(
+                $"SELECT count(*) FROM {schema}.vehicle_case_files " +
+                "WHERE latest_vehicle_json IS NOT NULL OR latest_verification_json IS NOT NULL OR short_answer IS NOT NULL");
+            Assert.Equal(0L, await records.ExecuteScalarAsync());
+
+            // When the earlier save is kept, nothing of the row changes.
+            await old.ExecuteNonQueryAsync();
+            Assert.True((await cases.SaveCarAsync("owner", Car("YP17 KRI") with { MotSource = "unavailable" }, keepSavedCheck: true)).KeptEarlier);
+            Assert.Equal(1L, await records.ExecuteScalarAsync());
+        }
+        finally
+        {
+            await using var drop = admin.CreateCommand($"DROP SCHEMA {schema} CASCADE");
+            await drop.ExecuteNonQueryAsync();
+        }
+    }
+
     /// <summary>With several rows and several cases, so that a query in a loop would show.</summary>
     [DatabaseFact]
     public async Task EachStoreCall_SendsAKnownNumberOfCommands()
@@ -175,13 +233,14 @@ public sealed partial class DatabaseAccessTests
 
             foreach (var plate in (string[])["AA19AAA", "BB19BBI", "CC19CCI"])
             {
-                await cases.UpsertAuditSnapshotAsync("owner", plate, "mock", "mock", "{}", "{}");
+                await cases.SaveCarAsync("owner", Car(plate));
                 await cases.AppendAgentRunAsync(Run(plate));
                 await cases.AppendAgentRunAsync(Run(plate));
             }
 
-            // Save, then read the case and its runs.
-            await Sends(3, () => cases.UpsertAuditSnapshotAsync("owner", "AA19AAA", "mock", "mock", "{}", "{}"));
+            // One statement saves. When an earlier save stays, a second one reads it.
+            await Sends(1, () => cases.SaveCarAsync("owner", Car("AA19AAA")));
+            await Sends(2, () => cases.SaveCarAsync("owner", Car("AA19AAA"), keepSavedCheck: true));
             await Sends(2, () => cases.AppendAgentRunAsync(Run("AA19AAA")));
             await Sends(2, () => cases.GetCaseAsync("owner", "AA19AAA"));
             await Sends(1, () => cases.GetCaseAsync("owner", "ZZ19ZZI"));
@@ -193,6 +252,9 @@ public sealed partial class DatabaseAccessTests
             await drop.ExecuteNonQueryAsync();
         }
     }
+
+    private static SavedCar Car(string plate) =>
+        new(plate, "mock", "mock", "FORD", "FIESTA", new DateOnly(2027, 3, 13), new DateOnly(2026, 12, 22));
 
     private static VehicleCaseRunRecord Run(string plate) =>
         new(Guid.NewGuid(), "owner", plate, "a", "A", "i", "r", "s", "m", "s", false, null, DateTimeOffset.UtcNow);

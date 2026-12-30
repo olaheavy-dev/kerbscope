@@ -177,6 +177,55 @@ public sealed partial class DatabaseStepTests
             await schema.ReadAsync($"SELECT string_agg(tablename, ',' ORDER BY tablename COLLATE \"C\") FROM pg_tables WHERE schemaname = '{schema.Name}'"));
     }
 
+    [DatabaseFact]
+    public async Task TheCommandNeedsOnlyOneConnection()
+    {
+        await using var schema = await Schema.MakeAsync();
+
+        var (code, output) = await MigrateAsync(schema.Owner + ";Maximum Pool Size=1;Timeout=5");
+
+        Assert.True(code == 0, output);
+    }
+
+    /// <summary>The lock of another run, which lets go when the connection that is returned is closed.</summary>
+    private static async Task<NpgsqlConnection> HoldMigrateLockAsync(Schema schema)
+    {
+        var other = new NpgsqlConnection(new NpgsqlConnectionStringBuilder(schema.Owner) { Pooling = false }.ConnectionString);
+        await other.OpenAsync();
+        await using var take = new NpgsqlCommand(
+            "SELECT pg_advisory_lock(hashtextextended('kerbscope migrate ' || current_schema(), 0))", other);
+        await take.ExecuteNonQueryAsync();
+        return other;
+    }
+
+    /// <summary>A run that must wait is not stopped by the time limit of an ordinary command.</summary>
+    [DatabaseFact]
+    public async Task ASecondRun_WaitsLongerThanAnOrdinaryCommand()
+    {
+        await using var schema = await Schema.MakeAsync();
+        await using var other = await HoldMigrateLockAsync(schema);
+
+        var running = MigrateAsync(schema.Owner + ";Command Timeout=1");
+        await Task.Delay(TimeSpan.FromSeconds(5));
+        await other.CloseAsync();
+        var (code, output) = await running;
+
+        Assert.True(code == 0, output);
+    }
+
+    [DatabaseFact]
+    public async Task ARunThatNeverGetsItsTurn_SaysSo_AndChangesNothing()
+    {
+        await using var schema = await Schema.MakeAsync();
+        await using var other = await HoldMigrateLockAsync(schema);
+
+        var error = await Assert.ThrowsAsync<NpgsqlException>(
+            () => DatabaseSchema.MigrateAsync(schema.Owner, longestWait: TimeSpan.FromSeconds(1)));
+
+        Assert.StartsWith("Another run of migrate did not end in time.", error.Message, StringComparison.Ordinal);
+        Assert.Equal("0", await schema.ReadAsync($"SELECT count(*) FROM pg_tables WHERE schemaname = '{schema.Name}'"));
+    }
+
     /// <summary>The tables as the app made them before there was a command, with a row in each.</summary>
     private const string EarlierDatabase = """
         CREATE TABLE ai_spend_days (
@@ -213,7 +262,9 @@ public sealed partial class DatabaseStepTests
             (SELECT string_agg(t::text, ';') FROM ai_spend_days t),
             (SELECT string_agg(t::text, ';') FROM answer_ratings t),
             (SELECT string_agg(t::text, ';') FROM answer_rating_days t),
-            (SELECT string_agg(t::text, ';') FROM vehicle_case_files t),
+            (SELECT string_agg(t::text, ';') FROM (SELECT case_id, owner_id, registration_number, vehicle_source,
+                mot_source, latest_vehicle_json, latest_verification_json, created_at, updated_at
+                FROM vehicle_case_files) t),
             (SELECT string_agg(t::text, ';') FROM vehicle_case_runs t));
         """;
 
@@ -259,8 +310,9 @@ public sealed partial class DatabaseStepTests
         await ratings.DeleteUpToAsync(day);
         Assert.Empty(await ratings.ReadAllAsync());
 
-        await cases.UpsertAuditSnapshotAsync("owner", "AA19 AAA", "mock", "mock", "{}", "{}");
-        await cases.UpsertAuditSnapshotAsync("owner", "AA19 AAA", "mock", "mock", "{}", "{}");
+        var car = new SavedCar("AA19 AAA", "mock", "mock", "FORD", null, null, new DateOnly(2026, 12, 1));
+        await cases.SaveCarAsync("owner", car);
+        Assert.True((await cases.SaveCarAsync("owner", car, keepSavedCheck: true)).KeptEarlier);
         var run = new VehicleCaseRunRecord(
             Guid.NewGuid(), "owner", "AA19 AAA", "a", "A", "i", "r", "s", "m", "s", false, null, DateTimeOffset.UtcNow);
         await cases.AppendAgentRunAsync(run);
@@ -302,7 +354,11 @@ public sealed partial class DatabaseStepTests
         await schema.RunAsync($"REVOKE USAGE ON SCHEMA {schema.Name} FROM {schema.Role}");
         AssertStops(app, $"this database role may not use the schema {schema.Name}");
 
+        // The tables as they were before the command: no history, and none of the columns that came later.
         await schema.RunAsync("""DELETE FROM "__EFMigrationsHistory" """);
+        await schema.RunAsync(
+            "ALTER TABLE vehicle_case_files DROP COLUMN make, DROP COLUMN model, DROP COLUMN short_answer, " +
+            "DROP COLUMN mot_expiry_date, DROP COLUMN checked_on");
         AssertStops(schema.Owner, "_InitialCreate is not applied");
         Assert.Equal(0, (await MigrateAsync(schema.Owner)).Code);
 

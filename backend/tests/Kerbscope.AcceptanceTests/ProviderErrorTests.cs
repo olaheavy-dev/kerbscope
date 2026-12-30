@@ -426,7 +426,6 @@ public sealed class ProviderErrorTests
 
     [Theory]
     [InlineData("full check first", "mock")]
-    [InlineData("assistant run first", "unavailable")]
     [InlineData("nothing first", "unavailable")]
     public async Task Outage_IsSavedOnlyWhenItReplacesNoFullCheck(string before, string expectedSource)
     {
@@ -438,16 +437,12 @@ public sealed class ProviderErrorTests
 
         if (before == "full check first")
         {
-            await client.PostAsJsonAsync("/v1/vehicles/audit", plate);
-        }
-        else if (before == "assistant run first")
-        {
-            await client.PostAsJsonAsync("/v1/assistant/run", new { message = "Check the MOT history", plate.registrationNumber, topic = "History" });
+            await client.PostAsJsonAsync("/v1/cases/save-car", plate);
         }
 
         dvsa.Down = true;
-        var audit = await client.PostAsJsonAsync("/v1/vehicles/audit", plate);
-        Assert.Equal(HttpStatusCode.OK, audit.StatusCode);
+        var save = await client.PostAsJsonAsync("/v1/cases/save-car", plate);
+        Assert.Equal(HttpStatusCode.OK, save.StatusCode);
 
         var saved = await (await client.PostAsJsonAsync("/v1/cases/lookup", plate)).Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal(expectedSource, saved.GetProperty("caseFile").GetProperty("motSource").GetString());

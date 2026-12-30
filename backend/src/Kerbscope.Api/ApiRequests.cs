@@ -18,6 +18,16 @@ public sealed record VehicleAuditResponse(
     AuditProvenance Provenance,
     DateOnly? MotTestDueDate);
 
+/// <summary>What is saved for one car. It has no records from DVLA or DVSA.</summary>
+/// <param name="KeptEarlier">True when DVSA did not answer, so an earlier save stayed as it was.</param>
+public sealed record SaveCarResponse(
+    string RegistrationNumber,
+    string? Make,
+    string? Model,
+    DateOnly? MotExpiryDate,
+    DateOnly CheckedOn,
+    bool KeptEarlier);
+
 public sealed record SampleCarsResponse(IReadOnlyList<string> Plates);
 
 public sealed record CraCheckRequest(

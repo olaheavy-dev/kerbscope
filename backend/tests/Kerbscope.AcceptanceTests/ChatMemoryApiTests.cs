@@ -185,7 +185,8 @@ public sealed class ChatMemoryApiTests
         using var saved = await client.PostAsJsonAsync("/v1/cases/lookup", new { registrationNumber = "YP17 KRI" });
 
         var body = await saved.Content.ReadAsStringAsync();
-        Assert.Contains("is that dangerous?", body, StringComparison.Ordinal);
+        // A question saves nothing (#559), neither its own words nor the earlier ones.
+        Assert.Equal(HttpStatusCode.NotFound, saved.StatusCode);
         Assert.DoesNotContain("zzearlier", body, StringComparison.Ordinal);
     }
 }

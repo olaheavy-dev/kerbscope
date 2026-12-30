@@ -21,8 +21,10 @@ public sealed record VehicleCaseFileRecord(
     string RegistrationNumber,
     string? VehicleSource,
     string? MotSource,
-    string? LatestVehicleJson,
-    string? LatestVerificationJson,
+    string? Make,
+    string? Model,
+    DateOnly? MotExpiryDate,
+    DateOnly? CheckedOn,
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt,
     IReadOnlyList<VehicleCaseRunRecord> Runs);
@@ -34,7 +36,31 @@ public sealed record VehicleCaseSummaryRecord(
     string? VehicleSource,
     string? MotSource,
     int RunCount,
-    DateTimeOffset UpdatedAt);
+    DateTimeOffset UpdatedAt,
+    string? Make,
+    string? Model,
+    DateOnly? MotExpiryDate,
+    DateOnly? CheckedOn);
+
+/// <summary>
+/// Our short result of one check, which a saved car keeps until the person deletes it. It never holds the
+/// records from DVLA or DVSA. The table has a column for our short answer too, which is empty until there is
+/// a line that the server can give.
+/// </summary>
+/// <param name="MotExpiryDate">The MOT's last day, or null when there is none or it is not known.</param>
+/// <param name="CheckedOn">The UK day of the check.</param>
+public sealed record SavedCar(
+    string RegistrationNumber,
+    string VehicleSource,
+    string MotSource,
+    string? Make,
+    string? Model,
+    DateOnly? MotExpiryDate,
+    DateOnly CheckedOn);
+
+/// <param name="Car">What is saved now.</param>
+/// <param name="KeptEarlier">True when an earlier save stayed, and this one was not written.</param>
+public sealed record SaveCarResult(SavedCar Car, bool KeptEarlier);
 
 /// <summary>
 /// Durable persistence boundary for owner-scoped Kerbscope Vehicle Case Files and specialist runs.
@@ -46,16 +72,13 @@ public interface IVehicleCaseMemoryStore
     string StorageMode { get; }
 
     /// <param name="keepSavedCheck">
-    /// True after an outage: a check that is already saved stays. The store decides this in the same
-    /// step as the write, so a full check saved at the same moment is never replaced.
+    /// True after an outage: a car that was saved with DVSA stays, and one that was saved without it is
+    /// replaced. The store decides this in the same step as the write, so a full save made at the same
+    /// moment is never replaced.
     /// </param>
-    Task<VehicleCaseFileRecord> UpsertAuditSnapshotAsync(
+    Task<SaveCarResult> SaveCarAsync(
         string ownerId,
-        string registrationNumber,
-        string vehicleSource,
-        string motSource,
-        string vehicleJson,
-        string verificationJson,
+        SavedCar car,
         bool keepSavedCheck = false,
         CancellationToken cancellationToken = default);
 
