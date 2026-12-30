@@ -686,15 +686,47 @@ describe("a mark never stands at an end that the words deny", () => {
       "Engine mounting insecure, rear",
       "Oil leak from back of engine",
       "Engine oil leak at the rear of the engine",
+      "Engine oil leak at rear of vehicle engine bay",
+      "Engine oil leak at rear of car engine",
     ])
       expect(markedEnd("engine_bay", label), label).toBe("front");
-    for (const [zone, label] of [
-      ["engine_bay", "Engine oil leak at the rear"],
-      ["engine_bay", "Engine oil leak back of vehicle"],
-      ["chassis_underbody", "Front sub-frame corroded at the back"],
-    ] as const)
-      expect(placeNotes([itemOf({ zone, label })]).join(" "), label).toMatch(
-        /front or rear|which end/,
+    for (const label of [
+      "Engine oil leak at the rear",
+      "Engine oil leak to rear",
+      "Engine oil leak at rear end of vehicle",
+      "Engine oil leak to NSR of vehicle",
+      "Engine oil leak at the back of the car",
+      "Engine oil leak, but not excessive (8.4.1 (a) (i)) at the rear",
+    ])
+      expect(placeNotes([itemOf({ zone: "engine_bay", label })]).join(" "), label).toContain(
+        "which end",
       );
+  });
+
+  // A second part has its own place, which says nothing about the first.
+  it("is not denied by the place of another part", () => {
+    // An underbody part and a smoke or gas reading take their end from any words, as before.
+    const ownPlace = faults.filter(
+      ([fault, zone]) => zone !== "chassis_underbody" && !/emissions/i.test(fault),
+    );
+    const lines = ownPlace.flatMap(([fault, zone]) =>
+      ["", "Front ", "Rear "].flatMap((first) =>
+        ["front", "rear", "back"].flatMap((other) =>
+          [
+            `, ${other} of vehicle corroded`,
+            `, ${other} of the car has corrosion`,
+            ` and ${other} of underside damaged`,
+            `. ${other} of vehicle sill corroded`,
+          ].map((more) => ({ zone, alone: first + fault, label: first + fault + more })),
+        ),
+      ),
+    );
+    expect(
+      lines
+        .filter(({ zone, alone }) => markedEnd(zone, alone) !== null)
+        .filter(({ zone, alone, label }) => markedEnd(zone, label) !== markedEnd(zone, alone))
+        .map(({ label }) => label)
+        .slice(0, 20),
+    ).toEqual([]);
   });
 });
