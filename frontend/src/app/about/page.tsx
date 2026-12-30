@@ -114,7 +114,7 @@ const NOT_CHECKED = [
 function Entry({ title, children }: { title: ReactNode; children: ReactNode }) {
   return (
     <li className="border-border-primary flex flex-col gap-1 border-t py-4">
-      <h3 className="text-text-primary flex min-h-11 items-center text-base font-semibold">
+      <h3 className="text-text-primary flex min-h-11 items-center text-base font-semibold text-balance">
         {title}
       </h3>
       <p className="text-text-secondary text-base leading-relaxed">{children}</p>
@@ -208,7 +208,7 @@ export default function AboutPage() {
                   sizes="(min-width: 768px) 380px, 240px"
                   className="aspect-[16/9] w-56 object-contain object-left-bottom md:w-full"
                 />
-                <h3 className="text-accent-primary text-lg font-semibold">{title}</h3>
+                <h3 className="text-accent-primary text-lg font-semibold text-balance">{title}</h3>
                 <p className="text-text-secondary text-sm leading-relaxed">{text}</p>
               </li>
             ))}

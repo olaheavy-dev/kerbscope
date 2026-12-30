@@ -67,14 +67,14 @@ function FreePage() {
     <>
       <Top title="Kerbscope is free">Every check is free, with no account.</Top>
       <div className="mt-8 grid gap-6 lg:grid-cols-2 lg:items-start">
-        <section className="border-border-primary bg-bg-secondary flex flex-col gap-5 rounded-lg border p-[min(1.25rem,5vw)] sm:p-8">
+        <section className="border-border-primary bg-bg-secondary flex flex-col gap-5 rounded-lg border p-4 sm:p-6">
           <h2 className="text-text-primary text-xl font-semibold">What you get</h2>
           <Ticks items={FREE_CHECKS} />
           <Link href="/" className={`${MAIN_ACTION_CLASS} mt-auto self-start`}>
             Check a car
           </Link>
         </section>
-        <section className="border-border-primary bg-bg-secondary flex flex-col gap-4 rounded-lg border p-[min(1.25rem,5vw)] sm:p-8">
+        <section className="border-border-primary bg-bg-secondary flex flex-col gap-4 rounded-lg border p-4 sm:p-6">
           <h2 className="text-text-primary text-xl font-semibold">What we do not check</h2>
           <p className="text-text-secondary max-w-[56ch] text-base leading-relaxed">
             The free DVLA and DVSA records do not say if money is owed on a car, if it is recorded
@@ -91,14 +91,14 @@ function FreePage() {
 
 function Price({ price, label }: { price: string; label: string }) {
   return (
-    <div className="border-border-primary bg-bg-secondary flex-1 rounded-md border p-[min(1rem,4vw)]">
+    <div className="border-border-primary bg-bg-secondary flex-1 rounded-md border p-4">
       <p className="text-text-primary text-3xl font-semibold tracking-tight">{price}</p>
       <p className="text-text-secondary mt-1 text-sm">{label}</p>
     </div>
   );
 }
 
-const CELL_CLASS = "border-border-primary border-b px-[min(0.5rem,2vw)] py-3.5 sm:px-4";
+const CELL_CLASS = "border-border-primary border-b px-2 py-3 sm:px-4";
 
 function PaidPage() {
   return (
@@ -111,7 +111,7 @@ function PaidPage() {
         finance, stolen and write-off records. The price includes VAT, and nothing is added later.
       </Top>
       <div className="mt-8 grid gap-6 lg:grid-cols-[1fr_1.25fr]">
-        <section className="border-border-primary bg-bg-secondary flex flex-col gap-5 rounded-lg border p-[min(1.25rem,5vw)] sm:p-8">
+        <section className="border-border-primary bg-bg-secondary flex flex-col gap-5 rounded-lg border p-4 sm:p-6">
           <h2 className="text-text-primary text-xl font-semibold">Free check</h2>
           <p className="text-text-primary text-5xl font-semibold tracking-tight">{PRICES.free}</p>
           <Ticks items={FREE_CHECKS} />
@@ -119,7 +119,7 @@ function PaidPage() {
             Start a free check
           </Link>
         </section>
-        <section className="dark-panel bg-bg-primary text-text-primary border-border-primary flex flex-col gap-5 rounded-lg border p-[min(1.25rem,5vw)] sm:p-8">
+        <section className="dark-panel bg-bg-primary text-text-primary border-border-primary flex flex-col gap-5 rounded-lg border p-4 sm:p-6">
           <h2 className="text-accent-primary text-xl font-semibold">Full check</h2>
           <p className="text-text-secondary text-base leading-relaxed">
             <strong className="text-text-primary">Pay once. No subscription.</strong> Three checks
