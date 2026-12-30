@@ -102,10 +102,11 @@
 
 The [coverage report](../superpowers/plans/2026-12-29-coverage.md) ranks ten gaps and records how the tests caught each trial fault (#425). Run `make coverage-frontend` or `make coverage-backend` to see untested lines.
 
+**[Weekly update proposals (#460)](../superpowers/plans/2026-12-30-weekly-proposals.md):** #474, #475 and #485 merged. Keep the tracing proposal separate until #186 clears.
+
 ## Open pull requests
 
 - **Held back ([#187](https://github.com/olaheavy-dev/kerbscope/pull/187)):** ESLint 10, TypeScript 7 and the OpenTelemetry updates. The packages that use them do not support them yet. #186 lists what each waits for.
-- **[Weekly update proposals (#460)](../superpowers/plans/2026-12-30-weekly-proposals.md):** #474 and #475 merged. Keep the tracing proposal separate until #186 clears. The owner merges the title and grouping changes.
 
 ## Start of the next session
 
@@ -131,7 +132,7 @@ On 28 December 2026 the owner said "we can do all before launch", so every batch
 
 **Work for any agent.** Take an issue that nobody has claimed, and comment first.
 
-- **Epic #428, faults before launch** (suggested for Codex): #460 and the security review #423, which is still open. See its [first report](https://github.com/olaheavy-dev/kerbscope/issues/423#issuecomment-8186231814).
+- **Epic #428, faults before launch:** #355 goes with #266. The [defensive checks](https://github.com/olaheavy-dev/kerbscope/issues/423#issuecomment-8220518714) and [production limits plan](../superpowers/plans/2026-12-30-production-controls.md) cover part of #423. The independent security hunt remains open.
 - **Epic #429, even spacing** (Antigravity): step 1 of #427 merged (#466). Step 2 is F10, F11 and F13 of the [report](../design-review/spacing-audit/REPORT.md), and it can start now. It changes most pictures, so start from the newest `main` and let nobody else change pages at the same time.
 
 **Rules that stay in force**
