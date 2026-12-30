@@ -17,11 +17,12 @@
 1. **Guide page:** `#292`, "What each MOT result means".
    - Under the title, the page says that it is for England, Scotland and Wales, with the [GOV.UK page](https://www.gov.uk/getting-an-mot) that says Northern Ireland has different rules.
    - The short answer comes first, then the four levels in two groups: fails the MOT, and passes the MOT.
+   - Under the short answer, two short rows say what a fail means for driving: one for Dangerous and one for Major, each with its shape. An info button in the Major row holds the detail, and the row links to the part about driving.
    - Each level has a word and a shape, so that colour is never the only sign.
    - "Can you drive after a fail?" has three cases: a Dangerous fault, a Major fault with the old MOT still valid, and a Major fault with no valid MOT.
    - "The same part, at different levels" has four examples: brake hose, brake disc or drum, rust, and the diesel particulate filter with smoke.
    - Each part ends with a link to the exact section of its source, and the date we checked it.
-   - At the end, the person types their **own number plate**. The page offers no sample cars, and the plate never goes into the page address ([0007](../../../decisions/0007-no-number-plate-in-page-addresses.md)). The text of `#292` still asks for a sample car there. #420 replaces that.
+   - At the end, a link "Check a car" leads to the home page, where the person types the number plate. The guide has no box for it and offers no sample cars. The owner chose this on 29 December 2026, and it replaces the box that this mock-up had first.
 2. **List of five:** `#292` to `#296`, in the groups "Before you buy" and "After you buy".
 3. **List of one:** one wide card, with no empty places.
 
@@ -57,3 +58,18 @@ Playwright opened every state at 360, 768 and 1440 px, in light and dark: no sid
 The owner chose **Direction A (`Editorial Handbook with Quick Contents Rail`)**, for the layout only. On 29 December 2026, asked whether they approved this layout and the layout of the finance check, the owner answered: "Yes, both (Recommended)". An earlier version of this file gave 28 December 2026, but did not record the owner's words.
 
 **The words:** on 29 December 2026 the owner answered "Approve (Recommended)" for the words of the guide "What each MOT result means". The other guides (#293 to #296) bring their own words and sources. A change of these words needs a new answer.
+
+**Changes to the words, later on 29 December 2026,** after a fresh review read the official pages again. The page and `direction-a.html` hold the new words, and a test compares the two.
+
+| Place | New words | The owner's answer |
+| --- | --- | --- |
+| Short answer | "Dangerous: do not drive until it is repaired." and "Major: check if you can drive.", with an info button. They replace "Never drive a car with a Dangerous fault until it is repaired." | "Can't we use icons like warning or danger colored yellow and red in addition to the info tool tip" |
+| Rust | "a rust hole, or metal that is not firm when pressed," (appendix A) | "Correct it (Recommended)" |
+| Examples | "The manual guides the tester's choice of level." (introduction, part 18) | "Tester's choice (Recommended)" |
+| Brake hose, Dangerous | "or leaking" (1.1.12 (c), for the hydraulic brakes that cars have) | "Leaking brake hose (Recommended)" |
+| Major fault, no valid MOT | "Without a valid MOT, you cannot park it on the road either." (GOV.UK, when to get an MOT) | "Parking with no MOT (Recommended)" |
+| End of the guide | "You see the tester's own words for each fault." and the link "Check a car" to the home page. They replace the box for a number plate and "Type its number plate. The answer opens in the chat, with the tester's own words for each fault." | "Should the guide not just link to the home page instead of another text box" |
+
+Both warnings about driving are always in view. The exact words behind the button were written after the owner's answer, from the approved cards of the same page, and the owner still has to read them. Only the detail for a Major fault is behind the button, and the part "Can you drive after a fail?" says the same with its sources. Major is orange here, not yellow, because yellow is for Minor and advisory.
+
+**Colours, 29 December 2026:** advisory was blue here. It is now amber, like Minor, as in the chat and the car reports. The shape still tells the two apart. The owner: "does the major , minor mot advisory on the home page match light page colors".

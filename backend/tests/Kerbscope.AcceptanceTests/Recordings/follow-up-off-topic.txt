@@ -1,0 +1,22 @@
+== The question, to /v1/assistant/stream
+{"message":"and in York?","registrationNumber":null,"topic":null,"history":[{"question":"Best pizza in Leeds?"}]}
+
+== AI call 1
+POST http://localhost:1/v1/messages
+x-api-key: test-value
+anthropic-version: 2023-06-01
+Accept: text/event-stream
+Content-Type: application/json; charset=utf-8
+Content-Length: 3830
+{"model":"claude-haiku-5-5","max_tokens":1000,"stream":true,"messages":[{"role":"user","content":"\u003Cearlier\u003E\n1. Best pizza in Leeds?\n\u003C/earlier\u003E\n\u003Cquestion\u003Eand in York?\u003C/question\u003E"}],"system":"3194 characters, sha256 67a445f0f790512c89c89ef20510299822bc010fdfbb52b7dd09aedbc12ea06b","output_config":{"format":{"type":"json_schema","schema":{"type":"object","properties":{"follows":{"type":"string","enum":["none","1","2","3"]},"specialist":{"type":"string","enum":["mot-history-analyst","mechanic-quote-auditor","consumer-rights-specialist","advocate-letter-drafter","off-topic","greeting","unclear"]}},"required":["follows","specialist"],"additionalProperties":false}},"effort":"low"}}
+
+== What the page gets
+200
+event: final-result
+data: {"runId":"id-1","handoff":{"fromAgent":"Kerbscope Orchestrator","toAgent":"Kerbscope Orchestrator","toAgentId":"","intent":"off-topic","reasonCode":"ai-chosen"},"status":"OffTopic","summary":"We can only help with used cars. You can ask about a car\u0027s MOT, a garage quote, your rights or a letter.","effectiveTools":[],"toolReceipts":[],"citations":[],"requiresHumanApproval":false,"approvalNote":null,"events":[],"draftLetter":null,"synthesisMode":"deterministic-fallback","modelId":null,"verificationPassed":false,"verificationReasonCode":"ai-chosen","factIds":[],"goesOnFrom":null,"card":null,"showsRecallCard":false}
+
+== The records of the AI calls
+choose-specialist, type=generation, model.name=claude-haiku-5-5, usage_details={"input":900,"output":20}, cost_details={"total":0.0001}, metadata.instructions_version=1, metadata.cost_pounds=0.000076, metadata.result=answered
+
+== Our log
+Information: AI call: claude-haiku-5-5, 900 tokens in, 20 out, £0.000076, # ms, counted True.

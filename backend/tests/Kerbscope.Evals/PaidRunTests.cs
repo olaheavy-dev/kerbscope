@@ -231,8 +231,9 @@ public sealed class PaidRunTests
     public async Task TheInstructions_RepeatNoTestQuestion()
     {
         var instructions = "";
-        using var ai = new StandInAi(_ => Choice(History), seen: messages => instructions = messages[0].Text);
+        using var ai = new StandInAi(_ => Choice(History), seen: text => instructions = text);
         await RunAsync(ai);
+        Assert.StartsWith("You sort questions", instructions, StringComparison.Ordinal);
 
         static string[] Words(string text) => new string(
                 [.. text.ToLowerInvariant().Replace("'", "").Select(c => char.IsLetterOrDigit(c) ? c : ' ')])
@@ -329,7 +330,7 @@ public sealed class PaidRunTests
     }
 
     private sealed class StandInAi(
-        Func<string, string> reply, long tokensIn = 900, Action<IReadOnlyList<ChatMessage>>? seen = null) : IChatClient
+        Func<string, string> reply, long tokensIn = 900, Action<string>? seen = null) : IChatClient
     {
         private int _calls;
 
@@ -340,7 +341,7 @@ public sealed class PaidRunTests
         {
             Interlocked.Increment(ref _calls);
             IReadOnlyList<ChatMessage> sent = [.. messages];
-            seen?.Invoke(sent);
+            seen?.Invoke(options!.Instructions!);
             var text = reply(sent[^1].Text.Replace("<question>", "").Replace("</question>", ""));
             await Task.Yield();
             switch (text)
@@ -375,7 +376,7 @@ public sealed class PaidRunTests
 
         public Task<ChatResponse> GetResponseAsync(
             IEnumerable<ChatMessage> messages, ChatOptions? options = null, CancellationToken cancellationToken = default) =>
-            throw new NotSupportedException();
+            GetStreamingResponseAsync(messages, options, cancellationToken).ToChatResponseAsync(cancellationToken);
 
         public object? GetService(Type serviceType, object? serviceKey = null) => null;
 

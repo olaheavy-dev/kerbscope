@@ -1,6 +1,7 @@
 """Every way of writing a permission that can publish is found, wherever it stands (check_ci.py, #274)."""
 
 import itertools
+import re
 import unittest
 from pathlib import Path
 
@@ -106,6 +107,28 @@ class HookDownloads(unittest.TestCase):
         }
         self.assertEqual(entries.get("http.lowSpeedLimit"), "${{ env.GIT_HTTP_LOW_SPEED_LIMIT }}")
         self.assertEqual(entries.get("http.lowSpeedTime"), "${{ env.GIT_HTTP_LOW_SPEED_TIME }}")
+
+
+class WeeklyUpdates(unittest.TestCase):
+    def test_only_dependabot_can_start_the_subject_with_bump(self):
+        root = Path(__file__).resolve().parents[1]
+        workflow = read_workflows([(root / ".github/workflows/pr-title.yml").read_text()])[0]
+        pattern = workflow["jobs"]["conventional-title"]["steps"][0]["with"]["subjectPattern"]
+        prefix = "${{ github.event.pull_request.user.login == 'dependabot[bot]' && '"
+        self.assertTrue(pattern.startswith(prefix) and pattern.endswith("' }}"))
+        bot, human = pattern.removeprefix(prefix).removesuffix("' }}").split("' || '")
+        for subject, allowed in [("bump a package", True), ("Bump a package", False),
+                                 ("Bump a package.", False), ("Add a package", False)]:
+            self.assertEqual(bool(re.fullmatch(human, subject)), allowed, subject)
+            self.assertEqual(bool(re.fullmatch(bot, subject)), allowed or subject == "Bump a package", subject)
+
+    def test_tracing_stays_out_of_the_npm_groups(self):
+        root = Path(__file__).resolve().parents[1]
+        settings = read_workflows([(root / ".github/dependabot.yml").read_text()])[0]
+        npm, = (entry for entry in settings["updates"] if entry["package-ecosystem"] == "npm")
+        for name in ("npm-minor-and-patch", "npm-major"):
+            self.assertEqual(npm["groups"][name].get("exclude-patterns"), ["@opentelemetry/instrumentation"])
+        self.assertNotIn("ignore", npm)
 
 
 if __name__ == "__main__":

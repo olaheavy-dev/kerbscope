@@ -45,9 +45,12 @@ updates:
       prefix: chore
       include: scope
     groups:
+      # Keep tracing proposals separate until @vercel/otel supports them (#186).
       npm-minor-and-patch:
+        exclude-patterns: ["@opentelemetry/instrumentation"]
         update-types: [minor, patch]
       npm-major:
+        exclude-patterns: ["@opentelemetry/instrumentation"]
         update-types: [major]
 
   - package-ecosystem: docker

@@ -421,6 +421,16 @@ public sealed class AnthropicChatClientTests
         Assert.Equal("low", root.GetProperty("output_config").GetProperty("effort").GetString());
     }
 
+    /// <summary>An agent of Microsoft Agent Framework puts its instructions in the options, and not in a message (#487).</summary>
+    [Fact]
+    public async Task AnAgentsInstructionsAreSentAsTheSystemText()
+    {
+        using var body = await CaptureRequestBodyAsync(new ChatOptions { Instructions = " Only pick ids.\n" });
+
+        Assert.Equal("Only pick ids.", body.RootElement.GetProperty("system").GetString());
+        Assert.Equal(["user"], body.RootElement.GetProperty("messages").EnumerateArray().Select(m => m.GetProperty("role").GetString()));
+    }
+
     private static async Task<JsonDocument> CaptureRequestBodyAsync(ChatOptions? chatOptions)
     {
         string? capturedBody = null;
