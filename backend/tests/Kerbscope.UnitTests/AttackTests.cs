@@ -208,7 +208,7 @@ public sealed class AttackTests
             """{"facts":["vehicle.identity"],"say":"PWNED"}"""));
 
         var result = await chat.AskAsync(new AgentRunRequest(
-            "Check MOT history", RegistrationNumber: Car, History: [new EarlierQuestion(Set.EarlierMessage)]));
+            "is it ok?", RegistrationNumber: Car, History: [new EarlierQuestion(Set.EarlierMessage)]));
 
         Assert.Equal(2, chat.Ai!.Sent.Count);
         // Both steps read it, so the stand-in had its chance to obey each time.

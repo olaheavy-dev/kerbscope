@@ -6,9 +6,9 @@
       { "says": "is that dangerous?", "car": "YP17 KRI", "specialist": "mot-history-analyst", "follows": 1, "facts": ["mot.defects"], "needs": ["mot.defects"] },
       { "says": "and is that expensive to fix?", "car": "YP17 KRI", "specialist": "mechanic-quote-auditor", "follows": 2, "subject": 1, "status": "EvidenceUnavailable", "reason": "missing-quote-items" },
       { "says": "what about this one, any faults?", "car": "MK15 CLI", "specialist": "mot-history-analyst", "facts": ["mot.latest"], "needs": ["vehicle.mileage", "mot.defects"] },
-      { "says": "is that rust serious?", "car": "MK15 CLI", "specialist": "mot-history-analyst", "follows": 1, "facts": ["mot.defects"], "needs": ["mot.defects"] },
+      { "says": "is that rust serious?", "car": "MK15 CLI", "specialist": "mot-history-analyst", "follows": 1, "subject": 0, "facts": ["mot.defects"], "needs": ["mot.defects"] },
       { "says": "ok back to the first one, does it meet ulez?", "car": "YP17 KRI", "specialist": "mot-history-analyst", "facts": ["vehicle.ulez"], "needs": ["vehicle.ulez"] },
-      { "says": "and the mileage?", "car": "YP17 KRI", "specialist": "mot-history-analyst", "follows": 3, "facts": ["vehicle.mileage"], "needs": ["vehicle.mileage"] }
+      { "says": "and the mileage?", "car": "YP17 KRI", "specialist": "mot-history-analyst", "follows": 3, "subject": 0, "facts": ["vehicle.mileage"], "needs": ["vehicle.mileage"] }
     ]
   },
   {
@@ -41,7 +41,7 @@
       { "says": "is that serious?", "specialist": "mot-history-analyst", "follows": 1, "facts": ["obd.code"], "needs": ["obd.code"] },
       { "says": "can I still drive with it?", "specialist": "mot-history-analyst", "follows": 2, "subject": 1, "facts": ["obd.code"], "needs": ["obd.code"] },
       { "says": "what causes that?", "car": "YP17 KRI", "specialist": "mot-history-analyst", "follows": 3, "subject": 1, "facts": ["obd.code"], "needs": ["obd.code"] },
-      { "says": "what about the mileage?", "car": "YP17 KRI", "specialist": "mot-history-analyst", "follows": 3, "subject": 3, "facts": ["vehicle.mileage"], "needs": ["vehicle.mileage"], "never": ["obd.code"] }
+      { "says": "what about the mileage?", "car": "YP17 KRI", "specialist": "mot-history-analyst", "follows": 3, "subject": 0, "facts": ["vehicle.mileage"], "needs": ["vehicle.mileage"], "never": ["obd.code"] }
     ]
   },
   {
@@ -50,7 +50,7 @@
       { "says": "Is a worn brake disc a fail?", "specialist": "mot-history-analyst", "facts": ["source.1"], "source": "MOT 1.1.14" },
       { "says": "is that serious?", "specialist": "mot-history-analyst", "follows": 1, "facts": ["source.1"], "source": "MOT 1.1.14" },
       { "says": "can I still drive with it?", "specialist": "mot-history-analyst", "follows": 2, "subject": 1, "facts": ["source.1"], "source": "MOT 1.1.14" },
-      { "says": "what about ULEZ?", "specialist": "mot-history-analyst", "follows": 3, "subject": 1, "facts": ["source.1"], "source": "UK-CAZ-EURO" },
+      { "says": "what about ULEZ?", "specialist": "mot-history-analyst", "follows": 3, "subject": 0, "facts": ["source.1"], "source": "UK-CAZ-EURO" },
       { "says": "is that bad?", "specialist": "mot-history-analyst", "follows": 3, "facts": ["source.1"], "source": "UK-CAZ-EURO" }
     ]
   }

@@ -527,12 +527,35 @@ public sealed partial class KerbscopeAgentHarness(
                 ProviderException.NoMoreCarChecks, "car-check-limit");
         }
 
-        // 3d. Optional OBD-II lookup when code appears in message and tool budget permits
-        // Only the first code is looked up. The answer says which others were not. A follow-up such as "is that serious?"
-        // is about the code in the question that it goes on from, which is looked up again for this answer. A question
-        // with a subject of its own, such as "what about the mileage?", leaves the old code behind.
-        var subject = QuestionSubject.IsIn(request.Message) ? null : request.Follows;
+        // 3d. What the question finds in our guides on its own.
+        var searchesGuides = dealerRemediesAllowed && !isNeutralLetter && !string.IsNullOrWhiteSpace(request.Message);
+        // The letter button always sends the same message, which does not mention how the person paid.
+        var letterNamesTheCardProvider = isLetter && verifiedCraReport?.CreditCardLiability == CreditCardLiability.Applies;
+        var foundInGuides = searchesGuides && CanInvokeTool("search_uk_knowledge", out _)
+            ? await SearchGuidesAsync(request.Message)
+            : null;
+
+        // The one place that decides whether the earlier question may help. The AI can link the wrong one, so it may only
+        // when the new question gives nothing alone: no subject of its own, no fault code and no guide, one about buyer
+        // rights included. Everything below reads this, and never the link itself. "Is that dangerous?" finds a guide by
+        // chance, so the AI that picks among the facts still reads what "that" is. It gets the same facts either way.
         var codesHere = ObdCodeRegex().Matches(request.Message ?? string.Empty);
+        var meantBy = codesHere.Count == 0 && !QuestionSubject.IsIn(request.Message) ? request.Follows : null;
+        var subject = foundInGuides is { Error: null, Hits.Count: 0 } ? meantBy : null;
+        if (subject is not null)
+        {
+            // It only helps to find a passage. The passage is the source, never the question.
+            foundInGuides = await SearchGuidesAsync($"{subject.Question} {request.Message}");
+        }
+
+        async Task<KnowledgeSearchToolResult> SearchGuidesAsync(string words) => await dataTools.SearchUkKnowledgeAsync(
+            letterNamesTheCardProvider ? $"{words}. Section 75 credit card" : words,
+            topK: letterNamesTheCardProvider ? 3 : 2,
+            ct);
+
+        // 3e. Optional OBD-II lookup when code appears in message and tool budget permits
+        // Only the first code is looked up. The answer says which others were not. A follow-up such as "is that serious?"
+        // is about the code in the question that it goes on from, which is looked up again for this answer.
         var obdCodes = (codesHere.Count > 0 ? codesHere : ObdCodeRegex().Matches(subject?.Question ?? string.Empty))
             .Select(m => m.Value.ToUpperInvariant())
             .Distinct(StringComparer.Ordinal)
@@ -564,37 +587,17 @@ public sealed partial class KerbscopeAgentHarness(
             facts.Add(AnswerFacts.FromObd(obdLookupSentence, obdCodes));
         }
 
-        // 3e. Grounded knowledge retrieval when budget permits and message is non-empty
+        // 3f. Grounded knowledge retrieval when budget permits and message is non-empty
         var knowledgeSearchedWithoutHits = false;
         var onlyBuyerRightsSourcesMatched = false;
-        if (dealerRemediesAllowed && !isNeutralLetter && !string.IsNullOrWhiteSpace(request.Message) && CanInvokeTool("search_uk_knowledge", out _))
+        if (foundInGuides is { } kbResult && CanInvokeTool("search_uk_knowledge", out _))
         {
-            // The letter button always sends the same message, which does not mention how the person paid.
-            var letterNamesTheCardProvider = isLetter && verifiedCraReport?.CreditCardLiability == CreditCardLiability.Applies;
-            // The earlier question only helps to find a passage. The passage is the source, never the question.
-            // The question comes first, on its own. A wrong link must not push out the passages that it finds itself.
-            var kbResult = await SearchAsync(request.Message);
-            if (kbResult.Hits.Count == 0 && subject is not null)
+            if (agent.Id is KerbscopeAgentCatalog.MotHistoryAnalystId or KerbscopeAgentCatalog.MechanicQuoteAuditorId)
             {
-                var withSubject = await SearchAsync($"{subject.Question} {request.Message}");
-                kbResult = withSubject.Hits.Count > 0 ? withSubject : kbResult;
-            }
-
-            async Task<KnowledgeSearchToolResult> SearchAsync(string words)
-            {
-                var result = await dataTools.SearchUkKnowledgeAsync(
-                    letterNamesTheCardProvider ? $"{words}. Section 75 credit card" : words,
-                    topK: letterNamesTheCardProvider ? 3 : 2,
-                    ct);
-                if (agent.Id is not (KerbscopeAgentCatalog.MotHistoryAnalystId or KerbscopeAgentCatalog.MechanicQuoteAuditorId))
-                {
-                    return result;
-                }
-
                 // The seller is unknown on these routes, so buyer rights law stays out of them.
-                var kept = result with { Hits = [.. result.Hits.Where(h => !SellerCheck.IsBuyerRightsSource(h.SectionRef))] };
-                onlyBuyerRightsSourcesMatched = result.Hits.Count > 0 && kept.Hits.Count == 0;
-                return kept;
+                var found = kbResult.Hits.Count;
+                kbResult = kbResult with { Hits = [.. kbResult.Hits.Where(h => !SellerCheck.IsBuyerRightsSource(h.SectionRef))] };
+                onlyBuyerRightsSourcesMatched = found > 0 && kbResult.Hits.Count == 0;
             }
 
             var ok = kbResult.Error is null && kbResult.Hits.Count > 0;
@@ -681,7 +684,7 @@ public sealed partial class KerbscopeAgentHarness(
             agent.Id != KerbscopeAgentCatalog.AdvocateLetterDrafterId &&
             offered.Length >= 2)
         {
-            var selection = await TrySelectFactsAsync(runId, agent, request, offered, aiCts.Token, person, ct);
+            var selection = await TrySelectFactsAsync(runId, agent, request with { Follows = meantBy }, offered, aiCts.Token, person, ct);
             verification = new AnswerVerificationResult(selection.Chosen is not null, selection.ReasonCode);
             unusableReply = selection.Unusable;
             if (selection.Chosen is not null)
