@@ -307,8 +307,8 @@ for (const [place, reach] of Object.entries(PLACES))
           expect(Math.min(box.width, box.height), at).toBeGreaterThanOrEqual(43.99);
         }
         const sideways = () => document.documentElement.scrollWidth - innerWidth;
-        // The card of a car is too wide with twice as large letters at 320 and 360 px, with or without these buttons.
-        if (place !== "with a car" || size === "100%")
+        // The card of a car is too wide with twice as large letters on a small phone, without these buttons too (#530).
+        if (place !== "with a car" || size === "100%" || width > 360)
           expect(await page.evaluate(sideways), at).toBeLessThanOrEqual(0);
       }
     }
@@ -359,6 +359,37 @@ test("on a small phone, the bar never covers what the keyboard reaches in the ca
       .toBe(true);
   }
 });
+
+for (const [name, width, height] of [
+  ["a computer", 1280, 800],
+  ["a phone", 390, 844],
+] as const)
+  test(`a clear field in the window stays where it is on a press, on ${name}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await openForm(page);
+    const field = inWindow(page).getByRole("textbox").nth(4);
+    // Whole on the screen, 60 px above the lower edge of the window.
+    await field.evaluate((element) => {
+      const scroller = element.closest("[data-scroller]")!;
+      const gap = scroller.getBoundingClientRect().bottom - element.getBoundingClientRect().bottom;
+      scroller.scrollTop += 60 - gap;
+    });
+    const top = async () => (await field.boundingBox())!.y;
+    const bottom = await field.evaluate(
+      (element) =>
+        element.closest("[data-scroller]")!.getBoundingClientRect().bottom -
+        element.getBoundingClientRect().bottom,
+    );
+    expect(Math.round(bottom)).toBe(60);
+    const before = await top();
+    await field.click();
+    await expect(field).toBeFocused();
+    // The page moves a covered field on the next frame.
+    await page.evaluate(
+      () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+    );
+    expect(Math.abs((await top()) - before)).toBeLessThanOrEqual(1);
+  });
 
 test("the answer comes into view, and has the focus", async ({ page }) => {
   await show(page, "pcp");

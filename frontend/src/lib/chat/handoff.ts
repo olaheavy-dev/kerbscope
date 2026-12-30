@@ -1,6 +1,6 @@
 import type { HelpTopic } from "@/lib/assistant/topics";
 
-/** The finance check needs no topic in the API: the words of a question open it, and no AI chooses it. */
+/** The finance check needs no topic in the API: its button or the words of a question open it, and no AI chooses it. */
 export type ToolTopic = Exclude<HelpTopic, "History"> | "Finance";
 
 /** A card that a link on another page asks the chat to open. The chat uses the car that it knows. */
