@@ -146,7 +146,7 @@ function Row({ row }: { row: CardRow }) {
 }
 
 const Panel = ({ children, className }: { children: ReactNode; className: string }) => (
-  <div className={`rounded-lg px-4.5 py-4 ${className}`}>{children}</div>
+  <div className={`rounded-lg p-4 ${className}`}>{children}</div>
 );
 
 /** The whole report, in the chat's window. The PDF shows the same words (src/lib/reportCard/draw.ts). */
@@ -155,7 +155,7 @@ export function ReportCardView({ card, showPlate }: { card: ReportCard; showPlat
   return (
     <article
       aria-label="Report card"
-      className="border-border-primary bg-bg-secondary text-text-primary flex flex-col gap-5 rounded-lg border p-3 text-base sm:p-7"
+      className="border-border-primary bg-bg-secondary text-text-primary flex flex-col gap-6 rounded-lg border p-4 text-base sm:p-6"
     >
       {/* On a laptop the questions stand under the headline, beside the results. The order to read stays. */}
       <div className="grid gap-x-9 gap-y-5 min-[900px]:grid-cols-2 min-[900px]:grid-rows-[auto_1fr]">
@@ -187,11 +187,11 @@ export function ReportCardView({ card, showPlate }: { card: ReportCard; showPlat
               <NotKnownIcon className="text-text-secondary h-5 w-5 shrink-0" />
               Not checked
             </h3>
-            <p className="text-text-secondary mt-1.5">{NOT_CHECKED_TEXT}</p>
+            <p className="text-text-secondary mt-1.5 max-w-[68ch]">{NOT_CHECKED_TEXT}</p>
           </Panel>
         </section>
       </div>
-      <p className="text-text-secondary text-[0.8125rem] leading-normal max-sm:px-1.5">
+      <p className="text-text-secondary max-w-[68ch] text-[0.8125rem] leading-normal max-sm:px-1.5">
         <strong className="text-text-primary">Checked on {card.checkedOn}.</strong>{" "}
         {paintWords(card.caption)} {card.source}
       </p>

@@ -330,6 +330,73 @@ test("F12: phone car action tiles align their icons on one horizontal baseline",
   expect(Math.max(...iconTops) - Math.min(...iconTops)).toBeLessThanOrEqual(2);
 });
 
+test("F10: prose paragraphs and source notes stay within readable line length on desktop", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const card = await checkCar(page);
+  await card.getByRole("button", { name: /Safety recalls/i }).click();
+  await page
+    .getByRole("article", { name: /Recalls for YP17 KRI/i })
+    .getByRole("button", { name: /^View details/ })
+    .click();
+  const dialog = page.locator("dialog[open]");
+  await expect(dialog).toBeVisible();
+  const sourceNote = dialog.locator("p", { hasText: /DVSA/ }).last();
+  const box = (await sourceNote.boundingBox())!;
+  expect(box.width).toBeLessThanOrEqual(700);
+});
+
+test("F11: sibling cards and dialog panels share even 16 px mobile and 24 px desktop padding", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const card = await checkCar(page);
+  const cardPad = await card.evaluate((el) => parseFloat(getComputedStyle(el).paddingLeft));
+  expect(cardPad).toBe(24);
+
+  await card.getByRole("button", { name: /Similar/i }).click();
+  const similar = page.getByRole("article", { name: /Similar cars for YP17 KRI/i });
+  await expect(similar).toBeVisible();
+  const similarPad = await similar.evaluate((el) => parseFloat(getComputedStyle(el).paddingLeft));
+  expect(similarPad).toBe(24);
+
+  await card.getByRole("button", { name: /^View details/ }).click();
+  const dialog = page.locator("dialog[open]");
+  await expect(dialog).toBeVisible();
+  for (const label of ["Mileage over time", "Viewing checklist", "What we did not check"]) {
+    const panel = dialog.locator("section", { hasText: label }).first();
+    const pad = await panel.evaluate((el) => parseFloat(getComputedStyle(el).paddingLeft));
+    expect(pad).toBe(24);
+  }
+  await page.keyboard.press("Escape");
+
+  await page.goto("/pricing");
+  const pricingCard = page.locator("section", { hasText: "What you get" }).first();
+  const pricingPad = await pricingCard.evaluate((el) =>
+    parseFloat(getComputedStyle(el).paddingLeft),
+  );
+  expect(pricingPad).toBe(24);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  const mobilePad = await pricingCard.evaluate((el) =>
+    parseFloat(getComputedStyle(el).paddingLeft),
+  );
+  expect(mobilePad).toBe(16);
+});
+
+test("F13: wrapped headings use text-wrap balance", async ({ page }) => {
+  await page.setViewportSize({ width: 768, height: 900 });
+  await page.goto("/about");
+  const aboutHeading = page.getByRole("heading", { name: "Vans, estates and coupes" });
+  expect(await aboutHeading.evaluate((el) => getComputedStyle(el).textWrap)).toBe("balance");
+
+  const card = await checkCar(page);
+  await card.getByRole("button", { name: /^View details/ }).click();
+  const dialogHeading = page.locator("dialog[open] h2").first();
+  expect(await dialogHeading.evaluate((el) => getComputedStyle(el).textWrap)).toBe("balance");
+});
+
 for (const width of [360, 390]) {
   test(`with normal text, the question box keeps its whole pixels at ${width} px`, async ({
     page,

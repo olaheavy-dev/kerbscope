@@ -14,7 +14,7 @@ export function NextMot({ audit }: { audit: VehicleAuditResponse }) {
 
   return (
     <details className="group border-border-primary bg-bg-secondary rounded-lg border">
-      <summary className="hover:bg-surface-hover grid min-h-11 cursor-pointer list-none grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1.5 rounded-lg p-5 [&::-webkit-details-marker]:hidden">
+      <summary className="hover:bg-surface-hover grid min-h-11 cursor-pointer list-none grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1.5 rounded-lg p-4 sm:p-6 [&::-webkit-details-marker]:hidden">
         <h2 className="text-text-primary text-xl font-bold">Before the next MOT</h2>
         <ChevronDownIcon className="text-text-secondary mt-1 h-5 w-5 shrink-0 group-open:rotate-180" />
         <span className="text-text-secondary text-base leading-relaxed">
@@ -25,7 +25,7 @@ export function NextMot({ audit }: { audit: VehicleAuditResponse }) {
           {hasNewerTest ? ` ${NEWER_TEST_SENTENCE}` : ""}
         </span>
       </summary>
-      <div className="flex flex-col gap-3 px-5 pb-5">
+      <div className="flex flex-col gap-3 px-4 pb-4 sm:px-6 sm:pb-6">
         {faults.length > 0 ? (
           <ul className="text-text-primary flex list-disc flex-col gap-2 pl-5 text-base leading-relaxed">
             {faults.map(({ id, name, seenBefore }) => (

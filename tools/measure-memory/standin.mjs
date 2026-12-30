@@ -1,4 +1,4 @@
-// Stands in for DVLA, DVSA and DVSA's recall file, for tools/measure-memory.sh. Every car is made up.
+// Stands in for DVLA, DVSA, DVSA's recall file and Langfuse, for tools/measure-memory.sh. Every car is made up.
 import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { createServer as createSecureServer } from "node:https";
@@ -87,11 +87,24 @@ async function answer(request, response) {
   response.writeHead(404).end();
 }
 
+let isSent = false;
+
+/** The recall file, or Langfuse taking records. It says once that records arrive, and the script looks for that. */
+function secure(request, response) {
+  if (request.url !== "/api/public/otel/v1/traces") return response.end(recalls);
+  request.resume();
+  request.on("end", () => {
+    if (!isSent) console.log("records of AI calls received");
+    isSent = true;
+    response.end();
+  });
+}
+
 const recalls = recallFile();
 const files = new URL(".", import.meta.url).pathname;
 console.log(`recall file: ${(recalls.length / 1e6).toFixed(1)} MB`);
 createSecureServer(
   { key: readFileSync(`${files}/standin.key`), cert: readFileSync(`${files}/standin.crt`) },
-  (_, response) => response.end(recalls),
+  secure,
 ).listen(443, () => createServer(answer).listen(8080));
 for (const signal of ["SIGTERM", "SIGINT"]) process.on(signal, () => process.exit(0));

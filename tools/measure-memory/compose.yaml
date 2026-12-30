@@ -17,7 +17,7 @@ services:
       standin:
         condition: service_healthy
 
-  # DVLA, DVSA and DVSA's recall file. It runs in the web image, only because that has Node.js.
+  # DVLA, DVSA, DVSA's recall file and Langfuse. It runs in the web image, only because that has Node.js.
   standin:
     image: ${KERBSCOPE_WEB_IMAGE}
     command: [node, /measure/standin.mjs]
@@ -28,7 +28,7 @@ services:
       - ${MEASURE_FILES}:/measure:ro
     networks:
       kerbscope:
-        aliases: [www.check-vehicle-recalls.service.gov.uk]
+        aliases: [www.check-vehicle-recalls.service.gov.uk, cloud.langfuse.com]
     healthcheck:
       test: [CMD, bash, -c, "exec 3<>/dev/tcp/127.0.0.1/8080"]
       interval: 1s
