@@ -2,6 +2,7 @@ import { useId } from "react";
 
 import { placeOf } from "@/components/car3d/place";
 import { CarDetails } from "@/components/chat/CarDetails";
+import { ErrorReference } from "@/components/ErrorReference";
 import { RecordIcon, ShieldAlertIcon, WrenchIcon } from "@/components/Icons";
 import { type MotLine, compareWithMot, lastMotFaults } from "@/lib/quote/motLines";
 import type { VehicleAuditResponse } from "@/lib/vehicles/auditClient";
@@ -18,7 +19,7 @@ import { motResultTone } from "@/lib/vehicles/severity";
 
 export type MotComparison =
   | { status: "loading" }
-  | { status: "failed"; message: string }
+  | { status: "failed"; message: string; reference?: string }
   | { status: "done"; audit: VehicleAuditResponse; texts: string[] };
 
 const KINDS: Record<
@@ -266,9 +267,12 @@ export function QuoteMotLines({
             : ""}
       </p>
       {state.status === "failed" ? (
-        <p role="alert" className="text-status-danger text-base">
-          {state.message}
-        </p>
+        <>
+          <p role="alert" className="text-status-danger text-base">
+            {state.message}
+          </p>
+          {state.reference ? <ErrorReference value={state.reference} /> : null}
+        </>
       ) : null}
       {state.status === "done" ? (
         <>

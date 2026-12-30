@@ -5,7 +5,7 @@ import { type MouseEvent, useEffect } from "react";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 
-import { ERROR_TITLE, ErrorMessage } from "./error-message";
+import { ERROR_TITLE, ErrorMessage, useReport } from "./error-message";
 
 /**
  * Next.js keeps the error on the screen when a link goes to the page that broke. The browser's own way of
@@ -19,6 +19,7 @@ function followHomeLinkInBrowser(event: MouseEvent) {
 
 // Shown in place of a page that threw while rendering, inside the root layout.
 export default function ErrorPage({ error, retry }: { error: unknown; retry: () => void }) {
+  useReport(error);
   // The page that broke has its own title in the document, and the browser shows the first one only.
   useEffect(() => {
     const before = document.title;

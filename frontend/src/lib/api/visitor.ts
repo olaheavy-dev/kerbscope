@@ -9,17 +9,23 @@ const HEADER = "x-kerbscope-visitor";
 
 let key: Buffer | undefined;
 
+/** The header for this request, with the visitor's code. */
+export function visitorHeaders(request: Headers): Record<string, string> {
+  const code = visitorCode(request);
+  return code ? { [HEADER]: code } : {};
+}
+
 /**
- * The header for this request, or none, and then the visitor shares one limit with all others without one.
+ * The visitor's code, or none, and then the visitor shares one limit with all others without one.
  * The last address in X-Forwarded-For is the one that the proxy in front of us added. A visitor can write
  * anything before it. So that proxy must be the only way in to this server.
  */
-export function visitorHeaders(request: Headers): Record<string, string> {
+export function visitorCode(request: Headers): string | undefined {
   const address = request.get("x-forwarded-for")?.split(",").at(-1)?.trim();
   const counted = address ? countedAs(address) : undefined;
-  if (!counted) return {};
+  if (!counted) return;
   key ??= randomBytes(32);
-  return { [HEADER]: createHmac("sha256", key).update(counted).digest("hex") };
+  return createHmac("sha256", key).update(counted).digest("hex");
 }
 
 /** An IPv4 address as it is. An IPv6 address by its /64, because one home or phone has all of one. */

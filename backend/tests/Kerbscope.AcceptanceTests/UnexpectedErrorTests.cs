@@ -327,6 +327,14 @@ public sealed class UnexpectedErrorTests
         var line = Assert.Single(logs.Lines, line => line.StartsWith("Error:", StringComparison.Ordinal));
         Assert.Contains("InvalidOperationException", line, StringComparison.Ordinal);
         Assert.Contains("/v1/assistant/stream", line, StringComparison.Ordinal);
+
+        // The last event has the reference and nothing else, so the person can quote it (#355).
+        var last = body.TrimEnd().Split("\n\n")[^1].Split("\ndata: ");
+        Assert.Equal("event: error", last[0]);
+        using var sent = JsonDocument.Parse(last[1]);
+        var only = Assert.Single(sent.RootElement.EnumerateObject());
+        Assert.Equal("traceId", only.Name);
+        Assert.Contains($"Unexpected error {only.Value.GetString()} at ", line, StringComparison.Ordinal);
         Assert.DoesNotContain(logs.Lines, each => each.Contains("YP17KRI", StringComparison.OrdinalIgnoreCase));
     }
 }
