@@ -32,7 +32,7 @@ for (const { name, chip, button } of [
     await page.getByRole("button", { name: chip, exact: true }).first().click();
     const start = page.getByRole("button", { name: button });
     await expect(start).toBeVisible();
-    const card = page.getByRole("article", { has: page.locator("[data-drawing]") });
+    const card = page.getByRole("article").filter({ has: page.locator("[data-drawing]") });
     await look(page, card, name);
 
     await atEachSize(page, async (at) => {
