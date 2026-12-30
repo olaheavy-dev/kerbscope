@@ -46,7 +46,10 @@ function Top({ title, children }: { title: string; children: ReactNode }) {
   return (
     <>
       {/* With very large letters on a small phone, its longest word is as wide as the line. */}
-      <h2 className="text-text-primary text-[min(1.875rem,15vw)] leading-[1.1] font-semibold tracking-[-0.03em] text-balance lg:text-[2.75rem]">
+      <h2
+        id="pricing-title"
+        className="text-text-primary text-[min(1.875rem,15vw)] leading-[1.1] font-semibold tracking-[-0.03em] text-balance lg:text-[2.75rem]"
+      >
         {title}
       </h2>
       <p className="text-text-secondary mt-3 max-w-[56ch] text-base leading-relaxed sm:text-lg">
@@ -196,7 +199,11 @@ function Paid() {
 /** The price, on the home page. The old address of its page, /pricing, comes here. */
 export function Pricing({ isPaidOn }: { isPaidOn: boolean }) {
   return (
-    <section id="pricing" className="border-border-primary border-t">
+    <section
+      id="pricing"
+      aria-labelledby="pricing-title"
+      className="border-border-primary border-t"
+    >
       <div className={`${PAGE_WIDTH_CLASS} py-12 lg:py-18`}>{isPaidOn ? <Paid /> : <Free />}</div>
     </section>
   );

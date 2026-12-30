@@ -13,9 +13,10 @@ const price = (page: Page) => page.getByRole("heading", { name: "Kerbscope is fr
 const setText = (page: Page, size: string) =>
   page.evaluate((fontSize) => (document.documentElement.style.fontSize = fontSize), size);
 
-test("the old address of the prices goes to them for good", async ({ page, request }) => {
+test("the old address of the prices goes to them", async ({ page, request }) => {
   const answer = await request.get("/pricing", { maxRedirects: 0 });
-  expect(answer.status()).toBe(308);
+  // Not a permanent one: a browser keeps that for ever, and the page may come back with the paid checks.
+  expect(answer.status()).toBe(307);
   expect(answer.headers().location).toBe("/#pricing");
   await page.goto("/pricing");
   await expect(page).toHaveURL(/\/#pricing$/);

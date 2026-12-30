@@ -56,7 +56,10 @@ describe("the sections under the example on the home page", () => {
 
   it("show no price while paid checks are off", () => {
     const container = home();
-    expect(container.querySelector("#pricing")).toHaveTextContent("Kerbscope is free");
+    expect(screen.getByRole("region", { name: "Kerbscope is free" })).toHaveAttribute(
+      "id",
+      "pricing",
+    );
     expect(container.textContent).not.toMatch(/£[\d.]+/);
   });
 

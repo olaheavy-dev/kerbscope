@@ -6,7 +6,6 @@ import { sendToChat } from "@/lib/chat/handoff";
 import { saveCard } from "@/lib/reportCard/save";
 import { todayInUk } from "@/lib/vehicles/checks";
 import Home from "./page";
-import { ChatPage } from "@/components/chat/ChatPage";
 import * as viewer from "@/components/car3d/Car3dView";
 import type { SimilarCars, VehicleAuditResponse } from "@/lib/vehicles/auditClient";
 
@@ -440,6 +439,17 @@ describe("the start of the chat", () => {
     sample: /The cars and their records are made up\./,
   };
 
+  /** The only sentences about the records that the page always has: step 1 of "How answers are made" (#527). */
+  const ALWAYS_THERE =
+    "The car's details come from DVLA, and its MOT tests come from DVSA. Each result says where its records come from.";
+  /** What the rest of the page says. */
+  function restOfThePage() {
+    const parts = document.body.textContent!.split(ALWAYS_THERE);
+    expect(parts).toHaveLength(2);
+    return parts.join(" ");
+  }
+  const NAMES_A_SOURCE = /comes? from (DVLA|DVSA)/;
+
   /** The answer to "which cars are made up?": a list, or null for a failed request. */
   function answerSampleCars(answer: () => Promise<string[] | null>) {
     mockApiFetch();
@@ -460,12 +470,12 @@ describe("the start of the chat", () => {
     expect(await screen.findByRole("article", { name: "Result for YP17KRI" })).toBeInTheDocument();
   });
 
-  // The line under the box. "How answers are made", further down, always names both, as on the About page.
   it("names DVLA and DVSA only once it knows that real records are used", async () => {
     let answer: (plates: string[]) => void = () => {};
     answerSampleCars(() => new Promise((resolve) => (answer = resolve)));
-    render(<ChatPage />);
-    expect(screen.getByText(SOURCE.unknown)).toBeInTheDocument();
+    render(<Home />);
+    expect(restOfThePage()).toMatch(SOURCE.unknown);
+    expect(restOfThePage()).not.toMatch(NAMES_A_SOURCE);
     answer([]);
     expect(await screen.findByText(SOURCE.real)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^Try / })).not.toBeInTheDocument();
@@ -490,10 +500,11 @@ describe("the start of the chat", () => {
 
   it("makes no claim about the records when the answer fails", async () => {
     const asked = answerSampleCars(() => Promise.reject(new TypeError("offline")));
-    render(<ChatPage />);
+    render(<Home />);
     await waitFor(() => expect(asked).toHaveBeenCalled());
     await pause();
-    expect(screen.getByText(SOURCE.unknown)).toBeInTheDocument();
+    expect(restOfThePage()).toMatch(SOURCE.unknown);
+    expect(restOfThePage()).not.toMatch(NAMES_A_SOURCE);
   });
 
   it("can check again after someone leaves the page during a check and comes back", async () => {

@@ -44,7 +44,7 @@ const nextConfig: NextConfig = {
   // These now open in the chat, and the price is a section of the home page. Old addresses go there too.
   async redirects() {
     return [
-      { source: "/pricing", destination: "/#pricing", permanent: true },
+      { source: "/pricing", destination: "/#pricing", permanent: false },
       { source: "/compare", destination: "/", permanent: false },
       { source: "/quote", destination: "/#quote", permanent: false },
       { source: "/rights", destination: "/#rights", permanent: false },

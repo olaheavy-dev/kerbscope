@@ -6,7 +6,7 @@
 
 1. `HowAnswers` holds "How answers are made" and its three steps. The About page and the home page both use it.
 2. `Pricing` becomes a section of the home page, with the id `pricing`, after `HowAnswers`. Its switch, `PAID_CHECKS_ON`, still shows the prices there.
-3. `/pricing` has no page of its own. Its address goes to `/#pricing` for good (a permanent redirect, status 308).
+3. `/pricing` has no page of its own. Its address goes to `/#pricing` (status 307). It is not a permanent redirect: a browser keeps one for ever, and the page may come back when paid checks open.
 4. Both sections stand under the chat, so they go when a chat starts.
 5. The picture of the price section is not part of the start of the page. The browser asks for it when the person comes near it, and decides how near that is.
 
