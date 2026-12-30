@@ -1,8 +1,8 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import AboutPage, { metadata as aboutMetadata } from "@/app/about/page";
-import PricingPage from "@/app/pricing/page";
+import Home from "@/app/page";
 import PrivacyPage, { metadata as privacyMetadata } from "@/app/privacy/page";
 import { Pricing } from "@/components/Pricing";
 import { THEME_SCRIPT } from "@/lib/theme";
@@ -29,23 +29,54 @@ vi.mock("@/assets/privacy-hero.webp", () => ({
 const paragraphsOf = (element: HTMLElement) =>
   [...element.querySelectorAll("p")].map((p) => p.textContent!.replace(/\s+/g, " ").trim());
 
-describe("pricing", () => {
-  it("shows no price, and what is not checked, while paid checks are off", () => {
-    const { container } = render(<PricingPage />);
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Kerbscope is free");
+describe("the sections under the example on the home page", () => {
+  // jsdom has no ResizeObserver, so the line of the example is not drawn here.
+  const home = () => render(<Home />).container;
+
+  it("say how answers are made, then that Kerbscope is free", () => {
+    home();
+    expect(
+      screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent),
+    ).toEqual(["Follow one fault", "How answers are made", "Kerbscope is free"]);
+    expect(
+      screen
+        .getAllByRole("heading", { level: 3 })
+        .slice(-3)
+        .map((heading) => heading.textContent),
+    ).toEqual([
+      "1. Official records first",
+      "2. Then fixed checks",
+      "3. AI selects, it does not write",
+    ]);
     expect(screen.getByText("Every check is free, with no account.")).toBeVisible();
-    expect(container.textContent).not.toMatch(/£[\d.]+/);
-    expect(screen.getByRole("heading", { name: "What we do not check" })).toBeVisible();
+    expect(
+      within(screen.getByRole("list", { name: "What you get" })).getAllByRole("listitem"),
+    ).toHaveLength(10);
   });
 
+  it("show no price while paid checks are off", () => {
+    const container = home();
+    expect(container.querySelector("#pricing")).toHaveTextContent("Kerbscope is free");
+    expect(container.textContent).not.toMatch(/£[\d.]+/);
+  });
+
+  it("go when the chat starts", () => {
+    home();
+    fireEvent.click(screen.getByRole("button", { name: "Garage quote" }));
+    expect(screen.queryByText("How answers are made")).toBeNull();
+    expect(screen.queryByText("Kerbscope is free")).toBeNull();
+  });
+});
+
+describe("the prices, with the switch on", () => {
   it("shows both prices as an example, with nothing to press to buy", () => {
     render(<Pricing isPaidOn />);
     expect(screen.getByText("Example only. You cannot buy this yet.")).toBeVisible();
     expect(screen.getByText("£9.99")).toBeVisible();
     expect(screen.getByText("£14.99")).toBeVisible();
-    const main = within(screen.getByRole("main"));
-    expect(main.queryAllByRole("button")).toEqual([]);
-    expect(main.getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual(["/"]);
+    expect(screen.queryAllByRole("button")).toEqual([]);
+    expect(screen.queryByRole("heading", { level: 1 })).toBeNull();
+    expect(screen.getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual(["/"]);
   });
 
   it("says yes to the three paid records only in the full check", () => {
@@ -169,7 +200,7 @@ describe("about and privacy", () => {
   });
 
   it("have no link from the header or the footer", () => {
-    render(<PricingPage />);
+    render(<AboutPage />);
     const paths = screen.getAllByRole("link").map((link) => link.getAttribute("href"));
     for (const path of ["/about", "/privacy", "/pricing"]) expect(paths).not.toContain(path);
   });

@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-for (const path of ["/pricing", "/about", "/privacy"]) {
+for (const path of ["/about", "/privacy"]) {
   test(`${path} fits a small phone, with large text too`, async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 740 });
     await page.goto(path);

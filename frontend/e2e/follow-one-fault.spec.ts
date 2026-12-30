@@ -1,6 +1,8 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, type Route, test } from "@playwright/test";
 
+import { loadPicturesBelow } from "./late-pictures";
+
 // The example under the chat (#375). The chat stays first, and the example never gets in its way.
 
 // No backend runs here, so answer for it, as the live site does: there are no made-up cars.
@@ -446,6 +448,7 @@ for (const width of [360, 768, 1440]) {
     await page.goto("/");
     await expect(car(page)).toHaveJSProperty("complete", true);
     await expect(line(page)).toHaveAttribute("data-fault-line", "drawn");
+    await loadPicturesBelow(page);
     await expect(page).toHaveScreenshot(`page-${width}.png`, {
       fullPage: true,
       maxDiffPixelRatio: 0.01,
@@ -458,6 +461,7 @@ test("the page with very large text on a phone", async ({ page }, testInfo) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
   await setText(page, "200%");
+  await loadPicturesBelow(page);
   await settle(page);
   await expect(page).toHaveScreenshot("page-large-text.png", {
     fullPage: true,
