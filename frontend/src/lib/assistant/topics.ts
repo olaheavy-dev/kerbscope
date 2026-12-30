@@ -44,6 +44,16 @@ export const isScopeReply = (result: AgentRunResult) =>
 export const answerTitle = (result: AgentRunResult) =>
   LABEL_BY_SPECIALIST[result.handoff.toAgentId] ?? "Answer";
 
+const TOPIC_BY_SPECIALIST: Record<string, HelpTopic> = {
+  "mot-history-analyst": "History",
+  "mechanic-quote-auditor": "Quote",
+  "consumer-rights-specialist": "Rights",
+  "advocate-letter-drafter": "Letter",
+};
+
+export const answerTopic = (result: AgentRunResult): HelpTopic | undefined =>
+  TOPIC_BY_SPECIALIST[result.handoff.toAgentId];
+
 /** How the answer was made, in plain words and in order. */
 export function howItWasMade(result: AgentRunResult): string[] {
   const topic = answerTitle(result);

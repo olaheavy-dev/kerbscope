@@ -36,7 +36,7 @@ import { ScopeReply } from "@/components/chat/ScopeReply";
 import { Hint } from "@/components/chat/Hint";
 import { TourCard } from "@/components/chat/TourCard";
 import { ExampleCar } from "@/components/home/ExampleCar";
-import { againName, ErrorBox } from "@/components/ErrorBox";
+import { againName, ErrorBox, LimitBox } from "@/components/ErrorBox";
 import { ErrorReference } from "@/components/ErrorReference";
 import { SiteFooter } from "@/components/SiteFooter";
 import { NumberPlate } from "@/components/NumberPlate";
@@ -49,12 +49,12 @@ import {
   type Failure,
   fetchSamplePlates,
   fetchVehicleAudit,
-  isDailyLimit,
   runAssistantStream,
   type VehicleAuditResponse,
   VehicleAuditError,
 } from "@/lib/vehicles/auditClient";
 import { carName } from "@/lib/vehicles/carName";
+import { limitOf } from "@/lib/vehicles/limits";
 import { shortNames } from "@/lib/compare/checks";
 import type { CarPair } from "@/lib/compare/pair";
 import {
@@ -315,6 +315,7 @@ export function ChatPage({ below }: { below?: ReactNode }) {
   } | null>(null);
   /** What the person has to change, or a limit. */
   const problem = typeof failure?.words === "string" ? failure.words : null;
+  const limit = problem ? limitOf(problem) : null;
   /** What Kerbscope could not do. */
   const failed = typeof failure?.words === "object" ? failure.words : null;
   /** The reference is the API's, when it sent one. */
@@ -976,21 +977,22 @@ export function ChatPage({ below }: { below?: ReactNode }) {
           onRetry={checkAgain}
         />
       ) : null}
-      {problem ? (
-        <div
-          className={`flex flex-col gap-2 rounded-md border px-4 py-3 ${isDailyLimit(problem) ? "border-border-primary bg-bg-tertiary" : "border-status-danger/50 bg-bg-primary"}`}
-        >
+      {limit ? (
+        <LimitBox
+          limit={limit}
+          id="plate-problem"
+          subject={failedPlate ?? undefined}
+          busy={busy}
+          onRetry={checkAgain}
+        />
+      ) : null}
+      {problem && !limit ? (
+        <div className="border-status-danger/50 bg-bg-primary flex flex-col gap-2 rounded-md border px-4 py-3">
           <div role="alert" className="flex flex-wrap items-center justify-between gap-2">
-            <span
-              id="plate-problem"
-              className={`text-base ${isDailyLimit(problem) ? "text-text-primary" : "text-status-danger"}`}
-            >
+            <span id="plate-problem" className="text-status-danger text-base">
               {problem}
             </span>
-            {/* Another try cannot work before midnight. */}
-            {problem === PLATE_NEEDED ||
-            problem === NOTHING_TYPED ||
-            isDailyLimit(problem) ? null : (
+            {problem === PLATE_NEEDED || problem === NOTHING_TYPED ? null : (
               <button
                 type="button"
                 aria-label={againName(failedPlate ?? undefined)}

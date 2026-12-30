@@ -1,3 +1,5 @@
+import { LimitLine } from "@/components/ErrorBox";
+import { limitOf } from "@/lib/vehicles/limits";
 import { useId } from "react";
 
 import { placeOf } from "@/components/car3d/place";
@@ -249,6 +251,7 @@ export function QuoteMotLines({
   onSeeLines: () => void;
 }) {
   const id = useId();
+  const limit = state.status === "failed" ? limitOf(state.message) : null;
   return (
     <section
       aria-labelledby={`${id}-title`}
@@ -268,9 +271,13 @@ export function QuoteMotLines({
       </p>
       {state.status === "failed" ? (
         <>
-          <p role="alert" className="text-status-danger text-base">
-            {state.message}
-          </p>
+          {limit ? (
+            <LimitLine limit={limit} />
+          ) : (
+            <p role="alert" className="text-status-danger text-base">
+              {state.message}
+            </p>
+          )}
           {state.reference ? <ErrorReference value={state.reference} /> : null}
         </>
       ) : null}
