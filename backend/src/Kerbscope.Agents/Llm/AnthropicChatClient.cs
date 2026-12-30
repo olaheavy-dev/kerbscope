@@ -65,6 +65,11 @@ public sealed class AnthropicChatClient(HttpClient httpClient, LlmOptions llmOpt
         var temperature = options is null ? llmOptions.Temperature : options.Temperature;
 
         var systemParts = new List<string>();
+        if (!string.IsNullOrWhiteSpace(options?.Instructions))
+        {
+            systemParts.Add(options.Instructions.Trim());
+        }
+
         var wireMessages = new List<object>();
 
         foreach (var message in messages)

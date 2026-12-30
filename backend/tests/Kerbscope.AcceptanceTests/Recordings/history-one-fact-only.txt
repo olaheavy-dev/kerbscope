@@ -1,0 +1,46 @@
+== The question, to /v1/assistant/stream
+{"message":"Is a worn brake disc a fail?","registrationNumber":null,"topic":null,"history":null}
+
+== AI call 1
+POST http://localhost:1/v1/messages
+x-api-key: test-value
+anthropic-version: 2023-06-01
+Accept: text/event-stream
+Content-Type: application/json; charset=utf-8
+Content-Length: 2463
+{"model":"claude-haiku-5-5","max_tokens":1000,"stream":true,"messages":[{"role":"user","content":"\u003Cquestion\u003EIs a worn brake disc a fail?\u003C/question\u003E"}],"system":"1955 characters, sha256 1a4ab8b10a112c9ed1b5e0831c0168c599645564d4a0fb7e8447246ea92f178a","output_config":{"format":{"type":"json_schema","schema":{"type":"object","properties":{"specialist":{"type":"string","enum":["mot-history-analyst","mechanic-quote-auditor","consumer-rights-specialist","advocate-letter-drafter","off-topic","greeting"]}},"required":["specialist"],"additionalProperties":false}},"effort":"low"}}
+
+== What the page gets
+200
+event: run-started
+data: {"runId":"id-1","agentName":"Kerbscope MOT \u0026 History Analyst","type":"run-started","occurredAt":"time","data":{"agentId":"mot-history-analyst"}}
+
+event: handoff-published
+data: {"runId":"id-1","agentName":"Kerbscope MOT \u0026 History Analyst","type":"handoff-published","occurredAt":"time","data":{"fromAgent":"Kerbscope Orchestrator","toAgent":"Kerbscope MOT \u0026 History Analyst","intent":"vehicle-mot-and-history","reasonCode":"ai-chosen"}}
+
+event: context-created
+data: {"runId":"id-1","agentName":"Kerbscope MOT \u0026 History Analyst","type":"context-created","occurredAt":"time","data":{"effectiveToolCount":5,"maxToolIterations":5}}
+
+event: tool-executed
+data: {"runId":"id-1","agentName":"Kerbscope MOT \u0026 History Analyst","type":"tool-executed","occurredAt":"time","data":{"toolName":"search_uk_knowledge","succeeded":true}}
+
+event: verification-completed
+data: {"runId":"id-1","agentName":"Kerbscope MOT \u0026 History Analyst","type":"verification-completed","occurredAt":"time","data":{"passed":true,"reasonCode":"deterministic-tool-summary","toolReceipts":1,"successfulReceipts":1,"citations":1,"synthesisMode":"deterministic-fallback","modelId":null}}
+
+event: run-completed
+data: {"runId":"id-1","agentName":"Kerbscope MOT \u0026 History Analyst","type":"run-completed","occurredAt":"time","data":{"status":"Completed","synthesisMode":"deterministic-fallback","modelId":null,"verificationPassed":true,"verificationReasonCode":"deterministic-tool-summary"}}
+
+event: final-result
+data: {"runId":"id-1","handoff":{"fromAgent":"Kerbscope Orchestrator","toAgent":"Kerbscope MOT \u0026 History Analyst","toAgentId":"mot-history-analyst","intent":"vehicle-mot-and-history","reasonCode":"ai-chosen"},"status":"Completed","summary":"MOT 1.1.14 [OGL-3.0] (Brake discs and drums wear and weakening): DVSA MOT Inspection Manual Section 1.1.14 says that a brake disc or drum must be significantly worn before a tester rejects it. Being worn below the manufacturer\u0027s recommended limits is not a reason in itself. A disc or drum that is significantly and obviously worn is a Major defect (MOT failure). A disc or drum that is insecure, fractured or otherwise likely to fail is a Dangerous defect. A missing one is Dangerous too. One that is contaminated with oil or grease is Major. The GOV.UK page about MOT results says that a car with a dangerous problem must be repaired before you can drive it.","effectiveTools":["dvla_ves_lookup","dvsa_mot_history","lookup_obd_code","search_uk_knowledge","verify_mileage_and_ulez"],"toolReceipts":[{"toolName":"search_uk_knowledge","succeeded":true,"summary":"Sources found: 1. MOT 1.1.14 (OGL-3.0).","executedAt":"time"}],"citations":[{"sectionRef":"MOT 1.1.14","title":"Brake discs and drums wear and weakening","canonicalUrl":"https://www.gov.uk/guidance/mot-inspection-manual-for-private-passenger-and-light-commercial-vehicles","licence":"OGL-3.0"}],"requiresHumanApproval":false,"approvalNote":null,"events":[{"runId":"id-1","agentName":"Kerbscope MOT \u0026 History Analyst","type":"run-started","occurredAt":"time","data":{"agentId":"mot-history-analyst"}},{"runId":"id-1","agentName":"Kerbscope MOT \u0026 History Analyst","type":"handoff-published","occurredAt":"time","data":{"fromAgent":"Kerbscope Orchestrator","toAgent":"Kerbscope MOT \u0026 History Analyst","intent":"vehicle-mot-and-history","reasonCode":"ai-chosen"}},{"runId":"id-1","agentName":"Kerbscope MOT \u0026 History Analyst","type":"context-created","occurredAt":"time","data":{"effectiveToolCount":5,"maxToolIterations":5}},{"runId":"id-1","agentName":"Kerbscope MOT \u0026 History Analyst","type":"tool-executed","occurredAt":"time","data":{"toolName":"search_uk_knowledge","succeeded":true}},{"runId":"id-1","agentName":"Kerbscope MOT \u0026 History Analyst","type":"verification-completed","occurredAt":"time","data":{"passed":true,"reasonCode":"deterministic-tool-summary","toolReceipts":1,"successfulReceipts":1,"citations":1,"synthesisMode":"deterministic-fallback","modelId":null}},{"runId":"id-1","agentName":"Kerbscope MOT \u0026 History Analyst","type":"run-completed","occurredAt":"time","data":{"status":"Completed","synthesisMode":"deterministic-fallback","modelId":null,"verificationPassed":true,"verificationReasonCode":"deterministic-tool-summary"}}],"draftLetter":null,"synthesisMode":"deterministic-fallback","modelId":null,"verificationPassed":true,"verificationReasonCode":"deterministic-tool-summary","factIds":["source.1"],"goesOnFrom":null,"card":null,"showsRecallCard":false}
+
+== The records of the AI calls
+choose-specialist, type=generation, model.name=claude-haiku-5-5, usage_details={"input":900,"output":20}, cost_details={"total":0.0001}, metadata.instructions_version=1, metadata.cost_pounds=0.000076, metadata.result=answered
+
+== Our log
+Information: AI call: claude-haiku-5-5, 900 tokens in, 20 out, £0.000076, # ms, counted True.
+Information: AgentRunEvent run-started for Kerbscope MOT & History Analyst (RunId=id-1, Keys=agentId)
+Information: AgentRunEvent handoff-published for Kerbscope MOT & History Analyst (RunId=id-1, Keys=fromAgent,toAgent,intent,reasonCode)
+Information: AgentRunEvent context-created for Kerbscope MOT & History Analyst (RunId=id-1, Keys=effectiveToolCount,maxToolIterations)
+Information: AgentRunEvent tool-executed for Kerbscope MOT & History Analyst (RunId=id-1, Keys=toolName,succeeded)
+Information: AgentRunEvent verification-completed for Kerbscope MOT & History Analyst (RunId=id-1, Keys=passed,reasonCode,toolReceipts,successfulReceipts,citations,synthesisMode,modelId)
+Information: AgentRunEvent run-completed for Kerbscope MOT & History Analyst (RunId=id-1, Keys=status,synthesisMode,modelId,verificationPassed,verificationReasonCode)

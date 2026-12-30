@@ -78,7 +78,7 @@ public sealed class AiCallRecordTests : IDisposable
 
         public Task<ChatResponse> GetResponseAsync(
             IEnumerable<ChatMessage> messages, ChatOptions? options = null, CancellationToken cancellationToken = default) =>
-            throw new NotSupportedException();
+            GetStreamingResponseAsync(messages, options, cancellationToken).ToChatResponseAsync(cancellationToken);
 
         public object? GetService(Type serviceType, object? serviceKey = null) => null;
 
@@ -112,15 +112,15 @@ public sealed class AiCallRecordTests : IDisposable
             [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken = default)
         {
             await Task.Yield();
-            Instructions = messages.First().Text;
-            Step = options?.AdditionalProperties?.GetValueOrDefault(AiStep.Property);
-            Person = options?.AdditionalProperties?.GetValueOrDefault(AiStep.PersonTokenProperty);
+            Instructions = options!.Instructions!;
+            Step = options.AdditionalProperties?.GetValueOrDefault(AiStep.Property);
+            Person = options.AdditionalProperties?.GetValueOrDefault(AiStep.PersonTokenProperty);
             yield return new ChatResponseUpdate(ChatRole.Assistant, """{"specialist":"greeting"}""");
         }
 
         public Task<ChatResponse> GetResponseAsync(
             IEnumerable<ChatMessage> messages, ChatOptions? options = null, CancellationToken cancellationToken = default) =>
-            throw new NotSupportedException();
+            GetStreamingResponseAsync(messages, options, cancellationToken).ToChatResponseAsync(cancellationToken);
 
         public object? GetService(Type serviceType, object? serviceKey = null) => null;
 
