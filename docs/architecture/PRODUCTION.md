@@ -77,6 +77,22 @@ Langfuse cannot slow an answer. At most 256 records wait to be sent. When Langfu
 
 Docker keeps at most 3 files of 10 MB for each container. That is 90 MB for the three, and 30 MB more while a release runs. The oldest lines go first.
 
+### When something breaks
+
+The web server writes one line of JSON for a page error, a server error, or a call to the API that failed or was slow (#266). For example, in the log of `kerbscope-web`:
+
+```json
+{"event":"kerbscope-error","kind":"api-failed","place":"/api/v1/vehicles/audit","status":500,"ms":812,"reference":"4bf92f3577b34da6a3ce929d0e0e4736","version":"<the commit>"}
+```
+
+- `kind` is `page-error`, `unhandled-rejection`, `server-error`, `api-failed` or `api-slow` (10 seconds, or 30 for the assistant).
+- An answer from the assistant that breaks after it started has `"status":200` and the kind `api-failed`.
+- `reference` is what the person sees under the message. Search for it in the log of `kerbscope-api` to find the error itself. Next.js's own number stands there for a server error.
+- The line never holds an address, a number plate, a question, an error's words, or anything about the person.
+- Each minute, the server writes at most 30 lines from browsers and 30 of its own, with at most 5 for one visitor in each of the two, and the same line only once. So the lines say what breaks, and not how often. Together that is at most about 26 MB a day.
+
+The code is in `frontend/src/lib/errors/`.
+
 ## Memory
 
 `make measure-memory` measures both servers inside their limits in about three minutes, and removes what it started. It runs the production file with no swap, and:

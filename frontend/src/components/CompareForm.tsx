@@ -4,6 +4,7 @@ import { type FormEvent, useEffect, useEffectEvent, useId, useRef, useState } fr
 
 import { CHIP_CLASS, SUBMIT_CLASS } from "@/components/chat/ChatCards";
 import { Waiting } from "@/components/chat/Waiting";
+import { ErrorReference } from "@/components/ErrorReference";
 import { PlateInput } from "@/components/PlateInput";
 import { isBusyElsewhere } from "@/lib/focus";
 import type { CarPair } from "@/lib/compare/pair";
@@ -59,6 +60,8 @@ export function CompareForm({
       : [0, 1].map((index) => typed?.[index] ?? current?.[index]?.vehicle.registrationNumber ?? ""),
   );
   const [problems, setProblems] = useState<(string | null)[]>([]);
+  /** The API's reference for each problem, when it sent one. */
+  const [references, setReferences] = useState<(string | undefined)[]>([]);
   const [found, setFound] = useState<readonly VehicleAuditResponse[]>(
     first ? [first] : (current ?? known),
   );
@@ -116,8 +119,9 @@ export function CompareForm({
     setProblems([]);
   }
 
-  function showProblems(next: (string | null)[]) {
+  function showProblems(next: (string | null)[], nextReferences: (string | undefined)[] = []) {
     setProblems(next);
+    setReferences(nextReferences);
     // The person can be typing somewhere else by now, and the alert says what is wrong.
     const active = document.activeElement;
     const isTyping = active?.matches("input, textarea") && !formRef.current?.contains(active);
@@ -148,7 +152,9 @@ export function CompareForm({
         try {
           return { audit: foundFor(plate) ?? (await fetchVehicleAudit(plate, controller.signal)) };
         } catch (error) {
-          return { problem: error instanceof VehicleAuditError ? error.message : FAILED };
+          return error instanceof VehicleAuditError
+            ? { problem: error.message, reference: error.reference }
+            : { problem: FAILED };
         }
       }),
     );
@@ -157,7 +163,11 @@ export function CompareForm({
     const audits = results.flatMap(({ audit }) => (audit ? [audit] : []));
     setFound(audits);
     if (audits.length < 2) {
-      showProblems(results.slice(-wanted.length).map(({ problem }) => problem ?? null));
+      const typedNow = results.slice(-wanted.length);
+      showProblems(
+        typedNow.map(({ problem }) => problem ?? null),
+        typedNow.map(({ reference }) => reference),
+      );
       return;
     }
     onCompared([audits[0]!, audits[1]!], !isBusyElsewhere(formRef.current, atPress));
@@ -196,6 +206,7 @@ export function CompareForm({
         {labels.map((label, index) => {
           const problem = problems[index];
           const isLimit = problem === limit;
+          const reference = problem ? references[index] : undefined;
           const audit = foundFor(plates[index]!);
           return (
             <div key={label} className="flex min-w-0 flex-col gap-2">
@@ -227,6 +238,9 @@ export function CompareForm({
                 </p>
               ) : audit && !first ? (
                 <p className="text-text-secondary text-base">{carName(audit.vehicle)}</p>
+              ) : null}
+              {reference ? (
+                <ErrorReference value={reference} subject={plainPlate(plates[index]!)} />
               ) : null}
             </div>
           );

@@ -1,0 +1,67 @@
+import { spawn } from "node:child_process";
+import { createServer, request, type RequestListener } from "node:http";
+import type { AddressInfo } from "node:net";
+
+// For tests that start their own copy of a server, to read what it prints or to break what stands behind it.
+
+export async function listen(handler: RequestListener) {
+  const server = createServer(handler);
+  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+  return { server, port: (server.address() as AddressInfo).port };
+}
+
+export async function freePort() {
+  const { server, port } = await listen(() => {});
+  await new Promise((done) => server.close(done));
+  return port;
+}
+
+export type Call = { method?: string; headers?: Record<string, string>; body?: string };
+
+/** A request with its path sent exactly as written, which `fetch` would tidy first. */
+export function send(port: number, path: string, { method = "GET", headers, body }: Call = {}) {
+  return new Promise<number>((done, failed) => {
+    const sent = request({ host: "127.0.0.1", port, path, method, headers }, (reply) => {
+      reply.resume();
+      reply.on("end", () => done(reply.statusCode ?? 0));
+      // A reply that has begun and is then cut gives its error here, and not on the request.
+      reply.on("error", failed);
+    });
+    sent.on("error", failed);
+    sent.end(body);
+  });
+}
+
+/**
+ * Starts a server that ends when we call `stop`, and also when this process ends in any way: then the pipe to `cat`
+ * closes. The `trap` keeps the shell alive for that when a person presses Ctrl-C. A polite `kill()` is not enough, because Next.js first waits for each open answer, and one can stay open.
+ */
+export function startOwn(command: string[], env: Record<string, string | undefined>) {
+  let output = "";
+  const own = spawn("sh", ["-c", 'trap "" INT; "$@" & cat; kill -9 $!', "sh", ...command], {
+    env: { NODE_ENV: "production", PATH: process.env.PATH, ...env },
+  });
+  own.stdout.on("data", (part) => (output += part));
+  own.stderr.on("data", (part) => (output += part));
+  return {
+    output: () => output,
+    stop: () => void own.stdin.end(),
+    /** Nobody reads its log any more. */
+    closeOutput: () => {
+      own.stdout.destroy();
+      own.stderr.destroy();
+    },
+  };
+}
+
+/** Our own copy of the built server, and everything that it prints. */
+export async function startWeb(env: Record<string, string> = {}) {
+  const port = await freePort();
+  const web = startOwn(["node", ".next/standalone/server.js"], {
+    PORT: String(port),
+    HOSTNAME: "127.0.0.1",
+    NEXT_TELEMETRY_DISABLED: "1",
+    ...env,
+  });
+  return { port, ...web };
+}

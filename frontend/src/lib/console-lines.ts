@@ -3,6 +3,8 @@
 import { existsSync } from "node:fs";
 import { sep } from "node:path";
 
+import { isEntryLine } from "@/lib/errors/entry";
+
 export const HIDDEN =
   "A message is hidden here, because it can hold an address. Use `next dev` to see it.";
 
@@ -56,8 +58,10 @@ export function safe(parts: unknown[]): string {
     const error = parts.find((part) => part instanceof Error);
     if (error) return describe(error);
     const [text = ""] = parts;
-    const isStartUp = parts.length < 2 && typeof text === "string" && START_UP.test(text);
-    return isStartUp ? text.trimEnd() : HIDDEN;
+    if (parts.length > 1 || typeof text !== "string") return HIDDEN;
+    const line = text.trimEnd();
+    // Also our own line about an error (#266), when each of its values is one of ours.
+    return START_UP.test(text) || isEntryLine(line) ? line : HIDDEN;
   } catch {
     return HIDDEN;
   } finally {
