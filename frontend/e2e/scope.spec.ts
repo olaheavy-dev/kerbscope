@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 
-import { atEachSize, expectNoSidewaysScroll, expectWholeDrawing } from "./drawings";
+import { atEachSize, expectNoSidewaysScroll, expectWholeDrawing, SKY } from "./drawings";
 
 // No backend runs here, so these replies are prepared. The words are the server's, and it has its own
 // tests for them. `journeys/scope.spec.ts` asks the real server with the AI off.
@@ -94,6 +94,13 @@ test("a greeting gets a drawing and four buttons, which ask nothing", async ({ p
       expect(button.x + button.width, at).toBeLessThanOrEqual(frame.x + frame.width);
     }
   });
+  // The drawing keeps its own colours, so it needs its own sky too.
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.evaluate(() => document.documentElement.style.removeProperty("font-size"));
+  await page.emulateMedia({ forcedColors: "active" });
+  await expect(reply.locator("[data-drawing]")).toHaveCSS("background-color", SKY);
+  await expect(reply).toHaveScreenshot("greeting-forced-colours.png", { maxDiffPixelRatio: 0.01 });
+  await page.emulateMedia({ forcedColors: "none" });
   let questions = 0;
   page.on("request", (request) => {
     if (request.url().includes("/assistant/")) questions++;

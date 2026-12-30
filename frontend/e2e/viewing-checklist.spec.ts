@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 
-import { atEachSize, expectNoSidewaysScroll } from "./drawings";
+import { atEachSize, expectNoSidewaysScroll, SKY } from "./drawings";
 
 // The road over the viewing checklist (#515). No backend runs here, so the car is prepared.
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
@@ -159,7 +159,11 @@ for (const { faults, name } of [
     await expect(list.locator("[data-road]")).toHaveAttribute("data-road", "posts");
     await page.emulateMedia({ forcedColors: "active" });
     await expect(list.getByRole("status")).toBeVisible();
-    await expect(list.locator("[data-road]")).toHaveCSS("forced-color-adjust", "none");
+    // The posts and the car have our colours, so they need our sky behind them and not the person's background.
+    await expect(list.locator("[data-road]")).toHaveCSS("background-color", SKY);
+    await expect(list.locator("[data-road]").locator("..")).toHaveScreenshot("forced-colours.png", {
+      maxDiffPixelRatio: 0.01,
+    });
   });
 
 test("the car moves smoothly for a person who did not ask for less motion", async ({ page }) => {
@@ -169,4 +173,25 @@ test("the car moves smoothly for a person who did not ask for less motion", asyn
   await expect(car).toHaveCSS("transition-duration", "0.7s");
   await page.emulateMedia({ reducedMotion: "reduce" });
   await expect(car).toHaveCSS("transition-property", "none");
+});
+
+test("the car stands still while the window opens on a narrow phone, and moves with a check", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.addInitScript(() => {
+    Object.assign(window, { carMoves: 0 });
+    document.addEventListener("transitionrun", ({ target }) => {
+      if ((target as Element).matches("[data-car]"))
+        (window as unknown as { carMoves: number }).carMoves++;
+    });
+  });
+  const moves = () => page.evaluate(() => (window as unknown as { carMoves: number }).carMoves);
+  const list = await open(page, 1);
+  await expect(list.locator("[data-road]")).toHaveAttribute("data-road", "marks");
+  await expect(list.locator("[data-car]")).toHaveCSS("transition-duration", "0.7s");
+  expect(await moves()).toBe(0);
+  await list.getByRole("checkbox").first().check();
+  await expect.poll(moves).toBe(1);
 });
