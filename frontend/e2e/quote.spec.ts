@@ -214,3 +214,19 @@ test("the field that a person types in stays where it is when the answers go", a
   await expect(inWindow(page).getByTestId("quote-car")).toBeVisible();
   expect(Math.abs((await field.boundingBox())!.y - before)).toBeLessThanOrEqual(2);
 });
+
+// Safari on a Mac gives a pressed box no focus, so the page cannot go by the focus to keep its place (#432).
+for (const press of ["a click", "the Space key"]) {
+  test(`the box that a person changes with ${press} stays where it is`, async ({ page }) => {
+    await compareLines(page);
+    const box = inWindow(page).getByRole("checkbox").nth(3);
+    await box.evaluate((element) => element.scrollIntoView({ block: "center" }));
+    const top = async () => (await box.boundingBox())!.y;
+    const before = await top();
+    if (press === "a click") await box.click();
+    else await box.press(" ");
+    await expect(box).toBeChecked();
+    await expect(inWindow(page).getByTestId("line-match")).toHaveCount(0);
+    await expect.poll(async () => Math.abs((await top()) - before)).toBeLessThanOrEqual(2);
+  });
+}
