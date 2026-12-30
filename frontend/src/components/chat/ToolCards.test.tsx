@@ -252,6 +252,17 @@ describe("the quote card", () => {
     expect(heading!.parentElement).toHaveClass(panel);
   });
 
+  it("keeps the main button the same element when the result comes, for the focus to go back to", async () => {
+    answer(REPORT);
+    render(<QuoteCard number={1} />);
+    const button = screen.getByRole("button", { name: "Type in the quote" });
+    press("Type in the quote");
+    fireEvent.change(screen.getByLabelText("Price, in pounds"), { target: { value: "100" } });
+    press("Check the quote");
+    await screen.findByRole("button", { name: "Write a message" });
+    expect(screen.getByRole("button", { name: "View details" })).toBe(button);
+  });
+
   it("says on the card that its answer is old, and offers no message from it", async () => {
     await checkQuote({}, {});
     expect(cardText()).not.toContain("You changed the quote");

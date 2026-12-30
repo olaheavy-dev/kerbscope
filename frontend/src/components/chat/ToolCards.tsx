@@ -283,7 +283,9 @@ export function QuoteCard({
                 {note}
               </p>
             ))}
-            <div className={BUTTONS_CLASS}>
+            {/* The same key before and after the result, so that the main button stays the same element. A window that
+                opened from it then gives it the focus back. */}
+            <div key="buttons" className={BUTTONS_CLASS}>
               <OpenButton Icon={ExpandIcon} isMain onOpen={(event) => open(event, "result")}>
                 View details
               </OpenButton>
@@ -323,7 +325,7 @@ export function QuoteCard({
               title={CHECKING_QUOTE}
               text="The lines, the VAT and the total."
             />
-            <div className={BUTTONS_CLASS}>
+            <div key="buttons" className={BUTTONS_CLASS}>
               <OpenButton Icon={WrenchIcon} isMain onOpen={(event) => open(event)}>
                 {isStarted ? "Go on with the quote" : "Type in the quote"}
               </OpenButton>
