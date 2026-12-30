@@ -252,10 +252,12 @@ describe.each([
           // Sample the side glass above the rear axle, away from the tailgate.
           if (o.material.name === "Glass" && Math.abs(v.x - shape.rearAxle) < 0.12 && v.z > 0.5)
             quarterWindow.expandByPoint(v);
-          if (v.y > 1.59) rearAtRoof = Math.min(rearAtRoof, v.x);
+          // The roof itself. The lining under it once reached further back, above the roof (#463).
+          if (o.material.name === "Paint_Pearl" && v.y > 1.59)
+            rearAtRoof = Math.min(rearAtRoof, v.x);
         }
       });
-      expect(rearAtRoof - car.min.x).toBeCloseTo(0.38, 2);
+      expect(rearAtRoof - car.min.x).toBeCloseTo(0.415, 2);
       expect(rearAtRoof).toBeLessThan(-1);
       expect(quarterWindow.isEmpty()).toBe(false);
       expect(quarterWindow.min.y).toBeGreaterThan(1.3);
