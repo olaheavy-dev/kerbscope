@@ -272,7 +272,8 @@ describe("the quote card", () => {
     expect(screen.queryByRole("button", { name: "Write a message" })).toBeNull();
     // For a screen reader too: the old heading alone would sound like the answer to what is there now.
     const card = screen.getByRole("article");
-    expect(card.querySelector(":scope > [role=status]")).toHaveTextContent(
+    const said = [...card.querySelectorAll("[role=status]")].find((one) => !one.closest("dialog"));
+    expect(said).toHaveTextContent(
       `You changed the quote. ${how}`,
     );
   });
