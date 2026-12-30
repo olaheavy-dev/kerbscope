@@ -41,8 +41,8 @@ public static class Extensions
             http.AddServiceDiscovery();
         });
 
-        // OpenTelemetry builds its log client while the logger is still starting. Our default
-        // handlers need that logger, so leave them off this client only (#377).
+        // Our default handlers write to the logger, and this client sends what the logger writes. An older
+        // OpenTelemetry also built it before the logger was ready. So leave them off this client only (#377).
         const string logClient = "OtlpLogExporter";
         builder.Services.AddHttpClient(logClient).RemoveAllLoggers();
         builder.Services.Configure<HttpClientFactoryOptions>(logClient,

@@ -319,7 +319,7 @@ function FullAnswer({ checked: { report, typed } }: { checked: CheckedFinance })
           <p className="text-[min(clamp(2.3rem,7vw,2.9rem),15vw)] leading-[1.1] font-bold tracking-[-0.03em] break-words">
             {formatGbp(report.totalPayableGbp)}
           </p>
-          <p>{summary.filter(Boolean).join(" ")}</p>
+          <p className="mt-1.5">{summary.filter(Boolean).join(" ")}</p>
         </div>
         <Ledger report={report} />
         {!printedTotal ? null : Number(printedTotal.differenceGbp) === 0 ? (

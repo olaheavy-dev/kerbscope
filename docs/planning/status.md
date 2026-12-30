@@ -103,13 +103,13 @@ The [coverage report](../superpowers/plans/2026-12-29-coverage.md) ranks ten gap
 
 ## Open pull requests
 
-- **Held back ([#187](https://github.com/olaheavy-dev/kerbscope/pull/187), [#452](https://github.com/olaheavy-dev/kerbscope/pull/452)):** ESLint 10, TypeScript 7 and the OpenTelemetry updates. The packages that use them do not support them yet. #186 lists what each waits for.
-- **Update proposals #450, #453, #456 and #458:** they wait, each for its own reason (#460). #453 does not build, because one project gets a newer EF Core than the others. It needs the owner's yes to name a package that we already use indirectly. #456 waits for #453. #450 (pgvector 1.0) needs a trial of the upgrade and of the way back. #458 needs a comparison of the tests that it finds. #455 and #457 merged on 29 December 2026.
+- **Held back ([#187](https://github.com/olaheavy-dev/kerbscope/pull/187)):** ESLint 10, TypeScript 7 and the OpenTelemetry updates. The packages that use them do not support them yet. #186 lists what each waits for.
+- **Update proposals (#460):** all others are merged (#474, #475). #460 stays open for the Dependabot titles, and for a setting that keeps the held tracing update out of the group. The owner merges changes to that file.
 
 ## Start of the next session
 
-1. **Close batch 2** with one short summary for the owner: what merged, the pictures (the painted cars of #383 are for the owner to look at: "You choose, I review (Recommended)"), the new lines to read, and the choices that are left.
-2. **Plan batch 3.** The owner's Langfuse account exists since 29 December 2026. Before any code, ask the owner what may be recorded, and read the notes in the infra repository, issue 250: the Privacy page must name Langfuse first, and infra asks for the names of the settings that our code will read. No question, answer or number plate is sent. A new package needs the owner's yes.
+1. **Batch 3** is in progress. See the four parts under "Next, in order", and look at the open pull requests and branches first.
+2. **Close batch 2** with one short summary for the owner: what merged, the pictures (the painted cars of #383 are for the owner to look at: "You choose, I review (Recommended)"), the new lines to read, and the choices that are left.
 3. **Small repairs:** #432 (the quote window jumps in Safari), #459 (an engine leak at the rear), #431 (tests can run on an old build), #447 (a picture test misses a small change), #442, #462, #463 and #471.
 
 ## Next, in order
@@ -119,10 +119,10 @@ On 28 December 2026 the owner said "we can do all before launch", so every batch
 1. **Batch 1, the chat ready for launch:** done ([plan](../superpowers/plans/2026-12-28-chat-ready.md)).
 2. **Batch 2, safe to go online** (#256, [plan](../superpowers/plans/2026-12-28-batch-2-safe-online.md)): built. Two parts wait for later batches: the paid run of #282 goes with #278, and the delete buttons of #168 and the rest of #62 go with sign-in.
 3. **Batch 3, watch it, and add finance and guides:**
-   - Alerts (#263): #269, then #266 with #355.
-   - AI time and cost with Langfuse (#267).
+   - Alerts (#263): the owner chose "UptimeRobot + Grafana (Recommended)" for #269. Next is #266 with #355. Sending to Grafana waits for infra, and for its name on the Privacy page.
+   - AI time and cost with Langfuse (#267): on branch `feat/ai-records`. It sends the time, model, tokens, cost and result, and no question, answer or number plate. It stays off until the owner approves its words on the Privacy page.
    - Finance check (#155): #156 to #158. Build from the approved [design](../design-review/2026-review/finance/NOTES.md). The owner approved its words on 29 December 2026 ("Approve as they are"). No lawyer has read them. The calculation and the API are built, and the card and the window are next: [plan](../superpowers/plans/2026-12-29-finance-check.md).
-   - Guides (#297): #292 to #296. The layout and the words of #292 are approved. The owner approves the words of the others.
+   - Guides (#297): #292 is built on branch `feat/guide-mot-results`. #293 to #296 come next. The owner approves the words of the others.
 4. **Batch 4, accounts:** #270 first, with a small trial of its package, then sign-in and saved cars (#160, #161). When sign-in opens, put this promise back on the Privacy page (#168): "the cars and questions that we save will stay until you delete them". #161 must settle what a saved car keeps, because records are kept for 24 hours at most.
 5. **Batch 5, conversation:** #63, then #283, then #284, and the trial of two ways to write answers (#278, with #282 and #285), about 100 questions for under £10. The owner says yes before any paid call.
 6. **Batch 6, extras:** a quote from a photo or PDF (#145, which needs an example from the owner and a yes to its paid AI calls), running costs (#289), buying a full check (#233, needs a data supplier) and videos (#171: made before launch, posted after it).
@@ -138,14 +138,14 @@ On 28 December 2026 the owner said "we can do all before launch", so every batch
 - Merge with `tools/queue-pr.sh`. Two worktrees can run browser tests at the same time with different ports, for example `E2E_PORT=7100` and `E2E_PORT=7200` ([plan](../superpowers/plans/2026-12-28-browser-ports.md)).
 - After a change to a page, make its pictures again with `--update-snapshots=all`: the 1% allowance hides small changes (#447).
 - Every feature is chat first: a short card, with the detail in a large window (#258). Home, About, Pricing, Privacy and the guides stay pages.
-- The pricing page is built and switched off. About and Privacy are built, and the footer does not link them until the owner's words arrive. Then fill the marked boxes, add the links and take away `robots`, so that search engines can find them.
+- The pricing page is built and switched off. About and Privacy are built, and the footer does not link them yet. The owner's approved words are in infra issue 250. Fill the marked boxes with them, add the links and take away `robots`, so that search engines can find them.
 - The quote matching is right on 61 of 120 unseen lines and claims too much on none of them (#216). A better score needs AI.
 - For #237, CI must keep the pictures of a failed run. That changes a workflow, so the owner merges it.
 - The videos are cartoon stories with AI voices that end in the real app. They use made-up cars, no government logos and facts from GOV.UK. Posting starts when the website is online.
 
 ## Blockers
 
-- The public website waits for batches 3 to 6, for infra's part of #256, and for the owner's words for About and Privacy.
+- The public website waits for batches 3 to 6, for infra's part of #256, and for a name on the Privacy page.
 - No test yet on a physical phone, in Firefox or with a screen reader (#421).
 - The [Safari comparison test (#319)](https://github.com/olaheavy-dev/kerbscope/issues/319) timed out in separate runs of PR #317.
 
@@ -153,9 +153,8 @@ On 28 December 2026 the owner said "we can do all before launch", so every batch
 
 **Most useful now**
 
-- Langfuse: make the keys for the app and put them where infra asks (infra issue 250), never in this repository.
 - For #160: choose the service that sends sign-in emails, and set up sign-in with Google.
-- For the new pages: write a few sentences about yourself for About, give a name and contact address for Privacy, and say how a person can complain to you.
+- For Privacy: decide which name says who runs the site. The words that you approved give an email address and no name (infra issue 250).
 
 **When it suits**
 
