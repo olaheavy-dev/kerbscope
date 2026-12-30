@@ -454,7 +454,7 @@ describe("a check that takes time or does not work", () => {
 
   /** Presses the button, does `meanwhile`, and lets the check fail. */
   async function heardAfter(meanwhile: () => void) {
-    let finish = (_: unknown) => {};
+    let finish: (answer: unknown) => void;
     post.mockReturnValue(new Promise((resolve) => (finish = resolve)) as never);
     render(<FinanceCard number={1} />);
     press("Type in the figures");
@@ -463,7 +463,7 @@ describe("a check that takes time or does not work", () => {
     button.focus();
     fireEvent.click(button);
     meanwhile();
-    finish({ error: { status: 500 }, response: new Response(null, { status: 500 }) });
+    finish!({ error: { status: 500 }, response: new Response(null, { status: 500 }) });
     await inWindow().findByText("We could not check the figures");
     const area = dialog().querySelector<HTMLElement>('[data-part="result"]')!;
     return area;
