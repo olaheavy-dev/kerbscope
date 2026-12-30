@@ -162,6 +162,10 @@ export default function PrivacyPage() {
               <ToWrite>
                 the company that hosts Kerbscope, where its servers are, and what its logs keep.
               </ToWrite>
+              <ToWrite>
+                that your browser tells us when a page breaks, and that we use your IP address to
+                limit this too.
+              </ToWrite>
               <ToWrite>how long the AI provider keeps a question.</ToWrite>
               <ToWrite>
                 the lawful reason for each use of your data, and the rights that depend on it, such
