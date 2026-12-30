@@ -137,6 +137,7 @@ On 28 December 2026 the owner said "we can do all before launch", so every batch
 
 **Rules that stay in force**
 
+- The full test run happens on GitHub, not on the owner's Mac before each push. The owner chose this on 30 December 2026: "Full run on GitHub only (Recommended)" (#532). What to run before a push is in `AGENTS.md`, under "Checks".
 - Merge with `tools/queue-pr.sh`. Two worktrees can run browser tests at the same time with different ports, for example `E2E_PORT=7100` and `E2E_PORT=7200` ([plan](../superpowers/plans/2026-12-28-browser-ports.md)).
 - After a change to a page, make its pictures again with `--update-snapshots=all`: the 1% allowance hides small changes (#447).
 - Every feature is chat first: a short card, with the detail in a large window (#258). Home, About, Pricing, Privacy and the guides stay pages.
