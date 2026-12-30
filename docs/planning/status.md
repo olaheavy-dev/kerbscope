@@ -8,8 +8,8 @@ Read `AGENTS.md` and `.claude/rules/kerbscope.md` first. This file says where th
 
 ## Start of the next session
 
-1. **Start step 1 of batch 4,** the [accounts plan](../superpowers/plans/2026-12-30-accounts.md): the API stops saving by itself. The owner has answered choices 1 to 3, so steps 1 to 3 need no more answers. The owner wanted the open work finished first, so ask if step 1 can start.
-2. **Before step 4 of that plan,** ask the owner choices 4, 6 and 8: the email service, Neon's web package and the limits.
+1. **Go on with batch 4,** the [accounts plan](../superpowers/plans/2026-12-30-accounts.md). Step 1 has two parts: saving a car (#559), then saving a conversation. Then steps 2 and 3.
+2. **Step 4 (the sign-in page)** can start from 2 January 2027, when Neon's package is 7 days old.
 3. **Beside it,** take a small fault from "Work for any agent".
 
 ## Open pull requests
@@ -85,7 +85,7 @@ On 28 December 2026 the owner said "we can do all before launch", so every batch
    - **#539:** plain English for the 19 source passages that the chat shows.
    - **#483:** two sentences in our law notes are less exact than the Act.
    - **#524:** the engine number on the viewing checklist. **#540:** a name in the credits.
-3. **Batch 4, accounts (#160, #161, #270):** the [plan](../superpowers/plans/2026-12-30-accounts.md) has the result of the token trial, seven steps and ten choices for the owner. Choices 1 to 3 are answered: check Neon's own sign-in token with NSec, stay with Neon's sign-in, and keep our short result for a saved car. The three packages for the token are approved. The trial's code is not in the repository. The delete buttons (#168) and the rest of #62 are in this batch.
+3. **Batch 4, accounts (#160, #161, #270):** the [plan](../superpowers/plans/2026-12-30-accounts.md) has the result of the token trial, seven steps and ten choices for the owner. Seven are answered: check Neon's own sign-in token with NSec, stay with Neon's sign-in, keep our short result for a saved car, send emails with Resend, use Neon's web package, open My cars in a window over the chat, and the limits. The three packages for the token are approved. The trial's code is not in the repository. The delete buttons (#168) and the rest of #62 are in this batch.
 4. **Batch 5, conversation:** the memory (#63) and Microsoft Agent Framework (#487) have merged. Left: the paid part of #283 (how well the real AI understands a follow-up), #284, and the trial of two ways to write answers (#278, with the paid run of #282, and #285). That is about 100 questions for under £10. **The owner says yes before any paid call.**
 5. **Batch 6, extras:** a quote from a photo or PDF (#145, which needs an example from the owner and a yes to its paid AI calls), running costs (#289), buying a full check (#233, which needs a data supplier) and videos (#171, made before launch and posted after it).
 6. **Launch:** the security hunt (#423), the speed and accessibility check (#169), five people try it (#170), then open the site.
@@ -122,7 +122,7 @@ Take an issue that nobody has claimed, and comment first.
 ## Blockers
 
 - **The public website** waits for batches 3 to 6, for infra's part of #256, and for the words that are still missing on the Privacy page.
-- **Batch 4:** steps 1 to 3 can be built now. Step 4 and later wait for choices 4 to 10 and for infra (the plan lists what).
+- **Batch 4:** steps 1 to 5 can be built. Step 6 waits for choice 5, step 7 for choices 9 and 10, and a real sign-in waits for infra (the plan lists what).
 - **New legal words** (#525 and #539) wait for the owner, and both issues ask for a law adviser. #483 waits for the owner. The finance check (#155) does not wait: the owner chose "Approve as they are", and no lawyer has read it.
 - **No test yet** on a physical phone, in Firefox or with a screen reader (#421).
 
@@ -131,7 +131,7 @@ Take an issue that nobody has claimed, and comment first.
 **Most useful now**
 
 - Run `make install` once on each other computer that you use for this project, for the new git hook. This is done on your Mac, and GitHub now requires the number plate check.
-- Answer choices 4 to 10 for [accounts](../superpowers/plans/2026-12-30-accounts.md#choices-for-the-owner). Choices 4, 6 and 8 come first, for the sign-in page. Set up sign-in with Google when step 4 is near.
+- Accounts: open a free [Resend](https://resend.com) account, and answer choices [5, 9 and 10](../superpowers/plans/2026-12-30-accounts.md#choices-for-the-owner) later. Set up sign-in with Google when the sign-in page is near.
 - For Privacy: decide which name says who runs the site, and if a postal address goes with it. The page has eight marked boxes that are still to write.
 - Find a law adviser for the new words of #525 and #539. Decide if they also read the guide on returning a car (#295).
 
