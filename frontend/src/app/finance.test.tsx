@@ -6,11 +6,13 @@ import { ChatPage } from "@/components/chat/ChatPage";
 vi.mock("@/lib/api/browser", () => import("@/lib/api/browserForTests"));
 
 const asked: string[] = [];
+const sent: string[] = [];
 beforeEach(() => {
-  asked.length = 0;
-  vi.stubGlobal("fetch", async (input: unknown) => {
+  asked.length = sent.length = 0;
+  vi.stubGlobal("fetch", async (input: unknown, init?: RequestInit) => {
     const url = String(input);
     asked.push(url);
+    if (url.includes("/assistant/")) sent.push(String(init?.body));
     if (url.endsWith("/sample-cars")) return Response.json({ plates: [] });
     if (url.endsWith("/audit"))
       return Response.json({
@@ -57,6 +59,16 @@ it("opens the finance check for a finance question, with no AI and no number pla
   await say("Is this finance deal fair?");
   expect(screen.getByRole("article", { name: "Finance check 2" })).toBeInTheDocument();
   expect(paid()).toEqual([]);
+});
+
+it("never sends a finance question to the assistant with a later question", async () => {
+  render(<ChatPage />);
+  await say("What does P0420 mean?");
+  await say("Can you check this PCP offer of 295 pounds a month?");
+  await say("Is that serious?");
+  expect(sent).toHaveLength(2);
+  expect(sent[1]).toContain("P0420");
+  expect(sent[1]).not.toMatch(/PCP|295/);
 });
 
 it("opens it in a chat about a car too", async () => {

@@ -199,6 +199,8 @@ function askedIn({ id, says, reply, goesOnFrom }: Turn): Asked | null {
       };
     }
     case "tool":
+      // Finance is worked out without the AI, so its words never go there with a later question.
+      if (reply.topic === "Finance") return null;
       return { id, goesOnFrom, question: says, plate: reply.plate, topic: reply.topic };
     case "fault":
     case "recalls":
