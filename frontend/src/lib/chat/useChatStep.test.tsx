@@ -1,13 +1,15 @@
 import { renderHook, act } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 
+import { finishSteps } from "@/testing/finishSteps";
+
 import { useChatStep } from "./useChatStep";
 
 vi.mock("next/navigation", () => ({ usePathname: () => window.location.pathname }));
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.restoreAllMocks();
-  window.history.replaceState(null, "", "/");
+  await finishSteps();
 });
 
 const chat = () =>
