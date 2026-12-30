@@ -183,7 +183,7 @@ function Row({ topic, factIds }: { topic: string; factIds: string[] }) {
           <p id={headingId} className="text-text-primary mr-1 text-base font-semibold">
             Was this helpful?
           </p>
-          {/* One group, so that a narrow screen never splits them. */}
+          {/* One group: they part only when a line cannot hold both. */}
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
