@@ -348,7 +348,9 @@ describe("Close, in the middle of a car check", () => {
     press("Close the tour");
     return async () => {
       answer();
-      return screen.findByRole("article", { name: "Result for YP17KRI" });
+      await screen.findByRole("article", { name: "Result for YP17KRI" });
+      // The result is on the page before the page has moved, or left, the focus (#531).
+      await act(async () => {});
     };
   }
 
@@ -358,7 +360,7 @@ describe("Close, in the middle of a car check", () => {
     expect(document.activeElement).not.toBe(document.body);
     expect(document.activeElement).toHaveTextContent("Checking this car's records");
     await finish();
-    expect(screen.getByTestId("chat-turn")).toHaveFocus();
+    await waitFor(() => expect(screen.getByTestId("chat-turn")).toHaveFocus());
   });
 
   it("leaves a person who types in the box there, with their words, when the result arrives", async () => {
