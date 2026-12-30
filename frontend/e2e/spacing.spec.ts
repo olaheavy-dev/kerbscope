@@ -307,12 +307,15 @@ test("F8: pricing cards align to the top on desktop without stretching a blank h
   expect(rightBox!.height).toBeLessThan(leftBox!.height - 100);
 });
 
-test("F9: privacy page regulator link meets the 44 px minimum tap height", async ({ page }) => {
+test("F9: the privacy page's regulator and email links meet the 44 px minimum tap height", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/privacy");
-  const link = page.getByRole("link", { name: /Information Commission/i });
-  const box = await link.boundingBox();
-  expect(box!.height).toBeGreaterThanOrEqual(44);
+  const regulator = page.getByRole("link", { name: /Information Commission$/ });
+  const emails = await page.getByRole("link", { name: "hello@kerbscope.com" }).all();
+  expect(emails).toHaveLength(2);
+  for (const link of [regulator, ...emails]) {
+    expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  }
 });
 
 test("F12: phone car action tiles align their icons on one horizontal baseline", async ({
