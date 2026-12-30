@@ -1,6 +1,8 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 
+import { loadPicturesBelow } from "./late-pictures";
+
 // The two sections under the example (#527). The journey is in journeys/features.spec.ts.
 test.beforeEach(({ page }) =>
   page.route("**/api/v1/vehicles/sample-cars", (route) => route.fulfill({ json: { plates: [] } })),
@@ -31,7 +33,8 @@ test("both sections fit at every width, with large text too", async ({ page }) =
     for (const width of [320, 390, 639, 640, 768, 1023, 1024, 1440]) {
       await page.setViewportSize({ width, height: 900 });
       const tooWide = await page
-        .locator("section", { has: page.locator("h2") })
+        .locator("section", { has: how(page) })
+        .or(page.locator("#pricing"))
         .locator("*")
         .evaluateAll((all) =>
           all
@@ -39,6 +42,10 @@ test("both sections fit at every width, with large text too", async ({ page }) =
             .map((one) => one.textContent),
         );
       expect(tooWide, `${width} px, text ${size}`).toEqual([]);
+      // A word can be wider than its box, so also ask the page. The line of the example follows a moment later.
+      await expect
+        .poll(() => page.evaluate(() => document.documentElement.scrollWidth - innerWidth))
+        .toBeLessThanOrEqual(0);
     }
   }
 });
@@ -71,17 +78,14 @@ test("in forced colours, the marks of the list can still be seen", async ({
   expect(mark).not.toBe(paper);
 });
 
-test("the picture of the price waits until the person comes near it", async ({ page }) => {
-  const asked: string[] = [];
-  page.on("request", (request) => {
-    if (request.url().includes("pricing-hero")) asked.push(request.url());
-  });
-  await page.setViewportSize({ width: 390, height: 640 });
+test("the picture of the price does not hold up the start of the page", async ({ page }) => {
   await page.goto("/");
-  await page.waitForLoadState("networkidle");
-  expect(asked).toEqual([]);
-  await price(page).scrollIntoViewIfNeeded();
-  await expect.poll(() => asked.length).toBeGreaterThan(0);
+  const picture = page.locator("#pricing img");
+  // The browser decides how near is near enough.
+  await expect(picture).toHaveAttribute("loading", "lazy");
+  await expect(picture).not.toHaveAttribute("fetchpriority", "high");
+  await expect(page.locator("link[rel=preload][as=image]")).toHaveCount(0);
+  await loadPicturesBelow(page);
 });
 
 test("both sections go when a chat starts", async ({ page }) => {

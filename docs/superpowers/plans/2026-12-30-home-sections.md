@@ -8,7 +8,7 @@
 2. `Pricing` becomes a section of the home page, with the id `pricing`, after `HowAnswers`. Its switch, `PAID_CHECKS_ON`, still shows the prices there.
 3. `/pricing` has no page of its own. Its address goes to `/#pricing` for good (a permanent redirect, status 308).
 4. Both sections stand under the chat, so they go when a chat starts.
-5. The picture of the price section loads only when the person comes near it.
+5. The picture of the price section is not part of the start of the page. The browser asks for it when the person comes near it, and decides how near that is.
 
 ## What the price section leaves out
 

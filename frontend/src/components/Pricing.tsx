@@ -45,7 +45,8 @@ function Ticks({ items }: { items: readonly string[] }) {
 function Top({ title, children }: { title: string; children: ReactNode }) {
   return (
     <>
-      <h2 className="text-text-primary text-3xl leading-[1.1] font-semibold tracking-[-0.03em] text-balance lg:text-[2.75rem]">
+      {/* With very large letters on a small phone, its longest word is as wide as the line. */}
+      <h2 className="text-text-primary text-[min(1.875rem,15vw)] leading-[1.1] font-semibold tracking-[-0.03em] text-balance lg:text-[2.75rem]">
         {title}
       </h2>
       <p className="text-text-secondary mt-3 max-w-[56ch] text-base leading-relaxed sm:text-lg">
@@ -69,7 +70,7 @@ function Picture({ className }: { className: string }) {
 
 function Free() {
   return (
-    <div className="grid gap-7 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-center lg:gap-14">
+    <div className="grid grid-cols-1 gap-7 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-center lg:gap-14">
       <div>
         <Top title="Kerbscope is free">Every check is free, with no account.</Top>
         <Picture className="mt-5 w-75 lg:w-100" />

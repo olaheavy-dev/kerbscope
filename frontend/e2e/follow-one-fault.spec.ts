@@ -400,8 +400,9 @@ test("nothing new is asked for before the chat is ready, and the picture waits f
   await expect(car(page)).toHaveJSProperty("complete", true);
   expect(await page.locator("link[rel=preload][as=image]").count()).toBe(0);
   await expect(car(page)).toHaveAttribute("fetchpriority", "low");
-  // One picture on the page. Every icon is part of the page itself.
-  await expect(page.locator("img")).toHaveCount(1);
+  // Two pictures on the page. Every icon is part of the page itself. The second is far down, by the price.
+  await expect(page.locator("img")).toHaveCount(2);
+  await expect(page.locator("#pricing img")).toHaveAttribute("loading", "lazy");
 });
 
 test("the line appears as a person reads, and stands still when movement is off", async ({

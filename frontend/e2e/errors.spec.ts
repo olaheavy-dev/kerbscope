@@ -120,7 +120,7 @@ test("each kind of error makes one line, with nothing private in the log or the 
       baggage: "car=MK15CLI",
     };
     const path = "/api/page-errors?reg=MK15CLI";
-    const good = { kind: "page-error", page: "/about", message: "MK15CLI", stack: "MK15CLI" };
+    const good = { kind: "page-error", page: "/privacy", message: "MK15CLI", stack: "MK15CLI" };
     for (const [body, status] of [
       [JSON.stringify(good), 204],
       [JSON.stringify({ ...good, page: "/MK15CLI" }), 400],
