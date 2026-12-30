@@ -17,6 +17,7 @@
 - **Car page (#111, finished in PR #134):** the answer comes first (PR #112), then a card for each MOT fault beside the car (PR #126), then questions to copy for the seller, the other checks, and the records closed until opened. It says when the records were fetched.
 - **Home page (#124, PR #138):** plain words, one form and a sample result with its faults marked on the car. The left menu, the tilted cards and the bottom bar are gone.
 - **Sample plates (#137, PR #181):** they end in I, so they cannot belong to a real car. The home page says when only made-up cars are available.
+- **No real number plates (#548):** `make check`, `make check-fast` and a `commit-msg` hook refuse a plate in today's format that could belong to a real car. Run `make install` once on each computer to get the hook.
 - **C# checks (#117, #84, PR #183):** a .NET warning, a ReSharper warning or a high or critical package security warning now fails `make check` and CI.
 - **Frontend packages (PR #185):** updated, apart from the ones held back below.
 - **Safari tests (#120, PR #189):** the home page and car page tests also run in Safari's engine. They add 1.8 minutes to CI.
