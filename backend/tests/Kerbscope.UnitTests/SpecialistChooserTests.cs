@@ -136,7 +136,7 @@ public sealed class SpecialistChooserTests
     public async Task ARequestThatWillBeRefusedCostsNothing()
     {
         var ai = new Ai(Choice(Letter));
-        var tooLong = Enumerable.Repeat(new AgentConversationTurn("user", "Hello"), 500).ToList();
+        var tooLong = Enumerable.Repeat(new EarlierQuestion("Hello"), 4).ToList();
 
         // Each still reaches the harness, which says why. Asking for a topic first would waste the person's time.
         Assert.NotNull((await Chooser(ai).ChooseAsync(new AgentRunRequest("Send this email to the dealer now"))).Decision);

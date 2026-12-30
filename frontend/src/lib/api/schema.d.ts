@@ -264,10 +264,6 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        AgentConversationTurn: {
-            role: string;
-            content: string;
-        };
         AgentHandoff: {
             fromAgent: string;
             toAgent: string;
@@ -289,7 +285,7 @@ export interface components {
             registrationNumber?: null | string;
             quoteItems?: null | components["schemas"]["QuoteLineItem"][];
             craInput?: null | components["schemas"]["CraCheckInput"];
-            history?: null | components["schemas"]["AgentConversationTurn"][];
+            history?: null | components["schemas"]["EarlierQuestion"][];
             /** @default false */
             dealerLetter: boolean;
             topic?: null | components["schemas"]["HelpTopic"];
@@ -317,6 +313,8 @@ export interface components {
             /** @default deterministic-tool-summary */
             verificationReasonCode: string;
             factIds?: string[];
+            /** Format: int32 */
+            goesOnFrom?: null | number | string;
             card?: null | components["schemas"]["AnswerCard"];
             showsRecallCard?: boolean;
         };
@@ -430,6 +428,14 @@ export interface components {
             typeApproval?: null | string;
             /** Format: date-time */
             fetchedAtUtc?: null | string;
+        };
+        EarlierQuestion: {
+            question: string;
+            topic?: null | components["schemas"]["HelpTopic"];
+            factIds?: null | string[];
+            registrationNumber?: null | string;
+            /** Format: int32 */
+            goesOnFrom?: null | number | string;
         };
         EarlyEndPosition: {
             paymentsStillToFallDue: boolean;

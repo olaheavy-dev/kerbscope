@@ -75,7 +75,7 @@ public sealed class KerbscopeMultiAgentOrchestrator(
         return choice switch
         {
             { Decision: { } decision } => await RunSpecialistAsync(
-                decision.SelectedAgent, decision.Handoff, request, onEvent, cancellationToken),
+                decision.SelectedAgent, decision.Handoff, request with { Follows = decision.Follows }, onEvent, cancellationToken),
             { Kind: RoutingChoiceKind.OffTopic } =>
                 WithoutASpecialist(AgentRunStatuses.OffTopic, "off-topic", SpecialistChooser.AiReasonCode, OffTopicReply),
             { Kind: RoutingChoiceKind.Greeting } =>
@@ -95,6 +95,7 @@ public sealed class KerbscopeMultiAgentOrchestrator(
         // A refusal stays, because the person must see it.
         return result with
         {
+            GoesOnFrom = request.Follows?.Number,
             ShowsRecallCard = request.RecallQuestion
                 && agent.Id == KerbscopeAgentCatalog.MotHistoryAnalystId
                 && result.Status != AgentRunStatuses.PolicyBlocked

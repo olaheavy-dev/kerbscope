@@ -111,7 +111,7 @@ public sealed class SavedAnswerTests
                 message,
                 registrationNumber = plate,
                 recallQuestion,
-                history = Enumerable.Repeat(new { role = "user", content = "Hello" }, earlier)
+                history = Enumerable.Repeat(new { question = "Hello" }, earlier)
             }, plate);
 
         Assert.NotNull(saved);
