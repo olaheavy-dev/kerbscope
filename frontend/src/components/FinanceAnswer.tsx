@@ -53,12 +53,6 @@ const SHAPE_CLASS = "bg-border-primary animate-pulse rounded-sm motion-reduce:an
 const TOTAL_TITLE = "Total amount payable";
 const EMPTY_TITLE = "Your answer shows here";
 
-/** The limit, and that nothing that was typed is gone. */
-export const withFigures = (limit: Limit): Limit => ({
-  ...limit,
-  line: [limit.line, STILL_THERE].filter(Boolean).join(" "),
-});
-
 export const FinanceNote = () => <p className={NOTE_CLASS}>{NOT_ADVICE}</p>;
 
 const Block = ({ title, children }: { title?: string; children: ReactNode }) => (
@@ -490,10 +484,10 @@ type FailedView = Extract<FinanceCheck["view"], { kind: "failed" }>;
 const failedLine = ({ reason }: FailedView) =>
   `${STILL_THERE} ${reason ?? "Try again in a moment."}`;
 
-/** The limit that stopped the check, when that is why it failed. */
-function limitIn({ reason }: FailedView): Limit | null {
-  const limit = reason ? limitOf(reason) : null;
-  return limit && withFigures(limit);
+/** A limit that stopped the check, in the same words as any other failure. Null when it was something else. */
+export function limitWithFigures(view: FailedView): Limit | null {
+  const limit = view.reason ? limitOf(view.reason) : null;
+  return limit && { ...limit, title: `${FAILED}.`, line: failedLine(view) };
 }
 
 /** The heading that a person sees, as the name of the answer area for a person who hears the page. */
@@ -503,11 +497,9 @@ function headingOf(view: FinanceCheck["view"]): string {
       return `${TOTAL_TITLE} ${formatGbp(view.checked.report.totalPayableGbp)}`;
     case "waiting":
       return CHECKING.title;
-    case "failed": {
+    case "failed":
       // All of the message, because the focus goes here and nothing else reads it out.
-      const limit = limitIn(view);
-      return limit ? `${limit.title} ${limit.line}` : `${FAILED}. ${failedLine(view)}`;
-    }
+      return `${FAILED}. ${failedLine(view)}`;
     case "wrong":
       return wrongTitle(view.problems.size);
     case "missing":
@@ -520,7 +512,7 @@ function headingOf(view: FinanceCheck["view"]): string {
 /** The answer in the large window, or what stands in its place until there is one. */
 export function FinanceAnswer({ check }: { check: FinanceCheck }) {
   const { view } = check;
-  const limit = view.kind === "failed" ? limitIn(view) : null;
+  const limit = view.kind === "failed" ? limitWithFigures(view) : null;
   // The answer itself takes the focus. These change while the focus is somewhere else.
   const said =
     view.kind === "waiting"
