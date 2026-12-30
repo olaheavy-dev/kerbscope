@@ -8,7 +8,12 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 export const CHAT_ADDRESS = "/chat";
 
-type Marks = { kerbscopeHome?: boolean; kerbscopeChat?: boolean } | null;
+type Marks = {
+  kerbscopeHome?: boolean;
+  kerbscopeChat?: boolean;
+  /** The step of an open window (DetailsDialog.tsx). */
+  kerbscopeWindow?: number;
+} | null;
 const marks = () => window.history.state as Marks;
 
 /** Marks the home step that is shown now, and adds the chat's step after it. */
@@ -16,6 +21,35 @@ function addStep() {
   if (window.location.pathname === CHAT_ADDRESS) return;
   window.history.replaceState({ ...marks(), kerbscopeHome: true }, "");
   window.history.pushState({ kerbscopeChat: true }, "", CHAT_ADDRESS);
+}
+
+/** A step back is asked for, and the browser has not taken it yet. */
+let isLeaving = false;
+
+/** Leaves the chat's address when there is no conversation: after "Start again", a reload or Forward. */
+function leaveChatAddress() {
+  if (window.location.pathname !== CHAT_ADDRESS || isLeaving) return;
+  if (marks()?.kerbscopeWindow) {
+    // A window's step is on top after a reload. It goes first.
+    window.addEventListener("popstate", leaveChatAddress, { once: true });
+    return;
+  }
+  if (!marks()?.kerbscopeChat) {
+    window.history.replaceState(null, "", "/");
+    return;
+  }
+  // Our home step is below this one, so a new one here would make Back seem to do nothing.
+  isLeaving = true;
+  window.addEventListener(
+    "popstate",
+    () => {
+      isLeaving = false;
+      // The browser puts back the old scroll position, and a new start is at the top.
+      requestAnimationFrame(() => window.scrollTo?.(0, 0));
+    },
+    { once: true },
+  );
+  window.history.back();
 }
 
 /**
@@ -38,12 +72,11 @@ export function useChatStep(hasChat: boolean) {
     if (hadChat.current === hasChat) return;
     hadChat.current = hasChat;
     if (hasChat) addStep();
-    else if (window.location.pathname === CHAT_ADDRESS) {
-      // Where our home step is below this one, a new one would make Back seem to do nothing.
-      if (marks()?.kerbscopeChat) window.history.back();
-      else window.history.replaceState(null, "", "/");
-    }
   }, [hasChat]);
+
+  useEffect(() => {
+    if (!hasChat) leaveChatAddress();
+  }, [hasChat, path]);
 
   // A link from another page came to "/" while there is a conversation, so the address says so.
   useEffect(() => {

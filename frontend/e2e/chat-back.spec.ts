@@ -10,11 +10,23 @@ const turns = (page: Page) => page.getByTestId("chat-turn");
 const path = (page: Page) => new URL(page.url()).pathname;
 
 const ANSWER = {
+  runId: "12345678-aaaa-bbbb-cccc-1234567890ab",
+  handoff: {
+    fromAgent: "Kerbscope Orchestrator",
+    toAgent: "Kerbscope MOT & History Analyst",
+    toAgentId: "",
+    intent: "vehicle-mot-and-history",
+    reasonCode: "registration-audit-requested",
+  },
+  status: "Completed",
   summary: "A trader must sell a car that is of satisfactory quality.",
-  agent: "faq-and-guides",
-  isSuccess: true,
-  handoff: { fromAgentId: "triage", toAgentId: "" },
+  effectiveTools: [],
+  toolReceipts: [],
   citations: [],
+  requiresHumanApproval: false,
+  approvalNote: null,
+  events: [],
+  draftLetter: null,
 };
 
 /** Every call to the API, as the page makes it. */
@@ -113,7 +125,9 @@ test("the tour keeps its step", async ({ page }) => {
   await page.waitForLoadState("networkidle");
   await page.getByRole("button", { name: "Show me around" }).click();
   await page.getByRole("button", { name: "Next", exact: true }).click();
-  const step = turns(page).getByText(/^Step 2 of/);
+  const step = turns(page)
+    .getByText(/^Step 2 of/)
+    .first();
   await expect(step).toBeVisible();
   await page.goBack();
   await expect(home(page)).toBeVisible();
@@ -180,8 +194,8 @@ test("a car check on its way does not move the person", async ({ page }) => {
 
 test("the chat is kept over another page", async ({ page }) => {
   await startChat(page);
-  await page.getByRole("contentinfo").getByRole("link", { name: "About" }).click();
-  await expect(page).toHaveURL(/\/about$/);
+  await page.getByRole("contentinfo").getByRole("link", { name: "Guides" }).click();
+  await expect(page).toHaveURL(/\/guides$/);
   await page.goBack();
   await expect(page).toHaveURL(/\/chat$/);
   await expect(turns(page)).toBeVisible();
@@ -196,11 +210,20 @@ test("an address of a card, followed from the chat, keeps the chat", async ({ pa
   await expect(page).toHaveURL(/\/chat$/);
 });
 
+test("a reload at the chat's address leaves no step that does nothing", async ({ page }) => {
+  await startChat(page);
+  await page.reload();
+  await expect(home(page)).toBeVisible();
+  await expect.poll(() => path(page)).toBe("/");
+  await page.goBack();
+  await expect(page).toHaveURL(/\/about$/);
+});
+
 test("a direct visit to /chat shows the home page", async ({ page }) => {
   const errors: Error[] = [];
   page.on("pageerror", (error) => errors.push(error));
   await page.goto("/chat");
   await expect(home(page)).toBeVisible();
-  expect(path(page)).toBe("/");
+  await expect.poll(() => path(page)).toBe("/");
   expect(errors).toEqual([]);
 });

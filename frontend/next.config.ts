@@ -41,11 +41,14 @@ const nextConfig: NextConfig = {
   async headers() {
     return [{ source: "/:path*", headers: SECURITY_HEADERS }];
   },
+  // The chat is a step on the home page (#526). A reload or a saved link serves that page, which then moves to
+  // "/". A redirect would break the steps that are below in the history.
+  async rewrites() {
+    return [{ source: "/chat", destination: "/" }];
+  },
   // These now open in the chat. Old addresses go there too.
   async redirects() {
     return [
-      // The chat is a step on the home page (#526). A reload or a saved link comes to the home page.
-      { source: "/chat", destination: "/", permanent: false },
       { source: "/compare", destination: "/", permanent: false },
       { source: "/quote", destination: "/#quote", permanent: false },
       { source: "/rights", destination: "/#rights", permanent: false },

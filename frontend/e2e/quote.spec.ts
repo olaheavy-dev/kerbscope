@@ -73,7 +73,7 @@ test("the old address and the menu open the card, and the menu keeps the convers
   await page.goto("/quote");
   await expect(page.getByRole("article", { name: "Garage quote" })).toBeVisible();
   // The address does not open a second card on the next visit.
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveURL(/\/chat$/);
   await page
     .getByRole("navigation", { name: "Main" })
     .getByRole("link", { name: "Garage quote" })
