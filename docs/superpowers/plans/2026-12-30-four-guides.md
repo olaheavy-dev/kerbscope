@@ -26,7 +26,7 @@ The layout is Direction A of the [mock-ups](../../design-review/2026-review/guid
 | The words are the approved ones, in their order | `guideWords.test.tsx`, which reads them from the folder of words |
 | Each fact has its source in the same card, with the section and the date | `guideWords.test.tsx` |
 | The drawing has words, and no made-up car is on a page | `guideWords.test.tsx` |
-| The list has the five guides that exist, in order | `guides.test.tsx` |
+| The list has the guides that exist, in order | `guides.test.tsx` |
 | No sideways scroll from 360 to 1920 px, also at 200% text, and 44 px targets | `e2e/guides.spec.ts`, in Chromium and in Safari's engine |
 | axe and pictures at 390, 768 and 1440 px, in light and dark | `e2e/guides.spec.ts` and `e2e/pages.spec.ts` |
 | Each guide ends in the real tool | `journeys/guides.spec.ts`, with the made-up cars MK15 CLI and YP17 KRI for the two that lead to the car check |

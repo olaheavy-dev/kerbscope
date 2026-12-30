@@ -12,11 +12,11 @@ import {
 } from "@/components/Icons";
 import { IconTile } from "@/components/IconTile";
 import {
+  EmailLink,
   PAGE_TITLE_CLASS,
   PAGE_WIDTH_CLASS,
   PageFrame,
   SECTION_TITLE_CLASS,
-  ToWrite,
 } from "@/components/PageParts";
 import { ToolLink } from "@/components/ToolLink";
 import { MAIN_ACTION_CLASS, OTHER_ACTION_CLASS } from "@/components/Recovery";
@@ -29,7 +29,7 @@ import { VEHICLE_MODEL_LIBRARY, type VehicleArchetype } from "@/lib/vehicles/veh
 export const metadata: Metadata = {
   title: "About | Kerbscope",
   description: "Why Kerbscope exists, how it makes its answers, and what it does not check.",
-  // Not ready to be found until the owner's words are in (#199).
+  // Not to be found before launch (#199).
   robots: { index: false },
 };
 
@@ -137,10 +137,10 @@ export default function AboutPage() {
             preload
           />
           <div>
-            <h1 className={PAGE_TITLE_CLASS}>Shine a light on the car before you pay.</h1>
+            <h1 className={PAGE_TITLE_CLASS}>Shine a light on any car&apos;s history.</h1>
             <p className="text-text-secondary mt-4 max-w-[52ch] text-base leading-relaxed sm:text-lg">
-              A used car&apos;s MOT history is public, but it is hard to read. Kerbscope puts it in
-              plain English, and shows the faults on a picture of the car.
+              A car&apos;s MOT history is public, but it may be hard to read and visualise.
+              Kerbscope puts it in plain English, and shows the faults on a picture of the car.
             </p>
             <div className="mt-6 flex flex-wrap gap-3">
               <Link href="/" className={MAIN_ACTION_CLASS}>
@@ -251,7 +251,19 @@ export default function AboutPage() {
         </section>
         <section className="flex max-w-2xl flex-col gap-4">
           <h2 className={SECTION_TITLE_CLASS}>Who made Kerbscope</h2>
-          <ToWrite>who made Kerbscope, why, and how to get in touch.</ToWrite>
+          <div className="text-text-secondary flex flex-col gap-3 text-base leading-relaxed">
+            <p>Kerbscope is made in the UK by one independent maker.</p>
+            <p>
+              A car&apos;s MOT history is free to look up, but it may be hard to read and visualise.
+              Kerbscope puts it in plain English, whether you own the car or are thinking of buying
+              it. It can also check the sums on a garage quote, and explain your rights if a car
+              from a dealer has a fault.
+            </p>
+            <p>Kerbscope is not part of DVLA, DVSA or any car dealer.</p>
+            <p>
+              Found a mistake, or have an idea? Write to <EmailLink />.
+            </p>
+          </div>
         </section>
       </div>
     </PageFrame>
