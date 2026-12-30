@@ -272,7 +272,7 @@ for (const width of [390, 768, 1440]) {
     const box = page.getByRole("region", { name: "Short answer" });
     await expect(box).toHaveScreenshot(`short-answer-${width}.png`, { maxDiffPixelRatio: 0.01 });
 
-    const detail = page.locator("[popover]", { hasText: "With a valid MOT" });
+    const detail = page.locator("[popover]", { hasText: "Only if the car is roadworthy" });
     await expect(detail).toBeHidden();
     await box.getByRole("button", { name: "About driving with a Major fault" }).click();
     await expect(detail).toBeVisible();
