@@ -216,6 +216,7 @@ public sealed partial class DatabaseAccessTests
                 () => cases.AppendAgentRunsAsync([first, general, Run("LD21VWI") with { Summary = "\0" }]));
             Assert.Empty(await cases.ListRecentCasesAsync("owner"));
 
+            var before = DateTimeOffset.UtcNow.AddSeconds(-1);
             await cases.AppendAgentRunsAsync([later, general, first]);
             var saved = (await cases.GetCaseAsync("owner", "YP17 KRI"))!;
             await cases.AppendAgentRunsAsync([first, first]);
@@ -224,9 +225,27 @@ public sealed partial class DatabaseAccessTests
             Assert.Equal([first.RunId, later.RunId], saved.Runs.Select(run => run.RunId));
             Assert.Equal("Dear dealer", saved.Runs[0].DraftLetter);
             Assert.Null(saved.Runs[1].DraftLetter);
-            Assert.Equal((noon, noon.AddHours(1)), (saved.CreatedAt, saved.UpdatedAt));
+            // The car's row has the time of the first question, and of the save, so it is at the top of the list.
+            Assert.Equal(noon, saved.CreatedAt);
+            Assert.InRange(saved.UpdatedAt, before, DateTimeOffset.UtcNow.AddSeconds(1));
             Assert.Equal((saved.CaseId, saved.UpdatedAt, 2), (again.CaseId, again.UpdatedAt, again.Runs.Count));
             Assert.Single((await cases.GetCaseAsync("owner", "GENERAL"))!.Runs);
+
+            // A new run in a saved car moves it to the time of this save.
+            await cases.AppendAgentRunsAsync([first, Run("YP17KRI") with { CreatedAt = noon.AddDays(-1) }]);
+            Assert.True((await cases.GetCaseAsync("owner", "YP17 KRI"))!.UpdatedAt > again.UpdatedAt);
+
+            // The same answers can be saved from two tabs at once, in any order.
+            for (var i = 0; i < 25; i++)
+            {
+                VehicleCaseRunRecord[] runs = [.. Enumerable.Range(0, 200).Select(_ => Run("MK15CLI"))];
+                await Task.WhenAll(
+                    Task.Run(() => cases.AppendAgentRunsAsync(runs)),
+                    Task.Run(() => cases.AppendAgentRunsAsync([.. runs.Reverse()])));
+            }
+
+            Assert.Equal(200, (await cases.GetCaseAsync("owner", "MK15CLI"))!.Runs.Count);
+            Assert.Equal(5_000, (await cases.ListRecentCasesAsync("owner")).Single(c => c.RegistrationNumber == "MK15CLI").RunCount);
         }
         finally
         {

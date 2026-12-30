@@ -32,7 +32,7 @@ public sealed record SaveCarResponse(
 /// <param name="Answers">Each as the server sent it, in <c>saveSeal</c>. The page sends more in more calls.</param>
 public sealed record SaveConversationRequest(IReadOnlyList<SealedAnswer> Answers)
 {
-    /// <summary>Ten of the longest answers fit in the limit on a body (BodyLimits.Conversation).</summary>
+    /// <summary>Long answers reach the limit on a body (BodyLimits.Conversation) before there are this many.</summary>
     public const int MostAnswers = 10;
 }
 

@@ -80,6 +80,22 @@ public sealed class VehicleCaseMemoryStoreTests
         });
     }
 
+    [Fact]
+    public async Task AConversationSavedNow_IsAtTheTopOfTheList_WheneverItWasAsked()
+    {
+        var store = new InMemoryVehicleCaseMemoryStore();
+        await store.SaveCarAsync("owner", Car("LD21 VWI"));
+        var asked = DateTimeOffset.UtcNow.AddHours(-20);
+
+        await store.AppendAgentRunsAsync([new VehicleCaseRunRecord(
+            Guid.NewGuid(), "owner", "YP17 KRI", "a", "A", "i", "r", "s", "m", "s", false, null, asked)]);
+
+        var top = (await store.ListRecentCasesAsync("owner"))[0];
+        Assert.Equal("YP17KRI", top.RegistrationNumber);
+        Assert.True(top.UpdatedAt > asked.AddHours(19));
+        Assert.Equal(asked, Assert.Single((await store.GetCaseAsync("owner", "YP17 KRI"))!.Runs).CreatedAt);
+    }
+
     /// <summary>A saved conversation can make the car's row first. It holds no car yet, so any save fills it.</summary>
     [Fact]
     public async Task ASaveWithoutDvsa_FillsACarThatOnlyHasAConversation()

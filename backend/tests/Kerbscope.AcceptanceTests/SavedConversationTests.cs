@@ -7,6 +7,8 @@ using Kerbscope.Agents.Harness;
 using Kerbscope.Agents.Llm;
 using Kerbscope.Agents.SpecialistAgents;
 using Kerbscope.Core.Interfaces;
+using Kerbscope.Core.Models;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
@@ -248,6 +250,69 @@ public sealed class SavedConversationTests
         var reply = await AskAsync(client, Run, History("Check the MOT\u0000 history"));
 
         Assert.False(reply.TryGetProperty("saveSeal", out _));
+    }
+
+    /// <summary>Longer than any plate, so there is nothing to save it under. The store could not keep the longest.</summary>
+    [Theory]
+    [InlineData(10, true)]
+    [InlineData(11, false)]
+    [InlineData(9_000, false)]
+    public async Task APlateThatIsTooLong_HasNoSeal(int letters, bool hasSeal)
+    {
+        await using var server = Server();
+        using var client = SignedIn(server);
+
+        var reply = await AskAsync(client, Run, History(plate: new string('I', letters)));
+
+        Assert.Equal(hasSeal, reply.TryGetProperty("saveSeal", out _));
+    }
+
+    /// <summary>A sample car with far more serious MOT items than a car usually has. All of them are shown.</summary>
+    private sealed class LongRecord : IDvsaMotClient
+    {
+        public Task<IReadOnlyList<MotTestRecord>> GetMotHistoryAsync(string registrationNumber, CancellationToken ct = default) =>
+            Task.FromResult(Tests);
+
+        public Task<DvsaMotProfile?> GetVehicleMotProfileAsync(string registrationNumber, CancellationToken ct = default) =>
+            Task.FromResult<DvsaMotProfile?>(new DvsaMotProfile(registrationNumber, "FORD", "FIESTA", Tests));
+
+        private static IReadOnlyList<MotTestRecord> Tests =>
+        [
+            new("1", new DateOnly(2026, 3, 1), "FAILED", 50_000,
+                [.. Enumerable.Range(1, 80).Select(i => new MotDefect(
+                    $"Nearside front suspension arm ball joint number {i} excessively worn (5.3.4 (a) (i))", "MAJOR", "Suspension"))])
+        ];
+    }
+
+    /// <summary>Answers can be long, so ten of them need not fit in one call. The page then sends fewer (step 5).</summary>
+    [Fact]
+    public async Task OneLongAnswerFits_AndABodyThatIsTooLarge_Gets413AndSavesNothing()
+    {
+        await using var server = new WebApplicationFactory<Program>().WithWebHostBuilder(builder => builder
+            .UseEnvironment("Testing")
+            .UseSetting("Llm:ApiKey", string.Empty)
+            .UseSetting("ConnectionStrings:kerbscope", string.Empty)
+            .WithRoomForManyRequests()
+            .ConfigureTestServices(services =>
+            {
+                services.RemoveAll<IDvsaMotClient>();
+                services.AddSingleton<IDvsaMotClient>(new LongRecord());
+            }));
+        // The test server has no limit on a body.
+        server.UseRealServer();
+        using var client = server.CreateClient();
+        client.DefaultRequestHeaders.Add("X-Dev-User", Driver);
+        client.DefaultRequestHeaders.ExpectContinue = true;
+        var reply = await AskAsync(client, Run, History());
+        var ten = Enumerable.Repeat(0, 10).Select(_ => Seal(reply)).ToArray();
+        Assert.True(JsonSerializer.SerializeToUtf8Bytes(new { answers = ten }).Length > 64 * 1024, reply.GetRawText());
+
+        using var tooLarge = await SaveAsync(client, ten);
+
+        Assert.Equal(HttpStatusCode.RequestEntityTooLarge, tooLarge.StatusCode);
+        await AssertNothingSavedAsync(server);
+        using var one = await SaveAsync(client, Seal(reply));
+        Assert.Equal(HttpStatusCode.NoContent, one.StatusCode);
     }
 
     /// <summary>Stands in for a visitor who has no car check left, or for one reply of our own.</summary>
@@ -508,7 +573,7 @@ public sealed class SavedConversationTests
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
-    /// <summary>The page can send this many of the longest answers in one call, inside the limit on a body.</summary>
+    /// <summary>Ten answers with our draft letter fit in one call. An eleventh is one too many.</summary>
     [Fact]
     public async Task TheMostAnswersForOneCall_FitInItsBody_AndOneMoreIsRefused()
     {
@@ -530,7 +595,7 @@ public sealed class SavedConversationTests
 
         Assert.True(
             JsonSerializer.SerializeToUtf8Bytes(new { answers = answers.Take(10) }, options).Length < 64 * 1024,
-            "Ten long answers must fit in 64 KB.");
+            "Ten answers with a letter must fit in 64 KB.");
         Assert.Equal(HttpStatusCode.NoContent, most.StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, more.StatusCode);
     }

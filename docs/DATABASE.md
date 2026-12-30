@@ -1,6 +1,6 @@
 # The database
 
-Kerbscope keeps four things in PostgreSQL: the day's AI cost, the answer ratings, the ratings counted each day, and saved cars. All access goes through Entity Framework Core. The app's own role reads and changes rows, and cannot make, change or delete a table. A separate command does that, once before each release ([decision 0008](decisions/0008-tables-in-a-separate-step.md)).
+Kerbscope keeps four things in PostgreSQL: the day's AI cost, the answer ratings, the ratings counted each day, and saved cars and conversations. All access goes through Entity Framework Core. The app's own role reads and changes rows, and cannot make, change or delete a table. A separate command does that, once before each release ([decision 0008](decisions/0008-tables-in-a-separate-step.md)).
 
 ## Before a release
 
@@ -61,7 +61,7 @@ A conversation is saved only when a signed-in person asks, with `POST /v1/cases/
 
 The server saves only its own words. Each result that may be saved carries a `saveSeal`: the fields to keep and an HMAC-SHA256 over them. The key is made when the server starts and is only in its memory, so a seal ends after 24 hours, or sooner when the server restarts. With more than one server at a time, they will need one shared key.
 
-A call takes 1 to 10 answers and at most 64 KB. One wrong or old seal saves none of them, and the call answers 409. Saving the same answer again changes nothing. A seal names no person, so the id of a saved run is made from the answer's id and the person's: another person gets a copy of their own. A save that fails or takes more than 5 seconds answers 503.
+A call takes 1 to 10 answers and at most 64 KB. Answers have no fixed length, so long ones reach 64 KB before there are 10, and a call that is too large answers 413 and saves nothing. One wrong or old seal saves none of them, and the call answers 409. Saving the same answer again changes nothing. A seal names no person, so the id of a saved run is made from the answer's id and the person's: another person gets a copy of their own. A save that fails or takes more than 5 seconds answers 503. The car's row takes the time of the save, so it is at the top of the list, and each run keeps the time of its question.
 
 ### Limits and indexes
 

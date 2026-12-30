@@ -28,7 +28,10 @@ internal static class BodyLimits
 
     public static RequestSizeLimitAttribute Quote { get; } = new(MostQuoteBytes);
 
-    /// <summary>Ten answers with their questions and draft letters (SaveConversationRequest.MostAnswers).</summary>
+    /// <summary>
+    /// A conversation to save. Answers have no fixed length, so fewer than SaveConversationRequest.MostAnswers can
+    /// reach this limit, and the page must then send fewer in one call.
+    /// </summary>
     private const int MostConversationBytes = 64 * 1024;
 
     public static RequestSizeLimitAttribute Conversation { get; } = new(MostConversationBytes);

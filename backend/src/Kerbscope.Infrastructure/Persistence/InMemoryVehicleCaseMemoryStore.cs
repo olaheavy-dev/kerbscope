@@ -78,6 +78,7 @@ public sealed class InMemoryVehicleCaseMemoryStore : IVehicleCaseMemoryStore
             ArgumentException.ThrowIfNullOrWhiteSpace(run.OwnerId);
         }
 
+        var now = DateTimeOffset.UtcNow;
         foreach (var run in runs)
         {
             // A run that is saved already stays.
@@ -95,13 +96,13 @@ public sealed class InMemoryVehicleCaseMemoryStore : IVehicleCaseMemoryStore
                 OwnerId = owner,
                 RegistrationNumber = keyReg,
                 CreatedAt = run.CreatedAt,
-                UpdatedAt = run.CreatedAt
+                UpdatedAt = now
             });
 
             lock (entry)
             {
                 entry.Runs.Add(run with { OwnerId = owner, RegistrationNumber = keyReg });
-                entry.UpdatedAt = run.CreatedAt > entry.UpdatedAt ? run.CreatedAt : entry.UpdatedAt;
+                entry.UpdatedAt = now;
             }
         }
 

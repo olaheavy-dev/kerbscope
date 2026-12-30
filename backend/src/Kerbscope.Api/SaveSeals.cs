@@ -19,6 +19,9 @@ public sealed class SaveSeals(TimeProvider clock)
     private const string RecallCardNote = "Safety recalls";
     private const string RecallCardReason = "recall-card";
 
+    /// <summary>As many as the plate box takes (maxLength in PlateInput.tsx), which no plate needs.</summary>
+    private const int LongestPlate = 10;
+
     private static readonly TimeSpan LongestGood = TimeSpan.FromHours(24);
 
     private readonly byte[] _key = RandomNumberGenerator.GetBytes(32);
@@ -49,8 +52,9 @@ public sealed class SaveSeals(TimeProvider clock)
             !isCard && result.RequiresHumanApproval,
             isCard ? null : result.DraftLetter,
             Seal: string.Empty);
-        // PostgreSQL cannot keep the null letter, and one such answer would stop a whole save.
-        if (answer.Question.Contains('\0') || answer.RegistrationNumber.Contains('\0'))
+        // PostgreSQL cannot keep the null letter, and one such answer would stop a whole save. It could not keep a very
+        // long plate either. A plate has only letters and figures here.
+        if (answer.Question.Contains('\0') || answer.RegistrationNumber.Length > LongestPlate)
         {
             return result;
         }

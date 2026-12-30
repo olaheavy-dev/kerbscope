@@ -112,9 +112,12 @@ public sealed class PostgresVehicleCaseMemoryStore : IVehicleCaseMemoryStore, IA
         var letters = runs.Select(run => run.DraftLetter).ToArray();
         var times = runs.Select(run => run.CreatedAt).ToArray();
 
+        var now = DateTimeOffset.UtcNow;
+
         await using var db = await _database.CreateDbContextAsync(cancellationToken);
-        // One statement, so all of it is saved or none. The cars come in one order, so two saves cannot lock each
-        // other out. A run that is saved already stays, which "Add" with SaveChanges cannot say.
+        // One statement, so all of it is saved or none. PostgreSQL adds the runs first and then the cars, because
+        // nothing reads "car". Each comes in one order, so two saves at once cannot lock each other out. A run that is
+        // saved already stays, which "Add" with SaveChanges cannot say.
         await db.Database.ExecuteSqlAsync(
             $"""
             WITH run AS (
@@ -124,8 +127,10 @@ public sealed class PostgresVehicleCaseMemoryStore : IVehicleCaseMemoryStore, IA
                     status, user_message, summary, requires_human_approval, draft_letter, created_at)
             ), car AS (
                 INSERT INTO vehicle_case_files (case_id, owner_id, registration_number, created_at, updated_at)
-                SELECT gen_random_uuid(), owner_id, registration_number, min(created_at), max(created_at)
+                SELECT gen_random_uuid(), owner_id, registration_number, min(created_at), {now}
                 FROM run
+                -- A car moves to the top of the list only for an answer that was not saved before.
+                WHERE NOT EXISTS (SELECT 1 FROM vehicle_case_runs AS saved WHERE saved.run_id = run.run_id)
                 GROUP BY owner_id, registration_number
                 ORDER BY owner_id, registration_number
                 ON CONFLICT (owner_id, registration_number) DO UPDATE SET
@@ -136,6 +141,7 @@ public sealed class PostgresVehicleCaseMemoryStore : IVehicleCaseMemoryStore, IA
                 status, user_message, summary, requires_human_approval, draft_letter, created_at
             )
             SELECT * FROM run
+            ORDER BY run_id
             ON CONFLICT (run_id) DO NOTHING;
             """,
             cancellationToken);

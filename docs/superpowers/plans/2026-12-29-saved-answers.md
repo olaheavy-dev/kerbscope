@@ -27,6 +27,8 @@ Two small faults about answers that we keep. The first costs one more call to DV
 | When the page shows a form (a quote, buyer rights) or asks which car it is, nothing is saved, because the person has no answer yet | `SavedAnswerTests.WithNoAnswerOnThePage_NothingIsSaved` |
 | The page sends the fact and follows the API's decision | `page.test.tsx`: "shows the recall card when the assistant says that the question is about the car", "shows the answer when the API does not choose the recall card" |
 
+Since #563 the `SavedAnswerTests` named above are in `SavedConversationTests`, and the last of them is `WithNoAnswerOnThePage_ThereIsNoSeal`.
+
 **No new journey.** The journeys run with the AI off, so no question there is read by the assistant first. The recall journeys that exist must still pass.
 
 **An older API** ignores the new field and sends no decision. The page then shows the assistant's answer, which is also what that API saves.
