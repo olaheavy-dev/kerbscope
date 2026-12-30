@@ -199,13 +199,21 @@ export interface AgentRunRequestPayload {
 export const isDailyLimit = (message: string) =>
   message.startsWith("You have reached today's limit");
 
+/** What Kerbscope could not do, in one sentence, and what the person can know or do about it. */
+export type Failure = { title: string; line?: string };
+
+const inWords = ({ title, line }: Failure) => (line ? `${title} ${line}` : title);
+
 export class VehicleAuditError extends Error {
   readonly status: number;
   /** For our logs, when the API sent one. */
   readonly reference?: string;
+  /** Only when Kerbscope or a service behind it failed. A refusal, such as a wrong plate or a limit, has none. */
+  readonly failure?: Failure;
 
-  constructor(message: string, status: number, reference?: string) {
-    super(message);
+  constructor(words: string | Failure, status: number, reference?: string) {
+    super(typeof words === "string" ? words : inWords(words));
+    if (typeof words !== "string") this.failure = words;
     this.name = "VehicleAuditError";
     this.status = status;
     this.reference = reference;
@@ -225,13 +233,39 @@ function errorMessage(payload: unknown, status: number, fallback: string): strin
   return fallback;
 }
 
-const ASSISTANT_FAILED = "Kerbscope could not answer just now. Your car checks are not affected.";
-const AUDIT_FAILED = "We could not check this car just now. Try again in a few minutes.";
+const ASSISTANT_FAILED: Failure = {
+  title: "Kerbscope could not answer just now.",
+  line: "Your car checks are not affected.",
+};
+export const AUDIT_FAILED: Failure = {
+  title: "We could not check this car just now.",
+  line: "Try again in a few minutes.",
+};
+
+/** DVLA or DVSA failed. The API sends its sentences apart, because it knows where they end (ProviderException.cs). */
+function providerFailure(payload: unknown): Failure | undefined {
+  const { title, line } = (payload ?? {}) as { title?: unknown; line?: unknown };
+  return typeof title === "string" && typeof line === "string" ? { title, line } : undefined;
+}
+
+function auditError(payload: unknown, status: number) {
+  const ours = status >= 500 ? (providerFailure(payload) ?? AUDIT_FAILED) : AUDIT_FAILED;
+  const words = errorMessage(payload, status, inWords(ours));
+  return new VehicleAuditError(
+    words === inWords(ours) ? ours : words,
+    status,
+    referenceOf(payload),
+  );
+}
 
 function assistantError(payload: unknown, status: number) {
-  const message =
-    status >= 500 ? ASSISTANT_FAILED : errorMessage(payload, status, ASSISTANT_FAILED);
-  return new VehicleAuditError(message, status, referenceOf(payload));
+  const ours = inWords(ASSISTANT_FAILED);
+  const words = status >= 500 ? ours : errorMessage(payload, status, ours);
+  return new VehicleAuditError(
+    words === ours ? ASSISTANT_FAILED : words,
+    status,
+    referenceOf(payload),
+  );
 }
 
 export async function fetchVehicleAudit(
@@ -243,12 +277,7 @@ export async function fetchVehicleAudit(
     headers: { Accept: "application/json" },
     signal,
   });
-  if (!response.ok)
-    throw new VehicleAuditError(
-      errorMessage(error, response.status, AUDIT_FAILED),
-      response.status,
-      referenceOf(error),
-    );
+  if (!response.ok) throw auditError(error, response.status);
   if (!data) throw new VehicleAuditError(AUDIT_FAILED, 502);
   return auditRecord(data);
 }
