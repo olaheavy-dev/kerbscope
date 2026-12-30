@@ -35,5 +35,5 @@ The layout is Direction A of the [mock-ups](../../design-review/2026-review/guid
 
 - The issues ask for a tool that is set up with a sample car. The owner's later rule keeps made-up cars out of public pages, so a guide leads to the home page, or to an empty form.
 - The first plan had a number plate box in two of the guides. On 30 December 2026 the owner decided against a second box: a guide ends with a button. The top of each file of words names the sentences that changed.
-- Each guide has its own branch and pull request: #293 with the shared parts, then #294, #296 and #295. #295 waits for the owner, because its legal wording needs changes that only the owner can approve. The list shows the guides that exist.
+- Each guide has its own branch and pull request: #293 with the shared parts, then #294, #296 and #295. The owner approved the changes to the words on 30 December 2026. The list shows the guides that exist.
 - The label of each drawing is new text. The owner has not read it yet.
