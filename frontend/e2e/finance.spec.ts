@@ -1,0 +1,311 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, type Locator, type Page, test } from "@playwright/test";
+
+import { PCP_TYPED, STATES } from "../src/lib/finance/testing/reports";
+
+// The finance check (#155) in every state of docs/design-review/2026-review/finance/NOTES.md. The answers are prepared
+// here; journeys/finance.spec.ts reads the first and the third example from the real API.
+
+const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
+const card = (page: Page) => page.getByRole("article", { name: "Finance check" });
+const inWindow = (page: Page) => page.getByRole("dialog", { name: "Check a finance offer" });
+const check = (page: Page) => inWindow(page).getByRole("button", { name: "Check these figures" });
+const result = (page: Page) => inWindow(page).locator('[data-part="result"]');
+
+test.beforeEach(async ({ page }) => {
+  await page.route("**/api/v1/vehicles/sample-cars", (route) =>
+    route.fulfill({ json: { plates: [] } }),
+  );
+  await page.emulateMedia({ reducedMotion: "reduce" });
+});
+
+async function openForm(page: Page) {
+  await page.goto("/");
+  await page.getByLabel(/number plate$/).fill("Can you check this finance offer?");
+  await page.keyboard.press("Enter");
+  await card(page).getByRole("button", { name: "Type in the figures" }).click();
+  await expect(inWindow(page)).toBeVisible();
+}
+
+async function type(page: Page, typed: Partial<Record<string, string>>) {
+  for (const [label, value] of Object.entries(typed))
+    await inWindow(page)
+      .getByLabel(label, { exact: true })
+      .fill(value ?? "");
+}
+
+const answerWith = (page: Page, json: object, status = 200) =>
+  page.route("**/api/v1/finance/check", (route) => route.fulfill({ status, json }));
+
+type StateName =
+  | keyof typeof STATES
+  | "empty"
+  | "half-filled"
+  | "waiting"
+  | "wrong-figures"
+  | "too-many-payments"
+  | "error"
+  | "changed";
+const NAMES: StateName[] = [
+  "empty",
+  "half-filled",
+  "waiting",
+  "pcp",
+  "hire-purchase",
+  "no-car-price",
+  "totals-differ",
+  "halfway-reached",
+  "missed-payments",
+  "all-paid",
+  "wrong-figures",
+  "too-many-payments",
+  "error",
+  "changed",
+];
+
+/** Brings the window to this state, as a person would. */
+async function show(page: Page, name: StateName) {
+  if (name === "waiting") await page.route("**/api/v1/finance/check", () => {});
+  else if (name === "error") await answerWith(page, {}, 500);
+  else if (name === "too-many-payments")
+    await answerWith(
+      page,
+      {
+        errors: {
+          PaymentsMissed: ["Payments made and missed come to 60, but the agreement has 48."],
+        },
+      },
+      400,
+    );
+  else
+    await answerWith(page, STATES[name in STATES ? (name as keyof typeof STATES) : "pcp"].report);
+
+  await openForm(page);
+  if (name === "empty") return;
+  if (name === "half-filled")
+    await type(page, {
+      ...PCP_TYPED,
+      "Number of monthly payments": "",
+      "Final balloon payment": "",
+    });
+  else if (name === "wrong-figures")
+    await type(page, {
+      ...PCP_TYPED,
+      "Monthly payment": "-295",
+      "Number of monthly payments": "48.5",
+    });
+  else if (name === "too-many-payments")
+    await type(page, {
+      ...PCP_TYPED,
+      "Monthly payments made": "58",
+      "Monthly payments missed": "2",
+    });
+  else if (name in STATES) await type(page, STATES[name as keyof typeof STATES].typed);
+  else await type(page, PCP_TYPED);
+  await check(page).click();
+  const words: Partial<Record<StateName, string>> = {
+    "half-filled": "Two figures to add",
+    waiting: "Checking your figures",
+    "wrong-figures": "Check 2 figures",
+    "too-many-payments": "Check one figure",
+    error: "We could not check the figures",
+  };
+  await expect(
+    result(page)
+      .getByText(words[name] ?? "Total amount payable", { exact: true })
+      .last(),
+  ).toBeVisible();
+  if (name === "changed") {
+    await type(page, { Deposit: "3,000" });
+    await expect(result(page).getByText("You changed a figure", { exact: true })).toBeVisible();
+  }
+}
+
+/** The page, the window or a part of them is wider than its place, or a text is cut off. */
+const tooWide = (page: Page) =>
+  page.evaluate(() =>
+    [
+      document.documentElement,
+      ...document.querySelectorAll(
+        "dialog[open] [data-scroller], dialog[open] :is(section, fieldset, dl, table, p, dd, td, button), article[aria-label^='Finance'], article[aria-label^='Finance'] > :not(dialog)",
+      ),
+    ]
+      .filter((box) => !box.classList.contains("sr-only") && box.scrollWidth > box.clientWidth + 1)
+      .filter((box) => getComputedStyle(box).display !== "inline")
+      .map((box) => `${box.tagName} ${box.scrollWidth} in ${box.clientWidth}: ${box.textContent}`),
+  );
+
+/** WCAG 2.5.8 and our own rule: 44 px, but for a link in a sentence. */
+const smallControls = (part: Locator) =>
+  part.locator("a, button, input").evaluateAll((all) =>
+    all
+      .filter((element) => element.getClientRects().length > 0 && !element.closest("p"))
+      .filter((element) => {
+        const { width, height } = element.getBoundingClientRect();
+        return Math.min(width, height) < 43.99;
+      })
+      .map((element) => element.outerHTML),
+  );
+
+async function expectNoAccessProblems(page: Page) {
+  const { violations } = await new AxeBuilder({ page }).withTags(WCAG).analyze();
+  expect(violations.map(({ id, nodes }) => ({ id, nodes: nodes.map(({ html }) => html) }))).toEqual(
+    [],
+  );
+}
+
+/** Makes the screen as high as the contents of the window, so that one picture shows all of them. */
+async function openUp(page: Page) {
+  const { width } = page.viewportSize()!;
+  const height = await inWindow(page)
+    .locator("[data-scroller]")
+    .evaluate((box) => box.scrollHeight);
+  await page.setViewportSize({ width, height: height + 160 });
+  await page.evaluate(() => document.querySelector("dialog[open] [data-scroller]")!.scrollTo(0, 0));
+}
+
+for (const name of NAMES) {
+  test(`${name}: easy to use and read, in the window and on the card`, async ({ page }) => {
+    await show(page, name);
+    await expectNoAccessProblems(page);
+    expect(await smallControls(inWindow(page))).toEqual([]);
+    for (const width of [360, 390, 768, 1024, 1440, 1920]) {
+      await page.setViewportSize({ width, height: 900 });
+      expect(await tooWide(page), `the window at ${width}`).toEqual([]);
+    }
+    // Letters twice as large, on the smallest phone.
+    await page.setViewportSize({ width: 360, height: 900 });
+    await page.evaluate(() => (document.documentElement.style.fontSize = "200%"));
+    expect(await tooWide(page), "the window with large letters").toEqual([]);
+    await page.evaluate(() => (document.documentElement.style.fontSize = ""));
+
+    await inWindow(page).getByRole("button", { name: "Close" }).click();
+    await expectNoAccessProblems(page);
+    expect(await smallControls(card(page))).toEqual([]);
+    for (const width of [360, 390, 768, 1024, 1440, 1920]) {
+      await page.setViewportSize({ width, height: 900 });
+      expect(await tooWide(page), `the card at ${width}`).toEqual([]);
+    }
+    await page.setViewportSize({ width: 360, height: 900 });
+    await page.evaluate(() => (document.documentElement.style.fontSize = "200%"));
+    expect(await tooWide(page), "the card with large letters").toEqual([]);
+  });
+
+  test(`${name}: looks as approved`, async ({ page, isMobile }) => {
+    if (!isMobile) await page.setViewportSize({ width: 1440, height: 900 });
+    await show(page, name);
+    await page.mouse.move(0, 0);
+    await openUp(page);
+    await expect(inWindow(page)).toHaveScreenshot(`${name}-window.png`, {
+      maxDiffPixelRatio: 0.01,
+    });
+    await page.keyboard.press("Escape");
+    await expect(inWindow(page)).toBeHidden();
+    await expect(card(page)).toHaveScreenshot(`${name}-card.png`, { maxDiffPixelRatio: 0.01 });
+  });
+}
+
+test("the answer comes into view, and has the focus", async ({ page }) => {
+  await show(page, "pcp");
+  await expect(result(page)).toBeFocused();
+  await expect(result(page).getByText("£23,170").first()).toBeInViewport();
+  await page.keyboard.press("Escape");
+  await expect(card(page).getByText("£23,170 total amount payable").first()).toBeInViewport();
+});
+
+test("the keyboard alone types the figures, checks them and reaches the card again", async ({
+  page,
+}) => {
+  await answerWith(page, STATES.pcp.report);
+  await openForm(page);
+  await inWindow(page).getByLabel("Deposit", { exact: true }).focus();
+  for (const figure of ["2,000", "500", "295", "48", "6,500"]) {
+    await page.keyboard.type(figure);
+    // Past the (i) button of the next field, and the link in its text, when it has them.
+    for (let press = 0; press < 5; press++) {
+      await page.keyboard.press("Tab");
+      if (await page.evaluate(() => document.activeElement?.matches("dialog input"))) break;
+    }
+  }
+  await expect(inWindow(page).getByLabel("Fee at the end (optional)")).toBeFocused();
+  await page.keyboard.type("10");
+  await page.keyboard.press("Enter");
+  await expect(result(page)).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(inWindow(page)).toBeHidden();
+  // The button that opened it is gone, so the focus goes to the card.
+  await expect(card(page)).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(card(page).getByRole("button", { name: "View details" })).toBeFocused();
+});
+
+test("a wrong figure takes the focus, and the card leads back to it", async ({ page }) => {
+  await show(page, "wrong-figures");
+  const field = inWindow(page).getByLabel("Monthly payment", { exact: true });
+  await expect(field).toBeFocused();
+  await expect(field).toBeInViewport();
+  await page.goBack();
+  await expect(inWindow(page)).toBeHidden();
+  await card(page).getByRole("button", { name: "Correct the figures" }).click();
+  await expect(field).toBeFocused();
+  await expect(field).toHaveValue("-295");
+});
+
+const EXPLAINED = [
+  "Dealer contribution",
+  "Final balloon payment",
+  "Fee at the end",
+  "Total amount payable",
+  "APR",
+];
+
+for (const width of [360, 1440]) {
+  test(`each finance word is explained on the screen at ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await openForm(page);
+    for (const name of EXPLAINED) {
+      const button = inWindow(page).getByRole("button", { name: `About: ${name}` });
+      await button.click();
+      const text = inWindow(page).locator("[popover]:popover-open");
+      await expect(text).toBeVisible();
+      const box = (await text.boundingBox())!;
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.y).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(width);
+      expect(box.y + box.height).toBeLessThanOrEqual(800);
+      // The field stays in sight, so a person can type what they read about.
+      const field = inWindow(page).getByLabel(new RegExp(`^${name}(?: \\(optional\\))?$`));
+      const place = (await field.boundingBox())!;
+      const isApart = box.y >= place.y + place.height || box.y + box.height <= place.y;
+      expect(isApart, name).toBe(true);
+      expect(await smallControls(text)).toEqual([]);
+      if (name === "APR") await expectNoAccessProblems(page);
+      await page.keyboard.press("Escape");
+      await expect(text).toBeHidden();
+      await expect(inWindow(page)).toBeVisible();
+    }
+  });
+}
+
+test("the typed figures are in no address, storage or cookie", async ({ page, context }) => {
+  const addresses: string[] = [];
+  page.on("request", (request) => addresses.push(request.url()));
+  const lines: string[] = [];
+  page.on("console", (line) => lines.push(line.text()));
+  await answerWith(page, STATES.pcp.report);
+  await openForm(page);
+  await type(page, { ...PCP_TYPED, Deposit: "7391.17" });
+  await check(page).click();
+  await expect(result(page)).toBeFocused();
+  const kept = await page.evaluate(() =>
+    JSON.stringify([
+      location.href,
+      history.state,
+      { ...localStorage },
+      { ...sessionStorage },
+      document.title,
+    ]),
+  );
+  const cookies = JSON.stringify(await context.cookies());
+  expect([kept, cookies, ...addresses, ...lines].join(" ")).not.toMatch(/7391/);
+});
