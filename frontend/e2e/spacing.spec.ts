@@ -320,6 +320,19 @@ test("F9: the privacy page's regulator and email links meet the 44 px minimum ta
   }
 });
 
+test("the email address stays in one piece at every width", async ({ page }) => {
+  for (const path of ["/about", "/privacy"]) {
+    await page.goto(path);
+    for (const width of [320, 390, 768, 1024, 1280, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      for (const link of await page.getByRole("link", { name: "hello@kerbscope.com" }).all()) {
+        // One line with its room to tap is 50 px high. Two lines are 76 px.
+        expect((await link.boundingBox())!.height, `${path} at ${width} px`).toBeLessThan(60);
+      }
+    }
+  }
+});
+
 test("F12: phone car action tiles align their icons on one horizontal baseline", async ({
   page,
 }) => {

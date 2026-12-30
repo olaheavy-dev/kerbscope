@@ -56,9 +56,9 @@ export function EmailLink() {
   return (
     <a
       href="mailto:hello@kerbscope.com"
-      className="text-text-link inline py-3 font-semibold underline underline-offset-4"
+      className="text-text-link -my-3 inline-block max-w-full py-3 font-semibold underline underline-offset-4"
     >
-      {/* It may break after the @: the whole address is too wide for a small phone with large text. */}
+      {/* It goes to a new line whole. Only when it is wider than the line, on a small phone with large text, does it break after the @. */}
       hello@
       <wbr />
       kerbscope.com
