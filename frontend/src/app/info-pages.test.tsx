@@ -84,7 +84,7 @@ describe("about and privacy", () => {
     expect(about.container.textContent).not.toContain("To write before launch");
     about.unmount();
     render(<PrivacyPage />);
-    expect(screen.getAllByText("To write before launch:")).toHaveLength(7);
+    expect(screen.getAllByText("To write before launch:")).toHaveLength(8);
     // The owner has not settled the name, and a privacy notice probably needs one (infra#250).
     expect(screen.getByText(/the name of the person or the company/)).toHaveTextContent(
       "To write before launch",
