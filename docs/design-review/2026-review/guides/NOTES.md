@@ -26,7 +26,7 @@
 2. **List of five:** `#292` to `#296`, in the groups "Before you buy" and "After you buy".
 3. **List of one:** one wide card, with no empty places.
 
-The titles and short texts for `#293` to `#296` are examples of length. Each guide gets its own sources and its own review.
+The titles and short texts for `#293` to `#296` in the mock-up are examples of length. The words that a page uses are in [words](words/), one file for each of these guides that is built.
 
 ---
 
@@ -57,7 +57,7 @@ Playwright opened every state at 360, 768 and 1440 px, in light and dark: no sid
 
 The owner chose **Direction A (`Editorial Handbook with Quick Contents Rail`)**, for the layout only. On 29 December 2026, asked whether they approved this layout and the layout of the finance check, the owner answered: "Yes, both (Recommended)". An earlier version of this file gave 28 December 2026, but did not record the owner's words.
 
-**The words:** on 29 December 2026 the owner answered "Approve (Recommended)" for the words of the guide "What each MOT result means". The other guides (#293 to #296) bring their own words and sources. A change of these words needs a new answer.
+**The words:** on 29 December 2026 the owner answered "Approve (Recommended)" for the words of the guide "What each MOT result means". For the other guides (#293 to #296) the owner answered "Build all four" on the same day, about the draft words. Each one that is built has its words in [words](words/). A change of any of these words needs a new answer.
 
 **Changes to the words, later on 29 December 2026,** after a fresh review read the official pages again. The page and `direction-a.html` hold the new words, and a test compares the two.
 
