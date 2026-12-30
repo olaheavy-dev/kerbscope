@@ -184,7 +184,7 @@ function Row({ topic, factIds }: { topic: string; factIds: string[] }) {
             Was this helpful?
           </p>
           {/* One group, so that a narrow screen never splits them. */}
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <button
               type="button"
               aria-pressed={shown?.isHelpful === true}
