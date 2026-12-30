@@ -132,47 +132,48 @@ function smooth({ points, normals, indices }, near, times) {
 }
 
 /**
- * Works out again how an area takes the light, from its own triangles. The shape stays. At a place where two surfaces
- * meet at more than 37 degrees, each keeps its own direction, so there is an edge and not a dark smear.
+ * Works out again how an area takes the light, from its own triangles. The shape stays. Each place gets one direction,
+ * so no line shows between two triangles.
  */
-function relight(part, near) {
-  const corner = (i) => new Vector3().fromArray(part.points, i * 3);
+function relight({ points, normals, indices }, near) {
+  const corner = (i) => new Vector3().fromArray(points, i * 3);
   const keyOf = (at) =>
     at
       .toArray()
       .map((value) => Math.round(value * 2000))
       .join();
-  const round = new Map();
-  const faces = [];
-  for (let i = 0; i < part.indices.length; i += 3) {
-    const corners = part.indices.slice(i, i + 3);
-    const [a, b, c] = corners.map(corner);
-    const large = b.sub(a).cross(c.sub(a));
-    const face = { corners, large, way: large.clone().normalize() };
-    faces.push(face);
-    for (const one of corners) {
-      const key = keyOf(corner(one));
-      if (!round.has(key)) round.set(key, []);
-      round.get(key).push(face);
-    }
+  const fresh = new Map();
+  for (let i = 0; i < indices.length; i += 3) {
+    const [a, b, c] = indices.slice(i, i + 3).map(corner);
+    const keys = new Set([a, b, c].map(keyOf));
+    // The larger the triangle, the more it counts.
+    const face = b.sub(a).cross(c.sub(a));
+    for (const key of keys) fresh.set(key, (fresh.get(key) ?? new Vector3()).add(face));
   }
-  const next = { points: [], normals: [], indices: [] };
-  for (const { corners, way } of faces)
-    for (const one of corners) {
-      const at = corner(one);
-      const normal = new Vector3().fromArray(part.normals, one * 3);
-      const share = near(at);
-      if (share > 0) {
-        const fresh = new Vector3();
-        for (const other of round.get(keyOf(at)))
-          if (other.way.dot(way) > 0.8) fresh.add(other.large);
-        normal.lerp(fresh.normalize(), share).normalize();
-      }
-      next.indices.push(next.points.length / 3);
-      next.points.push(...at.toArray());
-      next.normals.push(...normal.toArray());
-    }
-  Object.assign(part, next);
+  for (let i = 0; i < points.length / 3; i += 1) {
+    const at = corner(i);
+    const share = near(at);
+    const way = fresh.get(keyOf(at));
+    if (share === 0 || !way) continue;
+    new Vector3()
+      .fromArray(normals, i * 3)
+      .lerp(way.clone().normalize(), share)
+      .normalize()
+      .toArray(normals, i * 3);
+  }
+}
+
+/** Turns the triangles of an area that face the wrong way. They are dark, because their light comes from behind. */
+function turn({ points, normals, indices }, within) {
+  const read3 = (values, i) => new Vector3().fromArray(values, i * 3);
+  for (let i = 0; i < indices.length; i += 3) {
+    const corners = indices.slice(i, i + 3);
+    const [a, b, c] = corners.map((corner) => read3(points, corner));
+    if (![a, b, c].every(within)) continue;
+    const face = b.sub(a).cross(c.sub(a));
+    if (corners.every((corner) => read3(normals, corner).dot(face) < 0))
+      [indices[i + 1], indices[i + 2]] = [corners[2], corners[1]];
+  }
 }
 
 /** Moves the triangles whose middle is in an area from one part to another. */
@@ -233,9 +234,11 @@ const REPAIRS = {
     );
     const tear = ball(1.5, 0.82, 1.06, 0.18);
     smooth(paint, (at) => tear(at) * clamp((at.y - 0.735) * 25), 200);
-    // The edge of the roof was dark and rough from some sides.
-    // The back stays, because the bodywork above the rear doors is uneven under its smooth light.
-    relight(paint, (at) => clamp((at.y - 2.1) * 5) * clamp((at.z + 2.65) * 4));
+    // Nine triangles above the windscreen faced the wrong way, and showed as a dark speck.
+    turn(paint, (at) => at.y > 2.1);
+    // The far edge of the roof was a dark line. Only the top changes: lower down, the smooth light of the file hides
+    // uneven bodywork, and new light there shows a hard line above the doors. The back stays for the same reason.
+    relight(paint, (at) => clamp((at.y - 2.5) * 8) * clamp((at.z + 2.65) * 4));
     // The front door handle was a torn lump. The door is smooth there now, with a plain handle on it.
     smooth(paint, ball(0.95, 1.31, 1.06, 0.17), 300);
     const handle = new CapsuleGeometry(0.026, 0.14, 4, 10).rotateX(Math.PI / 2);
@@ -263,6 +266,11 @@ const SOURCES = {
 };
 
 const only = process.argv.slice(2);
+const unknown = only.filter((car) => !Object.hasOwn(SOURCES, car));
+if (unknown.length > 0)
+  throw new Error(
+    `No repairs for ${unknown.join(", ")}. The cars are ${Object.keys(SOURCES).join(", ")}.`,
+  );
 for (const [car, hash] of Object.entries(SOURCES)) {
   if (only.length > 0 && !only.includes(car)) continue;
   const path = join(FOLDER, `${car}.glb`);
