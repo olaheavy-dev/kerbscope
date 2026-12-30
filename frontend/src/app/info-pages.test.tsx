@@ -26,6 +26,9 @@ vi.mock("@/assets/privacy-hero.webp", () => ({
   default: { src: "/v.webp", width: 1280, height: 720 },
 }));
 
+const paragraphsOf = (element: HTMLElement) =>
+  [...element.querySelectorAll("p")].map((p) => p.textContent!.replace(/\s+/g, " ").trim());
+
 describe("pricing", () => {
   it("shows no price, and what is not checked, while paid checks are off", () => {
     const { container } = render(<PricingPage />);
@@ -58,7 +61,7 @@ describe("pricing", () => {
   });
 });
 
-describe("about and privacy, before the owner's words", () => {
+describe("about and privacy", () => {
   // The owner approves this page word for word (#392).
   it("says on the privacy page only what the owner approved", () => {
     const { container } = render(<PrivacyPage />);
@@ -78,10 +81,14 @@ describe("about and privacy, before the owner's words", () => {
 
   it("mark what is still to write, and stay out of search engines", () => {
     const about = render(<AboutPage />);
-    expect(screen.getByText(/who made Kerbscope, why/)).toHaveTextContent("To write before launch");
+    expect(about.container.textContent).not.toContain("To write before launch");
     about.unmount();
     render(<PrivacyPage />);
-    expect(screen.getAllByText("To write before launch:")).toHaveLength(6);
+    expect(screen.getAllByText("To write before launch:")).toHaveLength(5);
+    // The owner has not settled the name, and a privacy notice probably needs one (infra#250).
+    expect(screen.getByText(/the name of the person or the company/)).toHaveTextContent(
+      "To write before launch",
+    );
     for (const { robots } of [aboutMetadata, privacyMetadata]) {
       expect(robots).toEqual({ index: false });
     }
@@ -108,6 +115,57 @@ describe("about and privacy, before the owner's words", () => {
     );
     expect(text).toContain("We do not save your checks or questions.");
     expect(text).not.toContain("how long saved checks are kept");
+  });
+
+  it("says on the about page the words that the owner approved", () => {
+    render(<AboutPage />);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
+      /^Shine a light on any car's history\.$/,
+    );
+    const paragraphs = paragraphsOf(screen.getByRole("main"));
+    expect(paragraphs).toEqual(
+      expect.arrayContaining([
+        "A car's MOT history is public, but it may be hard to read and visualise. Kerbscope puts it in plain English, and shows the faults on a picture of the car.",
+      ]),
+    );
+    const maker = screen.getByRole("heading", { name: "Who made Kerbscope" }).parentElement!;
+    expect(paragraphsOf(maker)).toEqual([
+      "Kerbscope is made in the UK by one independent maker.",
+      "A car's MOT history is free to look up, but it may be hard to read and visualise. Kerbscope puts it in plain English, whether you own the car or are thinking of buying it. It can also check the sums on a garage quote, and explain your rights if a car from a dealer has a fault.",
+      "Kerbscope is not part of DVLA, DVSA or any car dealer.",
+      "Found a mistake, or have an idea? Write to hello@kerbscope.com.",
+    ]);
+    expect(within(maker).getByRole("link", { name: "hello@kerbscope.com" })).toHaveAttribute(
+      "href",
+      "mailto:hello@kerbscope.com",
+    );
+  });
+
+  it("says on the privacy page who runs Kerbscope and how to complain", () => {
+    render(<PrivacyPage />);
+    const runs = screen.getByRole("heading", { name: "Who runs Kerbscope" }).parentElement!;
+    expect(paragraphsOf(runs)[0]).toBe(
+      "Kerbscope is run from the UK. For anything about your data, email hello@kerbscope.com.",
+    );
+    const rights = screen.getByRole("heading", { name: "Your data rights" }).parentElement!;
+    expect(paragraphsOf(rights).slice(-3)).toEqual([
+      'If you are not happy with how we use your data, email hello@kerbscope.com with the subject "Data complaint". Tell us what happened and what you would like us to do.',
+      "We will tell you within 30 days that we have your complaint. We will look into it without undue delay, and then tell you the result.",
+      "You can also complain to the Information Commission, the UK's data protection regulator.",
+    ]);
+    expect(
+      within(rights).getByRole("link", { name: "complain to the Information Commission" }),
+    ).toHaveAttribute("href", "https://ico.org.uk/make-a-complaint/");
+    expect(rights.textContent).not.toContain("Commissioner");
+  });
+
+  it("names Langfuse and Grafana on the privacy page in the approved words", () => {
+    render(<PrivacyPage />);
+    const row = screen.getByText("How well Kerbscope works").closest("details")!;
+    expect(row.querySelector("summary")).toHaveTextContent("No plate, question or answer");
+    expect(paragraphsOf(row)).toEqual([
+      "We use Langfuse to record how long each AI answer takes, what it costs and if it worked. We use Grafana to record errors. These records do not hold your number plate, your question or the answer.",
+    ]);
   });
 
   it("have no link from the header or the footer", () => {

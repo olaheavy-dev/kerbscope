@@ -51,6 +51,21 @@ export function MoreRow({
   );
 }
 
+/** The one address that we publish (kerbscope#255). */
+export function EmailLink() {
+  return (
+    <a
+      href="mailto:hello@kerbscope.com"
+      className="text-text-link inline py-3 font-semibold underline underline-offset-4"
+    >
+      {/* It may break after the @: the whole address is too wide for a small phone with large text. */}
+      hello@
+      <wbr />
+      kerbscope.com
+    </a>
+  );
+}
+
 /** Marks words that are still to come, so that nobody takes the page for finished. */
 export function ToWrite({ children }: { children: ReactNode }) {
   return (

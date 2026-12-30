@@ -307,10 +307,10 @@ test("F8: pricing cards align to the top on desktop without stretching a blank h
   expect(rightBox!.height).toBeLessThan(leftBox!.height - 100);
 });
 
-test("F9: privacy page ICO link meets the 44 px minimum tap height", async ({ page }) => {
+test("F9: privacy page regulator link meets the 44 px minimum tap height", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/privacy");
-  const link = page.getByRole("link", { name: /Information Commissioner/i });
+  const link = page.getByRole("link", { name: /Information Commission/i });
   const box = await link.boundingBox();
   expect(box!.height).toBeGreaterThanOrEqual(44);
 });
