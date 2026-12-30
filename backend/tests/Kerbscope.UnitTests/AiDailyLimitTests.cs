@@ -3,6 +3,7 @@ using System.Runtime.CompilerServices;
 using System.Text;
 using Kerbscope.Agents.Llm;
 using Kerbscope.Core.Interfaces;
+using Kerbscope.Core.Verifiers;
 using Kerbscope.Infrastructure.Persistence;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Logging;
@@ -42,7 +43,7 @@ public sealed class AiDailyLimitTests
         public int Calls => _calls;
 
         public Task<ChatResponse> GetResponseAsync(IEnumerable<ChatMessage> messages, ChatOptions? options = null, CancellationToken cancellationToken = default) =>
-            throw new NotSupportedException();
+            GetStreamingResponseAsync(messages, options, cancellationToken).ToChatResponseAsync(cancellationToken);
 
         public async IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(
             IEnumerable<ChatMessage> messages,
@@ -187,6 +188,28 @@ public sealed class AiDailyLimitTests
     }
 
     private static UsageDetails Usage(long tokensIn, long tokensOut) => new() { InputTokenCount = tokensIn, OutputTokenCount = tokensOut };
+
+    /// <summary>A call that gives no count keeps the most that it can cost, and an agent's instructions are part of that (#487).</summary>
+    [Fact]
+    public async Task AnAgentsInstructionsCostAsMuchAsTheSameWordsInAMessage()
+    {
+        var words = new string('é', 4_000);
+
+        var inAMessage = await CostOfAsync([new(ChatRole.System, words), new(ChatRole.User, "Hello")], new());
+        var asInstructions = await CostOfAsync([new(ChatRole.User, "Hello")], new() { Instructions = words });
+        var without = await CostOfAsync([new(ChatRole.User, "Hello")], new());
+
+        Assert.Equal(inAMessage, asInstructions);
+        Assert.True(asInstructions > without);
+
+        static async Task<decimal> CostOfAsync(ChatMessage[] messages, ChatOptions options)
+        {
+            var (store, llm, log) = (new InMemoryAiSpendStore(), new LlmOptions { ApiKey = "test", DailyLimitPounds = 1m }, new LogBook());
+            var client = new MeteredChatClient(new FakeAi(), new AiDailyLimit(store, llm, TimeProvider.System, log), llm, TimeProvider.System, log);
+            await client.GetResponseAsync(messages, options);
+            return (await store.ReadAsync(JevVerifiers.GetUkToday(TimeProvider.System))).Spent;
+        }
+    }
 
     [Fact]
     public async Task ACallCostsWhatTheServiceCounted_InPounds()
