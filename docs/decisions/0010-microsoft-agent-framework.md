@@ -1,7 +1,7 @@
 # 0010. Use Microsoft Agent Framework for the calls to the AI
 
 Date: 2026-12-30
-Status: Proposed
+Status: Accepted
 
 ## Context
 
@@ -15,15 +15,18 @@ Each request to the AI, each event on the page, the daily limit and the privacy 
 2. Each agent uses our metered client as it is (`UseProvidedChatClientAsIs`), has no session, and gets no tools, no logger and no tracing.
 3. Our two chat clients read the instructions that an agent sends (`ChatOptions.Instructions`). Before, one would have dropped them and the other would not have counted their cost.
 4. Our code keeps the rest: every sentence and figure, taking plates out, the daily limit, the records of calls, which tools each specialist may use, and at most one handover. The AI still only chooses from fixed lists ([0006](0006-warnings-first-answers.md)).
-5. We do not use the framework's workflows yet. The path from question to specialist stays a `switch` in `KerbscopeMultiAgentOrchestrator`. We look again when a run has to stop and go on later, such as a saved approval.
+5. Workflows: not now. The path from question to specialist stays a `switch` in `KerbscopeMultiAgentOrchestrator`.
+
+The owner decided to use the framework, which covers points 1 to 4. Point 5 is our recommendation. The owner has been told, and can change it. We look again when a run must pause for a saved approval, or when an AI picks its own tools.
 
 ## Consequences
 
 - In the trial, all 58 recordings stayed the same, byte for byte, with two AI calls for a question as before.
 - A question allocates about 1,953 KB of memory in place of 1,890 KB (3% more). The time did not change by more than the noise, at about 1 ms without the AI's own time.
 - The published API grows from 14.2 MB to 17.3 MB. The package brings in parts that we do not use, such as a tokenizer and an evaluation library. Their licences are MIT, and BSD 3-Clause for `Google.Protobuf`.
-- **Nobody may add `UseOpenTelemetry` to these agents.** With it, and with `OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT=true` on the server, the question went into a trace. Without it, the same setting changed nothing. A test must keep this.
-- The framework is young and changes often, so each update has to pass the recordings.
+- **Nobody may add `UseOpenTelemetry` to these agents.** With it, and with `OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT=true` on the server, the question went into a trace. Without it, the same setting changed nothing. `TheFrameworkWritesNoTraceAndNoLog` fails when anybody adds the framework's tracing, or its logging of messages, whatever the settings are.
+- The recordings cannot show everything: our client does not send tools to the AI, so a tool that the framework adds would not be in them. `TheAgentAddsNothingToAQuestion` and `AnAiThatAsksForAToolGetsNoSecondCall` check the tools, the history and the number of calls.
+- An update of the framework has to pass all of these tests.
 
 ## Alternatives considered
 

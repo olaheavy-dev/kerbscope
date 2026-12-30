@@ -6,7 +6,7 @@
 
 ## Decided
 
-The owner chose the framework on 30 December 2026: "Please use MAF". [Decision 0010](../../decisions/0010-microsoft-agent-framework.md) says what we use and what stays ours. It is proposed until the owner has seen the part about workflows.
+The owner chose the framework on 30 December 2026: "Please use MAF". [Decision 0010](../../decisions/0010-microsoft-agent-framework.md) says what we use and what stays ours. Leaving workflows out is our recommendation, which the owner has been told and can change.
 
 ## How it works
 
@@ -15,7 +15,7 @@ The owner chose the framework on 30 December 2026: "Please use MAF". [Decision 0
 3. The specialist's tools run, in our code. The **fact chooser** agent picks from the checked facts by their ids.
 4. Our code writes the answer.
 
-An agent here is a name, its instructions and our metered chat client. `AiAgent.Create` makes one for each call, because the instructions depend on the question. We tried one run for each reply (`RunAsync`): the page never shows the AI's own words, so there is nothing to stream to it. Our client still streams from the AI service.
+An agent here is a name, its instructions and our metered chat client. `AiAgent.Create` makes one for each call, because the instructions depend on the question. Each call is one run that gives the whole reply (`RunAsync`): the page never shows the AI's own words, so there is nothing to stream to it. Our client still streams from the AI service.
 
 ## What changes
 
@@ -25,6 +25,7 @@ An agent here is a name, its instructions and our metered chat client. `AiAgent.
 | `SpecialistChooser`, `KerbscopeAgentHarness` | The loops that put the reply together go. `RunAsync` replaces them |
 | `AnthropicChatClient` | Sends `ChatOptions.Instructions` as the system text |
 | `MeteredChatClient` | Counts `ChatOptions.Instructions` in the most that a call can cost |
+| `RecordingChatClient` in the evals | Also notes a whole reply. Without this, a paid run would have noted nothing |
 
 ## Results of the trial
 
@@ -45,14 +46,23 @@ We also listened to every log at its most detailed level and to every trace, wit
 
 ## Tests
 
-- `AiRecordingTests` stays as it is. It fails on a change of one token or one letter of the instructions.
-- New: every log and trace for a question, with the setting for messages on, has no question, plate or answer.
-- New: the metered client counts an agent's instructions, and the Anthropic client sends them.
-- Stand-ins for the AI in the unit tests must also give a whole reply, not only a stream (11 places). Seven tests must read the instructions from the options, with the same text expected. No check gets weaker.
-- The journeys pass with no change.
+We broke each of these on purpose once, and saw the test fail.
+
+| What must stay true | Test |
+| --- | --- |
+| The requests and the page's events are the same, for 58 kinds of question | `AiRecordingTests`, with no recording changed |
+| An agent's instructions are sent | `AnAgentsInstructionsAreSentAsTheSystemText` |
+| An agent's instructions are counted in the cost | `AnAgentsInstructionsCostAsMuchAsTheSameWordsInAMessage` |
+| The framework writes no trace and no log, whatever the settings are | `TheFrameworkWritesNoTraceAndNoLog` |
+| No history and no tool | `TheAgentAddsNothingToAQuestion` |
+| One call for each run, also when the AI asks for a tool | `AnAiThatAsksForAToolGetsNoSecondCall` |
+
+The recordings alone could not show the last two. Our client does not send tools to the AI, and with no tool the framework's own loop does the same as ours.
+
+Stand-ins for the AI in the tests and the evals now also give a whole reply (14 places). Those that look at the instructions read them from the options. The expected text is the same. Two of those tests would have passed while they checked the wrong text: the AI that repeats its instructions, and the one that compares the instructions with the test questions.
 
 ## Not in this change
 
 - A workflow. Decision 0010 says why, and when to look again.
 - A paid run. It needs the owner's yes, and the requests are the same, so the old scores still count.
-- Noticed: the harness and `AnswerCards` read the computer's own clock, not the one that tests can set. So the recordings use a day in 2090.
+- The harness and `AnswerCards` read the computer's own clock, not the one that tests can set ([#493](https://github.com/olaheavy-dev/kerbscope/issues/493)). So the recordings use a day in 2090.

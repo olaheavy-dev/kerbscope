@@ -43,6 +43,38 @@ public sealed class SpecialistChooserTests
         Assert.Equal(SpecialistChooser.AiReasonCode, decision.Handoff.ReasonCode);
     }
 
+    /// <summary>Each question is one call with one message. The framework keeps no history and offers no tool (#487).</summary>
+    [Fact]
+    public async Task TheAgentAddsNothingToAQuestion()
+    {
+        var ai = new Ai(Choice(History));
+        var chooser = Chooser(ai);
+
+        foreach (var (question, calls) in new[] { ("Hello", 1), ("Hello again", 2) })
+        {
+            await chooser.ChooseAsync(new AgentRunRequest(question));
+
+            Assert.Equal(calls, ai.Calls);
+            var message = Assert.Single(ai.Messages);
+            Assert.Equal((ChatRole.User, $"<question>{question}</question>"), (message.Role, message.Text));
+            Assert.StartsWith("You sort questions", ai.Options!.Instructions, StringComparison.Ordinal);
+            Assert.Null(ai.Options.Tools);
+            Assert.Null(ai.Options.ConversationId);
+        }
+    }
+
+    /// <summary>By default the framework runs the tool that an AI asks for and calls the AI again. Ours may not (#487).</summary>
+    [Fact]
+    public async Task AnAiThatAsksForAToolGetsNoSecondCall()
+    {
+        var ai = new Ai("tool");
+
+        var choice = await Chooser(ai).ChooseAsync(new AgentRunRequest("Hello"));
+
+        Assert.Equal(1, ai.Calls);
+        Assert.Equal(RoutingChoiceKind.AskPerson, choice.Kind);
+    }
+
     [Theory]
     [InlineData("off-topic", RoutingChoiceKind.OffTopic)]
     [InlineData("greeting", RoutingChoiceKind.Greeting)]
@@ -344,13 +376,15 @@ public sealed class SpecialistChooserTests
     {
         public int Calls { get; private set; }
         public string Prompt { get; private set; } = "";
+        public IReadOnlyList<ChatMessage> Messages { get; private set; } = [];
         public ChatOptions? Options { get; private set; }
 
         public async IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(
             IEnumerable<ChatMessage> messages, ChatOptions? options = null, [EnumeratorCancellation] CancellationToken cancellationToken = default)
         {
             Calls++;
-            Prompt = messages.Last().Text;
+            Messages = [.. messages];
+            Prompt = Messages[^1].Text;
             Options = options;
             if (reply == "slow")
             {
@@ -362,12 +396,14 @@ public sealed class SpecialistChooserTests
                 throw new HttpRequestException("down");
             }
 
-            yield return new ChatResponseUpdate(ChatRole.Assistant, reply);
+            yield return reply == "tool"
+                ? new ChatResponseUpdate(ChatRole.Assistant, [new FunctionCallContent("1", "dvla_ves_lookup")])
+                : new ChatResponseUpdate(ChatRole.Assistant, reply);
         }
 
         public Task<ChatResponse> GetResponseAsync(
             IEnumerable<ChatMessage> messages, ChatOptions? options = null, CancellationToken cancellationToken = default) =>
-            throw new NotSupportedException();
+            GetStreamingResponseAsync(messages, options, cancellationToken).ToChatResponseAsync(cancellationToken);
 
         public object? GetService(Type serviceType, object? serviceKey = null) => null;
 

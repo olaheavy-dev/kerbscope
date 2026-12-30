@@ -246,6 +246,41 @@ public sealed partial class AiRecordingTests
         }
     }
 
+    /// <summary>
+    /// The framework can write each question to a trace or a log, and a setting of the server can turn that on. So its
+    /// tracing and its logging must not be there at all, whatever the settings are. Its spans have tags that start with
+    /// "gen_ai", also when they hold no words.
+    /// </summary>
+    [Theory]
+    [InlineData(HttpStatusCode.OK)]
+    [InlineData(HttpStatusCode.BadRequest)]
+    public async Task TheFrameworkWritesNoTraceAndNoLog(HttpStatusCode status)
+    {
+        using var ai = new StandInAi(sent => sent.Contains("Facts:", StringComparison.Ordinal)
+            ? Facts("mot.latest") with { Status = status }
+            : Chooses(Mot));
+        var logs = new Lines(everything: true);
+        using var traces = new RequestTraces();
+        await using var server = Server(ai, logs, []).WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+            // The rules in appsettings.json hide the most detailed lines.
+            services.PostConfigure<LoggerFilterOptions>(options =>
+            {
+                options.Rules.Clear();
+                options.MinLevel = LogLevel.Trace;
+            })));
+        using var client = server.CreateClient();
+        client.DefaultRequestHeaders.Add("traceparent", traces.Header);
+
+        using var response = await client.PostAsJsonAsync("/v1/assistant/run", Asks("zzquestion about YP17 KRI", Car));
+
+        Assert.Equal(2, ai.Sent.Count);
+        var written = (await traces.OfAsync(1)).Concat(logs.All).ToList();
+        // Shows that the most detailed lines are read.
+        Assert.Contains(written, line => line.StartsWith("Microsoft.AspNetCore.Routing", StringComparison.Ordinal));
+        string[] never = ["gen_ai", "Microsoft.Agents", "Microsoft.Extensions.AI", "zzquestion", "YP17", "54,120 miles"];
+        Assert.All(written, line => Assert.DoesNotContain(never, words => line.Contains(words, StringComparison.OrdinalIgnoreCase)));
+    }
+
     private static async Task<string> RecordAsync(Scenario scenario)
     {
         var replies = new Queue<Reply>(scenario.Replies ?? []);
@@ -437,23 +472,24 @@ public sealed partial class AiRecordingTests
         public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
     }
 
-    /// <summary>What our own code logged.</summary>
-    private sealed class Lines : ILoggerProvider, ILogger
+    /// <summary>What our own code logged, or what everything did, with who wrote it.</summary>
+    private sealed class Lines(bool everything = false, string category = "", ConcurrentQueue<string>? all = null) : ILoggerProvider, ILogger
     {
-        public ConcurrentQueue<string> All { get; } = [];
+        public ConcurrentQueue<string> All { get; } = all ?? [];
         public ILogger CreateLogger(string categoryName) =>
-            categoryName.StartsWith("Kerbscope.Agents", StringComparison.Ordinal)
+            everything ? new Lines(true, categoryName + " ", All)
+                : categoryName.StartsWith("Kerbscope.Agents", StringComparison.Ordinal)
                 ? this
                 : Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance;
         public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
-        public bool IsEnabled(LogLevel logLevel) => logLevel >= LogLevel.Information;
+        public bool IsEnabled(LogLevel logLevel) => everything || logLevel >= LogLevel.Information;
 
         public void Log<TState>(
             LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
         {
             if (IsEnabled(logLevel))
             {
-                All.Enqueue($"{logLevel}: {formatter(state, exception)}{exception}");
+                All.Enqueue($"{category}{logLevel}: {formatter(state, exception)}{exception}");
             }
         }
 

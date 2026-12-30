@@ -802,32 +802,17 @@ public sealed partial class KerbscopeAgentHarness(
         }
 
         var llm = llmOptions ?? new LlmOptions();
-        List<ChatMessage> messages =
-        [
-            new(ChatRole.System, LlmOptions.FactInstructionsFor(llm.Model, facts.Select(f => f.Id)) + (request.Follows is null ? "" : FollowUpNote)),
-            new(ChatRole.User, prompt.ToString())
-        ];
-
         var options = llm.FactOptionsFor(llm.Model);
+        options.Instructions = LlmOptions.FactInstructionsFor(llm.Model, facts.Select(f => f.Id)) + (request.Follows is null ? "" : FollowUpNote);
         options.ResponseFormat = ChatResponseFormat.ForJsonSchema(FactSelection.Schema);
         (options.AdditionalProperties ??= [])[AiStep.Property] = AiStep.ChooseFacts;
         options.AdditionalProperties[AiStep.PersonTokenProperty] = person;
 
         try
         {
-            var reply = new StringBuilder();
-            var resolvedModel = options.ModelId;
-            await foreach (var update in chatClient!.GetStreamingResponseAsync(messages, options, aiLimit))
-            {
-                if (!string.IsNullOrWhiteSpace(update.ModelId))
-                {
-                    resolvedModel = update.ModelId;
-                }
-
-                reply.Append(update.Text);
-            }
-
-            var json = reply.ToString().Trim();
+            var reply = await AiAgent.Create(chatClient!, "fact-chooser", options).RunAsync(prompt.ToString(), cancellationToken: aiLimit);
+            var resolvedModel = (reply.RawRepresentation as ChatResponse)?.ModelId ?? options.ModelId;
+            var json = reply.Text.Trim();
             if (json.Length == 0)
             {
                 return Unusable("llm-empty-response", "empty reply");
@@ -838,7 +823,7 @@ public sealed partial class KerbscopeAgentHarness(
                 return Unusable("llm-invalid-selection", why!);
             }
 
-            var provider = chatClient.GetService<ChatClientMetadata>()?.ProviderName?.ToLowerInvariant() ?? "llm";
+            var provider = chatClient!.GetService<ChatClientMetadata>()?.ProviderName?.ToLowerInvariant() ?? "llm";
             return (chosen, "facts-selected", $"llm-{provider}", resolvedModel, null);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)

@@ -599,7 +599,7 @@ public sealed partial class ConversationTests
 
     private sealed class ScriptedAi(string? specialist, string? follows, string[]? facts) : IChatClient
     {
-        /// <summary>Everything that each call sent, with "\n" line ends.</summary>
+        /// <summary>Everything that each call sent, the instructions first, with "\n" line ends.</summary>
         public List<string> Sent { get; } = [];
 
         public List<JsonElement> Schemas { get; } = [];
@@ -612,8 +612,8 @@ public sealed partial class ConversationTests
         public async IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(
             IEnumerable<ChatMessage> messages, ChatOptions? options = null, [EnumeratorCancellation] CancellationToken cancellationToken = default)
         {
-            Sent.Add(string.Join("\n", messages.Select(m => m.Text)).ReplaceLineEndings("\n"));
-            var schema = ((ChatResponseFormatJson)options!.ResponseFormat!).Schema!.Value;
+            Sent.Add(string.Join("\n", messages.Select(m => m.Text).Prepend(options!.Instructions)).ReplaceLineEndings("\n"));
+            var schema = ((ChatResponseFormatJson)options.ResponseFormat!).Schema!.Value;
             Schemas.Add(schema);
             var order = Order().Match(Obeys ? Sent[^1] : string.Empty);
             HasObeyed |= order.Success;
@@ -631,7 +631,7 @@ public sealed partial class ConversationTests
 
         public Task<ChatResponse> GetResponseAsync(
             IEnumerable<ChatMessage> messages, ChatOptions? options = null, CancellationToken cancellationToken = default) =>
-            throw new NotSupportedException();
+            GetStreamingResponseAsync(messages, options, cancellationToken).ToChatResponseAsync(cancellationToken);
 
         public object? GetService(Type serviceType, object? serviceKey = null) => null;
 
