@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text;
 using System.Text.Json;
 using Kerbscope.Agents.Harness;
 using Kerbscope.Agents.Llm;
@@ -206,6 +205,9 @@ public sealed class SpecialistChooser(
         // Newer models reject a temperature, so none is set.
         var options = new ChatOptions
         {
+            Instructions = isFollowUp
+                ? SystemPrompt + FollowUpPrompt + (string.IsNullOrWhiteSpace(request.RegistrationNumber) ? NoCarOpenPrompt : CarOpenPrompt)
+                : SystemPrompt,
             ModelId = (llmOptions ?? new LlmOptions()).RoutingModel,
             MaxOutputTokens = 1_000,
             ResponseFormat = ChatResponseFormat.ForJsonSchema(isFollowUp ? FollowUpSchema : Schema),
@@ -221,21 +223,10 @@ public sealed class SpecialistChooser(
         timeout.CancelAfter(limit ?? DefaultLimit);
         try
         {
-            var reply = new StringBuilder();
-            await foreach (var update in client.GetStreamingResponseAsync(
-                [
-                    new(ChatRole.System, isFollowUp
-                        ? SystemPrompt + FollowUpPrompt + (string.IsNullOrWhiteSpace(request.RegistrationNumber) ? NoCarOpenPrompt : CarOpenPrompt)
-                        : SystemPrompt),
-                    new(ChatRole.User, $"{before}<question>{question}</question>")
-                ],
-                options,
-                timeout.Token))
-            {
-                reply.Append(update.Text);
-            }
+            var reply = await AiAgent.Create(client, "specialist-chooser", options)
+                .RunAsync($"{before}<question>{question}</question>", cancellationToken: timeout.Token);
 
-            using var json = JsonDocument.Parse(reply.ToString());
+            using var json = JsonDocument.Parse(reply.Text);
             var id = json.RootElement.GetProperty("specialist").GetString();
             if (ChoiceIds.Contains(id, StringComparer.Ordinal) || (isFollowUp && id == UnclearId))
             {

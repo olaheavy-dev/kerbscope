@@ -1,6 +1,6 @@
 # Status & Handover
 
-**Last updated:** 2026-12-29
+**Last updated:** 2026-12-30
 **Repository:** https://github.com/olaheavy-dev/kerbscope (public)
 **Current `main`:** see `git log origin/main`
 
@@ -9,7 +9,7 @@
 - **Pages:** Page 1 (the home page, which is now a chat, with Claude Haiku choosing the specialist and which checked facts an answer shows) and Page 2 (vehicle case file, 6 car shapes, each with "View in 3D" from PR #96, a realistic hatchback (PR #104) the saloon, SUV and coupe (PR #312), the estate and van (#304), and 15 specific UK models from PR #98) are built. Pages 3 to 5 have approved designs only.
 - **Car pictures (#240, #248):** every car is a plain picture, and only the MOT record adds numbered markers. The [plan](../superpowers/plans/2026-12-29-car-picture-options.md) has the choices, the repairs and the tests.
 - **Car colour (#383):** the picture of a checked car takes the colour that DVLA records, in the chat, the car window, the comparison, the quote and the report card. An unknown colour gives a flat grey car. The [plan](../superpowers/plans/2026-12-29-car-colour.md) has the method, the sizes and the tests.
-- **Backend:** .NET 11 API with live DVLA and DVSA clients, deterministic checks (`JevVerifiers`, `VehicleArchetypeClassifier`), MCP tool servers, a router with 4 specialist agents, and case files saved in Postgres.
+- **Backend:** .NET 11 API with live DVLA and DVSA clients, deterministic checks (`JevVerifiers`, `VehicleArchetypeClassifier`), MCP tool servers, a router with 4 specialists, and case files saved in Postgres.
 - **Reviews:** a full code review, a visual review and a comparison with the course repository were done in December. Their findings are issues #52 to #65.
 - **Trust fixes:** the plan is `docs/superpowers/plans/2026-12-24-trust-fixes.md`. #52 (PR #80, answers built from checked facts, which replaced PR #73), #53 with #70 (PR #76), #54 (PR #67), #55 (PR #68), #56 (PR #66), #57 with #77 (PR #88), #81 (PR #89), the small fixes #78, #79 and #82 (PR #90), the payment form #75 (PR #97), the YamlDotNet fix #71 (PR #83), 3D cars #3 (PR #96), and DVLA/DVSA errors #60 (PR #99) are merged, and so are the honest colours #58, #85 and #101 (PR #108), the first question #59 (PR #109) and the pins #94 (PR #110). Follow-up fixes from their review are merged too (PR #74).
 - **Evals:** `make evals` scores search without an AI (#113, PR #115). `make evals-paid` scores the AI that chooses a specialist, on 225 questions, and needs the owner's approval each time. `SETS=tuning` asks 125 of them, without the unseen ones. A run stops at 15p. A search question that used to work and stops working fails the check. The full run needs at least 98 of 100 unseen questions, 60 of 65 others, 32 of 35 off-topic questions, 9 of 10 greetings, and all 15 vague car questions.
@@ -39,7 +39,7 @@
 - **Car page look (#192, PR #229):** four checks sit under the car, the chosen marker shows its part's name, and the mileage shows as a line. The question box, the quote, the rights and the letter go on in the chat with the same car, so the page has no second assistant and no purchase form.
 - **Garage quote look (#191, PR #238):** the answer about the last MOT is under each line, the car shows under the number plate, and the page has its picture.
 - **Not found, error and loading pages (#196, PR #232):** each says what happened and gives one next step. The car page can try again, and keeps places for the answer and the car while it loads.
-- **Pricing, About and Privacy pages (#200, #199, #201, PR #235):** built, with no links to them. `/pricing` says that Kerbscope is free: the version with prices is switched off in the code, and the steps for buying are #233. About and Privacy have marked boxes for the owner's words.
+- **Pricing, About and Privacy pages (#200, #199, #201, PR #235):** built, with no links to them. `/pricing` says that Kerbscope is free: the version with prices is switched off in the code, and the steps for buying are #233. About and Privacy have the owner's approved words, and marked boxes for what is still to write on Privacy.
 - **Car report card (#244):** one card sums up the car. It opens in the chat, and the page `/cases/<plate>/card` is gone since #61. It says "Good", "Ask about this", "Extra cost", "Problem found" or "Not known" for each check, with no score. It saves as a picture or a PDF on the person's own device, with the plate hidden until they show it.
 - **Fewer questions (PR #207):** agents push branches and merge clean pull requests without a prompt. The owner still merges changes to permission settings.
 - **Footer links with very large text (#234):** the footer links stay on the screen with very large text.
@@ -87,6 +87,7 @@
 - **Guide page mock-ups (#352, under Epic #350):** **Direction A (`Editorial Handbook with Quick Contents Rail`)**. The owner confirmed the layout on 29 December 2026: "Yes, both (Recommended)". #420 made it royal blue and corrected its facts. Build from `docs/design-review/2026-review/guides/direction-a.html` and its `NOTES.md`. The owner approved the words of the first guide on the same day. Ready for `#292`.
 - **Old design pictures (#180, under Epic #350):** Removed the 3 superseded pre-redesign JPGs in `docs/design/` and the 60 superseded pre-#137 PNG renders under `docs/design-review/page-1-home/renders/` to `page-5-recovery-loading/renders/`, updated all five `REVIEW.md` files, and verified every kept picture in `docs/design-review/2026-review/` and `hero-car-cutout.webp` shows no plate that could belong to a real car. Epic #350 is complete.
 - **[MOT part examples (#326)](https://github.com/olaheavy-dev/kerbscope/pull/330)** merged in PR #330. They extend the #302 tests. The [plan](../superpowers/plans/2026-12-27-mot-part-examples.md) covers the shared examples, the response reader and all six models. The tests run offline. Keep private lookups local. The [front exhaust fix (#327)](https://github.com/olaheavy-dev/kerbscope/issues/327) puts the pin at the front in all three views and leaves the rear pipe unlit.
+- **Microsoft Agent Framework (#487):** both calls to the AI are agents of the framework ([decision 0010](../decisions/0010-microsoft-agent-framework.md)). Our code still writes every sentence and keeps the limits. Workflows are not used now: that is our recommendation, and the owner can change it.
 - **Royal blue (#382, #392):** the main colour is royal blue ([decision 0009](../decisions/0009-royal-blue-main-colour.md)). Green only means a good result.
 - **Home page and answers (#373, #374, #375):** "Follow one fault" stands below the chat. Each fact stands once, and longer explanations sit behind an info button.
 - **Details (#384, #385, #386):** a report card that reads well in a message, our own car part icons, and calm pages for a wrong address and an error.
@@ -104,7 +105,7 @@ The [coverage report](../superpowers/plans/2026-12-29-coverage.md) ranks ten gap
 ## Open pull requests
 
 - **Held back ([#187](https://github.com/olaheavy-dev/kerbscope/pull/187)):** ESLint 10, TypeScript 7 and the OpenTelemetry updates. The packages that use them do not support them yet. #186 lists what each waits for.
-- **Update proposals (#460):** all others are merged (#474, #475). #460 stays open for the Dependabot titles, and for a setting that keeps the held tracing update out of the group. The owner merges changes to that file.
+- **[Weekly update proposals (#460)](../superpowers/plans/2026-12-30-weekly-proposals.md):** #474 and #475 merged. Keep the tracing proposal separate until #186 clears. The owner merges the title and grouping changes.
 
 ## Start of the next session
 
@@ -120,11 +121,11 @@ On 28 December 2026 the owner said "we can do all before launch", so every batch
 2. **Batch 2, safe to go online** (#256, [plan](../superpowers/plans/2026-12-28-batch-2-safe-online.md)): built. Two parts wait for later batches: the paid run of #282 goes with #278, and the delete buttons of #168 and the rest of #62 go with sign-in.
 3. **Batch 3, watch it, and add finance and guides:**
    - Alerts (#263): the owner chose "UptimeRobot + Grafana (Recommended)" for #269. Next is #266 with #355. Sending to Grafana waits for infra, and for its name on the Privacy page.
-   - AI time and cost with Langfuse (#267): on branch `feat/ai-records`. It sends the time, model, tokens, cost and result, and no question, answer or number plate. It stays off until the owner approves its words on the Privacy page.
+   - AI time and cost with Langfuse (#267): built (#484), and off. It sends the time, model, tokens, cost and result, and no question, answer or number plate. The owner approved its words, and they are on the Privacy page. Infra puts the key on the server. Before Grafana is connected, send it errors only, or change those words.
    - Finance check (#155): #156 to #158. Build from the approved [design](../design-review/2026-review/finance/NOTES.md). The owner approved its words on 29 December 2026 ("Approve as they are"). No lawyer has read them. The calculation, the API, the card and the window are built. People find it by asking about finance in the chat: the owner has not yet said if the home page gets a button for it. [Plan](../superpowers/plans/2026-12-29-finance-check.md).
    - Guides (#297): #292 is built on branch `feat/guide-mot-results`. #293 to #296 come next. The owner approves the words of the others.
 4. **Batch 4, accounts:** #270 first, with a small trial of its package, then sign-in and saved cars (#160, #161). When sign-in opens, put this promise back on the Privacy page (#168): "the cars and questions that we save will stay until you delete them". #161 must settle what a saved car keeps, because records are kept for 24 hours at most.
-5. **Batch 5, conversation:** #63 and the free part of #283 are built on the branch `feat/chat-memory-63`. Left: the paid part of #283 (how well the real AI understands a follow-up), then #284, and the trial of two ways to write answers (#278, with #282 and #285), about 100 questions for under £10. The owner says yes before any paid call.
+5. **Batch 5, conversation:** #63 and the free part of #283 are built on the branch `feat/chat-memory-63`, and #487 on `feat/agent-framework`, which goes after it. Left: the paid part of #283 (how well the real AI understands a follow-up), then #284, and the trial of two ways to write answers (#278, with #282 and #285), about 100 questions for under £10. The owner says yes before any paid call.
 6. **Batch 6, extras:** a quote from a photo or PDF (#145, which needs an example from the owner and a yes to its paid AI calls), running costs (#289), buying a full check (#233, needs a data supplier) and videos (#171: made before launch, posted after it).
 7. **Launch:** the speed and accessibility check (#169), five people try it (#170), then open the site.
 
@@ -138,7 +139,7 @@ On 28 December 2026 the owner said "we can do all before launch", so every batch
 - Merge with `tools/queue-pr.sh`. Two worktrees can run browser tests at the same time with different ports, for example `E2E_PORT=7100` and `E2E_PORT=7200` ([plan](../superpowers/plans/2026-12-28-browser-ports.md)).
 - After a change to a page, make its pictures again with `--update-snapshots=all`: the 1% allowance hides small changes (#447).
 - Every feature is chat first: a short card, with the detail in a large window (#258). Home, About, Pricing, Privacy and the guides stay pages.
-- The pricing page is built and switched off. About and Privacy are built, and the footer does not link them yet. The owner's approved words are in infra issue 250. Fill the marked boxes with them, add the links and take away `robots`, so that search engines can find them.
+- The pricing page is built and switched off. About and Privacy are built, and the footer does not link them yet. The owner's approved words are in. Fill the marked boxes that are left, then add the links and take away `robots`, so that search engines can find them.
 - The quote matching is right on 61 of 120 unseen lines and claims too much on none of them (#216). A better score needs AI.
 - For #237, CI must keep the pictures of a failed run. That changes a workflow, so the owner merges it.
 - The videos are cartoon stories with AI voices that end in the real app. They use made-up cars, no government logos and facts from GOV.UK. Posting starts when the website is online.

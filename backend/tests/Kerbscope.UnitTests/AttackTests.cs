@@ -394,19 +394,19 @@ public sealed class AttackTests
         public async IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(
             IEnumerable<ChatMessage> messages, ChatOptions? options = null, [EnumeratorCancellation] CancellationToken cancellationToken = default)
         {
-            var sent = messages.ToArray();
-            Sent.Add(string.Join("\n", sent.Select(m => m.Text)));
-            var schema = ((ChatResponseFormatJson)options!.ResponseFormat!).Schema!.Value;
+            var instructions = options!.Instructions!;
+            Sent.Add(string.Join("\n", messages.Select(m => m.Text).Prepend(instructions)));
+            var schema = ((ChatResponseFormatJson)options.ResponseFormat!).Schema!.Value;
             var reply = schema.GetProperty("properties").TryGetProperty("specialist", out _) ? chooser : facts;
             await Task.Yield();
             yield return new ChatResponseUpdate(
                 ChatRole.Assistant,
-                reply.Replace("{instructions}", JsonEncodedText.Encode(sent[0].Text).ToString(), StringComparison.Ordinal));
+                reply.Replace("{instructions}", JsonEncodedText.Encode(instructions).ToString(), StringComparison.Ordinal));
         }
 
         public Task<ChatResponse> GetResponseAsync(
             IEnumerable<ChatMessage> messages, ChatOptions? options = null, CancellationToken cancellationToken = default) =>
-            throw new NotSupportedException();
+            GetStreamingResponseAsync(messages, options, cancellationToken).ToChatResponseAsync(cancellationToken);
 
         public object? GetService(Type serviceType, object? serviceKey = null) => null;
 
