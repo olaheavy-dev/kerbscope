@@ -33,7 +33,7 @@ Three versions of the same code, each with a stand-in for the AI:
 
 | | Before | Agents | Agents and workflow |
 | --- | --- | --- | --- |
-| Recordings that stay the same | 58 of 58 | 58 of 58 | 58 of 58 |
+| Recordings that stay the same ([what is compared](../../decisions/0010-microsoft-agent-framework.md#consequences)) | 58 of 58 | 58 of 58 | 58 of 58 |
 | AI calls for a question | 2 | 2 | 2 |
 | Memory allocated for a question | 1,890 KB | 1,953 KB | 2,067 KB |
 | Middle time of a question, best to worst round | 0.95 to 1.07 ms | 0.92 to 0.97 ms | 1.12 to 1.42 ms |
@@ -48,9 +48,11 @@ We also listened to every log at its most detailed level and to every trace, wit
 
 We broke each of these on purpose once, and saw the test fail.
 
+The last repair of the chat memory (#63) changed the tool events in three recordings: `follow-up-finds-nothing-alone`, `follow-up-in-a-row` and `follow-up-no-car-open`. We recorded them again on the chat memory alone, with no framework, and the code with the framework gives the same. No request to the AI changed.
+
 | What must stay true | Test |
 | --- | --- |
-| The requests and the page's events are the same, for 58 kinds of question | `AiRecordingTests`, with no recording changed |
+| The requests and the page's events are the same, for 58 kinds of question | `AiRecordingTests`, with no recording changed by the framework |
 | An agent's instructions are sent | `AnAgentsInstructionsAreSentAsTheSystemText` |
 | An agent's instructions are counted in the cost | `AnAgentsInstructionsCostAsMuchAsTheSameWordsInAMessage` |
 | The framework writes no trace and no log, whatever the settings are | `TheFrameworkWritesNoTraceAndNoLog` |

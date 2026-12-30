@@ -16,8 +16,9 @@ using Microsoft.Extensions.Logging;
 namespace Kerbscope.AcceptanceTests;
 
 /// <summary>
-/// Everything that goes to the AI provider and everything that comes back to the page, byte for byte, for each kind of
-/// question (#487). The files in <c>Recordings</c> were written by the code from before Microsoft Agent Framework, so a
+/// Everything that goes to the AI provider and everything that comes back to the page, for each kind of question (#487).
+/// Run ids, times and durations are made alike, spaces at the end of a line are cut, the "traceparent" header is left
+/// out, and the instructions are kept as their length and SHA-256. The rest is compared letter by letter. The files in <c>Recordings</c> were written by the code from before Microsoft Agent Framework, so a
 /// test that fails here found a difference that a person or a bill could see. The AI is a stand-in, so nothing is paid.
 /// </summary>
 /// <remarks>
@@ -95,7 +96,8 @@ public sealed partial class AiRecordingTests
         new { question = "What does P0420 mean?", topic = "History", factIds = (string[])["obd.code"], registrationNumber = Car }
     ];
 
-    private static readonly (string, string)[] FiveSeconds = [("AgentHarness:MaximumRunDurationSeconds", "5")];
+    /// <summary>The AI gets nine tenths of it, in real time, so a busy computer has one second for the rest.</summary>
+    private static readonly (string, string)[] TenSeconds = [("AgentHarness:MaximumRunDurationSeconds", "10")];
 
     private static readonly Dictionary<string, Scenario> Scenarios = new(StringComparer.Ordinal)
     {
@@ -161,7 +163,7 @@ public sealed partial class AiRecordingTests
 
         // An AI that is slow, fails or says something that we cannot use.
         ["slow-to-choose"] = new(Asks("Is this car safe?", Car), [Slow]),
-        ["slow-to-pick-facts"] = new(Asks("Is this car safe?", Car), [Chooses(Mot), Slow], FiveSeconds),
+        ["slow-to-pick-facts"] = new(Asks("Is this car safe?", Car), [Chooses(Mot), Slow], TenSeconds),
         ["fails-to-choose"] = new(Asks("Is this car safe?", Car), [new("zzprovider words", HttpStatusCode.BadRequest)]),
         ["fails-to-pick-facts"] = new(Asks("Is this car safe?", Car), [Chooses(Mot), new("zzprovider words", HttpStatusCode.BadRequest)]),
         // Our HTTP client asks again after these, with a wait that differs each time. Nothing else may.

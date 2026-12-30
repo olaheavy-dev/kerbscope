@@ -7,8 +7,8 @@ namespace Kerbscope.Agents.Llm;
 internal static class AiAgent
 {
     /// <summary>
-    /// The client is used as it is, so the framework adds no tools and no second call. Without a session, it keeps no
-    /// history. It gets no logger and no tracing: <see cref="MeteredChatClient"/> writes down each call without its words.
+    /// The client is used as it is, so the framework adds no tools and no second call. We pass no
+    /// session, so each run gets a new one that is thrown away, with its history. It gets no logger and no tracing: <see cref="MeteredChatClient"/> writes down each call without its words.
     /// </summary>
     public static ChatClientAgent Create(IChatClient client, string id, ChatOptions options) => new(client, new ChatClientAgentOptions
     {

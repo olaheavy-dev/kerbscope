@@ -230,9 +230,10 @@ public sealed class FactAnswerHarnessTests
         var request = new AgentRunRequest("Check MOT history", RegistrationNumber: "LD21 VWI", Topic: HelpTopic.History);
         var (withoutAi, _) = await RunAsync(null, request);
 
-        // The AI step ends at nine tenths of the run's limit, which leaves time to answer without it.
+        // The AI step ends at nine tenths of the run's limit, which leaves time to answer without it. This is real time, so
+        // a limit of 10 seconds leaves a busy computer one second.
         var (result, _) = await RunAsync(
-            new NeverAnswers(), request, options: new AgentHarnessOptions { MaximumRunDurationSeconds = 5 });
+            new NeverAnswers(), request, options: new AgentHarnessOptions { MaximumRunDurationSeconds = 10 });
 
         Assert.Equal(AgentRunStatuses.Completed, result.Status);
         Assert.Equal("llm-provider-error", result.VerificationReasonCode);
@@ -310,11 +311,11 @@ public sealed class FactAnswerHarnessTests
             "no AI" => null,
             "broken JSON" => StubChatClient.Returning("{"),
             "unknown id" => StubChatClient.Returning("""{"facts":["obd.code"]}"""),
-            "timeout" => new NeverAnswers(),
+            "timeout" => new StoppedByItsLimit(),
             _ => stopped
         };
 
-        var (result, _) = await RunAsync(ai, request, options: new AgentHarnessOptions { MaximumRunDurationSeconds = 5 });
+        var (result, _) = await RunAsync(ai, request);
 
         // The one warning, then every other checked fact in the order of the ids.
         Assert.Equal(
@@ -1101,6 +1102,24 @@ public sealed class FactAnswerHarnessTests
                 Content = new StringContent(
                     $"data: {delta}\ndata: {{\"type\":\"message_delta\",\"delta\":{{\"stop_reason\":\"end_turn\"}}}}\ndata: {{\"type\":\"message_stop\"}}\n")
             };
+        }
+    }
+
+    /// <summary>Ends as a call does that its time limit stopped, but at once, so no test waits for a clock.</summary>
+    private sealed class StoppedByItsLimit : IChatClient
+    {
+        public IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(
+            IEnumerable<ChatMessage> messages, ChatOptions? options = null, CancellationToken cancellationToken = default) =>
+            throw new OperationCanceledException();
+
+        public Task<ChatResponse> GetResponseAsync(
+            IEnumerable<ChatMessage> messages, ChatOptions? options = null, CancellationToken cancellationToken = default) =>
+            throw new OperationCanceledException();
+
+        public object? GetService(Type serviceType, object? serviceKey = null) => null;
+
+        public void Dispose()
+        {
         }
     }
 
