@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
@@ -9,8 +9,6 @@ import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { FAULT_LEVELS, FaultLevelShape } from "@/components/guides/FaultLevelShape";
 import { severityTone } from "@/lib/vehicles/severity";
-
-const GUIDE = "/guides/what-each-mot-result-means";
 
 const design = new DOMParser().parseFromString(
   readFileSync(
@@ -148,16 +146,24 @@ it.each(FAULT_LEVELS)("colours %s as the rest of the site does", (level) => {
 });
 
 describe("the list of guides", () => {
-  it("lists only the guide that exists, and says nothing of the others", () => {
+  it("lists the guides in the order that a person needs them", () => {
     render(<GuidesPage />);
-    const main = screen.getByRole("main");
-    expect(within(main).getAllByRole("link")).toHaveLength(1);
-    expect(within(main).getByRole("link", { name: "What each MOT result means" })).toHaveAttribute(
-      "href",
-      GUIDE,
-    );
-    expect(main).not.toHaveTextContent(/Before you buy|After you buy|MOT history|garage bill/);
-    expect(main.querySelectorAll("[data-level]")).toHaveLength(4);
+    const groups = ["Before you buy"].map((name) => {
+      const group = within(screen.getByRole("region", { name }));
+      return group.getAllByRole("link").map((link) => link.textContent);
+    });
+    expect(groups).toEqual([
+      ["What each MOT result means", "How to read a used car's MOT history"],
+    ]);
+  });
+
+  it("links to every guide page that exists, and to no other", () => {
+    render(<GuidesPage />);
+    const links = within(screen.getByRole("main")).getAllByRole("link");
+    const pages = readdirSync(join(process.cwd(), "src/app/guides"), { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map(({ name }) => `/guides/${name}`);
+    expect(links.map((link) => link.getAttribute("href")).sort()).toEqual(pages.sort());
   });
 
   it("has a title and a description, and search engines may list it", () => {

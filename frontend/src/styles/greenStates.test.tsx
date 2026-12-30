@@ -419,6 +419,8 @@ it("knows every file that uses the green, so that a new one is added here", () =
     "components/chat/CarResult.tsx",
     "components/chat/CopySummary.tsx",
     "components/chat/cardClasses.ts",
+    // The pass in the drawing of an MOT history.
+    "components/guides/HistoryDrawing.tsx",
     "lib/vehicles/buyerAnswer.ts",
   ]);
 });
