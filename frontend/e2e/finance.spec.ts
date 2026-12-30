@@ -153,7 +153,8 @@ const smallControls = (part: Locator) =>
  */
 async function clearOfTheQuestionBox(page: Page) {
   const buttons = card(page).locator("button:not(dialog *)");
-  await buttons.last().evaluate((button) => button.scrollIntoView({ block: "center" }));
+  // The card has no button while it waits for the answer.
+  await buttons.evaluateAll((all) => all.at(-1)?.scrollIntoView({ block: "center" }));
   const covered = await buttons.evaluateAll((all) =>
     all
       .filter((button) => {
@@ -184,6 +185,15 @@ async function openUp(page: Page) {
   await page.evaluate(() => document.querySelector("dialog[open] [data-scroller]")!.scrollTo(0, 0));
 }
 
+/** How many buttons the card has, where it is not two. */
+const BUTTONS: Partial<Record<StateName, number>> = {
+  empty: 1,
+  "half-filled": 1,
+  waiting: 0,
+  "wrong-figures": 1,
+  "too-many-payments": 1,
+};
+
 for (const name of NAMES) {
   test(`${name}: easy to use and read, in the window and on the card`, async ({ page }) => {
     await show(page, name);
@@ -200,6 +210,7 @@ for (const name of NAMES) {
     await page.evaluate(() => (document.documentElement.style.fontSize = ""));
 
     await inWindow(page).getByRole("button", { name: "Close" }).click();
+    await expect(card(page).locator("button:not(dialog *)")).toHaveCount(BUTTONS[name] ?? 2);
     await clearOfTheQuestionBox(page);
     await expectNoAccessProblems(page);
     expect(await smallControls(card(page))).toEqual([]);
