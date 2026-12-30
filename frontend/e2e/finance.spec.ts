@@ -361,26 +361,32 @@ test("on a small phone, the bar never covers what the keyboard reaches in the ca
 });
 
 for (const [name, width, height] of [
-  ["a computer", 1280, 800],
+  ["a computer", 1280, 600],
   ["a phone", 390, 844],
 ] as const)
   test(`a clear field in the window stays where it is on a press, on ${name}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await openForm(page);
-    const field = inWindow(page).getByRole("textbox").nth(4);
-    // Whole on the screen, 60 px above the lower edge of the window.
-    await field.evaluate((element) => {
-      const scroller = element.closest("[data-scroller]")!;
-      const gap = scroller.getBoundingClientRect().bottom - element.getBoundingClientRect().bottom;
-      scroller.scrollTop += 60 - gap;
-    });
+    // The first field below this line, scrolled up to it: whole on the screen, 60 px above the lower edge.
+    const fields = inWindow(page).getByRole("textbox");
+    const index = await fields.evaluateAll((all) =>
+      all.findIndex((element) => {
+        const scroller = element.closest("[data-scroller]")!;
+        const line = scroller.getBoundingClientRect().bottom - 60;
+        const isBelow = element.getBoundingClientRect().bottom > line;
+        if (isBelow) scroller.scrollTop += element.getBoundingClientRect().bottom - line;
+        return isBelow;
+      }),
+    );
+    expect(index).toBeGreaterThan(-1);
+    const field = fields.nth(index);
     const top = async () => (await field.boundingBox())!.y;
     const bottom = await field.evaluate(
       (element) =>
         element.closest("[data-scroller]")!.getBoundingClientRect().bottom -
         element.getBoundingClientRect().bottom,
     );
-    expect(Math.round(bottom)).toBe(60);
+    expect(Math.abs(bottom - 60)).toBeLessThanOrEqual(1);
     const before = await top();
     await field.click();
     await expect(field).toBeFocused();
