@@ -497,9 +497,6 @@ it("still checks the sums when the plate is not found, and drops the answer on a
 });
 
 const notice = () => screen.queryByText("You changed the quote");
-const lineOf = (match: HTMLElement) =>
-  match.closest("fieldset")!.querySelector("legend")!.textContent;
-
 /** Two lines, checked against a made-up last MOT. */
 async function checkTwoLines() {
   vi.spyOn(globalThis, "fetch").mockImplementation(async () => Response.json(audit()));
@@ -516,25 +513,44 @@ async function checkTwoLines() {
   expect(notice()).toBeNull();
 }
 
+/** Under a line, or above the lines: the words that are seen in place of the old ones. */
+const FROM_BEFORE = "From before your change";
+const marked = (element: HTMLElement) => within(element).queryByText(FROM_BEFORE) !== null;
+
 it.each([
-  ["another word", () => type("What is it for? (optional)", "Battery"), ["Line 1", "Line 2"]],
-  ["another price", () => type(PRICE, "5"), ["Line 1", "Line 2"]],
-  ["another total", () => type(TOTAL, "5"), ["Line 1", "Line 2"]],
-  ["another plate", () => type(PLATE, "LD21 VWI"), ["Line 1", "Line 2"]],
-  ["one more line", () => press("Add a line"), ["Line 1", "Line 2"]],
-  ["a line less", () => fireEvent.click(screen.getByLabelText("Remove line 1")), ["Line 1"]],
-])("keeps the answers after %s, each beside its own line", async (_, edit, beside) => {
+  ["another word", () => type("What is it for? (optional)", "Battery"), [true, false], false],
+  ["another price", () => type(PRICE, "5"), [false, false], false],
+  ["another total", () => type(TOTAL, "5"), [false, false], false],
+  ["another plate", () => type(PLATE, "LD21 VWI"), [true, true], true],
+  ["one more line", () => press("Add a line"), [false, false], false],
+  ["a line less", () => fireEvent.click(screen.getByLabelText("Remove line 1")), [false], false],
+])(
+  "keeps the answers after %s, and marks what is about something else",
+  async (_, edit, old, date) => {
+    await checkTwoLines();
+    const second = screen.getAllByTestId("line-match")[1]!.textContent;
+    edit();
+    expect(notice()).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "The total is correct" })).toBeInTheDocument();
+    const matches = screen.getAllByTestId("line-match");
+    expect(matches.map(marked)).toEqual(old);
+    // The one that was second still stands beside its own line, with its own words.
+    expect(matches.at(-1)!.textContent).toContain("Offside rear tyre worn");
+    if (!old.at(-1)) expect(matches.at(-1)!.textContent).toBe(second);
+    const above = screen.getByText(/^The last MOT was on/).parentElement!;
+    expect(marked(above)).toBe(date);
+    expect(screen.getAllByRole("status").map((status) => status.textContent)).toContain(
+      'You changed the quote. Press "Check the quote" for a new answer.',
+    );
+  },
+);
+
+it("takes the mark off a line when its words are put back", async () => {
   await checkTwoLines();
-  const second = screen.getAllByTestId("line-match")[1]!.textContent;
-  edit();
-  expect(notice()).toBeInTheDocument();
-  expect(screen.getByRole("heading", { name: "The total is correct" })).toBeInTheDocument();
-  const matches = screen.getAllByTestId("line-match");
-  expect(matches.map(lineOf)).toEqual(beside);
-  expect(matches.at(-1)!.textContent).toBe(second);
-  expect(screen.getAllByRole("status").map((status) => status.textContent)).toContain(
-    'You changed the quote. Press "Check the quote" for a new answer.',
-  );
+  type("What is it for? (optional)", "Battery");
+  type("What is it for? (optional)", "Front brake discs");
+  expect(screen.queryByText(FROM_BEFORE)).toBeNull();
+  expect(notice()).toBeNull();
 });
 
 it("does not say that the quote changed after the figure is put back", async () => {
@@ -576,7 +592,7 @@ it("keeps the old answers until the new ones have all arrived", async () => {
   expect(notice()).toBeNull();
 });
 
-it("ignores a late MOT answer to lines that have changed since", async () => {
+it("marks a MOT answer that arrives after its line changed", async () => {
   let reply: (response: Response) => void = () => {};
   vi.spyOn(globalThis, "fetch").mockReturnValue(new Promise((resolve) => (reply = resolve)));
   render(<QuoteTool />);
@@ -587,7 +603,39 @@ it("ignores a late MOT answer to lines that have changed since", async () => {
 
   type("What is it for? (optional)", "Rear tyre");
   await act(async () => reply(Response.json(audit())));
-  expect(screen.queryByRole("region", { name: "Your quote and the last MOT" })).toBeNull();
+  expect(marked(answers()[0]!)).toBe(true);
+  expect(notice()).toBeInTheDocument();
+  expect(screen.queryByText("Checking the last MOT...")).toBeNull();
+});
+
+it.each([
+  ["refused both times", () => {}],
+  ["worked the first time", () => answer()],
+])("does not wait for the MOT for ever when the sums are %s", async (_, first) => {
+  const refused = () =>
+    post.mockResolvedValue({
+      error: { error: "Too many checks." },
+      response: new Response(null, { status: 429 }),
+    } as never);
+  refused();
+  first();
+  const replies: ((response: Response) => void)[] = [];
+  vi.spyOn(globalThis, "fetch").mockImplementation(
+    () => new Promise((resolve) => replies.push(resolve)),
+  );
+  render(<QuoteTool />);
+  type(PLATE, "YP17KRI");
+  type(PRICE, "321");
+  press("Check the quote");
+  await waitFor(() => expect(post).toHaveBeenCalledTimes(1));
+  await act(async () => {});
+  refused();
+  press("Check the quote");
+  expect(await screen.findByText("Too many checks.")).toBeVisible();
+  // The last read is the one that shows.
+  await act(async () => replies.at(-1)!(Response.json(audit())));
+  expect(screen.queryByText("Checking the last MOT...")).toBeNull();
+  expect(await screen.findByTestId("line-match")).toBeVisible();
 });
 
 it("still compares the lines when the sums are refused, and shows the tester's notes", async () => {

@@ -38,6 +38,7 @@
 - **Chat home page, step 3 (#194, PR #227):** the rights check and the letter open in the chat too.
 - **Car page look (#192, PR #229):** four checks sit under the car, the chosen marker shows its part's name, and the mileage shows as a line. The question box, the quote, the rights and the letter go on in the chat with the same car, so the page has no second assistant and no purchase form.
 - **Garage quote look (#191, PR #238):** the answer about the last MOT is under each line, the car shows under the number plate, and the page has its picture.
+- **Garage quote after a change (#517):** the owner chose "Keep it, marked as old (Recommended)". The answer stays where it is, under "You changed the quote", and nothing from it can be copied. A note under a line says "From before your change" when its words or the number plate changed. The [plan](../superpowers/plans/2026-12-30-quote-old-answer.md) has the rule and the tests.
 - **Not found, error and loading pages (#196, PR #232):** each says what happened and gives one next step. The car page can try again, and keeps places for the answer and the car while it loads.
 - **Pricing, About and Privacy pages (#200, #199, #201, PR #235):** built, with no links to them. `/pricing` says that Kerbscope is free: the version with prices is switched off in the code, and the steps for buying are #233. About and Privacy have the owner's approved words, and marked boxes for what is still to write on Privacy.
 - **Car report card (#244):** one card sums up the car. It opens in the chat, and the page `/cases/<plate>/card` is gone since #61. It says "Good", "Ask about this", "Extra cost", "Problem found" or "Not known" for each check, with no score. It saves as a picture or a PDF on the person's own device, with the plate hidden until they show it.
@@ -112,7 +113,7 @@ The [coverage report](../superpowers/plans/2026-12-29-coverage.md) ranks ten gap
 
 1. **Batch 3** is in progress. See the four parts under "Next, in order", and look at the open pull requests and branches first.
 2. **Close batch 2** with one short summary for the owner: what merged, the pictures (the painted cars of #383 are for the owner to look at: "You choose, I review (Recommended)"), the new lines to read, and the choices that are left.
-3. **Small repairs:** #432 (the quote window jumps in Safari), #459 (an engine leak at the rear), #431 (tests can run on an old build), #447 (a picture test misses a small change), #442, #462, #463 and #471.
+3. **Small repairs:** #447 (a picture test misses a small change) is open. #431, #432, #442, #459, #462, #463 and #471 are done.
 
 ## Next, in order
 

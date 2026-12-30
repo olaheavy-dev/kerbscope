@@ -252,13 +252,38 @@ describe("the quote card", () => {
     expect(heading!.parentElement).toHaveClass(panel);
   });
 
-  it("says on the card that its answer is old after a line changes", async () => {
+  it("says on the card that its answer is old, and offers no message from it", async () => {
     await checkQuote({}, {});
     expect(cardText()).not.toContain("You changed the quote");
     fireEvent.change(screen.getByLabelText("Price, in pounds"), { target: { value: "90" } });
-    expect(cardText()).toContain(
-      'You changed the quotePress "Check the quote" for a new answer.The total is correct',
+    const how = 'Choose "Change the quote", then press "Check the quote".';
+    expect(cardText()).toContain(`You changed the quote${how}The total is correct`);
+    expect(screen.queryByRole("button", { name: "Write a message" })).toBeNull();
+    // For a screen reader too: the old heading alone would sound like the answer to what is there now.
+    const card = screen.getByRole("article");
+    expect(card.querySelector(":scope > [role=status]")).toHaveTextContent(
+      `You changed the quote. ${how}`,
     );
+  });
+
+  it("shows a second check that runs or fails, above the old answer", async () => {
+    await checkQuote({}, {});
+    let refuse = () => {};
+    vi.spyOn(api, "POST").mockReturnValue(
+      new Promise((resolve) => {
+        refuse = () =>
+          resolve({ error: { error: "Too many checks." }, response: new Response(null) });
+      }) as never,
+    );
+    fireEvent.change(screen.getByLabelText("Price, in pounds"), { target: { value: "90" } });
+    press("Check the quote");
+    expect(cardText()).toMatch(/Checking the quote.*The total is correct/);
+    await act(async () => refuse());
+    // The form in the window has the reason too.
+    expect(cardText().indexOf("Too many checks.")).toBeLessThan(
+      cardText().indexOf("You changed the quote"),
+    );
+    expect(cardText()).toContain("Too many checks.");
   });
 
   it("offers the message once the MOT is read, and says why an MOT could not be", async () => {

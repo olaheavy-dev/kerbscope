@@ -248,13 +248,25 @@ export function QuoteCard({
     <ToolCard
       name="Garage quote"
       number={number}
-      said={checking ? CHECKING_QUOTE : (failure ?? words?.heading ?? "")}
+      said={
+        checking
+          ? CHECKING_QUOTE
+          : (failure ??
+            (isOld ? `${CHANGED_QUOTE.title}. ${CHANGED_QUOTE.cardText}` : (words?.heading ?? "")))
+      }
       card={(open) =>
         checked && words && look ? (
           <>
+            {/* A second check that still runs, or gave no answer, shows above the old one. */}
+            <CheckState
+              checking={checking}
+              failure={failure}
+              title={CHECKING_QUOTE}
+              text="The lines, the VAT and the total."
+            />
             {isOld ? (
               <Notice tone="plain" title={CHANGED_QUOTE.title}>
-                <p>{CHANGED_QUOTE.text}</p>
+                <p>{CHANGED_QUOTE.cardText}</p>
               </Notice>
             ) : null}
             <Answer
@@ -276,7 +288,8 @@ export function QuoteCard({
                 View details
               </OpenButton>
               {/* What to ask depends on the last MOT, so the message comes after it. */}
-              {mot?.isReading ? null : (
+              {/* An old answer offers no message: it would be about figures that have changed. */}
+              {mot?.isReading || isOld ? null : (
                 <OpenButton Icon={LetterIcon} onOpen={(event) => open(event, "message")}>
                   Write a message
                 </OpenButton>
