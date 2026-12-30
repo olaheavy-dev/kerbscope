@@ -2,7 +2,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { connect } from "node:net";
 
 // No page sends a call this large, so the test makes the page's own call larger on its way out (#388). The real
-// servers refuse it. The API takes 16 KB from a question. The web server refuses more than 64 KB itself.
+// servers refuse it. The API takes 32 KB from a question. The web server refuses more than 64 KB itself.
 const enlarge = (page: Page, path: string, bytes: number) =>
   page.route(`**/api/v1/${path}`, (route) =>
     route.continue({ postData: route.request().postData() + " ".repeat(bytes) }),
@@ -14,7 +14,7 @@ const ask = async (page: Page, text: string) => {
 };
 
 for (const [server, bytes] of [
-  ["the API", 20_000],
+  ["the API", 40_000],
   ["the web server", 5_000_000],
 ] as const) {
   test(`a question that ${server} finds too large says so, and the next one works`, async ({
