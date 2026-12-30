@@ -24,6 +24,8 @@ export function send(port: number, path: string, { method = "GET", headers, body
     const sent = request({ host: "127.0.0.1", port, path, method, headers }, (reply) => {
       reply.resume();
       reply.on("end", () => done(reply.statusCode ?? 0));
+      // A reply that has begun and is then cut gives its error here, and not on the request.
+      reply.on("error", failed);
     });
     sent.on("error", failed);
     sent.end(body);
