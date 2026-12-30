@@ -253,7 +253,7 @@ it("does not say that the law assumes a fault for a return in the first 30 days"
   fillIn();
   check();
   await screen.findByRole("heading", { name: RETURN });
-  expect(screen.getByText(/You may need to show that the fault was there/)).toBeInTheDocument();
+  expect(screen.getByText(/You will need to show that the fault was there/)).toBeInTheDocument();
   expect(screen.queryByText(/The law treats the fault as there from the start/)).toBeNull();
 });
 
@@ -458,13 +458,13 @@ it("keeps the law's own words closed, and links every statement to its source", 
   for (const statement of statements) {
     const links = [...statement.querySelectorAll("a")];
     expect(links.length, statement.textContent!).toBeGreaterThan(0);
-    // The law comes first, but a chargeback is not a law. Only two other sites may explain a rule.
+    // The law comes first, but a chargeback is not a law. Only three other sites may explain a rule.
     if (!statement.textContent!.includes("chargeback")) {
       expect(links[0]!.href).toMatch(/^https:\/\/www\.legislation\.gov\.uk\//);
     }
     for (const link of links) {
       expect(link.href).toMatch(
-        /^https:\/\/www\.(legislation\.gov|financial-ombudsman\.org|citizensadvice\.org)\.uk\//,
+        /^https:\/\/www\.(legislation\.gov|financial-ombudsman\.org|citizensadvice\.org|nidirect\.gov)\.uk\//,
       );
     }
   }
