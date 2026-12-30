@@ -239,7 +239,9 @@ export function CompareForm({
               ) : audit && !first ? (
                 <p className="text-text-secondary text-base">{carName(audit.vehicle)}</p>
               ) : null}
-              {reference ? <ErrorReference value={reference} /> : null}
+              {reference ? (
+                <ErrorReference value={reference} subject={plainPlate(plates[index]!)} />
+              ) : null}
             </div>
           );
         })}

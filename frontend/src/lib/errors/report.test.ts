@@ -84,6 +84,9 @@ describe("what the browser reports", () => {
     // A script of another origin, and the browser's notice about ResizeObserver, have no error.
     breaks({ error: null });
     rejects(new DOMException("The person left.", "AbortError"));
+    // The server has written its line about these already.
+    breaks({ error: Object.assign(new Error(PLATE), { digest: "1234567" }) });
+    rejects(Object.assign(new Error(PLATE), { digest: "1234567" }));
     expect(sent).not.toHaveBeenCalled();
   });
 

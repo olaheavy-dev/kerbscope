@@ -11,7 +11,14 @@ const SAYS = {
  * The API's reference for an error, which we can find in our logs (#355). It stands after the message and outside its
  * alert, because a screen reader reads all of an alert at once, and this is 32 letters and numbers.
  */
-export function ErrorReference({ value }: { value: string }) {
+export function ErrorReference({
+  value,
+  subject,
+}: {
+  value: string;
+  /** What it is about, when the page can show two of these. It goes into the button's name. */
+  subject?: string;
+}) {
   const [result, setResult] = useState<keyof typeof SAYS | null>(null);
 
   useEffect(() => {
@@ -38,7 +45,7 @@ export function ErrorReference({ value }: { value: string }) {
         </p>
         <button
           type="button"
-          aria-label="Copy the reference"
+          aria-label={`Copy the reference${subject ? ` for ${subject}` : ""}`}
           onClick={() => void copy()}
           className="text-text-primary hover:bg-surface-hover inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full"
         >

@@ -97,6 +97,7 @@ describe("the reference under an error", () => {
     fireEvent.click(screen.getByRole("button", { name: /^Compare/ }));
     expect(await screen.findByText(REFERENCE)).toBeInTheDocument();
     expect(screen.getByText(OTHER)).toBeInTheDocument();
+    // Two buttons, so each says which car it is for.
     for (const plate of ["YP17KRI", "LD21VWI"])
       expect(
         screen.getByRole("button", { name: `Copy the reference for ${plate}` }),

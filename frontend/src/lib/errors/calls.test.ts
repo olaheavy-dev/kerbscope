@@ -184,6 +184,17 @@ describe("a call to the API", () => {
     expect(lines).toHaveLength(1);
   });
 
+  it("that fails and is cut keeps the reference that had arrived", async () => {
+    answer = (_, response) => {
+      const text = `{"title":"x","traceId":"${REFERENCE}","detail":"half`;
+      response.writeHead(500).write(text, () => setTimeout(() => response.destroy(), 20));
+    };
+    await expect((await call()).text()).rejects.toThrow();
+    await settled();
+    expect(lines).toMatchObject([{ status: 500, reference: REFERENCE }]);
+    expect(lines).toHaveLength(1);
+  });
+
   it.each([
     ["finishes", (body: ReadableStreamDefaultController) => body.close()],
     ["leaves", (_: ReadableStreamDefaultController, person: AbortController) => person.abort()],
