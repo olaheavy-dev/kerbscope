@@ -1,0 +1,167 @@
+using System.Net;
+using System.Text;
+using System.Text.Json;
+using Kerbscope.Agents.Llm;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Kerbscope.AcceptanceTests;
+
+/// <summary>
+/// A chat that goes on, through the whole server (#63). The AI service is a stand-in, so nothing is paid. The browser
+/// journeys run with no AI, so this is where a follow-up is answered from end to end.
+/// </summary>
+public sealed class ChatMemoryApiTests
+{
+    /// <summary>Links every question to the newest earlier one, when the request lets it.</summary>
+    private sealed class StandInAi : HttpMessageHandler
+    {
+        public List<string> Sent { get; } = [];
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var body = JsonElement.Parse(await request.Content!.ReadAsStringAsync(cancellationToken));
+            var text = string.Join('\n', Texts(body));
+            Sent.Add(text);
+            var reply = text.Contains("\nFacts:", StringComparison.Ordinal)
+                ? """{"facts":["mot.defects"]}"""
+                : text.Contains("<earlier>", StringComparison.Ordinal)
+                    ? """{"follows":"1","specialist":"mot-history-analyst"}"""
+                    : """{"specialist":"mot-history-analyst"}""";
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(
+                    "data: {\"type\":\"message_start\",\"message\":{\"usage\":{\"input_tokens\":900,\"output_tokens\":1}}}\n" +
+                    $"data: {{\"type\":\"content_block_delta\",\"index\":0,\"delta\":{{\"type\":\"text_delta\",\"text\":{JsonSerializer.Serialize(reply)}}}}}\n" +
+                    "data: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"end_turn\"},\"usage\":{\"output_tokens\":20}}\n" +
+                    "data: {\"type\":\"message_stop\"}\n",
+                    Encoding.UTF8,
+                    "text/event-stream")
+            };
+        }
+
+        /// <summary>Every string in the request.</summary>
+        private static IEnumerable<string> Texts(JsonElement json) => json.ValueKind switch
+        {
+            JsonValueKind.String => [json.GetString()!],
+            JsonValueKind.Array => json.EnumerateArray().SelectMany(Texts),
+            JsonValueKind.Object => json.EnumerateObject().SelectMany(p => Texts(p.Value)),
+            _ => []
+        };
+    }
+
+    private static WebApplicationFactory<Program> Server(StandInAi ai, string limitPounds = "1.00") =>
+        new WebApplicationFactory<Program>().WithWebHostBuilder(builder => builder
+            .UseSetting("Llm:ApiKey", "test-value")
+            .UseSetting("Llm:BaseUrl", "http://localhost:1")
+            .UseSetting("Llm:DailyLimitPounds", limitPounds)
+            .UseSetting("ConnectionStrings:kerbscope", string.Empty)
+            .ConfigureServices(services => services
+                .AddHttpClient<AnthropicChatClient>()
+                .ConfigurePrimaryHttpMessageHandler(() => ai)));
+
+    private static async Task<JsonElement> AskAsync(HttpClient client, object question)
+    {
+        using var response = await client.PostAsJsonAsync("/v1/assistant/run", question);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        return await response.Content.ReadFromJsonAsync<JsonElement>();
+    }
+
+    [Fact]
+    public async Task AFollowUpIsUnderstood_AndASecondCarGetsOnlyItsOwnFacts()
+    {
+        using var ai = new StandInAi();
+        await using var server = Server(ai);
+        using var client = server.CreateClient();
+
+        var first = await AskAsync(client, new { message = "Any faults on YP17 KRI?", registrationNumber = "YP17 KRI" });
+        object[] history =
+        [
+            new { question = "Any faults on YP17 KRI?", topic = "History", factIds = first.GetProperty("factIds"), registrationNumber = "YP17 KRI" }
+        ];
+        ai.Sent.Clear();
+        var followUp = await AskAsync(client, new { message = "is that dangerous?", registrationNumber = "YP17KRI", history });
+
+        Assert.Equal("Completed", followUp.GetProperty("status").GetString());
+        Assert.Contains("front brake disc worn", followUp.GetProperty("summary").GetString(), StringComparison.Ordinal);
+        Assert.Equal(2, ai.Sent.Count);
+        Assert.Contains("1. Any faults on [registration]? (topic: history; showed: mot.defects)", ai.Sent[0], StringComparison.Ordinal);
+        Assert.Contains("Earlier question: Any faults on [registration]? (topic: history; showed: mot.defects)", ai.Sent[1], StringComparison.Ordinal);
+
+        ai.Sent.Clear();
+        var second = await AskAsync(client, new { message = "is that dangerous?", registrationNumber = "MK15 CLI", history });
+
+        Assert.All(ai.Sent, sent => Assert.DoesNotContain("Any faults", sent, StringComparison.Ordinal));
+        Assert.Contains("sill corroded", second.GetProperty("summary").GetString(), StringComparison.Ordinal);
+        Assert.DoesNotContain("front brake disc", second.GetRawText(), StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("YP17", second.GetRawText(), StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task AtTheDailyLimit_AFollowUpGetsTheTopics()
+    {
+        using var ai = new StandInAi();
+        await using var server = Server(ai, limitPounds: "0");
+        using var client = server.CreateClient();
+
+        var reply = await AskAsync(client, new
+        {
+            message = "is that dangerous?",
+            registrationNumber = "YP17 KRI",
+            history = new[] { new { question = "Any faults?", topic = "History" } }
+        });
+
+        Assert.Equal("TopicNeeded", reply.GetProperty("status").GetString());
+        Assert.Empty(ai.Sent);
+    }
+
+    [Theory]
+    [InlineData("/v1/assistant/run")]
+    [InlineData("/v1/assistant/stream")]
+    public async Task TooLongOrEmptyEarlierQuestions_AreRefusedBeforeTheAi(string path)
+    {
+        using var ai = new StandInAi();
+        await using var server = Server(ai);
+        using var client = server.CreateClient();
+        var good = new { question = new string('a', 1_000) };
+        foreach (var history in (object?[][])
+        [
+            [new { question = new string('a', 1_001) }],
+            [new { question = " " }],
+            [new { topic = "History" }],
+            [null]
+        ])
+        {
+            using var response = await client.PostAsJsonAsync(path, new { message = "is it?", history });
+            Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        }
+
+        // The limit on how many is the harness's own, and it says why.
+        using var tooMany = await client.PostAsJsonAsync(path, new { message = "is it?", history = new[] { good, good, good, good } });
+        Assert.Contains("the limit is 3 messages", await tooMany.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+        Assert.Empty(ai.Sent);
+        using var most = await client.PostAsJsonAsync(path, new { message = "is it?", history = new[] { good, good, good } });
+        Assert.Equal(HttpStatusCode.OK, most.StatusCode);
+    }
+
+    [Fact]
+    public async Task NoEarlierQuestionIsSavedWithTheAnswer()
+    {
+        using var ai = new StandInAi();
+        await using var server = Server(ai);
+        using var client = server.CreateClient();
+        client.DefaultRequestHeaders.Add("X-Dev-User", "driver-memory");
+
+        await AskAsync(client, new
+        {
+            message = "is that dangerous?",
+            registrationNumber = "YP17 KRI",
+            history = new[] { new { question = "zzearlier words", topic = "History" } }
+        });
+        using var saved = await client.PostAsJsonAsync("/v1/cases/lookup", new { registrationNumber = "YP17 KRI" });
+
+        var body = await saved.Content.ReadAsStringAsync();
+        Assert.Contains("is that dangerous?", body, StringComparison.Ordinal);
+        Assert.DoesNotContain("zzearlier", body, StringComparison.Ordinal);
+    }
+}

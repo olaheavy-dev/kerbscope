@@ -11,9 +11,19 @@ public sealed record AgentDefinition(
     string Instructions,
     IReadOnlySet<string> AllowedTools);
 
-public sealed record AgentConversationTurn(
-    string Role,
-    string Content);
+/// <summary>
+/// One question that the person asked earlier in the open chat (#63). It is untrusted text: it only helps the AI to
+/// understand the new question. <see cref="EarlierQuestions"/> has its limits.
+/// </summary>
+/// <param name="Question">The person's words, or the words on the button that they pressed.</param>
+/// <param name="Topic">What its answer was about.</param>
+/// <param name="FactIds">Which checked facts its answer showed, by id and never by value.</param>
+/// <param name="RegistrationNumber">The car that it was about. A question about another car is not used.</param>
+public sealed record EarlierQuestion(
+    string Question,
+    HelpTopic? Topic = null,
+    IReadOnlyList<string>? FactIds = null,
+    string? RegistrationNumber = null);
 
 public sealed record CraCheckInput(
     DateOnly PurchaseDate,
@@ -39,6 +49,7 @@ public enum HelpTopic
 /// True only when the person pressed the letter button on a finished rights check. Only then may a letter quote buyer rights law,
 /// because typed words do not reliably say who a letter is for.
 /// </param>
+/// <param name="History">The last questions of the open chat, oldest first. Nothing saves them.</param>
 /// <param name="RecallQuestion">
 /// True when the page read the words as a question about safety recalls. An answer about the car's history then
 /// gives its place to the page's recall card: see <see cref="AgentRunResult.ShowsRecallCard"/>.
@@ -48,10 +59,17 @@ public sealed record AgentRunRequest(
     string? RegistrationNumber = null,
     IReadOnlyList<QuoteLineItem>? QuoteItems = null,
     CraCheckInput? CraInput = null,
-    IReadOnlyList<AgentConversationTurn>? History = null,
+    IReadOnlyList<EarlierQuestion>? History = null,
     bool DealerLetter = false,
     HelpTopic? Topic = null,
-    bool RecallQuestion = false);
+    bool RecallQuestion = false)
+{
+    /// <summary>
+    /// The one earlier question that this one goes on from. Only <c>SpecialistChooser</c> finds it, so a caller
+    /// cannot send it.
+    /// </summary>
+    internal EarlierQuestion? Follows { get; init; }
+}
 
 public sealed record AgentHandoff(
     string FromAgent,

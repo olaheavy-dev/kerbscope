@@ -590,6 +590,11 @@ app.MapPost("/v1/assistant/run", async (
         return badMessage;
     }
 
+    if (ValidateHistory(req.History) is { } badHistory)
+    {
+        return badHistory;
+    }
+
     if (req.CraInput is { } cra &&
         ValidateCraInput(cra.PurchaseDate, cra.FaultReportedDate, JevVerifiers.GetUkToday(timeProvider), cra.CashPriceGbp) is { } problem)
     {
@@ -605,7 +610,7 @@ app.MapPost("/v1/assistant/run", async (
     }
 
     return Results.Ok(result);
-}).WithName("RunAssistant").WithMetadata(new VisitorLimit(VisitorAction.Question))
+}).WithName("RunAssistant").WithMetadata(new VisitorLimit(VisitorAction.Question), BodyLimits.Question)
     .Produces<AgentRunResult>();
 
 var sseJsonOptions = new JsonSerializerOptions(JsonSerializerDefaults.Web);
@@ -623,6 +628,11 @@ app.MapPost("/v1/assistant/stream", async (
     if (ValidateMessage(req.Message) is { } badMessage)
     {
         return badMessage;
+    }
+
+    if (ValidateHistory(req.History) is { } badHistory)
+    {
+        return badHistory;
     }
 
     if (req.CraInput is { } cra &&
@@ -665,7 +675,7 @@ app.MapPost("/v1/assistant/stream", async (
     }
 
     return Results.Empty;
-}).WithName("StreamAssistant").WithMetadata(new VisitorLimit(VisitorAction.Question));
+}).WithName("StreamAssistant").WithMetadata(new VisitorLimit(VisitorAction.Question), BodyLimits.Question);
 
 app.MapAnswerRatings();
 
@@ -771,6 +781,20 @@ static IResult? ValidateMessage(string? message)
     return problem is null
         ? null
         : Results.ValidationProblem(new Dictionary<string, string[]> { [nameof(AgentRunRequest.Message)] = [problem] });
+}
+
+// The page keeps to this limit (lib/chat/earlier.ts). Here it also stops a caller that does not use our page. The
+// harness refuses too many of them.
+static IResult? ValidateHistory(IReadOnlyList<EarlierQuestion>? history)
+{
+    var isWrong = history?.Any(earlier => string.IsNullOrWhiteSpace(earlier?.Question)
+        || earlier.Question.Length > EarlierQuestions.MostCharacters) == true;
+    return isWrong
+        ? Results.ValidationProblem(new Dictionary<string, string[]>
+        {
+            [nameof(AgentRunRequest.History)] = [$"Each earlier question needs 1 to {EarlierQuestions.MostCharacters:N0} characters."]
+        })
+        : null;
 }
 
 // Every other environment is treated as the live website.
