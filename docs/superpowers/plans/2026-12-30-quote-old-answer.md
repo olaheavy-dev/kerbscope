@@ -7,6 +7,9 @@ A note above the answer says "You changed the quote", then 'Press "Check the quo
 in the answer's own column, after the fields on a phone, so it moves no field. The status line says it once. The
 card in the chat shows it too, as the finance card does.
 
+On a tall screen the window was centred, so a note that made it higher lifted the fields. A window with a form now
+starts at the top.
+
 ## What each change does
 
 | Change | Result, sums and message | Notes beside the lines |
