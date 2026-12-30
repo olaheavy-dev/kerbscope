@@ -12,7 +12,7 @@ public sealed class AgentHarnessOptions
 
     public bool Enabled { get; set; } = true;
     public int MaximumRunDurationSeconds { get; set; } = 120;
-    public int MaximumConversationMessages { get; set; } = 20;
+    public int MaximumConversationMessages { get; set; } = EarlierQuestions.Most;
     public int MaximumAvailableTools { get; set; } = 20;
     public int MaximumToolIterations { get; set; } = 5;
 
@@ -59,10 +59,10 @@ public sealed class AgentHarnessOptions
                 "AgentHarness:MaximumRunDurationSeconds must be between 5 and 120.");
         }
 
-        if (MaximumConversationMessages is < 1 or > 100)
+        if (MaximumConversationMessages is < 1 or > EarlierQuestions.Most)
         {
             throw new InvalidOperationException(
-                "AgentHarness:MaximumConversationMessages must be between 1 and 100.");
+                $"AgentHarness:MaximumConversationMessages must be between 1 and {EarlierQuestions.Most}.");
         }
 
         if (MaximumAvailableTools is < 1 or > 100)
