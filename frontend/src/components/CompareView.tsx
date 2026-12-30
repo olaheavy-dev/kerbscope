@@ -14,10 +14,10 @@ import { sellerQuestions } from "@/lib/vehicles/sellerQuestions";
 import { resolveVehicleVisual } from "@/lib/vehicles/vehicleAssets";
 
 /** Two columns on every phone, and one when the letters are very large. */
-const COLUMNS_CLASS = "grid gap-x-3.5 gap-y-3 @min-[17rem]:grid-cols-2 sm:gap-x-8";
+const COLUMNS_CLASS = "grid gap-x-4 gap-y-3 @min-[17rem]:grid-cols-2 sm:gap-x-8";
 const CAR_NAME_CLASS =
   "text-text-primary inline-flex min-h-11 items-start underline underline-offset-4";
-const HEADING_CLASS = "text-text-primary text-[1.0625rem] leading-snug font-bold";
+const HEADING_CLASS = "text-text-primary text-[1.0625rem] leading-snug font-bold text-balance";
 
 /** The answer in a few words, before any detail. */
 export function HowTheyDiffer({ pair }: { pair: CarPair }) {
@@ -25,7 +25,7 @@ export function HowTheyDiffer({ pair }: { pair: CarPair }) {
   return (
     <div>
       <h3 className="text-accent-primary text-base font-bold">How they differ</h3>
-      <div className="text-text-primary mt-1 flex flex-col gap-1.5 text-lg leading-snug font-semibold break-words">
+      <div className="text-text-primary mt-1 flex max-w-[68ch] flex-col gap-1.5 text-lg leading-snug font-semibold break-words">
         {both ? <p>{both}</p> : null}
         {each.length > 0 ? (
           <ul className="flex list-disc flex-col gap-1.5 pl-5">
@@ -134,17 +134,17 @@ export function CompareQuestions({ pair }: { pair: CarPair }) {
 export function CompareLimits({ pair }: { pair: CarPair }) {
   return (
     <>
-      <section className="bg-bg-tertiary rounded-lg px-4.5 py-4 text-base">
+      <section className="bg-bg-tertiary rounded-lg p-4 text-base">
         <h3 className={`${HEADING_CLASS} flex items-center gap-2`}>
           <NotKnownIcon className="text-text-secondary h-5 w-5 shrink-0" />
           Not checked
         </h3>
-        <p className="text-text-secondary mt-1.5">
+        <p className="text-text-secondary mt-1.5 max-w-[68ch]">
           Money owed, theft and write-offs, for both cars. See and drive a car, and get a full
           history check, before you pay.
         </p>
       </section>
-      <p className="text-text-secondary text-[0.8125rem] leading-normal">
+      <p className="text-text-secondary max-w-[68ch] text-[0.8125rem] leading-normal">
         {sources(pair)} The pictures are illustrations. Contains public sector information licensed
         under the Open Government Licence v3.0.
       </p>
@@ -207,7 +207,7 @@ function CarColumn({
       <div>
         <NumberPlate plate={vehicle.registrationNumber} size="compact" />
       </div>
-      <h3 className="min-w-0 text-lg leading-tight font-bold break-words sm:text-2xl">
+      <h3 className="min-w-0 text-lg leading-tight font-bold text-balance break-words sm:text-2xl">
         {onOpen ? (
           <button
             type="button"
@@ -222,7 +222,7 @@ function CarColumn({
         )}
       </h3>
       <div
-        className={`flex min-w-0 flex-col gap-1.5 rounded-lg p-3 sm:flex-row sm:gap-3 sm:p-4.5 ${ANSWER_CLASS[tone]}`}
+        className={`flex min-w-0 flex-col gap-1.5 rounded-lg p-3 sm:flex-row sm:gap-3 sm:p-4 ${ANSWER_CLASS[tone]}`}
       >
         <Icon className={`h-6 w-6 shrink-0 ${ANSWER_ICON_CLASS[tone]}`} />
         <p className="text-text-primary text-base leading-snug font-bold break-words sm:text-lg">
