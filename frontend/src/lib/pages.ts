@@ -4,6 +4,7 @@ export const PAGES: readonly string[] = [
   "/about",
   "/guides",
   "/guides/how-to-read-a-used-cars-mot-history",
+  "/guides/is-my-garage-bill-right",
   "/guides/what-each-mot-result-means",
   "/guides/what-to-check-when-you-view-a-used-car",
   "/privacy",
