@@ -169,8 +169,8 @@ public sealed record AgentRunResult(
     public AnswerCard? Card { get; init; }
 
     /// <summary>
-    /// True when the page shows its recall card and not <see cref="Summary"/>. The page and the saved car both
-    /// go by this, so a saved car never holds an answer that the person did not see (#364).
+    /// True when the page shows its recall card and not <see cref="Summary"/>. A saved conversation must go by
+    /// this too, so that it never holds an answer that the person did not see (#364).
     /// </summary>
     public bool ShowsRecallCard { get; init; }
 

@@ -30,7 +30,7 @@ public sealed class VisitorCarCheckTests
 
     /// <summary>Every endpoint that can reach DVLA or DVSA. A new endpoint fails the test below until it is placed.</summary>
     private static readonly string[] CanLookUp =
-        ["/v1/vehicles/audit", "/v1/assistant/run", "/v1/assistant/stream", "/mcp"];
+        ["/v1/vehicles/audit", "/v1/assistant/run", "/v1/assistant/stream", "/mcp", "/v1/cases/save-car"];
 
     private static readonly string[] CannotLookUp =
     [
@@ -49,7 +49,7 @@ public sealed class VisitorCarCheckTests
 
     public static TheoryData<string, string> Ways()
     {
-        var ways = new TheoryData<string, string> { { "/v1/vehicles/audit", "check" } };
+        var ways = new TheoryData<string, string> { { "/v1/vehicles/audit", "check" }, { "/v1/cases/save-car", "save" } };
         foreach (var path in (string[])["/v1/assistant/run", "/v1/assistant/stream"])
         {
             foreach (var way in Enum.GetNames<HelpTopic>().Append(DealerLetter).Append(AiChoosesHistory).Append(AiChoosesLetter))
@@ -165,7 +165,7 @@ public sealed class VisitorCarCheckTests
             method = "tools/call",
             @params = new { name = way, arguments = new { registrationNumber = plate } }
         },
-        ("/v1/vehicles/audit", _) => new { registrationNumber = plate },
+        ("/v1/vehicles/audit" or "/v1/cases/save-car", _) => new { registrationNumber = plate },
         (_, DealerLetter) => new
         {
             message = "Write the letter",
@@ -183,6 +183,11 @@ public sealed class VisitorCarCheckTests
         using var request = new HttpRequestMessage(HttpMethod.Post, path) { Content = JsonContent.Create(Body(path, way, plate)) };
         request.Headers.Add("X-Kerbscope-Visitor", new string('a', 64));
         request.Headers.Add("Accept", ["application/json", "text/event-stream"]);
+        if (path == "/v1/cases/save-car")
+        {
+            request.Headers.Add("X-Dev-User", "driver-limits");
+        }
+
         using var response = await client.SendAsync(request);
         var text = await response.Content.ReadAsStringAsync();
         Assert.True(response.StatusCode is HttpStatusCode.OK or HttpStatusCode.TooManyRequests, $"{response.StatusCode}: {text}");
@@ -241,6 +246,39 @@ public sealed class VisitorCarCheckTests
         Assert.DoesNotContain(Words, await AskAsync(client, "/v1/assistant/run", topic, "AA11AAA"), StringComparison.Ordinal);
         Assert.Contains(Words, await AskAsync(client, "/v1/assistant/run", topic, "BB22BBB"), StringComparison.Ordinal);
         Assert.Equal(["AA11AAA"], records.Dvla);
+    }
+
+    [Fact]
+    public async Task SavingACarJustChecked_IsNoNewCarCheck()
+    {
+        var records = new Records();
+        await using var server = Server(records, carChecks: 1);
+        using var client = server.CreateClient();
+
+        await AskAsync(client, "/v1/vehicles/audit", "check", "AA11AAA");
+        var asked = records.Requests;
+
+        Assert.DoesNotContain(Words, await AskAsync(client, "/v1/cases/save-car", "save", "AA11AAA"), StringComparison.Ordinal);
+        Assert.DoesNotContain(Words, await AskAsync(client, "/v1/cases/save-car", "save", "AA11AAA"), StringComparison.Ordinal);
+        Assert.Equal(asked, records.Requests);
+        Assert.Contains(Words, await AskAsync(client, "/v1/cases/save-car", "save", "BB22BBB"), StringComparison.Ordinal);
+    }
+
+    /// <summary>The car is in memory and DVSA's answer is not, so the limit, and not an outage, is the reason.</summary>
+    [Fact]
+    public async Task ASaveThatWouldAskDvsaAgain_AfterTheLimit_SavesNothing()
+    {
+        var records = new Records { IsDvsaDown = true };
+        await using var server = Server(records, carChecks: 1);
+        using var client = server.CreateClient();
+        await AskAsync(client, "/v1/vehicles/audit", "check", "AA11AAA");
+        records.IsDvsaDown = false;
+
+        Assert.Contains(Words, await AskAsync(client, "/v1/cases/save-car", "save", "AA11AAA"), StringComparison.Ordinal);
+
+        client.DefaultRequestHeaders.Add("X-Dev-User", "driver-limits");
+        using var lookup = await client.PostAsJsonAsync("/v1/cases/lookup", new { registrationNumber = "AA11AAA" });
+        Assert.Equal(HttpStatusCode.NotFound, lookup.StatusCode);
     }
 
     /// <summary>DVSA did not answer, so nothing of its is kept, and a question would ask it again.</summary>

@@ -383,6 +383,16 @@ public sealed class KerbscopeApiSteps : IDisposable
         _client.DefaultRequestHeaders.Add("X-Dev-User", userId);
     }
 
+    [When("I save the car with registration {string}")]
+    public async Task WhenISaveTheCarWithRegistration(string registration)
+    {
+        _response = await _client.PostAsJsonAsync(
+            "/v1/cases/save-car",
+            new VehicleAuditRequest(registration),
+            JsonOptions);
+        await ParseBodyAsync();
+    }
+
     [When("I look up the persisted case file for registration {string}")]
     public async Task WhenILookUpThePersistedCaseFileForRegistration(string registration)
     {

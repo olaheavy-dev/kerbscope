@@ -438,7 +438,7 @@ public sealed class ProviderErrorTests
 
         if (before == "full check first")
         {
-            await client.PostAsJsonAsync("/v1/vehicles/audit", plate);
+            await client.PostAsJsonAsync("/v1/cases/save-car", plate);
         }
         else if (before == "assistant run first")
         {
@@ -446,8 +446,8 @@ public sealed class ProviderErrorTests
         }
 
         dvsa.Down = true;
-        var audit = await client.PostAsJsonAsync("/v1/vehicles/audit", plate);
-        Assert.Equal(HttpStatusCode.OK, audit.StatusCode);
+        var save = await client.PostAsJsonAsync("/v1/cases/save-car", plate);
+        Assert.Equal(HttpStatusCode.OK, save.StatusCode);
 
         var saved = await (await client.PostAsJsonAsync("/v1/cases/lookup", plate)).Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal(expectedSource, saved.GetProperty("caseFile").GetProperty("motSource").GetString());

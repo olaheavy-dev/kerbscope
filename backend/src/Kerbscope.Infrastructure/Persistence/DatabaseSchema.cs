@@ -26,8 +26,8 @@ public static class DatabaseSchema
     ];
 
     /// <summary>
-    /// Applies what is missing, and keeps every row. Safe to run again, and by two at once: EF Core locks its
-    /// history table. <paramref name="say"/> gets a line for each migration that it applies.
+    /// Applies what is missing, and keeps every row. Safe to run again, and by two at once.
+    /// <paramref name="say"/> gets a line for each migration that it applies.
     /// </summary>
     public static async Task MigrateAsync(
         string connectionString, Action<string>? say = null, CancellationToken ct = default)
@@ -39,6 +39,14 @@ public static class DatabaseSchema
                 data => say?.Invoke($"Applying {((MigrationEventData)data).Migration.GetType().GetCustomAttribute<MigrationAttribute>()!.Id}."))));
         // Opened here first, because MigrateAsync would make a database that does not exist, such as a mistyped name.
         await db.Database.OpenConnectionAsync(ct);
+
+        // EF Core's own lock is let go after each migration, so a second run could then apply the next one again.
+        // This one is on a connection of its own, for the whole run. It belongs to a transaction, so it also works
+        // behind a connection pooler, and ends by itself if the program dies.
+        await using var turn = new KerbscopeDbContext(KerbscopeDb.Options(connectionString));
+        await using var held = await turn.Database.BeginTransactionAsync(ct);
+        await turn.Database.ExecuteSqlAsync(
+            $"SELECT pg_advisory_xact_lock(hashtextextended('kerbscope migrate ' || current_schema(), 0))", ct);
         await db.Database.MigrateAsync(ct);
     }
 

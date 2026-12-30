@@ -16,7 +16,7 @@ partial class KerbscopeDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261229014945_InitialCreate";
+    public override string LastMigrationId => "20261230225153_AddSavedCarColumns";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -114,6 +114,10 @@ partial class KerbscopeDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("uuid")
                     .HasColumnName("case_id");
 
+                b.Property<DateOnly?>("CheckedOn")
+                    .HasColumnType("date")
+                    .HasColumnName("checked_on");
+
                 b.Property<DateTimeOffset>("CreatedAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("created_at");
@@ -126,9 +130,25 @@ partial class KerbscopeDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("text")
                     .HasColumnName("latest_verification_json");
 
+                b.Property<string>("Make")
+                    .HasColumnType("text")
+                    .HasColumnName("make");
+
+                b.Property<string>("Model")
+                    .HasColumnType("text")
+                    .HasColumnName("model");
+
+                b.Property<DateOnly?>("MotExpiryDate")
+                    .HasColumnType("date")
+                    .HasColumnName("mot_expiry_date");
+
                 b.Property<string>("MotSource")
                     .HasColumnType("text")
                     .HasColumnName("mot_source");
+
+                b.Property<string>("ShortAnswer")
+                    .HasColumnType("text")
+                    .HasColumnName("short_answer");
 
                 b.Property<DateTimeOffset>("UpdatedAt")
                     .HasColumnType("timestamp with time zone")

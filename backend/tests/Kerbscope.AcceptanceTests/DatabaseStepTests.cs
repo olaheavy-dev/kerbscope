@@ -213,7 +213,9 @@ public sealed partial class DatabaseStepTests
             (SELECT string_agg(t::text, ';') FROM ai_spend_days t),
             (SELECT string_agg(t::text, ';') FROM answer_ratings t),
             (SELECT string_agg(t::text, ';') FROM answer_rating_days t),
-            (SELECT string_agg(t::text, ';') FROM vehicle_case_files t),
+            (SELECT string_agg(t::text, ';') FROM (SELECT case_id, owner_id, registration_number, vehicle_source,
+                mot_source, latest_vehicle_json, latest_verification_json, created_at, updated_at
+                FROM vehicle_case_files) t),
             (SELECT string_agg(t::text, ';') FROM vehicle_case_runs t));
         """;
 
@@ -259,8 +261,9 @@ public sealed partial class DatabaseStepTests
         await ratings.DeleteUpToAsync(day);
         Assert.Empty(await ratings.ReadAllAsync());
 
-        await cases.UpsertAuditSnapshotAsync("owner", "AA19 AAA", "mock", "mock", "{}", "{}");
-        await cases.UpsertAuditSnapshotAsync("owner", "AA19 AAA", "mock", "mock", "{}", "{}");
+        var car = new SavedCar("AA19 AAA", "mock", "mock", "FORD", null, null, new DateOnly(2026, 12, 1));
+        await cases.SaveCarAsync("owner", car);
+        Assert.True((await cases.SaveCarAsync("owner", car, keepSavedCheck: true)).KeptEarlier);
         var run = new VehicleCaseRunRecord(
             Guid.NewGuid(), "owner", "AA19 AAA", "a", "A", "i", "r", "s", "m", "s", false, null, DateTimeOffset.UtcNow);
         await cases.AppendAgentRunAsync(run);
@@ -302,7 +305,11 @@ public sealed partial class DatabaseStepTests
         await schema.RunAsync($"REVOKE USAGE ON SCHEMA {schema.Name} FROM {schema.Role}");
         AssertStops(app, $"this database role may not use the schema {schema.Name}");
 
+        // The tables as they were before the command: no history, and none of the columns that came later.
         await schema.RunAsync("""DELETE FROM "__EFMigrationsHistory" """);
+        await schema.RunAsync(
+            "ALTER TABLE vehicle_case_files DROP COLUMN make, DROP COLUMN model, DROP COLUMN short_answer, " +
+            "DROP COLUMN mot_expiry_date, DROP COLUMN checked_on");
         AssertStops(schema.Owner, "_InitialCreate is not applied");
         Assert.Equal(0, (await MigrateAsync(schema.Owner)).Code);
 

@@ -22,14 +22,11 @@ public sealed class NoAccountTests
         public ConcurrentQueue<string> Calls { get; } = [];
         public string StorageMode => "recording";
 
-        public Task<VehicleCaseFileRecord> UpsertAuditSnapshotAsync(
-            string ownerId, string registrationNumber, string vehicleSource, string motSource, string vehicleJson,
-            string verificationJson, bool keepSavedCheck = false, CancellationToken cancellationToken = default)
+        public Task<SaveCarResult> SaveCarAsync(
+            string ownerId, SavedCar car, bool keepSavedCheck = false, CancellationToken cancellationToken = default)
         {
-            Calls.Enqueue(nameof(UpsertAuditSnapshotAsync));
-            return Task.FromResult(new VehicleCaseFileRecord(
-                Guid.NewGuid(), ownerId, registrationNumber, vehicleSource, motSource, vehicleJson, verificationJson,
-                DateTimeOffset.UtcNow, DateTimeOffset.UtcNow, []));
+            Calls.Enqueue(nameof(SaveCarAsync));
+            return Task.FromResult(new SaveCarResult(car, KeptEarlier: false));
         }
 
         public Task AppendAgentRunAsync(VehicleCaseRunRecord run, CancellationToken cancellationToken = default)
@@ -138,7 +135,9 @@ public sealed class NoAccountTests
 
         using var status = await client.GetAsync("/v1/cases/status");
         using var lookup = await client.PostAsJsonAsync("/v1/cases/lookup", new { registrationNumber = Plate });
+        using var save = await client.PostAsJsonAsync("/v1/cases/save-car", new { registrationNumber = Plate });
 
+        Assert.Equal(HttpStatusCode.Unauthorized, save.StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, status.StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, lookup.StatusCode);
         Assert.Empty(store.Calls);

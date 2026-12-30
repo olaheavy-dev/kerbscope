@@ -228,6 +228,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/cases/save-car": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["SaveCar"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/cases/status": {
         parameters: {
             query?: never;
@@ -667,6 +683,16 @@ export interface components {
         SampleCarsResponse: {
             plates: string[];
         };
+        SaveCarResponse: {
+            registrationNumber: string;
+            make: null | string;
+            model: null | string;
+            /** Format: date */
+            motExpiryDate: null | string;
+            /** Format: date */
+            checkedOn: string;
+            keptEarlier: boolean;
+        };
         /** @enum {unknown} */
         SellerType: "Dealer" | "Private";
         SimilarCarsResult: {
@@ -1059,6 +1085,30 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    SaveCar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VehicleAuditRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SaveCarResponse"];
+                };
             };
         };
     };

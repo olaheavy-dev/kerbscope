@@ -1,73 +1,71 @@
 using System.Data.Common;
-using Kerbscope.Agents.Harness;
-using Kerbscope.Agents.SpecialistAgents;
 using Kerbscope.Core.Interfaces;
+using Kerbscope.Core.Verifiers;
 
 namespace Kerbscope.Api;
 
-/// <summary>Saves a result for a signed-in person, and never lets a failed save take the result away.</summary>
+/// <summary>Saves a car when the person asks. A save that did not work never looks like one that did.</summary>
 public static class CaseSaving
 {
     /// <summary>The person waits for the save, so a database that does not answer gets only this long.</summary>
     private static readonly TimeSpan LongestWait = TimeSpan.FromSeconds(5);
 
-    /// <summary>The name that the page uses for the recall card.</summary>
-    private const string RecallCardNote = "Safety recalls";
-    private const string RecallCardReason = "recall-card";
+    /// <summary>The words of the approved design (docs/design-review/2026-review/sign-in/direction-a.html).</summary>
+    public const string Failed = "Could not save just now. Try again.";
 
-    /// <summary>
-    /// Saves what the person saw. The recall card is made in the page, so a short note stands for it, and not
-    /// the answer that it replaced (#364).
-    /// </summary>
-    public static async Task TrySaveAnswerAsync(
+    /// <summary>Saves our short result of the car, and replies with what is saved now.</summary>
+    public static async Task<IResult> SaveAsync(
         IVehicleCaseMemoryStore store,
         string ownerId,
-        AgentRunRequest request,
-        AgentRunResult result,
+        CheckedCar car,
+        TimeProvider clock,
         ILogger logger,
         CancellationToken ct)
     {
-        var isCard = result.ShowsRecallCard;
-        if (AsksForMore(request, result) || (!isCard && !AgentRunStatuses.IsAnswer(result.Status)))
+        var result = await TrySaveAsync(
+            // An outage must not replace a fuller save that was made earlier.
+            limit => store.SaveCarAsync(ownerId, ShortResult(car, clock), keepSavedCheck: car.MotUnavailable, limit),
+            logger,
+            ct);
+        if (result is null)
         {
-            return;
+            return Results.Json(new { error = Failed }, statusCode: StatusCodes.Status503ServiceUnavailable);
         }
 
-        var run = new VehicleCaseRunRecord(
-            result.RunId,
-            ownerId,
-            request.RegistrationNumber ?? string.Empty,
-            result.Handoff.ToAgentId,
-            result.Handoff.ToAgent,
-            result.Handoff.Intent,
-            isCard ? RecallCardReason : result.Handoff.ReasonCode,
-            isCard ? AgentRunStatuses.Completed : result.Status,
-            request.Message.Trim(),
-            isCard ? RecallCardNote : result.Summary,
-            !isCard && result.RequiresHumanApproval,
-            isCard ? null : result.DraftLetter,
-            DateTimeOffset.UtcNow);
-        await TrySaveAsync(limit => store.AppendAgentRunAsync(run, limit), logger, ct);
+        var saved = result.Car;
+        return Results.Ok(new SaveCarResponse(
+            saved.RegistrationNumber, saved.Make, saved.Model, saved.MotExpiryDate, saved.CheckedOn, result.KeptEarlier));
     }
 
-    /// <summary>
-    /// True when the page shows a form, or asks which car it is, and not an answer. Keep this the same as replyFor in
-    /// frontend/src/components/chat/ChatPage.tsx.
-    /// </summary>
-    private static bool AsksForMore(AgentRunRequest request, AgentRunResult result) =>
-        result.VerificationReasonCode is "missing-quote-items" or "missing-cra-input"
-        || (string.IsNullOrWhiteSpace(request.RegistrationNumber)
-            && (result.ShowsRecallCard
-                || (result.Status == AgentRunStatuses.EvidenceUnavailable
-                    && result.Handoff.ToAgentId == KerbscopeAgentCatalog.MotHistoryAnalystId)));
+    /// <summary>What a saved car keeps. The day is the day of the records, which can be from yesterday's check.</summary>
+    private static SavedCar ShortResult(CheckedCar car, TimeProvider clock)
+    {
+        var today = JevVerifiers.GetUkToday(clock);
+        var vehicle = car.Vehicle;
+        return new SavedCar(
+            vehicle.RegistrationNumber,
+            car.Provenance.VehicleSource,
+            car.Provenance.MotSource,
+            Recorded(vehicle.Make),
+            Recorded(vehicle.Model),
+            JevVerifiers.MotValidUntil(vehicle.MotStatus, vehicle.MotExpiryDate, car.MotProfile?.Tests ?? [], today),
+            car.Provenance.FetchedAtUtc is { } fetched ? JevVerifiers.ToUkDate(fetched) : today);
+    }
 
-    /// <summary>Only the kind of error is logged, because its text can hold a number plate or a question.</summary>
-    public static async Task TrySaveAsync(Func<CancellationToken, Task> save, ILogger logger, CancellationToken ct)
+    private static string? Recorded(string value) =>
+        string.IsNullOrWhiteSpace(value) || value.Equals("Unknown", StringComparison.OrdinalIgnoreCase) ? null : value;
+
+    /// <summary>
+    /// The save's result, or null when it did not work in time. Only the kind of error is logged, because its text
+    /// can hold a number plate or a question.
+    /// </summary>
+    public static async Task<T?> TrySaveAsync<T>(Func<CancellationToken, Task<T>> save, ILogger logger, CancellationToken ct)
+        where T : class
     {
         try
         {
             // A frozen database can take a minute to react to the token, so the wait has its own limit.
-            await SaveAsync(save, ct).WaitAsync(LongestWait, ct);
+            return await RunAsync(save, ct).WaitAsync(LongestWait, ct);
         }
         catch (Exception error)
         {
@@ -75,17 +73,18 @@ public static class CaseSaving
             ct.ThrowIfCancellationRequested();
             // "May", because the database can finish the write after we stop waiting.
             logger.LogError(
-                "A result may not have been saved ({ExceptionType} {SqlState}).",
+                "A car may not have been saved ({ExceptionType} {SqlState}).",
                 error.GetType().Name,
                 (error as DbException)?.SqlState);
+            return null;
         }
     }
 
     /// <summary>Can outlive the wait, so it keeps its own token until it ends.</summary>
-    private static async Task SaveAsync(Func<CancellationToken, Task> save, CancellationToken ct)
+    private static async Task<T> RunAsync<T>(Func<CancellationToken, Task<T>> save, CancellationToken ct)
     {
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
         limit.CancelAfter(LongestWait);
-        await save(limit.Token);
+        return await save(limit.Token);
     }
 }

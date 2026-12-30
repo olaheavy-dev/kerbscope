@@ -8,7 +8,7 @@ namespace Kerbscope.Infrastructure.Persistence;
 
 /// <summary>
 /// Durable owner-scoped PostgreSQL implementation of <see cref="IVehicleCaseMemoryStore"/> with Entity Framework Core.
-/// Persists Vehicle Case File snapshots and specialist agent runs across sessions and restarts.
+/// Persists saved cars and specialist agent runs across sessions and restarts.
 /// </summary>
 public sealed class PostgresVehicleCaseMemoryStore : IVehicleCaseMemoryStore, IAsyncDisposable, IDisposable
 {
@@ -31,41 +31,53 @@ public sealed class PostgresVehicleCaseMemoryStore : IVehicleCaseMemoryStore, IA
 
     public string StorageMode => "postgres";
 
-    public async Task<VehicleCaseFileRecord> UpsertAuditSnapshotAsync(
+    public async Task<SaveCarResult> SaveCarAsync(
         string ownerId,
-        string registrationNumber,
-        string vehicleSource,
-        string motSource,
-        string vehicleJson,
-        string verificationJson,
+        SavedCar car,
         bool keepSavedCheck = false,
         CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(ownerId);
+        ArgumentNullException.ThrowIfNull(car);
         var trimmedOwner = ownerId.Trim();
-        var reg = JevVerifiers.NormaliseRegistration(registrationNumber);
+        var reg = JevVerifiers.NormaliseRegistration(car.RegistrationNumber);
         var now = DateTimeOffset.UtcNow;
 
         await using var db = await _database.CreateDbContextAsync(cancellationToken);
         var caseId = Guid.NewGuid();
-        await db.Database.ExecuteSqlAsync(
+        // A row with no checked_on holds no saved car yet: a saved conversation made it.
+        var written = await db.Database.ExecuteSqlAsync(
             $"""
             INSERT INTO vehicle_case_files (
                 case_id, owner_id, registration_number, vehicle_source, mot_source,
-                latest_vehicle_json, latest_verification_json, created_at, updated_at
+                make, model, mot_expiry_date, checked_on, created_at, updated_at
             )
-            VALUES ({caseId}, {trimmedOwner}, {reg}, {vehicleSource}, {motSource}, {vehicleJson}, {verificationJson}, {now}, {now})
+            VALUES ({caseId}, {trimmedOwner}, {reg}, {car.VehicleSource}, {car.MotSource},
+                {car.Make}, {car.Model}, {car.MotExpiryDate}, {car.CheckedOn}, {now}, {now})
             ON CONFLICT (owner_id, registration_number) DO UPDATE SET
                 vehicle_source = EXCLUDED.vehicle_source,
                 mot_source = EXCLUDED.mot_source,
-                latest_vehicle_json = EXCLUDED.latest_vehicle_json,
-                latest_verification_json = EXCLUDED.latest_verification_json,
+                make = EXCLUDED.make,
+                model = EXCLUDED.model,
+                mot_expiry_date = EXCLUDED.mot_expiry_date,
+                checked_on = EXCLUDED.checked_on,
                 updated_at = EXCLUDED.updated_at
-            WHERE NOT {keepSavedCheck} OR vehicle_case_files.latest_verification_json IS NULL;
+            WHERE NOT {keepSavedCheck} OR vehicle_case_files.checked_on IS NULL;
             """,
             cancellationToken);
+        if (written > 0)
+        {
+            return new SaveCarResult(car with { RegistrationNumber = reg }, KeptEarlier: false);
+        }
 
-        return (await ReadCaseAsync(db, trimmedOwner, reg, cancellationToken))!;
+        var kept = await db.CaseFiles
+            .AsNoTracking()
+            .Where(row => row.OwnerId == trimmedOwner && row.RegistrationNumber == reg)
+            .Select(row => new SavedCar(
+                row.RegistrationNumber, row.VehicleSource!, row.MotSource!, row.Make, row.Model,
+                row.MotExpiryDate, row.CheckedOn!.Value))
+            .SingleAsync(cancellationToken);
+        return new SaveCarResult(kept, KeptEarlier: true);
     }
 
     public async Task AppendAgentRunAsync(
@@ -159,8 +171,10 @@ public sealed class PostgresVehicleCaseMemoryStore : IVehicleCaseMemoryStore, IA
             file.RegistrationNumber,
             file.VehicleSource,
             file.MotSource,
-            file.LatestVehicleJson,
-            file.LatestVerificationJson,
+            file.Make,
+            file.Model,
+            file.MotExpiryDate,
+            file.CheckedOn,
             file.CreatedAt,
             file.UpdatedAt,
             [
@@ -199,7 +213,11 @@ public sealed class PostgresVehicleCaseMemoryStore : IVehicleCaseMemoryStore, IA
                 file.VehicleSource,
                 file.MotSource,
                 allRuns.Count(run => run.OwnerId == file.OwnerId && run.RegistrationNumber == file.RegistrationNumber),
-                file.UpdatedAt))
+                file.UpdatedAt,
+                file.Make,
+                file.Model,
+                file.MotExpiryDate,
+                file.CheckedOn))
             .ToListAsync(cancellationToken);
     }
 

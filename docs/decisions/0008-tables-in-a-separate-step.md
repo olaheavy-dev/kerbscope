@@ -31,9 +31,10 @@ How it is done, as approved in the [plan](../superpowers/plans/2026-12-28-batch-
 | Settle the cost (`SettleAsync`) | One upsert that returns the new totals |
 | Lock the ratings' day (`TrySaveAsync`) | An upsert that locks the row, with a timeout for its lock |
 | Insert a rating (`TrySaveAsync`) | An insert that replaces on the same id, which one id on two days needs |
-| Save a car check (`UpsertAuditSnapshotAsync`) | An upsert that keeps a saved check when asked |
+| Save a car (`SaveCarAsync`) | An upsert that keeps a saved car when asked |
 | Make the case of a run (`AppendAgentRunAsync`) | An upsert |
 | Save a run (`AppendAgentRunAsync`) | An insert that keeps the first one |
+| Wait for another run of `migrate` (`MigrateAsync`) | A PostgreSQL advisory lock. EF Core's own lock ends after each migration |
 | Check columns, rights and the schema at the start | PostgreSQL's catalogue is not in the model |
 | The first migration | It takes over tables that exist |
 

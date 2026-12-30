@@ -1478,16 +1478,13 @@ const CHAT_COLUMN_CLASS = "mx-auto w-full max-w-[844px] px-4 sm:px-8";
 const BAR_BUTTON_CLASS =
   "text-text-primary hover:bg-surface-hover min-h-11 cursor-pointer rounded-md px-2 text-sm font-semibold underline underline-offset-4 disabled:cursor-default disabled:opacity-60";
 
-/**
- * What to show for a result. Some results only say that details are missing, in words for the API. The API does not
- * save those: keep AsksForMore in backend/src/Kerbscope.Api/CaseSaving.cs the same as this.
- */
+/** What to show for a result. Some results only say that details are missing, in words for the API. */
 function replyFor(question: Question, result: AgentRunResult): Reply {
   if (result.verificationReasonCode === "missing-quote-items")
     return { kind: "tool", topic: "Quote", plate: question.plate };
   if (result.verificationReasonCode === "missing-cra-input")
     return { kind: "tool", topic: "Rights", plate: question.plate };
-  // The API decides, because it saves what the person saw.
+  // The API decides, so that a saved conversation can later hold what the person saw (#364).
   if (result.showsRecallCard) {
     return question.about
       ? { kind: "recalls", audit: question.about, isChosen: true }

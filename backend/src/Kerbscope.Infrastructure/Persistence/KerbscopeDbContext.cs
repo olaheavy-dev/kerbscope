@@ -56,6 +56,11 @@ public sealed class KerbscopeDbContext(DbContextOptions<KerbscopeDbContext> opti
             table.Property(row => row.MotSource).HasColumnName("mot_source");
             table.Property(row => row.LatestVehicleJson).HasColumnName("latest_vehicle_json");
             table.Property(row => row.LatestVerificationJson).HasColumnName("latest_verification_json");
+            table.Property(row => row.Make).HasColumnName("make");
+            table.Property(row => row.Model).HasColumnName("model");
+            table.Property(row => row.ShortAnswer).HasColumnName("short_answer");
+            table.Property(row => row.MotExpiryDate).HasColumnName("mot_expiry_date");
+            table.Property(row => row.CheckedOn).HasColumnName("checked_on");
             table.Property(row => row.CreatedAt).HasColumnName("created_at");
             table.Property(row => row.UpdatedAt).HasColumnName("updated_at");
         });
@@ -119,8 +124,14 @@ internal sealed class CaseFileRow
     public required string RegistrationNumber { get; set; }
     public string? VehicleSource { get; set; }
     public string? MotSource { get; set; }
+    // No longer read or written: the last release still is, so a later one removes them.
     public string? LatestVehicleJson { get; set; }
     public string? LatestVerificationJson { get; set; }
+    public string? Make { get; set; }
+    public string? Model { get; set; }
+    public string? ShortAnswer { get; set; }
+    public DateOnly? MotExpiryDate { get; set; }
+    public DateOnly? CheckedOn { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
 }

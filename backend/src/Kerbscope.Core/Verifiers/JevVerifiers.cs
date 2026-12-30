@@ -27,11 +27,35 @@ public static class JevVerifiers
         }
     }
 
-    public static DateOnly GetUkToday(TimeProvider? timeProvider = null)
+    public static DateOnly GetUkToday(TimeProvider? timeProvider = null) =>
+        ToUkDate((timeProvider ?? TimeProvider.System).GetUtcNow());
+
+    public static DateOnly ToUkDate(DateTimeOffset moment) =>
+        DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(moment, UkTimeZone).DateTime);
+
+    /// <summary>
+    /// The last day of the MOT, or null when no record gives one that is still to come, or DVLA and DVSA
+    /// disagree. Keep this the same as "MOT valid until" on the page (motCheck in OtherChecks.tsx and
+    /// motValidUntil in lib/vehicles/checks.ts).
+    /// </summary>
+    public static DateOnly? MotValidUntil(string motStatus, DateOnly? dvlaExpiry, IReadOnlyList<MotTestRecord> motTests, DateOnly today)
     {
-        var utcNow = (timeProvider ?? TimeProvider.System).GetUtcNow();
-        var ukNow = TimeZoneInfo.ConvertTime(utcNow, UkTimeZone);
-        return DateOnly.FromDateTime(ukNow.DateTime);
+        ArgumentNullException.ThrowIfNull(motStatus);
+        ArgumentNullException.ThrowIfNull(motTests);
+        var latest = motTests.Count > 0 ? motTests[^1] : null;
+        var pass = latest is not null && latest.ExpiryDate >= today &&
+            (latest.Result.Equals("PASSED", StringComparison.OrdinalIgnoreCase) ||
+             latest.Result.Equals("PASS", StringComparison.OrdinalIgnoreCase))
+            ? latest.ExpiryDate
+            : null;
+        if (pass is not null && (motStatus.Contains("not valid", StringComparison.OrdinalIgnoreCase) ||
+            motStatus.Contains("expired", StringComparison.OrdinalIgnoreCase)))
+        {
+            return null;
+        }
+
+        var dvla = motStatus.Equals("valid", StringComparison.OrdinalIgnoreCase) && dvlaExpiry >= today ? dvlaExpiry : null;
+        return dvla > pass || pass is null ? dvla : pass;
     }
 
     public static string NormaliseRegistration(string reg) =>

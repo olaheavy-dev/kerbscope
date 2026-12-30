@@ -1,183 +1,214 @@
 using System.Net;
-using System.Text;
 using System.Text.Json;
-using Kerbscope.Agents.Harness;
-using Kerbscope.Agents.Llm;
-using Kerbscope.Agents.SpecialistAgents;
 using Kerbscope.Core.Interfaces;
+using Kerbscope.Core.Models;
+using Kerbscope.Infrastructure.Providers;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Kerbscope.AcceptanceTests;
 
 /// <summary>
-/// A saved car holds the answer that the person saw (#364). The AI service is a stand-in that gives the
-/// specialist, so nothing is paid.
+/// Nothing is saved until the person asks, and a saved car then holds our short result only, and none of
+/// the records from DVLA or DVSA (#559).
 /// </summary>
 public sealed class SavedAnswerTests
 {
     private const string Plate = "YP17KRI";
     private const string Driver = "driver-saved";
-    private const string RecallQuestion = "Any recalls on thsi car?";
-    private const string Run = "/v1/assistant/run";
-    private const string Streamed = "/v1/assistant/stream";
+    private const string Save = "/v1/cases/save-car";
+    private const string Lookup = "/v1/cases/lookup";
 
-    private sealed class StandInAi(string specialist) : HttpMessageHandler
+    /// <summary>Gives the sample cars, counts what it is asked, and can be out of order.</summary>
+    private sealed class Records(MockVehicleDataProvider inner) : IDvlaVesClient, IDvsaMotClient
     {
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        public int Lookups { get; private set; }
+        public bool IsDvsaDown { get; set; }
+
+        public Task<DvlaVehicleRecord?> LookupVehicleAsync(string registrationNumber, CancellationToken ct = default)
         {
-            var text = JsonSerializer.Serialize(JsonSerializer.Serialize(new { specialist }));
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
-            {
-                Content = new StringContent(
-                    "data: {\"type\":\"message_start\",\"message\":{\"usage\":{\"input_tokens\":900,\"output_tokens\":1}}}\n" +
-                    $"data: {{\"type\":\"content_block_delta\",\"index\":0,\"delta\":{{\"type\":\"text_delta\",\"text\":{text}}}}}\n" +
-                    "data: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"end_turn\"},\"usage\":{\"output_tokens\":20}}\n" +
-                    "data: {\"type\":\"message_stop\"}\n",
-                    Encoding.UTF8,
-                    "text/event-stream")
-            });
+            Lookups++;
+            return inner.LookupVehicleAsync(registrationNumber, ct);
+        }
+
+        public Task<IReadOnlyList<MotTestRecord>> GetMotHistoryAsync(string registrationNumber, CancellationToken ct = default) =>
+            inner.GetMotHistoryAsync(registrationNumber, ct);
+
+        public Task<DvsaMotProfile?> GetVehicleMotProfileAsync(string registrationNumber, CancellationToken ct = default)
+        {
+            Lookups++;
+            return IsDvsaDown
+                ? throw new ProviderException("DVSA", ProviderFailure.Unavailable)
+                : inner.GetVehicleMotProfileAsync(registrationNumber, ct);
         }
     }
 
-    /// <summary>Asks as a signed-in person. Gives the reply and what the saved car then holds, or null.</summary>
-    private static async Task<(JsonElement Reply, VehicleCaseRunRecord? Saved)> AskAsync(
-        string path, string specialist, object question, string savedUnder = Plate,
-        IKerbscopeAgentHarness? harness = null)
-    {
-        using var ai = new StandInAi(specialist);
-        await using var server = new WebApplicationFactory<Program>().WithWebHostBuilder(builder => builder
-            .UseSetting("Llm:ApiKey", "test-value")
-            .UseSetting("Llm:BaseUrl", "http://localhost:1")
+    private static WebApplicationFactory<Program> Server(Records? records = null) =>
+        new WebApplicationFactory<Program>().WithWebHostBuilder(builder => builder
+            .UseSetting("Llm:ApiKey", string.Empty)
             .UseSetting("ConnectionStrings:kerbscope", string.Empty)
             .ConfigureTestServices(services =>
             {
-                services.AddHttpClient<AnthropicChatClient>().ConfigurePrimaryHttpMessageHandler(() => ai);
-                if (harness is not null)
+                if (records is null)
                 {
-                    services.AddSingleton(harness);
+                    return;
                 }
-            }));
-        using var client = server.CreateClient();
-        client.DefaultRequestHeaders.Add("X-Dev-User", Driver);
 
-        using var response = await client.PostAsJsonAsync(path, question);
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var body = await response.Content.ReadAsStringAsync();
-        const string lastEvent = "event: final-result\ndata: ";
-        if (path == Streamed)
-        {
-            body = body[(body.IndexOf(lastEvent, StringComparison.Ordinal) + lastEvent.Length)..];
-        }
+                services.RemoveAll<IDvlaVesClient>();
+                services.RemoveAll<IDvsaMotClient>();
+                services.AddSingleton<IDvlaVesClient>(records);
+                services.AddSingleton<IDvsaMotClient>(records);
+            }));
+
+    private static HttpClient SignedIn(WebApplicationFactory<Program> server, string driver = Driver)
+    {
+        var client = server.CreateClient();
+        client.DefaultRequestHeaders.Add("X-Dev-User", driver);
+        return client;
+    }
+
+    private static async Task<JsonElement> PostOkAsync(HttpClient client, string path, object request)
+    {
+        using var response = await client.PostAsJsonAsync(path, request);
+        var text = await response.Content.ReadAsStringAsync();
+        Assert.True(response.StatusCode == HttpStatusCode.OK, $"{response.StatusCode}: {text}");
+        return JsonElement.Parse(text);
+    }
+
+    private static string[] Names(JsonElement item) => [.. item.EnumerateObject().Select(p => p.Name).Order(StringComparer.Ordinal)];
+
+    [Theory]
+    [InlineData("History", "Check the MOT history and mileage")]
+    [InlineData("Recall", "Any recalls on this car?")]
+    [InlineData("Letter", "Write a letter")]
+    public async Task ASignedInPerson_ChecksACarAndAsks_AndNothingIsSaved(string topic, string message)
+    {
+        await using var server = Server();
+        using var client = SignedIn(server);
+        var question = new { message, registrationNumber = Plate, topic = topic == "Recall" ? null : topic, recallQuestion = topic == "Recall" };
+
+        using var car = await client.PostAsJsonAsync("/v1/vehicles/audit", new { registrationNumber = Plate });
+        using var answer = await client.PostAsJsonAsync("/v1/assistant/run", question);
+        using var stream = await client.PostAsJsonAsync("/v1/assistant/stream", question);
+        Assert.Equal(HttpStatusCode.OK, car.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, answer.StatusCode);
+        Assert.Contains("event: final-result", await stream.Content.ReadAsStringAsync(), StringComparison.Ordinal);
 
         var store = server.Services.GetRequiredService<IVehicleCaseMemoryStore>();
-        var saved = await store.GetCaseAsync(Driver, savedUnder);
-        return (JsonElement.Parse(body), saved is null ? null : Assert.Single(saved.Runs));
+        Assert.Empty(await store.ListRecentCasesAsync(Driver));
     }
 
-    [Theory]
-    [InlineData(Run)]
-    [InlineData(Streamed)]
-    public async Task ARecallCard_IsSavedAsANote_NotAsTheAnswerItReplaced(string path)
+    [Fact]
+    public async Task ASavedCar_KeepsOurShortResult_AndNoneOfTheRecords()
     {
-        var (reply, saved) = await AskAsync(
-            path,
-            KerbscopeAgentCatalog.MotHistoryAnalystId,
-            new { message = RecallQuestion, registrationNumber = Plate, recallQuestion = true });
+        await using var server = Server();
+        using var client = SignedIn(server);
+        var sample = await PostOkAsync(client, "/v1/vehicles/audit", new { registrationNumber = Plate });
 
-        Assert.NotNull(saved);
-        Assert.Equal(RecallQuestion, saved.UserMessage);
-        Assert.Equal("Safety recalls", saved.Summary);
-        Assert.Equal("recall-card", saved.ReasonCode);
-        Assert.NotEqual(reply.GetProperty("summary").GetString(), saved.Summary);
-        // The page shows the card because of this, so the two cannot differ.
-        Assert.True(reply.GetProperty("showsRecallCard").GetBoolean());
-    }
+        var saved = await PostOkAsync(client, Save, new { registrationNumber = "yp17 kri" });
+        var looked = (await PostOkAsync(client, Lookup, new { registrationNumber = Plate })).GetProperty("caseFile");
 
-    [Theory]
-    [InlineData(Run, "Is this a good buy?", false, KerbscopeAgentCatalog.MotHistoryAnalystId, "Completed")]
-    [InlineData(Streamed, "Is this a good buy?", false, KerbscopeAgentCatalog.MotHistoryAnalystId, "Completed")]
-    // Too many earlier messages, so the answer is a refusal, and a refusal stays.
-    [InlineData(Run, RecallQuestion, true, KerbscopeAgentCatalog.MotHistoryAnalystId, "PolicyBlocked", 200)]
-    // No record of this car: the page shows these words.
-    [InlineData(Run, "Is this a good buy?", false, KerbscopeAgentCatalog.MotHistoryAnalystId, "EvidenceUnavailable", 0, "ZZ99ZZZ")]
-    public async Task OtherAnswers_AreSavedAsTheyWereShown(
-        string path, string message, bool recallQuestion, string specialist, string status, int earlier = 0, string plate = Plate)
-    {
-        var (reply, saved) = await AskAsync(
-            path, specialist, new
-            {
-                message,
-                registrationNumber = plate,
-                recallQuestion,
-                history = Enumerable.Repeat(new { question = "Hello" }, earlier)
-            }, plate);
-
-        Assert.NotNull(saved);
-        Assert.Equal(status, reply.GetProperty("status").GetString());
-        Assert.Equal(status, saved.Status);
-        Assert.Equal(reply.GetProperty("summary").GetString(), saved.Summary);
-        Assert.Equal(reply.GetProperty("handoff").GetProperty("reasonCode").GetString(), saved.ReasonCode);
-        Assert.False(reply.GetProperty("showsRecallCard").GetBoolean());
-    }
-
-    /// <summary>The page then shows a form, or asks which car it is, so the person has no answer yet.</summary>
-    [Theory]
-    [InlineData(RecallQuestion, true, KerbscopeAgentCatalog.MotHistoryAnalystId, null, "recall-card")]
-    [InlineData("What is the weather on Mars?", false, KerbscopeAgentCatalog.MotHistoryAnalystId, null, "which-car")]
-    [InlineData("Who pays for a recall repair?", false, KerbscopeAgentCatalog.ConsumerRightsSpecialistId, Plate, "missing-cra-input")]
-    [InlineData("Is my garage quote fair?", false, KerbscopeAgentCatalog.MechanicQuoteAuditorId, Plate, "missing-quote-items")]
-    [InlineData("Is my garage quote fair?", false, KerbscopeAgentCatalog.MechanicQuoteAuditorId, null, "missing-quote-items")]
-    public async Task WithNoAnswerOnThePage_NothingIsSaved(
-        string message, bool recallQuestion, string specialist, string? plate, string shown)
-    {
-        foreach (var path in new[] { Run, Streamed })
+        Assert.False(saved.GetProperty("keptEarlier").GetBoolean());
+        // No short answer yet, so the reply leaves it out.
+        Assert.Equal(["checkedOn", "keptEarlier", "make", "model", "motExpiryDate", "registrationNumber"], Names(saved));
+        Assert.Equal(
+            ["caseId", "checkedOn", "createdAt", "make", "model", "motExpiryDate", "motSource", "ownerId",
+                "registrationNumber", "runs", "updatedAt", "vehicleSource"],
+            Names(looked));
+        foreach (var kept in (JsonElement[])[saved, looked])
         {
-            var (reply, saved) = await AskAsync(
-                path, specialist, new { message, registrationNumber = plate, recallQuestion }, plate ?? "GENERAL");
-
-            Assert.Null(saved);
-            // The same facts as the page goes by: replyFor in ChatPage.tsx.
-            Assert.Equal(shown == "recall-card", reply.GetProperty("showsRecallCard").GetBoolean());
-            if (shown.StartsWith("missing", StringComparison.Ordinal))
-            {
-                Assert.Equal(shown, reply.GetProperty("verificationReasonCode").GetString());
-            }
-
-            if (shown == "which-car")
-            {
-                Assert.Equal(AgentRunStatuses.EvidenceUnavailable, reply.GetProperty("status").GetString());
-            }
+            Assert.Equal(Plate, kept.GetProperty("registrationNumber").GetString());
+            Assert.Equal(sample.GetProperty("vehicle").GetProperty("make").GetString(), kept.GetProperty("make").GetString());
+            Assert.Equal(sample.GetProperty("vehicle").GetProperty("model").GetString(), kept.GetProperty("model").GetString());
+            Assert.Equal(sample.GetProperty("vehicle").GetProperty("motExpiryDate").GetString(), kept.GetProperty("motExpiryDate").GetString());
+            var london = TimeZoneInfo.FindSystemTimeZoneById("Europe/London");
+            Assert.Equal(
+                DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, london).DateTime).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
+                kept.GetProperty("checkedOn").GetString());
         }
     }
 
-    /// <summary>Stands in for a visitor who has no car check left.</summary>
-    private sealed class NoCheckLeft : IKerbscopeAgentHarness
+    /// <summary>The browser only names the car. Anything else that it sends is not kept.</summary>
+    [Fact]
+    public async Task TheResult_IsTheServersOwn_AndNotWhatTheBrowserSends()
     {
-        public Task<AgentRunResult> RunAsync(
-            AgentDefinition agent,
-            AgentHandoff handoff,
-            AgentRunRequest request,
-            Func<AgentRunEvent, CancellationToken, ValueTask>? onEvent = null,
-            CancellationToken cancellationToken = default) =>
-            Task.FromResult(new AgentRunResult(
-                Guid.NewGuid(), handoff, AgentRunStatuses.LimitReached, "The limit.", [], [], [], false, null, []));
+        await using var server = Server();
+        using var client = SignedIn(server);
+
+        var saved = await PostOkAsync(client, Save, new { registrationNumber = Plate, make = "ROCKET", motExpiryDate = "2099-01-01" });
+
+        Assert.Equal("FORD", saved.GetProperty("make").GetString());
+        Assert.NotEqual("2099-01-01", saved.GetProperty("motExpiryDate").GetString());
     }
 
-    /// <summary>The open car's card needs no new car check, so the person sees it also after the limit.</summary>
-    [Fact]
-    public async Task ARecallCardAfterTheLimit_IsSavedAsANoteToo()
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    public async Task WithNoSignIn_SaveIsRefused_AndNoCarIsLookedUp(string? driver)
     {
-        var (reply, saved) = await AskAsync(
-            Run,
-            KerbscopeAgentCatalog.MotHistoryAnalystId,
-            new { message = RecallQuestion, registrationNumber = Plate, recallQuestion = true },
-            harness: new NoCheckLeft());
+        var records = new Records(new MockVehicleDataProvider());
+        await using var server = Server(records);
+        using var client = server.CreateClient();
+        if (driver is not null)
+        {
+            client.DefaultRequestHeaders.Add("X-Dev-User", driver);
+        }
 
-        Assert.Equal(AgentRunStatuses.LimitReached, reply.GetProperty("status").GetString());
-        Assert.True(reply.GetProperty("showsRecallCard").GetBoolean());
-        Assert.NotNull(saved);
-        Assert.Equal(("Safety recalls", AgentRunStatuses.Completed), (saved.Summary, saved.Status));
+        using var response = await client.PostAsJsonAsync(Save, new { registrationNumber = Plate });
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        Assert.Equal(0, records.Lookups);
+    }
+
+    [Theory]
+    [InlineData(" ", HttpStatusCode.BadRequest)]
+    [InlineData("ZZ19ZZI", HttpStatusCode.NotFound)]
+    public async Task ACarThatCannotBeFound_IsNotSaved(string plate, HttpStatusCode expected)
+    {
+        await using var server = Server();
+        using var client = SignedIn(server);
+
+        using var response = await client.PostAsJsonAsync(Save, new { registrationNumber = plate });
+
+        Assert.Equal(expected, response.StatusCode);
+        Assert.Empty(await server.Services.GetRequiredService<IVehicleCaseMemoryStore>().ListRecentCasesAsync(Driver));
+    }
+
+    [Fact]
+    public async Task OnePersonsSavedCar_IsNotShownToAnother()
+    {
+        await using var server = Server();
+        using var alice = SignedIn(server, "alice");
+        using var bob = SignedIn(server, "bob");
+
+        await PostOkAsync(alice, Save, new { registrationNumber = Plate });
+        using var response = await bob.PostAsJsonAsync(Lookup, new { registrationNumber = Plate });
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    /// <summary>A save while DVSA is out of order never replaces what was saved before, and says so.</summary>
+    [Fact]
+    public async Task ASaveWithoutDvsa_KeepsTheEarlierSave_AndSaysSo()
+    {
+        var records = new Records(new MockVehicleDataProvider());
+        await using var server = Server(records);
+        using var client = SignedIn(server);
+
+        records.IsDvsaDown = true;
+        var first = await PostOkAsync(client, Save, new { registrationNumber = "LD21VWI" });
+        records.IsDvsaDown = false;
+        var full = await PostOkAsync(client, Save, new { registrationNumber = Plate });
+        records.IsDvsaDown = true;
+        var again = await PostOkAsync(client, Save, new { registrationNumber = Plate });
+        var looked = (await PostOkAsync(client, Lookup, new { registrationNumber = Plate })).GetProperty("caseFile");
+
+        Assert.False(first.GetProperty("keptEarlier").GetBoolean());
+        Assert.False(full.GetProperty("keptEarlier").GetBoolean());
+        Assert.True(again.GetProperty("keptEarlier").GetBoolean());
+        Assert.NotEqual("unavailable", looked.GetProperty("motSource").GetString());
+        Assert.Equal(full.GetProperty("motExpiryDate").GetString(), again.GetProperty("motExpiryDate").GetString());
     }
 }
