@@ -33,7 +33,7 @@ export function SellerQuestions({ audit }: { audit: VehicleAuditResponse }) {
   return (
     <section
       aria-labelledby="ask-seller"
-      className="border-border-primary bg-bg-secondary flex flex-col gap-4 rounded-lg border p-5"
+      className="border-border-primary bg-bg-secondary flex flex-col gap-4 rounded-lg border p-4 sm:p-6"
     >
       <h2 id="ask-seller" className="text-text-primary text-xl font-bold">
         Questions for the seller
