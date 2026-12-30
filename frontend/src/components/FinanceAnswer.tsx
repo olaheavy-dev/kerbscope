@@ -47,6 +47,9 @@ const NOTE_CLASS = "text-text-secondary text-sm leading-relaxed";
 const AMOUNT_CLASS = "font-mono whitespace-nowrap";
 const SHAPE_CLASS = "bg-border-primary animate-pulse rounded-sm motion-reduce:animate-none";
 
+const TOTAL_TITLE = "Total amount payable";
+const EMPTY_TITLE = "Your answer shows here";
+
 export const FinanceNote = () => <p className={NOTE_CLASS}>{NOT_ADVICE}</p>;
 
 const Block = ({ title, children }: { title?: string; children: ReactNode }) => (
@@ -315,7 +318,7 @@ function FullAnswer({ checked: { report, typed } }: { checked: CheckedFinance })
     <>
       <Block>
         <div>
-          <p className="text-text-secondary font-semibold">Total amount payable</p>
+          <p className="text-text-secondary font-semibold">{TOTAL_TITLE}</p>
           <p className="text-[min(clamp(2.3rem,7vw,2.9rem),15vw)] leading-[1.1] font-bold tracking-[-0.03em] break-words">
             {formatGbp(report.totalPayableGbp)}
           </p>
@@ -423,8 +426,10 @@ function FullAnswer({ checked: { report, typed } }: { checked: CheckedFinance })
 const capital = (text: string) => `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
 const NUMBERS = ["", "One", "Two", "Three", "Four"];
 
+const missingTitle = (count: number) => `${NUMBERS[count]} figure${count === 1 ? "" : "s"} to add`;
+
 const Missing = ({ missing }: { missing: readonly NeededField[] }) => (
-  <Block title={`${NUMBERS[missing.length]} figure${missing.length === 1 ? "" : "s"} to add`}>
+  <Block title={missingTitle(missing.length)}>
     <Points
       points={missing.map((field) => ({
         key: field,
@@ -455,7 +460,7 @@ const Wrong = ({ problems }: { problems: Problems }) => (
 );
 
 const Empty = () => (
-  <Block title="Your answer shows here">
+  <Block title={EMPTY_TITLE}>
     <p>
       We need four figures: the deposit, the monthly payment, the number of payments and the final
       balloon payment.
@@ -471,6 +476,24 @@ const Empty = () => (
   </Block>
 );
 
+/** The heading that a person sees, as the name of the answer area for a person who hears the page. */
+function headingOf(view: FinanceCheck["view"]): string {
+  switch (view.kind) {
+    case "answer":
+      return `${TOTAL_TITLE} ${formatGbp(view.checked.report.totalPayableGbp)}`;
+    case "waiting":
+      return CHECKING.title;
+    case "failed":
+      return FAILED;
+    case "wrong":
+      return wrongTitle(view.problems.size);
+    case "missing":
+      return missingTitle(view.missing.length);
+    case "empty":
+      return EMPTY_TITLE;
+  }
+}
+
 /** The answer in the large window, or what stands in its place until there is one. */
 export function FinanceAnswer({ check }: { check: FinanceCheck }) {
   const { view } = check;
@@ -485,6 +508,8 @@ export function FinanceAnswer({ check }: { check: FinanceCheck }) {
     <div
       id={check.idOf("answer")}
       data-part="result"
+      role="group"
+      aria-label={headingOf(view)}
       tabIndex={-1}
       className="text-text-primary flex min-w-0 scroll-mt-3 flex-col gap-4 text-base leading-normal outline-none lg:sticky lg:top-5"
     >

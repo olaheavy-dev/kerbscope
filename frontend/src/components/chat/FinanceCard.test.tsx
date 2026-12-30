@@ -1,5 +1,5 @@
 import { Activity } from "react";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -516,10 +516,52 @@ describe("a figure that changes after the answer", () => {
     expect(post).toHaveBeenCalledTimes(2);
     finish[1]!({ data: { ...PCP, totalPayableGbp: 24170 }, response: new Response() });
     await waitFor(() => expect(cardText()).toContain("£24,170 total amount payable"));
-    finish[0]!({ data: PCP, response: new Response() });
-    await Promise.resolve();
+    await act(async () => finish[0]!({ data: PCP, response: new Response() }));
     expect(cardText()).toContain("£24,170 total amount payable");
     expect(cardText()).not.toContain(CHANGED);
+  });
+
+  it("drops the answer when the person pressed Clear while a check was running", async () => {
+    let finish!: (value: unknown) => void;
+    post.mockImplementation((() => new Promise((resolve) => (finish = resolve))) as never);
+    render(<FinanceCard number={1} />);
+    press("Type in the figures");
+    type(PCP_TYPED);
+    press(CHECK);
+    expect(answerText()).toContain("Checking your figures");
+    press("Clear");
+    await act(async () => finish({ data: PCP, response: new Response() }));
+    expect(field("Deposit")).toHaveValue("");
+    expect(answerText()).toContain("Your answer shows here");
+    expect(amounts(cardText() + answerText())).toEqual([]);
+  });
+
+  it("names the answer area after its heading, for a person who hears the page", async () => {
+    const area = () => dialog().querySelector('[data-part="result"]')!;
+    const expectName = (name: string) => {
+      expect(area()).toHaveAttribute("role", "group");
+      expect(area()).toHaveAccessibleName(name);
+      expect(answerText()).toContain(name);
+    };
+    render(<FinanceCard number={1} />);
+    press("Type in the figures");
+    expectName("Your answer shows here");
+    type({ Deposit: "2,000" });
+    press(CHECK);
+    expectName("Three figures to add");
+    type({ ...PCP_TYPED, Deposit: "-1" });
+    press(CHECK);
+    expectName("Check one figure");
+    type(PCP_TYPED);
+    fail({});
+    press(CHECK);
+    expectName("Checking your figures");
+    await inWindow().findByText("We could not check the figures");
+    expectName("We could not check the figures");
+    succeed(PCP);
+    fireEvent.click(inWindow().getByRole("button", { name: "Try again" }));
+    await inWindow().findByText("How the total is made");
+    expectName("Total amount payable £23,170");
   });
 
   it("clears the form and the answer together", async () => {
@@ -541,6 +583,14 @@ it("opens the window at the answer, or at the form, from the card", async () => 
   press("Change the figures");
   expect(dialog()).toHaveAttribute("open");
   expect(field(TOTAL)).toHaveValue("23,170");
+});
+
+it("links the part about ending early to sections 99 and 100 of the Act", async () => {
+  await answer(STATES.pcp);
+  for (const section of ["99", "100"])
+    expect(
+      inWindow().getByRole("link", { name: new RegExp(`^section ${section}\\b`) }),
+    ).toHaveAttribute("href", `https://www.legislation.gov.uk/ukpga/1974/39/section/${section}`);
 });
 
 it("explains each finance word behind its button, with the source", () => {
