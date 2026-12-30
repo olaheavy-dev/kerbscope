@@ -11,7 +11,8 @@ One branch, `fix/small-repairs-431`, one commit for each issue. No words on a pa
 
 ## An engine leak at the rear of the car (#459)
 
-- One rule for the engine, the exhaust and the underbody: words that put the fault at another end of the car, or in its middle, take the mark under the middle with a note. "Back" counts as rear. An end of the engine or of a mounting stays with the engine.
+- Where we took the end from the part (the engine, or a tailpipe reading) and the tester's words put the fault at another end or in the middle, the mark goes under the middle with a note. "Back" counts as rear.
+- Only the words about that fault count, or a place that stands alone. An end of the engine or of a mounting stays with the engine, and another part's place denies nothing.
 - Test: the generated cases at the end of `frontend/src/components/car3d/places.test.ts`.
 
 ## The focus when the 3D drawing fails (#442)
@@ -31,4 +32,4 @@ Measured in Safari's engine on a Mac, after a checked quote with an MOT comparis
 A press left the focus on the window's scroll area and not on the box. "Remove" moves the view in Safari's engine and in Chromium: the button goes and the focus moves to "Add a line" on purpose, so it is not changed here.
 
 - Only the box changes: it tells `change()` that it was pressed, so the page keeps its place with or without the focus.
-- Test: two cases in `frontend/e2e/quote.spec.ts`, which runs in both engines, with a click and with the Space key.
+- Test: a case in `frontend/e2e/quote.spec.ts`, which runs in both engines: a press that moves no focus, with the focus in another field.

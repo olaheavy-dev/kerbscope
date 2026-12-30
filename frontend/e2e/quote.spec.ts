@@ -216,17 +216,20 @@ test("the field that a person types in stays where it is when the answers go", a
 });
 
 // Safari on a Mac gives a pressed box no focus, so the page cannot go by the focus to keep its place (#432).
-for (const press of ["a click", "the Space key"]) {
-  test(`the box that a person changes with ${press} stays where it is`, async ({ page }) => {
-    await compareLines(page);
-    const box = inWindow(page).getByRole("checkbox").nth(3);
-    await box.evaluate((element) => element.scrollIntoView({ block: "center" }));
-    const top = async () => (await box.boundingBox())!.y;
-    const before = await top();
-    if (press === "a click") await box.click();
-    else await box.press(" ");
-    await expect(box).toBeChecked();
-    await expect(inWindow(page).getByTestId("line-match")).toHaveCount(0);
-    await expect.poll(async () => Math.abs((await top()) - before)).toBeLessThanOrEqual(2);
-  });
-}
+// The focus stays in another field here, and the click comes from a script, which moves no focus in any engine.
+test("the box that a person presses stays where it is, with the focus elsewhere", async ({
+  page,
+}) => {
+  await compareLines(page);
+  const field = inWindow(page).getByLabel("What is it for? (optional)").first();
+  await field.focus();
+  const box = inWindow(page).getByRole("checkbox").nth(3);
+  await box.evaluate((element) => element.scrollIntoView({ block: "center" }));
+  const top = async () => (await box.boundingBox())!.y;
+  const before = await top();
+  await box.dispatchEvent("click");
+  await expect(box).toBeChecked();
+  await expect(inWindow(page).getByTestId("line-match")).toHaveCount(0);
+  await expect(field).toBeFocused();
+  await expect.poll(async () => Math.abs((await top()) - before)).toBeLessThanOrEqual(2);
+});

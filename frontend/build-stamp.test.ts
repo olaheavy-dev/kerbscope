@@ -65,6 +65,7 @@ it.each(FILES)("refuses after a change to %s", (file) => {
 
 it.each([
   ["a new file", () => put("src/app/new.tsx", "")],
+  ["a new dot file that is served", () => put("public/.well-known/security.txt", "")],
   ["a removed file", () => rmSync(join(root, "src/app/page.tsx"))],
   ["a moved file", () => renameSync(join(root, "public/robots.txt"), join(root, "public/a.txt"))],
 ])("refuses after %s", (_, change) => {

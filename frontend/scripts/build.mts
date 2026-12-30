@@ -9,7 +9,10 @@ import { join, sep } from "node:path";
 
 export const STALE = "Build first: the code is newer than the build. Run pnpm build.";
 
-/** All that shapes the pages. A path that is not there counts for nothing. */
+/**
+ * The files that shape the pages. A path that is not there counts for nothing. Settings files and the variables
+ * of a build shape them too and are not in the fingerprint: after a change to one, build again yourself.
+ */
 const SOURCES = [
   "src",
   "public",
@@ -18,7 +21,8 @@ const SOURCES = [
   "pnpm-lock.yaml",
   "tsconfig.json",
 ];
-const NOT_BUILT = /(^|\/)\.|\.test\.tsx?$/;
+// Unit tests, and every dot file, such as Finder's .DS_Store or a settings file. A site does serve .well-known.
+const NOT_BUILT = /(^|\/)\.(?!well-known\/)|\.test\.tsx?$/;
 
 function filesIn(root: string, source: string): string[] {
   const path = join(root, source);
