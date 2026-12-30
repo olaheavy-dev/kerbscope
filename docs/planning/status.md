@@ -103,7 +103,10 @@ Take an issue that nobody has claimed, and comment first.
 
 ## Rules that stay in force
 
-- **Use a clone from after 30 December 2026.** The owner replaced the history of `main` from 14 December on, to correct old commit messages (#555). The files are the same and the commits have new numbers. In an older clone, get `main` again (`git fetch`, then `git reset --keep origin/main`). Never push or merge a branch that was made before: it would bring the old commits back. Make a new branch and copy its own changes over.
+- **Check an older clone before you work in it.** On 30 December 2026 the owner replaced the history of `main` from 14 December on, to take number plates out of old commit messages (#555). The files are the same, and those commits have new numbers. A clone is current if `git merge-base --is-ancestor 15926a74 main` succeeds. If it fails, the simplest way is a fresh clone. To keep the old one:
+  1. Save your own work first. Commit it, and put commits that are only on `main` on a branch: `git branch my-work main`.
+  2. Run `git fetch origin`, then `git switch main`, then `git reset --keep origin/main`. Do not use `git pull`: it can join the two histories.
+  3. Never push or merge a branch from before, because it would bring the old commits back. Make a new branch from the new `main`, and copy only your own commits to it with `git cherry-pick`.
 - The full test run happens on GitHub, not on the owner's Mac before each push. What to run before a push is in `AGENTS.md`, under "Checks".
 - Advice, not a rule: on the owner's Mac, run one heavy job at a time (browser tests, Docker or a build), and commit often. The Mac crashed on 30 December 2026 while several ran at once, and we do not know the exact cause.
 - Merge with `tools/queue-pr.sh`. Each worktree that runs browser tests uses its own port, for example `E2E_PORT=7100` ([plan](../superpowers/plans/2026-12-28-browser-ports.md)).
