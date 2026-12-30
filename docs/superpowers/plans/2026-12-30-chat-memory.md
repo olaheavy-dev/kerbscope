@@ -19,17 +19,31 @@ The page sends whole questions, at most 1,000 characters each, as for a new ques
 
 1. The page keeps the questions in the open tab only. It sends those about the car that is open, or about no car.
 2. The call that already chooses the specialist also returns `follows`: the number of the earlier question that this one goes on from, or `none`. Both are ids from a fixed list, so [decision 0006](../../decisions/0006-warnings-first-answers.md) holds: no text from the AI is shown. There is no extra AI call.
-3. Only that one question goes to the call that chooses the facts. It also helps to search our guides, and a fault code in it is looked up again.
-4. With no earlier question, both calls send exactly what they sent before. So the scores that were paid for still count.
+3. Follow-ups can come in a row: "What does P0420 mean?", "is that serious?", "can I still drive with it?". When the linked question names no subject, our code goes back to the nearest one before it that does (`QuestionSubject`). Only that question goes to the call that chooses the facts.
+4. Our guides are searched with the new question alone first. The earlier question helps only when that finds nothing and the new question names no subject. A fault code in it is looked up again on the same condition. So a wrong link cannot replace what a question finds itself, and "what about the mileage?" leaves the old code behind.
+5. The AI that sorts a follow-up is told whether a car is open, never which one. So "is this any good?" is about that car, whatever came before.
+6. With no earlier question, both calls send exactly what they sent before, but for number plates that were missed until now. So the scores that were paid for still count.
 
 ## Rules
 
 - **Untrusted text.** An earlier question is never evidence. Every fact comes from a check made for the new question, and the answer has only our own sentences. It cannot close its tag or start a new line.
 - **One car.** The server drops a question about any car but the one in the request. An earlier question never chooses a car.
 - **Seller.** The check of who sold the car does not read earlier questions. A chosen seller stays as chosen.
-- **Privacy.** The plate rules for a question also clean the earlier ones. Nothing logs or saves them.
+- **Privacy.** The plate rules for a question also clean the earlier ones. A plate in parts over some questions is no plate in any of them, so an earlier question is left out when it makes one with what is sent after it. Nothing logs or saves them.
 - **Not understood.** The AI can answer `unclear`. The person then gets the four topics, as when the AI cannot choose.
 - **No AI,** a limit reached or a pressed topic: the earlier questions change nothing.
+
+## Known limits
+
+- **Plates.** `PromptPrivacy` finds a plate by its shape, with any separator, and also when it is encoded or in other letter forms. It does not find:
+  - a dateless plate such as "1234 AB", which looks like any other number and word. The plate of the open car is always found, whatever its shape;
+  - a plate in parts with other words between them ("it starts with LD21 and ends with VWI"), or with its end first, in one question or over some;
+  - a plate with a currency or a percent sign between its parts, because "a rim £120" is a price;
+  - look-alike letters of another alphabet.
+- **Follow-ups in a row.** The subject is lost at the fourth, because only the last 3 questions are sent.
+- **Subjects.** A word that is not on our short list of words such as "is" and "serious" counts as a subject. The question then gets what it gets alone.
+- **A wrong link** can still give a question with no subject, such as "is that bad?", a passage about the wrong earlier question, when it finds nothing alone.
+- **An AI that obeys an attack** can choose the wrong topic. The answer still has only our sentences, checked facts of this car and its warnings.
 
 ## Cost
 
@@ -42,7 +56,8 @@ Prices are in `AiPrice`: Haiku 5.5 takes $0.10 for a million tokens in, at $1.31
 
 ## Tests
 
-- `ConversationTests`: three conversations of 5 to 8 messages (`Data/conversations.json`) and a test for each rule. A stand-in plays the AI.
+- `ConversationTests`: five conversations of 5 to 8 messages (`Data/conversations.json`) and a test for each rule. A stand-in plays the AI. One test links many wrong questions, and one stand-in obeys the attack.
+- `PlateCleaningTests`: about 2,800 ways to write a plate, and thousands of ordinary sentences that must stay as they are.
 - `ChatMemoryApiTests`: the whole server, with a follow-up, a change of car, the limits and the daily limit.
 - `earlier.test.ts` and `page.test.tsx`: what the page sends.
 - `journeys/conversation.spec.ts`: one chat about two cars, against the real server. The AI is off there.
