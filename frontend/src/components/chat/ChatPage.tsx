@@ -1264,14 +1264,15 @@ export function ChatPage({ below }: { below?: ReactNode }) {
                   </p>
                 </div>
                 {askBox}
-                <div className="flex flex-col gap-1 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-2">
+                {/* The tour has a line of its own at every width, so its icon always starts where the buttons do. */}
+                <div className="flex flex-col gap-1">
                   {shortcuts}
                   <button
                     ref={tourButtonRef}
                     type="button"
                     disabled={busy}
                     onClick={() => openTour(TOUR_NAME)}
-                    className="text-text-link hover:bg-surface-hover inline-flex min-h-11 cursor-pointer items-center gap-2 self-start rounded-full px-3 text-sm font-semibold disabled:cursor-default disabled:opacity-60 max-sm:-mb-3 max-sm:-ml-3"
+                    className="text-text-link hover:bg-surface-hover -mb-3 -ml-3 inline-flex min-h-11 cursor-pointer items-center gap-2 self-start rounded-full px-3 text-sm font-semibold disabled:cursor-default disabled:opacity-60"
                   >
                     <SignpostIcon />
                     {TOUR_NAME}
