@@ -1,18 +1,25 @@
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 
-import { AnswerDetails, TopicChoices } from "@/components/AnswerDetails";
+import { AnswerDetails, TOPIC_ICON, TopicChoices } from "@/components/AnswerDetails";
 import { CarAnswer } from "@/components/chat/CarAnswer";
-import { CARD_CLASS, CHIP_CLASS, LINK_CLASS } from "@/components/chat/cardClasses";
-import { againName, ErrorBox } from "@/components/ErrorBox";
+import {
+  CARD_CLASS,
+  CHIP_CLASS,
+  LINK_CLASS,
+  RIGHT_PANEL_CLASS,
+} from "@/components/chat/cardClasses";
+import { againName, ErrorBox, LimitBox } from "@/components/ErrorBox";
 import { ErrorReference } from "@/components/ErrorReference";
 import { HelpfulRow } from "@/components/chat/HelpfulRow";
 import { WhoCanHelp } from "@/components/chat/WhoCanHelp";
 import { LinkOutIcon, RetryIcon, ScalesIcon, WrenchIcon } from "@/components/Icons";
 import { answerCar } from "@/lib/assistant/answerCard";
-import { answerTitle, isTopicNeeded, type HelpTopic } from "@/lib/assistant/topics";
-import { type AgentRunResult, type Failure, isDailyLimit } from "@/lib/vehicles/auditClient";
+import { partsOf, splitLead } from "@/lib/assistant/lead";
+import { answerTitle, answerTopic, isTopicNeeded, type HelpTopic } from "@/lib/assistant/topics";
+import type { AgentRunResult, Failure } from "@/lib/vehicles/auditClient";
 import { formatDate } from "@/lib/vehicles/dates";
 import { type Fault, fullDetails, MOT_RESULTS_GUIDE_URL } from "@/lib/vehicles/faults";
+import { limitOf } from "@/lib/vehicles/limits";
 
 export * from "@/components/chat/cardClasses";
 
@@ -92,23 +99,39 @@ export function AssistantAnswer({
     return <TopicChoices question={question} disabled={busy} onChoose={onChoose} />;
   }
   const { card } = result;
+  // The visitor has no car check left, so nothing was looked at, and the reply says only that.
+  const limit = result.status === "LimitReached" ? limitOf(result.summary) : null;
+  if (limit)
+    return (
+      <article aria-label="Answer">
+        <LimitBox limit={limit} isAlert={false} />
+      </article>
+    );
+  // A refusal keeps its plain form.
+  const isInWords = !card && result.status === "Completed";
   return (
     <article aria-label="Answer" className={CARD_CLASS}>
-      <div>
-        <h2 className="text-text-primary text-lg font-bold">{answerTitle(result)}</h2>
-        {/* A question can name another car, so the answer always says which one it is about. */}
-        {card?.car ? (
-          <p className="text-text-secondary text-sm">{answerCar(card.car)}</p>
-        ) : plate ? (
-          <p className="text-text-secondary text-sm">About {plate}</p>
-        ) : null}
-      </div>
-      {card ? (
-        <CarAnswer card={card} />
+      {isInWords ? (
+        <WordsPanel result={result} plate={plate} />
       ) : (
-        <p className="text-text-primary max-w-[68ch] text-base leading-relaxed break-words whitespace-pre-line">
-          {result.summary}
-        </p>
+        <>
+          <div>
+            <h2 className="text-text-primary text-lg font-bold">{answerTitle(result)}</h2>
+            {/* A question can name another car, so the answer always says which one it is about. */}
+            {card?.car ? (
+              <p className="text-text-secondary text-sm">{answerCar(card.car)}</p>
+            ) : plate ? (
+              <p className="text-text-secondary text-sm">About {plate}</p>
+            ) : null}
+          </div>
+          {card ? (
+            <CarAnswer card={card} />
+          ) : (
+            <p className="text-text-primary max-w-[68ch] text-base leading-relaxed break-words whitespace-pre-line">
+              {result.summary}
+            </p>
+          )}
+        </>
       )}
       {result.draftLetter ? (
         <div className="border-status-warning/50 bg-bg-primary rounded-md border p-4">
@@ -130,6 +153,50 @@ export function AssistantAnswer({
       <HelpfulRow result={result} />
       <PersonAfter result={result} />
     </article>
+  );
+}
+
+const SourceLine = ({ children }: { children: string }) => (
+  <p className="text-text-secondary max-w-[68ch] text-sm">{children}</p>
+);
+const PLAIN_WORDS_CLASS =
+  "text-text-primary max-w-[68ch] text-base leading-relaxed whitespace-pre-line";
+
+/**
+ * An answer in words on a blue panel: its first sentence large, and the rest in the usual size. A source stands in a
+ * small line before its text.
+ */
+function WordsPanel({ result, plate }: { result: AgentRunResult; plate?: string }) {
+  const topic = answerTopic(result);
+  const Icon = topic ? TOPIC_ICON[topic] : null;
+  const [first, ...others] = partsOf(result.summary);
+  const { lead, rest } = splitLead(first!.text, first!.source !== undefined);
+  return (
+    <div
+      className={`flex flex-col gap-2 rounded-md p-4 break-words sm:p-5 forced-colors:border ${RIGHT_PANEL_CLASS}`}
+    >
+      <div>
+        <h2 className="text-text-primary flex items-center gap-2.5 text-base font-bold">
+          {Icon ? <Icon className="text-accent-primary h-5.5 w-5.5 shrink-0" /> : null}
+          {answerTitle(result)}
+        </h2>
+        {plate ? <p className="text-text-secondary text-sm">About {plate}</p> : null}
+      </div>
+      {first!.source ? <SourceLine>{first!.source}</SourceLine> : null}{" "}
+      {lead ? (
+        <p className="text-text-primary max-w-[60ch] text-lg leading-normal font-semibold text-pretty sm:text-xl sm:leading-normal">
+          {lead}
+        </p>
+      ) : null}{" "}
+      {rest ? <p className={PLAIN_WORDS_CLASS}>{rest}</p> : null}
+      {others.map(({ source, text }) => (
+        <Fragment key={source}>
+          {" "}
+          {source ? <SourceLine>{source}</SourceLine> : null}{" "}
+          <p className={PLAIN_WORDS_CLASS}>{text}</p>
+        </Fragment>
+      ))}
+    </div>
   );
 }
 
@@ -203,16 +270,20 @@ export function FailedAnswer({
         />
       </article>
     );
+  const limit = limitOf(failed);
+  if (limit)
+    return (
+      <article aria-label="Answer">
+        <LimitBox limit={limit} subject={subject} busy={busy} onRetry={onRetry} />
+      </article>
+    );
   return (
     <article aria-label="Answer" className={CARD_CLASS}>
       <p role="alert" className="text-text-primary text-base">
         {failed}
       </p>
       {reference ? <ErrorReference value={reference} subject={subject} /> : null}
-      {/* Another try cannot work before midnight, so it is not offered. */}
-      {isDailyLimit(failed) ? null : (
-        <RetryButton subject={subject} busy={busy} onRetry={onRetry} />
-      )}
+      <RetryButton subject={subject} busy={busy} onRetry={onRetry} />
     </article>
   );
 }
