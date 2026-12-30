@@ -53,20 +53,22 @@ function paint(car: Object3D): Face[] {
     const { position, normal } = part.geometry.attributes as Record<string, BufferAttribute>;
     const index = part.geometry.index!;
     for (let i = 0; i < index.count; i += 3) {
-      const at = [0, 1, 2].map((k) => index.getX(i + k));
-      const corners = at.map((k) =>
-        new Vector3().fromBufferAttribute(position, k).applyMatrix4(part.matrixWorld),
+      const place = (k: number) =>
+        new Vector3()
+          .fromBufferAttribute(position!, index.getX(i + k))
+          .applyMatrix4(part.matrixWorld);
+      const [a, b, c] = [place(0), place(1), place(2)];
+      const light = [0, 1, 2].map((k) =>
+        new Vector3()
+          .fromBufferAttribute(normal!, index.getX(i + k))
+          .transformDirection(part.matrixWorld),
       );
-      const light = at.map((k) =>
-        new Vector3().fromBufferAttribute(normal, k).transformDirection(part.matrixWorld),
-      );
-      const [a, b, c] = corners;
       const large = b.clone().sub(a).cross(c.clone().sub(a));
       // The model is a mirror image of the car, so its triangles run the other way round.
       if (part.matrixWorld.determinant() < 0) large.negate();
       if (large.length() < 2e-6) continue;
       const middle = a.clone().add(b).add(c).divideScalar(3);
-      faces.push({ corners, light, way: large.normalize(), middle });
+      faces.push({ corners: [a, b, c], light, way: large.normalize(), middle });
     }
   });
   return faces;
@@ -84,21 +86,19 @@ function largestAngle(faces: Face[], of: "way" | "light"): number {
       .join();
   for (const { corners, light, way } of faces) {
     const keys = corners.map(keyOf);
-    for (const [k, next] of [
-      [0, 1],
-      [1, 2],
-      [2, 0],
-    ]) {
+    keys.forEach((key, k) => {
+      const next = (k + 1) % 3;
       // Both triangles name the two ends of an edge in the same order.
-      const ends = keys[k] < keys[next] ? [k, next] : [next, k];
+      const ends = key < keys[next]! ? [k, next] : [next, k];
       const edge = ends.map((end) => keys[end]).join("|");
-      const sides = edges.get(edge) ?? [];
-      sides.push(of === "way" ? [way] : ends.map((end) => light[end]));
-      edges.set(edge, sides);
-    }
+      edges.set(edge, [
+        ...(edges.get(edge) ?? []),
+        of === "way" ? [way] : ends.map((end) => light[end]!),
+      ]);
+    });
   }
   const angles = [...edges.values()].flatMap(([first, ...others]) =>
-    others.flatMap((other) => other.map((one, i) => degrees(one, first[i]))),
+    others.flatMap((other) => other.map((one, i) => degrees(one, first![i]!))),
   );
   expect(angles.length).toBeGreaterThan(0);
   return Math.max(...angles);
@@ -229,7 +229,7 @@ describe("the van", () => {
         }
         let dark = 0;
         for (let down = STEP / 2; down < 0.008; down += STEP) {
-          const { object, face, barycoord } = hit(low - down);
+          const { object, face, barycoord } = hit(low - down)!;
           const light = Triangle.getInterpolatedAttribute(
             (object as Mesh).geometry.attributes.normal as BufferAttribute,
             face!.a,
@@ -250,9 +250,13 @@ describe("the van", () => {
     for (const side of [-1, 1]) {
       const across = steps(0.89, 1.01, 7).map((x) => seen(car, [x, 1.31, 2 * side], [x, 1.31, 0]));
       expect(new Set(across)).toEqual(new Set(["Trim_2"]));
-      // The door round it is smooth paint.
+      // The door round it is smooth paint, and takes the light as one surface.
       for (const y of [1.24, 1.38])
         expect(seen(car, [0.95, y, 2 * side], [0.95, y, 0])).toBe("Paint_Pearl");
     }
+    const folds = near(car, 0.95, 1.31, 1.03, 0.1).filter(({ light, way }) =>
+      light.every((one) => one.dot(way) < 0),
+    );
+    expect(folds).toHaveLength(0);
   });
 });
