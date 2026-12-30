@@ -1,0 +1,206 @@
+import { type Page, expect, test } from "@playwright/test";
+
+import { car } from "../src/lib/reportCard/testing/cars";
+
+// Back and Forward between the home page and the chat (#526).
+
+const askBox = (page: Page) => page.getByRole("textbox", { name: /question/ });
+const home = (page: Page) => page.getByRole("heading", { name: "What do you need help with?" });
+const turns = (page: Page) => page.getByTestId("chat-turn");
+const path = (page: Page) => new URL(page.url()).pathname;
+
+const ANSWER = {
+  summary: "A trader must sell a car that is of satisfactory quality.",
+  agent: "faq-and-guides",
+  isSuccess: true,
+  handoff: { fromAgentId: "triage", toAgentId: "" },
+  citations: [],
+};
+
+/** Every call to the API, as the page makes it. */
+function apiCalls(page: Page) {
+  const calls: string[] = [];
+  page.on("request", (request) => {
+    const { pathname } = new URL(request.url());
+    if (pathname.startsWith("/api/v1/")) calls.push(pathname);
+  });
+  return calls;
+}
+
+async function startChat(page: Page) {
+  await page.goto("/about");
+  await page.goto("/");
+  await page.waitForLoadState("networkidle");
+  await page.getByRole("button", { name: "Garage quote" }).first().click();
+  await expect(turns(page)).toHaveCount(1);
+  await expect(page).toHaveURL(/\/chat$/);
+}
+
+/** Nothing about the car or the words is in the address, the history or the storage. */
+async function expectNothingKept(page: Page) {
+  const kept = await page.evaluate(() =>
+    JSON.stringify([location.href, history.state, { ...localStorage }, { ...sessionStorage }]),
+  );
+  expect(kept).not.toMatch(/YP17|faulty|satisfactory/i);
+}
+
+test("Back shows home, Forward shows the same chat, and nothing is asked again", async ({
+  page,
+}) => {
+  await page.route("**/api/v1/assistant/stream", (route) => route.fulfill({ json: ANSWER }));
+  const calls = apiCalls(page);
+  await page.goto("/about");
+  await page.goto("/");
+  await page.waitForLoadState("networkidle");
+  const before = await page.evaluate(() => history.length);
+  await askBox(page).fill("Can I take a faulty car back?");
+  await page.keyboard.press("Enter");
+  await expect(turns(page)).toContainText(ANSWER.summary);
+  await expect(page).toHaveURL(/\/chat$/);
+  await askBox(page).fill("Is it still faulty?");
+  await page.keyboard.press("Enter");
+  await expect(turns(page)).toHaveCount(2);
+  await expect(turns(page).last()).toContainText(ANSWER.summary);
+  // One step for the chat, and none for a later question.
+  expect(await page.evaluate(() => history.length)).toBe(before + 1);
+  await expectNothingKept(page);
+  const asked = calls.length;
+
+  await page.goBack();
+  await expect(home(page)).toBeVisible();
+  await expect(home(page)).toBeFocused();
+  await expect(turns(page).first()).toBeHidden();
+  expect(path(page)).toBe("/");
+
+  await page.goForward();
+  await expect(turns(page).first()).toBeVisible();
+  await expect(turns(page)).toHaveCount(2);
+  await expect(turns(page).last()).toBeFocused();
+  await expect(turns(page).last()).toBeInViewport();
+  await expect(home(page)).toBeHidden();
+  expect(calls.length).toBe(asked);
+  await expectNothingKept(page);
+});
+
+test("a question from home goes on with the same chat", async ({ page }) => {
+  await startChat(page);
+  await page.goBack();
+  await expect(home(page)).toBeVisible();
+  await page.getByRole("button", { name: "Your rights" }).last().click();
+  await expect(turns(page)).toHaveCount(2);
+  await expect(turns(page).last()).toBeVisible();
+  await expect(page).toHaveURL(/\/chat$/);
+  await page.goBack();
+  await expect(home(page)).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(/\/about$/);
+});
+
+test("Back closes a window first", async ({ page }) => {
+  await startChat(page);
+  await page.getByRole("button", { name: "Type in the quote" }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await expect(turns(page).first()).toBeVisible();
+  await expect(page).toHaveURL(/\/chat$/);
+  await page.goBack();
+  await expect(home(page)).toBeVisible();
+});
+
+test("the tour keeps its step", async ({ page }) => {
+  await page.goto("/");
+  await page.waitForLoadState("networkidle");
+  await page.getByRole("button", { name: "Show me around" }).click();
+  await page.getByRole("button", { name: "Next", exact: true }).click();
+  const step = turns(page).getByText(/^Step 2 of/);
+  await expect(step).toBeVisible();
+  await page.goBack();
+  await expect(home(page)).toBeVisible();
+  await page.goForward();
+  await expect(step).toBeVisible();
+});
+
+test('"Start again" and closing the tour leave one home step', async ({ page }) => {
+  await startChat(page);
+  await page.getByRole("button", { name: "Start again" }).click();
+  await expect(home(page)).toBeVisible();
+  await expect(page).toHaveURL(/:\d+\/$/);
+  await page.getByRole("button", { name: "Show me around" }).click();
+  await expect(page).toHaveURL(/\/chat$/);
+  await page.getByRole("button", { name: "Close the tour" }).click();
+  await expect(page).toHaveURL(/:\d+\/$/);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/about$/);
+});
+
+test("an answer on its way arrives, and is asked once", async ({ page }) => {
+  let answer = () => {};
+  const held = new Promise<void>((done) => (answer = done));
+  await page.route("**/api/v1/assistant/stream", async (route) => {
+    await held;
+    await route.fulfill({ json: ANSWER });
+  });
+  const calls = apiCalls(page);
+  await page.goto("/");
+  await page.waitForLoadState("networkidle");
+  await askBox(page).fill("Can I take a faulty car back?");
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/chat$/);
+  await page.goBack();
+  await expect(home(page)).toBeVisible();
+  answer();
+  await expect(turns(page)).toContainText(ANSWER.summary);
+  await expect(home(page)).toBeVisible();
+  await page.goForward();
+  await expect(turns(page).getByText(ANSWER.summary)).toBeVisible();
+  expect(calls.filter((call) => call.endsWith("/assistant/stream"))).toHaveLength(1);
+});
+
+test("a car check on its way does not move the person", async ({ page }) => {
+  let answer = () => {};
+  const held = new Promise<void>((done) => (answer = done));
+  await page.route("**/api/v1/vehicles/audit", async (route) => {
+    await held;
+    await route.fulfill({ json: car({}) });
+  });
+  await startChat(page);
+  await page.getByRole("button", { name: "Choose a car" }).click();
+  await askBox(page).fill("YP17 KRI");
+  await page.keyboard.press("Enter");
+  await page.goBack();
+  await expect(home(page)).toBeVisible();
+  answer();
+  await expect(turns(page)).toHaveCount(2);
+  await expect(home(page)).toBeVisible();
+  await expectNothingKept(page);
+  await page.goForward();
+  await expect(turns(page).last()).toBeVisible();
+});
+
+test("the chat is kept over another page", async ({ page }) => {
+  await startChat(page);
+  await page.getByRole("contentinfo").getByRole("link", { name: "About" }).click();
+  await expect(page).toHaveURL(/\/about$/);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/chat$/);
+  await expect(turns(page)).toBeVisible();
+  await page.goBack();
+  await expect(home(page)).toBeVisible();
+});
+
+test("an address of a card, followed from the chat, keeps the chat", async ({ page }) => {
+  await startChat(page);
+  await page.getByRole("banner").getByRole("link", { name: "Garage quote" }).click();
+  await expect(turns(page)).toHaveCount(2);
+  await expect(page).toHaveURL(/\/chat$/);
+});
+
+test("a direct visit to /chat shows the home page", async ({ page }) => {
+  const errors: Error[] = [];
+  page.on("pageerror", (error) => errors.push(error));
+  await page.goto("/chat");
+  await expect(home(page)).toBeVisible();
+  expect(path(page)).toBe("/");
+  expect(errors).toEqual([]);
+});

@@ -85,7 +85,8 @@ describe("telemetry", () => {
       .map((file) => `/${file.replace(/\/?page\.tsx$/, "")}`);
     expect(pages.length).toBeGreaterThan(3);
     // The lines about errors name a page only from this list.
-    expect([...PAGES].sort()).toEqual(pages.sort());
+    // "/chat" is the home page with a conversation (#526), so no file has it.
+    expect([...PAGES].sort()).toEqual([...pages, "/chat"].sort());
     for (const page of pages) expect(keepOurPaths(page)).toBe(page);
   });
 
