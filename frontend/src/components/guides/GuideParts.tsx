@@ -2,9 +2,12 @@ import type { ReactNode } from "react";
 
 /** Parts that every guide uses. */
 
-/** Each line is as high as its links, so on a phone two links on two lines do not lie over each other. */
+/**
+ * Each line is as high as its links, so on a phone two links on two lines do not lie over each other. Small text needs
+ * 3.1 px, not 3: Safari on a Mac does not round the height of the letters (17.85 px), and the link must be 24 px high.
+ */
 export const SENTENCE_LINK_CLASS =
-  "text-text-link py-[3px] font-semibold underline underline-offset-4 hover:decoration-2";
+  "text-text-link py-[3.1px] font-semibold underline underline-offset-4 hover:decoration-2";
 
 /** A link to an official page. It opens beside the guide, like the other outside links of the site. */
 export function OfficialLink({ href, children }: { href: string; children: ReactNode }) {
