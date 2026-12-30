@@ -25,7 +25,7 @@ public class SimilarCarsTableTests
         SimilarCarsTable.Read(new StringReader(string.Join('\n', [Header, .. lines])), 2025);
 
     private static DvlaVehicleRecord Car(string make = "FORD", string model = "FIESTA ZETEC") =>
-        new("AB17 CDE", make, model, 2017, "RED", "PETROL", 998, 99, "EURO 6", "Taxed", "Valid", "hatchback");
+        new("AB17 CDI", make, model, 2017, "RED", "PETROL", 998, 99, "EURO 6", "Taxed", "Valid", "hatchback");
 
     private sealed class FixedClock(DateTimeOffset utcNow) : TimeProvider
     {
@@ -35,7 +35,7 @@ public class SimilarCarsTableTests
     private static DateOnly Day(string text) => DateOnly.ParseExact(text, "yyyy-MM-dd", CultureInfo.InvariantCulture);
 
     private static DvsaMotProfile Tested(string? firstUsed, params string[] days) =>
-        new("AB17CDE", "FORD", "FIESTA", [.. days.Select(day => new MotTestRecord("1", Day(day), "PASSED", 50_000, []))],
+        new("AB17CDI", "FORD", "FIESTA", [.. days.Select(day => new MotTestRecord("1", Day(day), "PASSED", 50_000, []))],
             FirstUsed: firstUsed is null ? null : Day(firstUsed));
 
     [Fact]
@@ -119,7 +119,7 @@ public class SimilarCarsTableTests
     [InlineData("null", null)]
     public void Reads_the_day_of_first_use_from_dvsa(string json, string? day)
     {
-        var dto = System.Text.Json.JsonSerializer.Deserialize<DvsaMotVehicleDto>($$"""{"registration":"AB17CDE","firstUsedDate":{{json}}}""")!;
+        var dto = System.Text.Json.JsonSerializer.Deserialize<DvsaMotVehicleDto>($$"""{"registration":"AB17CDI","firstUsedDate":{{json}}}""")!;
         Assert.Equal(day is null ? null : Day(day), dto.ToDomain().FirstUsed);
     }
 

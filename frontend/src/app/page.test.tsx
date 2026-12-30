@@ -271,7 +271,7 @@ describe("the start of the chat", () => {
     ["YP", true, "Go"],
     ["AB12", true, "Go"],
     ["Yp17 kri", true, "Check"],
-    ["YP17 CAR", true, "Check"],
+    ["YP17 FIX", true, "Check"],
     ["yp17 kri", true, "Check"],
     ["VIP 1", true, "Check"],
     ["Is this", false, "Ask"],
