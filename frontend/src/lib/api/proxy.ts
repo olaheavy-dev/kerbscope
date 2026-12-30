@@ -46,6 +46,19 @@ export const TIMEOUT_MS = 130_000;
  */
 export const MOST_BODY_BYTES = 64 * 1024;
 
+/** How a call ended. */
+export type CallEnd = {
+  /** What the browser got, or null when the person left before there was an answer. */
+  status: number | null;
+  /** "cut": the answer stopped halfway. "left": the person did not wait for the end. */
+  how: "answered" | "cut" | "left";
+  /** The start of the API's own words about a fault. They can hold anything, so only its reference may be read. */
+  problem?: string;
+};
+
+/** An unexpected error from the API has about 200 bytes. */
+const MOST_PROBLEM_BYTES = 4_096;
+
 export type ProxyOptions = {
   /** Where the backend is, e.g. http://api:8000; unset answers 503. */
   baseUrl: string | undefined;
@@ -53,6 +66,8 @@ export type ProxyOptions = {
   credentials: Record<string, string>;
   fetch?: typeof fetch;
   timeoutMs?: number;
+  /** Called once, when the call has ended. Not for a call that was refused here. It must not throw. */
+  onEnd?: (end: CallEnd) => void;
 };
 
 /** An RFC 9457 problem, the shape the backend's own errors have. */
@@ -81,8 +96,9 @@ export async function forward(
   path: string[],
   options: ProxyOptions,
 ): Promise<Response> {
-  const { baseUrl, credentials, fetch: send = fetch, timeoutMs = TIMEOUT_MS } = options;
+  const { baseUrl, credentials, fetch: send = fetch, timeoutMs = TIMEOUT_MS, onEnd } = options;
   if (!baseUrl) {
+    onEnd?.({ status: 503, how: "answered" });
     return problem(503, "Service Unavailable", "The API is not configured: set API_BASE_URL.");
   }
   if (path.length === 0 || path.some(unsafe)) {
@@ -145,7 +161,13 @@ export async function forward(
     if (sent > MOST_BODY_BYTES) return tooLarge();
     // The answer below hides the reason. A person who left is no fault. console-lines.ts decides what is printed.
     if (!request.signal.aborted) console.error(error);
-    if (error instanceof DOMException && error.name === "TimeoutError") {
+    const isTooSlow = error instanceof DOMException && error.name === "TimeoutError";
+    onEnd?.(
+      request.signal.aborted
+        ? { status: null, how: "left" }
+        : { status: isTooSlow ? 504 : 502, how: "answered" },
+    );
+    if (isTooSlow) {
       return problem(504, "Gateway Timeout", "The API took too long to answer.");
     }
     return problem(502, "Bad Gateway", "The API could not be reached.");
@@ -153,10 +175,31 @@ export async function forward(
 
   const responseHeaders = new Headers(upstream.headers);
   for (const name of DROPPED_RESPONSE_HEADERS) responseHeaders.delete(name);
-  if (!upstream.body) stopTimer();
+  const { status } = upstream;
+  if (!upstream.body) {
+    stopTimer();
+    onEnd?.({ status, how: "answered" });
+  }
+  let words = "";
+  const decoder = new TextDecoder();
   // One of the two runs however the answer ends: in full, broken off, too slow, or because the person left.
   // TypeScript's types leave out "cancel" (https://streams.spec.whatwg.org/#transformer-api).
-  const ending = { flush: stopTimer, cancel: stopTimer } as Transformer<Uint8Array, Uint8Array>;
+  const ending = {
+    transform(chunk, controller) {
+      if (status >= 500 && words.length < MOST_PROBLEM_BYTES)
+        words += decoder.decode(chunk.subarray(0, MOST_PROBLEM_BYTES), { stream: true });
+      controller.enqueue(chunk);
+    },
+    flush() {
+      stopTimer();
+      onEnd?.({ status, how: "answered", problem: words });
+    },
+    cancel() {
+      stopTimer();
+      // Later, because a connection that closes can end the answer just before it aborts the request.
+      setImmediate(() => onEnd?.({ status, how: request.signal.aborted ? "left" : "cut" }));
+    },
+  } as Transformer<Uint8Array, Uint8Array>;
   const body = upstream.body?.pipeThrough(new TransformStream(ending));
   return new Response(body, {
     status: upstream.status,

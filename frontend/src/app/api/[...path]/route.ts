@@ -2,13 +2,15 @@
 // Owned by house-template-nextjs; the work is in src/lib/api/proxy.ts.
 import { refusal } from "@/lib/api/allowed";
 import { forward } from "@/lib/api/proxy";
-import { visitorHeaders } from "@/lib/api/visitor";
+import { visitorCode, visitorHeaders } from "@/lib/api/visitor";
 import { backendCredentials } from "@/lib/auth";
+import { watchCall } from "@/lib/errors/calls";
 
 async function handle(request: Request, { params }: RouteContext<"/api/[...path]">) {
   // Only the calls in src/lib/api/allowed.ts, which is this project's own file.
   const refused = refusal(request);
   if (refused) return refused;
+  const onEnd = watchCall(new URL(request.url).pathname, visitorCode(request.headers));
   const { path } = await params;
   return forward(request, path, {
     baseUrl: process.env.API_BASE_URL,
@@ -17,6 +19,7 @@ async function handle(request: Request, { params }: RouteContext<"/api/[...path]
       ...(await backendCredentials(request.headers)),
       ...visitorHeaders(request.headers),
     },
+    onEnd,
   });
 }
 

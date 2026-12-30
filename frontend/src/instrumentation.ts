@@ -3,6 +3,8 @@
 // nothing is set up, or even loaded, until an OTLP endpoint is configured; src/lib/telemetry.ts
 // has the settings.
 
+import type { Instrumentation } from "next";
+
 type Env = Record<string, string | undefined>;
 
 export function exportConfigured(env: Env): boolean {
@@ -27,3 +29,13 @@ export async function register() {
   ]);
   registerOTel(telemetryConfig(process.env));
 }
+
+/**
+ * An error on the server makes one line in our log (#266): the route and Next.js's number for the error, which the
+ * error page shows too. Never the address, the headers or the error's words.
+ */
+export const onRequestError: Instrumentation.onRequestError = async (error, _, { routePath }) => {
+  if (process.env.NEXT_RUNTIME !== "nodejs") return;
+  const { recordServerError } = await import("@/lib/errors/server");
+  recordServerError(error, routePath);
+};
