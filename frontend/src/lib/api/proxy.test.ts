@@ -340,7 +340,7 @@ describe("a large call", () => {
     const kilobytes = [...limits.matchAll(/const int \w+ = (\d+) \* 1024;/g)].map(([, kb]) =>
       Number(kb),
     );
-    expect(kilobytes).toHaveLength(3);
+    expect(kilobytes).toHaveLength(4);
     expect(MOST_BODY_BYTES).toBe(Math.max(...kilobytes) * 1024);
   });
 });

@@ -28,6 +28,11 @@ internal static class BodyLimits
 
     public static RequestSizeLimitAttribute Quote { get; } = new(MostQuoteBytes);
 
+    /// <summary>Ten answers with their questions and draft letters (SaveConversationRequest.MostAnswers).</summary>
+    private const int MostConversationBytes = 64 * 1024;
+
+    public static RequestSizeLimitAttribute Conversation { get; } = new(MostConversationBytes);
+
     public static void AddBodyLimit(this WebApplicationBuilder builder) =>
         builder.WebHost.ConfigureKestrel(server => server.Limits.MaxRequestBodySize = MostBytes);
 }

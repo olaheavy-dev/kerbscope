@@ -232,6 +232,7 @@ var llmOptions = new LlmOptions();
 builder.Configuration.GetSection(LlmOptions.SectionName).Bind(llmOptions);
 
 builder.AddVisitorLimits();
+builder.Services.AddSingleton<SaveSeals>();
 builder.Services.AddSingleton(harnessOptions);
 builder.Services.AddSingleton(multiAgentOptions);
 builder.Services.AddSingleton(llmOptions);
@@ -498,6 +499,7 @@ app.MapGet("/v1/assistant/agents", (MultiAgentOptions multiAgent, KerbscopeAgent
 app.MapPost("/v1/assistant/run", async (
     AgentRunRequest req,
     KerbscopeMultiAgentOrchestrator orchestrator,
+    SaveSeals seals,
     TimeProvider timeProvider,
     CancellationToken ct) =>
 {
@@ -518,7 +520,7 @@ app.MapPost("/v1/assistant/run", async (
     }
 
     var result = await orchestrator.RunAsync(req, cancellationToken: ct);
-    return Results.Ok(result);
+    return Results.Ok(seals.Seal(req, result));
 }).WithName("RunAssistant").WithMetadata(new VisitorLimit(VisitorAction.Question), BodyLimits.Question)
     .Produces<AgentRunResult>();
 
@@ -529,6 +531,7 @@ app.MapPost("/v1/assistant/stream", async (
     HttpContext httpContext,
     AgentRunRequest req,
     KerbscopeMultiAgentOrchestrator orchestrator,
+    SaveSeals seals,
     TimeProvider timeProvider,
     CancellationToken ct) =>
 {
@@ -567,7 +570,7 @@ app.MapPost("/v1/assistant/stream", async (
             (evt, token) => WriteSseAsync(evt.Type, evt, token),
             ct);
 
-        await WriteSseAsync("final-result", result, ct);
+        await WriteSseAsync("final-result", seals.Seal(req, result), ct);
     }
     // Too late for an error reply once the stream has started. So its last event has the reference, and nothing else.
     // The page shows it, and our web server writes it in its own log (frontend/src/lib/errors/calls.ts).
@@ -612,6 +615,38 @@ app.MapPost("/v1/cases/save-car", async (
 }).WithName("SaveCar")
     .WithMetadata(new VisitorLimit(VisitorAction.Save))
     .Produces<SaveCarResponse>();
+
+// The only call that saves a conversation (#563). It takes only answers that carry this server's own seal.
+app.MapPost("/v1/cases/save-conversation", async (
+    HttpContext httpContext,
+    SaveConversationRequest req,
+    SaveSeals seals,
+    IVehicleCaseMemoryStore caseStore,
+    IHostEnvironment env,
+    CancellationToken ct) =>
+{
+    var ownerId = ResolveAuthenticatedOwnerId(httpContext, env);
+    if (ownerId is null)
+    {
+        return Results.Unauthorized();
+    }
+
+    if (req.Answers is not { Count: > 0 and <= SaveConversationRequest.MostAnswers } answers
+        || answers.Any(answer => answer is null))
+    {
+        return Results.ValidationProblem(new Dictionary<string, string[]>
+        {
+            [nameof(req.Answers)] = [$"Send 1 to {SaveConversationRequest.MostAnswers} answers."]
+        });
+    }
+
+    // Every seal first, so one wrong answer saves none.
+    return answers.All(seals.IsGood)
+        ? await CaseSaving.SaveConversationAsync(caseStore, ownerId, answers, app.Logger, ct)
+        : Results.Json(new { error = CaseSaving.TooOldOrChanged }, statusCode: StatusCodes.Status409Conflict);
+}).WithName("SaveConversation")
+    .WithMetadata(new VisitorLimit(VisitorAction.Save), BodyLimits.Conversation)
+    .Produces(StatusCodes.Status204NoContent);
 
 app.MapGet("/v1/cases/status", async (
     HttpContext httpContext,

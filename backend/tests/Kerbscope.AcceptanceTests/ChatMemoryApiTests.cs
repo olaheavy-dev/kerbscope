@@ -176,17 +176,19 @@ public sealed class ChatMemoryApiTests
         using var client = server.CreateClient();
         client.DefaultRequestHeaders.Add("X-Dev-User", "driver-memory");
 
-        await AskAsync(client, new
+        using var answer = await client.PostAsJsonAsync("/v1/assistant/run", new
         {
             message = "is that dangerous?",
             registrationNumber = "YP17 KRI",
             history = new[] { new { question = "zzearlier words", topic = "History" } }
         });
+        var seal = JsonElement.Parse(await answer.Content.ReadAsStringAsync()).GetProperty("saveSeal");
+        using var save = await client.PostAsJsonAsync("/v1/cases/save-conversation", new { answers = new[] { seal } });
+        Assert.Equal(HttpStatusCode.NoContent, save.StatusCode);
         using var saved = await client.PostAsJsonAsync("/v1/cases/lookup", new { registrationNumber = "YP17 KRI" });
 
         var body = await saved.Content.ReadAsStringAsync();
-        // A question saves nothing (#559), neither its own words nor the earlier ones.
-        Assert.Equal(HttpStatusCode.NotFound, saved.StatusCode);
+        Assert.Contains("is that dangerous?", body, StringComparison.Ordinal);
         Assert.DoesNotContain("zzearlier", body, StringComparison.Ordinal);
     }
 }

@@ -20,6 +20,7 @@ public sealed class SaveFailureTests
     private const string Plate = "YP17KRI";
     private const string Question = "What does the advisory on my brakes mean?";
     private const string Secret = "row for YP17KRI was refused";
+    private const string SaveConversation = "/v1/cases/save-conversation";
 
     private sealed class BrokenStore(Func<CancellationToken, Task> fail) : IVehicleCaseMemoryStore
     {
@@ -32,7 +33,7 @@ public sealed class SaveFailureTests
             throw new InvalidOperationException(Secret);
         }
 
-        public Task AppendAgentRunAsync(VehicleCaseRunRecord run, CancellationToken cancellationToken = default) =>
+        public Task AppendAgentRunsAsync(IReadOnlyList<VehicleCaseRunRecord> runs, CancellationToken cancellationToken = default) =>
             fail(cancellationToken);
 
         public Task<VehicleCaseFileRecord?> GetCaseAsync(
@@ -74,6 +75,14 @@ public sealed class SaveFailureTests
             }));
         using var client = factory.CreateClient();
         client.DefaultRequestHeaders.Add("X-Dev-User", "driver-1");
+        if (path == SaveConversation)
+        {
+            // Only an answer with this server's own seal reaches the database.
+            using var asked = await client.PostAsJsonAsync("/v1/assistant/run", request);
+            var seal = JsonElement.Parse(await asked.Content.ReadAsStringAsync()).GetProperty("saveSeal");
+            request = new { answers = new[] { seal } };
+        }
+
         var response = await client.PostAsJsonAsync(path, request);
         return (response.StatusCode, await response.Content.ReadAsStringAsync(), logs);
     }
@@ -96,22 +105,29 @@ public sealed class SaveFailureTests
         Assert.DoesNotContain(Secret, body, StringComparison.Ordinal);
     }
 
-    [Fact]
-    public async Task ASaveThatIsRefused_SaysSo()
+    /// <summary>For a car, only the plate. For a conversation, the question that is asked first.</summary>
+    private static readonly object Saved = new { message = Question, registrationNumber = Plate, topic = "History" };
+
+    [Theory]
+    [InlineData("/v1/cases/save-car")]
+    [InlineData(SaveConversation)]
+    public async Task ASaveThatIsRefused_SaysSo(string path)
     {
-        var (status, body, logs) = await PostAsync("/v1/cases/save-car", new { registrationNumber = Plate }, Refuse);
+        var (status, body, logs) = await PostAsync(path, Saved, Refuse);
 
         AssertSaysItFailed(status, body);
         AssertLoggedWithoutPrivateData(logs);
     }
 
     /// <summary>A frozen database does not react to the token either, so this save does not.</summary>
-    [Fact]
-    public async Task ASaveThatFreezes_SaysSoInTime()
+    [Theory]
+    [InlineData("/v1/cases/save-car")]
+    [InlineData(SaveConversation)]
+    public async Task ASaveThatFreezes_SaysSoInTime(string path)
     {
         var toldToStop = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var waited = new Stopwatch();
-        var (status, body, logs) = await PostAsync("/v1/cases/save-car", new { registrationNumber = Plate }, async token =>
+        var (status, body, logs) = await PostAsync(path, Saved, async token =>
         {
             waited.Start();
             await using var stop = token.Register(() => toldToStop.TrySetResult());

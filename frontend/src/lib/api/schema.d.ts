@@ -244,6 +244,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/cases/save-conversation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["SaveConversation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/cases/status": {
         parameters: {
             query?: never;
@@ -333,6 +349,7 @@ export interface components {
             goesOnFrom?: null | number | string;
             card?: null | components["schemas"]["AnswerCard"];
             showsRecallCard?: boolean;
+            saveSeal?: null | components["schemas"]["SealedAnswer"];
         };
         AgentToolReceipt: {
             toolName: string;
@@ -692,6 +709,26 @@ export interface components {
             /** Format: date */
             checkedOn: string;
             keptEarlier: boolean;
+        };
+        SaveConversationRequest: {
+            answers: components["schemas"]["SealedAnswer"][];
+        };
+        SealedAnswer: {
+            /** Format: date-time */
+            madeAt: string;
+            /** Format: uuid */
+            runId: string;
+            registrationNumber: string;
+            question: string;
+            agentId: string;
+            agentName: string;
+            intent: string;
+            reasonCode: string;
+            status: string;
+            summary: string;
+            requiresHumanApproval: boolean;
+            draftLetter: null | string;
+            seal: string;
         };
         /** @enum {unknown} */
         SellerType: "Dealer" | "Private";
@@ -1109,6 +1146,28 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["SaveCarResponse"];
                 };
+            };
+        };
+    };
+    SaveConversation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveConversationRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

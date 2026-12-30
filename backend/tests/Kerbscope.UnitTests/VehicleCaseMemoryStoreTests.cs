@@ -31,7 +31,9 @@ public sealed class VehicleCaseMemoryStoreTests
             null,
             DateTimeOffset.UtcNow);
 
-        await store.AppendAgentRunAsync(run1);
+        await store.AppendAgentRunsAsync([run1]);
+        // A run that is saved already stays as it is.
+        await store.AppendAgentRunsAsync([run1 with { Summary = "Changed." }, run1]);
 
         var loaded = await store.GetCaseAsync("owner-alice", "YP17 KRI");
         Assert.NotNull(loaded);
@@ -83,8 +85,8 @@ public sealed class VehicleCaseMemoryStoreTests
     public async Task ASaveWithoutDvsa_FillsACarThatOnlyHasAConversation()
     {
         var store = new InMemoryVehicleCaseMemoryStore();
-        await store.AppendAgentRunAsync(new VehicleCaseRunRecord(
-            Guid.NewGuid(), "owner", "YP17 KRI", "a", "A", "i", "r", "s", "m", "s", false, null, DateTimeOffset.UtcNow));
+        await store.AppendAgentRunsAsync([new VehicleCaseRunRecord(
+            Guid.NewGuid(), "owner", "YP17 KRI", "a", "A", "i", "r", "s", "m", "s", false, null, DateTimeOffset.UtcNow)]);
 
         var saved = await store.SaveCarAsync("owner", Car("YP17 KRI"), keepSavedCheck: true);
 

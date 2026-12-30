@@ -135,6 +135,27 @@ public static class AgentRunStatuses
     public static bool IsAnswer(string status) => status is not (TopicNeeded or OffTopic or Greeting or LimitReached);
 }
 
+/// <summary>
+/// Exactly what saving one answer keeps, with the server's seal over it (#563). The page sends it back as it got
+/// it. It names no person. The server alone makes the seal, so nobody can save words that Kerbscope did not say.
+/// </summary>
+/// <param name="RegistrationNumber">Without spaces, and empty for a question about no car.</param>
+/// <param name="Summary">The words that the person saw. A short note when they saw the recall card (#364).</param>
+public sealed record SealedAnswer(
+    DateTimeOffset MadeAt,
+    Guid RunId,
+    string RegistrationNumber,
+    string Question,
+    string AgentId,
+    string AgentName,
+    string Intent,
+    string ReasonCode,
+    string Status,
+    string Summary,
+    bool RequiresHumanApproval,
+    string? DraftLetter,
+    string Seal);
+
 public sealed record AgentRunResult(
     Guid RunId,
     AgentHandoff Handoff,
@@ -169,11 +190,18 @@ public sealed record AgentRunResult(
     public AnswerCard? Card { get; init; }
 
     /// <summary>
-    /// True when the page shows its recall card and not <see cref="Summary"/>. A saved conversation must go by
-    /// this too, so that it never holds an answer that the person did not see (#364).
+    /// True when the page shows its recall card and not <see cref="Summary"/>. A saved conversation goes by this
+    /// too, so that it never holds an answer that the person did not see (#364).
     /// </summary>
     // ReSharper disable once UnusedAutoPropertyAccessor.Global (the page reads it, from the JSON)
     public bool ShowsRecallCard { get; init; }
+
+    /// <summary>
+    /// What a save of this answer sends back. Left out when there is nothing to save, as when the page shows a form.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    // ReSharper disable once UnusedAutoPropertyAccessor.Global (the page reads it, from the JSON)
+    public SealedAnswer? SaveSeal { get; init; }
 
     /// <summary>Why the AI's choice of facts could not be used, for the log and our own checks. Never sent to a browser.</summary>
     [JsonIgnore]

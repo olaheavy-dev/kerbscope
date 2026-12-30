@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using Kerbscope.Agents.Harness;
 using Kerbscope.Core.Models;
 
 namespace Kerbscope.Api;
@@ -27,6 +28,13 @@ public sealed record SaveCarResponse(
     DateOnly? MotExpiryDate,
     DateOnly CheckedOn,
     bool KeptEarlier);
+
+/// <param name="Answers">Each as the server sent it, in <c>saveSeal</c>. The page sends more in more calls.</param>
+public sealed record SaveConversationRequest(IReadOnlyList<SealedAnswer> Answers)
+{
+    /// <summary>Ten of the longest answers fit in the limit on a body (BodyLimits.Conversation).</summary>
+    public const int MostAnswers = 10;
+}
 
 public sealed record SampleCarsResponse(IReadOnlyList<string> Plates);
 

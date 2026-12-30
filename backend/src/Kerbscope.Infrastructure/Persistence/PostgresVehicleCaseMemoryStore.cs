@@ -85,46 +85,60 @@ public sealed class PostgresVehicleCaseMemoryStore : IVehicleCaseMemoryStore, IA
         return new SaveCarResult(kept, KeptEarlier: true);
     }
 
-    public async Task AppendAgentRunAsync(
-        VehicleCaseRunRecord run,
+    public async Task AppendAgentRunsAsync(
+        IReadOnlyList<VehicleCaseRunRecord> runs,
         CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(run);
-        ArgumentException.ThrowIfNullOrWhiteSpace(run.OwnerId);
+        ArgumentNullException.ThrowIfNull(runs);
+        foreach (var run in runs)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(run.OwnerId);
+        }
 
-        var trimmedOwner = run.OwnerId.Trim();
-        var reg = JevVerifiers.NormaliseRegistration(run.RegistrationNumber);
-        var keyReg = string.IsNullOrWhiteSpace(reg) ? "GENERAL" : reg;
+        // One list for each column, and unnest turns them back into rows.
+        var ids = runs.Select(run => run.RunId).ToArray();
+        var owners = runs.Select(run => run.OwnerId.Trim()).ToArray();
+        var cars = runs.Select(run => JevVerifiers.NormaliseRegistration(run.RegistrationNumber))
+            .Select(reg => string.IsNullOrWhiteSpace(reg) ? "GENERAL" : reg)
+            .ToArray();
+        var agentIds = runs.Select(run => run.AgentId).ToArray();
+        var agentNames = runs.Select(run => run.AgentName).ToArray();
+        var intents = runs.Select(run => run.Intent).ToArray();
+        var reasons = runs.Select(run => run.ReasonCode).ToArray();
+        var statuses = runs.Select(run => run.Status).ToArray();
+        var messages = runs.Select(run => run.UserMessage).ToArray();
+        var summaries = runs.Select(run => run.Summary).ToArray();
+        var approvals = runs.Select(run => run.RequiresHumanApproval).ToArray();
+        var letters = runs.Select(run => run.DraftLetter).ToArray();
+        var times = runs.Select(run => run.CreatedAt).ToArray();
 
         await using var db = await _database.CreateDbContextAsync(cancellationToken);
-        await using var tx = await db.Database.BeginTransactionAsync(cancellationToken);
-
-        var caseId = Guid.NewGuid();
+        // One statement, so all of it is saved or none. The cars come in one order, so two saves cannot lock each
+        // other out. A run that is saved already stays, which "Add" with SaveChanges cannot say.
         await db.Database.ExecuteSqlAsync(
             $"""
-            INSERT INTO vehicle_case_files (
-                case_id, owner_id, registration_number, created_at, updated_at
+            WITH run AS (
+                SELECT * FROM unnest({ids}, {owners}, {cars}, {agentIds}, {agentNames}, {intents}, {reasons},
+                    {statuses}, {messages}, {summaries}, {approvals}, {letters}, {times})
+                AS r(run_id, owner_id, registration_number, agent_id, agent_name, intent, reason_code,
+                    status, user_message, summary, requires_human_approval, draft_letter, created_at)
+            ), car AS (
+                INSERT INTO vehicle_case_files (case_id, owner_id, registration_number, created_at, updated_at)
+                SELECT gen_random_uuid(), owner_id, registration_number, min(created_at), max(created_at)
+                FROM run
+                GROUP BY owner_id, registration_number
+                ORDER BY owner_id, registration_number
+                ON CONFLICT (owner_id, registration_number) DO UPDATE SET
+                    updated_at = GREATEST(vehicle_case_files.updated_at, EXCLUDED.updated_at)
             )
-            VALUES ({caseId}, {trimmedOwner}, {keyReg}, {run.CreatedAt}, {run.CreatedAt})
-            ON CONFLICT (owner_id, registration_number) DO UPDATE SET
-                updated_at = EXCLUDED.updated_at;
-            """,
-            cancellationToken);
-
-        // Saving a run twice keeps the first one, which "Add" with SaveChanges cannot say.
-        await db.Database.ExecuteSqlAsync(
-            $"""
             INSERT INTO vehicle_case_runs (
                 run_id, owner_id, registration_number, agent_id, agent_name, intent, reason_code,
                 status, user_message, summary, requires_human_approval, draft_letter, created_at
             )
-            VALUES ({run.RunId}, {trimmedOwner}, {keyReg}, {run.AgentId}, {run.AgentName}, {run.Intent}, {run.ReasonCode},
-                {run.Status}, {run.UserMessage}, {run.Summary}, {run.RequiresHumanApproval}, {run.DraftLetter}, {run.CreatedAt})
+            SELECT * FROM run
             ON CONFLICT (run_id) DO NOTHING;
             """,
             cancellationToken);
-
-        await tx.CommitAsync(cancellationToken);
     }
 
     public async Task<VehicleCaseFileRecord?> GetCaseAsync(

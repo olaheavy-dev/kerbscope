@@ -46,7 +46,7 @@ The ratings report (`make ratings`) reads `answer_ratings`, so it works with thi
 - A read uses `AsNoTracking`, asks only for the columns that it needs, and every list has a limit.
 - One statement does one job. No query runs in a loop: a test counts the commands of each store call.
 - Cancellation tokens are passed on. Nothing is tried again by itself, because a second try could count money or a rating twice.
-- A statement that must be atomic is written as SQL and sent through the context with parameters. Decision 0008 lists the first ones. Since then, `SaveCarAsync` took the place of `UpsertAuditSnapshotAsync`, as an upsert that keeps a saved car when asked, and `MigrateAsync` takes a PostgreSQL advisory lock for its whole run, because EF Core's own lock ends after each migration.
+- A statement that must be atomic is written as SQL and sent through the context with parameters. Decision 0008 lists the first ones. Since then, `SaveCarAsync` took the place of `UpsertAuditSnapshotAsync`, as an upsert that keeps a saved car when asked, `AppendAgentRunsAsync` took the place of `AppendAgentRunAsync` and saves a whole list with one statement, and `MigrateAsync` takes a PostgreSQL advisory lock for its whole run, because EF Core's own lock ends after each migration.
 - A new query gets its plan read with `EXPLAIN` on enough rows. An index comes by a migration, when the plan shows the need.
 
 ### What a saved car keeps
@@ -54,6 +54,14 @@ The ratings report (`make ratings`) reads `answer_ratings`, so it works with thi
 A car is saved only when a signed-in person asks, with `POST /v1/cases/save-car` (#559). A check or a question saves nothing. A row of `vehicle_case_files` then holds the number plate, make, model, the MOT's last day and the UK day of the check, and where the records came from. The records of DVLA and DVSA are not written. The columns `latest_vehicle_json` and `latest_verification_json` are no longer read, and a save empties them for its row: they stay until a later release, because the last one still writes them. The column `short_answer` is empty, because the server has no short answer yet.
 
 A save while DVSA does not answer leaves a car that was saved with DVSA as it was, and replaces one that was saved without it. A save that fails or takes more than 5 seconds answers 503.
+
+### What a saved conversation keeps
+
+A conversation is saved only when a signed-in person asks, with `POST /v1/cases/save-conversation` (#563). A question saves nothing by itself. A row of `vehicle_case_runs` holds one question, the words that the person saw as its answer, which specialist answered and why, and any draft letter, with the time of the question. The recall card is saved as the note "Safety recalls", and a reply that only asks for details is not saved. A question with no car is saved under `GENERAL`.
+
+The server saves only its own words. Each result that may be saved carries a `saveSeal`: the fields to keep and an HMAC-SHA256 over them. The key is made when the server starts and is only in its memory, so a seal ends after 24 hours, or sooner when the server restarts. With more than one server at a time, they will need one shared key.
+
+A call takes 1 to 10 answers and at most 64 KB. One wrong or old seal saves none of them, and the call answers 409. Saving the same answer again changes nothing. A seal names no person, so the id of a saved run is made from the answer's id and the person's: another person gets a copy of their own. A save that fails or takes more than 5 seconds answers 503.
 
 ### Limits and indexes
 
