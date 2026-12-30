@@ -66,7 +66,8 @@ const NAMES: StateName[] = [
 /** Brings the window to this state, as a person would. */
 async function show(page: Page, name: StateName) {
   if (name === "waiting") await page.route("**/api/v1/finance/check", () => {});
-  else if (name === "error") await answerWith(page, {}, 500);
+  else if (name === "error")
+    await answerWith(page, { traceId: "4bf92f3577b34da6a3ce929d0e0e4736" }, 500);
   else if (name === "too-many-payments")
     await answerWith(
       page,
