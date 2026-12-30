@@ -5,6 +5,7 @@ export const PAGES: readonly string[] = [
   // The home page with a conversation. No file has it (#526).
   "/chat",
   "/guides",
+  "/guides/can-i-return-a-faulty-car",
   "/guides/how-to-read-a-used-cars-mot-history",
   "/guides/is-my-garage-bill-right",
   "/guides/what-each-mot-result-means",

@@ -911,3 +911,39 @@ export function DaylightIcon({ className = DEFAULT_CLASS }: IconProps) {
     </svg>
   );
 }
+
+/** The hammer of an auction. */
+export function GavelIcon({ className = DEFAULT_CLASS }: IconProps) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.75}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M9.5 6.5 14 11 M12.5 3.5 17 8 M9 7l4-4 M13.5 11.5l4-4 M11.2 9.3 4 16.5 M12 20.5h8.5" />
+    </svg>
+  );
+}
+
+/** A finance company. */
+export function BankIcon({ className = DEFAULT_CLASS }: IconProps) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.75}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M4 9.5 12 4l8 5.5Z M5.5 20h13 M7 12.5V17 M12 12.5V17 M17 12.5V17" />
+    </svg>
+  );
+}

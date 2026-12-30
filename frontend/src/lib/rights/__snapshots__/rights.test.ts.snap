@@ -60,7 +60,7 @@ exports[`ShortTermRightToReject, paid by Cash: the whole answer 1`] = `
 [
   "If the car is faulty, you can return it for a full refund until 9 April 2020",
   "Tell the dealer clearly that you are rejecting the car, and why. Do it in writing and keep a copy. [section 20(5) and (6): ukpga/2015/15/section/20]",
-  "You may need to show that the fault was there when you got the car. A report from another garage can help. [section 19(3) and (14): ukpga/2015/15/section/19]",
+  "You will need to show that the fault was there when you got the car. A report from another garage can help. [section 19(3) and (14): ukpga/2015/15/section/19; nidirect, buying a car: https://www.nidirect.gov.uk/articles/buying-new-or-used-car]",
   "When the dealer agrees to the refund, you must get it within 14 days, with no fee. [section 20(15) and (17): ukpga/2015/15/section/20]",
   "You can ask for a free repair instead. The 30 days stop while you wait. If the car is still faulty when you get it back, you have at least 7 more days to return it. [section 22(6) and (7): ukpga/2015/15/section/22; section 23: ukpga/2015/15/section/23]",
   "The rule that can make a credit card company responsible too does not cover a debit card, a bank transfer, cash or a general bank loan. [Consumer Credit Act 1974, section 75: ukpga/1974/39/section/75; Financial Ombudsman Service: https://www.financial-ombudsman.org.uk/consumers/complaints-can-help/credit-borrowing-money/goods-services-bought-credit]",
@@ -73,7 +73,7 @@ exports[`ShortTermRightToReject, paid by CreditCard: the whole answer 1`] = `
 [
   "If the car is faulty, you can return it for a full refund until 9 April 2020",
   "Tell the dealer clearly that you are rejecting the car, and why. Do it in writing and keep a copy. [section 20(5) and (6): ukpga/2015/15/section/20]",
-  "You may need to show that the fault was there when you got the car. A report from another garage can help. [section 19(3) and (14): ukpga/2015/15/section/19]",
+  "You will need to show that the fault was there when you got the car. A report from another garage can help. [section 19(3) and (14): ukpga/2015/15/section/19; nidirect, buying a car: https://www.nidirect.gov.uk/articles/buying-new-or-used-car]",
   "When the dealer agrees to the refund, you must get it within 14 days, with no fee. [section 20(15) and (17): ukpga/2015/15/section/20]",
   "You can ask for a free repair instead. The 30 days stop while you wait. If the car is still faulty when you get it back, you have at least 7 more days to return it. [section 22(6) and (7): ukpga/2015/15/section/22; section 23: ukpga/2015/15/section/23]",
   "You paid by credit card. If the car's cash price was more than £100 and not more than £30,000, you may also be able to claim from the card company. That can be so even if you paid only the deposit by card. [Consumer Credit Act 1974, section 75: ukpga/1974/39/section/75; Financial Ombudsman Service: https://www.financial-ombudsman.org.uk/consumers/complaints-can-help/credit-borrowing-money/goods-services-bought-credit]",
@@ -90,7 +90,7 @@ exports[`ShortTermRightToReject, paid by HpFinance: the whole answer 1`] = `
   "With this kind of finance, the finance company usually owns the car until you finish paying. So these rights are usually against the finance company, not the dealer. Write to both. [section 7: ukpga/2015/15/section/7]",
   "What the dealer told you about the car before you signed usually counts as if the finance company said it too. Keep the advert and your messages. [Consumer Credit Act 1974, section 56(1) and (2): ukpga/1974/39/section/56]",
   "Tell the finance company and the dealer clearly that you are rejecting the car, and why. Do it in writing and keep a copy. [section 20(5) and (6): ukpga/2015/15/section/20]",
-  "You may need to show that the fault was there when you got the car. A report from another garage can help. [section 19(3) and (14): ukpga/2015/15/section/19]",
+  "You will need to show that the fault was there when you got the car. A report from another garage can help. [section 19(3) and (14): ukpga/2015/15/section/19; nidirect, buying a car: https://www.nidirect.gov.uk/articles/buying-new-or-used-car]",
   "When the finance company agrees to the refund, you must get it within 14 days, with no fee. The refund is what you have paid so far. [section 20(14), (15) and (17): ukpga/2015/15/section/20]",
   "You can ask for a free repair instead. The 30 days stop while you wait. If the car is still faulty when you get it back, you have at least 7 more days to return it. [section 22(6) and (7): ukpga/2015/15/section/22; section 23: ukpga/2015/15/section/23]",
 ]
@@ -102,7 +102,7 @@ exports[`ShortTermRightToReject, paid by PcpFinance: the whole answer 1`] = `
   "With this kind of finance, the finance company usually owns the car until you finish paying. So these rights are usually against the finance company, not the dealer. Write to both. [section 7: ukpga/2015/15/section/7]",
   "What the dealer told you about the car before you signed usually counts as if the finance company said it too. Keep the advert and your messages. [Consumer Credit Act 1974, section 56(1) and (2): ukpga/1974/39/section/56]",
   "Tell the finance company and the dealer clearly that you are rejecting the car, and why. Do it in writing and keep a copy. [section 20(5) and (6): ukpga/2015/15/section/20]",
-  "You may need to show that the fault was there when you got the car. A report from another garage can help. [section 19(3) and (14): ukpga/2015/15/section/19]",
+  "You will need to show that the fault was there when you got the car. A report from another garage can help. [section 19(3) and (14): ukpga/2015/15/section/19; nidirect, buying a car: https://www.nidirect.gov.uk/articles/buying-new-or-used-car]",
   "When the finance company agrees to the refund, you must get it within 14 days, with no fee. The refund is what you have paid so far. [section 20(14), (15) and (17): ukpga/2015/15/section/20]",
   "You can ask for a free repair instead. The 30 days stop while you wait. If the car is still faulty when you get it back, you have at least 7 more days to return it. [section 22(6) and (7): ukpga/2015/15/section/22; section 23: ukpga/2015/15/section/23]",
 ]

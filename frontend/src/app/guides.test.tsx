@@ -175,7 +175,7 @@ describe("the list of guides", () => {
         "How to read a used car's MOT history",
         "What to check when you view a used car",
       ],
-      ["Is my garage bill right?"],
+      ["Can I return a faulty car?", "Is my garage bill right?"],
     ]);
   });
 
