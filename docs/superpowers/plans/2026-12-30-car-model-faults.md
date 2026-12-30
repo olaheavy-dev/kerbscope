@@ -4,16 +4,16 @@
 
 ## What causes each fault
 
-| Fault | Cause | Repair |
-| --- | --- | --- |
-| Yellow front plate on the README car | The picture was made that way | Paint the plate white with code. In the UK the front plate is white and the rear one is yellow ([GOV.UK](https://www.gov.uk/displaying-number-plates)) |
-| White slivers round the hatchback's wheels | The inside of the wings has no colour in the file, and [glTF](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html#reference-material-pbrmetallicroughness) then means white | Give that material a dark colour |
-| Grey strip above the SUV's roof | The roof lining stands above the roof | Lower the lining and make it a little smaller |
-| Speck and dent in the SUV's front bumper | A dent in the body mesh | Smooth the points in the dent. The edge at the black trim stays |
-| Magenta strip in the SUV's rear window | The inside of the red tail lamp band shows through the glass | Cover it from the inside with bodywork, three millimetres further in. In the two saved pictures, paint the strip in the colour of the glass |
-| Torn patch over the van's front wheel | Loose painted triangles in the wheel arch | Make those in the arch dark, as in a real one, and smooth the torn edge |
-| Rough edge of the van's roof | The directions of the surface at the edge are wrong | Work them out again from the surface, but not at the back, where the bodywork above the doors is uneven |
-| Wrong handle on the van's front doors | A torn lump in the body mesh | Smooth the lump and put a plain handle there, on both sides |
+| Fault                                      | Cause                                                                                                                                                                             | Repair                                                                                                                                                 |
+| ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Yellow front plate on the README car       | The picture was made that way                                                                                                                                                     | Paint the plate white with code. In the UK the front plate is white and the rear one is yellow ([GOV.UK](https://www.gov.uk/displaying-number-plates)) |
+| White slivers round the hatchback's wheels | The inside of the wings has no colour in the file, and [glTF](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html#reference-material-pbrmetallicroughness) then means white | Give that material a dark colour. It also lines the cabin, so the frame seen through the windows is dark too                                           |
+| Grey strip above the SUV's roof            | The roof lining stands above the roof                                                                                                                                             | Lower the lining and make it a little smaller                                                                                                          |
+| Speck and dent in the SUV's front bumper   | A dent in the body mesh                                                                                                                                                           | Smooth the points in the dent. The edge at the black trim stays                                                                                        |
+| Magenta strip in the SUV's rear window     | The inside of the red tail lamp band shows through the glass                                                                                                                      | Cover it from the inside with bodywork, three millimetres further in. In the two saved pictures, paint the strip in the colour of the glass            |
+| Torn patch over the van's front wheel      | Loose painted triangles in the wheel arch                                                                                                                                         | Make those in the arch dark, as in a real one, and smooth the torn edge                                                                                |
+| Rough edge of the van's roof               | The directions of the surface at the edge are wrong                                                                                                                               | Work them out again from the surface, but not at the back, where the bodywork above the doors is uneven                                                |
+| Wrong handle on the van's front doors      | A torn lump in the body mesh                                                                                                                                                      | Smooth the lump and put a plain handle there, on both sides                                                                                            |
 
 ## How
 
@@ -30,22 +30,23 @@ The last comment on #471 says that the general SUV is pale blue when DVLA record
 
 ## Criterion to test
 
-| Criterion | Test in `frontend/` |
-| --- | --- |
-| The README's front plate is white and blank | `src/lib/vehicles/readmePicture.test.ts` |
-| The strip has the colour of the glass in both SUV pictures | `src/lib/vehicles/carPaint.test.ts` |
-| The paint area does not change | `carPaint.test.ts`, and the file `paint/suv.webp` is the same |
-| Each 3D fault is gone | `src/components/car3d/modelFaults.test.ts` |
-| Marks stand on the right parts of all six cars | `src/components/car3d/realParts.test.ts` and `places.test.ts` |
+| Criterion                                                  | Test in `frontend/`                                           |
+| ---------------------------------------------------------- | ------------------------------------------------------------- |
+| The README's front plate is white and blank                | `src/lib/vehicles/readmePicture.test.ts`                      |
+| The strip has the colour of the glass in both SUV pictures | `src/lib/vehicles/carPaint.test.ts`                           |
+| The paint area does not change                             | `carPaint.test.ts`, and the file `paint/suv.webp` is the same |
+| Each 3D fault is gone                                      | `src/components/car3d/modelFaults.test.ts`                    |
+| Marks stand on the right parts of all six cars             | `src/components/car3d/realParts.test.ts` and `places.test.ts` |
 
 The test of the SUV's profile measured the roof by the lining, which reached further back than the roof. It now measures the roof itself: 0.415 m from the back of the car, the same before and after the repair.
+
 ## File sizes
 
-| File | Before (bytes) | After (bytes) |
-| --- | ---: | ---: |
-| `3d/hatchback.glb` | 1,037,072 | 1,016,040 |
-| `3d/suv.glb` | 767,228 | 731,736 |
-| `3d/van.glb` | 950,292 | 884,392 |
-| `vehicles/suv.webp` | 56,606 | 54,734 |
-| `vehicles/neutral/suv.webp` | 38,856 | 38,422 |
-| `hero-car-warm-3d.jpg` | 132,466 | 132,208 |
+| File                        | Before (bytes) | After (bytes) |
+| --------------------------- | -------------: | ------------: |
+| `3d/hatchback.glb`          |      1,037,072 |     1,016,040 |
+| `3d/suv.glb`                |        767,228 |       731,736 |
+| `3d/van.glb`                |        950,292 |       884,392 |
+| `vehicles/suv.webp`         |         56,606 |        54,734 |
+| `vehicles/neutral/suv.webp` |         38,856 |        38,422 |
+| `hero-car-warm-3d.jpg`      |        132,466 |       132,208 |
