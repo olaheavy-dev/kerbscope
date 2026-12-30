@@ -1,0 +1,23 @@
+== The question, to /v1/assistant/stream
+{"message":"Send this email to the dealer","registrationNumber":"YP17 KRI","topic":null,"history":null}
+
+== What the page gets
+200
+event: run-started
+data: {"runId":"id-1","agentName":"Kerbscope Advocate \u0026 Letter Drafter","type":"run-started","occurredAt":"time","data":{"agentId":"advocate-letter-drafter"}}
+
+event: handoff-published
+data: {"runId":"id-1","agentName":"Kerbscope Advocate \u0026 Letter Drafter","type":"handoff-published","occurredAt":"time","data":{"fromAgent":"Kerbscope Orchestrator","toAgent":"Kerbscope Advocate \u0026 Letter Drafter","intent":"letter-drafting-and-advocacy","reasonCode":"request-refused"}}
+
+event: policy-blocked
+data: {"runId":"id-1","agentName":"Kerbscope Advocate \u0026 Letter Drafter","type":"policy-blocked","occurredAt":"time","data":{"reason":"external-action-requires-hitl"}}
+
+event: final-result
+data: {"runId":"id-1","handoff":{"fromAgent":"Kerbscope Orchestrator","toAgent":"Kerbscope Advocate \u0026 Letter Drafter","toAgentId":"advocate-letter-drafter","intent":"letter-drafting-and-advocacy","reasonCode":"request-refused"},"status":"PolicyBlocked","summary":"Kerbscope never sends emails or contacts dealers automatically. It can draft a letter for you to review and send yourself. For one about your buyer rights, choose \u0022Your rights\u0022 in the chat.","effectiveTools":["dvla_ves_lookup","search_uk_knowledge","verify_cra_eligibility"],"toolReceipts":[],"citations":[],"requiresHumanApproval":true,"approvalNote":"You send every letter and email yourself.","events":[{"runId":"id-1","agentName":"Kerbscope Advocate \u0026 Letter Drafter","type":"run-started","occurredAt":"time","data":{"agentId":"advocate-letter-drafter"}},{"runId":"id-1","agentName":"Kerbscope Advocate \u0026 Letter Drafter","type":"handoff-published","occurredAt":"time","data":{"fromAgent":"Kerbscope Orchestrator","toAgent":"Kerbscope Advocate \u0026 Letter Drafter","intent":"letter-drafting-and-advocacy","reasonCode":"request-refused"}},{"runId":"id-1","agentName":"Kerbscope Advocate \u0026 Letter Drafter","type":"policy-blocked","occurredAt":"time","data":{"reason":"external-action-requires-hitl"}}],"draftLetter":null,"synthesisMode":"deterministic-fallback","modelId":null,"verificationPassed":true,"verificationReasonCode":"deterministic-tool-summary","factIds":[],"card":null,"showsRecallCard":false}
+
+== The records of the AI calls
+
+== Our log
+Information: AgentRunEvent run-started for Kerbscope Advocate & Letter Drafter (RunId=id-1, Keys=agentId)
+Information: AgentRunEvent handoff-published for Kerbscope Advocate & Letter Drafter (RunId=id-1, Keys=fromAgent,toAgent,intent,reasonCode)
+Information: AgentRunEvent policy-blocked for Kerbscope Advocate & Letter Drafter (RunId=id-1, Keys=reason)

@@ -1,0 +1,38 @@
+== The question, to /v1/assistant/stream
+{"message":"Can I get my money back?","registrationNumber":"YP17 KRI","topic":null,"history":null}
+
+== AI call 1
+POST http://localhost:1/v1/messages
+x-api-key: test-value
+anthropic-version: 2023-06-01
+Accept: text/event-stream
+Content-Type: application/json; charset=utf-8
+Content-Length: 2459
+{"model":"claude-haiku-5-5","max_tokens":1000,"stream":true,"messages":[{"role":"user","content":"\u003Cquestion\u003ECan I get my money back?\u003C/question\u003E"}],"system":"1955 characters, sha256 1a4ab8b10a112c9ed1b5e0831c0168c599645564d4a0fb7e8447246ea92f178a","output_config":{"format":{"type":"json_schema","schema":{"type":"object","properties":{"specialist":{"type":"string","enum":["mot-history-analyst","mechanic-quote-auditor","consumer-rights-specialist","advocate-letter-drafter","off-topic","greeting"]}},"required":["specialist"],"additionalProperties":false}},"effort":"low"}}
+
+== What the page gets
+200
+event: run-started
+data: {"runId":"id-1","agentName":"Kerbscope UK Consumer Rights Specialist","type":"run-started","occurredAt":"time","data":{"agentId":"consumer-rights-specialist"}}
+
+event: handoff-published
+data: {"runId":"id-1","agentName":"Kerbscope UK Consumer Rights Specialist","type":"handoff-published","occurredAt":"time","data":{"fromAgent":"Kerbscope Orchestrator","toAgent":"Kerbscope UK Consumer Rights Specialist","intent":"uk-consumer-rights","reasonCode":"ai-chosen"}}
+
+event: context-created
+data: {"runId":"id-1","agentName":"Kerbscope UK Consumer Rights Specialist","type":"context-created","occurredAt":"time","data":{"effectiveToolCount":2,"maxToolIterations":5}}
+
+event: evidence-unavailable
+data: {"runId":"id-1","agentName":"Kerbscope UK Consumer Rights Specialist","type":"evidence-unavailable","occurredAt":"time","data":{"reason":"To check your rights, Kerbscope needs the purchase date, the date you reported the fault, the seller type (dealer or private) and how you paid. Choose \u0022Your rights\u0022 in the chat to enter them.","reasonCode":"missing-cra-input"}}
+
+event: final-result
+data: {"runId":"id-1","handoff":{"fromAgent":"Kerbscope Orchestrator","toAgent":"Kerbscope UK Consumer Rights Specialist","toAgentId":"consumer-rights-specialist","intent":"uk-consumer-rights","reasonCode":"ai-chosen"},"status":"EvidenceUnavailable","summary":"To check your rights, Kerbscope needs the purchase date, the date you reported the fault, the seller type (dealer or private) and how you paid. Choose \u0022Your rights\u0022 in the chat to enter them.","effectiveTools":["search_uk_knowledge","verify_cra_eligibility"],"toolReceipts":[],"citations":[],"requiresHumanApproval":false,"approvalNote":null,"events":[{"runId":"id-1","agentName":"Kerbscope UK Consumer Rights Specialist","type":"run-started","occurredAt":"time","data":{"agentId":"consumer-rights-specialist"}},{"runId":"id-1","agentName":"Kerbscope UK Consumer Rights Specialist","type":"handoff-published","occurredAt":"time","data":{"fromAgent":"Kerbscope Orchestrator","toAgent":"Kerbscope UK Consumer Rights Specialist","intent":"uk-consumer-rights","reasonCode":"ai-chosen"}},{"runId":"id-1","agentName":"Kerbscope UK Consumer Rights Specialist","type":"context-created","occurredAt":"time","data":{"effectiveToolCount":2,"maxToolIterations":5}},{"runId":"id-1","agentName":"Kerbscope UK Consumer Rights Specialist","type":"evidence-unavailable","occurredAt":"time","data":{"reason":"To check your rights, Kerbscope needs the purchase date, the date you reported the fault, the seller type (dealer or private) and how you paid. Choose \u0022Your rights\u0022 in the chat to enter them.","reasonCode":"missing-cra-input"}}],"draftLetter":null,"synthesisMode":"deterministic-fallback","modelId":null,"verificationPassed":false,"verificationReasonCode":"missing-cra-input","factIds":[],"card":null,"showsRecallCard":false}
+
+== The records of the AI calls
+choose-specialist, type=generation, model.name=claude-haiku-5-5, usage_details={"input":900,"output":20}, cost_details={"total":0.0001}, metadata.instructions_version=1, metadata.cost_pounds=0.000076, metadata.result=answered
+
+== Our log
+Information: AI call: claude-haiku-5-5, 900 tokens in, 20 out, £0.000076, # ms, counted True.
+Information: AgentRunEvent run-started for Kerbscope UK Consumer Rights Specialist (RunId=id-1, Keys=agentId)
+Information: AgentRunEvent handoff-published for Kerbscope UK Consumer Rights Specialist (RunId=id-1, Keys=fromAgent,toAgent,intent,reasonCode)
+Information: AgentRunEvent context-created for Kerbscope UK Consumer Rights Specialist (RunId=id-1, Keys=effectiveToolCount,maxToolIterations)
+Information: AgentRunEvent evidence-unavailable for Kerbscope UK Consumer Rights Specialist (RunId=id-1, Keys=reason,reasonCode)

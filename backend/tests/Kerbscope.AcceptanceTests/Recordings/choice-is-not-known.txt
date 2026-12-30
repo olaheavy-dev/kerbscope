@@ -1,0 +1,23 @@
+== The question, to /v1/assistant/stream
+{"message":"Is this car safe?","registrationNumber":"YP17 KRI","topic":null,"history":null}
+
+== AI call 1
+POST http://localhost:1/v1/messages
+x-api-key: test-value
+anthropic-version: 2023-06-01
+Accept: text/event-stream
+Content-Type: application/json; charset=utf-8
+Content-Length: 2452
+{"model":"claude-haiku-5-5","max_tokens":1000,"stream":true,"messages":[{"role":"user","content":"\u003Cquestion\u003EIs this car safe?\u003C/question\u003E"}],"system":"1955 characters, sha256 1a4ab8b10a112c9ed1b5e0831c0168c599645564d4a0fb7e8447246ea92f178a","output_config":{"format":{"type":"json_schema","schema":{"type":"object","properties":{"specialist":{"type":"string","enum":["mot-history-analyst","mechanic-quote-auditor","consumer-rights-specialist","advocate-letter-drafter","off-topic","greeting"]}},"required":["specialist"],"additionalProperties":false}},"effort":"low"}}
+
+== What the page gets
+200
+event: final-result
+data: {"runId":"id-1","handoff":{"fromAgent":"Kerbscope Orchestrator","toAgent":"Kerbscope Orchestrator","toAgentId":"","intent":"choose-topic","reasonCode":"no-specialist-chosen"},"status":"TopicNeeded","summary":"What do you need help with? Send the question again with \u0022topic\u0022 set to one of: History, Quote, Rights, Letter.","effectiveTools":[],"toolReceipts":[],"citations":[],"requiresHumanApproval":false,"approvalNote":null,"events":[],"draftLetter":null,"synthesisMode":"deterministic-fallback","modelId":null,"verificationPassed":false,"verificationReasonCode":"no-specialist-chosen","factIds":[],"card":null,"showsRecallCard":false}
+
+== The records of the AI calls
+choose-specialist, type=generation, model.name=claude-haiku-5-5, usage_details={"input":900,"output":20}, cost_details={"total":0.0001}, metadata.instructions_version=1, metadata.cost_pounds=0.000076, metadata.result=answered
+
+== Our log
+Information: AI call: claude-haiku-5-5, 900 tokens in, 20 out, £0.000076, # ms, counted True.
+Warning: The AI chose an unknown specialist; asking the person.
