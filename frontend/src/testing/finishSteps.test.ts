@@ -1,11 +1,12 @@
 import { finishSteps } from "./finishSteps";
 
-/** Counts the steps back that the browser takes from now on, for longer than any step can be late here. */
+/** Counts the steps back that the browser takes from now on. It waits for turns and not for a time: jsdom takes a
+ * step in two turns, and a step can ask for one more. */
 async function stepsFromNow() {
   let steps = 0;
   const count = () => steps++;
   window.addEventListener("popstate", count);
-  await new Promise((done) => setTimeout(done, 50));
+  for (let turn = 0; turn < 8; turn++) await new Promise((done) => setTimeout(done, 1));
   window.removeEventListener("popstate", count);
   return steps;
 }
