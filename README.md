@@ -19,7 +19,7 @@ Kerbscope brings these together into one **persistent Vehicle Case File** per ca
 Built alongside **Production Agentic AI with .NET 10 & React**:
 * **Frontend:** React 19, AG-UI streaming telemetry, car pictures for 6 body shapes and 15 specific models, and an interactive 3D car for each of the 6 body shapes, in its DVLA colour when recognised. The [3D viewer](docs/planning/product-direction.md#the-car-in-3d) opens from the chat and lights up a named MOT part when the model has it.
 * **Backend:** ASP.NET Core (.NET 11), EF Core, PostgreSQL + `pgvector`, Docker Compose.
-* **Agentic Layer:** Multi-agent orchestration (MOT Analyst, Quote Auditor, UK Consumer Rights Specialist, Advocate Drafter), Model Context Protocol (MCP) servers for live DVLA VES + DVSA MOT History, **Judge, Execute, Verify (JEV)** deterministic checks, durable case memory, and **Human-in-the-Loop (HITL)** approval gates.
+* **Agentic Layer:** Microsoft Agent Framework for the calls to the AI, multi-agent orchestration (MOT Analyst, Quote Auditor, UK Consumer Rights Specialist, Advocate Drafter), Model Context Protocol (MCP) servers for live DVLA VES + DVSA MOT History, **Judge, Execute, Verify (JEV)** deterministic checks, durable case memory, and **Human-in-the-Loop (HITL)** approval gates.
 
 ## Documentation
 

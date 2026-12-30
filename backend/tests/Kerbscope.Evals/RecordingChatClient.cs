@@ -26,6 +26,11 @@ public sealed class RecordingChatClient(IChatClient inner) : DelegatingChatClien
 
     public TimeSpan Elapsed { get; private set; }
 
+    /// <summary>An agent asks for a whole reply, which must be noted too (#487).</summary>
+    public override Task<ChatResponse> GetResponseAsync(
+        IEnumerable<ChatMessage> messages, ChatOptions? options = null, CancellationToken cancellationToken = default) =>
+        GetStreamingResponseAsync(messages, options, cancellationToken).ToChatResponseAsync(cancellationToken);
+
     public override async IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(
         IEnumerable<ChatMessage> messages,
         ChatOptions? options = null,
