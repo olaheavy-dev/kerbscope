@@ -3,6 +3,7 @@ import { readdirSync } from "node:fs";
 import { type Context, ROOT_CONTEXT, SpanKind, TraceFlags, trace } from "@opentelemetry/api";
 import { AlwaysOnSampler, SamplingDecision } from "@opentelemetry/sdk-trace-base";
 import type { ReadableSpan, Span } from "@opentelemetry/sdk-trace-base";
+import { PAGES } from "./pages";
 import { KeepOurPaths, keepOurPaths, SkipHealthChecks, telemetryConfig } from "./telemetry";
 import { plainPlate } from "./vehicles/plate";
 
@@ -83,6 +84,8 @@ describe("telemetry", () => {
       .filter((file) => file.endsWith("page.tsx"))
       .map((file) => `/${file.replace(/\/?page\.tsx$/, "")}`);
     expect(pages.length).toBeGreaterThan(3);
+    // The lines about errors name a page only from this list.
+    expect([...PAGES].sort()).toEqual(pages.sort());
     for (const page of pages) expect(keepOurPaths(page)).toBe(page);
   });
 

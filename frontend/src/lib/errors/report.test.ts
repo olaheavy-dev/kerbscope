@@ -119,7 +119,8 @@ describe("an error that our error page catches", () => {
       throw Object.assign(new Error(PLATE), digest ? { digest } : {});
     }
     render(
-      createElement(ErrorBoundary, { errorComponent: ErrorPage, children: createElement(Breaks) }),
+      // Its type wants the children inside the first part, and our linter wants them here.
+      createElement(ErrorBoundary, { errorComponent: ErrorPage } as never, createElement(Breaks)),
     );
     expect(bodies()).toEqual(expected);
   });

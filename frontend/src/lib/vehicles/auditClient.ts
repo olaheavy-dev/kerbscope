@@ -1,5 +1,6 @@
 import { auditRecord, assistantRecord } from "./apiRecords";
 import { api } from "@/lib/api/browser";
+import { referenceOf } from "@/lib/api/reference";
 import type { components } from "@/lib/api/schema";
 import type { AnswerCard } from "@/lib/assistant/answerCard";
 import type { HelpTopic } from "@/lib/assistant/topics";
@@ -196,11 +197,14 @@ export const isDailyLimit = (message: string) =>
 
 export class VehicleAuditError extends Error {
   readonly status: number;
+  /** For our logs, when the API sent one. */
+  readonly reference?: string;
 
-  constructor(message: string, status: number) {
+  constructor(message: string, status: number, reference?: string) {
     super(message);
     this.name = "VehicleAuditError";
     this.status = status;
+    this.reference = reference;
   }
 }
 
@@ -220,9 +224,10 @@ function errorMessage(payload: unknown, status: number, fallback: string): strin
 const ASSISTANT_FAILED = "Kerbscope could not answer just now. Your car checks are not affected.";
 const AUDIT_FAILED = "We could not check this car just now. Try again in a few minutes.";
 
-async function assistantErrorMessage(response: Response): Promise<string> {
-  if (response.status >= 500) return ASSISTANT_FAILED;
-  return errorMessage(await response.json().catch(() => null), response.status, ASSISTANT_FAILED);
+function assistantError(payload: unknown, status: number) {
+  const message =
+    status >= 500 ? ASSISTANT_FAILED : errorMessage(payload, status, ASSISTANT_FAILED);
+  return new VehicleAuditError(message, status, referenceOf(payload));
 }
 
 export async function fetchVehicleAudit(
@@ -238,6 +243,7 @@ export async function fetchVehicleAudit(
     throw new VehicleAuditError(
       errorMessage(error, response.status, AUDIT_FAILED),
       response.status,
+      referenceOf(error),
     );
   if (!data) throw new VehicleAuditError(AUDIT_FAILED, 502);
   return auditRecord(data);
@@ -252,13 +258,7 @@ export async function runAssistant(
     headers: { Accept: "application/json" },
     signal,
   });
-  if (!response.ok) {
-    const message =
-      response.status >= 500
-        ? ASSISTANT_FAILED
-        : errorMessage(error, response.status, ASSISTANT_FAILED);
-    throw new VehicleAuditError(message, response.status);
-  }
+  if (!response.ok) throw assistantError(error, response.status);
   if (!data) throw new VehicleAuditError(ASSISTANT_FAILED, 502);
   return assistantRecord(data);
 }
@@ -288,8 +288,7 @@ export async function runAssistantStream(
   }
 
   if (!response.ok) {
-    const message = await assistantErrorMessage(response);
-    throw new VehicleAuditError(message, response.status);
+    throw assistantError(await response.json().catch(() => null), response.status);
   }
 
   const contentType = response.headers.get("content-type") ?? "";

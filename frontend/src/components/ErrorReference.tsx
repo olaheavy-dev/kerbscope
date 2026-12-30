@@ -1,0 +1,57 @@
+import { useEffect, useState } from "react";
+
+import { CheckIcon, CopyIcon } from "@/components/Icons";
+
+const SAYS = {
+  copied: "Reference copied",
+  failed: "Could not copy. Select the text instead.",
+};
+
+/**
+ * The API's reference for an error, which we can find in our logs (#355). It stands after the message and outside its
+ * alert, because a screen reader reads all of an alert at once, and this is 32 letters and numbers.
+ */
+export function ErrorReference({ value }: { value: string }) {
+  const [result, setResult] = useState<keyof typeof SAYS | null>(null);
+
+  useEffect(() => {
+    if (!result) return;
+    const timer = window.setTimeout(() => setResult(null), 4000);
+    return () => window.clearTimeout(timer);
+  }, [result]);
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(value);
+      setResult("copied");
+    } catch {
+      // The browser can refuse, or have no clipboard on a page that is not secure.
+      setResult("failed");
+    }
+  }
+
+  return (
+    <div className="flex min-w-0 flex-col items-start">
+      <div className="flex max-w-full items-center gap-1">
+        <p className="bg-bg-tertiary text-text-secondary min-w-0 rounded-md px-3 py-1 text-sm">
+          Reference: <code className="font-mono break-all">{value}</code>
+        </p>
+        <button
+          type="button"
+          aria-label="Copy the reference"
+          onClick={() => void copy()}
+          className="text-text-primary hover:bg-surface-hover inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full"
+        >
+          {result === "copied" ? (
+            <CheckIcon className="text-status-success h-4 w-4" />
+          ) : (
+            <CopyIcon className="h-4 w-4" />
+          )}
+        </button>
+      </div>
+      <p role="status" className="text-text-secondary text-sm">
+        {result ? SAYS[result] : ""}
+      </p>
+    </div>
+  );
+}

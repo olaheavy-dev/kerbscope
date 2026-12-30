@@ -10,6 +10,7 @@ import {
   compareQuote,
 } from "@/components/QuoteMotLines";
 import { CHIP_CLASS, SUBMIT_CLASS } from "@/components/chat/cardClasses";
+import { ErrorReference } from "@/components/ErrorReference";
 import { PlusIcon, SumsIcon } from "@/components/Icons";
 import { PLATE_FIELD_CLASS, PlateFrame } from "@/components/PlateInput";
 import { QuoteCar } from "@/components/QuoteCar";
@@ -17,6 +18,7 @@ import { QuoteMessage } from "@/components/QuoteMessage";
 import { type CheckedQuote, QuoteResult, describeQuote } from "@/components/QuoteResult";
 import { VatHelp } from "@/components/VatHelp";
 import { api } from "@/lib/api/browser";
+import { referenceOf } from "@/lib/api/reference";
 import { isBusyElsewhere } from "@/lib/focus";
 import { useFocusNext } from "@/lib/useFocusNext";
 import { thingsToAsk } from "@/lib/quote/garageMessage";
@@ -187,6 +189,8 @@ export function QuoteTool({
   const [problems, setProblems] = useState(new Map<string, string>());
   const [checked, setChecked] = useState<CheckedQuote | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
+  /** From the API, when it sent one with the failure. */
+  const [reference, setReference] = useState<string>();
   const [checking, setChecking] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const running = useRef<AbortController | null>(null);
@@ -319,9 +323,12 @@ export function QuoteTool({
       }
     } catch (error) {
       if (running.current !== run) return;
-      const message = error instanceof VehicleAuditError ? error.message : MOT_FAILED;
       setCar(null);
-      setMot({ status: "failed", message });
+      setMot(
+        error instanceof VehicleAuditError
+          ? { status: "failed", message: error.message, reference: error.reference }
+          : { status: "failed", message: MOT_FAILED },
+      );
     }
   }
 
@@ -341,6 +348,7 @@ export function QuoteTool({
     waitsForSums.current = true;
     setChecking(true);
     setFailure(null);
+    setReference(undefined);
     setChecked(null);
     setMot(null);
     if (registration) void compareLines(run);
@@ -352,7 +360,10 @@ export function QuoteTool({
       });
       if (running.current !== run) return;
       if (data) setChecked({ request, report: data });
-      else setFailure(reasonFrom(error));
+      else {
+        setFailure(reasonFrom(error));
+        setReference(referenceOf(error));
+      }
     } catch {
       if (running.current !== run) return;
       setFailure(FAILED);
@@ -574,6 +585,7 @@ export function QuoteTool({
               {failure}
             </p>
           ) : null}
+          {failure && reference ? <ErrorReference value={reference} /> : null}
           <button type="submit" aria-disabled={checking} className={SUBMIT_CLASS}>
             <SumsIcon className="h-5 w-5 shrink-0" />
             Check the quote

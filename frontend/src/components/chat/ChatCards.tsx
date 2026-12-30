@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { AnswerDetails, TopicChoices } from "@/components/AnswerDetails";
 import { CarAnswer } from "@/components/chat/CarAnswer";
 import { CARD_CLASS, CHIP_CLASS, LINK_CLASS } from "@/components/chat/cardClasses";
+import { ErrorReference } from "@/components/ErrorReference";
 import { HelpfulRow } from "@/components/chat/HelpfulRow";
 import { WhoCanHelp } from "@/components/chat/WhoCanHelp";
 import { LinkOutIcon, RetryIcon, ScalesIcon, WrenchIcon } from "@/components/Icons";
@@ -157,10 +158,13 @@ function RetryButton({ busy, onRetry }: { busy: boolean; onRetry: () => void }) 
 
 export function FailedAnswer({
   message,
+  reference,
   busy,
   onRetry,
 }: {
   message: string;
+  /** From the API, when it sent one. */
+  reference?: string;
   busy: boolean;
   onRetry: () => void;
 }) {
@@ -174,6 +178,7 @@ export function FailedAnswer({
       >
         {message}
       </p>
+      {reference ? <ErrorReference value={reference} /> : null}
       {isLimit ? null : <RetryButton busy={busy} onRetry={onRetry} />}
     </article>
   );
