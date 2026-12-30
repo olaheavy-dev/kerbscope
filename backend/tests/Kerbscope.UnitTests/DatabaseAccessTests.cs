@@ -173,7 +173,7 @@ public sealed partial class DatabaseAccessTests
             await Sends(1, () => ratings.ReadAllAsync());
             await Sends(2, () => ratings.DeleteUpToAsync(day));
 
-            foreach (var plate in (string[])["AA19AAA", "BB19BBB", "CC19CCC"])
+            foreach (var plate in (string[])["AA19AAA", "BB19BBI", "CC19CCI"])
             {
                 await cases.UpsertAuditSnapshotAsync("owner", plate, "mock", "mock", "{}", "{}");
                 await cases.AppendAgentRunAsync(Run(plate));
@@ -184,7 +184,7 @@ public sealed partial class DatabaseAccessTests
             await Sends(3, () => cases.UpsertAuditSnapshotAsync("owner", "AA19AAA", "mock", "mock", "{}", "{}"));
             await Sends(2, () => cases.AppendAgentRunAsync(Run("AA19AAA")));
             await Sends(2, () => cases.GetCaseAsync("owner", "AA19AAA"));
-            await Sends(1, () => cases.GetCaseAsync("owner", "ZZ19ZZZ"));
+            await Sends(1, () => cases.GetCaseAsync("owner", "ZZ19ZZI"));
             await Sends(1, async () => Assert.Equal(3, (await cases.ListRecentCasesAsync("owner")).Count));
         }
         finally

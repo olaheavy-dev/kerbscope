@@ -110,7 +110,7 @@ export function canBecomePlate(text: string): boolean {
   return !FAULT_CODE.test(plain) && PLATE_SO_FAR.some((style) => style.test(plain));
 }
 
-/** Today's style, with any ending: "YP17 CAR" is a plate. DVLA gives no I or Q at the start: "is 45 mpg". */
+/** Today's style, with any ending: "YP17 FIX" is a plate. DVLA gives no I or Q at the start: "is 45 mpg". */
 const CURRENT = /^[a-hj-pr-y]{2}\d{2}[a-z]{3}$/i;
 /** Letters beside numbers: an older plate, one with a mistake, or a model, a form or a unit. */
 const LETTERS_AND_NUMBERS = /^(?:[a-z]{1,3}\d{1,4}[a-z]{0,4}|\d{1,4}[a-z]{1,3})$/i;

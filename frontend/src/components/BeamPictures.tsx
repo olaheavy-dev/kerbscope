@@ -115,7 +115,8 @@ export function BonnetUpPicture() {
 /**
  * A picture for a card, which must be a `@container`: beside the words where the card is wide, and a band above them
  * where it is not. What is in `children` always fits the width, and stands at the bottom. The sky and the road go on
- * past the edges of the picture, so they fill whatever room the words make. It needs nothing from the page.
+ * past the edges of the picture, so they fill whatever room the words make. It needs nothing from the page. With forced
+ * colours an SVG keeps its own colours, so the sky behind it does too.
  */
 export function ScenePanel({
   band,
@@ -142,7 +143,7 @@ export function ScenePanel({
     <div
       data-drawing
       aria-hidden="true"
-      className="bg-scene-sky relative h-33 shrink-0 overflow-hidden rounded-t-[calc(var(--radius-lg)-1px)] @xl:h-auto @xl:min-h-37 @xl:w-67 @xl:rounded-l-[calc(var(--radius-lg)-1px)] @xl:rounded-tr-none"
+      className="bg-scene-sky relative h-33 shrink-0 overflow-hidden rounded-t-[calc(var(--radius-lg)-1px)] forced-color-adjust-none @xl:h-auto @xl:min-h-37 @xl:w-67 @xl:rounded-l-[calc(var(--radius-lg)-1px)] @xl:rounded-tr-none"
     >
       {[
         [band, "@xl:hidden", beam],

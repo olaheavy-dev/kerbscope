@@ -8,19 +8,14 @@ Read `AGENTS.md` and `.claude/rules/kerbscope.md` first. This file says where th
 
 ## Start of the next session
 
-1. **Finish the open pull requests** in the table below: #542, #543, #549 and #550.
-2. **After #549 has merged,** the owner runs `make repo-settings`, and each computer that is used for this project runs `make install` once (see "Owner to-dos").
-3. **Ask the owner the first three choices of batch 4,** the [accounts plan](../superpowers/plans/2026-12-30-accounts.md). Nothing in that plan is approved yet, and its steps 1 to 3 need them.
-4. **While you wait for answers,** take a small fault from "Work for any agent".
+1. **The number plate check (#548):** the owner runs `make repo-settings`, and each computer that is used for this project runs `make install` once (see "Owner to-dos").
+2. **Ask the owner the first three choices of batch 4,** the [accounts plan](../superpowers/plans/2026-12-30-accounts.md). Nothing in that plan is approved yet, and its steps 1 to 3 need them.
+3. **While you wait for answers,** take a small fault from "Work for any agent".
 
 ## Open pull requests
 
 | Pull request | What it does | What it waits for |
 | --- | --- | --- |
-| [#542](https://github.com/olaheavy-dev/kerbscope/pull/542) (#526) | Back from a chat returns to the home page, and the conversation is kept | Checks and review |
-| [#543](https://github.com/olaheavy-dev/kerbscope/pull/543) (#517) | After a change, the old quote answer stays and is marked as old | Checks and review |
-| [#549](https://github.com/olaheavy-dev/kerbscope/pull/549) (#548) | Refuses a number plate that could belong to a real car, in files, commit messages and pull requests | The merge. The owner said "Yes, merge it (Recommended)" |
-| [#550](https://github.com/olaheavy-dev/kerbscope/pull/550) (#515) | A road for the viewing checklist, and a livelier reply to a hello | Checks and review |
 | [#481](https://github.com/olaheavy-dev/kerbscope/pull/481) | Three package updates in the local development host only | The owner |
 | [#509](https://github.com/olaheavy-dev/kerbscope/pull/509) | A new major version of the program that runs the backend tests | A look at its changes, then the owner |
 | [#187](https://github.com/olaheavy-dev/kerbscope/pull/187) | ESLint 10, TypeScript 7 and OpenTelemetry | Held back until the packages that use them support them (#186) |
@@ -37,7 +32,10 @@ Read `AGENTS.md` and `.claude/rules/kerbscope.md` first. This file says where th
 | The five guides (#292 to #296) | #501, #520, #529, #535, #538 |
 | Approved words on About and Privacy | #510 |
 | How answers are made, and the price, on the home page (#527) | #546 |
-| Livelier error box, quote and rights cards, answers in words and limits (#513, #514) | #528, #541 |
+| Livelier error box, quote and rights cards, answers in words, limits, viewing checklist and hello (#513 to #515) | #528, #541, #550 |
+| Back from a chat returns to the page before, and the chat is kept (#526) | #542 |
+| The old quote answer stays after a change, marked as old (#517) | #543 |
+| A check that refuses a number plate of a real car (#548) | #549 |
 | Repairs: old builds, an engine leak at the rear, focus in 3D, the quote window in Safari, small faults of the 3D cars | #495, #496, #497, #498, #504, #523 |
 | Even spacing, step 2 (#427) | #486 |
 | Tests that failed now and then (#508, #531, #536) | #507, #521, #534, #547 |
@@ -79,7 +77,6 @@ The register has the choices about chat memory, the finance button and the home 
 On 28 December 2026 the owner said "we can do all before launch", so every batch comes before launch. Batches 1 and 2 are done ([plan 1](../superpowers/plans/2026-12-28-chat-ready.md), [plan 2](../superpowers/plans/2026-12-28-batch-2-safe-online.md)), apart from the parts of batch 2 that are named below.
 
 1. **Finish batch 3, watch it, and add finance and guides:**
-   - The open pull requests above.
    - **Finance card (#551):** it looks flat beside the new cards. Draw options for the owner first. The owner also chooses if the replies to a hello and to a question about something else get a Finance button.
    - **Alerts (#263, #269):** the owner chose "UptimeRobot + Grafana (Recommended)". Sending to Grafana waits for infra. Send it errors only, or change the words on the Privacy page first.
    - **Langfuse (#267):** infra puts the key on the server, then check the first record.
@@ -129,14 +126,14 @@ Take an issue that nobody has claimed, and comment first.
 
 **Most useful now**
 
-- After #549 has merged: run `make repo-settings`, so that GitHub requires the new number plate check. Then run `make install` once on each computer, for the new git hook. Keep this order. If the rule comes first, every pull request waits for a check that does not exist.
+- Run `make repo-settings`, so that GitHub requires the new number plate check. Then run `make install` once on each computer, for the new git hook.
 - Answer the [ten choices for accounts](../superpowers/plans/2026-12-30-accounts.md#choices-for-the-owner). Choices 1 to 3 let the work start: the packages, staying with Neon's sign-in, and what a saved car keeps. Set up sign-in with Google when step 4 is near.
 - For Privacy: decide which name says who runs the site, and if a postal address goes with it. The page has eight marked boxes that are still to write.
 - Find a law adviser to read the words named under "Blockers".
 
 **To read or choose**
 
-- New words that you have not read: the info texts in the guide on MOT results, the labels in the drawings of the other four guides, and the button "Back to your chat" (#542).
+- New words that you have not read: the info texts in the guide on MOT results, the labels in the drawings of the other four guides, the button "Back to your chat" (#526), and three notes in the garage quote (#517): "From before your change", "Choose "Change the quote", then press "Check the quote"." and "The quote has changed. Check it again before you copy this message."
 - Look at the painted cars (#383): "You choose, I review (Recommended)".
 - The name in the credits (#540), the engine number (#524), and the finance card (#551).
 - Say yes or no to a paid test of real follow-up questions (#283).

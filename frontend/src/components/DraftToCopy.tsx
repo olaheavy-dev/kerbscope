@@ -17,6 +17,7 @@ export function DraftToCopy({
   warning,
   revision = 0,
   rows = 12,
+  isOld = false,
 }: {
   noun: "message" | "letter";
   value: string;
@@ -26,12 +27,14 @@ export function DraftToCopy({
   /** A new number asks the person to confirm again. */
   revision?: number;
   rows?: number;
+  /** The words are about figures that have changed, so they cannot be confirmed or copied. */
+  isOld?: boolean;
 }) {
   const id = useId();
   const [confirmed, setConfirmed] = useState<{ value: string; revision: number } | null>(null);
   const [copy, setCopy] = useState<{ of: typeof confirmed; worked: boolean } | null>(null);
 
-  const isConfirmed = confirmed?.value === value && confirmed.revision === revision;
+  const isConfirmed = !isOld && confirmed?.value === value && confirmed.revision === revision;
   // "Copied" must be about the words that are on the page now.
   const result = isConfirmed && copy?.of === confirmed ? copy : null;
   const label = !result
@@ -77,11 +80,17 @@ export function DraftToCopy({
         }}
         className="border-border-secondary bg-bg-primary text-text-primary w-full rounded-md border p-3 text-base leading-relaxed"
       />
+      {isOld ? (
+        <p id={`${id}-old`} className="text-text-secondary text-sm leading-relaxed">
+          The quote has changed. Check it again before you copy this {noun}.
+        </p>
+      ) : null}
       <label className="text-text-primary flex min-h-11 cursor-pointer items-start gap-3 py-2.5 text-base leading-snug">
         <input
           type="checkbox"
           checked={isConfirmed}
-          disabled={!value.trim()}
+          aria-describedby={isOld ? `${id}-old` : undefined}
+          disabled={isOld || !value.trim()}
           onChange={(event) => setConfirmed(event.target.checked ? { value, revision } : null)}
           className="mt-0.5 h-5 w-5 shrink-0"
         />
