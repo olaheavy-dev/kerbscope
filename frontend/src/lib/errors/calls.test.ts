@@ -102,6 +102,12 @@ describe("a call to the API", () => {
     ]);
   });
 
+  it("makes a line when our own code for the call breaks", async () => {
+    vi.stubEnv("API_BASE_URL", PLATE);
+    await expect(call()).rejects.toThrow();
+    expect(lines).toMatchObject([{ kind: "api-failed", status: 500, reference: null }]);
+  });
+
   it("that stops halfway makes one line", async () => {
     answer = (_, response) => {
       response.writeHead(200).write("half", () => setTimeout(() => response.destroy(), 20));
@@ -188,10 +194,12 @@ describe("an error on the server", () => {
 
   it("keeps nothing of an address or a number of another form", async () => {
     await onRequestError({ digest: PLATE }, request, context(`/cases/${PLATE}`));
-    await onRequestError(null, request, context("/api/[...path]/route"));
-    expect(lines).toMatchObject([
-      { place: "/_not-found", reference: null },
-      { place: "/api/[...path]", reference: null },
-    ]);
+    expect(lines).toMatchObject([{ place: "/_not-found", reference: null }]);
+  });
+
+  it("makes none for our own calls, which have their line already, or are reports", async () => {
+    await onRequestError(new Error(PLATE), request, context("/api/[...path]/route"));
+    await onRequestError(new Error(PLATE), request, context("/api/page-errors/route"));
+    expect(lines).toEqual([]);
   });
 });

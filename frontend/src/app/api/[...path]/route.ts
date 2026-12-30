@@ -12,15 +12,21 @@ async function handle(request: Request, { params }: RouteContext<"/api/[...path]
   if (refused) return refused;
   const onEnd = watchCall(new URL(request.url).pathname, visitorCode(request.headers));
   const { path } = await params;
-  return forward(request, path, {
-    baseUrl: process.env.API_BASE_URL,
-    // And a code for the visitor, for the API's limits (src/lib/api/visitor.ts).
-    credentials: {
-      ...(await backendCredentials(request.headers)),
-      ...visitorHeaders(request.headers),
-    },
-    onEnd,
-  });
+  try {
+    return await forward(request, path, {
+      baseUrl: process.env.API_BASE_URL,
+      // And a code for the visitor, for the API's limits (src/lib/api/visitor.ts).
+      credentials: {
+        ...(await backendCredentials(request.headers)),
+        ...visitorHeaders(request.headers),
+      },
+      onEnd,
+    });
+  } catch (error) {
+    // Our own code broke. Next.js answers with a 500 and prints the error.
+    onEnd({ status: 500, how: "answered" });
+    throw error;
+  }
 }
 
 export { handle as DELETE, handle as GET, handle as PATCH, handle as POST, handle as PUT };

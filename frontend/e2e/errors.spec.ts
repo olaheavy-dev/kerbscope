@@ -226,20 +226,28 @@ test("a flood of reports and of failed calls writes only a few lines", async ({}
     incoming.resume().on("end", () => reply.writeHead(500).end(JSON.stringify({ traceId })));
   });
   const web = await startWeb({ API_BASE_URL: `http://127.0.0.1:${api.port}` });
-  const flood = (path: string, body: (at: number) => string, from: (at: number) => string) =>
-    Promise.all(
-      Array.from({ length: 200 }, (_, at) =>
-        send(web.port, path, {
-          method: "POST",
-          headers: {
-            "content-type": "application/json",
-            "sec-fetch-site": "same-origin",
-            "x-forwarded-for": from(at),
-          },
-          body: body(at),
-        }),
-      ),
-    );
+  const flood = async (
+    path: string,
+    body: (at: number) => string,
+    from: (at: number) => string,
+  ) => {
+    const calls = Array.from({ length: 200 }, (_, at) => at);
+    // A few at the same moment, because this computer refuses hundreds of new connections at once.
+    while (calls.length > 0)
+      await Promise.all(
+        calls.splice(0, 25).map((at) =>
+          send(web.port, path, {
+            method: "POST",
+            headers: {
+              "content-type": "application/json",
+              "sec-fetch-site": "same-origin",
+              "x-forwarded-for": from(at),
+            },
+            body: body(at),
+          }),
+        ),
+      );
+  };
   const pages = ["/", "/about", "/pricing", "/privacy", "/_not-found"];
   const report = (at: number) =>
     JSON.stringify({

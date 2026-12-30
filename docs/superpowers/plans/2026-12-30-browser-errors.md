@@ -9,7 +9,7 @@ Nothing goes to an outside service. There is no new package and no cookie, and n
 | What broke | Who notices | Why there |
 | --- | --- | --- |
 | A page error, or a promise that nobody handled | The browser, which tells our web server | Only the browser knows |
-| A server page error | Next.js's `onRequestError` | It happens on the server |
+| A server page error | Next.js's `onRequestError` | It happens on the server. A route of ours under `/api` is left out, because the row below covers it |
 | A failed or slow call to the API | The web server's own proxy for `/api` | It sees every call, so a caller cannot lie about it, and the browser sends nothing more when the API is down |
 
 ## The line

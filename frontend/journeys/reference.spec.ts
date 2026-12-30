@@ -4,7 +4,7 @@ import { randomBytes } from "node:crypto";
 
 import { freePort, startWeb } from "../own-servers";
 
-// A car check that breaks in the real API: its address for DVLA is no address, so no call leaves this computer. The
+// A car check that breaks in the real API: its address for DVLA is no address. The
 // person, our web server's log and the API's log all have the same reference (#266, #355).
 
 async function startApi() {
@@ -24,6 +24,8 @@ async function startApi() {
         ASPNETCORE_URLS: `http://127.0.0.1:${port}`,
         DvlaVes__ApiKey: "made-up-for-this-test",
         DvlaVes__BaseUrl: "no address",
+        // With a key, the API reads DVSA's recall file. Nothing listens here, so no call leaves this computer.
+        HTTPS_PROXY: "http://127.0.0.1:1",
       },
     },
   );

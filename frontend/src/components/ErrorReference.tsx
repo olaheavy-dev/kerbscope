@@ -34,7 +34,7 @@ export function ErrorReference({ value }: { value: string }) {
     <div className="flex min-w-0 flex-col items-start">
       <div className="flex max-w-full items-center gap-1">
         <p className="bg-bg-tertiary text-text-secondary min-w-0 rounded-md px-3 py-1 text-sm">
-          Reference: <code className="font-mono break-all">{value}</code>
+          Reference: <code className="inline-block max-w-full font-mono break-all">{value}</code>
         </p>
         <button
           type="button"
