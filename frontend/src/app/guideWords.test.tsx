@@ -3,6 +3,9 @@ import { join } from "node:path";
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
+import ReturnGuide, {
+  metadata as returnMetadata,
+} from "@/app/guides/can-i-return-a-faulty-car/page";
 import HistoryGuide, {
   metadata as historyMetadata,
 } from "@/app/guides/how-to-read-a-used-cars-mot-history/page";
@@ -81,11 +84,13 @@ function approved(issue: number) {
       if (words.trim()) group.blocks.push(words.trim());
     }
   }
-  return { groups, listText };
+  // "29 December 2026", or "29 and 30 December 2026" when a later change brought new sources.
+  const days = /^Sources checked on ((?:\d+ and )?\d+) December 2026\.$/m.exec(words!)![1]!;
+  return { groups, listText, days };
 }
 
 const wordsOf = (element: Element) => element.textContent!.replace(/\s+/g, " ").trim();
-const BLOCKS = "h1, h2, h3, p, li, th, td, a[href^='/']";
+const BLOCKS = "h1, h2, h3, p, li, th, td, a[href^='/']:not(li a, p a)";
 
 /** The page in the same form. Drawings and the numbers that lead to them are not part of the words. */
 function shown(article: Element): Group[] {
@@ -126,9 +131,10 @@ function shown(article: Element): Group[] {
 describe.each([
   [293, HistoryGuide, historyMetadata],
   [294, ViewingGuide, viewingMetadata],
+  [295, ReturnGuide, returnMetadata],
   [296, BillGuide, billMetadata],
 ] as const)("the guide of #%i", (issue, Page, metadata) => {
-  const { groups, listText } = approved(issue);
+  const { groups, listText, days } = approved(issue);
   const title = groups[0]!.heading.slice(4);
 
   it("says exactly the approved words, in their order", () => {
@@ -151,7 +157,8 @@ describe.each([
     const sources = within(article).getAllByText(/^Source:/);
     expect(sources.length).toBeGreaterThan(4);
     for (const source of sources) {
-      expect(source).toHaveTextContent(/, checked 29 December 2026\.$/);
+      const [, checked] = /, checked (.+) December 2026\.$/.exec(wordsOf(source))!;
+      expect([days, ...days.split(" and ")]).toContain(checked);
     }
   });
 
@@ -201,6 +208,7 @@ it("labels the drawings that show data as an example", () => {
 it.each([
   [HistoryGuide, "See the MOT history of a car", "Check a car", "/"],
   [ViewingGuide, "Get a checklist for this car", "Check a car", "/"],
+  [ReturnGuide, "Check your rights", "Open the rights check", "/#rights"],
   [BillGuide, "Check your quote", "Open the quote check", "/#quote"],
 ])("ends with a button to the tool, and has no box of its own", (Page, box, name, address) => {
   render(<Page />);
@@ -222,4 +230,39 @@ it("the four stops under the car lead to their parts of the guide", () => {
     const part = container.querySelector(link.getAttribute("href")!) as HTMLElement;
     expect(within(part).getByRole("heading", { level: 2 })).toHaveTextContent(wordsOf(link));
   }
+});
+
+it("a private sale never leads to the time limits in the drawing", () => {
+  render(<ReturnGuide />);
+  const paths = within(screen.getByRole("figure")).getAllByRole("listitem");
+  const [dealer, privately] = ["A dealer", "A private seller"].map((name) =>
+    paths.find((path) => path.textContent!.startsWith(name))!,
+  );
+  expect(dealer).toHaveTextContent(/30 days.*6 months/);
+  expect(privately).toHaveTextContent("These time limits do not apply.");
+  expect(privately).not.toHaveTextContent(/30 days|6 months|refund/i);
+});
+
+// Section 19(14) looks at when the fault appeared, not at how long the person has had the car. Someone whose fault began
+// in month 5 and is still there in month 7 does not have to prove it.
+it("asks for proof by when the fault appeared, not by how long the person has had the car", () => {
+  render(<ReturnGuide />);
+  const drawing = screen.getByRole("figure");
+  const late = [
+    drawing.getAttribute("aria-label")!,
+    ...within(drawing).getAllByRole("listitem").map(wordsOf),
+    ...screen.getAllByRole("heading").map(wordsOf),
+  ].filter((words) => /after 6 months/i.test(words));
+  expect(late.length).toBeGreaterThan(2);
+  for (const words of late) {
+    expect(words).toMatch(/fault (that appears |appears )?after 6 months/i);
+    expect(words.replace(/fault (that appears |appears )?after 6 months/gi, "")).not.toMatch(
+      /after 6 months/i,
+    );
+  }
+  expect(drawing).not.toHaveAccessibleName(/since you got the car decides/);
+  const card = screen.getByRole("heading", { name: /after 6 months/ }).parentElement!;
+  expect(card).toHaveTextContent(
+    "If the fault appeared in the first 6 months, you do not lose that help later.",
+  );
 });

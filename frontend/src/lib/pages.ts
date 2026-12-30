@@ -3,6 +3,7 @@ export const PAGES: readonly string[] = [
   "/",
   "/about",
   "/guides",
+  "/guides/can-i-return-a-faulty-car",
   "/guides/how-to-read-a-used-cars-mot-history",
   "/guides/is-my-garage-bill-right",
   "/guides/what-each-mot-result-means",

@@ -135,8 +135,8 @@ export function rightsAnswer(
             sources: [section(20, "(5) and (6)")],
           },
           {
-            text: "You may need to show that the fault was there when you got the car. A report from another garage can help.",
-            sources: [section(19, "(3) and (14)")],
+            text: "You will need to show that the fault was there when you got the car. A report from another garage can help.",
+            sources: [section(19, "(3) and (14)"), NIDIRECT],
           },
           {
             text: `When the ${trader} agrees to the refund, you must get it within 14 days, with no fee.${onFinance ? " The refund is what you have paid so far." : ""}`,
@@ -270,6 +270,12 @@ const creditAct = (number: number, part = ""): Source => ({
 const OMBUDSMAN: Source = {
   name: "Financial Ombudsman Service",
   href: "https://www.financial-ombudsman.org.uk/consumers/complaints-can-help/credit-borrowing-money/goods-services-bought-credit",
+};
+
+/** The Act gives the buyer no help with proof in the first 30 days. nidirect says what follows from that. */
+const NIDIRECT: Source = {
+  name: "nidirect, buying a car",
+  href: "https://www.nidirect.gov.uk/articles/buying-new-or-used-car",
 };
 
 const CITIZENS_ADVICE: Source = {
