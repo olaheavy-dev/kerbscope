@@ -123,7 +123,7 @@ test("a long answer has only its first sentence large", async ({ page }) => {
   await expect(answer.locator("> .bg-accent-soft")).toHaveCSS("border-top-width", "1px");
 });
 
-for (const { name, file, ref, agent } of [
+for (const { name, file, ref, agent, isTooLong } of [
   { name: "source-law", file: "statutes/consumer-rights-act-2015.md", ref: "CRA 2015 s.22" },
   {
     name: "source-mot",
@@ -131,15 +131,23 @@ for (const { name, file, ref, agent } of [
     ref: "MOT 1.1.14",
     agent: "mot-history-analyst",
   },
-  // The longest first sentence of all our sources.
-  { name: "source-longest", file: "statutes/consumer-credit-act-1974.md", ref: "CCA 1974 s.100" },
+  // Its first sentence is too long to be large.
+  {
+    name: "source-longest",
+    file: "statutes/consumer-credit-act-1974.md",
+    ref: "CCA 1974 s.100",
+    isTooLong: true,
+  },
 ])
   test(`an answer from our sources has its source in a small line: ${ref}`, async ({ page }) => {
     const answer = await ask(page, passage(file, ref), "Completed", agent);
-    const [source, lead, rest] = await sizes(answer);
+    const [source, ...text] = await sizes(answer);
     expect(source).toBe(14);
-    expect(lead).toBeGreaterThan(16);
-    expect(rest).toBe(16);
+    if (isTooLong) expect(text).toEqual([16]);
+    else {
+      expect(text).toEqual([expect.any(Number), 16]);
+      expect(text[0]).toBeGreaterThan(16);
+    }
     // High enough that the bars of the page cover nothing of the picture.
     await page.setViewportSize({ width: page.viewportSize()!.width, height: 1400 });
     await look(page, answer.locator("> .bg-accent-soft"), name);

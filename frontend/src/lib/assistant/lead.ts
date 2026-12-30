@@ -1,8 +1,8 @@
 /** So many letters fit in a few lines of larger text on a phone. Our own choice. */
 const SHORT = 160;
 const LONGEST_LEAD = 200;
-/** A sentence of the law or of the MOT manual can be long, and the first one is still the answer. */
-const LONGEST_FROM_SOURCE = 400;
+/** A sentence of the law or of the MOT manual can be longer: this many letters are about eight lines on a phone. */
+const LONGEST_FROM_SOURCE = 260;
 
 /**
  * The two forms of a source that the API writes before its text, in AnswerFacts.cs: "MOT 1.1.14 [OGL-3.0] (Brake

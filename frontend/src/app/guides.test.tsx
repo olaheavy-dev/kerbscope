@@ -8,6 +8,7 @@ import GuidePage, { metadata as guideMetadata } from "@/app/guides/what-each-mot
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { FAULT_LEVELS, FaultLevelShape } from "@/components/guides/FaultLevelShape";
+import { FactList } from "@/components/guides/GuideParts";
 import { severityTone } from "@/lib/vehicles/severity";
 
 const design = new DOMParser().parseFromString(
@@ -145,10 +146,26 @@ it.each(FAULT_LEVELS)("colours %s as the rest of the site does", (level) => {
   expect(allowed).toContain(colours[0]);
 });
 
+it("gives every fact in one list the same line height, also when only one of them has a link", () => {
+  const Icon = () => null;
+  render(
+    <FactList
+      facts={[
+        { Icon, text: "Words" },
+        { Icon, text: <a href="https://www.gov.uk">A link</a> },
+      ]}
+    >
+      Source
+    </FactList>,
+  );
+  const [plain, linked] = screen.getAllByRole("listitem");
+  expect(plain!.className).toBe(linked!.className);
+});
+
 describe("the list of guides", () => {
   it("lists the guides in the order that a person needs them", () => {
     render(<GuidesPage />);
-    const groups = ["Before you buy"].map((name) => {
+    const groups = ["Before you buy", "After you buy"].map((name) => {
       const group = within(screen.getByRole("region", { name }));
       return group.getAllByRole("link").map((link) => link.textContent);
     });
@@ -158,6 +175,7 @@ describe("the list of guides", () => {
         "How to read a used car's MOT history",
         "What to check when you view a used car",
       ],
+      ["Is my garage bill right?"],
     ]);
   });
 
