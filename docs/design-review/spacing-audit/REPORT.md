@@ -1,7 +1,7 @@
 # Spacing and Layout Audit (#426)
 
 **Date:** 29 December 2026
-**Commit audited:** `ee483ba` (`main`)
+**Commit audited:** `e2818ca` (`main`)
 **Scope:** Every standalone page, chat card, and modal window (`22` surfaces in total), inspected at `360`, `390`, `768`, `1024`, and `1440 px` in light mode, dark mode, and `200%` text size (`330` combinations).
 **Purpose:** Look and list only. No application code was changed in this issue. Each finding below is grouped by root cause and carries a marked proof picture and a recommendation for `#427`.
 

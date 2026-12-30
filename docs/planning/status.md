@@ -103,6 +103,7 @@ Take an issue that nobody has claimed, and comment first.
 
 ## Rules that stay in force
 
+- **Use a clone from after 30 December 2026.** The owner replaced the history of `main` from 14 December on, to correct old commit messages (#555). The files are the same and the commits have new numbers. In an older clone, get `main` again (`git fetch`, then `git reset --keep origin/main`). Never push or merge a branch that was made before: it would bring the old commits back. Make a new branch and copy its own changes over.
 - The full test run happens on GitHub, not on the owner's Mac before each push. What to run before a push is in `AGENTS.md`, under "Checks".
 - Advice, not a rule: on the owner's Mac, run one heavy job at a time (browser tests, Docker or a build), and commit often. The Mac crashed on 30 December 2026 while several ran at once, and we do not know the exact cause.
 - Merge with `tools/queue-pr.sh`. Each worktree that runs browser tests uses its own port, for example `E2E_PORT=7100` ([plan](../superpowers/plans/2026-12-28-browser-ports.md)).
