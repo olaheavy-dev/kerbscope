@@ -1,0 +1,45 @@
+# A pull request's text becomes the commit message on main, and this repository is public (#548). This
+# refuses a number plate that could belong to a real car in the title or the text, also after an edit,
+# and in the messages of its commits, for a computer without the hook.
+# The script reads the title and the text from GitHub's event file. They are never put into a shell line, and
+# not into a step's env either: the public log shows a step's env. A required check (.github/rulesets/main.json).
+name: Number plate check
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+  merge_group:
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # End a stuck Git download and try again (#345).
+  GIT_HTTP_LOW_SPEED_LIMIT: 1000
+  GIT_HTTP_LOW_SPEED_TIME: 30
+
+jobs:
+  pull-request-text:
+    name: No real number plate in the pull request
+    # A merge queue has no text to read, and the pull request's own text has passed already. GitHub
+    # counts the skipped job as passed, so the queue does not wait for it.
+    if: github.event_name != 'merge_group'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read # check out the script
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # the messages of all its commits
+          filter: blob:none # not the old files
+      - name: Check the title and the text
+        run: python3 tools/check_plates.py --pull-request "$GITHUB_EVENT_PATH"
+      - name: Check the messages of the commits
+        if: ${{ !cancelled() }}
+        # GitHub checks out a test merge: its first parent is main, its second is the pull request.
+        run: python3 tools/check_plates.py --commits "HEAD^1..HEAD^2"
