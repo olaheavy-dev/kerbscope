@@ -5,7 +5,7 @@ import { record } from "./log";
 
 const DIGEST = /^\d{1,20}$/;
 
-/** `routePath` is the file's route, such as "/pricing" or "/pricing/page". Any other text is not written. */
+/** `routePath` is the file's route, such as "/about" or "/about/page". Any other text is not written. */
 export function recordServerError(
   error: unknown,
   routePath: string,

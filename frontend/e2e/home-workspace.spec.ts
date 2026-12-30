@@ -170,11 +170,11 @@ test("the colours follow the device until the person chooses", async ({ page }) 
   // The colours must be right before React starts, so its files never arrive on this first visit.
   await page.route("**/_next/static/chunks/**/*.js", (route) => route.abort());
   await page.emulateMedia({ colorScheme: "light" });
-  await page.goto("/pricing", { waitUntil: "commit" });
+  await page.goto("/about", { waitUntil: "commit" });
   await background(LIGHT);
   await page.unroute("**/_next/static/chunks/**/*.js");
 
-  await page.goto("/pricing");
+  await page.goto("/about");
   await expect(page.getByRole("button", { name: "Switch to dark theme" })).toBeVisible();
   await page.emulateMedia({ colorScheme: "dark" });
   await background(DARK);
@@ -206,7 +206,7 @@ test("every page has the logo, the main links and the footer, and fits a small p
     route.fulfill({ json: MOCK_AUDIT_PAYLOAD }),
   );
   await page.setViewportSize({ width: 360, height: 740 });
-  for (const path of ["/", "/pricing", "/privacy", "/nothing-here"]) {
+  for (const path of ["/", "/about", "/privacy", "/nothing-here"]) {
     await page.goto(path);
     await page.waitForLoadState("networkidle");
     const header = page.getByRole("banner");
@@ -247,7 +247,7 @@ for (const width of [768, 1024, 1280]) {
     page,
   }) => {
     await page.setViewportSize({ width, height: 900 });
-    await page.goto("/pricing");
+    await page.goto("/about");
     for (const size of ["100%", "200%"]) {
       await page.evaluate((fontSize) => {
         document.documentElement.style.fontSize = fontSize;
