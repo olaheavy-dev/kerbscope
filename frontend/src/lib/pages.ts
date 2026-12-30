@@ -1,0 +1,15 @@
+/** Every page that this website has. A test compares it with the files in src/app. */
+export const PAGES: readonly string[] = [
+  "/",
+  "/about",
+  "/guides",
+  "/guides/how-to-read-a-used-cars-mot-history",
+  "/guides/is-my-garage-bill-right",
+  "/guides/what-each-mot-result-means",
+  "/guides/what-to-check-when-you-view-a-used-car",
+  "/pricing",
+  "/privacy",
+];
+
+/** What Next.js calls the page for an address that is not ours. */
+export const NOT_FOUND_PAGE = "/_not-found";

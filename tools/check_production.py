@@ -24,7 +24,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 FILE = ROOT / "compose.production.yaml"
 API, WEB, MIGRATE = "kerbscope-api", "kerbscope-web", "kerbscope-migrate"
-MEMORY = {API: 512 * 1024**2, WEB: 256 * 1024**2}  # the limits in #256
+MEMORY = {API: 512 * 1024**2, WEB: 256 * 1024**2, MIGRATE: 256 * 1024**2}  # docs/architecture/PRODUCTION.md
 DATABASE = re.search(r"image: (pgvector/\S+)", (ROOT / "backend/compose.yaml").read_text())[1]
 KEYS = [
     "ConnectionStrings__kerbscope",
@@ -76,12 +76,12 @@ def file_problems(config: dict) -> list[str]:
         need(not {*KEYS, OWNER} & environment.keys(), f"{name} has a key in its environment")
         limit = int(service.get("mem_limit", 0))
         need(0 < limit == int(service.get("memswap_limit", 0)), f"{name} has no memory limit, or can swap")
+        need(limit == MEMORY[name], f"{name} does not have the memory limit in the production guide")
         logging = service.get("logging", {})
         logs = {"driver": "json-file", "options": {"max-size": "10m", "max-file": "3"}}
         need(logging == logs, f"the log of {name} has no limit, or not the one in the guide")
         need(name == WEB or "caddy_net" not in service["networks"], f"{name} is on the proxy's network")
-    for name, limit in MEMORY.items():
-        need(int(services[name].get("mem_limit", 0)) == limit, f"{name} does not have the memory limit in #256")
+    for name in (API, WEB):
         asks = json.dumps(services[name].get("healthcheck", {}))
         need("/dev/tcp/127.0.0.1/" in asks, f"{name} has no health check that asks it directly")
 

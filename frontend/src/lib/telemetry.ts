@@ -21,7 +21,7 @@ import {
 import type { Configuration } from "@vercel/otel";
 
 import { ALLOWED_PATHS } from "@/lib/api/allowed";
-import { GUIDES, GUIDES_PAGE } from "@/lib/guides/guides";
+import { NOT_FOUND_PAGE, PAGES } from "@/lib/pages";
 
 type Env = Record<string, string | undefined>;
 
@@ -47,18 +47,15 @@ export class SkipHealthChecks implements Sampler {
 
 // Every path that a trace may show: our pages, the old addresses that redirect, the route patterns that
 // Next.js names its work by, and the calls that pages make, at this server and at the API.
-const OUR_PATHS = new Set<string>([
-  "/",
-  "/about",
-  GUIDES_PAGE.path,
-  ...GUIDES.map(({ path }) => path),
-  "/pricing",
-  "/privacy",
+const OUR_PATHS = new Set([
+  ...PAGES,
+  NOT_FOUND_PAGE,
   "/compare",
   "/quote",
   "/rights",
   "/health/live",
-  "/_not-found",
+  "/api/page-errors",
+  "/api/page-errors/route",
   "/api/[...path]",
   "/api/[...path]/route",
   ...ALLOWED_PATHS,

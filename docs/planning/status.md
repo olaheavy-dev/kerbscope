@@ -102,10 +102,11 @@
 
 The [coverage report](../superpowers/plans/2026-12-29-coverage.md) ranks ten gaps and records how the tests caught each trial fault (#425). Run `make coverage-frontend` or `make coverage-backend` to see untested lines.
 
+**[Weekly update proposals (#460)](../superpowers/plans/2026-12-30-weekly-proposals.md):** #474, #475 and #485 merged. Keep the tracing proposal separate until #186 clears.
+
 ## Open pull requests
 
 - **Held back ([#187](https://github.com/olaheavy-dev/kerbscope/pull/187)):** ESLint 10, TypeScript 7 and the OpenTelemetry updates. The packages that use them do not support them yet. #186 lists what each waits for.
-- **[Weekly update proposals (#460)](../superpowers/plans/2026-12-30-weekly-proposals.md):** #474 and #475 merged. Keep the tracing proposal separate until #186 clears. The owner merges the title and grouping changes.
 
 ## Start of the next session
 
@@ -120,7 +121,7 @@ On 28 December 2026 the owner said "we can do all before launch", so every batch
 1. **Batch 1, the chat ready for launch:** done ([plan](../superpowers/plans/2026-12-28-chat-ready.md)).
 2. **Batch 2, safe to go online** (#256, [plan](../superpowers/plans/2026-12-28-batch-2-safe-online.md)): built. Two parts wait for later batches: the paid run of #282 goes with #278, and the delete buttons of #168 and the rest of #62 go with sign-in.
 3. **Batch 3, watch it, and add finance and guides:**
-   - Alerts (#263): the owner chose "UptimeRobot + Grafana (Recommended)" for #269. Next is #266 with #355. Sending to Grafana waits for infra, and for its name on the Privacy page.
+   - Alerts (#263): the owner chose "UptimeRobot + Grafana (Recommended)" for #269. #266 with #355 is built: one log line for each fault, and a reference under a failed check. #513 gives the error box the look of the site next. Sending to Grafana waits for infra, and for its name on the Privacy page.
    - AI time and cost with Langfuse (#267): built (#484), and off. It sends the time, model, tokens, cost and result, and no question, answer or number plate. The owner approved its words, and they are on the Privacy page. Infra puts the key on the server. Before Grafana is connected, send it errors only, or change those words.
    - Finance check (#155): #156 to #158. Build from the approved [design](../design-review/2026-review/finance/NOTES.md). The owner approved its words on 29 December 2026 ("Approve as they are"). No lawyer has read them. The calculation and the API are built, and the card and the window are next: [plan](../superpowers/plans/2026-12-29-finance-check.md).
    - Guides (#297): #292 is merged (#501). #293 to #296 are built. No lawyer has checked the words of #295. The owner chose the draft words of all four on 29 December 2026, "Build all four", and answered the questions about them on 30 December 2026.
@@ -131,7 +132,7 @@ On 28 December 2026 the owner said "we can do all before launch", so every batch
 
 **Work for any agent.** Take an issue that nobody has claimed, and comment first.
 
-- **Epic #428, faults before launch** (suggested for Codex): #460 and the security review #423, which is still open. See its [first report](https://github.com/olaheavy-dev/kerbscope/issues/423#issuecomment-8186231814).
+- **Epic #428, faults before launch:** #355 goes with #266. The [defensive checks](https://github.com/olaheavy-dev/kerbscope/issues/423#issuecomment-8220518714) and [production limits plan](../superpowers/plans/2026-12-30-production-controls.md) cover part of #423. The independent security hunt remains open.
 - **Epic #429, even spacing** (Antigravity): step 1 of #427 merged (#466). Step 2 is F10, F11 and F13 of the [report](../design-review/spacing-audit/REPORT.md), and it can start now. It changes most pictures, so start from the newest `main` and let nobody else change pages at the same time.
 
 **Rules that stay in force**
