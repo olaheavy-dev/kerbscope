@@ -43,6 +43,7 @@ The page sends whole questions, at most 1,000 characters each, as for a new ques
   - look-alike letters of another alphabet.
 - **Follow-ups in a row.** The subject is lost at the fourth, because only the last 3 questions are sent.
 - **A guide found by chance.** "Is that dangerous?" matches one of our guides alone. So after a question about a fault code, it does not look that code up again.
+- **Five tools for each question.** Three check an open car, which leaves two. A follow-up about a fault code uses them for its own search and the code. So after "P0420 and a worn brake disc", "is that bad?" gives the code but not the guide about brake discs.
 - **Subjects.** A word that is not on our short list of words such as "is" and "serious" counts as a subject. The question then gets what it gets alone.
 - **A wrong link** can still give a question with no subject, such as "is that bad?", a passage about the wrong earlier question, when it finds nothing alone.
 - **An AI that obeys an attack** can choose the wrong topic. The answer still has only our sentences, checked facts of this car and its warnings.
@@ -60,6 +61,7 @@ Prices are in `AiPrice`: Haiku 5.5 takes $0.10 for a million tokens in, at $1.31
 
 - `ConversationTests`: five conversations of 5 to 8 messages (`Data/conversations.json`) and a test for each rule. A stand-in plays the AI. One stand-in obeys the attack.
 - `WrongLinkTests`: every question in our sets, linked to every unlike one, with a car and without. The whole result and the facts to choose from must be the ones with no link, unless the question gave nothing alone.
+- `ToolBudgetTests`: every limit from 0 to 8. Each tool that runs has its receipt and its event, and none runs past the limit.
 - `PlateCleaningTests`: about 2,800 ways to write a plate, and thousands of ordinary sentences that must stay as they are.
 - `ChatMemoryApiTests`: the whole server, with a follow-up, a change of car, the limits and the daily limit.
 - `earlier.test.ts` and `page.test.tsx`: what the page sends.

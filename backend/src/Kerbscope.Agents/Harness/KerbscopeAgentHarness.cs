@@ -527,46 +527,51 @@ public sealed partial class KerbscopeAgentHarness(
                 ProviderException.NoMoreCarChecks, "car-check-limit");
         }
 
-        // 3d. What the question finds in our guides on its own.
-        var searchesGuides = dealerRemediesAllowed && !isNeutralLetter && !string.IsNullOrWhiteSpace(request.Message);
+        // 3d. The fault code in the question, then our guides. Each one that runs is counted and gets its receipt at once,
+        // and one that does not fit in what is left of the limit does not run.
         // The letter button always sends the same message, which does not mention how the person paid.
         var letterNamesTheCardProvider = isLetter && verifiedCraReport?.CreditCardLiability == CreditCardLiability.Applies;
-        var foundInGuides = searchesGuides && CanInvokeTool("search_uk_knowledge", out _)
-            ? await SearchGuidesAsync(request.Message)
-            : null;
+        var knowledgeSearchedWithoutHits = false;
+        var onlyBuyerRightsSourcesMatched = false;
+        var codesHere = CodesIn(request.Message);
+        await LookUpFirstCodeAsync(codesHere);
+        var foundNothing = dealerRemediesAllowed && !isNeutralLetter && !string.IsNullOrWhiteSpace(request.Message)
+            && await SearchGuidesAsync(request.Message) == 0;
 
         // The one place that decides whether the earlier question may help. The AI can link the wrong one, so it may only
         // when the new question gives nothing alone: no subject of its own, no fault code and no guide, one about buyer
-        // rights included. Everything below reads this, and never the link itself. "Is that dangerous?" finds a guide by
-        // chance, so the AI that picks among the facts still reads what "that" is. It gets the same facts either way.
-        var codesHere = ObdCodeRegex().Matches(request.Message ?? string.Empty);
+        // rights included. So the new question is always searched first. "Is that dangerous?" finds a guide by chance, so
+        // the AI that picks among the facts still reads what "that" is. It gets the same facts either way.
         var meantBy = codesHere.Count == 0 && !QuestionSubject.IsIn(request.Message) ? request.Follows : null;
-        var subject = foundInGuides is { Error: null, Hits.Count: 0 } ? meantBy : null;
-        if (subject is not null)
+        if (foundNothing && meantBy is not null)
         {
+            // A follow-up such as "is that serious?" is about the code in that question, which is looked up again.
+            await LookUpFirstCodeAsync(CodesIn(meantBy.Question));
             // It only helps to find a passage. The passage is the source, never the question.
-            foundInGuides = await SearchGuidesAsync($"{subject.Question} {request.Message}");
+            await SearchGuidesAsync($"{meantBy.Question} {request.Message}");
         }
 
-        async Task<KnowledgeSearchToolResult> SearchGuidesAsync(string words) => await dataTools.SearchUkKnowledgeAsync(
-            letterNamesTheCardProvider ? $"{words}. Section 75 credit card" : words,
-            topK: letterNamesTheCardProvider ? 3 : 2,
-            ct);
+        static List<string> CodesIn(string? question) =>
+            [.. ObdCodeRegex().Matches(question ?? string.Empty).Select(m => m.Value.ToUpperInvariant()).Distinct(StringComparer.Ordinal)];
 
-        // 3e. Optional OBD-II lookup when code appears in message and tool budget permits
-        // Only the first code is looked up. The answer says which others were not. A follow-up such as "is that serious?"
-        // is about the code in the question that it goes on from, which is looked up again for this answer.
-        var obdCodes = (codesHere.Count > 0 ? codesHere : ObdCodeRegex().Matches(subject?.Question ?? string.Empty))
-            .Select(m => m.Value.ToUpperInvariant())
-            .Distinct(StringComparer.Ordinal)
-            .ToList();
-        string? obdLookupSentence = null;
-        if (obdCodes.Count > 0 && CanInvokeTool("lookup_obd_code", out _))
+        // Only the first code is looked up. The answer says which others were not.
+        async Task LookUpFirstCodeAsync(List<string> codes)
         {
-            var obdResult = await dataTools.LookupObdCodeAsync(obdCodes[0], ct);
+            if (codes.Count == 0)
+            {
+                return;
+            }
+
+            if (!CanInvokeTool("lookup_obd_code", out _))
+            {
+                facts.Add(AnswerFacts.FromObd(null, codes));
+                return;
+            }
+
+            var obdResult = await dataTools.LookupObdCodeAsync(codes[0], ct);
             var obdSummary = obdResult.Found && obdResult.Entry is not null
                 ? $"OBD {obdResult.Entry.Code} ({obdResult.Entry.StandardSource}): {obdResult.Entry.Description}."
-                : obdResult.Error ?? $"OBD code {obdCodes[0]} not found.";
+                : obdResult.Error ?? $"OBD code {codes[0]} not found.";
 
             receipts.Add(new AgentToolReceipt("lookup_obd_code", obdResult.Found, obdSummary, DateTimeOffset.UtcNow));
             await EmitAsync(AgentRunEventTypes.ToolExecuted, new Dictionary<string, object?>
@@ -578,28 +583,30 @@ public sealed partial class KerbscopeAgentHarness(
             {
                 citations.Add(obdResult.MotEvidence.Citation);
             }
-            obdLookupSentence = obdSummary;
-            obdCodes.RemoveAt(0);
+
+            facts.Add(AnswerFacts.FromObd(obdSummary, codes[1..]));
         }
 
-        if (obdLookupSentence is not null || obdCodes.Count > 0)
+        // How many guides matched, those about buyer rights included. Null when it did not run or failed.
+        async Task<int?> SearchGuidesAsync(string words)
         {
-            facts.Add(AnswerFacts.FromObd(obdLookupSentence, obdCodes));
-        }
+            if (!CanInvokeTool("search_uk_knowledge", out _))
+            {
+                return null;
+            }
 
-        // 3f. Grounded knowledge retrieval when budget permits and message is non-empty
-        var knowledgeSearchedWithoutHits = false;
-        var onlyBuyerRightsSourcesMatched = false;
-        if (foundInGuides is { } kbResult && CanInvokeTool("search_uk_knowledge", out _))
-        {
+            var kbResult = await dataTools.SearchUkKnowledgeAsync(
+                letterNamesTheCardProvider ? $"{words}. Section 75 credit card" : words,
+                topK: letterNamesTheCardProvider ? 3 : 2,
+                ct);
+            var found = kbResult.Hits.Count;
             if (agent.Id is KerbscopeAgentCatalog.MotHistoryAnalystId or KerbscopeAgentCatalog.MechanicQuoteAuditorId)
             {
                 // The seller is unknown on these routes, so buyer rights law stays out of them.
-                var found = kbResult.Hits.Count;
                 kbResult = kbResult with { Hits = [.. kbResult.Hits.Where(h => !SellerCheck.IsBuyerRightsSource(h.SectionRef))] };
-                onlyBuyerRightsSourcesMatched = found > 0 && kbResult.Hits.Count == 0;
             }
 
+            onlyBuyerRightsSourcesMatched = found > 0 && kbResult.Hits.Count == 0;
             var ok = kbResult.Error is null && kbResult.Hits.Count > 0;
             knowledgeSearchedWithoutHits =
                 kbResult.Error is null && kbResult.Hits.Count == 0 && !onlyBuyerRightsSourcesMatched;
@@ -624,6 +631,8 @@ public sealed partial class KerbscopeAgentHarness(
                     citations.Add(hit.Citation);
                 }
             }
+
+            return kbResult.Error is null ? found : null;
         }
 
         // Only buyer rights law matched and there is nothing else to show: ask who sold the vehicle.
