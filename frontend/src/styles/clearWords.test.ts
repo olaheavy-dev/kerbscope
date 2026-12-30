@@ -53,6 +53,8 @@ const OLD_WORDS: readonly RegExp[] = [
 const ALLOWED: readonly string[] = [
   // The name of a question in the code (garageMessage.ts). The person sees "The VAT and the total".
   "sums",
+  // The owner's own words for About, "Who made Kerbscope" (infra#250, 28 December 2026), kept word for word.
+  "A car's MOT history is free to look up, but it may be hard to read and visualise. Kerbscope puts it in plain English, whether you own the car or are thinking of buying it. It can also check the sums on a garage quote, and explain your rights if a car from a dealer has a fault.",
 ];
 
 /** Whole phrases only: "sums" is also a word in the code of the tests, and a person can type "my rights". */
