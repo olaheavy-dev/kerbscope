@@ -26,7 +26,7 @@ export const RETURN_GUIDE = {
 export const GARAGE_BILL_GUIDE = {
   path: "/guides/is-my-garage-bill-right",
   title: "Is my garage bill right?",
-  text: "How to check the sums, the VAT and the reason for each job before you say yes.",
+  text: "How to check the total, the VAT and the reason for each job before you say yes.",
 } as const;
 
 export interface Guide {

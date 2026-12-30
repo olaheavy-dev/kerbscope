@@ -105,7 +105,7 @@ test("a person reads about a garage bill, and finds the £10 of the guide's exam
   page,
 }) => {
   await openGuide(page, "Is my garage bill right?");
-  await expect(page.getByRole("region", { name: "Check the sums" })).toContainText(
+  await expect(page.getByRole("region", { name: "Check the total" })).toContainText(
     "ask the garage to explain the extra £10.00",
   );
   await page.getByRole("link", { name: "Open the quote check" }).click();

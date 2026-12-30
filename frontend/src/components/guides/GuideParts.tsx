@@ -231,16 +231,20 @@ export function FactList({
   /** The Source line. */
   children: ReactNode;
 }) {
+  // Words with a link need higher lines, so that two links on two lines do not lie over each other. The other facts
+  // follow, so that the lines beside each other stay level.
+  const hasLink = facts.some(({ text }) => typeof text === "object");
   return (
     <div className={`${GUIDE_CARD_CLASS} gap-4`}>
       <ul className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
         {facts.map(({ Icon, lead, text }, index) => (
-          // Words with a link need higher lines, so that two links on two lines do not lie over each other.
           <li
             key={index}
-            className={`flex min-w-0 gap-3 text-base ${typeof text === "object" ? "leading-7" : "leading-normal"}`}
+            className={`flex min-w-0 gap-3 text-base ${hasLink ? "leading-7" : "leading-normal"}`}
           >
-            <Icon className="text-accent-primary mt-px h-5.5 w-5.5 shrink-0" />
+            <Icon
+              className={`text-accent-primary h-5.5 w-5.5 shrink-0 ${hasLink ? "mt-0.75" : "mt-px"}`}
+            />
             <span className="min-w-0">
               {lead ? <strong className="font-semibold">{lead}</strong> : null}
               {lead && text ? " " : null}

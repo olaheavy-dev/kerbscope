@@ -47,7 +47,7 @@ const PARTS = [
   { id: "short", name: "Short answer" },
   { id: "kind", name: "Quote or estimate?" },
   { id: "good", name: "What a good quote shows" },
-  { id: "sums", name: "Check the sums" },
+  { id: "total", name: "Check the total" },
   { id: "vat", name: "Check the VAT" },
   { id: "mot", name: "Match each job to the MOT" },
   { id: "ask", name: "Ask before you say yes" },
@@ -64,7 +64,7 @@ const SHOWS = [
   [4, "the total to pay"],
 ] as const;
 
-const SUMS = [
+const EXAMPLE = [
   ["Parts", "£120.00"],
   ["Labour", "£80.00"],
   ["Before VAT", "£200.00"],
@@ -79,18 +79,21 @@ const QUESTIONS = [
   '"Will you ask me before you do any extra work?"',
 ];
 
-/** The owner chose every word here on 29 December 2026 (#296). A change needs a new answer from the owner. */
+/**
+ * The words of docs/design-review/2026-review/guides/words/296.md, which names each change since the owner chose them.
+ * A change needs a new answer from the owner.
+ */
 export default function GarageBillGuidePage() {
   return (
     <GuideFrame
       guide={GARAGE_BILL_GUIDE}
       parts={PARTS}
-      intro="This guide is general information, not legal advice."
+      intro="This guide is for England, Scotland and Wales. In Northern Ireland, ask Consumerline. This guide is general information, not legal advice."
     >
       <ShortAnswer>
         <p className={SHORT_ANSWER_CLASS}>
-          Check three things: the sums, the VAT, and why each job is needed. We cannot tell you if a
-          price is too high, because we have no official source for garage prices. To compare
+          Check three things: the total, the VAT, and why each job is needed. We cannot tell you if
+          a price is too high, because we have no official source for garage prices. To compare
           prices, ask another garage for a written quote for the same work.
         </p>
         <p className={SHORT_ANSWER_CLASS}>
@@ -143,7 +146,7 @@ export default function GarageBillGuidePage() {
         <QuoteDrawing />
       </GuideSection>
 
-      <GuideSection id="sums" title="Check the sums">
+      <GuideSection id="total" title="Check the total">
         <ol className="marker:text-text-secondary flex max-w-[68ch] list-decimal flex-col gap-2 pl-6 text-base leading-normal">
           <li>Add up the lines, without VAT.</li>
           <li>Work out the VAT. The standard rate is 20%.</li>
@@ -158,11 +161,11 @@ export default function GarageBillGuidePage() {
           </h3>
           <table aria-labelledby="example-title" className="w-full max-w-100 text-base">
             <tbody>
-              {SUMS.map(([name, price], index) => (
+              {EXAMPLE.map(([name, price], index) => (
                 <tr
                   key={name}
                   className={
-                    index === SUMS.length - 1
+                    index === EXAMPLE.length - 1
                       ? "border-text-primary border-t-2 font-bold"
                       : "font-normal"
                   }
