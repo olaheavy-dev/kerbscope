@@ -144,6 +144,13 @@ public sealed partial class AiRecordingTests
         ["follow-up-in-a-row"] = new(
             Asks("is it an easy fix?", Car, history: [.. AboutACode, new { question = "is that serious?", topic = "History", factIds = (string[])["obd.code"], registrationNumber = Car }]),
             [Follows("2", Mot), Facts("obd.code")]),
+        ["follow-up-in-a-row-with-its-start"] = new(
+            Asks("is it an easy fix?", Car, history:
+            [
+                .. AboutACode,
+                new { question = "is that serious?", topic = "History", factIds = (string[])["obd.code"], registrationNumber = Car, goesOnFrom = 1 }
+            ]),
+            [Follows("2", Mot), Facts("obd.code")]),
         ["follow-up-unclear"] = new(Asks("and the other thing?", Car, history: AboutBrakes), [Follows("none", "unclear")]),
         ["follow-up-off-topic"] = new(Asks("and in York?", history: [new { question = "Best pizza in Leeds?" }]), [Follows("1", "off-topic")]),
         ["unclear-is-not-for-a-first-question"] = new(Asks("and the other thing?", Car), [Chooses("unclear")]),
