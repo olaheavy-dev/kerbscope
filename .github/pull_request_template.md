@@ -6,7 +6,7 @@ Closes #
 
 ## How it was tested
 
-- [ ] `make check` passes locally
+- [ ] `make check-fast`, the unit tests and the browser tests of the changed pages pass locally (GitHub runs the whole `make check`)
 - [ ] Each acceptance criterion maps to a named test
 
 ## Assumptions made
