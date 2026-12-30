@@ -27,6 +27,7 @@ import { CreditsCard } from "@/components/chat/CreditsCard";
 import { CompareForm } from "@/components/CompareForm";
 import { QuoteCard, RightsCard } from "@/components/chat/ToolCards";
 import { AskBox } from "@/components/chat/AskBox";
+import { FinanceCard } from "@/components/chat/FinanceCard";
 import { RecallCard } from "@/components/chat/RecallCard";
 import { CarWaiting, Waiting } from "@/components/chat/Waiting";
 import { ReportCardAnswer } from "@/components/chat/ReportCardAnswer";
@@ -74,6 +75,7 @@ import {
   watchChatRequests,
 } from "@/lib/chat/handoff";
 import { type Asked, earlierFor, topicOf, turnOf } from "@/lib/chat/earlier";
+import { isFinanceQuestion } from "@/lib/finance/question";
 import { isTourRequest } from "@/lib/help/tourRequest";
 import { TOUR_NAME, type TourStepId } from "@/lib/help/tour";
 import type { Fault } from "@/lib/vehicles/faults";
@@ -111,6 +113,7 @@ const TOOL_NAMES: Record<ToolTopic, string> = {
   Quote: "Quote card",
   Rights: "Your rights card",
   Letter: "Letter card",
+  Finance: "Finance check card",
 };
 
 /** What the bottom buttons ask, in the person's words. */
@@ -118,6 +121,7 @@ const SAYS: Record<ToolTopic, string> = {
   Quote: "My garage gave me a quote",
   Rights: "I bought a car and it has a fault",
   Letter: "I need to write a letter",
+  Finance: "Can you check this finance offer?",
 };
 /** The short words leave room for the icon on a phone. */
 const SHORTCUTS: readonly {
@@ -203,6 +207,8 @@ function askedIn({ id, says, reply, goesOnFrom }: Turn): Asked | null {
       };
     }
     case "tool":
+      // Finance is worked out without the AI, so its words never go there with a later question.
+      if (reply.topic === "Finance") return null;
       return { id, goesOnFrom, question: says, plate: reply.plate, topic: reply.topic };
     case "fault":
     case "recalls":
@@ -788,11 +794,15 @@ export function ChatPage({ below }: { below?: ReactNode }) {
   }
 
   /**
-   * Our code answers a question about recalls, similar cars or a report card. The rest goes to the assistant,
+   * Our code answers a question about a finance agreement, recalls, similar cars or a report card. The rest goes to the assistant,
    * which can still send a recall question back to the recall card.
    */
   function answerAbout(question: Omit<Question, "plate">, about: VehicleAuditResponse | null) {
     const { text } = question;
+    if (isFinanceQuestion(text)) {
+      addTurn(text, { kind: "tool", topic: "Finance" });
+      return;
+    }
     let card: RecordCard | null = null;
     if (isReportCardQuestion(text)) card = "report-card";
     // A topic of History means that the assistant or the person has said that this is about a car.
@@ -1065,6 +1075,7 @@ export function ChatPage({ below }: { below?: ReactNode }) {
               hint={<Hint kind="quote" />}
             />
           );
+        if (reply.topic === "Finance") return <FinanceCard number={numberOf(turns, turn)} />;
         if (reply.topic === "Rights")
           return (
             <RightsCard

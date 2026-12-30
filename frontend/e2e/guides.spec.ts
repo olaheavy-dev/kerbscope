@@ -1,7 +1,11 @@
+import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 
 const LIST = "/guides";
 const GUIDE = "/guides/what-each-mot-result-means";
+const OTHER_GUIDES = {
+  history: "/guides/how-to-read-a-used-cars-mot-history",
+};
 const WIDTHS = [360, 390, 640, 768, 1024, 1080, 1440, 1920];
 
 // No backend runs here, so answer for it.
@@ -30,7 +34,7 @@ const tooWide = (page: Page) =>
     ];
   });
 
-for (const path of [LIST, GUIDE]) {
+for (const path of [LIST, GUIDE, ...Object.values(OTHER_GUIDES)]) {
   test(`${path} fits every width, with large text too`, async ({ page }) => {
     await page.goto(path);
     for (const width of WIDTHS) {
@@ -99,7 +103,9 @@ test("the header leads to the list, the card to the guide, and back", async ({ p
     .click();
   await expect(page).toHaveURL(LIST);
   // Anywhere on the card, not only on its title.
-  const card = (await page.getByRole("article").boundingBox())!;
+  const cards = page.getByRole("article");
+  await expect(cards).toHaveCount(2);
+  const card = (await cards.filter({ hasText: "What each MOT result means" }).boundingBox())!;
   await page.mouse.click(card.x + card.width / 2, card.y + card.height - 12);
   await expect(page).toHaveURL(GUIDE);
   await expect(page).toHaveTitle("What each MOT result means | Kerbscope");
@@ -122,6 +128,26 @@ test("the contents list stays in view on a wide screen and is not on a phone", a
   await expect(contents).toBeHidden();
 });
 
+// An entry of two lines stood closer to the next one than an entry of one line (#293, at 1280 px).
+for (const path of [GUIDE, ...Object.values(OTHER_GUIDES)]) {
+  test(`${path} has one space between the entries of its contents list`, async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(path);
+    const links = page.getByRole("navigation", { name: "On this page" }).getByRole("link");
+    const entries = await links.evaluateAll((all) =>
+      all.map((link) => {
+        const words = document.createRange();
+        words.selectNodeContents(link);
+        const { top, bottom } = words.getBoundingClientRect();
+        return { top, bottom, height: link.getBoundingClientRect().height };
+      }),
+    );
+    const spaces = entries.slice(1).map(({ top }, index) => top - entries[index]!.bottom);
+    expect(Math.max(...spaces) - Math.min(...spaces)).toBeLessThan(1);
+    expect(Math.min(...entries.map(({ height }) => height))).toBeGreaterThanOrEqual(44);
+  });
+}
+
 test("the end of the guide leads to the home page", async ({ page }) => {
   await page.goto(GUIDE);
   const link = page.getByRole("main").getByRole("link", { name: "Check a car" });
@@ -131,9 +157,19 @@ test("the end of the guide leads to the home page", async ({ page }) => {
   await expect(page.getByLabel(/number plate$/)).toBeVisible();
 });
 
+for (const path of [OTHER_GUIDES.history]) {
+  test(`${path} leads to the car check on the home page`, async ({ page }) => {
+    await page.goto(path);
+    await page.getByRole("article").getByRole("link", { name: "Check a car" }).click();
+    await expect(page.getByLabel(/number plate$/)).toBeVisible();
+    await expect(page).toHaveURL("/");
+  });
+}
+
 for (const [name, path] of [
   ["list", LIST],
   ["guide", GUIDE],
+  ...Object.entries(OTHER_GUIDES),
 ] as const) {
   for (const width of [390, 768, 1440]) {
     test(`the ${name} at ${width} px looks as approved`, async ({ page }, testInfo) => {
@@ -142,10 +178,106 @@ for (const [name, path] of [
       await page.emulateMedia({ reducedMotion: "reduce" });
       await page.setViewportSize({ width, height: 900 });
       await page.goto(path);
+      const { violations } = await new AxeBuilder({ page })
+        .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+        .analyze();
+      expect(violations.map(({ id, nodes }) => `${id}: ${nodes[0]?.html}`)).toEqual([]);
       await expect(page).toHaveScreenshot(`${name}-${width}.png`, {
         fullPage: true,
         maxDiffPixelRatio: 0.01,
       });
     });
   }
+}
+
+for (const width of [390, 768, 1440]) {
+  test(`the short answer at ${width} px, with its detail closed and open`, async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name === "mobile");
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(GUIDE);
+    const box = page.getByRole("region", { name: "Short answer" });
+    await expect(box).toHaveScreenshot(`short-answer-${width}.png`, { maxDiffPixelRatio: 0.01 });
+
+    const detail = page.locator("[popover]", { hasText: "Only if the car is roadworthy" });
+    await expect(detail).toBeHidden();
+    await box.getByRole("button", { name: "About driving with a Major fault" }).click();
+    await expect(detail).toBeVisible();
+    // It covers neither warning, and stays on the screen.
+    const at = (await detail.boundingBox())!;
+    for (const row of await box.getByRole("listitem").all()) {
+      const { y, height } = (await row.boundingBox())!;
+      expect(at.y >= y + height || at.y + at.height <= y).toBe(true);
+    }
+    expect(at.x).toBeGreaterThanOrEqual(0);
+    expect(at.x + at.width).toBeLessThanOrEqual(width);
+    const around = (await box.boundingBox())!;
+    await expect(page).toHaveScreenshot(`short-answer-open-${width}.png`, {
+      clip: { x: 0, y: around.y - 16, width, height: around.height + 120 },
+      maxDiffPixelRatio: 0.01,
+    });
+
+    await page.keyboard.press("Escape");
+    await expect(detail).toBeHidden();
+    await box.getByRole("link", { name: "check if you can drive" }).click();
+    await expect(
+      page.getByRole("heading", { name: "Can you drive after a fail?" }),
+    ).toBeInViewport();
+  });
+}
+
+// The scale and the line length of #427, which e2e/spacing.spec.ts holds the rest of the site to.
+for (const [name, path] of Object.entries({ results: GUIDE, ...OTHER_GUIDES })) {
+  test(`${name}: even padding, readable lines and balanced headings`, async ({ page }) => {
+    for (const [width, padding] of [
+      [390, 16],
+      [1440, 24],
+    ] as const) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(path);
+      const found = await page.getByRole("article").evaluate((article) => {
+        const boxes = [...article.querySelectorAll("section, figure, div")].filter((box) => {
+          // The detail behind an info button is closed.
+          if (!box.checkVisibility()) return false;
+          const { borderTopWidth, borderTopLeftRadius } = getComputedStyle(box);
+          const isBand = box.tagName === "SECTION" && parseFloat(borderTopLeftRadius) > 0;
+          const isCard = parseFloat(borderTopWidth) > 0 && parseFloat(borderTopLeftRadius) > 0;
+          return isBand || (isCard && !box.parentElement!.closest("figure"));
+        });
+        // 700 px, or the 68 characters of the site's text, which are a little more than that in Safari.
+        const line = article.appendChild(document.createElement("div"));
+        line.style.width = "68ch";
+        const longest = Math.max(700, line.getBoundingClientRect().width + 1);
+        line.remove();
+        return {
+          paddings: boxes.map((box) => {
+            const style = getComputedStyle(box);
+            return [style.paddingLeft, style.paddingTop].map(parseFloat).join(" ");
+          }),
+          long: [...article.querySelectorAll("p, li, p span, li span")]
+            .filter((text) => {
+              // The lines, not the box, which can be wider. A row of an icon and its words is no line.
+              const isInline = (part: Element) => /^inline/.test(getComputedStyle(part).display);
+              if (/flex|grid|inline/.test(getComputedStyle(text).display)) return false;
+              if (![...text.children].every(isInline)) return false;
+              const lines = document.createRange();
+              lines.selectNodeContents(text);
+              return (
+                text.closest("figure") === null && lines.getBoundingClientRect().width > longest
+              );
+            })
+            .map((text) => text.textContent.slice(0, 60)),
+          uneven: [...article.querySelectorAll("h1, h2, h3")]
+            .filter((heading) => getComputedStyle(heading).textWrap !== "balance")
+            .map((heading) => heading.textContent),
+        };
+      });
+      expect(found.paddings.length).toBeGreaterThan(3);
+      expect([...new Set(found.paddings)], `${width} px`).toEqual([`${padding} ${padding}`]);
+      expect(found.long, `${width} px`).toEqual([]);
+      expect(found.uneven, `${width} px`).toEqual([]);
+    }
+  });
 }

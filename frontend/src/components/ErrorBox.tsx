@@ -27,7 +27,7 @@ function MessageBox({
     <div className="border-border-primary bg-bg-secondary @container min-w-0 rounded-lg border">
       <div className="flex flex-col @xl:flex-row">
         {picture}
-        <div className="flex min-w-0 flex-1 flex-col items-start justify-center gap-4 p-4 @xl:p-6">
+        <div className="flex min-w-0 flex-1 flex-col items-start justify-center gap-4 p-[min(1rem,4vw)] @xl:p-6">
           <div role={isAlert ? "alert" : undefined} id={id}>
             <p className="text-text-primary text-xl leading-snug font-bold tracking-tight text-balance">
               {words.title}
@@ -60,18 +60,21 @@ export function ErrorBox({
   failed,
   reference,
   id,
-  busy,
+  isAlert,
+  busy = false,
   onRetry,
 }: {
   failed: Failure;
   /** From the API, when it sent one. */
   reference?: string;
   id?: string;
-  busy: boolean;
+  /** False where the page says it in its own way, such as by moving the focus to it. */
+  isAlert?: boolean;
+  busy?: boolean;
   onRetry: () => void;
 }) {
   return (
-    <MessageBox picture={<BonnetUpPanel />} words={failed} id={id}>
+    <MessageBox picture={<BonnetUpPanel />} words={failed} id={id} isAlert={isAlert}>
       <TryAgain busy={busy} onRetry={onRetry} />
       {reference ? <ErrorReference value={reference} isQuiet /> : null}
     </MessageBox>

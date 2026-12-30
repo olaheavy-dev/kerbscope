@@ -29,6 +29,7 @@ The server's checker works out every figure, in whole pence. The page and the AI
 - **Charges for late or missed payments** stay out of the total. Section 189 leaves out "any sum payable as a penalty or as compensation or damages for a breach of the agreement".
 - **Fees:** the field is only for a fee at the end. It counts in the total, and never as paid. A fee paid at the start goes into the deposit, so it counts as paid from the first day.
 - **Losing the right to end:** the page always says that the right is lost if the finance company ends the agreement first. In the missed payments state it stands next to the figure.
+- **A smaller amount:** next to what the person may owe, the page says "Your agreement may set a smaller amount." [Section 100(1)](https://www.legislation.gov.uk/ukpga/1974/39/section/100) allows it. The page does not say it when nothing is left to end.
 - **Nothing left to end:** when every monthly payment is made or was due, and there is no balloon payment, the page does not show "If you end it now". This is also so when only the fee at the end is left. See `?state=all-paid`.
 - **Optional extras** stay out of the total.
 - **Dealer contribution:** it counts when the agreement shows it as part of the deposit. The page says which part of the total comes from the person and which from the dealer. The first version left it out of the total, which made the total and the halfway point too low.
@@ -61,7 +62,7 @@ The server's checker works out every figure, in whole pence. The page and the AI
 - **In the chat:** a short card with the total first, then four lines with icons, "View details" and "Change the figures".
 - **In the large window:** the form on the left and the answer on the right. On a phone the answer stands below the form.
 - **Extra explanation** stands behind an (i) button next to the field, with its source, as on the rest of the site.
-- **What exists today:** the calculation (`VerifyPcpDeal` in `backend/src/Kerbscope.Core/Verifiers/JevVerifiers.cs`), its tool in `car-verifier-mcp` and `POST /api/v1/finance/check` (`#156`, `#157`). There is no card or window yet: see the [plan](../../../superpowers/plans/2026-12-29-finance-check.md).
+- **What exists today:** the calculation (`VerifyPcpDeal` in `backend/src/Kerbscope.Core/Verifiers/JevVerifiers.cs`), its tool in `car-verifier-mcp` and `POST /api/v1/finance/check` (`#156`, `#157`). The card is `frontend/src/components/chat/FinanceCard.tsx` and the window is `frontend/src/components/FinanceTool.tsx` ([plan](../../../superpowers/plans/2026-12-29-finance-check.md)).
 
 ## Direction B, not chosen: Guided Step-by-Step Deal Breakdown
 
@@ -90,5 +91,7 @@ Playwright opened every state at 360, 768 and 1440 px, in light and dark: no sid
 The owner chose **Direction A (`Side-by-Side Cost Ledger`)**, for the layout only. On 29 December 2026, asked whether they approved this layout and the layout of the guide page, the owner answered: "Yes, both (Recommended)". An earlier version of this file gave 28 December 2026, but did not record the owner's words.
 
 **The fee at the end** (its label, its info text and its lines in the answer) changed after the answer below. The owner approved the change on 29 December 2026: "Yes, one box for the end fee (Recommended)", over a box for each kind of fee.
+
+**One more sentence:** on 29 December 2026 the owner was asked whether to add that an agreement can set a smaller amount than half, and answered: "Add the sentence (Recommended)". The sentence is "Your agreement may set a smaller amount."
 
 **The words:** on 29 December 2026 the owner was sent the changed legal and money words, and answered "Approve as they are". No lawyer has read the page. One line, that a person may owe up to the full amount after the finance company ends the agreement, has only Shelter's guide for debt advisers behind it. The owner knew this and chose "Approve as they are" over "Approve, lawyer before launch (Recommended)". A change of these words needs a new answer.

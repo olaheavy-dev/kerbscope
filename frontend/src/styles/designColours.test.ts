@@ -9,6 +9,7 @@ const DESIGNS = join(process.cwd(), "../docs/design-review/2026-review");
 const HISTORY = [
   "about",
   "car-page",
+  "finance",
   "garage-quote",
   "home",
   "home-one-fault",
@@ -72,11 +73,7 @@ const files = readdirSync(DESIGNS, { withFileTypes: true })
 describe("a design that is not built yet", () => {
   it("is one of these", () => {
     // When a page is built, move its folder to HISTORY.
-    expect(files).toEqual([
-      "finance/direction-a.html",
-      "guides/direction-a.html",
-      "sign-in/direction-a.html",
-    ]);
+    expect(files).toEqual(["guides/direction-a.html", "sign-in/direction-a.html"]);
   });
 
   const old = ["#0f5132", "#34d399", "#092218", "#0a3c24", "#22c58b", "#d1fae5", "#0c3b26"];
