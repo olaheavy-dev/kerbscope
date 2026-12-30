@@ -10,14 +10,25 @@ import { dashAt, Dates, Quote, ROAD } from "@/components/chat/TourPictures";
 /** From far left to far right of a wide card. */
 const MARKS = Array.from({ length: 27 }, (_, index) => dashAt(index - 9));
 
-const TourScene = ({ carAt, children }: { carAt: number; children: ReactNode }) => (
+const LIGHT = "M199 -1000V-60L34 142H306L249 -60V-1000Z";
+/** For a tall card, which has more sky: this light becomes narrow more slowly. */
+const TALL_LIGHT = "M225 -1000V-290L34 142H306L262 -290V-1000Z";
+
+const TourScene = ({
+  carAt,
+  isTall = false,
+  children,
+}: {
+  carAt: number;
+  isTall?: boolean;
+  children: ReactNode;
+}) => (
   <ScenePanel
     band="-20 -2 380 176"
     side="24 -6 288 180"
     road={ROAD}
-    beam="M199 -1000V-60L34 142H306L249 -60V-1000Z"
-    // Beside the words there is more sky, so this light becomes narrow more slowly.
-    sideBeam="M225 -1000V-290L34 142H306L262 -290V-1000Z"
+    beam={LIGHT}
+    sideBeam={isTall ? TALL_LIGHT : LIGHT}
     behind={MARKS.map((x) => (
       <rect key={x} x={x} y="157" width="40" height="4" rx="2" className="fill-scene-sign" />
     ))}
@@ -28,13 +39,13 @@ const TourScene = ({ carAt, children }: { carAt: number; children: ReactNode }) 
 );
 
 export const QuotePanel = () => (
-  <TourScene carAt={136}>
+  <TourScene carAt={136} isTall>
     <Quote />
   </TourScene>
 );
 
 export const RightsPanel = () => (
-  <TourScene carAt={192}>
+  <TourScene carAt={192} isTall>
     <Dates />
   </TourScene>
 );

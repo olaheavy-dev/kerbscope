@@ -119,7 +119,9 @@ test("the car drives on with each check, and the posts fill from the left", asyn
       await page.mouse.move(0, 0);
       const { violations } = await new AxeBuilder({ page }).withTags(WCAG).analyze();
       expect(violations).toEqual([]);
-      await expect(list).toHaveScreenshot("two-done.png", { maxDiffPixelRatio: 0.01 });
+      await expect(road.locator("..")).toHaveScreenshot("two-done.png", {
+        maxDiffPixelRatio: 0.01,
+      });
     }
   }
   await expect(road.locator("..")).toHaveScreenshot("all-done.png", { maxDiffPixelRatio: 0.01 });
