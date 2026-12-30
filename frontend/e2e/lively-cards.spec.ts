@@ -56,7 +56,12 @@ for (const { name, chip, button, parts } of [
     await expect(start).toBeVisible();
   });
 
-async function ask(page: Page, summary: string, status = "Completed") {
+async function ask(
+  page: Page,
+  summary: string,
+  status = "Completed",
+  toAgentId = "consumer-rights-specialist",
+) {
   await page.route("**/api/v1/assistant/stream", (route) =>
     route.fulfill({
       json: {
@@ -64,7 +69,7 @@ async function ask(page: Page, summary: string, status = "Completed") {
         handoff: {
           fromAgent: "Kerbscope Orchestrator",
           toAgent: "UK Consumer Rights",
-          toAgentId: "consumer-rights-specialist",
+          toAgentId,
           intent: "",
           reasonCode: "ai-chosen",
         },
@@ -118,19 +123,26 @@ test("a long answer has only its first sentence large", async ({ page }) => {
   await expect(answer.locator("> .bg-accent-soft")).toHaveCSS("border-top-width", "1px");
 });
 
-for (const { name, file, ref } of [
+for (const { name, file, ref, agent } of [
   { name: "source-law", file: "statutes/consumer-rights-act-2015.md", ref: "CRA 2015 s.22" },
-  { name: "source-mot", file: "mot-manual/dvsa-mot-defects.md", ref: "MOT 1.1.14" },
+  {
+    name: "source-mot",
+    file: "mot-manual/dvsa-mot-defects.md",
+    ref: "MOT 1.1.14",
+    agent: "mot-history-analyst",
+  },
   // The longest first sentence of all our sources.
   { name: "source-longest", file: "statutes/consumer-credit-act-1974.md", ref: "CCA 1974 s.100" },
 ])
   test(`an answer from our sources has its source in a small line: ${ref}`, async ({ page }) => {
-    const answer = await ask(page, passage(file, ref));
+    const answer = await ask(page, passage(file, ref), "Completed", agent);
     const [source, lead, rest] = await sizes(answer);
     expect(source).toBe(14);
     expect(lead).toBeGreaterThan(16);
     expect(rest).toBe(16);
-    await look(page, answer, name);
+    // High enough that the bars of the page cover nothing of the picture.
+    await page.setViewportSize({ width: page.viewportSize()!.width, height: 1400 });
+    await look(page, answer.locator("> .bg-accent-soft"), name);
     await atEachSize(page, (at) => expectNoSidewaysScroll(page, at));
   });
 
