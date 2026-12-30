@@ -26,7 +26,7 @@ public static class EarlierQuestions
     internal static IReadOnlyList<EarlierQuestion> Usable(AgentRunRequest request)
     {
         var car = JevVerifiers.NormaliseRegistration(request.RegistrationNumber ?? string.Empty);
-        return
+        IReadOnlyList<EarlierQuestion> usable =
         [
             .. (request.History ?? [])
                 .Where(earlier => JevVerifiers.NormaliseRegistration(earlier.RegistrationNumber ?? string.Empty) is var its
@@ -34,6 +34,34 @@ public static class EarlierQuestions
                 .TakeLast(Most)
                 .Select(earlier => earlier with { Question = Clean(earlier.Question, request.RegistrationNumber) })
         ];
+        return WithoutSplitPlates(usable, request);
+    }
+
+    /// <summary>
+    /// "The plate starts LD21" and "VWI is the rest" are no plate alone, but one request would hold both. So a question
+    /// goes when it makes a plate with any of the questions that are sent after it, the new one too.
+    /// </summary>
+    private static List<EarlierQuestion> WithoutSplitPlates(IReadOnlyList<EarlierQuestion> usable, AgentRunRequest request)
+    {
+        // Every way to read on from here, with questions left out: at most 7 for 3 earlier questions.
+        List<string> next = [Hidden(request.Message)];
+        List<EarlierQuestion> kept = [];
+        foreach (var earlier in usable.Reverse())
+        {
+            string[] joined = [.. next.Select(words => $"{earlier.Question} {words}")];
+            if (joined.Any(words => Hidden(words) != words))
+            {
+                continue;
+            }
+
+            kept.Insert(0, earlier);
+            next.AddRange(joined);
+            next.Add(earlier.Question);
+        }
+
+        return kept;
+
+        string Hidden(string words) => PromptPrivacy.RedactRegistration(words, request.RegistrationNumber);
     }
 
     /// <summary>One line for the AI: the words, the topic, and which of <paramref name="known"/> the answer showed.</summary>
