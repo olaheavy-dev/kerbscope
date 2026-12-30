@@ -273,9 +273,7 @@ describe("the quote card", () => {
     // For a screen reader too: the old heading alone would sound like the answer to what is there now.
     const card = screen.getByRole("article");
     const said = [...card.querySelectorAll("[role=status]")].find((one) => !one.closest("dialog"));
-    expect(said).toHaveTextContent(
-      `You changed the quote. ${how}`,
-    );
+    expect(said).toHaveTextContent(`You changed the quote. ${how}`);
   });
 
   it("shows a second check that runs or fails, above the old answer", async () => {
