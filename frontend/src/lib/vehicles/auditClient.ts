@@ -255,9 +255,13 @@ function auditError(payload: unknown, status: number) {
 }
 
 function assistantError(payload: unknown, status: number) {
-  const message =
-    status >= 500 ? ASSISTANT_FAILED : errorMessage(payload, status, inWords(ASSISTANT_FAILED));
-  return new VehicleAuditError(message, status, referenceOf(payload));
+  const ours = inWords(ASSISTANT_FAILED);
+  const words = status >= 500 ? ours : errorMessage(payload, status, ours);
+  return new VehicleAuditError(
+    words === ours ? ASSISTANT_FAILED : words,
+    status,
+    referenceOf(payload),
+  );
 }
 
 export async function fetchVehicleAudit(

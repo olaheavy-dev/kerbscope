@@ -388,6 +388,9 @@ describe("before there is an answer", () => {
   });
 });
 
+const FAILED_WORDS =
+  "We could not check the figures. Your figures are still in the form. Try again in a moment.";
+
 describe("a check that takes time or does not work", () => {
   it("shows the wait on the card and in the window, and asks once", async () => {
     let finish: (value: unknown) => void = () => {};
@@ -447,6 +450,42 @@ describe("a check that takes time or does not work", () => {
     fireEvent.click(inWindow().getByRole("button", { name: "Try again" }));
     await inWindow().findByText("How the total is made");
     expect(inWindow().queryByText(/Reference/)).toBeNull();
+  });
+
+  /** Presses the button, does `meanwhile`, and lets the check fail. */
+  async function heardAfter(meanwhile: () => void) {
+    let finish = (_: unknown) => {};
+    post.mockReturnValue(new Promise((resolve) => (finish = resolve)) as never);
+    render(<FinanceCard number={1} />);
+    press("Type in the figures");
+    type(PCP_TYPED);
+    const button = inWindow().getByRole("button", { name: CHECK });
+    button.focus();
+    fireEvent.click(button);
+    meanwhile();
+    finish({ error: { status: 500 }, response: new Response(null, { status: 500 }) });
+    await inWindow().findByText("We could not check the figures");
+    const area = dialog().querySelector<HTMLElement>('[data-part="result"]')!;
+    return area;
+  }
+
+  it("says a failure through the focus, and then not a second time", async () => {
+    const area = await heardAfter(() => {});
+    await waitFor(() => expect(area).toHaveFocus());
+    expect(area).toHaveAccessibleName(FAILED_WORDS);
+    expect(within(area).getByRole("status")).toBeEmptyDOMElement();
+  });
+
+  it.each([
+    ["changed a figure", () => type({ Deposit: "1,500" })],
+    ["went to another field", () => field("Deposit").focus()],
+  ])("says a failure aloud when the person %s, because the focus stays", async (_, meanwhile) => {
+    const area = await heardAfter(meanwhile);
+    await waitFor(() => expect(within(area).getByRole("status")).toHaveTextContent(FAILED_WORDS));
+    expect(area).not.toHaveFocus();
+    // A new try starts again with the wait.
+    fireEvent.click(inWindow().getByRole("button", { name: /^Try again/ }));
+    expect(within(area).getByRole("status")).toHaveTextContent("Checking your figures");
   });
 
   it("says when the visitor asked too much in a short time", async () => {
@@ -582,7 +621,8 @@ describe("a figure that changes after the answer", () => {
     press(CHECK);
     expectName("Checking your figures");
     await inWindow().findByText("We could not check the figures");
-    expectName("We could not check the figures");
+    // The focus goes there, so its name says all of it.
+    expect(area()).toHaveAccessibleName(FAILED_WORDS);
     succeed(PCP);
     fireEvent.click(inWindow().getByRole("button", { name: "Try again" }));
     await inWindow().findByText("How the total is made");

@@ -43,9 +43,18 @@ function MessageBox({
   );
 }
 
-const TryAgain = ({ busy, onRetry }: { busy: boolean; onRetry: () => void }) => (
+const TryAgain = ({
+  subject,
+  busy,
+  onRetry,
+}: {
+  subject?: string;
+  busy: boolean;
+  onRetry: () => void;
+}) => (
   <button
     type="button"
+    aria-label={againName(subject)}
     onClick={onRetry}
     disabled={busy}
     className={`${MAIN_ACTION_CLASS} gap-2 disabled:cursor-default disabled:opacity-60`}
@@ -55,10 +64,14 @@ const TryAgain = ({ busy, onRetry }: { busy: boolean; onRetry: () => void }) => 
   </button>
 );
 
+/** The name of a "Try again" button beside others. It begins with the words that the button shows. */
+export const againName = (subject?: string) => (subject ? `Try again for ${subject}` : undefined);
+
 /** Something that Kerbscope could not do, with the car of the full-page error (#513). Not for what a person typed. */
 export function ErrorBox({
   failed,
   reference,
+  subject,
   id,
   isAlert,
   busy = false,
@@ -67,6 +80,8 @@ export function ErrorBox({
   failed: Failure;
   /** From the API, when it sent one. */
   reference?: string;
+  /** What it is about, when the page can show two of these. It goes into the buttons' names. */
+  subject?: string;
   id?: string;
   /** False where the page says it in its own way, such as by moving the focus to it. */
   isAlert?: boolean;
@@ -75,8 +90,8 @@ export function ErrorBox({
 }) {
   return (
     <MessageBox picture={<BonnetUpPanel />} words={failed} id={id} isAlert={isAlert}>
-      <TryAgain busy={busy} onRetry={onRetry} />
-      {reference ? <ErrorReference value={reference} isQuiet /> : null}
+      <TryAgain subject={subject} busy={busy} onRetry={onRetry} />
+      {reference ? <ErrorReference value={reference} subject={subject} isQuiet /> : null}
     </MessageBox>
   );
 }
@@ -84,12 +99,15 @@ export function ErrorBox({
 /** A limit (#514). Nothing is broken, so nothing is red. Before midnight another try cannot work, so it is not offered. */
 export function LimitBox({
   limit,
+  subject,
   id,
   isAlert,
   busy = false,
   onRetry,
 }: {
   limit: Limit;
+  /** As for the error box. */
+  subject?: string;
   id?: string;
   isAlert?: boolean;
   busy?: boolean;
@@ -103,7 +121,7 @@ export function LimitBox({
       id={id}
       isAlert={isAlert}
     >
-      {isBusy && onRetry ? <TryAgain busy={busy} onRetry={onRetry} /> : null}
+      {isBusy && onRetry ? <TryAgain subject={subject} busy={busy} onRetry={onRetry} /> : null}
     </MessageBox>
   );
 }
