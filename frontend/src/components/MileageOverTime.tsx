@@ -57,7 +57,7 @@ export function MileageOverTime({ audit }: { audit: VehicleAuditResponse }) {
   return (
     <section
       aria-labelledby="mileage"
-      className="border-border-primary bg-bg-secondary flex min-w-0 flex-col gap-4 rounded-lg border p-5"
+      className="border-border-primary bg-bg-secondary flex min-w-0 flex-col gap-4 rounded-lg border p-4 sm:p-6"
     >
       <div>
         <h2 id="mileage" className="text-text-primary text-xl font-bold">

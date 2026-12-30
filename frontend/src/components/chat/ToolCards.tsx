@@ -35,7 +35,7 @@ interface Row {
   value: string;
 }
 
-const NOTE_CLASS = "text-text-secondary text-sm leading-relaxed";
+const NOTE_CLASS = "text-text-secondary max-w-[68ch] text-sm leading-relaxed";
 const BUTTONS_CLASS = "flex flex-col gap-2.5 sm:flex-row sm:flex-wrap";
 
 function Intro({
@@ -51,7 +51,7 @@ function Intro({
     <>
       <div>
         <h2 className="text-text-primary text-xl leading-tight font-bold sm:text-2xl">{title}</h2>
-        <p className="text-text-secondary mt-1.5 text-base leading-relaxed">{text}</p>
+        <p className="text-text-secondary mt-1.5 max-w-[68ch] text-base leading-relaxed">{text}</p>
       </div>
       <ul className="flex flex-col gap-2.5">
         {points.map(({ Icon, text: point }) => (

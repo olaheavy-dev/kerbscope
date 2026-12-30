@@ -83,8 +83,8 @@ export function RecallCard({
           <span>{aboutThisCar(vehicle)}</span>
         </p>
       ) : null}
-      <div className={`flex flex-col gap-4 rounded-md p-4 sm:p-5 ${PANEL_CLASS[tone]}`}>
-        <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3.5 gap-y-1.5">
+      <div className={`flex flex-col gap-4 rounded-md p-4 sm:p-6 ${PANEL_CLASS[tone]}`}>
+        <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5">
           <span className="bg-bg-secondary row-span-3 grid h-12 w-12 place-items-center rounded-full">
             <Icon className={`h-6 w-6 ${ANSWER_ICON_CLASS[tone]}`} />
           </span>
@@ -107,7 +107,7 @@ export function RecallCard({
             recall it is before you drive this car.
           </p>
         ) : null}
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5 sm:pl-15.5">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5 sm:pl-16">
           <a
             href={RECALL_CHECK_URL}
             target="_blank"
@@ -242,7 +242,7 @@ const HowWeMatch = ({ className }: { className?: string }) => (
 function SourceLine({ readOn, isWhole = false }: { readOn?: string | null; isWhole?: boolean }) {
   if (!readOn) return null;
   return (
-    <p className="text-text-secondary text-sm leading-relaxed">
+    <p className="text-text-secondary max-w-[68ch] text-sm leading-relaxed">
       {isWhole
         ? `The faults and fixes are in DVSA's own words, from its recall file as we read it on ${formatDate(readOn)}, under the Open Government Licence v3.0.`
         : `From DVSA's recall file, read on ${formatDate(readOn)}, under the Open Government Licence v3.0.`}
