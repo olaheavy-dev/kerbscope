@@ -78,7 +78,6 @@ async function render({ car, view, size }) {
     metalness: 0.6,
     roughness: 0.5,
   });
-  const dark = new THREE.MeshPhysicalMaterial({ color: "#14171a", roughness: 0.8 });
   const painted = [];
   model.traverse((part) => {
     if (!part.isMesh) return;
@@ -88,159 +87,9 @@ async function render({ car, view, size }) {
       painted.push(part);
     } else if (/^Alloy(?!Trim)/.test(name)) part.material = silver;
     else if (/^Caliper_/.test(name)) part.material = calliper;
-    // The inside of the hatchback's wings is white, and shows as slivers round the wheels.
-    else if (name === "Skin") part.material = dark;
     // The end of the glossy sill caught the light as a white spot.
     else if (car === "hatchback" && name === "Piano") part.material.roughness = 0.6;
-    // The SUV's roof lining stands above its roof.
-    else if (car === "suv" && name === "Headliner") lower(part);
   });
-
-  /** Pulls a part down and in, under the bodywork. */
-  function lower(part) {
-    group.updateMatrixWorld(true);
-    const back = part.matrixWorld.clone().invert();
-    const old = part.geometry.attributes.position;
-    const places = new Float32Array(old.count * 3);
-    const at = new THREE.Vector3();
-    for (let i = 0; i < old.count; i += 1) {
-      at.fromBufferAttribute(old, i).applyMatrix4(part.matrixWorld);
-      at.set(at.x * 0.88, at.y - 0.1, at.z * 0.88)
-        .applyMatrix4(back)
-        .toArray(places, i * 3);
-    }
-    part.geometry.setAttribute("position", new THREE.BufferAttribute(places, 3));
-  }
-
-  /**
-   * Makes a dent or a torn edge smooth: each point in the area moves to the middle of its neighbours, again and again,
-   * and the points round the area hold it in place. "near" says how much a place belongs to the area, from 0 to 1.
-   * With "shine", the shape stays and only the way it takes the light becomes smooth.
-   */
-  function smooth(near, times, shine = false) {
-    group.updateMatrixWorld(true);
-    for (const part of painted) {
-      const old = part.geometry.attributes.position;
-      const index = part.geometry.index?.array ?? Array.from({ length: old.count }, (_, i) => i);
-      const spots = new Map();
-      const places = [];
-      const which = [];
-      const at = new THREE.Vector3();
-      for (let i = 0; i < old.count; i += 1) {
-        at.fromBufferAttribute(old, i).applyMatrix4(part.matrixWorld);
-        const key = at
-          .toArray()
-          .map((value) => Math.round(value * 2000))
-          .join();
-        if (!spots.has(key)) spots.set(key, places.push(at.clone()) - 1);
-        which.push(spots.get(key));
-      }
-      const beside = places.map(() => new Set());
-      for (let i = 0; i < index.length; i += 3) {
-        const corners = [0, 1, 2].map((k) => which[index[i + k]]);
-        for (const a of corners) for (const b of corners) if (a !== b) beside[a].add(b);
-      }
-      const inside = places.map((place, i) => [i, near(place)]).filter(([, share]) => share > 0);
-      if (!inside.length) continue;
-      const spread = (values) => {
-        for (let time = 0; time < times; time += 1) {
-          const next = inside.map(([i, share]) => {
-            const middle = new THREE.Vector3();
-            for (const other of beside[i]) middle.add(values[other]);
-            return values[i].clone().lerp(middle.divideScalar(beside[i].size || 1), share);
-          });
-          inside.forEach(([i], k) => beside[i].size && values[i].copy(next[k]));
-        }
-      };
-      if (!shine) spread(places);
-      const normals = places.map(() => new THREE.Vector3());
-      for (let i = 0; i < index.length; i += 3) {
-        const [a, b, c] = [0, 1, 2].map((k) => which[index[i + k]]);
-        const face = places[b].clone().sub(places[a]).cross(places[c].clone().sub(places[a]));
-        // The mirror turns each triangle round.
-        for (const corner of [a, b, c]) normals[corner].sub(face);
-      }
-      if (shine) {
-        const oldNormal = part.geometry.attributes.normal;
-        const own = new THREE.Matrix3().getNormalMatrix(part.matrixWorld);
-        for (const one of normals) one.set(0, 0, 0);
-        for (let i = 0; i < old.count; i += 1)
-          normals[which[i]].add(at.fromBufferAttribute(oldNormal, i).applyMatrix3(own).normalize());
-      }
-      for (const one of normals) one.normalize();
-      if (shine) spread(normals);
-      const back = part.matrixWorld.clone().invert();
-      const turn = new THREE.Matrix3().getNormalMatrix(back);
-      const moved = new Map(inside);
-      const oldNormal = part.geometry.attributes.normal;
-      const position = new Float32Array(old.count * 3);
-      const normal = new Float32Array(old.count * 3);
-      for (let i = 0; i < old.count; i += 1) {
-        at.copy(places[which[i]])
-          .applyMatrix4(back)
-          .toArray(position, i * 3);
-        at.fromBufferAttribute(oldNormal, i).normalize();
-        if (moved.has(which[i])) {
-          const fresh = normals[which[i]].clone().applyMatrix3(turn).normalize();
-          at.lerp(fresh, Math.min(1, moved.get(which[i]) * (shine ? 1 : 4))).normalize();
-        }
-        at.toArray(normal, i * 3);
-      }
-      part.geometry.setAttribute("position", new THREE.BufferAttribute(position, 3));
-      part.geometry.setAttribute("normal", new THREE.BufferAttribute(normal, 3));
-    }
-  }
-
-  /** Gives the painted triangles in an area another material. */
-  function recolour(within, material) {
-    group.updateMatrixWorld(true);
-    for (const part of [...painted]) {
-      const { index, attributes } = part.geometry;
-      const groups = [[], []];
-      const at = new THREE.Vector3();
-      for (let i = 0; i < index.count; i += 3) {
-        const corners = [0, 1, 2].map((k) => index.getX(i + k));
-        const middle = new THREE.Vector3();
-        for (const corner of corners)
-          middle.add(
-            at.fromBufferAttribute(attributes.position, corner).applyMatrix4(part.matrixWorld),
-          );
-        groups[within(middle.divideScalar(3)) ? 1 : 0].push(...corners);
-      }
-      if (!groups[1].length) continue;
-      const other = part.clone();
-      other.geometry = part.geometry.clone().setIndex(groups[1]);
-      other.material = material;
-      part.geometry.setIndex(groups[0]);
-      part.parent.add(other);
-    }
-  }
-
-  const ball = (x, y, z, size) => (place) =>
-    Math.max(
-      0,
-      Math.min(1, 2 - (2 * Math.hypot(place.x - x, place.y - y, Math.abs(place.z) - z)) / size),
-    );
-  if (car === "suv") {
-    const dent = ball(2, 0.62, 0.7, 0.2);
-    // The lower edge meets the black bumper, and stays.
-    smooth((at) => dent(at) * Math.max(0, Math.min(1, (at.y - 0.47) * 12)), 400);
-  }
-  if (car === "van") {
-    // Under the front wings the body is torn, and it is in the dark on a real van.
-    recolour((at) => Math.hypot(at.x - 1.993, at.y - 0.394) < 0.56 && Math.abs(at.z) < 1.01, dark);
-    const tear = ball(1.5, 0.82, 1.06, 0.18);
-    smooth((at) => tear(at) * Math.max(0, Math.min(1, (at.y - 0.735) * 25)), 200);
-    smooth((at) => Math.max(0, Math.min(1, (at.y - 2.15) * 4)), 40, true);
-    // The front door handle is a torn lump, so a plain one takes its place.
-    smooth(ball(0.95, 1.31, 1.06, 0.2), 300);
-    for (const side of [-1, 1]) {
-      const handle = new THREE.Mesh(new THREE.CapsuleGeometry(0.02, 0.13, 8, 16), dark);
-      handle.rotation.z = Math.PI / 2;
-      handle.position.set(0.95, 1.31, 1.075 * side);
-      scene.add(handle);
-    }
-  }
 
   scene.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(group);
