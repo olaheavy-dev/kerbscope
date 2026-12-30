@@ -62,7 +62,7 @@ export function MotItemCard({
 }) {
   const tone = severityTone(item.severity);
   return (
-    <li className="border-border-primary flex min-w-0 flex-wrap gap-3.5 rounded-md border p-3.5">
+    <li className="border-border-primary flex min-w-0 flex-wrap gap-4 rounded-md border p-4">
       <span
         className={`grid h-12 w-12 shrink-0 place-items-center rounded-md ${SEVERITY_TILE_CLASS[tone]} ${SEVERITY_TEXT_CLASS[tone]}`}
       >
@@ -86,7 +86,7 @@ function FailedItems({ fails }: { fails: FailsBeforePass<MotDefect> }) {
         On the failed {fails.tests === 1 ? "test" : "tests"}{" "}
         {fails.isSameDay ? "earlier that day" : `on ${listDates(fails.dates)}`}
       </h3>
-      <p className="text-text-secondary mt-0.5 text-sm leading-relaxed">
+      <p className="text-text-secondary mt-0.5 max-w-[68ch] text-sm leading-relaxed">
         The later pass does not list these. The record does not say what was done, so ask to see the
         bill.
       </p>
@@ -126,7 +126,7 @@ function SmallList({
   return (
     <div className="border-border-primary mt-2 border-t pt-4">
       <h3 className="text-text-primary text-base font-bold">{title}</h3>
-      <p className="text-text-secondary mt-0.5 text-sm leading-relaxed">{intro}</p>
+      <p className="text-text-secondary mt-0.5 max-w-[68ch] text-sm leading-relaxed">{intro}</p>
       <ul className="mt-3 flex flex-col gap-3">
         {items.map(([text, more], index) => (
           <li key={index}>

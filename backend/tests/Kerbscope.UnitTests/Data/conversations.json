@@ -1,0 +1,57 @@
+[
+  {
+    "name": "a fault on one car, then a second car, then the first again",
+    "messages": [
+      { "says": "What did it say about the brakes?", "car": "YP17 KRI", "specialist": "mot-history-analyst", "facts": ["mot.defects"], "needs": ["mot.defects"] },
+      { "says": "is that dangerous?", "car": "YP17 KRI", "specialist": "mot-history-analyst", "follows": 1, "facts": ["mot.defects"], "needs": ["mot.defects"] },
+      { "says": "and is that expensive to fix?", "car": "YP17 KRI", "specialist": "mechanic-quote-auditor", "follows": 2, "subject": 1, "status": "EvidenceUnavailable", "reason": "missing-quote-items" },
+      { "says": "what about this one, any faults?", "car": "MK15 CLI", "specialist": "mot-history-analyst", "facts": ["mot.latest"], "needs": ["vehicle.mileage", "mot.defects"] },
+      { "says": "is that rust serious?", "car": "MK15 CLI", "specialist": "mot-history-analyst", "follows": 1, "subject": 0, "facts": ["mot.defects"], "needs": ["mot.defects"] },
+      { "says": "ok back to the first one, does it meet ulez?", "car": "YP17 KRI", "specialist": "mot-history-analyst", "facts": ["vehicle.ulez"], "needs": ["vehicle.ulez"] },
+      { "says": "and the mileage?", "car": "YP17 KRI", "specialist": "mot-history-analyst", "follows": 3, "subject": 0, "facts": ["vehicle.mileage"], "needs": ["vehicle.mileage"] }
+    ]
+  },
+  {
+    "name": "a correction about who sold the car",
+    "messages": [
+      { "says": "I bought it privately and the gearbox has gone, what can I do?", "car": "LD21 VWI", "specialist": "consumer-rights-specialist", "needs": [] },
+      { "says": "no, a dealer sold it", "car": "LD21 VWI", "specialist": "consumer-rights-specialist", "follows": 1, "status": "EvidenceUnavailable", "reason": "missing-cra-input" },
+      { "says": "how long do I have?", "car": "LD21 VWI", "specialist": "consumer-rights-specialist", "follows": 2, "status": "EvidenceUnavailable", "reason": "missing-cra-input" },
+      { "says": "write to them for me", "car": "LD21 VWI", "specialist": "advocate-letter-drafter", "follows": 3, "subject": 2, "needs": ["vehicle.identity"] },
+      { "says": "is it taxed?", "car": "LD21 VWI", "specialist": "mot-history-analyst", "facts": ["vehicle.identity"], "needs": ["vehicle.identity"] }
+    ]
+  },
+  {
+    "name": "no car at first, a fault code, a change of topic and thanks",
+    "messages": [
+      { "says": "What does P0420 mean?", "specialist": "mot-history-analyst", "facts": ["obd.code"], "needs": ["obd.code"] },
+      { "says": "is that serious?", "specialist": "mot-history-analyst", "follows": 1, "facts": ["obd.code"], "needs": ["obd.code"] },
+      { "says": "best pizza in Leeds", "specialist": "off-topic", "status": "OffTopic" },
+      { "says": "and in York?", "specialist": "off-topic", "follows": 3, "status": "OffTopic" },
+      { "says": "does this one have it?", "car": "BD18 KMI", "specialist": "mot-history-analyst", "facts": ["mot.defects"], "needs": ["vehicle.identity", "mot.defects"] },
+      { "says": "what do you mean by that other thing", "car": "BD18 KMI", "specialist": "unclear", "status": "TopicNeeded" },
+      { "says": "what do you mean by that other thing", "car": "BD18 KMI", "topic": "History", "facts": ["mot.latest"], "needs": ["mot.latest"] },
+      { "says": "thanks", "car": "BD18 KMI", "specialist": "greeting", "status": "Greeting" }
+    ]
+  },
+  {
+    "name": "a fault code and follow-ups in a row, then a new subject",
+    "messages": [
+      { "says": "What does P0420 mean?", "specialist": "mot-history-analyst", "facts": ["obd.code"], "needs": ["obd.code"] },
+      { "says": "is that serious?", "specialist": "mot-history-analyst", "follows": 1, "facts": ["obd.code"], "needs": ["obd.code"] },
+      { "says": "can I still drive with it?", "specialist": "mot-history-analyst", "follows": 2, "subject": 1, "facts": ["obd.code"], "needs": ["obd.code"] },
+      { "says": "what causes that?", "car": "YP17 KRI", "specialist": "mot-history-analyst", "follows": 3, "subject": 1, "facts": ["obd.code"], "needs": ["obd.code"] },
+      { "says": "what about the mileage?", "car": "YP17 KRI", "specialist": "mot-history-analyst", "follows": 3, "subject": 0, "facts": ["vehicle.mileage"], "needs": ["vehicle.mileage"], "never": ["obd.code"] }
+    ]
+  },
+  {
+    "name": "worn brakes and follow-ups in a row, then other guides",
+    "messages": [
+      { "says": "Is a worn brake disc a fail?", "specialist": "mot-history-analyst", "facts": ["source.1"], "source": "MOT 1.1.14" },
+      { "says": "is that serious?", "specialist": "mot-history-analyst", "follows": 1, "facts": ["source.1"], "source": "MOT 1.1.14" },
+      { "says": "can I still drive with it?", "specialist": "mot-history-analyst", "follows": 2, "subject": 1, "facts": ["source.1"], "source": "MOT 1.1.14" },
+      { "says": "what about ULEZ?", "specialist": "mot-history-analyst", "follows": 3, "subject": 0, "facts": ["source.1"], "source": "UK-CAZ-EURO" },
+      { "says": "is that bad?", "specialist": "mot-history-analyst", "follows": 3, "facts": ["source.1"], "source": "UK-CAZ-EURO" }
+    ]
+  }
+]

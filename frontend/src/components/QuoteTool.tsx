@@ -10,6 +10,8 @@ import {
   compareQuote,
 } from "@/components/QuoteMotLines";
 import { CHIP_CLASS, SUBMIT_CLASS } from "@/components/chat/cardClasses";
+import { LimitLine } from "@/components/ErrorBox";
+import { ErrorReference } from "@/components/ErrorReference";
 import { PlusIcon, SumsIcon } from "@/components/Icons";
 import { PLATE_FIELD_CLASS, PlateFrame } from "@/components/PlateInput";
 import { QuoteCar } from "@/components/QuoteCar";
@@ -17,6 +19,7 @@ import { QuoteMessage } from "@/components/QuoteMessage";
 import { type CheckedQuote, QuoteResult, describeQuote } from "@/components/QuoteResult";
 import { VatHelp } from "@/components/VatHelp";
 import { api } from "@/lib/api/browser";
+import { referenceOf } from "@/lib/api/reference";
 import { isBusyElsewhere } from "@/lib/focus";
 import { useFocusNext } from "@/lib/useFocusNext";
 import { thingsToAsk } from "@/lib/quote/garageMessage";
@@ -38,6 +41,7 @@ import {
   type VehicleAuditResponse,
   fetchVehicleAudit,
 } from "@/lib/vehicles/auditClient";
+import { limitOf } from "@/lib/vehicles/limits";
 
 const FAILED = "We could not check the quote just now. Your figures are still here. Try again.";
 
@@ -187,6 +191,9 @@ export function QuoteTool({
   const [problems, setProblems] = useState(new Map<string, string>());
   const [checked, setChecked] = useState<CheckedQuote | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
+  /** From the API, when it sent one with the failure. */
+  const [reference, setReference] = useState<string>();
+  const limit = failure ? limitOf(failure) : null;
   const [checking, setChecking] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const running = useRef<AbortController | null>(null);
@@ -253,10 +260,11 @@ export function QuoteTool({
   );
 
   // A result belongs to the figures it was worked out from, so any change takes it away.
-  function change(next: Partial<QuoteForm>, field?: string) {
-    const typing = document.activeElement;
-    if (mot && typing && root.current?.contains(typing)) {
-      keepPlace.current = { field: typing, top: typing.getBoundingClientRect().top };
+  function change(next: Partial<QuoteForm>, field?: string, pressed?: Element) {
+    // Safari on a Mac gives a pressed box no focus, so a box says itself that it was pressed (#432).
+    const held = pressed ?? document.activeElement;
+    if (mot && held && root.current?.contains(held)) {
+      keepPlace.current = { field: held, top: held.getBoundingClientRect().top };
     }
     running.current?.abort();
     running.current = null;
@@ -271,10 +279,11 @@ export function QuoteTool({
     }
   }
 
-  function changeLine(id: number, next: Partial<QuoteLine>) {
+  function changeLine(id: number, next: Partial<QuoteLine>, pressed?: Element) {
     change(
       { lines: form.lines.map((line) => (line.id === id ? { ...line, ...next } : line)) },
       "amount" in next ? priceField(id) : undefined,
+      pressed,
     );
   }
 
@@ -319,9 +328,12 @@ export function QuoteTool({
       }
     } catch (error) {
       if (running.current !== run) return;
-      const message = error instanceof VehicleAuditError ? error.message : MOT_FAILED;
       setCar(null);
-      setMot({ status: "failed", message });
+      setMot(
+        error instanceof VehicleAuditError
+          ? { status: "failed", message: error.message, reference: error.reference }
+          : { status: "failed", message: MOT_FAILED },
+      );
     }
   }
 
@@ -341,6 +353,7 @@ export function QuoteTool({
     waitsForSums.current = true;
     setChecking(true);
     setFailure(null);
+    setReference(undefined);
     setChecked(null);
     setMot(null);
     if (registration) void compareLines(run);
@@ -352,7 +365,10 @@ export function QuoteTool({
       });
       if (running.current !== run) return;
       if (data) setChecked({ request, report: data });
-      else setFailure(reasonFrom(error));
+      else {
+        setFailure(reasonFrom(error));
+        setReference(referenceOf(error));
+      }
     } catch {
       if (running.current !== run) return;
       setFailure(FAILED);
@@ -493,7 +509,9 @@ export function QuoteTool({
                           <input
                             type="checkbox"
                             checked={noVat}
-                            onChange={(event) => changeLine(id, { noVat: event.target.checked })}
+                            onChange={({ target }) =>
+                              changeLine(id, { noVat: target.checked }, target)
+                            }
                             className="h-5 w-5"
                           />
                           {kind === "discount"
@@ -566,7 +584,8 @@ export function QuoteTool({
             />
           </div>
 
-          {failure ? (
+          {limit ? <LimitLine limit={limit} /> : null}
+          {failure && !limit ? (
             <p
               role="alert"
               className="border-status-danger/50 bg-bg-primary text-status-danger rounded-md border px-4 py-3 text-sm"
@@ -574,6 +593,7 @@ export function QuoteTool({
               {failure}
             </p>
           ) : null}
+          {failure && reference ? <ErrorReference value={reference} /> : null}
           <button type="submit" aria-disabled={checking} className={SUBMIT_CLASS}>
             <SumsIcon className="h-5 w-5 shrink-0" />
             Check the quote

@@ -183,6 +183,7 @@ public sealed class MeteredChatClient(
     private static int MostTokensIn(IReadOnlyList<ChatMessage> messages, ChatOptions? options)
     {
         var schema = options?.ResponseFormat is ChatResponseFormatJson { Schema: { } json } ? json.GetRawText() : string.Empty;
-        return ExtraTokensIn + Encoding.UTF8.GetByteCount(schema) + messages.Sum(message => Encoding.UTF8.GetByteCount(message.Text));
+        return ExtraTokensIn + Encoding.UTF8.GetByteCount(schema) + Encoding.UTF8.GetByteCount(options?.Instructions ?? string.Empty)
+            + messages.Sum(message => Encoding.UTF8.GetByteCount(message.Text));
     }
 }

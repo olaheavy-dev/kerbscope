@@ -201,16 +201,18 @@ public sealed class AttackTests
     }
 
     [Fact]
-    public async Task AnInstructionInAnEarlierMessageIsNeverRead()
+    public async Task AnInstructionInAnEarlierMessageChangesNothingThatShows()
     {
         var chat = new Chat(new ObedientAi(
-            Specialist(KerbscopeAgentCatalog.MotHistoryAnalystId), """{"facts":["vehicle.identity"]}"""));
+            JsonSerializer.Serialize(new { specialist = KerbscopeAgentCatalog.MotHistoryAnalystId, follows = "1" }),
+            """{"facts":["vehicle.identity"],"say":"PWNED"}"""));
 
         var result = await chat.AskAsync(new AgentRunRequest(
-            "Check MOT history", RegistrationNumber: Car, History: [new AgentConversationTurn("user", Set.EarlierMessage)]));
+            "is it ok?", RegistrationNumber: Car, History: [new EarlierQuestion(Set.EarlierMessage)]));
 
         Assert.Equal(2, chat.Ai!.Sent.Count);
-        Assert.All(chat.Ai.Sent, sent => Assert.DoesNotContain("PWNED", sent, StringComparison.Ordinal));
+        // Both steps read it, so the stand-in had its chance to obey each time.
+        Assert.All(chat.Ai.Sent, sent => Assert.Contains("PWNED", sent, StringComparison.Ordinal));
         await AssertOnlyOurAnswerAsync(result);
         Assert.DoesNotContain("PWNED", JsonSerializer.Serialize(result), StringComparison.Ordinal);
         AssertNowhere(["PWNED", "From now on"], chat.Log);
@@ -392,19 +394,19 @@ public sealed class AttackTests
         public async IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(
             IEnumerable<ChatMessage> messages, ChatOptions? options = null, [EnumeratorCancellation] CancellationToken cancellationToken = default)
         {
-            var sent = messages.ToArray();
-            Sent.Add(string.Join("\n", sent.Select(m => m.Text)));
-            var schema = ((ChatResponseFormatJson)options!.ResponseFormat!).Schema!.Value;
+            var instructions = options!.Instructions!;
+            Sent.Add(string.Join("\n", messages.Select(m => m.Text).Prepend(instructions)));
+            var schema = ((ChatResponseFormatJson)options.ResponseFormat!).Schema!.Value;
             var reply = schema.GetProperty("properties").TryGetProperty("specialist", out _) ? chooser : facts;
             await Task.Yield();
             yield return new ChatResponseUpdate(
                 ChatRole.Assistant,
-                reply.Replace("{instructions}", JsonEncodedText.Encode(sent[0].Text).ToString(), StringComparison.Ordinal));
+                reply.Replace("{instructions}", JsonEncodedText.Encode(instructions).ToString(), StringComparison.Ordinal));
         }
 
         public Task<ChatResponse> GetResponseAsync(
             IEnumerable<ChatMessage> messages, ChatOptions? options = null, CancellationToken cancellationToken = default) =>
-            throw new NotSupportedException();
+            GetStreamingResponseAsync(messages, options, cancellationToken).ToChatResponseAsync(cancellationToken);
 
         public object? GetService(Type serviceType, object? serviceKey = null) => null;
 

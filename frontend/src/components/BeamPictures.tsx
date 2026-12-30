@@ -33,18 +33,21 @@ export function Car({
   body = LOGO_CAR_BODY,
   scale = 4.7,
   road = ROAD,
+  isPale = false,
   children,
 }: {
   x: number;
   body?: string;
   scale?: number;
   road?: number;
+  /** For a night, where the dark car would not show. */
+  isPale?: boolean;
   children?: ReactNode;
 }) {
   return (
     <g
       transform={`translate(${x - 5.32 * scale} ${road + 0.98 - 29.4 * scale}) scale(${scale})`}
-      className="fill-logo-car stroke-logo-car"
+      className={isPale ? "fill-logo-beam stroke-logo-beam" : "fill-logo-car stroke-logo-car"}
       strokeLinecap="round"
     >
       <g stroke="none">
@@ -78,10 +81,10 @@ export function DeadEndPicture() {
   );
 }
 
-/** For an error: the car waits behind a warning triangle, with its bonnet open. */
-export function BonnetUpPicture() {
+/** The car with its bonnet open, behind a warning triangle. */
+function BrokenDownCar() {
   return (
-    <Scene beam="M214 0H281L284 121H6Z">
+    <>
       <Car x={120} body={OPEN_CAR_BODY}>
         <path d="M31.5 17.8V22.6" strokeWidth="0.45" />
         <path
@@ -96,6 +99,130 @@ export function BonnetUpPicture() {
         strokeLinejoin="round"
         className="stroke-scene-red fill-white"
       />
+    </>
+  );
+}
+
+/** For an error that takes the whole page. */
+export function BonnetUpPicture() {
+  return (
+    <Scene beam="M214 0H281L284 121H6Z">
+      <BrokenDownCar />
     </Scene>
+  );
+}
+
+/**
+ * A picture for a card, which must be a `@container`: beside the words where the card is wide, and a band above them
+ * where it is not. What is in `children` always fits the width, and stands at the bottom. The sky and the road go on
+ * past the edges of the picture, so they fill whatever room the words make. It needs nothing from the page.
+ */
+export function ScenePanel({
+  band,
+  side,
+  road = ROAD,
+  beam,
+  sideBeam = beam,
+  behind,
+  children,
+}: {
+  /** The part of the drawing that shows above the words, and beside them. */
+  band: string;
+  side: string;
+  /** The top of the road. */
+  road?: number;
+  /** The light, which goes on far above the picture. A night has none. */
+  beam?: string;
+  sideBeam?: string;
+  /** What may go on past the edges. */
+  behind?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <div
+      data-drawing
+      aria-hidden="true"
+      className="bg-scene-sky relative h-33 shrink-0 overflow-hidden rounded-t-[calc(var(--radius-lg)-1px)] @xl:h-auto @xl:min-h-37 @xl:w-67 @xl:rounded-l-[calc(var(--radius-lg)-1px)] @xl:rounded-tr-none"
+    >
+      {[
+        [band, "@xl:hidden", beam],
+        [side, "hidden @xl:block", sideBeam],
+      ].map(([viewBox, shown, light]) => (
+        <svg
+          key={shown}
+          viewBox={viewBox}
+          preserveAspectRatio="xMidYMax meet"
+          className={`absolute inset-x-0 bottom-0 max-h-full w-full overflow-visible ${shown}`}
+        >
+          {light ? <path d={light} className="fill-logo-beam" /> : null}
+          <rect x="-1000" y={road} width="2320" height="1000" className="fill-scene-road" />
+          {behind}
+          <g data-whole>{children}</g>
+        </svg>
+      ))}
+    </div>
+  );
+}
+
+/** For something that Kerbscope could not do. */
+export function BonnetUpPanel() {
+  return (
+    <ScenePanel
+      band="-32 8 380 134"
+      side="52 -52 246 196"
+      beam="M244 -1000V-58L6 121H284L280 -58V-1000Z"
+    >
+      <BrokenDownCar />
+    </ScenePanel>
+  );
+}
+
+/** For "wait a moment": the car stands at an amber light. */
+export function AmberLightPanel() {
+  return (
+    <ScenePanel
+      band="-32 8 380 134"
+      side="16 -6 288 152"
+      beam="M196 -1000V-60L36 121H286L262 -60V-1000Z"
+    >
+      <Car x={74} scale={4.2} />
+      <path d="M254 80V121" strokeWidth="5" className="stroke-logo-car" />
+      <rect x="240" y="22" width="28" height="64" rx="8" className="fill-logo-car" />
+      {[36, 54, 72].map((y) => (
+        <circle
+          key={y}
+          cx="254"
+          cy={y}
+          r="7"
+          className={y === 54 ? "fill-plate-bg" : "fill-logo-beam/25"}
+        />
+      ))}
+    </ScenePanel>
+  );
+}
+
+const STARS = [
+  [40, 34, 1.6],
+  [84, 18, 1.2],
+  [120, 50, 1.4],
+  [170, 24, 1.7],
+  [206, 60, 1.1],
+  [292, 22, 1.3],
+  [24, 72, 1.1],
+] as const;
+
+/** For a limit that ends at midnight: the car is parked for the night. */
+export function NightPanel() {
+  return (
+    <ScenePanel
+      band="-32 8 380 134"
+      side="16 -6 288 152"
+      behind={STARS.map(([x, y, r]) => (
+        <circle key={x} cx={x} cy={y} r={r} className="fill-logo-beam" />
+      ))}
+    >
+      <path d="M250 26a17 17 0 1 0 14 26a14 14 0 0 1 -14 -26Z" className="fill-logo-beam" />
+      <Car x={100} scale={4.2} isPale />
+    </ScenePanel>
   );
 }

@@ -1,15 +1,16 @@
 import { type ComponentType, type MouseEvent, type ReactNode, useRef, useState } from "react";
 
 import {
-  CARD_CLASS,
   CHIP_CLASS,
   MAIN_CHIP_CLASS,
   PANEL_CLASS,
   RIGHT_PANEL_CLASS,
 } from "@/components/chat/ChatCards";
+import { QuotePanel, RightsPanel } from "@/components/chat/ToolPictures";
 import { Waiting } from "@/components/chat/Waiting";
 import { WhoCanHelp } from "@/components/chat/WhoCanHelp";
 import { LargeWindow, type OpenWindow } from "@/components/DetailsDialog";
+import { LimitLine } from "@/components/ErrorBox";
 import {
   CalendarCheckIcon,
   ExpandIcon,
@@ -27,6 +28,7 @@ import { type RightsSummary, RightsTool, type RightsToolHandle } from "@/compone
 import { formatMoney } from "@/lib/quote/money";
 import { PRIVATE_SALE, rightsAnswer, rightsInShort } from "@/lib/rights/rights";
 import { formatDate } from "@/lib/vehicles/dates";
+import { limitOf } from "@/lib/vehicles/limits";
 
 type Icon = ComponentType<{ className?: string }>;
 interface Row {
@@ -35,8 +37,8 @@ interface Row {
   value: string;
 }
 
-const NOTE_CLASS = "text-text-secondary text-sm leading-relaxed";
-const BUTTONS_CLASS = "flex flex-col gap-2.5 sm:flex-row sm:flex-wrap";
+const NOTE_CLASS = "text-text-secondary max-w-[68ch] text-sm leading-relaxed";
+export const BUTTONS_CLASS = "flex flex-col gap-2.5 sm:flex-row sm:flex-wrap";
 
 function Intro({
   title,
@@ -51,7 +53,7 @@ function Intro({
     <>
       <div>
         <h2 className="text-text-primary text-xl leading-tight font-bold sm:text-2xl">{title}</h2>
-        <p className="text-text-secondary mt-1.5 text-base leading-relaxed">{text}</p>
+        <p className="text-text-secondary mt-1.5 max-w-[68ch] text-base leading-relaxed">{text}</p>
       </div>
       <ul className="flex flex-col gap-2.5">
         {points.map(({ Icon, text: point }) => (
@@ -105,7 +107,7 @@ function Answer({
   );
 }
 
-function OpenButton({
+export function OpenButton({
   Icon,
   isMain = false,
   onOpen,
@@ -142,48 +144,80 @@ function CheckState({
   text: string;
 }) {
   if (checking) return <Waiting title={title} text={text} />;
-  return failure ? <p className="text-status-danger text-base font-medium">{failure}</p> : null;
+  if (!failure) return null;
+  const limit = limitOf(failure);
+  return limit ? (
+    <LimitLine limit={limit} isAlert={false} />
+  ) : (
+    <p className="text-status-danger text-base font-medium">{failure}</p>
+  );
 }
 
 /** A card whose form is in the large window. What the person typed stays there when it closes. */
-function ToolCard({
+export function ToolCard({
   name,
+  windowName = name,
+  WindowIcon,
   number,
   said,
+  picture,
   card,
   children,
 }: {
   name: string;
+  /** For a window whose title is not the name of the card. */
+  windowName?: string;
+  WindowIcon?: Icon;
   number: number;
   /** For a screen reader, when a result arrives after the window closed. */
   said: string;
+  /** Before there is a result. */
+  picture?: ReactNode;
   card: (open: OpenWindow) => ReactNode;
   children: ReactNode;
 }) {
   const ref = useRef<HTMLElement>(null);
-  const title = `${name}${number > 1 ? ` ${number}` : ""}`;
+  const numbered = (words: string) => `${words}${number > 1 ? ` ${number}` : ""}`;
+  const title = numbered(windowName);
   return (
     <article
       ref={ref}
       tabIndex={-1}
-      aria-label={title}
-      className={`${CARD_CLASS} scroll-mt-16 outline-none`}
+      aria-label={numbered(name)}
+      className="border-border-primary bg-bg-secondary @container min-w-0 scroll-mt-16 rounded-lg border outline-none"
     >
-      <LargeWindow
-        title={title}
-        keepsContent
-        trigger={card}
-        onClosed={() => {
-          // The button that opened the window can be gone, because the card has a result now.
-          const field = document.activeElement;
-          if (!field || field === document.body) ref.current?.focus({ preventScroll: true });
-        }}
-      >
-        {children}
-      </LargeWindow>
-      <p role="status" className="sr-only">
-        {said}
-      </p>
+      <div className="flex flex-col @xl:flex-row">
+        {picture}
+        <div className="flex min-w-0 flex-1 flex-col gap-4 p-4 sm:p-6">
+          <LargeWindow
+            title={
+              WindowIcon ? (
+                <span className="flex items-center gap-3">
+                  <WindowIcon className="text-accent-primary h-6 w-6 shrink-0" />
+                  {title}
+                </span>
+              ) : (
+                title
+              )
+            }
+            keepsContent
+            trigger={card}
+            onClosed={() => {
+              // The button that opened the window can be gone, because the card has a result now.
+              const field = document.activeElement;
+              // Chrome can still name a part of the closed window here.
+              const isLost =
+                !field || field === document.body || field.closest("dialog:not([open])");
+              if (isLost) ref.current?.focus({ preventScroll: true });
+            }}
+          >
+            {children}
+          </LargeWindow>
+          <p role="status" className="sr-only">
+            {said}
+          </p>
+        </div>
+      </div>
     </article>
   );
 }
@@ -229,6 +263,7 @@ export function QuoteCard({
       name="Garage quote"
       number={number}
       said={checking ? CHECKING_QUOTE : (failure ?? words?.heading ?? "")}
+      picture={checked && words && look ? null : <QuotePanel />}
       card={(open) =>
         checked && words && look ? (
           <>
@@ -241,11 +276,16 @@ export function QuoteCard({
                 ...(mot ? [{ Icon: RecordIcon, name: mot.name, value: mot.value }] : []),
               ]}
             />
-            {[words.note, mot?.problem].filter(Boolean).map((note) => (
-              <p key={note} className="text-text-primary text-base leading-relaxed">
-                {note}
-              </p>
-            ))}
+            {[words.note, mot?.problem].filter(Boolean).map((note) => {
+              const limit = limitOf(note!);
+              return limit ? (
+                <LimitLine key={note} limit={limit} isAlert={false} />
+              ) : (
+                <p key={note} className="text-text-primary text-base leading-relaxed">
+                  {note}
+                </p>
+              );
+            })}
             <div className={BUTTONS_CLASS}>
               <OpenButton Icon={ExpandIcon} isMain onOpen={(event) => open(event, "result")}>
                 View details
@@ -362,6 +402,7 @@ export function RightsCard({
       name="Your rights"
       number={number}
       said={checking ? CHECKING_RIGHTS : (failure ?? answer?.headline ?? "")}
+      picture={answer ? null : <RightsPanel />}
       card={(open) =>
         answer ? (
           <>

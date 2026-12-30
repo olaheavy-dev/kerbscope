@@ -170,11 +170,11 @@ test("the colours follow the device until the person chooses", async ({ page }) 
   // The colours must be right before React starts, so its files never arrive on this first visit.
   await page.route("**/_next/static/chunks/**/*.js", (route) => route.abort());
   await page.emulateMedia({ colorScheme: "light" });
-  await page.goto("/pricing", { waitUntil: "commit" });
+  await page.goto("/about", { waitUntil: "commit" });
   await background(LIGHT);
   await page.unroute("**/_next/static/chunks/**/*.js");
 
-  await page.goto("/pricing");
+  await page.goto("/about");
   await expect(page.getByRole("button", { name: "Switch to dark theme" })).toBeVisible();
   await page.emulateMedia({ colorScheme: "dark" });
   await background(DARK);
@@ -206,7 +206,7 @@ test("every page has the logo, the main links and the footer, and fits a small p
     route.fulfill({ json: MOCK_AUDIT_PAYLOAD }),
   );
   await page.setViewportSize({ width: 360, height: 740 });
-  for (const path of ["/", "/pricing", "/privacy", "/nothing-here"]) {
+  for (const path of ["/", "/about", "/privacy", "/nothing-here"]) {
     await page.goto(path);
     await page.waitForLoadState("networkidle");
     const header = page.getByRole("banner");
@@ -221,6 +221,7 @@ test("every page has the logo, the main links and the footer, and fits a small p
       "Check a car",
       "Garage quote",
       "Your rights",
+      "Guides",
       "Credits",
       "Open Government Licence v3.0",
     ]) {
@@ -246,7 +247,7 @@ for (const width of [768, 1024, 1280]) {
     page,
   }) => {
     await page.setViewportSize({ width, height: 900 });
-    await page.goto("/pricing");
+    await page.goto("/about");
     for (const size of ["100%", "200%"]) {
       await page.evaluate((fontSize) => {
         document.documentElement.style.fontSize = fontSize;
@@ -255,7 +256,7 @@ for (const width of [768, 1024, 1280]) {
         .getByRole("contentinfo")
         .getByRole("link")
         .evaluateAll((links) => links.map((link) => link.getBoundingClientRect().right));
-      expect(ends).toHaveLength(5);
+      expect(ends).toHaveLength(6);
       expect(Math.max(...ends), size).toBeLessThanOrEqual(width);
     }
   });
@@ -483,6 +484,30 @@ for (const [width, height] of [
     await fits("the letter's window");
   });
 }
+
+test("another try of a car check leaves the keyboard in the number plate box", async ({ page }) => {
+  let runs = 0;
+  await page.route("**/api/v1/vehicles/audit", (route) => {
+    runs += 1;
+    return runs < 3
+      ? route.fulfill({ status: 500, json: {} })
+      : route.fulfill({ json: MOCK_AUDIT_PAYLOAD });
+  });
+  await page.goto("/");
+  await page.waitForLoadState("networkidle");
+  await askBox(page).fill("YP17 KRI");
+  await page.keyboard.press("Enter");
+  const again = page.getByRole("button", { name: "Try again for YP17KRI" });
+  await again.focus();
+  await page.keyboard.press("Enter");
+  await expect.poll(() => runs).toBe(2);
+  await expect(again).toBeEnabled();
+  await expect(askBox(page)).toBeFocused();
+  await expect(askBox(page)).not.toHaveAttribute("aria-invalid");
+  await again.click();
+  await expect(page.getByRole("article", { name: /^Result for/ })).toBeVisible();
+  await expect(page.getByTestId("chat-turn")).toBeFocused();
+});
 
 test("the first question gets one answer, and a failed one can be tried again", async ({
   page,
@@ -731,13 +756,18 @@ for (const width of [320, 390, 768, 1024, 1440, 1920]) {
     expect((await sides(askBar))[0]).toBe((await sides(page.locator("header span").first()))[0]);
     await expect(page.getByRole("textbox")).toHaveCount(1);
 
-    const isOneRow = async (names: string[]) => {
+    const isOneRow = async (names: readonly string[]) => {
       const tops = names.map(
         async (name) => (await page.getByRole("button", { name, exact: true }).boundingBox())!.y,
       );
       expect(new Set((await Promise.all(tops)).map(Math.round)).size, names.join()).toBe(1);
     };
-    await isOneRow(["Garage quote", "Your rights", "Write a letter"]);
+    // Two by two on a phone.
+    const [first, second] = [
+      ["Garage quote", "Finance offer"],
+      ["Your rights", "Write a letter"],
+    ] as const;
+    for (const row of width < 640 ? [first, second] : [[...first, ...second]]) await isOneRow(row);
 
     await checkedCar(page);
     const card = page.getByRole("article", { name: "Result for YP17KRI" });

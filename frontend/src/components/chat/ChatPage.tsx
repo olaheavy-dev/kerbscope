@@ -27,6 +27,7 @@ import { CreditsCard } from "@/components/chat/CreditsCard";
 import { CompareForm } from "@/components/CompareForm";
 import { QuoteCard, RightsCard } from "@/components/chat/ToolCards";
 import { AskBox } from "@/components/chat/AskBox";
+import { FinanceCard } from "@/components/chat/FinanceCard";
 import { RecallCard } from "@/components/chat/RecallCard";
 import { CarWaiting, Waiting } from "@/components/chat/Waiting";
 import { ReportCardAnswer } from "@/components/chat/ReportCardAnswer";
@@ -35,6 +36,8 @@ import { ScopeReply } from "@/components/chat/ScopeReply";
 import { Hint } from "@/components/chat/Hint";
 import { TourCard } from "@/components/chat/TourCard";
 import { ExampleCar } from "@/components/home/ExampleCar";
+import { againName, ErrorBox, LimitBox } from "@/components/ErrorBox";
+import { ErrorReference } from "@/components/ErrorReference";
 import { SiteFooter } from "@/components/SiteFooter";
 import { NumberPlate } from "@/components/NumberPlate";
 import { SiteHeader } from "@/components/SiteHeader";
@@ -42,14 +45,16 @@ import { spokenAnswer } from "@/lib/assistant/answerCard";
 import { isScopeReply, isTopicNeeded, TOPICS, type HelpTopic } from "@/lib/assistant/topics";
 import {
   type AgentRunResult,
+  AUDIT_FAILED,
+  type Failure,
   fetchSamplePlates,
   fetchVehicleAudit,
-  isDailyLimit,
   runAssistantStream,
   type VehicleAuditResponse,
   VehicleAuditError,
 } from "@/lib/vehicles/auditClient";
 import { carName } from "@/lib/vehicles/carName";
+import { limitOf } from "@/lib/vehicles/limits";
 import { shortNames } from "@/lib/compare/checks";
 import type { CarPair } from "@/lib/compare/pair";
 import {
@@ -59,6 +64,7 @@ import {
   RetryIcon,
   ScalesIcon,
   SignpostIcon,
+  SumsIcon,
   WrenchIcon,
 } from "@/components/Icons";
 import { findComparison } from "@/lib/compare/request";
@@ -69,6 +75,8 @@ import {
   type ToolTopic,
   watchChatRequests,
 } from "@/lib/chat/handoff";
+import { type Asked, earlierFor, topicOf, turnOf } from "@/lib/chat/earlier";
+import { isFinanceQuestion } from "@/lib/finance/question";
 import { isTourRequest } from "@/lib/help/tourRequest";
 import { TOUR_NAME, type TourStepId } from "@/lib/help/tour";
 import type { Fault } from "@/lib/vehicles/faults";
@@ -76,6 +84,9 @@ import { findPlate, plainPlate, readPlateBox } from "@/lib/vehicles/plate";
 import { isReportCardQuestion } from "@/lib/reportCard/question";
 import { aboutThisCar, isQuickRecallQuestion, isRecallQuestion } from "@/lib/vehicles/recalls";
 import { isSimilarQuestion } from "@/lib/vehicles/similarCars";
+
+/** Words alone are a refusal or something to type, and a `Failure` is what Kerbscope could not do. */
+type Problem = Failure | string;
 
 const LEFT_PAGE = "left-page";
 const PLATE_NEEDED = "Enter a number plate, so we know which car to check.";
@@ -97,13 +108,13 @@ const SIMILAR_SAYS = "What do cars like this fail on?";
 const RECALLS_SAYS = "Does this car have any safety recalls?";
 const COMPARE_SAYS = "Compare it with another car";
 const COMPARE_TWO_SAYS = "Compare two cars";
-const CHECK_FAILED = "We could not check this car just now. Try again in a few minutes.";
 
 /** What a screen reader calls each card. */
 const TOOL_NAMES: Record<ToolTopic, string> = {
   Quote: "Quote card",
   Rights: "Your rights card",
   Letter: "Letter card",
+  Finance: "Finance check card",
 };
 
 /** What the bottom buttons ask, in the person's words. */
@@ -111,6 +122,7 @@ const SAYS: Record<ToolTopic, string> = {
   Quote: "My garage gave me a quote",
   Rights: "I bought a car and it has a fault",
   Letter: "I need to write a letter",
+  Finance: "Can you check this finance offer?",
 };
 /** The short words leave room for the icon on a phone. */
 const SHORTCUTS: readonly {
@@ -120,6 +132,7 @@ const SHORTCUTS: readonly {
   Icon: typeof WrenchIcon;
 }[] = [
   { topic: "Quote", label: "Garage quote", short: "Quote", Icon: WrenchIcon },
+  { topic: "Finance", label: "Finance offer", short: "Finance", Icon: SumsIcon },
   { topic: "Rights", label: "Your rights", short: "Your rights", Icon: ScalesIcon },
   { topic: "Letter", label: "Write a letter", short: "Letter", Icon: LetterIcon },
 ];
@@ -161,7 +174,9 @@ type Reply =
       /** The checked text, which can arrive before the sources. */
       early: string;
       result?: AgentRunResult;
-      error?: string;
+      error?: Problem;
+      /** The API's reference for the error, when it sent one. */
+      reference?: string;
     };
 
 interface Turn {
@@ -171,9 +186,49 @@ interface Turn {
   reply: Reply;
   /** How many times this turn was asked again. */
   tries: number;
+  /** The turn that says what this question was about, when the server said that this one does not. */
+  goesOnFrom?: number;
 }
 
 const isWaiting = ({ reply }: Turn) => reply.kind === "ask" && !reply.result && !reply.error;
+
+/** What a later question can go on from: what the person asked, and what the reply was about. */
+function askedIn({ id, says, reply, goesOnFrom }: Turn): Asked | null {
+  switch (reply.kind) {
+    case "ask": {
+      const { question, result } = reply;
+      // A hello or a thank you is about nothing.
+      if (result?.status === "Greeting") return null;
+      return {
+        id,
+        goesOnFrom,
+        question: question.text,
+        plate: question.plate,
+        topic: result && topicOf(result.handoff.toAgentId),
+        factIds: result?.factIds,
+      };
+    }
+    case "tool":
+      // Finance is worked out without the AI, so its words never go there with a later question.
+      if (reply.topic === "Finance") return null;
+      return { id, goesOnFrom, question: says, plate: reply.plate, topic: reply.topic };
+    case "fault":
+    case "recalls":
+    case "similar":
+      return {
+        id,
+        goesOnFrom,
+        question: says,
+        plate: plainPlate(reply.audit.vehicle.registrationNumber),
+        topic: "History",
+        // The other two have no fact on the server.
+        ...(reply.kind === "fault" ? { factIds: ["mot.defects"] } : {}),
+      };
+    // A card that the person opened, or one that only asks for a car.
+    default:
+      return null;
+  }
+}
 
 /** Changes with the newest turn, its answer and the car check. */
 function momentOf(turns: readonly Turn[], checking: string | null): string {
@@ -252,7 +307,19 @@ export function ChatPage({ below }: { below?: ReactNode }) {
   /** A question that needs a car first. */
   const [held, setHeld] = useState<Omit<Question, "plate"> | null>(null);
   const [checking, setChecking] = useState<string | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
+  const [failure, setFailure] = useState<{
+    words: Problem;
+    reference?: string;
+    isWrongPlate: boolean;
+  } | null>(null);
+  /** What the person has to change, or a limit. */
+  const problem = typeof failure?.words === "string" ? failure.words : null;
+  const limit = problem ? limitOf(problem) : null;
+  /** What Kerbscope could not do. */
+  const failed = typeof failure?.words === "object" ? failure.words : null;
+  /** The reference is the API's, when it sent one. */
+  const setProblem = (words: Problem | null, reference?: string, isWrongPlate = false) =>
+    setFailure(words === null ? null : { words, reference, isWrongPlate });
   /** Nothing else may start while a comparison reads its records. */
   const [isComparing, setIsComparing] = useState(false);
   // Null until we know whether this copy uses real records or made-up cars.
@@ -369,7 +436,9 @@ export function ChatPage({ below }: { below?: ReactNode }) {
 
   // What we say about the plate is at the end of the conversation, so each change in it comes into view.
   const formShown =
-    started && (plateOpen || checking) ? [checking, problem, unclear, held?.text].join("|") : null;
+    started && (plateOpen || checking)
+      ? [checking, problem, failed?.title, unclear, held?.text].join("|")
+      : null;
   useEffect(() => {
     if (shownFormRef.current === formShown) return;
     shownFormRef.current = formShown;
@@ -493,8 +562,16 @@ export function ChatPage({ below }: { below?: ReactNode }) {
 
   async function answerInto(id: number, question: Question) {
     const { signal } = newRequest();
+    // A topic that the person pressed needs no help from the earlier questions, so they are not sent.
+    const asked = question.topic
+      ? []
+      : turns.filter((turn) => turn.id < id).flatMap((turn) => askedIn(turn) ?? []);
+    const earlier = earlierFor(asked, question.plate);
+    let goesOnFrom: number | undefined;
     const update = (reply: Reply) =>
-      setTurns((before) => before.map((turn) => (turn.id === id ? { ...turn, reply } : turn)));
+      setTurns((before) =>
+        before.map((turn) => (turn.id === id ? { ...turn, reply, goesOnFrom } : turn)),
+      );
     let early = "";
     let outcome: Reply;
     try {
@@ -504,6 +581,7 @@ export function ChatPage({ below }: { below?: ReactNode }) {
           ...(question.plate ? { registrationNumber: question.plate } : {}),
           ...(question.topic ? { topic: question.topic } : {}),
           ...(isRecallQuestion(question.text) ? { recallQuestion: true } : {}),
+          ...(earlier.length > 0 ? { history: earlier } : {}),
         },
         {
           onTextDelta: (delta) => {
@@ -515,6 +593,7 @@ export function ChatPage({ below }: { below?: ReactNode }) {
         },
         signal,
       );
+      goesOnFrom = turnOf(asked, question.plate, result.goesOnFrom);
       outcome = replyFor(question, result);
     } catch (error) {
       outcome = {
@@ -523,17 +602,18 @@ export function ChatPage({ below }: { below?: ReactNode }) {
         early,
         error:
           error instanceof VehicleAuditError
-            ? error.message
-            : "We could not answer just now. Try again in a few minutes.",
+            ? (error.failure ?? error.message)
+            : { title: "We could not answer just now.", line: "Try again in a few minutes." },
+        reference: error instanceof VehicleAuditError ? error.reference : undefined,
       };
     }
     if (signal.aborted) {
       // Always settled, so no card waits for ever. After "Start again" there is no turn to update.
-      const error =
+      const title =
         signal.reason === LEFT_PAGE
           ? "This answer stopped when you left this page."
           : "This answer stopped.";
-      outcome = { kind: "ask", question, early, error };
+      outcome = { kind: "ask", question, early, error: { title } };
     }
     update(outcome);
     if (outcome.kind === "which-car") {
@@ -585,7 +665,7 @@ export function ChatPage({ below }: { below?: ReactNode }) {
   async function checkCar(text: string, question: Omit<Question, "plate"> | null) {
     const wanted = plainPlate(text);
     if (!wanted) {
-      setProblem(PLATE_NEEDED);
+      setProblem(PLATE_NEEDED, undefined, true);
       setFailedPlate(null);
       boxRef.current?.focus();
       return;
@@ -618,12 +698,19 @@ export function ChatPage({ below }: { below?: ReactNode }) {
     } catch (error) {
       if (signal.aborted) {
         if (signal.reason !== LEFT_PAGE) return;
-        setProblem("This check stopped when you left this page.");
+        setProblem({ title: "This check stopped when you left this page." });
         setFailedPlate(wanted);
         setPlateOpen(true);
         return;
       }
-      setProblem(error instanceof VehicleAuditError ? error.message : CHECK_FAILED);
+      if (error instanceof VehicleAuditError)
+        // The API refuses a number plate with one of these two. A limit is not about what was typed.
+        setProblem(
+          error.failure ?? error.message,
+          error.reference,
+          !error.failure && [400, 404].includes(error.status),
+        );
+      else setProblem(AUDIT_FAILED);
       setFailedPlate(wanted);
       setPlateOpen(true);
     } finally {
@@ -632,12 +719,19 @@ export function ChatPage({ below }: { below?: ReactNode }) {
     }
   }
 
+  /** The button goes away with its message, so the person goes on from the box. */
+  function checkAgain() {
+    // Before the check, which looks at who goes into the box from then on.
+    boxRef.current?.focus({ preventScroll: true });
+    void checkCar(failedPlate ?? typed, held);
+  }
+
   function submitTyped() {
     const text = typed.trim();
     if (busy) return;
     if (!text) {
       if (!wantsPlate) return;
-      setProblem(started ? PLATE_NEEDED : NOTHING_TYPED);
+      setProblem(started ? PLATE_NEEDED : NOTHING_TYPED, undefined, true);
       setFailedPlate(null);
       boxRef.current?.focus();
       return;
@@ -718,11 +812,15 @@ export function ChatPage({ below }: { below?: ReactNode }) {
   }
 
   /**
-   * Our code answers a question about recalls, similar cars or a report card. The rest goes to the assistant,
+   * Our code answers a question about a finance agreement, recalls, similar cars or a report card. The rest goes to the assistant,
    * which can still send a recall question back to the recall card.
    */
   function answerAbout(question: Omit<Question, "plate">, about: VehicleAuditResponse | null) {
     const { text } = question;
+    if (isFinanceQuestion(text)) {
+      addTurn(text, { kind: "tool", topic: "Finance" });
+      return;
+    }
     let card: RecordCard | null = null;
     if (isReportCardQuestion(text)) card = "report-card";
     // A topic of History means that the assistant or the person has said that this is about a car.
@@ -766,6 +864,9 @@ export function ChatPage({ below }: { below?: ReactNode }) {
     window.scrollTo?.({ top: 0 });
   }
 
+  /** The message is about what the box holds now. The person can have typed other words during the check. */
+  const isAboutBox = failure !== null && (!failedPlate || plainPlate(typed) === failedPlate);
+
   const askBox = (
     <AskBox
       value={typed}
@@ -793,31 +894,33 @@ export function ChatPage({ below }: { below?: ReactNode }) {
       wantsPlate={wantsPlate}
       busy={busy}
       isReady={isReady}
-      problemId={
-        problem && (!failedPlate || plainPlate(typed) === failedPlate) ? "plate-problem" : undefined
-      }
-      isWrong={problem && isDailyLimit(problem) ? false : undefined}
+      problemId={isAboutBox ? "plate-problem" : undefined}
+      isWrong={isAboutBox && failure.isWrongPlate}
       isLarge={!started}
       inputRef={boxRef}
     />
   );
 
   const shortcuts = (
-    <div className="flex flex-wrap gap-2 max-sm:*:flex-auto">
-      {SHORTCUTS.map(({ topic, label, short, Icon }) => (
-        <button
-          key={topic}
-          type="button"
-          disabled={busy}
-          onClick={() => openTool(topic, carPlate)}
-          aria-label={label}
-          className={`${CHIP_CLASS} justify-center max-sm:gap-1.5 max-sm:px-2 max-[359px]:[&_svg]:hidden`}
-        >
-          <Icon />
-          <span className="sm:hidden">{short}</span>
-          <span className="max-sm:hidden">{label}</span>
-        </button>
-      ))}
+    // Two by two on a phone. With very large letters the icons go, so that the bar of a chat stays low. On a tablet the
+    // buttons are a little narrower, so that all four fit on one line.
+    <div className="max-sm:@container">
+      <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+        {SHORTCUTS.map(({ topic, label, short, Icon }) => (
+          <button
+            key={topic}
+            type="button"
+            disabled={busy}
+            onClick={() => openTool(topic, carPlate)}
+            aria-label={label}
+            className={`${CHIP_CLASS} justify-center max-sm:gap-1.5 max-sm:px-[min(0.5rem,2vw)] sm:max-[70rem]:gap-1.5 sm:max-[70rem]:px-2.5 @max-[16rem]:[&_svg]:hidden`}
+          >
+            <Icon />
+            <span className="sm:hidden">{short}</span>
+            <span className="max-sm:hidden">{label}</span>
+          </button>
+        ))}
+      </div>
     </div>
   );
 
@@ -825,7 +928,7 @@ export function ChatPage({ below }: { below?: ReactNode }) {
   const asksWhichCar = newest?.reply.kind === "which-car";
   const hasPlateNote =
     !asksWhichCar ||
-    problem !== null ||
+    failure !== null ||
     unclear !== null ||
     checking !== null ||
     !!samplePlates?.length;
@@ -833,29 +936,47 @@ export function ChatPage({ below }: { below?: ReactNode }) {
   /** What goes with a number plate: the wait, what is wrong, and the made-up cars to try. */
   const plateNote = (
     <>
-      {problem ? (
-        <div
-          role="alert"
-          className={`flex flex-wrap items-center justify-between gap-2 rounded-md border px-4 py-3 ${isDailyLimit(problem) ? "border-border-primary bg-bg-tertiary" : "border-status-danger/50 bg-bg-primary"}`}
-        >
-          <span
-            id="plate-problem"
-            className={`text-base ${isDailyLimit(problem) ? "text-text-primary" : "text-status-danger"}`}
-          >
-            {problem}
-          </span>
-          {/* Another try cannot work before midnight. */}
-          {problem === PLATE_NEEDED || problem === NOTHING_TYPED || isDailyLimit(problem) ? null : (
-            <button
-              type="button"
-              onClick={() => void checkCar(failedPlate ?? typed, held)}
-              disabled={busy}
-              className={CHIP_CLASS}
-            >
-              <RetryIcon />
-              Try again
-            </button>
-          )}
+      {failed ? (
+        <ErrorBox
+          failed={failed}
+          reference={failure?.reference}
+          id="plate-problem"
+          busy={busy}
+          subject={failedPlate ?? undefined}
+          onRetry={checkAgain}
+        />
+      ) : null}
+      {limit ? (
+        <LimitBox
+          limit={limit}
+          id="plate-problem"
+          subject={failedPlate ?? undefined}
+          busy={busy}
+          onRetry={checkAgain}
+        />
+      ) : null}
+      {problem && !limit ? (
+        <div className="border-status-danger/50 bg-bg-primary flex flex-col gap-2 rounded-md border px-4 py-3">
+          <div role="alert" className="flex flex-wrap items-center justify-between gap-2">
+            <span id="plate-problem" className="text-status-danger text-base">
+              {problem}
+            </span>
+            {problem === PLATE_NEEDED || problem === NOTHING_TYPED ? null : (
+              <button
+                type="button"
+                aria-label={againName(failedPlate ?? undefined)}
+                onClick={checkAgain}
+                disabled={busy}
+                className={CHIP_CLASS}
+              >
+                <RetryIcon />
+                Try again
+              </button>
+            )}
+          </div>
+          {failure?.reference ? (
+            <ErrorReference value={failure.reference} subject={failedPlate ?? undefined} />
+          ) : null}
         </div>
       ) : null}
       {unclear ? (
@@ -982,6 +1103,7 @@ export function ChatPage({ below }: { below?: ReactNode }) {
               hint={<Hint kind="quote" />}
             />
           );
+        if (reply.topic === "Finance") return <FinanceCard number={numberOf(turns, turn)} />;
         if (reply.topic === "Rights")
           return (
             <RightsCard
@@ -1058,7 +1180,15 @@ export function ChatPage({ below }: { below?: ReactNode }) {
         );
       case "ask":
         if (reply.error) {
-          return <FailedAnswer message={reply.error} busy={busy} onRetry={() => askAgain(turn)} />;
+          return (
+            <FailedAnswer
+              question={reply.question.text}
+              failed={reply.error}
+              reference={reply.reference}
+              busy={busy}
+              onRetry={() => askAgain(turn)}
+            />
+          );
         }
         if (!reply.result) {
           if (!reply.early) {
@@ -1136,6 +1266,7 @@ export function ChatPage({ below }: { below?: ReactNode }) {
         </section>
       ) : null}
 
+      {/* What gets the focus stops this far above the bar at the bottom, which is one row higher on a phone. */}
       <main
         ref={mainRef}
         onFocus={({ target }) => {
@@ -1155,7 +1286,7 @@ export function ChatPage({ below }: { below?: ReactNode }) {
             if (document.activeElement === target) target.scrollIntoView?.({ block: "nearest" });
           });
         }}
-        className="relative flex flex-1 flex-col [&_a]:scroll-mt-16 [&_a]:scroll-mb-40 [&_button]:scroll-mt-16 [&_button]:scroll-mb-40 [&_input]:scroll-mt-32 [&_input]:scroll-mb-40 [&_textarea]:scroll-mt-32 [&_textarea]:scroll-mb-40"
+        className="relative flex flex-1 flex-col [--bar-room:10rem] max-sm:[--bar-room:13rem] [&_a]:scroll-mt-16 [&_a]:scroll-mb-(--bar-room) [&_button]:scroll-mt-16 [&_button]:scroll-mb-(--bar-room) [&_input]:scroll-mt-32 [&_input]:scroll-mb-(--bar-room) [&_textarea]:scroll-mt-32 [&_textarea]:scroll-mb-(--bar-room)"
       >
         <div
           className={`flex flex-col gap-6 pt-6 pb-10 ${started ? `flex-1 ${CHAT_COLUMN_CLASS}` : PAGE_COLUMN_CLASS}`}
@@ -1177,14 +1308,15 @@ export function ChatPage({ below }: { below?: ReactNode }) {
                   </p>
                 </div>
                 {askBox}
-                <div className="flex flex-col gap-1 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-2">
+                {/* The tour has a line of its own at every width, so its icon always starts where the buttons do. */}
+                <div className="flex flex-col gap-1">
                   {shortcuts}
                   <button
                     ref={tourButtonRef}
                     type="button"
                     disabled={busy}
                     onClick={() => openTour(TOUR_NAME)}
-                    className="text-text-link hover:bg-surface-hover inline-flex min-h-11 cursor-pointer items-center gap-2 self-start rounded-full px-3 text-sm font-semibold disabled:cursor-default disabled:opacity-60 max-sm:-mb-3 max-sm:-ml-3"
+                    className="text-text-link hover:bg-surface-hover -mb-3 -ml-3 inline-flex min-h-11 cursor-pointer items-center gap-2 self-start rounded-full px-3 text-sm font-semibold disabled:cursor-default disabled:opacity-60"
                   >
                     <SignpostIcon />
                     {TOUR_NAME}

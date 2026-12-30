@@ -15,6 +15,10 @@ Governed hub-and-spoke multi-agent orchestration and shared agent harness for Ke
 
 Code turns tool results into checked facts and writes every sentence. A configured AI (Claude Haiku 5.5) only returns the ids of the facts to show. Code puts every warning first in every answer, with the AI or without it ([decision 0006](../../../docs/decisions/0006-warnings-first-answers.md)).
 
+Both calls to the AI, the one that chooses the specialist and the one that chooses the facts, are agents of Microsoft Agent Framework (`AiAgent`). The framework adds no tool, history, second call, log or trace of its own ([decision 0010](../../../docs/decisions/0010-microsoft-agent-framework.md)).
+
+A question can bring the last 3 questions of the open chat (`history`), so that the AI understands a follow-up. `EarlierQuestions` cleans and limits them. They are never evidence, never choose a car and are never saved ([plan](../../../docs/superpowers/plans/2026-12-30-chat-memory.md)).
+
 ## Governance & Endpoints
 
 - `GET /v1/assistant/harness`: Exposes server-owned runtime budgets (`MaximumRunDurationSeconds`, `MaximumConversationMessages`, `MaximumAvailableTools`, `MaximumToolIterations`) and MCP allowlist.

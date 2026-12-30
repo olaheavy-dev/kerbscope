@@ -4,7 +4,7 @@ import { ChevronDownIcon } from "@/components/Icons";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 
-/** Parts that the reading pages share: About, Pricing and Privacy. */
+/** Parts that the reading pages share: About, Privacy and the guides. The home page uses some too. */
 
 export const PAGE_WIDTH_CLASS = "mx-auto w-full max-w-[1320px] px-4 sm:px-8";
 export const PAGE_TITLE_CLASS =
@@ -48,6 +48,21 @@ export function MoreRow({
         {children}
       </div>
     </details>
+  );
+}
+
+/** The one address that we publish (kerbscope#255). */
+export function EmailLink() {
+  return (
+    <a
+      href="mailto:hello@kerbscope.com"
+      className="text-text-link -my-3 inline-block max-w-full py-3 font-semibold underline underline-offset-4"
+    >
+      {/* It goes to a new line whole. Only when it is wider than the line, on a small phone with large text, does it break after the @. */}
+      hello@
+      <wbr />
+      kerbscope.com
+    </a>
   );
 }
 

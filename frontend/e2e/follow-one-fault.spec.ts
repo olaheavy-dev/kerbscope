@@ -1,6 +1,8 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, type Route, test } from "@playwright/test";
 
+import { loadPicturesBelow } from "./late-pictures";
+
 // The example under the chat (#375). The chat stays first, and the example never gets in its way.
 
 // No backend runs here, so answer for it, as the live site does: there are no made-up cars.
@@ -40,7 +42,14 @@ for (const [width, height] of [
     await page.setViewportSize({ width, height });
     await page.goto("/");
     await expect(box(page)).toBeInViewport({ ratio: 1 });
-    for (const name of ["Go", "Garage quote", "Your rights", "Write a letter", "Show me around"])
+    for (const name of [
+      "Go",
+      "Garage quote",
+      "Finance offer",
+      "Your rights",
+      "Write a letter",
+      "Show me around",
+    ])
       await expect(page.getByRole("main").getByRole("button", { name })).toBeInViewport({
         ratio: 1,
       });
@@ -284,7 +293,7 @@ for (const width of [360, 390, 1440]) {
           return { left, right, top, bottom, isCut: button.scrollWidth > button.clientWidth + 1 };
         }),
       );
-    expect(parts).toHaveLength(5);
+    expect(parts).toHaveLength(6);
     for (const [index, one] of parts.entries()) {
       expect(one.right).toBeLessThanOrEqual(width);
       expect(one.isCut).toBe(false);
@@ -391,8 +400,9 @@ test("nothing new is asked for before the chat is ready, and the picture waits f
   await expect(car(page)).toHaveJSProperty("complete", true);
   expect(await page.locator("link[rel=preload][as=image]").count()).toBe(0);
   await expect(car(page)).toHaveAttribute("fetchpriority", "low");
-  // One picture on the page. Every icon is part of the page itself.
-  await expect(page.locator("img")).toHaveCount(1);
+  // Two pictures on the page. Every icon is part of the page itself. The second is far down, by the price.
+  await expect(page.locator("img")).toHaveCount(2);
+  await expect(page.locator("#pricing img")).toHaveAttribute("loading", "lazy");
 });
 
 test("the line appears as a person reads, and stands still when movement is off", async ({
@@ -439,6 +449,7 @@ for (const width of [360, 768, 1440]) {
     await page.goto("/");
     await expect(car(page)).toHaveJSProperty("complete", true);
     await expect(line(page)).toHaveAttribute("data-fault-line", "drawn");
+    await loadPicturesBelow(page);
     await expect(page).toHaveScreenshot(`page-${width}.png`, {
       fullPage: true,
       maxDiffPixelRatio: 0.01,
@@ -451,6 +462,7 @@ test("the page with very large text on a phone", async ({ page }, testInfo) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
   await setText(page, "200%");
+  await loadPicturesBelow(page);
   await settle(page);
   await expect(page).toHaveScreenshot("page-large-text.png", {
     fullPage: true,

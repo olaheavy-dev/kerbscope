@@ -74,7 +74,18 @@ it("knows every info button by name, so a new one is weighed against the rule", 
     ])
     // A name that is not plain text has no place in this list, so it fails.
     .map(([, name]) => name ?? "no plain name");
-  expect([...new Set(names)].sort()).toEqual(["About dealers", "How we match recalls"]);
+  // The five with a colon explain finance words. The owner approved their words and their place on 29 December 2026,
+  // with the source behind the button: docs/design-review/2026-review/finance/NOTES.md.
+  expect([...new Set(names)].sort()).toEqual([
+    "About dealers",
+    "About driving with a Major fault",
+    "About: APR",
+    "About: Dealer contribution",
+    "About: Fee at the end",
+    "About: Final balloon payment",
+    "About: Total amount payable",
+    "How we match recalls",
+  ]);
 });
 
 const recall = (number: number, change: Partial<ModelRecall>): ModelRecall => ({

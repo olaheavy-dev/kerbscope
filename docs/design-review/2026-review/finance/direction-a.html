@@ -1358,7 +1358,7 @@
 
           <section class="block">
             <h2>If you end the agreement early</h2>
-            <p>You may end it at any time before the final payment falls due, by giving notice to the finance company. What you may owe depends on the halfway point, which is half of the total price.</p>
+            <p>You may end it at any time before the final payment falls due, by giving notice to the finance company. What you may owe depends on the halfway point, which is half of the total price.${sum.finished ? "" : " Your agreement may set a smaller amount."}</p>
             ${road(f, sum)}
             ${endingNow(f, sum)}
             <ul class="rules">

@@ -1,5 +1,6 @@
 import { auditRecord, assistantRecord } from "./apiRecords";
 import { api } from "@/lib/api/browser";
+import { referenceOf } from "@/lib/api/reference";
 import type { components } from "@/lib/api/schema";
 import type { AnswerCard } from "@/lib/assistant/answerCard";
 import type { HelpTopic } from "@/lib/assistant/topics";
@@ -175,6 +176,8 @@ export interface AgentRunResult {
   verificationReasonCode?: string;
   /** The checked facts that the summary shows, by id. */
   factIds?: string[];
+  /** The number of the question in `history` that says what this one was about. */
+  goesOnFrom?: number | null;
   /** The same facts for the page to draw. Missing for an answer that is not about a car, or from an older API. */
   card?: AnswerCard | null;
   /** The recall card takes the summary's place. Absent from an older API, which also saves the summary. */
@@ -188,19 +191,28 @@ export interface AgentRunRequestPayload {
   topic?: HelpTopic;
   /** The words ask about safety recalls, so the recall card can take the answer's place. */
   recallQuestion?: boolean;
+  /** The last questions of this chat, oldest first: see lib/chat/earlier.ts. */
+  history?: components["schemas"]["EarlierQuestion"][];
 }
 
-/** The API's words over a limit for the day. A short burst of requests also gives a 429, but can be tried again. */
-export const isDailyLimit = (message: string) =>
-  message.startsWith("You have reached today's limit");
+/** What Kerbscope could not do, in one sentence, and what the person can know or do about it. */
+export type Failure = { title: string; line?: string };
+
+const inWords = ({ title, line }: Failure) => (line ? `${title} ${line}` : title);
 
 export class VehicleAuditError extends Error {
   readonly status: number;
+  /** For our logs, when the API sent one. */
+  readonly reference?: string;
+  /** Only when Kerbscope or a service behind it failed. A refusal, such as a wrong plate or a limit, has none. */
+  readonly failure?: Failure;
 
-  constructor(message: string, status: number) {
-    super(message);
+  constructor(words: string | Failure, status: number, reference?: string) {
+    super(typeof words === "string" ? words : inWords(words));
+    if (typeof words !== "string") this.failure = words;
     this.name = "VehicleAuditError";
     this.status = status;
+    this.reference = reference;
   }
 }
 
@@ -217,12 +229,39 @@ function errorMessage(payload: unknown, status: number, fallback: string): strin
   return fallback;
 }
 
-const ASSISTANT_FAILED = "Kerbscope could not answer just now. Your car checks are not affected.";
-const AUDIT_FAILED = "We could not check this car just now. Try again in a few minutes.";
+const ASSISTANT_FAILED: Failure = {
+  title: "Kerbscope could not answer just now.",
+  line: "Your car checks are not affected.",
+};
+export const AUDIT_FAILED: Failure = {
+  title: "We could not check this car just now.",
+  line: "Try again in a few minutes.",
+};
 
-async function assistantErrorMessage(response: Response): Promise<string> {
-  if (response.status >= 500) return ASSISTANT_FAILED;
-  return errorMessage(await response.json().catch(() => null), response.status, ASSISTANT_FAILED);
+/** DVLA or DVSA failed. The API sends its sentences apart, because it knows where they end (ProviderException.cs). */
+function providerFailure(payload: unknown): Failure | undefined {
+  const { title, line } = (payload ?? {}) as { title?: unknown; line?: unknown };
+  return typeof title === "string" && typeof line === "string" ? { title, line } : undefined;
+}
+
+function auditError(payload: unknown, status: number) {
+  const ours = status >= 500 ? (providerFailure(payload) ?? AUDIT_FAILED) : AUDIT_FAILED;
+  const words = errorMessage(payload, status, inWords(ours));
+  return new VehicleAuditError(
+    words === inWords(ours) ? ours : words,
+    status,
+    referenceOf(payload),
+  );
+}
+
+function assistantError(payload: unknown, status: number) {
+  const ours = inWords(ASSISTANT_FAILED);
+  const words = status >= 500 ? ours : errorMessage(payload, status, ours);
+  return new VehicleAuditError(
+    words === ours ? ASSISTANT_FAILED : words,
+    status,
+    referenceOf(payload),
+  );
 }
 
 export async function fetchVehicleAudit(
@@ -234,11 +273,7 @@ export async function fetchVehicleAudit(
     headers: { Accept: "application/json" },
     signal,
   });
-  if (!response.ok)
-    throw new VehicleAuditError(
-      errorMessage(error, response.status, AUDIT_FAILED),
-      response.status,
-    );
+  if (!response.ok) throw auditError(error, response.status);
   if (!data) throw new VehicleAuditError(AUDIT_FAILED, 502);
   return auditRecord(data);
 }
@@ -252,13 +287,7 @@ export async function runAssistant(
     headers: { Accept: "application/json" },
     signal,
   });
-  if (!response.ok) {
-    const message =
-      response.status >= 500
-        ? ASSISTANT_FAILED
-        : errorMessage(error, response.status, ASSISTANT_FAILED);
-    throw new VehicleAuditError(message, response.status);
-  }
+  if (!response.ok) throw assistantError(error, response.status);
   if (!data) throw new VehicleAuditError(ASSISTANT_FAILED, 502);
   return assistantRecord(data);
 }
@@ -288,8 +317,7 @@ export async function runAssistantStream(
   }
 
   if (!response.ok) {
-    const message = await assistantErrorMessage(response);
-    throw new VehicleAuditError(message, response.status);
+    throw assistantError(await response.json().catch(() => null), response.status);
   }
 
   const contentType = response.headers.get("content-type") ?? "";
@@ -301,6 +329,7 @@ export async function runAssistantStream(
   const decoder = new TextDecoder();
   let buffer = "";
   let finalResult: AgentRunResult | null = null;
+  let reference: string | undefined;
 
   const processBlock = (block: string) => {
     const lines = block.split(/\r?\n/);
@@ -322,6 +351,12 @@ export async function runAssistantStream(
       const parsed = JSON.parse(rawData) as unknown;
       if (eventName === "final-result") {
         finalResult = parsed as AgentRunResult;
+        return;
+      }
+
+      // The answer broke after it had started. This event has only the reference.
+      if (eventName === "error") {
+        reference = referenceOf(parsed);
         return;
       }
 
@@ -351,7 +386,7 @@ export async function runAssistantStream(
   }
 
   if (!finalResult) {
-    throw new VehicleAuditError(ASSISTANT_FAILED, 502);
+    throw new VehicleAuditError(ASSISTANT_FAILED, 502, reference);
   }
 
   return finalResult;

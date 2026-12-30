@@ -45,7 +45,7 @@ import {
 
 type Icon = ComponentType<{ className?: string }>;
 
-const HEADING_CLASS = "text-text-primary text-lg leading-snug font-bold";
+const HEADING_CLASS = "text-text-primary text-lg leading-snug font-bold text-balance";
 const NOTE_CLASS = "text-text-secondary text-base leading-snug";
 /** The large window has the rest. */
 const MOST_PARTS = 3;
@@ -78,7 +78,7 @@ export function SimilarCard({ audit, number }: { audit: VehicleAuditResponse; nu
     >
       {similar ? (
         <>
-          <header className="grid grid-cols-[auto_minmax(0,1fr)] gap-3.5">
+          <header className="grid grid-cols-[auto_minmax(0,1fr)] gap-4">
             <IconTile Icon={CarsIcon} />
             <div className="min-w-0">
               <h2 className="text-text-primary text-xl leading-tight font-bold tracking-tight text-balance break-words sm:text-2xl">
@@ -87,7 +87,7 @@ export function SimilarCard({ audit, number }: { audit: VehicleAuditResponse; nu
               <p className={`${NOTE_CLASS} mt-1`}>{basedOn(similar)}</p>
             </div>
           </header>
-          <section className={`rounded-md p-4 sm:p-5 ${PANEL_CLASS.neutral}`}>
+          <section className={`rounded-md p-4 sm:p-6 ${PANEL_CLASS.neutral}`}>
             <h3 className="text-text-primary mb-3 text-xl leading-tight font-bold sm:text-2xl">
               {failedHeadline(similar.failed, similar.tests)}
             </h3>
@@ -113,7 +113,7 @@ export function SimilarCard({ audit, number }: { audit: VehicleAuditResponse; nu
       ) : (
         <>
           <div
-            className={`grid grid-cols-[auto_minmax(0,1fr)] gap-3.5 rounded-md p-4 sm:p-5 ${PANEL_CLASS.neutral}`}
+            className={`grid grid-cols-[auto_minmax(0,1fr)] gap-4 rounded-md p-4 sm:p-6 ${PANEL_CLASS.neutral}`}
           >
             <span className="bg-bg-secondary text-text-secondary grid h-12 w-12 place-items-center rounded-full">
               <NotKnownIcon className="h-6 w-6" />
@@ -288,7 +288,7 @@ function Mileage({
 
 function Panel({ Icon, title, children }: { Icon: Icon; title: string; children: ReactNode }) {
   return (
-    <section className="border-border-primary bg-bg-secondary flex min-w-0 flex-col gap-4 rounded-lg border p-4 sm:p-5">
+    <section className="border-border-primary bg-bg-secondary flex min-w-0 flex-col gap-4 rounded-lg border p-4 sm:p-6">
       <h3 className={`${HEADING_CLASS} grid grid-cols-[auto_minmax(0,1fr)] gap-2.5`}>
         <Icon className="mt-0.5 h-5 w-5" />
         {title}
@@ -318,7 +318,7 @@ function Details({ audit, similar }: { audit: VehicleAuditResponse; similar: Rea
           </Panel>
         ) : null}
         <Mileage audit={audit} similar={similar} isPanel />
-        <section className="border-border-primary bg-bg-secondary flex min-w-0 flex-col gap-1 rounded-lg border p-4 sm:p-5">
+        <section className="border-border-primary bg-bg-secondary flex min-w-0 flex-col gap-1 rounded-lg border p-4 sm:p-6">
           <details className="group">
             <summary className="-my-1.5 flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
               <h3 className={`${HEADING_CLASS} grid grid-cols-[auto_minmax(0,1fr)] gap-2.5`}>

@@ -1,58 +1,13 @@
 import { expect, test } from "@playwright/test";
-import { spawn } from "node:child_process";
-import { createServer, request, type IncomingHttpHeaders, type RequestListener } from "node:http";
-import type { AddressInfo } from "node:net";
+import type { IncomingHttpHeaders } from "node:http";
+
+import { type Call, freePort, listen, send, startWeb } from "../own-servers";
 
 // No number plate reaches a trace or the console of the web server (#268). This starts its own copy of the built
 // server, with a stand-in collector that keeps everything it is sent, and a stand-in API that fails.
 
 // The plate in every way that it can be written: MK15CLI, MK15 CLI, mk15cli, MK15%20CLI.
 const PLATE = /mk15(?:%20|[ +_-])*cli/gi;
-
-async function listen(handler: RequestListener) {
-  const server = createServer(handler);
-  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
-  return { server, port: (server.address() as AddressInfo).port };
-}
-
-async function freePort() {
-  const { server, port } = await listen(() => {});
-  await new Promise((done) => server.close(done));
-  return port;
-}
-
-type Call = { method?: string; headers?: Record<string, string>; body?: string };
-
-/** A request with its path sent exactly as written, which `fetch` would tidy first. */
-function send(port: number, path: string, { method = "GET", headers, body }: Call = {}) {
-  return new Promise<number>((done, failed) => {
-    const sent = request({ host: "127.0.0.1", port, path, method, headers }, (reply) => {
-      reply.resume();
-      reply.on("end", () => done(reply.statusCode ?? 0));
-    });
-    sent.on("error", failed);
-    sent.end(body);
-  });
-}
-
-/** Our own copy of the built server, and everything that it prints. */
-async function startWeb(env: Record<string, string> = {}) {
-  const port = await freePort();
-  let output = "";
-  const web = spawn("node", [".next/standalone/server.js"], {
-    env: {
-      NODE_ENV: "production",
-      PATH: process.env.PATH,
-      PORT: String(port),
-      HOSTNAME: "127.0.0.1",
-      NEXT_TELEMETRY_DISABLED: "1",
-      ...env,
-    },
-  });
-  web.stdout.on("data", (part) => (output += part));
-  web.stderr.on("data", (part) => (output += part));
-  return { port, output: () => output, stop: () => web.kill() };
-}
 
 test("old links, a missing page and failed API calls leave no number plate behind", async ({}, info) => {
   test.skip(info.project.name !== "light", "No browser is used, so once is enough.");
@@ -133,7 +88,7 @@ test("old links, a missing page and failed API calls leave no number plate behin
 
     // The pictures on our pages still load.
     let pictures = 0;
-    for (const page of ["/", "/about", "/pricing", "/privacy"]) {
+    for (const page of ["/", "/about", "/privacy"]) {
       const html = await (await fetch(`http://127.0.0.1:${port}${page}`)).text();
       for (const [address] of html.matchAll(/\/_next\/image\?url=[^"\s]+/g)) {
         expect(await send(port, address.replaceAll("&amp;", "&")), address).toBe(200);

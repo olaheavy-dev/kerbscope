@@ -511,7 +511,7 @@ public sealed class FactRunTests(ITestOutputHelper output)
         {
             Options.Add(options!);
             var sent = messages.ToList();
-            Instructions.Add(sent[0].Text);
+            Instructions.Add(options!.Instructions!);
             var prompt = sent[^1].Text;
             var text = reply(prompt);
             await Task.Yield();
@@ -553,7 +553,7 @@ public sealed class FactRunTests(ITestOutputHelper output)
 
         public Task<ChatResponse> GetResponseAsync(
             IEnumerable<ChatMessage> messages, ChatOptions? options = null, CancellationToken cancellationToken = default) =>
-            throw new NotSupportedException();
+            GetStreamingResponseAsync(messages, options, cancellationToken).ToChatResponseAsync(cancellationToken);
 
         public object? GetService(Type serviceType, object? serviceKey = null) => null;
 

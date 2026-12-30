@@ -81,7 +81,7 @@ test("the old address and the menu open the card, and the menu keeps the convers
   await expect(page.getByRole("article", { name: "Garage quote 2" })).toBeInViewport();
   await expect(page.getByTestId("chat-turn")).toHaveCount(2);
 
-  await page.goto("/pricing");
+  await page.goto("/about");
   await page
     .getByRole("navigation", { name: "Main" })
     .getByRole("link", { name: "Garage quote" })
@@ -152,6 +152,13 @@ async function compareLines(page: Page) {
   await expect(inWindow(page).getByTestId("line-match")).toHaveCount(4);
 }
 
+/**
+ * The chat brings a field that takes the focus into view one frame later (ChatPage.tsx). A test that scrolls
+ * before that frame is scrolled back, and then measures a control that is off the screen.
+ */
+const afterTheFocusScroll = (page: Page) =>
+  page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => done())));
+
 const smallControls = (page: Page) =>
   inWindow(page)
     .locator("a, button, input[type=text], label:has(input)")
@@ -208,9 +215,32 @@ test("the field that a person types in stays where it is when the answers go", a
   const field = inWindow(page).getByLabel("What is it for? (optional)").nth(3);
   await field.scrollIntoViewIfNeeded();
   await field.focus();
+  await afterTheFocusScroll(page);
   const before = (await field.boundingBox())!.y;
   await page.keyboard.type("s");
   await expect(inWindow(page).getByTestId("line-match")).toHaveCount(0);
   await expect(inWindow(page).getByTestId("quote-car")).toBeVisible();
   expect(Math.abs((await field.boundingBox())!.y - before)).toBeLessThanOrEqual(2);
+});
+
+// Safari on a Mac gives a pressed box no focus, so the page cannot go by the focus to keep its place (#432).
+// The focus stays in another field here, and the click comes from a script, which moves no focus in any engine.
+test("the box that a person presses stays where it is, with the focus elsewhere", async ({
+  page,
+}) => {
+  await compareLines(page);
+  const field = inWindow(page).getByLabel("What is it for? (optional)").first();
+  await field.focus();
+  await afterTheFocusScroll(page);
+  const box = inWindow(page).getByRole("checkbox").nth(3);
+  await box.evaluate((element) => element.scrollIntoView({ block: "center" }));
+  // A person can press only a box that is on the screen.
+  await expect(box).toBeInViewport();
+  const top = async () => (await box.boundingBox())!.y;
+  const before = await top();
+  await box.dispatchEvent("click");
+  await expect(box).toBeChecked();
+  await expect(inWindow(page).getByTestId("line-match")).toHaveCount(0);
+  await expect(field).toBeFocused();
+  await expect.poll(async () => Math.abs((await top()) - before)).toBeLessThanOrEqual(2);
 });

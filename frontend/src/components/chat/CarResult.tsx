@@ -40,7 +40,7 @@ import { logbookQuestion, newLogbook } from "@/lib/vehicles/viewing";
 /** The window lists the rest. */
 const MOST_ITEMS = 4;
 
-const HEADING_CLASS = "text-text-primary text-lg leading-snug font-bold";
+const HEADING_CLASS = "text-text-primary text-lg leading-snug font-bold text-balance";
 const TILE_CLASS = "grid h-12 w-12 shrink-0 place-items-center rounded-md";
 
 /** What a buyer needs first: the answer, what the last MOT found, and four facts. The window has the rest. */
@@ -85,7 +85,7 @@ export function CarResult({
       className={`${CARD_CLASS} sm:gap-6`}
     >
       <div
-        className={`flex flex-col gap-3 rounded-md p-4 sm:flex-row sm:items-center sm:gap-6 sm:p-5 ${PANEL_CLASS[tone]}`}
+        className={`flex flex-col gap-3 rounded-md p-4 sm:flex-row sm:items-center sm:gap-6 sm:p-6 ${PANEL_CLASS[tone]}`}
       >
         <figure className="mx-auto w-52 max-w-full shrink-0 sm:mx-0 sm:w-[min(16rem,36%)]">
           <PaintedCar
@@ -125,7 +125,7 @@ export function CarResult({
       {logbook ? (
         <section
           aria-label="New logbook"
-          className="border-border-primary flex flex-wrap gap-3.5 rounded-md border p-3.5"
+          className="border-border-primary flex flex-wrap gap-4 rounded-md border p-4"
         >
           <span className={`${TILE_CLASS} bg-status-warning/10 text-status-warning`}>
             <LogbookIcon className="h-6 w-6" />
@@ -249,7 +249,7 @@ export function CarResult({
 }
 
 /** A square with its icon on top on a phone, and a normal button on a wider screen. */
-const ACTION_CLASS = `${CHIP_CLASS} max-sm:border-border-primary max-sm:min-h-17 max-sm:flex-col max-sm:justify-start max-sm:pt-2.5 max-sm:pb-2 max-sm:gap-1.5 max-sm:rounded-md max-sm:px-1 max-sm:text-center max-sm:leading-tight sm:px-3.5`;
+const ACTION_CLASS = `${CHIP_CLASS} max-sm:border-border-primary max-sm:min-h-17 max-sm:flex-col max-sm:justify-start max-sm:pt-2.5 max-sm:pb-2 max-sm:gap-1.5 max-sm:rounded-md max-sm:px-1 max-sm:text-center max-sm:leading-tight sm:px-4`;
 const ACTION_ICON_CLASS = "h-5 w-5 sm:h-4 sm:w-4";
 
 function MotItem({ fault, busy, onAsk }: { fault: Fault; busy: boolean; onAsk: () => void }) {
@@ -287,7 +287,7 @@ const MARK = {
 function Fact({ Icon, fact }: { Icon: ComponentType<{ className?: string }>; fact: Glance }) {
   const { Icon: Mark, iconClass, valueClass } = MARK[fact.mark];
   return (
-    <li className="bg-bg-tertiary flex min-w-0 flex-col gap-1.5 rounded-md p-3.5">
+    <li className="bg-bg-tertiary flex min-w-0 flex-col gap-1.5 rounded-md p-4">
       <span className="text-text-secondary flex justify-between">
         <Icon className="h-6 w-6" />
         <Mark className={`h-5 w-5 ${iconClass}`} />

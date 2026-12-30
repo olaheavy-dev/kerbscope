@@ -1,6 +1,6 @@
 # Kerbscope Shared Design Direction (2026 Locked)
 
-**Last updated:** 29 December 2026 (Epic [#198](https://github.com/olaheavy-dev/kerbscope/issues/198) / [#197](https://github.com/olaheavy-dev/kerbscope/issues/197))
+**Last updated:** 30 December 2026 (Epic [#198](https://github.com/olaheavy-dev/kerbscope/issues/198) / [#197](https://github.com/olaheavy-dev/kerbscope/issues/197))
 
 This document records every locked-in visual rule, brand asset, and approved page direction for **Kerbscope**. Every page and implementation PR inherits these rules unless a new decision is explicitly approved by the owner.
 
@@ -23,7 +23,7 @@ This document records every locked-in visual rule, brand asset, and approved pag
 
 ## 2. Approved Page-by-Page Index (Epics #198 and #350)
 
-**Old green in a mock-up is history.** The owner chose royal blue on 29 December 2026 ([0009](../decisions/0009-royal-blue-main-colour.md)). Mock-ups of pages that were already built, and every "Direction B", keep the green of their day, and nobody builds from those colours. The designs that are not built yet, finance (`#351`), guides (`#352`) and sign-in (`#211`), are in royal blue. `frontend/src/styles/designColours.test.ts` fails when one of them has an old green.
+**Old green in a mock-up is history.** The owner chose royal blue on 29 December 2026 ([0009](../decisions/0009-royal-blue-main-colour.md)). Mock-ups of pages that were already built, and every "Direction B", keep the green of their day, and nobody builds from those colours. The designs for finance (`#351`), guides (`#352`, first guide built in `#292`) and sign-in (`#211`) are in royal blue. `frontend/src/styles/designColours.test.ts` fails when one of them has an old green.
 
 | Issue | Page | Approved Direction | Mock-up & Notes |
 | :--- | :--- | :--- | :--- |
@@ -33,14 +33,16 @@ This document records every locked-in visual rule, brand asset, and approved pag
 | `#192` | Car Page | **Hybrid (A + B):** Side-by-side faults on desktop, car + `View in 3D` + docked 4-metric bar first on mobile/tablet, a name on the chosen part pin, full `Icons.tsx` parity | [direction-a.html](2026-review/car-page/direction-a.html), [NOTES.md](2026-review/car-page/NOTES.md) |
 | `#193` | Home Page | **Chat first** (replaces Direction B, see rule 3) | [Plan](../superpowers/plans/2026-12-25-chat-home.md), and ["Follow one fault"](../superpowers/plans/2026-12-29-follow-one-fault.md) below it (`#375`) |
 | `#199` | About Page | **Direction A:** Elevated Full-Bleed Editorial (Deep royal blue spotlight hero, green in the mock-up, Obsidian car showroom, GitHub link removed) | [direction-a.html](2026-review/about/direction-a.html), [NOTES.md](2026-review/about/NOTES.md) |
-| `#200` | Pricing & Full Check | **Direction A:** Neutral Canvas + Obsidian Flagship Card (`£0` / `£9.99` / `£14.99` inc. VAT, behind feature flag, `pricing-hero.webp`) | [direction-a.html](2026-review/pricing/direction-a.html), [NOTES.md](2026-review/pricing/NOTES.md) |
+| `#200` | Pricing & Full Check (a section of the home page since `#527`) | **Direction A:** Neutral Canvas + Obsidian Flagship Card (`£0` / `£9.99` / `£14.99` inc. VAT, behind feature flag, `pricing-hero.webp`) | [direction-a.html](2026-review/pricing/direction-a.html), [NOTES.md](2026-review/pricing/NOTES.md) |
 | `#201` | Privacy Page | **Direction A:** 1-Minute Visual Data Flow + Layered ICO Disclosures (`privacy-hero.webp`) | [direction-a.html](2026-review/privacy/direction-a.html), [NOTES.md](2026-review/privacy/NOTES.md) |
 | `#211` | Sign in, Saving & My Cars | **Direction A:** 3-Car Comparison Grid + Passwordless Email/Google Sign-in (`signin-hero.webp`, `my-cars-empty.webp`) | [direction-a.html](2026-review/sign-in/direction-a.html), [NOTES.md](2026-review/sign-in/NOTES.md) |
 | `#194` | Questions & Answers | **Chat first** (replaces Direction A, see rule 3) | [Plan](../superpowers/plans/2026-12-25-chat-home.md) |
 | `#195` | Rights & Complaint Letter | **Direction A:** 3-Tier CRA 2015 Timeline + HITL-Gated Draft Letter (`rights-hero.webp`) | [direction-a.html](2026-review/rights/direction-a.html), [NOTES.md](2026-review/rights/NOTES.md) |
 | `#196` | Not Found, Error & Loading | **Direction A** for loading: Zero-CLS Car Skeleton. On 29 December 2026, #386 replaced the model car and the `404 ERR` plate with "In the light": our logo's car in the beam, drawn in code | [direction-a.html](2026-review/recovery/direction-a.html), [NOTES.md](2026-review/recovery/NOTES.md) |
+| `#513` | Error box in the chat | **A: Broken-down car:** the car of the full-page error beside the words, or above them on a phone, with the main blue button. The owner chose it on 30 December 2026: "A: Broken-down car (Recommended)" | [chosen-light.png](2026-review/error-box/chosen-light.png), [NOTES.md](2026-review/error-box/NOTES.md) |
+| `#514` | Quote and rights cards, an answer in words, and the limits | **A: the drawing from the tour, the answer on a blue panel, and the traffic light and night.** The owner chose them on 30 December 2026: "A: Drawing from the tour (Recommended)", "A: Answer on a blue panel (Recommended)" and "A: Traffic light and night (Recommended)" | [cards-light.png](2026-review/lively-cards/cards-light.png), [answers-light.png](2026-review/lively-cards/answers-light.png), [limits-light.png](2026-review/lively-cards/limits-light.png), [NOTES.md](2026-review/lively-cards/NOTES.md) |
 | `#351` | Finance Check | **Direction A:** Side-by-Side Cost Ledger: a card in the chat, and a large window with the form beside the cost list. On 29 December 2026 the owner confirmed the layout of `#351` and `#352`: "Yes, both (Recommended)". The legal and money words are approved too: "Approve as they are" | [direction-a.html](2026-review/finance/direction-a.html), [NOTES.md](2026-review/finance/NOTES.md) |
-| `#352` | Guides | **Direction A:** Editorial Handbook with Quick Contents Rail: an article with a contents list at the side, and a list page. Same answer from the owner for the layout. The words of the first guide (#292) are approved too: "Approve (Recommended)" | [direction-a.html](2026-review/guides/direction-a.html), [NOTES.md](2026-review/guides/NOTES.md) |
+| `#352` | Guides | **Direction A:** Editorial Handbook with Quick Contents Rail: an article with a contents list at the side, and a list page. Same answer from the owner for the layout. The words of the first guide (#292) are approved too: "Approve (Recommended)". The list and that guide are built ([plan](../superpowers/plans/2026-12-29-guide-mot-results.md)). The other four guides are built too (#293 to #296, [plan](../superpowers/plans/2026-12-30-four-guides.md)) | [direction-a.html](2026-review/guides/direction-a.html), [NOTES.md](2026-review/guides/NOTES.md) |
 
 ---
 

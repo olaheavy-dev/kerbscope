@@ -1,7 +1,10 @@
+import { LimitLine } from "@/components/ErrorBox";
+import { limitOf } from "@/lib/vehicles/limits";
 import { useId } from "react";
 
 import { placeOf } from "@/components/car3d/place";
 import { CarDetails } from "@/components/chat/CarDetails";
+import { ErrorReference } from "@/components/ErrorReference";
 import { RecordIcon, ShieldAlertIcon, WrenchIcon } from "@/components/Icons";
 import { type MotLine, compareWithMot, lastMotFaults } from "@/lib/quote/motLines";
 import type { VehicleAuditResponse } from "@/lib/vehicles/auditClient";
@@ -18,7 +21,7 @@ import { motResultTone } from "@/lib/vehicles/severity";
 
 export type MotComparison =
   | { status: "loading" }
-  | { status: "failed"; message: string }
+  | { status: "failed"; message: string; reference?: string }
   | { status: "done"; audit: VehicleAuditResponse; texts: string[] };
 
 const KINDS: Record<
@@ -248,6 +251,7 @@ export function QuoteMotLines({
   onSeeLines: () => void;
 }) {
   const id = useId();
+  const limit = state.status === "failed" ? limitOf(state.message) : null;
   return (
     <section
       aria-labelledby={`${id}-title`}
@@ -266,9 +270,16 @@ export function QuoteMotLines({
             : ""}
       </p>
       {state.status === "failed" ? (
-        <p role="alert" className="text-status-danger text-base">
-          {state.message}
-        </p>
+        <>
+          {limit ? (
+            <LimitLine limit={limit} />
+          ) : (
+            <p role="alert" className="text-status-danger text-base">
+              {state.message}
+            </p>
+          )}
+          {state.reference ? <ErrorReference value={state.reference} /> : null}
+        </>
       ) : null}
       {state.status === "done" ? (
         <>

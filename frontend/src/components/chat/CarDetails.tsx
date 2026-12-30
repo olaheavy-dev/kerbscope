@@ -98,7 +98,7 @@ export function CarDetails({
 function Answer({ audit }: { audit: VehicleAuditResponse }) {
   const { tone, headline } = buyerAnswer(audit);
   return (
-    <div className={`rounded-md p-4 sm:p-5 ${PANEL_CLASS[tone]}`}>
+    <div className={`rounded-md p-4 sm:p-6 ${PANEL_CLASS[tone]}`}>
       <CarHeadline tone={tone} headline={headline} />
     </div>
   );
@@ -188,7 +188,7 @@ function Details({
         <div {...place("mot")}>
           <section aria-labelledby="window-mot" className="flex flex-col gap-3">
             <div>
-              <h2 id="window-mot" className="text-text-primary text-xl font-bold">
+              <h2 id="window-mot" className="text-text-primary text-xl font-bold text-balance">
                 On the last MOT{hasUnreadNewerMot(audit) ? " we could read" : ""}
               </h2>
               {faults[0] ? (
@@ -258,12 +258,12 @@ function Details({
           <OtherChecks audit={audit} />
           <section
             aria-labelledby="window-recall"
-            className="border-border-primary bg-bg-secondary rounded-lg border p-5"
+            className="border-border-primary bg-bg-secondary rounded-lg border p-4 sm:p-6"
           >
-            <h2 id="window-recall" className="text-text-primary text-xl font-bold">
+            <h2 id="window-recall" className="text-text-primary text-xl font-bold text-balance">
               Safety recalls
             </h2>
-            <p className="text-text-secondary mt-1 text-base leading-relaxed">
+            <p className="text-text-secondary mt-1 max-w-[68ch] text-base leading-relaxed">
               {RECALL_LINES[carRecall(audit)]}{" "}
               <a
                 href={RECALL_CHECK_URL}
@@ -287,7 +287,9 @@ function Details({
         </div>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-text-secondary text-sm leading-relaxed">{sourceNote(audit)}</p>
+        <p className="text-text-secondary max-w-[68ch] text-sm leading-relaxed">
+          {sourceNote(audit)}
+        </p>
         <CopySummary audit={audit} />
       </div>
     </>
@@ -314,7 +316,7 @@ function WholeItem({
       tabIndex={-1}
       className={`bg-bg-secondary flex scroll-mt-4 flex-col gap-3 rounded-lg border p-4 ${isSelected ? "border-accent-primary" : "border-border-primary"}`}
     >
-      <div className="flex gap-3.5">
+      <div className="flex gap-4">
         <span
           className={`grid h-12 w-12 shrink-0 place-items-center rounded-md ${SEVERITY_TILE_CLASS[tone]} ${SEVERITY_TEXT_CLASS[tone]}`}
         >

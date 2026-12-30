@@ -295,24 +295,30 @@ test("F7: short modals hug their content on desktop instead of leaving a large e
   expect(box!.height).toBeLessThan(650);
 });
 
-test("F8: pricing cards align to the top on desktop without stretching a blank hole", async ({
+test("F9: the privacy page's regulator and email links meet the 44 px minimum tap height", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto("/pricing");
-  const left = page.locator("section", { hasText: "What you get" }).first();
-  const right = page.locator("section", { hasText: "What we do not check" }).first();
-  const leftBox = await left.boundingBox();
-  const rightBox = await right.boundingBox();
-  expect(rightBox!.height).toBeLessThan(leftBox!.height - 100);
+  await page.goto("/privacy");
+  const regulator = page.getByRole("link", { name: /Information Commission$/ });
+  const emails = await page.getByRole("link", { name: "hello@kerbscope.com" }).all();
+  expect(emails).toHaveLength(2);
+  for (const link of [regulator, ...emails]) {
+    expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  }
 });
 
-test("F9: privacy page ICO link meets the 44 px minimum tap height", async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto("/privacy");
-  const link = page.getByRole("link", { name: /Information Commissioner/i });
-  const box = await link.boundingBox();
-  expect(box!.height).toBeGreaterThanOrEqual(44);
+test("the email address stays in one piece at every width", async ({ page }) => {
+  for (const path of ["/about", "/privacy"]) {
+    await page.goto(path);
+    for (const width of [320, 390, 768, 1024, 1280, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      for (const link of await page.getByRole("link", { name: "hello@kerbscope.com" }).all()) {
+        // One line with its room to tap is 50 px high. Two lines are 76 px.
+        expect((await link.boundingBox())!.height, `${path} at ${width} px`).toBeLessThan(60);
+      }
+    }
+  }
 });
 
 test("F12: phone car action tiles align their icons on one horizontal baseline", async ({
@@ -328,6 +334,60 @@ test("F12: phone car action tiles align their icons on one horizontal baseline",
     iconTops.push(box!.y);
   }
   expect(Math.max(...iconTops) - Math.min(...iconTops)).toBeLessThanOrEqual(2);
+});
+
+test("F10: prose paragraphs and source notes stay within readable line length on desktop", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const card = await checkCar(page);
+  await card.getByRole("button", { name: /Safety recalls/i }).click();
+  await page
+    .getByRole("article", { name: /Recalls for YP17 KRI/i })
+    .getByRole("button", { name: /^View details/ })
+    .click();
+  const dialog = page.locator("dialog[open]");
+  await expect(dialog).toBeVisible();
+  const sourceNote = dialog.locator("p", { hasText: /DVSA/ }).last();
+  const box = (await sourceNote.boundingBox())!;
+  expect(box.width).toBeLessThanOrEqual(700);
+});
+
+test("F11: sibling cards and dialog panels share even 16 px mobile and 24 px desktop padding", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const card = await checkCar(page);
+  const cardPad = await card.evaluate((el) => parseFloat(getComputedStyle(el).paddingLeft));
+  expect(cardPad).toBe(24);
+
+  await card.getByRole("button", { name: /Similar/i }).click();
+  const similar = page.getByRole("article", { name: /Similar cars for YP17 KRI/i });
+  await expect(similar).toBeVisible();
+  const similarPad = await similar.evaluate((el) => parseFloat(getComputedStyle(el).paddingLeft));
+  expect(similarPad).toBe(24);
+
+  await card.getByRole("button", { name: /^View details/ }).click();
+  const dialog = page.locator("dialog[open]");
+  await expect(dialog).toBeVisible();
+  for (const label of ["Mileage over time", "Viewing checklist", "What we did not check"]) {
+    const panel = dialog.locator("section", { hasText: label }).first();
+    const pad = await panel.evaluate((el) => parseFloat(getComputedStyle(el).paddingLeft));
+    expect(pad).toBe(24);
+  }
+  await page.keyboard.press("Escape");
+});
+
+test("F13: wrapped headings use text-wrap balance", async ({ page }) => {
+  await page.setViewportSize({ width: 768, height: 900 });
+  await page.goto("/about");
+  const aboutHeading = page.getByRole("heading", { name: "Vans, estates and coupes" });
+  expect(await aboutHeading.evaluate((el) => getComputedStyle(el).textWrap)).toBe("balance");
+
+  const card = await checkCar(page);
+  await card.getByRole("button", { name: /^View details/ }).click();
+  const dialogHeading = page.locator("dialog[open] h2").first();
+  expect(await dialogHeading.evaluate((el) => getComputedStyle(el).textWrap)).toBe("balance");
 });
 
 for (const width of [360, 390]) {

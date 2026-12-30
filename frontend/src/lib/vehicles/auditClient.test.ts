@@ -79,6 +79,19 @@ it("keeps a plain text server failure out of a car check", async () => {
   });
 });
 
+it("gives a refusal without words, such as a question that is too large, the title and the line", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn().mockImplementation(async () => new Response(null, { status: 413 })),
+  );
+  const failure = {
+    title: "Kerbscope could not answer just now.",
+    line: "Your car checks are not affected.",
+  };
+  await expect(runAssistant({ message: "Hi" })).rejects.toMatchObject({ status: 413, failure });
+  await expect(runAssistantStream({ message: "Hi" })).rejects.toMatchObject({ failure });
+});
+
 it("reads integer strings without turning absent dates into values", async () => {
   const record = car();
   const send = vi.fn().mockResolvedValue(

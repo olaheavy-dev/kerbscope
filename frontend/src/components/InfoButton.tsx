@@ -73,7 +73,8 @@ function isInSight(button: HTMLElement) {
  * keeps it open, until a second press, a press outside or Escape.
  *
  * Only for what a person can do without. The answer, a warning, a limit, a price, a date, a source, and what
- * somebody needs in order to fill in a field stay on the page (src/components/infoButtons.test.tsx).
+ * somebody needs in order to fill in a field stay on the page (src/components/infoButtons.test.tsx). The finance
+ * check is the one exception: its approved design has the sources of its words here.
  *
  * The text is the browser's own popover, so it lies over a large window too, and Escape or a press outside
  * closes it and not the window:

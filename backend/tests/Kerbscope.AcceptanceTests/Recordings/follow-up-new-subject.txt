@@ -1,0 +1,73 @@
+== The question, to /v1/assistant/stream
+{"message":"what about the mileage?","registrationNumber":"YP17 KRI","topic":null,"history":[{"question":"What did it say about the brakes on YP17 KRI?","topic":"History","factIds":["mot.defects"],"registrationNumber":"YP17 KRI"}]}
+
+== AI call 1
+POST http://localhost:1/v1/messages
+x-api-key: test-value
+anthropic-version: 2023-06-01
+Accept: text/event-stream
+Content-Type: application/json; charset=utf-8
+Content-Length: 4162
+{"model":"claude-haiku-5-5","max_tokens":1000,"stream":true,"messages":[{"role":"user","content":"\u003Cearlier\u003E\n1. What did it say about the brakes on [registration]? (topic: history; showed: mot.defects)\n\u003C/earlier\u003E\n\u003Cquestion\u003Ewhat about the mileage?\u003C/question\u003E"}],"system":"3446 characters, sha256 da10d673cc1d62b9b453e0a87b216755d8a0f093c1ae1b09634831095a835c04","output_config":{"format":{"type":"json_schema","schema":{"type":"object","properties":{"follows":{"type":"string","enum":["none","1","2","3"]},"specialist":{"type":"string","enum":["mot-history-analyst","mechanic-quote-auditor","consumer-rights-specialist","advocate-letter-drafter","off-topic","greeting","unclear"]}},"required":["follows","specialist"],"additionalProperties":false}},"effort":"low"}}
+
+== AI call 2
+POST http://localhost:1/v1/messages
+x-api-key: test-value
+anthropic-version: 2023-06-01
+Accept: text/event-stream
+Content-Type: application/json; charset=utf-8
+Content-Length: 3742
+{"model":"claude-haiku-5-5","max_tokens":1000,"stream":true,"messages":[{"role":"user","content":"Question: what about the mileage?\nFacts:\nvehicle.identity: DVLA (sample data): 2017 FORD FIESTA ZETEC, colour SILVER, PETROL, EURO 6, tax status Taxed, MOT status Valid (expires 2091-03-13).\nvehicle.mileage: DVSA (sample data) mileage check: the mileage did not go down between tests (3 readings).\nvehicle.ulez: DVLA (sample data) ULEZ check: Euro 6 petrol and petrol hybrid cars meet London\u0027s ULEZ standard, which needs Euro 4 or newer.\nmot.latest: DVSA (sample data): FORD FIESTA ZETEC, 3 MOT tests. Latest test: 2090-03-14, passed, 54,120 miles, expires 2091-03-13.\nmot.progression: DVSA (sample data) mileage progression: 36,210 miles (2088-03-09) to 54,120 miles (2090-03-14).\nmot.defects: DVSA (sample data): Recorded MOT items: 2090-03-14 (advisory): Nearside and offside front brake disc worn, pitted or scored, but not seriously weakened; 2090-03-14 (advisory): Nearside front suspension arm pin or bush worn but not resulting in excessive movement; 2089-03-11 (advisory): Nearside front suspension arm pin or bush worn but not resulting in excessive movement."}],"system":"2142 characters, sha256 0abbac2fb5e71f077375f9152372a4edec19122fa01c453a34bbc84aff5a6537","output_config":{"format":{"type":"json_schema","schema":{"type":"object","properties":{"facts":{"type":"array","minItems":1,"items":{"type":"string","enum":["quote.totals","rights.window","rights.lender","vehicle.identity","vehicle.mileage","vehicle.ulez","mot.latest","mot.progression","mot.defects","obd.code","source.1","source.2"]}}},"required":["facts"],"additionalProperties":false}},"effort":"low"}}
+
+== What the page gets
+200
+event: run-started
+data: {"runId":"id-1","agentName":"Kerbscope MOT \u0026 History Analyst","type":"run-started","occurredAt":"time","data":{"agentId":"mot-history-analyst"}}
+
+event: handoff-published
+data: {"runId":"id-1","agentName":"Kerbscope MOT \u0026 History Analyst","type":"handoff-published","occurredAt":"time","data":{"fromAgent":"Kerbscope Orchestrator","toAgent":"Kerbscope MOT \u0026 History Analyst","intent":"vehicle-mot-and-history","reasonCode":"ai-chosen"}}
+
+event: context-created
+data: {"runId":"id-1","agentName":"Kerbscope MOT \u0026 History Analyst","type":"context-created","occurredAt":"time","data":{"effectiveToolCount":5,"maxToolIterations":5}}
+
+event: tool-executed
+data: {"runId":"id-1","agentName":"Kerbscope MOT \u0026 History Analyst","type":"tool-executed","occurredAt":"time","data":{"toolName":"dvla_ves_lookup","succeeded":true}}
+
+event: tool-executed
+data: {"runId":"id-1","agentName":"Kerbscope MOT \u0026 History Analyst","type":"tool-executed","occurredAt":"time","data":{"toolName":"verify_mileage_and_ulez","succeeded":true}}
+
+event: tool-executed
+data: {"runId":"id-1","agentName":"Kerbscope MOT \u0026 History Analyst","type":"tool-executed","occurredAt":"time","data":{"toolName":"dvsa_mot_history","succeeded":true}}
+
+event: tool-executed
+data: {"runId":"id-1","agentName":"Kerbscope MOT \u0026 History Analyst","type":"tool-executed","occurredAt":"time","data":{"toolName":"search_uk_knowledge","succeeded":false}}
+
+event: verification-completed
+data: {"runId":"id-1","agentName":"Kerbscope MOT \u0026 History Analyst","type":"verification-completed","occurredAt":"time","data":{"passed":true,"reasonCode":"facts-selected","toolReceipts":4,"successfulReceipts":3,"citations":0,"synthesisMode":"llm-anthropic","modelId":"claude-haiku-5-5"}}
+
+event: text-delta
+data: {"runId":"id-1","agentName":"Kerbscope MOT \u0026 History Analyst","type":"text-delta","occurredAt":"time","data":{"delta":"DVSA (sample data): Recorded MOT items: 2090-03-14 (advisory): Nearside and offside front brake disc worn, pitted or scored, but not seriously weakened; 2090-03-14 (advisory): Nearside front suspension arm pin or bush worn but not resulting in excessive movement; 2089-03-11 (advisory): Nearside front suspension arm pin or bush worn but not resulting in excessive movement.\nDVSA (sample data) mileage check: the mileage did not go down between tests (3 readings)."}}
+
+event: run-completed
+data: {"runId":"id-1","agentName":"Kerbscope MOT \u0026 History Analyst","type":"run-completed","occurredAt":"time","data":{"status":"Completed","synthesisMode":"llm-anthropic","modelId":"claude-haiku-5-5","verificationPassed":true,"verificationReasonCode":"facts-selected"}}
+
+event: final-result
+data: {"runId":"id-1","handoff":{"fromAgent":"Kerbscope Orchestrator","toAgent":"Kerbscope MOT \u0026 History Analyst","toAgentId":"mot-history-analyst","intent":"vehicle-mot-and-history","reasonCode":"ai-chosen"},"status":"Completed","summary":"DVSA (sample data): Recorded MOT items: 2090-03-14 (advisory): Nearside and offside front brake disc worn, pitted or scored, but not seriously weakened; 2090-03-14 (advisory): Nearside front suspension arm pin or bush worn but not resulting in excessive movement; 2089-03-11 (advisory): Nearside front suspension arm pin or bush worn but not resulting in excessive movement.\nDVSA (sample data) mileage check: the mileage did not go down between tests (3 readings).","effectiveTools":["dvla_ves_lookup","dvsa_mot_history","lookup_obd_code","search_uk_knowledge","verify_mileage_and_ulez"],"toolReceipts":[{"toolName":"dvla_ves_lookup","succeeded":true,"summary":"DVLA (mock): 2017 FORD FIESTA ZETEC, PETROL, EURO 6, Tax Taxed, MOT Valid (expires 2091-03-13).","executedAt":"time"},{"toolName":"verify_mileage_and_ulez","succeeded":true,"summary":"Mileage and ULEZ check (DVLA=mock, DVSA=mock): NoDropFound (3 readings); ULEZ: Euro 6 petrol and petrol hybrid cars meet London\u0027s ULEZ standard, which needs Euro 4 or newer.","executedAt":"time"},{"toolName":"dvsa_mot_history","succeeded":true,"summary":"DVSA (sample data): FORD FIESTA ZETEC, 3 MOT tests. Latest test: 2090-03-14, passed, 54,120 miles, expires 2091-03-13. DVSA (sample data) mileage progression: 36,210 miles (2088-03-09) to 54,120 miles (2090-03-14). DVSA (sample data): Recorded MOT items: 2090-03-14 (advisory): Nearside and offside front brake disc worn, pitted or scored, but not seriously weakened; 2090-03-14 (advisory): Nearside front suspension arm pin or bush worn but not resulting in excessive movement; 2089-03-11 (advisory): Nearside front suspension arm pin or bush worn but not resulting in excessive movement.","executedAt":"time"},{"toolName":"search_uk_knowledge","succeeded":false,"summary":"Buyer rights sources were left out because the seller is not known.","executedAt":"time"}],"citations":[],"requiresHumanApproval":false,"approvalNote":null,"events":[{"runId":"id-1","agentName":"Kerbscope MOT \u0026 History Analyst","type":"run-started","occurredAt":"time","data":{"agentId":"mot-history-analyst"}},{"runId":"id-1","agentName":"Kerbscope MOT \u0026 History Analyst","type":"handoff-published","occurredAt":"time","data":{"fromAgent":"Kerbscope Orchestrator","toAgent":"Kerbscope MOT \u0026 History Analyst","intent":"vehicle-mot-and-history","reasonCode":"ai-chosen"}},{"runId":"id-1","agentName":"Kerbscope MOT \u0026 History Analyst","type":"context-created","occurredAt":"time","data":{"effectiveToolCount":5,"maxToolIterations":5}},{"runId":"id-1","agentName":"Kerbscope MOT \u0026 History Analyst","type":"tool-executed","occurredAt":"time","data":{"toolName":"dvla_ves_lookup","succeeded":true}},{"runId":"id-1","agentName":"Kerbscope MOT \u0026 History Analyst","type":"tool-executed","occurredAt":"time","data":{"toolName":"verify_mileage_and_ulez","succeeded":true}},{"runId":"id-1","agentName":"Kerbscope MOT \u0026 History Analyst","type":"tool-executed","occurredAt":"time","data":{"toolName":"dvsa_mot_history","succeeded":true}},{"runId":"id-1","agentName":"Kerbscope MOT \u0026 History Analyst","type":"tool-executed","occurredAt":"time","data":{"toolName":"search_uk_knowledge","succeeded":false}},{"runId":"id-1","agentName":"Kerbscope MOT \u0026 History Analyst","type":"verification-completed","occurredAt":"time","data":{"passed":true,"reasonCode":"facts-selected","toolReceipts":4,"successfulReceipts":3,"citations":0,"synthesisMode":"llm-anthropic","modelId":"claude-haiku-5-5"}},{"runId":"id-1","agentName":"Kerbscope MOT \u0026 History Analyst","type":"text-delta","occurredAt":"time","data":{"delta":"DVSA (sample data): Recorded MOT items: 2090-03-14 (advisory): Nearside and offside front brake disc worn, pitted or scored, but not seriously weakened; 2090-03-14 (advisory): Nearside front suspension arm pin or bush worn but not resulting in excessive movement; 2089-03-11 (advisory): Nearside front suspension arm pin or bush worn but not resulting in excessive movement.\nDVSA (sample data) mileage check: the mileage did not go down between tests (3 readings)."}},{"runId":"id-1","agentName":"Kerbscope MOT \u0026 History Analyst","type":"run-completed","occurredAt":"time","data":{"status":"Completed","synthesisMode":"llm-anthropic","modelId":"claude-haiku-5-5","verificationPassed":true,"verificationReasonCode":"facts-selected"}}],"draftLetter":null,"synthesisMode":"llm-anthropic","modelId":"claude-haiku-5-5","verificationPassed":true,"verificationReasonCode":"facts-selected","factIds":["mot.defects","vehicle.mileage"],"goesOnFrom":null,"card":{"intro":null,"car":{"registrationNumber":"YP17 KRI","yearOfManufacture":2017,"make":"FORD","model":"FIESTA ZETEC"},"lines":[{"id":"mot.defects","tone":"attention","title":"2 advisories on 14 March 2090","text":null,"items":[{"text":"Nearside and offside front brake disc worn, pitted or scored, but not seriously weakened","note":null},{"text":"Nearside front suspension arm pin or bush worn but not resulting in excessive movement","note":"Also on 11 March 2089."}]},{"id":"vehicle.mileage","tone":"clear","title":"No mileage drop in 3 readings","text":null,"items":[]}],"sources":"MOT and mileage from DVSA. Car from DVLA. Sample data, not a real car."},"showsRecallCard":false}
+
+== The records of the AI calls
+choose-specialist, type=generation, model.name=claude-haiku-5-5, usage_details={"input":900,"output":20}, cost_details={"total":0.0001}, metadata.instructions_version=1, metadata.cost_pounds=0.000076, metadata.result=answered
+choose-facts, type=generation, model.name=claude-haiku-5-5, usage_details={"input":900,"output":20}, cost_details={"total":0.0001}, metadata.instructions_version=1, metadata.cost_pounds=0.000076, metadata.result=answered
+
+== Our log
+Information: AI call: claude-haiku-5-5, 900 tokens in, 20 out, £0.000076, # ms, counted True.
+Information: AgentRunEvent run-started for Kerbscope MOT & History Analyst (RunId=id-1, Keys=agentId)
+Information: AgentRunEvent handoff-published for Kerbscope MOT & History Analyst (RunId=id-1, Keys=fromAgent,toAgent,intent,reasonCode)
+Information: AgentRunEvent context-created for Kerbscope MOT & History Analyst (RunId=id-1, Keys=effectiveToolCount,maxToolIterations)
+Information: AgentRunEvent tool-executed for Kerbscope MOT & History Analyst (RunId=id-1, Keys=toolName,succeeded)
+Information: AgentRunEvent tool-executed for Kerbscope MOT & History Analyst (RunId=id-1, Keys=toolName,succeeded)
+Information: AgentRunEvent tool-executed for Kerbscope MOT & History Analyst (RunId=id-1, Keys=toolName,succeeded)
+Information: AgentRunEvent tool-executed for Kerbscope MOT & History Analyst (RunId=id-1, Keys=toolName,succeeded)
+Information: AI call: claude-haiku-5-5, 900 tokens in, 20 out, £0.000076, # ms, counted True.
+Information: AgentRunEvent verification-completed for Kerbscope MOT & History Analyst (RunId=id-1, Keys=passed,reasonCode,toolReceipts,successfulReceipts,citations,synthesisMode,modelId)
+Information: AgentRunEvent text-delta for Kerbscope MOT & History Analyst (RunId=id-1, Keys=delta)
+Information: AgentRunEvent run-completed for Kerbscope MOT & History Analyst (RunId=id-1, Keys=status,synthesisMode,modelId,verificationPassed,verificationReasonCode)

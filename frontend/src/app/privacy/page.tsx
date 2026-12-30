@@ -5,6 +5,7 @@ import privacyPicture from "@/assets/privacy-hero.webp";
 import { FolderIcon, PlateIcon, SettingsIcon, SpeechIcon } from "@/components/Icons";
 import { IconTile } from "@/components/IconTile";
 import {
+  EmailLink,
   MoreRow,
   PAGE_TITLE_CLASS,
   PAGE_WIDTH_CLASS,
@@ -158,11 +159,26 @@ export default function PrivacyPage() {
                 data.
               </p>
             </MoreRow>
+            <MoreRow title="How well Kerbscope works" note="No plate, question or answer">
+              <p>
+                We use Langfuse to record how long each AI answer takes, what it costs and if it
+                worked. We use Grafana to record errors. These records do not hold your number
+                plate, your question or the answer.
+              </p>
+            </MoreRow>
             <MoreRow title="Still to be completed" note="To write before launch">
               <ToWrite>
                 the company that hosts Kerbscope, where its servers are, and what its logs keep.
               </ToWrite>
-              <ToWrite>how long the AI provider keeps a question.</ToWrite>
+              <ToWrite>
+                that your browser tells us when a page breaks, and that we use your IP address to
+                limit this too.
+              </ToWrite>
+              <ToWrite>how long the AI provider, Langfuse and Grafana keep what they get.</ToWrite>
+              <ToWrite>if you have to give your data, and what happens if you do not.</ToWrite>
+              <ToWrite>
+                that an AI provider can also get up to three earlier questions of the same chat.
+              </ToWrite>
               <ToWrite>
                 the lawful reason for each use of your data, and the rights that depend on it, such
                 as taking your data to another service.
@@ -175,8 +191,11 @@ export default function PrivacyPage() {
         <div className="mt-14 grid gap-10 lg:grid-cols-2">
           <section className="flex flex-col gap-4">
             <h2 className={SECTION_TITLE_CLASS}>Who runs Kerbscope</h2>
+            <p className="text-text-secondary text-base leading-relaxed">
+              Kerbscope is run from the UK. For anything about your data, email <EmailLink />.
+            </p>
             <ToWrite>
-              the name of the person or company, a postal address and an email address.
+              the name of the person or the company, and a postal address if the law asks for one.
             </ToWrite>
           </section>
           <section className="text-text-secondary flex flex-col gap-3 text-base leading-relaxed">
@@ -188,7 +207,14 @@ export default function PrivacyPage() {
               You can also ask us for a copy of it, and ask us to correct it, delete it or limit how
               we use it. Some of these rights depend on the reason for the use.
             </p>
-            <ToWrite>how to complain to us, and how soon we answer.</ToWrite>
+            <p>
+              If you are not happy with how we use your data, email <EmailLink /> with the subject
+              &quot;Data complaint&quot;. Tell us what happened and what you would like us to do.
+            </p>
+            <p>
+              We will tell you within 30 days that we have your complaint. We will look into it
+              without undue delay, and then tell you the result.
+            </p>
             <p>
               You can also{" "}
               <a
@@ -197,9 +223,9 @@ export default function PrivacyPage() {
                 rel="noopener noreferrer"
                 className={LINK_CLASS}
               >
-                complain to the Information Commissioner&apos;s Office
+                complain to the Information Commission
               </a>
-              .
+              , the UK&apos;s data protection regulator.
             </p>
           </section>
         </div>

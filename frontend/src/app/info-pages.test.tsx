@@ -1,8 +1,8 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import AboutPage, { metadata as aboutMetadata } from "@/app/about/page";
-import PricingPage from "@/app/pricing/page";
+import Home from "@/app/page";
 import PrivacyPage, { metadata as privacyMetadata } from "@/app/privacy/page";
 import { Pricing } from "@/components/Pricing";
 import { THEME_SCRIPT } from "@/lib/theme";
@@ -26,23 +26,66 @@ vi.mock("@/assets/privacy-hero.webp", () => ({
   default: { src: "/v.webp", width: 1280, height: 720 },
 }));
 
-describe("pricing", () => {
-  it("shows no price, and what is not checked, while paid checks are off", () => {
-    const { container } = render(<PricingPage />);
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Kerbscope is free");
+const paragraphsOf = (element: HTMLElement) =>
+  [...element.querySelectorAll("p")].map((p) => p.textContent!.replace(/\s+/g, " ").trim());
+
+describe("the sections under the example on the home page", () => {
+  // jsdom has no ResizeObserver, so the line of the example is not drawn here.
+  const home = () => render(<Home />).container;
+
+  it("say how answers are made, then that Kerbscope is free", () => {
+    home();
+    expect(
+      screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent),
+    ).toEqual(["Follow one fault", "How answers are made", "Kerbscope is free"]);
+    expect(
+      screen
+        .getAllByRole("heading", { level: 3 })
+        .slice(-3)
+        .map((heading) => heading.textContent),
+    ).toEqual([
+      "1. Official records first",
+      "2. Then fixed checks",
+      "3. AI selects, it does not write",
+    ]);
     expect(screen.getByText("Every check is free, with no account.")).toBeVisible();
-    expect(container.textContent).not.toMatch(/£[\d.]+/);
-    expect(screen.getByRole("heading", { name: "What we do not check" })).toBeVisible();
+    const free = within(screen.getByRole("list", { name: "What you get" }))
+      .getAllByRole("listitem")
+      .map((item) => item.textContent);
+    expect(free).toHaveLength(11);
+    expect(free.slice(8)).toEqual([
+      "Garage quote check",
+      "Finance offer check",
+      "Letter to the dealer",
+    ]);
   });
 
+  it("show no price while paid checks are off", () => {
+    const container = home();
+    expect(screen.getByRole("region", { name: "Kerbscope is free" })).toHaveAttribute(
+      "id",
+      "pricing",
+    );
+    expect(container.textContent).not.toMatch(/£[\d.]+/);
+  });
+
+  it("go when the chat starts", () => {
+    home();
+    fireEvent.click(screen.getByRole("button", { name: "Garage quote" }));
+    expect(screen.queryByText("How answers are made")).toBeNull();
+    expect(screen.queryByText("Kerbscope is free")).toBeNull();
+  });
+});
+
+describe("the prices, with the switch on", () => {
   it("shows both prices as an example, with nothing to press to buy", () => {
     render(<Pricing isPaidOn />);
     expect(screen.getByText("Example only. You cannot buy this yet.")).toBeVisible();
     expect(screen.getByText("£9.99")).toBeVisible();
     expect(screen.getByText("£14.99")).toBeVisible();
-    const main = within(screen.getByRole("main"));
-    expect(main.queryAllByRole("button")).toEqual([]);
-    expect(main.getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual(["/"]);
+    expect(screen.queryAllByRole("button")).toEqual([]);
+    expect(screen.queryByRole("heading", { level: 1 })).toBeNull();
+    expect(screen.getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual(["/"]);
   });
 
   it("says yes to the three paid records only in the full check", () => {
@@ -55,10 +98,13 @@ describe("pricing", () => {
       expect(answers(paid)).toEqual(["No", "Yes"]);
     }
     expect(answers("Garage quote check")).toEqual(["Yes", "Yes"]);
+    // One line in the free list and one row in the table, as for every free check.
+    expect(answers("Finance offer check")).toEqual(["Yes", "Yes"]);
+    expect(screen.getAllByText("Finance offer check")).toHaveLength(2);
   });
 });
 
-describe("about and privacy, before the owner's words", () => {
+describe("about and privacy", () => {
   // The owner approves this page word for word (#392).
   it("says on the privacy page only what the owner approved", () => {
     const { container } = render(<PrivacyPage />);
@@ -78,10 +124,14 @@ describe("about and privacy, before the owner's words", () => {
 
   it("mark what is still to write, and stay out of search engines", () => {
     const about = render(<AboutPage />);
-    expect(screen.getByText(/who made Kerbscope, why/)).toHaveTextContent("To write before launch");
+    expect(about.container.textContent).not.toContain("To write before launch");
     about.unmount();
     render(<PrivacyPage />);
-    expect(screen.getAllByText("To write before launch:")).toHaveLength(6);
+    expect(screen.getAllByText("To write before launch:")).toHaveLength(8);
+    // The owner has not settled the name, and a privacy notice probably needs one (infra#250).
+    expect(screen.getByText(/the name of the person or the company/)).toHaveTextContent(
+      "To write before launch",
+    );
     for (const { robots } of [aboutMetadata, privacyMetadata]) {
       expect(robots).toEqual({ index: false });
     }
@@ -110,8 +160,59 @@ describe("about and privacy, before the owner's words", () => {
     expect(text).not.toContain("how long saved checks are kept");
   });
 
+  it("says on the about page the words that the owner approved", () => {
+    render(<AboutPage />);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
+      /^Shine a light on any car's history\.$/,
+    );
+    const paragraphs = paragraphsOf(screen.getByRole("main"));
+    expect(paragraphs).toEqual(
+      expect.arrayContaining([
+        "A car's MOT history is public, but it may be hard to read and visualise. Kerbscope puts it in plain English, and shows the faults on a picture of the car.",
+      ]),
+    );
+    const maker = screen.getByRole("heading", { name: "Who made Kerbscope" }).parentElement!;
+    expect(paragraphsOf(maker)).toEqual([
+      "Kerbscope is made in the UK by one independent maker.",
+      "A car's MOT history is free to look up, but it may be hard to read and visualise. Kerbscope puts it in plain English, whether you own the car or are thinking of buying it. It can also check the sums on a garage quote, and explain your rights if a car from a dealer has a fault.",
+      "Kerbscope is not part of DVLA, DVSA or any car dealer.",
+      "Found a mistake, or have an idea? Write to hello@kerbscope.com.",
+    ]);
+    expect(within(maker).getByRole("link", { name: "hello@kerbscope.com" })).toHaveAttribute(
+      "href",
+      "mailto:hello@kerbscope.com",
+    );
+  });
+
+  it("says on the privacy page who runs Kerbscope and how to complain", () => {
+    render(<PrivacyPage />);
+    const runs = screen.getByRole("heading", { name: "Who runs Kerbscope" }).parentElement!;
+    expect(paragraphsOf(runs)[0]).toBe(
+      "Kerbscope is run from the UK. For anything about your data, email hello@kerbscope.com.",
+    );
+    const rights = screen.getByRole("heading", { name: "Your data rights" }).parentElement!;
+    expect(paragraphsOf(rights).slice(-3)).toEqual([
+      'If you are not happy with how we use your data, email hello@kerbscope.com with the subject "Data complaint". Tell us what happened and what you would like us to do.',
+      "We will tell you within 30 days that we have your complaint. We will look into it without undue delay, and then tell you the result.",
+      "You can also complain to the Information Commission, the UK's data protection regulator.",
+    ]);
+    expect(
+      within(rights).getByRole("link", { name: "complain to the Information Commission" }),
+    ).toHaveAttribute("href", "https://ico.org.uk/make-a-complaint/");
+    expect(rights.textContent).not.toContain("Commissioner");
+  });
+
+  it("names Langfuse and Grafana on the privacy page in the approved words", () => {
+    render(<PrivacyPage />);
+    const row = screen.getByText("How well Kerbscope works").closest("details")!;
+    expect(row.querySelector("summary")).toHaveTextContent("No plate, question or answer");
+    expect(paragraphsOf(row)).toEqual([
+      "We use Langfuse to record how long each AI answer takes, what it costs and if it worked. We use Grafana to record errors. These records do not hold your number plate, your question or the answer.",
+    ]);
+  });
+
   it("have no link from the header or the footer", () => {
-    render(<PricingPage />);
+    render(<AboutPage />);
     const paths = screen.getAllByRole("link").map((link) => link.getAttribute("href"));
     for (const path of ["/about", "/privacy", "/pricing"]) expect(paths).not.toContain(path);
   });

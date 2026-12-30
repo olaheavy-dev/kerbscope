@@ -80,7 +80,7 @@ export function ViewingChecklist({
     <section
       aria-labelledby={isTitled ? "viewing" : undefined}
       aria-label={isTitled ? undefined : "Viewing checklist"}
-      className="border-border-primary bg-bg-secondary flex flex-col gap-4 rounded-lg border p-5"
+      className="border-border-primary bg-bg-secondary flex flex-col gap-4 rounded-lg border p-4 sm:p-6"
     >
       <div>
         {isTitled ? (

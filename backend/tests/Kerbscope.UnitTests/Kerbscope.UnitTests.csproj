@@ -34,6 +34,7 @@
 
   <ItemGroup>
     <None Include="Data/*.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Kerbscope.Evals/Data/*.json" Link="Data/evals/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>
