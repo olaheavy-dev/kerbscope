@@ -88,6 +88,8 @@ function ComparisonViewer({ part }: { part: ExamplePart }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const drawing = useRef<Drawing | null>(null);
   const retry = useRef<HTMLButtonElement>(null);
+  // The drawing and the buttons under it. All of them go when the drawing fails (#442).
+  const view = useRef<HTMLDivElement>(null);
   // The part with the focus goes away, on a retry and when a retry fails. The one that comes takes it.
   const movesFocus = useRef(false);
   const drag = useRef<{ id: number; x: number; y: number } | null>(null);
@@ -108,7 +110,7 @@ function ComparisonViewer({ part }: { part: ExamplePart }) {
     const fail = () => {
       errored = true;
       if (closed) return;
-      movesFocus.current = document.activeElement === element;
+      movesFocus.current = view.current?.contains(document.activeElement) ?? false;
       setState("failed");
     };
     void Promise.all([import("./examples/draw"), load[part]()])
@@ -152,7 +154,7 @@ function ComparisonViewer({ part }: { part: ExamplePart }) {
       </div>
     );
   return (
-    <>
+    <div ref={view}>
       <div className="relative my-2 h-[44vw] sm:h-[clamp(260px,41dvh,451px)]">
         {!zoom && (
           <>
@@ -257,6 +259,6 @@ function ComparisonViewer({ part }: { part: ExamplePart }) {
           </div>
         </>
       )}
-    </>
+    </div>
   );
 }
