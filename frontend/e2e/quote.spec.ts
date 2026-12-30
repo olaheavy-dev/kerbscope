@@ -152,6 +152,13 @@ async function compareLines(page: Page) {
   await expect(inWindow(page).getByTestId("line-match")).toHaveCount(4);
 }
 
+/**
+ * The chat brings a field that takes the focus into view one frame later (ChatPage.tsx). A test that scrolls
+ * before that frame is scrolled back, and then measures a control that is off the screen.
+ */
+const afterTheFocusScroll = (page: Page) =>
+  page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => done())));
+
 const smallControls = (page: Page) =>
   inWindow(page)
     .locator("a, button, input[type=text], label:has(input)")
@@ -208,6 +215,7 @@ test("the field that a person types in stays where it is when the answers go", a
   const field = inWindow(page).getByLabel("What is it for? (optional)").nth(3);
   await field.scrollIntoViewIfNeeded();
   await field.focus();
+  await afterTheFocusScroll(page);
   const before = (await field.boundingBox())!.y;
   await page.keyboard.type("s");
   await expect(inWindow(page).getByTestId("line-match")).toHaveCount(0);
@@ -223,8 +231,11 @@ test("the box that a person presses stays where it is, with the focus elsewhere"
   await compareLines(page);
   const field = inWindow(page).getByLabel("What is it for? (optional)").first();
   await field.focus();
+  await afterTheFocusScroll(page);
   const box = inWindow(page).getByRole("checkbox").nth(3);
   await box.evaluate((element) => element.scrollIntoView({ block: "center" }));
+  // A person can press only a box that is on the screen.
+  await expect(box).toBeInViewport();
   const top = async () => (await box.boundingBox())!.y;
   const before = await top();
   await box.dispatchEvent("click");

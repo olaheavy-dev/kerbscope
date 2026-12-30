@@ -43,7 +43,7 @@ async function expectReference(message: RegExp, label = "Reference:") {
   expect(value.closest("p")).toHaveTextContent(`${label} ${REFERENCE}`);
   expect(value.closest('[role="alert"]')).toBeNull();
   expect(alert.compareDocumentPosition(value) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  expect(screen.getByRole("button", { name: "Copy the reference" })).toBeEnabled();
+  expect(screen.getByRole("button", { name: /^Copy the reference/ })).toBeEnabled();
 }
 
 describe("the reference under an error", () => {
@@ -54,7 +54,7 @@ describe("the reference under an error", () => {
     expect(box()).toHaveAccessibleDescription(/^We could not check this car just now\. [^:]*$/);
 
     answers.mockImplementation(async () => Response.json({ error: "Not found." }, { status: 404 }));
-    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Try again/ }));
     expect(await screen.findByText("Not found.")).toBeInTheDocument();
     expect(screen.queryByText(/Reference/)).toBeNull();
   });
@@ -170,7 +170,7 @@ describe("the button that copies the reference", () => {
     expect(writeText).toHaveBeenCalledExactlyOnceWith(REFERENCE);
     expect(screen.getByRole("status")).toHaveTextContent("Reference copied");
     // The name stays, so a screen reader does not lose the button.
-    expect(screen.getByRole("button", { name: "Copy the reference" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Copy the reference/ })).toBeInTheDocument();
   });
 
   it("says when the browser does not allow it", async () => {

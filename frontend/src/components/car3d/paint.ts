@@ -30,6 +30,8 @@ export function paintFor(
   archetype?: VehicleArchetype,
 ): string | null {
   const colour = (dvlaColour ?? "").trim().toUpperCase();
+  // The one shape with a paler blue, on the picture and in 3D. It is not a fault of the model (#471): the owner chose it on
+  // 26 December 2026, after finding the deeper blue too dark on this body (docs/decisions/README.md).
   if (archetype === "SUV" && colour === "BLUE") return "#679bc0";
   return PAINT[colour] ?? null;
 }
