@@ -1329,6 +1329,17 @@ export function ChatPage({ below }: { below?: ReactNode }) {
                     Help with buying, repairing or returning a used car.
                   </p>
                 </div>
+                {isAway ? (
+                  // The conversation is kept, so the page says so and offers the way back (#526).
+                  <button
+                    type="button"
+                    onClick={show}
+                    className="text-text-link hover:bg-surface-hover -mb-3 -ml-3 inline-flex min-h-11 cursor-pointer items-center gap-2 self-start rounded-full px-3 text-sm font-semibold"
+                  >
+                    <ChatIcon />
+                    Back to your chat
+                  </button>
+                ) : null}
                 {askBox}
                 <div className="flex flex-col gap-1 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-2">
                   {shortcuts}

@@ -219,6 +219,104 @@ test("a reload at the chat's address leaves no step that does nothing", async ({
   await expect(page).toHaveURL(/\/about$/);
 });
 
+const CARD_LINKS = [
+  { name: "Garage quote", from: "header or footer" },
+  { name: "Your rights", from: "header or footer" },
+  { name: "Credits", from: "footer" },
+];
+for (const { name, from } of CARD_LINKS) {
+  test(`"${name}" on another page (${from}) adds its card to the kept chat`, async ({ page }) => {
+    await startChat(page);
+    await page.getByRole("contentinfo").getByRole("link", { name: "Guides" }).click();
+    await expect(page).toHaveURL(/\/guides$/);
+    await page.getByRole("link", { name }).filter({ visible: true }).first().click();
+    await expect(turns(page)).toHaveCount(2);
+    await expect(turns(page).last()).toBeVisible();
+    await expect(page).toHaveURL(/\/chat$/);
+  });
+}
+
+test("the button on About adds its card to the kept chat", async ({ page }) => {
+  await startChat(page);
+  await page.getByRole("contentinfo").getByRole("link", { name: "Guides" }).click();
+  await page.getByRole("banner").getByRole("link", { name: "Kerbscope" }).click();
+  await page.getByRole("button", { name: "Back to your chat" }).click();
+  await page.goto("/about");
+  await page.getByRole("link", { name: "Check a garage quote" }).click();
+  await expect(turns(page).last()).toBeVisible();
+  await expect(page).toHaveURL(/\/chat$/);
+});
+
+test('"Back to your chat" is on home while a conversation is hidden', async ({ page }) => {
+  let answer = () => {};
+  const held = new Promise<void>((done) => (answer = done));
+  await page.route("**/api/v1/assistant/stream", async (route) => {
+    await held;
+    await route.fulfill({ json: ANSWER });
+  });
+  await page.goto("/");
+  await page.waitForLoadState("networkidle");
+  const back = page.getByRole("button", { name: "Back to your chat" });
+  await expect(back).toHaveCount(0);
+  await askBox(page).fill("Can I take a faulty car back?");
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/chat$/);
+  await page.goBack();
+  // Also while the answer is on its way.
+  await expect(back).toBeEnabled();
+  expect((await back.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await back.focus();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/chat$/);
+  await expect(turns(page)).toBeFocused();
+  answer();
+  await expect(turns(page)).toContainText(ANSWER.summary);
+  await page.goBack();
+  await expect(home(page)).toBeVisible();
+});
+
+test("the footer's link in the chat shows home, with no extra step", async ({ page }) => {
+  await startChat(page);
+  const link = page.getByRole("contentinfo").getByRole("link", { name: "Check a car" });
+  await link.click();
+  await expect(home(page)).toBeVisible();
+  await expect(page).toHaveURL(/:\d+\/$/);
+  // Pressed again at home, then Forward and Back: home again, not the chat.
+  await link.click();
+  await page.getByRole("button", { name: "Back to your chat" }).click();
+  await page.goBack();
+  await expect(home(page)).toBeVisible();
+  await page.goForward();
+  await expect(turns(page)).toBeVisible();
+  await page.goBack();
+  await expect(home(page)).toBeVisible();
+});
+
+test('a card opened at once after "Start again" shows, with its own step', async ({ page }) => {
+  await startChat(page);
+  // Both presses before the browser has taken its step back.
+  await page.evaluate(async () => {
+    const press = (words: string) =>
+      [...document.querySelectorAll("button")]
+        .find((button) => button.textContent?.trim().endsWith(words))!
+        .click();
+    press("Start again");
+    await new Promise<void>((done) => queueMicrotask(done));
+    press("Your rights");
+  });
+  await expect(turns(page)).toHaveCount(1);
+  await expect(turns(page)).toBeVisible();
+  await expect(page).toHaveURL(/\/chat$/);
+  await page.goBack();
+  await expect(home(page)).toBeVisible();
+});
+
+test("a direct visit to /chat#quote opens the card", async ({ page }) => {
+  await page.goto("/chat#quote");
+  await expect(page.getByRole("article", { name: "Garage quote" })).toBeVisible();
+  await expect(page).toHaveURL(/\/chat$/);
+});
+
 test("a direct visit to /chat shows the home page", async ({ page }) => {
   const errors: Error[] = [];
   page.on("pageerror", (error) => errors.push(error));

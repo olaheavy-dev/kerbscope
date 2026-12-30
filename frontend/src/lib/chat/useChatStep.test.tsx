@@ -24,12 +24,12 @@ it("adds one step with the first turn, holding marks only", () => {
   expect(window.history.state).toEqual({ kerbscopeChat: true });
 });
 
-it("is away on the marked home step, until the person asks for something", () => {
+it("is away at the home address, until the person asks for the chat", () => {
   const hook = chat();
   hook.rerender({ hasChat: true });
   // Next.js draws the page again with the new address.
   hook.rerender({ hasChat: true });
-  window.history.replaceState({ kerbscopeHome: true }, "", "/");
+  window.history.replaceState(null, "", "/");
   hook.rerender({ hasChat: true });
   expect(hook.result.current.isAway).toBe(true);
   act(() => hook.result.current.show());
@@ -37,15 +37,24 @@ it("is away on the marked home step, until the person asks for something", () =>
   expect(window.location.pathname).toBe("/chat");
 });
 
-it("shows the chat after a link to the home page", () => {
+it("adds the step after the pop, when a conversation begins while one is on its way", () => {
+  vi.spyOn(window.history, "back").mockImplementation(() => {});
+  const push = vi.spyOn(window.history, "pushState");
   const hook = chat();
   hook.rerender({ hasChat: true });
-  // Next.js draws the page again with the new address.
+  hook.rerender({ hasChat: false });
   hook.rerender({ hasChat: true });
+  expect(push).toHaveBeenCalledOnce();
   window.history.replaceState(null, "", "/");
-  hook.rerender({ hasChat: true });
-  expect(hook.result.current.isAway).toBe(false);
+  act(() => void window.dispatchEvent(new PopStateEvent("popstate")));
+  expect(push).toHaveBeenCalledTimes(2);
   expect(window.location.pathname).toBe("/chat");
+});
+
+it("keeps the part after # when it leaves an address with no step below", () => {
+  window.history.replaceState(null, "", "/chat#quote");
+  chat();
+  expect(window.location.pathname + window.location.hash).toBe("/#quote");
 });
 
 it("goes back from the chat's step when the conversation ends", () => {

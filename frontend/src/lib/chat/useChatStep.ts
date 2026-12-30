@@ -1,33 +1,37 @@
 import { usePathname } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
-// The chat takes the place of the home page, and has a step of its own in the history, so that Back shows the
-// home page and Forward the same conversation (#526). Next.js ties pushState to its router:
+// The chat takes the place of the home page, and has a step of its own in the history (#526). The address is
+// the view: "/" shows the home page, and "/chat" the conversation. Next.js ties pushState to its router:
 // node_modules/next/dist/docs/app/getting-started/linking-and-navigating.md, "window.history.pushState".
-// The steps hold a yes or no mark and nothing else: no number plate, question or answer.
+// The step holds a yes or no mark and nothing else: no number plate, question or answer.
 
 export const CHAT_ADDRESS = "/chat";
 
 type Marks = {
-  kerbscopeHome?: boolean;
+  /** Our home step is below this one. */
   kerbscopeChat?: boolean;
   /** The step of an open window (DetailsDialog.tsx). */
   kerbscopeWindow?: number;
 } | null;
 const marks = () => window.history.state as Marks;
 
-/** Marks the home step that is shown now, and adds the chat's step after it. */
-function addStep() {
-  if (window.location.pathname === CHAT_ADDRESS) return;
-  window.history.replaceState({ ...marks(), kerbscopeHome: true }, "");
-  window.history.pushState({ kerbscopeChat: true }, "", CHAT_ADDRESS);
-}
-
 /** A step back is asked for, and the browser has not taken it yet. */
 let isLeaving = false;
+/** A conversation began before the browser took that step. Its own step comes after. */
+let stepWaits = false;
 
-/** Leaves the chat's address when there is no conversation: after "Start again", a reload or Forward. */
-function leaveChatAddress() {
+/** Adds the chat's step after the home step that is shown now. */
+function addStep() {
+  // As for a window's step (DetailsDialog.tsx): a step that is added now would be left again.
+  if (isLeaving) stepWaits = true;
+  else if (window.location.pathname !== CHAT_ADDRESS)
+    window.history.pushState({ kerbscopeChat: true }, "", CHAT_ADDRESS);
+}
+
+/** Goes from the chat's address to the home page: after "Start again", a reload, Forward or a link to "/". */
+export function leaveChatAddress() {
+  stepWaits = false;
   if (window.location.pathname !== CHAT_ADDRESS || isLeaving) return;
   if (marks()?.kerbscopeWindow) {
     // A window's step is on top after a reload. It goes first.
@@ -35,7 +39,8 @@ function leaveChatAddress() {
     return;
   }
   if (!marks()?.kerbscopeChat) {
-    window.history.replaceState(null, "", "/");
+    // The part after "#" can name a card to open (handoff.ts).
+    window.history.replaceState(null, "", `/${window.location.hash}`);
     return;
   }
   // Our home step is below this one, so a new one here would make Back seem to do nothing.
@@ -44,6 +49,11 @@ function leaveChatAddress() {
     "popstate",
     () => {
       isLeaving = false;
+      if (stepWaits) {
+        stepWaits = false;
+        addStep();
+        return;
+      }
       // The browser puts back the old scroll position, and a new start is at the top.
       requestAnimationFrame(() => window.scrollTo?.(0, 0));
     },
@@ -53,18 +63,15 @@ function leaveChatAddress() {
 }
 
 /**
- * `isAway` is true when the person went back to the home page and the conversation waits for them.
- * `show` returns to it, for something that the person asks for there.
+ * `isAway` is true when the home page shows and the conversation waits, hidden.
+ * `show` returns to it.
  */
 export function useChatStep(hasChat: boolean) {
   const path = usePathname();
   const [seen, setSeen] = useState({ path, isAway: false });
-  if (seen.path !== path) {
-    // Only Back and Forward reach a step with the mark. A link to "/" shows the chat, as before.
-    setSeen({ path, isAway: path === "/" && marks()?.kerbscopeHome === true });
-  } else if (!hasChat && seen.isAway) {
-    setSeen({ path, isAway: false });
-  }
+  // Changes of the address decide, and not the address itself: Next.js tells of a new step a moment later.
+  if (seen.path !== path) setSeen({ path, isAway: path === "/" });
+  else if (!hasChat && seen.isAway) setSeen({ path, isAway: false });
   const isAway = hasChat && seen.isAway;
 
   const hadChat = useRef(hasChat);
@@ -77,12 +84,6 @@ export function useChatStep(hasChat: boolean) {
   useEffect(() => {
     if (!hasChat) leaveChatAddress();
   }, [hasChat, path]);
-
-  // A link from another page came to "/" while there is a conversation, so the address says so.
-  useEffect(() => {
-    if (hasChat && !isAway && path === "/" && window.location.pathname === "/")
-      window.history.replaceState(null, "", CHAT_ADDRESS);
-  }, [hasChat, isAway, path]);
 
   function show() {
     if (!hasChat) return;
