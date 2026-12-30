@@ -264,8 +264,9 @@ export function LargeWindow({
             tabIndex={0}
             role="region"
             aria-label="Details"
+            // No bar lies over a window, so a field that is clear already does not move when it gets the focus.
             // "relative" keeps hidden text for screen readers inside, or the whole window could scroll away from its bar.
-            className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain -outline-offset-2"
+            className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain -outline-offset-2 [--bar-room:1rem]"
           >
             <div className="mx-auto flex max-w-5xl flex-col gap-6 p-4 sm:p-6">
               {keepsContent || isOpen ? children : null}
