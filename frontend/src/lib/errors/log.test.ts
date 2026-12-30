@@ -1,4 +1,6 @@
 // @vitest-environment node
+import { Writable } from "node:stream";
+
 import { safe } from "../console-lines";
 import { type Entry, forgetForTests, lineOf, record } from "./log";
 
@@ -80,6 +82,30 @@ describe("the line about an error", () => {
       throw new Error(PLATE);
     });
     expect(() => record(entry(), "server", "a")).not.toThrow();
+  });
+});
+
+describe("a log that nobody reads", () => {
+  it("gives no error, now or later, and leaves nothing behind", async () => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    // As a closed pipe does: the error comes after the write, and without a listener it ends the process or loops.
+    const closed = new Writable({
+      write: (_part, _encoding, done) => void setImmediate(done, new Error("EPIPE")),
+    });
+    vi.spyOn(process, "stdout", "get").mockReturnValue(closed as never);
+    const unheard = vi.fn();
+    process.on("uncaughtException", unheard);
+    try {
+      record(entry(), "server", "one");
+      await new Promise((done) => setTimeout(done, 20));
+      record(entry({ reference: null }), "server", "one");
+      await new Promise((done) => setTimeout(done, 20));
+    } finally {
+      process.off("uncaughtException", unheard);
+    }
+    expect(unheard).not.toHaveBeenCalled();
+    expect(closed.listenerCount("error")).toBeLessThan(2);
   });
 });
 

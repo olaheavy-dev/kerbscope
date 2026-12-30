@@ -35,6 +35,26 @@ export function forgetForTests() {
   delete shared.kerbscopeErrors;
 }
 
+const ignore = () => {};
+
+/**
+ * When nobody reads the log any more, a write fails later, as an "error" event. Without a listener, Node.js makes that
+ * an uncaught exception, which Next.js writes to the log again, without end. The same way as Node.js's own console:
+ * https://github.com/nodejs/node/blob/main/lib/internal/console/constructor.js
+ */
+function writeQuietly(text: string) {
+  const { stdout } = process;
+  stdout.once("error", ignore);
+  try {
+    stdout.write(text, (error) => {
+      // This comes just before the event.
+      if (error && stdout.listenerCount("error") === 0) stdout.once("error", ignore);
+    });
+  } finally {
+    stdout.off("error", ignore);
+  }
+}
+
 /**
  * Writes one line, or none when it is over a limit or has a value that is not ours. It never throws.
  * Only a line that is written takes memory, so the counts stay small however many reports arrive.
@@ -63,7 +83,7 @@ export function record(entry: Entry, source: Source, visitor = "shared") {
     minute.seen.add(same);
     minute.written[source] += 1;
     minute.visitors.set(counted, byVisitor + 1);
-    process.stdout.write(`${line}\n`);
+    writeQuietly(`${line}\n`);
   } catch {
     // A fault here must not reach the person, or make another report.
   }

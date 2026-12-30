@@ -1,37 +1,29 @@
 import { expect, test } from "@playwright/test";
-import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 
-import { freePort, startWeb } from "../own-servers";
+import { freePort, startOwn, startWeb } from "../own-servers";
 
 // A car check that breaks in the real API: its address for DVLA is no address. The
 // person, our web server's log and the API's log all have the same reference (#266, #355).
 
 async function startApi() {
   const port = await freePort();
-  let output = "";
-  const api = spawn(
-    "dotnet",
-    ["../backend/src/Kerbscope.Api/bin/Release/net11.0/Kerbscope.Api.dll"],
+  const api = startOwn(
+    ["dotnet", "../backend/src/Kerbscope.Api/bin/Release/net11.0/Kerbscope.Api.dll"],
+    // None of this computer's settings, as in playwright.journeys.config.ts.
     {
-      // None of this computer's settings, as in playwright.journeys.config.ts.
-      env: {
-        NODE_ENV: "test",
-        PATH: process.env.PATH,
-        HOME: process.env.HOME,
-        ...(process.env.DOTNET_ROOT ? { DOTNET_ROOT: process.env.DOTNET_ROOT } : {}),
-        ASPNETCORE_ENVIRONMENT: "Testing",
-        ASPNETCORE_URLS: `http://127.0.0.1:${port}`,
-        DvlaVes__ApiKey: "made-up-for-this-test",
-        DvlaVes__BaseUrl: "no address",
-        // With a key, the API reads DVSA's recall file. Nothing listens here, so no call leaves this computer.
-        HTTPS_PROXY: "http://127.0.0.1:1",
-      },
+      NODE_ENV: "test",
+      HOME: process.env.HOME,
+      ...(process.env.DOTNET_ROOT ? { DOTNET_ROOT: process.env.DOTNET_ROOT } : {}),
+      ASPNETCORE_ENVIRONMENT: "Testing",
+      ASPNETCORE_URLS: `http://127.0.0.1:${port}`,
+      DvlaVes__ApiKey: "made-up-for-this-test",
+      DvlaVes__BaseUrl: "no address",
+      // With a key, the API reads DVSA's recall file. Nothing listens here, so no call leaves this computer.
+      HTTPS_PROXY: "http://127.0.0.1:1",
     },
   );
-  api.stdout.on("data", (part) => (output += part));
-  api.stderr.on("data", (part) => (output += part));
-  return { port, output: () => output, stop: () => api.kill() };
+  return { port, ...api };
 }
 
 test("a check that breaks shows the reference that is in both logs", async ({ page }) => {

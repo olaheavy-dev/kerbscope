@@ -30,21 +30,36 @@ export function send(port: number, path: string, { method = "GET", headers, body
   });
 }
 
+/**
+ * Starts a server that ends when we call `stop`, and also when this process ends in any way: then the pipe to `cat`
+ * closes. A polite `kill()` is not enough, because Next.js first waits for each open answer, and one can stay open.
+ */
+export function startOwn(command: string[], env: Record<string, string | undefined>) {
+  let output = "";
+  const own = spawn("sh", ["-c", '"$@" & cat; kill -9 $!', "sh", ...command], {
+    env: { NODE_ENV: "production", PATH: process.env.PATH, ...env },
+  });
+  own.stdout.on("data", (part) => (output += part));
+  own.stderr.on("data", (part) => (output += part));
+  return {
+    output: () => output,
+    stop: () => void own.stdin.end(),
+    /** Nobody reads its log any more. */
+    closeOutput: () => {
+      own.stdout.destroy();
+      own.stderr.destroy();
+    },
+  };
+}
+
 /** Our own copy of the built server, and everything that it prints. */
 export async function startWeb(env: Record<string, string> = {}) {
   const port = await freePort();
-  let output = "";
-  const web = spawn("node", [".next/standalone/server.js"], {
-    env: {
-      NODE_ENV: "production",
-      PATH: process.env.PATH,
-      PORT: String(port),
-      HOSTNAME: "127.0.0.1",
-      NEXT_TELEMETRY_DISABLED: "1",
-      ...env,
-    },
+  const web = startOwn(["node", ".next/standalone/server.js"], {
+    PORT: String(port),
+    HOSTNAME: "127.0.0.1",
+    NEXT_TELEMETRY_DISABLED: "1",
+    ...env,
   });
-  web.stdout.on("data", (part) => (output += part));
-  web.stderr.on("data", (part) => (output += part));
-  return { port, output: () => output, stop: () => web.kill() };
+  return { port, ...web };
 }

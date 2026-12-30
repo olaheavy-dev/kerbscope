@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Locator, type Page, test } from "@playwright/test";
+import { spawn } from "node:child_process";
 
 import { freePort, listen, send, startWeb } from "../own-servers";
 import { car } from "../src/lib/reportCard/testing/cars";
@@ -11,6 +12,7 @@ const PLATE = /mk15(?:%20|[ +_-])*cli/gi;
 const REFERENCE = "4bf92f3577b34da6a3ce929d0e0e4736";
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 const patient = { timeout: 30_000 };
+const POST = { method: "POST", body: "{}" };
 
 const linesOf = (web: { output: () => string }) =>
   web
@@ -187,19 +189,18 @@ test("an answer that is cut makes one line, and a person who leaves makes none",
   });
   const web = await startWeb({ API_BASE_URL: `http://127.0.0.1:${api.port}` });
   const origin = `http://127.0.0.1:${web.port}`;
-  const call = { method: "POST", body: "{}" };
   try {
     await expect.poll(web.output, patient).toContain("Ready in");
     const person = new AbortController();
     const answer = await fetch(`${origin}/api/v1/assistant/stream`, {
-      ...call,
+      ...POST,
       signal: person.signal,
     });
     await answer.body!.getReader().read();
     person.abort();
     await expect.poll(() => left, patient).toEqual(["/v1/assistant/stream"]);
 
-    const half = await fetch(`${origin}/api/v1/vehicles/audit`, call);
+    const half = await fetch(`${origin}/api/v1/vehicles/audit`, POST);
     await expect(half.text()).rejects.toThrow();
     await expect.poll(() => linesOf(web).length, patient).toBeGreaterThan(0);
     await send(web.port, "/privacy");
@@ -275,6 +276,59 @@ test("a flood of reports and of failed calls writes only a few lines", async ({}
 });
 
 // Another port than the page's, so a browser does not call it the same origin.
+test("a log that cannot be written stops no page", async ({}, info) => {
+  test.skip(info.project.name !== "light", "No browser is used, so once is enough.");
+  test.setTimeout(60_000);
+  // The API's own errors, because only our line is written for them.
+  const api = await listen((_, reply) => void reply.writeHead(500).end("{}"));
+  const web = await startWeb({ API_BASE_URL: `http://127.0.0.1:${api.port}` });
+  try {
+    await expect.poll(() => send(web.port, "/privacy").catch(() => 0), patient).toBe(200);
+    web.closeOutput();
+    const ask = async (path: string, init?: RequestInit) => {
+      const signal = AbortSignal.timeout(10_000);
+      return (await fetch(`http://127.0.0.1:${web.port}${path}`, { ...init, signal })).status;
+    };
+    expect(await ask("/api/v1/vehicles/audit", POST)).toBe(500);
+    expect(await ask("/api/v1/vehicles/sample-cars")).toBe(500);
+    // A server that writes about its own failed write, again and again, answers nobody.
+    await new Promise((done) => setTimeout(done, 500));
+    expect(await ask("/privacy")).toBe(200);
+  } finally {
+    web.stop();
+    api.server.close();
+  }
+});
+
+test("our own server stops with its test, also in the middle of an answer", async ({}, info) => {
+  test.skip(info.project.name !== "light", "No browser is used, so once is enough.");
+  test.setTimeout(60_000);
+  const api = await listen((_, reply) => void reply.writeHead(200).write("{"));
+  // Another process has the server, and is stopped with no chance to tidy up.
+  const owner = spawn("node", [
+    "--input-type=module",
+    "-e",
+    `import { startWeb } from "./own-servers.ts";
+     const web = await startWeb({ API_BASE_URL: "http://127.0.0.1:${api.port}" });
+     process.stdout.write(String(web.port));`,
+  ]);
+  try {
+    const port = await new Promise<number>((done) =>
+      owner.stdout.once("data", (part) => done(Number(part))),
+    );
+    await expect.poll(() => send(port, "/privacy").catch(() => 0), patient).toBe(200);
+    // This answer stays open.
+    const held = send(port, "/api/v1/vehicles/audit", POST).catch(() => 0);
+    await new Promise((done) => setTimeout(done, 300));
+    owner.kill("SIGKILL");
+    await expect.poll(() => send(port, "/privacy").catch(() => 0), patient).toBe(0);
+    await held;
+  } finally {
+    owner.kill("SIGKILL");
+    api.server.close();
+  }
+});
+
 test("another website cannot send a report", async ({ page }, info) => {
   test.skip(info.project.name !== "light", "It looks the same in every colour.");
   test.setTimeout(60_000);
