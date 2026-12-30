@@ -186,7 +186,9 @@ export default function PrivacyPage() {
             <p className="text-text-secondary text-base leading-relaxed">
               Kerbscope is run from the UK. For anything about your data, email <EmailLink />.
             </p>
-            <ToWrite>the name of the person or the company.</ToWrite>
+            <ToWrite>
+              the name of the person or the company, and a postal address if the law asks for one.
+            </ToWrite>
           </section>
           <section className="text-text-secondary flex flex-col gap-3 text-base leading-relaxed">
             <h2 className={SECTION_TITLE_CLASS}>Your data rights</h2>
