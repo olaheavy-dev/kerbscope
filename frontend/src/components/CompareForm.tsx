@@ -4,17 +4,18 @@ import { type FormEvent, useEffect, useEffectEvent, useId, useRef, useState } fr
 
 import { CHIP_CLASS, SUBMIT_CLASS } from "@/components/chat/ChatCards";
 import { Waiting } from "@/components/chat/Waiting";
+import { LimitLine } from "@/components/ErrorBox";
 import { ErrorReference } from "@/components/ErrorReference";
 import { PlateInput } from "@/components/PlateInput";
 import { isBusyElsewhere } from "@/lib/focus";
 import type { CarPair } from "@/lib/compare/pair";
 import {
   fetchVehicleAudit,
-  isDailyLimit,
   VehicleAuditError,
   type VehicleAuditResponse,
 } from "@/lib/vehicles/auditClient";
 import { carName } from "@/lib/vehicles/carName";
+import { limitOf } from "@/lib/vehicles/limits";
 import { plainPlate } from "@/lib/vehicles/plate";
 
 const EMPTY = "Enter a number plate.";
@@ -187,7 +188,7 @@ export function CompareForm({
   }
 
   // It is about the person and not about one car, so it stands once for both.
-  const limit = problems.find((problem) => problem && isDailyLimit(problem));
+  const limit = problems.find((problem) => problem && limitOf(problem));
   const used = [...plates.map(plainPlate), first ? plateOf(first) : ""];
   const samples = samplePlates.filter((sample) => !used.includes(plainPlate(sample)));
 
@@ -246,15 +247,7 @@ export function CompareForm({
           );
         })}
       </div>
-      {limit ? (
-        <p
-          id={`${id}-limit`}
-          role="alert"
-          className="border-border-primary bg-bg-tertiary text-text-primary rounded-md border px-4 py-3 text-base"
-        >
-          {limit}
-        </p>
-      ) : null}
+      {limit ? <LimitLine limit={limitOf(limit)!} id={`${id}-limit`} /> : null}
       {first ? null : <CompareButton isBusy={busy || isChecking} />}
       {isChecking ? (
         <Waiting

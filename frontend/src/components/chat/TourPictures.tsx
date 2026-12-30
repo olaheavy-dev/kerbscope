@@ -14,12 +14,15 @@ import { TOUR_STEPS, type TourStepId } from "@/lib/help/tour";
 // the real feature. The pictures hold no plate, no price and no result. The words beside them say the same, so a
 // screen reader skips them.
 
-const ROAD = 142;
+export const ROAD = 142;
 /** How far the sky and the road go on above and below the picture. */
 const BEYOND = 1000;
 const DASH = 40;
 const GAP = 16;
-const dashAt = (index: number) => 28 + index * (DASH + GAP);
+/** The place of a mark on the road. */
+export const dashAt = (index: number) => 28 + index * (DASH + GAP);
+
+const BEAM = `M236.4 -105.6L306 ${ROAD}H34Z`;
 
 export function TourPicture({ at }: { at: number }) {
   const { id } = TOUR_STEPS[at]!;
@@ -30,7 +33,7 @@ export function TourPicture({ at }: { at: number }) {
     <svg viewBox="0 0 320 176" className="h-auto w-full rounded-md @2xl:h-full" aria-hidden="true">
       <rect y={-BEYOND} width="320" height={ROAD + BEYOND} className="fill-scene-sky" />
       {/* The two edges of the light meet at the top. */}
-      <path d={`M236.4 -105.6L306 ${ROAD}H34Z`} className="fill-logo-beam" />
+      <path d={BEAM} className="fill-logo-beam" />
       <rect y={ROAD} width="320" height={176 - ROAD + BEYOND} className="fill-scene-road" />
       {TOUR_STEPS.map((step, index) => (
         <rect
@@ -176,7 +179,7 @@ function CarCard() {
 }
 
 /** A quote with its lines, the VAT and the total. */
-function Quote() {
+export function Quote() {
   return (
     <Sheet x={130} y={10} width={108} height={96}>
       <At Icon={WrenchIcon} x={9} y={8} size={15} />
@@ -207,7 +210,7 @@ function Quote() {
 }
 
 /** A month with one day marked, and the letter. */
-function Dates() {
+export function Dates() {
   return (
     <>
       <Sheet x={118} y={10} width={100} height={94}>

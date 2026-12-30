@@ -1,6 +1,8 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 
+import { atEachSize, expectNoSidewaysScroll, expectWholeDrawing } from "./drawings";
+
 // No backend runs here, so the refusals are prepared. The words are the server's, and it has its own tests
 // for them (backend VisitorLimitTests). `journeys/limits.spec.ts` reaches a limit on the real server.
 const BUSY = "You have asked a lot in a short time. Wait a moment and try again.";
@@ -25,6 +27,20 @@ async function check(page: Page, message: Locator, picture: string, around: Loca
   await expect(around).toHaveScreenshot(picture, { maxDiffPixelRatio: 0.01 });
 }
 
+/** How many parts each drawing has. */
+const AMBER_LIGHT = 8;
+const NIGHT = 4;
+
+/** The whole car shows at each width and text size, and the button is large enough to press. */
+const fits = (page: Page, parts: number, buttons: number) =>
+  atEachSize(page, async (at) => {
+    await expectWholeDrawing(page.locator("[data-drawing]"), parts, at);
+    await expectNoSidewaysScroll(page, at);
+    const again = page.getByRole("button", { name: "Try again" });
+    await expect(again).toHaveCount(buttons);
+    if (buttons) expect((await again.boundingBox())!.height, at).toBeGreaterThanOrEqual(44);
+  });
+
 const box = (page: Page) => page.getByLabel(/number plate$/);
 
 test.beforeEach(async ({ page }) => {
@@ -45,6 +61,7 @@ test("a car check over the limit says so under the box, which keeps the plate", 
   const alert = page.getByRole("alert").filter({ hasText: CHECKS });
   await expect(box(page)).toHaveValue("YP17 KRI");
   await check(page, alert, "car-box.png", page.getByRole("main").locator("> div").first());
+  await fits(page, NIGHT, 0);
 });
 
 test("a question over the limit says so under it", async ({ page }) => {
@@ -57,6 +74,7 @@ test("a question over the limit says so under it", async ({ page }) => {
   const answer = page.getByRole("article", { name: "Answer" });
   await expect(page.getByText("Can I get my money back?", { exact: true })).toBeVisible();
   await check(page, answer.getByRole("alert"), "question.png", answer);
+  await fits(page, AMBER_LIGHT, 1);
 });
 
 test("a question about one car check too many only says so", async ({ page }) => {
@@ -92,6 +110,7 @@ test("a question about one car check too many only says so", async ({ page }) =>
   await expect(answer.getByRole("button", { name: "Try again" })).toHaveCount(0);
   await expect(answer.getByText("Was this helpful?")).toHaveCount(0);
   await check(page, answer.getByText(CHECKS), "refused-question.png", answer);
+  await fits(page, NIGHT, 0);
 });
 
 test("a comparison over the limit says so, and keeps both plates", async ({ page }) => {
@@ -182,5 +201,5 @@ test("a letter over the limit says so above it, and keeps what was typed", async
   await expect(window.getByLabel("The car's number plate")).toHaveValue(/yp17 ?kri/i);
   await expect(window.getByLabel("What is wrong with the car?")).toHaveValue("The gearbox slips.");
   await message.scrollIntoViewIfNeeded();
-  await check(page, message, "letter.png", message);
+  await check(page, message, "letter.png", message.locator(".."));
 });

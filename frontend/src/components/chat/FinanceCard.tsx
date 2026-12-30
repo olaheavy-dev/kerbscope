@@ -3,7 +3,14 @@ import type { ComponentType } from "react";
 import { PANEL_CLASS } from "@/components/chat/cardClasses";
 import { BUTTONS_CLASS, OpenButton, ToolCard } from "@/components/chat/ToolCards";
 import { Waiting } from "@/components/chat/Waiting";
-import { ChangedNotice, EndingNow, FinanceNote, Notice } from "@/components/FinanceAnswer";
+import { LimitLine } from "@/components/ErrorBox";
+import {
+  ChangedNotice,
+  EndingNow,
+  FinanceNote,
+  Notice,
+  limitWithFigures,
+} from "@/components/FinanceAnswer";
 import { FinanceTool } from "@/components/FinanceTool";
 import {
   CalendarCheckIcon,
@@ -138,13 +145,19 @@ function Facts({ report }: { report: FinanceReport }) {
   );
 }
 
+/** The same words as the card. The API's own reason shows in the window, unless it is a limit. */
+function spokenFailure(view: Extract<FinanceView, { kind: "failed" }>): string {
+  const limit = limitWithFigures(view);
+  return limit ? `${limit.title} ${limit.line}` : FAILED;
+}
+
 /** What a screen reader hears when a result comes after the window closed. */
 function spoken(view: FinanceView): string {
   switch (view.kind) {
     case "waiting":
       return CHECKING.title;
     case "failed":
-      return FAILED;
+      return spokenFailure(view);
     case "wrong":
       return wrongTitle(view.problems.size);
     case "answer":
@@ -185,10 +198,18 @@ export function FinanceCard({ number }: { number: number }) {
             <Waiting {...CHECKING} />
           </>
         );
-      case "failed":
+      case "failed": {
+        const limit = limitWithFigures(view);
         return (
           <>
-            <Head isWrong title={FAILED} text={STILL_THERE} />
+            {limit ? (
+              <>
+                <Head title="Finance check" />
+                <LimitLine limit={limit} isAlert={false} />
+              </>
+            ) : (
+              <Head isWrong title={FAILED} text={STILL_THERE} />
+            )}
             <div className={BUTTONS_CLASS}>
               <OpenButton
                 Icon={RetryIcon}
@@ -204,6 +225,7 @@ export function FinanceCard({ number }: { number: number }) {
             </div>
           </>
         );
+      }
       case "wrong": {
         const count = view.problems.size;
         const [first] = view.problems.keys();
