@@ -10,7 +10,8 @@ export function SiteFooter() {
   return (
     <footer className="border-border-primary bg-bg-secondary border-t">
       <div className="mx-auto flex max-w-[1320px] flex-col gap-3 px-4 py-6 text-sm sm:px-8 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between lg:gap-x-8">
-        <p className="text-text-secondary max-w-[60ch] leading-relaxed">
+        {/* It may narrow to 52ch, so that the six links stay beside it on a wide screen. */}
+        <p className="text-text-secondary max-w-[60ch] leading-relaxed lg:grow lg:basis-[52ch]">
           Kerbscope is independent. It is not part of DVLA, DVSA, GOV.UK or any car maker. DVLA and
           DVSA records are used under the Open Government Licence.
         </p>
