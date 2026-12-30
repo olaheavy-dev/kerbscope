@@ -1,5 +1,8 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 
+/** Our blue behind each drawing (--color-scene-sky), as a browser says it. */
+export const SKY = "rgb(35, 71, 158)";
+
 /** Runs a check at our widths, with the usual text and with text of double the size. */
 export async function atEachSize(page: Page, check: (at: string) => Promise<void>) {
   for (const width of [320, 360, 390, 768, 1440])

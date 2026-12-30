@@ -39,7 +39,18 @@ test("similar cars for a sample car, from a question to the way we count", async
   await expect(page.getByRole("dialog")).toBeHidden();
 
   await similar(page).getByRole("button", { name: "Viewing checklist" }).click();
-  await expect(page.getByRole("dialog", { name: "Viewing checklist" })).toBeVisible();
+  const checklist = page.getByRole("dialog", { name: "Viewing checklist" });
+  await expect(checklist).toBeVisible();
+  // The road over the list fills with each check, and the browser keeps the progress (#515).
+  await expect(checklist.getByRole("status")).toHaveText(/^0 of \d+ done\.$/);
+  await checklist.getByRole("checkbox").first().check();
+  await expect(checklist.getByRole("status")).toHaveText(/^1 of \d+ done\.$/);
+  await expect(checklist.locator("[data-check=done]")).toHaveCount(1);
+  await page.goBack();
+  await expect(checklist).toBeHidden();
+  await similar(page).getByRole("button", { name: "Viewing checklist" }).click();
+  await expect(checklist.getByRole("status")).toHaveText(/^1 of \d+ done\.$/);
+  await expect(checklist.locator("[data-check=done]")).toHaveCount(1);
   await page.goBack();
   expect(page.url()).not.toMatch(/YP17/i);
 });
