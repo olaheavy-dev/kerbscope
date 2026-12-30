@@ -19,7 +19,7 @@ let leave = () => {};
 beforeEach(async () => {
   sent.mockReset().mockImplementation(async () => new Response(null, { status: 204 }));
   vi.stubGlobal("fetch", sent);
-  window.history.replaceState(null, "", "/pricing");
+  window.history.replaceState(null, "", "/about");
   leave = await load();
 });
 afterEach(() => {
@@ -47,7 +47,7 @@ describe("what the browser reports", () => {
     expect(sent).toHaveBeenCalledExactlyOnceWith("/api/page-errors", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: '{"kind":"page-error","page":"/pricing"}',
+      body: '{"kind":"page-error","page":"/about"}',
       keepalive: true,
       credentials: "omit",
       priority: "low",
@@ -56,7 +56,7 @@ describe("what the browser reports", () => {
 
   it("reports a rejection that nobody handled", () => {
     rejects(new Error(PLATE));
-    expect(bodies()).toEqual([{ kind: "unhandled-rejection", page: "/pricing" }]);
+    expect(bodies()).toEqual([{ kind: "unhandled-rejection", page: "/about" }]);
   });
 
   it("reports each kind once for each page", () => {
@@ -64,12 +64,12 @@ describe("what the browser reports", () => {
       breaks();
       rejects(PLATE);
     }
-    window.history.replaceState(null, "", "/about");
+    window.history.replaceState(null, "", "/privacy");
     breaks();
     expect(bodies()).toEqual([
-      { kind: "page-error", page: "/pricing" },
-      { kind: "unhandled-rejection", page: "/pricing" },
       { kind: "page-error", page: "/about" },
+      { kind: "unhandled-rejection", page: "/about" },
+      { kind: "page-error", page: "/privacy" },
     ]);
   });
 
@@ -112,7 +112,7 @@ describe("what the browser reports", () => {
 
 describe("an error that our error page catches", () => {
   it.each([
-    ["in the browser", undefined, [{ kind: "page-error", page: "/pricing" }]],
+    ["in the browser", undefined, [{ kind: "page-error", page: "/about" }]],
     // It has the server's number, so the server has written its line already.
     ["on the server", "1234567", []],
   ])("is reported once: %s", async (_, digest, expected) => {

@@ -11,6 +11,7 @@ export default defineConfig({
     "focus-is-kept.spec.ts",
     "follow-one-fault.spec.ts",
     "home-workspace.spec.ts",
+    "home-sections.spec.ts",
     "heading-contrast.spec.ts",
     "car-window.spec.ts",
     "car-colour.spec.ts",

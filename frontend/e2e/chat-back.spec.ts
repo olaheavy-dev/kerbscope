@@ -444,3 +444,37 @@ test('the header\'s "Garage quote" on the home page adds no second home step', a
   expect(paths.slice(-2)).toEqual(["/", "/chat"]);
   expect(paths.filter((each) => each === "/")).toHaveLength(1);
 });
+
+// /#pricing is a section of the home page and no card: it opens nothing and takes no step.
+test("a link to a section of home, followed from the chat, shows it and keeps the chat", async ({
+  page,
+}) => {
+  await startChat(page);
+  // No page links to it yet, so the test follows it as a link does.
+  await page.evaluate(() =>
+    (window as unknown as { next: { router: { push(to: string): void } } }).next.router.push(
+      "/#pricing",
+    ),
+  );
+  await expect(page).toHaveURL(/\/#pricing$/);
+  await expect(page.locator("#pricing")).toBeInViewport();
+  await expect(turns(page)).toHaveCount(1);
+  await expect(turns(page)).toBeHidden();
+  await expect(page.getByRole("button", { name: "Back to your chat" })).toBeAttached();
+  await page.goBack();
+  await expect(turns(page)).toBeVisible();
+  await page.goForward();
+  await expect(page.locator("#pricing")).toBeInViewport();
+  await page.getByRole("button", { name: "Back to your chat" }).click();
+  await expect(turns(page)).toBeVisible();
+  await expect(turns(page)).toHaveCount(1);
+});
+
+// An address that is typed loads the page afresh, as a reload does, so the chat starts again.
+test("/pricing typed after a chat shows that section, with no card", async ({ page }) => {
+  await startChat(page);
+  await page.goto("/pricing");
+  await expect(page).toHaveURL(/\/#pricing$/);
+  await expect(page.locator("#pricing")).toBeInViewport();
+  await expect(turns(page)).toHaveCount(0);
+});

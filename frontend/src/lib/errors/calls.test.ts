@@ -274,13 +274,13 @@ describe("an error on the server", () => {
 
   it("makes one line, with the number that the page shows", async () => {
     const error = Object.assign(new Error(PLATE), { digest: "1234567" });
-    await onRequestError(error, request, context("/pricing"));
-    await onRequestError(error, request, context("/pricing"));
+    await onRequestError(error, request, context("/about"));
+    await onRequestError(error, request, context("/about"));
     expect(lines).toEqual([
       {
         event: "kerbscope-error",
         kind: "server-error",
-        place: "/pricing",
+        place: "/about",
         status: 500,
         ms: null,
         reference: "1234567",

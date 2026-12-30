@@ -88,7 +88,7 @@ test("old links, a missing page and failed API calls leave no number plate behin
 
     // The pictures on our pages still load.
     let pictures = 0;
-    for (const page of ["/", "/about", "/pricing", "/privacy"]) {
+    for (const page of ["/", "/about", "/privacy"]) {
       const html = await (await fetch(`http://127.0.0.1:${port}${page}`)).text();
       for (const [address] of html.matchAll(/\/_next\/image\?url=[^"\s]+/g)) {
         expect(await send(port, address.replaceAll("&amp;", "&")), address).toBe(200);

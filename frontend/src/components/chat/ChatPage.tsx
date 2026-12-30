@@ -401,6 +401,12 @@ export function ChatPage({ below }: { below?: ReactNode }) {
     if (wasAwayRef.current === isAway) return;
     wasAwayRef.current = isAway;
     if (isAway) {
+      // A link to a section of the home page, such as /#pricing, shows that section and not the top.
+      const section = document.getElementById(window.location.hash.slice(1));
+      if (section) {
+        section.scrollIntoView?.();
+        return;
+      }
       window.scrollTo?.({ top: 0 });
       headingRef.current?.focus({ preventScroll: true });
     } else if (started && document.activeElement === document.body) {

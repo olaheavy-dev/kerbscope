@@ -60,14 +60,16 @@ const wrong = (page: Page) =>
     return "";
   });
 
-/** The addresses of the history's steps, where the browser says them. */
+/** The addresses of the history's steps up to the one that is shown, where the browser says them. */
 const steps = (page: Page) =>
   page.evaluate(() => {
     const { navigation } = window as unknown as {
-      navigation: { entries(): { url: string | null }[] };
+      navigation: { entries(): { url: string | null }[]; currentEntry: { index: number } };
     };
+    // Ahead of it can be the step of a window that was closed with Back, at the chat's address too.
+    const behind = navigation.entries().slice(0, navigation.currentEntry.index + 1);
     // A step from before a reload may keep its address to itself.
-    return navigation.entries().map(({ url }) => (url ? new URL(url).pathname : "?"));
+    return behind.map(({ url }) => (url ? new URL(url).pathname : "?"));
   });
 
 for (let seed = 1; seed <= 12; seed++) {

@@ -1,6 +1,8 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
+import { loadPicturesBelow } from "./late-pictures";
+
 // The home page asks which made-up cars it may offer. No backend runs here, so answer for it.
 test.beforeEach(({ page }) =>
   page.route("**/api/v1/vehicles/sample-cars", (route) => route.fulfill({ json: { plates: [] } })),
@@ -14,7 +16,6 @@ const PAGES = [
   // The two cards that an address can open in the chat.
   "/#quote",
   "/#rights",
-  "/pricing",
   "/about",
   "/privacy",
   "/guides",
@@ -71,6 +72,7 @@ for (const path of PAGES) {
     expect(await page.evaluate(() => window.cspViolations)).toEqual([]);
     expect(errors).toEqual([]);
     await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
+    if (path === "/") await loadPicturesBelow(page);
     // Compared only in Playwright's Linux image (see playwright.config.ts).
     // Allow minor cross-architecture (arm64 vs x86_64) Skia subpixel rounding on WebP/blur filters.
     await expect(page).toHaveScreenshot(`${screenshotName(path)}.png`, {
