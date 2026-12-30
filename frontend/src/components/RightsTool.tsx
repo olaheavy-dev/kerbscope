@@ -13,6 +13,7 @@ import {
 import { flushSync } from "react-dom";
 
 import { CHIP_CLASS, SUBMIT_CLASS } from "@/components/chat/cardClasses";
+import { ErrorReference } from "@/components/ErrorReference";
 import { Choices, FieldProblem, describedBy } from "@/components/FormFields";
 import { IconTile } from "@/components/IconTile";
 import { InfoButton } from "@/components/InfoButton";
@@ -25,6 +26,7 @@ import {
   TimeLimits,
 } from "@/components/RightsResult";
 import { api } from "@/lib/api/browser";
+import { referenceOf } from "@/lib/api/reference";
 import { isBusyElsewhere } from "@/lib/focus";
 import { useFocusNext } from "@/lib/useFocusNext";
 import {
@@ -168,6 +170,8 @@ export function RightsTool({
   });
   const [checked, setChecked] = useState<CheckedRights | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
+  /** From the API, when it sent one with the failure. */
+  const [reference, setReference] = useState<string>();
   const [checking, setChecking] = useState(false);
   /** The person opened the questions again. The answer stays until one of them changes. */
   const [isEditing, setIsEditing] = useState(false);
@@ -276,6 +280,7 @@ export function RightsTool({
     }
     const { seller, received, fault, payment } = form;
     setFailure(null);
+    setReference(undefined);
     setIsEditing(false);
     if (seller === "Private") {
       setChecked({ seller });
@@ -289,7 +294,7 @@ export function RightsTool({
     setChecking(true);
     setChecked(null);
     try {
-      const { data, response } = await api.POST("/v1/verifiers/cra-window", {
+      const { data, error, response } = await api.POST("/v1/verifiers/cra-window", {
         body: {
           purchaseDate: received,
           faultReportedDate: fault,
@@ -300,7 +305,10 @@ export function RightsTool({
       });
       if (running.current !== run) return;
       if (data) setChecked({ seller, report: data, received, noticed: fault, payment, today });
-      else setFailure(response.status === 400 ? REFUSED : FAILED);
+      else {
+        setFailure(response.status === 400 ? REFUSED : FAILED);
+        setReference(referenceOf(error));
+      }
     } catch {
       if (running.current !== run) return;
       setFailure(FAILED);
@@ -378,6 +386,7 @@ export function RightsTool({
                   {failure}
                 </p>
               ) : null}
+              {failure && reference ? <ErrorReference value={reference} /> : null}
               <button type="submit" className={SUBMIT_CLASS}>
                 <ScalesIcon className="h-5 w-5 shrink-0" />
                 {checking ? "Checking..." : "Check your rights"}

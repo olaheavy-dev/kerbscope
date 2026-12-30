@@ -52,12 +52,17 @@ public sealed class UnexpectedErrors(ILogger<UnexpectedErrors> logger) : IExcept
     }
 
     /// <summary>For a reply that has already started. A person who leaves is not an error.</summary>
-    public static void LogAfterStart(ILogger logger, HttpContext httpContext, Exception error)
+    /// <returns>The reference for a person who is still there, or null.</returns>
+    public static string? LogAfterStart(ILogger logger, HttpContext httpContext, Exception error)
     {
-        if (!httpContext.RequestAborted.IsCancellationRequested || error is not (OperationCanceledException or IOException))
+        var hasLeft = httpContext.RequestAborted.IsCancellationRequested;
+        if (hasLeft && error is (OperationCanceledException or IOException))
         {
-            Log(logger, httpContext, error);
+            return null;
         }
+
+        var reference = Log(logger, httpContext, error);
+        return hasLeft ? null : reference;
     }
 
     /// <summary>The MCP library catches a tool's error itself and logs its text, so this comes before it.</summary>

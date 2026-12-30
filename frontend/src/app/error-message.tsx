@@ -3,6 +3,7 @@
 import { type MouseEvent, useEffect, useRef, useState } from "react";
 
 import { BonnetUpPicture } from "@/components/BeamPictures";
+import { report } from "@/lib/errors/report";
 import { MAIN_ACTION_CLASS, OTHER_ACTION_CLASS, Recovery } from "@/components/Recovery";
 
 // Next.js keeps earlier pages in the document, hidden.
@@ -16,6 +17,19 @@ const REFERENCE = /^\d{1,20}$/;
 
 /** The name of the browser tab while one of our error pages shows. */
 export const ERROR_TITLE = "We could not show this page | Kerbscope";
+
+function serverReference(error: unknown): string | undefined {
+  if (!(error instanceof Error) || !("digest" in error)) return;
+  const { digest } = error;
+  return typeof digest === "string" && REFERENCE.test(digest) ? digest : undefined;
+}
+
+/** One line in our own log (#266). An error with the server's reference has its line already. */
+export function useReport(error: unknown) {
+  useEffect(() => {
+    if (!serverReference(error)) report("page-error");
+  }, [error]);
+}
 
 const LONGEST_CHECK_MS = 5_000;
 
@@ -80,13 +94,7 @@ function focusNewPage() {
  * own code, because the network can be what failed.
  */
 export function ErrorMessage({ error, retry }: { error: unknown; retry: () => void }) {
-  const reference =
-    error instanceof Error &&
-    "digest" in error &&
-    typeof error.digest === "string" &&
-    REFERENCE.test(error.digest)
-      ? error.digest
-      : undefined;
+  const reference = serverReference(error);
   const isRetried = useRef(false);
   /** The check that runs now. A press during it does nothing. */
   const checkRef = useRef<AbortController | null>(null);

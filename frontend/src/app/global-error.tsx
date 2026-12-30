@@ -7,11 +7,12 @@ import { useLayoutEffect } from "react";
 import { LogoSymbol } from "@/components/Logo";
 import { showTheme, themeToShow } from "@/lib/theme";
 
-import { ERROR_TITLE, ErrorMessage } from "./error-message";
+import { ERROR_TITLE, ErrorMessage, useReport } from "./error-message";
 import { FONT_CLASS } from "./fonts";
 
 // Replaces the root layout when the layout itself throws, so it brings its own document.
 export default function GlobalError({ error, retry }: { error: unknown; retry: () => void }) {
+  useReport(error);
   // The new document has no colours yet, and React does not run a script that it adds.
   useLayoutEffect(() => {
     try {
