@@ -257,10 +257,11 @@ export function QuoteTool({
   );
 
   // A result belongs to the figures it was worked out from, so any change takes it away.
-  function change(next: Partial<QuoteForm>, field?: string) {
-    const typing = document.activeElement;
-    if (mot && typing && root.current?.contains(typing)) {
-      keepPlace.current = { field: typing, top: typing.getBoundingClientRect().top };
+  function change(next: Partial<QuoteForm>, field?: string, pressed?: Element) {
+    // Safari on a Mac gives a pressed box no focus, so a box says itself that it was pressed (#432).
+    const held = pressed ?? document.activeElement;
+    if (mot && held && root.current?.contains(held)) {
+      keepPlace.current = { field: held, top: held.getBoundingClientRect().top };
     }
     running.current?.abort();
     running.current = null;
@@ -275,10 +276,11 @@ export function QuoteTool({
     }
   }
 
-  function changeLine(id: number, next: Partial<QuoteLine>) {
+  function changeLine(id: number, next: Partial<QuoteLine>, pressed?: Element) {
     change(
       { lines: form.lines.map((line) => (line.id === id ? { ...line, ...next } : line)) },
       "amount" in next ? priceField(id) : undefined,
+      pressed,
     );
   }
 
@@ -504,7 +506,9 @@ export function QuoteTool({
                           <input
                             type="checkbox"
                             checked={noVat}
-                            onChange={(event) => changeLine(id, { noVat: event.target.checked })}
+                            onChange={({ target }) =>
+                              changeLine(id, { noVat: target.checked }, target)
+                            }
                             className="h-5 w-5"
                           />
                           {kind === "discount"
