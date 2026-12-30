@@ -205,23 +205,23 @@ public sealed class WrongLinkTests
         {
         }
     }
+}
 
-    /// <summary>The real guides. Each search is made once, which keeps this to seconds.</summary>
-    private sealed class RememberedGuides : IRagKnowledgeStore
+/// <summary>The real guides. Each search is made once, which keeps this to seconds.</summary>
+internal sealed class RememberedGuides : IRagKnowledgeStore
+{
+    private readonly SeedCorpusKnowledgeStore _guides = new(Path.Combine(AppContext.BaseDirectory, "data", "rag-seed"));
+    private readonly ConcurrentDictionary<RagSearchRequest, IReadOnlyList<RagSearchHit>> _found = new();
+
+    public int ChunkCount => _guides.ChunkCount;
+
+    public async Task<IReadOnlyList<RagSearchHit>> SearchAsync(RagSearchRequest request, CancellationToken ct = default)
     {
-        private readonly SeedCorpusKnowledgeStore _guides = new(Path.Combine(AppContext.BaseDirectory, "data", "rag-seed"));
-        private readonly ConcurrentDictionary<RagSearchRequest, IReadOnlyList<RagSearchHit>> _found = new();
-
-        public int ChunkCount => _guides.ChunkCount;
-
-        public async Task<IReadOnlyList<RagSearchHit>> SearchAsync(RagSearchRequest request, CancellationToken ct = default)
+        if (!_found.TryGetValue(request, out var hits))
         {
-            if (!_found.TryGetValue(request, out var hits))
-            {
-                _found[request] = hits = await _guides.SearchAsync(request, ct);
-            }
-
-            return hits;
+            _found[request] = hits = await _guides.SearchAsync(request, ct);
         }
+
+        return hits;
     }
 }

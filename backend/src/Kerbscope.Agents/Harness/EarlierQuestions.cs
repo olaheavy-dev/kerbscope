@@ -29,6 +29,7 @@ public static class EarlierQuestions
         IReadOnlyList<EarlierQuestion> usable =
         [
             .. (request.History ?? [])
+                .Select((earlier, index) => earlier with { Number = index + 1 })
                 .Where(earlier => JevVerifiers.NormaliseRegistration(earlier.RegistrationNumber ?? string.Empty) is var its
                     && (its.Length == 0 || its == car))
                 .TakeLast(Most)
@@ -63,6 +64,14 @@ public static class EarlierQuestions
 
         string Hidden(string words) => PromptPrivacy.RedactRegistration(words, request.RegistrationNumber);
     }
+
+    /// <summary>
+    /// The question that says what the linked one was about. The answer to the linked one said which, and the page sends that
+    /// back, so nobody guesses it from the words. A mark that is missing, forged or about a question that is not here is a
+    /// stop: then it is the linked one itself.
+    /// </summary>
+    internal static EarlierQuestion StartOf(EarlierQuestion linked, IReadOnlyList<EarlierQuestion> usable) =>
+        usable.FirstOrDefault(earlier => earlier.Number == linked.GoesOnFrom && earlier.Number < linked.Number) ?? linked;
 
     /// <summary>One line for the AI: the words, the topic, and which of <paramref name="known"/> the answer showed.</summary>
     internal static string Describe(EarlierQuestion earlier, IEnumerable<string> known)

@@ -2832,6 +2832,46 @@ describe("a chat that goes on (#63)", () => {
     ]);
   });
 
+  it("keeps which question an answer went on from, also when a card took its place", async () => {
+    const goesOn = (goesOnFrom: number | null, extra: object = {}) =>
+      answer("mot-history-analyst", { factIds: [], goesOnFrom, ...extra });
+    const fetchMock = mockCars([
+      () => goesOn(null, { summary: "About the code." }),
+      () => goesOn(null, { summary: "About the car." }),
+      () =>
+        answer("mechanic-quote-auditor", {
+          verificationReasonCode: "missing-quote-items",
+          goesOnFrom: 1,
+        }),
+      () => goesOn(2, { summary: "About the car again." }),
+      () => goesOn(null, { summary: "The last answer." }),
+    ]);
+    render(<Home />);
+    await openCar("YP17KRI");
+    say("What does P0420 mean?");
+    await screen.findByText("About the code.");
+    say("is this any good?");
+    await screen.findByText("About the car.");
+    say("is that code expensive to fix?");
+    await screen.findByRole("article", { name: "Garage quote" });
+    say("why?");
+    await screen.findByText("About the car again.");
+    say("is that bad?");
+    await screen.findByText("The last answer.");
+
+    const marks = sent(fetchMock, "/stream").map(({ history }) =>
+      (history as { goesOnFrom?: number }[] | undefined)?.map(({ goesOnFrom }) => goesOnFrom),
+    );
+    expect(marks).toEqual([
+      undefined,
+      [undefined],
+      [undefined, undefined],
+      [undefined, undefined, 1],
+      // The code's question is no longer sent. "Why?" went on from the one about the car, which now is the first.
+      [undefined, undefined, 1],
+    ]);
+  });
+
   it("sends none with a topic that the person pressed, or after a new start", async () => {
     const fetchMock = mockCars([
       () => history("First answer.", []),

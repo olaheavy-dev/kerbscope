@@ -1,6 +1,7 @@
-import { earlierFor, topicOf, type Asked } from "./earlier";
+import { earlierFor, topicOf, turnOf, type Asked } from "./earlier";
 
-const ask = (question: string, plate?: string): Asked => ({ question, plate });
+let turn = 0;
+const ask = (question: string, plate?: string): Asked => ({ id: ++turn, question, plate });
 
 describe("earlierFor", () => {
   it("keeps the last three questions, oldest first", () => {
@@ -37,6 +38,29 @@ describe("earlierFor", () => {
     ).toEqual([
       { question: "a", topic: "History", factIds: ["mot.latest"], registrationNumber: "YP17KRI" },
     ]);
+  });
+
+  it("says which question another one was about, by its number in what is sent now", () => {
+    const start = ask("What does P0420 mean?");
+    const why = { ...ask("why?"), goesOnFrom: start.id };
+    const other = ask("another car", "MK15CLI");
+    const bad = { ...ask("is that bad?", "YP17KRI"), goesOnFrom: start.id };
+    const marks = (asked: Asked[]) =>
+      earlierFor(asked, "YP17KRI").map(({ goesOnFrom }) => goesOnFrom);
+
+    expect(marks([start, why, other, bad])).toEqual([undefined, 1, 1]);
+    // The start is no longer sent, so nothing says what the others were about.
+    expect(marks([start, why, bad, ask("new")])).toEqual([undefined, undefined, undefined]);
+    expect(marks([ask("old"), start, why, bad])).toEqual([undefined, 1, 1]);
+  });
+
+  it("finds the turn that the answer names, and none for a number that was not sent", () => {
+    const asked = [ask("a"), ask("b", "MK15CLI"), ask("c"), ask("d"), ask("e")];
+    expect(turnOf(asked, undefined, 1)).toBe(asked[2]!.id);
+    expect(turnOf(asked, "MK15CLI", 3)).toBe(asked[4]!.id);
+    for (const number of [null, undefined, 0, -1, 4]) {
+      expect(turnOf(asked, undefined, number)).toBeUndefined();
+    }
   });
 
   it("sends nothing that the server refuses: no empty words and no more than 1,000 characters", () => {

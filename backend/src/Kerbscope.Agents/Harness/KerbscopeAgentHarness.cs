@@ -538,12 +538,11 @@ public sealed partial class KerbscopeAgentHarness(
         var foundNothing = dealerRemediesAllowed && !isNeutralLetter && !string.IsNullOrWhiteSpace(request.Message)
             && await SearchGuidesAsync(request.Message) == 0;
 
-        // The one place that decides whether the earlier question may help. The AI can link the wrong one, so it may only
-        // when the new question gives nothing alone: no subject of its own, no fault code and no guide, one about buyer
-        // rights included. So the new question is always searched first. "Is that dangerous?" finds a guide by chance, so
+        // The one place that decides whether the earlier question may add facts. The AI can link the wrong one, so it may only
+        // when the new question gives nothing alone: no guide, one about buyer rights included. The chooser links none to a
+        // question with a subject or a fault code of its own. So the new question is always searched first. "Is that dangerous?" finds a guide by chance, so
         // the AI that picks among the facts still reads what "that" is. It gets the same facts either way.
-        var meantBy = codesHere.Count == 0 && !QuestionSubject.IsIn(request.Message) ? request.Follows : null;
-        if (foundNothing && meantBy is not null)
+        if (foundNothing && request.Follows is { } meantBy)
         {
             // A follow-up such as "is that serious?" is about the code in that question, which is looked up again.
             await LookUpFirstCodeAsync(CodesIn(meantBy.Question));
@@ -693,7 +692,7 @@ public sealed partial class KerbscopeAgentHarness(
             agent.Id != KerbscopeAgentCatalog.AdvocateLetterDrafterId &&
             offered.Length >= 2)
         {
-            var selection = await TrySelectFactsAsync(runId, agent, request with { Follows = meantBy }, offered, aiCts.Token, person, ct);
+            var selection = await TrySelectFactsAsync(runId, agent, request, offered, aiCts.Token, person, ct);
             verification = new AnswerVerificationResult(selection.Chosen is not null, selection.ReasonCode);
             unusableReply = selection.Unusable;
             if (selection.Chosen is not null)

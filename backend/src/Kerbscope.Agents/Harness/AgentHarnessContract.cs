@@ -19,11 +19,20 @@ public sealed record AgentDefinition(
 /// <param name="Topic">What its answer was about.</param>
 /// <param name="FactIds">Which checked facts its answer showed, by id and never by value.</param>
 /// <param name="RegistrationNumber">The car that it was about. A question about another car is not used.</param>
+/// <param name="GoesOnFrom">
+/// The number in this list, from 1, of the question that says what this one was about. It comes from
+/// <see cref="AgentRunResult.GoesOnFrom"/> of its answer. None when the question started something new, or when nobody knows.
+/// </param>
 public sealed record EarlierQuestion(
     string Question,
     HelpTopic? Topic = null,
     IReadOnlyList<string>? FactIds = null,
-    string? RegistrationNumber = null);
+    string? RegistrationNumber = null,
+    int? GoesOnFrom = null)
+{
+    /// <summary>Its own number in the list that was sent.</summary>
+    internal int Number { get; init; }
+}
 
 public sealed record CraCheckInput(
     DateOnly PurchaseDate,
@@ -65,7 +74,7 @@ public sealed record AgentRunRequest(
     bool RecallQuestion = false)
 {
     /// <summary>
-    /// The one earlier question that this one goes on from. Only <c>SpecialistChooser</c> finds it, so a caller
+    /// The earlier question that says what this one is about, when this one does not. Only <c>SpecialistChooser</c> finds it, so a caller
     /// cannot send it.
     /// </summary>
     internal EarlierQuestion? Follows { get; init; }
@@ -145,6 +154,13 @@ public sealed record AgentRunResult(
 {
     /// <summary>The ids of the facts that <see cref="Summary"/> shows. A rating keeps these, never the words.</summary>
     public IReadOnlyList<string> FactIds { get; init; } = [];
+
+    /// <summary>
+    /// The number, from 1, of the question in <see cref="AgentRunRequest.History"/> that says what this one was about. Null
+    /// when this one says so itself, or started something new. The page sends it back with its later questions, so that
+    /// nobody has to guess it from the words.
+    /// </summary>
+    public int? GoesOnFrom { get; init; }
 
     /// <summary>
     /// The same facts for the page to draw. Null when the answer is not about a car, and then the page shows

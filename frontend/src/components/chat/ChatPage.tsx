@@ -69,7 +69,7 @@ import {
   type ToolTopic,
   watchChatRequests,
 } from "@/lib/chat/handoff";
-import { type Asked, earlierFor, topicOf } from "@/lib/chat/earlier";
+import { type Asked, earlierFor, topicOf, turnOf } from "@/lib/chat/earlier";
 import { isTourRequest } from "@/lib/help/tourRequest";
 import { TOUR_NAME, type TourStepId } from "@/lib/help/tour";
 import type { Fault } from "@/lib/vehicles/faults";
@@ -172,18 +172,22 @@ interface Turn {
   reply: Reply;
   /** How many times this turn was asked again. */
   tries: number;
+  /** The turn that says what this question was about, when the server said that this one does not. */
+  goesOnFrom?: number;
 }
 
 const isWaiting = ({ reply }: Turn) => reply.kind === "ask" && !reply.result && !reply.error;
 
 /** What a later question can go on from: what the person asked, and what the reply was about. */
-function askedIn({ says, reply }: Turn): Asked | null {
+function askedIn({ id, says, reply, goesOnFrom }: Turn): Asked | null {
   switch (reply.kind) {
     case "ask": {
       const { question, result } = reply;
       // A hello or a thank you is about nothing.
       if (result?.status === "Greeting") return null;
       return {
+        id,
+        goesOnFrom,
         question: question.text,
         plate: question.plate,
         topic: result && topicOf(result.handoff.toAgentId),
@@ -191,11 +195,13 @@ function askedIn({ says, reply }: Turn): Asked | null {
       };
     }
     case "tool":
-      return { question: says, plate: reply.plate, topic: reply.topic };
+      return { id, goesOnFrom, question: says, plate: reply.plate, topic: reply.topic };
     case "fault":
     case "recalls":
     case "similar":
       return {
+        id,
+        goesOnFrom,
         question: says,
         plate: plainPlate(reply.audit.vehicle.registrationNumber),
         topic: "History",
@@ -527,14 +533,15 @@ export function ChatPage({ below }: { below?: ReactNode }) {
   async function answerInto(id: number, question: Question) {
     const { signal } = newRequest();
     // A topic that the person pressed needs no help from the earlier questions, so they are not sent.
-    const earlier = question.topic
+    const asked = question.topic
       ? []
-      : earlierFor(
-          turns.filter((turn) => turn.id < id).flatMap((turn) => askedIn(turn) ?? []),
-          question.plate,
-        );
+      : turns.filter((turn) => turn.id < id).flatMap((turn) => askedIn(turn) ?? []);
+    const earlier = earlierFor(asked, question.plate);
+    let goesOnFrom: number | undefined;
     const update = (reply: Reply) =>
-      setTurns((before) => before.map((turn) => (turn.id === id ? { ...turn, reply } : turn)));
+      setTurns((before) =>
+        before.map((turn) => (turn.id === id ? { ...turn, reply, goesOnFrom } : turn)),
+      );
     let early = "";
     let outcome: Reply;
     try {
@@ -556,6 +563,7 @@ export function ChatPage({ below }: { below?: ReactNode }) {
         },
         signal,
       );
+      goesOnFrom = turnOf(asked, question.plate, result.goesOnFrom);
       outcome = replyFor(question, result);
     } catch (error) {
       outcome = {

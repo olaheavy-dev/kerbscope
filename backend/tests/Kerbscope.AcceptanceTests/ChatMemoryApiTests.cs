@@ -83,6 +83,8 @@ public sealed class ChatMemoryApiTests
         var followUp = await AskAsync(client, new { message = "is that dangerous?", registrationNumber = "YP17KRI", history });
 
         Assert.Equal("Completed", followUp.GetProperty("status").GetString());
+        Assert.Equal(JsonValueKind.Null, first.GetProperty("goesOnFrom").ValueKind);
+        Assert.Equal(1, followUp.GetProperty("goesOnFrom").GetInt32());
         Assert.Contains("front brake disc worn", followUp.GetProperty("summary").GetString(), StringComparison.Ordinal);
         Assert.Equal(2, ai.Sent.Count);
         Assert.Contains("1. Any faults on [registration]? (topic: history; showed: mot.defects)", ai.Sent[0], StringComparison.Ordinal);
@@ -95,6 +97,28 @@ public sealed class ChatMemoryApiTests
         Assert.Contains("sill corroded", second.GetProperty("summary").GetString(), StringComparison.Ordinal);
         Assert.DoesNotContain("front brake disc", second.GetRawText(), StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("YP17", second.GetRawText(), StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>The stand-in links question 1 of the list. Its mark is missing or forged, and that changes no more than the subject.</summary>
+    [Theory]
+    [InlineData("2147483647")]
+    [InlineData("-5")]
+    [InlineData("null")]
+    public async Task AForgedMarkIsNoMark(string mark)
+    {
+        using var ai = new StandInAi();
+        await using var server = Server(ai);
+        using var client = server.CreateClient();
+
+        var answer = await AskAsync(client, new
+        {
+            message = "is that bad?",
+            registrationNumber = "YP17 KRI",
+            history = new object[] { new { question = "is it ok?", goesOnFrom = JsonElement.Parse(mark) }, new { question = "What does P0420 mean?" } }
+        });
+
+        Assert.Equal(1, answer.GetProperty("goesOnFrom").GetInt32());
+        Assert.DoesNotContain("P0420", answer.GetProperty("summary").GetString(), StringComparison.Ordinal);
     }
 
     [Fact]
