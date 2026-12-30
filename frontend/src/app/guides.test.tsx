@@ -152,7 +152,7 @@ it("gives every fact in one list the same line height, also when only one of the
     <FactList
       facts={[
         { Icon, text: "Words" },
-        { Icon, text: <a href="/">A link</a> },
+        { Icon, text: <a href="https://www.gov.uk">A link</a> },
       ]}
     >
       Source
