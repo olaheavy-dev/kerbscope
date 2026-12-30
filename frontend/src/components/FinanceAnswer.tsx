@@ -2,6 +2,7 @@ import type { ComponentType, ReactNode } from "react";
 
 import { MAIN_CHIP_CLASS, PANEL_CLASS } from "@/components/chat/cardClasses";
 import { Waiting } from "@/components/chat/Waiting";
+import { ErrorBox } from "@/components/ErrorBox";
 import { ErrorReference } from "@/components/ErrorReference";
 import { FINANCE_LAW, LawLink } from "@/components/FinanceLaw";
 import {
@@ -477,6 +478,11 @@ const Empty = () => (
   </Block>
 );
 
+type FailedView = Extract<FinanceCheck["view"], { kind: "failed" }>;
+
+const failedLine = ({ reason }: FailedView) =>
+  `${STILL_THERE} ${reason ?? "Try again in a moment."}`;
+
 /** The heading that a person sees, as the name of the answer area for a person who hears the page. */
 function headingOf(view: FinanceCheck["view"]): string {
   switch (view.kind) {
@@ -485,7 +491,8 @@ function headingOf(view: FinanceCheck["view"]): string {
     case "waiting":
       return CHECKING.title;
     case "failed":
-      return FAILED;
+      // All of the message, because the focus goes here and nothing else reads it out.
+      return `${FAILED}. ${failedLine(view)}`;
     case "wrong":
       return wrongTitle(view.problems.size);
     case "missing":
@@ -498,13 +505,15 @@ function headingOf(view: FinanceCheck["view"]): string {
 /** The answer in the large window, or what stands in its place until there is one. */
 export function FinanceAnswer({ check }: { check: FinanceCheck }) {
   const { view } = check;
-  // The answer itself takes the focus. These two change while the focus is in the form.
+  // The answer itself takes the focus. These change while the focus is somewhere else.
   const said =
     view.kind === "waiting"
       ? CHECKING.title
       : view.kind === "answer" && view.isChanged
         ? `${CHANGED.title}. ${CHANGED.text}`
-        : "";
+        : view.kind === "failed" && view.isAside
+          ? headingOf(view)
+          : "";
   return (
     <div
       id={check.idOf("answer")}
@@ -530,12 +539,22 @@ export function FinanceAnswer({ check }: { check: FinanceCheck }) {
           <div className={`h-4.5 ${SHAPE_CLASS}`} />
           <div className={`h-4.5 w-[70%] ${SHAPE_CLASS}`} />
         </Block>
+      ) : view.kind === "failed" && !view.reason ? (
+        <>
+          <ErrorBox
+            failed={{ title: FAILED, line: failedLine(view) }}
+            reference={view.reference}
+            // The focus or the status above says it already.
+            isAlert={false}
+            onRetry={() => void check.check()}
+          />
+          <FinanceNote />
+        </>
       ) : view.kind === "failed" ? (
+        // The API's own reason, such as a limit: nothing is broken.
         <Block>
           <Notice tone="danger" title={FAILED}>
-            <p>
-              {STILL_THERE} {view.reason ?? "Try again in a moment."}
-            </p>
+            <p>{failedLine(view)}</p>
           </Notice>
           {view.reference ? <ErrorReference value={view.reference} /> : null}
           <div>

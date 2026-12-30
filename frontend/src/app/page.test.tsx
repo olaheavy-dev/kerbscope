@@ -385,7 +385,7 @@ describe("the start of the chat", () => {
     fail();
     await screen.findByRole("alert");
     expect(box()).not.toBeInvalid();
-    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Try again/ }));
     await waitFor(() => expect(sent(fetchMock, "/audit")).toHaveLength(2));
     expect(sent(fetchMock, "/audit")[1]).toEqual({ registrationNumber: "YP17KRI" });
     expect(box()).toHaveValue("Is it a good buy?");
@@ -414,7 +414,7 @@ describe("the start of the chat", () => {
     fireEvent.click(goButton());
 
     expect(screen.getByRole("alert")).toHaveTextContent("Enter a number plate");
-    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Try again/ })).toBeNull();
     expect(box()).toHaveFocus();
     expect(box()).toBeInvalid();
     expect(sent(fetchMock, "/audit")).toEqual([]);
@@ -430,7 +430,7 @@ describe("the start of the chat", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent(error);
     expect(box()).toHaveValue("ZZ99 ZZZ");
-    expect(screen.getByRole("button", { name: "Try again" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: /^Try again/ })).toBeEnabled();
     expect(screen.queryByTestId("chat-turn")).toBeNull();
   });
 
@@ -515,7 +515,7 @@ describe("the start of the chat", () => {
       "This check stopped when you left this page.",
     );
     expect(goButton()).toBeEnabled();
-    expect(screen.getByRole("button", { name: "Try again" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: /^Try again/ })).toBeEnabled();
   });
 
   it("switches from dark to light and keeps the choice", () => {
@@ -1187,14 +1187,14 @@ describe("safety recalls", () => {
     rerender(page("visible"));
     expect(await screen.findByText(/stopped when you left this page/)).toBeInTheDocument();
     expect(screen.queryByRole("article", { name: /^Recalls for/ })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Try again/ }));
     expect(await recallCard()).toHaveTextContent(NOTE);
   });
 
   it("keeps the error when the assistant fails", async () => {
     await openCar(() => new Response("", { status: 500 }));
     say("Any recalls on my washing machine?");
-    expect(await screen.findByRole("button", { name: "Try again" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: /^Try again/ })).toBeInTheDocument();
     expect(screen.queryByRole("article", { name: /^Recalls for/ })).toBeNull();
   });
 });
@@ -1546,7 +1546,7 @@ describe("questions", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("We could not check this car");
     expect(box()).toHaveValue("YP17KRI");
     expect(screen.getByText("Then we answer: “Has YP17 KRI failed an MOT?”")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Try again/ }));
     await waitFor(() => expect(sent(fetchMock, "/stream")).toHaveLength(1));
   });
 
@@ -1673,7 +1673,7 @@ describe("questions", () => {
       expect(within(lastTurn()).getByRole("article", { name })).toBeInTheDocument(),
     );
     expect(screen.queryByText(/no place to enter/)).toBeNull();
-    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Try again/ })).toBeNull();
   });
 
   it.each([
@@ -2225,9 +2225,9 @@ describe("questions", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Kerbscope could not answer just now",
     );
-    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Try again/ }));
     expect(await screen.findByText("It passed.")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Try again/ })).toBeNull();
     expect(screen.getAllByTestId("chat-turn")).toHaveLength(1);
     expect(sent(fetchMock, "/stream")).toHaveLength(2);
   });
@@ -2247,7 +2247,7 @@ describe("questions", () => {
     await screen.findByRole("article", { name: "Result for YP17KRI" });
     say("Has it failed?");
     expect(await screen.findByText("The records are not available.")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Try again" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: /^Try again/ })).toBeEnabled();
   });
 
   it("says what it looks in while it works, with and without a car", async () => {
@@ -2340,7 +2340,7 @@ describe("the conversation", () => {
     expect(box()).toHaveFocus();
     checkPlate("LD21 VWI");
     await screen.findByRole("article", { name: "Result for LD21VWI" });
-    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Try again/ }));
     await waitFor(() => expect(sent(fetchMock, "/stream")).toHaveLength(2));
     expect(sent(fetchMock, "/stream")[1]).toMatchObject({ registrationNumber: "YP17KRI" });
   });
@@ -2414,7 +2414,7 @@ describe("the conversation", () => {
     rerender(page("visible"));
     expect(await screen.findByText(/stopped when you left this page/)).toBeInTheDocument();
     expect(sent(fetchMock, "/stream")).toHaveLength(1);
-    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Try again/ }));
     expect(await screen.findByText("It passed.")).toBeInTheDocument();
     rerender(page("hidden"));
     rerender(page("visible"));
@@ -2914,7 +2914,7 @@ describe("a chat that goes on (#63)", () => {
     say("Any faults?");
     await screen.findByText("First answer.");
     say("is that bad?");
-    fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Try again/ }));
     await screen.findByText("Second answer.");
 
     const [, failed, again] = sent(fetchMock, "/stream");

@@ -317,6 +317,27 @@ for (const [place, reach] of Object.entries(PLACES))
     await expectNoAccessProblems(page);
   });
 
+test("the icon of the tour starts where the box and the buttons do", async ({ page }) => {
+  await page.goto("/");
+  await page.waitForLoadState("networkidle");
+  const tour = page.getByRole("button", { name: "Show me around" });
+  const first = page.getByRole("button", { name: "Garage quote", exact: true });
+  for (const size of ["100%", "200%"]) {
+    await page.evaluate((fontSize) => (document.documentElement.style.fontSize = fontSize), size);
+    for (const width of [320, 390, 640, 768, 800, 900, 1023, 1024, 1280, 1440, 1920]) {
+      await page.setViewportSize({ width, height: 900 });
+      const at = `${width} px, text ${size}`;
+      const [icon, target, start] = await Promise.all(
+        [tour.locator("svg"), tour, first].map(async (one) => (await one.boundingBox())!),
+      );
+      expect(Math.abs(icon!.x - start!.x), at).toBeLessThanOrEqual(1);
+      expect(target!.height, at).toBeGreaterThanOrEqual(43.99);
+      expect(target!.x, at).toBeGreaterThanOrEqual(0);
+      expect(target!.y, at).toBeGreaterThanOrEqual(start!.y + start!.height);
+    }
+  }
+});
+
 test("the Finance button keeps its edge and its icon in forced colours", async ({
   page,
   browserName,

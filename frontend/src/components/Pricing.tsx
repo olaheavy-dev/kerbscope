@@ -111,7 +111,7 @@ function Paid() {
         finance, stolen and write-off records. The price includes VAT, and nothing is added later.
       </Top>
       <Picture className="mt-5 w-75 lg:w-100" />
-      <div className="mt-8 grid gap-6 lg:grid-cols-[1fr_1.25fr]">
+      <div className="mt-8 grid grid-cols-1 gap-6 wrap-anywhere lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)]">
         <section className="border-border-primary bg-bg-secondary flex flex-col gap-5 rounded-lg border p-4 sm:p-6">
           <h3 className="text-text-primary text-xl font-semibold">Free check</h3>
           <p className="text-text-primary text-5xl font-semibold tracking-tight">{PRICES.free}</p>
@@ -152,7 +152,7 @@ function Paid() {
           <tbody>
             {[...FREE_CHECKS, ...PAID_CHECKS].map((check) => (
               <tr key={check}>
-                <th scope="row" className={`${CELL_CLASS} pl-0 font-normal sm:pl-0`}>
+                <th scope="row" className={`${CELL_CLASS} pl-0 font-normal wrap-anywhere sm:pl-0`}>
                   {check}
                 </th>
                 <td className={CELL_CLASS}>{FREE_CHECKS.includes(check) ? "Yes" : "No"}</td>
