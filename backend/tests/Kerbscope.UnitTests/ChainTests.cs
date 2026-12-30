@@ -18,7 +18,7 @@ namespace Kerbscope.UnitTests;
 /// </summary>
 public sealed class ChainTests
 {
-    private const string Car = "YP17 KRI";
+    private const string Fiesta = "YP17 KRI";
     private static readonly string[] Codes = ["P0420", "P0171", "P0300", "P0442"];
     private static readonly string[] Guides =
         ["Is a worn brake disc a fail?", "There is a bulge in my tyre", "Do I have to pay ULEZ?", "Someone removed the DPF"];
@@ -51,7 +51,7 @@ public sealed class ChainTests
                 return;
             }
 
-            var car = at < turnsBeforeTheCar ? null : Car;
+            var car = at < turnsBeforeTheCar ? null : Fiesta;
             foreach (var says in new[] { $"What does {Codes[at]} mean?", Guides[at], Open[at] })
             {
                 await AskAsync(says, null);
@@ -90,10 +90,10 @@ public sealed class ChainTests
     {
         using var chat = new Chat();
 
-        var code = await chat.AskAsync("What does P0420 mean?", Car, [], null);
-        var good = await chat.AskAsync("is this any good?", Car, [new("What does P0420 mean?", Car, 0, code.GoesOnFrom)], null);
-        var why = await chat.AskAsync("why?", Car,
-            [new("What does P0420 mean?", Car, 0, code.GoesOnFrom), new("is this any good?", Car, 1, good.GoesOnFrom)], 2);
+        var code = await chat.AskAsync("What does P0420 mean?", Fiesta, [], null);
+        var good = await chat.AskAsync("is this any good?", Fiesta, [new("What does P0420 mean?", Fiesta, 0, code.GoesOnFrom)], null);
+        var why = await chat.AskAsync("why?", Fiesta,
+            [new("What does P0420 mean?", Fiesta, 0, code.GoesOnFrom), new("is this any good?", Fiesta, 1, good.GoesOnFrom)], 2);
 
         Assert.Null(good.GoesOnFrom);
         Assert.Equal(2, why.GoesOnFrom);
@@ -114,8 +114,8 @@ public sealed class ChainTests
     {
         using var chat = new Chat();
 
-        var own = await chat.AskAsync("is that bad?", Car, [new("What does P0420 mean?", Car, 0, null), new("why?", Car, 0, mark)], 2);
-        var other = await chat.AskAsync("is that bad?", Car, [new("What does P0420 mean?", "MK15 CLI", 0, null), new("why?", Car, 0, mark)], 1);
+        var own = await chat.AskAsync("is that bad?", Fiesta, [new("What does P0420 mean?", Fiesta, 0, null), new("why?", Fiesta, 0, mark)], 2);
+        var other = await chat.AskAsync("is that bad?", Fiesta, [new("What does P0420 mean?", "MK15 CLI", 0, null), new("why?", Fiesta, 0, mark)], 1);
 
         Assert.Equal(isUsed, own.FactIds.Contains("obd.code"));
         Assert.Equal(isUsed ? 1 : 2, own.GoesOnFrom);
@@ -130,7 +130,7 @@ public sealed class ChainTests
     {
         using var chat = new Chat();
 
-        var result = await chat.AskAsync("why?", Car, [new("What does P0420 mean?", Car, 0, null)], 1, HelpTopic.History);
+        var result = await chat.AskAsync("why?", Fiesta, [new("What does P0420 mean?", Fiesta, 0, null)], 1, HelpTopic.History);
 
         Assert.Null(result.GoesOnFrom);
         Assert.DoesNotContain("obd.code", result.FactIds);

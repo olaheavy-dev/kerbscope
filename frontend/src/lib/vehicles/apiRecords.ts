@@ -100,7 +100,7 @@ export function assistantRecord(data: Schemas["AgentRunResult"]): AgentRunResult
   return {
     ...data,
     draftLetter: data.draftLetter ?? null,
-    goesOnFrom: optional(data.goesOnFrom),
+    goesOnFrom: optional(data.goesOnFrom) ?? undefined,
     card: card
       ? {
           ...card,
