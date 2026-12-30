@@ -32,3 +32,20 @@ if (typeof HTMLElement !== "undefined" && !("showPopover" in HTMLElement.prototy
     },
   });
 }
+
+// A test looks at the page as soon as `findBy` or `waitFor` gives back. React can draw something and run its
+// effects, which often move the focus, in a later turn of the event loop: then the test looks too early, on a busy
+// computer (#536). Testing Library waits one timer there (`asyncWrapper` in its `pure.js`), which can be due before
+// React's turn. An empty `act` waits for a turn that is queued behind React's, and runs what that turn asks for:
+// https://react.dev/reference/react/act. `src/testing/lateEffect.test.tsx` fails without this.
+if (typeof document !== "undefined") {
+  const { act, configure, getConfig } = await import("@testing-library/react");
+  const { asyncWrapper } = getConfig();
+  configure({
+    asyncWrapper: async (wait) => {
+      const found = await asyncWrapper(wait);
+      await act(async () => {});
+      return found;
+    },
+  });
+}

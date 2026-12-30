@@ -51,6 +51,7 @@ const OUR_PATHS = new Set([
   ...PAGES,
   NOT_FOUND_PAGE,
   "/compare",
+  "/pricing",
   "/quote",
   "/rights",
   "/health/live",
