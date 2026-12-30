@@ -1,18 +1,23 @@
 using System.Runtime.CompilerServices;
 using System.Text;
+using Kerbscope.Core.Verifiers;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Logging;
 
 namespace Kerbscope.Agents.Llm;
 
-/// <summary>Counts the cost of every AI call, and makes none when the daily limit has no room for it (#280).</summary>
+/// <summary>
+/// Counts the cost of every AI call, and makes none when the daily limit has no room for it (#280). With
+/// <paramref name="records"/>, it also writes one record for each call (#267).
+/// </summary>
 public sealed class MeteredChatClient(
     IChatClient innerClient,
     AiDailyLimit dailyLimit,
     LlmOptions llmOptions,
     TimeProvider timeProvider,
     ILogger<MeteredChatClient> logger,
-    IPaidQuestionCount? visitorCount = null) : DelegatingChatClient(innerClient)
+    IPaidQuestionCount? visitorCount = null,
+    AiCallRecords? records = null) : DelegatingChatClient(innerClient)
 {
     /// <summary>For the words that the AI service adds to a request, such as its rules for JSON answers.</summary>
     private const int ExtraTokensIn = 1_000;
@@ -38,11 +43,31 @@ public sealed class MeteredChatClient(
         }
 
         var mostOut = options?.MaxOutputTokens ?? llmOptions.MaxOutputTokens;
-        var hold = await HoldAsync(price.Pounds(mostIn, mostOut, llmOptions.DollarsPerPound), cancellationToken);
+        var step = options?.AdditionalProperties?.GetValueOrDefault(AiStep.Property) as AiStep;
+        var person = options?.AdditionalProperties?.GetValueOrDefault(AiStep.PersonTokenProperty) as CancellationToken?;
+        AiHold hold;
+        try
+        {
+            hold = await HoldAsync(price.Pounds(mostIn, mostOut, llmOptions.DollarsPerPound), cancellationToken);
+        }
+        catch (Exception error)
+        {
+            // No call was made. One visitor could else cause thousands of records in a day.
+            var stopped = ResultOf(error, person);
+            if (records?.IsFirstToday(stopped, JevVerifiers.GetUkToday(timeProvider)) == true)
+            {
+                Record(step, model, null, 0m, timeProvider.GetUtcNow(), TimeSpan.Zero, stopped);
+            }
 
+            throw;
+        }
+
+        var startedAt = timeProvider.GetUtcNow();
         var started = timeProvider.GetTimestamp();
         UsageDetails? usage = null;
         var wasRefused = false;
+        // Stays when the caller stops reading before the end.
+        var result = AiResult.Cancelled;
         try
         {
             await using var updates = base.GetStreamingResponseAsync(sent, options, cancellationToken)
@@ -53,12 +78,14 @@ public sealed class MeteredChatClient(
                 {
                     if (!await updates.MoveNextAsync())
                     {
+                        result = AiResult.Answered;
                         break;
                     }
                 }
-                catch (HttpRequestException error) when (NothingToPay(error))
+                catch (Exception error)
                 {
-                    wasRefused = true;
+                    wasRefused = error is HttpRequestException unanswered && NothingToPay(unanswered);
+                    result = ResultOf(error, person);
                     throw;
                 }
 
@@ -68,6 +95,7 @@ public sealed class MeteredChatClient(
         }
         finally
         {
+            var time = timeProvider.GetElapsedTime(started);
             // A call that stopped early gives no count, so the most that it can cost stays.
             var pounds = wasRefused
                 ? 0m
@@ -75,6 +103,7 @@ public sealed class MeteredChatClient(
                     ? price.Pounds(tokensIn, tokensOut, llmOptions.DollarsPerPound)
                     : hold.Pounds;
             await dailyLimit.SettleAsync(hold, pounds);
+            Record(step, model, usage, pounds, startedAt, time, result);
 
             if (logger.IsEnabled(LogLevel.Information))
             {
@@ -90,6 +119,34 @@ public sealed class MeteredChatClient(
         }
     }
 
+    private void Record(
+        AiStep? step, string model, UsageDetails? usage, decimal pounds, DateTimeOffset startedAt, TimeSpan time,
+        AiResult result)
+    {
+        records?.Record(new AiCall(
+            step, model, usage?.InputTokenCount, usage?.OutputTokenCount, pounds, pounds * llmOptions.DollarsPerPound,
+            startedAt, time, result));
+    }
+
+    /// <summary>Only the kind of an error is read, never its words.</summary>
+    private static AiResult ResultOf(Exception error, CancellationToken? person) => error switch
+    {
+        AiLimitReachedException limit => limit.Stop switch
+        {
+            AiStop.Visitor => AiResult.VisitorLimit,
+            AiStop.Busy => AiResult.Busy,
+            _ => AiResult.DailyLimit
+        },
+        // Without the person's token, the two cannot be told apart.
+        OperationCanceledException => person is { IsCancellationRequested: false } ? AiResult.TimedOut : AiResult.Cancelled,
+        _ => error.Data[AnthropicChatClient.StopReasonKey] switch
+        {
+            "refusal" => AiResult.Refused,
+            string => AiResult.StoppedEarly,
+            _ => AiResult.Failed
+        }
+    };
+
     /// <summary>
     /// A visitor at today's limit (#62) is treated as the money limit is: no call, and the same fallback. The
     /// visitor's place is taken first, and given back when there is no money for the call.
@@ -99,7 +156,7 @@ public sealed class MeteredChatClient(
         var wasCounted = visitorCount?.IsCounted ?? false;
         if (visitorCount?.TryCount() == false)
         {
-            throw new AiLimitReachedException();
+            throw new AiLimitReachedException(AiStop.Visitor);
         }
 
         var isHeld = false;

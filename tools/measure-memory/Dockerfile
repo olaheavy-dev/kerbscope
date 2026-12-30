@@ -10,9 +10,9 @@ WORKDIR /hook
 COPY --from=api /app /app
 COPY Hook.csproj StartupHook.cs ./
 RUN dotnet build Hook.csproj --configuration Release --output /out
-# DVSA's recall file has a fixed https address, so the stand-in needs a certificate that the API trusts.
+# DVSA's recall file and Langfuse have fixed https addresses, so the stand-in needs a certificate that the API trusts.
 RUN openssl req -x509 -newkey rsa:2048 -nodes -days 2 -keyout /out/standin.key -out /out/standin.crt \
-        -subj "/CN=stand-in" -addext "subjectAltName=DNS:www.check-vehicle-recalls.service.gov.uk" \
+        -subj "/CN=stand-in" -addext "subjectAltName=DNS:www.check-vehicle-recalls.service.gov.uk,DNS:cloud.langfuse.com" \
     && chmod 644 /out/standin.key
 
 FROM scratch

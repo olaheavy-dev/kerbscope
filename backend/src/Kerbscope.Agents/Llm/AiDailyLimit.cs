@@ -5,7 +5,24 @@ using Microsoft.Extensions.Logging;
 namespace Kerbscope.Agents.Llm;
 
 /// <summary>A daily limit, of money or of one visitor's questions, has no room for this call, so it was not made.</summary>
-public sealed class AiLimitReachedException() : Exception("A daily limit has no room for this AI call.");
+public sealed class AiLimitReachedException(AiStop stop = AiStop.DailyMoney)
+    : Exception("A daily limit has no room for this AI call.")
+{
+    public AiStop Stop { get; } = stop;
+}
+
+/// <summary>Why a call was not made.</summary>
+public enum AiStop
+{
+    /// <summary>The money for everybody today is spent.</summary>
+    DailyMoney,
+
+    /// <summary>Money remains, but other calls have set it aside.</summary>
+    Busy,
+
+    /// <summary>This visitor's questions for today are used up.</summary>
+    Visitor
+}
 
 /// <summary>Money set aside for one call, on the day that it began.</summary>
 public sealed record AiHold(DateOnly Day, decimal Pounds);
@@ -38,8 +55,7 @@ public sealed class AiDailyLimit(
             return hold;
         }
 
-        await LogNoRoomAsync(hold, ct);
-        throw new AiLimitReachedException();
+        throw new AiLimitReachedException(await LogNoRoomAsync(hold, ct));
     }
 
     /// <summary>Replaces the money set aside with the real cost. If that fails, the larger amount stays.</summary>
@@ -117,7 +133,7 @@ public sealed class AiDailyLimit(
     }
 
     /// <summary>Tells a spent limit from a busy moment, when other calls have set aside the rest.</summary>
-    private async Task LogNoRoomAsync(AiHold hold, CancellationToken ct)
+    private async Task<AiStop> LogNoRoomAsync(AiHold hold, CancellationToken ct)
     {
         var today = await store.ReadAsync(hold.Day, ct).WaitAsync(LongestWait, ct);
         if (today.Spent + hold.Pounds > options.DailyLimitPounds)
@@ -129,8 +145,11 @@ public sealed class AiDailyLimit(
                     today.Spent,
                     options.DailyLimitPounds);
             }
+
+            return AiStop.DailyMoney;
         }
-        else if (IsFirst(ref _busyOn, hold.Day))
+
+        if (IsFirst(ref _busyOn, hold.Day))
         {
             logger.LogWarning(
                 "An AI call was skipped at a busy moment: £{Pounds:0.00} spent today and £{HeldPounds:0.00} set aside, of £{LimitPounds}.",
@@ -138,6 +157,8 @@ public sealed class AiDailyLimit(
                 today.Held,
                 options.DailyLimitPounds);
         }
+
+        return AiStop.Busy;
     }
 
     private bool IsFirst(ref DateOnly last, DateOnly day)

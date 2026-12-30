@@ -88,7 +88,7 @@ public sealed partial class KerbscopeAgentHarness(
         timeoutCts.CancelAfter(TimeSpan.FromSeconds(harnessOptions.MaximumRunDurationSeconds));
         try
         {
-            var result = await RunWithinLimitAsync(runId, events, receipts, agent, handoff, request, onEvent, timeoutCts.Token);
+            var result = await RunWithinLimitAsync(runId, events, receipts, agent, handoff, request, onEvent, cancellationToken, timeoutCts.Token);
             // Whichever step found that the visitor has no car check left, the reply is that refusal.
             return lookups?.IsRefused == true
                 ? result with
@@ -141,6 +141,7 @@ public sealed partial class KerbscopeAgentHarness(
         AgentHandoff handoff,
         AgentRunRequest request,
         Func<AgentRunEvent, CancellationToken, ValueTask>? onEvent,
+        CancellationToken person,
         CancellationToken ct)
     {
         // The AI step stops a little early, so the checked facts can still be shown without it.
@@ -662,7 +663,7 @@ public sealed partial class KerbscopeAgentHarness(
             agent.Id != KerbscopeAgentCatalog.AdvocateLetterDrafterId &&
             offered.Length >= 2)
         {
-            var selection = await TrySelectFactsAsync(runId, agent, request, offered, aiCts.Token, ct);
+            var selection = await TrySelectFactsAsync(runId, agent, request, offered, aiCts.Token, person, ct);
             verification = new AnswerVerificationResult(selection.Chosen is not null, selection.ReasonCode);
             unusableReply = selection.Unusable;
             if (selection.Chosen is not null)
@@ -755,6 +756,7 @@ public sealed partial class KerbscopeAgentHarness(
         AgentRunRequest request,
         IReadOnlyList<AnswerFact> facts,
         CancellationToken aiLimit,
+        CancellationToken person,
         CancellationToken ct)
     {
         var prompt = new StringBuilder();
@@ -776,6 +778,8 @@ public sealed partial class KerbscopeAgentHarness(
 
         var options = llm.FactOptionsFor(llm.Model);
         options.ResponseFormat = ChatResponseFormat.ForJsonSchema(FactSelection.Schema);
+        (options.AdditionalProperties ??= [])[AiStep.Property] = AiStep.ChooseFacts;
+        options.AdditionalProperties[AiStep.PersonTokenProperty] = person;
 
         try
         {

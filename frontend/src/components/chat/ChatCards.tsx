@@ -22,7 +22,7 @@ export function FaultAnswer({ fault, children }: { fault: Fault; children: React
         {fullDetails(fault).map(([title, text]) => (
           <div key={title}>
             <dt className="text-text-primary text-base font-bold">{title}</dt>
-            <dd className="text-text-primary text-base leading-relaxed">{text}</dd>
+            <dd className="text-text-primary max-w-[68ch] text-base leading-relaxed">{text}</dd>
           </div>
         ))}
       </dl>
@@ -104,12 +104,12 @@ export function AssistantAnswer({
       {card ? (
         <CarAnswer card={card} />
       ) : (
-        <p className="text-text-primary text-base leading-relaxed break-words whitespace-pre-line">
+        <p className="text-text-primary max-w-[68ch] text-base leading-relaxed break-words whitespace-pre-line">
           {result.summary}
         </p>
       )}
       {result.draftLetter ? (
-        <div className="border-status-warning/50 bg-bg-primary rounded-md border p-3.5">
+        <div className="border-status-warning/50 bg-bg-primary rounded-md border p-4">
           <p className="text-status-warning text-base font-bold">
             Check this letter before you send it
           </p>
