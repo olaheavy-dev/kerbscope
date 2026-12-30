@@ -10,6 +10,7 @@ import {
   compareQuote,
 } from "@/components/QuoteMotLines";
 import { CHIP_CLASS, SUBMIT_CLASS } from "@/components/chat/cardClasses";
+import { LimitLine } from "@/components/ErrorBox";
 import { ErrorReference } from "@/components/ErrorReference";
 import { Notice } from "@/components/FinanceAnswer";
 import { PlusIcon, SumsIcon } from "@/components/Icons";
@@ -37,6 +38,7 @@ import {
   toRequest,
 } from "@/lib/quote/quoteForm";
 import { VehicleAuditError, fetchVehicleAudit } from "@/lib/vehicles/auditClient";
+import { limitOf } from "@/lib/vehicles/limits";
 
 const FAILED = "We could not check the quote just now. Your figures are still here. Try again.";
 
@@ -206,6 +208,7 @@ export function QuoteTool({
   const [failure, setFailure] = useState<string | null>(null);
   /** From the API, when it sent one with the failure. */
   const [reference, setReference] = useState<string>();
+  const limit = failure ? limitOf(failure) : null;
   const [checking, setChecking] = useState(false);
   /** The figures that the sums on the page were worked out from, or null. */
   const [asked, setAsked] = useState<Asked | null>(null);
@@ -620,7 +623,8 @@ export function QuoteTool({
             />
           </div>
 
-          {failure ? (
+          {limit ? <LimitLine limit={limit} /> : null}
+          {failure && !limit ? (
             <p
               role="alert"
               className="border-status-danger/50 bg-bg-primary text-status-danger rounded-md border px-4 py-3 text-sm"

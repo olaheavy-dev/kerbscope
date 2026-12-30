@@ -6,6 +6,7 @@ const GUIDE = "/guides/what-each-mot-result-means";
 const OTHER_GUIDES = {
   history: "/guides/how-to-read-a-used-cars-mot-history",
   viewing: "/guides/what-to-check-when-you-view-a-used-car",
+  return: "/guides/can-i-return-a-faulty-car",
   bill: "/guides/is-my-garage-bill-right",
 };
 const WIDTHS = [360, 390, 640, 768, 1024, 1080, 1440, 1920];
@@ -106,7 +107,7 @@ test("the header leads to the list, the card to the guide, and back", async ({ p
   await expect(page).toHaveURL(LIST);
   // Anywhere on the card, not only on its title.
   const cards = page.getByRole("article");
-  await expect(cards).toHaveCount(4);
+  await expect(cards).toHaveCount(5);
   const card = (await cards.filter({ hasText: "What each MOT result means" }).boundingBox())!;
   await page.mouse.click(card.x + card.width / 2, card.y + card.height - 12);
   await expect(page).toHaveURL(GUIDE);
@@ -180,6 +181,7 @@ for (const path of [OTHER_GUIDES.history, OTHER_GUIDES.viewing]) {
 }
 
 for (const [path, button, card] of [
+  [OTHER_GUIDES.return, "Open the rights check", "Your rights"],
   [OTHER_GUIDES.bill, "Open the quote check", "Garage quote"],
 ] as const) {
   test(`"${button}" opens the empty card in the chat`, async ({ page }) => {

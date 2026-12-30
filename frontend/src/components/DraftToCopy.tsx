@@ -1,3 +1,5 @@
+import { LimitLine } from "@/components/ErrorBox";
+import { limitOf } from "@/lib/vehicles/limits";
 import { type Ref, type ReactNode, useId, useState } from "react";
 
 import { SUBMIT_CLASS } from "@/components/chat/cardClasses";
@@ -41,6 +43,8 @@ export function DraftToCopy({
       ? `${noun === "letter" ? "Letter" : "Message"} copied`
       : "Could not copy. Select the text instead.";
 
+  const limit = typeof warning === "string" ? limitOf(warning) : null;
+
   async function copyWords() {
     if (!isConfirmed) return;
     let worked = true;
@@ -57,7 +61,9 @@ export function DraftToCopy({
       <label htmlFor={`${id}-draft`} className="text-text-primary text-base font-bold">
         Your {noun}
       </label>
-      {warning ? (
+      {limit ? (
+        <LimitLine limit={limit} id={`${id}-warning`} isAlert={false} />
+      ) : warning ? (
         <p id={`${id}-warning`} className="text-status-warning text-sm leading-relaxed">
           {warning}
         </p>

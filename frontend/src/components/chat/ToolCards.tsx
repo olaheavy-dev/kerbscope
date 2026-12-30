@@ -1,15 +1,16 @@
 import { type ComponentType, type MouseEvent, type ReactNode, useRef, useState } from "react";
 
 import {
-  CARD_CLASS,
   CHIP_CLASS,
   MAIN_CHIP_CLASS,
   PANEL_CLASS,
   RIGHT_PANEL_CLASS,
 } from "@/components/chat/ChatCards";
+import { QuotePanel, RightsPanel } from "@/components/chat/ToolPictures";
 import { Waiting } from "@/components/chat/Waiting";
 import { WhoCanHelp } from "@/components/chat/WhoCanHelp";
 import { LargeWindow, type OpenWindow } from "@/components/DetailsDialog";
+import { LimitLine } from "@/components/ErrorBox";
 import {
   CalendarCheckIcon,
   ExpandIcon,
@@ -28,6 +29,7 @@ import { type RightsSummary, RightsTool, type RightsToolHandle } from "@/compone
 import { formatMoney } from "@/lib/quote/money";
 import { PRIVATE_SALE, rightsAnswer, rightsInShort } from "@/lib/rights/rights";
 import { formatDate } from "@/lib/vehicles/dates";
+import { limitOf } from "@/lib/vehicles/limits";
 
 type Icon = ComponentType<{ className?: string }>;
 interface Row {
@@ -143,7 +145,13 @@ function CheckState({
   text: string;
 }) {
   if (checking) return <Waiting title={title} text={text} />;
-  return failure ? <p className="text-status-danger text-base font-medium">{failure}</p> : null;
+  if (!failure) return null;
+  const limit = limitOf(failure);
+  return limit ? (
+    <LimitLine limit={limit} isAlert={false} />
+  ) : (
+    <p className="text-status-danger text-base font-medium">{failure}</p>
+  );
 }
 
 /** A card whose form is in the large window. What the person typed stays there when it closes. */
@@ -153,6 +161,7 @@ export function ToolCard({
   WindowIcon,
   number,
   said,
+  picture,
   card,
   children,
 }: {
@@ -163,6 +172,8 @@ export function ToolCard({
   number: number;
   /** For a screen reader, when a result arrives after the window closed. */
   said: string;
+  /** Before there is a result. */
+  picture?: ReactNode;
   card: (open: OpenWindow) => ReactNode;
   children: ReactNode;
 }) {
@@ -174,34 +185,40 @@ export function ToolCard({
       ref={ref}
       tabIndex={-1}
       aria-label={numbered(name)}
-      className={`${CARD_CLASS} scroll-mt-16 outline-none`}
+      className="border-border-primary bg-bg-secondary @container min-w-0 scroll-mt-16 rounded-lg border outline-none"
     >
-      <LargeWindow
-        title={
-          WindowIcon ? (
-            <span className="flex items-center gap-3">
-              <WindowIcon className="text-accent-primary h-6 w-6 shrink-0" />
-              {title}
-            </span>
-          ) : (
-            title
-          )
-        }
-        keepsContent
-        trigger={card}
-        onClosed={() => {
-          // The button that opened the window can be gone, because the card has a result now.
-          const field = document.activeElement;
-          // Chrome can still name a part of the closed window here.
-          const isLost = !field || field === document.body || field.closest("dialog:not([open])");
-          if (isLost) ref.current?.focus({ preventScroll: true });
-        }}
-      >
-        {children}
-      </LargeWindow>
-      <p role="status" className="sr-only">
-        {said}
-      </p>
+      <div className="flex flex-col @xl:flex-row">
+        {picture}
+        <div className="flex min-w-0 flex-1 flex-col gap-4 p-4 sm:p-6">
+          <LargeWindow
+            title={
+              WindowIcon ? (
+                <span className="flex items-center gap-3">
+                  <WindowIcon className="text-accent-primary h-6 w-6 shrink-0" />
+                  {title}
+                </span>
+              ) : (
+                title
+              )
+            }
+            keepsContent
+            trigger={card}
+            onClosed={() => {
+              // The button that opened the window can be gone, because the card has a result now.
+              const field = document.activeElement;
+              // Chrome can still name a part of the closed window here.
+              const isLost =
+                !field || field === document.body || field.closest("dialog:not([open])");
+              if (isLost) ref.current?.focus({ preventScroll: true });
+            }}
+          >
+            {children}
+          </LargeWindow>
+          <p role="status" className="sr-only">
+            {said}
+          </p>
+        </div>
+      </div>
     </article>
   );
 }
@@ -254,6 +271,8 @@ export function QuoteCard({
           : (failure ??
             (isOld ? `${CHANGED_QUOTE.title}. ${CHANGED_QUOTE.cardText}` : (words?.heading ?? "")))
       }
+      // An old answer is still a result, so the drawing of an empty card does not come back.
+      picture={checked && words && look ? null : <QuotePanel />}
       card={(open) =>
         checked && words && look ? (
           <>
@@ -278,11 +297,16 @@ export function QuoteCard({
                 ...(mot ? [{ Icon: RecordIcon, name: mot.name, value: mot.value }] : []),
               ]}
             />
-            {[words.note, mot?.problem].filter(Boolean).map((note) => (
-              <p key={note} className="text-text-primary text-base leading-relaxed">
-                {note}
-              </p>
-            ))}
+            {[words.note, mot?.problem].filter(Boolean).map((note) => {
+              const limit = limitOf(note!);
+              return limit ? (
+                <LimitLine key={note} limit={limit} isAlert={false} />
+              ) : (
+                <p key={note} className="text-text-primary text-base leading-relaxed">
+                  {note}
+                </p>
+              );
+            })}
             {/* The same key before and after the result, so that the main button stays the same element. A window that
                 opened from it then gives it the focus back. */}
             <div key="buttons" className={BUTTONS_CLASS}>
@@ -402,6 +426,7 @@ export function RightsCard({
       name="Your rights"
       number={number}
       said={checking ? CHECKING_RIGHTS : (failure ?? answer?.headline ?? "")}
+      picture={answer ? null : <RightsPanel />}
       card={(open) =>
         answer ? (
           <>

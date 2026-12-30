@@ -2,7 +2,7 @@ import type { ComponentType, ReactNode } from "react";
 
 import { MAIN_CHIP_CLASS, PANEL_CLASS } from "@/components/chat/cardClasses";
 import { Waiting } from "@/components/chat/Waiting";
-import { ErrorBox } from "@/components/ErrorBox";
+import { ErrorBox, LimitLine } from "@/components/ErrorBox";
 import { ErrorReference } from "@/components/ErrorReference";
 import { FINANCE_LAW, LawLink } from "@/components/FinanceLaw";
 import {
@@ -41,6 +41,7 @@ import {
   readField,
 } from "@/lib/finance/financeForm";
 import { formatGbp } from "@/lib/finance/typed";
+import { type Limit, limitOf } from "@/lib/vehicles/limits";
 import type { CheckedFinance, FinanceCheck } from "@/lib/finance/useFinanceCheck";
 
 type Icon = ComponentType<{ className?: string }>;
@@ -483,6 +484,12 @@ type FailedView = Extract<FinanceCheck["view"], { kind: "failed" }>;
 const failedLine = ({ reason }: FailedView) =>
   `${STILL_THERE} ${reason ?? "Try again in a moment."}`;
 
+/** A limit that stopped the check, in the same words as any other failure. Null when it was something else. */
+export function limitWithFigures(view: FailedView): Limit | null {
+  const limit = view.reason ? limitOf(view.reason) : null;
+  return limit && { ...limit, title: `${FAILED}.`, line: failedLine(view) };
+}
+
 /** The heading that a person sees, as the name of the answer area for a person who hears the page. */
 function headingOf(view: FinanceCheck["view"]): string {
   switch (view.kind) {
@@ -505,6 +512,7 @@ function headingOf(view: FinanceCheck["view"]): string {
 /** The answer in the large window, or what stands in its place until there is one. */
 export function FinanceAnswer({ check }: { check: FinanceCheck }) {
   const { view } = check;
+  const limit = view.kind === "failed" ? limitWithFigures(view) : null;
   // The answer itself takes the focus. These change while the focus is somewhere else.
   const said =
     view.kind === "waiting"
@@ -553,9 +561,13 @@ export function FinanceAnswer({ check }: { check: FinanceCheck }) {
       ) : view.kind === "failed" ? (
         // The API's own reason, such as a limit: nothing is broken.
         <Block>
-          <Notice tone="danger" title={FAILED}>
-            <p>{failedLine(view)}</p>
-          </Notice>
+          {limit ? (
+            <LimitLine limit={limit} isAlert={false} />
+          ) : (
+            <Notice tone="danger" title={FAILED}>
+              <p>{failedLine(view)}</p>
+            </Notice>
+          )}
           {view.reference ? <ErrorReference value={view.reference} /> : null}
           <div>
             <button type="button" onClick={() => void check.check()} className={MAIN_CHIP_CLASS}>
