@@ -4,7 +4,7 @@
 
 **Repository:** https://github.com/olaheavy-dev/kerbscope (Public, `olaheavy-dev` organisation)
 **Last Updated:** 2026-12-22
-**Branch Baseline:** `main` at `4d4bee0`
+**Branch Baseline:** `main` at `5e14b58`
 **Course Reference:** Production Agentic AI with .NET 10 & React (Rahul Sahay), adapted for `.NET 11` + Aspire 17.0.1 + Next.js 16 + React 19
 
 ---
@@ -45,16 +45,16 @@
 
 | PR | Commit | Summary |
 | :--- | :--- | :--- |
-| **#19** | `674d3b6` | Reqnroll BDD acceptance test suite (`Kerbscope.AcceptanceTests`) |
-| **#20** | `b146601` | RAG corpus blueprint (`docs/architecture/RAG_CORPUS.md`) and ADR 0004 |
-| **#21** | `ba6df33` | 8 UK OGL 3.0 RAG seed corpus docs, hybrid RRF ranker, `POST /v1/knowledge/search`, golden tests |
-| **#24, #26, #28, #30** | `3aee75f` | Approved `/product-design-review` specs & verified Light/Dark renders for Pages 2, 3, 4, and 5 (Issues #25, #27, #29, #31) |
-| **#32** | `3b4a13b` | Live GOV.UK DVLA VES v1 & DVSA MOT History v6 clients, wire DTOs, 24h cache, redaction, and `backend/.env` support |
-| **#34** | `bdc7a9f` | Scoped `pnpm` overrides resolving Dependabot alerts #20 (`vite`) and #21 (`semver`) |
-| **#35** | `2a38405` | Page 1 v5.1 design tokens, self-hosted fonts, `ThemeToggle`, and Idle Home shell (Part 1 of #9) |
-| **#36** | `a25ccd6` | Page 1 v5.1 Active 40/60 Split, 3D Showroom, docked tray, JEV quote verifier, and grounded RAG follow-ups (Part 2, closes #9) |
-| **#37** | `75b9582` | Responsive 768 px side-by-side split, mobile car-first ordering, and `768×600` stage scrolling |
-| **#38** | `4d4bee0` | Visual elevation pass (`Icons.tsx`, studio spotlight, 4 spec tiles, zero column duplication, unconditional MOT status) |
+| **#19** | `619594b` | Reqnroll BDD acceptance test suite (`Kerbscope.AcceptanceTests`) |
+| **#20** | `c886920` | RAG corpus blueprint (`docs/architecture/RAG_CORPUS.md`) and ADR 0004 |
+| **#21** | `f1a2ceb` | 8 UK OGL 3.0 RAG seed corpus docs, hybrid RRF ranker, `POST /v1/knowledge/search`, golden tests |
+| **#24, #26, #28, #30** | `0a861f2` | Approved `/product-design-review` specs & verified Light/Dark renders for Pages 2, 3, 4, and 5 (Issues #25, #27, #29, #31) |
+| **#32** | `bb2f36d` | Live GOV.UK DVLA VES v1 & DVSA MOT History v6 clients, wire DTOs, 24h cache, redaction, and `backend/.env` support |
+| **#34** | `d0666ea` | Scoped `pnpm` overrides resolving Dependabot alerts #20 (`vite`) and #21 (`semver`) |
+| **#35** | `ca6f7d2` | Page 1 v5.1 design tokens, self-hosted fonts, `ThemeToggle`, and Idle Home shell (Part 1 of #9) |
+| **#36** | `e5c31bf` | Page 1 v5.1 Active 40/60 Split, 3D Showroom, docked tray, JEV quote verifier, and grounded RAG follow-ups (Part 2, closes #9) |
+| **#37** | `31d0378` | Responsive 768 px side-by-side split, mobile car-first ordering, and `768×600` stage scrolling |
+| **#38** | `5e14b58` | Visual elevation pass (`Icons.tsx`, studio spotlight, 4 spec tiles, zero column duplication, unconditional MOT status) |
 
 ---
 

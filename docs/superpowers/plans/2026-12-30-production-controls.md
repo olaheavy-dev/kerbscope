@@ -6,4 +6,4 @@ The [production guide](../../architecture/PRODUCTION.md#the-parts) lists the mem
 2. Check each service against its documented limit. Only the two servers need a health check. The database step runs once and exits.
 3. Run the production checks and the full project check. Leave the release settings alone. Record the scope in the [handover](../../planning/status.md).
 
-**Finding (P2, check coverage).** On `a307822c`, `ServiceLimits.test_each_service_keeps_its_documented_memory_limit` failed for the database step at half and twice the documented value. The same trials for the servers passed. No deployed value needs changing.
+**Finding (P2, check coverage).** On `42c8b1e0`, `ServiceLimits.test_each_service_keeps_its_documented_memory_limit` failed for the database step at half and twice the documented value. The same trials for the servers passed. No deployed value needs changing.

@@ -6,7 +6,7 @@
 
 **Issues:** #271, #62, #273, #167, #274, #61, #268, #272, #168, #334, #336, #282, #286. The host and its rules are in #256. #335 is done (#354). #162 and #163 were compared with the pages on 28 December 2026, and nothing in their criteria is missing.
 
-**Spec:** the issues above, with the corrections in #256. This plan was written from a study of the code at `afe9604`. Nothing in it has been built yet.
+**Spec:** the issues above, with the corrections in #256. This plan was written from a study of the code at `c423b32`. Nothing in it has been built yet.
 
 ## Global constraints
 
