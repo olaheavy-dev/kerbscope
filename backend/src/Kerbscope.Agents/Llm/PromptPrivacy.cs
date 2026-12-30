@@ -33,7 +33,7 @@ internal static partial class PromptPrivacy
         "my", "no", "of", "on", "or", "so", "to", "uk", "up", "us", "we",
         "add", "age", "ago", "aid", "aim", "air", "all", "and", "any", "are", "ask", "bad", "big", "bit", "but", "buy", "cam", "can",
         "car", "cyl", "did", "diy", "due", "end", "eng", "far", "fee", "few", "fit", "fix", "for", "fun", "gap", "gas", "get", "got",
-        "had", "has", "her", "him", "his", "hit", "hot", "how", "ice", "its", "job", "key", "kit", "law", "led", "let", "lie", "lip",
+        "had", "has", "her", "him", "his", "hit", "hot", "how", "ice", "its", "job", "key", "kit", "law", "let", "lie", "lip",
         "log", "lot", "low", "man", "max", "may", "met", "mid", "nav", "new", "nor", "not", "now", "off", "oil",
         "old", "one", "our", "out", "own", "pad", "pay", "per", "pin", "pro", "put", "ran", "red", "reg", "rev", "rim", "run", "saw", "say",
         "see", "set", "she", "sit", "six", "tax", "ten", "the", "tie", "tip", "too", "top", "try", "two", "use", "van", "via", "was",
@@ -45,8 +45,8 @@ internal static partial class PromptPrivacy
     /// <summary>Makes, engines, car parts and money terms. People write these in capitals and without a gap too.</summary>
     private static readonly HashSet<string> CarTerms = new(StringComparer.OrdinalIgnoreCase)
     {
-        "abs", "amg", "awd", "bhp", "bmw", "cca", "cdi", "cgi", "cra", "dci", "dct", "dpf", "dsg", "ecu", "egr", "fca", "fsi", "gsi", "gti",
-        "hdi", "hpi", "kia", "kwh", "mot", "mpg", "mph", "ogl", "pcp", "psi", "rac", "rio", "rpm", "rwd", "sri", "suv", "sxi", "tdi",
+        "abs", "amg", "awd", "bhp", "bmw", "cca", "cdi", "cgi", "cra", "dci", "dct", "dpf", "dsg", "ecu", "egr", "eml", "esp", "fca", "fsh", "fsi", "gsi", "gti",
+        "hdi", "hpi", "kia", "kwh", "led", "lwb", "mot", "mpg", "mph", "ogl", "pcp", "psi", "rac", "rio", "rpm", "rwd", "sri", "suv", "sxi", "tdi",
         "tsi", "vat", "vin", "vti", "vtr", "vxi", "zoe"
     };
 
@@ -74,7 +74,7 @@ internal static partial class PromptPrivacy
     private static IEnumerable<(int Start, int End)> PlatesIn(string text, string? registrationNumber)
     {
         var letters = new PlainLetters(text);
-        return Find(CurrentPlate(), letters.Text)
+        return Find(CurrentPlate(), letters.Text).Where(match => !IsTwoSentenceParts(match))
             .Concat(Find(SpelledPlate(), letters.Text))
             .Concat(OwnPlate(letters.Text, registrationNumber) ?? Enumerable.Empty<Match>())
             .Concat(new[] { SpacedPlate(), PrefixPlate(), SuffixPlate(), NorthernIrishPlate() }
@@ -110,7 +110,7 @@ internal static partial class PromptPrivacy
     /// <summary>Two words around two figures both have to be ordinary, because "my 12 bcd" can be a plate.</summary>
     private static bool IsOrdinary(Match match)
     {
-        if (ModelName().IsMatch(match.Value))
+        if (ModelName().IsMatch(match.Value) || IsTwoSentenceParts(match))
         {
             return true;
         }
@@ -120,6 +120,14 @@ internal static partial class PromptPrivacy
         return match.Groups["word"].Captures.All(word =>
             CarTerms.Contains(word.Value) || (hasGap && !isCapitals && CommonWords.Contains(word.Value)));
     }
+
+    /// <summary>"I live in SK14, but" and "in SK14 (MOT there)". The comma or bracket and the ordinary word both have to be there.</summary>
+    private static bool IsTwoSentenceParts(Match match) =>
+        PlaceThenWord().Match(match.Value).Groups["word"] is { Success: true } word
+        && (CarTerms.Contains(word.Value) || (word.Value.Any(char.IsLower) && CommonWords.Contains(word.Value)));
+
+    [GeneratedRegex(@"^[A-Z]{2}[0-9]{2}(?:[,.;:!?)]+\s+|\s*\()(?<word>[A-Z]{3})$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex PlaceThenWord();
 
     /// <summary>"AB12 CDE". A place and a word, such as "SW19 for", also goes, which does not change the topic.</summary>
     [GeneratedRegex(Start + "[A-Z]{2}[0-9]{2}" + Gap + "[A-Z]{3}" + End, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
@@ -145,7 +153,7 @@ internal static partial class PromptPrivacy
     [GeneratedRegex(Start + "(?=[A-Z]*[IZ])(?<word>[A-Z]{2,3})" + Gap + "[0-9]{1,4}" + End, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex NorthernIrishPlate();
 
-    /// <summary>Models with the shape of a Northern Irish plate: "ID.3", "iX35", "iQ" and "ZS 2019".</summary>
-    [GeneratedRegex(@"^(?:ID[\s.]?[3-7]|IX\s?(?:[1-3]|20|35|55)|IQ\s?[1-9]|ZS\s20[12][0-9])$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    /// <summary>Models with the shape of a Northern Irish plate: "ID.3", "iX35", "iQ" and "ZS, 2019".</summary>
+    [GeneratedRegex("^(?:ID" + Gap + "[3-7]|IX" + Gap + "(?:[1-3]|20|35|55)|IQ" + Gap + "[1-9]|ZS" + Mark + "+20[12][0-9])$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex ModelName();
 }

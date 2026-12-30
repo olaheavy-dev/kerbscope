@@ -102,6 +102,9 @@ public sealed class PlateCleaningTests
             "Was it 1 owner, or 2? By 10, the bus had gone. Is it 30 days, or six months?",
             "BMW 320d, Audi A3, VW ID.3, Golf Mk7, 1.6 TDI, 2.0 TSI, Euro 6, ULEZ £12.50 a day",
             "CRA 2015 s.22 [OGL-3.0] (Short-term right to reject within 30 days): the text",
+            "Audi A3, FSH", "Audi A3 FSH, 5 doors", "BMW M3 (FSH)", "BMW X5, LED lights", "Transit T350 (LWB)", "A 4, EML on", "Golf R 32: ESP light",
+            "MG ZS, 2019", "MG ZS (2021)", "VW ID. 3", "VW ID: 4, or BMW iX, 3",
+            "It is in SK14, but I live in SW19. The dealer is in LS27 (MOT there)",
             "½ of £90, 1.6mm, 30cm², 5°C, ™ and №5"
         ];
         // Words with a number between them, joined in every ordinary way.
