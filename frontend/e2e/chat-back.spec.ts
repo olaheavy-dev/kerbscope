@@ -352,3 +352,95 @@ test("a direct visit to /chat shows the home page", async ({ page }) => {
   await expect.poll(() => path(page)).toBe("/");
   expect(errors).toEqual([]);
 });
+
+const GUIDE_PATH = "/guides/is-my-garage-bill-right";
+const fromGuide = async (page: Page) => {
+  await page.getByRole("link", { name: "Open the quote check" }).click();
+  await expect(page).toHaveURL(/\/chat$/);
+};
+
+test("from a guide, one Back returns to the guide, and Forward to the chat", async ({ page }) => {
+  await page.goto(GUIDE_PATH);
+  await fromGuide(page);
+  await expect(turns(page)).toHaveCount(1);
+  await page.goBack();
+  await expect(page).toHaveURL(/bill-right$/);
+  await page.goForward();
+  await expect(turns(page)).toBeVisible();
+  await expect(turns(page)).toHaveCount(1);
+});
+
+test("with a kept chat, a guide's button adds its card, and Back returns to the guide", async ({
+  page,
+}) => {
+  await startChat(page);
+  await page.getByRole("contentinfo").getByRole("link", { name: "Guides" }).click();
+  await page.locator(`a[href="${GUIDE_PATH}"]`).first().click();
+  await expect(page).toHaveURL(/bill-right$/);
+  await fromGuide(page);
+  await expect(turns(page)).toHaveCount(2);
+  await page.goBack();
+  await expect(page).toHaveURL(/bill-right$/);
+  await page.goForward();
+  await expect(turns(page).last()).toBeVisible();
+  await expect(turns(page)).toHaveCount(2);
+});
+
+test('"Start again" after a guide shows home, and Back returns to the guide', async ({ page }) => {
+  await page.goto(GUIDE_PATH);
+  await fromGuide(page);
+  await page.getByRole("button", { name: "Start again" }).click();
+  await expect(home(page)).toBeVisible();
+  await expect(page).toHaveURL(/:\d+\/$/);
+  await page.goBack();
+  await expect(page).toHaveURL(/bill-right$/);
+});
+
+test("a reload after a guide shows home, and Back returns to the guide", async ({ page }) => {
+  await page.goto(GUIDE_PATH);
+  await fromGuide(page);
+  await page.reload();
+  await expect(home(page)).toBeVisible();
+  await expect(page).toHaveURL(/:\d+\/$/);
+  await page.goBack();
+  await expect(page).toHaveURL(/bill-right$/);
+});
+
+test("after a guide, Back closes a window first, and then returns to the guide", async ({
+  page,
+}) => {
+  await page.goto(GUIDE_PATH);
+  await fromGuide(page);
+  await page.getByRole("button", { name: "Type in the quote" }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await expect(turns(page)).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(/bill-right$/);
+});
+
+test("a card's address typed on the home page keeps the home step below", async ({ page }) => {
+  await page.goto("/");
+  await page.waitForLoadState("networkidle");
+  await page.evaluate(() => void (window.location.hash = "quote"));
+  await expect(page).toHaveURL(/\/chat$/);
+  await expect(turns(page)).toHaveCount(1);
+  await page.getByRole("button", { name: "Start again" }).click();
+  await expect(home(page)).toBeVisible();
+  await expect(page).toHaveURL(/:\d+\/$/);
+});
+
+test('the header\'s "Garage quote" on the home page adds no second home step', async ({ page }) => {
+  await page.goto("/");
+  await page.waitForLoadState("networkidle");
+  await page.getByRole("banner").getByRole("link", { name: "Garage quote" }).click();
+  await expect(page).toHaveURL(/\/chat$/);
+  const paths = await page.evaluate(() =>
+    (window as unknown as { navigation: { entries(): { url: string }[] } }).navigation
+      .entries()
+      .map(({ url }) => new URL(url).pathname),
+  );
+  expect(paths.slice(-2)).toEqual(["/", "/chat"]);
+  expect(paths.filter((each) => each === "/")).toHaveLength(1);
+});

@@ -22,6 +22,8 @@ const MOVES = [
   "ask",
   "card",
   "finance",
+  "guide",
+  "window",
   "back",
   "forward",
   "footer",
@@ -90,6 +92,9 @@ for (let seed = 1; seed <= 12; seed++) {
       const path = new URL(page.url()).pathname;
       const onChatPage = path === "/" || path === "/chat";
       const again = page.getByRole("button", { name: "Start again" });
+      const inWindow = page.getByRole("button", { name: /^(Type in|Go on with) the quote$/ });
+      // Where the person is before a move that takes them on.
+      let from = path;
       if (move === "ask" && onChatPage) {
         await page.getByRole("textbox", { name: /question/ }).fill(`Question ${done.length}?`);
         await page.keyboard.press("Enter");
@@ -108,6 +113,21 @@ for (let seed = 1; seed <= 12; seed++) {
         await page.getByRole("button", { name: "Finance offer" }).click();
         await expect(page).toHaveURL(/\/chat$/);
         cards += 1;
+      } else if (move === "guide") {
+        // A guide's button opens the card. The guide is where the person was last.
+        await page.getByRole("contentinfo").getByRole("link", { name: "Guides" }).click();
+        await expect(page).toHaveURL(/\/guides$/);
+        await page.locator('a[href="/guides/is-my-garage-bill-right"]').first().click();
+        await expect(page).toHaveURL(/bill-right$/);
+        from = new URL(page.url()).pathname;
+        await page.getByRole("link", { name: "Open the quote check" }).click();
+        await expect(page).toHaveURL(/\/chat$/);
+        cards += 1;
+      } else if (move === "window" && (await inWindow.first().isVisible())) {
+        await inWindow.first().click();
+        await expect(page.getByRole("dialog")).toBeVisible();
+        await page.goBack();
+        await expect(page.getByRole("dialog")).toBeHidden();
       } else if (move === "back" && can.back) await page.goBack();
       else if (move === "forward" && can.forward) await page.goForward();
       else if (move === "footer") {
@@ -129,10 +149,20 @@ for (let seed = 1; seed <= 12; seed++) {
       const after = `after ${done.join(", ")}`;
       await expect.poll(() => wrong(page), { message: after }).toBe("");
       // The conversation is in the page, shown or hidden, with each card that was asked for.
-      if (new URL(page.url()).pathname !== "/guides") {
+      const at = new URL(page.url()).pathname;
+      if (!at.startsWith("/guides")) {
         await expect(turns(page), after).toHaveCount(cards);
       }
       expect((await steps(page)).join(" "), after).not.toContain("/chat /chat");
+      // Back always shows the page that the person saw last.
+      if (["ask", "card", "finance", "guide", "elsewhere"].includes(move) && at !== from) {
+        await page.goBack();
+        await expect.poll(() => new URL(page.url()).pathname, { message: after }).toBe(from);
+        await expect.poll(() => wrong(page), { message: after }).toBe("");
+        await page.goForward();
+        await expect.poll(() => new URL(page.url()).pathname, { message: after }).toBe(at);
+        await expect.poll(() => wrong(page), { message: after }).toBe("");
+      }
     }
     expect(new Set(sent).size, "a question sent twice").toBe(sent.length);
   });

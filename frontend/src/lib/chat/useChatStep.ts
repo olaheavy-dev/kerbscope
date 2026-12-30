@@ -29,6 +29,17 @@ function addStep() {
     window.history.pushState({ kerbscopeChat: true }, "", CHAT_ADDRESS);
 }
 
+/**
+ * A card that the address names (/#quote) opens on the step that named it, so no home step is added that the
+ * person never saw: one Back returns to where they were. `isOverHome` is true when that step was added over
+ * our own home page, as for an address that is typed there.
+ */
+export function nameChatStep(isOverHome: boolean) {
+  if (window.location.pathname !== "/" || isLeaving) return;
+  // Next.js adds its own marks to these, and tells the page of the new address.
+  window.history.replaceState(isOverHome ? { kerbscopeChat: true } : null, "", CHAT_ADDRESS);
+}
+
 /** Goes from the chat's address to the home page: after "Start again", a reload, Forward or a link to "/". */
 export function leaveChatAddress() {
   stepWaits = false;

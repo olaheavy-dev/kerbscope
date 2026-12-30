@@ -75,7 +75,7 @@ import {
   type ToolTopic,
   watchChatRequests,
 } from "@/lib/chat/handoff";
-import { useChatStep } from "@/lib/chat/useChatStep";
+import { nameChatStep, useChatStep } from "@/lib/chat/useChatStep";
 import { type Asked, earlierFor, topicOf, turnOf } from "@/lib/chat/earlier";
 import { isFinanceQuestion } from "@/lib/finance/question";
 import { isTourRequest } from "@/lib/help/tourRequest";
@@ -348,9 +348,11 @@ export function ChatPage({ below }: { below?: ReactNode }) {
   // A link on another page can send a card here. Next.js can keep this page while the person is on
   // the other one, so this runs each time that the chat shows. The wait lets React's checks in
   // development run it twice without losing the request.
-  const showRequest = useEffectEvent(() => {
-    const request = takeChatRequest() ?? takeAddressRequest();
+  const showRequest = useEffectEvent((isTyped: boolean) => {
+    const sent = takeChatRequest();
+    const request = sent ?? takeAddressRequest();
     if (!request) return;
+    if (!sent) nameChatStep(isTyped);
     openedByOtherPageRef.current = true;
     show();
     const { topic } = request;
@@ -372,11 +374,11 @@ export function ChatPage({ below }: { below?: ReactNode }) {
     let isShown = true;
     void Promise.resolve().then(() => {
       if (!isShown) return;
-      showRequest();
+      showRequest(false);
     });
-    const stopWatching = watchChatRequests(() => showRequest());
+    const stopWatching = watchChatRequests(() => showRequest(false));
     // Somebody can type or paste the address of a card while the chat is open.
-    const onAddress = () => showRequest();
+    const onAddress = () => showRequest(true);
     window.addEventListener("hashchange", onAddress);
     return () => {
       isShown = false;
