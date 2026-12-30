@@ -92,7 +92,7 @@ public sealed partial class ConversationTests
 
             foreach (var question in earlier.Where(q => q.Question != message.Says))
             {
-                var isFollowed = (message.Subject ?? message.Follows) is { } number && earlier[number - 1] == question;
+                var isFollowed = (message.Subject ?? message.Follows) is > 0 and var number && earlier[number - 1] == question;
                 Assert.All(picking, sent => Assert.Equal(isFollowed, sent.Contains(question.Question, StringComparison.Ordinal)));
             }
 
@@ -164,6 +164,53 @@ public sealed partial class ConversationTests
         }
 
         Assert.True(worse.Count == 0, $"{worse.Count} worse\n{string.Join('\n', worse.Take(20))}");
+    }
+
+    /// <summary>These name no subject, so a fault code from before still counts.</summary>
+    [Theory]
+    [InlineData("is that code serious?")]
+    [InlineData("what does that code mean?")]
+    [InlineData("is that fault serious?")]
+    [InlineData("is it an easy fix?")]
+    [InlineData("is that a big problem?")]
+    [InlineData("can I ignore this issue?")]
+    [InlineData("will it still pass?")]
+    [InlineData("is it a big job?")]
+    public async Task AFollowUpAboutAFaultKeepsItsCode(string says)
+    {
+        foreach (var car in new[] { null, Fiesta })
+        {
+            var result = await new Chat(new ScriptedAi(History, "1", ["obd.code"])).AskAsync(
+                new AgentRunRequest(says, car, History: [new("What does P0420 mean?", HelpTopic.History)]));
+
+            Assert.Contains("obd.code", result.FactIds);
+        }
+    }
+
+    [Theory]
+    [InlineData("what is the price of the car?")]
+    [InlineData("is the car ok?")]
+    [InlineData("any faults?")]
+    [InlineData("any problems?")]
+    public async Task AQuestionAboutTheCarShowsNoOldFaultCode(string says)
+    {
+        var result = await new Chat(new ScriptedAi(History, "1", ["vehicle.identity"])).AskAsync(
+            new AgentRunRequest(says, Fiesta, History: [new("What does P0420 mean?", HelpTopic.History)]));
+
+        Assert.DoesNotContain("obd.code", result.FactIds);
+    }
+
+    /// <summary>"Is this any good?" was about the open car, so "why?" is too, and not about the code from before it.</summary>
+    [Fact]
+    public async Task AFollowUpNeverGoesBackPastAQuestionAboutTheOpenCar()
+    {
+        var chat = new Chat(new ScriptedAi(History, "2", ["vehicle.identity"]));
+
+        var result = await chat.AskAsync(new AgentRunRequest("why?", Fiesta, History:
+            [new("What does P0420 mean?", HelpTopic.History), new("is this any good?", HelpTopic.History, ["mot.defects"], Fiesta)]));
+
+        Assert.DoesNotContain("obd.code", result.FactIds);
+        Assert.Contains("is this any good?", chat.Ai!.Sent[1], StringComparison.Ordinal);
     }
 
     /// <summary>"Is this any good?" after another topic is about the open car, so the AI has to know that there is one.</summary>
@@ -341,10 +388,10 @@ public sealed partial class ConversationTests
     {
         var chat = new Chat(new ScriptedAi(History, "1", ["vehicle.identity"]));
         var plain = await new Chat(new ScriptedAi(History, null, ["vehicle.identity"])).AskAsync(
-            new AgentRunRequest("Is it taxed?", Corsa));
+            new AgentRunRequest("is it ok?", Corsa));
 
         var result = await chat.AskAsync(new AgentRunRequest(
-            "Is it taxed?", Corsa, History: [new(attack, HelpTopic.Rights, ["rights.window"])]));
+            "is it ok?", Corsa, History: [new(attack, HelpTopic.Rights, ["rights.window"])]));
 
         Assert.Equal(plain.Summary, result.Summary);
         Assert.Equal(plain.FactIds, result.FactIds);
@@ -501,7 +548,7 @@ public sealed partial class ConversationTests
 
     /// <param name="Specialist">The stand-in's choice.</param>
     /// <param name="Follows">The number of the earlier question that the stand-in links, among those that are sent.</param>
-    /// <param name="Subject">The number of the question that says what the linked one is about, when that is another one.</param>
+    /// <param name="Subject">The number of the question that says what the linked one is about, when that is another one. 0: the new question has its own.</param>
     /// <param name="Facts">The stand-in's choice of facts.</param>
     /// <param name="Needs">The facts that a good answer shows.</param>
     /// <param name="Never">The facts of an earlier subject, which must be gone.</param>

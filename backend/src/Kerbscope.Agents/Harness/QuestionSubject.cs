@@ -14,16 +14,18 @@ internal static partial class QuestionSubject
     /// </summary>
     private static readonly HashSet<string> OpenWords = new(
         """
-        a about actually after again all also am an and any anything are as ask at bad badly be because been before being but by
-        can cant car cause caused causes cheap cheaper clear come common concerned could cost costly costs dangerous did didnt do
-        does doesnt doing done dont drive driving else ever expensive explain first fix fixed fixing for from further get gets go
-        going good got had happen happened happens has have he help here hi how i if ill im important in is isnt it its ive just
-        keep kind know last legal likely long longer look lot make many matter maybe me mean means might more much must my need
-        needs no normal not now of off ok okay on one ones or other please possible price put really repair repaired replace
-        replaced reset right safe say same second see serious seriously she should so some something soon sort still stop sure
-        tell than thank thanks that thats the their them then there these they thing things think this those to too true
-        understand until up urgent us use usual usually very wait want was way we well were what whats when where which who why
-        will with without wont worried worry worse would wrong yes yet you your
+        a about actually after again all also am an and any anything are as ask at bad badly be because been
+        before being big but by can cant cause caused causes cheap cheaper clear code come common concerned cost
+        costly costs could dangerous did didnt do does doesnt doing done dont drive driving easily easy else
+        ever expensive explain fault first fix fixed fixing for from further get gets go going good got had
+        happen happened happens has have he help here hi how i if ignore ill im important in is isnt issue it
+        its ive job just keep kind know last legal likely long longer look lot make many matter maybe me mean
+        means might more much must my need needs no normal not now of off ok okay on one ones or other pass
+        please possible problem put really repair repaired replace replaced reset right safe same say second see
+        serious seriously she should small so some something soon sort still stop sure tell than thank thanks
+        that thats the their them then there these they thing things think this those to too true understand
+        until up urgent us use usual usually very wait want was way we well were what whats when where which who
+        why will with without wont worried worry worse would wrong yes yet you your
         """.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries), StringComparer.OrdinalIgnoreCase);
 
     public static bool IsIn(string? question) => Word().Matches(question ?? string.Empty)
@@ -31,7 +33,8 @@ internal static partial class QuestionSubject
 
     /// <summary>
     /// The question that says what the linked one is about: itself, or the nearest one before it with a subject. So the
-    /// second "is that ..." in a row still knows the fault.
+    /// second "is that ..." in a row still knows the fault. It never goes from a question about the open car to one from before
+    /// there was a car: "is this any good?" was about the car then.
     /// </summary>
     public static EarlierQuestion Of(IReadOnlyList<EarlierQuestion> earlier, int linked)
     {
@@ -41,10 +44,17 @@ internal static partial class QuestionSubject
             {
                 return earlier[i];
             }
+
+            if (i > 0 && HasCar(earlier[i]) && !HasCar(earlier[i - 1]))
+            {
+                break;
+            }
         }
 
         return earlier[linked];
     }
+
+    private static bool HasCar(EarlierQuestion question) => !string.IsNullOrWhiteSpace(question.RegistrationNumber);
 
     [GeneratedRegex(@"[\p{L}\p{N}'\u2019]+")]
     private static partial Regex Word();

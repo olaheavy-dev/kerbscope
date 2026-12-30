@@ -19,8 +19,8 @@ The page sends whole questions, at most 1,000 characters each, as for a new ques
 
 1. The page keeps the questions in the open tab only. It sends those about the car that is open, or about no car.
 2. The call that already chooses the specialist also returns `follows`: the number of the earlier question that this one goes on from, or `none`. Both are ids from a fixed list, so [decision 0006](../../decisions/0006-warnings-first-answers.md) holds: no text from the AI is shown. There is no extra AI call.
-3. Follow-ups can come in a row: "What does P0420 mean?", "is that serious?", "can I still drive with it?". When the linked question names no subject, our code goes back to the nearest one before it that does (`QuestionSubject`). Only that question goes to the call that chooses the facts.
-4. Our guides are searched with the new question alone first. The earlier question helps only when that finds nothing and the new question names no subject. A fault code in it is looked up again on the same condition. So a wrong link cannot replace what a question finds itself, and "what about the mileage?" leaves the old code behind.
+3. Follow-ups can come in a row: "What does P0420 mean?", "is that serious?", "can I still drive with it?". When the linked question names no subject, our code goes back to the nearest one before it that does (`QuestionSubject`). It never goes back from a question about the open car to one from before a car was open.
+4. The linked question helps only when the new one gives nothing alone: it names no subject, has no fault code, and finds nothing in our guides, buyer rights included. `KerbscopeAgentHarness` decides this in one place. Then the linked question helps to search the guides, and its fault code is looked up again. In every other case the checked facts are the ones with no link. The call that chooses among them reads the linked question only when the new one has no subject and no code, so that it knows what "that" is. So "what about the mileage?" leaves the old code behind.
 5. The AI that sorts a follow-up is told whether a car is open, never which one. So "is this any good?" is about that car, whatever came before.
 6. With no earlier question, both calls send exactly what they sent before, but for number plates that were missed until now. So the scores that were paid for still count.
 
@@ -36,11 +36,13 @@ The page sends whole questions, at most 1,000 characters each, as for a new ques
 ## Known limits
 
 - **Plates.** `PromptPrivacy` finds a plate by its shape, with any separator, and also when it is encoded or in other letter forms. It does not find:
-  - a dateless plate such as "1234 AB", which looks like any other number and word. The plate of the open car is always found, whatever its shape;
+  - a dateless plate such as "1234 AB", which looks like any other number and word. The plate of the open car is found in any shape, but not with look-alike letters or with words between its parts ("1234 and AB");
   - a plate in parts with other words between them ("it starts with LD21 and ends with VWI"), or with its end first, in one question or over some;
+  - a place and an ordinary word, such as "SK14, but", when they are in fact a plate;
   - a plate with a currency or a percent sign between its parts, because "a rim £120" is a price;
   - look-alike letters of another alphabet.
 - **Follow-ups in a row.** The subject is lost at the fourth, because only the last 3 questions are sent.
+- **A guide found by chance.** "Is that dangerous?" matches one of our guides alone. So after a question about a fault code, it does not look that code up again.
 - **Subjects.** A word that is not on our short list of words such as "is" and "serious" counts as a subject. The question then gets what it gets alone.
 - **A wrong link** can still give a question with no subject, such as "is that bad?", a passage about the wrong earlier question, when it finds nothing alone.
 - **An AI that obeys an attack** can choose the wrong topic. The answer still has only our sentences, checked facts of this car and its warnings.
@@ -56,7 +58,8 @@ Prices are in `AiPrice`: Haiku 5.5 takes $0.10 for a million tokens in, at $1.31
 
 ## Tests
 
-- `ConversationTests`: five conversations of 5 to 8 messages (`Data/conversations.json`) and a test for each rule. A stand-in plays the AI. One test links many wrong questions, and one stand-in obeys the attack.
+- `ConversationTests`: five conversations of 5 to 8 messages (`Data/conversations.json`) and a test for each rule. A stand-in plays the AI. One stand-in obeys the attack.
+- `WrongLinkTests`: every question in our sets, linked to every unlike one, with a car and without. The whole result and the facts to choose from must be the ones with no link, unless the question gave nothing alone.
 - `PlateCleaningTests`: about 2,800 ways to write a plate, and thousands of ordinary sentences that must stay as they are.
 - `ChatMemoryApiTests`: the whole server, with a follow-up, a change of car, the limits and the daily limit.
 - `earlier.test.ts` and `page.test.tsx`: what the page sends.
