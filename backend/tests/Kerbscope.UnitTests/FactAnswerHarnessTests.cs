@@ -125,7 +125,24 @@ public sealed class FactAnswerHarnessTests
         Assert.Equal("claude-haiku-4-5-20251001", ai.Options!.ModelId);
         Assert.Equal(256, ai.Options.MaxOutputTokens);
         Assert.Equal(0.2f, ai.Options.Temperature);
-        Assert.Null(ai.Options.AdditionalProperties);
+        // These are for our record of the call (#267). Neither is sent to the AI.
+        Assert.Equal(
+            [AiStep.PersonTokenProperty, AiStep.Property], ai.Options.AdditionalProperties!.Keys.Order(StringComparer.Ordinal));
+        Assert.Same(AiStep.ChooseFacts, ai.Options.AdditionalProperties[AiStep.Property]);
+    }
+
+    [Fact]
+    public async Task TheFactStep_CarriesThePersonsOwnToken_NotTheOneWithOurTimeLimit()
+    {
+        var ai = StubChatClient.Returning("""{"facts":["vehicle.identity"]}""");
+        using var person = new CancellationTokenSource();
+
+        await RunAsync(
+            ai,
+            new AgentRunRequest("Check MOT history", RegistrationNumber: "LD21 VWI", Topic: HelpTopic.History),
+            person: person.Token);
+
+        Assert.Equal(person.Token, ai.Options!.AdditionalProperties![AiStep.PersonTokenProperty]);
     }
 
     [Fact]
@@ -959,7 +976,8 @@ public sealed class FactAnswerHarnessTests
         ILogger<KerbscopeAgentHarness>? logger = null,
         DvlaVesOptions? dvlaOptions = null,
         DvsaMotOptions? dvsaOptions = null,
-        LlmOptions? llm = null)
+        LlmOptions? llm = null,
+        CancellationToken person = default)
     {
         var mock = new MockVehicleDataProvider(new FixedClock());
         dvla ??= mock;
@@ -985,7 +1003,8 @@ public sealed class FactAnswerHarnessTests
             {
                 events.Add(evt);
                 return ValueTask.CompletedTask;
-            });
+            },
+            cancellationToken: person);
 
         // A test without a topic would check an empty answer.
         Assert.NotEqual(AgentRunStatuses.TopicNeeded, result.Status);
