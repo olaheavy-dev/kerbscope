@@ -18,13 +18,23 @@ const ANSWER = {
   draftLetter: null,
 };
 
-const MOVES = ["ask", "card", "back", "forward", "footer", "elsewhere", "again", "reload"] as const;
+const MOVES = [
+  "ask",
+  "card",
+  "finance",
+  "back",
+  "forward",
+  "footer",
+  "elsewhere",
+  "again",
+  "reload",
+] as const;
 type Move = (typeof MOVES)[number];
 
 function orders(seed: number, length: number): Move[] {
   let state = seed;
   return Array.from({ length }, () => {
-    // A linear congruential step: enough to mix eight moves.
+    // A linear congruential step: enough to mix the moves.
     state = (state * 1103515245 + 12345) % 2147483648;
     return MOVES[Math.floor((state / 2147483648) * MOVES.length)]!;
   });
@@ -85,10 +95,17 @@ for (let seed = 1; seed <= 12; seed++) {
         await page.keyboard.press("Enter");
         cards += 1;
         await expect(page).toHaveURL(/\/chat$/);
+        // The next question is taken only after this answer.
+        await expect(turns(page).last()).toContainText(ANSWER.summary);
       } else if (move === "card") {
         const link = page.getByRole("contentinfo").getByRole("link", { name: "Garage quote" });
         await link.click();
         // The next move comes after the page has arrived: a Back before that stops it, as it should.
+        await expect(page).toHaveURL(/\/chat$/);
+        cards += 1;
+      } else if (move === "finance" && onChatPage) {
+        // The home page and the chat have the button, and no other page. It has no link of its own.
+        await page.getByRole("button", { name: "Finance offer" }).click();
         await expect(page).toHaveURL(/\/chat$/);
         cards += 1;
       } else if (move === "back" && can.back) await page.goBack();

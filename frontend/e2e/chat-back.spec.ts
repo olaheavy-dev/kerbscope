@@ -292,6 +292,33 @@ test("the footer's link in the chat shows home, with no extra step", async ({ pa
   await expect(home(page)).toBeVisible();
 });
 
+test("the finance card goes with Back and Forward, and Start again, as the others do", async ({
+  page,
+}) => {
+  const finance = () => page.getByRole("button", { name: "Finance offer" });
+  await page.goto("/");
+  await page.waitForLoadState("networkidle");
+  await finance().click();
+  await expect(page).toHaveURL(/\/chat$/);
+  await expect(turns(page)).toHaveCount(1);
+  await page.goBack();
+  await expect(home(page)).toBeVisible();
+  // Pressed on home while the chat is hidden: the chat shows, with one more card.
+  await finance().click();
+  await expect(page).toHaveURL(/\/chat$/);
+  await expect(turns(page)).toHaveCount(2);
+  await page.goBack();
+  await expect(home(page)).toBeVisible();
+  await page.goForward();
+  await expect(turns(page).first()).toBeVisible();
+  await page.getByRole("button", { name: "Start again" }).click();
+  await expect(home(page)).toBeVisible();
+  await expect(page).toHaveURL(/:\d+\/$/);
+  await finance().click();
+  await expect(page).toHaveURL(/\/chat$/);
+  await expect(turns(page)).toHaveCount(1);
+});
+
 test('a card opened at once after "Start again" shows, with its own step', async ({ page }) => {
   await startChat(page);
   // Both presses before the browser has taken its step back.

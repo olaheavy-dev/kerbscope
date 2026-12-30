@@ -756,13 +756,18 @@ for (const width of [320, 390, 768, 1024, 1440, 1920]) {
     expect((await sides(askBar))[0]).toBe((await sides(page.locator("header span").first()))[0]);
     await expect(page.getByRole("textbox")).toHaveCount(1);
 
-    const isOneRow = async (names: string[]) => {
+    const isOneRow = async (names: readonly string[]) => {
       const tops = names.map(
         async (name) => (await page.getByRole("button", { name, exact: true }).boundingBox())!.y,
       );
       expect(new Set((await Promise.all(tops)).map(Math.round)).size, names.join()).toBe(1);
     };
-    await isOneRow(["Garage quote", "Your rights", "Write a letter"]);
+    // Two by two on a phone.
+    const [first, second] = [
+      ["Garage quote", "Finance offer"],
+      ["Your rights", "Write a letter"],
+    ] as const;
+    for (const row of width < 640 ? [first, second] : [[...first, ...second]]) await isOneRow(row);
 
     await checkedCar(page);
     const card = page.getByRole("article", { name: "Result for YP17KRI" });

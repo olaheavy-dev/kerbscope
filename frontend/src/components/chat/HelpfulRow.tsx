@@ -151,7 +151,7 @@ function Row({ topic, factIds }: { topic: string; factIds: string[] }) {
         <div
           role="group"
           aria-labelledby={headingId}
-          className="flex scroll-mt-16 scroll-mb-40 flex-col gap-2.5"
+          className="flex scroll-mt-16 scroll-mb-(--bar-room) flex-col gap-2.5"
         >
           <p ref={reasonsRef} id={headingId} tabIndex={-1} className="text-text-primary text-base">
             What was wrong? (optional)
@@ -215,7 +215,7 @@ function Row({ topic, factIds }: { topic: string; factIds: string[] }) {
         <p
           ref={failedRef}
           role="alert"
-          className="text-status-danger flex scroll-mb-40 items-start gap-2 text-base"
+          className="text-status-danger flex scroll-mb-(--bar-room) items-start gap-2 text-base"
         >
           <WarningIcon className="mt-1 h-4 w-4 shrink-0" />
           {failure}
