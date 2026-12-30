@@ -218,6 +218,8 @@ test("the keyboard alone types the figures, checks them and reaches the card aga
 }) => {
   await answerWith(page, STATES.pcp.report);
   await openForm(page);
+  // The form moves under a mouse that stands still. Over an (i) it would open the text, and Escape closes that first.
+  await page.mouse.move(0, 0);
   await inWindow(page).getByLabel("Deposit", { exact: true }).focus();
   for (const figure of ["2,000", "500", "295", "48", "6,500"]) {
     await page.keyboard.type(figure);
