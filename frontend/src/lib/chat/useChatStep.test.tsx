@@ -37,6 +37,21 @@ it("is away at the home address, until the person asks for the chat", () => {
   expect(window.location.pathname).toBe("/chat");
 });
 
+it("shows home after a Back that comes before Next.js tells of the step", () => {
+  const hook = chat();
+  hook.rerender({ hasChat: true });
+  hook.rerender({ hasChat: true });
+  window.history.replaceState(null, "", "/");
+  hook.rerender({ hasChat: true });
+  // The step and the Back, with no new path in between.
+  act(() => {
+    hook.result.current.show();
+    window.history.replaceState(null, "", "/");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+  });
+  expect(hook.result.current.isAway).toBe(true);
+});
+
 it("adds the step after the pop, when a conversation begins while one is on its way", () => {
   vi.spyOn(window.history, "back").mockImplementation(() => {});
   const push = vi.spyOn(window.history, "pushState");
@@ -49,6 +64,8 @@ it("adds the step after the pop, when a conversation begins while one is on its 
   act(() => void window.dispatchEvent(new PopStateEvent("popstate")));
   expect(push).toHaveBeenCalledTimes(2);
   expect(window.location.pathname).toBe("/chat");
+  // That step back was ours, so the new conversation shows.
+  expect(hook.result.current.isAway).toBe(false);
 });
 
 it("keeps the part after # when it leaves an address with no step below", () => {

@@ -74,6 +74,19 @@ export function useChatStep(hasChat: boolean) {
   else if (!hasChat && seen.isAway) setSeen({ path, isAway: false });
   const isAway = hasChat && seen.isAway;
 
+  // Back or Forward can come before Next.js has told of the step before it. Then the path that it gives never
+  // changes, so the browser's own address decides here.
+  useLayoutEffect(() => {
+    const follow = () => {
+      // Our own step back after "Start again" says nothing about where the person wants to be.
+      if (isLeaving) return;
+      const at = window.location.pathname;
+      if (at === "/" || at === CHAT_ADDRESS) setSeen((now) => ({ ...now, isAway: at === "/" }));
+    };
+    window.addEventListener("popstate", follow);
+    return () => window.removeEventListener("popstate", follow);
+  }, []);
+
   const hadChat = useRef(hasChat);
   useLayoutEffect(() => {
     if (hadChat.current === hasChat) return;

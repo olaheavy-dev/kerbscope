@@ -52,9 +52,10 @@ const wrong = (page: Page) =>
 const steps = (page: Page) =>
   page.evaluate(() => {
     const { navigation } = window as unknown as {
-      navigation: { entries(): { url: string }[] };
+      navigation: { entries(): { url: string | null }[] };
     };
-    return navigation.entries().map(({ url }) => new URL(url).pathname);
+    // A step from before a reload may keep its address to itself.
+    return navigation.entries().map(({ url }) => (url ? new URL(url).pathname : "?"));
   });
 
 for (let seed = 1; seed <= 12; seed++) {
@@ -83,19 +84,24 @@ for (let seed = 1; seed <= 12; seed++) {
         await page.getByRole("textbox", { name: /question/ }).fill(`Question ${done.length}?`);
         await page.keyboard.press("Enter");
         cards += 1;
+        await expect(page).toHaveURL(/\/chat$/);
       } else if (move === "card") {
         const link = page.getByRole("contentinfo").getByRole("link", { name: "Garage quote" });
         await link.click();
+        // The next move comes after the page has arrived: a Back before that stops it, as it should.
+        await expect(page).toHaveURL(/\/chat$/);
         cards += 1;
       } else if (move === "back" && can.back) await page.goBack();
       else if (move === "forward" && can.forward) await page.goForward();
       else if (move === "footer") {
         await page.getByRole("contentinfo").getByRole("link", { name: "Check a car" }).click();
+        await expect(page).toHaveURL(/:\d+\/$/);
       } else if (move === "elsewhere") {
         await page.getByRole("contentinfo").getByRole("link", { name: "Guides" }).click();
         await expect(page).toHaveURL(/\/guides$/);
       } else if (move === "again" && (await again.isVisible())) {
         await again.click();
+        await expect(page).toHaveURL(/:\d+\/$/);
         cards = 0;
       } else if (move === "reload") {
         await page.reload();
