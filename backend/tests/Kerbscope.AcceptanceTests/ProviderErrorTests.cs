@@ -432,7 +432,8 @@ public sealed class ProviderErrorTests
         var dvsa = new SwitchableDvsa(new MockVehicleDataProvider());
         await using var factory = With(dvsa: dvsa);
         using var client = factory.CreateClient();
-        client.DefaultRequestHeaders.Add("X-Dev-User", Guid.NewGuid().ToString());
+        var driver = Guid.NewGuid().ToString();
+        client.DefaultRequestHeaders.Add("X-Dev-User", driver);
         var plate = new { registrationNumber = "YP17KRI" };
 
         if (before == "full check first")
@@ -444,7 +445,7 @@ public sealed class ProviderErrorTests
         var save = await client.PostAsJsonAsync("/v1/cases/save-car", plate);
         Assert.Equal(HttpStatusCode.OK, save.StatusCode);
 
-        var saved = await (await client.PostAsJsonAsync("/v1/cases/lookup", plate)).Content.ReadFromJsonAsync<JsonElement>();
-        Assert.Equal(expectedSource, saved.GetProperty("caseFile").GetProperty("motSource").GetString());
+        var saved = await factory.Services.GetRequiredService<IVehicleCaseMemoryStore>().GetCaseAsync(driver, "YP17KRI");
+        Assert.Equal(expectedSource, saved!.MotSource);
     }
 }

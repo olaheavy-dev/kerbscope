@@ -44,9 +44,9 @@ public sealed class VehicleCaseMemoryStoreTests
 
         // Cross-owner isolation: another user checking the exact same registration sees nothing.
         Assert.Null(await store.GetCaseAsync("owner-bob", "YP17 KRI"));
-        Assert.Empty(await store.ListRecentCasesAsync("owner-bob"));
+        Assert.Empty((await store.ListSavedAsync("owner-bob")).Cars);
 
-        var recent = await store.ListRecentCasesAsync("owner-alice");
+        var recent = (await store.ListSavedAsync("owner-alice")).Cars;
         Assert.Single(recent);
         Assert.Equal(1, recent[0].RunCount);
         Assert.Equal((loaded.CaseId, "FORD", loaded.MotExpiryDate), (recent[0].CaseId, recent[0].Make, recent[0].MotExpiryDate));
@@ -90,7 +90,7 @@ public sealed class VehicleCaseMemoryStoreTests
         await store.AppendAgentRunsAsync([new VehicleCaseRunRecord(
             Guid.NewGuid(), "owner", "YP17 KRI", "a", "A", "i", "r", "s", "m", "s", false, null, asked)]);
 
-        var top = (await store.ListRecentCasesAsync("owner"))[0];
+        var top = ((await store.ListSavedAsync("owner")).Cars)[0];
         Assert.Equal("YP17KRI", top.RegistrationNumber);
         Assert.True(top.UpdatedAt > asked.AddHours(19));
         Assert.Equal(asked, Assert.Single((await store.GetCaseAsync("owner", "YP17 KRI"))!.Runs).CreatedAt);

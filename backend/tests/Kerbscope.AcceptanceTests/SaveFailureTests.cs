@@ -36,13 +36,23 @@ public sealed class SaveFailureTests
         public Task AppendAgentRunsAsync(IReadOnlyList<VehicleCaseRunRecord> runs, CancellationToken cancellationToken = default) =>
             fail(cancellationToken);
 
-        public Task<VehicleCaseFileRecord?> GetCaseAsync(
-            string ownerId, string registrationNumber, CancellationToken cancellationToken = default) =>
-            throw new NotSupportedException();
+        public async Task<VehicleCaseFileRecord?> GetCaseAsync(
+            string ownerId, string registrationNumber, CancellationToken cancellationToken = default)
+        {
+            await fail(cancellationToken);
+            throw new InvalidOperationException(Secret);
+        }
 
-        public Task<IReadOnlyList<VehicleCaseSummaryRecord>> ListRecentCasesAsync(
-            string ownerId, int limit = 25, CancellationToken cancellationToken = default) =>
-            throw new NotSupportedException();
+        public async Task<SavedCases> ListSavedAsync(string ownerId, CancellationToken cancellationToken = default)
+        {
+            await fail(cancellationToken);
+            throw new InvalidOperationException(Secret);
+        }
+
+        public Task DeleteCarAsync(string ownerId, string registrationNumber, CancellationToken cancellationToken = default) =>
+            fail(cancellationToken);
+
+        public Task DeleteAllAsync(string ownerId, CancellationToken cancellationToken = default) => fail(cancellationToken);
     }
 
     private sealed class LogLines : ILoggerProvider, ILogger
@@ -184,5 +194,57 @@ public sealed class SaveFailureTests
             () => saving.WaitAsync(TimeSpan.FromSeconds(3), CancellationToken.None));
         Assert.DoesNotContain(Secret, stopped.ToString(), StringComparison.Ordinal);
         Assert.Empty(logs.Lines);
+    }
+
+    public static TheoryData<string, string, string, string> OtherCalls()
+    {
+        const string load = "Could not load that just now. Try again.";
+        const string delete = "Could not delete just now. Try again.";
+        var calls = new TheoryData<string, string, string, string>();
+        foreach (var (path, words, log) in ((string, string, string)[])
+                 [
+                     ("/v1/cases/list", load, "Saved records could not be read"),
+                     ("/v1/cases/open-car", load, "Saved records could not be read"),
+                     ("/v1/cases/no-car", load, "Saved records could not be read"),
+                     ("/v1/cases/delete-car", delete, "may not have been deleted"),
+                     ("/v1/cases/delete-no-car", delete, "may not have been deleted"),
+                     ("/v1/cases/delete-all", delete, "may not have been deleted")
+                 ])
+        {
+            calls.Add(path, words, log, "refused");
+            calls.Add(path, words, log, "frozen");
+        }
+
+        return calls;
+    }
+
+    /// <summary>A delete that did not work never looks like one that did.</summary>
+    [Theory]
+    [MemberData(nameof(OtherCalls))]
+    public async Task ACallThatFails_SaysSo_AndLogsNothingPrivate(string path, string words, string log, string how)
+    {
+        var logs = new LogLines();
+        var frozen = new TaskCompletionSource();
+        await using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+            builder.ConfigureServices(services =>
+            {
+                services.RemoveAll<IVehicleCaseMemoryStore>();
+                services.AddSingleton<IVehicleCaseMemoryStore>(new BrokenStore(how == "frozen" ? _ => frozen.Task : Refuse));
+                services.AddSingleton<ILoggerProvider>(logs);
+            }));
+        using var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Add("X-Dev-User", "driver-1");
+
+        using var response = path.EndsWith("/list", StringComparison.Ordinal) || path.EndsWith("/no-car", StringComparison.Ordinal) && !path.Contains("delete", StringComparison.Ordinal)
+            ? await client.GetAsync(path)
+            : await client.PostAsJsonAsync(path, new { registrationNumber = Plate });
+        var body = await response.Content.ReadAsStringAsync();
+
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+        Assert.Equal(words, JsonElement.Parse(body).GetProperty("error").GetString());
+        Assert.Contains(logs.Lines, line => line.StartsWith("Error:", StringComparison.Ordinal) && line.Contains(log, StringComparison.Ordinal));
+        Assert.DoesNotContain(logs.Lines, line => line.Contains(Plate, StringComparison.OrdinalIgnoreCase)
+            || line.Contains(Secret, StringComparison.Ordinal));
+        frozen.TrySetResult();
     }
 }

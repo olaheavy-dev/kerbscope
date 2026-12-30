@@ -36,8 +36,9 @@ public sealed class VisitorCarCheckTests
     [
         "/health", "/alive", "/openapi", "/health/live", "/v1/vehicles/sample-cars", "/v1/verifiers/quote-math",
         "/v1/verifiers/quote-check", "/v1/verifiers/cra-window", "/v1/knowledge/search", "/v1/mcp/status",
-        "/v1/assistant/harness", "/v1/assistant/agents", "/v1/assistant/ratings", "/v1/cases/status",
-        "/v1/cases/lookup", "/v1/cases/save-conversation", "/v1/finance/check"
+        "/v1/assistant/harness", "/v1/assistant/agents", "/v1/assistant/ratings", "/v1/cases/list",
+        "/v1/cases/open-car", "/v1/cases/no-car", "/v1/cases/delete-car", "/v1/cases/delete-no-car", "/v1/cases/delete-all",
+        "/v1/cases/save-conversation", "/v1/finance/check"
     ];
 
     /// <summary>The tools of /mcp that take a number plate.</summary>
@@ -277,7 +278,7 @@ public sealed class VisitorCarCheckTests
         Assert.Contains(Words, await AskAsync(client, "/v1/cases/save-car", "save", "AA11AAA"), StringComparison.Ordinal);
 
         client.DefaultRequestHeaders.Add("X-Dev-User", "driver-limits");
-        using var lookup = await client.PostAsJsonAsync("/v1/cases/lookup", new { registrationNumber = "AA11AAA" });
+        using var lookup = await client.PostAsJsonAsync("/v1/cases/open-car", new { registrationNumber = "AA11AAA" });
         Assert.Equal(HttpStatusCode.NotFound, lookup.StatusCode);
     }
 

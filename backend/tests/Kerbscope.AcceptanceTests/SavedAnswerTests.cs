@@ -19,7 +19,7 @@ public sealed class SavedAnswerTests
     private const string Plate = "YP17KRI";
     private const string Driver = "driver-saved";
     private const string Save = "/v1/cases/save-car";
-    private const string Lookup = "/v1/cases/lookup";
+    private const string Lookup = "/v1/cases/open-car";
 
     /// <summary>Gives the sample cars, counts what it is asked, and can be out of order.</summary>
     private sealed class Records(MockVehicleDataProvider inner) : IDvlaVesClient, IDvsaMotClient
@@ -97,7 +97,8 @@ public sealed class SavedAnswerTests
         Assert.Contains("event: final-result", await stream.Content.ReadAsStringAsync(), StringComparison.Ordinal);
 
         var store = server.Services.GetRequiredService<IVehicleCaseMemoryStore>();
-        Assert.Empty(await store.ListRecentCasesAsync(Driver));
+        var saved = await store.ListSavedAsync(Driver);
+        Assert.Equal((0, 0), (saved.Cars.Count, saved.AnswersWithNoCar));
     }
 
     [Fact]
@@ -108,15 +109,12 @@ public sealed class SavedAnswerTests
         var sample = await PostOkAsync(client, "/v1/vehicles/audit", new { registrationNumber = Plate });
 
         var saved = await PostOkAsync(client, Save, new { registrationNumber = "yp17 kri" });
-        var looked = (await PostOkAsync(client, Lookup, new { registrationNumber = Plate })).GetProperty("caseFile");
+        var looked = (await PostOkAsync(client, Lookup, new { registrationNumber = Plate })).GetProperty("car");
 
         Assert.False(saved.GetProperty("keptEarlier").GetBoolean());
         // No short answer yet, so the reply leaves it out.
         Assert.Equal(["checkedOn", "keptEarlier", "make", "model", "motExpiryDate", "registrationNumber"], Names(saved));
-        Assert.Equal(
-            ["caseId", "checkedOn", "createdAt", "make", "model", "motExpiryDate", "motSource", "ownerId",
-                "registrationNumber", "runs", "updatedAt", "vehicleSource"],
-            Names(looked));
+        Assert.Equal(["checkedOn", "make", "model", "motExpiryDate", "registrationNumber", "savedAnswers"], Names(looked));
         foreach (var kept in (JsonElement[])[saved, looked])
         {
             Assert.Equal(Plate, kept.GetProperty("registrationNumber").GetString());
@@ -173,7 +171,7 @@ public sealed class SavedAnswerTests
         using var response = await client.PostAsJsonAsync(Save, new { registrationNumber = plate });
 
         Assert.Equal(expected, response.StatusCode);
-        Assert.Empty(await server.Services.GetRequiredService<IVehicleCaseMemoryStore>().ListRecentCasesAsync(Driver));
+        Assert.Empty((await server.Services.GetRequiredService<IVehicleCaseMemoryStore>().ListSavedAsync(Driver)).Cars);
     }
 
     [Fact]
@@ -203,12 +201,12 @@ public sealed class SavedAnswerTests
         var full = await PostOkAsync(client, Save, new { registrationNumber = Plate });
         records.IsDvsaDown = true;
         var again = await PostOkAsync(client, Save, new { registrationNumber = Plate });
-        var looked = (await PostOkAsync(client, Lookup, new { registrationNumber = Plate })).GetProperty("caseFile");
+        var looked = await server.Services.GetRequiredService<IVehicleCaseMemoryStore>().GetCaseAsync(Driver, Plate);
 
         Assert.False(first.GetProperty("keptEarlier").GetBoolean());
         Assert.False(full.GetProperty("keptEarlier").GetBoolean());
         Assert.True(again.GetProperty("keptEarlier").GetBoolean());
-        Assert.NotEqual("unavailable", looked.GetProperty("motSource").GetString());
+        Assert.NotEqual("unavailable", looked!.MotSource);
         Assert.Equal(full.GetProperty("motExpiryDate").GetString(), again.GetProperty("motExpiryDate").GetString());
     }
 }

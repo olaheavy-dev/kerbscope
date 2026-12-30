@@ -185,7 +185,7 @@ public sealed class ChatMemoryApiTests
         var seal = JsonElement.Parse(await answer.Content.ReadAsStringAsync()).GetProperty("saveSeal");
         using var save = await client.PostAsJsonAsync("/v1/cases/save-conversation", new { answers = new[] { seal } });
         Assert.Equal(HttpStatusCode.NoContent, save.StatusCode);
-        using var saved = await client.PostAsJsonAsync("/v1/cases/lookup", new { registrationNumber = "YP17 KRI" });
+        using var saved = await client.PostAsJsonAsync("/v1/cases/open-car", new { registrationNumber = "YP17 KRI" });
 
         var body = await saved.Content.ReadAsStringAsync();
         Assert.Contains("is that dangerous?", body, StringComparison.Ordinal);

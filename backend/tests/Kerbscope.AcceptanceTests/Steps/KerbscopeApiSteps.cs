@@ -397,7 +397,7 @@ public sealed class KerbscopeApiSteps : IDisposable
     public async Task WhenILookUpThePersistedCaseFileForRegistration(string registration)
     {
         _response = await _client.PostAsJsonAsync(
-            "/v1/cases/lookup",
+            "/v1/cases/open-car",
             new VehicleAuditRequest(registration),
             JsonOptions);
         await ParseBodyAsync();
@@ -407,9 +407,8 @@ public sealed class KerbscopeApiSteps : IDisposable
     public void ThenThePersistedCaseFileForContainsExactlySpecialistRun(string expectedReg, int runs)
     {
         Assert.NotNull(_body);
-        var caseFile = _body.RootElement.GetProperty("caseFile");
-        Assert.Equal(expectedReg, caseFile.GetProperty("registrationNumber").GetString());
-        Assert.Equal(runs, caseFile.GetProperty("runs").GetArrayLength());
+        Assert.Equal(expectedReg, _body.RootElement.GetProperty("car").GetProperty("registrationNumber").GetString());
+        Assert.Equal(runs, _body.RootElement.GetProperty("answers").GetArrayLength());
     }
 
     private async Task ParseBodyAsync()

@@ -173,7 +173,7 @@ public sealed class SecretFileTests : IDisposable
         client.DefaultRequestHeaders.Add("X-Dev-User", "anyone");
 
         var replies = new StringBuilder();
-        using var saved = await client.GetAsync("/v1/cases/status");
+        using var saved = await client.GetAsync("/v1/cases/list");
         using var audit = await client.PostAsJsonAsync("/v1/vehicles/audit", new { registrationNumber = "YP17 KRI" });
         using var answer = await client.PostAsJsonAsync("/v1/assistant/run", new { message = "Is this car safe?", registrationNumber = "YP17 KRI", topic = "History" });
         foreach (var reply in (HttpResponseMessage[])[saved, audit, answer])
@@ -181,7 +181,7 @@ public sealed class SecretFileTests : IDisposable
             replies.Append(reply.Headers).Append(await reply.Content.ReadAsStringAsync());
         }
 
-        Assert.Equal(HttpStatusCode.InternalServerError, saved.StatusCode);
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, saved.StatusCode);
         Assert.Contains(logs.Lines, line => line.Contains("Npgsql", StringComparison.Ordinal));
         Assert.DoesNotContain(logs.Lines, line => line.Contains(Marker, StringComparison.Ordinal));
         Assert.DoesNotContain(Marker, replies.ToString(), StringComparison.Ordinal);

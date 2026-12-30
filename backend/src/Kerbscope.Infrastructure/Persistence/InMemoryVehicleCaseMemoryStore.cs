@@ -89,7 +89,7 @@ public sealed class InMemoryVehicleCaseMemoryStore : IVehicleCaseMemoryStore
 
             var owner = run.OwnerId.Trim();
             var reg = JevVerifiers.NormaliseRegistration(run.RegistrationNumber);
-            var keyReg = string.IsNullOrWhiteSpace(reg) ? "GENERAL" : reg;
+            var keyReg = string.IsNullOrWhiteSpace(reg) ? SavedCases.NoCar : reg;
             var entry = _cases.GetOrAdd(MakeKey(owner, keyReg), _ => new MutableCase
             {
                 CaseId = Guid.NewGuid(),
@@ -131,18 +131,15 @@ public sealed class InMemoryVehicleCaseMemoryStore : IVehicleCaseMemoryStore
         }
     }
 
-    public Task<IReadOnlyList<VehicleCaseSummaryRecord>> ListRecentCasesAsync(
-        string ownerId,
-        int limit = 25,
-        CancellationToken cancellationToken = default)
+    public Task<SavedCases> ListSavedAsync(string ownerId, CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(ownerId))
         {
-            return Task.FromResult<IReadOnlyList<VehicleCaseSummaryRecord>>([]);
+            return Task.FromResult(new SavedCases([], HasMore: false, AnswersWithNoCar: 0));
         }
 
         var trimmedOwner = ownerId.Trim();
-        var bounded = Math.Clamp(limit, 1, 50);
+        var withNoCar = 0;
         var summaries = new List<VehicleCaseSummaryRecord>();
 
         foreach (var entry in _cases.Values)
@@ -154,6 +151,12 @@ public sealed class InMemoryVehicleCaseMemoryStore : IVehicleCaseMemoryStore
 
             lock (entry)
             {
+                if (entry.RegistrationNumber == SavedCases.NoCar)
+                {
+                    withNoCar = entry.Runs.Count;
+                    continue;
+                }
+
                 summaries.Add(new VehicleCaseSummaryRecord(
                     entry.CaseId,
                     entry.OwnerId,
@@ -169,12 +172,52 @@ public sealed class InMemoryVehicleCaseMemoryStore : IVehicleCaseMemoryStore
             }
         }
 
-        IReadOnlyList<VehicleCaseSummaryRecord> ordered = summaries
-            .OrderByDescending(c => c.UpdatedAt)
-            .Take(bounded)
-            .ToArray();
+        return Task.FromResult(new SavedCases(
+            [.. summaries.OrderByDescending(c => c.UpdatedAt).Take(SavedCases.MostCars)],
+            summaries.Count > SavedCases.MostCars,
+            withNoCar));
+    }
 
-        return Task.FromResult(ordered);
+    public Task DeleteCarAsync(string ownerId, string registrationNumber, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(ownerId);
+        Remove(MakeKey(ownerId.Trim(), JevVerifiers.NormaliseRegistration(registrationNumber)));
+        return Task.CompletedTask;
+    }
+
+    public Task DeleteAllAsync(string ownerId, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(ownerId);
+        var owner = ownerId.Trim();
+        foreach (var (key, entry) in _cases)
+        {
+            if (entry.OwnerId == owner)
+            {
+                Remove(key);
+            }
+        }
+
+        return Task.CompletedTask;
+    }
+
+    /// <summary>A deleted answer can be saved again, so its id goes too.</summary>
+    private void Remove(string key)
+    {
+        if (!_cases.TryRemove(key, out var entry))
+        {
+            return;
+        }
+
+        Guid[] ids;
+        lock (entry)
+        {
+            ids = [.. entry.Runs.Select(run => run.RunId)];
+        }
+
+        foreach (var id in ids)
+        {
+            _runIds.TryRemove(id, out _);
+        }
     }
 
     private static VehicleCaseFileRecord ToRecord(MutableCase entry) =>
