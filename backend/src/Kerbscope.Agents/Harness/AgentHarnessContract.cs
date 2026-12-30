@@ -172,6 +172,7 @@ public sealed record AgentRunResult(
     /// True when the page shows its recall card and not <see cref="Summary"/>. A saved conversation must go by
     /// this too, so that it never holds an answer that the person did not see (#364).
     /// </summary>
+    // ReSharper disable once UnusedAutoPropertyAccessor.Global (the page reads it, from the JSON)
     public bool ShowsRecallCard { get; init; }
 
     /// <summary>Why the AI's choice of facts could not be used, for the log and our own checks. Never sent to a browser.</summary>

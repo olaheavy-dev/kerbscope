@@ -496,7 +496,6 @@ app.MapGet("/v1/assistant/agents", (MultiAgentOptions multiAgent, KerbscopeAgent
 })).WithName("AssistantAgents");
 
 app.MapPost("/v1/assistant/run", async (
-    HttpContext httpContext,
     AgentRunRequest req,
     KerbscopeMultiAgentOrchestrator orchestrator,
     TimeProvider timeProvider,

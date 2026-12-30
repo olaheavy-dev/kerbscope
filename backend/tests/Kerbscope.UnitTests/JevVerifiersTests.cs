@@ -596,7 +596,7 @@ public sealed class JevVerifiersTests
         string status, string? dvla, string? result, string? testExpiry, string? expected)
     {
         static DateOnly? Date(string? value) =>
-            value is null ? null : DateOnly.ParseExact(value, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+            value is null ? null : DateOnly.ParseExact(value, "yyyy-MM-dd", CultureInfo.InvariantCulture);
         MotTestRecord[] tests = result is null
             ? []
             : [new MotTestRecord("1", new DateOnly(2026, 3, 14), result, 40_000, [], Date(testExpiry))];
