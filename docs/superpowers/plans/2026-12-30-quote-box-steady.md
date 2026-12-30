@@ -16,4 +16,4 @@ Only `frontend/e2e/quote.spec.ts`: after the focus, wait one frame, which runs a
 
 ## Proof
 
-With every frame of the page made 200 ms late, the old test fails every time and the new one passes. Then the test runs at least 100 times in a row, at full speed and with a slowed processor.
+With every frame of the page made 200 ms late, the old test fails every time and the new one passes. The iPhone size then passed 120 runs, and 90 runs with frames 200 ms late. The dark project passed 120 runs with the processor 6 times slower. A real fault near the top of the window was found on the way: #517.
