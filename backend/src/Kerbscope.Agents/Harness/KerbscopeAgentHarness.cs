@@ -542,7 +542,9 @@ public sealed partial class KerbscopeAgentHarness(
         // when the new question gives nothing alone: no guide, one about buyer rights included. The chooser links none to a
         // question with a subject or a fault code of its own. So the new question is always searched first. "Is that dangerous?" finds a guide by chance, so
         // the AI that picks among the facts still reads what "that" is. It gets the same facts either way.
-        if (foundNothing && request.Follows is { } meantBy)
+        // Two questions that name nothing can match a guide by chance once they are joined, and a wrong guide is worse than
+        // none. That happens when the start of the chain is no longer sent, or when an answer failed and left no mark.
+        if (foundNothing && request.Follows is { } meantBy && QuestionSubject.IsIn(meantBy.Question))
         {
             // A follow-up such as "is that serious?" is about the code in that question, which is looked up again.
             await LookUpFirstCodeAsync(CodesIn(meantBy.Question));

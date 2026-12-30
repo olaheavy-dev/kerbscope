@@ -78,7 +78,7 @@ public sealed class ChainTests
                     wrong.Add($"{string.Join(" | ", asked.Select(t => t.Says))}: found {found}, not {start}; shows {string.Join(", ", shown)}");
                 }
 
-                // As the page does: it keeps the number that the answer gave.
+                // The number that the answer gave stays with the question. With 4 turns the page never leaves one out.
                 await GoOnAsync([.. before, new Turn(says, car, start, result.GoesOnFrom)]);
             }
         }
@@ -98,6 +98,75 @@ public sealed class ChainTests
         Assert.Null(good.GoesOnFrom);
         Assert.Equal(2, why.GoesOnFrom);
         Assert.DoesNotContain("obd.code", why.FactIds);
+    }
+
+    /// <summary>
+    /// Two questions that name nothing can match a guide by chance once they are joined. So each one gets what it gets with no
+    /// link, whatever the chain: its start is no longer sent, or an answer failed and left no mark.
+    /// </summary>
+    [Theory]
+    [InlineData(null)]
+    [InlineData(Fiesta)]
+    public async Task QuestionsThatNameNothingNeverFindAGuideTogether(string? car)
+    {
+        using var chat = new Chat();
+        string[] open =
+        [
+            .. Open, .. Follow, "is it dangerous?", "is that dangerous?", "is that serious?", "is that code serious?", "how much is it?",
+            "is it expensive to fix?", "is it safe to drive?", "what does that mean?", "do I need to replace it?", "is that legal?",
+            "how long do I have?", "can I ignore it?", "will it pass?", "what should I do now?", "should I be worried?", "is that normal?"
+        ];
+        var wrong = new List<string>();
+        var honest = 0;
+        foreach (var says in open)
+        {
+            var alone = Shown(await chat.AskAsync(says, car, [], null));
+            honest += alone.StartsWith(AgentRunStatuses.EvidenceUnavailable, StringComparison.Ordinal) ? 1 : 0;
+            foreach (var linked in open)
+            {
+                foreach (var between in open.Take(6))
+                {
+                    // The middle one has a mark of a question that is not sent, or none after a failed answer.
+                    foreach (int? mark in new int?[] { null, 1 })
+                    {
+                        var result = await chat.AskAsync(
+                            says, car, [new(between, car, 0, null), new(linked, car, 0, mark)], 2);
+                        if (Shown(result) != alone)
+                        {
+                            wrong.Add($"{between} | {linked} ({mark}) | {says}: {string.Join(", ", result.Citations.Select(c => c.SectionRef))}");
+                        }
+                    }
+                }
+            }
+        }
+
+        Assert.True(wrong.Count == 0, $"{wrong.Count} wrong\n{string.Join('\n', wrong.Take(20))}");
+        Assert.True(car is not null || honest > 10, $"{honest} with no source");
+
+        static string Shown(AgentRunResult result) =>
+            $"{result.Status}: {result.Summary} {string.Join(", ", result.FactIds.Concat(result.Citations.Select(c => c.SectionRef)))}";
+    }
+
+    /// <summary>The whole chat, as the page sends it: the last three questions, and the mark only of one that is still there.</summary>
+    [Fact]
+    public async Task AFourthFollowUpSaysThatItFoundNothing()
+    {
+        using var chat = new Chat();
+        string[] chain = ["What does P0420 mean?", "why?", "is that bad?", "is it an easy fix?", "why?"];
+        var asked = new List<(string Says, int? Start)>();
+        AgentRunResult? result = null;
+        foreach (var says in chain)
+        {
+            var first = Math.Max(0, asked.Count - 3);
+            Turn[] sent = [.. asked.Skip(first).Select(q => new Turn(q.Says, null, 0, q.Start >= first ? q.Start - first + 1 : null))];
+            result = await chat.AskAsync(says, null, sent, sent.Length == 0 ? null : sent.Length);
+            Assert.Equal(asked.Count < 4, result.FactIds.Contains("obd.code"));
+            asked.Add((says, result.GoesOnFrom + first - 1));
+        }
+
+        Assert.Equal(AgentRunStatuses.EvidenceUnavailable, result!.Status);
+        Assert.StartsWith("No matching source found for this question.", result.Summary, StringComparison.Ordinal);
+        Assert.Empty(result.Citations);
     }
 
     /// <summary>A forged or old mark. It can only choose an earlier question of this list and this car. Any other one is a stop.</summary>
