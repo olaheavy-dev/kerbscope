@@ -241,10 +241,14 @@ const page = (mode: "visible" | "hidden") => (
   </Activity>
 );
 
-beforeEach(() => {
+beforeEach(async () => {
   delete document.documentElement.dataset.theme;
   window.localStorage.clear();
   vi.restoreAllMocks();
+  // Every test shares one window. A step back that the last test asked for happens first, because jsdom
+  // drops one that is still waiting when a step is added. Then the address is the home page again.
+  await new Promise((done) => setTimeout(done, 10));
+  window.history.replaceState(null, "", "/");
 });
 
 describe("the start of the chat", () => {

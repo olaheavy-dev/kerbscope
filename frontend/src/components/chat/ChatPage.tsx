@@ -75,6 +75,7 @@ import {
   type ToolTopic,
   watchChatRequests,
 } from "@/lib/chat/handoff";
+import { nameChatStep, useChatStep } from "@/lib/chat/useChatStep";
 import { type Asked, earlierFor, topicOf, turnOf } from "@/lib/chat/earlier";
 import { isFinanceQuestion } from "@/lib/finance/question";
 import { isTourRequest } from "@/lib/help/tourRequest";
@@ -348,10 +349,13 @@ export function ChatPage({ below }: { below?: ReactNode }) {
   // A link on another page can send a card here. Next.js can keep this page while the person is on
   // the other one, so this runs each time that the chat shows. The wait lets React's checks in
   // development run it twice without losing the request.
-  const showRequest = useEffectEvent(() => {
-    const request = takeChatRequest() ?? takeAddressRequest();
+  const showRequest = useEffectEvent((isTyped: boolean) => {
+    const sent = takeChatRequest();
+    const request = sent ?? takeAddressRequest();
     if (!request) return;
+    if (!sent) nameChatStep(isTyped);
     openedByOtherPageRef.current = true;
+    show();
     const { topic } = request;
     if (topic === "Credits") {
       openCredits(CREDITS_SAYS);
@@ -371,11 +375,11 @@ export function ChatPage({ below }: { below?: ReactNode }) {
     let isShown = true;
     void Promise.resolve().then(() => {
       if (!isShown) return;
-      showRequest();
+      showRequest(false);
     });
-    const stopWatching = watchChatRequests(() => showRequest());
+    const stopWatching = watchChatRequests(() => showRequest(false));
     // Somebody can type or paste the address of a card while the chat is open.
-    const onAddress = () => showRequest();
+    const onAddress = () => showRequest(true);
     window.addEventListener("hashchange", onAddress);
     return () => {
       isShown = false;
@@ -388,7 +392,29 @@ export function ChatPage({ below }: { below?: ReactNode }) {
   const carPlate = car ? plainPlate(car.vehicle.registrationNumber) : undefined;
   const newest = turns.at(-1);
   const busy = isComparing || checking !== null || turns.some(isWaiting);
-  const started = turns.length > 0;
+  // After Back the home page shows, and the conversation waits, hidden, so nothing is asked again (#526).
+  const { isAway, show } = useChatStep(turns.length > 0);
+  const started = turns.length > 0 && !isAway;
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const wasAwayRef = useRef(false);
+  // The focus and a screen reader go with the view.
+  useLayoutEffect(() => {
+    if (wasAwayRef.current === isAway) return;
+    wasAwayRef.current = isAway;
+    if (isAway) {
+      // A link to a section of the home page, such as /#pricing, shows that section and not the top.
+      const section = document.getElementById(window.location.hash.slice(1));
+      if (section) {
+        section.scrollIntoView?.();
+        return;
+      }
+      window.scrollTo?.({ top: 0 });
+      headingRef.current?.focus({ preventScroll: true });
+    } else if (started && document.activeElement === document.body) {
+      newestRef.current?.scrollIntoView?.({ block: "start" });
+      newestRef.current?.focus({ preventScroll: true });
+    }
+  }, [isAway, started]);
   // A check that began before the conversation started or ended reads this when it is done.
   const startedRef = useRef(started);
   useLayoutEffect(() => {
@@ -670,6 +696,7 @@ export function ChatPage({ below }: { below?: ReactNode }) {
       boxRef.current?.focus();
       return;
     }
+    show();
     const { signal } = newRequest();
     setClosedTour(null);
     setChecking(wanted);
@@ -756,6 +783,7 @@ export function ChatPage({ below }: { below?: ReactNode }) {
   }
 
   function askTyped(text: string, isQuestion = false) {
+    show();
     setTyped("");
     setUnclear(null);
     if (isTourRequest(text)) {
@@ -911,7 +939,10 @@ export function ChatPage({ below }: { below?: ReactNode }) {
             key={topic}
             type="button"
             disabled={busy}
-            onClick={() => openTool(topic, carPlate)}
+            onClick={() => {
+              show();
+              openTool(topic, carPlate);
+            }}
             aria-label={label}
             className={`${CHIP_CLASS} justify-center max-sm:gap-1.5 max-sm:px-[min(0.5rem,2vw)] sm:max-[70rem]:gap-1.5 sm:max-[70rem]:px-2.5 @max-[16rem]:[&_svg]:hidden`}
           >
@@ -1292,7 +1323,11 @@ export function ChatPage({ below }: { below?: ReactNode }) {
           className={`flex flex-col gap-6 pt-6 pb-10 ${started ? `flex-1 ${CHAT_COLUMN_CLASS}` : PAGE_COLUMN_CLASS}`}
         >
           <p role="status" className="sr-only">
-            {closedTour === momentOf(turns, checking) ? "Tour closed." : announce(turns, checking)}
+            {isAway
+              ? ""
+              : closedTour === momentOf(turns, checking)
+                ? "Tour closed."
+                : announce(turns, checking)}
           </p>
           {started ? (
             <h1 className="sr-only">Your conversation</h1>
@@ -1300,13 +1335,28 @@ export function ChatPage({ below }: { below?: ReactNode }) {
             <div className="grid items-center gap-x-12 gap-y-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,3fr)] lg:pt-6">
               <div className="flex min-w-0 flex-col gap-5">
                 <div>
-                  <h1 className="text-text-primary text-3xl leading-[1.08] font-semibold tracking-[-0.035em] text-balance sm:text-5xl">
+                  <h1
+                    ref={headingRef}
+                    tabIndex={-1}
+                    className="text-text-primary text-3xl leading-[1.08] font-semibold tracking-[-0.035em] text-balance outline-none sm:text-5xl"
+                  >
                     What do you need help with?
                   </h1>
                   <p className="text-text-secondary mt-3 max-w-[46ch] text-base leading-relaxed text-balance sm:text-lg">
                     Help with buying, repairing or returning a used car.
                   </p>
                 </div>
+                {isAway ? (
+                  // The conversation is kept, so the page says so and offers the way back (#526).
+                  <button
+                    type="button"
+                    onClick={show}
+                    className="text-text-link hover:bg-surface-hover -mb-3 -ml-3 inline-flex min-h-11 cursor-pointer items-center gap-2 self-start rounded-full px-3 text-sm font-semibold"
+                  >
+                    <ChatIcon />
+                    Back to your chat
+                  </button>
+                ) : null}
                 {askBox}
                 {/* The tour has a line of its own at every width, so its icon always starts where the buttons do. */}
                 <div className="flex flex-col gap-1">
@@ -1315,7 +1365,10 @@ export function ChatPage({ below }: { below?: ReactNode }) {
                     ref={tourButtonRef}
                     type="button"
                     disabled={busy}
-                    onClick={() => openTour(TOUR_NAME)}
+                    onClick={() => {
+                      show();
+                      openTour(TOUR_NAME);
+                    }}
                     className="text-text-link hover:bg-surface-hover -mb-3 -ml-3 inline-flex min-h-11 cursor-pointer items-center gap-2 self-start rounded-full px-3 text-sm font-semibold disabled:cursor-default disabled:opacity-60"
                   >
                     <SignpostIcon />
@@ -1343,22 +1396,25 @@ export function ChatPage({ below }: { below?: ReactNode }) {
             </div>
           )}
 
-          {turns.map((turn) => (
-            <section
-              key={turn.id}
-              id={`turn-${turn.id}`}
-              ref={turn === newest ? newestRef : undefined}
-              tabIndex={-1}
-              aria-label={turn.says}
-              data-testid="chat-turn"
-              className="flex scroll-mt-16 flex-col gap-3 outline-none"
-            >
-              <p className="bg-bg-tertiary text-text-primary max-w-[85%] self-end rounded-2xl rounded-br-sm px-4 py-2.5 text-base font-semibold break-words">
-                {turn.says}
-              </p>
-              {renderReply(turn)}
-            </section>
-          ))}
+          {/* Hidden, not removed: a card that comes back would read its records again. */}
+          <div hidden={isAway} className="contents">
+            {turns.map((turn) => (
+              <section
+                key={turn.id}
+                id={`turn-${turn.id}`}
+                ref={turn === newest ? newestRef : undefined}
+                tabIndex={-1}
+                aria-label={turn.says}
+                data-testid="chat-turn"
+                className="flex scroll-mt-16 flex-col gap-3 outline-none"
+              >
+                <p className="bg-bg-tertiary text-text-primary max-w-[85%] self-end rounded-2xl rounded-br-sm px-4 py-2.5 text-base font-semibold break-words">
+                  {turn.says}
+                </p>
+                {renderReply(turn)}
+              </section>
+            ))}
+          </div>
 
           {started && (plateOpen || checking) && hasPlateNote ? (
             <div ref={plateNoteRef} className={CARD_CLASS}>
