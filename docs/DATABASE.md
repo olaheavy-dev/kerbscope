@@ -46,7 +46,7 @@ The ratings report (`make ratings`) reads `answer_ratings`, so it works with thi
 - A read uses `AsNoTracking`, asks only for the columns that it needs, and every list has a limit.
 - One statement does one job. No query runs in a loop: a test counts the commands of each store call.
 - Cancellation tokens are passed on. Nothing is tried again by itself, because a second try could count money or a rating twice.
-- A statement that must be atomic is written as SQL and sent through the context with parameters. Decision 0008 lists each one.
+- A statement that must be atomic is written as SQL and sent through the context with parameters. Decision 0008 lists the first ones. Since then, `SaveCarAsync` took the place of `UpsertAuditSnapshotAsync`, as an upsert that keeps a saved car when asked, and `MigrateAsync` takes a PostgreSQL advisory lock for its whole run, because EF Core's own lock ends after each migration.
 - A new query gets its plan read with `EXPLAIN` on enough rows. An index comes by a migration, when the plan shows the need.
 
 ### What a saved car keeps
