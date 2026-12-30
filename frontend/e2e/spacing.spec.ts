@@ -295,18 +295,6 @@ test("F7: short modals hug their content on desktop instead of leaving a large e
   expect(box!.height).toBeLessThan(650);
 });
 
-test("F8: pricing cards align to the top on desktop without stretching a blank hole", async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto("/pricing");
-  const left = page.locator("section", { hasText: "What you get" }).first();
-  const right = page.locator("section", { hasText: "What we do not check" }).first();
-  const leftBox = await left.boundingBox();
-  const rightBox = await right.boundingBox();
-  expect(rightBox!.height).toBeLessThan(leftBox!.height - 100);
-});
-
 test("F9: the privacy page's regulator and email links meet the 44 px minimum tap height", async ({
   page,
 }) => {
@@ -388,19 +376,6 @@ test("F11: sibling cards and dialog panels share even 16 px mobile and 24 px des
     expect(pad).toBe(24);
   }
   await page.keyboard.press("Escape");
-
-  await page.goto("/pricing");
-  const pricingCard = page.locator("section", { hasText: "What you get" }).first();
-  const pricingPad = await pricingCard.evaluate((el) =>
-    parseFloat(getComputedStyle(el).paddingLeft),
-  );
-  expect(pricingPad).toBe(24);
-
-  await page.setViewportSize({ width: 390, height: 844 });
-  const mobilePad = await pricingCard.evaluate((el) =>
-    parseFloat(getComputedStyle(el).paddingLeft),
-  );
-  expect(mobilePad).toBe(16);
 });
 
 test("F13: wrapped headings use text-wrap balance", async ({ page }) => {

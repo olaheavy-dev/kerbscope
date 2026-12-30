@@ -48,6 +48,7 @@
 | "Has this been checked or put right? Can I see the bill?" | `questionFor()` in `faults.ts`. The site adds the date of the test |
 | Checked: MOT, mileage, tax | `OtherChecks.tsx`, from the records of DVLA and DVSA |
 | Not checked: money owed, theft, write-offs | `buyerAnswer.ts` ("We did not check for money owed on the car, theft or write-offs.") and `about/page.tsx` |
+| Get a check that covers all three from another company (#527) | The old pricing page said it, and `about/page.tsx` says nearly the same. The owner chose the words and the place on 30 December 2026 |
 
 ## Decided while building
 

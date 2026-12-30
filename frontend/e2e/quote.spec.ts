@@ -81,7 +81,7 @@ test("the old address and the menu open the card, and the menu keeps the convers
   await expect(page.getByRole("article", { name: "Garage quote 2" })).toBeInViewport();
   await expect(page.getByTestId("chat-turn")).toHaveCount(2);
 
-  await page.goto("/pricing");
+  await page.goto("/about");
   await page
     .getByRole("navigation", { name: "Main" })
     .getByRole("link", { name: "Garage quote" })

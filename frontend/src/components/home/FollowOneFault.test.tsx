@@ -96,6 +96,12 @@ it("says what is checked and what is not", () => {
       .map(({ textContent }) => textContent);
   expect(items("Checked")).toEqual(["MOT", "Mileage", "Tax"]);
   expect(items("Not checked")).toEqual(["Money owed", "Theft", "Write-offs"]);
+  // The owner chose these words and this place (#527).
+  expect(
+    within(section()).getByRole("list", { name: "Not checked" }).nextElementSibling,
+  ).toHaveTextContent(
+    /^Before you pay for a used car, get a check that covers all three from another company\.$/,
+  );
 });
 
 it("keeps every word when the code for the line does not load", async () => {
@@ -111,4 +117,9 @@ it("takes the label away with a picture that did not load", () => {
   fireEvent.error(screen.getByRole("img"));
   expect(screen.queryByText("Example")).toBeNull();
   expect(screen.queryByRole("img")).toBeNull();
+});
+
+it("sends nobody to another company when we sell the check ourselves", () => {
+  render(<FollowOneFault isPaidOn />);
+  expect(within(section()).queryByText(/another company/)).toBeNull();
 });
