@@ -95,7 +95,17 @@ export function useChatStep(hasChat: boolean) {
       if (at === "/" || at === CHAT_ADDRESS) setSeen((now) => ({ ...now, isAway: at === "/" }));
     };
     window.addEventListener("popstate", follow);
-    return () => window.removeEventListener("popstate", follow);
+    // A step that a page adds has no popstate, and Next.js draws only the last of two quick ones. Then its path
+    // never changes, so the browser's own list of steps tells us, where it has one (the Navigation API). The
+    // wait is needed: Next.js adds its steps at a moment when React takes no new state.
+    const later = () => queueMicrotask(follow);
+    // TypeScript's types do not have it yet, and older browsers do not have it at all.
+    const { navigation } = window as { navigation?: EventTarget };
+    navigation?.addEventListener("currententrychange", later);
+    return () => {
+      window.removeEventListener("popstate", follow);
+      navigation?.removeEventListener("currententrychange", later);
+    };
   }, []);
 
   const hadChat = useRef(hasChat);

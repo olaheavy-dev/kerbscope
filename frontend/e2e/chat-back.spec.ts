@@ -449,13 +449,17 @@ test('the header\'s "Garage quote" on the home page adds no second home step', a
 test("a link to a section of home, followed from the chat, shows it and keeps the chat", async ({
   page,
 }) => {
-  await startChat(page);
-  // No page links to it yet, so the test follows it as a link does.
-  await page.evaluate(() =>
+  await page.goto("/");
+  await page.waitForLoadState("networkidle");
+  // No page links to it yet, so the test follows it as a link does. It does so as soon as the chat has its
+  // step, before Next.js has drawn that step: the view must still follow the address.
+  await page.evaluate(async () => {
+    document.querySelector<HTMLButtonElement>('button[aria-label="Garage quote"]')!.click();
+    while (location.pathname !== "/chat") await Promise.resolve();
     (window as unknown as { next: { router: { push(to: string): void } } }).next.router.push(
       "/#pricing",
-    ),
-  );
+    );
+  });
   await expect(page).toHaveURL(/\/#pricing$/);
   await expect(page.locator("#pricing")).toBeInViewport();
   await expect(turns(page)).toHaveCount(1);
