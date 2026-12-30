@@ -4,7 +4,7 @@ import { ChevronDownIcon } from "@/components/Icons";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 
-/** Parts that the reading pages share: About, Pricing and Privacy. */
+/** Parts that the reading pages share: About, Pricing, Privacy and the guides. */
 
 export const PAGE_WIDTH_CLASS = "mx-auto w-full max-w-[1320px] px-4 sm:px-8";
 export const PAGE_TITLE_CLASS =

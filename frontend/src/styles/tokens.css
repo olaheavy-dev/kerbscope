@@ -105,6 +105,8 @@
   --color-status-success-soft: #132a23;
   --color-status-warning: #fdb022;
   --color-status-danger: #f97066;
+  /* The shape of a Major fault in a guide, between the red of Dangerous and the amber of Minor. */
+  --color-status-major: #f38744;
 
   /* Type and shape */
   --font-sans: var(--font-onest), ui-sans-serif, system-ui, -apple-system, sans-serif;
@@ -153,6 +155,7 @@
   --color-status-success-soft: #e6f4ec;
   --color-status-warning: #93530a;
   --color-status-danger: #b42318;
+  --color-status-major: #b93815;
 }
 
 /*
