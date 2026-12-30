@@ -71,6 +71,7 @@ import {
   type ToolTopic,
   watchChatRequests,
 } from "@/lib/chat/handoff";
+import { useChatStep } from "@/lib/chat/useChatStep";
 import { type Asked, earlierFor, topicOf, turnOf } from "@/lib/chat/earlier";
 import { isFinanceQuestion } from "@/lib/finance/question";
 import { isTourRequest } from "@/lib/help/tourRequest";
@@ -337,6 +338,7 @@ export function ChatPage({ below }: { below?: ReactNode }) {
     const request = takeChatRequest() ?? takeAddressRequest();
     if (!request) return;
     openedByOtherPageRef.current = true;
+    show();
     const { topic } = request;
     if (topic === "Credits") {
       openCredits(CREDITS_SAYS);
@@ -373,7 +375,23 @@ export function ChatPage({ below }: { below?: ReactNode }) {
   const carPlate = car ? plainPlate(car.vehicle.registrationNumber) : undefined;
   const newest = turns.at(-1);
   const busy = isComparing || checking !== null || turns.some(isWaiting);
-  const started = turns.length > 0;
+  // After Back the home page shows, and the conversation waits, hidden, so nothing is asked again (#526).
+  const { isAway, show } = useChatStep(turns.length > 0);
+  const started = turns.length > 0 && !isAway;
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const wasAwayRef = useRef(false);
+  // The focus and a screen reader go with the view.
+  useLayoutEffect(() => {
+    if (wasAwayRef.current === isAway) return;
+    wasAwayRef.current = isAway;
+    if (isAway) {
+      window.scrollTo?.({ top: 0 });
+      headingRef.current?.focus({ preventScroll: true });
+    } else if (started && document.activeElement === document.body) {
+      newestRef.current?.scrollIntoView?.({ block: "start" });
+      newestRef.current?.focus({ preventScroll: true });
+    }
+  }, [isAway, started]);
   // A check that began before the conversation started or ended reads this when it is done.
   const startedRef = useRef(started);
   useLayoutEffect(() => {
@@ -653,6 +671,7 @@ export function ChatPage({ below }: { below?: ReactNode }) {
       boxRef.current?.focus();
       return;
     }
+    show();
     const { signal } = newRequest();
     setClosedTour(null);
     setChecking(wanted);
@@ -726,6 +745,7 @@ export function ChatPage({ below }: { below?: ReactNode }) {
   }
 
   function askTyped(text: string, isQuestion = false) {
+    show();
     setTyped("");
     setUnclear(null);
     if (isTourRequest(text)) {
@@ -877,7 +897,10 @@ export function ChatPage({ below }: { below?: ReactNode }) {
           key={topic}
           type="button"
           disabled={busy}
-          onClick={() => openTool(topic, carPlate)}
+          onClick={() => {
+            show();
+            openTool(topic, carPlate);
+          }}
           aria-label={label}
           className={`${CHIP_CLASS} justify-center max-sm:gap-1.5 max-sm:px-2 max-[359px]:[&_svg]:hidden`}
         >
@@ -1241,7 +1264,11 @@ export function ChatPage({ below }: { below?: ReactNode }) {
           className={`flex flex-col gap-6 pt-6 pb-10 ${started ? `flex-1 ${CHAT_COLUMN_CLASS}` : PAGE_COLUMN_CLASS}`}
         >
           <p role="status" className="sr-only">
-            {closedTour === momentOf(turns, checking) ? "Tour closed." : announce(turns, checking)}
+            {isAway
+              ? ""
+              : closedTour === momentOf(turns, checking)
+                ? "Tour closed."
+                : announce(turns, checking)}
           </p>
           {started ? (
             <h1 className="sr-only">Your conversation</h1>
@@ -1249,7 +1276,11 @@ export function ChatPage({ below }: { below?: ReactNode }) {
             <div className="grid items-center gap-x-12 gap-y-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,3fr)] lg:pt-6">
               <div className="flex min-w-0 flex-col gap-5">
                 <div>
-                  <h1 className="text-text-primary text-3xl leading-[1.08] font-semibold tracking-[-0.035em] text-balance sm:text-5xl">
+                  <h1
+                    ref={headingRef}
+                    tabIndex={-1}
+                    className="text-text-primary text-3xl leading-[1.08] font-semibold tracking-[-0.035em] text-balance outline-none sm:text-5xl"
+                  >
                     What do you need help with?
                   </h1>
                   <p className="text-text-secondary mt-3 max-w-[46ch] text-base leading-relaxed text-balance sm:text-lg">
@@ -1263,7 +1294,10 @@ export function ChatPage({ below }: { below?: ReactNode }) {
                     ref={tourButtonRef}
                     type="button"
                     disabled={busy}
-                    onClick={() => openTour(TOUR_NAME)}
+                    onClick={() => {
+                      show();
+                      openTour(TOUR_NAME);
+                    }}
                     className="text-text-link hover:bg-surface-hover inline-flex min-h-11 cursor-pointer items-center gap-2 self-start rounded-full px-3 text-sm font-semibold disabled:cursor-default disabled:opacity-60 max-sm:-mb-3 max-sm:-ml-3"
                   >
                     <SignpostIcon />
@@ -1291,22 +1325,25 @@ export function ChatPage({ below }: { below?: ReactNode }) {
             </div>
           )}
 
-          {turns.map((turn) => (
-            <section
-              key={turn.id}
-              id={`turn-${turn.id}`}
-              ref={turn === newest ? newestRef : undefined}
-              tabIndex={-1}
-              aria-label={turn.says}
-              data-testid="chat-turn"
-              className="flex scroll-mt-16 flex-col gap-3 outline-none"
-            >
-              <p className="bg-bg-tertiary text-text-primary max-w-[85%] self-end rounded-2xl rounded-br-sm px-4 py-2.5 text-base font-semibold break-words">
-                {turn.says}
-              </p>
-              {renderReply(turn)}
-            </section>
-          ))}
+          {/* Hidden, not removed: a card that comes back would read its records again. */}
+          <div hidden={isAway} className="contents">
+            {turns.map((turn) => (
+              <section
+                key={turn.id}
+                id={`turn-${turn.id}`}
+                ref={turn === newest ? newestRef : undefined}
+                tabIndex={-1}
+                aria-label={turn.says}
+                data-testid="chat-turn"
+                className="flex scroll-mt-16 flex-col gap-3 outline-none"
+              >
+                <p className="bg-bg-tertiary text-text-primary max-w-[85%] self-end rounded-2xl rounded-br-sm px-4 py-2.5 text-base font-semibold break-words">
+                  {turn.says}
+                </p>
+                {renderReply(turn)}
+              </section>
+            ))}
+          </div>
 
           {started && (plateOpen || checking) && hasPlateNote ? (
             <div ref={plateNoteRef} className={CARD_CLASS}>

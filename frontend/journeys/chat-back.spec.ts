@@ -11,9 +11,7 @@ test("Back shows home and Forward shows the car again", async ({ page }) => {
     if (request.url().includes("/api/v1/")) calls.push(request.url());
   });
   await page.goBack();
-  await expect(
-    page.getByRole("heading", { name: "What do you need help with?" }),
-  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: "What do you need help with?" })).toBeVisible();
   await page.goForward();
   await expect(page.getByRole("article", { name: "Result for YP17 KRI" })).toBeVisible();
   expect(calls).toEqual([]);
