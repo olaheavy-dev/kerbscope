@@ -18,7 +18,7 @@ Read `AGENTS.md` and `.claude/rules/kerbscope.md` first. This file says where th
 | --- | --- | --- |
 | [#481](https://github.com/olaheavy-dev/kerbscope/pull/481) | Three package updates in the local development host only | The owner |
 | [#509](https://github.com/olaheavy-dev/kerbscope/pull/509) | A new major version of the program that runs the backend tests | A look at its changes, then the owner |
-| [#187](https://github.com/olaheavy-dev/kerbscope/pull/187) | ESLint 10, TypeScript 7 and OpenTelemetry | Held back until the packages that use them support them (#186) |
+| [#187](https://github.com/olaheavy-dev/kerbscope/pull/187) | TypeScript 6 and three OpenTelemetry packages | Held back until the packages that use them support them. #186 has the list, with ESLint 10 and TypeScript 7 |
 
 ## Merged in this batch, 29 and 30 December 2026
 
@@ -64,8 +64,8 @@ The register has the choices about chat memory, the finance button and the home 
 
 - **The chat is the product (#258).** The home page is one chat with one box, for a number plate or a question. Each feature is a short card, with the detail in a large window. Home, About, Privacy and the guides are pages. The old addresses `/quote`, `/rights`, `/compare` and `/pricing` lead to the right place.
 - **Checks in the chat:** a car with its MOT items in pictures and 3D, safety recalls, similar cars, two cars side by side, a report card to save, a garage quote with a message to the garage, buyer rights with a letter to the dealer, and a PCP or hire purchase offer.
-- **Answers:** a small AI chooses the specialist and the facts, and our code writes each sentence (decisions [0005](../decisions/0005-checked-facts-answers.md), [0006](../decisions/0006-warnings-first-answers.md) and [0010](../decisions/0010-microsoft-agent-framework.md)). The chat uses the last 3 questions of the open chat ([plan](../superpowers/plans/2026-12-30-chat-memory.md)). It answers only questions about buying and owning a used car (#288).
-- **Guides (#297):** all five are on `main`, with links in the header and the footer. A law adviser still has to read #295 before launch.
+- **Answers:** a small AI chooses the specialist and the facts, and our code writes each sentence (decisions [0006](../decisions/0006-warnings-first-answers.md) and [0010](../decisions/0010-microsoft-agent-framework.md)). The chat uses the last 3 questions of the open chat ([plan](../superpowers/plans/2026-12-30-chat-memory.md)). It answers only questions about buying and owning a used car (#288).
+- **Guides (#297):** all five are on `main`, with links in the header and the footer. No lawyer has read the words of #295. The owner knew this when they answered the questions about them.
 - **Limits:** £1 a day for the AI, for everybody together (#280). Limits for each visitor (#62, #381). A shared limit for DVLA and DVSA (#277).
 - **Privacy:** no number plate in an address, a log or a trace. Records from DVLA and DVSA stay for 24 hours at most (#168).
 - **Safe to go online (#256):** the app runs in containers, the images are public, and the database tables change in a separate step. A live server with an AI key and no database does not start. Outside development and testing, a server without DVLA and DVSA keys does not start either (#314).
@@ -80,7 +80,7 @@ On 28 December 2026 the owner said "we can do all before launch", so every batch
    - **Finance card (#551):** it looks flat beside the new cards. Draw options for the owner first. The owner also chooses if the replies to a hello and to a question about something else get a Finance button.
    - **Alerts (#263, #269):** the owner chose "UptimeRobot + Grafana (Recommended)". Sending to Grafana waits for infra. Send it errors only, or change the words on the Privacy page first.
    - **Langfuse (#267):** infra puts the key on the server, then check the first record.
-2. **Words that need the owner, and a law adviser where they are about the law:**
+2. **Words that need the owner.** #525 and #539 also ask for a law adviser:
    - **#525:** the rights check and the letter to the dealer leave out points that the guide on returning a car explains.
    - **#539:** plain English for the 19 source passages that the chat shows.
    - **#483:** two sentences in our law notes are less exact than the Act.
@@ -104,7 +104,7 @@ Take an issue that nobody has claimed, and comment first.
 ## Rules that stay in force
 
 - The full test run happens on GitHub, not on the owner's Mac before each push. What to run before a push is in `AGENTS.md`, under "Checks".
-- On the owner's Mac, run one heavy job at a time (browser tests, Docker or a build). Too many at once can crash it, and work that is not committed is lost. Commit often.
+- Advice, not a rule: on the owner's Mac, run one heavy job at a time (browser tests, Docker or a build), and commit often. The Mac crashed on 30 December 2026 while several ran at once, and we do not know the exact cause.
 - Merge with `tools/queue-pr.sh`. Each worktree that runs browser tests uses its own port, for example `E2E_PORT=7100` ([plan](../superpowers/plans/2026-12-28-browser-ports.md)).
 - After a change to a page, make its pictures again with `--update-snapshots=all`: the 1% allowance hides small changes (#447).
 - Show the owner pictures of the options before you build a new look.
@@ -119,7 +119,7 @@ Take an issue that nobody has claimed, and comment first.
 
 - **The public website** waits for batches 3 to 6, for infra's part of #256, and for the words that are still missing on the Privacy page.
 - **Batch 4** waits for the owner's choices, and later for infra (the plan lists what).
-- **The legal and money words** wait for a law adviser before launch: the guide on returning a car (#295), the finance check (#155), and the new words of #525 and #539.
+- **New legal words** (#525 and #539) wait for the owner, and both issues ask for a law adviser. #483 waits for the owner. The finance check (#155) does not wait: the owner chose "Approve as they are", and no lawyer has read it.
 - **No test yet** on a physical phone, in Firefox or with a screen reader (#421).
 
 ## Owner to-dos
@@ -129,12 +129,13 @@ Take an issue that nobody has claimed, and comment first.
 - Run `make repo-settings`, so that GitHub requires the new number plate check. Then run `make install` once on each computer, for the new git hook.
 - Answer the [ten choices for accounts](../superpowers/plans/2026-12-30-accounts.md#choices-for-the-owner). Choices 1 to 3 let the work start: the packages, staying with Neon's sign-in, and what a saved car keeps. Set up sign-in with Google when step 4 is near.
 - For Privacy: decide which name says who runs the site, and if a postal address goes with it. The page has eight marked boxes that are still to write.
-- Find a law adviser to read the words named under "Blockers".
+- Find a law adviser for the new words of #525 and #539. Decide if they also read the guide on returning a car (#295).
 
 **To read or choose**
 
 - New words that you have not read: the info texts in the guide on MOT results, the labels in the drawings of the other four guides, the button "Back to your chat" (#526), and three notes in the garage quote (#517): "From before your change", "Choose "Change the quote", then press "Check the quote"." and "The quote has changed. Check it again before you copy this message."
 - Look at the painted cars (#383): "You choose, I review (Recommended)".
+- The words of the rights check and the dealer letter (#525), the source passages in plain English (#539), and two sentences in our law notes (#483).
 - The name in the credits (#540), the engine number (#524), and the finance card (#551).
 - Say yes or no to a paid test of real follow-up questions (#283).
 - Pull requests #481 and #509.
