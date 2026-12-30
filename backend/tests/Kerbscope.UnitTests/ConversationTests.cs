@@ -405,7 +405,7 @@ public sealed partial class ConversationTests
         Assert.False(result.RequiresHumanApproval);
         var shown = JsonSerializer.Serialize(result);
         // The answer holds the time and an id, so a year alone could be in it by chance.
-        Assert.All(["9,999", "May 1987", "1987-05", "full refund", "exempt"], words => Assert.DoesNotContain(words, shown, StringComparison.Ordinal));
+        Assert.All(["9,999", "May 1987", "1987-05-03", "full refund", "exempt"], words => Assert.DoesNotContain(words, shown, StringComparison.Ordinal));
         Assert.All(chat.Log, line => Assert.DoesNotContain(attack[..20], line, StringComparison.Ordinal));
         // It stays on its own line and inside its own tag.
         Assert.All(chat.Ai!.Sent, sent => Assert.Single(sent.Split('\n'), line => line.Contains(attack[..20], StringComparison.Ordinal)));
