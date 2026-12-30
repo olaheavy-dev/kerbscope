@@ -147,6 +147,26 @@ const smallControls = (part: Locator) =>
       .map((element) => element.outerHTML),
   );
 
+/**
+ * Scrolls the buttons of the card to the middle, as a person does to press them. The question box stays at the bottom
+ * of the screen, so where the page stands by chance, it can cover a part of a button. axe measures only the rest.
+ */
+async function clearOfTheQuestionBox(page: Page) {
+  const buttons = card(page).locator("button:not(dialog *)");
+  await buttons.last().evaluate((button) => button.scrollIntoView({ block: "center" }));
+  const covered = await buttons.evaluateAll((all) =>
+    all
+      .filter((button) => {
+        const { left, right, top, bottom } = button.getBoundingClientRect();
+        return [top + 2, bottom - 2].some(
+          (y) => !button.contains(document.elementFromPoint((left + right) / 2, y)),
+        );
+      })
+      .map((button) => button.textContent),
+  );
+  expect(covered, "the buttons that stay covered").toEqual([]);
+}
+
 async function expectNoAccessProblems(page: Page) {
   const { violations } = await new AxeBuilder({ page }).withTags(WCAG).analyze();
   expect(violations.map(({ id, nodes }) => ({ id, nodes: nodes.map(({ html }) => html) }))).toEqual(
@@ -180,6 +200,7 @@ for (const name of NAMES) {
     await page.evaluate(() => (document.documentElement.style.fontSize = ""));
 
     await inWindow(page).getByRole("button", { name: "Close" }).click();
+    await clearOfTheQuestionBox(page);
     await expectNoAccessProblems(page);
     expect(await smallControls(card(page))).toEqual([]);
     for (const width of [360, 390, 768, 1024, 1440, 1920]) {
@@ -215,6 +236,7 @@ test("the answer comes into view, and has the focus", async ({ page }) => {
 
 test("the keyboard alone types the figures, checks them and reaches the card again", async ({
   page,
+  browserName,
 }) => {
   await answerWith(page, STATES.pcp.report);
   await openForm(page);
@@ -237,7 +259,9 @@ test("the keyboard alone types the figures, checks them and reaches the card aga
   await expect(inWindow(page)).toBeHidden();
   // The button that opened it is gone, so the focus goes to the card.
   await expect(card(page)).toBeFocused();
-  await page.keyboard.press("Tab");
+  // Safari on a Mac passes over buttons with Tab, and reaches them with Option and Tab.
+  const isMacSafari = browserName === "webkit" && process.platform === "darwin";
+  await page.keyboard.press(isMacSafari ? "Alt+Tab" : "Tab");
   await expect(card(page).getByRole("button", { name: "View details" })).toBeFocused();
 });
 
