@@ -26,7 +26,7 @@ public enum ProviderFailure
 /// registration number, because DVSA puts it in the address of the request.
 /// </summary>
 public sealed class ProviderException(string provider, ProviderFailure failure, TimeSpan? retryAfter = null)
-    : Exception(Describe(provider, failure))
+    : Exception(string.Join(' ', Describe(provider, failure)))
 {
     public const string NoMoreCarChecks = "You have reached today's limit for car checks. You can check more cars after midnight.";
 
@@ -36,13 +36,19 @@ public sealed class ProviderException(string provider, ProviderFailure failure, 
 
     public TimeSpan? RetryAfter { get; } = retryAfter;
 
-    private static string Describe(string provider, ProviderFailure failure) => failure switch
+    /// <summary>The first sentence of the message, for the title of the page's error box.</summary>
+    public string Title { get; } = Describe(provider, failure)[0];
+
+    /// <summary>The rest of the message: what the person can do. Null for the limit, which is no failure of ours.</summary>
+    public string? Line { get; } = Describe(provider, failure).ElementAtOrDefault(1);
+
+    private static string[] Describe(string provider, ProviderFailure failure) => failure switch
     {
-        ProviderFailure.DailyLimit => NoMoreCarChecks,
-        ProviderFailure.InvalidRegistration => $"{provider} did not accept that registration number. Check it and try again.",
-        ProviderFailure.RateLimited => $"{provider} is getting too many requests. Wait a minute, then try again.",
-        ProviderFailure.Busy => "We cannot check this car just yet. Wait a few seconds, then try again.",
-        ProviderFailure.AccessRefused => $"Kerbscope cannot get records from {provider} at the moment. The fault is ours to fix. Try again later.",
-        _ => $"{provider} is not answering at the moment. Try again in a few minutes."
+        ProviderFailure.DailyLimit => [NoMoreCarChecks],
+        ProviderFailure.InvalidRegistration => [$"{provider} did not accept that registration number.", "Check it and try again."],
+        ProviderFailure.RateLimited => [$"{provider} is getting too many requests.", "Wait a minute, then try again."],
+        ProviderFailure.Busy => ["We cannot check this car just yet.", "Wait a few seconds, then try again."],
+        ProviderFailure.AccessRefused => [$"Kerbscope cannot get records from {provider} at the moment.", "The fault is ours to fix. Try again later."],
+        _ => [$"{provider} is not answering at the moment.", "Try again in a few minutes."]
     };
 }

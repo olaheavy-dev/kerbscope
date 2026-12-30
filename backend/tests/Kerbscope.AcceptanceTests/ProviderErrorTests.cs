@@ -59,6 +59,27 @@ public sealed class ProviderErrorTests
         var body = await response.Content.ReadFromJsonAsync<JsonElement>();
         Assert.Contains(advice, body.GetProperty("error").GetString(), StringComparison.OrdinalIgnoreCase);
         Assert.Equal(status == HttpStatusCode.ServiceUnavailable, response.Headers.RetryAfter is not null);
+
+        // The page's error box shows a failure as a title and a line (#513). A plate that is refused has neither.
+        Assert.Equal(status == HttpStatusCode.ServiceUnavailable, body.TryGetProperty("title", out var title));
+        if (status == HttpStatusCode.ServiceUnavailable)
+        {
+            Assert.EndsWith(".", title.GetString(), StringComparison.Ordinal);
+            Assert.Equal(body.GetProperty("error").GetString(), $"{title.GetString()} {body.GetProperty("line").GetString()}");
+        }
+    }
+
+    [Fact]
+    public async Task DvlaLimitForTheDay_HasNoLineOfItsOwn_BecauseItIsNoFailure()
+    {
+        await using var factory = With(new FailingDvla(new ProviderException("DVLA", ProviderFailure.DailyLimit)));
+        using var client = factory.CreateClient();
+
+        var response = await client.PostAsJsonAsync("/v1/vehicles/audit", new { registrationNumber = "YP17KRI" });
+
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(ProviderException.NoMoreCarChecks, body.GetProperty("error").GetString());
+        Assert.Equal(JsonValueKind.Null, body.GetProperty("line").ValueKind);
     }
 
     [Fact]
