@@ -64,6 +64,7 @@ import {
   RetryIcon,
   ScalesIcon,
   SignpostIcon,
+  SumsIcon,
   WrenchIcon,
 } from "@/components/Icons";
 import { findComparison } from "@/lib/compare/request";
@@ -131,6 +132,7 @@ const SHORTCUTS: readonly {
   Icon: typeof WrenchIcon;
 }[] = [
   { topic: "Quote", label: "Garage quote", short: "Quote", Icon: WrenchIcon },
+  { topic: "Finance", label: "Finance offer", short: "Finance", Icon: SumsIcon },
   { topic: "Rights", label: "Your rights", short: "Your rights", Icon: ScalesIcon },
   { topic: "Letter", label: "Write a letter", short: "Letter", Icon: LetterIcon },
 ];
@@ -900,21 +902,25 @@ export function ChatPage({ below }: { below?: ReactNode }) {
   );
 
   const shortcuts = (
-    <div className="flex flex-wrap gap-2 max-sm:*:flex-auto">
-      {SHORTCUTS.map(({ topic, label, short, Icon }) => (
-        <button
-          key={topic}
-          type="button"
-          disabled={busy}
-          onClick={() => openTool(topic, carPlate)}
-          aria-label={label}
-          className={`${CHIP_CLASS} justify-center max-sm:gap-1.5 max-sm:px-2 max-[359px]:[&_svg]:hidden`}
-        >
-          <Icon />
-          <span className="sm:hidden">{short}</span>
-          <span className="max-sm:hidden">{label}</span>
-        </button>
-      ))}
+    // Two by two on a phone. With very large letters the icons go, so that the bar of a chat stays low. On a tablet the
+    // buttons are a little narrower, so that all four fit on one line.
+    <div className="max-sm:@container">
+      <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+        {SHORTCUTS.map(({ topic, label, short, Icon }) => (
+          <button
+            key={topic}
+            type="button"
+            disabled={busy}
+            onClick={() => openTool(topic, carPlate)}
+            aria-label={label}
+            className={`${CHIP_CLASS} justify-center max-sm:gap-1.5 max-sm:px-[min(0.5rem,2vw)] sm:max-[70rem]:gap-1.5 sm:max-[70rem]:px-2.5 @max-[16rem]:[&_svg]:hidden`}
+          >
+            <Icon />
+            <span className="sm:hidden">{short}</span>
+            <span className="max-sm:hidden">{label}</span>
+          </button>
+        ))}
+      </div>
     </div>
   );
 
@@ -1260,6 +1266,7 @@ export function ChatPage({ below }: { below?: ReactNode }) {
         </section>
       ) : null}
 
+      {/* What gets the focus stops this far above the bar at the bottom, which is one row higher on a phone. */}
       <main
         ref={mainRef}
         onFocus={({ target }) => {
@@ -1279,7 +1286,7 @@ export function ChatPage({ below }: { below?: ReactNode }) {
             if (document.activeElement === target) target.scrollIntoView?.({ block: "nearest" });
           });
         }}
-        className="relative flex flex-1 flex-col [&_a]:scroll-mt-16 [&_a]:scroll-mb-40 [&_button]:scroll-mt-16 [&_button]:scroll-mb-40 [&_input]:scroll-mt-32 [&_input]:scroll-mb-40 [&_textarea]:scroll-mt-32 [&_textarea]:scroll-mb-40"
+        className="relative flex flex-1 flex-col [--bar-room:10rem] max-sm:[--bar-room:13rem] [&_a]:scroll-mt-16 [&_a]:scroll-mb-(--bar-room) [&_button]:scroll-mt-16 [&_button]:scroll-mb-(--bar-room) [&_input]:scroll-mt-32 [&_input]:scroll-mb-(--bar-room) [&_textarea]:scroll-mt-32 [&_textarea]:scroll-mb-(--bar-room)"
       >
         <div
           className={`flex flex-col gap-6 pt-6 pb-10 ${started ? `flex-1 ${CHAT_COLUMN_CLASS}` : PAGE_COLUMN_CLASS}`}
@@ -1301,14 +1308,15 @@ export function ChatPage({ below }: { below?: ReactNode }) {
                   </p>
                 </div>
                 {askBox}
-                <div className="flex flex-col gap-1 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-2">
+                {/* The tour has a line of its own at every width, so its icon always starts where the buttons do. */}
+                <div className="flex flex-col gap-1">
                   {shortcuts}
                   <button
                     ref={tourButtonRef}
                     type="button"
                     disabled={busy}
                     onClick={() => openTour(TOUR_NAME)}
-                    className="text-text-link hover:bg-surface-hover inline-flex min-h-11 cursor-pointer items-center gap-2 self-start rounded-full px-3 text-sm font-semibold disabled:cursor-default disabled:opacity-60 max-sm:-mb-3 max-sm:-ml-3"
+                    className="text-text-link hover:bg-surface-hover -mb-3 -ml-3 inline-flex min-h-11 cursor-pointer items-center gap-2 self-start rounded-full px-3 text-sm font-semibold disabled:cursor-default disabled:opacity-60"
                   >
                     <SignpostIcon />
                     {TOUR_NAME}
