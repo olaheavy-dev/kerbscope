@@ -18,6 +18,7 @@ const FREE_CHECKS = [
   "What similar cars fail their MOT on",
   "Report card that you can save",
   "Garage quote check",
+  "Finance offer check",
   "Letter to the dealer",
 ];
 

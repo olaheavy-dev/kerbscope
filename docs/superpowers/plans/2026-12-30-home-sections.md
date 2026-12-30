@@ -12,7 +12,12 @@
 
 ## What the price section leaves out
 
-"What we do not check" is higher up on the home page already. The button "Check a car" goes, because the box is on the same page. The words that stay are the same words.
+"What we do not check" is higher up on the home page already, and its advice moves there (see below). The button "Check a car" goes, because the box is on the same page. The words that stay are the same words.
+
+## Two answers from the owner, 30 December 2026
+
+- **The free list:** "Add "Finance offer check" (Recommended)". It stands after "Garage quote check", so the list has 11 lines.
+- **The advice of the old page:** "Add it under "Not checked" (Recommended)". The line "Before you pay for a used car, get a check that covers all three from another company." stands under the three icons. It goes when paid checks are on, because we then sell that check.
 
 ## Tests
 

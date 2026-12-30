@@ -49,9 +49,15 @@ describe("the sections under the example on the home page", () => {
       "3. AI selects, it does not write",
     ]);
     expect(screen.getByText("Every check is free, with no account.")).toBeVisible();
-    expect(
-      within(screen.getByRole("list", { name: "What you get" })).getAllByRole("listitem"),
-    ).toHaveLength(10);
+    const free = within(screen.getByRole("list", { name: "What you get" }))
+      .getAllByRole("listitem")
+      .map((item) => item.textContent);
+    expect(free).toHaveLength(11);
+    expect(free.slice(8)).toEqual([
+      "Garage quote check",
+      "Finance offer check",
+      "Letter to the dealer",
+    ]);
   });
 
   it("show no price while paid checks are off", () => {
@@ -92,6 +98,9 @@ describe("the prices, with the switch on", () => {
       expect(answers(paid)).toEqual(["No", "Yes"]);
     }
     expect(answers("Garage quote check")).toEqual(["Yes", "Yes"]);
+    // One line in the free list and one row in the table, as for every free check.
+    expect(answers("Finance offer check")).toEqual(["Yes", "Yes"]);
+    expect(screen.getAllByText("Finance offer check")).toHaveLength(2);
   });
 });
 

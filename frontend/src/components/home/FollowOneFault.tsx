@@ -29,7 +29,7 @@ const HEADING_CLASS =
   "text-[1.375rem] leading-tight font-semibold tracking-[-0.02em] text-balance lg:text-3xl";
 
 /** What happens with one fault, in four steps under the chat (#375). It needs no code to be read. */
-export function FollowOneFault() {
+export function FollowOneFault({ isPaidOn = false }: { isPaidOn?: boolean }) {
   return (
     <section aria-labelledby="follow-one-fault" className="flex flex-1 flex-col">
       <FaultLine />
@@ -137,7 +137,7 @@ export function FollowOneFault() {
           <div data-line="limits" data-line-clear className={WORDS_CLASS}>
             <h3 className={HEADING_CLASS}>We say what we do not check</h3>
           </div>
-          <div className="grid gap-5 lg:grid-cols-[1.15fr_1fr] lg:gap-4">
+          <div className="grid gap-5 lg:grid-cols-[1.15fr_1fr] lg:items-start lg:gap-4">
             <div
               data-line="checked"
               className="bg-logo-beam text-logo-car rounded-md px-9 py-5 [clip-path:polygon(9%_0,91%_0,100%_100%,0_100%)] lg:px-8 lg:pt-7 lg:pb-8 xl:px-12"
@@ -162,6 +162,16 @@ export function FollowOneFault() {
                   { name: "Write-offs", Icon: WriteOffIcon },
                 ]}
               </Checks>
+              {/* With paid checks on, we sell this check ourselves (#233). */}
+              {isPaidOn ? null : (
+                <p
+                  data-line-clear
+                  className="text-text-secondary mx-auto mt-5 max-w-[44ch] text-center text-[0.9375rem] leading-normal text-balance"
+                >
+                  Before you pay for a used car, get a check that covers all three from another
+                  company.
+                </p>
+              )}
             </div>
           </div>
         </div>

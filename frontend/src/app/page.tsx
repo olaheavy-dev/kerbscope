@@ -9,7 +9,7 @@ export default function Home() {
     <ChatPage
       below={
         <>
-          <FollowOneFault />
+          <FollowOneFault isPaidOn={PAID_CHECKS_ON} />
           <HowAnswers />
           <Pricing isPaidOn={PAID_CHECKS_ON} />
         </>
