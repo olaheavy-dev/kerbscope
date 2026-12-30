@@ -11,8 +11,8 @@ One branch, `fix/small-repairs-431`, one commit for each issue. No words on a pa
 
 ## An engine leak at the rear of the car (#459)
 
-- Where the engine would take the mark to the front and the text says "rear of vehicle", "rear of the car" or "rear of underside", the mark goes under the middle with the note that is there already.
-- Test: a case in `frontend/src/components/car3d/places.test.ts`.
+- One rule for the engine, the exhaust and the underbody: words that put the fault at another end of the car, or in its middle, take the mark under the middle with a note. "Back" counts as rear. An end of the engine or of a mounting stays with the engine.
+- Test: the generated cases at the end of `frontend/src/components/car3d/places.test.ts`.
 
 ## The focus when the 3D drawing fails (#442)
 
