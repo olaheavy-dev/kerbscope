@@ -77,3 +77,27 @@ test("a person reads what to check, and ticks this car's own checklist", async (
   await own.getByRole("checkbox").first().check();
   await expect(checklist.getByRole("status")).toHaveText(/^1 of \d+ done\.$/);
 });
+
+test("a person reads about a garage bill, and finds the £10 of the guide's example", async ({
+  page,
+}) => {
+  await openGuide(page, "Is my garage bill right?");
+  await expect(page.getByRole("region", { name: "Check the sums" })).toContainText(
+    "ask the garage to explain the extra £10.00",
+  );
+  await page.getByRole("link", { name: "Open the quote check" }).click();
+  await page.getByRole("button", { name: "Type in the quote" }).click();
+  const quote = page.getByRole("dialog");
+  await expect(quote.getByLabel("Price, in pounds")).toHaveValue("");
+  await quote.getByLabel("What is it for? (optional)").fill("Parts");
+  await quote.getByLabel("Price, in pounds").fill("120");
+  await quote.getByRole("button", { name: "Add a line" }).click();
+  await quote.getByLabel("What is it for? (optional)").nth(1).fill("Labour");
+  await quote.getByLabel("Price, in pounds").nth(1).fill("80");
+  await quote.getByLabel("VAT on the quote, in pounds (optional)").fill("40");
+  await quote.getByLabel("Total on the quote, in pounds (optional)").fill("250");
+  await quote.getByRole("button", { name: "Check the quote" }).click();
+  await expect(
+    quote.getByRole("heading", { name: "The total is £10.00 more than it should be" }),
+  ).toBeVisible();
+});

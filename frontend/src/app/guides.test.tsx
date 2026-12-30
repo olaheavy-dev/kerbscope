@@ -148,7 +148,7 @@ it.each(FAULT_LEVELS)("colours %s as the rest of the site does", (level) => {
 describe("the list of guides", () => {
   it("lists the guides in the order that a person needs them", () => {
     render(<GuidesPage />);
-    const groups = ["Before you buy"].map((name) => {
+    const groups = ["Before you buy", "After you buy"].map((name) => {
       const group = within(screen.getByRole("region", { name }));
       return group.getAllByRole("link").map((link) => link.textContent);
     });
@@ -158,6 +158,7 @@ describe("the list of guides", () => {
         "How to read a used car's MOT history",
         "What to check when you view a used car",
       ],
+      ["Is my garage bill right?"],
     ]);
   });
 

@@ -264,6 +264,17 @@ export function Say({ children }: { children: ReactNode }) {
   );
 }
 
+/** A phone number that a phone can call. It stays in one piece, unless it is wider than its card. */
+export function PhoneLink({ number }: { number: string }) {
+  return (
+    <span className="inline-block">
+      <a href={`tel:${number.replaceAll(" ", "")}`} className={SENTENCE_LINK_CLASS}>
+        {number}
+      </a>
+    </span>
+  );
+}
+
 /** A number that leads from a drawing to its words. The words say everything, so a screen reader skips it. */
 export function DrawingNumber({ children }: { children: number }) {
   return (

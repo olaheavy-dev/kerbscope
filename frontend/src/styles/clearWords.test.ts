@@ -53,6 +53,10 @@ const OLD_WORDS: readonly RegExp[] = [
 const ALLOWED: readonly string[] = [
   // The name of a question in the code (garageMessage.ts). The person sees "The VAT and the total".
   "sums",
+  // The words of the garage bill guide, which the owner approved as drafts (#296). The owner has still to say if "sums" may stay here.
+  "Check the sums",
+  "Check three things: the sums, the VAT, and why each job is needed. We cannot tell you if a price is too high, because we have no official source for garage prices. To compare prices, ask another garage for a written quote for the same work.",
+  "How to check the sums, the VAT and the reason for each job before you say yes.",
 ];
 
 /** Whole phrases only: "sums" is also a word in the code of the tests, and a person can type "my rights". */
