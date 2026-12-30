@@ -105,18 +105,32 @@ const passages = readdirSync(SEED, { recursive: true, encoding: "utf8" })
       });
   });
 
+/** The first sentence of these is too long to be large, so all of the text has the usual size. */
+const TOO_LONG = ["MOT 5.2.3", "CCR 2013 reg.29", "CCA 1974 s.99", "CCA 1974 s.100"];
+
 describe("an answer from our sources", () => {
+  it("has a large sentence, except where the first one is too long", () => {
+    const without = passages.filter(({ content }) => splitLead(content, true).lead === "");
+    expect(without.map(({ source }) => source.split(" [")[0]).toSorted()).toEqual(
+      TOO_LONG.toSorted(),
+    );
+    expect(passages).toHaveLength(19);
+  });
+
   it("is in the forms that this page knows", () => {
     const facts = csharp("Kerbscope.Agents/Harness/AnswerFacts.cs");
     expect(facts).toContain('$"{p.SectionRef} [{p.Licence}] ({p.Title}): {p.Content}"');
     expect(facts).toContain('$"{report.StatutoryCitation}: {report.Summary}"');
-    expect(passages.length).toBeGreaterThan(15);
   });
 
-  it.each(passages)("has its source apart and one sentence large: $source", (passage) => {
+  it.each(passages)("has its source apart, and its first sentence large: $source", (passage) => {
     const { source, content } = passage;
     expect(partsOf(`${source} ${content}`)).toEqual([{ source, text: content }]);
     const { lead, rest } = splitLead(content, true);
+    if (TOO_LONG.some((ref) => source.startsWith(`${ref} [`))) {
+      expect({ lead, rest }).toEqual({ lead: "", rest: content });
+      return;
+    }
     expect(lead).not.toBe("");
     expect(words(`${lead} ${rest}`)).toEqual(words(content));
     // One sentence: no full stop with a capital letter after it in `lead`, and a new sentence after it.
