@@ -307,7 +307,9 @@ test("F8: pricing cards align to the top on desktop without stretching a blank h
   expect(rightBox!.height).toBeLessThan(leftBox!.height - 100);
 });
 
-test("F9: the privacy page's regulator and email links meet the 44 px minimum tap height", async ({ page }) => {
+test("F9: the privacy page's regulator and email links meet the 44 px minimum tap height", async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/privacy");
   const regulator = page.getByRole("link", { name: /Information Commission$/ });
