@@ -51,6 +51,7 @@ test("a check that breaks shows the reference that is in both logs", async ({ pa
       await page.getByLabel(/number plate$/).fill(text);
       await page.keyboard.press("Enter");
       await expect(page.getByText(message)).toBeVisible();
+      await expect(page.locator("[data-drawing]")).toBeVisible();
       const reference = page.getByText(/^[0-9a-f]{32}$/);
       if (seen.length > 0) await expect(reference).not.toHaveText(seen[0]!);
       const value = (await reference.textContent())!;
