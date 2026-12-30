@@ -78,7 +78,7 @@ async function ask(page: Page, summary: string, status = "Completed") {
 
 const sizes = (answer: Locator) =>
   answer
-    .locator(".bg-accent-soft > p")
+    .locator("> .bg-accent-soft > p")
     .evaluateAll((words) => words.map((word) => parseFloat(getComputedStyle(word).fontSize)));
 
 test("a short answer in words is large on the blue panel", async ({ page }) => {
@@ -98,15 +98,15 @@ test("a long answer has only its first sentence large", async ({ page }) => {
   await atEachSize(page, async (at) => {
     await expectNoSidewaysScroll(page, at);
     const frame = (await answer.boundingBox())!;
-    const panel = (await answer.locator(".bg-accent-soft").boundingBox())!;
+    const panel = (await answer.locator("> .bg-accent-soft").boundingBox())!;
     expect(panel.x + panel.width, at).toBeLessThanOrEqual(frame.x + frame.width);
   });
   // Without its colour, the panel still has an edge.
   await page.emulateMedia({ forcedColors: "active" });
-  await expect(answer.locator(".bg-accent-soft")).toHaveCSS("border-top-width", "1px");
+  await expect(answer.locator("> .bg-accent-soft")).toHaveCSS("border-top-width", "1px");
 });
 
 test("a refusal is not on the blue panel", async ({ page }) => {
   const answer = await ask(page, "We could not check that answer.", "EvidenceUnavailable");
-  await expect(answer.locator(".bg-accent-soft")).toHaveCount(0);
+  await expect(answer.locator("> .bg-accent-soft")).toHaveCount(0);
 });
