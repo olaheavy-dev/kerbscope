@@ -124,7 +124,7 @@ internal sealed class CaseFileRow
     public required string RegistrationNumber { get; set; }
     public string? VehicleSource { get; set; }
     public string? MotSource { get; set; }
-    // No longer read or written: the last release still is, so a later one removes them.
+    // No longer read, and a save empties them. The last release still uses them, so a later one removes them.
     public string? LatestVehicleJson { get; set; }
     public string? LatestVerificationJson { get; set; }
     public string? Make { get; set; }

@@ -150,8 +150,17 @@ public sealed partial class DatabaseAccessTests
             await using var cases = new PostgresVehicleCaseMemoryStore(database);
             await cases.AppendAgentRunAsync(Run("YP17KRI"));
 
+            // A row that the last release saved, with the full records of DVLA and DVSA.
+            await using var old = admin.CreateCommand(
+                $"UPDATE {schema}.vehicle_case_files SET latest_vehicle_json = '{{}}', latest_verification_json = '{{}}'");
+            await old.ExecuteNonQueryAsync();
+
             // The row of a saved conversation holds no car yet, so even a save without DVSA fills it.
             var first = await cases.SaveCarAsync("owner", Car("YP17 KRI") with { MotSource = "unavailable", MotExpiryDate = null }, keepSavedCheck: true);
+            // Neither of the two was made with DVSA, so the newer one replaces the older one.
+            var newer = await cases.SaveCarAsync(
+                "owner", Car("YP17 KRI") with { MotSource = "unavailable", CheckedOn = new DateOnly(2026, 12, 23) }, keepSavedCheck: true);
+            Assert.Equal((false, new DateOnly(2026, 12, 23)), (newer.KeptEarlier, (await cases.GetCaseAsync("owner", "YP17 KRI"))!.CheckedOn));
             var full = await cases.SaveCarAsync("owner", Car("YP17 KRI"));
             var kept = await cases.SaveCarAsync("owner", Car("YP17 KRI") with { MotSource = "unavailable", Make = null }, keepSavedCheck: true);
 
@@ -168,6 +177,11 @@ public sealed partial class DatabaseAccessTests
                 $"SELECT count(*) FROM {schema}.vehicle_case_files " +
                 "WHERE latest_vehicle_json IS NOT NULL OR latest_verification_json IS NOT NULL OR short_answer IS NOT NULL");
             Assert.Equal(0L, await records.ExecuteScalarAsync());
+
+            // When the earlier save is kept, nothing of the row changes.
+            await old.ExecuteNonQueryAsync();
+            Assert.True((await cases.SaveCarAsync("owner", Car("YP17 KRI") with { MotSource = "unavailable" }, keepSavedCheck: true)).KeptEarlier);
+            Assert.Equal(1L, await records.ExecuteScalarAsync());
         }
         finally
         {

@@ -34,8 +34,8 @@ public static class JevVerifiers
         DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(moment, UkTimeZone).DateTime);
 
     /// <summary>
-    /// The last day of the MOT, or null when no record gives one that is still to come, or DVLA and DVSA
-    /// disagree. Keep this the same as "MOT valid until" on the page (motCheck in OtherChecks.tsx and
+    /// The last day of the MOT, or null when no record gives one that is still to come, the latest test is a
+    /// fail, or DVLA and DVSA disagree. Keep this the same as "MOT valid until" on the page (motCheck in OtherChecks.tsx and
     /// motValidUntil in lib/vehicles/checks.ts).
     /// </summary>
     public static DateOnly? MotValidUntil(string motStatus, DateOnly? dvlaExpiry, IReadOnlyList<MotTestRecord> motTests, DateOnly today)
@@ -43,6 +43,13 @@ public static class JevVerifiers
         ArgumentNullException.ThrowIfNull(motStatus);
         ArgumentNullException.ThrowIfNull(motTests);
         var latest = motTests.Count > 0 ? motTests[^1] : null;
+        // DVLA can still say "Valid" after a fail, and the page then gives no plain "valid until".
+        if (latest is not null && (latest.Result.Equals("FAILED", StringComparison.OrdinalIgnoreCase) ||
+            latest.Result.Equals("FAIL", StringComparison.OrdinalIgnoreCase)))
+        {
+            return null;
+        }
+
         var pass = latest is not null && latest.ExpiryDate >= today &&
             (latest.Result.Equals("PASSED", StringComparison.OrdinalIgnoreCase) ||
              latest.Result.Equals("PASS", StringComparison.OrdinalIgnoreCase))

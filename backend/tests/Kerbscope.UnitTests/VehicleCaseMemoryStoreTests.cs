@@ -92,6 +92,20 @@ public sealed class VehicleCaseMemoryStoreTests
         Assert.Equal("FORD", (await store.GetCaseAsync("owner", "YP17 KRI"))!.Make);
     }
 
+    /// <summary>Only a fuller save is worth keeping over one made without DVSA.</summary>
+    [Fact]
+    public async Task ASaveWithoutDvsa_ReplacesOneThatWasMadeWithoutDvsaToo()
+    {
+        var store = new InMemoryVehicleCaseMemoryStore();
+        var without = Car("YP17 KRI") with { MotSource = "unavailable" };
+        await store.SaveCarAsync("owner", without with { CheckedOn = new DateOnly(2026, 12, 1) }, keepSavedCheck: true);
+
+        var newer = await store.SaveCarAsync("owner", without, keepSavedCheck: true);
+
+        Assert.False(newer.KeptEarlier);
+        Assert.Equal(without.CheckedOn, (await store.GetCaseAsync("owner", "YP17 KRI"))!.CheckedOn);
+    }
+
     private static SavedCar Car(string plate) =>
         new(plate, "mock", "mock", "FORD", "FIESTA", new DateOnly(2027, 3, 13), new DateOnly(2026, 12, 22));
 }

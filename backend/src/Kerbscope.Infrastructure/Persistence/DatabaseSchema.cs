@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Migrations;
+using Npgsql;
 
 namespace Kerbscope.Infrastructure.Persistence;
 
@@ -13,6 +14,9 @@ namespace Kerbscope.Infrastructure.Persistence;
 public static class DatabaseSchema
 {
     private const string History = "__EFMigrationsHistory";
+
+    /// <summary>How long a run waits for another run to end.</summary>
+    private static readonly TimeSpan LongestMigrateWait = TimeSpan.FromMinutes(5);
 
     // What each store needs for its statements. docs/DATABASE.md grants the same.
     private static readonly (string Table, string[] Rights)[] TableRights =
@@ -26,29 +30,52 @@ public static class DatabaseSchema
     ];
 
     /// <summary>
-    /// Applies what is missing, and keeps every row. Safe to run again, and by two at once.
+    /// Applies what is missing, and keeps every row. Safe to run again, and by two at once: the second waits up
+    /// to <paramref name="longestWait"/>, 5 minutes if not given. It needs one connection.
     /// <paramref name="say"/> gets a line for each migration that it applies.
     /// </summary>
     public static async Task MigrateAsync(
-        string connectionString, Action<string>? say = null, CancellationToken ct = default)
+        string connectionString, Action<string>? say = null, TimeSpan? longestWait = null, CancellationToken ct = default)
     {
         await using var db = new KerbscopeDbContext(KerbscopeDb.Options(
             connectionString,
-            options => options.LogTo(
-                (id, _) => id == RelationalEventId.MigrationApplying,
-                data => say?.Invoke($"Applying {((MigrationEventData)data).Migration.GetType().GetCustomAttribute<MigrationAttribute>()!.Id}."))));
+            options => options
+                .LogTo(
+                    (id, _) => id == RelationalEventId.MigrationApplying,
+                    data => say?.Invoke($"Applying {((MigrationEventData)data).Migration.GetType().GetCustomAttribute<MigrationAttribute>()!.Id}."))
+                // EF Core warns that a transaction of ours stops its own lock. Ours takes its place, below.
+                .ConfigureWarnings(warnings => warnings.Ignore(RelationalEventId.MigrationsUserTransactionWarning))));
         // Opened here first, because MigrateAsync would make a database that does not exist, such as a mistyped name.
         await db.Database.OpenConnectionAsync(ct);
 
         // EF Core's own lock is let go after each migration, so a second run could then apply the next one again.
-        // This one is on a connection of its own, for the whole run. It belongs to a transaction, so it also works
-        // behind a connection pooler, and ends by itself if the program dies.
-        await using var turn = new KerbscopeDbContext(KerbscopeDb.Options(connectionString));
-        await using var held = await turn.Database.BeginTransactionAsync(ct);
-        await turn.Database.ExecuteSqlAsync(
-            $"SELECT pg_advisory_xact_lock(hashtextextended('kerbscope migrate ' || current_schema(), 0))", ct);
+        // One transaction holds our lock and every migration. It needs no second connection, works behind a
+        // connection pooler, and lets go by itself if the program dies. So all the migrations are applied, or none.
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        var usualTimeout = db.Database.GetCommandTimeout();
+        db.Database.SetCommandTimeout(longestWait ?? LongestMigrateWait);
+        try
+        {
+            await db.Database.ExecuteSqlAsync(
+                $"SELECT pg_advisory_xact_lock(hashtextextended('kerbscope migrate ' || current_schema(), 0))", ct);
+        }
+        catch (Exception error) when (IsTimeout(error))
+        {
+            throw new NpgsqlException(
+                "Another run of migrate did not end in time. Nothing was changed. Run the command again when the other one has ended.",
+                error);
+        }
+
+        db.Database.SetCommandTimeout(usualTimeout);
         await db.Database.MigrateAsync(ct);
+        await transaction.CommitAsync(ct);
     }
+
+    // The wait ends here (TimeoutException), or the database ends it first with its own limit on a statement or a lock.
+    private static bool IsTimeout(Exception? error) =>
+        error is not null &&
+        (error is TimeoutException or PostgresException { SqlState: PostgresErrorCodes.QueryCanceled or PostgresErrorCodes.LockNotAvailable }
+            || IsTimeout(error.InnerException));
 
     /// <summary>
     /// What stops the stores from working with this connection: empty when they are ready. When the database is

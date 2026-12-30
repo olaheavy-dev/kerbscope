@@ -72,8 +72,9 @@ public interface IVehicleCaseMemoryStore
     string StorageMode { get; }
 
     /// <param name="keepSavedCheck">
-    /// True after an outage: a car that is already saved stays. The store decides this in the same
-    /// step as the write, so a full save made at the same moment is never replaced.
+    /// True after an outage: a car that was saved with DVSA stays, and one that was saved without it is
+    /// replaced. The store decides this in the same step as the write, so a full save made at the same
+    /// moment is never replaced.
     /// </param>
     Task<SaveCarResult> SaveCarAsync(
         string ownerId,

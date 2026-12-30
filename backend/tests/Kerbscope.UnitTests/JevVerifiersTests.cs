@@ -588,6 +588,9 @@ public sealed class JevVerifiersTests
     [InlineData("Valid", "2026-12-29", null, null, null)]
     [InlineData("Valid", null, "PASSED", "2026-12-29", null)]
     [InlineData("Valid", null, "FAILED", "2027-03-13", null)]
+    // The latest test is a fail, so DVLA's date alone is not shown as "valid until".
+    [InlineData("Valid", "2027-03-13", "FAILED", null, null)]
+    [InlineData("Valid", "2027-03-13", "FAIL", null, null)]
     [InlineData("Unknown", null, null, null, null)]
     public void MotValidUntil_GivesADateOnlyWhenTheRecordsDo(
         string status, string? dvla, string? result, string? testExpiry, string? expected)

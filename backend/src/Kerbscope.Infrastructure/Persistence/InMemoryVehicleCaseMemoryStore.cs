@@ -53,7 +53,7 @@ public sealed class InMemoryVehicleCaseMemoryStore : IVehicleCaseMemoryStore
 
         lock (entry)
         {
-            if (keepSavedCheck && entry.Car is { } kept)
+            if (keepSavedCheck && entry.Car is { MotSource: not "unavailable" } kept)
             {
                 return Task.FromResult(new SaveCarResult(kept, KeptEarlier: true));
             }

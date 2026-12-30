@@ -45,7 +45,8 @@ public sealed class PostgresVehicleCaseMemoryStore : IVehicleCaseMemoryStore, IA
 
         await using var db = await _database.CreateDbContextAsync(cancellationToken);
         var caseId = Guid.NewGuid();
-        // A row with no checked_on holds no saved car yet: a saved conversation made it.
+        // After an outage only a fuller save stays. A row with no checked_on holds no saved car yet: a saved
+        // conversation made it. A save that was made without DVSA too is replaced.
         var written = await db.Database.ExecuteSqlAsync(
             $"""
             INSERT INTO vehicle_case_files (
@@ -61,8 +62,12 @@ public sealed class PostgresVehicleCaseMemoryStore : IVehicleCaseMemoryStore, IA
                 model = EXCLUDED.model,
                 mot_expiry_date = EXCLUDED.mot_expiry_date,
                 checked_on = EXCLUDED.checked_on,
+                -- A row from the last release holds the full records, which a saved car no longer keeps.
+                latest_vehicle_json = NULL,
+                latest_verification_json = NULL,
                 updated_at = EXCLUDED.updated_at
-            WHERE NOT {keepSavedCheck} OR vehicle_case_files.checked_on IS NULL;
+            WHERE NOT {keepSavedCheck} OR vehicle_case_files.checked_on IS NULL
+                OR vehicle_case_files.mot_source = 'unavailable';
             """,
             cancellationToken);
         if (written > 0)
