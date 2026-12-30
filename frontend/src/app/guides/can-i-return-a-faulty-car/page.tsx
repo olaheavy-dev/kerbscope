@@ -12,6 +12,7 @@ import {
   GuideSection,
   OfficialLink,
   PhoneLink,
+  SENTENCE_LINK_CLASS,
   SHORT_ANSWER_CLASS,
   ShortAnswer,
   Source,
@@ -20,7 +21,9 @@ import { ReturnDrawing } from "@/components/guides/ReturnDrawing";
 import {
   BankIcon,
   CalendarCheckIcon,
+  CardIcon,
   CarIcon,
+  CarsIcon,
   GavelIcon,
   NotKnownIcon,
   PersonIcon,
@@ -42,6 +45,13 @@ export const metadata: Metadata = {
 const NIDIRECT = "https://www.nidirect.gov.uk/articles/buying-new-or-used-car";
 const FINANCE =
   "https://www.financial-ombudsman.org.uk/consumers/complaints-can-help/credit-borrowing-money/car-finance";
+
+const CARD_PAYMENTS =
+  "https://www.financial-ombudsman.org.uk/consumers/complaints-can-help/credit-borrowing-money/goods-services-bought-credit";
+
+/** The owner's changes of 30 December brought new sources. The cards without a change keep their day. */
+const CHECKED_AGAIN = "30 December 2026";
+const CHECKED_TWICE = "29 and 30 December 2026";
 
 /** A section of the Consumer Rights Act 2015, "the Act" of the approved words. */
 function Act({ section, children }: { section: number; children: ReactNode }) {
@@ -65,6 +75,7 @@ const PARTS = [
   { id: "seller", name: "Who sold you the car?" },
   { id: "no-claim", name: "When you may have no claim" },
   { id: "time", name: "How long have you had it?" },
+  { id: "other-ways", name: "Other ways to get your money back" },
   { id: "now", name: "What to do now" },
   { id: "help", name: "Where to get help" },
   { id: "check", name: "Check your rights" },
@@ -87,6 +98,7 @@ export default function ReturnGuidePage() {
     <GuideFrame
       guide={RETURN_GUIDE}
       parts={PARTS}
+      checked={CHECKED_TWICE}
       intro="This guide is general information, not legal advice. It covers the whole UK. The time limit for court and the helplines depend on where you live."
     >
       <ShortAnswer>
@@ -122,22 +134,36 @@ export default function ReturnGuidePage() {
           <GuideCard mark={<IconTile Icon={BankIcon} />} title="A dealer, on hire purchase or PCP">
             <p className={GUIDE_TEXT_CLASS}>
               The finance company is responsible for the car&apos;s quality. Write to the finance
-              company and to the dealer. Below, read &quot;finance company&quot; for
-              &quot;dealer&quot;.
+              company and to the dealer. In the time limits below, read &quot;finance company&quot;
+              for &quot;dealer&quot;.
             </p>
-            <Source>
+            <Source checked={CHECKED_AGAIN}>
               <OfficialLink href={FINANCE}>Financial Ombudsman Service, car finance</OfficialLink>
             </Source>
           </GuideCard>
           <GuideCard mark={<IconTile Icon={PersonIcon} />} title="A private seller">
             <p className={GUIDE_TEXT_CLASS}>
               The 30 day and 6 month rules do not apply. You can still complain if the car does not
-              match its description, or if the seller had no right to sell it.
+              match its description, if the seller had no right to sell it, or if the seller misled
+              you about its age or mileage.
             </p>
-            <Source>
+            <Source checked={CHECKED_AGAIN}>
               <SaleOfGoods section={13} /> and{" "}
               <OfficialLink href="https://www.legislation.gov.uk/ukpga/1979/54/section/12">
                 section 12
+              </OfficialLink>
+              , <OfficialLink href={NIDIRECT}>nidirect, buying from a private seller</OfficialLink>,
+              and the law on a false statement in{" "}
+              <OfficialLink href="https://www.legislation.gov.uk/ukpga/1967/7/section/2">
+                England and Wales
+              </OfficialLink>
+              ,{" "}
+              <OfficialLink href="https://www.legislation.gov.uk/apni/1967/14/section/2">
+                Northern Ireland
+              </OfficialLink>{" "}
+              and{" "}
+              <OfficialLink href="https://www.legislation.gov.uk/ukpga/1985/73/section/10">
+                Scotland
               </OfficialLink>
             </Source>
           </GuideCard>
@@ -153,6 +179,10 @@ export default function ReturnGuidePage() {
       </GuideSection>
 
       <GuideSection id="no-claim" title="When you may have no claim">
+        <p className={GUIDE_TEXT_CLASS}>
+          The law asks if the car was satisfactory for its price, age and mileage. A cheaper, older
+          car can have more wear.
+        </p>
         <FactList
           facts={[
             {
@@ -167,9 +197,10 @@ export default function ReturnGuidePage() {
             { Icon: NotKnownIcon, text: "You bought the car mainly for a business." },
           ]}
         >
-          <Source>
-            Consumer Rights Act 2015, <Act section={9}>section 9(4)</Act> and{" "}
-            <Act section={2}>section 2(3)</Act>, and{" "}
+          <Source checked={CHECKED_AGAIN}>
+            Consumer Rights Act 2015, <Act section={9}>section 9(2) and (4)</Act> and{" "}
+            <Act section={2}>section 2(3)</Act>,{" "}
+            <OfficialLink href={FINANCE}>Financial Ombudsman Service, car finance</OfficialLink> and{" "}
             <OfficialLink href="https://www.citizensadvice.org.uk/consumer/buying-or-repairing-a-car/problems-with-a-used-car/">
               Citizens Advice, problem with a used car
             </OfficialLink>
@@ -191,7 +222,7 @@ export default function ReturnGuidePage() {
               </li>
               <li>Tell the dealer clearly that you are rejecting the car.</li>
               <li>
-                You may need to show that the fault was there when you got it. A garage report can
+                You will need to show that the fault was there when you got it. A garage report can
                 help.
               </li>
               <li>
@@ -199,14 +230,17 @@ export default function ReturnGuidePage() {
                 purchase or PCP, you get back what you have paid so far.
               </li>
               <li>
-                If you ask for a repair instead, the 30 days stop while you wait. If the car is
-                still faulty, you have the days that were left, or 7 days if that is longer.
+                If you ask for a repair, or agree to one, the 30 days stop while you wait. Give the
+                dealer a reasonable time to do it. You can only return the car sooner if the wait
+                would cause you significant inconvenience. If the car is still faulty, you have the
+                days that were left, or 7 days if that is longer.
               </li>
             </Points>
-            <Source>
+            <Source checked={CHECKED_AGAIN}>
               Consumer Rights Act 2015,{" "}
-              <Act section={20}>section 20(5), (6), (14), (15) and (17)</Act> and{" "}
-              <Act section={22}>section 22(3) and (6) to (8)</Act>, and{" "}
+              <Act section={20}>section 20(5), (6), (14), (15) and (17)</Act>,{" "}
+              <Act section={22}>section 22(3) and (6) to (8)</Act> and{" "}
+              <Act section={23}>section 23(6)</Act>, and{" "}
               <OfficialLink href={NIDIRECT}>nidirect, if the car develops a fault</OfficialLink>
             </Source>
           </GuideCard>
@@ -247,6 +281,7 @@ export default function ReturnGuidePage() {
             <Points>
               <li>
                 You can still ask, but you must prove that the fault was there when you got the car.
+                One repair or replacement still comes first.
               </li>
               <li className="leading-7">
                 The time limit for court is usually 6 years in{" "}
@@ -257,18 +292,84 @@ export default function ReturnGuidePage() {
                 <OfficialLink href="https://www.legislation.gov.uk/nisi/1989/1339/article/4">
                   Northern Ireland
                 </OfficialLink>
-                , and 5 years in{" "}
+                . It normally starts on the day you got the car, not the day you found the fault. In{" "}
                 <OfficialLink href="https://www.legislation.gov.uk/ukpga/1973/52/section/6">
                   Scotland
-                </OfficialLink>
-                .
+                </OfficialLink>{" "}
+                it is usually 5 years, and the start can be different, so ask for advice early.
               </li>
             </Points>
-            <Source>
-              <OfficialLink href={NIDIRECT}>nidirect, if the car develops a fault</OfficialLink>
+            <Source checked={CHECKED_AGAIN}>
+              <OfficialLink href={NIDIRECT}>nidirect, if the car develops a fault</OfficialLink>,
+              Consumer Rights Act 2015, <Act section={24}>section 24(5)</Act> and{" "}
+              <OfficialLink href="https://www.legislation.gov.uk/ukpga/2015/15/section/19/notes">
+                notes to the Act, paragraph 105
+              </OfficialLink>
+              , and{" "}
+              <OfficialLink href="https://www.legislation.gov.uk/ukpga/1973/52/section/11">
+                Prescription and Limitation (Scotland) Act 1973, section 11
+              </OfficialLink>
             </Source>
           </GuideCard>
         </div>
+      </GuideSection>
+
+      <GuideSection id="other-ways" title="Other ways to get your money back">
+        <FactList
+          facts={[
+            {
+              Icon: CarsIcon,
+              text: "If you gave your old car in part exchange, the dealer must give it back in the same state. If that is not possible, ask for advice before you return the car.",
+            },
+            {
+              Icon: CardIcon,
+              text: (
+                <>
+                  If you paid any part by credit card, you may also be able to{" "}
+                  <ToolLink topic="Rights" className={SENTENCE_LINK_CLASS}>
+                    claim from the card company
+                  </ToolLink>
+                  . For a debit card, ask your bank about a chargeback soon.
+                </>
+              ),
+            },
+            {
+              Icon: CalendarCheckIcon,
+              text: (
+                <>
+                  If you bought from a dealer{" "}
+                  <OfficialLink href="https://www.themotorombudsman.org/knowledge/what-is-a-distance-sale/">
+                    completely online or by phone
+                  </OfficialLink>
+                  , you can usually cancel within 14 days of getting the car, even with no fault.
+                </>
+              ),
+            },
+          ]}
+        >
+          <Source checked={CHECKED_AGAIN}>
+            Consumer Rights Act 2015, <Act section={20}>section 20(12), (18) and (19)</Act>,{" "}
+            <OfficialLink href="https://www.legislation.gov.uk/ukpga/1974/39/section/75">
+              Consumer Credit Act 1974, section 75
+            </OfficialLink>
+            ,{" "}
+            <OfficialLink href="https://www.citizensadvice.org.uk/consumer/somethings-gone-wrong-with-a-purchase/getting-your-money-back-if-you-paid-by-card-or-paypal/">
+              Citizens Advice, paid by card
+            </OfficialLink>
+            ,{" "}
+            <OfficialLink href={CARD_PAYMENTS}>
+              Financial Ombudsman Service, section 75 and chargeback
+            </OfficialLink>{" "}
+            and Consumer Contracts Regulations 2013,{" "}
+            <OfficialLink href="https://www.legislation.gov.uk/uksi/2013/3134/regulation/29">
+              regulation 29
+            </OfficialLink>{" "}
+            and{" "}
+            <OfficialLink href="https://www.legislation.gov.uk/uksi/2013/3134/regulation/30">
+              regulation 30
+            </OfficialLink>
+          </Source>
+        </FactList>
       </GuideSection>
 
       <GuideSection id="now" title="What to do now">
@@ -314,7 +415,7 @@ export default function ReturnGuidePage() {
             {
               Icon: ScalesIcon,
               lead: "The Motor Ombudsman:",
-              text: "free, if the dealer has signed up to it. Complain to the dealer first, and allow up to 8 weeks.",
+              text: "free, if the dealer has signed up to it. It cannot help with car finance claims. Complain to the dealer first, and allow up to 8 weeks.",
             },
             {
               Icon: ScalesIcon,
@@ -323,7 +424,7 @@ export default function ReturnGuidePage() {
             },
           ]}
         >
-          <Source>
+          <Source checked={CHECKED_TWICE}>
             <OfficialLink href="https://www.citizensadvice.org.uk/consumer/get-more-help/if-you-need-more-help-about-a-consumer-issue/">
               Citizens Advice
             </OfficialLink>
@@ -337,7 +438,7 @@ export default function ReturnGuidePage() {
             </OfficialLink>
             ,{" "}
             <OfficialLink href="https://www.themotorombudsman.org/consumers/make-a-complaint/">
-              The Motor Ombudsman, steps 1 and 2
+              The Motor Ombudsman, steps 1 to 3
             </OfficialLink>{" "}
             and <OfficialLink href={FINANCE}>Financial Ombudsman Service</OfficialLink>
           </Source>
@@ -348,7 +449,7 @@ export default function ReturnGuidePage() {
         id="check"
         title="Check your rights"
         text={[
-          "Answer four short questions: who sold you the car, when you got it, when you noticed the fault, and how you paid. You see what you can ask for, and your dates.",
+          "Answer up to four short questions: who sold you the car, when you got it, when you noticed the fault, and how you paid. You see what you can ask for, and your dates.",
           "If a dealer sold the car, you can then write a letter. You read it, change it and send it yourself.",
         ]}
       >
