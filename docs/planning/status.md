@@ -8,9 +8,9 @@ Read `AGENTS.md` and `.claude/rules/kerbscope.md` first. This file says where th
 
 ## Start of the next session
 
-1. **The number plate check (#548):** the owner runs `make repo-settings`, and each computer that is used for this project runs `make install` once (see "Owner to-dos").
-2. **Ask the owner the first three choices of batch 4,** the [accounts plan](../superpowers/plans/2026-12-30-accounts.md). Nothing in that plan is approved yet, and its steps 1 to 3 need them.
-3. **While you wait for answers,** take a small fault from "Work for any agent".
+1. **Start step 1 of batch 4,** the [accounts plan](../superpowers/plans/2026-12-30-accounts.md): the API stops saving by itself. The owner has answered choices 1 to 3, so steps 1 to 3 need no more answers. The owner wanted the open work finished first, so ask if step 1 can start.
+2. **Before step 4 of that plan,** ask the owner choices 4, 6 and 8: the email service, Neon's web package and the limits.
+3. **Beside it,** take a small fault from "Work for any agent".
 
 ## Open pull requests
 
@@ -38,7 +38,7 @@ Read `AGENTS.md` and `.claude/rules/kerbscope.md` first. This file says where th
 | A check that refuses a number plate of a real car (#548) | #549 |
 | Repairs: old builds, an engine leak at the rear, focus in 3D, the quote window in Safari, small faults of the 3D cars | #495, #496, #497, #498, #504, #523 |
 | Even spacing, step 2 (#427) | #486 |
-| Tests that failed now and then (#508, #531, #536) | #507, #521, #534, #547 |
+| Tests that failed now and then (#508, #531, #536, #553) | #507, #521, #534, #547, #554 |
 | Packages, update settings, memory check, the rule for test runs | #485, #500, #512, #533 |
 
 ## The owner's choices of 30 December 2026
@@ -67,7 +67,7 @@ The register has the choices about chat memory, the finance button and the home 
 - **Answers:** a small AI chooses the specialist and the facts, and our code writes each sentence (decisions [0006](../decisions/0006-warnings-first-answers.md) and [0010](../decisions/0010-microsoft-agent-framework.md)). The chat uses the last 3 questions of the open chat ([plan](../superpowers/plans/2026-12-30-chat-memory.md)). It answers only questions about buying and owning a used car (#288).
 - **Guides (#297):** all five are on `main`, with links in the header and the footer. No lawyer has read the words of #295. The owner knew this when they answered the questions about them.
 - **Limits:** £1 a day for the AI, for everybody together (#280). Limits for each visitor (#62, #381). A shared limit for DVLA and DVSA (#277).
-- **Privacy:** no number plate in an address, a log or a trace. Records from DVLA and DVSA stay for 24 hours at most (#168).
+- **Privacy:** no number plate in an address, a log or a trace. Records from DVLA and DVSA stay for 24 hours at most (#168). When a person saves a car, our short result stays until they delete it: plate, make and model, short answer, MOT end date and the day.
 - **Safe to go online (#256):** the app runs in containers, the images are public, and the database tables change in a separate step. A live server with an AI key and no database does not start. Outside development and testing, a server without DVLA and DVSA keys does not start either (#314).
 - **Built and switched off:** paid checks (#233), Langfuse (#267), and `/mcp` on the live site (#62).
 - **Tests of the AI:** `make evals` scores search and is free. `make evals-paid` costs money, stops at 15p, and needs the owner's yes each time. The last paid run chose the right specialist for 99 of 100 unseen questions (28 December 2026).
@@ -85,7 +85,7 @@ On 28 December 2026 the owner said "we can do all before launch", so every batch
    - **#539:** plain English for the 19 source passages that the chat shows.
    - **#483:** two sentences in our law notes are less exact than the Act.
    - **#524:** the engine number on the viewing checklist. **#540:** a name in the credits.
-3. **Batch 4, accounts (#160, #161, #270):** the [plan](../superpowers/plans/2026-12-30-accounts.md) has the result of the token trial, seven steps and ten choices for the owner. The trial worked, and it needs new packages that are not approved. The trial's code is not in the repository. The delete buttons (#168) and the rest of #62 are in this batch.
+3. **Batch 4, accounts (#160, #161, #270):** the [plan](../superpowers/plans/2026-12-30-accounts.md) has the result of the token trial, seven steps and ten choices for the owner. Choices 1 to 3 are answered: check Neon's own sign-in token with NSec, stay with Neon's sign-in, and keep our short result for a saved car. The three packages for the token are approved. The trial's code is not in the repository. The delete buttons (#168) and the rest of #62 are in this batch.
 4. **Batch 5, conversation:** the memory (#63) and Microsoft Agent Framework (#487) have merged. Left: the paid part of #283 (how well the real AI understands a follow-up), #284, and the trial of two ways to write answers (#278, with the paid run of #282, and #285). That is about 100 questions for under £10. **The owner says yes before any paid call.**
 5. **Batch 6, extras:** a quote from a photo or PDF (#145, which needs an example from the owner and a yes to its paid AI calls), running costs (#289), buying a full check (#233, which needs a data supplier) and videos (#171, made before launch and posted after it).
 6. **Launch:** the security hunt (#423), the speed and accessibility check (#169), five people try it (#170), then open the site.
@@ -122,7 +122,7 @@ Take an issue that nobody has claimed, and comment first.
 ## Blockers
 
 - **The public website** waits for batches 3 to 6, for infra's part of #256, and for the words that are still missing on the Privacy page.
-- **Batch 4** waits for the owner's choices, and later for infra (the plan lists what).
+- **Batch 4:** steps 1 to 3 can be built now. Step 4 and later wait for choices 4 to 10 and for infra (the plan lists what).
 - **New legal words** (#525 and #539) wait for the owner, and both issues ask for a law adviser. #483 waits for the owner. The finance check (#155) does not wait: the owner chose "Approve as they are", and no lawyer has read it.
 - **No test yet** on a physical phone, in Firefox or with a screen reader (#421).
 
@@ -130,8 +130,8 @@ Take an issue that nobody has claimed, and comment first.
 
 **Most useful now**
 
-- Run `make repo-settings`, so that GitHub requires the new number plate check. Then run `make install` once on each computer, for the new git hook.
-- Answer the [ten choices for accounts](../superpowers/plans/2026-12-30-accounts.md#choices-for-the-owner). Choices 1 to 3 let the work start: the packages, staying with Neon's sign-in, and what a saved car keeps. Set up sign-in with Google when step 4 is near.
+- Run `make install` once on each other computer that you use for this project, for the new git hook. This is done on your Mac, and GitHub now requires the number plate check.
+- Answer choices 4 to 10 for [accounts](../superpowers/plans/2026-12-30-accounts.md#choices-for-the-owner). Choices 4, 6 and 8 come first, for the sign-in page. Set up sign-in with Google when step 4 is near.
 - For Privacy: decide which name says who runs the site, and if a postal address goes with it. The page has eight marked boxes that are still to write.
 - Find a law adviser for the new words of #525 and #539. Decide if they also read the guide on returning a car (#295).
 
