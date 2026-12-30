@@ -876,6 +876,42 @@ export function WriteOffIcon({ className = DEFAULT_CLASS }: IconProps) {
   );
 }
 
+/** A house, for a private seller's address. */
+export function HouseIcon({ className = DEFAULT_CLASS }: IconProps) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.75}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M3.5 11.5 12 4l8.5 7.5 M6 9.5V20h12V9.5 M10 20v-5.5h4V20" />
+    </svg>
+  );
+}
+
+/** The sun, for a visit in daylight. */
+export function DaylightIcon({ className = DEFAULT_CLASS }: IconProps) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.75}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M8 12a4 4 0 1 0 8 0a4 4 0 1 0-8 0 M12 3v2 M12 19v2 M3 12h2 M19 12h2 M5.6 5.6 7 7 M17 17l1.4 1.4 M18.4 5.6 17 7 M7 17l-1.4 1.4" />
+    </svg>
+  );
+}
+
 export function ClockIcon({ className = DEFAULT_CLASS }: IconProps) {
   return (
     <svg

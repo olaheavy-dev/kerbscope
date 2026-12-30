@@ -85,7 +85,7 @@ test("a greeting gets a drawing and four buttons, which ask nothing", async ({ p
   await expect(reply).toHaveScreenshot("greeting-reply.png", { maxDiffPixelRatio: 0.01 });
 
   await atEachSize(page, async (at) => {
-    await expectWholeDrawing(reply.locator("[data-drawing]"), at);
+    await expectWholeDrawing(reply.locator("[data-drawing]"), 15, at);
     await expectNoSidewaysScroll(page, at);
     const frame = (await reply.boundingBox())!;
     for (const name of TOPICS) {

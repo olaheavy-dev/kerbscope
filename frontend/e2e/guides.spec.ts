@@ -5,6 +5,7 @@ const LIST = "/guides";
 const GUIDE = "/guides/what-each-mot-result-means";
 const OTHER_GUIDES = {
   history: "/guides/how-to-read-a-used-cars-mot-history",
+  viewing: "/guides/what-to-check-when-you-view-a-used-car",
 };
 const WIDTHS = [360, 390, 640, 768, 1024, 1080, 1440, 1920];
 
@@ -104,7 +105,7 @@ test("the header leads to the list, the card to the guide, and back", async ({ p
   await expect(page).toHaveURL(LIST);
   // Anywhere on the card, not only on its title.
   const cards = page.getByRole("article");
-  await expect(cards).toHaveCount(2);
+  await expect(cards).toHaveCount(3);
   const card = (await cards.filter({ hasText: "What each MOT result means" }).boundingBox())!;
   await page.mouse.click(card.x + card.width / 2, card.y + card.height - 12);
   await expect(page).toHaveURL(GUIDE);
@@ -157,7 +158,18 @@ test("the end of the guide leads to the home page", async ({ page }) => {
   await expect(page.getByLabel(/number plate$/)).toBeVisible();
 });
 
-for (const path of [OTHER_GUIDES.history]) {
+test("each stop under the drawing of the car leads to its part, on a phone too", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto(OTHER_GUIDES.viewing);
+  for (const name of ["Before you go", "At the car", "On the drive", "Before you pay"]) {
+    await page.getByRole("figure").getByRole("link", { name }).click();
+    await expect(page.getByRole("heading", { name, level: 2 })).toBeInViewport();
+  }
+});
+
+for (const path of [OTHER_GUIDES.history, OTHER_GUIDES.viewing]) {
   test(`${path} leads to the car check on the home page`, async ({ page }) => {
     await page.goto(path);
     await page.getByRole("article").getByRole("link", { name: "Check a car" }).click();

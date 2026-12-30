@@ -9,7 +9,7 @@ import {
   EndingNow,
   FinanceNote,
   Notice,
-  withFigures,
+  limitWithFigures,
 } from "@/components/FinanceAnswer";
 import { FinanceTool } from "@/components/FinanceTool";
 import {
@@ -39,7 +39,6 @@ import {
 } from "@/lib/finance/answerWords";
 import { type Field, type FinanceReport, NEEDED } from "@/lib/finance/financeForm";
 import { formatGbp } from "@/lib/finance/typed";
-import { limitOf } from "@/lib/vehicles/limits";
 import { type FinanceView, useFinanceCheck } from "@/lib/finance/useFinanceCheck";
 import type { OpenWindow } from "@/components/DetailsDialog";
 
@@ -146,13 +145,19 @@ function Facts({ report }: { report: FinanceReport }) {
   );
 }
 
+/** The same words as the card. The API's own reason shows in the window, unless it is a limit. */
+function spokenFailure(view: Extract<FinanceView, { kind: "failed" }>): string {
+  const limit = limitWithFigures(view);
+  return limit ? `${limit.title} ${limit.line}` : FAILED;
+}
+
 /** What a screen reader hears when a result comes after the window closed. */
 function spoken(view: FinanceView): string {
   switch (view.kind) {
     case "waiting":
       return CHECKING.title;
     case "failed":
-      return view.reason ?? FAILED;
+      return spokenFailure(view);
     case "wrong":
       return wrongTitle(view.problems.size);
     case "answer":
@@ -194,13 +199,13 @@ export function FinanceCard({ number }: { number: number }) {
           </>
         );
       case "failed": {
-        const limit = view.reason ? limitOf(view.reason) : null;
+        const limit = limitWithFigures(view);
         return (
           <>
             {limit ? (
               <>
                 <Head title="Finance check" />
-                <LimitLine limit={withFigures(limit)} isAlert={false} />
+                <LimitLine limit={limit} isAlert={false} />
               </>
             ) : (
               <Head isWrong title={FAILED} text={STILL_THERE} />

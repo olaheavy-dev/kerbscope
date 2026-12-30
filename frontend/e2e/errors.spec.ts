@@ -402,7 +402,7 @@ test.describe("the reference under a message", () => {
 
   async function fits(page: Page, at: string) {
     const frame = (await errorBox(page).boundingBox())!;
-    const picture = await expectWholeDrawing(page.locator("[data-drawing]"), at);
+    const picture = await expectWholeDrawing(page.locator("[data-drawing]"), 6, at);
 
     const copy = (await page.getByRole("button", { name: "Copy the reference" }).boundingBox())!;
     const again = page.getByRole("button", { name: "Try again" });

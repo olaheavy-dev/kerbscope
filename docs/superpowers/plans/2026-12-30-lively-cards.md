@@ -12,6 +12,7 @@
 - Only a completed answer without a card gets the panel. A refusal and an off-topic reply keep their form.
 - An answer of 160 characters or fewer, on one line, is all in larger text.
 - Of a longer answer, only the first sentence is larger. `splitLead` cuts only where the end of that sentence is certain. "e.g.", "s.75", "£1.50", a list, an open bracket or an open quotation mark stop it, and then the whole answer is in the usual size. No word is lost or moved.
+- The API writes a source before its words, such as "CRA 2015 s.22 [OGL-3.0] (Title): ...". `partsOf` puts it in a small quiet line, so the large sentence is the first one of the text. `lead.test.ts` checks this with every passage in `backend/data/rag-seed`
 
 ## The limits
 

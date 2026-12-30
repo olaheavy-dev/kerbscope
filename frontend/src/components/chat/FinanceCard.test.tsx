@@ -495,13 +495,29 @@ describe("a check that takes time or does not work", () => {
     press("Type in the figures");
     type(PCP_TYPED);
     press(CHECK);
-    await waitFor(() =>
-      expect(answerText()).toContain(`${busy} Your figures are still in the form.`),
-    );
+    // The approved words, in their order.
+    const words = `We could not check the figures. Your figures are still in the form. ${busy}`;
+    await waitFor(() => expect(answerText()).toContain(words));
     // A limit is no failure, so nothing is red, in the window or on the card (#514).
-    expect(cardText()).toContain(`${busy} Your figures are still in the form.`);
+    expect(cardText()).toContain(words);
     expect(document.querySelector("article [class*=status-danger]")).toBeNull();
     expect(document.querySelector("[data-drawing]")).toBeNull();
+    // A person who hears the page gets the words of the card.
+    press("Close");
+    expect(within(screen.getByRole("article")).getByRole("status")).toHaveTextContent(words);
+  });
+
+  it("says no more than the card when the API gives another reason", async () => {
+    const reason = "Something that we do not know.";
+    fail({ error: reason });
+    render(<FinanceCard number={1} />);
+    press("Type in the figures");
+    type(PCP_TYPED);
+    press(CHECK);
+    await waitFor(() => expect(answerText()).toContain(reason));
+    press("Close");
+    expect(cardText()).toContain("We could not check the figures");
+    expect(cardText()).not.toContain(reason);
   });
 
   it("does not wait for ever after the person left the page", async () => {

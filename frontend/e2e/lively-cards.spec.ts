@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 
@@ -11,6 +14,15 @@ const LONG =
   "The dealer pays for the repair, also for the parts and the work.\n" +
   "Write down what is wrong, e.g. The noise and the day that you first heard it, and keep the messages.";
 
+/** A passage of our own sources, in the form of the API (AnswerFacts.cs). */
+function passage(file: string, ref: string) {
+  const text = readFileSync(join(__dirname, "../../backend/data/rag-seed", file), "utf8");
+  const licence = /^licence: (.+)$/m.exec(text)![1];
+  const section = text.split(/^## /m).find((part) => part.startsWith(`[${ref}]`))!;
+  const [heading = "", ...content] = section.split("\n");
+  return `${ref} [${licence}] (${heading.slice(ref.length + 3)}): ${content.join("\n").trim()}`;
+}
+
 test.beforeEach(async ({ page }) => {
   await page.route("**/api/v1/vehicles/sample-cars", (route) =>
     route.fulfill({ json: { plates: [] } }),
@@ -23,9 +35,9 @@ async function look(page: Page, card: Locator, picture: string) {
   await expect(card).toHaveScreenshot(`${picture}.png`, { maxDiffPixelRatio: 0.01 });
 }
 
-for (const { name, chip, button } of [
-  { name: "quote", chip: "Garage quote", button: "Type in the quote" },
-  { name: "rights", chip: "Your rights", button: "Answer four questions" },
+for (const { name, chip, button, parts } of [
+  { name: "quote", chip: "Garage quote", button: "Type in the quote", parts: 13 },
+  { name: "rights", chip: "Your rights", button: "Answer four questions", parts: 29 },
 ])
   test(`the ${name} card shows the tour's drawing until there is a result`, async ({ page }) => {
     await page.goto("/");
@@ -36,7 +48,7 @@ for (const { name, chip, button } of [
     await look(page, card, name);
 
     await atEachSize(page, async (at) => {
-      await expectWholeDrawing(card.locator("[data-drawing]"), at);
+      await expectWholeDrawing(card.locator("[data-drawing]"), parts, at);
       await expectNoSidewaysScroll(page, at);
       expect((await start.boundingBox())!.height, at).toBeGreaterThanOrEqual(44);
     });
@@ -44,7 +56,12 @@ for (const { name, chip, button } of [
     await expect(start).toBeVisible();
   });
 
-async function ask(page: Page, summary: string, status = "Completed") {
+async function ask(
+  page: Page,
+  summary: string,
+  status = "Completed",
+  toAgentId = "consumer-rights-specialist",
+) {
   await page.route("**/api/v1/assistant/stream", (route) =>
     route.fulfill({
       json: {
@@ -52,7 +69,7 @@ async function ask(page: Page, summary: string, status = "Completed") {
         handoff: {
           fromAgent: "Kerbscope Orchestrator",
           toAgent: "UK Consumer Rights",
-          toAgentId: "consumer-rights-specialist",
+          toAgentId,
           intent: "",
           reasonCode: "ai-chosen",
         },
@@ -105,6 +122,29 @@ test("a long answer has only its first sentence large", async ({ page }) => {
   await page.emulateMedia({ forcedColors: "active" });
   await expect(answer.locator("> .bg-accent-soft")).toHaveCSS("border-top-width", "1px");
 });
+
+for (const { name, file, ref, agent } of [
+  { name: "source-law", file: "statutes/consumer-rights-act-2015.md", ref: "CRA 2015 s.22" },
+  {
+    name: "source-mot",
+    file: "mot-manual/dvsa-mot-defects.md",
+    ref: "MOT 1.1.14",
+    agent: "mot-history-analyst",
+  },
+  // The longest first sentence of all our sources.
+  { name: "source-longest", file: "statutes/consumer-credit-act-1974.md", ref: "CCA 1974 s.100" },
+])
+  test(`an answer from our sources has its source in a small line: ${ref}`, async ({ page }) => {
+    const answer = await ask(page, passage(file, ref), "Completed", agent);
+    const [source, lead, rest] = await sizes(answer);
+    expect(source).toBe(14);
+    expect(lead).toBeGreaterThan(16);
+    expect(rest).toBe(16);
+    // High enough that the bars of the page cover nothing of the picture.
+    await page.setViewportSize({ width: page.viewportSize()!.width, height: 1400 });
+    await look(page, answer.locator("> .bg-accent-soft"), name);
+    await atEachSize(page, (at) => expectNoSidewaysScroll(page, at));
+  });
 
 test("a refusal is not on the blue panel", async ({ page }) => {
   const answer = await ask(page, "We could not check that answer.", "EvidenceUnavailable");

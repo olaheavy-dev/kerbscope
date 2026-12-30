@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 
 import { AnswerDetails, TOPIC_ICON, TopicChoices } from "@/components/AnswerDetails";
 import { CarAnswer } from "@/components/chat/CarAnswer";
@@ -14,7 +14,7 @@ import { HelpfulRow } from "@/components/chat/HelpfulRow";
 import { WhoCanHelp } from "@/components/chat/WhoCanHelp";
 import { LinkOutIcon, RetryIcon, ScalesIcon, WrenchIcon } from "@/components/Icons";
 import { answerCar } from "@/lib/assistant/answerCard";
-import { splitLead } from "@/lib/assistant/lead";
+import { partsOf, splitLead } from "@/lib/assistant/lead";
 import { answerTitle, answerTopic, isTopicNeeded, type HelpTopic } from "@/lib/assistant/topics";
 import type { AgentRunResult, Failure } from "@/lib/vehicles/auditClient";
 import { formatDate } from "@/lib/vehicles/dates";
@@ -156,11 +156,21 @@ export function AssistantAnswer({
   );
 }
 
-/** An answer in words on a blue panel: its first sentence large, and the rest in the usual size. */
+const SourceLine = ({ children }: { children: string }) => (
+  <p className="text-text-secondary max-w-[68ch] text-sm">{children}</p>
+);
+const PLAIN_WORDS_CLASS =
+  "text-text-primary max-w-[68ch] text-base leading-relaxed whitespace-pre-line";
+
+/**
+ * An answer in words on a blue panel: its first sentence large, and the rest in the usual size. A source stands in a
+ * small line before its text.
+ */
 function WordsPanel({ result, plate }: { result: AgentRunResult; plate?: string }) {
   const topic = answerTopic(result);
   const Icon = topic ? TOPIC_ICON[topic] : null;
-  const { lead, rest } = splitLead(result.summary);
+  const [first, ...others] = partsOf(result.summary);
+  const { lead, rest } = splitLead(first!.text, first!.source !== undefined);
   return (
     <div
       className={`flex flex-col gap-2 rounded-md p-4 break-words sm:p-5 forced-colors:border ${RIGHT_PANEL_CLASS}`}
@@ -172,16 +182,20 @@ function WordsPanel({ result, plate }: { result: AgentRunResult; plate?: string 
         </h2>
         {plate ? <p className="text-text-secondary text-sm">About {plate}</p> : null}
       </div>
+      {first!.source ? <SourceLine>{first!.source}</SourceLine> : null}{" "}
       {lead ? (
         <p className="text-text-primary max-w-[60ch] text-lg leading-normal font-semibold text-pretty sm:text-xl sm:leading-normal">
           {lead}
         </p>
       ) : null}{" "}
-      {rest ? (
-        <p className="text-text-primary max-w-[68ch] text-base leading-relaxed whitespace-pre-line">
-          {rest}
-        </p>
-      ) : null}
+      {rest ? <p className={PLAIN_WORDS_CLASS}>{rest}</p> : null}
+      {others.map(({ source, text }) => (
+        <Fragment key={source}>
+          {" "}
+          {source ? <SourceLine>{source}</SourceLine> : null}{" "}
+          <p className={PLAIN_WORDS_CLASS}>{text}</p>
+        </Fragment>
+      ))}
     </div>
   );
 }

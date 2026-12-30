@@ -25,8 +25,9 @@ export async function expectNoSidewaysScroll(page: Page, at: string) {
   expect(tooWide, at).toEqual([]);
 }
 
-/** Nothing of the car, or of what stands beside it, is cut off by the edge of its panel. Returns the panel's box. */
-export async function expectWholeDrawing(drawing: Locator, at: string) {
+/** Nothing of the car, or of what stands beside it, is cut off by the edge of its panel. `count` is how many parts the
+ * drawing has, so that none can go missing. Returns the panel's box. */
+export async function expectWholeDrawing(drawing: Locator, count: number, at: string) {
   await expect(drawing, at).toHaveCount(1);
   const panel = (await drawing.boundingBox())!;
   const parts = await drawing.locator("svg:visible [data-whole]").evaluateAll((shown) =>
@@ -37,7 +38,7 @@ export async function expectWholeDrawing(drawing: Locator, at: string) {
       }),
     ),
   );
-  expect(parts.length, at).toBeGreaterThanOrEqual(4);
+  expect(parts.length, at).toBe(count);
   for (const { left, right, top, bottom } of parts) {
     expect(left, at).toBeGreaterThanOrEqual(panel.x);
     expect(right, at).toBeLessThanOrEqual(panel.x + panel.width);
