@@ -34,9 +34,12 @@ KEYS = [
     "DvsaMot__ClientSecret",
     "DvsaMot__TokenUrl",
     "Llm__ApiKey",
+    "Langfuse__SecretKey",
 ]
 # The role that owns the tables. Only the step that makes them gets it.
 OWNER = "ConnectionStrings__kerbscope_owner"
+# No server has to set these. Empty here, whatever the shell holds, so the file's own values are read.
+NO_LANGFUSE = {"KERBSCOPE_LANGFUSE_KEY_FILE": "", "KERBSCOPE_LANGFUSE_PROJECT_ID": ""}
 # What a shell could hold by mistake. None of it may change the live settings.
 MISTAKES = {"ASPNETCORE_ENVIRONMENT": "Testing", "KERBSCOPE_ENVIRONMENT": "Testing", "DEBUG": "*"}
 
@@ -83,6 +86,9 @@ def file_problems(config: dict) -> list[str]:
         need("/dev/tcp/127.0.0.1/" in asks, f"{name} has no health check that asks it directly")
 
     api, web, migrate = services[API], services[WEB], services[MIGRATE]
+    # A release must need no new file (#267). check_file names no key file, so this is the file's own default.
+    langfuse = config["secrets"].get("Langfuse__SecretKey", {}).get("file")
+    need(langfuse == os.devnull, "a server with no Langfuse key must need no file for it")
 
     def given(service: dict) -> dict[str, str]:
         return {secret["target"].removeprefix("/run/secrets/"): secret["source"] for secret in service.get("secrets", [])}
@@ -108,7 +114,7 @@ def file_problems(config: dict) -> list[str]:
 def check_file() -> list[str]:
     settings = {"KERBSCOPE_API_IMAGE": "api:example", "KERBSCOPE_WEB_IMAGE": "web:example", "KERBSCOPE_SECRETS": "/example"}
     read = ["--file", str(FILE), "config", "--format", "json"]
-    problems = file_problems(json.loads(compose(*read, env=settings | MISTAKES).stdout))
+    problems = file_problems(json.loads(compose(*read, env=settings | NO_LANGFUSE | MISTAKES).stdout))
     for name in settings:
         if compose(*read, env=settings | {name: ""}, check=False).returncode == 0:
             problems.append(f"the file can be used without {name}")
@@ -137,7 +143,7 @@ class Live:
             "    networks: [kerbscope]\n    healthcheck:\n      test: [CMD, pg_isready, --host=127.0.0.1]\n"
             "      interval: 1s\n      retries: 60\n")
         self.options = ["--project-name", self.project, "--file", str(FILE), "--file", str(override)]
-        self.env = {"KERBSCOPE_API_IMAGE": api, "KERBSCOPE_WEB_IMAGE": web, "KERBSCOPE_SECRETS": str(self.keys)}
+        self.env = {"KERBSCOPE_API_IMAGE": api, "KERBSCOPE_WEB_IMAGE": web, "KERBSCOPE_SECRETS": str(self.keys)} | NO_LANGFUSE
 
     def release(self, *args: str, **images: str) -> subprocess.CompletedProcess[str]:
         """tools/release.sh, as a server runs it."""
