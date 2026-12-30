@@ -12,11 +12,18 @@ export async function atEachSize(page: Page, check: (at: string) => Promise<void
     }
 }
 
-export const expectNoSidewaysScroll = async (page: Page, at: string) =>
-  expect(
-    await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
-    at,
-  ).toBeLessThanOrEqual(0);
+/** The page never scrolls sideways. When it does, this names what is too wide. */
+export async function expectNoSidewaysScroll(page: Page, at: string) {
+  const tooWide = await page.evaluate(() => {
+    const { scrollWidth } = document.documentElement;
+    if (scrollWidth <= window.innerWidth) return [];
+    return [...document.querySelectorAll("body *")]
+      .filter((part) => part.getBoundingClientRect().right > window.innerWidth + 1)
+      .map((part) => `${part.tagName} ${part.textContent?.slice(0, 40)}`)
+      .slice(-4);
+  });
+  expect(tooWide, at).toEqual([]);
+}
 
 /** Nothing of the car, or of what stands beside it, is cut off by the edge of its panel. Returns the panel's box. */
 export async function expectWholeDrawing(drawing: Locator, at: string) {

@@ -55,9 +55,10 @@ export function ErrorReference({
         )}
         <button
           type="button"
+          // Not in the size of the text, so that very large letters keep their room on a phone.
           aria-label={`Copy the reference${subject ? ` for ${subject}` : ""}`}
           onClick={() => void copy()}
-          className="text-text-primary hover:bg-surface-hover inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full"
+          className="text-text-primary hover:bg-surface-hover inline-flex h-[44px] w-[44px] shrink-0 cursor-pointer items-center justify-center rounded-full"
         >
           {result === "copied" ? (
             <CheckIcon className="text-status-success h-4 w-4" />
