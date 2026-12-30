@@ -12,7 +12,7 @@
 | Speck and dent in the SUV's front bumper | A dent in the body mesh | Smooth the points in the dent. The edge at the black trim stays |
 | Magenta strip in the SUV's rear window | The inside of the red tail lamp band shows through the glass | Cover it from the inside with bodywork, three millimetres further in. In the two saved pictures, paint the strip in the colour of the glass |
 | Torn patch over the van's front wheel | Loose painted triangles in the wheel arch | Make those in the arch dark, as in a real one, and smooth the torn edge |
-| Rough edge of the van's roof | The directions of the surface at the edge are wrong | Work them out again from the surface |
+| Rough edge of the van's roof | The directions of the surface at the edge are wrong | Work them out again from the surface, but not at the back, where the bodywork above the doors is uneven |
 | Wrong handle on the van's front doors | A torn lump in the body mesh | Smooth the lump and put a plain handle there, on both sides |
 
 ## How
@@ -45,7 +45,7 @@ The test of the SUV's profile measured the roof by the lining, which reached fur
 | --- | ---: | ---: |
 | `3d/hatchback.glb` | 1,037,072 | 1,016,040 |
 | `3d/suv.glb` | 767,228 | 731,736 |
-| `3d/van.glb` | 950,292 | 885,220 |
+| `3d/van.glb` | 950,292 | 884,392 |
 | `vehicles/suv.webp` | 56,606 | 54,734 |
 | `vehicles/neutral/suv.webp` | 38,856 | 38,422 |
 | `hero-car-warm-3d.jpg` | 132,466 | 132,208 |

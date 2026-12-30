@@ -109,7 +109,9 @@ describe("the van", () => {
       const place = (i: number) => new Vector3().fromBufferAttribute(position, index.getX(i));
       for (let i = 0; i < index.count; i += 3) {
         const a = place(i);
-        if (a.clone().applyMatrix4(part.matrixWorld).y < 2.4) continue;
+        const at = a.clone().applyMatrix4(part.matrixWorld);
+        // The back is not part of it. The bodywork above the rear doors is uneven, and its smooth light hides that.
+        if (at.y < 2.4 || at.x < -2.4) continue;
         const face = place(i + 1)
           .sub(a)
           .cross(place(i + 2).sub(a))

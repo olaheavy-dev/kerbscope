@@ -234,7 +234,8 @@ const REPAIRS = {
     const tear = ball(1.5, 0.82, 1.06, 0.18);
     smooth(paint, (at) => tear(at) * clamp((at.y - 0.735) * 25), 200);
     // The edge of the roof was dark and rough from some sides.
-    relight(paint, (at) => clamp((at.y - 2.1) * 5));
+    // The back stays, because the bodywork above the rear doors is uneven under its smooth light.
+    relight(paint, (at) => clamp((at.y - 2.1) * 5) * clamp((at.z + 2.65) * 4));
     // The front door handle was a torn lump. The door is smooth there now, with a plain handle on it.
     smooth(paint, ball(0.95, 1.31, 1.06, 0.17), 300);
     const handle = new CapsuleGeometry(0.026, 0.14, 4, 10).rotateX(Math.PI / 2);
