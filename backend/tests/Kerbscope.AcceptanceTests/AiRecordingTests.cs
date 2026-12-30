@@ -90,6 +90,11 @@ public sealed partial class AiRecordingTests
         new { question = "What did it say about the brakes on YP17 KRI?", topic = "History", factIds = (string[])["mot.defects"], registrationNumber = Car }
     ];
 
+    private static readonly object[] AboutACode =
+    [
+        new { question = "What does P0420 mean?", topic = "History", factIds = (string[])["obd.code"], registrationNumber = Car }
+    ];
+
     private static readonly (string, string)[] FiveSeconds = [("AgentHarness:MaximumRunDurationSeconds", "5")];
 
     private static readonly Dictionary<string, Scenario> Scenarios = new(StringComparer.Ordinal)
@@ -99,6 +104,8 @@ public sealed partial class AiRecordingTests
         ["history-fault-codes"] = new(Asks("What do P0420 and P0171 mean for YP17KRI?", Car), [Chooses(Mot), Facts("obd.code")]),
         ["history-one-fact-only"] = new(Asks("Is a worn brake disc a fail?"), [Chooses(Mot)]),
         ["history-from-our-guides"] = new(Asks("Is a worn brake disc a fail?", Car), [Chooses(Mot), Facts("source.1")]),
+        ["history-place-is-no-plate"] = new(Asks("I live in SK14, but is this car safe?", Car), [Chooses(Mot), Facts("mot.latest")]),
+        ["history-model-is-no-plate"] = new(Asks("Is the ZS, 2019 a safe car?", Car), [Chooses(Mot), Facts("mot.latest")]),
         ["history-recall"] = new(new { message = "Is there a recall?", registrationNumber = "WN16 VDI", recallQuestion = true }, [Chooses(Mot), Facts("mot.latest")]),
         ["history-car-not-found"] = new(Asks("Is this car safe?", "ZZ99 ZZI"), [Chooses(Mot)]),
         ["quote-without-items"] = new(Asks("Is £400 fair for brake discs?", Car), [Chooses(Quote)]),
@@ -129,6 +136,12 @@ public sealed partial class AiRecordingTests
         ["follow-up-no-car-open"] = new(
             Asks("is that serious?", history: [new { question = "What does P0420 mean?", topic = "History", factIds = (string[])["obd.code"] }]),
             [Follows("1", Mot)]),
+        ["follow-up-finds-nothing-alone"] = new(Asks("is it an easy fix?", Car, history: AboutACode), [Follows("1", Mot), Facts("obd.code")]),
+        ["follow-up-finds-a-guide-alone"] = new(Asks("is that dangerous?", Car, history: AboutACode), [Follows("1", Mot), Facts("mot.latest")]),
+        ["follow-up-linked-by-mistake"] = new(Asks("what about the mileage?", Car, history: AboutACode), [Follows("1", Mot), Facts("vehicle.mileage")]),
+        ["follow-up-in-a-row"] = new(
+            Asks("is it an easy fix?", Car, history: [.. AboutACode, new { question = "is that serious?", topic = "History", factIds = (string[])["obd.code"], registrationNumber = Car }]),
+            [Follows("2", Mot), Facts("obd.code")]),
         ["follow-up-unclear"] = new(Asks("and the other thing?", Car, history: AboutBrakes), [Follows("none", "unclear")]),
         ["follow-up-off-topic"] = new(Asks("and in York?", history: [new { question = "Best pizza in Leeds?" }]), [Follows("1", "off-topic")]),
         ["unclear-is-not-for-a-first-question"] = new(Asks("and the other thing?", Car), [Chooses("unclear")]),
