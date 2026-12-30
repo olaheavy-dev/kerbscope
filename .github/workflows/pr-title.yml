@@ -41,5 +41,6 @@ jobs:
             perf
             build
             revert
-          subjectPattern: ^[a-z].+[^.]$
+          # NuGet proposals start with Bump. Check the author, even when another person edits the title.
+          subjectPattern: ${{ github.event.pull_request.user.login == 'dependabot[bot]' && '^(?:[a-z]|Bump ).+[^.]$' || '^[a-z].+[^.]$' }}
           subjectPatternError: Start the subject with a lowercase letter and don't end it with a full stop.

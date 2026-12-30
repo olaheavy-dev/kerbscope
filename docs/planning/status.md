@@ -104,7 +104,7 @@ The [coverage report](../superpowers/plans/2026-12-29-coverage.md) ranks ten gap
 ## Open pull requests
 
 - **Held back ([#187](https://github.com/olaheavy-dev/kerbscope/pull/187)):** ESLint 10, TypeScript 7 and the OpenTelemetry updates. The packages that use them do not support them yet. #186 lists what each waits for.
-- **Update proposals (#460):** all others are merged (#474, #475). #460 stays open for the Dependabot titles, and for a setting that keeps the held tracing update out of the group. The owner merges changes to that file.
+- **[Weekly update proposals (#460)](../superpowers/plans/2026-12-30-weekly-proposals.md):** #474 and #475 merged. Keep the tracing proposal separate until #186 clears. The owner merges the title and grouping changes.
 
 ## Start of the next session
 
