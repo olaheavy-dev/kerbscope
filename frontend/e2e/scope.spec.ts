@@ -1,6 +1,8 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 
+import { atEachSize, expectNoSidewaysScroll, expectWholeDrawing } from "./drawings";
+
 // No backend runs here, so these replies are prepared. The words are the server's, and it has its own
 // tests for them. `journeys/scope.spec.ts` asks the real server with the AI off.
 const OFF_TOPIC =
@@ -75,10 +77,28 @@ test("a question about something else gets our reply and four topics that open t
   );
 });
 
-test("a greeting gets one line and no buttons", async ({ page }) => {
+test("a greeting gets a drawing and four buttons, which ask nothing", async ({ page }) => {
   const reply = await ask(page, "thanks!", "Greeting", GREETING);
-  await expect(reply).toHaveText(GREETING);
-  await expect(reply.getByRole("button")).toHaveCount(0);
+  await expect(reply).toContainText(GREETING);
+  await expect(reply.getByRole("button")).toHaveText(TOPICS);
   await check(page);
   await expect(reply).toHaveScreenshot("greeting-reply.png", { maxDiffPixelRatio: 0.01 });
+
+  await atEachSize(page, async (at) => {
+    await expectWholeDrawing(reply.locator("[data-drawing]"), at);
+    await expectNoSidewaysScroll(page, at);
+    const frame = (await reply.boundingBox())!;
+    for (const name of TOPICS) {
+      const button = (await reply.getByRole("button", { name }).boundingBox())!;
+      expect(button.height, at).toBeGreaterThanOrEqual(44);
+      expect(button.x + button.width, at).toBeLessThanOrEqual(frame.x + frame.width);
+    }
+  });
+  let questions = 0;
+  page.on("request", (request) => {
+    if (request.url().includes("/assistant/")) questions++;
+  });
+  await reply.getByRole("button", { name: "A garage quote" }).click();
+  await expect(page.getByRole("article", { name: "Garage quote" })).toBeInViewport();
+  expect(questions).toBe(0);
 });

@@ -2529,15 +2529,21 @@ describe("a question that is not about used cars", () => {
     expect(new Set(read).size).toBe(2);
   });
 
-  it("answers a greeting in one line, with no buttons", async () => {
-    mockAnswers([() => Response.json({ ...RUN, status: "Greeting", summary: GREETING })]);
+  it("answers a greeting with the sentence and four buttons, which ask nothing", async () => {
+    const calls = mockAnswers([
+      () => Response.json({ ...RUN, status: "Greeting", summary: GREETING }),
+    ]);
     render(<Home />);
     say("thanks!");
     await screen.findByText(GREETING, { selector: "article p" });
     const reply = within(lastTurn()).getByRole("article", { name: "Answer" });
-    expect(reply).toHaveTextContent(new RegExp(`^${GREETING.replaceAll(".", "\\.")}$`));
-    expect(within(reply).queryByRole("button")).toBeNull();
+    expect(within(reply).getAllByRole("button")).toHaveLength(4);
+    expect(reply.querySelector("[data-drawing]")).toHaveAttribute("aria-hidden", "true");
     expect(screen.getByRole("status")).toHaveTextContent(GREETING);
+    const before = calls.mock.calls.length;
+    fireEvent.click(within(reply).getByRole("button", { name: "Your rights" }));
+    expect(screen.getByRole("article", { name: "Your rights" })).toBeInTheDocument();
+    expect(calls.mock.calls).toHaveLength(before);
   });
 });
 
