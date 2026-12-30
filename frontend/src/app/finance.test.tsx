@@ -68,6 +68,20 @@ it("opens it in a chat about a car too", async () => {
   expect(paid()).toEqual([]);
 });
 
+it.each(["Can you check the car finance?", "Can I cancel my finance agreement?"])(
+  "leaves it to the assistant, with or without a car: %s",
+  async (question) => {
+    render(<ChatPage />);
+    await say(question);
+    expect(paid()).toHaveLength(1);
+    await say("YP17 KRI");
+    await screen.findByRole("article", { name: /^Result for/ });
+    await say(question);
+    expect(screen.queryByRole("article", { name: "Finance check" })).toBeNull();
+    expect(paid()).toHaveLength(2);
+  },
+);
+
 it("leaves a question about a faulty car on finance to the assistant", async () => {
   render(<ChatPage />);
   await say("The car is on finance and it is faulty");
