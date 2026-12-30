@@ -44,8 +44,8 @@ const STAGES = [
     width: "sm:flex-1",
   },
   {
-    when: "After 6 months",
-    what: "You show the fault was there",
+    when: "Fault after 6 months",
+    what: "You show it was there",
     look: "bg-bg-tertiary text-text-primary",
     width: "sm:flex-1",
   },
@@ -54,7 +54,7 @@ const STAGES = [
 /** The first question, and the three stages of a car from a dealer. A private sale never reaches them. */
 export function ReturnDrawing() {
   return (
-    <GuideDrawing label="Dealer or private seller? From a dealer, the time since you got the car decides: a refund for 30 days, one repair or replacement first up to 6 months, and after that you show the fault was there. From a private seller, these time limits do not apply.">
+    <GuideDrawing label="Dealer or private seller? From a dealer, you get a refund for 30 days, and one repair or replacement first up to 6 months. If the fault appears after 6 months, you show it was there. From a private seller, these time limits do not apply.">
       <div>
         <p className="flex items-center gap-3 text-lg leading-snug font-semibold">
           <HelpIcon className="text-accent-primary h-8.5 w-8.5 shrink-0" />

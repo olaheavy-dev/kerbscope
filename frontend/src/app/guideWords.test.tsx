@@ -242,3 +242,27 @@ it("a private sale never leads to the time limits in the drawing", () => {
   expect(privately).toHaveTextContent("These time limits do not apply.");
   expect(privately).not.toHaveTextContent(/30 days|6 months|refund/i);
 });
+
+// Section 19(14) looks at when the fault appeared, not at how long the person has had the car. Someone whose fault began
+// in month 5 and is still there in month 7 does not have to prove it.
+it("asks for proof by when the fault appeared, not by how long the person has had the car", () => {
+  render(<ReturnGuide />);
+  const drawing = screen.getByRole("figure");
+  const late = [
+    drawing.getAttribute("aria-label")!,
+    ...within(drawing).getAllByRole("listitem").map(wordsOf),
+    ...screen.getAllByRole("heading").map(wordsOf),
+  ].filter((words) => /after 6 months/i.test(words));
+  expect(late.length).toBeGreaterThan(2);
+  for (const words of late) {
+    expect(words).toMatch(/fault (that appears |appears )?after 6 months/i);
+    expect(words.replace(/fault (that appears |appears )?after 6 months/gi, "")).not.toMatch(
+      /after 6 months/i,
+    );
+  }
+  expect(drawing).not.toHaveAccessibleName(/since you got the car decides/);
+  const card = screen.getByRole("heading", { name: /after 6 months/ }).parentElement!;
+  expect(card).toHaveTextContent(
+    "If the fault appeared in the first 6 months, you do not lose that help later.",
+  );
+});

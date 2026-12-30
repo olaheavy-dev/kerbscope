@@ -276,12 +276,16 @@ export default function ReturnGuidePage() {
           </GuideCard>
           <GuideCard
             mark={<IconTile Icon={RecordIcon} />}
-            title="After 6 months: you must prove it"
+            title="A fault that appears after 6 months: you must prove it"
           >
             <Points>
               <li>
                 You can still ask, but you must prove that the fault was there when you got the car.
                 One repair or replacement still comes first.
+              </li>
+              <li>
+                If the fault appeared in the first 6 months, you do not lose that help later. Keep
+                proof of the date you noticed it.
               </li>
               <li className="leading-7">
                 The time limit for court is usually 6 years in{" "}
@@ -301,7 +305,8 @@ export default function ReturnGuidePage() {
             </Points>
             <Source checked={CHECKED_AGAIN}>
               <OfficialLink href={NIDIRECT}>nidirect, if the car develops a fault</OfficialLink>,
-              Consumer Rights Act 2015, <Act section={24}>section 24(5)</Act> and{" "}
+              Consumer Rights Act 2015, <Act section={19}>section 19(14)</Act>,{" "}
+              <Act section={24}>section 24(5)</Act> and{" "}
               <OfficialLink href="https://www.legislation.gov.uk/ukpga/2015/15/section/19/notes">
                 notes to the Act, paragraph 105
               </OfficialLink>
