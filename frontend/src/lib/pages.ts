@@ -2,6 +2,8 @@
 export const PAGES: readonly string[] = [
   "/",
   "/about",
+  // The home page with a conversation. No file has it (#526).
+  "/chat",
   "/guides",
   "/guides/can-i-return-a-faulty-car",
   "/guides/how-to-read-a-used-cars-mot-history",

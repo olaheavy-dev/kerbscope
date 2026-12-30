@@ -109,6 +109,13 @@ const expectNoAccessProblems = async (page: Page) => {
   expect(violations).toEqual([]);
 };
 
+/** The chat has a step of its own, so Back shows the home page, and then the page before it (#526). */
+async function expectHomeThenPrivacy(page: Page) {
+  await expect(page.getByRole("heading", { name: "What do you need help with?" })).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(/\/privacy$/);
+}
+
 test("from one car's result to two cars in the chat, with no plate in the address", async ({
   page,
 }) => {
@@ -123,7 +130,7 @@ test("from one car's result to two cars in the chat, with no plate in the addres
   await page.keyboard.press("Enter");
   await expect(card(page)).toContainText("2017 Ford Fiesta Zetec");
   await expect(card(page)).toContainText("2021 Volkswagen Golf Life");
-  expect(new URL(page.url()).pathname + new URL(page.url()).search).toBe("/");
+  expect(new URL(page.url()).pathname + new URL(page.url()).search).toBe("/chat");
   const stored = await page.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }));
   expect(stored).not.toMatch(/ld21|yp17/i);
   await expectNoAccessProblems(page);
@@ -163,7 +170,7 @@ test("the details open over the chat, and every way to close them leads back", a
   await expect(card(page)).toBeVisible();
   // Each window took its own step with it, so one Back now leaves the chat.
   await page.goBack();
-  await expect(page).toHaveURL(/\/privacy$/);
+  await expectHomeThenPrivacy(page);
 });
 
 // The browser says that a window closed a moment after it is gone. Back in that moment must not be lost (#320).
@@ -184,7 +191,7 @@ for (const [way, close] of Object.entries(WAYS_TO_CLOSE)) {
     await openDetails(page);
     await close(page);
     await page.goBack();
-    await expect(page).toHaveURL(/\/privacy$/);
+    await expectHomeThenPrivacy(page);
   });
 }
 
@@ -197,7 +204,7 @@ test("Back in the same moment as Close leaves the chat", async ({ page, browserN
       button.click();
       window.history.back();
     });
-  await expect(page).toHaveURL(/\/privacy$/);
+  await expectHomeThenPrivacy(page);
 });
 
 test("the details can open again before the browser says that they closed", async ({ page }) => {
