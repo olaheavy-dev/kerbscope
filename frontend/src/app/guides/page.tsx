@@ -5,6 +5,7 @@ import type { ComponentType } from "react";
 import {
   ChecklistIcon,
   ChevronDownIcon,
+  ScalesIcon,
   ShieldAlertIcon,
   SumsIcon,
   TrendIcon,
@@ -17,6 +18,7 @@ import {
   GUIDES_PAGE,
   MOT_HISTORY_GUIDE,
   MOT_RESULTS_GUIDE,
+  RETURN_GUIDE,
   VIEWING_GUIDE,
 } from "@/lib/guides/guides";
 
@@ -30,6 +32,7 @@ const ICONS: Record<GuidePath, ComponentType<{ className?: string }>> = {
   [MOT_RESULTS_GUIDE.path]: ShieldAlertIcon,
   [MOT_HISTORY_GUIDE.path]: TrendIcon,
   [VIEWING_GUIDE.path]: ChecklistIcon,
+  [RETURN_GUIDE.path]: ScalesIcon,
   [GARAGE_BILL_GUIDE.path]: SumsIcon,
 };
 

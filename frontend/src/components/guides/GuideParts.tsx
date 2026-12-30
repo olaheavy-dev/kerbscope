@@ -29,10 +29,10 @@ export function OfficialLink({ href, children }: { href: string; children: React
 }
 
 /** Where a fact comes from, and the day that we checked it. */
-export function Source({ children }: { children: ReactNode }) {
+export function Source({ checked = CHECKED, children }: { checked?: string; children: ReactNode }) {
   return (
     <p className="text-text-secondary max-w-[68ch] text-sm leading-6">
-      Source: {children}, checked {CHECKED}.
+      Source: {children}, checked {checked}.
     </p>
   );
 }
@@ -76,12 +76,15 @@ export function GuideFrame({
   guide,
   parts,
   intro,
+  checked = CHECKED,
   children,
 }: {
   guide: Guide;
   parts: readonly GuidePart[];
   /** Who the guide is for. */
   intro: ReactNode;
+  /** The days on which we checked its sources. */
+  checked?: string;
   children: ReactNode;
 }) {
   return (
@@ -98,7 +101,7 @@ export function GuideFrame({
             <header>
               <h1 className={PAGE_TITLE_CLASS}>{guide.title}</h1>
               <p className="text-text-secondary mt-2 max-w-[68ch] text-base leading-7">{intro}</p>
-              <p className="text-text-secondary mt-2 text-base">Sources checked on {CHECKED}.</p>
+              <p className="text-text-secondary mt-2 text-base">Sources checked on {checked}.</p>
             </header>
             {children}
           </article>
