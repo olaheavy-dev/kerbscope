@@ -1676,6 +1676,7 @@ describe("questions", () => {
 
   it.each([
     ["Garage quote", "Garage quote"],
+    ["Finance offer", "Finance check"],
     ["Your rights", "Your rights"],
     ["Write a letter", "Answer"],
   ])("answers the %s button without a request", (name, article) => {
