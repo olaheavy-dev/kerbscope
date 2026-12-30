@@ -18,7 +18,7 @@ export function NotChecked() {
   return (
     <section
       aria-labelledby="not-checked"
-      className="border-border-primary bg-bg-secondary flex flex-col gap-3 rounded-lg border p-5"
+      className="border-border-primary bg-bg-secondary flex flex-col gap-3 rounded-lg border p-4 sm:p-6"
     >
       <h2 id="not-checked" className="text-text-primary text-xl font-bold">
         What we did not check
