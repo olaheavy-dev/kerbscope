@@ -164,6 +164,9 @@ export default function PrivacyPage() {
               </ToWrite>
               <ToWrite>how long the AI provider keeps a question.</ToWrite>
               <ToWrite>
+                that an AI provider can also get up to three earlier questions of the same chat.
+              </ToWrite>
+              <ToWrite>
                 the lawful reason for each use of your data, and the rights that depend on it, such
                 as taking your data to another service.
               </ToWrite>

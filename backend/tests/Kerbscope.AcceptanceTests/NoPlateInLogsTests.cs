@@ -381,7 +381,13 @@ public sealed partial class NoPlateInLogsTests
                 {
                     requests.Add(client.PostAsJsonAsync(
                         path,
-                        new { message = $"Is MK15 CLI, mk15%20cli, safe? {Question}", registrationNumber = "MK15 CLI", topic }));
+                        new
+                        {
+                            message = $"Is MK15 CLI, mk15%20cli, safe? {Question}",
+                            registrationNumber = "MK15 CLI",
+                            topic,
+                            history = new[] { new { question = $"And mk15 cli? {Question}", registrationNumber = "MK15CLI" } }
+                        }));
                 }
             }
 

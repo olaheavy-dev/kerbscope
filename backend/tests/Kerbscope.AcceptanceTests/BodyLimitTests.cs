@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
+using Kerbscope.Agents.Harness;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http.Metadata;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -121,6 +122,14 @@ public sealed class BodyLimitTests
             registrationNumber = "YP17 KRI",
             topic = dealerLetter ? "Letter" : "Rights",
             dealerLetter,
+            // As many earlier questions as the page sends, each as long as a question can be.
+            history = Enumerable.Repeat(new
+            {
+                question = Longest(1_000),
+                topic = "Rights",
+                factIds = AnswerFacts.AllIds,
+                registrationNumber = "YP17 KRI"
+            }, 3),
             craInput = new
             {
                 purchaseDate = "2026-01-10",
