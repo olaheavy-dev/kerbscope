@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
 import { ViewingChecklist } from "@/components/chat/ViewingChecklist";
 import type { VehicleAuditResponse } from "@/lib/vehicles/auditClient";
 
@@ -35,6 +36,7 @@ const car = (motStatus: string, text = "Nearside front tyre worn close to legal 
   }) as unknown as VehicleAuditResponse;
 
 beforeEach(() => window.localStorage.clear());
+afterEach(() => vi.restoreAllMocks());
 
 describe("the viewing checklist", () => {
   it("keeps the insurance check in view, and closes the other checks for any car", () => {
@@ -67,5 +69,51 @@ describe("the viewing checklist", () => {
     const words = "Something that no list of names has";
     const { container } = render(<ViewingChecklist audit={car("Valid", words)} />);
     expect(container.textContent!.split(words)).toHaveLength(2);
+  });
+
+  const road = () => {
+    const [drawing] = document.querySelectorAll<HTMLElement>("[data-road]");
+    const marks = [...drawing!.querySelectorAll<HTMLElement>("[data-check]")];
+    const car = drawing!.querySelector<SVGElement>("[data-car]")!.style.left;
+    return { drawing, marks: marks.map((mark) => mark.dataset.check), car };
+  };
+
+  it("fills the posts from the left by number, whichever check it was", () => {
+    render(<ViewingChecklist audit={car("Valid")} />);
+    const all = screen.getAllByRole("checkbox", { hidden: true });
+    expect(road().drawing).toHaveAttribute("aria-hidden", "true");
+    expect(road().marks).toEqual(all.map(() => "open"));
+    const start = road().car;
+
+    fireEvent.click(all.at(-1)!);
+    expect(road().marks).toEqual(all.map((_, index) => (index < 1 ? "done" : "open")));
+    expect(road().car).not.toBe(start);
+    expect(screen.getByRole("status")).toHaveTextContent(`1 of ${all.length} done.`);
+
+    for (const box of all.slice(0, -1)) fireEvent.click(box);
+    expect(road().marks).toEqual(all.map(() => "done"));
+    expect(screen.getByRole("status")).toHaveTextContent(`${all.length} of ${all.length} done.`);
+
+    for (const box of all) fireEvent.click(box);
+    expect(road().car).toBe(start);
+  });
+
+  it.each([
+    [320, 16, "marks"],
+    [390, 16, "posts"],
+    [390, 32, "marks"],
+    [1000, 32, "posts"],
+  ])("has posts only where they have room: %i px, text of %i px", (width, size, look) => {
+    vi.spyOn(Element.prototype, "clientWidth", "get").mockReturnValue(width - 34);
+    document.documentElement.style.fontSize = `${size}px`;
+    render(<ViewingChecklist audit={car("Valid")} />);
+    expect(road().drawing).toHaveAttribute("data-road", look);
+    document.documentElement.style.fontSize = "";
+  });
+
+  it("never uses the green of a pass", () => {
+    const { container } = render(<ViewingChecklist audit={car("Valid")} />);
+    fireEvent.click(screen.getAllByRole("checkbox")[0]!);
+    expect(container.innerHTML).not.toMatch(/success|green/);
   });
 });
