@@ -213,7 +213,9 @@ for (const width of [360, 768, 1024, 1440]) {
   });
 }
 
-test("the field that a person types in stays where it is when the answers go", async ({ page }) => {
+test("the field that a person types in stays where it is when the quote changes", async ({
+  page,
+}) => {
   await compareLines(page);
   const field = inWindow(page).getByLabel("What is it for? (optional)").nth(3);
   await field.scrollIntoViewIfNeeded();
@@ -221,7 +223,8 @@ test("the field that a person types in stays where it is when the answers go", a
   await afterTheFocusScroll(page);
   const before = (await field.boundingBox())!.y;
   await page.keyboard.type("s");
-  await expect(inWindow(page).getByTestId("line-match")).toHaveCount(0);
+  await expect(inWindow(page).getByText("You changed the quote", { exact: true })).toBeAttached();
+  await expect(inWindow(page).getByTestId("line-match")).toHaveCount(4);
   await expect(inWindow(page).getByTestId("quote-car")).toBeVisible();
   expect(Math.abs((await field.boundingBox())!.y - before)).toBeLessThanOrEqual(2);
 });
